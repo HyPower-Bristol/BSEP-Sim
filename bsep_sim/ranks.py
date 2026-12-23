@@ -4,7 +4,8 @@
 
 The ranks are those of docs/status/features.csv. TOPIC gives the feature behind each wiki topic (web/js/wikimap.js): a table row, a card and
 a chart in the app name their topic, so they get its rank. KEY gives the topic of each result key of the engine. INPUT marks values that are
-entered or taken from a cited source, which have no rank. tests/test_ranks.py fails for a topic or a result key that is missing here."""
+entered or taken from a cited source, which have no rank. BELOW holds the results that the measurements behind their feature do not reach,
+with the rank and the evidence they have of their own. A result that was not checked shows a dash. tests/test_ranks.py fails for a topic or a result key that is missing here."""
 from __future__ import annotations
 
 import csv
@@ -18,17 +19,17 @@ INPUT = "input"
 _BY_FEATURE = {
     "L01": "guide-point guide-gas perf perf-valid", "L09": "guide-pairs prop-compare", "L16": "worked-examples", "L17": "guide-coolsweep sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
     "L02": "guide-csweep sweep", "E07": "delivered bl-loss kinetics", "E08": "separation", "E10": "throttle", "E14": "feed", "E17": "mass-volumes",
-    "H01": "guide-window guide-steady guide-coolants wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-coolant-margin fig-xs-strip fig-anim-section fig-anim-flow",
+    "H01": "guide-window guide-steady guide-coolants wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-anim-section fig-anim-flow",
     "H02": "coolant-props prop-coolants fig-coolant-props", "H03": "cooling-layout fig-cool-sweep", "H04": "film", "H05": "radiation silica",
     "H06": "guide-heat heat-load heat-valid fig-heat-cases", "H07": "guide-channels channel-theory channels", "H09": "fault", "H10": "guide-startstop transient fig-anim-startup", "H11": "profile-table engine-sequence",
-    "H12": "boiling", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
-    "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
+    "H12": "boiling fig-coolant-margin", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
+    "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
     "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
     "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
-    "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section", "H08": "manifold-shape manifold-spread",
+    "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section fig-xs-strip", "H08": "manifold-shape manifold-spread",
     "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
     "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
@@ -46,6 +47,15 @@ _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar"
                "coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}
+
+# result -> (rank, evidence, why it is below its feature)
+_COOLING = (4, "handcalc:docs/verification/hand-calcs.md#Cooling", "Agrees with a hand calculation. The measurements behind this feature are of heat flux, and no fired engine has given a wall temperature to compare with")
+_GAS_SIDE = (4, "handcalc:docs/verification/hand-calcs.md#Hot gas side", "Agrees with a hand calculation. The measurements behind this feature are of heat flux, and this figure shows more than that")
+BELOW = {
+    **dict.fromkeys("wall-temp guide-window guide-steady guide-coolants fig-stacked fig-wall-budget fig-jacket-flow fig-anim-section fig-anim-flow".split(), _COOLING),
+    **dict.fromkeys("fig-gas-side fig-heat-split".split(), _GAS_SIDE),
+    "injector-friction": (4, "test:tests/test_injector_swirl.py::test_kenny_bazarov_prediction_reproduced", "Agrees with one published calculation. The measurements behind this feature are of flow and cone angle, and no film thickness was compared"),
+}
 
 # result key (or its start, ending in *) of analysis.summary, tier 1 perf, the transient summary and the stress screen -> topic. The first match counts.
 KEY = [(k, t) for t, ks in {
@@ -108,6 +118,9 @@ def of_topic(topic):
         return None
     if f["rank"] == 1:      # the row has not caught up with a result that is on the screen: it is at best partly checked
         return dict(f, id=t, rank=2, name=NAMES[2])
+    if topic in BELOW:
+        rank, evidence, why = BELOW[topic]
+        return dict(f, id=t, rank=min(rank, f["rank"]), name=NAMES[min(rank, f["rank"])], evidence=evidence, notes=why)
     return dict(f, id=t)
 
 
@@ -127,6 +140,11 @@ def text(topic):
     if r is None:
         raise KeyError(f"no validation rank for the topic {topic!r}: add it to bsep_sim/ranks.py")
     return "input" if r["rank"] == INPUT else f"{r['rank']} {r['name']}"
+
+
+def unchecked(cells):
+    """True for a table row that says it was not checked. No rank may stand beside it."""
+    return any(c in ("NOT RUN", "NO DATA") or "NOT CHECKED" in str(c) for c in cells)
 
 
 def table():

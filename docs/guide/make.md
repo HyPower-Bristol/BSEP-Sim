@@ -130,7 +130,7 @@ The mass is a lower bound, because it holds only the parts that the software dra
 
 ## Hand it to the test team
 
-**Freeze as built** copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part. The page lists the sizes that go into the record and the state of every stage. A design can be frozen with open checks, and the record keeps them.
+:app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part. The page lists the sizes that go into the record and the state of every stage. A design can be frozen with open checks, and the record keeps them.
 
 ## Build printable parts
 

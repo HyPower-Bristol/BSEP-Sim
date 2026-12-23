@@ -137,7 +137,7 @@ def survival_printed(cfg, p, ctx):
 def three_fires_cycles(cfg, p, ctx):
     """What the last three_fires run of this design and case left on disk: the verdict rows and the per-fire rows (plastic range, fatigue
     damage, ratchet drift, cumulative ductility exhaustion per station, bracket, probe and fire). The file name carries a hash of the
-    whole config, so a file found here belongs to exactly this design. Empty when no run exists."""
+    whole config, so a file found here belongs to exactly this design. Empty when no run exists. `available` says whether this copy can run the check."""
     import pandas as pd
     import yaml
     case = p.get("case", "asis")
@@ -145,12 +145,13 @@ def three_fires_cycles(cfg, p, ctx):
     tag = hashlib.sha1(body.encode()).hexdigest()[:10]
     f = inputs.RUNS / f"threefire_{tag}_{case}.csv"
     g = inputs.RUNS / f"threefire_{tag}_{case}_perfire.csv"
+    can = (prep.ROOT / "tools" / "three_fires.py").is_file()          # the run needs this script, which not every copy of BSEP-Sim holds
     if not f.is_file():
-        return dict(task="three_fires_cycles", case=case, found=False, rows=[], perfire=[])
+        return dict(task="three_fires_cycles", case=case, found=False, available=can, rows=[], perfire=[])
     vcols = ["case", "station", "x_mm", "bracket", "T_hot_face_steady_K", "T_peak_K", "a_verdict", "b_verdict", "c_verdict", "d_verdict", "e_verdict_asbuilt",
              "e_verdict_homog", "overall_asbuilt", "overall_homog", "c_damage_max", "d_exhaustion"]
     df = pd.read_csv(f)
-    out = dict(task="three_fires_cycles", case=case, found=True, file=str(f.relative_to(prep.ROOT)), rows=df[[c for c in vcols if c in df.columns]].to_dict("records"), perfire=[])
+    out = dict(task="three_fires_cycles", case=case, found=True, available=can, file=str(f.relative_to(prep.ROOT)), rows=df[[c for c in vcols if c in df.columns]].to_dict("records"), perfire=[])
     if g.is_file():
         pf = pd.read_csv(g)
         keep = [c for c in ("station", "bracket", "hardening", "probe", "fire", "converged", "T_peak_K", "dEps_p_eq_pct", "total_range_pct", "D_LCF_fire",

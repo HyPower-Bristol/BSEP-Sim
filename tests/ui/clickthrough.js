@@ -28,10 +28,11 @@
     const er = engine.s.serverError;
     if (er && (er.code === 'server' || unshown())) note('SERVER ' + JSON.stringify(er).slice(0, 200));
   };
-  /* every card and result row has its validation rank, on its own line or on the card it stands in */
+  /* every card and result row has its validation rank, on its own line or on the card it stands in, and a dash where it says it was not checked */
   const ranked = () => {
     const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
-    document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
+    document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.closest('#brparts') && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
+    document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && /(?<![a-z])(not checked|not run|no data)(?![a-z])/i.test(h.innerText)) note('RANK beside a result that was not checked: ' + name(h)); });
     document.querySelectorAll('#page table.q tr').forEach(t => {
       if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
       const chip = t.querySelector('td.s'); if (chip && !chip.classList.contains('s-solve') && /Fixed|Limit|Input|Assumed/.test(chip.innerText)) return;      // labelled as an input
@@ -135,7 +136,7 @@
         step = name + ' tree: ' + label;
         (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
         if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
-          if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
+          if (!location.hash.endsWith('node=' + encodeURIComponent(CAE.STATE.slug(id)))) note('ADDRESS is ' + location.hash);
 if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
           if (window.scrollY > 0) note('BRANCH does not open at the top');
           let empty = blankCards(); for (let i = 0; i < 80 && (empty.length || document.querySelector('#body .skelw')); i++) { await sleep(100); empty = blankCards(); }
@@ -143,10 +144,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
         }
         if (/^r:\d+\.\d+$/.test(id) && CAE.BRANCH_VIEW[id.slice(2)]) {
-          const h = [...document.querySelectorAll('.rsec')].find(x => x.dataset.kids.split(' ').includes(id.slice(2))), y = h && h.getBoundingClientRect().top;
-          if (!h && CAE.state.stages[CAE.A.stage].status === 'off') { /* an optional stage that is off has its switch only */ } else if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
+          if (!document.querySelector('#brbar') || !document.querySelector('#brbar').innerText.includes(CAE.STATE.num(id.slice(2)))) note('RESULTS branch has no page of its own');
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
-          if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
+          if (!location.hash.endsWith('node=' + encodeURIComponent('r:' + CAE.STATE.slug(id.slice(2))))) note('ADDRESS is ' + location.hash);
         }
         /* rows of the material, make and test pages open the wiki; a list of files or parts to pick from and the second line of a form are none */
         if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list,tr[data-cadsel]') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
@@ -312,6 +312,19 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return seen;
   };
 
+  /* a design that is refused while a result page is open: the page says so, and Undo takes the note away */
+  window.__refused = async () => {
+    const pages = CAE.STATE.RESULTS.filter(r => /^r:/.test(r.emb)), seen = [], text = () => (document.querySelector('#natnote') || { innerText: '' }).innerText;
+    for (let i = 0; i < 300 && !engine.ready2(); i++) await sleep(100);
+    for (const p of pages) for (const [path, bad] of [['operating.fuel_T', 900], ['chamber.contraction', 0.5]]) {
+      step = 'Refused design on ' + p.label + ', ' + path; CAE.openEmbed(p.emb); await sleep(300); if (text()) note('NOTE before the design was refused');
+      engine.edit(path, bad); for (let i = 0; i < 60 && !text(); i++) await sleep(100); if (!/last good design/.test(text())) note('NOTE missing');
+      engine.undo(); for (let i = 0; i < 100 && text(); i++) await sleep(100); if (text()) note('NOTE stays after Undo: ' + text());
+      seen.push('Refused: ' + p.label + ', ' + path);
+    }
+    return seen;
+  };
+
   /* while the march or a job is on its way, no card of a branch page is a title over nothing */
   window.__waiting = async () => {
     const seen = [], held = [], run = engine.run, look_ = async what => { CAE.setTab('model'); for (const id of Object.keys(CAE.BRANCH_VIEW)) { step = 'waiting: ' + what + ', ' + id; CAE.selectNode(id); await sleep(450); const b = blankCards(); if (b.length) note('WAITING card with only its title: ' + b); } seen.push('Waiting: ' + what); };
@@ -349,6 +362,41 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
   };
 
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
+  /* every branch and part of the model tree: it opens with its own content and address, an input of it moves a result, its main action does something, and no two pages are the same */
+  window.__branches = async stages => {
+    const ST = CAE.STATE, el = s => document.querySelector(s), seen = [], pages = {}, base = JSON.stringify(engine.cfg), src = engine.src, busy = () => Object.values(CAE.A.tk).some(t => t && t.busy) || CAE.study.runs.some(r => r.status === 'Running') || !!(CAE.A.win && CAE.A.win.busy);
+    const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return f(); }, quiet = async s => { await settle(); await sleep(250); const ok = await wait(() => !busy(), s || 150); await sleep(350); return ok; };
+    const body = () => { const c = el('#body').cloneNode(true), vis = [...el('#body').querySelectorAll('*')], cp = [...c.querySelectorAll('*')]; vis.forEach((v, i) => { if (v.matches('.xyt,.panelbox') && !v.offsetParent) cp[i].dataset.gone = '1'; }); c.querySelectorAll('[data-gone]').forEach(x => x.remove()); const p = el('#brparts'); return (c.innerHTML + (p ? p.innerHTML : '')).replace(/\s+/g, ' '); };
+    const text = () => [...el('#body').querySelectorAll('.xyt,.panelbox')].filter(e => e.offsetParent).map(e => e.innerText).join(' ').replace(/\s+/g, ' ').trim(), back = async id => { if (JSON.stringify(engine.cfg) !== base || Object.keys(CAE.A.vars).length) { CAE.A.vars = {}; engine.load(JSON.parse(base), src); await settle(); } if (CAE.A.node !== id || CAE.A.emb) { CAE.setTab('model'); CAE.selectNode(id); } await quiet(); };
+    let files = 0; ['saveText', 'saveBlob', 'download'].forEach(f => { window[f] = () => { files++; return Promise.resolve(); }; }); window.prompt = () => null; window.confirm = () => true;
+    for (const g of ST.TREE.filter(x => stages.includes(x.stage))) for (const k of g.kids) for (const [x, nth] of [[k, 0]].concat(ST.partsOf(k).map((p, i) => [p, i]))) {
+      const id = x.id, off = () => (CAE.branchState(id) || [])[0] === 'idle'; step = 'branch ' + ST.num(id) + ' ' + x.label; seen.push(step); await back(id);
+      if (CAE.A.emb) { look(); continue; }      /* a page of its own */
+      const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
+      if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
+      await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); if ([...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent)) note('BRANCH still waits after its runs have ended');
+      if (t.length > 60 || !parts) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
+      look(); if (nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
+      /* one input of the page moves a result */
+      let worked = false;
+      const n0 = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0).length; let moved = !n0;
+      for (let i = 0, ran = false; i < n0 && !moved; i++) {
+        worked = ran; const f = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0)[i]; if (!f) break;
+        const was = body(), v = parseFloat(f.value.replace(/,/g, '')), whole = Number.isInteger(v) && v > 1 && v < 500 && f.closest('tr[data-r="n"]'); f.focus(); f.value = String(whole ? v + 2 : +(v * 0.9).toPrecision(5)); ['input', 'change'].forEach(e => f.dispatchEvent(new Event(e, { bubbles: true }))); f.blur(); await quiet(); moved = (JSON.stringify(engine.cfg) !== base || !!f.closest('#body') || !document.contains(f)) && body() !== was; look(); await back(id);
+        const a = CAE.brOf(id).act; if (!moved && !ran && i === n0 - 1 && a && a.busy && !(a.off && a.off()) && !a.cancel) { ran = true; i = -1; a.run(); await quiet(); }      /* a result that is worked out on request */
+      }
+      if (!moved) note('BRANCH none of its ' + n0 + ' inputs moves its results');
+      /* the main action */
+      if (worked) continue; { const a = CAE.brOf(id).act; if (a && a.busy) await wait(() => !a.busy(), 90); CAE.branchBar(); } const b = el('#bract'); if (!b) { if (!off()) note('BRANCH has no main action'); continue; } if (b.disabled) { if (!b.title && !(b.nextElementSibling || {}).innerText) note('BRANCH main action is off without a reason'); continue; }
+      const was = body(), wn = CAE.A.node, wt = CAE.A.tab, wc = JSON.stringify(engine.cfg), wj = CAE.A.jobSeq, wf = files, wm = CAE.A.mode, wl = (el('.log,#msgs,#msg') || {}).innerText; b.click(); await sleep(400); if (busy() && !(await wait(() => !busy(), 90))) { const c = el('#brcancel'); if (c) { c.click(); if (!(await wait(() => !busy(), 60))) note('BRANCH main action does not stop when it is cancelled'); } else note('BRANCH main action runs longer than 90 s and cannot be cancelled'); }
+      const same = () => body() === was && CAE.A.node === wn && CAE.A.tab === wt && JSON.stringify(engine.cfg) === wc && CAE.A.jobSeq === wj && files === wf && CAE.A.mode === wm && !el('.dlg') && !el('dialog[open]'); await wait(() => !same(), 30); await settle(); await sleep(300); if (same()) note('BRANCH main action "' + b.innerText + '" does nothing');
+      look(); document.querySelectorAll('.dlg,.modal').forEach(d => { const c = [...d.querySelectorAll('button')].find(z => /Cancel|Close/.test(z.innerText)); if (c) c.click(); }); if (CAE.A.mode !== wm) CAE.setMode(wm); await back(id);
+    }
+    /* the keys of the tree, and Back */
+    step = 'branches: tree keys'; const row = () => el('#tree .n[tabindex="0"],.tree .n[tabindex="0"]'); CAE.setTab('model'); CAE.selectNode('1.1'); await settle(); const h0 = location.hash; CAE.selectNode('1.1/fuel'); await settle(); if (location.hash === h0) note('TREE a part has no address of its own'); history.back(); await sleep(900); if (CAE.A.node !== '1.1') note('TREE Back leads to ' + CAE.A.node); if (!row()) note('TREE no row takes the keyboard');
+    return seen;
+  };
+
   window.__menus = async stages => {
     const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
     const dialogs = () => { const m = document.querySelector('#modal'); if (m) CAE.closeDialog(); const h = document.querySelector('#drawer'); if (h && !h.hidden && CAE.helpClose) CAE.helpClose(); };

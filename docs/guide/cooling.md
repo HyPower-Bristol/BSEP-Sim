@@ -28,7 +28,18 @@ This stage works out how hot the wall gets when the fuel flows through channels 
 | :app-startstop: | see the wall and the coolant in the seconds around a fire |
 | :app-cool_sweeps: | see what one input does, and which input matters most |
 
-The other branches switch on extra checks: a coating, roughness of the hot wall, a blocked channel, thermocouples and [three more screens](../models/heat-survival-screens.md).
+The tree sorts the branches into **Inputs**, **Results** and **Checks**. The other branches switch on extra checks: a coating, roughness of the hot wall, a blocked channel, thermocouples and [three more screens](../models/heat-survival-screens.md).
+
+## Add a jacket to an engine without one
+
+A new engine can start without a cooling jacket. Every branch of this stage then shows the same page.
+
+<figure markdown>
+![The Channels page of an engine without a cooling jacket, with the button that adds one](../img/app/cooling-none.webp)
+<figcaption>The demo engine with its jacket taken out.</figcaption>
+</figure>
+
+**Add a cooling jacket** tries six channel sizes and keeps the coolest one inside the limits. The channels are straight and cooled by the fuel. On the demo engine it chose 42 channels of 1.0 × 1.0 mm at the throat, with the wall at 1,126 K and 11.5 bar of fuel pressure to spare. Take it as a first guess, and go on with the sections below.
 
 ## Compare coolants
 
@@ -58,7 +69,7 @@ Open :app-channels:. Its first four pages set the size of the channels, and each
 | :app-spiral: | the angle of the channels to the engine axis |
 | :app-split: | twice as many channels away from the throat |
 | :app-roof: | the shape of the roof and the corners, drawn to scale |
-| :app-print_limits: | the smallest channel, rib and liner and the lowest roof angle your printer can make |
+| :app-print_limits: | the smallest channel, rib and liner and the largest overhang your printer can make |
 
 Set the print limits first, because the other pages draw them.
 
@@ -99,6 +110,7 @@ The search uses up every margin that is not a limit. If you need 10 bar of spare
 
 | Part | How to read it |
 |---|---|
+| Now and the best design | your channels beside the best ones. **Use the best design** takes them |
 | Designs tried | how many were run, sorted into those inside the limits and those outside |
 | Limits met, not checked | inside every limit, but the flow is too slow for the cooling formula at some stations. The demo engine has this at its cold inlet, so none of its designs counts as feasible |
 | Goal against design number | the dots should level off towards the right. If they still fall, search longer |
@@ -114,9 +126,11 @@ The demo engine was searched twice, with the same four inputs marked in another 
 | First search | 31 | 34.2° | 1.21 × 1.15 mm | 1,119 K | 14.0 bar |
 | Second search | 23 | 34.8° | 1.22 × 1.12 mm | 1,117 K | 6.1 bar |
 
+The values are those of the whole stage. The search itself takes 40 stations along the engine, so its own numbers can differ a little.
+
 The two answers differ by eight channels and by 2 K. That is common near an optimum, where many designs are equally good. The search does not care that the second one spends 8 bar more, because nobody told it to keep them. This is why the spare fuel pressure belongs in the limits.
 
-**Show on the engine** draws the new channels over the old ones. **Use this design** takes them, and Ctrl+Z brings yours back.
+Click a dot in the chart to read another design. **Show on the engine** draws its channels over the old ones, **Use this design** takes them, and Ctrl+Z brings yours back.
 
 !!! note "How much to believe it"
     The best design is the best one of the model. The one-dimensional wall temperature reads 28 K low on the demo engine, and the cooling model has over-predicted the coolant heating on every engine it was compared with. A gain of 45 K is small beside that. Round the values to sizes you can make, and check them on the pages above.

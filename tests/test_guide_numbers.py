@@ -48,7 +48,17 @@ def test_the_jacket_at_other_mixture_ratios():
     """The jacket curves hold the throat: 1.3 is inside the limit, 1.4 is over it, and the best one for performance is far over it."""
     r_t = summary()["r_t_mm"] / 1e3
     T = {of: summary(operating__of=of, chamber__thrust=None, chamber__r_t=r_t)["T_wg_max"] for of in (1.3, 1.4, 1.9)}
-    assert T[1.3] < 1255 < T[1.4] and T[1.9] - 1255 == pytest.approx(190, abs=10)
+    assert T[1.3] < 1255 < T[1.4] and T[1.9] - 1255 == pytest.approx(180, abs=5) and "about 180 K over its limit" in COMBUSTION
+    best = summary(operating__of=1.32)["T_wg_max"]
+    assert 1255 - best == pytest.approx(5, abs=0.5) and "At 1.32 the wall is only 5 K under its limit" in COMBUSTION
+
+
+def test_the_first_jacket_of_the_cooling_page():
+    p = task("jacket_start", cooling=None)
+    c, s = p["patch"]["cooling"][0], summary(cooling=p["patch"]["cooling"], liner=p["patch"]["liner"])
+    assert p["tried"] == 6 and (c["n_channels"], c["width"]["throat"], c["height"]["throat"]) == (42, 1e-3, 1e-3)
+    assert s["T_wg_max"] == pytest.approx(1126, abs=1.0) and s["fuel_p_margin"] / 1e5 == pytest.approx(11.5, abs=0.06)
+    assert "it chose 42 channels of 1.0 × 1.0 mm at the throat, with the wall at 1,126 K and 11.5 bar" in COOLING
 
 
 def test_coolants_of_the_cooling_page():
@@ -135,3 +145,161 @@ def test_the_helix_and_count_tables_of_the_make_page():
 
 def test_the_pressure_of_a_steep_helix_gives_out_before_the_printer():
     assert "the pressure gives out before the printer does" in MAKE and summary(cooling__0__helix_deg=54.0)["fuel_p_margin"] < 0
+
+
+# ---------------------------------------------------------------- Nozzle, Structure and Make
+
+STRUCTURE = (ROOT / "docs/guide/structure.md").read_text(encoding="utf-8")
+
+
+def says(page, *texts):
+    """The page holds each of these texts, so a number that a test works out is the one the reader sees."""
+    flat = " ".join(page.replace("*", "").split())
+    for t in texts:
+        assert t in flat, t
+
+
+def nozzle(**patch):
+    """One row of the nozzle calculation. The keys of a change are config paths with __ for the dots."""
+    return task("st_nozzle", dict(items=[dict(x=0, patch={k.replace("__", "."): v for k, v in patch.items()})]))["rows"][0]
+
+
+def about(v, digits=1):
+    return pytest.approx(v, abs=0.6 * 10 ** -digits)
+
+
+def test_expansion_and_separation_of_the_nozzle_page():
+    says(NOZZLE, "The demo engine has 6, and 5.52 is the best at sea level. The two differ by 0.1 s", "It is at most 230 N for the demo engine between 2 and 40 bar, and no longer there above 16.2 bar")
+    at = {e: nozzle(chamber__eps=e)["isp"] for e in (5.4, 5.52, 5.64, 6.0)}
+    assert max(at, key=at.get) == 5.52 and at[5.52] - at[6.0] == pytest.approx(0.1, abs=0.05)
+    s = task("side_load")
+    assert s["ceiling_peak"]["ceiling"] == pytest.approx(230, abs=0.6) and s["full_flow_pc"] / 1e5 == about(16.2) and s["at_pc"]["ceiling"] == 0
+
+
+def test_chamber_and_bell_numbers_of_the_nozzle_page():
+    rows = rows_of(NOZZLE, r"^\| ([\d.]+) m \| ([\d.]+) ms \| \d+ mm \| (\d+) cm² \|$")
+    assert len(rows) == 3
+    for l_star, ms, area in rows:
+        r = nozzle(chamber__l_star=l_star)
+        assert (r["t_res"] * 1e3, r["area"] * 1e4) == (about(ms, 2), about(area, 0)), l_star
+    shapes = {"Cone, 15°": dict(chamber__divergent="cone"), "Parabola, this design": {}, "Ideal contour, cut": dict(chamber__divergent="tic"), "Optimum bell": dict(chamber__divergent="toc")}
+    rows = re.findall(r"^\| ([^|]+) \| ([\d.]+) mm \| (0\.\d+) \| ([\d.]+) s \|$", NOZZLE.replace("*", ""), re.M)
+    assert {r[0] for r in rows} == set(shapes)
+    for name, length, lam, isp in rows:
+        r = nozzle(**shapes[name])
+        assert (r["l_div"] * 1e3, r["lam"], r["isp_div"]) == (about(float(length)), about(float(lam), 4), about(float(isp))), name
+
+
+def test_losses_and_throttle_of_the_nozzle_page():
+    says(NOZZLE, "The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence takes 2.3 s, the boundary layer 2.1 s and reaction rates 0.7 s")
+    s, d = summary(), task("delivered")["delivered"]
+    parts = (s["isp_sl"] - d["isp_sl_div"], d["d_isp_bl"], d["d_isp_kin"])
+    assert parts == (about(2.3), about(2.1), about(0.7)) and s["isp_sl"] - d["isp_sl_delivered"] == about(5.1)
+    rows = rows_of(NOZZLE, r"^\| (\d+) bar \| ([\d,]+) N \| ([\d.]+) s \| ([\d.]+) \| ([\d,]+) K \| ([\d.]+) \|$")
+    got = {r["pc_bar"]: r for r in task("throttle", dict(pc_bar=[20, 30, 40]))["rows"]}
+    assert len(rows) == 3
+    for pc, F, isp, sep, T, dp in rows:
+        r = got[pc]
+        assert (r["thrust_sl_N"], r["isp_sl_delivered"], r["pe_over_psep"], r["T_wg_max_K"], r["dp_inj_over_pc_fuel"]) == (about(F, 0), about(isp), about(sep, 2), about(T, 0), about(dp, 3)), pc
+
+
+@pytest.mark.slow
+def test_two_dimensional_flow_of_the_nozzle_page():
+    d = task("flow")["summary"]
+    page = {k: number(v) for k, v in re.findall(r"^\| ([^|]+) \| ([\d.,]+)(?: N| kg/s)? \| [\d.,]+(?: N| kg/s)? \|$", NOZZLE, re.M)}
+    assert (d["thrust_amb"], d["mdot"], d["cd"], d["mach_exit_mean"]) == (about(page["Thrust at sea level, no boundary layer"], 0), about(page["Mass flow"], 3), about(page["Discharge coefficient of the throat"], 4),
+                                                                            about(page["Mach number at the exit, mean"], 2))
+    says(NOZZLE, "The thrust is 1.9 % lower")
+    assert 1 - d["thrust_amb"] / 3000 == pytest.approx(0.019, abs=6e-4)
+
+
+def test_the_deflector_load_of_the_nozzle_page():
+    says(NOZZLE, "sees 750 N along the jet and 1,299 N across it")
+    f = task("exhaust", dict(distance=0.5, angle_deg=30.0, shape="plate"))["force"]
+    assert (f["along"], f["side"]) == (about(750, 0), about(1299, 0))
+
+
+def test_stress_and_pressure_checks_of_the_structure_page():
+    says(STRUCTURE, "gives 47 MPa, while the cold outer wall holds the hot liner back with 1,544 MPa", "It is 1.24 at the least loaded station of the demo engine and 10.4 at the throat",
+         "only 13 of the 120 stations", "The demo engine has 1.58", "870 fires of 5 s", "a proof pressure of 90 bar(g). Its outer wall would begin to yield at 504 bar(g)", "The smallest margin of the demo engine is 10, at shutdown",
+         "the area grows by 0.8 % if the cold outer wall holds the liner, and by 3.0 % if it does not. The chamber pressure falls by 0.8 % or 2.9 %", "0.6 K brings it from the running pressure to MEOP, and 3.6 K to the proof pressure. The hot wall could heat it by up to 261 K")
+    st = task("fig_stress")["stations"]
+    use = [a / b for a, b in zip(st["vm_hot"], st["sy_hot"])]
+    i = use.index(max(use))
+    assert (max(use), min(use)) == (about(10.4), about(1.24, 2)) and abs(st["x_mm"][i]) < 1
+    assert (st["sigma_p"][i], -st["sigma_mis"][i]) == (about(47, 0), about(1544, 0)) and max(st["melan_hot"]) == about(1.58, 2)
+    assert sum(x + y > 1 for x, y in zip(st["bree_X"], st["bree_Y"])) == 13
+    s = task("survival")
+    assert (s["proof_bar"], s["first_yield_bar"]) == (about(90, 0), about(504, 0)) and s["creep"]["n_fires"] / s["creep"]["worst"]["fraction_hotface"] == about(870, 0)
+    supported = {(case, k): v["MS"] for case, d in s["buckling"].items() for k, v in d.items() if k != "unsupported_liner"}
+    assert min(supported, key=supported.get)[0] == "shutdown" and min(supported.values()) == about(10, 0) and max(d["unsupported_liner"]["MS"] for d in s["buckling"].values()) < 0
+    g = s["throat_growth"]
+    assert [100 * (g[k]["area_ratio"] - 1) for k in ("ring", "free")] == [about(0.8), about(3.0)] and [-100 * g[k]["dpc_frac"] for k in ("ring", "free")] == [about(0.8), about(2.9)]
+    t = s["trapped"]
+    assert (t["heating_to_reach"]["MEOP"], t["heating_to_reach"]["proof"], t["worst"]["T2"] - t["worst"]["T0"]) == (about(0.6), about(3.6), about(261, 0))
+
+
+def survival(**patch):
+    s = task("survival", **patch)
+    return s["min_MS_proof"], s["min_MS_burst"], s
+
+
+def test_the_pressure_and_printed_tables_of_the_structure_page():
+    rows = rows_of(STRUCTURE, r"^\| (\d+) bar\(g\)[^|]* \| (\d+) bar\(g\) \| (\d+) bar\(g\) \| ([\d.]+) \| ([\d.]+) \|$")
+    assert len(rows) == 4
+    for meop, proof, burst, ms_p, ms_b in rows:
+        p, b, s = survival(structures__meop_g=meop * 1e5)
+        assert (s["proof_bar"], s["burst_bar"]) == (pytest.approx(proof, abs=1), pytest.approx(burst, abs=1)) and (p, b) == (pytest.approx(ms_p, abs=0.05), pytest.approx(ms_b, abs=0.05)), meop
+    names = {"Wrought table": "wrought", "Printed, hot isostatically pressed and heat treated": "lpbf_HIP_HT_Sufiiarov2022", "Printed, solution treated and aged": "lpbf_STDA_Li2024",
+             "Printed, solution treated only": "lpbf_ST_Li2024", "Printed, as built": "lpbf_AB_Li2024"}
+    rows = [r for r in re.findall(r"^\| ([^|]+) \| ([\d.]+) \| ([\d.]+) \|$", STRUCTURE, re.M) if r[0] in names]
+    assert len(rows) == 5
+    for name, ms_p, ms_b in rows:
+        assert survival(structures__printed=names[name])[:2] == (about(float(ms_p), 2), about(float(ms_b), 2)), name
+
+
+def test_the_creep_and_thickness_tables_of_the_structure_page():
+    rows = rows_of(STRUCTURE, r"^\| (\d+) \| (\d+) s \| ([\d.]+) % \|$")
+    assert len(rows) == 5
+    for n, seconds, used in rows:
+        c = survival(structures__n_fires=int(n), structures__burn_time=seconds)[2]["creep"]["worst"]["fraction_hotface"]
+        assert 100 * c == about(used), (n, seconds)
+    rows = re.findall(r"^\| ([^|]+) \| ([\d,]+) K \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) % \| ([\d.]+) kg \|$", STRUCTURE.replace("*", ""), re.M)
+    assert len(rows) == 6
+    for name, *v in rows:
+        T, sf, melan, ms, used, kg = (number(x) for x in v)
+        size = float(m[0]) * 1e-3 if (m := re.findall(r"([\d.]+) mm", name)) else None
+        patch = {} if size is None else {"cooling__0__wall": dict(chamber=size, throat=size, exit=size)} if name.startswith("Liner") else {"structures__closeout_thickness": size}
+        s, mass = summary(**patch), task("mass", **patch)["summary"]
+        p, _, sv = survival(**patch)
+        assert (s["T_wg_max"], s["min_sf_yield"], s["max_melan_hot"], p, 100 * sv["creep"]["worst"]["fraction_hotface"], mass["mass_dry_kg"]) == \
+            (about(T, 0), about(sf, 2), about(melan, 2), about(ms, 2), about(used), about(kg, 2)), name
+
+
+def test_the_wall_section_of_the_structure_page():
+    rows = re.findall(r"^\| (Injector end|Throat|Exit) \| ([\d,]+) K \| ([\d,]+) K \| (\d+) K \|$", STRUCTURE, re.M)
+    st = task("wall2d", dict(x_mm=[-200.7, 0.1, 59.1]))["stations"]
+    assert len(rows) == 3
+    for (name, fe, march, diff), s in zip(rows, st):
+        a, b = s["fe"]["T_wg_max"], s["march"]["T_wg"]
+        assert (a, b, a - b) == (about(number(fe), 0), about(number(march), 0), about(number(diff), 0)), name
+    assert "ribs are three times as wide" in " ".join(STRUCTURE.split()) and st[0]["rib_mm"] / st[1]["rib_mm"] == about(3.0)
+
+
+def test_ribs_corners_mass_and_volume_of_the_make_page():
+    says(MAKE, "With 0.2 mm the hot wall of the demo engine rises to 1,177 K, and with 0.4 mm to 1,185 K", "23.2 mL and 18 g on the demo engine. At the design flow it fills in 0.03 s", "The chamber has 69 % of the wall",
+         "1.40 mm around the throat is 1.21 mm across the flow")
+    from bsep_sim.engine import analysis
+    for path, pattern in (("cooling__0__helix_deg", r"^\| (\d+)° \| \d+°[^|]* \| ([\d.]+) mm \|"), ("cooling__0__n_channels", r"^\| (\d+) \| ([\d.]+) mm \| [\d,]+ K \| [\d.]+ bar \|$")):
+        for v, rib in rows_of(MAKE, pattern):
+            got = task("wall2d", dict(x_mm=[0.1]), **{path: int(v)})["stations"][0]
+            assert got["rib_mm"] == about(rib, 2), (path, v)
+    assert got["width_mm"] == about(1.21, 2) and got["height_mm"] == about(1.40, 2)
+    assert summary(cooling__0__corner_fillet=2e-4)["T_wg_max"] == about(1177, 0) and summary(cooling__0__corner_fillet=4e-4)["T_wg_max"] == about(1185, 0)
+    m = task("mass")["summary"]
+    assert (m["jacket_volume_mL"], m["trapped_coolant_cold_g"], m["jacket_fill_time_s"]) == (about(23.2), about(18, 0), about(0.03, 2))
+    c = analysis.analyze(demo()).contour
+    area = [0.0, 0.0]
+    for x0, x1, r0, r1 in zip(c.x, c.x[1:], c.r, c.r[1:]):
+        area[bool(r0 > c.r[0] * (1 - 1e-6) and x1 < 0)] += (r0 + r1) * ((x1 - x0) ** 2 + (r1 - r0) ** 2) ** 0.5
+    assert 100 * area[1] / sum(area) == about(69, 0)

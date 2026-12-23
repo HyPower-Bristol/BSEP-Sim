@@ -144,14 +144,14 @@ def feed(b, url):
     stage(b, "feed")
     checked(b)
     b.js("document.querySelector('#fsAdd').click()")
-    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
+    b.wait("document.querySelectorAll('#fsLinefuel table tr').length>6")
     b.wait(SETTLED)
     checked(b)
-    b.shot(OUT / "feed-lines.webp", "#sec-lines")
+    b.shot(OUT / "feed-lines.webp", "#sec-linefuel")
     b.js("document.querySelector('[data-fs=start]').click()")
-    b.wait("!document.querySelector('#fsTrCh').hidden&&!!document.querySelector('#ch-fstp svg')", 180)
+    b.wait("!document.querySelector('#fsTrChstart').hidden&&!!document.querySelector('#ch-fstpstart svg')", 180)
     time.sleep(1)
-    b.shot(OUT / "feed-start.webp", "#sec-start", height=452)
+    b.shot(OUT / "feed-start.webp", "#sec-runstart", height=452)
     b.size(1440, 900)
 
 
@@ -301,10 +301,13 @@ def branches(b, url):
     """The pages of the tree for Combustion, Material and Cooling, all in a window of the same width. The optimiser takes minutes. Prints its answer, for the guide page."""
     open_demo(b, url)
     b.size(1440, 2600, 2)
-    branch(b, "1.1/pairs", "#sec-pairs", "combustion-pairs")
-    branch(b, "1.2", "#sec-point", "combustion-point")
-    branch(b, "1.5", "#sec-window", "combustion-window", run=True, done="/Best feasible/.test(document.querySelector('#sec-window').innerText)")
-    branch(b, "3.1", "#sec-library", "material-library")
+    branch(b, "1.1/pairs", "#sec-pairs", "combustion-pairs", done="/Use also sets/.test(document.querySelector('#sec-pairs').innerText)&&!/Calculating|Working/.test(document.querySelector('#sec-pairs').innerText)")
+    branch(b, "1.2", "#sec-point", "combustion-point", run=True, done="/^Use O.F/.test(document.querySelector('#bract').innerText)&&/The wall allows/.test(document.querySelector('#sec-point').innerText)")
+    branch(b, "1.5", "#sec-window", "combustion-window", done="/Best feasible|Apply best point/.test(document.querySelector('#sec-window').innerText)&&!/Cancel|Not run/.test(document.querySelector('#sec-window').innerText)")
+    b.js("CAE.selectNode('3.1')")
+    time.sleep(6)      # a value that has just changed is marked for a moment
+    b.js("document.querySelector('#libTbl').style.maxHeight='none'")
+    b.shot(OUT / "material-library.webp", "#sec-library")
     branch(b, "3.3/props", "#sec-matprops", "material-curves")
     branch(b, "3.3/design", "#sec-matcmp", "material-each")
     branch(b, "4.1", "#sec-ccmp", "cooling-coolants")
@@ -317,8 +320,15 @@ def branches(b, url):
         time.sleep(0.8)
     b.js("(s=>{s.value=[...s.options].find(o=>/Standard/.test(o.text)).value;s.dispatchEvent(new Event('change',{bubbles:true}))})(document.querySelector('#coSize'))")
     time.sleep(0.8)
-    branch(b, "4.13", "#coR", "cooling-optimise", height=735, run=True, done="/Use this design/.test(document.querySelector('#coR').innerText)", wait=1200)
+    branch(b, "4.13", "#coR", "cooling-optimise", height=668, run=True, done="/Use this design/.test(document.querySelector('#coR').innerText)", wait=1200)
     print("optimiser", b.js("document.querySelector('#coR').innerText.slice(0,1500)"))
+    b.size(1440, 900, 1.5)
+    b.js("engine.edit({'cooling':null})")
+    time.sleep(4)
+    b.js("CAE.selectNode('4.3')")
+    time.sleep(3)
+    b.wait("/This engine is not cooled/.test(document.querySelector('#content').innerText)")
+    b.shot(OUT / "cooling-none.webp", "#tree, #page", height=560)
 
 
 def results(b, url):

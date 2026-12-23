@@ -64,12 +64,12 @@
   };
   /* per-station roof table: the single roof angle rows would show a value the printed channels do not use */
   const roofTable = () => { const p = ((engine.cfg && engine.cfg.cooling) || [])[0]; const t = p && p.roof_overhang_points; return Array.isArray(t) && t.length ? t.map(v => v[1]).filter(Number.isFinite) : null; };
-  const roofCell = () => { const a = roofTable(); return a ? 'per station, ' + Math.min(...a).toFixed(1) + '-' + Math.max(...a).toFixed(1) + ' deg (see Make roof chart)' : ''; };
-  const roofRow = { k: 'roofps', lab: 'Roof angle, as printed', wk: 'channels', html: roofCell, hide: () => !roofTable() };
+  /* Make shows overhang from vertical (view.js, the unit kind Ov) */
+  const overRow = { k: 'roofps', lab: 'Overhang, as printed', wk: 'fig-printability', html: () => { const a = roofTable(); return a ? 'per station, ' + (90 - Math.max(...a)).toFixed(1) + '-' + (90 - Math.min(...a)).toFixed(1) + '° from vertical' : ''; }, hide: () => !roofTable() };
   [['cooling', 'roof'], ['make', 'ov'], ['make', 'gab']].forEach(([st, k]) => {
     const rows = C.ROWS[st]; if (!rows) return; const r = rows.find(x => x.k === k); if (!r) return;
     const h0 = r.hide; r.hide = () => !!roofTable() || (h0 ? h0() : false);
-    if (k !== 'gab') rows.splice(rows.indexOf(r) + 1, 0, Object.assign({}, roofRow));
+    if (k !== 'gab') rows.splice(rows.indexOf(r) + 1, 0, Object.assign({}, overRow));
   });
   C.heat = { patches, current, apply, nameNow };
 })(typeof window !== 'undefined' ? window : globalThis);

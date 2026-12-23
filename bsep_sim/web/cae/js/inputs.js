@@ -8,7 +8,7 @@
 (function (C) {
   const { q, qa, H, SY, GL, CHIPG, CHIPW, A } = C;
   const CORE_K = { thrust: 'F', d_t: 'Lmm', pc: 'P', of: '', mdot: 'M', eps: '', pe: 'P' };
-  const CORE_STATES = { thrust: ['fixed', 'solve', 'target'], d_t: ['fixed', 'solve', 'target'], mdot: ['solve', 'fixed', 'target'], pc: ['fixed', 'range', 'target', 'solve'], of: ['fixed', 'range', 'target', 'solve'], eps: ['fixed', 'range', 'target', 'solve'], pe: ['solve', 'fixed', 'target'] };
+  const CORE_STATES = { thrust: ['fixed', 'solve', 'target'], d_t: ['fixed', 'solve', 'target'], mdot: ['solve', 'fixed', 'target'], pc: ['fixed', 'range', 'target', 'solve'], of: ['fixed', 'range', 'target', 'solve'], eps: ['fixed', 'range', 'solve'], pe: ['solve', 'fixed', 'target'] };
   const OPTS = { // rows per stage: k id, lab (html), wk (wikimap id), path | multi | core, kind (unit kind), st (allowed states), req (value is required)
     combustion: [
       { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
@@ -18,11 +18,13 @@
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
       { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
-      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() }, { k: 'alp', lab: 'Cone half angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'moc', hide: () => isFile() || !isCone() },
+      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'al', lab: 'Cone half-angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || !isCone() },
+      { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'tnc', lab: 'Bell start angle, chart', solved: 'moc', perf: 'bell_theta_n_deg', unit: '°', dp: 1, wk: 'bell-angles', hide: () => !isChart() }, { k: 'tec', lab: 'Bell exit angle, chart', solved: 'moc', perf: 'bell_theta_e_deg', unit: '°', dp: 1, wk: 'bell-angles', hide: () => !isChart() },
-      { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() || isToc() }, { k: 'mte', lab: 'Exit wall angle', solved: 'moc', perf: 'moc_theta_exit_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isToc() }, { k: 'lf', lab: 'Bell length', path: 'chamber.l_frac', kind: '', wk: 'delivered', hide: () => isFile() || isCone() },
-      { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour', hide: () => isFile() }],
+      { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() || isToc() }, { k: 'mte', lab: 'Exit wall angle', solved: 'moc', perf: 'moc_theta_exit_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isToc() }, { k: 'lf', lab: 'Bell length, 15° cone is 1', path: 'chamber.l_frac', kind: '', wk: 'delivered', hide: () => isFile() || isCone() },
+      { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour', hide: () => isFile() }, { k: 'rcu', lab: 'Chamber arc radius / throat radius', path: 'chamber.r_cu_over_rt', kind: '', wk: 'contour', hide: () => isFile() },
+      { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'r1', lab: 'Upstream radius / throat radius', path: 'chamber.r1_over_rt', kind: '', wk: 'discharge', hide: () => isFile() }, { k: 'r2', lab: 'Downstream radius / throat radius', path: 'chamber.r2_over_rt', kind: '', wk: 'contour', hide: () => isFile() }],
     material: [
       { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' },
       { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables' }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables' },
@@ -42,13 +44,18 @@
       { k: 'dpo', lab: 'LOx injector ' + SY.dp + ' / ' + SY.pc, path: 'feed.dp_inj_over_pc_ox', kind: '', dp: 3, wk: 'injector' }, { k: 'tp', lab: 'LOx post wall', path: 'injector.t_post', kind: 'Lmm', dp: 3, wk: 'injector' }],
     feed: [
       { k: 'pf', lab: 'Fuel delivery', path: 'feed.p_fuel_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' }, { k: 'po', lab: 'LOx delivery', path: 'feed.p_ox_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' },
-      { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' },
+      { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'lo', lab: 'LOx line ' + SY.dp, path: 'feed.dp_lines_ox', kind: 'P', opt: 1, wk: 'feed' },
+      { k: 'of', lab: 'Fuel orifice ' + SY.dp, path: 'feed.dp_orifice_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'oo', lab: 'LOx orifice ' + SY.dp, path: 'feed.dp_orifice_ox', kind: 'P', opt: 1, wk: 'feed' },
+      { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' }, { k: 'mo', lab: 'LOx flow limit', path: 'feed.mdot_ox_max', kind: 'M', opt: 1, wk: 'feed' },
       { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
     igniter: [], vehicle: [], extension: [],
     make: [
-      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels' }, { k: 'ov', lab: 'Roof angle limit', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels' },
+      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels', acts: () => shaped() }, { k: 'ov', lab: 'Largest overhang, design', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', opt: 1, seed: 60, wk: 'channels' },
       { k: 'fil', lab: 'Corner radius', path: 'cooling.0.corner_fillet', kind: 'Lmm', dp: 3, wk: 'channels' }]
   };
+  /* the print direction moves a result only where the roof is shaped, or where the roughness comes from the print angle */
+  function shaped() { const c = ((engine.cfg || {}).cooling || [])[0] || {}; return !!(c.roof_overhang_deg || c.roof_overhang_points || c.roof_gable_deg || c.roughness_orientation); }
+  C.roofShaped = shaped;
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
   C.ROWS = OPTS;
 
@@ -80,13 +87,13 @@
   const shown = (r, v) => { if (v == null || (typeof v === 'number' && !isFinite(v))) return ''; const k = kindOf(r); return typeof v === 'number' ? sig(k ? KIND[k].to(v) : v, r.dp || 5) : String(v); };
   const limitOf = r => { const t = engine.s.t1, l = t && t.limit_defs && t.limit_defs[r.limit]; return l || null; };
   const chamber = () => (engine.cfg || {}).chamber || {}, isToc = () => !chamber().contour_xr && chamber().divergent === 'toc', isTic = () => !chamber().contour_xr && (isToc() || chamber().divergent === 'tic');
-  const isFile = () => !!chamber().contour_xr;
-  const isCone = () => chamber().divergent === 'cone';
+  const isFile = () => !!chamber().contour_xr, isCone = () => chamber().divergent === 'cone';
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
   C.choicesFor = r => {
-    if (r.path === 'liner') return (A.materials || []).map(m => [m.name, m.name.replace(/_/g, ' ')]);
+    if (r.path === 'liner') return (A.materials || []).map(m => [m.name, C.matName(m.name)]);
+    const own = r.choices && r.choices(); if (own) return own;
     const m = meta(r.path); const ch = (m && m.choices) || []; return ch.map(c => [c, CHOICE_WORDS[c] || String(c).replace(/_/g, ' ')]);
   };
 
@@ -96,7 +103,7 @@
     const stt = C.rowState(r), ds = 'style="max-width:150px"';
     if (r.html) return r.html(r);
     if (r.text) return '<b>' + H(r.text()) + '</b>';
-    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
+    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; const fl = !!(KIND[kindOf(r)] || {}).flip; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? (fl ? 'up to ' : 'at least ') : l.max != null && l.min == null ? (fl ? 'at least ' : 'up to ') : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
     if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
     if (r.core) {
@@ -107,7 +114,7 @@
       return '<b data-corev="' + k + '">' + (v == null ? '-' : kd(kk, v, kk === '' ? 3 : undefined)) + '</b><u>' + u + '</u>';
     }
     if (r.type === 'choice') {
-      const cur = val(r), ch = C.choicesFor(r); if (!ch.length) return '<b>' + H(cur == null ? 'none' : String(cur).replace(/_/g, ' ')) + '</b>';
+      const cur = r.path === 'liner' ? engine.cfg.liner || null : val(r), ch = C.choicesFor(r);      /* no liner set: none is shown as picked */ if (!ch.length) return '<b>' + H(cur == null ? 'none' : String(cur).replace(/_/g, ' ')) + '</b>';
       return '<select data-p="' + r.path + '" aria-label="' + H(pl(r)) + '" ' + ds + '>' + (cur == null ? '<option value="" selected disabled>choose</option>' : '') + ch.map(c => '<option value="' + H(c[0]) + '"' + (c[0] === cur ? ' selected' : '') + '>' + H(c[1]) + '</option>').join('') + '</select>';
     }
     const v = val(r), k = kindOf(r), mt = r.path ? meta(r.path) || {} : {};
@@ -118,8 +125,8 @@
   C.rowHTML = (r, i) => {
     if (r.head) return '<tr class="gh sub"><th colspan="3">' + (r.wk ? C.wk(r.wk, r.head) : r.head) + '</th></tr>';
     if (r.hide && r.hide()) return '';
-    const stt = C.rowState(r), canEdit = r.html ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
-    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
+    const stt = C.rowState(r), canEdit = r.html || r.asLimit ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
+    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(C.symOf(r.lab) || r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : r.asLimit ? 'A requirement: it sets the pass line' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
   };
   C.inputsHTML = (stage, title) => {
     const rows = OPTS[stage] || []; if (!rows.length) return '';
@@ -167,7 +174,7 @@
     const draw = () => {
       const body = ti === 0 ? '<div class="f"><label>' + nm + '</label><input type="text" id="dv" value="' + H(r.core ? (sp.value != null ? sig(kk ? KIND[kk].to(sp.value) : sp.value, 5) : (v0 != null ? sig(kk ? KIND[kk].to(v0) : v0, 5) : '')) : shown(r, v0)) + '"' + (r.type === 'choice' ? ' disabled' : '') + '><u>' + H(u) + '</u></div>' + (r.hint ? '<div class="note">' + H(r.hint) + '</div>' : '')
         : ti === 1 ? ['fixed', 'solve', 'range', 'target', 'limit'].map(s => { const ok = allowed.includes(s); return '<div class="rad"><input type="radio" name="st" value="' + s + '"' + (s === e.state ? ' checked' : '') + (ok ? '' : ' disabled') + '><span style="width:14px;color:#444">' + CHIPG[s] + '</span><span style="' + (ok ? '' : 'color:#999') + '">' + CHIPW[s] + '</span>' + ((C.chipExtra && C.chipExtra(r, s, sp, kk, u)) || (s === 'range' || s === 'limit' ? '<span style="margin-left:auto"><input type="text" data-mm="min" style="width:70px" value="' + (sp.min != null ? sig(kk ? KIND[kk].to(sp.min) : sp.min, 4) : '') + '"> to <input type="text" data-mm="max" style="width:70px" value="' + (sp.max != null ? sig(kk ? KIND[kk].to(sp.max) : sp.max, 4) : '') + '"> ' + H(u) + '</span>' : '')) + '</div>'; }).join('') + '<div class="note">' + (r.core ? 'Four degrees of freedom: p<sub>c</sub>, O/F, area ratio, engine size. Pinned values (Fixed, Target, Range) must number four.' : (C.chipNote ? C.chipNote(r) : 'Range, Target and Solve run from the Studies tab. Here the value is Fixed.')) + '</div>'
-          : '<div class="f"><a style="cursor:pointer" data-wkgo="' + (r.wk || 'perf') + '">Open the wiki page for ' + H(nm) + '</a></div>';
+          : '<div class="f"><a style="cursor:pointer" data-wkgo="' + (r.wk || 'perf') + '">Open the wiki page for ' + H(nm) + '</a></div>' + (C.symOf(r.lab) ? '<div class="f"><a style="cursor:pointer" data-wkgo="' + C.symOf(r.lab) + '">Definition</a></div>' : '');
       return '<div class="name"><label>Name:</label><span class="nm">' + H(nm) + '</span></div><div class="dtabs"><button class="' + (ti === 0 ? 'on' : '') + '" data-i="0">Value</button><button class="' + (ti === 1 ? 'on' : '') + '" data-i="1">State</button><button class="' + (ti === 2 ? 'on' : '') + '" data-i="2">Wiki</button></div><div class="dbody">' + body + '</div>';
     };
     const m = C.dialog('Edit ' + nm, draw(), [['OK', 'ok', 1], ['Cancel', 'cancel']], {
@@ -180,7 +187,7 @@
           const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);
           if (C.commitVar && C.commitVar(r, st, root, kk)) return C.afterEdit();
           if (st === 'fixed') { return engine.setCore(r.core, si), C.afterEdit(); }
-          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') spec = { state: 'target', value: si };
+          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') { const tv = q('[data-mm=value]', root), t = tv ? num(tv.value) : NaN; spec = { state: 'target', value: isNum(t) ? (kk ? KIND[kk].from(t) : t) : si }; }
           else if (st === 'range') spec = { state: 'range', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : cur_ * 0.8, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : cur_ * 1.2, n: 15 };
           else spec = { state: 'limit', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : undefined, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : undefined };
           engine.setQ(r.core, spec); C.log(nm + ': ' + CHIPW[st]); C.afterEdit();
@@ -188,7 +195,7 @@
         } else if (dv && !dv.disabled) {
           const v = num(dv.value); if (!isNum(v)) { if (r.opt && dv.value.trim() === '') { engine.edit(r.path, null); C.afterEdit(); return; } dv.style.borderColor = 'var(--crit)'; return false; }
           const si = kk ? KIND[kk].from(v) : v; if (r.set) { const pt = r.set(si); if (!pt) { C.log('Not applied: ' + nm + ' cannot be set from the values now held.', 'w'); return; } engine.edit(pt); } else if (r.multi) { const ch = {}; r.multi.forEach(p => { ch[p] = si; }); engine.edit(ch); } else engine.edit(r.path, si); C.log('Edited ' + nm); C.afterEdit();
-        }
+        } else C.afterEdit();      /* Fixed picked on the State page: the Range or Limit is gone, and the page has to show it */
       }
     });
     qa('.dtabs button', m).forEach(b => b.onclick = () => { ti = +b.dataset.i; q('.name', m).remove(); q('.dtabs', m).remove(); q('.dbody', m).remove(); q('header', m).insertAdjacentHTML('afterend', draw()); qa('.dtabs button', m).forEach(x => x.onclick = b.onclick); });

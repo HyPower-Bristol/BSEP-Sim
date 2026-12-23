@@ -28,7 +28,7 @@ This stage sets the operating point. Everything else in the design follows from 
 
 ## Compare propellants
 
-Open :app-pairs:. The page works out the best mixture ratio of each pair at your chamber pressure and area ratio, and lists them with the best one on top.
+Open :app-pairs:. The page works out the best mixture ratio of each pair at your chamber pressure and area ratio, and lists them with the best one on top. A few seconds later it adds what your cooling jacket allows.
 
 <figure markdown>
 ![Six propellant pairs with their best mixture ratio, specific impulse and density, and a curve for each](../img/app/combustion-pairs.webp)
@@ -41,15 +41,19 @@ Open :app-pairs:. The page works out the best mixture ratio of each pair at your
 | I<sub>sp</sub> sea level, vacuum | with the c\* efficiency of the design. Nozzle losses are left out, so the value is higher than the delivered one |
 | T<sub>c</sub> | the gas temperature at that mixture ratio. A hot gas is harder to cool |
 | Density I<sub>sp</sub> | specific impulse times density. A high value needs smaller tanks |
+| O/F with this jacket | the highest of seven mixture ratios at which the wall and the pressures keep their limits, with the specific impulse and the hot wall there |
 
-Methane gives 16 s more than IPA here, but it has to be kept at 112 K and its density is lower. The table does not weigh cost, storage or safety. :app-fuel: and :app-oxidiser: have the density, boiling point and critical point of each one.
+Methane gives 16 s more than IPA here, and the jacket of the demo engine can take it at its best mixture ratio. It has to be kept at 112 K, and its density is lower. The two pairs with nitrous oxide are the worst in performance, and they need no cold oxidiser. The table does not weigh cost, storage or safety. :app-fuel: and :app-oxidiser: have the density, boiling point and critical point of each one.
 
-**Use** takes a pair into your design and sets its best mixture ratio. Do two things after it.
+**Use** takes a pair into your design with the mixture ratio that your jacket allows. The line **Use also sets** says what else it changes.
 
-1. Open :app-coolant: and check that the coolant is a propellant you still have.
-2. Lower the mixture ratio. The best one for performance is too hot for most jackets. :app-window: shows how far you can go.
+| It sets | Because |
+|---|---|
+| the coolant and its inlet temperature | the new fuel is the one that flows through the jacket |
+| the temperature of nitrous oxide, 288 K | its density and pressure depend on it. To use another value, change `operating.ox_T` in the design file |
+| 24 plain holes a side in place of the swirl elements | the swirl model covers LOx with IPA or ethanol only |
 
-Nitrous oxide also needs its tank temperature. The app has no field for it, so add `operating.ox_T` to the design file.
+Look at the Structure, Injector and Feed stages afterwards. The channels stay as they were, and they were chosen for the old fuel. Ctrl+Z brings the old pair back.
 
 ## Set the operating point
 
@@ -57,8 +61,14 @@ Open :app-operating_point:. The chart shows where the design stands on the curve
 
 <figure markdown>
 ![Specific impulse against mixture ratio with the design and the best point marked](../img/app/combustion-point.webp){width=520}
-<figcaption>The demo engine at 1.2. The best mixture ratio for performance is 1.90, where the wall would be about 190 K over its limit.</figcaption>
+<figcaption>The demo engine at 1.2. The best mixture ratio for performance is 1.90, where the wall would be about 180 K over its limit.</figcaption>
 </figure>
+
+1. Set the thrust, the chamber pressure and the c\* efficiency.
+2. Press **Find the best O/F the wall allows**. The software runs your cooling jacket over a range of mixture ratios, which takes about 15 s.
+3. The button then names the answer, 1.32 for the demo engine. Press it again to take that value, or type a lower one. At 1.32 the wall is only 5 K under its limit.
+
+For an engine without a jacket the button takes the best mixture ratio for performance.
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
@@ -67,7 +77,7 @@ Open :app-operating_point:. The chart shows where the design stands on the curve
 | Mixture ratio, O/F | `operating.of` | 1.2 | LOx mass flow divided by fuel mass flow |
 | c\* efficiency | `operating.eta_cstar` | 0.93 | Measured c\* divided by ideal. An assumption until a fire gives it |
 | Fuel | `operating.fuel` | IPA | IPA, ethanol, methane or RP-1. The app warns where cooling with the fuel is unvalidated |
-| Oxidiser | `operating.oxidizer` | LOx | LOx or nitrous oxide. Nitrous oxide needs its tank temperature |
+| Oxidiser | `operating.oxidizer` | LOx | LOx or nitrous oxide. For nitrous oxide the app takes a tank temperature of 288 K |
 | Fuel inlet T | `operating.fuel_T` | 293.15 K | Temperature of the fuel used for its enthalpy |
 
 ### Choosing the c\* efficiency
@@ -116,21 +126,21 @@ The thrust is held and the throat is sized again at each point, so a point on a 
 
 ## Find how far the mixture ratio can go
 
-The curve of specific impulse knows nothing about the wall. Open :app-window: and press **Run the jacket curves**. The software runs your cooling jacket over a range of mixture ratios and shades the part where the wall is over its limit.
+The curve of specific impulse knows nothing about the wall. :app-window: draws what the button above worked out, or press **Run the jacket curves** there. The part where the wall is over its limit is shaded.
 
 <figure markdown>
 ![Hot wall, coolant temperature and spare pressure over the mixture ratio](../img/app/combustion-window.webp)
 <figcaption>The demo engine. The wall reaches its limit just above a mixture ratio of 1.3.</figcaption>
 </figure>
 
-On the demo engine the best point inside the limits is 1.30. **Apply best point** copies it into the design. Leave room below it, because the wall there is right at its limit.
+**Apply best point** copies the best point inside the limits into the design. Leave room below it, because the wall there is right at its limit.
 
 ## Checks and what to do
 
 | You see | Cause | What to do |
 |---|---|---|
 | Amber triangle, "Check: Throat Cd 0.9946 is not validated" | part of the result is unvalidated | read the list under **Warnings** on the Results tab. Changing inputs does not clear it |
-| Needs input | a field is empty or was rejected | the field is red with the reason under it. Nitrous oxide needs an oxidiser temperature |
+| Needs input | a field is empty or was rejected | the field is red with the reason under it |
 | "CEA returned no solution" | the mixture is too lean or too rich to burn | move O/F towards the range of the sweep |
 | Hot wall over its limit | gas too hot, or too little fuel for the jacket | see below |
 

@@ -86,7 +86,7 @@
       this.sweep(); this.win(); C.CB.draw();
     },
     sweep() {
-      const id = 'sw-of', t = C.task(id, 'sweep', { name: 'of' }, { run: true, label: 'O/F sweep', stage: 'combustion' }), host = q('#ch-isp'); if (!host) return;
+      const id = 'sw-of', t = (x => (x && x.d && !x.d.optimum ? null : x))(C.swOf()), host = q('#ch-isp'); if (!host) return;
       if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
       const d = t.d, ps = engine.cfg.operating.pc / 1e5, ser = sweepSeries(d, 'of', 'isp_amb_eff', SCOL).map(s => ({ n: kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)', c: s.c, x: s.x, y: s.y, w: Math.abs(s.k - ps) < 0.5 ? 2.4 : 1.4 }));
       const idl = sweepSeries(d, 'of', 'isp_amb_ideal', SCOL).filter(s => Math.abs(s.k - ps) < 0.5).map(s => ({ n: 'ideal', c: '--ink2', x: s.x, y: s.y, dash: '5 4', w: 1.3 }));
@@ -94,25 +94,25 @@
       const w = A.win && A.win.key === tkey() ? A.win : null, extra = [];
       let shade = null, vline = null;
       if (w && w.pts.length) { const f = w.pts.filter(x => x.ok); const first = w.pts.find(x => !x.ok && x.wall); if (w.limitOf != null) { vline = { x: w.limitOf, label: 'Wall limit, this jacket' }; shade = { x0: w.limitOf, c: '--crit', op: 0.07 }; } if (w.best) marks.push({ x: w.best.of, y: w.best.isp, label: 'Best feasible', fill: '--ink', dy: 16 }); if (w.opt) marks.push({ x: w.opt.of, y: w.opt.isp, label: 'I_sp optimum', dy: -10 }); }
-      C.chart(host, { h: 168, series: ser.concat(idl), xlo: 0.9, xhi: 2.4, unit: 's', xlab: 'O/F', dec: 0, marks, vline, shade, sync: false, tipTitle: x => 'O/F ' + fmt(x, 2), xticks: [1, 1.25, 1.5, 1.75, 2, 2.25] });
+      C.chart(host, { h: 168, series: ser.concat(idl), xlo: Math.min(...ser.flatMap(s => s.x)), xhi: Math.max(...ser.flatMap(s => s.x)), unit: 's', xlab: 'O/F', dec: 0, marks, vline, shade, sync: false, tipTitle: x => 'O/F ' + fmt(x, 2) });
       q('#isp-leg').innerHTML = 'solid: with c* efficiency. Dashed: ideal';
     },
     win() {
       const w = A.win && A.win.key === tkey() ? A.win : null, msg = q('#winmsg'), ap = q('#winapply'), rn = q('#winrun'); if (!rn) return; if (!(A.win && A.win.busy)) delete C.extProg.win;
-      rn.disabled = !!(A.win && A.win.busy); ap.disabled = !(w && w.best && !w.busy);
+      rn.disabled = !!(A.win && A.win.busy); ap.disabled = !(w && w.best && !w.busy && !w.edge);
       const hc = !(T1_().circuits || []).length;
       if (hc) { msg.textContent = 'No cooling circuit'; }
       else if (A.win && A.win.busy) { const w_ = A.win; C.extProg.win = { frac: w_.done / w_.n, msg: w_.done + ' of ' + w_.n + ' points', t0: w_.t0, cancel: () => w_.ctl.abort() }; if (!msg.querySelector('.pbx')) msg.innerHTML = C.progBox('win', 'Jacket curves'); }
       else if (w && w.cancelled) { msg.textContent = 'Cancelled after ' + w.pts.length + ' of ' + w.n + ' points'; }
-      else if (w) { msg.textContent = w.best ? 'Best feasible O/F ' + fmt(w.best.of, 2) + ', Isp (divergence only) ' + fmt(w.best.isp, 1) + ' s' + (w.opt ? ', ' + fmt(w.opt.isp - w.best.isp, 1) + ' s below the optimum' : '') : 'No point meets the wall limit'; }
+      else if (w) { msg.textContent = w.edge ? 'The best O/F lies beyond the span worked out, ' + fmt(w.pts[0].of, 2) + ' to ' + fmt(w.pts[w.pts.length - 1].of, 2) : w.best ? 'Best feasible O/F ' + fmt(w.best.of, 2) + ', Isp (divergence only) ' + fmt(w.best.isp, 1) + ' s' + (w.opt ? ', ' + fmt(w.opt.isp - w.best.isp, 1) + ' s below the optimum' : '') : 'No point meets the wall limit and the pressures'; }
       else msg.textContent = A.win ? 'Out of date, run again' : 'Not run';
       const L = lim();
       const host = ['#ch-win-w', '#ch-win-c', '#ch-win-s'].map(s => q(s));
       if (!w || !w.pts.length) { host.forEach((h, i) => { h.innerHTML = i === 0 ? emptyMsg('Runs a cooling march at each O/F with the throat and channels held. About 15 s.') : ''; }); return; }
       const pts = w.pts.filter(p => p.T_wg != null), xs = pts.map(p => p.of);
-      C.chart(host[0], { h: 140, series: [{ n: 'Hot wall', c: '--s2', x: xs, y: pts.map(p => p.T_wg), dy: -8 }], xlo: 0.9, xhi: 2.1, unit: uT(), limit: L ? { y: L, label: 'Limit ' + fmt(KIND.T.to(L), 0) + ' ' + uT() } : null, vline: w.limitOf != null ? { x: w.limitOf, label: '' } : null, shade: w.limitOf != null ? { x0: w.limitOf, c: '--crit' } : null, dec: 0, tipTitle: x => 'O/F ' + fmt(x, 2) });
-      C.chart(host[1], { h: 110, series: [{ n: 'Coolant out', c: '--s1', x: xs, y: pts.map(p => p.T_out) }], xlo: 0.9, xhi: 2.1, unit: uT(), dec: 0, tipTitle: x => 'O/F ' + fmt(x, 2) });
-      C.chart(host[2], { h: 128, series: [{ n: 'Spare fuel', c: '--s7', x: xs, y: pts.map(p => p.spare) }], xlo: 0.9, xhi: 2.1, unit: 'bar', zero: 1, dec: 1, xlab: 'O/F', tipTitle: x => 'O/F ' + fmt(x, 2), shade: { y0: -100, y1: 0, c: '--crit' } });
+      C.chart(host[0], { h: 140, series: [{ n: 'Hot wall', c: '--s2', x: xs, y: pts.map(p => p.T_wg), dy: -8 }], xlo: xs[0], xhi: xs[xs.length - 1], unit: uT(), limit: L ? { y: L, label: 'Limit ' + fmt(KIND.T.to(L), 0) + ' ' + uT() } : null, vline: w.limitOf != null ? { x: w.limitOf, label: '' } : null, shade: w.limitOf != null ? { x0: w.limitOf, c: '--crit' } : null, dec: 0, tipTitle: x => 'O/F ' + fmt(x, 2) });
+      C.chart(host[1], { h: 110, series: [{ n: 'Coolant out', c: '--s1', x: xs, y: pts.map(p => p.T_out) }], xlo: xs[0], xhi: xs[xs.length - 1], unit: uT(), dec: 0, tipTitle: x => 'O/F ' + fmt(x, 2) });
+      if (!pts.some(p => p.spare != null)) host[2].innerHTML = ''; else C.chart(host[2], { h: 128, series: [{ n: 'Spare pressure', c: '--s7', x: xs, y: pts.map(p => (p.spare == null ? NaN : p.spare)) }], xlo: xs[0], xhi: xs[xs.length - 1], unit: 'bar', zero: 1, dec: 1, xlab: 'O/F', tipTitle: x => 'O/F ' + fmt(x, 2), shade: { y0: -100, y1: 0, c: '--crit' } });
     }
   };
 
@@ -120,21 +120,26 @@
 
   /* O/F window with this jacket: a fast tier-1 and a cooling march at each point, throat and channels held */
   C.runWindow = async () => {
-    const t = T1_(); if (!t || A.win && A.win.busy) return; const key = tkey(), rt = t.geometry.r_t, ofs = []; for (let x = 1.0; x <= 2.0001; x += 0.1) ofs.push(+x.toFixed(2));
+    const t = T1_(); if (!t || A.win && A.win.busy) return; const key = tkey(), rt = t.geometry.r_t, of0 = engine.cfg.operating.of; let opt = null; if (!engine.cfg.operating.user_fuel && !engine.cfg.operating.user_oxidizer) { for (let i = 0; i < 100 && C.ofBest() === undefined; i++) await new Promise(r => setTimeout(r, 100)); opt = C.ofBest() || null; }
+    if (A.win && A.win.busy || key !== tkey()) return; const lo0 = opt ? Math.min(.45 * opt, .9 * of0) : .6 * of0, hi0 = opt ? 1.15 * opt : 1.5 * of0, ofs = Array.from({ length: 12 }, (_, i) => +(lo0 + (hi0 - lo0) * i / 11).toFixed(3)), side = () => (((engine.cfg.cooling || [])[0] || {}).coolant === (engine.cfg.operating.oxidizer || 'LOX') ? 'ox_p_margin' : 'fuel_p_margin');
     const w = A.win = { key, busy: true, t0: Date.now(), done: 0, n: ofs.length, pts: [], ctl: new AbortController() };
     const job = C.jobStart('Jacket curves vs O/F', 'combustion', () => w.ctl.abort(), 'window', () => w.done / w.n); C.log('The job "Jacket curves vs O/F" has been submitted for analysis.');
     const body = of => ({ config: engine.cfg, states: {}, patch: { 'operating.of': of, 'chamber.thrust': null, 'chamber.r_t': rt }, options: { hand_checks: false } });
     const post = (u, b) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: w.ctl.signal }).then(r => r.json().then(j => { if (!r.ok) throw new Error((j.error || {}).message || 'error'); return j; }));
     const L = lim(), one = async of => {
       const p = { of, ok: false };
-      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = b.summary.T_wg_max; p.T_out = b.summary.coolant_T_out; p.spare = b.summary.fuel_p_margin / 1e5; p.ok = (L == null || p.T_wg <= L) && p.spare >= 0; p.wall = L != null && p.T_wg > L; }
+      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = b.summary.T_wg_max; p.T_out = b.summary.coolant_T_out; p.spare = b.summary[side()] == null ? null : b.summary[side()] / 1e5; p.ok = (L == null || p.T_wg <= L) && (p.spare == null || p.spare >= 0); p.wall = L != null && p.T_wg > L; }
       catch (e) { if (e.name === 'AbortError') throw e; p.err = CAE_FIX.plain(e.message); }
       return p;
     };
     try {
-      const q_ = ofs.slice(); const workers = [0, 1].map(async () => { while (q_.length && A.win === w) { const of = q_.shift(); const p = await one(of); w.pts.push(p); w.done++; w.pts.sort((x, y) => x.of - y.of); C.pageRefresh(); } });
-      await Promise.all(workers);
-      const ok = w.pts.filter(p => p.ok); w.best = ok.reduce((b, p) => (!b || p.isp > b.isp ? p : b), null);
+      const pass = async l => { const q_ = l.slice(); await Promise.all([0, 1].map(async () => { while (q_.length && A.win === w) { const of = q_.shift(); const p = await one(of); w.pts.push(p); w.done++; w.pts.sort((x, y) => x.of - y.of); C.pageRefresh(); } })); }, top = () => { w.best = w.pts.filter(p => p.ok).reduce((b, p) => (!b || p.isp > b.isp ? p : b), null); };
+      await pass(ofs); top(); const st = (hi0 - lo0) / 11;
+      /* the best of a span is never its end: the span grows until a point beyond is worse, or it is said that the best lies beyond */
+      for (let k = 0; k < 3 && w.best && (w.best === w.pts[w.pts.length - 1] || w.best === w.pts[0]); k++) { const up = w.best === w.pts[w.pts.length - 1], b = w.best.of, more = [1, 2, 3].map(i => +(up ? b + st * i : b - st * i * .5).toFixed(3)).filter(x => x > .1); if (!more.length) break; w.n += more.length; await pass(more); top(); }
+      /* then finer beside the best one */
+      for (let k = 0; k < 3 && w.best; k++) { const b = w.best.of, i = w.pts.indexOf(w.best), nb = [w.pts[i - 1], w.pts[i + 1]].filter(Boolean).map(x => +((x.of + b) / 2).toFixed(3)); w.n += nb.length; await pass(nb); top(); }
+      w.edge = !!w.best && (w.best === w.pts[w.pts.length - 1] || w.best === w.pts[0]);
       const all = w.pts.filter(p => p.isp != null); w.opt = all.reduce((b, p) => (!b || p.isp > b.isp ? p : b), null);
       const lo = w.pts.filter(p => p.T_wg != null); w.limitOf = null; if (L != null) for (let i = 1; i < lo.length; i++) if (lo[i - 1].T_wg <= L && lo[i].T_wg > L) { w.limitOf = lo[i - 1].of + (L - lo[i - 1].T_wg) / (lo[i].T_wg - lo[i - 1].T_wg) * (lo[i].of - lo[i - 1].of); break; }
       w.busy = false; C.jobEnd(job, 'Completed'); C.log('The job "Jacket curves vs O/F" has completed successfully.', 'k');
@@ -142,7 +147,7 @@
     C.pageRefresh();
   };
   C.applyBest = () => {
-    const w = A.win; if (!w || !w.best || w.key !== tkey()) return; const of = +w.best.of.toFixed(3);
+    const w = A.win; if (!w || !w.best || w.edge || w.key !== tkey()) return; const of = +w.best.of.toFixed(3);
     if (Math.abs(of - engine.cfg.operating.of) < 5e-4 && !Object.keys(engine.states).length) { C.log('O/F ' + fmt(of, 2) + ' is already the best feasible point. Nothing changed.', 'k'); return; }
     if (Object.keys(engine.states).length) engine.setCore('of', of); else engine.edit('operating.of', of);
     C.log('Applied O/F ' + fmt(of, 2) + ' from the jacket curves (one undoable edit).', 'k'); C.noteChange();
@@ -151,35 +156,35 @@
   /* ===================================================== 2 Nozzle and chamber ===================================================== */
   ST.nozzle = {
     html: () => skeleton(
-      card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
-      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
+      C.NZB.exp()
+      + card('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient and the separation pressure', '<div id="ch-wallx"></div><div id="ch-wallp"></div>')
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
-      + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
-      + card('sec-exhaust', 'exhaust-loads', 'Exhaust on the stand', 'deflector and plume radiation, unvalidated', '<div id="xhForm"></div><div class="act"><button class="bt sm" id="xhRun">Work out the loads</button></div><div id="xhOut"></div>')
-      + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
-      + chartCard('sec-alt', 'sweep', SY.isp + ' against altitude', 'sea level to vacuum', 'ch-alt')
-      + chartCard('sec-sweeps', 'sweep', SY.isp + ', area-ratio sweep', 'c* efficiency applied', 'ch-eps')
-      + card('sec-flow', 'contour', 'Flow field', '2-D Euler, inviscid', '<div class="act"><button class="bt sm" data-open-emb="r:heat">Open in Results</button></div>'),
-      inspector() + '<div class="panelbox"><div id="results"></div></div>'),
+      + card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
+      + C.NZB.html()
+      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="dr-size"></div><div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
+      + card('sec-losses', 'delivered', 'Where the ' + SY.isp + ' goes', 'ideal to delivered', '<div id="lossTbl"></div>')
+      + card('sec-alt', 'sweep', 'Against altitude', 'sea level to vacuum', '<div class="sub2">' + SY.isp + ' with c* efficiency, 1-D</div><div id="ch-alt"></div><div class="sub2">Thrust of this nozzle</div><div id="ch-alt2"></div><div id="altTxt"></div>')
+      + C.NZB.alt()
+      + card('sec-flow', 'cfd-gas', 'Two dimensions against one', 'inviscid gas flow', '<div id="ch-fl1"></div><div id="ch-fl2"></div><div id="flCmp"></div>') + C.NZB.flow()
+      + card('sec-exhaust', 'exhaust-loads', 'Exhaust on the stand', 'deflector and plume radiation, unvalidated', '<div id="xhPic"></div><div class="act"><button class="bt sm" id="xhRun">Work out the loads</button></div><div class="nzgrid two2"><div id="xhForm"></div><div id="xhOut"></div></div>')
+      + card('sec-sweeps', 'sweep', 'The nozzle over the area ratio', 'size, thrust coefficient, exit and separation', '<div id="ch-eps"></div>') + C.NZB.sweeps(),
+      inspector() + ['sdExp', 'sdGeo', 'sdCham', 'sdThr', 'sdBell', 'sdPerf'].map(x => '<div class="panelbox" id="' + x + '"></div>').join('')),
     update() {
       const t = T1_(); q('#banner').innerHTML = banner(); C.fillInspector('nozzle'); if (!t) return;
       const g = t.geometry, p = t.perf, m = C.model || C.buildModel(); if (!m) return;
-      q('#results').innerHTML = rTable('Geometry', [['Throat ' + SY.Dt.replace('D', 'Ø'), fmt(g.d_t * 1e3, 3), 'mm', 'discharge'], ['Throat area', fmt(g.A_t * 1e4, 3), 'cm²', 'discharge'], ['Exit Ø', fmt(g.d_e * 1e3, 2), 'mm', 'contour'], ['Exit area', fmt(g.A_e * 1e4, 2), 'cm²', 'contour'], ['Chamber Ø', fmt(g.d_c * 1e3, 2), 'mm', 'contour'], ['Chamber volume', fmt(g.v_chamber * 1e6, 1), 'cm³', 'contour'], ['Length', fmt(g.length * 1e3, 1), 'mm', 'contour'], [SY.Ls, fmt(g.l_star, 2), 'm', 'contour']])
-        + rTable('Performance', [['Thrust coefficient, sea level', fmt(p.cf_amb, 3), '', 'perf'], ['Exit p / ambient', fmt(p.pe_over_pamb, 2), '', 'separation'], ['Exit p / separation p', fmt(p.pe_over_psep, 2), '', 'separation'], ['Divergence loss λ', fmt(p.lambda_div, 4), '', 'delivered']]) + (engine.cfg.chamber.divergent === 'parabola' && !engine.cfg.chamber.contour_xr && p.lambda_div != null ? '<div class="hint">' + H(C.SP125) + '</div>' : '');
       const dl = engine.s.losses && engine.s.vl === engine.s.v ? engine.s.losses.delivered || {} : {}, ch = engine.cfg.chamber;
-      q('#lossTbl').innerHTML = C.ispHTML() + (dl.eps_effective != null ? rTable('Boundary layer', [['Effective area ratio', fmt(dl.eps_effective, 3), '', 'bl-displacement'], ['Displacement at the exit', kd('Lmm', dl.bl_delta_star_exit_mm / 1e3, 3), ku('Lmm'), 'bl-displacement'], ['Displacement at the throat', kd('Lmm', dl.bl_delta_star_throat_mm / 1e3, 3), ku('Lmm'), 'bl-displacement']]) : '');
+      q('#lossTbl').innerHTML = p.separated ? '<div class="banner bad">' + GL.fail + '<span>The flow separates in this nozzle, exit p / separation p ' + fmt(p.pe_over_psep, 2) + '. The losses are worked out for a nozzle that flows full, so no delivered value is stated.</span></div>'
+        : C.ispHTML() + (dl.eps_effective != null ? rTable('Boundary layer', [['Effective area ratio', fmt(dl.eps_effective, 3), '', 'bl-displacement'], ['Displacement at the exit', kd('Lmm', dl.bl_delta_star_exit_mm / 1e3, 3), ku('Lmm'), 'bl-displacement'], ['Displacement at the throat', kd('Lmm', dl.bl_delta_star_throat_mm / 1e3, 3), ku('Lmm'), 'bl-displacement']]) : '');
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
       C.sizeCard(g); C.contourFileRow(); C.sideCard(); C.exhaustCard();
-      const xr = [m.xmin, m.xmax];
-      C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + C.mmT(x, 1) });
-      const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
-      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
-      const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
+      const xr = [m.xmin, m.xmax], gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
+      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, right: 130, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
+      const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: !!q('#ch-alt').offsetParent, label: 'Altitude sweep', stage: 'nozzle' });
       this.swc('#ch-alt', ta, 1e-3, ['alt'], 'isp_amb_eff', 'altitude, km');
-      this.swc('#ch-eps', te, 1, ['eps'], 'isp_amb_eff', 'area ratio ε');
+      C.NZB.draw();
     },
     swc(sel, t, xs, xkeys, yk, xl) { // xs: chart unit over the unit of the sweep, 1e-3 for m to km
       const host = q(sel); if (!host) return; if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
@@ -206,7 +211,7 @@
   C.exhaustCard = () => {
     const f = q('#xhForm'), o = q('#xhOut'), t = A.exh, V = A.xhV = A.xhV || { distance: 0.5, angle_deg: 30, shape: 'plate' }; if (!f) return;
     if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt">' + '<tr><td class="sy">Deflector</td><td class="n"><select data-xh="shape">' + [['plate', 'Flat plate'], ['bucket', 'Plate and curve, one way'], ['wedge', 'Wedge, two ways']].map(s => '<option value="' + s[0] + '"' + (V.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></td><td></td></tr>'
-      + XH.map(([k, lab, kind, , u]) => '<tr><td class="sy">' + lab + '</td><td class="n"><input data-xh="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="' + (k === 'distance' || k === 'angle_deg' ? 'required' : 'optional') + '" value="' + (V[k] == null ? '' : sig(kind ? KIND[kind].to(V[k]) : V[k], 5)) + '"></td><td>' + (u || (kind ? ku(kind) : '')) + '</td></tr>').join('') + '</table>';
+      + XH.map(([k, lab, kind, , u]) => '<tr><td class="sy">' + lab + '</td><td class="n"><input data-xh="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="' + (k === 'distance' || k === 'angle_deg' ? 'required' : 'optional') + '" value="' + (V[k] == null ? '' : sig(kind ? KIND[kind].to(V[k]) : V[k], 5)) + '"></td><td style="padding-left:6px">' + (u || (kind ? ku(kind) : '')) + '</td></tr>').join('') + '</table>';
     if (!t || t.busy || t.err || t.v !== engine.s.v || t.key !== JSON.stringify(V)) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the loads') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The inputs changed. Work it out again.</div>'; return; }
     const d = t.d, h = d.heat, r = d.radiation, W = 'exhaust-loads', to = (a, b, f) => f(a) + ' to ' + f(b), kw = v => fmt(v / 1e3, 2), tm = v => v == null ? 'never' : fmt(v, 1);
     o.innerHTML = rTable('On the plate', [['Distance', fmt(d.x_over_d, 1), 'exit Ø', W], ['Force along the jet', kd('F', d.force.along, 0), ku('F'), W], ['Force across the jet', kd('F', d.force.side, 0), ku('F'), W], ['Pressure on the plate', kd('P', d.p_peak, 2), ku('P') + '(abs)', W]].concat(h ? [['Film coefficient', to(h.h_low, h.h_max, v => fmt(v / 1e3, 1)), 'kW/(m² K)', W], ['Gas temperature at the wall', kd('T', h.T_recovery, 0), ku('T'), W], ['Heat flux, wall at 300 K', to(h.q_low, h.q_max, v => fmt(v / 1e6, 1)), 'MW/m²', W]].concat(h.times ? [['Time to the highest temperature', tm(h.times[0]) + ' to ' + tm(h.times[1]), 's', W]] : []) : [['Heat transfer', 'not checked', '', W]]))
