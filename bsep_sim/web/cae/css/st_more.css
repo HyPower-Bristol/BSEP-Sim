@@ -25,9 +25,17 @@ table.q td.v input.bad,.xyt .act .txt.bad{border-color:var(--crit);background:#f
 .fsin{display:flex;flex-wrap:wrap;gap:3px 10px;padding:2px 0 4px;color:var(--ink2);font-size:11px}
 .two[hidden],.two>[hidden]{display:none}
 .fsin span{white-space:nowrap}
-#fsLines table.mt td.n,#fsLines table.mt th.n{padding-left:6px}
-#fsLines table.mt td.sy{width:62%}
-@container content (max-width: 480px){#fsLines table.mt td,#fsLines table.mt th,#fsTrap table.mt td,#fsTrap table.mt th{padding-left:3px;padding-right:3px}#fsLines table.mt .bt,#fsTrap table.mt .bt{padding:0 4px;min-width:0}}
+.fslines table.mt td.n,.fslines table.mt th.n{padding-left:6px}
+.fslines table.mt td.sy{width:62%}
+@container content (max-width: 480px){.fslines table.mt td,.fslines table.mt th,#fsTrap table.mt td,#fsTrap table.mt th{padding-left:3px;padding-right:3px}.fslines table.mt .bt,#fsTrap table.mt .bt{padding:0 4px;min-width:0}}
 .fsin input,.mt td.n input.txt{height:20px;border:1px solid #8e8f94;padding:0 5px;background:#fff}
 .fsin input.bad,.mt td.n input.bad{border-color:var(--crit);background:#fff4f4}
 #fsTrap table.mt tr:has(+.fsrow) td{border-bottom:0}
+/* pages that wait for a block or a switch: a start box, and one button. On a branch page the main action stands over the page, so the same button in the card is left out */
+.startbox ul{padding:2px 0 4px 26px;list-style:disc;color:var(--ink2);font-size:12px;line-height:1.6}
+.startbox .hint{padding:8px 8px 2px}
+#content:not(:has(>#brbar)) .needx{display:none}
+#content:has(>#brbar) .mainact{display:none}
+#content:has(>#brbar) .act:not(:has(>:not(.mainact))){display:none}
+.side>.panelbox:has(>#results:empty),.side>.panelbox:has(>#flags:empty){display:none}
+table.q td.s-fail{color:var(--crit);font-weight:600}

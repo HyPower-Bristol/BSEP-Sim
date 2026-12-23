@@ -91,25 +91,39 @@
     '5.5/trapped': V('meop pf', 'sec-trap', false, [['st-trapped', 'Trapped liquid']], 'wall_t'),
     '5.5/joints': V('meop', 'sec-joints', false, [['st-proof-burst', 'Proof and burst']], 'plain'),
     '5.6': V('', 'sec-3d sec-3dx', false, [['stress', 'Wall stress']], 'mises'),
-    '6.1': V('n dpf dpo tp cone nio nif rbo rbf', 'sec-els sec-cold sec-coldred', true, [['injector', 'Injector']]),
-    '6.2': V('n tp cone', 'sec-spray', true, [['injector', 'Injector']]),
-    '6.3': V('dpf dpo', 'sec-stab sec-hf sec-trade', true, [['stability', 'Stability']]),
-    '6.4': V('n', 'sec-sweeps', false, [['injector', 'Injector']]),
-    '6.5': V('', 'sec-orifice', false, [['orifice-tool', 'Plain orifice']]),
-    '6.6': V('tp cone rec tol', 'sec-sheets', false, [['injector-coax', 'Coaxial sheets']]),
-    '6.7': V('n rec pw plt pld', 'sec-face', false, [['injector-layout', 'Face layout']]),
-    '6.8': V('n dpf dpo', 'sec-cstar', false, [['injector-cstar', 'c* efficiency']]),
-    '6.9': V('n', 'sec-wallgas', false, [['injector-wall', 'Gas at the wall']]),
-    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', true, [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']], 'press', 1),
-    '7.2': V('pf po mf mo', 'sec-tanks', true, [['feed', 'Tanks']]),
-    '7.3': V('lf lo of oo', 'sec-lines', true, [['feed', 'Feed']]),
-    '7.4': V('', 'sec-gas', false, [['feed-gas', 'Tanks and gas']]),
-    '7.5': V('', 'sec-burn', false, [['feed-burn', 'Burn']]),
-    '7.6': V('', 'sec-start', false, [['feed-start', 'Start and stop'], ['feed-hardstart', 'Hard start']]),
-    '7.7': V('', 'sec-trap', false, [['feed-trapped', 'Shut-in liquid']]),
-    '7.8': V('', 'sec-manifold', false, [['manifold-shape', 'Manifold shape'], ['manifold-spread', 'Flow spread']]),
-    '7.9': V('', 'sec-sequence', false, [['sequence', 'Test sequence'], ['sequence-chill', 'Chill-down'], ['sequence-purge', 'Purge']]),
-    '7.10': V('', 'sec-feedcal', false, [['feed-calibration', 'Calibration from a fire']]),
+    '6.1': V('n nho nhf cdo cdf n2m dpf dpo tp cone nio nif rbo rbf e_cdo e_cdf e_ldo e_ldf e_n2m e_mid e_ann e_inc e_fl e_sp e_cf e_no e_nf e_pd e_pw e_np e_ps e_bl e_pa e_sk e_cant e_ao e_out', 'sec-els sec-types', true, [['injector', 'Injector'], ['injector-types', 'Element types']], 'elements'),
+    '6.1/*': V('n', 'sec-ring', false, [['injector-layout', 'Face layout'], ['injector-wall', 'Gas at the wall']], 'elements'),
+    '6.4': V('n', 'sec-sweeps', false, [['injector', 'Injector']], 'elements'),
+    '6.2': V('tp cone e_cf e_inc e_fl e_ao e_n2m n2m', 'sec-spray', false, [['injector-jets', 'Jets'], ['injector-friction', 'Friction and film']], 'elements'),
+    '6.6': V('cone tp rec tol', 'sec-sheets', false, [['injector-coax', 'Coaxial sheets']], 'elements'),
+    '6.7': V('n rec pw tol plt pld l_rec l_pw l_tol l_mh l_plt l_pld', 'sec-face', false, [['injector-layout', 'Face layout']], 'elements'),
+    '6.9': V('n emx', 'sec-wallgas', false, [['injector-wall', 'Gas at the wall']], 'elements'),
+    '6.8': V('n', 'sec-cstar', false, [['injector-cstar', 'c* efficiency']], 'elements'),
+    '6.3': V('dpf dpo', 'sec-modes', false, [['acoustics', 'Chamber modes'], ['stability', 'Stability']], 'elements'),
+    '6.3/chug': V('dpf dpo', 'sec-stab sec-trade', false, [['stability', 'Stability']], 'elements'),
+    '6.3/hf': V('hfn hft hfca hfcd hfch hfbn hfbl', 'sec-hf', false, [['high-frequency', 'High frequency']], 'elements'),
+    '6.10': V('', 'sec-cda', false, [['cold-flow', 'Cold flow']], 'elements'),
+    '6.10/water': V('', 'sec-cold', false, [['cold-flow', 'Cold flow']], 'elements'),
+    '6.10/test': V('', 'sec-coldred', false, [['cold-flow-reduction', 'Reducing a test']], 'elements'),
+    '6.5': V('', 'sec-orifice', false, [['orifice-tool', 'Plain orifice']], 'elements'),
+    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', ['#feedBanner', '.panelbox:has(>#results)'], [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']], 'press', 1),
+    '7.1/fuel': V('pf lf of mf sp', 'sec-budfuel', false, [['feed', 'Pressure budget']], 'press', 1),
+    '7.1/ox': V('po lo oo mo', 'sec-budox sec-n2o', false, [['feed', 'Pressure budget'], ['n2o-feed', 'N2O tank pressure']], 'press', 1),
+    '7.2': V('', 'sec-tanks', false, [['feed', 'Tanks'], ['stand-limits', 'Stand limits']], 'press'),
+    '7.2/fuel': V('', 'sec-tankfuel', false, [['feed', 'Tanks']], 'press'),
+    '7.2/ox': V('', 'sec-tankox', false, [['feed', 'Tanks']], 'press'),
+    '7.3': V('', 'sec-lines', false, [['feed-line', 'Line loss']], 'press'),
+    '7.3/fuel': V('', 'sec-linefuel', false, [['feed-line', 'Line loss'], ['feed-venturi', 'Venturi']], 'press'),
+    '7.3/ox': V('', 'sec-lineox', false, [['feed-line', 'Line loss'], ['feed-venturi', 'Venturi']], 'press'),
+    '7.4': V('', 'sec-gas', false, [['feed-gas', 'Tanks and gas']], 'press'),
+    '7.5': V('', 'sec-burn', false, [['feed-burn', 'Burn']], 'press'),
+    '7.6': V('', 'sec-start', false, [['feed-start', 'Start and stop']], 'press'),
+    '7.6/start': V('', 'sec-runstart', false, [['feed-start', 'Start and stop'], ['feed-hardstart', 'Hard start']], 'press'),
+    '7.6/stop': V('', 'sec-runstop', false, [['feed-start', 'Start and stop']], 'press'),
+    '7.7': V('', 'sec-trap', false, [['feed-trapped', 'Shut-in liquid']], 'press'),
+    '7.8': V('', 'sec-manifold', false, [['manifold-shape', 'Manifold shape'], ['manifold-spread', 'Flow spread']], 'press'),
+    '7.9': V('', 'sec-sequence', false, [['sequence', 'Test sequence'], ['sequence-chill', 'Chill-down'], ['sequence-purge', 'Purge']], 'press'),
+    '7.10': V('', 'sec-feedcal', false, [['feed-calibration', 'Calibration from a fire']], 'press'),
     '8.1': V('', 'sec-ign', false, [['igniter', 'Torch'], ['igniter-spark', 'Spark']]),
     '8.2': V('', 'sec-igeng', false, [['igniter-engine', 'Against the engine'], ['igniter-delay', 'Late ignition']]),
     '8.3': V('', 'sec-igstart', false, [['igniter-start', 'Start sequence']]),
@@ -128,12 +142,12 @@
     '9.5': V('', 'sec-freeze sec-frzst', false, [['frozen-copy', 'Frozen copy'], ['as-built-file', 'As-built file']], 'plain'),
     '9.6': V('', 'sec-cad-list sec-cad-store', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6/*': V('', 'sec-cad-part sec-cad-view sec-cad-checks', false, [['cad-parts', 'CAD parts']], 'plain'),
-    '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']]),
-    '10.2': V('', 'sec-veh sec-flight', true, [['flight', 'Flight']]),
-    '10.3': V('', 'sec-vehengine', true, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']]),
-    '10.4': V('', 'sec-vehlimits', true, [['flight-stages', 'Recovery and limits']]),
-    '10.5': V('', 'sec-apogee', false, [['flight-apogee', 'Highest apogee']]),
-    '11.1': V('', 'sec-extdef sec-extnotes', true, [['nozzle-ext', 'Extension and swap']]),
+    '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']], 'plain'),
+    '10.2': V('', 'sec-flight', false, [['flight', 'Flight']], 'plain'),
+    '10.3': V('', 'sec-vehengine', false, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']], 'plain'),
+    '10.4': V('', 'sec-vehlimits', false, [['flight-stages', 'Recovery and limits']], 'plain'),
+    '10.5': V('', 'sec-apogee', false, [['flight-apogee', 'Highest apogee']], 'plain'),
+    '11.1': Object.assign(V('', 'sec-extdef sec-extnotes', true, [['nozzle-ext', 'Extension and swap']], 'plain'), { form: 1 }),      /* form: a table of its own stands in the input column */
     '11.2': V('', 'sec-extperf', false, [['nozzle-ext', 'Extension and swap']]),
     '11.3': V('', 'sec-exttemp', false, [['nozzle-ext-structure', 'Wall and joint']]),
     '11.4': V('', 'sec-extchecks', false, [['nozzle-ext-structure', 'Wall and joint']])
@@ -145,7 +159,8 @@
 
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
-    if (v.rows.length) out.push(t + 'tr[data-r]' + not(v.rows, k => '[data-r="' + k + '"]') + ',' + t + 'tr[data-r]' + not(v.rows, k => '[data-r="' + k + '"]') + '+tr:not([data-r]){display:none}', t + 'tr.gh.sub{display:none}'); else out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
+    const rows = v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
+    if (rows.length) out.push(t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + ',' + t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + '+tr:not([data-r]){display:none}', t + 'tr.gh.sub{display:none}'); else if (!v.form) out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
     const L = '#body>.xy>.lcol', R = '#body>.xy>.side';
     if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '>*:not(#sec-range){display:none}');
     if (v.side === false) out.push(R + '{display:none}'); else if (Array.isArray(v.side)) out.push(R + '>*' + not(v.side, x => x) + '{display:none}');
@@ -183,7 +198,7 @@
     const g = f.g, v = viewOf(id), o = C.brOf(id), sg = g && C.state && C.state.stages[g.stage]; if (!sg) return [null, ''];
     if (sg.status === 'off' || sg.status === 'idle' && ST.SID[g.stage].optional) return ['idle', 'Off'];
     if (o.act && o.act.busy && o.act.busy()) return ['running', o.act.doing || 'Running'];
-    const k = f.p || f.k, gap = (k.input || []).filter(p => { const x = p.split('.').reduce((a, y) => (a == null ? a : a[y]), engine.cfg), r = (C.ROWS[g.stage] || []).find(y => y.path === p); return (x == null || x === '') && (!r || C.rowState(r) === 'need'); }); if (gap.length) return ['need', 'Needs ' + (typeof meta === 'function' && meta(gap[0]) && meta(gap[0]).label || gap[0].split('.').pop().replace(/_/g, ' '))];
+    const k = f.p || f.k, gap = ((typeof k.input === 'function' ? k.input(engine.cfg) : k.input) || []).filter(p => { const x = p.split('.').reduce((a, y) => (a == null ? a : a[y]), engine.cfg), r = (C.ROWS[g.stage] || []).find(y => y.path === p); return (x == null || x === '') && (!r || C.rowState(r) === 'need'); }); if (gap.length) return ['need', 'Needs ' + (typeof meta === 'function' && meta(gap[0]) && meta(gap[0]).label || gap[0].split('.').pop().replace(/_/g, ' '))];
     if (o.st) { const own = o.st(); if (own) return own; }
     if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
     C.FLAG_ = window.CAE_FLAG || C.FLAG_; const rs = (sg.reasons || []).filter(r => mine(id, r)), bad = rs.filter(r => r.st === 'fail'), all = bad.length ? bad : rs.filter(r => r.st === 'warn');

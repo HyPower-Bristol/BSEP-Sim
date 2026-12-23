@@ -160,7 +160,7 @@
   };
   try { JSON.parse(localStorage.getItem('bsepCaeOpen') || '[]').forEach(x => A.open.add(x)); } catch (e) { /* nothing stored */ }
   const nodeOf = id => { for (const g of ST.TREE) { if (g.stage === id) return { stage: g.stage }; const k = g.kids.find(x => x.id === id); if (k) return Object.assign({ stage: g.stage }, k); } { const f = ST.find(id); if (f) return Object.assign({ stage: f.stage }, f.p); } return ST.TEST.concat(ST.STUDIES, ST.RESULTS).find(x => x.id === id) || null; };
-  C.nodeOf = nodeOf;
+  C.nodeOf = nodeOf; const inputs_ = nd => (typeof nd.input === 'function' ? nd.input(engine.cfg) : nd.input);      /* the input can depend on the design: elements or plain holes */
   C.selectNode = id => {
     if (/^r:/.test(id)) { C.openResult(id.slice(2)); return; }
     const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const f = ST.find(id); if (f && ST.partsOf(f.k).length) A.open.add(f.k.id); }
@@ -176,11 +176,11 @@
     A.shut = false; if (id === 'root' || id === 'troot' || id === 'sroot' || id === 'rroot') return;
     if (ST.SID[id] && A.mode === 'design') { C.gotoStage(id); return; } C.selectNode(id);
   });
-  q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
+  q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === inputs_(nd)[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
   q('#tree').addEventListener('contextmenu', e => {
     const n = e.target.closest('.n'); if (!n) return; e.preventDefault(); const id = n.dataset.id, nd = nodeOf(id.replace(/^r:/, '')), isSt = !!ST.SID[id];
     const items = isSt ? [{ hd: stageName(id) }, { t: 'Open', f: () => C.gotoStage(id) }, { t: 'Run stage', f: () => C.runStage(id) }, 0, { t: 'Wiki', f: () => C.helpOpen({ combustion: 'perf', nozzle: 'contour', material: 'liner', cooling: 'wall-temp', structure: 'stress', injector: 'injector', feed: 'feed', make: 'channels' }[id] || 'perf') }]
-      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }].concat(C.nodeMenu ? C.nodeMenu(id.replace(/^r:/, '')) : [], nd && nd.input ? [{ t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } }] : []);
+      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }].concat(C.nodeMenu ? C.nodeMenu(id.replace(/^r:/, '')) : [], nd && nd.input ? [{ t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === inputs_(nd)[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } }] : []);
     C.menuAt(e.clientX, e.clientY, items, 'ctxm');
   });
   C.setTab = t => { if (A.mode === 'test' && t !== 'model') return; A.tab = t; A.node = null; C.renderTree(); if (t === 'studies') C.selectNode(ST.STUDIES[0].id); else if (t === 'results') C.openResult(A.stage); };

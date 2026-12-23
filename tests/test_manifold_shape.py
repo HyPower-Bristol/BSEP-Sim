@@ -114,7 +114,7 @@ def test_registered_and_linked():
     anchors = re.findall(r"models/manifold-shape/#([\w-]+)", wm)
     assert len(anchors) == 2 and all(f'id="{a}"' in doc for a in anchors)
     js = ROOT / "bsep_sim/web/cae/js/st_manifold.js"
-    assert "'sec-manifold'" in js.read_text(encoding="utf-8") and "sec-manifold" in (ROOT / "bsep_sim/web/cae/js/st_feed.js").read_text(encoding="utf-8")
+    assert "'sec-manifold'" in js.read_text(encoding="utf-8") and "sec-manifold" in (ROOT / "bsep_sim/web/cae/js/state.js").read_text(encoding="utf-8")
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(js)], check=True)
 

@@ -4,7 +4,7 @@
    its limit and a link to the explanation. FLAG.place(text) says where a reason belongs. */
 (function (root) {
   'use strict';
-  /* reason -> input rows (keys of C.ROWS), result rows (their label), wiki page */
+  /* reason -> input rows (keys of C.ROWS), result rows (their label), wiki page, the stage of the input rows where another stage has a row of the same key (pf: proof factor, fuel delivery) */
   const PLACES = [
     [/^Hot wall .* melting/, [], /^Hot wall, peak/, 'wall-limit'],
     [/^Coolant side not checked/, [], /^Coolant Reynolds number/, 'coolant-range'],
@@ -16,7 +16,7 @@
     [/^Oxidiser flow /, ['mo'], null, 'feed'],
     [/^Spare oxidiser pressure/, ['po'], null, 'feed'],
     [/^Print NOT CHECKED/, ['lrib', 'lroof', 'lch', 'lli'], null, 'channels'],
-    [/^Pressure parts NOT CHECKED/, ['pf', 'bf'], /^Recommended proof pressure|^Design burst/, 'st-proof-burst'],
+    [/^Pressure parts NOT CHECKED/, ['pf', 'bf'], /^Recommended proof pressure|^Design burst/, 'st-proof-burst', 'structure'],
     [/^L\* /, ['ls'], /^L\*$/, 'contour'],
     [/^Flow separates/, ['pe', 'pam'], /^Exit p \/ separation p$/, 'separation'],
     [/^(Rib|Rib at the roof tip) /, ['rib', 'lrib'], /^Rib(?!s)/, 'channels'],
@@ -27,7 +27,7 @@
     [/^Melan ratio/, [], /^Melan ratio/, 'stress'],
     [/^Shakedown ratio/, [], /^Shakedown ratio/, 'stress'],
     [/^Life /, ['fires'], /^Life used|^Fires/, 'life'],
-    [/^Proof margin/, ['pf'], /^Proof margin|^Recommended proof pressure/, 'st-proof-burst'],
+    [/^Proof margin/, ['pf'], /^Proof margin|^Recommended proof pressure/, 'st-proof-burst', 'structure'],
     [/^Burst margin/, ['bf'], /^Burst margin|^Design burst/, 'st-proof-burst'],
     [/^Buckling margin/, ['co'], /^Buckling/, 'st-buckling'],
     [/^Creep life/, ['bt'], /^Life used, hot face$/, 'st-creep'],
@@ -36,7 +36,7 @@
     [/^Chug gain sum/, ['dpf', 'dpo'], /^Gain sum$|^Unconditionally stable$/, 'stability'],
     [/^Throat Cd/, ['dt'], /^Throat Ø/, 'discharge']
   ];
-  const FLAG = { place: text => { const p = PLACES.find(x => x[0].test(text)); return p ? { rows: p[1], label: p[2], wk: p[3] } : null; } };
+  const FLAG = { place: text => { const p = PLACES.find(x => x[0].test(text)); return p ? { rows: p[1], label: p[2], wk: p[3], stage: p[4] } : null; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = FLAG;
   root.CAE_FLAG = FLAG;
   const C = root.CAE; if (!C || typeof document === 'undefined') return;
@@ -53,7 +53,7 @@
     if (trs.length) for (const r of reasons()) {
       const p = FLAG.place(r.text) || { rows: [], label: null, wk: 'perf' }, res = [], inp = [];
       trs.forEach(tr => {
-        if (tr.dataset.r) { const row = (C.ROWS[tr.closest('table').dataset.inp] || []).find(x => x.k === tr.dataset.r); if (r.key ? row && C.rowKeyOf(row) === r.key : p.rows.includes(tr.dataset.r)) inp.push(tr); }
+        if (tr.dataset.r) { const row = (C.ROWS[tr.closest('table').dataset.inp] || []).find(x => x.k === tr.dataset.r); if (r.key ? row && C.rowKeyOf(row) === r.key : p.rows.includes(tr.dataset.r) && (!p.stage || tr.closest('table').dataset.inp === p.stage)) inp.push(tr); }
         else if (!r.key && p.label && p.label.test(labelOf(tr))) res.push(tr);
       });
       const said = res[0] || inp[0];      // the text stands once, under the result when the page has one

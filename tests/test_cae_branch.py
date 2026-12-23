@@ -30,7 +30,7 @@ def data():
 def test_every_branch_has_a_page(data):
     ids = {k["id"] for g in data["tree"] for b in g["kids"] for k in [b, *b.get("kids", [])]}
     more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
-    assert {"2.7", "6.5", "6.6", "6.7"} <= more
+    assert not {m for m in more if m.split(".")[0] in ("6", "7", "8", "10", "11")}      # state.js holds every branch of these stages
     ids |= more
     assert ids == {v for v in data["view"] if not v.endswith("/*")}      # 1.4/* is the page of every line under 1.4, 9.6/* of every CAD part
 
@@ -74,12 +74,14 @@ def test_a_branch_page_opens_at_the_top():
 
 
 def test_feed_branches_say_what_they_need():
-    """7.4 to 7.7 were blank on their own while the design had no feed system."""
+    """The feed branches were blank on their own while the design had no feed system. Each says what it will hold, and no two say the same."""
     feed = SRC["st_feed.js"]
-    empty = feed[feed.index("if (!fs) {"):feed.index("q('#fsRun').disabled = false")]
-    for host in ("g", "q('#fsBurn')", "q('#fsEv')", "q('#fsTrap')"):
-        assert host in empty[empty.index("[g,"):empty.index("].forEach")], host
-    assert "x.innerHTML = C.needFeed()" in empty
+    holds = dict(re.findall(r"'(sec-\w+)': (\[.*?\])(?=[,\n])", feed[feed.index("const HOLDS = {"):feed.index("C.needFeed = ")]))
+    draw = feed[feed.index("H0 = {"):feed.index("if (!fs) {")]
+    cards = re.findall(r"'(sec-\w+)':", draw)
+    assert {"sec-lines", "sec-linefuel", "sec-lineox", "sec-gas", "sec-burn", "sec-start", "sec-runstart", "sec-runstop", "sec-trap"} == set(cards)
+    assert set(cards) | {"sec-sequence", "sec-feedcal", "sec-igstart"} == set(holds) and len({v for k, v in holds.items() if not k.startswith("sec-line")}) == 9
+    assert "for (const id in H0) q('#' + H0[id]).innerHTML = C.needFeed(id)" in feed
     assert "#fsAdd, [data-fsadd]" in feed
     for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
         assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name

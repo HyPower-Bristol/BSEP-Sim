@@ -40,15 +40,17 @@ def test_my_stages_no_longer_embed_the_old_pages():
         assert "iframe" not in t and "embedCard" not in t and "data-open-emb" not in t, f
     # the tree nodes of stages 6, 7 and 10.1/10.2 point at native sections
     t = _js("st_inj.js")
-    for node, sec in [("6.1", "sec-els"), ("6.2", "sec-spray"), ("6.3", "sec-stab"), ("6.4", "sec-sweeps"), ("7.1", "sec-budget"), ("7.2", "sec-tanks"), ("10.1", "sec-veh"), ("10.2", "sec-flight")]:
-        assert f"'{node}', {{ sec: '{sec}' }}" in t, node
+    tree = _js("state.js")
+    assert "SS.TREE.find(x => x.stage === 'injector')" not in t and "TREE" not in _js("st_feed.js")      # state.js holds these branches, the page files change nothing in them
+    for node, sec in [("6.1", "sec-els"), ("6.2", "sec-spray"), ("6.3", "sec-modes"), ("6.4", "sec-sweeps"), ("7.1", "sec-budget"), ("7.2", "sec-tanks"), ("10.1", "sec-veh"), ("10.2", "sec-flight")]:
+        assert re.search(rf"T\('{re.escape(node)}', '[^']+', \{{[^\n]*?sec: '{sec}'", tree), node
         assert any(f"id=\"{sec}\"" in _js(f) or f"'{sec}'" in _js(f) for f in MINE if f != "st_inj.js") or f"'{sec}'" in t
 
 
 def test_every_section_the_tree_scrolls_to_exists_in_the_page_html():
     src = {s: "".join(_js(f) for f in MINE) for s in ("all",)}["all"]
     for sec in ("sec-els", "sec-spray", "sec-stab", "sec-sweeps", "sec-budget", "sec-tanks", "sec-veh", "sec-flight", "sec-ext", "sec-print", "sec-geo", "sec-export", "sec-freeze"):
-        assert re.search(r"(card|chartCard)\('" + sec + "'", src) or f'id="{sec}"' in src, sec
+        assert re.search(r"\b(card|chartCard|c)\((\w+, )?'" + sec + "'", src) or f'id="{sec}"' in src, sec
 
 
 def test_freeze_markup_is_unchanged_for_the_test_mode_code():
