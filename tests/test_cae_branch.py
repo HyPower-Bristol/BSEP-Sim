@@ -32,7 +32,7 @@ def test_every_branch_has_a_page(data):
     more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
     assert {"2.7", "6.5", "6.6", "6.7"} <= more
     ids |= more
-    assert ids - {"9.6"} == {v for v in data["view"] if not v.endswith("/*")}      # 9.6 CAD parts opens a page of its own (cad.js), 1.4/* is the page of every line under 1.4
+    assert ids == {v for v in data["view"] if not v.endswith("/*")}      # 1.4/* is the page of every line under 1.4, 9.6/* of every CAD part
 
 
 def test_pages_name_cards_and_wiki_pages_that_exist(data):
@@ -49,7 +49,7 @@ def test_every_branch_heads_a_section_of_the_results(data):
     js = (f"const {{heads}} = require({json.dumps(str(JS / 'results_tree.js'))}), d = {json.dumps(data)};"
           "console.log(JSON.stringify(d.tree.map(g => heads(g.kids, d.view).map(([k, s]) => [k.id, s]))))")
     got = [x for g in json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) for x in g]
-    ids = {k["id"] for g in data["tree"] for k in g["kids"]} - {"9.6"}      # 9.6 opens its own page
+    ids = {k["id"] for g in data["tree"] for k in g["kids"]}
     assert {k for k, _ in got} == ids and all(s for _, s in got)
     shared = [s for s in {s for _, s in got} if s != "results" and sum(x == s for _, x in got) > 3]
     assert shared == []

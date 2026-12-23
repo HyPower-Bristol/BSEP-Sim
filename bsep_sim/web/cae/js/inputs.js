@@ -48,9 +48,12 @@
       { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
     igniter: [], vehicle: [], extension: [],
     make: [
-      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels' }, { k: 'ov', lab: 'Roof angle limit', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels' },
+      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels', acts: () => shaped() }, { k: 'ov', lab: 'Largest overhang, design', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', opt: 1, seed: 60, wk: 'channels' },
       { k: 'fil', lab: 'Corner radius', path: 'cooling.0.corner_fillet', kind: 'Lmm', dp: 3, wk: 'channels' }]
   };
+  /* the print direction moves a result only where the roof is shaped, or where the roughness comes from the print angle */
+  function shaped() { const c = ((engine.cfg || {}).cooling || [])[0] || {}; return !!(c.roof_overhang_deg || c.roof_overhang_points || c.roof_gable_deg || c.roughness_orientation); }
+  C.roofShaped = shaped;
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
   C.ROWS = OPTS;
 
@@ -88,6 +91,7 @@
 
   C.choicesFor = r => {
     if (r.path === 'liner') return (A.materials || []).map(m => [m.name, C.matName(m.name)]);
+    const own = r.choices && r.choices(); if (own) return own;
     const m = meta(r.path); const ch = (m && m.choices) || []; return ch.map(c => [c, CHOICE_WORDS[c] || String(c).replace(/_/g, ' ')]);
   };
 
@@ -97,7 +101,7 @@
     const stt = C.rowState(r), ds = 'style="max-width:150px"';
     if (r.html) return r.html(r);
     if (r.text) return '<b>' + H(r.text()) + '</b>';
-    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
+    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; const fl = !!(KIND[kindOf(r)] || {}).flip; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? (fl ? 'up to ' : 'at least ') : l.max != null && l.min == null ? (fl ? 'at least ' : 'up to ') : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
     if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
     if (r.core) {
@@ -119,8 +123,8 @@
   C.rowHTML = (r, i) => {
     if (r.head) return '<tr class="gh sub"><th colspan="3">' + (r.wk ? C.wk(r.wk, r.head) : r.head) + '</th></tr>';
     if (r.hide && r.hide()) return '';
-    const stt = C.rowState(r), canEdit = r.html ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
-    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
+    const stt = C.rowState(r), canEdit = r.html || r.asLimit ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
+    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : r.asLimit ? 'A requirement: it sets the pass line' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
   };
   C.inputsHTML = (stage, title) => {
     const rows = OPTS[stage] || []; if (!rows.length) return '';
@@ -189,7 +193,7 @@
         } else if (dv && !dv.disabled) {
           const v = num(dv.value); if (!isNum(v)) { if (r.opt && dv.value.trim() === '') { engine.edit(r.path, null); C.afterEdit(); return; } dv.style.borderColor = 'var(--crit)'; return false; }
           const si = kk ? KIND[kk].from(v) : v; if (r.set) { const pt = r.set(si); if (!pt) { C.log('Not applied: ' + nm + ' cannot be set from the values now held.', 'w'); return; } engine.edit(pt); } else if (r.multi) { const ch = {}; r.multi.forEach(p => { ch[p] = si; }); engine.edit(ch); } else engine.edit(r.path, si); C.log('Edited ' + nm); C.afterEdit();
-        }
+        } else C.afterEdit();      /* Fixed picked on the State page: the Range or Limit is gone, and the page has to show it */
       }
     });
     qa('.dtabs button', m).forEach(b => b.onclick = () => { ti = +b.dataset.i; q('.name', m).remove(); q('.dtabs', m).remove(); q('.dbody', m).remove(); q('header', m).insertAdjacentHTML('afterend', draw()); qa('.dtabs button', m).forEach(x => x.onclick = b.onclick); });

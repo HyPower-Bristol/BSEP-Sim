@@ -153,7 +153,7 @@ const WIKIMAP = {
   'cht': ['verification/coolant-cht/', 'Coolant conjugate heat transfer cross-check.'],
   'fig-coolant-margin': ['models/figures/#fig-coolant-margin', 'Coolant temperatures against saturation or the pseudo-critical temperature, and the burnout margin.'],
   'fig-wall-budget': ['models/figures/#fig-wall-budget', 'Where the gas-to-coolant temperature drop is spent: gas film, liner, coolant film.'],
-  'fig-printability': ['models/figures/#fig-printability', 'Roof angle, rib, channel and liner margins along the engine, and the overhang histogram.'],
+  'fig-printability': ['models/figures/#fig-printability', 'Overhang, rib, channel and liner against their limits along the engine, and how much of the roof is at each overhang.'],
   'fig-xs-strip': ['models/figures/#fig-xs-strip', 'True channel shape and temperatures at three stations.'],
   'fig-cool-sweep': ['models/figures/#fig-cool-sweep', 'Peak wall and jacket drop against one cooling input, a full march per point.'],
   'fig-heat-cases': ['models/figures/#fig-heat-cases', 'Hot-wall temperature under every held heat-load basis.'],

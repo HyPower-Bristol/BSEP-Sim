@@ -88,10 +88,10 @@
     if (mode === 'field') return hex(GREY);
     return hex(PLAIN[key]);
   };
-  const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang angle', '°'], util: ['Utilisation', ''] };
+  const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
-  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' || f === 'press' ? v.toFixed(1) : String(Math.round(v)));
+  const fmtv0 = (f, v) => f === 'life' ? (v && v < 0.02 ? v.toFixed(5) : v.toFixed(3)) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' || f === 'press' ? v.toFixed(1) : String(Math.round(v)));
   const fmtv = (f, v) => fmtv0(f, C.dispV(f, v));
   const REGN = ['core', 'liner', 'coolant', 'shell'];
 
@@ -282,7 +282,7 @@
   }
 
   /* ================================================================ the viewer ================================================================ */
-  const PARTS = [['liner', 'Liner'], ['chan', 'Channels'], ['closeout', 'Closeout'], ['gas', 'Gas'], ['inj', 'Injector']];
+  const PARTS = [['liner', 'Liner'], ['chan', 'Channels'], ['closeout', 'Outer wall'], ['gas', 'Gas'], ['inj', 'Injector']];
   const ICONS = {
     png: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="4" width="12" height="9" rx="1"/><circle cx="8" cy="8.5" r="2.4"/><path d="M5.5 4l1-1.5h3L10.5 4"/></svg>',
     rec: '<svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="4.5" fill="currentColor"/></svg>',
@@ -624,7 +624,7 @@
     const x0 = g ? g.x0 : 0, x1 = g ? g.x1 : 1;
     this.panel.innerHTML = '<div class="v3h">Field</div><select data-v3f="1" class="v3sel">' + lst.map(f => '<option value="' + f[0] + '"' + (f[0] === this.fieldId ? ' selected' : '') + '>' + H(f[1]) + '</option>').join('') + '</select>'
       + '<div class="v3h">Parts</div><div class="v3g">' + PARTS.map(p => ck(p[0], p[1])).join('') + '</div>'
-      + '<div class="v3r"><span>Closeout opacity</span><input type="range" min="0" max="100" step="1" data-v3r="alpha" value="' + Math.round(s.alpha * 100) + '"><b data-v3o="alpha">' + Math.round(s.alpha * 100) + ' %</b></div>'
+      + '<div class="v3r"><span>Wall opacity</span><input type="range" min="0" max="100" step="1" data-v3r="alpha" value="' + Math.round(s.alpha * 100) + '"><b data-v3o="alpha">' + Math.round(s.alpha * 100) + ' %</b></div>'
       + '<div class="v3h">Cut</div>' + ck('axial', 'Axial plane')
       + '<div class="v3r"><span>Plane angle</span><input type="range" min="-180" max="180" step="1" data-v3r="ang" value="' + s.ang + '"><b data-v3o="ang">' + Math.round(s.ang) + '°</b></div>'
       + ck('cross', 'Section at x') + '<div class="v3r"><span>x</span><input type="range" min="' + x0 + '" max="' + x1 + '" step="0.25" data-v3r="xc" value="' + s.xc + '"><b data-v3o="xc">' + C.mmT(s.xc, 1) + '</b></div>'
@@ -678,7 +678,7 @@
     const base = (C.FIELDS[stage] || []).map(a => [a[0], a[1]]); const ids = new Set(base.map(a => a[0])), ex = [];
     if (m && m.L) for (const f of ['wall_t', 'coolant_t', 'q', 'press']) if (!ids.has(f)) ex.push([f, f === 'press' ? 'Coolant pressure' : nameOf(f)]);
     if (m && m.F && m.F.life && !ids.has('life')) ex.push(['life', 'Life used']); if (m && m.F && !ids.has('mises')) ex.push(['mises', 'von Mises']);
-    if (m && m.S && !ids.has('roof')) ex.push(['roof', 'Overhang angle']);
+    if (m && m.S && !ids.has('roof')) ex.push(['roof', 'Overhang']);
     return base.filter(a => a[0] !== 'plain').concat(ex, [['plain', 'Plain']]);
   };
   

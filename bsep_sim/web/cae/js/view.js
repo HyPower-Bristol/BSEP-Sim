@@ -16,10 +16,10 @@
     injector: [['elements', 'Elements', ''], ['plain', 'Plain', '']],
     feed: [['press', 'Pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     igniter: [['plain', 'Plain', '']],
-    make: [['roof', 'Overhang angle', '°'], ['plain', 'Plain', '']],
+    make: [['roof', 'Overhang', '°'], ['plain', 'Plain', '']],
     vehicle: [['plain', 'Plain', '']], extension: [['plain', 'Plain', '']]
   };
-  const FNAME = { coolant_t: 'Coolant T', q: 'Heat flux', life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang angle', plain: 'Plain' };
+  const FNAME = { coolant_t: 'Coolant T', q: 'Heat flux', life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang', plain: 'Plain' };
   const PLAIN = { liner: '#c4c9d3', coolant: '#aeb6c4', shell: '#b3b8c3', inj: '#bcc1cc' }, STEEL = { liner: '#8d97a6', coolant: '#7c8696', shell: '#9aa3b2', inj: '#a3abb8' };
   const REGNAME = { liner: 'Liner', coolant: 'Coolant', shell: 'Shell', inj: 'Injector' };
   const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -27,8 +27,14 @@
 
   /* ---- model: everything the viewport needs, rebuilt after each result ---- */
   C.model = null;
-  /* overhang angle from horizontal: a vertical face is 90 and the coldest colour, the print limit and anything flatter is the hottest */
-  C.overhangRange = pr => { const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return [90, k && k.min != null ? Math.min(k.min, 85) : 35]; };
+  /* The app shows overhang from vertical: 0 is a vertical wall, 90 a flat ceiling. The config and the server hold the roof angle from horizontal, so the unit kind Ov
+     converts at the screen. flip: the lowest held value is the highest one shown. The print limit and anything flatter take the hottest colour. */
+  if (typeof KIND === 'object') KIND.Ov = { to: v => 90 - v, from: v => 90 - v, u: () => '°', flip: true };
+  C.OVER_LINE = 'Overhang is measured from vertical: 0° is a vertical wall, 90° is a flat ceiling.';
+  /* a Limit chip on the print limit counts before the limit of the design */
+  C.withChip = pr => { const v = (A.vars || {})['limit:roof_min']; return v && v.state === 'limit' && v.min != null ? { checks: [{ name: 'roof_min', min: v.min }] } : pr; };
+  C.overhangLimit = pr0 => { const pr = C.withChip(pr0); const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return { v: 90 - (k && k.min != null ? k.min : 35), set: !!(k && k.min != null) }; };      /* set: false = the design holds no limit, and the usual one of the process stands in for the scale */
+  C.overhangRange = pr => { const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return [0, 90 - (k && k.min != null ? Math.min(k.min, 85) : 35)]; };
 
   C.buildModel = () => {
     const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
@@ -69,7 +75,7 @@
     m.ranges.coolant_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_b) / 10) * 10) : [290, 400];
     m.ranges.q = L ? nice(0, Math.max(...L.q_MW_m2)) : [0, 10];
     m.ranges.press = L ? nice(Math.min(pc * 0.98, ...L.p_bar), Math.max(...L.p_bar, pc)) : [0, pc];
-    m.ranges.roof = C.overhangRange(c0 && c0.printability);
+    m.ranges.roof = C.overhangRange(C.withChip(c0 && c0.printability));
     return (C.model = m);
   };
 
@@ -83,7 +89,7 @@
   const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
   const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
   const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
-  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
+  const fmtv0 = (f, v) => f === 'life' ? (v && v < 0.02 ? v.toFixed(5) : v.toFixed(3)) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
   const fmtv = (f, v) => fmtv0(f, dispV(f, v));
 
   /* field value at (region, x, t) with t = 0 at the gas side; null = not coloured by this field */
@@ -98,7 +104,7 @@
       case 'q': return sub_ && reg === 'liner' ? near(m.L.x, m.L.q_MW_m2) : null;
       case 'mises': case 'util': case 'life': { if (!m.F) return null; if (f === 'life' && !m.F.life) return null; if (reg === 'liner') return f === 'mises' ? near(m.F.x, m.F.vm) : f === 'life' ? near(m.F.x, m.F.life) : near(m.F.x, m.F.util); return null; }
       case 'press': { if (!m.L) return null; if (reg === 'coolant') return near(m.L.x, m.L.p_bar); if (reg === 'inj') return m.pc; return null; }
-      case 'roof': { if (!m.S) return null; return reg === 'coolant' || reg === 'liner' ? near(m.S.x, m.S.roof) : null; }
+      case 'roof': { if (!m.S) return null; return reg === 'coolant' || reg === 'liner' ? 90 - near(m.S.x, m.S.roof) : null; }
       default: return null;
     }
   }
@@ -115,7 +121,7 @@
   function section(W, H_, m, o) {
     const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - 6, vs = 1;
     const rout = Math.max(m.rmax, ...m.gxs.map(x => m.rAt(x) + (m.wallAt(x) + m.hAt(x) + m.shellT) * WK));
-    const ML = W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - 26) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
+    const ML = W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - (W > 900 ? 52 : 26)) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
     const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
     const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
     const xs = NB() > 12 ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs;
@@ -174,8 +180,9 @@
     if (['plain', 'assign', 'elements'].includes(f)) return '';
     const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');
-    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + '</div></div>';
+    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + (f === 'roof' ? ' from vertical<br>' + C.overLimitText() : '') + '</div></div>';
   }
+  C.overLimitText = () => { const c = ((engine.s.t1 || {}).circuits || [])[0], l = C.overhangLimit(c && c.printability); return (l.set ? 'print limit ' : 'usual limit ') + fmt(l.v, 0) + '°'; };
   function keyLegend(f, m) {
     if (f === 'assign') return '<div class="legend"><div class="lt">Material</div><div class="lr" style="height:14px"><i style="background:' + cv('--mat') + '"></i><span style="min-width:0;text-align:left">Liner, shell: ' + H(engine.cfg.liner || 'none') + '</span></div><div class="lr" style="height:14px"><i style="background:' + cv('--fluid') + '"></i><span style="min-width:0;text-align:left">Channels: ' + H(((engine.cfg.cooling || [])[0] || {}).coolant || 'none') + '</span></div><div class="lr" style="height:14px"><i style="background:' + cv('--warn-fill') + '"></i><span style="min-width:0;text-align:left">Injector plate: not assigned</span></div></div>';
     if (f === 'elements') return '<div class="legend"><div class="lt">Injector</div><div class="lr" style="height:14px"><i style="background:' + cv('--a-injector') + '"></i><span style="min-width:0;text-align:left">' + (engine.cfg.orifice_injector ? engine.cfg.orifice_injector.n_holes_ox + ' ox + ' + engine.cfg.orifice_injector.n_holes_fuel + ' fuel holes' : (((engine.cfg.injector || {}).n_elements) || 0) + ' elements') + '</span></div></div>';
@@ -196,7 +203,7 @@
     const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
     { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + dims(e, m, W) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
     C.vpE = e;
-    const tb = [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
+    const tb = [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' && ['mises', 'util'].includes(f) ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
     vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
     C.wireView(m, e, o);
     C.updateViewCursor();
