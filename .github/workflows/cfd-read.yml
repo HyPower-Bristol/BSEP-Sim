@@ -1,6 +1,6 @@
 name: cfd-read
 
-# Temporary, on this branch only: reads the results of a CFD run and keeps the numbers and the field pictures on the branch cfd-run/results-bell. 1797983345
+# Temporary, on this branch only: reads the results of a CFD run and keeps the numbers and the field pictures on the branch cfd-run/results-bell. 1797984302
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p ../keep
-          for c in demo_bell_coarse demo_bell_medium demo_plume_coarse; do
+          for c in demo_bell_coarse demo_bell_medium demo_plume_coarse demo_plume_medium; do
             for p in 2 1; do gh run download 51176942384 -n results-$c-part$p -D got/$c && break; done || continue
             mkdir -p work/$c; tar -xzf got/$c/history.tar.gz -C work/$c
             python -c "import json, sys; from bsep_sim.cfd import cases; r = cases.read('work/' + sys.argv[1]); f = lambda v: float(f'{v:.6g}') if isinstance(v, float) else [f(x) for x in v] if isinstance(v, list) else {k: f(x) for k, x in v.items()} if isinstance(v, dict) else v; json.dump(f(dict(actions_run=51176942384, solver='OpenFOAM v2606', **r)), open('../keep/' + sys.argv[1] + '.json', 'w'))" $c || true
