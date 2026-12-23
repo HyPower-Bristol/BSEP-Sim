@@ -91,7 +91,7 @@
     '9.1': V('dir ov roofps gab lrib lroof lch lli', 'sec-print', true, [['fig-printability', 'Printability']], 'roof', 1),
     '9.1/over': V('dir ov roofps gab lroof', 'sec-over sec-hist sec-helix', false, [['fig-printability', 'Printability'], ['channels', 'Channels']], 'roof'),
     '9.1/walls': V('gab lrib lch lli', 'sec-walls sec-count', false, [['fig-printability', 'Printability'], ['channels', 'Channels']], 'plain'),
-    '9.2': V('', 'sec-geo', false, [['contour', 'Contour'], ['channels', 'Channels']], 'plain'),
+    '9.2': V('', 'sec-geo', false, [['contour', 'Contour'], ['hand-geometry', 'Geometry by hand']], 'plain'),
     '9.2/draw': V('', 'sec-draw', false, [['contour', 'Contour']], 'plain'),
     '9.2/section': V('fil gab', 'sec-sections', false, [['fig-xs-strip', 'Channel sections'], ['channels', 'Channels']], 'plain'),
     '9.2/vol': V('', 'sec-vols', false, [['hand-geometry', 'Geometry by hand']], 'plain'),

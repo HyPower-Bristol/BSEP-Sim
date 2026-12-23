@@ -41,7 +41,7 @@ Two kinds of load act together. They fail the wall in different ways, so they ha
 | Printed condition | `structures.printed` | wrought table | Scales the strength to a printed condition |
 | Fires, creep screen | `structures.n_fires` | 3 | |
 | Burn time | `structures.burn_time` | 5 s | Time at full temperature in each fire |
-| Closeout thickness | `structures.closeout_thickness` | 1.5 mm | Leave it out and the hot-face check is too optimistic |
+| Outer wall (closeout) thickness | `structures.closeout_thickness` | 1.5 mm | Leave it out and the hot-face check is too optimistic |
 | Start wall T | `structures.T_start` | 293 K | |
 
 The liner thickness is set on the [Cooling stage](cooling.md).
