@@ -229,7 +229,7 @@ GitHub Actions run 51188764761. All six runs had a shock in every sample and an 
 | Mach 2.5, 4.13 times ambient | 4.28 | 5.07 | 5.09 | +18.9 % **FAIL** | +0.3 % **pass** |
 | Mach 3.0, 2.66 times ambient | 4.25 | 4.37 | 4.40 | +3.4 % **pass** | +0.6 % **pass** |
 
-Two of three jets fail. The mesh is not the reason, because the position no longer moves with it. The end of the domain is ten diameters behind the exit and the pressure there shows no build-up. The cause was not found. What remains is the turbulence model at the edge of the jet, the real exit flow of the test nozzles, and the difference between a normal shock and a crossing of shocks in the reading of the photographs.
+Two of three jets fail. The mesh is not the reason, because the position no longer moves with it. The end of the domain is ten diameters behind the exit and the pressure there shows no build-up. The cause is in [the search below](#search-for-the-cause-result).
 
 The shock of the Mach 2.5 jet lies at the end of the region with the smallest cells, which stops at five diameters.
 
@@ -257,6 +257,33 @@ So the question is why the normal shock is missing.
 | `jet_mach20_laminar`, `jet_mach25_laminar`, `jet_mach30_laminar` | no turbulence model |
 
 A change counts as the cause when the normal shock appears, seen as flow below the speed of sound on the axis, and the distance comes within 5 % of the measured one. The failed verdicts above stay in any case.
+
+### Search for the cause: result
+
+**The turbulence model is the cause at Mach 2 and 2.5.** It makes the layer round the jet mix too fast. The normal shock then disappears and the shock closes to a point further downstream. GitHub Actions run 51216598710, 54 minutes of solver time in all.
+
+| Run at 30 cells across | First shock, l/d | Over measured | Normal shock, width over exit diameter |
+|---|---:|---:|---|
+| Nothing changed | 3.40 | 1.15 | none |
+| Mach 1.96 at the same total pressure | 3.49 | 1.18 | none |
+| Domain twice as long and wide | 3.40 | 1.15 | none |
+| Scheme that smears more | 3.39 | 1.15 | none |
+| No turbulence model | 2.83 | 0.96 | 0.5 to 0.6, measured 0.73 |
+| Mach 2.5, no turbulence model | 4.27 | 1.00 | 0.6 to 0.8, measured 0.70 |
+| Mach 3.0, no turbulence model | 4.54 | 1.07 | none, measured 0.06 |
+
+The Mach 2.5 run without turbulence model misses the averaging limit, with 2.7 % between its halves against 2 %. Its distance reads **NOT CHECKED** by the rule of this page.
+
+Ruled out:
+
+- the inflow. The report gives its contoured nozzles an error of up to −0.04 in Mach number. That moves the shock further downstream, so it makes the miss larger
+- total against static pressure, and the definition of the distance. Both are the same in the report and in the case
+- the gas. The test used dry air, and the case has its ratio of heat capacities of 1.4
+- the mesh, the size of the domain and the scheme
+
+This does not mean that a jet is free of turbulence. At Mach 3 the run without the model is worse, 7 % against 3 %. The model used here, k-omega SST, has no correction for mixing at supersonic speed. A model with one was not tried.
+
+The plume cases keep the turbulence model and the failed verdicts stay. The flow inside the nozzle, the thrust and the wall pressure do not depend on this layer.
 
 ## Is there thrust to gain by reshaping the demo nozzle?
 

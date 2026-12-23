@@ -226,3 +226,36 @@ def test_the_fast_solver_fails_the_shock_positions_at_mach_2_to_3():
     miss = [abs(float(r["calculated"]) / float(r["l_over_dj"]) - 1) for r in rows]
     assert sum(m <= 0.10 for m in miss) == 19 and max(miss) == pytest.approx(1.736, abs=1e-3)
     assert "42 % (19 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+
+
+def test_the_turbulence_model_hides_the_normal_shock():
+    """The search of the page: five changes one at a time. Only the run without turbulence model has slow flow on the axis, and only it comes within 5 %."""
+    import json
+    from pathlib import Path
+    folder = Path(__file__).resolve().parents[1] / "data/verification/plume"
+    shock = json.loads((folder / "normal_shock.json").read_text(encoding="utf-8"))
+    run = {n: json.loads((folder / f"{n}.json").read_text(encoding="utf-8")) for n in shock}
+    for n in ("coarse", "inlet", "domain", "minmod"):
+        assert run[f"jet_mach20_{n}"]["shock_over_d"] / 2.95 > 1.14 and shock[f"jet_mach20_{n}"]["width"] == 0
+    assert run["jet_mach20_laminar"]["checks"]["shock_position"]["status"] == "pass" and shock["jet_mach20_laminar"]["width"] == 0.5
+    assert run["jet_mach25_laminar"]["checks"]["shock_position"]["status"] == "NOT CHECKED" and abs(run["jet_mach25_laminar"]["shock_over_d"] / 4.28 - 1) < 0.01
+    assert run["jet_mach30_laminar"]["checks"]["shock_position"]["status"] == "fail"
+
+
+def test_width_of_a_normal_shock_by_hand():
+    """Slow flow out to 0.3 diameters behind station 2, and a slow layer at 0.8 that does not join the axis: width 0.6 there and nothing before it."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("normal_shock", Path(__file__).resolve().parents[1] / "tools/normal_shock.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    x, r = (a.ravel() for a in np.meshgrid(np.arange(1, 3.001, 0.05), np.arange(0, 1.001, 0.05)))
+    speed = np.where(((x > 2.01) & (r < 0.31)) | (r > 0.79), 100.0, 600.0)
+    w = tool.width(x, r, speed, 317.0, 0.05, stop=2.95)
+    assert set(w) == {f"{c:.1f}" for c in np.arange(2.1, 2.95, 0.1)} and set(w.values()) == {0.6}
+
+
+@pytest.mark.parametrize("name, changed", [("jet_mach20_laminar", "constant/turbulenceProperties"), ("jet_mach20_minmod", "system/fvSchemes")])
+def test_a_search_run_changes_one_file(name, changed):
+    a, b = cases.build("jet_mach20_coarse"), cases.build(name)
+    assert {k for k in a.files if a.files[k] != b.files[k]} == {changed}
