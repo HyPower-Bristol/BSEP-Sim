@@ -118,6 +118,8 @@
     worst: () => card('sec-worst', 'stress', 'Hot face at four stations', '', '<div id="worstTbl"></div>'), fe4: () => card('sec-fe4', 'wall-temp', 'FE cell against the cooling run', '', '<div id="fe4"></div>'),
     lifeSum: () => card('sec-lifesum', 'life', 'What limits the life', '', '<div id="lifeSum"></div>'), margins: () => card('sec-margins', 'st-proof-burst', 'How much of the strength is used', '', '<div id="margins"></div>'),
     joints: () => card('sec-joints', 'st-proof-burst', 'Bolted joint and face plate', 'at MEOP', '<div id="jointRes"></div><div id="jointForm"></div>'), model3d: () => card('sec-3d', 'stress', 'What the picture shows', '', '<div id="c3"></div>') + card('sec-3dx', 'stress', 'Other solvers', '', '<div id="c3x"></div>'),
+    /* one message in every card, when the stage has nothing to work with. The 3-D model stays */
+    instead(h) { ['glance', 'csHead', 'tfBody', 'loadTbl', 'worstTbl', 'ch-sig', 'ch-util', 'ch-bree', 'printedBody', 'feBody', 'ch-win', 'fe4', 'lifeSum', 'ch-life', 'margins', 'survBody', 'buckBody', 'creepBody', 'growBody', 'trapBody', 'jointRes', 'tf-c1', 'tf-c2', 'ch-lp'].forEach(id => { const e = q('#' + id); if (e) { e.innerHTML = h; e._h = null; } }); ['sigTbl', 'utilTbl', 'jointForm', 'ch-lt'].forEach(id => { const e = q('#' + id); if (e) { e.innerHTML = ''; e._h = e._k = null; } }); try { draw3(); } catch (e) { console.error(e); } },
     draw(t, fd) { [drawLoads, () => drawStress(fd || figs()), drawFe4, drawLife, drawMargins, () => drawJoint(), draw3].forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
   };
   window.addEventListener('DOMContentLoaded', () => { const rc = C.renderContent; C.renderContent = () => { enter(); rc(); }; });

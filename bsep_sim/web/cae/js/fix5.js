@@ -370,7 +370,7 @@
   };
   const rows = C.ROWS.cooling, at = rows.findIndex(r => r.k === 'hx') + 1;
   rows.splice(at, 0, dimRow('wth', 'Width, throat', 'width', 'throat'), dimRow('wch', 'Width, chamber', 'width', 'chamber'), dimRow('wex', 'Width, exit', 'width', 'exit'), dimRow('hth', 'Height, throat', 'height', 'throat'), dimRow('hch', 'Height, chamber', 'height', 'chamber'), dimRow('hex', 'Height, exit', 'height', 'exit'), ribRow,
-    { k: 'roof', lab: 'Roof angle', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
+    { k: 'roof', lab: 'Largest overhang', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', seed: 60, opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
   const mk = C.ROWS.make; if (mk) { mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Overhang, print limit', limit: 'roof_min', kind: 'Ov', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
   const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => (C.matName(engine.cfg.liner || 'none')) + ' (same as the liner)', wk: 'liner' });
   CHIPG.assumed = CHIPG.fixed; CHIPW.assumed = 'Assumed'; CHIPG.warn = '<svg viewBox="0 0 12 12" class="sg"><path d="M6 1.6 11 10.4H1Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 4.8v2.6M6 8.7v.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>'; CHIPW.warn = 'Check';

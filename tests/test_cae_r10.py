@@ -128,7 +128,7 @@ def test_heat_table_notes_name_the_cfd_table():
 
 def test_per_station_roof_replaces_the_single_roof_rows():
     t = (JS / "r12_heat.js").read_text(encoding="utf-8")
-    assert "roof_overhang_points" in t and "per station, " in t and "see Make roof chart" in t
+    assert "roof_overhang_points" in t and "per station, " in t and "from vertical" in t
 
 
 def test_bsep_logo_replaces_the_placeholder_cube():

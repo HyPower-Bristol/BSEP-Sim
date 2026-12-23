@@ -92,8 +92,8 @@
     update() {
       if (A.tk.tf && A.tk.tf.d && SC.tfFetched !== A.tk.tf.t0) { SC.tfFetched = A.tk.tf.t0; delete A.tk['st-tfc']; }
       q('#banner').innerHTML = C.banner(); C.fillInspector('structure'); const t1 = T1_(); if (!t1) return;
-      if (!engine.cfg.structures) { const h = q('#glance') || q('#csHead') || q('#tfBody'); if (h) h.innerHTML = '<div class="empty">No structures block. <button class="bt sm" id="addSt">Add a structures check</button></div>'; return; }
-      if (!engine.ready2()) { const h = q('#glance') || q('#csHead') || q('#tfBody'); if (h) h.innerHTML = emptyMsg(C.coolWait('Waiting for the cooling march')); return; }
+      if (!engine.cfg.structures) { C.STR.instead('<div class="empty">NOT CHECKED: this design has no structures block. <button class="bt sm" id="addSt">Add a structures check</button></div>'); return; }
+      if (!engine.ready2()) { C.STR.instead(emptyMsg(C.coolWait('Waiting for the cooling run'))); return; }
       const t = C.task('stress', 'stress', {}, { run: !C.STR.stopped('stress'), label: 'Structural wall screen', stage: 'structure', done: () => { A.ran.structure = { sig: C.sigs() }; } });
       const f = C.task('fig-stress', 'fig_stress', {}, { run: !C.STR.stopped('fig-stress'), label: 'Stress figures', stage: 'structure', done: d => { A.figStress = { key: tkey(), d }; } });
       if (f && f.d) A.figStress = { key: tkey(), d: f.d };

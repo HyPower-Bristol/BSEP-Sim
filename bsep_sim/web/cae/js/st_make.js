@@ -30,14 +30,14 @@
 
   /* one cross-section: two channels and the rib between, to scale, with the label lines under it */
   function sectionSVG(s, i, title, W, Hh, closeout, gable, fillet) {
-    const w = s.width_mm[i], h = s.height_mm[i], tw = s.wall_mm[i], pitch = s.pitch_mm[i], H0 = tw + h + closeout, sc = Math.min((W - 24) / (2 * pitch), (Hh - 78) / H0);
+    const w = s.width_mm[i], h = s.height_mm[i], tw = s.wall_mm[i], pitch = s.pitch_mm[i], H0 = tw + h + closeout, sc = Math.min((W - 24) / (2 * pitch), (Hh - 92) / H0);
     const ox = (W - 2 * pitch * sc) / 2, oy = 40, X = v => ox + v * sc, Y = v => oy + (H0 - v) * sc, metal = cv('--metal'), fluid = cv('--fluid'), ink = cv('--ink'), ink2 = cv('--ink2'), axis = cv('--axis');
     const out = chanOutline(w, h, gable, fillet, s.apex_mm && isNum(s.apex_mm[i]) ? [s.apex_mm[i], s.apex_y_mm[i]] : null);
     let g = '<rect x="' + X(0).toFixed(1) + '" y="' + Y(H0).toFixed(1) + '" width="' + (2 * pitch * sc).toFixed(1) + '" height="' + (H0 * sc).toFixed(1) + '" fill="' + metal + '" stroke="' + axis + '"/>';
     if (out) for (let r = 0; r < 2; r++) g += '<path d="' + out.map((p, j) => (j ? 'L' : 'M') + X(p[0] + r * pitch).toFixed(1) + ' ' + Y(tw + p[1]).toFixed(1)).join('') + 'Z" fill="' + fluid + '" stroke="' + ink + '" stroke-width="1"/>';
     g += '<text x="' + (W / 2) + '" y="14" text-anchor="middle" class="lab strong" fill="' + ink + '">' + title + '</text><text x="' + (W / 2) + '" y="30" text-anchor="middle" class="tick" fill="' + ink2 + '">x ' + C.mmT(s.x_mm[i], 0) + ', ' + fmt(s.n_channels[i], 0) + ' channels</text>';
     const yy = oy + H0 * sc + 14;
-    g += '<text x="' + (W / 2) + '" y="' + yy + '" text-anchor="middle" class="tick" fill="' + ink2 + '">' + fmt(w, 2) + ' x ' + C.mmT(h, 2) + ', overhang ' + fmt(90 - s.roof_deg[i], 0) + '°</text><text x="' + (W / 2) + '" y="' + (yy + 14) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">liner ' + fmt(tw, 2) + ', rib ' + C.mmT(s.rib_mm[i], 2) + '</text>';
+    g += '<text x="' + (W / 2) + '" y="' + yy + '" text-anchor="middle" class="tick" fill="' + ink2 + '">' + fmt(w, 2) + ' x ' + C.mmT(h, 2) + '</text><text x="' + (W / 2) + '" y="' + (yy + 28) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">overhang ' + fmt(90 - s.roof_deg[i], 0) + '°</text><text x="' + (W / 2) + '" y="' + (yy + 14) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">liner ' + fmt(tw, 2) + ', rib ' + C.mmT(s.rib_mm[i], 2) + '</text>';
     return '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="display:block">' + g + '</svg>';
   }
 
@@ -94,7 +94,7 @@
     update() {
       rowsMake(); q('#banner').innerHTML = C.banner(); C.fillInspector('make'); const t = T1_(), m = C.model, c0 = sec();
       C.MK.update(); if (C.CADP) C.CADP.render();
-      if (!t || !m || !m.S || !c0) { const w = emptyMsg(t ? 'No channels' : 'Calculating'); ['#prnBars', '#ch-roof', '#ch-rib', '#roofHist', '#st-helix', '#st-count', '#geoTbl', '#secStrip'].forEach(x => { const e = q(x); if (e) e.innerHTML = w; }); return; }
+      if (!t || !m || !m.S || !c0) { const w = emptyMsg(t ? 'No channels' : 'Calculating'); ['#prnBars', '#ch-roof', '#ch-rib', '#roofHist', '#st-helix', '#st-count', '#geoTbl', '#secStrip'].forEach(x => { const e = q(x); if (e) e.innerHTML = w; }); if (t && m) this.geo(t, null); if (C.massR8) C.massR8.render(); return; }      /* no jacket: the gas side still has its dimensions */
       const pr = c0.printability, S = m.S, xr = [m.xmin, m.xmax];
       const lim = (n, k) => { const v = (A.vars || {})['limit:' + n], l = v && v.state === 'limit' && v.min != null ? v : chk(pr, n); return l && l.min != null ? l.min * (k || 1) : null; }, L = KIND.Lmm.to, rb = lim('rib_min', L(1)), rc = lim('channel_min', L(1)), rn = lim('liner_min', L(1)), O = C.overhangLimit(pr), rt = c0.sections.rib_tip_mm ? sortSec(c0.sections) : null;
       const len = a => a.map(v => L(v * 1e-3)), dl = U.l === 'in' ? 2 : 0;      /* lengths in the unit of the headings. dl: extra decimals in inches */
@@ -140,8 +140,10 @@
       const W = c.clientWidth || 160, i = idxNear(s.x_mm, A.cursor == null ? 0 : A.cursor); c.innerHTML = sectionSVG(s, i, 'Station', W, 170, co, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3); this.station(i);
     },
     geo(t, c0, pr, S) {
-      const s = sortSec(c0.sections), it = idxNear(s.x_mm, 0), ntot = s.n_channels[it] * s.area_mm2[it], g = t.geometry, co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, od = 2 * Math.max(...s.x_mm.map((x, i) => s.r_mm[i] + s.wall_mm[i] + s.height_mm[i] + co));
-      q('#geoTbl').innerHTML = rTable('Engine', [['Length, injector face to exit', mx.mm(g.length * 1e3, 1), mx.umm(), 'hand-geometry'], ['Chamber, inside diameter', mx.mm(g.d_c * 1e3, 2), mx.umm(), 'contour'], ['Throat diameter', mx.mm(g.d_t * 1e3, 2), mx.umm(), 'contour'], ['Exit diameter', mx.mm(g.d_e * 1e3, 2), mx.umm(), 'contour'], ['Largest outside diameter, jacket', mx.mm(od, 1), mx.umm(), 'contour'], ['Chamber volume to the throat', fmt(g.v_chamber * 1e6, 1), 'cm³', 'hand-geometry']].map(r => r.concat(['idle'])))
+      const g = t.geometry, eng = od => rTable('Engine', [['Length, injector face to exit', mx.mm(g.length * 1e3, 1), mx.umm(), 'hand-geometry'], ['Chamber, inside diameter', mx.mm(g.d_c * 1e3, 2), mx.umm(), 'contour'], ['Throat diameter', mx.mm(g.d_t * 1e3, 2), mx.umm(), 'contour'], ['Exit diameter', mx.mm(g.d_e * 1e3, 2), mx.umm(), 'contour']].concat(od ? [['Largest outside diameter, jacket', mx.mm(od, 1), mx.umm(), 'contour']] : [], [['Chamber volume to the throat', fmt(g.v_chamber * 1e6, 1), 'cm³', 'hand-geometry']]).map(r => r.concat(['idle'])));
+      if (!c0) { q('#geoTbl').innerHTML = eng() + '<div class="hint">No cooling channels in this design.</div>'; return; }
+      const s = sortSec(c0.sections), it = idxNear(s.x_mm, 0), ntot = s.n_channels[it] * s.area_mm2[it], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, od = 2 * Math.max(...s.x_mm.map((x, i) => s.r_mm[i] + s.wall_mm[i] + s.height_mm[i] + co));
+      q('#geoTbl').innerHTML = eng(od)
         + rTable('Channels', [['Number', fmt(Math.min(...S.n), 0) + (Math.max(...S.n) > Math.min(...S.n) ? ' to ' + fmt(Math.max(...S.n), 0) : ''), '', 'channels'], ['Width x height at the throat', mx.mm(s.width_mm[it], 2) + ' x ' + mx.mm(s.height_mm[it], 2), mx.umm(), 'channels'], ['Liner at the throat', mx.mm(s.wall_mm[it], 2), mx.umm(), 'channels'], ['Rib at the throat', mx.mm(s.rib_mm[it], 2), mx.umm(), 'channels'],
           ['Flow area at the throat, all channels', fmt(ntot, 1), 'mm²', 'hand-geometry'], ['Largest height over width', fmt(pr.max_aspect, 2), '', 'channels'], ['Helix angle', fmt(pr.max_helix_deg, 0), '°', 'channels'], ['Largest overhang from vertical', fmt(90 - pr.min_roof_deg, 0), '°', 'fig-printability'], ['Print direction', H(String(engine.cfg.cooling[0].build || 'nozzle_up').replace(/_/g, ' ')), '', 'channels']].map(r => r.concat(['idle'])));
     }
