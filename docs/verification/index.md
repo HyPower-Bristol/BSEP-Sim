@@ -96,8 +96,8 @@ These results have no measured data behind them. The software marks them UNVALID
 | Result | Compared with | Difference | Details |
 |---|---|---|---|
 | Ideal performance | RPA | within 0.07 % | [RPA](tca-rpa-crosscheck.md) |
-| Hottest point of the wall | 2-D finite elements on a ring section | the march reads 28 K low on the demo engine and up to 80 K low on the examples | [Wall in two dimensions](wall-2d-conduction.md) |
-| Stress on the hot face at the throat | 2-D finite elements | the check reads 6 % low | [Wall in two dimensions](wall-2d-conduction.md) |
+| Hottest point of the wall | 2-D finite elements on a ring section | the march reads 28 K low on the demo engine and up to 80 K low on the examples. Under wide ribs elsewhere in the wall it reads up to 235 K low, and the [limit checks count that](../models/heat-wall-section.md#the-hot-wall-against-its-limit) | [Wall in two dimensions](wall-2d-conduction.md) |
+| Stress on the hot face at the throat | 2-D finite elements | the check reads 4 % low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |

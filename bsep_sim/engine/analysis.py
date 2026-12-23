@@ -189,10 +189,11 @@ def moc_gamma(cfg: EngineConfig) -> float:
     return float(tr.cp / (tr.cp - R))
 
 
-def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, ipa_table: bool = False) -> EngineResult:
+def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, ipa_table: bool = False, judge_wall: bool = True) -> EngineResult:
     """gas_scale multiplies the Bartz constant. It exists only to evaluate the held-out residual band
     (engine/band.py); any value other than 1 is flagged and is not a design value. ipa_table swaps the IPA property
-    model for a table of it (heat.regen.IPATableCoolant), for design studies; off by default."""
+    model for a table of it (heat.regen.IPATableCoolant), for design studies; off by default. judge_wall holds the hot wall to the limit of its liner
+    (heat.wall_section.judge); callers that hold it to a limit of their own switch it off."""
     if not gas_scale > 0:
         raise ValueError(f"gas_scale must be > 0, got {gas_scale}")
     o, c = cfg.operating, cfg.chamber
@@ -257,6 +258,8 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+        if judge_wall:
+            _judge_wall(res)
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
         from bsep_sim.heat import injector_face as _face
         _face.run(res)
@@ -273,6 +276,29 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
             res.flags.append("delivered Isp: not evaluated without the cooling march (it needs the wall temperature)")
     res.manifest = manifest(cfg)
     return res
+
+
+def _judge_wall(res):
+    from bsep_sim.heat import wall_section
+    from bsep_sim.materials import registry
+    limit = registry.wall_limit(res.config)
+    if limit is not None:
+        wall_section.record(res, wall_section.judge(res, limit[0]), limit[1])
+
+
+def hot_faces(res):
+    """[(circuit index, leg index, hottest metal at the hot face at each station of the leg, K, or None where the 2-D section cannot be solved)]. The march with
+    the heat that spreads sideways added, never below the march (heat.wall_section). The strength, creep and coating checks read this."""
+    from bsep_sim.heat import wall_section
+    out = []
+    for i, c in enumerate(res.circuits):
+        for j, leg in enumerate(c["legs"]):
+            try:
+                d = wall_section.over_march(res, c, i, leg)
+            except (RuntimeError, ValueError):
+                d = None
+            out.append((i, j, None if d is None else np.asarray(leg.arrays()["T_wg"], float) + d))
+    return out
 
 
 def _losses(res):
@@ -888,8 +914,14 @@ def _coating_check(res):
     cg = res.config.coating
     st = stations(res)
     g = res.coating_gas
-    Ts = np.array([g.surface_temperature(float(x), float(t)) for x, t in zip(st["x"], st["T_wg"])])
-    t_bond = st["T_wg"] + (st["q"] * cg.bond_thickness / cg.bond_conductivity if cg.bond_thickness > 0 else 0.0)
+    faces = hot_faces(res)
+    Tm = np.concatenate([np.asarray(res.circuits[i]["legs"][j].arrays()["T_wg"], float) if T is None else T for i, j, T in faces])
+    if any(T is None for *_, T in faces):
+        res.flags.append("TBC temperatures: NOT CHECKED for the heat that spreads sideways in the wall, the 2-D section cannot be solved for this layout")
+    q = np.array([res.gas.q(float(x), float(t))[0] for x, t in zip(st["x"], Tm)])
+    Ts = np.array([g.surface_temperature(float(x), float(t)) for x, t in zip(st["x"], Tm)])
+    t_bond = Tm + (q * cg.bond_thickness / cg.bond_conductivity if cg.bond_thickness > 0 else 0.0)
+    res.coating_profile = dict(x=st["x"], T_metal=Tm, T_surface=Ts, T_bond=t_bond)
     i = int(np.argmax(t_bond))
     res.summary.update(tbc_T_surface_max=float(Ts.max()), tbc_T_bond_max=float(t_bond[i]), tbc_T_bond_x=float(st["x"][i]))
     res.flags.append(f"TBC bond line {t_bond[i]:.0f} K at x = {st['x'][i] * 1e3:.1f} mm (metal hot face + q t_bond/k_bond), coating surface "
@@ -1030,15 +1062,19 @@ def _structures(res):
                     expansion_condition=s.expansion_condition, skip_life_without_ra=s.skip_life_without_ra,
                     allow_extrapolation=False)
     rows = []
-    for c in res.circuits:
-        for leg in c["legs"]:
-            try:
-                rows += stn.assess_stations(leg, c["channels"], res.contour, pg, T_start=s.T_start,
-                                            RA_pct=s.RA_pct, t_closeout=s.closeout_thickness, **cond)
-            except ValueError as e:
-                res.flags.append(f"STRUCTURES: no allowable data ({e}); design outside the material tables")
-                res.summary["structures_ok"] = 0.0
-                return
+    faces = hot_faces(res)
+    res.summary["structures_T_hot_max"] = max(float(np.max(res.circuits[i]["legs"][j].arrays()["T_wg"] if T is None else T)) for i, j, T in faces)
+    if any(T is None for *_, T in faces):
+        res.flags.append("STRUCTURES: hot face from the 1-D march, NOT CHECKED for the heat that spreads sideways in the wall: the 2-D section cannot be solved for this layout")
+    for i, j, T in faces:
+        c = res.circuits[i]
+        try:
+            rows += stn.assess_stations(c["legs"][j], c["channels"], res.contour, pg, T_start=s.T_start,
+                                        RA_pct=s.RA_pct, t_closeout=s.closeout_thickness, T_hot=T, **cond)
+        except ValueError as e:
+            res.flags.append(f"STRUCTURES: no allowable data ({e}); design outside the material tables")
+            res.summary["structures_ok"] = 0.0
+            return
     sm = stn.summary(rows, s.required_cycles)
     if mat is not None:
         sm["status"] = f"UNVALIDATED ({cfg.liner} chamber)"
@@ -1204,7 +1240,7 @@ def _screen_ipa(res, c, leg):
     p, Tb, Twc = a["p"], a["T_b"], a["T_wc"]
     sub = p < ipa.PC
     if sub.any():
-        worst = None
+        worst, margins = None, []
         p_hi = ipa.saturation(506.9, allow_extrapolation=True)[0]
         for i in np.flatnonzero(sub):
             if p[i] >= p_hi:
@@ -1225,9 +1261,16 @@ def _screen_ipa(res, c, leg):
             except ValueError:
                 chf = boiling.chf_meyer1998(p[i], a["velocity"][i], Tsat, Tb[i], allow_extrapolation=True)
                 tag = " (Meyer extrapolated)"
-            m = chf / qc
-            if worst is None or m < worst[0]:
-                worst = (m, a["x"][i], tag)
+            margins.append((chf / qc, i, tag))
+        if margins:                                          # the hottest wetted point of the 2-D section takes more heat than the march says, by up to 14 %
+            from bsep_sim.heat import wall_section
+            low = min(margins)[0]
+            near = sorted(v for v in margins if v[0] < 1.25 * low)[:12]
+            up = wall_section.wet_flux_ratio(res, c, next(k for k, v in enumerate(res.circuits) if v is c), leg, [i for _, i, _ in near])
+            if up is None:
+                out.append("critical heat flux: from the wall temperature of the 1-D march, NOT CHECKED for a hotter corner of the channel, the 2-D section cannot be solved for this layout")
+            m, i, tag = min((m / (up[i] if up else 1.0), i, tag) for m, i, tag in near)
+            worst = (m, a["x"][i], tag)
         if worst:
             out.append(f"subcooled boiling (T_wc > T_sat): minimum CHF/q_coolant = {worst[0]:.2f} at x = "
                        f"{worst[1]:.3f} m{worst[2]}; Meyer 1998 in-sample scatter +/-20 %, ethanol data")

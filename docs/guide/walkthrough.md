@@ -120,7 +120,7 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 | Stage | Demo engine | What it means |
 |---|---|---|
-| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber. How many fires it then survives is not known, because Life reads **Not assessed** on this engine |
+| :stage-structure: Structure | amber, yield factor 0.07 | The hot face yields in every fire. That is normal for a cooled chamber. How many fires it then survives is not known, because Life reads **Not assessed** on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
 | :stage-feed: Feed | pass | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side |
 | :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
@@ -163,9 +163,9 @@ Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press 
 
 The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 % less fuel to carry the heat away. This trade runs through the design of any engine cooled by its own fuel.
 
-Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall drops to 1,254 K, and the bar reads **Check: Hot wall only 1 K under its limit, and the 1-D value can read low**. The spare fuel pressure falls to 13.4 bar.
+Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall of the cooling run drops to 1,254 K, 1 K under its limit. The bar still reads **Fail: Hot wall 1,290 K in the 2-D section, above the limit**. The spare fuel pressure falls to 13.4 bar.
 
-Do not accept a margin of 1 K. The model reads 28 K low at the hottest point of the demo engine and 80 K low on one of the examples, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
+The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions where it comes close to the limit. The silica layer may not form either. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
 
 ## 9. Build the design report
 

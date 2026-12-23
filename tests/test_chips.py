@@ -322,9 +322,11 @@ def test_range_on_structure_gives_the_reason_when_the_wall_screen_did_not_run(pr
     """Every column was dropped and the page said that no result depends on the input."""
     out = tier3.run_task("st_range", demo(also, preset), dict(paths=["operating.pc"], values=[2.5e6, 3.0e6], stage="structure"))
     assert [c["key"] for c in out["columns"]] == ["T_wg"]
-    assert all(len(r["notes"]) == 1 and says in r["notes"][0] for r in out["rows"])
+    assert all(says in r["notes"][0] for r in out["rows"])
+    if preset == "example_2kN_30bar_lox_methane":          # at 25 bar the run alone is under the limit, the wall with sideways heat is not
+        assert len(out["rows"][0]["notes"]) == 2 and "2-D wall section" in out["rows"][0]["notes"][1] and out["rows"][0]["T_wg"] < out["rows"][0]["limit_K"] and out["rows"][0]["wall"] == "limit"
     notes = node("const P = require(process.argv[1]); console.log(JSON.stringify(P.rangeNotes(JSON.parse(process.argv[2]))));", str(CHIPS_JS), json.dumps(out["rows"], default=float))
-    assert len(notes) == 1 and notes[0]["all"] and says in notes[0]["text"]
+    assert notes[0]["all"] and says in notes[0]["text"] and len(notes) == max(len(r["notes"]) for r in out["rows"])
     src = CHIPS_JS.read_text(encoding="utf-8")
     assert "flat && d.columns.length && !notes ? 'No listed result depends" in src
 

@@ -517,6 +517,16 @@ def coverage():
     return out
 
 
+def wall_limit(cfg):
+    """(K, what it is) of the hot-wall limit an analysis holds a design to: the lowest of the held limit of its liner, the end of the strength data its structures
+    block uses, and the design's own limit where one of the others is held. None when nothing is held for the liner."""
+    v = [(float(x), what) for x, what in ((strength_end(cfg), "the end of the strength data that the structures block names"), (get(cfg.liner).T_wg_limit, "the limit held for the liner")) if x is not None]
+    own = (getattr(cfg, "limits", None) or {}).get("T_wg_max")
+    if v and isinstance(own, dict) and own.get("max") is not None:
+        v.append((float(own["max"]), "the design's own limit"))
+    return min(v, key=lambda p: p[0]) if v else None
+
+
 def strength_end(cfg):
     """Top of the held yield-strength data of the config's structures table (IN718: the named tensile condition; any
     other liner: its registry yield data) in K, or None if there is no structures block or no yield data."""

@@ -104,8 +104,10 @@ def test_off_by_default_and_changes_nothing_else(runs):
     off, on = runs
     assert not any(k.startswith("wall2d_") for k in off.summary)
     assert {k: repr(v) for k, v in on.summary.items() if not k.startswith("wall2d_")} == {k: repr(v) for k, v in off.summary.items()}
-    assert [f for f in on.flags if not f.startswith("WALL SECTION")] == [f for f in off.flags if f != ws.ONE_D_FLAG]
-    assert ws.ONE_D_FLAG in off.flags and ws.ONE_D_FLAG not in on.flags
+    assert [f for f in on.flags if not f.startswith("WALL SECTION")] == off.flags
+    assert any(f.startswith("HOT WALL:") for f in off.flags) and ws.ONE_D_FLAG not in off.flags          # judged against the limit of its liner either way
+    no_limit = analysis.analyze(off.config.model_copy(update=dict(structures=None)), judge_wall=False)
+    assert ws.ONE_D_FLAG in no_limit.flags and not any(k.startswith("wall_judged") for k in no_limit.summary)
 
 
 def test_where_the_gap_of_the_flat_section_comes_from(runs):
@@ -150,8 +152,8 @@ def test_the_server_puts_it_beside_the_limit():
     d["limits"]["T_wg_max"].update(max=1170.0)
     t2 = compute.tier2(EngineConfig.model_validate(d), dict(hand_checks=False))
     rows = {r["name"]: r for r in t2["limits"]}
-    assert rows["wall2d_T_wg_max"]["max"] == rows["T_wg_max"]["max"] == 1170.0 and rows["wall2d_T_wg_max"]["value"] > rows["T_wg_max"]["value"]
-    assert not rows["wall2d_T_wg_max"]["ok"]
+    assert rows["wall2d_T_wg_max"]["max"] == rows["T_wg_max"]["max"] == 1170.0 and rows["wall2d_T_wg_max"]["value"] > rows["T_wg_max"]["run"]
+    assert not rows["wall2d_T_wg_max"]["ok"] and not rows["T_wg_max"]["ok"]
     d.update(transient=None, losses=None)
     r = analysis.analyze(EngineConfig.model_validate(d))                               # the same number as the command line, closeout included
     assert t2["summary"]["wall2d_T_wg_max"] == pytest.approx(r.summary["wall2d_T_wg_max"], abs=0.5)

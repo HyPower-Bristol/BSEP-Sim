@@ -18,7 +18,8 @@
   P.finishedShade = rj => (rj && rj.finished_mm ? { x0: Math.min(rj.finished_mm[0], rj.finished_mm[1]), x1: Math.max(rj.finished_mm[0], rj.finished_mm[1]) } : null);
   P.regime = ksp => (ksp == null ? '' : ksp < 5 ? 'hydraulically smooth' : ksp < 70 ? 'transitionally rough' : 'fully rough');
   P.sci = v => (v == null || !isFinite(v) ? '-' : v === 0 ? '0' : Math.abs(v) < 1e-3 ? v.toExponential(1).replace('e-', ' e-').replace('+', '') : Number(v.toPrecision(3)).toString());
-  P.faultStats = (c) => c && c.faulty && c.faulty.T_wg_max != null ? { f: c.faulty.T_wg_max, o: c.others.T_wg_max, d: c.faulty.T_wg_max - c.others.T_wg_max } : null;
+  /* peaks with the heat that spreads sideways in the wall where it could be solved, else of the run alone */
+  P.faultStats = (c) => { if (!c || !c.faulty || c.faulty.T_wg_max == null) return null; const two = c.faulty.T_wall_max != null && c.others.T_wall_max != null, k = two ? 'T_wall_max' : 'T_wg_max'; return { f: c.faulty[k], o: c.others[k], d: c.faulty[k] - c.others[k] }; };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.CAE_OPTS = P;
 })(typeof window !== 'undefined' ? window : globalThis);

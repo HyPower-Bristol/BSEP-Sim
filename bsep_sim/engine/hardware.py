@@ -174,7 +174,7 @@ class Limits(_M):
     chf_margin_min: float = Field(1.0, gt=0, description="minimum CHF / coolant heat flux (Meyer 1998)")
     chf_margin_caution: float = Field(1.2, gt=0, description="Meyer 1998 in-sample scatter +-20 %")
     separation_margin: float = Field(1.2, gt=0, description="pe / p_sep: SP-8120 sec 3.1.2.1.3 margin rule (20 %)")
-    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset; 0 = none)")
+    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset; 0 = none). The hotter of this and the 2-D wall section counts")
     source: dict[str, str] = Field(default_factory=dict)
 
 

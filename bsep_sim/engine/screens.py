@@ -9,7 +9,7 @@ import math
 import numpy as np
 from scipy.optimize import brentq
 
-from bsep_sim.heat import axial, curvature, decomposition, manifold as mf
+from bsep_sim.heat import axial, curvature, decomposition, manifold as mf, wall_section
 
 
 def run(res, sc):
@@ -154,9 +154,14 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
     def stats(ck):
         a = ck["legs"][0].arrays()
         i = int(np.argmax(a["T_wg"]))
+        try:
+            up = wall_section.over_march(res, ck, circuit, ck["legs"][0], n=12)          # heat that spreads sideways in the wall, left out by the march
+        except (RuntimeError, ValueError):
+            up = None
+        T_wall = float("nan") if up is None else float((a["T_wg"] + up).max())
         w = np.abs(a["x"]) <= 0.01
         return dict(T_wg_throat=float(a["T_wg"][w].max()) if w.any() else float("nan"), T_wg_max=float(a["T_wg"][i]), x_at_max=float(a["x"][i]), T_out=float(ck["T_out"]), dp=float(ck["p_in"] - ck["p_out"]),
-                    T_wc_max=float(a["T_wc"].max()))
+                    T_wc_max=float(a["T_wc"].max()), T_wall_max=T_wall)
 
     def split(fns):
         r = mf.distribute(n, m_tot, ring, ring, healthy, area, st.rho, 0.0, 0.0, dp_channels=fns)
@@ -166,7 +171,7 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
         try:
             return stats(_march_circuit(res, k.model_copy(update=dict(mdot=m * n)), res.gas, c["p_in"]))
         except (ValueError, RuntimeError) as e:
-            return dict(T_wg_throat=float("nan"), T_wg_max=float("nan"), x_at_max=float("nan"), T_out=float("nan"), dp=float("nan"), T_wc_max=float("nan"), failure=str(e))
+            return dict(T_wg_throat=float("nan"), T_wg_max=float("nan"), x_at_max=float("nan"), T_out=float("nan"), dp=float("nan"), T_wc_max=float("nan"), T_wall_max=float("nan"), failure=str(e))
 
     ref = dict(case="healthy", m_faulty_over_nom=1.0, m_others_over_nom=1.0, **march(m_nom))
     rows = [dict(ref, faulty=ref, others=ref)]
@@ -211,7 +216,10 @@ def fault_summary(res):
         return
     worst = max(ok, key=lambda r: r["faulty"]["T_wg_max"])
     res.summary["fault_worst_T_wg_max"] = worst["faulty"]["T_wg_max"]
-    res.flags.append(f"CHANNEL FAULT what-if: worst case ({worst['case']}): starved channel peak wall {worst['faulty']['T_wg_max']:.0f} K "
+    T2 = worst["faulty"]["T_wall_max"]
+    res.summary["fault_worst_T_wall_max"] = T2
+    sideways = f"{T2:.0f} K with the heat that spreads sideways" if T2 == T2 else "sideways conduction NOT CHECKED"
+    res.flags.append(f"CHANNEL FAULT what-if: worst case ({worst['case']}): starved channel peak wall {worst['faulty']['T_wg_max']:.0f} K ({sideways}) "
                      f"at x = {worst['faulty']['x_at_max'] * 1e3:.1f} mm against healthy {ref['T_wg_max']:.0f} K, others {worst['others']['T_wg_max']:.0f} K; "
                      f"starved coolant out {worst['faulty']['T_out']:.0f} K (IPA viscosity validated to 403 K, conductivity to 323 K, near-pseudo-critical above 495 K, "
                      "no deterioration model); ideal headers, no inter-channel conduction (upper bound), UNVALIDATED")

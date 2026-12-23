@@ -193,7 +193,7 @@ function renderKpi() {
   const t1 = T1(), p = t1.perf, s2 = engine.s.t2 && engine.s.t2.summary, d1 = engine.stale1() || engine.blocked() ? ' dim' : '', d2 = (engine.stale2() || engine.blocked()) ? ' dim' : '', cell = (tit, lab, st, val, unit, det, meter, d) => '<div class="stat' + (d || '') + '" title="' + esc(tit) + '"><div class="lab"><span>' + lab + '</span>' + (st ? '<span class="t-' + st + '">' + IC[st] + '</span>' : '') + '</div><div class="val">' + val + '<small>' + unit + '</small></div>' + (meter || '') + '<div class="det">' + det + '</div></div>';
   let h = '', note = '';
   if (s2) {
-    const lim = engine.s.t2.limits.find(l => l.name === 'T_wg_max'), melt = engine.s.t2.limits.find(l => l.name === 'T_wg_melt'), peak = s2.T_wg_max, over = lim ? peak - lim.max : -1, above = melt && peak > melt.max, D = designState(), sp = spreadInfo();
+    const lim = engine.s.t2.limits.find(l => l.name === 'T_wg_max'), melt = engine.s.t2.limits.find(l => l.name === 'T_wg_melt'), peak = s2.wall_judged_T_max != null ? s2.wall_judged_T_max : s2.T_wg_max, over = lim ? peak - lim.max : -1, above = melt && peak > melt.max, D = designState(), sp = spreadInfo();
     const st = above || over > 0 ? 'err' : lim ? (D.s === 'fail' ? 'warn' : D.s === 'ok' ? 'ok' : 'warn') : 'info';
     const mgn = v => kd('dT', Math.abs(v), 0) + ' ' + ut(), mtxt = melt ? (above ? '<b class="t-err">' + mgn(peak - melt.max) + ' above melting (' + LS(melt.max) + ').</b>' : 'Melts from ' + LS(melt.max) + '.') : 'No melting data held for this liner.';
     const rng = sp && sp.lo != null && sp.n > 1 ? ' Heat-load spread: ' + T(sp.lo) + ' to ' + T(sp.hi) + ' ' + ut() + '.' : '';
@@ -253,7 +253,7 @@ const isBusy = () => engine.s.conn === 'open' && !engine.blocked() && !engine.s.
 function silicaOnly() {
   const t2 = engine.s.t2, dep = engine.cfg && engine.cfg.deposit; if (!t2 || !dep || !t2.summary) return null;
   const lim = t2.limits.find(l => l.name === 'T_wg_max') || t2.limits.find(l => l.name === 'T_wg_melt'), sp = spreadInfo();
-  return silicaVerdict(t2.summary.T_wg_max, lim && lim.max, true, sp ? (sp.noSilica ? sp.noSilica.T_wg_max : null) : undefined)
+  return silicaVerdict(t2.summary.wall_judged_T_max != null ? t2.summary.wall_judged_T_max : t2.summary.T_wg_max, lim && lim.max, true, sp ? (sp.noSilica ? sp.noSilica.T_wg_max : null) : undefined)
 }
 /* pure: null when the silica layer does not decide the pass; { pending } while the bare-wall result is unknown (bare === undefined); else { w, wo } */
 const silicaVerdict = (peak, limit, hasDeposit, bare) => { if (!hasDeposit || limit == null || peak > limit) return null; if (bare === undefined || bare === null) return { pending: true, w: peak }; return bare > limit ? { w: peak, wo: bare } : null };

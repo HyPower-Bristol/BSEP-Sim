@@ -93,9 +93,9 @@
       if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
-      const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
-      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
-      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
+      const s = t2.summary, Tw = s.wall_judged_T_max != null ? s.wall_judged_T_max : s.T_wg_max, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
+      if (typeof tmax === 'number' && Tw > tmax) add('cooling', 'fail', 'Hot wall ' + nf(Tw, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
+      if (typeof tmelt === 'number' && Tw > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(Tw, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + nf(s.fuel_p_margin / 1e5, 1) + ' bar < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
     }
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
@@ -217,7 +217,7 @@
     return C.waterfall(d.chain.items, 's', 1) + (note ? '<div class="hint">' + H(note) + '</div>' : '');
   };
   /* margin to the hot-wall limit, as a number */
-  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; return { margin: L - t2.summary.T_wg_max, limit: L, T: t2.summary.T_wg_max }; };
+  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T }; };
   C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-limit'];
 
   engine.on('losses', () => C.pageRefresh(true));

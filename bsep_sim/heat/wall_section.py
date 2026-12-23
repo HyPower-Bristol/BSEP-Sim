@@ -12,25 +12,24 @@ lengths across the section are J dx with J = (r + y)/(r + t). The cell is a sect
     rib       t <= y <= t + h     outside a channel with parallel walls that is w wide along the floor
     closeout  above, channel side cooled, outer face insulated
 Bilinear elements on a structured mesh, conductivity k(T), gas side linearised about the last temperature (Newton).
+
+`judge` holds the hot wall to a limit: the march plus an estimate of what it leaves out at every station (`strip_gap`, two strips by hand), and the section
+where that sum is above the limit.
 """
 from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
 # K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
-# engine and the largest one. Another design can differ by more
+# engine and the largest one. Another design can differ by more, so ONE_D_LOW is only the least gap that `judge` allows for
 ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
-ONE_D_NOTE = (f"one-dimensional value, can read low: 2-D conduction is {ONE_D_LOW_DEMO:.0f} K hotter at the hottest point of the demo engine and {ONE_D_LOW:.0f} K on the LOX/methane example, "
-              f"the largest of the example designs and no bound for another design, so a margin under {ONE_D_LOW:.0f} K is not a clear pass")
-ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of this design"
-
-
-def section_value(res):
-    """(peak hot-wall temperature of the 2-D section [K] or None, whether part of the wall still has only its 1-D value)."""
-    two = res.summary.get("wall2d_T_wg_max")
-    return two, two is None or any(f.startswith("WALL SECTION: NOT CHECKED") for f in res.flags)
+ONE_D_NOTE = (f"one-dimensional value, can read low: the heat that spreads sideways in the wall is left out. That is {ONE_D_LOW_DEMO:.0f} K at the hottest point of the demo engine and more "
+              f"with wide ribs or a thin wall. Each station is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and by the 2-D section where that would pass the limit")
+ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of the whole wall"
 
 
 NX, NL, NR, NC = 12, 12, 20, 6          # elements: across half a channel and half a rib each, through the liner, along the rib, through the closeout
@@ -131,11 +130,31 @@ def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=Fals
     Th, x = T[nh][o], x[o]
     f = np.unique(cool[:n.get("nx", NX)])
     return dict(T_max=float(Th.max()), T_channel=float(Th[0]), T_rib=float(Th[-1]), T_mean=float(np.trapezoid(Th, x) / x[-1]), q_mean=Qin / float(ring(np.zeros(1))[0] * x[-1]), Q=2.0 * Qin,
-                T_floor=float(T[f].mean()), nodes=N, T=T, P=P, balance=Qout / Qin - 1.0, iterations=it + 1)
+                T_floor=float(T[f].mean()), T_wet=float(T[np.unique(cool)].max()), nodes=N, T=T, P=P, balance=Qout / Qin - 1.0, iterations=it + 1)
 
 
 def k_of_T_vec(k, T):
-    return np.array([k(float(v)) for v in T])
+    return k(T) if getattr(k, "takes_arrays", False) else np.array([k(float(v)) for v in T])
+
+
+class _Table:
+    """Conductivity of a liner as a function of an array, from a table of 1 K steps. The liner's count of extrapolated calls is left as it was."""
+    takes_arrays = True
+
+    def __init__(self, liner):
+        n = liner.extrapolated_calls
+        self.T = np.arange(20.0, 4001.0)
+        self.k = np.array([liner.conductivity(float(x)) for x in self.T])
+        liner.extrapolated_calls = n
+
+    def __call__(self, T):
+        return np.interp(T, self.T, self.k)
+
+
+def _k_table(liner):
+    if getattr(liner, "_k_table", None) is None:
+        liner._k_table = _Table(liner)
+    return liner._k_table
 
 
 N_STATIONS = 40
@@ -146,7 +165,7 @@ def station(res, circuit, x, st, closeout, planar=False):
     ch, r = circuit["channels"], float(res.contour.radius(x))
     w, h, t, _, b, _, _ = ch.section(x, r)
     at = lambda k: float(np.interp(x, st["x"], st[k]))          # noqa: E731
-    return solve(lambda T: res.gas.q(x, T)[0], res.liner.conductivity, at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=at("psi_floor") if "psi_floor" in st else 1.0)
+    return solve(lambda T: res.gas.q(x, T)[0], _k_table(res.liner), at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=at("psi_floor") if "psi_floor" in st else 1.0)
 
 
 def why_not(circuit):
@@ -160,10 +179,208 @@ def why_not(circuit):
     return None
 
 
+# --- the hot wall against a limit ------------------------------------------------------------------------------------
+
+def strip_gap(w, b, t, h, closeout, r, h_c, T_b, T_wg, T_wc, q, k, k_cold, psi=1.0):
+    """K, estimate of how far the hottest point of the section is above the march, by hand from two strips of half a pitch, one over the channel and one over
+    the rib (docs/models/heat-wall-section.md). Arrays or numbers. k: conductivity at the middle of the liner, k_cold at its cold side.
+
+    Channel strip: liner t/(k a) and film 1/(h a) in series, a = w/2. Rib strip: liner t/(k B), then a fin of half width B = b/2 whose side resistance is the
+    film and the mean way across the half rib, 1/h + B/(3 k), and which ends in the closeout as a second fin. The strips exchange heat over (a + B)/3 of
+    liner. The middle of the rib is above the mean of its strip by B/(6 k depth) times the heat that leaves sideways. The heat flux is the march's,
+    although a hotter wall takes in less, so the estimate reads high."""
+    a, B, g = w / 2, b / 2, r / (r + t)
+    qa, qB = q * g * a, q * g * B
+    g_c = 1.0 / (t / (k * a) + 1.0 / (psi * h_c * a))
+    R_s = 1.0 / h_c + B / (3.0 * k_cold)
+    g_0, th = np.sqrt(k_cold * B / R_s), np.tanh(h / np.sqrt(k_cold * B * R_s))
+    if closeout:
+        h_t = h_c / psi
+        g_t = np.sqrt(h_t * k_cold * closeout) * np.tanh(a * np.sqrt(h_t / (k_cold * closeout)))
+        g_f = g_0 * (g_t + g_0 * th) / (g_0 + g_t * th)
+    else:
+        g_f = g_0 * th
+    g_r = 1.0 / (t / (k * B) + 1.0 / g_f)
+    g_s = 3.0 * k * t / (a + B)
+    det = (g_c + g_s) * (g_r + g_s) - g_s ** 2
+    over_rib, over_channel = ((g_c + g_s) * qB + g_s * qa) / det, (qa * (g_r + g_s) + g_s * qB) / det
+    side = g_s * (over_rib - over_channel)
+    return T_b + over_rib + side * B / (6.0 * k * t) + (qB - side) * B / (6.0 * k_cold * (t + h)) - T_wg
+
+
+def closeout_of(cfg):
+    s = getattr(cfg, "structures", None)
+    return float(s.closeout_thickness) if s is not None and s.closeout_thickness else 0.0
+
+
+def _march(res, circuit, leg, closeout):
+    """Sorted arrays of one leg with the estimated gap of every station."""
+    a = leg.arrays()
+    o = np.argsort(a["x"])
+    st = {k: np.asarray(a[k], float)[o] for k in ("x", "T_wg", "T_wc", "h_c", "T_b", "q", "psi_floor")}
+    r = np.array([float(res.contour.radius(float(x))) for x in st["x"]])
+    s = np.array([circuit["channels"].section(float(x), float(v))[:5] for x, v in zip(st["x"], r)])
+    k = _k_table(res.liner)
+    st["gap"] = np.maximum(ONE_D_LOW, strip_gap(s[:, 0], s[:, 4], s[:, 2], s[:, 1], closeout, r, st["h_c"], st["T_b"], st["T_wg"], st["T_wc"], st["q"],
+                                                k(0.5 * (st["T_wg"] + st["T_wc"])), k(st["T_wc"]), st["psi_floor"]))
+    return st
+
+
+def solved(res, circuit, i, x, st, closeout):
+    """The section at one station, kept on the result so that a second limit does not solve it again."""
+    kept = res.__dict__.setdefault("_wall_solved", {})
+    key = (id(circuit), float(x), closeout)
+    if key not in kept:
+        v = station(res, circuit, float(x), st, closeout)
+        kept[key] = {k: v[k] for k in ("T_max", "T_channel", "T_rib", "T_mean", "q_mean", "T_wet")}
+    return kept[key]
+
+
+@dataclass
+class Judged:
+    """The hot wall of one result against one limit. state: 'above' (the march is above the limit), 'above in the section', 'clear', 'check' (part of the
+    wall comes too close to the limit and could not be solved in 2-D)."""
+    limit: float
+    state: str
+    T_run: float                       # K, hottest of the march
+    T_wall: float                      # K, hottest known: the march, or the section where it is hotter
+    x_wall_mm: float
+    reach: float                       # K, hottest value of march plus estimated gap
+    stations: int                      # of the march
+    due: int = 0                       # stations whose march plus gap is above the limit
+    solved: int = 0                    # stations solved in 2-D
+    T_section: float | None = None
+    x_section_mm: float | None = None
+    x_from_mm: float | None = None     # span of the stations that were due
+    x_to_mm: float | None = None
+    why: str = ""
+    x_solved_mm: list = field(default_factory=list)
+    T_solved: list = field(default_factory=list)
+
+    @property
+    def ok(self):
+        return not self.state.startswith("above")
+
+    @property
+    def open(self):
+        return self.state == "check"
+
+    def text(self):
+        if self.state == "above":
+            return f"the run alone gives {self.T_run:.0f} K, above the limit of {self.limit:.0f} K"
+        if not self.due:
+            return (f"the run gives {self.T_run:.0f} K and leaves out the heat that spreads sideways in the wall. With an estimate for that at every station, at least {ONE_D_LOW:.0f} K, "
+                    f"it reaches {self.reach:.0f} K, under the limit of {self.limit:.0f} K")
+        a, b = f"{self.x_from_mm:.0f}", f"{self.x_to_mm:.0f}"
+        where = (f"{self.due} of {self.stations} stations, x = {a if a == b else a + ' to ' + b} mm, {'comes' if self.due == 1 else 'come'} too close to the limit of {self.limit:.0f} K "
+                 "for the run alone")
+        sec = "" if self.T_section is None else (f"The 2-D wall section, solved at {self.solved} of them, gives {self.T_section:.0f} K at x = {self.x_section_mm:.0f} mm, "
+                                                 f"{'above' if self.T_section > self.limit else 'under'} the limit. The run gives {self.T_run:.0f} K")
+        if self.state == "check":
+            return f"{where}. Not checked in 2-D: {self.why}" + (f". {sec}" if sec else "")
+        return f"{where}. {sec}"
+
+    def summary(self):
+        """Keys for a result summary."""
+        out = dict(wall_judged_T_max=self.T_wall, wall_judged_x_mm=self.x_wall_mm, wall_judged_limit=self.limit, wall_judged_due=float(self.due),
+                   wall_judged_stations=float(self.stations), wall_judged_solved=float(self.solved))
+        return dict(out, wall_judged_open=float(self.open), wall_judged_ok=float(self.ok))
+
+    def payload(self):
+        return dict(asdict(self), ok=self.ok, open=self.open, note=self.text())
+
+
+def judge(res, limit, closeout=None, circuits=None, n=N_STATIONS):
+    """Hold the hot wall of a finished march to `limit` [K]. Each station gets the estimated gap, never under ONE_D_LOW. Where the march plus gap is above the
+    limit the section is solved, at up to n of those stations and always at the hottest ones, and its temperature counts. circuits: other marches of the
+    same engine, such as a starved channel."""
+    clo = closeout_of(res.config) if closeout is None else closeout
+    legs = [(i, c, _march(res, c, leg, clo)) for i, c in enumerate(res.circuits if circuits is None else circuits) for leg in c["legs"]]
+    i, c, st = max(legs, key=lambda v: v[2]["T_wg"].max())
+    T_run, x_run = float(st["T_wg"].max()), 1e3 * float(st["x"][int(np.argmax(st["T_wg"]))])
+    out = Judged(float(limit), "clear", T_run, T_run, x_run, max(float((v["T_wg"] + v["gap"]).max()) for _, _, v in legs), sum(len(v["x"]) for _, _, v in legs))
+    if T_run > limit:
+        out.state = "above"
+        return out
+    due = [(i, c, st, np.nonzero(st["T_wg"] + st["gap"] > limit)[0]) for i, c, st in legs]
+    out.due = sum(len(d) for *_, d in due)
+    if not out.due:
+        return out
+    xs = np.concatenate([st["x"][d] for _, _, st, d in due]) * 1e3
+    out.x_from_mm, out.x_to_mm = float(xs.min()), float(xs.max())
+    why = []
+    for i, c, st, d in due:
+        if not len(d):
+            continue
+        no = why_not(c)
+        if no:
+            why.append(f"circuit {i + 1}: {no}")
+            continue
+        top = st["T_wg"] + st["gap"]
+        pick = set(d[np.unique(np.linspace(0, len(d) - 1, min(n, len(d))).round().astype(int))].tolist()) | {int(d[np.argmax(top[d])]), int(d[np.argmax(st["T_wg"][d])])}
+        for j in sorted(pick):
+            x = float(st["x"][j])
+            try:
+                T = solved(res, c, i, x, st, clo)["T_max"]
+            except (RuntimeError, ValueError) as e:
+                why.append(f"circuit {i + 1} at x = {x * 1e3:.0f} mm: {e}")
+                continue
+            out.x_solved_mm.append(x * 1e3)
+            out.T_solved.append(T)
+    out.solved = len(out.T_solved)
+    if out.solved:
+        j = int(np.argmax(out.T_solved))
+        out.T_section, out.x_section_mm = float(out.T_solved[j]), float(out.x_solved_mm[j])
+        if out.T_section > T_run:
+            out.T_wall, out.x_wall_mm = out.T_section, out.x_section_mm
+    out.why = "; ".join(dict.fromkeys(why))
+    out.state = "above in the section" if out.T_wall > limit else "check" if why else "clear"
+    return out
+
+
+def over_march(res, circuit, i, leg, closeout=None, n=N_STATIONS):
+    """K, how far the section is above the march at every station of a leg, in the leg's own order and never below 0, or None where the section cannot be solved.
+    Solved at n stations and the hottest one, linear between them."""
+    if why_not(circuit):
+        return None
+    clo = closeout_of(res.config) if closeout is None else closeout
+    st = _march(res, circuit, leg, clo)
+    pick = sorted(set(np.linspace(0, len(st["x"]) - 1, min(n, len(st["x"]))).round().astype(int).tolist()) | {int(np.argmax(st["T_wg"]))})
+    d = [solved(res, circuit, i, float(st["x"][j]), st, clo)["T_max"] - st["T_wg"][j] for j in pick]
+    return np.maximum(np.interp(np.asarray(leg.arrays()["x"], float), st["x"][pick], d), 0.0)
+
+
+def wet_flux_ratio(res, circuit, i, leg, stations, closeout=None):
+    """{station index: heat flux into the coolant at the hottest wetted point of the section over the one of the march, never below 1}, at stations of a leg
+    given in the leg's own order. None where the section cannot be solved. The march has one wall temperature around the channel. In the section the corner
+    beside a deep rib is up to 14 % hotter above the coolant (docs/models/heat-wall-section.md), and burn-out starts at the hottest point."""
+    if why_not(circuit):
+        return None
+    clo = closeout_of(res.config) if closeout is None else closeout
+    a = leg.arrays()
+    o = np.argsort(a["x"])
+    st = {k: np.asarray(a[k], float)[o] for k in ("x", "T_wg", "h_c", "T_b", "psi_floor")}
+    out = {}
+    for j in stations:
+        try:
+            T = solved(res, circuit, i, float(a["x"][j]), st, clo)["T_wet"]
+        except (RuntimeError, ValueError):
+            return None
+        out[int(j)] = max(1.0, float((T - a["T_b"][j]) / max(a["T_wc"][j] - a["T_b"][j], 1e-9)))
+    return out
+
+
+def record(res, j, limit_is=""):
+    """Put a judgement on a result: summary keys wall_judged_*, and its sentence in place of the general note about the 1-D wall. limit_is: what the limit is."""
+    res.wall_judged = j
+    res.summary.update(j.summary())
+    res.flags[:] = [f for f in res.flags if not f.startswith("HOT WALL:")] + ["HOT WALL: " + j.text() + (f". The limit is {limit_is}" if limit_is else "")]
+    return j
+
+
 def run(res, n=N_STATIONS):
     """2-D hot-wall temperature along each circuit of a finished march: res.wall_section, summary keys wall2d_*, one flag. The march is not changed."""
-    s = res.config.structures
-    closeout = s.closeout_thickness if s is not None and s.closeout_thickness else 0.0
+    closeout = closeout_of(res.config)
     rows, skipped = [], []
     for i, c in enumerate(res.circuits):
         why = why_not(c)

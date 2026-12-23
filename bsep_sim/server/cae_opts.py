@@ -51,10 +51,9 @@ def opts_results(cfg, p, ctx):
                             smooth_below=rg.smooth_below,
                             finished_mm=None if res.rough_gas.finished is None else [_f(v * 1e3) for v in res.rough_gas.finished])
     if cfg.coating is not None and getattr(res, "coating_gas", None) is not None:
-        cg, g = cfg.coating, res.coating_gas
-        Tw, q = a["T_wg"][o], a["q"][o]
-        Ts = [g.surface_temperature(float(xi), float(t)) for xi, t in zip(x, Tw)]
-        Tb = Tw + (q * cg.bond_thickness / cg.bond_conductivity if cg.bond_thickness > 0 else 0.0)
+        cg, cp = cfg.coating, res.coating_profile          # with the heat that spreads sideways in the metal
+        n = len(a["x"])                                    # the first leg of the first circuit, as x
+        Ts, Tb, Tw = (cp[k][:n][o] for k in ("T_surface", "T_bond", "T_metal"))
         out["coating"] = dict(x_mm=_arr(x, 1e3), T_surface=_arr(Ts), T_bond=_arr(Tb), T_metal=_arr(Tw), surface_T_limit=cg.surface_T_limit, bond_T_limit=cg.bond_T_limit)
     ax = getattr(res, "axial", None)
     if ax is not None:

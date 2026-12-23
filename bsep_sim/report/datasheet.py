@@ -181,7 +181,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
         tw = sm["T_wg_max"]
         has_dep = cfg.deposit is not None
-        from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
+        from bsep_sim.heat.wall_section import closeout_of, judge
 
         def wall_row(label, v, extra, of=res):
             lt, ck = _lim(v, hi=lim_h, unit="K")
@@ -189,11 +189,12 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                 lt, ck = "no hard limit held", "n/a"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
                 ck = ck + f"; above caution {lim_c:.0f} K"
-            two, one_d = section_value(of)
+            j = None if lim_h is None else judge(of, lim_h, closeout=closeout_of(cfg))
+            two = max((t for t in (None if j is None else j.T_section, of.summary.get("wall2d_T_wg_max")) if t is not None), default=None)
             if ck.startswith("inside") and two is not None and two > lim_h:
                 ck = f"OUTSIDE by {_g(two - lim_h, 3)} K in the 2-D section"
-            elif ck.startswith("inside") and one_d and lim_h - v < ONE_D_LOW:
-                ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low ({ONE_D_LOW_DEMO:.0f} K on the demo engine, {ONE_D_LOW:.0f} K on the LOX/methane example, no bound for other designs)"
+            elif ck.startswith("inside") and j.open:
+                ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low. Not checked in 2-D: {j.why}"
             if two is not None:
                 extra += f"; 2-D wall section {_g(two)} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)

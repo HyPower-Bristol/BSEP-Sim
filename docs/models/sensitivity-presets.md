@@ -134,7 +134,7 @@ bsep datasheet configs/demo_3kN_40bar.yaml
 
 It holds performance, dimensions, wall temperatures, spare pressure, structural margins and print checks. Every row has a status and a source.
 
-A wall less than 80 K under its limit reads **NOT A CLEAR PASS** while the [2-D wall section](heat-wall-section.md) is off. With it on, the 2-D value counts too. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
+Where the hot wall comes close to its limit it is [judged with the 2-D wall section](heat-wall-section.md#the-hot-wall-against-its-limit), and reads **NOT A CLEAR PASS** if that cannot be solved. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
 
 | Status | Meaning |
 |---|---|

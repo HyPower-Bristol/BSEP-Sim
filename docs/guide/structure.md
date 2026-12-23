@@ -61,16 +61,16 @@ A margin of 0 means the part just meets its limit. Pressure surges when a valve 
 
 ### Choosing the thicknesses
 
-| Change | Peak hot wall | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
+| Change | Peak hot wall, section | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **Demo engine** | **1,164 K** | **0.10** | **1.58** | **4.60** | **0.3 %** | **1.49 kg** |
-| Liner 1.0 mm | 1,206 K | 0.06 | 1.71 | 4.57 | 0.9 % | 1.58 kg |
-| Liner 1.2 mm | 1,245 K | 0.04 | 1.84 | 4.54 | 1.1 % | 1.66 kg |
-| Closeout 0.8 mm | 1,164 K | 0.11 | 1.41 | 2.02 | 0.3 % | 1.20 kg |
-| Closeout 2.0 mm | 1,164 K | 0.09 | 1.66 | 6.41 | 0.3 % | 1.71 kg |
-| Closeout 3.0 mm | 1,164 K | 0.09 | 1.77 | 9.96 | 0.3 % | 2.14 kg |
+| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **4.60** | **0.7 %** | **1.49 kg** |
+| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 4.57 | 1.1 % | 1.58 kg |
+| Liner 1.2 mm | 1,264 K, above the limit | not checked | not checked | not checked | not checked | 1.66 kg |
+| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 2.02 | 0.7 % | 1.20 kg |
+| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 6.41 | 0.7 % | 1.71 kg |
+| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 9.96 | 0.7 % | 2.14 kg |
 
-A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.5 mm the wall passes 1,255 K, and the checks stop because no strength data are held above that.
+A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.2 mm the hottest point passes 1,255 K, and the checks stop because no strength data are held above that. The cooling run alone gives 1,245 K there. All checks on this stage use the hottest point of the [wall section](../models/heat-wall-section.md#which-checks-use-the-hotter-wall).
 
 **Liner thickness window** on the stage repeats the liner part of this table for your own design.
 
@@ -106,7 +106,7 @@ A yield factor below 1 is normal for a cooled chamber. The elastic stress at the
 <figcaption>Wall FE solves conduction and stress in the section at the hottest station.</figcaption>
 </figure>
 
-The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. Allow for that difference when the wall is close to its limit.
+The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference.
 
 ### Printed material
 

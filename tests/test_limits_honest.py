@@ -239,6 +239,7 @@ def test_the_design_point_on_the_map_is_a_solved_fire(hw):
 def test_chug_open_cells_are_not_allowed(hw, grid):
     f = {k: v.copy() for k, v in grid.fields.items()}
     f["chf_margin_min"][:], f["T_wg_max"][:], f["coolant_re_min"][:] = np.inf, 900.0, 2e4                             # nothing else limits below the rated pressure
+    f["T_wall_known"][:], f["T_wall_judged"][:], f["wall_open"][:] = 900.0, 980.0, 0.0
     g = od.EnvelopeGrid(grid.hw_name, grid.fingerprint, grid.pc, grid.of, grid.base, f, grid.ok, grid.reason)
     m = od.envelope_map(g, hw, n_pc=7, n_of=3)
     f["chug_state"][:] = 0
@@ -282,15 +283,18 @@ def _t2(limit, **screens):
     return t, {r["name"]: r for r in t["limits"]}
 
 
-def test_a_small_margin_of_the_1d_wall_is_not_a_clear_pass():
+def test_a_small_margin_of_the_1d_wall_is_judged_in_2d():
+    """The run gives 1164 K and the section 1191 K. Under 80 K of margin the section decides, and no result rests on the run alone (tests/test_wall_judged.py)."""
     t, r = _t2(1200.0)
     w = r["T_wg_max"]
-    assert w["ok"] and w["close"] and "one-dimensional" in w["note"] and "28 K" in w["note"] and "80 K" in w["note"]
-    assert any("can read low" in f for f in t["flags"])
+    assert w["ok"] and not w["close"] and w["run"] < 1170 < 1185 < w["value"] < 1200 and "2-D wall section" in w["note"] and w["judged"]["solved"] > 0
+    assert any(f.startswith("HOT WALL:") and "2-D wall section" in f for f in t["flags"])
     _, r = _t2(1250.0)
-    assert not r["T_wg_max"]["close"] and "one-dimensional" in r["T_wg_max"]["note"]
-    t, r = _t2(1200.0, wall_section=True)                                               # with the 2-D value there is a number to compare instead
-    assert "close" not in r["T_wg_max"] and r["wall2d_T_wg_max"]["ok"] and not any("can read low" in f for f in t["flags"])
+    assert r["T_wg_max"]["judged"]["solved"] == 0 and "spreads sideways" in r["T_wg_max"]["note"]
+    _, r = _t2(1180.0)
+    assert not r["T_wg_max"]["ok"] and r["T_wg_max"]["run"] < 1180 < r["T_wg_max"]["value"]
+    t, r = _t2(1200.0, wall_section=True)
+    assert r["wall2d_T_wg_max"]["ok"] and r["T_wg_max"]["ok"]
 
 
 def test_a_fire_with_a_small_margin_is_in_caution(hw, capsys):
@@ -302,7 +306,8 @@ def test_a_fire_with_a_small_margin_is_in_caution(hw, capsys):
     off = h.model_copy(update=dict(limits=lim.model_copy(update=dict(wall_2d_offset=28.0))))
     assert row(1180.0, off).status == "ok" and "one-dimensional" not in row(1180.0, off).note          # the hardware carries its own 2-D correction
     od._print_prediction(fire(hw, 40, 1.2))
-    assert "one-dimensional value, can read low" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "for the run alone. The 2-D wall section, solved at" in out or "leaves out the heat that spreads sideways in the wall" in out, out
 
 
 def test_a_study_does_not_count_a_small_margin_as_ok():
@@ -318,10 +323,14 @@ def test_a_study_does_not_count_a_small_margin_as_ok():
     top = run(5000.0)
     assert top.info["n_ok"] == top.info["n_designs"]
     T = float(top.designs["T_wg_max_K@base"].max())
-    near = run(T + 50.0)
-    assert near.info["n_ok"] == 0 and near.info["n_not_checked"] == near.info["n_designs"] and "can read 80 K low" in near.best["reason"]
-    two = run(T + 50.0, screens=dict(wall_section=True))                                # the 2-D wall of this design is about 80 K hotter: above the limit
-    assert two.info["n_ok"] == 0 and "2-D hot wall" in two.best["reason"]
+    near = run(T + 50.0)                                                                # the 2-D wall of this design is about 80 K hotter: above the limit
+    assert near.info["n_ok"] == 0 and near.info["n_infeasible"] == near.info["n_designs"] and "2-D hot wall" in near.designs["reason"].iloc[0]
+    assert run(T + 110.0).info["n_ok"] == near.info["n_designs"]                        # under the limit in the section
+    c = copy.deepcopy(d["cooling"])
+    c[0]["corner_fillet"] = 5e-5
+    fil = run(5000.0, cooling=c)
+    low = run(float(fil.designs["T_wg_max_K@base"].max()) + 50.0, cooling=c)            # rounded corners, which the section cannot solve
+    assert low.info["n_ok"] == 0 and low.info["n_not_checked"] == low.info["n_designs"] and "Not checked in 2-D" in low.best["reason"]
 
 
 def test_the_report_does_not_pass_a_small_margin():
@@ -330,16 +339,21 @@ def test_the_report_does_not_pass_a_small_margin():
     from bsep_sim.engine import analysis
     c = cfg(losses=None, transient=None, deposit=None, injector=None)
     c.cooling[0].n_stations = 40
-    res = analysis.analyze(c.model_copy(update=dict(structures=None)))
-    res.summary["T_wg_max"] = 1200.0
 
-    def row(**s):
-        res.summary.update(s)
-        d = SimpleNamespace(res=res, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)
-        return next(r for r in document.checks(d) if r[0] == "Hot-wall temperature")
-    assert row()[3] == "REVIEW" and "one-dimensional" in row()[1]
-    assert row(T_wg_max=1100.0)[3] == "PASS"
-    assert row(T_wg_max=1200.0, wall2d_T_wg_max=1230.0)[3] == "PASS" and row(wall2d_T_wg_max=1260.0)[3] == "FAIL"
+    def row(of, **k):
+        cf = c.model_copy(deep=True)
+        cf.operating.of = of
+        for n, v in k.items():
+            setattr(cf.cooling[0], n, v)
+        res = analysis.analyze(cf)
+        d = SimpleNamespace(res=res, cfg=cf, injector=None, registry=None, stress=None, band=None, run=None)
+        return res, next(r for r in document.checks(d) if r[0] == "Hot-wall temperature")
+    r, v = row(0.8)
+    assert v[3] == "PASS" and "sideways" in v[1] and r.summary["T_wg_max"] < 1175
+    r, v = row(1.07)
+    assert r.summary["T_wg_max"] < 1255 < r.summary["wall_judged_T_max"] and v[3] == "FAIL" and "2-D section" in v[1]          # the run alone is inside
+    r, v = row(1.07, corner_fillet=1e-4)
+    assert v[3] == "REVIEW" and "NOT CHECKED in 2-D" in v[1]
 
 
 def _sheet(res, c):
@@ -357,20 +371,24 @@ def plain():
 
 
 def test_the_datasheet_does_not_pass_a_small_margin(plain):
-    c, res = plain
+    from bsep_sim.engine import analysis
     name = "Peak hot-wall T (no silica layer in this design)"
 
-    def row(T, *flags, **s):
-        r = copy.copy(res)
-        r.summary, r.flags = dict(res.summary, T_wg_max=T, **s), list(res.flags) + list(flags)
-        return _sheet(r, c)[name]
-    near = row(1200.0)
-    assert near.check.startswith("NOT A CLEAR PASS: inside by 55 K") and "no bound for other designs" in near.check
-    assert row(1100.0).check.startswith("inside") and row(1300.0).check.startswith("OUTSIDE by 45")
-    assert row(1200.0, wall2d_T_wg_max=1228.0).check.startswith("inside")                    # the 2-D value is known and holds
-    two = row(1200.0, wall2d_T_wg_max=1280.0)
-    assert two.check == "OUTSIDE by 25 K in the 2-D section" and "1280 K" in two.source
-    assert row(1200.0, "WALL SECTION: NOT CHECKED for circuit 2: x", wall2d_T_wg_max=1228.0).check.startswith("NOT A CLEAR PASS")          # one circuit has only its 1-D value
+    def row(of, **k):
+        cf = plain[0].model_copy(deep=True)
+        cf.operating.of = of
+        for n, v in k.items():
+            setattr(cf.cooling[0], n, v)
+        r = analysis.analyze(cf)
+        return r.summary["T_wg_max"], _sheet(r, cf)[name]
+    T, ok = row(0.8)
+    assert ok.check.startswith("inside")
+    T, over = row(1.07)
+    assert T < 1255 and over.check.startswith("OUTSIDE by") and over.check.endswith("in the 2-D section") and "2-D wall section" in over.source
+    T, far = row(1.4)
+    assert T > 1255 and far.check.startswith("OUTSIDE by") and "2-D" not in far.check
+    T, open_ = row(1.07, corner_fillet=1e-4)
+    assert open_.check.startswith("NOT A CLEAR PASS: inside by") and "fillets" in open_.check
 
 
 def test_datasheet_and_report_have_a_coolant_row(plain):
@@ -395,8 +413,8 @@ def test_datasheet_and_report_have_a_coolant_row(plain):
 
 def test_the_message_does_not_give_80_K_as_a_bound():
     from bsep_sim.heat import wall_section as ws
-    assert "largest of the example designs and no bound for another design" in ws.ONE_D_NOTE and ws.ONE_D_NOTE in ws.ONE_D_FLAG
-    assert "no bound for another design" in (ROOT / "docs/models/heat-wall-section.md").read_text(encoding="utf-8")
+    assert "at least 80 K" in ws.ONE_D_NOTE and "2-D section where that would pass the limit" in ws.ONE_D_NOTE and ws.ONE_D_NOTE in ws.ONE_D_FLAG
+    assert "No fixed allowance covers that" in (ROOT / "docs/models/heat-wall-section.md").read_text(encoding="utf-8")
 
 
 def test_the_reynolds_limit_has_a_source():

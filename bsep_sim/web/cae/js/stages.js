@@ -57,6 +57,8 @@
   const uP = () => ku('P'), uT = () => ku('T'), uL = () => ku('Lmm');
   const lim = () => { const l = T1_() && T1_().limit_defs && T1_().limit_defs.T_wg_max; return l && isNum(l.max) ? l.max : null; };
   C.limitK = lim;
+  /* hottest wall known, K: the run, or the 2-D wall section where it was solved and is hotter */
+  C.wallT = t2 => { const s = (t2 && t2.summary) || {}; return s.wall_judged_T_max != null ? s.wall_judged_T_max : s.T_wg_max; };
 
   /* sweep rows -> series grouped by the first other axis; frozen = 1 rows are left out */
   function sweepSeries(d, xk, yk, cols, grp) {
@@ -127,7 +129,7 @@
     const post = (u, b) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: w.ctl.signal }).then(r => r.json().then(j => { if (!r.ok) throw new Error((j.error || {}).message || 'error'); return j; }));
     const L = lim(), one = async of => {
       const p = { of, ok: false };
-      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = b.summary.T_wg_max; p.T_out = b.summary.coolant_T_out; p.spare = b.summary.fuel_p_margin / 1e5; p.ok = (L == null || p.T_wg <= L) && p.spare >= 0; p.wall = L != null && p.T_wg > L; }
+      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = C.wallT(b); p.T_out = b.summary.coolant_T_out; p.spare = b.summary.fuel_p_margin / 1e5; p.ok = (L == null || p.T_wg <= L) && p.spare >= 0; p.wall = L != null && p.T_wg > L; }
       catch (e) { if (e.name === 'AbortError') throw e; p.err = CAE_FIX.plain(e.message); }
       return p;
     };

@@ -142,14 +142,16 @@ def sections(res):
     pgf = analysis.gas_static_pressure(res)
     t_co = res.config.structures.closeout_thickness
     out = []
-    for c in res.circuits:
-        for leg in c["legs"]:
+    hot = {(i, j): T for i, j, T in analysis.hot_faces(res)}          # hottest metal of the hot face, None where the section cannot be solved
+    for ic, c in enumerate(res.circuits):
+        for il, leg in enumerate(c["legs"]):
             a = leg.arrays()
+            Th = a["T_wg"] if hot[ic, il] is None else hot[ic, il]
             for i in range(len(a["x"])):
                 x = float(a["x"][i])
                 r = float(res.contour.radius(x))
                 l, h, t, _, land, _, _ = c["channels"].section(x, r)
-                out.append(Sec(x, r, l, h, t, land, t_co, float(a["T_wg"][i]), float(a["T_wc"][i]), float(a["T_b"][i]),
+                out.append(Sec(x, r, l, h, t, land, t_co, float(Th[i]), float(a["T_wc"][i]), float(a["T_b"][i]),
                                float(a["p"][i]), float(pgf(x))))
     return out
 

@@ -37,14 +37,21 @@ def _coolant_note(rows):
                                  "coolant correlation, so meeting the wall limit there is not a pass.")
 
 
-def _wall_note(rows, limit):
-    """limit(row): the hot-wall limit of that row, K, or None."""
-    from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
-    for r in rows:
-        lim, tw = limit(r), r.get("T_wg_max_K")
-        r["wall_close"] = bool(lim is not None and tw is not None and 0 <= lim - tw < ONE_D_LOW)
-    n = sum(r["wall_close"] for r in rows)
-    return f"Hot wall: {ONE_D_NOTE}." + (f" {n} of {len(rows)} rows are that close to their limit." if n else "")
+def _judge(res, cfg, limit):
+    """Columns of one row for its hot wall against `limit`, with the heat that spreads sideways: the hottest known, whether it holds and whether that is open."""
+    j = compute.judge_wall(res, cfg, limit, n=12)
+    return dict(wall_T_K=None, wall_ok=None, wall_close=False) if j is None else dict(wall_T_K=j.T_wall, wall_ok=j.ok, wall_close=j.open, wall_solved=j.solved, wall_note=j.text())
+
+
+def _wall_note(rows):
+    from bsep_sim.heat.wall_section import ONE_D_LOW
+    rows = [r for r in rows if r.get("wall_ok") is not None]
+    if not rows:
+        return None
+    n, over, open_ = (sum(bool(f(r)) for r in rows) for f in (lambda r: r["wall_solved"], lambda r: not r["wall_ok"] and r["T_wg_max_K"] < r["wall_T_K"], lambda r: r["wall_close"]))
+    return (f"Hot wall: the run leaves out the heat that spreads sideways in the wall. Each row is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and with the 2-D wall "
+            f"section where that would pass the limit: {n} of {len(rows)} rows." + (f" {over} of them are above the limit in the section only." if over else "")
+            + (f" {open_} could not be solved in 2-D and are not a clear pass." if open_ else ""))
 
 
 def _variant(cfg, patch):
@@ -84,12 +91,17 @@ def st_materials(cfg, p, ctx):
         row.update(m, strength_limit_K=se[0] if se else None, strength_basis=se[1] if se else None, melt_K=md[0] if md else None, melt_basis=md[1] if md else None,
                    fuel_margin_ok=(m["pressure_margin_bar"] is None or m["pressure_margin_bar"] >= 0), note=note,
                    limit_K=(lim.get("T_wg_max") or {}).get("max"))
+        row.update(_judge(res, c2, row["limit_K"]))
+        if row["limit_K"] is None and md is not None:
+            tw = compute.judge_wall(res, c2, md[0], n=12).T_wall
+        elif row["wall_T_K"] is not None:
+            tw = row["wall_T_K"]
         row["wall_margin_K"] = None if tw is None or row["limit_K"] is None else row["limit_K"] - tw
         row["melt_margin_K"] = None if tw is None or md is None else md[0] - tw
-        row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
+        row["feasible"] = bool(row["wall_ok"] and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
-                coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
+                coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows),
                 basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
 
 
@@ -104,6 +116,7 @@ def st_opmap(cfg, p, ctx):
         raise inputs.InputError([dict(path="pc_bar", message="at most 80 points (chamber pressures times O/F values)")])
     ctx.own_progress()
     pts, n = [], len(pcs) * len(ofs)
+    lim = compute.merged_limits(None, cfg)
     for i, (pc, of) in enumerate(itertools.product(pcs, ofs)):
         ctx.check()
         ctx.progress(i / n, f"point {i + 1} of {n}: p_c {pc:g} bar, O/F {of:g}")
@@ -117,10 +130,9 @@ def st_opmap(cfg, p, ctx):
         except Exception as e:  # noqa: BLE001 - one unsolvable point must not hide the rest
             pts.append(dict(pt, error=str(e)[:160]))
             continue
-        pts.append(dict(pt, **_metrics(res)))
-    lim = compute.merged_limits(None, cfg)
+        pts.append(dict(pt, **_metrics(res), **_judge(res, c2, (lim.get("T_wg_max") or {}).get("max"))))
     return dict(task="st_opmap", points=pts, limit_K=(lim.get("T_wg_max") or {}).get("max"), limit_source=(lim.get("T_wg_max") or {}).get("source"),
-                coolant_note=_coolant_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max")),
+                coolant_note=_coolant_note(pts), wall_1d_note=_wall_note(pts),
                 basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
 
 
@@ -184,8 +196,9 @@ def _range_row(cfg, stage, ctx):
         pr = t1["circuits"][0]["printability"]
         row.update(roof=pr.get("min_roof_deg"), rib=pr.get("min_rib"), rib_tip=pr.get("min_rib_tip"))
     if cfg.cooling is not None:
-        m = _metrics(compute.analyse_cooled(cfg)[0])
-        row.update(T_wg=m["T_wg_max_K"], T_out=m["T_coolant_out_K"], **{a: None if m[b] is None else m[b] * 1e5
+        res = compute.analyse_cooled(cfg)[0]
+        m = _metrics(res)
+        row.update(_res=res, T_wg=m["T_wg_max_K"], T_out=m["T_coolant_out_K"], **{a: None if m[b] is None else m[b] * 1e5
                                                                          for a, b in (("jacket_dp", "jacket_dp_bar"), ("fuel_spare", "pressure_margin_bar"))})
     if stage in ("structure", "material") and cfg.structures is not None and cfg.cooling is not None:
         from bsep_sim.server import tier3
@@ -234,7 +247,7 @@ class _Quiet:
     own_progress = progress
 
 
-def _wall_state(cfg, T_wg):
+def _wall_state(cfg, T_wg, res=None):
     """The hot-wall limit and the melting point of one design, and which of the two its wall is above ("melting", "limit" or None). They come from
     compute.study_limit_defaults, so a design with no limit of its own is held to the strength data of its liner, as in the studies."""
     d = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
@@ -242,7 +255,14 @@ def _wall_state(cfg, T_wg):
     melt = (d["melting"] or {}).get("limit")
     over = None if T_wg is None else "melting" if melt is not None and T_wg > melt else "limit" if limit is not None and T_wg > limit else None
     note = None if T_wg is None or not d["wall_note"] else d["wall_note"].split(":")[0].rstrip(".") + ", so this wall is not checked."
-    return dict(limit_K=limit, melt_K=melt, wall=over), [note] if note else []
+    notes = [note] if note else []
+    if res is not None and over is None:          # under both for the run alone: with the heat that spreads sideways
+        for name, lim in (("melting", melt), ("limit", limit)):
+            j = compute.judge_wall(res, cfg, lim, n=12)
+            if j is not None and over is None and (not j.ok or j.open):
+                over = None if j.open else name
+                notes.append("Hot wall: " + j.text() + ".")
+    return dict(limit_K=limit, melt_K=melt, wall=over), notes
 
 
 def _missing(cfg, stage):
@@ -292,7 +312,7 @@ def st_range(cfg, p, ctx):
         except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
             rows.append(dict(x=x, error=str(e) if len(str(e)) <= 500 else str(e)[:500].rsplit(" ", 1)[0] + " ..."))
             continue
-        wall, unchecked = _wall_state(c2, got.get("T_wg"))
+        wall, unchecked = _wall_state(c2, got.get("T_wg"), got.get("_res"))
         rows.append(dict(x=x, notes=got["notes"] + unchecked, **wall, **{k: got.get(k) for k in keys}))
     cols = [dict(key=k, label=lab, kind=kind, dp=dp) for k, lab, kind, dp in RANGE_COLUMNS[stage] if any(r.get(k) is not None for r in rows)]
     walls = {r.get("limit_K") for r in rows if "error" not in r}
