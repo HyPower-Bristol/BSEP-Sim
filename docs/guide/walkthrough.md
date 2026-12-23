@@ -163,7 +163,7 @@ Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press 
 
 The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 % less fuel to carry the heat away. This trade runs through the design of any engine cooled by its own fuel.
 
-Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall of the cooling run drops to 1,254 K, 1 K under its limit. The bar still reads **Fail: Hot wall 1,290 K in the 2-D section, above the limit**. The spare fuel pressure falls to 13.4 bar.
+Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall of the cooling run drops to 1,254 K, 1 K under its limit. The stage still fails, with **Hot wall 1,290 K > 1,255 K limit** from the 2-D wall section. The spare fuel pressure falls to 13.4 bar.
 
 The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions where it comes close to the limit. The silica layer may not form either. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
 
