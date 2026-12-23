@@ -1419,7 +1419,7 @@ def _flaw(res):
     o = crack.assess(res)
     if "fires" not in o:
         return []
-    r = next(q for q in o["rows"] if q["x"] == o["x_fires"])
+    r = min((q for q in o["rows"] if "fires" in q), key=lambda q: q["fires"])          # two legs can stand at one x
     from bsep_sim.structures import allowables as al_
     E = al_.youngs_modulus(r["T_wg"] - 20.0, s.modulus_condition, True)
     W = r["stress"] ** 2 / (2.0 * E) + 0.75 * math.sqrt(r["exponent"]) * r["stress"] * r["plastic"]
