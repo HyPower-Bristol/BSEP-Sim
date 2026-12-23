@@ -67,6 +67,7 @@
   };
   C.rowKeyOf = rowKey; C.rowKindOf = kindFor; C.rowUnitOf = unitOf; C.chipText = fmtv;
   C.chipExtra = (r, s, sp, kk, u) => {
+    if (r.core && s === 'target') { const v = sp.value != null ? sp.value : +C.rowVal(r); return '<span style="margin-left:auto"><input type="text" data-mm="value" style="width:70px" value="' + (isFinite(v) ? sig(kk ? KIND[kk].to(v) : v, 5) : '') + '"> ' + H(u) + '</span>'; }
     if (r.core && s !== 'range') return null;      /* a core quantity offers its Range span here, like every other input */
     if (r.asLimit) return '<span></span>';
     const inp = (nm, val) => '<input type="text" data-mm="' + nm + '" style="width:70px" value="' + H(val == null ? '' : sig(kk ? KIND[kk].to(val) : val, 4)) + '">';

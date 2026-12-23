@@ -62,6 +62,7 @@ GROUPS = {"operating": "Operating point", "chamber": "Chamber and nozzle", "cool
 # Lowest and highest value an input takes at entry (SI). They are wide enough for any small rocket engine and catch a slip of the unit or of the
 # decimal point: a value outside is refused at the field with this range. The API takes any value inside the schema limits.
 RANGE = {
+    "flow_fraction": (0.01, 1.0), "passes": (2, 6), "ox_lead": (0.0, 60.0), "pc_ramp": (1e-3, 60.0), "burn": (0.01, 3600.0), "shutdown_ramp": (1e-3, 60.0), "fuel_lag": (0.0, 60.0),
     "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_water": (0.0, 0.5),
     "thrust": (10.0, 1e6), "r_t": (5e-4, 0.25), "eps": (1.5, 500.0), "contraction": (1.2, 50.0), "l_star": (0.1, 10.0), "theta_conv_deg": (10.0, 80.0),
     "r_cu_over_rt": (0.0, 20.0), "r1_over_rt": (0.0, 20.0), "r2_over_rt": (0.0, 5.0), "alpha_deg": (5.0, 45.0), "theta_n_deg": (10.0, 60.0), "theta_e_deg": (0.5, 40.0), "l_frac": (0.5, 1.2),

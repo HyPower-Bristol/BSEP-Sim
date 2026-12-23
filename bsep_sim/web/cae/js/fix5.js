@@ -293,6 +293,9 @@
       if (el.value.trim() === '') continue; const v = FIX.checkNumber(el.value, { int: !!r.int }); el.classList.toggle('bad', false);
       const e = !v.ok ? v.msg : outside(r, kk && KIND[kk] ? KIND[kk].from(v.v) : v.v, kk, unit); if (e) { el.classList.add('bad'); el.focus(); return e; }
     }
+    if (rad && r.type !== 'choice') { const [a, b] = qa('[data-mm]', rad); if (a && b) { if (a.value.trim() === '' || b.value.trim() === '') { (a.value.trim() === '' ? a : b).focus(); return 'Give the lowest and the highest value.'; } if (!(num(b.value) > num(a.value))) { b.focus(); return 'The highest value must lie above the lowest.'; } } }
+    const bx = on && qa('[data-mm]', on.closest('.rad')); if (on && on.value === 'limit' && bx.length === 2 && bx.every(x => x.value.trim() === '')) { bx[0].focus(); return 'Give a lowest or a highest value.'; }
+    if (on && on.value === 'target' && bx.length === 1 && !isNum(num(bx[0].value))) { bx[0].focus(); return 'Give the value to aim at.'; }
     return '';
   };
   const check = el => {

@@ -179,7 +179,7 @@
           const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);
           if (C.commitVar && C.commitVar(r, st, root, kk)) return C.afterEdit();
           if (st === 'fixed') { return engine.setCore(r.core, si), C.afterEdit(); }
-          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') spec = { state: 'target', value: si };
+          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') { const tv = q('[data-mm=value]', root), t = tv ? num(tv.value) : NaN; spec = { state: 'target', value: isNum(t) ? (kk ? KIND[kk].from(t) : t) : si }; }
           else if (st === 'range') spec = { state: 'range', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : cur_ * 0.8, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : cur_ * 1.2, n: 15 };
           else spec = { state: 'limit', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : undefined, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : undefined };
           engine.setQ(r.core, spec); C.log(nm + ': ' + CHIPW[st]); C.afterEdit();

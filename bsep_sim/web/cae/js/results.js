@@ -260,6 +260,7 @@
     const old = engine.s.serverError && engine.stale1() ? '<div class="banner bad">' + GL.fail + '<span>The design cannot be worked out: ' + H(CAE_FIX.plain(engine.s.serverError.message || 'see its inputs')) + ' The results are those of the last good design.</span></div>' : '';
     C.keepFocus(nat, () => { nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + old + p.html + '</div>'; }); wire(nat); if (p.wire) p.wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
   };
+  C.resRender = () => render();
   const dbRender = (() => { let t; return () => { clearTimeout(t); t = setTimeout(render, 140); }; })();
   const segs = (root, sel, f) => qa('[' + sel + ']', root).forEach(sg => qa('button', sg).forEach(b => b.onclick = () => f(b.dataset.v)));
   const wire = root => {
