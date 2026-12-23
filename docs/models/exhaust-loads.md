@@ -3,7 +3,7 @@ stage: nozzle
 facts:
   Predicts: Force, pressure and heating of the exhaust on a deflector or the ground, and the plume radiation on a surface nearby
   features: [D07]
-  Known error: Shock on a published deflector within 2 %. The axis velocity is at or above every reading of two large engines. On the demo engine in OpenFOAM it is up to 11 % too low just before a shock
+  Known error: Shock on a published deflector within 2 %. The axis velocity is at or above every reading of two large engines. The speed in the core **failed** its check on the demo engine in OpenFOAM, with 0.78 to 1.11 times the exit speed against limits of 0.80 and 1.05
   Not covered: UNVALIDATED for a small engine. No soot, no base heating by turned-back gas, no water cooling
   Used in: "[Nozzle stage](../guide/nozzle.md), Exhaust on the stand. `bsep exhaust`"
   Code: "`bsep_sim/nozzle/exhaust.py`, tests in `tests/test_nozzle_exhaust.py`"
@@ -27,6 +27,8 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 | film coefficient | 5.8 to 10.6 kW/(m² K) |
 | time for 25 mm steel to reach 1600 K | 4.8 to 15 s |
 | radiation at 0.5 m beside the plume | 0.3 to 3.0 kW/m² |
+
+This plate stands 8.1 exit diameters behind the nozzle. The speed of the exhaust was checked up to 6.7 exit diameters and [failed there](#small-engine), so the pressure and the heat of this example are **NOT CHECKED**.
 
 ## Method
 
@@ -88,6 +90,8 @@ Two LOx/RP-1 engines at sea level (Figs 1 and 2, `bsep_sim/tables/nozzle/1963000
 
 The value used is at or above every tip and every reading between them. Far from the nozzle it is several times higher, because a hot jet slows sooner than the cold jets behind Eq. 2. Both engines are far larger than the ones here and burn another fuel, so another exhaust can lie higher. **UNVALIDATED.**
 
+<a id="small-engine"></a>
+
 ### Exhaust of the demo engine in OpenFOAM
 
 This section was written on 2026-12-22, before any speed was read from the runs. The two engines above have several hundred times the thrust of the demo engine, and no measured exhaust of a small one is held. The runs `demo_plume_medium` and `demo_bell_medium` of [Chosen bell in OpenFOAM](../verification/bell-cfd.md) reach 10 exit diameters behind the exit, which lies inside the core that this page takes.
@@ -101,15 +105,16 @@ The quantity is the speed on the axis over the speed at the exit of one-dimensio
 
 The first limit says whether the page is on the safe side. The second says whether a core exists at all.
 
-Results of 2026-12-23, medium mesh. The runs end at 6.7 exit diameters, so 6.7 to 10 is **NOT CHECKED**.
+**Failed**, results of 2026-12-23 on the medium mesh. Three of four values are outside their limits. The runs end at 6.7 exit diameters, so 6.7 to 10 is **NOT CHECKED**.
 
 | Speed on the axis over exit speed, 1 to 6.7 diameters | Limit | Starting nozzle | Longer bell |
 |---|---|---|---|
 | Highest | at most 1.05 | 1.08 at 1.75 **FAIL** | 1.11 at 1.78 **FAIL** |
 | Lowest | at least 0.80 | 0.78 at 1.85 **FAIL** | 0.84 at 1.89 pass |
 | Middle value | none | 1.01 | 1.01 |
+| Pressure on the axis, bar abs | none | 0.36 to 4.3 | 0.31 to 3.1 |
 
-The core exists. Its speed is not constant, because each shock cell speeds the gas up and then slows it down. Just before the shock the gas is up to 11 % faster than at the exit, at about a third of the ambient pressure. Behind it the flow is 16 to 22 % slower and still supersonic. The page takes the exit speed throughout, so close to a shock the speed of a small engine can be 11 % higher than the page says. The force on the deflector follows from the momentum of the whole jet and is not touched by this. The speeds are in `data/verification/exhaust/`.
+The core exists. Its speed is not constant, because each shock cell speeds the gas up and then slows it down. Just before the shock the gas is up to 11 % faster than at the exit, at about a third of the ambient pressure. Behind it the flow is 16 to 22 % slower and still supersonic. The page takes the exit speed throughout, so close to a shock the speed of a small engine can be 11 % higher than the page says. The pressure and the heat on a plate near a shock are affected as well, because the pressure in the jet itself runs from a third of the ambient pressure to four times it. The place of the shocks is itself uncertain, see [Nozzle and plume CFD](../verification/plume-cfd.md). The force on the deflector follows from the momentum of the whole jet and does not depend on this. `bsep exhaust` and the card in the app show that the check failed. The speeds are in `data/verification/exhaust/`.
 
 ### By hand
 
