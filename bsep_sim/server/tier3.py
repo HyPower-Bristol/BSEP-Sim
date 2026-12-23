@@ -69,7 +69,7 @@ def wall2d(cfg, p, ctx):
     w2, _ = prep._tools()
     out, note = [], None
     for n, xmm in enumerate(xs):
-        ctx.progress(0.1 + 0.8 * n / len(xs), f"wall section at x = {xmm:g} mm")
+        ctx.progress(0.1 + 0.8 * n / len(xs), f"wall section at x = {float(xmm):.1f} mm")
         i = int(np.argmin(np.abs(st["x"] - float(xmm) * 1e-3)))
         x = float(st["x"][i])
         r = float(res.contour.radius(x))
