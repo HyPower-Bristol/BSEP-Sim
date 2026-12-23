@@ -119,6 +119,23 @@ def test_a_fuel_pressure_below_the_chamber_is_refused(p):
         Operating(pc=40e5, of=1.2, eta_cstar=0.93, fuel_p=p)
 
 
+def test_a_fuel_pressure_equal_to_the_chamber_is_accepted():
+    """30 bar typed in the app is 2999999.9999999995 Pa."""
+    assert Operating(pc=30e5, of=1.2, eta_cstar=0.93, fuel_p=2999999.9999999995).fuel_p < 30e5
+    with pytest.raises(ValueError, match="below the chamber pressure"):
+        Operating(pc=30e5, of=1.2, eta_cstar=0.93, fuel_p=29.99e5)
+
+
+def test_the_ideal_cstar_of_a_fire_counts_the_water_in_the_fuel():
+    """The c* of fixed hardware was that of the fuel without its water: 1483.0 m/s on the N2O and ethanol example with 10 % water, where the design has 1487.6."""
+    from bsep_sim.engine.offdesign import Cstar
+    cfg = io.load(ROOT / "configs/example_2kN_30bar_n2o_ethanol90.yaml")
+    o, dry = cfg.operating, cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=dict(fuel_water=0.0))))
+    wet, no_water = (Cstar(c, o.p_amb, o.fuel_T, o.ox_T, o.ox_p).perf(o.pc, o.of, cfg.chamber.eps).cstar for c in (cfg, dry))
+    assert o.fuel_water == 0.1 and wet == pytest.approx(analysis.analyze(cfg).perf.cstar, rel=1e-9)
+    assert (wet, no_water) == pytest.approx((1487.6, 1483.0), abs=0.1)
+
+
 @pytest.mark.parametrize("name, T, call", [("Methane", 150.0, cea.methane_card_enthalpy), ("Ethanol", 420.0, lambda T, p: cea.ethanol_card_enthalpy(T, p, True)),
                                            ("Water", 420.0, cea.water_card_enthalpy), ("IPA", 420.0, lambda T, p: cea.ipa_card_enthalpy(DFH, T, p, True))])
 def test_on_the_vapour_line_the_fuel_is_a_liquid(name, T, call):
