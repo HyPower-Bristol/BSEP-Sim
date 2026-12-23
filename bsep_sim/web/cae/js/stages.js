@@ -50,7 +50,7 @@
     else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
     else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
     const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';
-    const er = C.serverMessage(); if (er && !(C.coolFail && C.coolFail())) h += '<div class="banner bad" id="serverr">' + GL.fail + '<span>Not calculated: ' + H(er) + '. The figures below are from the last valid values.</span></div>';
+    const er = C.serverMessage(); if (er && !(engine.s.errWhere === 'tier2' && C.coolFail && C.coolFail())) h += '<div class="banner bad" id="serverr">' + GL.fail + '<span>Not calculated: ' + H(er) + '. The figures below are from the last valid values.</span></div>';
     return h;
   };
   C.banner = banner;

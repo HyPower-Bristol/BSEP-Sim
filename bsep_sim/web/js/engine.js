@@ -58,7 +58,7 @@ const engine = (() => {
     else if (m.type === 'tier2') { E.t2 = m.data; E.v2 = m.stage === 'full' ? m.v : -2; E.t2stage = m.stage; E.lat.t2 = dt; if (m.stage === 'full') E.frac = 1; emit('tier2') }
     else if (m.type === 'hand') { E.hand = m.data; E.vh = m.v; emit('hand') }
     else if (m.type === 'losses') { E.losses = m.data; E.vl = m.v; emit('losses') }
-    else if (m.type === 'error') { E.serverError = m.error; if (m.where === 'tier2') { E.t2 = E.hand = E.losses = null; E.v2 = -1 } emit('servererror') }      // the cooling result of the design before belongs to nothing on the screen
+    else if (m.type === 'error') { E.serverError = m.error; E.errWhere = m.where; if (m.where === 'tier2') { E.t2 = E.hand = E.losses = null; E.v2 = -1 } emit('servererror') }      // the cooling result of the design before belongs to nothing on the screen
     else if (m.type === 'stale') return;
   }
   const pushUndo = path => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
