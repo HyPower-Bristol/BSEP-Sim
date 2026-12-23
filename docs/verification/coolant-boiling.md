@@ -55,6 +55,18 @@ All three have to hold. High is the unsafe side, because the wall is then hotter
 - The single-phase formula reads 21 % low without boiling. It takes the properties of the cold bulk, and the liquid at the wall is much less viscous. That is the safe side.
 - The tube is wide and slow next to a cooling channel: 7.9 mm bore, at most 3.3 m/s, heated all round.
 
+## Ethanol: plan, written before the points were read (2026-12-23)
+
+**Tests.** [@meyer1998forced], Figures 4 and 6: heat flux against the inside wall temperature of ethanol with 5 % IPA in a steel tube of 2.36 mm bore, test 1 at 14.2 bar and 3.0 m/s and test 23 at high pressure. The conditions are those of Table III. Only the text of the captions and axes and Table III had been seen when this was written.
+
+**Points.** Read from the plots at even steps of heat flux along the measured curve, from the lowest heat flux to the critical heat flux. A point counts for the boiling formula where the wall is above the boiling point, and for the single-phase formula below it. Points past the critical heat flux are left out.
+
+**Bulk temperature.** The table gives it at the critical heat flux, at the place where the tube failed over. For a lower heat flux it follows from the heat put in: the inlet temperature is that of the critical point less the warming over the heated length, and the warming scales with the heat flux. The station is taken as the end of the heated length.
+
+**Compared.** The coefficient \( q / (T_w - T_b) \) at the measured heat flux, predicted over measured, with the properties of pure ethanol from CoolProp. The limits are those of the water test, over all boiling points of both runs: root mean square 25 %, mean ±15 %, and a smaller root mean square than the single-phase formula.
+
+**Known beforehand.** Reading a plot of this size gives the wall temperature to about 10 K. Two runs are few, so a pass does not make the formula validated for ethanol, and IPA stays without a test.
+
 ## What is still missing
 
 | Missing | Would allow |
