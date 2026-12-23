@@ -96,3 +96,30 @@ def test_numbers_come_from_the_place_and_addresses_keep_working():
     d = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert d["num"] == "4.2" and d["sub"] == ["1.1.3", "combustion-propellants/compare-pairs", "1.4.1"] and d["back"] and d["one"]
     assert d["gone"] == "1.4" and d["stage"] == "cooling" and d["none"] is None
+
+
+def test_pressure_picture_runs_over_the_jacket_alone():
+    """The scale held the chamber pressure too, so that a fall of 7 bar in the jacket showed as one colour. It ends on the numbers of the station table."""
+    js = SRC["view.js"]
+    fn = re.search(r"C\.pressRange = .*", js)[0]
+    out = subprocess.run(["node", "-e", f"const C = {{}}; {fn} console.log(JSON.stringify([C.pressRange([48.003, 51.2, 55.371]), C.pressRange([34.809, 35.0]), C.pressRange([20, 20])]))"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert json.loads(out) == [[48.003, 55.371], [34.809, 35.0], [19.99, 20.01]]
+    assert "m.ranges.press = L ? C.pressRange(L.p_bar)" in js and "C.pressRange(Array.from(L.p_bar))" in SRC["view3d.js"]
+    assert "return reg === 'coolant' ? near(m.L.x, m.L.p_bar) : null; }" in js      # the injector plate has no place on this scale: its pressures are written out
+
+
+def test_feed_branches_stand_in_working_order(data):
+    feed = next(g for g in data["tree"] if g["stage"] == "feed")["kids"]
+    assert [k["id"] for k in feed] == ["7.1", "7.2", "7.3", "7.4", "7.8", "7.5", "7.6", "7.9", "7.7", "7.10"]
+    assert [[x["id"].split("/")[1] for x in k["kids"]] for k in feed[:3]] == [["fuel", "ox"]] * 3
+    acts = "\n".join(SRC.values())
+    for g in data["tree"]:
+        if g["stage"] in ("injector", "feed", "igniter", "vehicle", "extension"):
+            for k in g["kids"]:
+                assert f"C.branch('{k['id']}', {{ act: " in acts, k["id"]      # one main action on every branch
+
+
+def test_a_pressure_part_is_not_flagged_beside_the_fuel_delivery():
+    """The proof factor and the fuel delivery share the key pf. The warning of the pressure parts stood under the fuel delivery."""
+    out = subprocess.run(["node", "-e", f"const F = require({json.dumps(str(JS / 'flags.js'))}); console.log(F.place('Pressure parts NOT CHECKED: x').stage)"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert out.strip() == "structure" and "(!p.stage || tr.closest('table').dataset.inp === p.stage)" in SRC["flags.js"]

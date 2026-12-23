@@ -38,7 +38,7 @@
     if (r.stRow) return C.hasPoints(r) ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* a size at the chamber, throat or exit. A profile of points has no such size to move */
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
-    if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
+    if (r.type === 'choice') return C.choicesFor(r).length > 1 && !r.noVar ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
     if (r.solved) return ['solve', 'limit', 'target'];
     return r.noVar ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* noVar: no result follows it */
@@ -51,7 +51,7 @@
     const cur = +C.rowVal(r); if (!isFinite(cur) || cur === 0) return null;
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
     if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
-    if (r.int) return [Math.max(1, Math.round(cur * 0.6)), Math.round(cur * 1.4)];
+    if (r.int) { const lo = Math.max(1, Math.round(cur * 0.6)); return [lo, Math.max(lo + 1, Math.round(cur * 1.4))]; }      /* one element ranges to two */
     return withFloor(r, [cur * 0.8, cur * 1.2]);
   };
   const kindFor = r => (r.core ? ({ thrust: 'F', d_t: 'Lmm', pc: 'P', mdot: 'M', pe: 'P' }[r.core] || '') : C.rowKind(r));

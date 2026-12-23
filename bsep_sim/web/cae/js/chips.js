@@ -31,6 +31,8 @@
     if (!surv) return { st: 'warn', text: 'Pressure parts NOT CHECKED: no result of the survival checks yet' };
     return surv.assessed === false ? { st: 'warn', text: 'Pressure parts NOT CHECKED: ' + (surv.why || 'the survival checks gave no result') } : null;
   };
+  /* does a result change over the range: a difference in the last digits of the arithmetic is none (it also gave the chart an axis with no end of ticks) */
+  P.moves = v => { const n = v.filter(x => typeof x === 'number'); return n.length < v.length ? new Set(v).size > 1 : Math.max(...n) - Math.min(...n) > 1e-9 * Math.max(...n.map(Math.abs)); };
   /* free inputs (Range) against targets, for the chips in use: { free, targets, limits, text }. The study methods take them as in studies.js: a sweep and
      the optimiser need a free input, Solve to a target needs one of each */
   P.count = states => {
@@ -79,7 +81,7 @@
     const val = (k, v, x) => (v == null ? '-' : k.dp == null ? kd(k.kind, v) : fmt(to(k, v), k.dp)) + (k.key === 'T_wg' && x.wall ? ' <span class="rg fail">' + (x.wall === 'melting' ? 'above melting at ' + kd('T', x.melt_K, 0) : 'over the limit of ' + kd('T', x.limit_K, 0)) + '</span>' : '');
     const table = '<div class="scrolly"><table class="dt rgt"><thead><tr><th>' + c.r.lab + (C.rowUnitOf(c.r) ? ', ' + H(C.rowUnitOf(c.r)) : '') + '</th>' + d.columns.map(k => '<th class="n">' + H(k.label) + (unit(k) ? ', ' + H(unit(k)) : '') + '</th>').join('') + '</tr></thead><tbody>'
       + d.rows.map(x => '<tr><td>' + word(x.x) + '</td>' + (x.error ? '<td colspan="' + Math.max(1, d.columns.length) + '">' + H(CAE_FIX.plain(x.error)) + '</td>' : d.columns.map(k => '<td class="n">' + val(k, x[k.key], x) + '</td>').join('')) + '</tr>').join('') + '</tbody></table></div>';
-    const ok = d.rows.filter(x => !x.error), flat = ok.length > 1 && !d.columns.some(k => new Set(ok.map(x => x[k.key])).size > 1);
+    const ok = d.rows.filter(x => !x.error), flat = ok.length > 1 && !d.columns.some(k => P.moves(ok.map(x => x[k.key])));
     const notes = P.rangeNotes(ok).map(n => '<div class="hint rgn">' + (n.all ? '' : 'At ' + n.at.map(word).join(', ') + (C.rowUnitOf(c.r) ? ' ' + H(C.rowUnitOf(c.r)) : '') + ': ') + H(C.unitText(CAE_FIX.plain(n.text))) + '</div>').join('');
     return head + (d.columns.length || ok.length < d.rows.length ? table : '') + notes + (c.r.type === 'choice' || flat ? '' : '<div class="rgc" data-rgc="' + i + '"></div>')
       + '<div class="hint">' + (flat && d.columns.length && !notes ? 'No listed result depends on this input over the range.' : !d.columns.length ? '' : ['combustion', 'nozzle'].includes(c.v.stage) ? (d.throat_held ? 'Throat held.' : 'Thrust held, the throat is re-sized at each value.') : '') + '</div>';
@@ -88,7 +90,7 @@
   /* the hot wall where it is listed and moves, else the first result that moves. C.chart takes kelvin and converts it. */
   const drawRange = (c, host) => {
     const t = A.tk['range:' + c.key]; if (!host || !t || !t.d) return;
-    const rows = t.d.rows.filter(x => !x.error), moves = t.d.columns.filter(k => rows.every(r => r[k.key] != null) && new Set(rows.map(r => r[k.key])).size > 1); if (rows.length < 2 || !moves.length) return;
+    const rows = t.d.rows.filter(x => !x.error), moves = t.d.columns.filter(k => rows.every(r => r[k.key] != null) && P.moves(rows.map(r => r[k.key]))); if (rows.length < 2 || !moves.length) return;
     const y = moves.find(k => k.key === 'T_wg') || moves[0], k = C.rowKindOf(c.r), x = rows.map(r => (k ? KIND[k].to(r.x) : r.x)), u = KIND[y.kind] ? ku(y.kind) : y.kind === 'deg' ? '°' : y.kind;
     const lim = y.key === 'T_wg' && t.d.limit_K ? { y: t.d.limit_K, label: 'Limit ' + kd('T', t.d.limit_K) + ' ' + ku('T') } : null;
     C.chart(host, { h: 130, series: [{ n: y.label, c: y.key === 'T_wg' ? '--s2' : '--s1', x, y: rows.map(r => (y.kind === 'T' ? r[y.key] : to(y, r[y.key]))) }], unit: u, dec: y.dp == null ? undefined : y.dp, limit: lim, xlab: strip(c.r.lab) + (C.rowUnitOf(c.r) ? ', ' + C.rowUnitOf(c.r) : ''), tipTitle: v => sig(v, 4) });
