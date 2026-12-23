@@ -719,6 +719,8 @@ class EngineConfig(_M):
         YAML 1.1) as the number it is, or finds a misspelt key."""
         out = {}
         for name, e in (v or {}).items():
+            if e is not None and not isinstance(e, dict):
+                raise ValueError(f"{name}: {e!r} is no limit. Give the number and what it is, for example {name}: {{max: 900}}, or null to remove a limit")
             e = dict(e) if isinstance(e, dict) else e
             odd = [k for k in e if k not in LIMIT_KEYS] if isinstance(e, dict) else []
             if odd:

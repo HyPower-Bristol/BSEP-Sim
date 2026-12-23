@@ -142,7 +142,16 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 | 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
-- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open. The feed pressure is different: with `bsep run --no-regen` the side that feeds a jacket reads NOT CHECKED and counts, because the supply may be short.
+- `--strict` also counts rows that **need a decision**. They are listed on a line of their own: REVIEW, such as a one-dimensional wall temperature too close to its limit, RELIES ON LAYER for a wall that holds only with the assumed silica layer, and RELIES ON RESIDUAL. The registry row does not count here, because it is about the program. `bsep verify --strict` covers it. ASSUMED rows, such as the heat load, belong to every design and do not count.
+- With `bsep run --no-regen` the hot wall and the wall strength are listed as left out, and the side that feeds a jacket reads NOT CHECKED. All of them count with `--strict`.
+- Other parts that a command does not run, or that were left out with `--quick`, are named under "Not run here" and do not count.
+
+| Reads NOT CHECKED | When |
+|---|---|
+| Hot-wall area without a jacket | a stretch of the engine is covered by no cooling circuit |
+| Proof, burst or buckling | the stated `meop_g`, or the test pressure from it, is below the pressure in the jacket in steady firing |
+| Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
+| Fuel and oxidiser feed pressure | the design has no feed block |
 - `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.
 - `bsep transient` counts the checks of the transient only.
 - Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.

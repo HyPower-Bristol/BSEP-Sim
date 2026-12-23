@@ -344,10 +344,15 @@ def test_exit_code_of_datasheet_and_transient(tmp_path, monkeypatch, capsys):
     def run(res, tcfg):
         r = real(res, tcfg.model_copy(update=dict(burn=1.0, n_stations=12, t_post=0.05)))
         r.summary["bulk_boiling_t_s"] = boil.get("t", math.nan)
+        r.summary["superheat_time_s"] = boil.get("superheat", r.summary["superheat_time_s"])
         return r
     monkeypatch.setattr(an, "transient", run)
     out = ["-o", str(tmp_path / "t")]
-    assert cli.main(["transient", good, *out, "--strict"]) == 0 and "FAILED" not in capsys.readouterr().out
+    assert cli.main(["transient", good, *out]) == 0 and "FAILED" not in capsys.readouterr().out
+    boil["superheat"] = 0.3                                          # a wall above the boiling point of the coolant for 0.3 s needs a decision
+    assert cli.main(["transient", good, *out, "--strict"]) == 3 and "NEEDS A DECISION: Transient: wall superheat (review)" in capsys.readouterr().out
+    boil["superheat"] = 0.0
+    assert cli.main(["transient", good, *out, "--strict"]) == 0
     boil["t"] = 0.4
     assert cli.main(["transient", good, *out]) == 3 and "FAILED: Transient: coolant bulk boiling" in capsys.readouterr().out
 
@@ -794,3 +799,133 @@ def test_no_single_input_gives_a_false_pass(path, group):
         found += [f"{name} = {value}: {b}" for b in false_passes(cfg, res)]
     assert not found, "\n".join(found)
     assert ran > 3
+
+
+# ---------- a pass out of a design that should not have one, with --strict ----------
+def sound(**change):
+    """The demo engine as a design with nothing to object to: fuel-rich, ten channels, no silica layer, and enough fuel pressure."""
+    from bsep_sim.engine import io as eio
+    d = json.loads(eio.load(DEMO).model_dump_json())
+    d["operating"]["of"], d["deposit"] = 0.95, None
+    d["cooling"][0]["n_channels"] = 10
+    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=115e5)
+    d["feed"]["p_fuel_delivery"] = 170e5
+    for k, v in change.items():
+        *pre, last = k.split("__")
+        t = d
+        for q in pre:
+            t = t[int(q) if q.isdigit() else q]
+        t[last] = v
+    return EngineConfig.model_validate(d)
+
+
+def strict(tmp_path, capsys, cfg, *args):
+    """(exit code, exit code with --strict, the lines of the verdict)"""
+    from bsep_sim import cli
+    f, out = write(tmp_path, cfg), ["-o", str(tmp_path / "r")]
+    plain = cli.main(["run", f, *out, *args])
+    capsys.readouterr()
+    return plain, cli.main(["run", f, *out, *args, "--strict"]), capsys.readouterr().out.split("written to")[-1]
+
+
+# The wall of `sound` is at 1095 K. That is above the held fatigue data, so its life row is left out where another row is tested
+def cool(**change):
+    return sound(structures__required_cycles=None, **change)
+
+
+def test_the_sound_design_passes_with_strict(tmp_path, capsys):
+    code, st, text = strict(tmp_path, capsys, cool())
+    assert (code, st) == (0, 0) and not any(w in text for w in ("FAILED", "NOT CHECKED", "NEEDS A DECISION", "LEFT OUT"))
+    assert "Not run here: Transient: coolant bulk boiling; Start-up wall yield; Injector; Verification registry" in text
+
+
+@pytest.mark.parametrize("spans, mm", [([(-0.05, "exit")], "151 mm of the wall, x = -201 to -50 mm"), ([("injector", -0.08), (-0.04, "exit")], "40 mm of the wall, x = -80 to -40 mm"),
+                                       ([("injector", 0.0)], "59 mm of the wall, x = 0 to 59 mm")])
+def test_a_wall_without_a_jacket_is_not_checked(tmp_path, capsys, spans, mm):
+    """150 mm of bare chamber, and a gap of 40 mm between two circuits, passed with --strict and without a word."""
+    c = cool()
+    jackets = [c.cooling[0].model_copy(update=dict(x_from=a, x_to=b)) for a, b in spans]
+    c = EngineConfig.model_validate({**json.loads(c.model_dump_json()), "cooling": [json.loads(k.model_dump_json()) for k in jackets]})
+    code, st, text = strict(tmp_path, capsys, c)
+    assert (code, st) == (0, 3) and "NOT CHECKED: Hot-wall area without a jacket" in text
+    res, rows = table(c)
+    assert rows["Hot-wall area without a jacket"][1] == mm and any(f.startswith("HOT WALL: NOT CHECKED on " + mm) for f in res.flags)
+    left = analysis.analyze(c, run_regen=False)
+    assert {r[0]: r for r in D.checks(ReportData(c, left))}["Hot-wall area without a jacket"][3] == "NOT CHECKED"
+
+
+def test_jackets_that_meet_leave_no_bare_wall():
+    from bsep_sim.engine.wall_limit import bare_wall
+    c = sound()
+    con = analysis.analyze(c, run_regen=False).contour
+    def spans(*ends):
+        return bare_wall(c.model_copy(update=dict(cooling=[c.cooling[0].model_copy(update=dict(x_from=a, x_to=b)) for a, b in ends])), con)
+    assert spans(("injector", "exit")) == spans(("injector", -0.05), (-0.05, "exit")) == spans((-0.06, "exit"), ("injector", -0.04)) == []
+    assert spans(("throat", "exit")) == [(con.x_injector, 0.0)] and spans((-0.1, -0.05), (-0.09, -0.08)) == [(con.x_injector, -0.1), (-0.05, con.x_exit)]
+    assert bare_wall(c.model_copy(update=dict(cooling=None)), con) == []
+
+
+def test_a_fire_of_a_partly_cooled_engine_is_not_a_pass():
+    c = sound(cooling__0__x_from=-0.05)
+    hw = freeze(c)
+    p = od.predict_fire(hw, od.FireSetting(pc=c.operating.pc, of=c.operating.of), fast=True)
+    row = next(q for q in p.checks if q.name == od.HOT_WALL_BARE)
+    assert row.status == "n/a" and "151 mm" in row.note and od.HOT_WALL_BARE in od.not_shown(p.checks) and p.status in ("unvalidated", "fail")
+    assert "151 mm" in od._bare(hw) and od._bare(freeze(sound())) == ""
+
+
+@pytest.mark.parametrize("change, names", [(dict(meop_g=20e5), {"Proof pressure", "Burst pressure", "Liner buckling"}), (dict(meop_g=60e5), {"Proof pressure", "Burst pressure", "Liner buckling"}),
+                                           (dict(meop_g=115e5, proof_factor=0.5), {"Proof pressure"}), (dict(meop_g=115e5), set())])
+def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(tmp_path, capsys, change, names):
+    """The jacket holds 112 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
+    c = cool(**{f"structures__{k}": v for k, v in change.items()})
+    _, rows = table(c)
+    got = {n for n in ("Proof pressure", "Burst pressure", "Liner buckling") if rows[n][3] == "NOT CHECKED"}
+    assert got == names and all("below the 111 bar(g) that the jacket holds" in rows[n][2] for n in names)
+    assert strict(tmp_path, capsys, c)[:2] == (0, 3 if names else 0)
+
+
+@pytest.mark.parametrize("change, why", [(dict(operating__of=1.03), "is above 1033 K"), (dict(structures__printed="lpbf_AB_Li2024"), "printed condition lpbf_AB_Li2024")])
+def test_a_life_that_no_data_stand_behind_is_not_checked(tmp_path, capsys, change, why):
+    c = sound(**change)
+    res, rows = table(c)
+    assert res.summary["min_life"] > 5 and why in res.life_not_assessed and why in rows["Wall LCF life"][2] and rows["Wall LCF life"][3] == "NOT CHECKED"
+    assert strict(tmp_path, capsys, c)[1] == 3
+    assert table(sound(structures__required_cycles=1e9))[1]["Wall LCF life"][3] == "FAIL"               # a life that is too short in the formula stays a fail
+
+
+def test_a_life_inside_the_data_passes():
+    c = sound(operating__of=0.85)
+    res, rows = table(c)
+    assert res.summary["T_wg_max"] < 1033 and res.life_not_assessed == "" and rows["Wall LCF life"][3] == "PASS"
+
+
+@pytest.mark.parametrize("change, word", [(dict(operating__of=1.03), "Hot-wall temperature (review)"), (dict(operating__of=1.1, deposit=dict(thickness=2.5e-5, conductivity=0.62)), "Hot-wall temperature (relies on layer)"),
+                                          (dict(structures__required_sf_yield=None), "Wall yield, steady (review)")])
+def test_rows_that_need_a_decision_are_printed_and_count(tmp_path, capsys, change, word):
+    code, st, text = strict(tmp_path, capsys, cool(**change))
+    assert (code, st) == (0, 3) and word in text.split("NEEDS A DECISION: ")[1].splitlines()[0]
+
+
+def test_no_regen_says_what_it_left_out(tmp_path, capsys):
+    """Without a feed block and without the march this design gave 0 with --strict. The full run of it fails."""
+    c = cool(feed=None, injector=None, cooling__0__p_in=95e5, structures__meop_g=95e5)
+    assert strict(tmp_path, capsys, c)[0] == 3
+    code, st, text = strict(tmp_path, capsys, c, "--no-regen")
+    assert (code, st) == (0, 3) and "LEFT OUT WITH --no-regen: Hot-wall temperature; Wall strength" in text
+
+
+@pytest.mark.parametrize("typed", [900, "900 K", True, [900]])
+def test_a_limit_without_its_max_is_refused_when_the_file_loads(tmp_path, capsys, typed):
+    from bsep_sim import cli
+    f = tmp_path / "bare.json"
+    f.write_text(json.dumps({**raw(), "limits": {"T_wg_max": typed}}), encoding="utf-8")
+    assert cli.main(["run", str(f), "-o", str(tmp_path / "r")]) == 2 and "T_wg_max: {max: 900}" in capsys.readouterr().err
+    assert make(limits={"T_wg_max": None}).limits == {"T_wg_max": None}
+
+
+def test_a_design_without_a_feed_block_says_that_the_supply_is_not_checked(tmp_path, capsys):
+    c = cool(feed=None, injector=None, cooling__0__p_in=110e5)
+    _, rows = table(c)
+    assert rows["Fuel and oxidiser feed pressure"][3] == "NOT CHECKED" and "no feed block" in rows["Fuel and oxidiser feed pressure"][2]
+    assert "Fuel and oxidiser feed pressure" in strict(tmp_path, capsys, c)[2].split("NOT CHECKED: ")[1].splitlines()[0]

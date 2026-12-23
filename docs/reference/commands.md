@@ -66,7 +66,7 @@ bsep run CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Run folder (default runs/&lt;name>) |  |
 | `--no-regen` | Leave out the cooling march |  |
-| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision, or was left out with --no-regen |  |
 
 ### bsep report
 
@@ -84,7 +84,7 @@ bsep report CONFIG [options]
 | `--quick` | Skip the residual band and the transient |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
-| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
 
 ### bsep datasheet
@@ -98,7 +98,7 @@ bsep datasheet CONFIG [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `-o, --out OUT` | Output path or stem. Writes .pdf and .html (default runs/&lt;name>_datasheet.pdf) |  |
-| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 
 ### bsep injector
 
@@ -326,7 +326,7 @@ bsep transient CONFIG [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `-o, --out OUT` | Run folder (default runs/&lt;name>_transient) |  |
-| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--stress` | Also the structures screen at each start-up snapshot |  |
 | `--soak S` | Also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops |  |
 | `--profile FILE.csv` | User-drawn profile: CSV with a header of t and any of pc, fuel, ox (fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept) |  |

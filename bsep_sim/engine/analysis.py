@@ -274,7 +274,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
-        res.flags.extend(wall_limit.flags(cfg))
+        res.flags.extend(wall_limit.flags(cfg, con))
     elif cfg.feed is not None:
         _budget(res)
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
@@ -1084,6 +1084,16 @@ def _structures(res):
                          if mat is None else f"STRUCTURES: no data for reduction of area / LCF for liner {cfg.liner}: "
                          "life not assessed (yield screen and shakedown ratio only)")
     t_hot = max(r.T_wg for r in rows)
+    why = []                                       # why a life of this wall is not one that data stand behind, also where the formula gives a number
+    if sm["min_life"] != sm["min_life"]:
+        why.append("the wall screen gives no life: no reduction of area is held for this material")
+    if mat is not None:
+        why.append(f"no low-cycle fatigue data are held for {cfg.liner}")
+    elif t_hot > 1033.0:
+        why.append(f"the hot wall of {t_hot:.0f} K is above 1033 K, the limit of every held creep, rupture and low-cycle fatigue dataset")
+    if s.printed != "wrought":
+        why.append(f"no life data are held for the printed condition {s.printed}")
+    res.life_not_assessed = "; ".join(why)
     if mat is not None:
         ext = {p: n for p, n in mat.extrap.items() if n}
         res.summary["structures_extrapolated_props"] = float(len(ext))

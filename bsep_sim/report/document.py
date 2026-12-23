@@ -16,7 +16,7 @@ import numpy as np
 import yaml
 
 from bsep_sim.engine.analysis import delivered_losses
-from bsep_sim.engine.wall_limit import design_limits, wall_limit
+from bsep_sim.engine.wall_limit import bare_text, bare_wall, design_limits, wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
@@ -159,17 +159,18 @@ def survival_rows(res, cfg):
             "the wall screen has no result for this design" if not res.summary.get("structures_ok") else "needs structures.meop_g or a feed block")
         return [["Proof, burst and buckling", "-", why, "NOT CHECKED", where]]
     held = "; strength data held at the end of their table" if sv.get("props_held_above_table") else ""
-    out = []
+    out, inside = [], max(c["p_in"] for c in res.circuits) - cfg.operating.p_amb          # highest coolant pressure of the steady engine, gauge
 
-    def add(name, ms, member, criterion, hot):
-        st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if hot and held else "PASS"
-        out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else ""), st, where])
+    def add(name, ms, member, criterion, hot, p):
+        low = f"; {p / 1e5:.0f} bar(g) is below the {inside / 1e5:.0f} bar(g) that the jacket holds in steady firing ({sv['meop_basis']})" if p < inside else ""
+        st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if (hot and held) or low else "PASS"
+        out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else "") + low, st, where])
 
     for name, key, p, at in (("Proof pressure", "proof", sv["proof_pressure"], "room temperature"), ("Burst pressure", "burst", sv["burst_pressure"], "operating temperature")):
         gov = min(sv["proof_burst"], key=lambda k: sv["proof_burst"][k][key]["MS"])
-        add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst")
+        add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst", min(p, sv["meop"]))
     ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
-    add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True)
+    add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True, sv["meop"])
     return out
 
 
@@ -263,6 +264,9 @@ def checks(d):
         w = wall_limit(cfg)
         why, st = ("the cooling march was left out", "NOT RUN") if cfg.cooling is not None else ("no wall temperature is worked out for a design without cooling", "NOT CHECKED")
         add("Hot-wall temperature", "-", why + (f"; the limit is {w.limit:.0f} K ({w.source})" if w.limit is not None else ""), st, "Cooling")
+    bare = bare_wall(cfg, res.contour)
+    if bare:
+        add("Hot-wall area without a jacket", bare_text(bare), "a cooling circuit over the whole wall: temperature, strength and life have no result where there is none", "NOT CHECKED", "Cooling")
     if cfg.structures is None or res.regen is None:
         why, st = ("the design has no structures block", "NOT CHECKED") if cfg.structures is None else ("it needs the cooling march", "NOT RUN" if cfg.cooling is not None else "NOT CHECKED")
         add("Wall strength", "-", f"{why}: yield, life, proof, burst and buckling have no result", st, "Structures")
@@ -277,15 +281,18 @@ def checks(d):
             add("Wall yield, steady", f"min SF {num(sf, 3)}", crit, st, "Structures")
             life = sm.get("min_life", float("nan"))
             if s.required_cycles is not None:
-                add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)",
-                    "NO DATA" if life != life else ("PASS" if life >= s.required_cycles else "FAIL"), "Structures")
+                why = getattr(res, "life_not_assessed", "")
+                add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)" + (f"; {why}" if why else ""),
+                    "NO DATA" if life != life else "FAIL" if life < s.required_cycles else "NOT CHECKED" if why else "PASS", "Structures")
         else:
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
     if cfg.structures is not None and res.regen is not None:
         rows.extend(survival_rows(res, cfg))
     rows.extend(design_limit_rows(cfg))
-    if cfg.feed is not None:
+    if cfg.feed is None:
+        add("Fuel and oxidiser feed pressure", "-", "the design has no feed block, so nothing compares the pressure it needs with the supply", "NOT CHECKED", "Feed")
+    else:
         for prop in ("fuel", "ox"):
             m, name = sm.get(f"{prop}_p_margin"), f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure"
             if m is None:
