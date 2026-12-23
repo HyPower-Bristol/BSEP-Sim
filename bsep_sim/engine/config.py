@@ -8,6 +8,7 @@ definition (e.g. standard sea-level pressure) or an explicit code choice documen
 from __future__ import annotations
 
 import math
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -672,6 +673,10 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
+NO_SOURCE = re.compile(r"\W*((no|without|un)[ -]?(known|source|sourced|reference)?|none( known| given| held)?|unknown|(a |my |our |best |rough |educated )*(guess|guessed|guesstimate|estimate|estimated|assumption|assumed)|"
+                       r"not (known|given|stated|available)|n/?a|tb[cd]|todo|to do|xxx+|source|sources?|test|tests?|experience|engineering judge?ment|judge?ment|rule of thumb|[\W\d_]*)\W*")
+
+
 class StatedError(_M):
     """Error of one measured or manufactured input, as its source states it. Carried by `bsep sensitivity` and `bsep uncertainty` only."""
     input: str = Field(description="input name of the what-if table: pc, of, eta_cstar, channel_width, ...")
@@ -683,6 +688,8 @@ class StatedError(_M):
     @model_validator(mode="after")
     def _known(self):
         from bsep_sim.optimise.sensitivity import INPUTS
+        if NO_SOURCE.fullmatch(self.source.strip().lower()):
+            raise ValueError(f"{self.input}: {self.source!r} is not a source. Name the data sheet, the certificate or the report that states the error, or leave the entry out")
         if self.input not in INPUTS:
             raise ValueError(f"unknown input '{self.input}'; choose from {', '.join(INPUTS)}")
         if INPUTS[self.input].integer:

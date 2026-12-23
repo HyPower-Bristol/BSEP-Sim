@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from bsep_sim.optimise.sensitivity import INPUTS, base_value
+from bsep_sim.optimise.sensitivity import INPUTS, STATED, base_value
 
 ROOT = Path(__file__).resolve().parents[2]
 RESIDUALS = "data/validation/bartz_aerojet_ethanol_residuals.csv"
@@ -33,6 +33,8 @@ def _bartz(cfg):
     """Range of the gas-side scale from the held heat-flux residuals: measured over predicted flux at the nozzle stations."""
     import pandas as pd
     g = cfg.gas_side
+    if cfg.operating.oxidizer != "LOX":
+        return f"the held heat-flux residuals are for oxygen, and this design burns {cfg.operating.oxidizer}"
     if cfg.operating.fuel not in ("IPA", "ETHANOL"):
         return "the held heat-flux residuals are for alcohol fuel"
     if cfg.gas_side_constant != "bartz_1957" or (g is not None and (g.model != "bartz" or g.ratio_table or g.scale != 1.0 or g.roughness)):
@@ -41,10 +43,15 @@ def _bartz(cfg):
     if not f.is_file():
         return f"{RESIDUALS} is not in this copy"
     d = pd.read_csv(f, comment="#")
+    b = d[(d.region != "nozzle") & d.dev_base.notna()]
     d = d[(d.region == "nozzle") & d.dev_base.notna()]
     s = 1.0 / (1.0 + d.dev_base)
     pc = cfg.operating.pc / 1e5
-    out = [f"lowest to highest of {len(d)} nozzle stations, {int((s > 1).sum())} of them above the prediction, the unsafe side for the wall", "barrel stations left out: Bartz has no injector model, and the flux at the face of one injector is close to zero"]
+    out = [f"lowest to highest of {len(d)} nozzle stations, {int((s > 1).sum())} of them above the prediction, the unsafe side for the wall",
+           f"{len(b)} barrel stations left out, since Bartz has no injector model: {int((1 / (1 + b.dev_base) > 1).sum())} of them are above the prediction, up to {1 / (1 + b.dev_base.min()):.2f} times, "
+           f"{int((1 / (1 + b.dev_base) > s.max()).sum())} above the upper end used here, which is the unsafe side for the barrel wall"]
+    if cfg.operating.fuel != "ETHANOL":
+        out.append(f"the tests burned ethanol, this design burns {cfg.operating.fuel}")
     if not d.Pc_bar.min() <= pc <= d.Pc_bar.max():
         out.append(f"EXTRAPOLATED: the tests ran at {d.Pc_bar.min():.0f} to {d.Pc_bar.max():.0f} bar")
     extra = [n for n, on in (("gas radiation", g is not None and g.radiation), ("a wall layer", cfg.deposit is not None or cfg.coating is not None), ("film cooling", cfg.film is not None)) if on]
@@ -71,7 +78,7 @@ def stated_ranges(cfg):
         x, why = base_value(i, base)
         if x is None:
             if n in given:
-                none[n] = f"stated in the design file, but {why}"
+                none[n] = f"{STATED}{why}"
             continue
         x *= i.unit_scale
         r = "no source states a range"

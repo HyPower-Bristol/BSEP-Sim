@@ -77,6 +77,14 @@ def test_only_inputs_with_a_source_move_and_the_others_are_listed():
         gs.analyse(c.model_copy(update=dict(cooling=[c.cooling[0].model_copy(update=dict(ra=None))])))
 
 
+def test_a_stated_error_that_cannot_be_run_stops_the_worst_case():
+    c = _demo(stated_errors=[dict(input="pc", plus_minus=40.0, kind="limit", source="transducer data sheet")])
+    for f in (gs.spans, gs.corner_cases):
+        with pytest.raises(ValueError, match="NOT CHECKED, a stated error cannot be run: pc: its stated range starts at 0 bar"):
+            f(c)
+        assert f(c, ["roughness"])
+
+
 def test_the_margin_of_the_demo_engine_by_hand():
     """Fuel pressure to spare is delivery less what is needed. With stated errors on the delivery pressure alone the margin moves one for one."""
     c = _demo(stated_errors=[dict(input="delivery_pressure", plus_minus=0.5, kind="limit", source="regulator data sheet")])

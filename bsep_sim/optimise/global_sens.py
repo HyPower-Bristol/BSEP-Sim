@@ -53,7 +53,7 @@ class GlobalResult:
 
 def spans(cfg, inputs=None):
     """-> ([dict(inp, lo, hi (config units), range)], [(input, why it is held)]) for the inputs with a stated range."""
-    from bsep_sim.optimise.sensitivity import INPUTS
+    from bsep_sim.optimise.sensitivity import INPUTS, STATED
     from bsep_sim.optimise.stated import stated_ranges
     have, none = stated_ranges(cfg)
     if inputs:
@@ -64,11 +64,12 @@ def spans(cfg, inputs=None):
         if lost:
             raise ValueError(f"{lost[0]} has no stated range: {none.get(lost[0], 'this design does not have it')}")
     out, held = [], list(none.items())
+    lost = [(n, w) for n, w in none.items() if w.startswith(STATED) and not inputs] + [(n, f"its stated range starts at {r.lo:g} {INPUTS[n].unit}") for n, r in have.items() if r.lo <= 0 and (not inputs or n in inputs)]
+    if lost:                                       # left out in silence, a worst case would be given that is not one
+        raise ValueError("NOT CHECKED, a stated error cannot be run: " + ". ".join(f"{n}: {w}" for n, w in lost) + ". Correct it, or name the inputs to use")
     for n, r in have.items():
         if inputs and n not in inputs:
             held.append((n, "left out by the choice of inputs"))
-        elif r.lo <= 0:
-            held.append((n, f"its stated range starts at {r.lo:g} {INPUTS[n].unit}"))
         else:
             out.append(dict(inp=INPUTS[n], lo=r.lo / INPUTS[n].unit_scale, hi=r.hi / INPUTS[n].unit_scale, range=r))
     return out, held

@@ -123,7 +123,7 @@ def test_the_heat_flux_range_is_the_one_in_the_file(demo):
     assert len(v) == 80 and (r.lo, r.hi) == pytest.approx((v[0], v[-1])) and r.kind == "residual"
     assert (r.lo, r.hi) == pytest.approx((0.4723, 1.1474), abs=1e-4) and sum(x > 1 for x in v) == 5
     assert "EXTRAPOLATED" in r.note and "gas radiation" in r.note and "CR-171714" in r.source and "lowest to highest of 80 nozzle stations, 5 of them above" in r.note
-    assert "barrel stations left out: Bartz has no injector model" in r.note
+    assert "59 barrel stations left out, since Bartz has no injector model: 21 of them are above the prediction, up to 1.32 times, 4 above the upper end used here" in r.note
 
 
 def test_a_design_off_the_basis_of_the_residuals_gets_no_range(demo):

@@ -18,7 +18,7 @@ bsep global-sensitivity configs/demo_3kN_40bar.yaml --method sobol -n 128 --stat
 
 In the app, open **Stated ranges** on the Studies tab.
 
-**Which inputs move.** Three kinds of range are used and no others: a measurement error in `stated_errors` of the design file, a held residual of a model, and a published range. Every other input stays at its value and is listed with the reason. At most five inputs can move in one run.
+**Which inputs move.** Three kinds of range are used and no others: a measurement error in `stated_errors` of the design file, a held residual of a model, and a published range. Every other input stays at its value and is listed with the reason. At most five inputs can move in one run. A stated error that cannot be run, such as one as large as the value itself, stops the run with the reason.
 
 **What the numbers do not say.** The samples are spread evenly over each range. No source says how likely a value inside a range is, so the shares below are not an uncertainty. [Known uncertainty](uncertainty.md) gives the part that has a source.
 

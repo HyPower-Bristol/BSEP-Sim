@@ -153,7 +153,7 @@ def _g(v):
 
 COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study", "basis")
 TEXT = {c: str for c in ("hash", "tag", "code", "study")}          # a hash such as 1234567e8901 is not a number
-BASIS = ("not_checked", "wall_2d")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
+BASIS = ("not_checked", "wall_2d", "life")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
 
 
@@ -330,7 +330,7 @@ class Study:
         rec = self.cache[k]
         if k not in self._warm_keys or rec["status"] == "failed":
             return
-        m, scored = rec["metrics"], {x.metric for x in [*self.spec.objectives, *self.spec.constraints]} if self._stored is not None and rec["scored"] != "failed" else set()
+        m, scored = rec["metrics"], ({x.metric for x in [*self.spec.objectives, *self.spec.constraints]} - ({ev.LIFE} if rec.get("life") else set())) if self._stored is not None and rec["scored"] != "failed" else set()
         gone = [f"{n}@{c}" for n in self.problem.needed for c in self.problem.cases if f"{n}@{c}" not in m or (n in scored and m[f"{n}@{c}"] != m[f"{n}@{c}"])]
         if gone:
             raise StoredDesigns(f"stored design {k} has no value for {', '.join(gone)}. Start again with --fresh, or give another folder with -o")
@@ -380,7 +380,7 @@ class Study:
         col, cost = lambda c: f"con:{c.metric}@{c.case}", lambda c, v: v - c.limit if c.op == "<=" else c.limit - v
         bad = lambda c, v: cost(c, v) > 1e-9 * max(1.0, abs(c.limit))
         out = dict(limits=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, n=len(rows), n_violated=sum(bad(c, r[col(c)]) for r in rows),
-                                best=min((r[col(c)] for r in rows), key=lambda v: cost(c, v), default=None)) for c in C], changes=[], short=[], id=None, distance=None)
+                                best=min((r[col(c)] for r in rows if r[col(c)] == r[col(c)]), key=lambda v: cost(c, v), default=None)) for c in C], changes=[], short=[], id=None, distance=None)
         rest = lambda r: dict(unchecked=self.problem.unchecked(self.cache[r["hash"]]), open=r["reason"]) if r["status"] == "not checked" else dict(unchecked=[], open="")  # noqa: E731
         if self.rows[0]["feasible"]:
             return dict(out, state="feasible", id=0, distance=0.0, **rest(self.rows[0]))

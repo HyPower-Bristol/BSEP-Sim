@@ -252,7 +252,9 @@ def _uncertainty(a, cfg):
     c, r = un.uncertainty(cfg, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers)
     print(f"design {cfg.name}\n")
     if not c["known"]:
-        print(un.NONE + " No input has a stated measurement error, and no held residual applies to this design." if r is None else un.NONE)
+        for m in c["unrun"]:
+            print(f"NOT CHECKED. {m['label'].split(' (')[0]}: {m['why']}.")
+        print(un.NONE + " No input has a stated measurement error, and no held residual applies to this design." if r is None and not c["unrun"] else un.NONE if not c["unrun"] else "")
     for o in c["outputs"].values():
         print(f"{o['label']}: {o['value']:.5g} {o['unit']}\n  {o['text']}")
         for t in o["terms"]:
@@ -331,7 +333,7 @@ def _sensitivity(a, cfg):
                 for x in r.tornado(o)], fmt=".5g")
         if r.ranges:
             print("over the stated ranges:")
-            _table([dict(input=x["input"], low=x["r_lo"], high=x["r_hi"], unit=x["input_unit"], y_low=x["ry_lo"], y_high=x["ry_hi"], kind=x["r_kind"]) for x in r.tornado(o, True)], fmt=".5g")
+            _table([dict(input=x["input"], low=x["r_lo"], high=x["r_hi"], unit=x["input_unit"], y_low=x["ry_lo"], y_high=x["ry_hi"], lowest=x["ry_min"], highest=x["ry_max"], kind=x["r_kind"]) for x in r.tornado(o, True)], fmt=".5g")
     if r.ranges is not None:
         print("\nstated ranges:" + ("" if r.ranges else " none"))
         for x in r.ranges:
