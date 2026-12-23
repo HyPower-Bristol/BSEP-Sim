@@ -8,18 +8,47 @@ Old .xls files are refused.
 from __future__ import annotations
 
 import csv
+import functools
 import io
 import re
+import struct
 import zipfile
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+ROWS, COLUMNS = 1_048_576, 16_384     # the largest sheet that Excel holds
+CELLS = 20_000_000                    # cells of the table with the blanks between them, which take the memory
 LARGEST = 1_500_000_000               # bytes of one part when unpacked: a zip can hide far more than its own size
 _N = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 NOT_SAVED = "formula without a saved result"
 _DATES = {*range(14, 23), *range(45, 48)}                 # built-in number formats that show a date or a time
+
+
+class SheetError(ValueError):
+    """A workbook that cannot be read, in words for the user."""
+
+
+def _guard(fn):
+    """A damaged workbook fails in many ways, by the part that is hit. All of them come out as one message."""
+    @functools.wraps(fn)
+    def read(path, *a, **k):
+        try:
+            return fn(path, *a, **k)
+        except SheetError:
+            raise
+        except RuntimeError as e:
+            what = "is locked with a password. Save it without one" if "password" in str(e) else f"is damaged: {e}"
+        except ET.ParseError as e:
+            what = f"is damaged: one of its parts is no complete XML ({e}). Save it again, or as CSV"
+        except (zipfile.BadZipFile, zlib.error, EOFError, struct.error, NotImplementedError):
+            what = "is damaged: one of its parts cannot be unpacked. Copy it again from where it came, or save it as CSV"
+        except (KeyError, IndexError, ValueError, TypeError, OverflowError, AttributeError):
+            what = "is damaged: a part or a text that it refers to is missing. Save it again, or as CSV"
+        raise SheetError(f"{Path(path).name} {what}")
+    return read
 
 
 def is_workbook(path) -> bool:
@@ -32,17 +61,20 @@ def _open(path):
         z.getinfo("xl/workbook.xml")
         return z
     except (zipfile.BadZipFile, KeyError):
-        raise ValueError(f"{Path(path).name} is no .xlsx workbook. Save an old .xls file as .xlsx, or as CSV") from None
+        with open(path, "rb") as f:
+            old = f.read(8) == bytes.fromhex("D0CF11E0A1B11AE1")
+        raise SheetError(f"{Path(path).name} is locked with a password, or is an old .xls file. Save it as .xlsx without a password, or as CSV" if old else
+                         f"{Path(path).name} is no .xlsx workbook, or only a part of one. Save an old .xls file as .xlsx, or as CSV") from None
 
 
 def _part(z, name):
     """An open part of the workbook. A document type is refused: it is the way to make a small file unpack without end."""
     i = z.getinfo(name)
     if i.file_size > LARGEST:
-        raise ValueError(f"the workbook unpacks to {i.file_size / 1e9:.1f} GB. Save the sheet as CSV")
+        raise SheetError(f"the workbook unpacks to {i.file_size / 1e9:.1f} GB. Save the sheet as CSV")
     with z.open(name) as f:
         if b"<!DOCTYPE" in f.read(2000):
-            raise ValueError("the workbook holds a document type, which no spreadsheet program writes")
+            raise SheetError("the workbook holds a document type, which no spreadsheet program writes")
     return z.open(name)
 
 
@@ -56,6 +88,7 @@ def _parts(z):
     return [(n, p) for n, p in out if "worksheets/" in p], pr is not None and pr.get("date1904") in ("1", "true")
 
 
+@_guard
 def sheets(path) -> list[str]:
     with _open(path) as z:
         return [n for n, _ in _parts(z)[0]]
@@ -95,45 +128,62 @@ def _when(v, d1904):
     return (zero + timedelta(seconds=s)).strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
+def _index(v):
+    i = int(v)
+    if i < 0:
+        raise IndexError(i)
+    return i
+
+
 def _column(ref):
     k = 0
-    for c in ref:
-        if not c.isalpha():
+    for c in ref[:4]:
+        if not "A" <= c.upper() <= "Z":
             break
         k = 26 * k + ord(c.upper()) - 64
+    if not 1 <= k <= COLUMNS:
+        raise SheetError(f"cell {ref[:12]} lies outside the {COLUMNS:,} columns of a sheet")
     return k - 1
 
 
+@_guard
 def rows(path, sheet=None, limit=None):
     """Rows of a sheet (the first one when None) as lists of text. Empty rows in between are kept, so the place in the list is the row number less one."""
     with _open(path) as z:
         parts, d1904 = _parts(z)
         if not parts:
-            raise ValueError(f"{Path(path).name} holds no sheet with cells")
+            raise SheetError(f"{Path(path).name} holds no sheet with cells")
         part = parts[0][1] if sheet is None else dict(parts).get(sheet)
         if part is None:
-            raise ValueError(f"the workbook has no sheet {sheet!r}. It has {', '.join(n for n, _ in parts)}")
-        words, dated, out = _shared(z), _dated(z), []
+            raise SheetError(f"the workbook has no sheet {sheet!r}. It has {', '.join(n for n, _ in parts)}")
+        words, dated, out, cells = _shared(z), _dated(z), [], 0
         for _, e in ET.iterparse(_part(z, part)):
             if e.tag != f"{_N}row":
                 continue
             at = int(e.get("r", len(out) + 1))
-            if at < len(out) + 1 or at > 1_048_576:
-                raise ValueError(f"row {at} of the sheet is out of order")
+            if at < len(out) + 1 or at > ROWS:
+                raise SheetError(f"row {at} of the sheet is out of order")
             if limit is not None and at > limit:
                 break
             out += [[] for _ in range(at - 1 - len(out))]
             line = []
             for c in e.iter(f"{_N}c"):
                 k = _column(c.get("r")) if c.get("r") else len(line)
-                line += [""] * (k - len(line))
+                if k < len(line):
+                    if line[k] != "":
+                        raise SheetError(f"cell {c.get('r')} is there twice")
+                else:
+                    cells += k + 1 - len(line)
+                    if cells > CELLS:
+                        raise SheetError(f"the sheet is too large: its table has more than {CELLS // 1_000_000} million cells with the blanks between them. Save it as CSV")
+                    line += [""] * (k + 1 - len(line))
                 kind, v = c.get("t", "n"), c.findtext(f"{_N}v")
                 if kind == "inlineStr":
                     v = "".join(t.text or "" for t in c.iter(f"{_N}t"))
                 elif v is None:
                     v = "" if c.find(f"{_N}f") is None else NOT_SAVED
                 elif kind == "s":
-                    v = words[int(v)]
+                    v = words[_index(v)]
                 elif kind == "b":
                     v = "1" if v == "1" else "0"
                 elif kind == "n":
@@ -142,7 +192,7 @@ def rows(path, sheet=None, limit=None):
                         v = _when(float(v), d1904)
                 elif kind == "d":
                     v = v.replace("T", " ")
-                line.append(v)
+                line[k] = v
             out.append(line)
             e.clear()
     return out
@@ -154,6 +204,8 @@ def text(path, sheet=None, limit=None) -> str:
     w = csv.writer(f, lineterminator="\n")
     table = rows(path, sheet, limit)
     wide = max(map(len, table), default=0)
+    if wide * sum(len(r) > 1 for r in table) > CELLS:
+        raise SheetError(f"the sheet is too large: a cell far to the right makes its table {wide:,} columns wide. Clear it, or save the sheet as CSV")
     for r in table:
         full = sum(c.strip() != "" for c in r)
         if full:                                                       # a workbook leaves out blank cells at the end of a row, a title stays alone in its line

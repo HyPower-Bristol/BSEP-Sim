@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 BAR = 1e5
+QUIET = 10.0                 # s without a row after a fire until the command stops. A second fire can follow in the same file
 
 
 def add_cli(sub):
@@ -49,28 +50,27 @@ def cli_main(a):
     print("working out what to expect")
     e = live.expect(od.load_hardware(a.engine), od.FireSetting(pc=a.pc * BAR, of=a.of, burn=a.burn, p_amb=a.p_amb * BAR, eta_cstar=a.eta))
     print("watching only: this is no part of the safety of the test\n")
-    began = grown = time.monotonic()
+    began = time.monotonic()
     f, told, r = None, 0, None
     while True:
         now = time.monotonic()
         if f is None and Path(a.file).is_file():
             f = live.Follower(a.file, m, a.p_amb * BAR)
         if f is not None:
-            if f.poll():
-                grown = time.monotonic()
-            r = live.judge(f.t, f.si(), e, a.band, silent=0.0 if a.once else now - grown)
+            f.poll()
+            r = live.judge(f.t, f.si(), e, a.band, silent=0.0 if a.once else f.silence())
             for q in r["events"][told:]:
                 print(f"  ! {q['start']:.2f} s: {q['text']}")
             told = len(r["events"])
             print(f"{r['time'] if r['time'] is not None else 0:8.2f} s  {r['state']:24s} {_show(r)}")
-        if a.once or (r and r["phase"] == "ended" and r["time"] > r["shutdown"] + 1.0) or ((r is None or r["phase"] == "waiting") and now - began > a.wait):
+        if a.once or (r and r["phase"] == "ended" and f.silence() > QUIET) or ((r is None or r["phase"] == "waiting") and now - began > a.wait):
             break
         time.sleep(a.every)
     if r is None:
         raise ValueError(f"{a.file} did not appear within {a.wait:g} s")
     print(f"\n{r['state']}")
     if r["events"]:
-        _table([dict(from_s=round(q["start"], 2), to_s="" if q["end"] is None else round(q["end"], 2), what=q["text"]) for q in r["events"]])
+        _table([dict(fire=q["fire"], from_s=round(q["start"], 2), to_s="" if q["end"] is None else round(q["end"], 2), what=q["text"]) for q in r["events"]])
     if f.bad:
         e.flags.append(f"{f.bad} rows had no time, or one that is not later than the row before, and are left out")
     _flags(e.flags)

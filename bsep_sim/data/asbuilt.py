@@ -32,6 +32,8 @@ ACROSS = r"channel width (across|normal)|normal channel width"          # square
 STATIONS = ("wall_thickness", "channel_width", "channel_height", "roughness_ra")
 REFUSE = 3.0                 # a reading this many times off the design is taken for a wrong unit. Conventions of this code
 ODD = 1.25                   # and this far off it is applied and reported as not checked
+APART = 1.25                 # a reading this far from the middle of the others of its place is refused: a wrong digit is far more likely than such a part
+SPREAD = dict(throat_diameter=0.01, wall_thickness=0.15, channel_width=0.10, channel_height=0.10, cda_fuel=0.05, cda_ox=0.05)          # range over mean above which repeats are reported
 SAME = 1e-6                  # m, readings this close along the engine are of one place
 
 
@@ -184,6 +186,15 @@ def build(r: Readings, hw):
             for q in g:
                 if d is not None and not d / REFUSE < q["value"] < d * REFUSE:
                     raise ValueError(f"row {q['row']}: {label.lower()} is {q['value'] / d:.3g} times the design. Check its unit")
+            place = "" if x is None else f" at x = {1e3 * x:.4g} mm"
+            if len(g) > 2 and k != "roughness_ra":
+                for i, q in enumerate(g):
+                    rest = float(np.median(np.delete(v, i)))
+                    if not rest / APART < q["value"] < rest * APART:
+                        raise ValueError(f"row {q['row']}: {label.lower()}{place} is {100 * (q['value'] / rest - 1):+.0f} % off the other readings of it. Measure it again, correct it or take the row out")
+            if k in SPREAD and (v.max() - v.min()) / m > SPREAD[k]:
+                far = g[int(np.argmax(np.abs(v - np.median(v))))]["row"]
+                flags.append(f"NOT CHECKED: the readings of {label.lower()}{place} differ by {100 * (v.max() - v.min()) / m:.1f} % of their mean, more than the {100 * SPREAD[k]:g} % expected of repeats. Look at row {far}")
             if d is not None and not 1 / ODD <= m / d <= ODD:
                 flags.append(f"NOT CHECKED: {label.lower()}{'' if x is None else f' at x = {1e3 * x:.4g} mm'} is {100 * (m / d - 1):+.0f} % off the design. It is used as measured")
             points.append((x, m))

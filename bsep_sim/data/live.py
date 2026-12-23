@@ -7,8 +7,10 @@ safety of a test: aborts belong to the control system of the stand.
 """
 from __future__ import annotations
 
+import bisect
 import csv
 import math
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,7 +22,8 @@ MEAN = 0.1                   # s, moving mean behind each value. Conventions of 
 HOLD = 0.2                   # s a channel has to be outside its band before it is reported
 SETTLE = 0.5                 # s after the predicted rise before the flows, pressures and thrust are compared
 UNLIT = 0.5                  # s with both propellants flowing and no rise of the chamber pressure before that is reported
-STALE = 2.0                  # s without a new row in the file: no data
+STALE = 2.0                  # s without a new row that can be used: no data
+LONGER = 0.1                 # share of the planned burn by which a fire can run on before it is reported
 WORDS = dict(waiting="waiting for ignition", start="starting", steady="steady", ended="ended")
 
 
@@ -77,6 +80,9 @@ class Follower:
             raise ValueError("a workbook is written when the test is over. Follow a text file")
         if cmap.time is None and cmap.rate is None:
             raise ValueError("the channel map names no time")
+        if "pc" not in cmap.channels:
+            raise ValueError("the channel map names no chamber pressure, and ignition is found from it")
+        self.clock, self.looked, self.grown = time.monotonic, None, None
         self.path, self.map, self.p_amb = Path(path), cmap, p_amb
         self._start()
 
@@ -86,12 +92,32 @@ class Follower:
         self.raw = {k: np.empty(0) for k in self.map.channels}
         self.zero = {}
         self.first_clock = None
+        self.held, self.back = [], []                   # rows whose time is not settled yet: a jump far ahead, and a run of rows older than the last one kept
+
+    def silence(self) -> float:
+        """Seconds since a row that could be used arrived, on the clock of this computer. The time stamp of the file is written by the logger's own clock, so it counts only until a row has
+        been seen to arrive, and when it lies in the future the file counts as silent until then."""
+        now = self.clock()
+        if self.grown is not None:
+            return now - self.grown
+        if self.looked is None:
+            return math.inf
+        age = time.time() - self.path.stat().st_mtime
+        return max(age, now - self.looked) if age > -1.0 else 1.5 * STALE + now - self.looked
 
     def poll(self) -> int:
-        """Number of new rows."""
+        """Number of new rows that can be used."""
+        n = self._poll()
+        if n and self.looked is not None:
+            self.grown = self.clock()
+        self.looked = self.clock() if self.looked is None else self.looked
+        return n
+
+    def _poll(self):
         size = self.path.stat().st_size
-        if size < self.at:                              # a new file under the same name
+        if size < self.at:                              # a new file under the same name, of which no row has been seen to arrive
             self._start()
+            self.looked = self.grown = None
         with open(self.path, "rb") as f:
             f.seek(self.at)
             data = f.read(64_000_000)
@@ -101,7 +127,10 @@ class Follower:
         m, first, new = self.map, (self.map.first or (self.map.header or 0) + 1), []
         for b in lines:
             self.line += 1
-            s = b.decode("utf-8-sig" if self.line == 1 else "utf-8", errors="replace").rstrip("\r")
+            try:
+                s = b.decode("utf-8-sig" if self.line == 1 else "utf-8").rstrip("\r")
+            except UnicodeDecodeError:                   # loggers on Windows write the degree sign this way, as in data/daq.py
+                s = b.decode("cp1252", errors="replace").rstrip("\r")
             if m.header is not None and self.line == m.header:
                 self.names = [c.strip() for c in next(csv.reader([s], delimiter=m.delimiter), [])]
             elif self.line >= first and s.strip():
@@ -135,12 +164,47 @@ class Follower:
             t = np.array([math.nan if (x := num(r, i)) is None else x for r in rows]) * daq.TIME[m.time_unit]
         v = {k: np.array([math.nan if (x := num(r, i)) is None else x for r in rows]) for k, i in at.items()}
         self.rows += len(rows)
-        last = self.t[-1] if len(self.t) else -math.inf
-        ok = np.isfinite(t) & (t > np.maximum.accumulate(np.concatenate([[last], np.where(np.isfinite(t), t, -math.inf)]))[:-1])
-        self.bad += int((~ok).sum())                     # without a time, or not later than the row before
-        self.t = np.concatenate([self.t, t[ok]])
-        self.raw = {k: np.concatenate([self.raw[k], v[k][ok]]) for k in self.raw}
-        return int(ok.sum())
+        keys = list(self.raw)
+        return self._keep(self.held + list(zip(t.tolist(), np.column_stack([v[k] for k in keys]))), keys)
+
+    def _keep(self, new, keys):
+        """Puts rows (time, values) behind the others in the order of time. One row with a wild time must not hide those after it, so a run of rows older than the last ones takes their
+        place as soon as it is longer than what it replaces. A row far ahead of the others waits for the next one."""
+        self.held = []
+        t = [q[0] for q in new]
+        step = float(np.median(np.diff(self.t[-50:]))) if len(self.t) > 2 else None
+        if step and len(new) and math.isfinite(t[-1]) and t[-1] - max([self.t[-1]] + [x for x in t[:-1] if math.isfinite(x)]) > max(1.0, 20 * step):
+            self.held = [new.pop()]
+        kept, times = [], []
+        for q in new:
+            if not math.isfinite(q[0]):
+                self.bad += 1
+                continue
+            last = times[-1] if times else self.t[-1] if len(self.t) else -math.inf
+            if q[0] > last:
+                self.bad += len(self.back)
+                self.back = []
+                kept.append(q)
+                times.append(q[0])
+                continue
+            if self.back and q[0] <= self.back[-1][0]:
+                self.bad += len(self.back)
+                self.back = []
+            self.back.append(q)
+            start = self.back[0][0]
+            i, j = bisect.bisect_left(times, start), int(np.searchsorted(self.t, start))
+            tail = len(times) - i + (len(self.t) - j if i == 0 else 0)
+            if len(self.back) > tail:
+                self.bad += tail
+                kept, times = kept[:i] + self.back, times[:i] + [b[0] for b in self.back]
+                if i == 0 and j < len(self.t):
+                    self.t, self.raw, self.zero = self.t[:j], {k: x[:j] for k, x in self.raw.items()}, {}
+                self.back = []
+        if kept:
+            v = np.array([q[1] for q in kept], float)
+            self.t = np.concatenate([self.t, times])
+            self.raw = {k: np.concatenate([self.raw[k], v[:, i]]) for i, k in enumerate(keys)}
+        return len(kept)
 
     def si(self):
         """{quantity: SI array}. A tared channel is blank until its tare window is over."""
@@ -169,73 +233,98 @@ def _trailing(t, y, span):
         return np.where(n[j] > n[i], (s[j] - s[i]) / (n[j] - n[i]), math.nan)
 
 
+def _fires(t, p, e):
+    """[(ignition, shutdown or None)] of every fire in the record. A fire starts where the pressure has made 10 % of the predicted rise and ends where it falls below half. A later one
+    counts from the moment that the pressure is above half again."""
+    low, half = e.p_amb + daq.RISE * (e.value["pc"] - e.p_amb), e.p_amb + daq.CUT * (e.value["pc"] - e.p_amb)
+    above, hot = p > low, p > half
+    out, i = [], 0
+    while True:
+        up = np.nonzero(above[i:] if not out else hot[i:])[0]
+        if not len(up):
+            return out
+        k = i + int(up[0])
+        if out:                                          # back to where this rise began, but not into the fire before
+            back = np.nonzero(~above[i:k])[0]
+            k = i + int(back[-1]) + 1 if len(back) else k
+        top = np.nonzero(hot[k:])[0]
+        down = np.nonzero(p[k + int(top[0]):] < half)[0] if len(top) else []
+        if not len(down):
+            return out + [(float(t[k]), None)]
+        i = k + int(top[0]) + int(down[0])
+        out.append((float(t[k]), float(t[i])))
+
+
 def judge(t, si, e: Expected, band=10.0, hold=HOLD, silent=0.0):
-    """dict(phase, ignition, shutdown, rows, events, state). band: per cent, one number or {quantity: number}. It is an alarm level that the user sets, and says nothing of
-    the error of the prediction. silent: s since the file last grew. A channel without fresh numbers reads `no data`, never inside."""
+    """dict(phase, ignition, shutdown, fires, rows, events, state). band: per cent, one number or {quantity: number}. It is an alarm level that the user sets, and says nothing of
+    the error of the prediction. silent: s since the last row that could be used (Follower.silence). A channel without fresh numbers reads `no data`, never inside. The rows are those
+    of the last fire in the record, the events those of all."""
     b_of = lambda k: float(band.get(k, band.get("all", 10.0)) if isinstance(band, dict) else band)                 # noqa: E731
-    out = dict(phase="waiting", ignition=None, shutdown=None, rows=[], events=[], time=float(t[-1]) if len(t) else None)
     y = {k: _trailing(t, v, MEAN) for k, v in si.items()}
     stale = silent > STALE
-    on = off = None
-    if len(t) and "pc" in y:
-        rise, p = e.value["pc"] - e.p_amb, y["pc"]
-        up = np.nonzero(p > e.p_amb + daq.RISE * rise)[0]
-        if len(up):
-            on = float(t[up[0]])
-            half = np.nonzero(p > e.p_amb + daq.CUT * rise)[0]
-            down = np.nonzero((p < e.p_amb + daq.CUT * rise) & (np.arange(len(t)) > half[0]))[0] if len(half) else []
-            if len(down):
-                off = float(t[down[0]])
-                if off - on < 0.9 * e.burn:
-                    out["events"].append(dict(key="pc", start=off, end=None, worst=None, text=f"the chamber pressure fell below half {off - on:.2f} s after ignition, and {e.burn:g} s were planned"))
-            out["phase"] = "ended" if off is not None else "steady" if t[-1] - on > e.settle["pc"] else "start"
-    out.update(ignition=on, shutdown=off)
+    events = []
+    add = lambda n, key, start, end, worst, text: events.append(dict(fire=n, key=key, start=start, end=end, worst=worst, text=text))                  # noqa: E731
+    fires = _fires(t, y["pc"], e) if len(t) and "pc" in y else []
+    on, off = fires[-1] if fires else (None, None)
+    past = False
+    for n, (a, b) in enumerate(fires, 1):
+        if n > 1:
+            add(n, "pc", a, a, None, "the chamber pressure rises again, judged as a new fire")
+        if b is not None and b - a < 0.9 * e.burn:
+            add(n, "pc", b, b, None, f"the chamber pressure fell below half {b - a:.2f} s after ignition, and {e.burn:g} s were planned")
+        stop = float(t[-1]) if b is None else b
+        if stop - a > e.burn + max(LONGER * e.burn, SETTLE):
+            past = b is None
+            add(n, "pc", a + e.burn, b, None, f"the fire {'has run' if past else 'ran'} for {stop - a:.1f} s, and {e.burn:g} s were planned")
     if {"pc", "mdot_ox", "mdot_fuel"} <= set(y):
-        both = (y["mdot_ox"] > 0.5 * e.value["mdot_ox"]) & (y["mdot_fuel"] > 0.5 * e.value["mdot_fuel"]) & (t < (math.inf if on is None else on))
+        lit = np.zeros(len(t), bool)
+        for a, b in fires:
+            lit |= (t >= a) & (t <= (math.inf if b is None else b + UNLIT))
+        both = (y["mdot_ox"] > 0.5 * e.value["mdot_ox"]) & (y["mdot_fuel"] > 0.5 * e.value["mdot_fuel"]) & ~lit
         for a, b in _runs(t, both, UNLIT):
-            out["events"].append(dict(key="pc", start=a, end=None if on is None and b >= t[-1] else b, worst=None, text="both propellants flow and the chamber pressure does not rise"))
-    end = (off if off is not None else math.inf) - (2 * MEAN if off is not None else 0.0)                          # the mean already holds the fall
+            add(len(fires) + 1 if on is None or a > on else len(fires), "pc", a, None if b >= t[-1] else b, None, "both propellants flow and the chamber pressure does not rise")
+    rows = []
     for k, want in e.value.items():
         label, kind = daq.QUANTITIES[k]
         w = b_of(k) / 100.0 * abs(e.scale[k])
         r = dict(key=k, label=label, unit=daq.SI[kind], expected=want, low=want - w, high=want + w, now=None, state="not in the map", worst=None)
-        out["rows"].append(r)
+        rows.append(r)
         if k not in y:
             continue
         v = y[k]
         fresh = len(t) > 0 and not stale and bool(np.isfinite(v[-1]))
         r["now"] = float(v[-1]) if fresh else None
         r["state"] = "waiting" if fresh else "no data"
-        if on is None:
-            continue
-        sel = (t >= on + e.settle[k]) & (t <= end)
-        if not sel.any() and k != "pc":
-            continue
-        last = float(t[sel][-1]) if sel.any() else float(t[-1])
-        d = np.where(sel, v - want, math.nan)
-        away = np.abs(d) > w
-        if k == "pc":                                    # too high a pressure counts from the first moment, also during the start
-            early = (t >= on) & (t < on + e.settle[k]) & (v - want > w)
-            d, away = np.where(early, v - want, d), away | early
-        gone = _runs(t, away, hold)
-        for a, b in gone:
-            m = (t >= a) & (t <= b)
-            x = d[m][np.nanargmax(np.abs(d[m]))]
-            out["events"].append(dict(key=k, start=a, end=None if b >= last else b, worst=float(x), text=f"{label.lower()} {'above' if x > 0 else 'below'} its band"))
-        blank = _runs(t, sel & ~np.isfinite(v), hold)
-        for a, b in blank:
-            out["events"].append(dict(key=k, start=a, end=None if b >= last else b, worst=None, text=f"{label.lower()} without data"))
-        if np.isfinite(d).any():
-            r["worst"] = float(d[np.nanargmax(np.abs(d))])
-        if off is None:
-            r["state"] = "no data" if not fresh else "outside" if gone and gone[-1][1] >= t[-1] else "inside" if sel.any() else "waiting"
-        else:
-            r["state"] = "was outside" if gone else "not checked" if blank or not np.isfinite(d).any() else "was inside"
-    out["events"].sort(key=lambda q: q["start"])
-    st = [r["state"] for r in out["rows"] if r["state"] != "not in the map"]
-    out["state"] = "no data" if stale and off is None or not len(t) else "outside" if "outside" in st else "no data" if "no data" in st and off is None else "ended with deviations" if out["phase"] == "ended" and out["events"] else \
-        "not checked" if "not checked" in st else WORDS[out["phase"]]
-    return out
+        for n, (a0, b0) in enumerate(fires, 1):
+            sel = (t >= a0 + e.settle[k]) & (t <= (math.inf if b0 is None else b0 - 2 * MEAN))                         # the mean already holds the fall
+            d = np.where(sel, v - want, math.nan)
+            away = np.abs(d) > w
+            if k == "pc":                                # too high a pressure counts from the first moment, also during the start
+                early = (t >= a0) & (t < a0 + e.settle[k]) & (t <= (math.inf if b0 is None else b0)) & (v - want > w)
+                d, away = np.where(early, v - want, d), away | early
+            last = float(t[-1]) if b0 is None else float(t[sel][-1]) if sel.any() else b0
+            gone, blank = _runs(t, away, hold), _runs(t, sel & ~np.isfinite(v), hold)
+            for a, b in gone:
+                m = (t >= a) & (t <= b)
+                x = d[m][np.nanargmax(np.abs(d[m]))]
+                add(n, k, a, None if b0 is None and b >= last else b, float(x), f"{label.lower()} {'above' if x > 0 else 'below'} its band")
+            for a, b in blank:
+                add(n, k, a, None if b0 is None and b >= last else b, None, f"{label.lower()} without data")
+            if n < len(fires):
+                continue
+            if np.isfinite(d).any():
+                r["worst"] = float(d[np.nanargmax(np.abs(d))])
+            if b0 is None:
+                r["state"] = "no data" if not fresh else "outside" if gone and gone[-1][1] >= t[-1] else "inside" if sel.any() else "waiting"
+            else:
+                r["state"] = "was outside" if gone else "not checked" if blank or not np.isfinite(d).any() else "was inside"
+    events.sort(key=lambda q: q["start"])
+    phase = "waiting" if on is None else "ended" if off is not None else "steady" if t[-1] - on > e.settle["pc"] else "start"
+    st = [r["state"] for r in rows if r["state"] != "not in the map"]
+    mine = [q for q in events if q["fire"] == len(fires) and "new fire" not in q["text"]]
+    state = "no data" if not len(t) or (stale and off is None) else "outside" if "outside" in st else "no data" if "no data" in st and off is None else "past the planned burn" if past else \
+        "ended with deviations" if phase == "ended" and mine else "not checked" if phase == "ended" and "not checked" in st else WORDS[phase]
+    return dict(phase=phase, ignition=on, shutdown=off, fires=len(fires), rows=rows, events=events, state=state, time=float(t[-1]) if len(t) else None)
 
 
 def _runs(t, flag, hold):
@@ -247,7 +336,6 @@ def _runs(t, flag, hold):
 
 def play(source, target, cmap: daq.ChannelMap, speed=1.0, sleep=None):
     """Write a finished file again row by row at the pace of its time column, to rehearse a test. Returns the number of rows."""
-    import time
     if Path(target).exists():
         raise ValueError(f"{target} exists already. Give a new name")
     if cmap.time is None or cmap.time_unit == "clock":

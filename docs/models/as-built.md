@@ -50,13 +50,15 @@ Rows of the same quantity at the same place are averaged. The table shows how ma
 | Case | What happens |
 |---|---|
 | A reading more than 3 times off the design | refused with its row, because a wrong unit is far more likely than such a part |
+| One of three or more readings more than 25 % off the others at its place | refused with its row, because a wrong digit is far more likely than such a part. Roughness is left out of this |
+| Readings of the same thing that spread by more than 1 % for the throat, 5 % for a CdA, 10 % for a channel or 15 % for the wall | used, and reported as NOT CHECKED with the row to look at |
 | A mean more than 25 % off the design | used, and reported as NOT CHECKED |
 | One value for a channel whose design varies along the engine | used everywhere, and reported as NOT CHECKED |
 | Places that do not reach the ends of the jacket | the end values are held beyond, and it is reported as NOT CHECKED |
 | Some rows of a quantity with a place and some without, or a single place | refused |
 | A row that names something else | left out, and listed |
 
-The limits of 3 times and 25 % are conventions of this code. The record names the file and the first 12 digits of its SHA-256.
+The limits of 3 times, 25 % and the spreads are conventions of this code. The record names the file and the first 12 digits of its SHA-256.
 
 ## Verification
 
