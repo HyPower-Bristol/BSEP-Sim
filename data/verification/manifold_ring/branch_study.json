@@ -1,0 +1,101 @@
+{
+ "ring_coarse_porous": {
+  "cells": 3240,
+  "iterations": 76.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 448736.5,
+  "start": 439198.4,
+  "middle": 221149.0,
+  "moved": 484.3,
+  "hand": 437547.3
+ },
+ "ring_coarse_open": {
+  "cells": 3240,
+  "iterations": 85.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 28343.8,
+  "start": 20268.9,
+  "middle": 9728.4,
+  "moved": 1741.6,
+  "hand": 18824.1
+ },
+ "ring_medium_porous": {
+  "cells": 9486,
+  "iterations": 106.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 453132.2,
+  "start": 443178.6,
+  "middle": 222747.0,
+  "moved": 1195.0,
+  "hand": 437547.3
+ },
+ "ring_medium_open": {
+  "cells": 9486,
+  "iterations": 109.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 30183.0,
+  "start": 21023.1,
+  "middle": 9876.1,
+  "moved": 4152.1,
+  "hand": 18824.1
+ },
+ "ring_fine_porous": {
+  "cells": 24768,
+  "iterations": 93.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 456914.2,
+  "start": 446120.5,
+  "middle": 224206.7,
+  "moved": 3182.9,
+  "hand": 437547.3
+ },
+ "ring_fine_open": {
+  "cells": 24768,
+  "iterations": 96.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 31499.2,
+  "start": 21274.6,
+  "middle": 9957.4,
+  "moved": 9120.0,
+  "hand": 18824.1
+ },
+ "wall_porous": {
+  "cells": 230400,
+  "iterations": 155.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 478777.8,
+  "start": 466092.8,
+  "middle": 234353.9,
+  "moved": 26721.5,
+  "hand": 437547.3
+ },
+ "wall_open": {
+  "cells": 230400,
+  "iterations": 205.0,
+  "state": "finished",
+  "converged": true,
+  "inlet": 30935.9,
+  "start": 18205.2,
+  "middle": 8613.6,
+  "moved": 46373.9,
+  "hand": 18824.1
+ },
+ "wall_fine_porous": {
+  "cells": 777600,
+  "iterations": 117.0,
+  "state": "interrupted",
+  "converged": false,
+  "inlet": 479631.2,
+  "start": 466919.0,
+  "middle": 234629.6,
+  "moved": 1220.2,
+  "hand": 437547.3
+ }
+}
