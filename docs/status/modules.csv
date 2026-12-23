@@ -151,6 +151,7 @@ props/chung.py,,props-ipa-transport.md,test:tests/test_props_ipa_transport.py::t
 props/fluids.py,,propellants.md,,alpha
 props/ipa.py,test_props_ipa.py,props-ipa.md,test:tests/test_props_ipa.py::test_table27_reproduced_to_printed_digits,alpha
 props/ipa_transport.py,test_props_ipa_transport.py,props-ipa-transport.md,test:tests/test_props_ipa_transport.py::test_gc_conductivity_record_and_equations,alpha
+props/lazy.py,test_exit_codes.py,propellants.md,no-numbers,
 props/n2o.py,test_injector_n2o.py,injector-n2o.md,test:tests/test_injector_n2o.py::test_vapour_pressure_against_published_correlation,alpha
 props/oxygen.py,test_props_oxygen.py,props-oxygen.md,UNVALIDATED,alpha
 report/collect.py,test_datasheet.py,design-report.md,no-numbers,alpha

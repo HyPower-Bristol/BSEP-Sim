@@ -99,3 +99,13 @@ def test_help_does_not_load_the_fluid_properties():
     r = subprocess.run([sys.executable, "-c", "import sys\nfrom bsep_sim import cli\ntry:\n    cli.main(['--help'])\nexcept SystemExit:\n    pass\nprint('CoolProp' in sys.modules, file=sys.stderr)"],
                        capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
     assert r.stderr.strip().splitlines()[-1] == "False"
+
+
+def test_coolprop_loads_at_its_first_use():
+    """In a new process: the import of the module brings no CoolProp, a property does, and it is the value of CoolProp itself."""
+    code = ("import sys; from bsep_sim.props.lazy import CP; a = 'CoolProp.CoolProp' in sys.modules; r = CP.PropsSI('D', 'T', 293.15, 'P', 1e5, 'Water'); "
+            "import CoolProp.CoolProp as real; print(a, r == real.PropsSI('D', 'T', 293.15, 'P', 1e5, 'Water'))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert out.split() == ["False", "True"]
+    from bsep_sim.props.lazy import CP
+    assert CP.PropsSI("D", "T", 293.15, "P", 1e5, "Water") == pytest.approx(998.2, abs=0.2)              # water at 20 degC, 998.2 kg/m3 (IAPWS-95)
