@@ -5,7 +5,7 @@ facts:
   features: [T12]
   Gives: Thrust and specific impulse against altitude, separation, side load, wall temperature, mass and the load on the joint
   Command line: "`bsep extension`, and `--extend`, `--cut` and `--swap` on `bsep fire`"
-  Known error: Separation and side loads are UNVALIDATED, because no data for small engines are held
+  Known error: The side-load screen is up to 57 times below the loads measured on four small nozzles, so read the ceiling with it. Separation and side loads are UNVALIDATED for small engines
   Code: "`bsep_sim/nozzle/extension.py`, `bsep_sim/nozzle/extension_structure.py`, `bsep_sim/materials/extension.py`, tests in `tests/test_extension.py` and `tests/test_extension_structure.py`"
 ---
 # Nozzle extension and swap
@@ -164,7 +164,7 @@ Not included: thermal stress at the joint, conduction into the flange, creep, ox
 | Thrust and Isp against altitude | the altitude where the change starts to pay |
 | Exit over separation pressure | at least 1.2 on the ground, the margin of NASA SP-8120 [@nasa1976liquid] |
 | Throttle table | the lowest chamber pressure that still flows full. The start passes through it |
-| Side load | a sideways force while the flow is separated. UNVALIDATED |
+| Side load | a sideways force while the flow is separated. The published screen [failed its comparison](nozzle-separation.md#side-loads). UNVALIDATED |
 | Joint | wall temperature on each side, pressure step, axial force and bending |
 | Wall temperature | against the limit of the material |
 | Loss change | the change in divergence, boundary-layer and kinetic loss |
