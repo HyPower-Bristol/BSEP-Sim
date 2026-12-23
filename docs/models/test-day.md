@@ -31,7 +31,7 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 <a id="as-built-hardware-in-the-app"></a>
 ## The frozen engine
 
-**Freeze as built** on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
+:app-freeze: on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
 
 You can still change the settings of the stand, the fluid temperatures, the outside pressure, the nozzle and the measurements of the part. **Fork design** turns the frozen copy back into a design.
 

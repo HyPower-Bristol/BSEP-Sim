@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, own_engine, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -262,6 +262,28 @@ def changed(b, url):
     b.shot(OUT / "cooling-of14.webp", "#sec-wall")
 
 
+def own_engine(b, url):
+    """The page about a new engine: the window with the five answers, and the wall after the changes of step 4."""
+    open_demo(b, url)
+    b.size(1440, 900, 2)
+    b.js("CAE.newEngineDialog()")
+    time.sleep(1)
+    b.js("""(()=>{for(const [k,v] of [['neName','my_engine'],['neF','2000'],['nePc','30'],['neOF','1.2']])document.querySelector('#'+k).value=v;
+            document.querySelector('.dlg').dataset.shot=1;document.activeElement.blur()})()""")
+    b.shot(OUT / "new-engine.webp", "[data-shot]")
+    b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='Create').click()")
+    b.wait("engine.cfg.name==='my_engine'")
+    b.wait(SETTLED)
+    b.js("""(async()=>{const k=['chamber','throat','exit'],s=(p,v)=>engine.edit(p,v);s('feed.dp_orifice_fuel',14e5);s('operating.of',1.1);s('cooling.0.n_channels',24);
+            s('cooling.0.helix_deg',30);k.forEach(x=>s('cooling.0.width.'+x,1.2e-3));k.forEach((x,i)=>s('cooling.0.height.'+x,[1.4e-3,1e-3,1.4e-3][i]))})()""")
+    time.sleep(2)
+    b.wait(SETTLED)
+    print("own engine", json.dumps(b.js("(s=>({T:s.T_wg_max,spare:s.fuel_p_margin}))(engine.s.t2.summary)")))
+    b.size(1440, 3000, 2)
+    stage(b, "cooling")
+    b.shot(OUT / "own-engine-cooling.webp", "#sec-wall")
+
+
 def results(b, url):
     open_demo(b, url)
     b.js("CAE.setTab('results')")
@@ -408,12 +430,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, own_engine, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

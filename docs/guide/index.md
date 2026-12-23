@@ -7,7 +7,7 @@ The app takes an engine from a thrust and a propellant pair to a part you can ma
 <figcaption>Read along a row to see which stages use its results. A change also recalculates the stages that depend on those.</figcaption>
 </figure>
 
-New users should start with the [design walkthrough](walkthrough.md).
+New users should start with the [design walkthrough](walkthrough.md). [Start your own engine](own-engine.md) comes next. It takes a new design from the first failure to a passing report.
 
 ## Design stages
 

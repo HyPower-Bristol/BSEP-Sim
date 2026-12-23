@@ -101,7 +101,7 @@ STL files of the gas volume, the liner and the channels come from **CAD parts**,
 
 **CAD parts**, the last entry under Make, draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
-**Freeze as built** copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
+:app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
 ## When a check fails
 

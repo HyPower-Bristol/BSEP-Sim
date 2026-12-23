@@ -16,7 +16,7 @@ mkdocs serve            # preview while you write
 - Never remove a stated limitation, a failed check or an UNVALIDATED label unless the evidence has changed.
 - Give an uncertainty only when it comes from held-out measurements or from the source of the data.
 - Do not copy text or figures from papers. Cite them, and draw figures from the data.
-- Take examples and screenshots from the demo engine.
+- Take examples and screenshots from the demo engine. A page about starting a design uses one that New engine made.
 
 ## A theory page
 
@@ -104,6 +104,9 @@ These short codes put a symbol of the app in the text.
 | `:stage-cooling:` | :stage-cooling: the icon of a stage |
 | `:mark-pass:`, `:mark-warn:`, `:mark-fail:` | :mark-pass: :mark-warn: :mark-fail: a status mark |
 | `:icon-play:` | :icon-play: any other icon of the app |
+| `:app-channels:` | :app-channels: a place in the app |
+
+The names of places in the app are all in `docs/tools/app_places.csv`, so a change of the menus or the tree is one edit there. Do not type them in the text of a page. A test compares the file with the app.
 
 ## Addresses
 

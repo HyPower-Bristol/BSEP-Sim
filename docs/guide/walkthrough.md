@@ -132,7 +132,7 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 All stages so far describe the engine while it burns steadily. The time after shutdown is a separate case, and the marks in the list do not cover it.
 
-Open **5 Structure**. In the bar at the top, open the list next to **Case** and choose **Shutdown**. The calculation takes about half a minute.
+Open :app-structure:. In the bar at the top, open the list next to **Case** and choose **Shutdown**. The calculation takes about half a minute.
 
 <figure markdown>
 ![The shutdown summary with the coolant boiling from 5.10 seconds](../img/app/structure-shutdown.webp)
@@ -145,7 +145,7 @@ The fuel stops while the wall is still hot. What is left in the jacket boils 0.1
 
 ## 8. Change one input and read what fails
 
-Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
+Go to :app-combustion:. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and :app-cooling: and :app-structure: get a red cross. Open :app-cooling:. The bar begins with **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
@@ -183,7 +183,7 @@ Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its o
 </figure>
 
 !!! warning "The report in the app leaves out the shutdown"
-    **Results**, **Report** in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
+    :app-report: in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
 
 The first table is the part to discuss at a design review.
 
@@ -263,7 +263,7 @@ Three more things are open.
 - **How many fires the chamber takes.** Life reads **Not assessed**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
 - **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.
 
-Your file is also in the app, under **File**, **Open**.
+Your file is also in the app, under :app-open:.
 
 ## 11. How far to trust each result
 
@@ -300,5 +300,5 @@ Every feature has a rank from 1 to 5 that says how it has been checked. A rank o
 ## Where to go next
 
 - [Predict a test](walkthrough-test.md) freezes this engine and works out what to set on the stand.
-- To start your own engine, use **File**, **New engine**, and choose the propellants, thrust, chamber pressure and mixture ratio. Its cooling usually fails at first. Work on it as in step 8.
+- [Start your own engine](own-engine.md) from five numbers. Its cooling usually fails at first, and the page shows how to repair it.
 - [Theory](../models/index.md) has the equations.

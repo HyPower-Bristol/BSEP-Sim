@@ -16,7 +16,7 @@ In this walkthrough the demo engine is treated as built. You choose what the sta
 
 The geometry of a built engine is fixed, so test mode works on a locked copy of the design.
 
-Open **9 Make**, find **As-built and Freeze** and press **Freeze as built**. Then press **Test** in the bar at the top. The list on the left changes to the steps of a test, and the bar reads **Frozen**.
+Open :app-make:, find :app-freeze_card: and press :app-freeze:. Then press **Test** in the bar at the top. The list on the left changes to the steps of a test, and the bar reads **Frozen**.
 
 <figure markdown>
 ![Test mode with the frozen copy of the demo engine and the as-built measurements](../img/app/test-as-built.webp)

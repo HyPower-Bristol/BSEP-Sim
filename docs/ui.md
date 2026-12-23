@@ -59,7 +59,7 @@ If a value cannot work, its field turns red with the reason under it. The result
 <a id="how-a-calculation-reaches-the-screen"></a>
 ## One part of a stage
 
-A click on a branch of the tree, such as **4.3 Channels**, leaves only its inputs and results on the page. **All of 4 Cooling** brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
+A click on a branch of the tree, such as :app-channels:, leaves only its inputs and results on the page. :app-all_cooling: brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
 
 A failed limit or an open check stands beside the value it is about, with a link to the page that explains it.
 
@@ -116,13 +116,13 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 
 ## Test mode
 
-**Test** in the status bar changes the app over to the day of a fire. The design is frozen, and you enter flows or pressures in place of a target thrust. **Freeze as built** on the Make stage sends the design there. The [test walkthrough](guide/walkthrough-test.md) goes through it.
+**Test** in the status bar changes the app over to the day of a fire. The design is frozen, and you enter flows or pressures in place of a target thrust. :app-freeze: on the Make stage sends the design there. The [test walkthrough](guide/walkthrough-test.md) goes through it.
 
 ## Files
 
 | Menu entry | What it does |
 |---|---|
-| File, New engine | starts from a few numbers |
+| File, New engine | starts from a few numbers. See [Start your own engine](guide/own-engine.md) |
 | File, Open | lists the examples and your saved designs |
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
@@ -135,7 +135,7 @@ The Tools menu changes the units of every number and axis at once, between bar a
 A pass or a fail needs a limit to compare with. Limits are saved with the design, and each one carries its source.
 
 - The demo engine has limits for the hot wall, the liner thickness and the smallest channel.
-- A design can name the set `lpbf_in718`, which holds typical limits for a printed IN718 chamber.
+- A design can name a set of limits with the line `limits_profile: lpbf_in718`. It holds typical limits for a printed IN718 chamber.
 - A design with neither is still checked for spare feed pressure and, if it is cooled, against the hot-wall limit and the melting point held for its liner. The print dimensions have no limit then, and the Make stage can pass without having checked them.
 
 An elastic stress above yield is shown as a caution. The hot face of a cooled chamber yields on every fire, and the [Structure stage](guide/structure.md) decides whether that matters.

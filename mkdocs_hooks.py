@@ -8,7 +8,7 @@
 3. `[@key]` becomes a citation of docs/references.bib, `<!-- references -->` the page's reference list and `<!-- bibliography -->` the full list.
 4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
    matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
-   the app's symbols in text, and `:rank-H01:` the rank of a feature.
+   the app's symbols in text, and `:rank-H01:` the rank of a feature. `:app-channels:` names a place in the app, from docs/tools/app_places.csv.
 5. `moved:` in the front matter keeps the addresses of headings that a rewrite removed. A list leads to the top of the page, and
    `moved: {new-heading: [old, old]}` to a heading.
 6. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
@@ -42,9 +42,9 @@ _UNIT = re.compile(r"(?<=\d) (?=(?:%|K|N|s|m|mm|kg/s|kN|kW|bar|MPa|Hz|MW/m²|µm
 _ACCENTS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303", "c": "\u0327", "v": "\u030c", "=": "\u0304", ".": "\u0307"}
 _LETTERS = {r"\o": "ø", r"\O": "Ø", r"\ss": "ß", r"\ae": "æ", r"\aa": "å", r"\AA": "Å", r"\l": "ł", r"\i": "i"}
 
-_SYMBOL = re.compile(r":(stage|mark|icon|rank)-(\w+):")
+_SYMBOL = re.compile(r":(stage|mark|icon|rank|app)-(\w+):")
 
-BIB, FEATURES, CITED, STAGES = {}, {}, {}, {}
+BIB, FEATURES, CITED, STAGES, PLACES = {}, {}, {}, {}, {}
 
 
 # ---- bibliography ------------------------------------------------------------------------------------------------------------
@@ -171,6 +171,9 @@ def on_config(config):
     BIB.clear(), FEATURES.clear(), CITED.clear(), STAGES.clear()
     STAGES.update({i: (n, name, icon) for i, n, name, icon in app_style.stages()})
     BIB.update(_read_bib(docs / "references.bib"))
+    with open(docs / "tools" / "app_places.csv", encoding="utf-8", newline="") as f:
+        PLACES.clear()
+        PLACES.update({r["key"]: r["text"] for r in csv.DictReader(f)})
     with open(docs / "status" / "features.csv", encoding="utf-8", newline="") as f:
         FEATURES.update({r["id"]: r for r in csv.DictReader(f)})
     return config
@@ -202,6 +205,11 @@ def _symbols(text, src):
                 log.warning("%s: feature %s is not in docs/status/features.csv", src, name)
                 return m[0]
             return _rank(FEATURES[name])
+        if kind == "app":
+            if name not in PLACES:
+                log.warning("%s: %s is not in docs/tools/app_places.csv", src, name)
+                return m[0]
+            return ", ".join(f"**{w}**" for w in PLACES[name].split(", "))
         if name not in dict(stage=STAGES, mark=marks, icon=icons)[kind]:
             log.warning("%s: the app has no %s called %s", src, kind, name)
             return m[0]

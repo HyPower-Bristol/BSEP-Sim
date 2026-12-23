@@ -1,0 +1,17 @@
+key,text,where
+new_engine,"File, New engine",menu
+open,"File, Open",menu
+save,"File, Save",menu
+report,"Results, Report",R.5
+charts,"Results, Charts",R.1
+combustion,1 Combustion,stage
+nozzle,2 Nozzle and chamber,stage
+cooling,4 Cooling,stage
+structure,5 Structure,stage
+injector,6 Injector,stage
+feed,7 Feed,stage
+make,9 Make,stage
+all_cooling,All of 4 Cooling,branch
+channels,4.3 Channels,4.3
+freeze_card,As-built and Freeze,9.5
+freeze,Freeze as built,button
