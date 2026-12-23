@@ -235,6 +235,29 @@ The shock of the Mach 2.5 jet lies at the end of the region with the smallest ce
 
 At these Mach numbers, take a shock position from OpenFOAM as good to about 20 %.
 
+### Search for the cause: plan
+
+This section was written on 2026-12-23, before the runs. The search is bounded to seven runs on a coarse mesh and at most two hours of computing.
+
+What the stored runs and the report already show:
+
+- The measured distance runs from the exit plane to the normal shock on the axis, and to the crossing of the shocks when there is no normal shock. The software reads the same place.
+- The exit pressure of the report is the static pressure at the nozzle wall, worked out from the measured total pressure and the design Mach number. The case uses the same two numbers. The test gas is dry air.
+- Fig 9 of the report gives a normal shock 0.7 exit diameters wide at Mach 2 and at Mach 2.5, and 0.2 or less at Mach 3.
+- In OpenFOAM the shock closes to a point in all three jets. Behind it the pressure at Mach 2 is 3.3 times ambient, where a normal shock leaves 1.1 times. The jet that passes is the one whose normal shock is almost gone in the test.
+
+So the question is why the normal shock is missing.
+
+| Run at 30 cells across | Changed |
+|---|---|
+| `jet_mach20_coarse` | nothing |
+| `jet_mach20_inlet` | Mach 1.96 at the same total pressure, the largest error that the report gives for its nozzles |
+| `jet_mach20_domain` | domain twice as long and wide |
+| `jet_mach20_minmod` | a scheme that smears more |
+| `jet_mach20_laminar`, `jet_mach25_laminar`, `jet_mach30_laminar` | no turbulence model |
+
+A change counts as the cause when the normal shock appears, seen as flow below the speed of sound on the axis, and the distance comes within 5 % of the measured one. The failed verdicts above stay in any case.
+
 ## Is there thrust to gain by reshaping the demo nozzle?
 
 Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/plume/demo_nozzle_scan.csv` (2026-12-22). Change of thrust per mass flow against the start (24 and 9 deg, 85 % length, area ratio 6). Friction and the weight and heat load of a longer nozzle are left out, so a longer nozzle looks better here than it is.
