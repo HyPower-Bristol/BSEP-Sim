@@ -142,9 +142,18 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 | 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
-- `--strict` also counts rows that **need a decision**. They are listed on a line of their own: REVIEW, such as a one-dimensional wall temperature too close to its limit, a heat load that the design file lowers with `gas_side.scale` or a ratio table, RELIES ON LAYER for a wall that holds only with the assumed silica layer or a coating, and RELIES ON RESIDUAL. The registry row does not count here, because it is about the program. `bsep verify --strict` covers it. ASSUMED rows, such as the heat load, belong to every design and do not count.
+- `--strict` also counts rows that **need a decision**. They are listed on a line of their own, with the status from the table below.
+- The registry row does not count here, because it is about the program. `bsep verify --strict` covers it.
+- ASSUMED rows, such as the heat load, belong to every design and do not count.
 - With `bsep run --no-regen` the hot wall and the wall strength are listed as left out, and the side that feeds a jacket reads NOT CHECKED. All of them count with `--strict`.
 - Other parts that a command does not run, or that were left out with `--quick`, are named under "Not run here" and do not count.
+
+| Needs a decision | When |
+|---|---|
+| REVIEW | a value is too close to its limit for the model, or no rule is set for it |
+| REVIEW, heat load | `gas_side.scale` below 1 or a ratio table lowers the heat load by hand |
+| RELIES ON LAYER | the wall holds only with the assumed silica layer or a coating |
+| RELIES ON RESIDUAL | the design works only if the model reads as high as it did on engines that fired |
 
 | Reads NOT CHECKED | When |
 |---|---|
@@ -155,6 +164,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 | Header wall | `structures.header_wall` is given for a circuit without a manifold |
 | Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed |
 | Fuel and oxidiser feed pressure | the design has no feed block |
+
 - `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.
 - `bsep transient` counts the checks of the transient only.
 - Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.
