@@ -37,9 +37,14 @@ The same scan with drilled holes (unlike doublet, unlike triplet, showerhead) an
 
 The jacket pressure drop is taken from the software in both.
 
+## Reported efficiencies
+
+The [c\* page](injector-cstar-link.md) sets your c\* efficiency against the range that published tests report for the same kind of element. Seven of those ranges come from printed tables. A test works out the lowest and highest value again from the rows read from [@hulka2010performance] and from two other reports, and all seven agree. The five ranges taken from running text or an abstract have no rows to compare with.
+
 ## Cold fuel
 
 The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity] at 1 bar, raised to the pressure of the injector with the measurements of [@moreau2021viscosities].
+ Fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % by hand. A test compares the software with that wherever its properties of IPA reach 5 °C.
 
 | Fuel at 10 °C in place of 20 °C | By hand | Software |
 |---|---:|---:|
@@ -48,12 +53,8 @@ The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The
 
 With the jacket the software gives +0.64 % and −0.60 %, because the injector then gets heated fuel. The hand value does not cover that.
 
-!!! note "Fuel at 5 °C"
-    By hand, fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % against 20 °C. A test compares the software with these values where the [properties of IPA](props-ipa.md) reach that temperature.
-
-## Reported efficiencies
-
-The [c\* page](injector-cstar-link.md) sets your c\* efficiency against the range that published tests report for the same kind of element. Seven of those ranges come from printed tables. A test works out the lowest and highest value again from the rows read from [@hulka2010performance] and from two other reports, and all seven agree. The five ranges taken from running text or an abstract have no rows to compare with.
+!!! note "Fuel below 7 °C is refused"
+    The properties of IPA are valid from 280 K. A fuel at 5 °C stops with an error.
 
 ## References
 
