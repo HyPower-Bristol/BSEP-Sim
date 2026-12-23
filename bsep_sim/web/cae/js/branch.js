@@ -177,13 +177,13 @@
   const title = k => ST.num(k.id) + '  ' + k.label;
   /* a table with a way into each branch or part, its value and its state */
   const table = (l, head, rp, add) => {
-    const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key && !C.noResult(x.id) ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b></td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
+    const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key && !C.gated(x.id) && !C.noResult(x.id) ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b></td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
     let ov = q('#brparts'); if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } const under = !rp && C.here() === A.stage && !q('#top').classList.contains('one') && innerWidth > 760 ? q('#top .topl') : null; if (under) { if (ov.parentElement !== under) under.appendChild(ov); } else if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
   };
   /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
     const s = ST.SID[A.stage], foot = q('#brfoot'), old = q('#brbar'); const rp = /^r:/.test(A.node || '') ? 'r:' : ''; if (!k) { if (old) old.remove(); if (foot) foot.remove(); if (wide()) { const g = ST.TREE.find(x => x.stage === A.stage); table(g.kids, 'Branches of ' + s.n + '  ' + s.name, rp); return; } const x = q('#brparts'); if (x) x.remove(); return; }
-    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : (viewOf(k.id) === DRY ? C.noJacketAct && C.noJacketAct() : viewOf(k.id) === BARE ? C.addStruct : C.structFix && C.structFix(k.id)) || o.act, why = act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
+    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : (viewOf(k.id) === DRY ? C.noJacketAct && C.noJacketAct() : viewOf(k.id) === BARE ? C.addStruct : C.structFix && C.structFix(k.id)) || o.act, why = act && !k.res && C.gated(k.id) && !/^4\.(1|13)$/.test(k.id) ? 'No cooling result' : act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
     const html = '<button class="bt sm" id="brall">' + (k.res ? 'Results of ' : 'All of ') + s.n + ' ' + H(s.name) + '</button>' + (k.f.p ? '<button class="bt sm" data-brgo="' + rp + k.f.k.id + '">' + H(title(k.f.k)) + '</button>' : '') + '<b>' + H(title(k)) + '</b>' + (act ? '<button class="bt def" id="bract"' + (why || busy ? ' disabled' : '') + (why ? ' title="' + H(why) + '"' : '') + '>' + H(busy ? act.doing || 'Running' : act.label) + '</button>' + (busy && act.cancel ? '<button class="bt sm" id="brcancel">Cancel</button>' : '') + (why ? '<span class="hint">' + H(why) + '</span>' : '') : '') + '<span class="sp"></span><span>Wiki:</span>' + viewOf(k.id).wiki.map(w => C.wk(w[0], H(w[1]))).join('');
     let el = old; if (!el) { el = document.createElement('div'); el.id = 'brbar'; el.className = 'brbar'; q('#content').insertBefore(el, q('#content').firstChild); }
     if (el._h !== html) { el._h = html; C.keepFocus(el, () => { el.innerHTML = html; }); q('#brall').onclick = () => (/^r:/.test(A.node || '') ? C.openResult(A.stage) : C.gotoStage(A.stage)); const b = q('#bract'), cn = q('#brcancel'); if (b) b.onclick = () => { act.run(); bar(k); }; if (cn) cn.onclick = () => { act.cancel(); bar(k); }; }
@@ -208,8 +208,13 @@
     const all = [own].concat(ST.partsOf(f.k).map(x => { const [st, w] = one(x.id, ST.find(x.id)); return [st, w && st !== 'pass' ? x.label + ': ' + w : w]; })), bad = WORST.map(w => all.find(x => x[0] === w)).find(Boolean); return bad || all.find(x => x[0] === 'pass') || own;
   };
   /* why a branch has no result for the design as it is now, or ''. What a page still holds is then of the design before, so it gives no pass and no value */
-  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.|5\.|7\.1(\/fuel)?$)/, GEOM = /^4\.(3\/|13$|7$)/;
+  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.|5\.|7\.1(\/|$))/, GEOM = /^4\.(3\/|13$|7$)/;
   C.noResult = id => { if (!NEEDS.test(id) || C.coolNone() && !/^[45]\./.test(id)) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
+  /* one gate for a refused design: a page that rests on the cooling run shows no card at all, only why and its inputs. The pages that hold the shape of the channels stay */
+  const GATE = /^(3\.2$|3\.3\/(design|best)|4\.|5\.[1-5]|6\.(?!5$)|7\.|8\.[23]|9\.(1|4|5|6)|11\.)/, GSTAGE = ['cooling', 'structure', 'feed', 'make'];
+  C.gated = id => { if (C.coolNone() || GEOM.test(id) || !(GATE.test(id) || GSTAGE.includes(id))) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
+  const SHUT = '\n#body>.xy>.lcol>*,#body>.xy>.side>*{display:none!important}';
+  const cssOf = (k, v) => rules(A.stage, v) + (C.gated(k.id) ? SHUT : '');
   /* pages that work a result out on request do not carry the verdict of the steady run */
   const ASKED = /^(3\.3|4\.13$|4\.6|4\.7)/;
   const one = (id, f) => {
@@ -232,7 +237,7 @@
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
   C.branchShown = () => !!css.textContent;
   /* pre: before the page of the stage is built, so that no card of another branch is on the screen for a moment and starts its work */
-  C.applyBranch = pre => { if (!pre && C.coolNone && C.coolNone()) C.coolStart.draw(); const k = kid(), t = k && (pre || there(viewOf(k.id))) ? rules(A.stage, viewOf(k.id)) : !k && wide() ? wideRules(pre) : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
+  C.applyBranch = pre => { if (!pre && C.coolNone && C.coolNone()) C.coolStart.draw(); const k = kid(), t = k && (pre || there(viewOf(k.id))) ? cssOf(k, viewOf(k.id)) : !k && wide() ? wideRules(pre) + (C.gated(A.stage) ? SHUT : '') : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
   C.branchBar = () => bar(kid());
   C.nodeMenu = id => {
     const o = C.brOf(id), f = ST.find(id), up = f && f.p ? C.brOf(f.k.id) : {}, v = viewOf(id), out = [], here = fn => () => { if (A.node !== id) C.selectNode(id); setTimeout(() => { fn(); C.renderTree(); }, 60); };
@@ -274,7 +279,7 @@
   });
 
   /* an edit can bring an input or take it away, such as the tank temperature of N2O */
-  const fi = C.fillInspector; C.fillInspector = (...a) => { const r = fi(...a), k = kid(); if (k && there(viewOf(k.id))) { const t = rules(A.stage, viewOf(k.id)); if (css.textContent !== t) css.textContent = t; } return r; };
+  const fi = C.fillInspector; C.fillInspector = (...a) => { const r = fi(...a), k = kid(); if (k && there(viewOf(k.id))) { const t = cssOf(k, viewOf(k.id)); if (css.textContent !== t) css.textContent = t; } return r; };
   const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(true); rc(); C.applyBranch(); sync(); };
   const rt = C.renderTree; C.renderTree = () => { rt(); if (kid() || wide()) C.branchBar(); };
 })(CAE);

@@ -43,6 +43,12 @@ def feed_example(cfg, p, ctx):
     return dict(task="feed_example", system=FeedSystem(**EXAMPLE).model_dump(mode="json"))
 
 
+def _jacket(cfg, what):
+    """The runs that follow the fuel through the engine work on the cooled one."""
+    if cfg.cooling is None:
+        raise inputs.InputError([dict(path="cooling", message=f"{what} follows the fuel through the cooling jacket, and this engine has none")])
+
+
 def feed_system(cfg, p, ctx):
     from bsep_sim.feed import system as S
     fs = _system(cfg)
@@ -56,6 +62,7 @@ def feed_burn(cfg, p, ctx):
     from bsep_sim.engine.hardware import freeze
     from bsep_sim.feed import system as S
     fs = _system(cfg)
+    _jacket(cfg, "the burn")
     dur, steps = float(_num(p, "burn_s", 0.1, 600, 5.0)), int(_num(p, "steps", 10, 400, 40))
     ctx.progress(0.02, "cooling march")
     ctx.own_progress()
@@ -72,6 +79,7 @@ def feed_transient(cfg, p, ctx):
     from bsep_sim.engine.hardware import freeze
     from bsep_sim.feed import transient
     fs, what = _system(cfg), p.get("what", "start")
+    _jacket(cfg, "the start and stop")
     if what not in ("start", "stop"):
         raise inputs.InputError([dict(path="what", message="start or stop")])
     ctx.progress(0.02, "cooling march")
@@ -94,6 +102,7 @@ def feed_trapped(cfg, p, ctx):
 def feed_sequence(cfg, p, ctx):
     from bsep_sim.feed import sequence
     fs = _system(cfg)
+    _jacket(cfg, "the test sequence")
     ctx.progress(0.02, "cooling march")
     ctx.own_progress()
     res = compute.analyse_cooled(cfg)[0]
@@ -113,6 +122,7 @@ def feed_fires_example(cfg, p, ctx):
 def feed_calibrate(cfg, p, ctx):
     from bsep_sim.feed import calibrate
     fs = _system(cfg)
+    _jacket(cfg, "the calibration")
     ctx.progress(0.1, "cooling march")
     ctx.own_progress()
     return _judged(task="feed_calibrate", **calibrate.calibrate(compute.analyse_cooled(cfg)[0], fs))
