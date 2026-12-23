@@ -783,3 +783,121 @@ def test_a_job_queued_by_the_older_code_does_not_stay_queued(tmp_path, monkeypat
     gh.run = dict(id=77, html_url="u", display_title="cfd duct_coarse job-old", status="queued", conclusion=None)
     monkeypatch.setattr(github, "_api", gh)
     assert github.sync(d, force=True)["run_id"] == 77
+
+
+WINDOW = """
+import sys, time
+from bsep_sim.cfd import jobs, openfoam as of
+j = jobs.Jobs(sys.argv[1])
+of.check_machine = lambda *a, **k: {}
+print("ready", flush=True)
+sys.stdin.readline()
+try:
+    j.start(sys.argv[2], nprocs=1)
+    print("started", flush=True)
+    j.procs[sys.argv[2]].wait()
+except of.OpenFOAMError as e:
+    print("refused", e, flush=True)
+"""
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_three_windows_of_the_app_start_one_run(tmp_path, monkeypatch, same):
+    """Each window has its own server. Pressed at the same moment, for one job or for three, one run starts and the others are told why theirs does not."""
+    f = tmp_path / "fake.py"
+    f.write_text(FAKE, encoding="utf-8")
+    monkeypatch.setenv(of.ENV, f'"{sys.executable}" "{f}"'.replace("\\", "/"))
+    root = tmp_path / "jobs"
+    ids = [f"duct_coarse-20260101-00000{i}" for i in range(3)]
+    for i in ids:
+        of.write_case(cases.build("duct_coarse"), root / i)
+    ps = [subprocess.Popen([sys.executable, "-c", WINDOW, str(root), ids[0] if same else i], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                           cwd=Path(__file__).resolve().parents[1]) for i in ids]
+    try:
+        assert all(p.stdout.readline().strip() == "ready" for p in ps)
+        for p in ps:
+            p.stdin.write("go\n")
+            p.stdin.flush()
+        said = [p.stdout.readline().strip() for p in ps]
+        assert sum(s == "started" for s in said) == 1 and all("another window" in s or "is running on this computer" in s or "cannot be started" in s for s in said if s != "started"), said
+        assert sum((root / i / "runner.log").exists() for i in ids) == 1
+        for _ in range(300):
+            if any(of.status(root / i)["state"] == "running" for i in ids):
+                break
+            time.sleep(0.1)
+        [of.stop(root / i) for i in ids if of.status(root / i)["state"] == "running"]
+    finally:
+        for p in ps:
+            p.communicate(timeout=60)
+
+
+def test_a_second_runner_of_a_folder_is_refused(tmp_path):
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    with of.claim(d, of.RUN_LOCK) as mine, pytest.raises(of.OpenFOAMError, match="already running"):
+        assert mine
+        of.run(d)
+
+
+def test_a_launch_that_never_wrote_its_state_is_not_stuck(tmp_path):
+    """The mark of a window that is starting a job counts for a minute. After that the job can be started again."""
+    jid = "duct_coarse-20260101-000000"
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / jid)
+    of._save(d, dict(of.status(d), launch=time.time()))
+    j = cj.Jobs(tmp_path).get(jid)
+    assert j["state"] == "starting" and not j["can_start"]
+    of._save(d, dict(of.status(d), launch=time.time() - cj.LAUNCH_S - 1))
+    j = cj.Jobs(tmp_path).get(jid)
+    assert j["state"] == "written" and j["can_start"]
+
+
+@pytest.mark.parametrize("taken", [True, False])
+def test_a_github_start_whose_answer_is_lost_stays_queued(tmp_path, monkeypatch, taken):
+    """GitHub took the start and the answer came too late, or it never arrived. The job waits for its tag, and only a run that is not there after two minutes frees it."""
+    gh, now = GitHub(b""), [1e9]
+
+    def late(*args):
+        if any(a.endswith("/dispatches") for a in args):
+            if taken:
+                gh(*args)
+            now[0] += 300
+            raise github.NoAnswer("GitHub did not answer in time")
+        return gh(*args) if taken else json.dumps(dict(workflow_runs=[])).encode()
+    monkeypatch.setattr(github, "_api", late)
+    monkeypatch.setattr(github.time, "time", lambda: now[0])
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    j = github.start(d)
+    assert j["state"] == "queued" and j["where"] == "github" and "looked for" in j["note"]
+    with pytest.raises(of.OpenFOAMError):
+        github.start(d)                                     # no second run
+    j = github.sync(d, force=True)
+    assert j["state"] == "queued" and (j.get("run_id") == 77 and "note" not in j if taken else "run_id" not in j)
+    if not taken:
+        now[0] += github.LISTED_S + 1
+        assert github.sync(d, force=True)["state"] == "written"
+
+
+@pytest.mark.parametrize("said, lost", [(b"gh: Server Error (HTTP 502)", True), (b'Post "https://api.github.com/x": read: connection reset by peer', True), (b'Post "https://x": EOF', True),
+                                        (b"gh: Not Found (HTTP 404)", False), (b"gh: Must have admin rights (HTTP 403)", False), (b"error connecting to api.github.com", False),
+                                        (b"To get started with GitHub CLI, please run:  gh auth login", False)])
+def test_a_refusal_is_told_from_a_lost_answer(monkeypatch, said, lost):
+    class R:
+        returncode, stdout, stderr = 1, b"", said
+    monkeypatch.setattr(github.shutil, "which", lambda n: "gh")
+    monkeypatch.setattr(github.subprocess, "run", lambda *a, **k: R)
+    with pytest.raises(of.OpenFOAMError) as e:
+        github._api("x")
+    assert isinstance(e.value, github.NoAnswer) == lost
+
+
+def test_a_changed_byte_of_the_outer_zip_ends_in_a_plain_refusal(tmp_path, monkeypatch):
+    """Four of them ask for a way of packing that Python does not have. A change that is not seen, as in the date of a file, leaves the results as they are."""
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    good = {p.relative_to(tmp_path / "r").as_posix(): p.read_bytes() for p in (tmp_path / "r/postProcessing").rglob("*") if p.is_file()}
+    for i in range(len(blob)):
+        monkeypatch.setattr(github, "_api", GitHub(blob[:i] + bytes([blob[i] ^ 0xFF]) + blob[i + 1:]))
+        d = tmp_path / f"c{i}"
+        try:
+            github.fetch(d, "77", "duct_coarse")
+        except of.OpenFOAMError:
+            continue
+        assert {p.relative_to(d).as_posix(): p.read_bytes() for p in (d / "postProcessing").rglob("*") if p.is_file()} == good, i

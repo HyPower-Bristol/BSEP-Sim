@@ -44,6 +44,7 @@ MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_bindin
 RESERVE_GB = 1.0                    # left for the rest of the machine
 STOP_S, KILL_S = 120.0, 20.0        # wait for a solver that was asked to stop, and for a process that was told to end
 AHEAD_S = 10.0                      # date of a stop request ahead of now, see _set_stop_at
+RUN_LOCK = ".run.lock"
 STALE_S = 60.0                      # a running job writes job.json every few seconds, older than this means its process is gone
 
 
@@ -185,6 +186,30 @@ def _save(folder, job):
         except PermissionError:
             time.sleep(0.05)
     os.replace(tmp, _job(folder))
+
+
+@contextlib.contextmanager
+def claim(folder, name):
+    """True while this caller alone holds the lock file `name` in `folder`, False when another request, window or program has it. The
+    lock belongs to the open file, so the system lifts it when the program ends, however it ends."""
+    with open(Path(folder) / name, "a+b") as f:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            if os.name == "nt":
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def _pid_alive(pid):
@@ -393,6 +418,15 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     split, a resumed job keeps it."""
     folder = Path(folder).resolve()
     job = status(folder)
+    with claim(folder, RUN_LOCK) as mine:           # held to the end, so a second runner of the same folder never starts
+        if not mine:
+            raise OpenFOAMError(f"this case is already running (process {job.get('pid', 'just started')})")
+        return _run(folder, install, nprocs, time_limit, progress, check_memory, poll)
+
+
+def _run(folder, install, nprocs, time_limit, progress, check_memory, poll):
+    job = status(folder)
+    job.pop("launch", None)
     if job["state"] == "finished":
         return job
     if job.get("where") == "github":
