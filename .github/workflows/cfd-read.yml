@@ -1,0 +1,39 @@
+name: cfd-read
+
+# Temporary, on this branch only: reads the results of a CFD run and keeps the numbers and the field pictures on the branch cfd-run/results-cause. 1797989397
+
+on:
+  push:
+    branches: ["cfd-run/read-cause"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -e .
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ../keep
+          for c in jet_mach20_coarse jet_mach20_inlet jet_mach20_domain jet_mach20_minmod jet_mach20_laminar; do
+            for p in 2 1; do gh run download 51216598710 -n results-$c-part$p -D got/$c && break; done || continue
+            mkdir -p work/$c; tar -xzf got/$c/history.tar.gz -C work/$c
+            python -c "import json, sys; from bsep_sim.cfd import cases; r = cases.read('work/' + sys.argv[1]); f = lambda v: float(f'{v:.6g}') if isinstance(v, float) else [f(x) for x in v] if isinstance(v, list) else {k: f(x) for k, x in v.items()} if isinstance(v, dict) else v; json.dump(f(dict(actions_run=51216598710, solver='OpenFOAM v2606', **r)), open('../keep/' + sys.argv[1] + '.json', 'w'))" $c || true
+            [ ! -f axis_speed.py ] || python axis_speed.py work/$c ../keep/${c}_axis.json || true
+            python -m bsep_sim.cfd fields work/$c pics/$c || true
+            find got/$c pics/$c -name '*.png' | while read f; do cp "$f" "../keep/${c}_$(basename $f)"; done || true
+          done
+          ls -la ../keep
+          git config user.name "Ethan Sheehan"; git config user.email "174215275+EthanSheehan@users.noreply.github.com"
+          git checkout -q --orphan keep; git rm -rfq --cached .; git clean -fdxq
+          cp -r ../keep/. . && git add -A . && git commit -qm "Results of CFD run 51216598710" && git push -q --force origin HEAD:refs/heads/cfd-run/results-cause
