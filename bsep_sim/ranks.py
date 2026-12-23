@@ -86,7 +86,7 @@ KEY = [(k, t) for t, ks in {
     "fault": "fault_*",
     "cooling-layout": "manifold_*",
     "wall-temp": "T_wg_max T_wc_max T0_gas Q_jacket q_max u_max x_T_wg_max c?_*",
-    "feed": "fuel_p_* ox_p_*",
+    "feed": "fuel_p_* ox_p_* fuel_jacket_dp_add_* ox_jacket_dp_add_* water_jacket_dp_add_*",
     "life": "min_life x_min_life",
     "st-trapped": "surv_trapped_* post_cutoff_*",
     "st-throat-growth": "surv_throat_growth_* surv_pc_change_* surv_thrust_change_*",

@@ -791,7 +791,7 @@ def jacket_dp_short(sm, prop):
         return ""
     top = sm[f"{prop}_jacket_dp_add_max"] / 1e5
     return (f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {top:.2g} bar at the worst" if a > 0 else
-            f"{top:.2g} bar more at the worst of the printed channels with this roughness, none at their median")
+            f"{top:.2g} bar more at the worst of the printed channels")
 
 
 def _smooth_channel_flag(res):

@@ -126,6 +126,8 @@ def _low_drop(sm, prop, check):
     if not low or not check.startswith("inside"):
         return check
     close = sm[f"{prop}_p_margin"] < sm[f"{prop}_jacket_dp_add_max"]
+    if not close and not sm[f"{prop}_jacket_dp_add_median"]:          # rough enough for the model, and the lowest printed channel leaves some to spare
+        return check
     return ("NOT A CLEAR PASS: " if close else "") + f"{check}, but the jacket drop can read low, {low}"
 
 
@@ -288,7 +290,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",
             "1-D march. " + blind)
         from bsep_sim.engine.analysis import jacket_dp_short
-        low = jacket_dp_short(sm, "fuel") or jacket_dp_short(sm, "ox")
+        low = next((jacket_dp_short(sm, p) for p in ("fuel", "ox") if sm.get(f"{p}_jacket_dp_add_median")), "")          # above zero: too smooth for the model
         add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", f"NOT CHECKED, can read low, {low}" if low else "n/a", "Darcy march. No measurement on this engine")
         add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", f"NOT CHECKED: {SOOT_SHORT}" if soot_layer(cfg) else "n/a", "Bartz-based gas side, UNVALIDATED")
     if f is not None and "fuel_p_margin" in sm:
