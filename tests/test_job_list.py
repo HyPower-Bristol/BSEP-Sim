@@ -234,3 +234,46 @@ def test_a_report_of_the_app_as_one_zip(client, place):
     assert r.status_code == 200 and zipfile.ZipFile(BytesIO(r.content)).read("demo_report/report.html") == b"<p>x.yaml</p>"
     assert client.get("/api/report-zip/none").status_code == 422 and client.get("/api/report-zip/..%2F..%2Fx").status_code in (404, 422)
     assert bundle.SUFFIX == ".bsep.zip"
+
+
+# ---------- review of 2026-12-23 ----------
+def test_a_job_cancelled_before_its_first_step_ends_and_the_next_one_starts(place, monkeypatch):
+    """The task of the job had not run yet when it was cancelled, so nothing marked it as ended."""
+    import asyncio
+    from types import SimpleNamespace
+    monkeypatch.setattr(job_list, "key", lambda *a: f"none-{next(numbers)}")
+    numbers = iter(range(100))
+
+    async def main():
+        done = asyncio.Event()
+
+        async def run(kind, payload, progress, who):
+            done.set()
+            return dict(x=1)
+        jobs, cfg = job_list.JobList(SimpleNamespace(n=2, run=run)), SimpleNamespace(name="e")
+        a, b = jobs.add("transient", {}, cfg), jobs.add("transient", {}, cfg)
+        jobs.cancel(a["id"])                                                   # at once, in the same step of the loop
+        await asyncio.wait_for(done.wait(), 5)
+        for _ in range(100):
+            if jobs.get(b["id"])["state"] == "done":
+                break
+            await asyncio.sleep(0.02)
+        return [jobs.get(j["id"]) for j in (a, b)]
+    a, b = asyncio.run(main())
+    assert a["state"] == "cancelled" and a["ended"] and b["state"] == "done"
+
+
+def test_routes_answer_bad_requests_in_words(client, place):
+    ok(client.put("/api/designs/twotabs", json=dict(config=small())))
+    v = ok(client.get("/api/designs/twotabs"))["version"]
+    ok(client.put("/api/designs/twotabs", json=dict(config=small(of=1.3), base=v)))
+    r = client.put("/api/designs/twotabs", json=dict(config=small(of=1.4), base=v))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "outdated" and r.json()["error"]["version"] == v + 1
+    for bad in ([1], "text"):
+        r = client.post("/api/designs/twotabs/versions/diff", json=dict(old=1, config=bad))
+        assert r.status_code == 422 and "expected an object" in r.json()["error"]["message"]
+    history.keep(store.DESIGNS, "twotabs", "a: [\n")
+    n = history.versions(store.DESIGNS, "twotabs")[-1]["n"]
+    assert client.get(f"/api/designs/twotabs/versions/{n}").status_code == client.post("/api/designs/twotabs/versions/diff", json=dict(old=n, config=small())).status_code == 422
+    d = ok(client.post("/api/project/contents", json=dict(config=small(), notes="look at me")))
+    assert [f["file"] for f in d["files"]] == ["design.yaml", "notes.md"] and d["remarks"] == "look at me" and "not searched" in d["searched"]

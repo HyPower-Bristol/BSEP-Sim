@@ -14,17 +14,23 @@
     q('#title').innerHTML = '<img class="lg" src="/cae/img/bsep-mark.svg" alt=""><span>BSEP-Sim/CAE 2026 [' + H(nm) + (d ? ' *' : '') + '] [Viewport: 1]</span><span class="sp"></span><span class="tm" id="conn">' + (engine.s.conn === 'open' ? 'Connected' : 'Connecting') + '</span>';
   };
   const listDesigns = async () => { const p = await api('GET', '/api/presets'), d = await api('GET', '/api/designs'); return { presets: p.presets, designs: d.designs }; };
-  C.openDesign = async (kind, name) => { const d = await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(name)); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; A.vars = {}; engine.load(d.config, { kind, name }); ls.set('Last', kind + ':' + name); C.log('The project "' + name + '" has been opened.'); if ((d.changes || []).length) C.log('It is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.', 'k'); C.pageRefresh(true); };
+  C.openDesign = async (kind, name) => { const d = await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(name)); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; A.vars = {}; engine.load(d.config, { kind, name, version: d.version }); ls.set('Last', kind + ':' + name); C.log('The project "' + name + '" has been opened.'); if ((d.changes || []).length) C.log('It is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.', 'k'); C.pageRefresh(true); };
   C.openDialog = async () => {
     let L; try { L = await listDesigns(); } catch (e) { C.log(e.message, 'e'); return; }
     const rows = [['preset', L.presets], ['design', L.designs]].map(([k, arr]) => arr.map(x => '<tr class="pick" data-k="' + k + '" data-n="' + H(x.name) + '"><td>' + H(C.presetLabel(x.name, k)) + '</td><td style="color:#666">' + (k === 'preset' ? 'example (read only)' : 'saved design') + '</td></tr>').join('')).join('');
     C.dialog('Open model', '<div class="dbody" style="margin-top:10px"><table><tr><th>Name</th><th>Kind</th></tr>' + rows + '</table></div>', [['Cancel', 'cancel']]).addEventListener('click', e => { const r = e.target.closest('tr.pick'); if (r) { C.closeDialog(); C.openDesign(r.dataset.k, r.dataset.n).catch(x => C.log(x.message, 'e')); } });
   };
-  C.saveDialog = () => {
-    const src = engine.s.src || {}, nm = src.kind === 'design' ? src.name : (engine.cfg.name || 'design') + '_copy';
-    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9._-]{1,60}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
+  C.saveDialog = mine => {
+    const src = engine.s.src || {}, nm = typeof mine === 'string' ? mine : src.kind === 'design' ? src.name : (engine.cfg.name || 'design') + '_copy';
+    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9._-]{1,60}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } saveAt(n); } });
   };
-  C.save = () => { const s = engine.s.src || {}; if (s.kind === 'design') engine.save(s.name).then(() => { C.log('Model saved: ' + s.name, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); else C.saveDialog(); };
+  /* saved in another tab or by hand since it was opened here: the server wrote nothing, and both designs can be kept */
+  const outdated = (n, e) => C.dialog('This design was saved somewhere else', '<div class="dbody" style="padding:12px 14px">' + H(e.message) + '. Version ' + H(e.body.version) + ' of ' + H(n) + ' is not the one that you changed here.<br><br>With <b>Save mine on top</b> yours becomes the newest version. The other one stays, and <b>File</b>, <b>Versions</b> shows what differs.</div>',
+    [['Save mine under another name', 'as', 1], ['Save mine on top', 'over'], ['Open the other one', 'open'], ['Cancel', 'cancel']], { w: 620, on: k => {
+      if (k === 'over') saveAt(n, true); if (k === 'open') C.openDesign('design', n).catch(x => C.log(x.message, 'e')); if (k === 'as') { C.saveDialog(n + '_mine'); return false; }
+    } });
+  const saveAt = (n, over) => engine.save(n, over).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => { if (e.status === 409 && e.body) outdated(n, e); else C.log(e.message, 'e'); });
+  C.save = () => { const s = engine.s.src || {}; if (s.kind === 'design') return saveAt(s.name); C.saveDialog(); };
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
 
   const sa = (t, f, k) => ({ t, f, k });

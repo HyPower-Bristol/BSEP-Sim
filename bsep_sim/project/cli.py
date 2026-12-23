@@ -22,6 +22,7 @@ def add_cli(sub):
     a.add_argument("--report", action="store_true", help="work out the quick design report now and put it in")
     a.add_argument("--notes", default=None, metavar="FILE", help="text or Markdown file with notes")
     a.add_argument("--versions", action="store_true", help="also the earlier versions of a design saved in the app")
+    a.add_argument("--list", action="store_true", help="only show the files and the notes that would go in, and write nothing")
     w = s.add_parser("show", help="what a project file holds")
     w.add_argument("file")
     o = s.add_parser("open", help="check a project file and write it to a new folder")
@@ -49,7 +50,7 @@ def _content(p):
 
 def _pack(a):
     from bsep_sim.engine import io
-    from bsep_sim.project import bundle, history
+    from bsep_sim.project import bundle, history, private
     from bsep_sim.textio import load_yaml, read_user_text
     cfg = io.load(a.config)
     hw = None
@@ -72,8 +73,14 @@ def _pack(a):
             results.append(Path(tmp) / f"{bundle.safe_name(cfg.name)}_report")
         design = load_yaml(read_user_text(a.config)) if Path(a.config).suffix in (".yaml", ".yml") else json.loads(cfg.model_dump_json(exclude_unset=True))
         p = bundle.build(design, cfg.name, hardware=hw, measured=a.measured, results=results, notes=notes, versions=old)
-    out = bundle.save(p, a.out or bundle.safe_name(cfg.name) + bundle.SUFFIX)
     _content(p)
+    if p.files.get("notes.md"):
+        print("\nnotes:\n" + p.files["notes.md"].decode("utf-8", errors="replace").strip())
+    print("\n" + private.SEARCHED)
+    if a.list:
+        print("\nnothing written")
+        return
+    out = bundle.save(p, a.out or bundle.safe_name(cfg.name) + bundle.SUFFIX)
     print(f"\nwritten to {out}")
 
 

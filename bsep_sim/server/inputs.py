@@ -38,6 +38,14 @@ class InputError(ValueError):
         super().__init__("; ".join(f"{e['path'] or '(request)'}: {e['message']}" for e in self.errors))
 
 
+class Outdated(InputError):
+    """A save on top of a version that this page has not seen. `.version` is the newest one."""
+
+    def __init__(self, name, version):
+        super().__init__([dict(path="name", message=f"{name} was saved somewhere else since it was opened here, and is now at version {version}. Nothing was saved")])
+        self.version = version
+
+
 def check_size(obj, depth=0, count=None):
     """Reject oversized or too deeply nested input (only plain JSON types are ever accepted)."""
     count = count if count is not None else [0]

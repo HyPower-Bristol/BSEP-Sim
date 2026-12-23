@@ -18,6 +18,8 @@ In the app, open **File**, **Save as project file**. Choose the as-built engine 
 bsep project pack my_engine.yaml --hardware my_engine.hardware.yaml --measured fire1.csv --results runs/my_engine --notes notes.md
 ```
 
+Before anything is saved, the app shows every file that goes in and your notes. On the command line the same list is printed, and `--list` prints it without writing the project.
+
 `--report` works out the quick design report and puts it in. `--versions` adds the earlier versions of a design that was saved in the app. The file is called `NAME.bsep.zip` unless `-o` says otherwise. With a folder in place of a zip name, the same files go into that folder.
 
 ## Open a project file
@@ -49,13 +51,21 @@ A heat-load table that comes with the software is not packed, because every copy
 ## What never leaves your computer
 
 - **Folders.** The path of a file on your computer can hold your name. In the design and in results, every path is replaced by the name of the file.
-- **Keys and passwords.** Each file is searched for them. If one is found, no project is written. The message names the file and the line, and does not repeat what was found.
+- **Keys and passwords.** Each file, your notes and the names of the files are searched for them. If one is found, no project is written. The message names the file and the line, and does not repeat what was found.
 - **Your own files.** Test data and notes are not changed. A path in them stops the project in the same way, and you take it out yourself.
 - **Links and hidden files.** A link is refused, or left out of a results folder. The zip has no user name and no time of day in it.
 
-The search knows common forms of keys and paths. It cannot read text inside a compressed part of a binary file, such as a PDF or a packed HDF5 table, and it does not look for names of people or for email addresses. Look through a file yourself before you publish it.
+The search looks for these forms, in text files of UTF-8, UTF-16 and UTF-32 and in the readable parts of binary files:
 
-An opened file is not trusted either. A name that leads out of the folder, a link, a file that was changed after saving, and a zip that grows beyond 1 GB are refused before anything is written.
+| Looked for | Forms |
+|---|---|
+| Folders | `/home`, `/Users`, `/data`, `/scratch`, `/mnt`, `/run/media` and the like, `C:\...`, `/c/Users`, `../../Users`, `\\server\share`, `smb://` and other network addresses, `%USERPROFILE%`, `$HOME`, and the folder of your own account |
+| A value behind a word | password, passphrase, secret, token, credential, API key, access key or private key, also inside a longer name such as `DB_PASSWORD`, followed by `=`, `:` or "is", or alone on a line with the value on the next one |
+| Keys that show what they are | private key blocks, tokens of GitHub, GitLab, Hugging Face, npm, PyPI, Google, Amazon and Slack, login tokens (JWT), and a login inside a web address |
+
+A list like this always misses some. It cannot read a compressed part of a binary file, such as a PDF or a packed HDF5 table, and it does not look for names of people or for email addresses. So look at every file in the list, and at your notes, before you send the project.
+
+An opened file is not trusted either. A name that leads out of the folder, a link, a file that was changed after saving, a zip that grows beyond 1 GB, and a design or an as-built engine that is not valid are refused before anything is written.
 
 ## Send a report
 
@@ -71,6 +81,7 @@ A link that others can only read is not part of this. It needs a server on the i
 
 Each time you save a design in the app, that state is kept as a version. **File**, **Versions** lists them and shows what differs from the design on the screen.
 
+- **Two tabs.** A design that was saved somewhere else since you opened it is not replaced. The app says so and lets you save yours under another name, save it on top as the newest version, or open the other one.
 - **Open this version** puts it on the screen. Your saved file does not change until you save.
 - **Go back to it** saves it as the newest version. The versions in between stay.
 

@@ -26,7 +26,7 @@ def versions(designs, name) -> list[dict]:
     for p in sorted(d.iterdir()) if d.is_dir() else []:
         m = FILE.fullmatch(p.name)
         if m:
-            head = p.read_text(encoding="utf-8").split("\n", 1)[0]
+            head = p.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0]
             out.append(dict(n=int(m[1]), saved=datetime.strptime(m[2], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).isoformat(),
                             note=head.removeprefix("# note: ") if head.startswith("# note: ") else "", path=p))
     return sorted(out, key=lambda v: v["n"])
@@ -41,13 +41,13 @@ def text(designs, name, n) -> str:
     v = next((v for v in versions(designs, name) if v["n"] == n), None)
     if v is None:
         raise ValueError(f"{name} has no version {n}")
-    return _body(v["path"].read_text(encoding="utf-8"))
+    return _body(v["path"].read_text(encoding="utf-8", errors="replace"))
 
 
 def keep(designs, name, body: str, note: str = "") -> int:
     """Keep `body` as the next version, unless it is the same as the last one. Returns the number of the version that holds it."""
     old = versions(designs, name)
-    if old and _body(old[-1]["path"].read_text(encoding="utf-8")) == body:
+    if old and _body(old[-1]["path"].read_text(encoding="utf-8", errors="replace")) == body:
         return old[-1]["n"]
     d, n = folder(designs, name), old[-1]["n"] + 1 if old else 1
     d.mkdir(parents=True, exist_ok=True)
@@ -60,7 +60,7 @@ def write(designs, name, body: str, note: str = "") -> int:
     """Save a design file and keep it as a version. A file that was changed by hand since the last save is kept first."""
     p = Path(designs) / f"{name}.yaml"
     if p.is_file():
-        keep(designs, name, p.read_text(encoding="utf-8"), "" if not versions(designs, name) else "changed outside the app")
+        keep(designs, name, p.read_text(encoding="utf-8", errors="replace"), "" if not versions(designs, name) else "changed outside the app")
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(body, encoding="utf-8")
     return keep(designs, name, body, note)

@@ -3,7 +3,9 @@
 """Presets (configs/*.yaml, read only) and saved designs (designs/*.yaml). Names are checked, paths never leave the folders."""
 from __future__ import annotations
 
+import functools
 import json
+import threading
 
 import yaml
 
@@ -11,6 +13,17 @@ from bsep_sim.engine.migrate import CONFIG_VERSION, upgrade
 from bsep_sim.project import history
 from bsep_sim.server import inputs
 from bsep_sim.server.inputs import CONFIGS, DESIGNS, InputError, safe_child
+
+
+LOCK = threading.RLock()                 # one change of the saved designs at a time
+
+
+def _one_at_a_time(f):
+    @functools.wraps(f)
+    def g(*a, **kw):
+        with LOCK:
+            return f(*a, **kw)
+    return g
 
 
 def _head(p):
@@ -57,7 +70,8 @@ def opened(kind, name):
         data, changes = upgrade(data)
     except ValueError as e:
         raise InputError([dict(path=p.name, message=str(e))]) from e
-    return dict(name=name, config=_typed(data), changes=changes)
+    out = dict(name=name, config=_typed(data), changes=changes)
+    return out if kind == "preset" else dict(out, version=list_versions(name)[0]["n"])
 
 
 def get_preset(name):
@@ -72,13 +86,22 @@ def get_design(name):
     return opened("design", name)["config"]
 
 
-def save_design(name, config, overwrite=True, note=""):
+@_one_at_a_time
+def save_design(name, config, overwrite=True, note="", base=None):
+    """Save a design as its next version. base: the version that the page was opened with, 0 for a design that is new to it. When the saved design has
+    moved on since, nothing is written and Outdated names the newest version."""
     cfg, errs = inputs.validate(config)
     if cfg is None:
         raise InputError(errs)
     p = safe_child(DESIGNS, name)
     if p.exists() and not overwrite:
         raise InputError([dict(path="name", message=f"design {name!r} exists")])
+    if base is not None and (isinstance(base, bool) or not isinstance(base, int)):
+        raise InputError([dict(path="base", message="expected the number of a version")])
+    if base is not None and p.exists():
+        now = list_versions(name)[0]["n"]
+        if now != base:
+            raise inputs.Outdated(name, now)
     DESIGNS.mkdir(exist_ok=True)
     d = inputs.normalise(config)
     d.pop("schema_version", None)
@@ -94,6 +117,7 @@ def _saved(name):
     return p
 
 
+@_one_at_a_time
 def list_versions(name):
     """The versions of a saved design, newest first. A file from before versions were kept, or one changed by hand, is kept now."""
     p = _saved(name)
@@ -109,23 +133,65 @@ def version_text(name, n):
         raise InputError([dict(path="version", message=str(e))]) from e
 
 
+def _version_data(name, n) -> dict:
+    """A version as data. One that is no design in YAML is refused in words."""
+    try:
+        d = inputs.load_yaml(version_text(name, n))
+    except yaml.YAMLError as e:
+        raise InputError([dict(path="version", message=f"version {n} of {name} cannot be read: {e}")]) from e
+    if not isinstance(d, dict):
+        raise InputError([dict(path="version", message=f"version {n} of {name} holds no design")])
+    return d
+
+
+def open_version(name, n):
+    """dict(name, version, config, changes) of a version, brought up to date in memory like a design that is opened."""
+    try:
+        data, changes = upgrade(_version_data(name, n))
+    except InputError:
+        raise
+    except ValueError as e:
+        raise InputError([dict(path="version", message=str(e))]) from e
+    return dict(name=name, version=int(n), config=_typed(data), changes=changes)
+
+
 def diff_versions(name, old, new=None, config=None):
     """What changed from version `old` to version `new`, or to `config`, the design as it is on the screen."""
-    a = yaml.safe_load(version_text(name, old))
-    b = config if config is not None else yaml.safe_load(version_text(name, new))
-    return [dict(r, old_text=history.show(r["old"]), new_text=history.show(r["new"])) for r in history.diff(a, b)]
+    a = _version_data(name, old)
+    if config is not None and not isinstance(config, dict):
+        raise InputError([dict(path="config", message="expected an object with the design's blocks")])
+    b = config if config is not None else _version_data(name, new)
+    try:
+        rows = history.diff(a, b)
+    except InputError:
+        raise
+    except (ValueError, TypeError, AttributeError) as e:
+        raise InputError([dict(path="version", message=f"these two cannot be compared: {e}")]) from e
+    return [dict(r, old_text=history.show(r["old"]), new_text=history.show(r["new"])) for r in rows]
 
 
+@_one_at_a_time
 def restore_version(name, n):
     """Go back to version n. It is saved as the next version, so the ones after it stay."""
+    _version_data(name, n)
     text = version_text(name, n)
     return dict(name=name, version=history.write(DESIGNS, name, text, f"back to version {int(n)}"))
 
 
-def _move(a, b):
-    if a.is_dir():
-        b.parent.mkdir(parents=True, exist_ok=True)
-        a.rename(b)
+def _move_design(src, dst, old, new, name):
+    """Move a design with its versions: both or neither. Versions left at the new name by a design that is gone are never mixed with these."""
+    if new.exists() or new.is_symlink():
+        raise InputError([dict(path="to", message=f"versions of an earlier design {name!r} are still in designs/.history. Choose another name")])
+    has = old.is_dir()
+    if has:
+        new.parent.mkdir(parents=True, exist_ok=True)
+        old.rename(new)
+    try:
+        src.rename(dst)
+    except OSError as e:
+        if has:
+            new.rename(old)
+        raise InputError([dict(path="to", message=f"the design cannot be moved: {e.strerror or type(e).__name__}. Nothing was changed")]) from e
 
 
 def duplicate_design(name, new):
@@ -135,14 +201,14 @@ def duplicate_design(name, new):
     return dict(name=new, copied_from=name)
 
 
+@_one_at_a_time
 def rename_design(name, new):
     src, dst = safe_child(DESIGNS, name), safe_child(DESIGNS, new)
     if not src.is_file():
         raise InputError([dict(path="name", message=f"no saved design {name!r}")])
     if dst.exists():
         raise InputError([dict(path="to", message=f"design {new!r} exists")])
-    src.rename(dst)
-    _move(history.folder(DESIGNS, name), history.folder(DESIGNS, new))
+    _move_design(src, dst, history.folder(DESIGNS, name), history.folder(DESIGNS, new), new)
     try:                                    # the name inside the file follows the file name
         d = yaml.safe_load(dst.read_text(encoding="utf-8"))
         if isinstance(d, dict) and d.get("name") == name:
@@ -161,6 +227,7 @@ def _trash_dir():
     return DESIGNS / ".trash"
 
 
+@_one_at_a_time
 def trash_design(name):
     """Move a saved design to designs/.trash (never erased, never a preset). Returns the trash token for restore."""
     import time
@@ -172,11 +239,11 @@ def trash_design(name):
     dst = t / f"{name}.yaml"
     if dst.exists():
         dst = t / f"{name}.{int(time.time() * 1000)}.yaml"
-    src.rename(dst)
-    _move(history.folder(DESIGNS, name), t / f"{dst.name}.versions")
+    _move_design(src, dst, history.folder(DESIGNS, name), t / f"{dst.name}.versions", name)
     return dict(name=name, trashed=True, token=dst.name)
 
 
+@_one_at_a_time
 def restore_design(token):
     """Put a trashed design back under its own name, refusing if that name is now taken."""
     import re
@@ -189,8 +256,7 @@ def restore_design(token):
     dst = safe_child(DESIGNS, m.group(1))
     if dst.exists():
         raise InputError([dict(path="name", message=f"design {m.group(1)!r} exists; rename it first")])
-    src.rename(dst)
-    _move(_trash_dir() / f"{token}.versions", history.folder(DESIGNS, m.group(1)))
+    _move_design(src, dst, _trash_dir() / f"{token}.versions", history.folder(DESIGNS, m.group(1)), m.group(1))
     return dict(name=m.group(1), restored=True)
 
 

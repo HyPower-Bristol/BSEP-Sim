@@ -42,8 +42,8 @@ class JSON(Response):
         return dumps(content).encode()
 
 
-def err_body(code, message, errors=None, fields=None, paths=None):
-    return dict(error=dict(code=code, message=message, errors=errors or [], fields=fields or [], paths=paths or []))
+def err_body(code, message, errors=None, fields=None, paths=None, **more):
+    return dict(error=dict(code=code, message=message, errors=errors or [], fields=fields or [], paths=paths or [], **more))
 
 
 def _range_message(what):
@@ -65,6 +65,8 @@ def classify(e):
         if d["type"] in ("ZeroDivisionError", "OverflowError", "FloatingPointError"):
             return 422, err_body("model", _range_message(d["message"]))
         return 500, err_body("server", f"{d['type']}: {d['message']}")
+    if isinstance(e, inputs.Outdated):
+        return 409, err_body("outdated", e.errors[0]["message"], version=e.version)
     if isinstance(e, inputs.InputError):
         return 422, err_body("invalid_input", str(e), e.errors)
     if isinstance(e, quantities.StateError):
@@ -234,7 +236,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     @app.put("/api/designs/{name}")
     async def save(name: str, request: Request):
         d = await body(request)
-        return JSON(store.save_design(name, d.get("config"), overwrite=d.get("overwrite", True), note=d.get("note") or ""))
+        return JSON(store.save_design(name, d.get("config"), overwrite=d.get("overwrite", True), note=d.get("note") or "", base=d.get("base")))
 
     @app.post("/api/designs/{name}/duplicate")
     async def duplicate(name: str, request: Request):

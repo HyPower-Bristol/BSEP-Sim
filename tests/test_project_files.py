@@ -283,3 +283,120 @@ def test_diff_of_two_designs_sees_values_and_not_spelling():
     b["cooling"] = b["cooling"][0] if isinstance(b["cooling"], list) else [b["cooling"]]        # one circuit, written the other way
     rows = history.diff(a, b)
     assert [(r["path"], r["change"]) for r in rows] == [("losses", "removed")]
+
+
+# ---------- review of 2026-12-23 ----------
+TOKENS = ["glpat-" + "a1B2" * 5, "hf_" + "a1B2" * 8, "npm_" + "a1B2" * 9, "pypi-" + "a1B2" * 9, ".".join(("eyJ" + "a1B2" * 4, "eyJ" + "a1B2" * 4, "a1B2" * 4))]
+
+
+@pytest.mark.parametrize("text", ["my DB_PASSWORD=hunter22", "client_secret= abcd1234", "aws_secret_access_key = abcd1234", "SECRET_KEY='abcd1234'", "token: abcd1234", "passphrase: open sesame",
+                                  "the password is swordfish", "Password\nswordfish", "**Password:**\n\n`swordfish`", '{"api_key": "abcd1234"}', *TOKENS])
+def test_more_forms_of_a_key_or_password_are_found(text):
+    assert private.found(text.encode()), text
+    assert private.found(text.encode("utf-16")) and private.found(text.encode("utf-16-le")) and private.found(text.encode("utf-32")), text
+
+
+@pytest.mark.parametrize("path", ["/c/Users/ann/a.csv", "/data/ann/a.csv", "/scratch/ann/a.csv", "/run/media/ann/usb/a.csv", "../../Users/ann/a.csv", "smb://server/ann/a.csv", "nfs://server/ann/a.csv",
+                                  "%USERPROFILE%\\a.csv", "$HOME/a.csv", "${HOME}/a.csv", "..\\..\\Users\\ann\\a.csv"])
+def test_more_forms_of_a_folder_are_found_and_taken_out(path):
+    assert private.found(f"from {path} on Monday".encode()), path
+    assert private.cleaned(f"from {path} on Monday") == "from a.csv on Monday"
+
+
+def test_ordinary_text_stays_shareable():
+    for t in ("the token bucket is not used here", "See the secret of good cooling", "https://example.org/data/ann/x.csv", "configs/a.yaml and ../img/a.png", "3 kg/s at 40 bar", "Notes\nMonday", "the key\nMonday"):
+        assert private.found(t.encode()) == [], t
+
+
+def test_a_secret_in_the_name_of_a_file_stops_the_project(tmp_path):
+    f = tmp_path / f"fire {TOKENS[0]}.csv"
+    f.write_text("t,p\n0,1\n", encoding="utf-8")
+    with pytest.raises(bundle.ProjectError, match="the name of a file in measured: a GitLab token") as e:
+        bundle.build(demo(), measured=[f])
+    assert TOKENS[0] not in str(e.value)
+
+
+def test_the_files_and_notes_are_listed_and_the_page_says_what_is_searched(folder, capsys):
+    z = pack(folder, "--list")
+    out = capsys.readouterr().out
+    assert not z.exists() and "nothing written" in out and "measured/fire 1.csv" in out and "The start was late." in out and private.SEARCHED in out
+    page = (ROOT / "docs/models/project-files.md").read_text(encoding="utf-8")
+    for word in ("GitLab", "Hugging Face", "npm", "JWT", "%USERPROFILE%", "/scratch", "smb://", "passphrase", "UTF-16", "look at every file in the list"):
+        assert word in page, word
+
+
+@pytest.mark.parametrize("files, says", [
+    ({"hardware.yaml": b"[]\n"}, "hardware.yaml: it holds no as-built engine"), ({"hardware.yaml": b"name: [1]\nformat: bsep-as-built-engine/1\n"}, "hardware.yaml is not valid"),
+    ({"inputs/a": b"1", "inputs/a/b": b"2"}, "of a file and of a folder at once"), ({"measured/a.csv": b"1", "measured/A.csv": b"2"}, "same name twice"),
+    ({"design.yaml": b"name: x\n"}, "design.yaml is not valid"), ({"design.yaml": b"[]\n"}, "design.yaml: it holds no design"), ({"design.yaml": b"a: [\n"}, "design.yaml")])
+def test_a_damaged_project_is_refused_in_words_and_leaves_nothing(tmp_path, monkeypatch, files, says):
+    from bsep_sim.server import inputs, project_routes
+    monkeypatch.setattr(inputs, "DATA", tmp_path / "data")
+    monkeypatch.setattr(store, "DESIGNS", tmp_path / "designs")
+    f = {"design.yaml": DEMO.read_bytes(), **files}
+    raw = bundle.to_zip(bundle.Project("p", f, bundle._info("p", f)))
+    with pytest.raises(bundle.ProjectError, match=re.escape(says)):
+        bundle.unpack(bundle.read(raw), tmp_path / "there")
+    with pytest.raises(InputError, match=re.escape(says)):
+        project_routes.open_project(raw)
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == [] and not (tmp_path / "there").exists()
+
+
+def test_a_broken_zip_is_refused_in_words():
+    f = {"design.yaml": DEMO.read_bytes()}
+    raw = bytearray(bundle.to_zip(bundle.Project("p", f, bundle._info("p", f))))
+    at = raw.index(b"design.yaml") + 200
+    raw[at:at + 40] = b"\xff" * 40
+    with pytest.raises(bundle.ProjectError, match="damaged"):
+        bundle.read(bytes(raw))
+
+
+def test_a_save_on_an_outdated_version_is_refused_and_both_can_be_kept(designs):
+    from bsep_sim.server import inputs
+    store.save_design("e", demo())
+    one, two = store.opened("design", "e"), store.opened("design", "e")                       # two tabs
+    assert store.save_design("e", demo(operating__of=1.3), base=one["version"])["version"] == 2
+    with pytest.raises(inputs.Outdated) as e:
+        store.save_design("e", demo(operating__of=1.4), base=two["version"])
+    assert e.value.version == 2 and "version 2" in str(e.value) and store.get_design("e")["operating"]["of"] == 1.3
+    with pytest.raises(inputs.Outdated):
+        store.save_design("e", demo(operating__of=1.4), base=0)                                 # a new design under a name that is taken
+    assert store.save_design("e", demo(operating__of=1.4))["version"] == 3                      # on top, as the user chose
+    assert store.open_version("e", 2)["config"]["operating"]["of"] == 1.3
+
+
+def test_a_rename_onto_versions_left_behind_changes_nothing(designs):
+    store.save_design("a", demo())
+    store.save_design("b", demo(operating__of=1.3))
+    (store.DESIGNS / "b.yaml").unlink()                                                        # deleted by hand, its versions stay
+    with pytest.raises(InputError, match="versions of an earlier design 'b'"):
+        store.rename_design("a", "b")
+    assert (store.DESIGNS / "a.yaml").is_file() and not (store.DESIGNS / "b.yaml").exists()
+    assert len(store.list_versions("a")) == 1 and len(history.versions(store.DESIGNS, "b")) == 1
+    assert store.rename_design("a", "c")["name"] == "c" and len(store.list_versions("c")) == 1
+
+
+def test_a_file_without_a_schema_number_keeps_its_list_of_changes(designs, tmp_path):
+    d = demo()
+    del d["schema_version"]
+    d["cooling"] = d["cooling"][0] if isinstance(d["cooling"], list) else d["cooling"]
+    f, changes = bundle.unpack(bundle.read(bundle.to_zip(bundle.build(d))), tmp_path / "there")
+    assert "schema_version 0 -> 2" in changes[0] and any("one-circuit list" in c for c in changes)
+    store.save_design("e", demo())
+    history.keep(store.DESIGNS, "e", yaml.safe_dump(d))
+    v = store.open_version("e", 2)
+    assert v["changes"] == changes and isinstance(v["config"]["cooling"], list)
+
+
+def test_a_version_that_is_no_design_is_named(designs):
+    store.save_design("e", demo())
+    history.keep(store.DESIGNS, "e", "a: [\n")
+    history.keep(store.DESIGNS, "e", "just text\n")
+    for f in (store.open_version, store.restore_version, lambda n, v: store.diff_versions(n, v, 1), lambda n, v: store.diff_versions(n, 1, v)):
+        with pytest.raises(InputError, match="cannot be read"):
+            f("e", 2)
+        with pytest.raises(InputError, match="holds no design"):
+            f("e", 3)
+    for config in ([1], "text", 3):
+        with pytest.raises(InputError, match="expected an object"):
+            store.diff_versions("e", 1, config=config)

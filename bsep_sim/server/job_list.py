@@ -118,6 +118,7 @@ class JobList:
             if j["state"] == "queued":
                 j.update(state="running", started=time.time())
                 j["_run"] = asyncio.get_running_loop().create_task(self._do(j))
+                j["_run"].add_done_callback(lambda _, j=j: self._never_ran(j))
                 busy += 1
                 self._tell(j)
 
@@ -137,6 +138,13 @@ class JobList:
         j.update(ended=time.time(), _run=None)
         self._tell(j)
         self._next()
+
+    def _never_ran(self, j):
+        """A job that was cancelled before its first step: `_do` did not start, so nothing else ends it."""
+        if j["state"] == "running":
+            j.update(state="cancelled", message="", ended=time.time(), _run=None)
+            self._tell(j)
+            self._next()
 
     def cancel(self, n):
         """Stop a job. A running one stops at the next step of its calculation, and its worker is replaced when it does not."""

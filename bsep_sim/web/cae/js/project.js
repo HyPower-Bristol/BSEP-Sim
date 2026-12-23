@@ -17,7 +17,7 @@
     let sel = V.length ? V[0].n : null;
     const m = C.dialog('Versions of ' + n, '<div class="dbody" style="margin-top:10px;max-height:34vh;overflow:auto"><table><thead><tr><th>Version</th><th>Saved</th><th>Remark</th></tr></thead><tbody id="vrows"></tbody></table></div><div class="dbody" id="vdiff" style="max-height:34vh;overflow:auto"></div>',
       [['Open this version', 'open', 1], ['Go back to it', 'back'], ['Close', 'cancel']], { w: 720, on: k => {
-        if (k === 'open') { api('GET', des(n) + '/versions/' + sel).then(d => { engine.load(d.config, { kind: 'design', name: n }); C.log('Version ' + sel + ' of ' + n + ' is on the screen. Save it to make it the newest one.', 'k'); C.pageRefresh(true); }).catch(err); }
+        if (k === 'open') { api('GET', des(n) + '/versions/' + sel).then(d => { engine.load(d.config, { kind: 'design', name: n, version: V[0].n }); C.log('Version ' + d.version + ' of ' + n + ' is on the screen. Save it to make it the newest one.', 'k'); if (d.changes.length) C.log('It is of an older version of the software. Changed while opening it: ' + d.changes.join('; '), 'k'); C.pageRefresh(true); }).catch(err); }
         if (k === 'back') api('POST', des(n) + '/versions/restore', { version: sel }).then(r => C.openDesign('design', n).then(() => C.log('Version ' + sel + ' is saved again as version ' + r.version + '.', 'k'))).catch(err);
       } });
     const draw = async () => {
@@ -36,13 +36,23 @@
     try { hw = (await engine.run('hardware_files', {})).files || []; } catch (e) { }
     try { files = (await engine.run('datafiles', {})).files || []; } catch (e) { }
     const up = files.filter(f => /uploads/.test(f));
-    C.dialog('Save as project file', '<div class="dbody" style="padding:12px 14px">One zip with the design and what belongs to it. Folders of this computer are taken out. A file with a key or a password in it is refused.'
+    C.dialog('Save as project file', '<div class="dbody" style="padding:12px 14px">One zip with the design and what belongs to it. You see every file and your notes before anything is saved.'
       + '<div style="margin:10px 0"><label for="pkHw">As-built engine </label><select id="pkHw"><option value="">none</option>' + hw.map(h => '<option>' + H(h) + '</option>').join('') + '</select></div>'
       + '<div style="margin:10px 0"><label for="pkM">Test data (hold Ctrl for several)</label><br><select id="pkM" multiple size="' + Math.min(5, Math.max(2, up.length)) + '" style="width:100%">' + up.map(f => '<option>' + H(f) + '</option>').join('') + '</select></div>'
       + row('pkR', 'The report built last for this design', false) + row('pkV', 'Earlier versions', false, !n, 'only for a saved design')
-      + '<div style="margin-top:10px"><label for="pkN">Notes</label><br><textarea id="pkN" rows="5" style="width:100%"></textarea></div></div>', [['Save the file', 'ok', 1], ['Cancel', 'cancel']], { w: 600, on: (k, m) => {
+      + '<div style="margin-top:10px"><label for="pkN">Notes</label><br><textarea id="pkN" rows="5" style="width:100%"></textarea></div><div id="pkL" style="max-height:30vh;overflow:auto"></div></div>', [['Show what goes in', 'ok', 1], ['Cancel', 'cancel']], { w: 600, on: (k, m) => {
         if (k !== 'ok') return;
+        const ok = q('[data-b="ok"]', m), box = q('#pkL', m);
         const b = Object.assign(engine.body(), { hardware: q('#pkHw', m).value || null, measured: [...q('#pkM', m).selectedOptions].map(o => o.value), report: q('#pkR', m).checked, versions: q('#pkV', m).checked ? n : null, notes: q('#pkN', m).value });
+        const now = JSON.stringify(b);
+        if (box.dataset.seen !== now) {                                   // the list first. A change after it asks for the list again
+          api('POST', '/api/project/contents', b).then(d => {
+            box.dataset.seen = now; ok.textContent = 'Save the file';
+            box.innerHTML = '<div class="note" style="margin:6px 0">' + H(d.searched) + '</div><table><thead><tr><th>File</th><th>Kind</th></tr></thead><tbody>' + d.files.map(x => '<tr><td>' + H(x.file) + '</td><td>' + H(x.kind) + '</td></tr>').join('') + '</tbody></table>' + (d.remarks ? '<div style="margin-top:8px"><b>Notes</b><pre style="white-space:pre-wrap;font:inherit">' + H(d.remarks) + '</pre></div>' : '');
+            box.scrollIntoView({ block: 'nearest' });
+          }, e => { box.dataset.seen = ''; ok.textContent = 'Show what goes in'; box.innerHTML = '<div class="banner bad" style="white-space:pre-wrap">' + H(e.message) + '</div>'; });
+          return false;
+        }
         download('/api/project/pack', b, designName() + '.bsep.zip').then(() => C.log('Project file saved.', 'k'), err);
       } });
   };

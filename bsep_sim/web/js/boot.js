@@ -30,7 +30,7 @@ async function openStartDesign() {
 }
 async function openDesign(kind, name) {
   const d = await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(name));
-  engine.load(d.config, { kind, name }); ls.set('Last', kind + ':' + name); S.stationSet = 0; log('ok', 'Opened ' + kind + ' ' + name); if ((d.changes || []).length) log('warn', name + ' is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.'); if (window.__booted) { renderSide(); const P = PAGES[S.page]; if (P && !P.coming) { setPage(S.page) } }
+  engine.load(d.config, { kind, name, version: d.version }); ls.set('Last', kind + ':' + name); S.stationSet = 0; log('ok', 'Opened ' + kind + ' ' + name); if ((d.changes || []).length) log('warn', name + ' is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.'); if (window.__booted) { renderSide(); const P = PAGES[S.page]; if (P && !P.coming) { setPage(S.page) } }
 }
 
 setInterval(async () => { try { const h = await api('GET', '/api/health'); if (h.code_stale !== S.codeStale) { S.codeStale = h.code_stale; renderBanner() } } catch (e) { } }, 15000);

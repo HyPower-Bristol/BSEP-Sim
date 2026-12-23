@@ -111,7 +111,8 @@ const engine = (() => {
     },
     cancel(name) { const p = E.tasks[name]; if (p) { delete E.tasks[name]; p.reject(Object.assign(new Error('cancelled'), { superseded: true })) } if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cancel' })); delete E.tprog[name] },
     async resolved() { const r = await api('POST', '/api/validate', api_.body()); if (!r.ok) throw new ApiError(r.errors.map(e => e.message).join('; ')); return r.config },
-    async save(name) { const cfg = await api_.resolved(); cfg.name = name; await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name }; E.saved = key(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
+    async save(name, over) {                                        // over: on top of a version that this page has not seen (the server refuses it otherwise, status 409)
+      const cfg = await api_.resolved(); cfg.name = name; const s = E.src || {}, r = await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg, base: over ? null : s.kind === 'design' && s.name === name ? s.version : 0 }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name, version: r.version }; E.saved = key(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
     markSaved(src) { E.src = src; E.saved = key(); emit('saved') }
   };
   return api_;

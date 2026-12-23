@@ -4,13 +4,15 @@
 from __future__ import annotations
 
 import re
+import shutil
 
 import yaml
 from fastapi import Request
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
-from bsep_sim.project import bundle, history
+from bsep_sim.engine.migrate import CONFIG_VERSION
+from bsep_sim.project import bundle, history, private
 from bsep_sim.server import inputs, store, wiring
 from bsep_sim.textio import in_data, input_file
 
@@ -21,8 +23,8 @@ def _bad(path, message):
     return inputs.InputError([dict(path=path, message=message)])
 
 
-def pack(cd, cfg, d) -> tuple[str, bytes]:
-    """(file name, zip) of the design on the screen with the parts that `d` names: notes, hardware, measured (files under data/), report, versions (a saved design)."""
+def gathered(cd, cfg, d) -> bundle.Project:
+    """The project of the design on the screen with the parts that `d` names: notes, hardware, measured (files under data/), report, versions (a saved design)."""
     from bsep_sim.engine.hardware import Hardware
     hw = None
     if d.get("hardware"):
@@ -45,10 +47,14 @@ def pack(cd, cfg, d) -> tuple[str, bytes]:
         store.list_versions(d["versions"])
         old = [(v["n"], history.text(store.DESIGNS, d["versions"], v["n"])) for v in history.versions(store.DESIGNS, d["versions"])]
     try:
-        p = bundle.build(cd, cfg.name, hardware=hw, measured=measured, results=results, notes=str(d.get("notes") or "")[:200_000], versions=old)
-        return re.sub(r"[^A-Za-z0-9._-]", "_", p.name) + bundle.SUFFIX, bundle.to_zip(p)
+        return bundle.build({"schema_version": CONFIG_VERSION, **cd}, cfg.name, hardware=hw, measured=measured, results=results, notes=str(d.get("notes") or "")[:200_000], versions=old)
     except bundle.ProjectError as e:
         raise _bad("project", str(e)) from e
+
+
+def pack(cd, cfg, d) -> tuple[str, bytes]:
+    p = gathered(cd, cfg, d)
+    return re.sub(r"[^A-Za-z0-9._-]", "_", p.name) + bundle.SUFFIX, bundle.to_zip(p)
 
 
 def _free(taken, name):
@@ -69,10 +75,18 @@ def open_project(data: bytes) -> dict:
         f, changes = bundle.unpack(p, root / place, lambda n: f"data/{PROJECTS}/{place}/{n}")
     except bundle.ProjectError as e:
         raise _bad("project", str(e)) from e
+    try:
+        return _add(p, name, root / place, f"data/{PROJECTS}/{place}", changes)
+    except BaseException:
+        shutil.rmtree(root / place, ignore_errors=True)                     # the folder is new, `_free` chose its name
+        raise
+
+
+def _add(p, name, f, shown, changes) -> dict:
     design = _free(lambda n: (store.DESIGNS / f"{n}.yaml").exists() or history.folder(store.DESIGNS, n).exists(), name)
     d = inputs.load_yaml_file(f / "design.yaml")
-    out = dict(name=p.name, folder=f"data/{PROJECTS}/{place}", design=design, changes=changes, remarks=p.files.get("notes.md", b"").decode("utf-8", errors="replace"),
-               measured=[f"data/{PROJECTS}/{place}/{n}" for n in p.files if n.startswith("measured/")], files=p.table(), hardware=None)
+    out = dict(name=p.name, folder=shown, design=design, changes=changes, remarks=p.files.get("notes.md", b"").decode("utf-8", errors="replace"),
+               measured=[f"{shown}/{n}" for n in p.files if n.startswith("measured/")], files=p.table(), hardware=None)
     cfg, errs = inputs.validate(d)
     if cfg is None:
         raise inputs.InputError(errs)
@@ -99,6 +113,14 @@ def add_routes(app, JSON, body, config_from, in_fast):
         name, data = await run_in_threadpool(pack, cd, cfg, d)
         return Response(data, media_type="application/zip", headers={"content-disposition": f'attachment; filename="{name}"'})
 
+    @app.post("/api/project/contents")
+    async def project_contents(request: Request):
+        """What `pack` with the same body would put in, to be looked at first."""
+        d = await body(request)
+        cd, info, cfg = await in_fast(config_from, d)
+        p = await run_in_threadpool(gathered, cd, cfg, d)
+        return JSON(dict(name=p.name, files=p.table(), remarks=p.files.get("notes.md", b"").decode("utf-8", errors="replace"), searched=private.SEARCHED))
+
     @app.post("/api/upload/project")
     async def project_open(request: Request):
         return JSON(await run_in_threadpool(open_project, await request.body()))
@@ -118,7 +140,7 @@ def add_routes(app, JSON, body, config_from, in_fast):
 
     @app.get("/api/designs/{name}/versions/{n}")
     async def version(name: str, n: int):
-        return JSON(dict(name=name, version=n, config=yaml.safe_load(store.version_text(name, n))))
+        return JSON(store.open_version(name, n))
 
     @app.post("/api/designs/{name}/versions/diff")
     async def versions_diff(name: str, request: Request):
