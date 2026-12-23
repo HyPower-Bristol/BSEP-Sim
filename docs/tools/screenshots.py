@@ -50,37 +50,62 @@ def stage(b, name, section=None):
     time.sleep(1)
 
 
-WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "make")
-CARDS = {                                                                     # picture: (stage, cards, height to cut at)
-    "combustion-sweep": ("combustion", "#sec-sweeps", None),
-    "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
-    "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
-    "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
-    "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
-    "structure-fe": ("structure", "#sec-fe", None),
-    "feed-budget": ("feed", "#sec-budget", None),
-    "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
-    "injector-elements": ("injector", "#sec-els,#sec-spray", 510),
-    "injector-sheets": ("injector", "#sec-sheets", 552), "injector-face": ("injector", "#sec-face", None), "injector-hf": ("injector", "#sec-hf", 545),
-    "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
+WINDOWS = {                                                                    # picture of the whole window: the stage or the branch it shows, and what says that its main button has run
+    "combustion": ("combustion", None), "nozzle": ("2.2/bell", "/Use/.test(document.querySelector('#sec-bell').innerText)"), "material": ("material", None), "cooling": ("cooling", None),
+    "structure": ("5.6", None), "injector": ("injector", None), "make": ("9.1/over", "/this design/.test(document.querySelector('#sec-helix').innerText)"),
+}
+CARDS = {                                                                      # picture: (stage or branch, cards, height to cut at, what says that its main button has run)
+    "combustion-sweep": ("1.4", "#sec-sweeps", None, None),
+    "nozzle-inputs": ("nozzle", "#sec-inputs", None, None), "nozzle-charts": ("2.1", "#sec-wallp,#sec-mach", None, None), "nozzle-sweep": ("2.1", "#sec-exp", None, None),
+    "nozzle-losses": ("2.3", "#sec-losses", None, None), "nozzle-bell": ("2.2/bell", "#sec-bell", None, "/Use/.test(document.querySelector('#sec-bell').innerText)"),
+    "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None, None),
+    "structure-checks": ("structure", "#brparts", None, None), "structure-margins": ("5.5", "#sec-margins", None, None), "structure-stress": ("5.2/hot", "#sec-stress", None, None),
+    "structure-fe": ("5.3/cell", "#sec-fe", None, None), "structure-bree": ("5.2/bree", "#sec-bree", None, None), "structure-survival": ("5.5/proof", "#sec-checks", None, None),
+    "injector-elements": ("6.2", "#sec-spray", None, None), "injector-sheets": ("6.6", "#sec-sheets", None, None), "injector-face": ("6.7", "#sec-face", None, None),
+    "injector-hf": ("6.3/hf", "#sec-hf", None, None), "injector-chug": ("6.3/chug", "#sec-stab", None, None), "injector-cold": ("6.10/water", "#sec-cold", None, "!!document.querySelector('#ch-cold svg')"),
+    "feed-budget": ("7.1", "#sec-budget", None, None),
+    "make-overhang": ("9.1/over", "#sec-helix", None, "/this design/.test(document.querySelector('#sec-helix').innerText)"), "make-print": ("9.1/walls", "#sec-walls", None, None),
+    "make-sections": ("9.2/section", "#sec-sections", None, None), "make-mass": ("9.4", "#sec-mass", None, None),
+    "make-limits": ("9.1", "#sec-print", None, "/Every limit is met/.test(document.querySelector('#sec-print').innerText)"),      # last, because it sets the missing print limits
 }
 
 
 def checked(b):
     """The survival checks finish after the rest of the Structure stage."""
-    b.wait("!/running/.test((document.querySelector('#sec-glance')||{}).innerText)")
+    b.wait("!(CAE.A.tk['st-surv']&&CAE.A.tk['st-surv'].busy)")
+
+
+def show(b, node):
+    """Open a stage by its name, or a branch by its id in the tree."""
+    if not node[0].isdigit():
+        stage(b, node)
+        checked(b)
+        return
+    b.js(f"CAE.selectNode({json.dumps(node)})")
+    time.sleep(1.5)
+    b.wait(SETTLED)
+    checked(b)
+
+
+def run_page(b, done):
+    """Press the main button of a branch page, unless its result is there already, and wait for the result."""
+    if not b.js(f"!!({done})"):
+        b.js("document.querySelector('#bract').click()")
+        b.wait(done, 240)
+    b.wait(SETTLED)
+    time.sleep(2)
 
 
 def cards(b, only=None):
     """The cropped pictures. The window is made tall enough to hold every card at once."""
-    for st in dict.fromkeys(v[0] for v in CARDS.values()):
-        todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
-        if todo:
-            b.size(1440, {"structure": 4600, "injector": 9000}.get(st, 3000), 2)
-            stage(b, st)
-            checked(b)
-            for name, (_, sel, height) in todo.items():
-                b.shot(OUT / f"{name}.webp", sel, height=height)
+    b.size(1440, 3000, 2)
+    for name, (node, sel, height, done) in CARDS.items():
+        if only is None or name in only:
+            show(b, node)
+            if done:
+                run_page(b, done)
+            time.sleep(1)
+            b.shot(OUT / f"{name}.webp", sel, height=height)
     b.size(1440, 900)
 
 
@@ -104,10 +129,12 @@ def design(b, url):
     open_demo(b, url)
     b.wait(DELIVERED)
     print("demo engine", json.dumps(b.js(HEAD)))
-    for name in WINDOWS:
+    for name, (node, done) in WINDOWS.items():
         b.size(1440, 900, 1.5)
-        stage(b, name)
-        checked(b)
+        show(b, node)
+        if done:
+            run_page(b, done)
+        time.sleep(1 if node[0].isalpha() else 4)      # the 3-D picture needs a moment
         b.shot(OUT / f"{name}.webp")
     cards(b)
 
@@ -137,20 +164,21 @@ def entry(b, tab, name):
     time.sleep(1.5)
 
 
+def demo_feed(b):
+    """Put the made-up feed system into the demo engine."""
+    show(b, "7.3")
+    run_page(b, "!document.querySelector('#sec-lines .startbox')")
+
+
 def feed(b, url):
     """The feed system cards with the made-up system of the demo engine."""
     open_demo(b, url)
     b.size(1440, 5200, 2)
-    stage(b, "feed")
-    checked(b)
-    b.js("document.querySelector('#fsAdd').click()")
-    b.wait("document.querySelectorAll('#fsLinefuel table tr').length>6")
-    b.wait(SETTLED)
-    checked(b)
+    demo_feed(b)
+    show(b, "7.3/fuel")
     b.shot(OUT / "feed-lines.webp", "#sec-linefuel")
-    b.js("document.querySelector('[data-fs=start]').click()")
-    b.wait("!document.querySelector('#fsTrChstart').hidden&&!!document.querySelector('#ch-fstpstart svg')", 180)
-    time.sleep(1)
+    show(b, "7.6/start")
+    run_page(b, "!!document.querySelector('#ch-fstpstart svg')&&!document.querySelector('#fsTrChstart').hidden")
     b.shot(OUT / "feed-start.webp", "#sec-runstart", height=452)
     b.size(1440, 900)
 
@@ -413,35 +441,32 @@ def theory(b, url):
     open_demo(b, url)
     has = lambda sel, text: f"/{text}/.test((document.querySelector({json.dumps(sel)})||{{}}).innerText||'')"          # noqa: E731
     b.size(1440, 6000, 2)
-    stage(b, "nozzle")
+    show(b, "2.1")
     press(b, "#sdRun", "!!document.querySelector('#ch-side svg')")
     b.shot(OUT / "nozzle-side.webp", "#sec-side")
-    press(b, "#xhRun", has("#xhOut", "Heat flux"))
+    show(b, "2.5/out")
+    press(b, "#bract", has("#sec-exhaust", "Heat flux"))
     b.shot(OUT / "nozzle-exhaust.webp", "#sec-exhaust")
-    b.size(1440, 9000, 2)
-    stage(b, "cooling")
+    show(b, "4.12")
     b.js("[...document.querySelectorAll('#sec-tc button')].find(e=>e.textContent.trim()==='Predict readings').click()")
     b.wait(f"document.querySelectorAll('#sec-tc table tr').length>14 && {SETTLED}", 240)
     time.sleep(2)
     b.shot(OUT / "cooling-tc.webp", "#sec-tc", height=474)
+    show(b, "4.5")
     b.shot(OUT / "cooling-cell.webp", "#sec-fe")
-    stage(b, "structure")
-    checked(b)
-    b.shot(OUT / "structure-bree.webp", "#sec-bree")
-    b.shot(OUT / "structure-survival.webp", "#sec-checks")
-    stage(b, "injector")
+    show(b, "6.5")
     b.js("[...document.querySelectorAll('#sec-orifice button')].find(e=>e.textContent.trim()==='Size').click()")
     b.wait(has("#oriOut", "[0-9]") + " && " + SETTLED)
     time.sleep(1)
     b.shot(OUT / "injector-orifice.webp", "#sec-orifice")
-    stage(b, "feed")
-    b.js("document.querySelector('#fsAdd').click()")
-    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
-    b.wait(SETTLED)
+    demo_feed(b)
+    show(b, "7.9")
     press(b, "#sqRun", "!document.querySelector('#sqCh').hidden")
     b.shot(OUT / "feed-sequence.webp", "#sec-sequence", height=671)
+    show(b, "7.8")
     press(b, "#mfAdd", "!document.querySelector('#mfCh').hidden")
     b.shot(OUT / "feed-manifold.webp", "#sec-manifold")
+    show(b, "7.10")
     press(b, "#fcEx", "!document.querySelector('#fcRun').disabled")
     press(b, "#fcRun", has("#fcOut", "[0-9]"))
     b.shot(OUT / "feed-calibration.webp", "#sec-feedcal")

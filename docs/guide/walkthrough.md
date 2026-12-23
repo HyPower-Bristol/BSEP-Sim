@@ -108,8 +108,8 @@ The result at the throat rests on one assumption. The design counts on a 25 µm 
 Go through the remaining stages with **Next**. Igniter is empty until you add a torch, and nothing else in the design depends on it. Vehicle and Nozzle extension are optional and switched off, so **Next** passes over them.
 
 <figure markdown>
-![The list of checks on the Structure stage](../img/app/structure-checks.webp)
-<figcaption>Structure. <b>Checks at a glance</b> lists every check with its value and state.</figcaption>
+![The branches of the Structure stage with the value and the state of each](../img/app/structure-checks.webp)
+<figcaption>Structure. The first table of the stage has every branch with its value and its state. Click a row to open it.</figcaption>
 </figure>
 
 | Stage | Demo engine | What it means |

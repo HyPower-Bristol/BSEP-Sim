@@ -131,8 +131,10 @@ def test_the_names_of_app_places_are_those_of_the_app():
     every = "\n".join(p.read_text(encoding="utf-8") for p in sorted(WEB.glob("*.js")))
     tree = dict(re.findall(r"T\('([\w./]+)', '([^']+)'", state))
     if shutil.which("node"):                                                # the number on screen is not the id of a branch, so the app works it out
-        code = "const S=require(process.argv[1]);console.log(JSON.stringify(Object.fromEntries(S.TREE.flatMap(g=>g.kids).flatMap(k=>[k].concat(S.partsOf(k))).map(k=>[k.id,S.num(k.id)+' '+k.label]))))"
-        numbered = json.loads(subprocess.run(["node", "-e", code, str(WEB / "state.js")], capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout)
+        added = json.dumps([dict(stage=s, id=i, label=n) for s, i, n in re.findall(r"x\.stage === '(\w+)'\).*?push\(\{ id: '([\d.]+)', label: '([^']+)'", (WEB / "st_inj.js").read_text(encoding="utf-8"))])   # put into the tree later
+        tree.update({a["id"]: a["label"] for a in json.loads(added)})
+        code = "const S=require(process.argv[1]);for(const a of JSON.parse(process.argv[2]))S.TREE.find(x=>x.stage===a.stage).kids.push(a);console.log(JSON.stringify(Object.fromEntries(S.TREE.flatMap(g=>g.kids).flatMap(k=>[k].concat(S.partsOf(k))).map(k=>[k.id,S.num(k.id)+' '+k.label]))))"
+        numbered = json.loads(subprocess.run(["node", "-e", code, str(WEB / "state.js"), added], capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout)
     else:
         numbered = {}
     stages = {f"{n} {name}" for _, n, name, _ in app_style.stages()}

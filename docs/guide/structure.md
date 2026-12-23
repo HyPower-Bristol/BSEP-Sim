@@ -26,12 +26,12 @@ This stage checks whether the cooled wall survives. It covers the stress while f
 
 | Branch | Use it to |
 |---|---|
-| Loads | set the pressure the jacket has to hold, and see what acts on the wall in each case |
-| Wall stress | see whether the hot face yields, what repeated fires do, and what the printed metal changes |
-| Wall FE | look at one section in two dimensions, and choose the liner thickness |
-| Fires and life | ask how many fires the wall lasts |
-| Pressure parts and joints | plan the proof test, and check buckling, creep, throat growth, trapped fuel and the flange bolts |
-| 3-D model | turn the engine with its stress on it |
+| :app-loads: | set the pressure the jacket has to hold, and see what acts on the wall in each case |
+| :app-wall_stress: | see whether the hot face yields, what repeated fires do, and what the printed metal changes |
+| :app-wall_fe: | look at one section in two dimensions, and choose the liner thickness |
+| :app-fires_life: | ask how many fires the wall lasts |
+| :app-pressure_parts: | plan the proof test, and check buckling, creep, throat growth, trapped fuel and the flange bolts |
+| :app-model3d: | turn the engine with its stress on it |
 
 ## What loads the wall
 
@@ -51,7 +51,7 @@ The stress from heat is by far the larger one. At the throat of the demo engine 
 
 ## Set the pressure it has to hold
 
-Open **Loads** and set **MEOP**, the maximum expected operating pressure. With the fuel valves shut the jacket sees the full delivery pressure, so use that when the feed system can apply it.
+Open :app-loads: and set **MEOP**, the maximum expected operating pressure. With the fuel valves shut the jacket sees the full delivery pressure, so use that when the feed system can apply it.
 
 | MEOP | Proof test | Design burst | Proof margin | Burst margin |
 |---:|---:|---:|---:|---:|
@@ -74,7 +74,7 @@ The table on the page lists the load cases. Each one has its own pressure and wa
 
 ## See whether the hot face yields
 
-Open **Wall stress**. The yield factor is the yield strength at the wall temperature divided by the elastic stress. Below 1 the hot face yields on every fire.
+Open :app-wall_stress:. The yield factor is the yield strength at the wall temperature divided by the elastic stress. Below 1 the hot face yields on every fire.
 
 <figure markdown>
 ![Hot-face stress against yield strength along the engine, and the ratio of the two](../img/app/structure-stress.webp)
@@ -83,11 +83,11 @@ Open **Wall stress**. The yield factor is the yield strength at the wall tempera
 
 A yield factor below 1 is normal for a cooled chamber. The elastic stress at the throat of the demo engine is above 2,000 MPa, which no metal carries. The face yields a small amount instead, and life is decided by how much it yields each time.
 
-**Hot-face stress** also splits the stress at the worst station into its parts. **Utilisation** is the same comparison turned over, stress divided by strength. It is 1.24 at the least loaded station of the demo engine and 10.4 at the throat, so the whole hot face yields.
+:app-hot_face: also splits the stress at the worst station into its parts. :app-utilisation: is the same comparison turned over, stress divided by strength. It is 1.24 at the least loaded station of the demo engine and 10.4 at the throat, so the whole hot face yields.
 
 ## Read the Bree diagram
 
-A wall that yields once may settle, or it may yield at every start and stop. The **Bree diagram** has a dot for each station and shows which of these happens.
+A wall that yields once may settle, or it may yield at every start and stop. :app-bree: has a dot for each station and shows which of these happens.
 
 | Region | What the wall does |
 |---|---|
@@ -100,7 +100,7 @@ The diagram leaves out the restraint by the cold outer wall, which is the larges
 
 ## Allow for printed metal
 
-Open **Printed condition** and press **Compare every condition**. It runs the pressure checks five times and takes about 30 s. The strength is scaled by ratios measured on printed test bars.
+Open :app-printed: and press **Compare every condition**. It runs the pressure checks five times and takes about 30 s. The strength is scaled by ratios measured on printed test bars.
 
 | Condition | Proof margin | Burst margin |
 |---|---:|---:|
@@ -116,7 +116,7 @@ Click a row to use it. It changes the pressure checks only. The hot-face stress 
 
 ## Look at one section in two dimensions
 
-The cooling run treats the liner as one-dimensional. **Wall FE** solves half a channel in two dimensions, where the metal over a rib is further from the coolant than the metal over a channel.
+The cooling run treats the liner as one-dimensional. :app-wall_fe: solves half a channel in two dimensions, where the metal over a rib is further from the coolant than the metal over a channel.
 
 <figure markdown>
 ![Temperature and stress in a section of the wall from the finite-element cell](../img/app/structure-fe.webp)
@@ -144,11 +144,11 @@ At the hottest station the peak is 28 K above the cooling run. Allow for that wh
 
 A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.5 mm the wall passes 1,255 K, and the checks stop because no strength data are held above that.
 
-**Liner thickness window** repeats the liner part of this table for your own design. **Run the thickness window** fills it.
+:app-liner_window: repeats the liner part of this table for your own design. **Run the thickness window** fills it.
 
 ## Ask how many fires it lasts
 
-Open **Fires and life** and enter **Fires required**. The page lists what can end the life of the wall.
+Open :app-fires_life: and enter **Fires required**. The page lists what can end the life of the wall.
 
 | Limit | Demo engine |
 |---|---|
@@ -170,27 +170,36 @@ This assumes the hot face stays at its yield stress for the whole fire, which is
 
 ## Plan the proof test
 
-Open **Proof and burst**. It gives the pressure for the test and the margin of every part of the wall. The demo engine has a proof pressure of 90 bar(g). Its outer wall would begin to yield at 504 bar(g), and it has the smallest margin in both tests. A margin of 0 means the part just meets its limit.
+Open :app-proof:. It gives the pressure for the test and the margin of every part of the wall. The demo engine has a proof pressure of 90 bar(g). Its outer wall would begin to yield at 504 bar(g), and it has the smallest margin in both tests. A margin of 0 means the part just meets its limit.
 
-**Buckling** looks at the opposite load, the coolant pressing the liner inwards while the chamber is empty. The smallest margin of the demo engine is 10, at shutdown, when the liner is still hot. The row **Liner alone** is negative for most cooled chambers. It means that the liner needs the ribs and the outer wall, so inspect that joint on the printed part.
+<figure markdown>
+![Share of the strength that each part of the wall uses in the proof test and in the burst case](../img/app/structure-margins.webp)
+<figcaption>How much of its strength each part uses on the demo engine. 100 % is at the limit.</figcaption>
+</figure>
+
+:app-buckling: looks at the opposite load, the coolant pressing the liner inwards while the chamber is empty. The smallest margin of the demo engine is 10, at shutdown, when the liner is still hot. The row **Liner alone** is negative for most cooled chambers. It means that the liner needs the ribs and the outer wall, so inspect that joint on the printed part.
 
 ## See how much the throat opens
 
-**Throat growth** gives the opening of the hot throat. On the demo engine the area grows by 0.8 % if the cold outer wall holds the liner, and by 3.0 % if it does not. The chamber pressure falls by 0.8 % or 2.9 %. Compare that with your pressure reading before you blame the injector.
+:app-throat_growth: gives the opening of the hot throat. On the demo engine the area grows by 0.8 % if the cold outer wall holds the liner, and by 3.0 % if it does not. The chamber pressure falls by 0.8 % or 2.9 %. Compare that with your pressure reading before you blame the injector.
 
 ## Keep fuel from being trapped
 
-Fuel shut into the jacket after cut-off is heated by the hot metal and cannot expand. **Trapped liquid** shows how little heating it takes. On the demo engine 0.6 K brings it from the running pressure to MEOP, and 3.6 K to the proof pressure. The hot wall could heat it by up to 261 K. Leave the jacket outlet open, or fit a relief valve.
+Fuel shut into the jacket after cut-off is heated by the hot metal and cannot expand. :app-trapped: shows how little heating it takes. On the demo engine 0.6 K brings it from the running pressure to MEOP, and 3.6 K to the proof pressure. The hot wall could heat it by up to 261 K. Leave the jacket outlet open, or fit a relief valve.
 
 ## Check the flange bolts and the injector plate
 
-**Joint and face plate** needs your sizes, because the design does not hold them. Enter the seal diameter, the bolts and their strength for the joint, and the clamped radius and the thickness for the plate. Both are checked at MEOP. [Flange and injector plate](../models/structures-survival.md#flange-and-injector-plate) lists the equations.
+:app-joints: needs your sizes, because the design does not hold them. Enter the seal diameter, the bolts and their strength for the joint, and the clamped radius and the thickness for the plate. Both are checked at MEOP. [Flange and injector plate](../models/structures-survival.md#flange-and-injector-plate) lists the equations.
+
+## Turn the engine with its stress on it
+
+:app-model3d: draws the liner and the ribs in 3-D, coloured by stress. The outer wall is hidden at the start, because it would cover them. Drag to turn, scroll to zoom, and choose another colour or another part under the picture. The stress is that of the wall screen, wrapped round the engine. It is not a 3-D stress calculation.
 
 ## Read the summary
 
 <figure markdown>
-![The checks at a glance with the yield factor, shakedown, proof, burst, buckling, creep, throat growth and trapped liquid](../img/app/structure-checks.webp)
-<figcaption>Every check on one card. Click a row to go to its details.</figcaption>
+![The branches of the Structure stage with the value and the state of each](../img/app/structure-checks.webp)
+<figcaption>The first table of the stage has every branch with its value and its state. Click a row to open it.</figcaption>
 </figure>
 
 | Check | What it means |

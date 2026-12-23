@@ -68,8 +68,8 @@ Thinner films break into smaller drops. Smaller holes are harder to make and eas
 ## Results
 
 <figure markdown>
-![The element table with the list of types, and a section through one element](../img/app/injector-elements.webp)
-<figcaption>Element sizes and a section to scale. The films and the effect of the errors seen on real elements follow below on the same card.</figcaption>
+![A section through one element with its bores, cone angles and films](../img/app/injector-elements.webp)
+<figcaption>A section through one element to scale, with the films. The sizes are in the table of the stage.</figcaption>
 </figure>
 
 | Result | What to look for |
@@ -142,8 +142,8 @@ Flow each circuit separately and record the flow at several pressures. **Cold-fl
 ## Stability
 
 <figure markdown>
-![The chug screen with the gain sum against pressure drop and the acoustic frequencies](../img/app/injector-chug.webp)
-<figcaption>The chug screen and the acoustic frequencies of the chamber.</figcaption>
+![The chug screen with the gain sum against pressure drop](../img/app/injector-chug.webp)
+<figcaption>The chug screen of the demo engine.</figcaption>
 </figure>
 
 **Chug** is a slow oscillation in which chamber pressure and propellant flow drive each other. The gain sum measures how strongly they are coupled. Below 1 the engine is stable for any delay between injection and burning. Above 1 the answer depends on that delay, which is not known for LOx and IPA.

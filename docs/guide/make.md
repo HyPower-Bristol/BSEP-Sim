@@ -17,18 +17,18 @@ moved:
 This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. It covers the liner, ribs and closeout. The flange, the ring manifolds and the injector plates are drawn on the CAD parts page.
 
 <figure markdown>
-![The Make stage with the engine coloured by overhang and the print checks](../img/app/make.webp)
-<figcaption>The Make stage with the demo engine, coloured by the overhang of the channel roof.</figcaption>
+![The Overhang page of the Make stage with the engine coloured by the overhang of the channel roof](../img/app/make.webp)
+<figcaption>The Overhang page of this stage, with the demo engine coloured by the overhang of the channel roof.</figcaption>
 </figure>
 
 | Branch | Use it to |
 |---|---|
-| Printability | set the print limits and compare the channels with them |
-| Geometry | read dimensions, channel sections, areas and volumes |
-| CAD export | save contour, channels and surfaces for CAD |
-| Mass and volume | weigh the shell, and find the time to fill and purge the jacket |
-| As-built and Freeze | hand the finished design to test mode |
-| CAD parts | build solid parts for the printer |
+| :app-printability: | set the print limits and compare the channels with them |
+| :app-geometry: | read dimensions, channel sections, areas and volumes |
+| :app-cad_export: | save contour, channels and surfaces for CAD |
+| :app-mass: | weigh the shell, and find the time to fill and purge the jacket |
+| :app-freeze_card: | hand the finished design to test mode |
+| :app-cad_parts: | build solid parts for the printer |
 
 ## Set the print limits
 
@@ -41,15 +41,20 @@ A channel is a hole inside the part, and the metal over it is built on nothing. 
 
 The app gives the overhang from vertical: 0° is a vertical wall and 90° is a flat ceiling, so larger is harder to print. The config file holds the same angle from horizontal, as in the drawing above. The two add up to 90°, so a roof at 60° in the file reads 30° of overhang.
 
-1. Open **Printability**. A size without a limit reads NOT CHECKED. The demo engine has limits for the channel and the liner only.
+1. Open :app-printability:. A size without a limit reads NOT CHECKED. The demo engine has limits for the channel and the liner only.
 2. Press **Set the usual print limits**. It fills in the missing ones for a laser powder bed: a rib of 0.8 mm and an overhang of 55°, which is `limits.roof_min` of 35° in the file.
 3. Ask your printer for their values, and type those in.
 
-The bars then show how much of each limit is used. The liner of the demo engine is at 100 %, because it is 0.8 mm thick and 0.8 mm is the limit.
+<figure markdown>
+![How much of each print limit the demo engine uses](../img/app/make-limits.webp)
+<figcaption>The demo engine with the usual limits.</figcaption>
+</figure>
+
+The bars show how much of each limit is used. The liner of the demo engine is at 100 %, because it is 0.8 mm thick and 0.8 mm is the limit.
 
 ## Check the overhang
 
-Open **Overhang**. On the straight part of the engine the overhang of a flat roof equals the helix angle. **Try other helix angles** shows what a change costs.
+Open :app-overhang:. On the straight part of the engine the overhang of a flat roof equals the helix angle. **Try other helix angles** shows what a change costs.
 
 | Helix | Largest overhang | Thinnest rib | Hot wall, peak | Δp jacket | Spare fuel pressure |
 |---:|---:|---:|---:|---:|---:|
@@ -63,11 +68,11 @@ A larger helix cools better, prints worse and needs more pressure. For the demo 
 
 ## Check ribs, channels and liner
 
-Open **Ribs, channels and liner**. The narrowest rib is at the throat, where the engine is thinnest.
+Open :app-ribs:. The narrowest rib is at the throat, where the engine is thinnest.
 
 <figure markdown>
-![Overhang, rib, channel and liner size along the engine against their limits](../img/app/make-print.webp)
-<figcaption>Every printed dimension along the engine. The dashed lines are the limits.</figcaption>
+![Rib, channel and liner size along the engine against their limits](../img/app/make-print.webp)
+<figcaption>Ribs, channels and liner along the demo engine. The dashed lines are the limits.</figcaption>
 </figure>
 
 **Try other channel counts** runs the design with more and with fewer channels.
@@ -84,7 +89,7 @@ A corner radius prints better and takes flow area. With 0.2 mm the hot wall of t
 
 ## Read the dimensions
 
-**Drawing** gives the lengths, diameters and angles. **Section at a station** draws the channel with its true shape at both ends, at the throat and at the cursor.
+:app-drawing: gives the lengths, diameters and angles. :app-section: draws the channel with its true shape at both ends, at the throat and at the cursor.
 
 <figure markdown>
 ![Channel sections at the injector end, throat, exit and cursor](../img/app/make-sections.webp)
@@ -93,11 +98,11 @@ A corner radius prints better and takes flow area. With 0.2 mm the hot wall of t
 
 The width here is measured square to the flow. The input on the Cooling stage is measured around the engine, so it reads larger. On the demo engine 1.40 mm around the throat is 1.21 mm across the flow.
 
-**Areas and volumes** splits the gas side into chamber, convergent and divergent part. The chamber has 69 % of the wall of the demo engine, so most of the area that has to be cooled is there and not at the throat.
+:app-volumes: splits the gas side into chamber, convergent and divergent part. The chamber has 69 % of the wall of the demo engine, so most of the area that has to be cooled is there and not at the throat.
 
 ## Get files for CAD
 
-Open **CAD export**. Click a line of the table to look into the file before you save it.
+Open :app-cad_export:. Click a line of the table to look into the file before you save it.
 
 | File | What is in it |
 |---|---|
@@ -120,13 +125,13 @@ There is no STEP file. The columns of each table are on the [export page](../mod
 <figcaption>Mass of the cooled shell of the demo engine.</figcaption>
 </figure>
 
-The mass is a lower bound, because it holds only the parts that the software draws. Open **Mass by part** and press **Add a part** for the flange, the manifolds, the bolts and the injector body. A part given by volume takes the density of the liner, so give the mass of a part in another metal.
+The mass is a lower bound, because it holds only the parts that the software draws. Open :app-mass_parts: and press **Add a part** for the flange, the manifolds, the bolts and the injector body. A part given by volume takes the density of the liner, so give the mass of a part in another metal.
 
 ## Find the time to fill and to purge
 
-**Jacket volume** gives the volume of the jacket and the fuel held in it, 23.2 mL and 18 g on the demo engine. At the design flow it fills in 0.03 s.
+:app-jacket_volume: gives the volume of the jacket and the fuel held in it, 23.2 mL and 18 g on the demo engine. At the design flow it fills in 0.03 s.
 
-**Purge and fill** needs the nitrogen flow and the pressure in the jacket during the purge. No value is assumed. The answer takes the gas to push the liquid out like a piston, so a real purge takes longer.
+:app-purge: needs the nitrogen flow and the pressure in the jacket during the purge. No value is assumed. The answer takes the gas to push the liquid out like a piston, so a real purge takes longer.
 
 ## Hand it to the test team
 
@@ -134,7 +139,7 @@ The mass is a lower bound, because it holds only the parts that the software dra
 
 ## Build printable parts
 
-**CAD parts**, the last entry under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
+:app-cad_parts:, the last entry under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
 ## Inputs
 

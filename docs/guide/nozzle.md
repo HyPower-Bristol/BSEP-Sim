@@ -18,29 +18,29 @@ moved:
 This stage draws the inside shape of the engine. The throat size comes from the thrust set on the Combustion stage. You choose how large the chamber is, how far the gas expands and how the bell is curved.
 
 <figure markdown>
-![The Nozzle and chamber stage with the engine, its inputs and the contour](../img/app/nozzle.webp)
-<figcaption>The Nozzle and chamber stage with the demo engine, coloured by Mach number.</figcaption>
+![The Bell page of the Nozzle and chamber stage with a cone and three bells drawn over each other](../img/app/nozzle.webp)
+<figcaption>The Bell page of this stage. The branches on the left open one task at a time.</figcaption>
 </figure>
 
 | Branch | Use it to |
 |---|---|
-| Expansion | choose the area ratio |
-| Chamber and contour | size the chamber, round the throat, compare bells, and check that the engine fits your machines |
-| Performance and losses | see where the specific impulse goes |
-| Altitude and throttle design | see this nozzle at height and at lower chamber pressure |
-| Flow field | solve the flow in two dimensions, and find the load on a deflector |
-| Sweeps | plot results over one input |
-| Cut-back and swap | see what a shorter or a different bell would do |
+| :app-expansion: | choose the area ratio |
+| :app-contour: | size the chamber, round the throat, compare bells, and check that the engine fits your machines |
+| :app-losses: | see where the specific impulse goes |
+| :app-altitude: | see this nozzle at height and at lower chamber pressure |
+| :app-flow: | solve the flow in two dimensions, and find the load on a deflector |
+| :app-nozzle_sweeps: | plot results over one input |
+| :app-cut_back: | see what a shorter or a different bell would do |
 
 ## Choose how far the gas expands
 
 A larger nozzle turns more of the gas pressure into thrust, until the exit pressure falls below the pressure outside. Beyond that point a larger nozzle loses thrust at sea level.
 
-Open **Expansion**. The first chart shows the specific impulse over the area ratio, at your ambient pressure and in vacuum.
+Open :app-expansion:. The first chart shows the specific impulse over the area ratio, at your ambient pressure and in vacuum.
 
 <figure markdown>
 ![Specific impulse against area ratio with a flat maximum near the demo engine](../img/app/nozzle-sweep.webp)
-<figcaption>The area-ratio sweep. The best value at sea level is broad, and the demo engine is close to it.</figcaption>
+<figcaption>Specific impulse against area ratio. The best value at sea level is broad, and the demo engine is close to it.</figcaption>
 </figure>
 
 1. Set **Ambient pressure** to the pressure where the engine fires.
@@ -48,13 +48,13 @@ Open **Expansion**. The first chart shows the specific impulse over the area rat
 3. Read **Exit p / separation p**. Above 1 the flow stays on the wall. The stage asks you to read a warning below 1.2.
 4. Press **Set the best area ratio**, or type your own.
 
-For an engine fired on a test stand, choose an area ratio a little below the peak. The engine is shorter and the separation margin is larger. For flight, look at **Altitude and throttle design** and the [vehicle model](../models/flight.md), because a larger area ratio pays off as the outside pressure falls.
+For an engine fired on a test stand, choose an area ratio a little below the peak. The engine is shorter and the separation margin is larger. For flight, look at :app-altitude: and the [vehicle model](../models/flight.md), because a larger area ratio pays off as the outside pressure falls.
 
 **Work out the side load** gives the sideways force while the engine starts and the flow is still separated. It is at most 230 N for the demo engine between 2 and 40 bar, and no longer there above 16.2 bar. Below 2 bar it is not checked, and it still rises towards that end. The published estimate beside it [failed its comparison](../models/nozzle-separation.md#side-loads), so size the mounts with the ceiling and a margin of your own.
 
 ## Size the chamber
 
-Open **Chamber**. L\* sets how long the propellants have to mix and burn. The contraction ratio sets the shape of that volume, and a larger value makes the chamber shorter and wider.
+Open :app-chamber:. L\* sets how long the propellants have to mix and burn. The contraction ratio sets the shape of that volume, and a larger value makes the chamber shorter and wider.
 
 | L\* of the demo engine | Gas residence time | Length of the engine | Wall that has to be cooled |
 |---:|---:|---:|---:|
@@ -66,7 +66,7 @@ The software does not predict how much c\* efficiency a larger chamber would giv
 
 ## Round the throat
 
-Open **Throat**. The throat diameter follows from the thrust. You choose how sharply the wall turns before and after it.
+Open :app-throat:. The throat diameter follows from the thrust. You choose how sharply the wall turns before and after it.
 
 | Upstream radius / throat radius | Discharge coefficient | Hot wall, peak | Length |
 |---:|---:|---:|---:|
@@ -78,7 +78,12 @@ A rounder throat passes a little more gas and runs cooler. On the demo engine tw
 
 ## Compare bell shapes
 
-Open **Bell** and press **Compare the shapes**. It draws a cone and three bells with your area ratio over each other.
+Open :app-bell: and press **Compare the shapes**. It draws a cone and three bells with your area ratio over each other.
+
+<figure markdown>
+![A cone and three bells from the throat to the exit, with a table of length, angles and specific impulse](../img/app/nozzle-bell.webp)
+<figcaption>The four shapes for the demo engine.</figcaption>
+</figure>
 
 | Shape | Throat to exit | Divergence factor λ | Isp with λ |
 |---|---:|---:|---:|
@@ -89,11 +94,11 @@ Open **Bell** and press **Compare the shapes**. It draws a cone and three bells 
 
 Do not choose the parabola because its number is the highest. Its λ is read from a published chart, and that chart reads up to 0.004 high. The λ of the other two bells comes from a calculation of the flow. After that correction the three bells are equal within the accuracy of the model, and the cone is longer.
 
-**Take the angles from Rao's chart** sets both angles of a parabola from a [published chart](../models/nozzle-moc.md#bell-angles). A wall drawn somewhere else goes in through **Contour from a file** on the **Chamber and contour** page, as a [CSV or DXF drawing](../models/contour-import.md).
+**Take the angles from Rao's chart** sets both angles of a parabola from a [published chart](../models/nozzle-moc.md#bell-angles). A wall drawn somewhere else goes in through **Contour from a file** on the :app-contour: page, as a [CSV or DXF drawing](../models/contour-import.md).
 
 ## Check that it fits your machines
 
-Open **Size limits** and enter what you can make or measure: the smallest throat, the largest exit diameter and the greatest length. No limit is assumed. A limit that is broken fails the stage.
+Open :app-size_limits: and enter what you can make or measure: the smallest throat, the largest exit diameter and the greatest length. No limit is assumed. A limit that is broken fails the stage.
 
 **What would fit** then gives the largest or smallest value that meets it.
 
@@ -107,7 +112,7 @@ Open **Size limits** and enter what you can make or measure: the smallest throat
 
 ## See where the specific impulse goes
 
-Open **Performance and losses**.
+Open :app-losses:.
 
 <figure markdown>
 ![Losses from the ideal to the delivered specific impulse of the demo engine](../img/app/nozzle-losses.webp)
@@ -118,7 +123,7 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 
 ## Look at height and at lower pressure
 
-**Altitude and throttle design** shows the thrust and the specific impulse of this nozzle from sea level to vacuum. **Run the throttle points** then runs the finished hardware at lower chamber pressures. It takes about 30 s.
+:app-altitude: shows the thrust and the specific impulse of this nozzle from sea level to vacuum. **Run the throttle points** then runs the finished hardware at lower chamber pressures. It takes about 30 s.
 
 | Chamber pressure | Thrust | Isp delivered | Exit p / separation p | Hot wall, peak | Injector pressure drop / chamber pressure |
 |---:|---:|---:|---:|---:|---:|
@@ -130,7 +135,7 @@ Two limits come closer as the demo engine is throttled. At 20 bar the flow is al
 
 ## Solve the flow in two dimensions
 
-The other pages treat the gas as one-dimensional. Open **Flow field** and press **Run the flow solver** to check that. It takes about 12 s, and it leaves out friction, wall heat and reactions.
+The other pages treat the gas as one-dimensional. Open :app-flow: and press **Run the flow solver** to check that. It takes about 12 s, and it leaves out friction, wall heat and reactions.
 
 | Demo engine | Two dimensions | One dimension |
 |---|---:|---:|
@@ -139,23 +144,23 @@ The other pages treat the gas as one-dimensional. Open **Flow field** and press 
 | Discharge coefficient of the throat | 0.9941 | 0.9946 |
 | Mach number at the exit, mean | 3.01 | 2.96 |
 
-The thrust is 1.9 % lower, because the gas at the exit does not all move along the axis. Most of that is the divergence loss, worked out in another way. **Inside the nozzle** draws the field. Look there for lines that run together, which mark a shock.
+The thrust is 1.9 % lower, because the gas at the exit does not all move along the axis. Most of that is the divergence loss, worked out in another way. :app-flow_inside: draws the field. Look there for lines that run together, which mark a shock.
 
 ## Find the load on a deflector
 
-Open **Exhaust** and enter where the plate stands, its angle to the jet and what it is made of. **Work out the loads** gives the force, the pressure and the heat on it. A steel plate 25 mm thick, 0.5 m behind the demo engine and at 30° to the jet, sees 750 N along the jet and 1,299 N across it. [Exhaust on the stand](../models/exhaust-loads.md) shows how the time to melting is found.
+Open :app-exhaust: and enter where the plate stands, its angle to the jet and what it is made of. **Work out the loads** gives the force, the pressure and the heat on it. A steel plate 25 mm thick, 0.5 m behind the demo engine and at 30° to the jet, sees 750 N along the jet and 1,299 N across it. [Exhaust on the stand](../models/exhaust-loads.md) shows how the time to melting is found.
 
 ## Shorten or swap the bell
 
-Open **Cut-back and swap**. **Cut back** shortens the bell of a finished engine, and **Swap** puts another one on the same chamber. Cut back to an area ratio of 4.8, the demo engine loses 16 mm and 23 N at sea level. The new edge leaves the wall at 14.5° where the old one had 9°, so the divergence loss goes up.
+Open :app-cut_back:. **Cut back** shortens the bell of a finished engine, and **Swap** puts another one on the same chamber. Cut back to an area ratio of 4.8, the demo engine loses 16 mm and 23 N at sea level. The new edge leaves the wall at 14.5° where the old one had 9°, so the divergence loss goes up.
 
 A bolt-on extension has [its own stage](extension.md), and [Nozzle extension and swap](../models/nozzle-extension.md) describes all three.
 
 ## Read the results
 
 <figure markdown>
-![Charts of the contour radius, Mach number and wall pressure along the engine](../img/app/nozzle-charts.webp)
-<figcaption>Contour, Mach number and wall pressure along the demo engine. The dashed line is the pressure outside.</figcaption>
+![Wall pressure and Mach number along the engine](../img/app/nozzle-charts.webp)
+<figcaption>Wall pressure and Mach number along the demo engine. The small plot shows the wall pressure near the exit, with the pressure outside and the one at which the flow separates.</figcaption>
 </figure>
 
 | Result | What to look for |

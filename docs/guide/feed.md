@@ -50,8 +50,8 @@ The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
 ## Results
 
 <figure markdown>
-![Waterfall charts from delivery pressure down to chamber pressure for both sides](../img/app/feed-budget.webp)
-<figcaption>The pressure budget. The line under each chart is the same sum by hand.</figcaption>
+![Pressure after each part of the feed system, from delivery down to the chamber, for both sides](../img/app/feed-budget.webp)
+<figcaption>The pressure budget of the demo engine, after each part on the way to the chamber.</figcaption>
 </figure>
 
 | Result | What to look for |

@@ -18,25 +18,25 @@ NAMES = {5: "Validated", 4: "Verified", 3: "Works, unchecked", 2: "Partial", 1: 
 INPUT = "input"
 
 _BY_FEATURE = {
-    "L01": "guide-point guide-gas perf perf-valid", "L09": "guide-pairs prop-compare", "L16": "worked-examples", "L17": "guide-coolsweep sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
-    "L02": "guide-csweep sweep", "E07": "delivered bl-loss kinetics", "E08": "separation", "E10": "throttle", "E14": "feed", "E17": "mass-volumes",
+    "L01": "guide-point guide-gas guide-expansion perf perf-valid", "L09": "guide-pairs prop-compare", "L16": "worked-examples", "L17": "guide-coolsweep sens sens-table", "E20": "sens-tornado", "E04": "guide-chamber contour", "E06": "moc", "L13": "handcalc hand-performance guide-dimensions hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
+    "L02": "guide-csweep guide-nsweep sweep", "E07": "guide-losses delivered bl-loss kinetics", "E08": "separation", "E10": "guide-altitude throttle", "E14": "feed", "E17": "guide-mass mass-volumes",
     "H01": "guide-window guide-steady guide-coolants wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-anim-section fig-anim-flow",
     "H02": "coolant-props prop-coolants fig-coolant-props", "H03": "cooling-layout fig-cool-sweep", "H04": "film", "H05": "radiation silica",
     "H06": "guide-heat heat-load heat-valid fig-heat-cases", "H07": "guide-channels channel-theory channels", "H09": "fault", "H10": "guide-startstop transient fig-anim-startup", "H11": "profile-table engine-sequence",
-    "H12": "boiling fig-coolant-margin", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
+    "H12": "boiling fig-coolant-margin", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped guide-purge mass-purge mass-fill",
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
-    "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
-    "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
-    "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
+    "S01": "guide-yield guide-stress3d stress fig-stress-allow guide-bree fig-bree guide-thickness fig-thick-window", "S03": "guide-fires life fig-fatigue", "S04": "three-fires", "S10": "guide-loads guide-proof guide-bolts st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
+    "S15": "guide-trapped st-trapped", "S16": "guide-printed st-printed", "E23": "guide-throatgrowth st-throat-growth", "C01": "guide-cadfiles geo-export", "C03": "picogk", "C04": "guide-parts cad-parts", "C05": "guide-print guide-overhang guide-ribs fig-printability",
+    "C06": "contour-import contour-file", "C07": "as-built-file guide-freeze frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap guide-cut nozzle-ext nozzle-ext-structure fig-anim-separation",
     "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
-    "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section fig-xs-strip", "H08": "manifold-shape manifold-spread",
+    "E05": "guide-bell bell-angles", "E09": "side-load", "E12": "guide-size size-limits", "D07": "guide-deflector exhaust-loads", "H17": "wall-section guide-section fig-xs-strip", "H08": "manifold-shape manifold-spread",
     "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
     "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
     "O01": "guide-chopt optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "guide-materials study-materials", "X06": "study-versions", "M01": "chip-states",
     "W13": "view-map2", "W20": "view-circuit", "W22": "view-wall-map", "W23": "view-heat-balance",
-    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
+    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "guide-flow cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
 _INPUTS = ("guide-library guide-liner rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources "
@@ -44,7 +44,7 @@ _INPUTS = ("guide-library guide-liner rough-inputs wall-limit allowables liner l
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
 _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar",      # registry status FAILED: it does no better than a fixed value
             3: "high-frequency injector-wall rough rough-smooth gas-integral gas-integral-valid gas-integral-result gas-wall gas-wall-model gas-wall-valid gas-wall-validation gas-wall-hand gas-wall-limits "
-               "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped discharge "
+               "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped guide-throat discharge "
                "coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}
