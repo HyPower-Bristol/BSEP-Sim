@@ -237,7 +237,7 @@
     update() {
       if (this.shown !== typeOf() && q('#injTbl')) { C.renderContent(); return; }                 // the cards depend on the element type
       syncRows(); q('#banner').innerHTML = C.banner(); C.fillInspector('injector'); const oi = q('#oriIn'); if (oi && !oi.firstChild) oi.innerHTML = oriForm(); oriOut(); const t1 = T1_(); if (!t1) return; const k = kindOfInj(), p = mx.prop(), tb = q('#injTypeBox'); if (tb && k !== 'blend') { const h = typeSelect(); if (tb.dataset.h !== h) { tb.innerHTML = h; tb.dataset.h = h; } }
-      if (k === 'blend') { q('#injTbl').innerHTML = '<div class="hint">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
+      if (k === 'blend') { q('#injTbl').innerHTML = '<div class="empty">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
       if (k === 'none') { q('#injTbl').innerHTML = '<div class="empty">This design has no injector block.</div><div class="act"><button class="bt sm def" id="addSwirl">Add a swirl injector</button><button class="bt sm" id="addOri">Add an orifice injector</button></div>'; return; }
       const r = mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector'), d = r.d;
       if (!d) { q('#injTbl').innerHTML = mx.note(r); } else if ((d.kind === 'orifice') !== (k === 'orifice') || (d.kind || 'coax_swirl') !== (typeOf() || 'coax_swirl')) { q('#injTbl').innerHTML = '<div class="empty">Calculating the injector</div>'; } else this.fill(d, k, p, r.busy);

@@ -115,10 +115,12 @@ def test_the_app_shows_a_dash_beside_not_checked():
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
-    js = """const {open} = require(process.argv[1]);
-      console.log(JSON.stringify(['Coolant Reynolds number, lowest4,774not checked at 18 stations', 'Hot wall NOT CHECKED: no limit', 'Life no data', 'Hot wall 1,164 K', 'checked', ''].map(open)));"""
+    js = """const {open, blank} = require(process.argv[1]);
+      console.log(JSON.stringify([['Coolant Reynolds number, lowest4,774not checked at 18 stations', 'Hot wall NOT CHECKED: no limit', 'Life no data', 'Hot wall 1,164 K', 'checked', '', 'Life: Not assessed', 'Margin n/a', 'Ratio 1/2', 'Wall Not run', 'none held'].map(open), ['-', '', 'none', 'calculating', '0', '-3.2', 'yes'].map(blank)]));"""
     out = subprocess.run([node, "-e", js, str(ROOT / "bsep_sim/web/cae/js/ranks.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout
-    assert json.loads(out) == ["Coolant Reynolds number, lowest4,774not checked at 18 stations", "Hot wall NOT CHECKED: no limit", "Life no data", None, None, None]
+    texts, blanks = json.loads(out)
+    assert blanks == [True, True, True, True, False, False, False]
+    assert texts == ["Coolant Reynolds number, lowest4,774not checked at 18 stations", "Hot wall NOT CHECKED: no limit", "Life no data", None, None, None, "Life: Not assessed", "Margin n/a", None, "Wall Not run", None]
 
 
 def test_a_card_names_the_model_that_made_it():

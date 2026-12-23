@@ -5,8 +5,9 @@
 (function (root) {
   'use strict';
   /* the text of a result that says it was not checked, else null. No rank may stand beside it. */
-  const open = text => (/(?<![a-z])(not checked|not run|no data)(?![a-z])/i.test(String(text || '')) ? String(text).replace(/\s+/g, ' ').trim().slice(0, 240) : null);
-  if (typeof module !== 'undefined' && module.exports) module.exports = { open };
+  const open = text => (/(?<![a-z])(not (checked|run|assessed|available|calculated|stated)|no (data|result)|n\/a)(?![a-z])/i.test(String(text || '')) ? String(text).replace(/\s+/g, ' ').trim().slice(0, 240) : null);
+  const blank = v => /^(-|none|missing|calculating)?$/i.test(String(v || '').trim());      // a value cell without a value
+  if (typeof module !== 'undefined' && module.exports) module.exports = { open, blank };
   const C = root.CAE; if (!C || typeof document === 'undefined') return;
   const { q, qa, H } = C; let R = null;
   const FIELD = [[/mises|utilis/i, 'stress'], [/life/i, 'life'], [/overhang/i, 'fig-printability'], [/element/i, 'injector-layout'], [/margin/i, 'fig-coolant-margin'], [/heat|flux|^q\b/i, 'heat-load'], [/wall|coolant|^T/i, 'wall-temp'], [/mach|gas|pressure|speed/i, 'perf']];
@@ -18,15 +19,22 @@
     e.setAttribute('aria-label', e.title); e.textContent = inp ? 'input' : r.rank; return e;
   };
   const words = el => { const x = el.cloneNode(true); qa('.rk, td.s', x).forEach(b => b.remove()); qa('td, b', x).forEach(t => t.append(' ')); return x.textContent; };      /* the text without the badge and the state chip */
+  /* why a card has no result to rank: its title or a banner says so, or it holds a message and neither a chart nor a table of results */
+  const cardOpen = c => {
+    const card = c.parentElement, said = open(words(c)) || qa('.banner', card).map(x => open(words(x))).find(Boolean); if (said) return said;
+    const msg = qa('.empty, .hint', card).find(x => x.classList.contains('empty') || open(x.textContent)); if (!msg) return undefined;
+    const got = qa('table, canvas, svg', card).some(x => !x.closest('.cap, button, .empty, .hint, .act') && !x.querySelector('input, select') && (x.tagName !== 'svg' || x.clientWidth > 60));
+    return got ? undefined : words(msg).replace(/\s+/g, ' ').trim().slice(0, 240) || 'no result';
+  };
   const topicOf = el => { const x = el && [...el.querySelectorAll('[data-wkgo]')].find(n => !n.closest('.rfl') && R.topics[n.dataset.wkgo]); return x ? x.dataset.wkgo : null; };
   const own = (host, topic, put, why) => { const old = [...host.children].find(x => x.classList.contains('rk')); if (old && old.dataset.rk === topic && old.dataset.why === (why || '')) return; if (old) old.remove(); const b = topic && badge(topic, why); if (b) put(b); };
   const mark = () => {
     if (!R) return; const page = q('#page'); if (!page) return;
-    qa('.cap', page).forEach(c => own(c, topicOf(c), b => { const at = [...c.children].filter(x => x.matches('[data-wkgo]')).pop(); if (at) at.after(b); else c.append(b); }, open(words(c)) || qa('.banner', c.parentElement).map(x => open(words(x))).find(Boolean)));
+    qa('.cap', page).forEach(c => own(c, topicOf(c), b => { const at = [...c.children].filter(x => x.matches('[data-wkgo]')).pop(); if (at) at.after(b); else c.append(b); }, cardOpen(c)));
     qa('table.q tr', page).forEach(tr => {
       if (tr.classList.contains('rfl')) return;
       const s = tr.querySelector(':scope > td.s'); if (!s) return; const t = (tr.dataset.r || s.classList.contains('s-fixed') || s.classList.contains('s-limit') && !('res' in tr.dataset)) && !s.classList.contains('s-solve') ? null : topicOf(tr);      // an input that is solved for is a result, and so is a value beside its limit (data-res)
-      own(s, t, b => s.append(b), t && open(words(tr) + (open(words(s)) ? ': ' + words(s) : ''))); s.classList.toggle('rkd', !!t);
+      own(s, t, b => s.append(b), t && (open(words(tr) + (open(words(s)) ? ': ' + words(s) : '')) || (tr.querySelector('td.v b') && blank(tr.querySelector('td.v b').textContent) ? words(tr).trim() + ': no result' : null))); s.classList.toggle('rkd', !!t);
     });
     const on = q('#fseg button.on'); if (on) { const f = FIELD.find(x => x[0].test(on.textContent)), seg = on.closest('.seg'); own(seg.parentElement, f ? f[1] : null, b => seg.after(b)); }
   };

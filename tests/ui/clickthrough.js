@@ -32,7 +32,7 @@
   const ranked = () => {
     const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
     document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
-    document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && /(?<![a-z])(not checked|not run|no data)(?![a-z])/i.test(h.innerText)) note('RANK beside a result that was not checked: ' + name(h)); });
+    document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && (/(?<![a-z])(not (checked|run|assessed|available|calculated|stated)|no (data|result)|n\/a)(?![a-z])/i.test(h.innerText) || (h.matches('tr') && h.querySelector('td.v b') && /^(-|none|missing)?$/.test(h.querySelector('td.v b').textContent.trim())) || (h.matches('.cap') && h.parentElement.querySelector('.empty') && !h.parentElement.querySelector('table, canvas') && ![...h.parentElement.querySelectorAll('svg')].some(x => x.clientWidth > 60)))) note('RANK beside a result that was not checked: ' + name(h)); });
     document.querySelectorAll('#page table.q tr').forEach(t => {
       if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
       const chip = t.querySelector('td.s'); if (chip && !chip.classList.contains('s-solve') && /Fixed|Limit|Input|Assumed/.test(chip.innerText)) return;      // labelled as an input
