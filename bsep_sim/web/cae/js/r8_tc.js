@@ -47,7 +47,7 @@
   };
 
   /* ---- viewport marks (2-D half section, top half) ---- */
-  const where = () => A.stage === 'cooling' || (A.mode === 'test' && A.node === 'T3');
+  const where = () => (engine.cfg.cooling || []).length > 0 && (A.stage === 'cooling' || (A.mode === 'test' && A.node === 'T3'));
   const marks = () => {
     const g = q('#vpg'), old = q('#tcMarks'); if (old) old.remove(); const e = C.vpE, m = C.model;
     if (!g || !e || !m || !S.on || !where() || !depthsOk() || A.view === '3d') return;

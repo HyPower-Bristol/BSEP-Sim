@@ -110,6 +110,46 @@ def _wall_screen(cfg, ctx):
     return dict(sf_yield=num(s.get("min_sf_yield")) if ok else None, life=num(s.get("min_life")) if ok else None, stress_note=None if ok else _screen_reason(r["flags"]), life_note=life)
 
 
+def jacket_start(cfg, p, ctx):
+    """A cooling jacket to start from on an engine that has none: straight channels fed by the fuel, sized for this throat. A few depths and widths are
+    tried and the coolest wall that keeps the limits is taken, or the coolest that has a solution. It is a first guess to work on."""
+    from bsep_sim.engine.config import Cooling
+    if cfg.cooling is not None:
+        raise inputs.InputError([dict(path="cooling", message="the engine has a cooling jacket already")])
+    fuel = cfg.operating.fuel
+    if fuel not in COOLANT_T:
+        raise inputs.InputError([dict(path="operating.fuel", message="no coolant properties are held for this fuel, so it cannot cool a jacket")])
+    ctx.own_progress()
+    liner, d_t, wall, rib = cfg.liner or "IN718_wrought_Haynes", compute.tier1(cfg)["geometry"]["d_t"], 0.8e-3, 1.0e-3
+    tried, why = [], ""
+    sizes = [(w, h) for w in (1.0e-3, 1.4e-3) for h in (1.0e-3, 1.5e-3, 2.2e-3)]
+    for i, (w, h) in enumerate(sizes):
+        ctx.check()
+        ctx.progress(i / len(sizes), f"size {i + 1} of {len(sizes)}")
+        n = max(6, 2 * int(3.14159 * (d_t + 2 * wall) / (w + rib) / 2))
+        circuit = dict(coolant=fuel, n_channels=n, width=dict(chamber=1.4 * w, throat=w, exit=1.4 * w), height=dict(chamber=1.4 * h, throat=h, exit=1.4 * h), wall=dict(chamber=wall, throat=wall, exit=wall),
+                       T_in=COOLANT_T[fuel], ra=1.0e-5, n_stations=120)
+        if cfg.feed is None:          # the march needs a pressure at one end
+            circuit["p_in"] = 1.6 * cfg.operating.pc
+        Cooling(**circuit)
+        patch = dict(cooling=[circuit], liner=liner)
+        c2, err = _variant(cfg, dict(cooling=[dict(circuit, n_stations=60)], liner=liner))
+        if c2 is None:
+            why = why or err
+            continue
+        try:
+            s = compute.analyse_cooled(c2)[0].summary
+        except Exception as e:  # noqa: BLE001 - a size without a solution is left out
+            why = why or str(e)[:200]
+            continue
+        limit, spare = (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"), s.get("fuel_p_margin")
+        tried.append(dict(patch=patch, T_wg_max_K=float(s["T_wg_max"]), ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0), limit_K=limit))
+    if not tried:
+        raise inputs.InputError([dict(path="cooling", message=f"no start size of a jacket has a solution on this engine: {why}")])
+    best = min(tried, key=lambda t: (not t["ok"], t["T_wg_max_K"]))
+    return dict(task="jacket_start", liner=liner, liner_set=cfg.liner is None, tried=len(sizes), **best)
+
+
 # what a screen of the cooling run adds to its summary
 _SCREENS = ("wall2d_T_wg_max", "axial_T_peak_1d", "axial_T_peak_screen", "ipa_decomp_conv_bulk", "ipa_decomp_conv_wall_film", "tbc_T_surface_max", "tbc_T_bond_max", "gas_rough_F_max")
 
@@ -143,8 +183,85 @@ def st_variants(cfg, p, ctx):
     return dict(task="st_variants", rows=rows)
 
 
+def pair_patch(cfg, fuel, ox):
+    """What a change of propellants needs besides their names, so that the design still works out: the temperature of each liquid, and a circuit
+    cooled by a propellant that is no longer there takes the fuel. Returns the patch and what it did, in words."""
+    from bsep_sim.optimise.propellants import N2O_T
+    o, say = cfg.operating, []
+    patch = {"operating.fuel": fuel, "operating.oxidizer": ox}
+    fT = COOLANT_T[fuel]
+    if fuel != o.fuel:
+        patch["operating.fuel_T"] = fT
+    if ox != o.oxidizer:
+        patch["operating.ox_T"] = N2O_T if ox == "N2O" else None
+        if ox == "N2O":
+            say.append(f"N2O at {N2O_T:.0f} K")
+    for i, k in enumerate(cfg.cooling or []):
+        gone = k.coolant == o.fuel and fuel != o.fuel or k.coolant in ("LOX", "IPA", "ETHANOL", "METHANE", "RP1") and k.coolant not in (fuel, ox)
+        if gone:
+            patch.update({f"cooling.{i}.coolant": fuel, f"cooling.{i}.T_in": fT})
+            say.append(f"{fuel} cools the jacket from {fT:.0f} K")
+    if cfg.injector is not None and (ox != "LOX" or fuel not in ("IPA", "ETHANOL")):          # the swirl model is coded for LOX with IPA or ethanol
+        n = 4 * cfg.injector.n_elements
+        patch.update({"injector": None, "orifice_injector": dict(n_holes_ox=n, n_holes_fuel=n, cd_ox=0.66, cd_fuel=0.66, cd_source="Dyer 2007, sharp-edged holes")})
+        say.append(f"{n} plain holes a side in place of the swirl elements")
+    return patch, say
+
+
+# shares of the best O/F tried in turn, until the jacket keeps the wall under its limit
+_OF_STEPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42)
+
+
+def _pair_at(cfg, patch, ox):
+    """One propellant patch: specific impulse, hot wall, spare pressure of the side that cools, and ok when no limit is passed."""
+    c2, err = _variant(cfg, patch)
+    out = dict(patch=patch, of=patch["operating.of"], ok=False)
+    if c2 is None:
+        return dict(out, error=err)
+    try:
+        out["isp"] = float(compute.tier1(c2)["perf"]["isp_sl"])
+        if c2.cooling is None:
+            return dict(out, ok=True)
+        c2 = c2.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in c2.cooling]))
+        res = compute.analyse_cooled(c2)[0]
+    except Exception as e:  # noqa: BLE001 - a point the jacket cannot work at is shown as such
+        return dict(out, error=str(e)[:240])
+    s, limit = res.summary, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max")
+    spare = s.get("ox_p_margin" if c2.cooling[0].coolant == ox else "fuel_p_margin")
+    return dict(out, T_wg_max_K=float(s["T_wg_max"]), spare_bar=None if spare is None else float(spare) / 1e5, limit_K=limit,
+                ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0))
+
+
+def st_pairs(cfg, p, ctx):
+    """The design with each propellant pair of p["pairs"] ([[ "LOX/IPA", O/F], ...]), one cooling march each: what a click on Use would give."""
+    pairs = p.get("pairs")
+    if not isinstance(pairs, list) or not 1 <= len(pairs) <= 10 or not all(isinstance(x, list) and len(x) == 2 and str(x[0]).count("/") == 1 and isinstance(x[1], (int, float)) and x[1] > 0 for x in pairs):
+        raise inputs.InputError([dict(path="pairs", message="1 to 10 pairs with an O/F each")])
+    from bsep_sim.thermochem import cea
+    ctx.own_progress()
+    rows = []
+    for i, (pair, of) in enumerate(pairs):
+        ctx.check()
+        ctx.progress(i / len(pairs), f"pair {i + 1} of {len(pairs)}: {pair}")
+        ox, fuel = pair.split("/")
+        if ox not in cea.OXIDIZERS or fuel not in cea.FUELS:
+            raise inputs.InputError([dict(path="pairs", message=f"{pair}: not a held pair")])
+        patch, say = pair_patch(cfg, fuel, ox)
+        row = dict(pair=pair, changes=say, patch=dict(patch, **{"operating.of": round(float(of), 3)}))
+        for step in _OF_STEPS if cfg.cooling is not None else (1.0,):
+            ctx.check()
+            got = _pair_at(cfg, dict(patch, **{"operating.of": round(float(of) * step, 3)}), ox)
+            if step == 1.0 or got.get("ok"):
+                row = dict(row, error=None)
+                row.update(got)
+            if got.get("ok"):
+                break
+        rows.append(row)
+    return dict(task="st_pairs", rows=rows, cooled=cfg.cooling is not None)
+
+
 # inlet temperature a coolant that is not a propellant of the design is taken at, K: room temperature, or near the boiling point at 1 atm
-COOLANT_T = dict(IPA=293.15, ETHANOL=293.15, WATER=293.15, RP1=293.15, METHANE=111.67, LOX=90.17)
+COOLANT_T = dict(IPA=293.15, ETHANOL=293.15, WATER=293.15, RP1=293.15, METHANE=111.0, LOX=90.17)          # methane below its boiling point at 1 atm, 111.67 K
 
 
 def st_coolants(cfg, p, ctx):
@@ -376,8 +493,8 @@ def st_range(cfg, p, ctx):
         ctx.check()
         ctx.progress(i / len(values), f"point {i + 1} of {len(values)}")
         patch = {path: x for path in paths}
-        if "operating.fuel" in paths:          # a circuit cooled by the fuel carries the fuel that is burnt
-            patch.update({f"cooling.{j}.coolant": x for j, k in enumerate(cfg.cooling or []) if k.coolant == cfg.operating.fuel})
+        if "operating.fuel" in paths or "operating.oxidizer" in paths:          # the temperatures and the coolant go with the propellants
+            patch.update(pair_patch(cfg, *((x, cfg.operating.oxidizer) if "operating.fuel" in paths else (cfg.operating.fuel, x)))[0])
         if "chamber.divergent" in paths:
             patch = shape_patch(cfg, x)
         c2, err = _variant(cfg, patch)
@@ -482,6 +599,6 @@ def st_nozzle(cfg, p, ctx):
     return dict(task="st_nozzle", rows=rows, throat_held=cfg.chamber.r_t is not None)
 
 
-TASKS = dict(st_materials=st_materials, st_coolants=st_coolants, st_variants=st_variants, st_opmap=st_opmap, st_range=st_range, st_nozzle=st_nozzle)
-DESCRIPTIONS = dict(st_variants="the design beside variants of it: hot wall, outlet, pressure drop", st_materials="the design with each liner material: hot wall, its limit, margins, yield factor and life", st_coolants="the jacket with each coolant: hot wall, outlet, pressure drop", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
+TASKS = dict(st_materials=st_materials, st_coolants=st_coolants, st_variants=st_variants, st_pairs=st_pairs, jacket_start=jacket_start, st_opmap=st_opmap, st_range=st_range, st_nozzle=st_nozzle)
+DESCRIPTIONS = dict(jacket_start="a cooling jacket to start from on an engine that has none", st_pairs="the design with each propellant pair and its cooling", st_variants="the design beside variants of it: hot wall, outlet, pressure drop", st_materials="the design with each liner material: hot wall, its limit, margins, yield factor and life", st_coolants="the jacket with each coolant: hot wall, outlet, pressure drop", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
                     st_range="one input over its Range: the results of its stage at each value", st_nozzle="the nozzle with a few inputs changed: size, thrust coefficient, exit pressure, separation, contour")

@@ -69,8 +69,8 @@
 
   /* one input of the channels over a few values: the design is worked at each. id: the task and the prefix of the hosts */
   const STUDY = C.mkStudy = {
-    helix: { task: 'mk-helix', path: 'cooling.0.helix_deg', label: 'Helix angle', unit: '°', dec: 0, y: 'roof', vals: () => { const h = engine.cfg.cooling[0].helix_deg || 0; return [...new Set([0, 15, 30, 45, 60, +(+h).toFixed(2)])].sort((a, b) => a - b); }, now: () => engine.cfg.cooling[0].helix_deg || 0, off: () => (engine.cfg.cooling[0].helix_points ? 'The helix is given point by point' : '') },
-    count: { task: 'mk-count', path: 'cooling.0.n_channels', label: 'Channels', unit: '', dec: 0, y: 'rib_tip', vals: () => { const n = engine.cfg.cooling[0].n_channels; return [...new Set([0.7, 0.85, 1, 1.15, 1.3].map(k => Math.max(2, Math.round(n * k))))]; }, now: () => engine.cfg.cooling[0].n_channels, off: () => '' }
+    helix: { task: 'mk-helix', path: 'cooling.0.helix_deg', label: 'Helix angle', unit: '°', dec: 0, y: 'roof', vals: () => { const h = (engine.cfg.cooling || [{}])[0].helix_deg || 0; return [...new Set([0, 15, 30, 45, 60, +(+h).toFixed(2)])].sort((a, b) => a - b); }, now: () => (engine.cfg.cooling || [{}])[0].helix_deg || 0, off: () => ((engine.cfg.cooling || [{}])[0].helix_points ? 'The helix is given point by point' : '') },
+    count: { task: 'mk-count', path: 'cooling.0.n_channels', label: 'Channels', unit: '', dec: 0, y: 'rib_tip', vals: () => { const n = (engine.cfg.cooling || [{}])[0].n_channels; return [...new Set([0.7, 0.85, 1, 1.15, 1.3].map(k => Math.max(2, Math.round(n * k))))]; }, now: () => (engine.cfg.cooling || [{}])[0].n_channels, off: () => '' }
   };
   const stTask = (k, run) => { const S = STUDY[k]; return (engine.cfg.cooling || []).length ? C.task(S.task, 'st_range', { paths: [S.path], values: S.vals(), stage: 'make' }, { run, label: S.label + ', print and cooling', stage: 'make' }) : null; };
   C.mkStudyRun = k => { const t = A.tk[STUDY[k].task]; if (t && !t.busy) delete A.tk[STUDY[k].task]; stTask(k, true); ST.make.study(k); };
@@ -122,7 +122,7 @@
     },
     sections() {
       const host = q('#secStrip'), c0 = sec(); if (!host || !c0) return; const s = sortSec(c0.sections); this._s = s; if (!host.offsetParent) return;
-      const n = s.x_mm.length, ci = engine.cfg.cooling[0], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, fil = (ci.corner_fillet || 0) * 1e3, gab = ci.roof_gable_deg || 0;
+      const n = s.x_mm.length, ci = (engine.cfg.cooling || [{}])[0], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, fil = (ci.corner_fillet || 0) * 1e3, gab = ci.roof_gable_deg || 0;
       const nc = getComputedStyle(host).gridTemplateColumns.split(' ').length || 4, W = Math.max(150, Math.floor((host.clientWidth || 640) / nc) - 8), Hh = 170, cur = A.cursor != null ? idxNear(s.x_mm, A.cursor) : idxNear(s.x_mm, 0);
       const ix = [0, idxNear(s.x_mm, 0), n - 1], names = ['Injector end', 'Throat', 'Exit end'];
       host.innerHTML = ix.map((i, k) => '<div class="secp" data-six="' + i + '">' + sectionSVG(s, i, names[k], W, Hh, co, gab, fil) + '</div>').join('') + '<div class="secp cur" id="secCur">' + sectionSVG(s, cur, 'Station', W, Hh, co, gab, fil) + '</div>';
@@ -136,7 +136,7 @@
       b.innerHTML = '<div class="tm-scroll"><table class="dt"><thead><tr><th>Lengths in ' + ku('Lmm') + '</th><th class="n">Injector end</th><th class="n">Throat</th><th class="n">Exit end</th><th class="n">Station</th></tr></thead><tbody>' + row('x', N(j => kd('Lmm', s.x_mm[j] * 1e-3, 1))) + row('Radius of the hot wall', L('r_mm', 2)) + row('Channel width', L('width_mm', 2)) + row('Channel height', L('height_mm', 2)) + row('Rib', L('rib_mm', 2)) + row('Liner', L('wall_mm', 2)) + row('Channels', N(j => fmt(s.n_channels[j], 0))) + row('Flow area, all channels, mm²', N(j => fmt(s.n_channels[j] * s.area_mm2[j], 1))) + row('Overhang from vertical', N(j => fmt(90 - s.roof_deg[j], 0) + '°')) + '</tbody></table></div>';
     },
     cursor() {
-      const c = q('#secCur'), s = this._s; if (!c || !s || A.stage !== 'make' || !c.offsetParent) return; const ci = engine.cfg.cooling[0], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
+      const c = q('#secCur'), s = this._s; if (!c || !s || A.stage !== 'make' || !c.offsetParent) return; const ci = (engine.cfg.cooling || [{}])[0], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
       const W = c.clientWidth || 160, i = idxNear(s.x_mm, A.cursor == null ? 0 : A.cursor); c.innerHTML = sectionSVG(s, i, 'Station', W, 170, co, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3); this.station(i);
     },
     geo(t, c0, pr, S) {
@@ -145,7 +145,7 @@
       const s = sortSec(c0.sections), it = idxNear(s.x_mm, 0), ntot = s.n_channels[it] * s.area_mm2[it], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, od = 2 * Math.max(...s.x_mm.map((x, i) => s.r_mm[i] + s.wall_mm[i] + s.height_mm[i] + co));
       q('#geoTbl').innerHTML = eng(od)
         + rTable('Channels', [['Number', fmt(Math.min(...S.n), 0) + (Math.max(...S.n) > Math.min(...S.n) ? ' to ' + fmt(Math.max(...S.n), 0) : ''), '', 'channels'], ['Width x height at the throat', mx.mm(s.width_mm[it], 2) + ' x ' + mx.mm(s.height_mm[it], 2), mx.umm(), 'channels'], ['Liner at the throat', mx.mm(s.wall_mm[it], 2), mx.umm(), 'channels'], ['Rib at the throat', mx.mm(s.rib_mm[it], 2), mx.umm(), 'channels'],
-          ['Flow area at the throat, all channels', fmt(ntot, 1), 'mm²', 'hand-geometry'], ['Largest height over width', fmt(pr.max_aspect, 2), '', 'channels'], ['Helix angle', fmt(pr.max_helix_deg, 0), '°', 'channels'], ['Largest overhang from vertical', fmt(90 - pr.min_roof_deg, 0), '°', 'fig-printability'], ['Print direction', H(String(engine.cfg.cooling[0].build || 'nozzle_up').replace(/_/g, ' ')), '', 'channels']].map(r => r.concat(['idle'])));
+          ['Flow area at the throat, all channels', fmt(ntot, 1), 'mm²', 'hand-geometry'], ['Largest height over width', fmt(pr.max_aspect, 2), '', 'channels'], ['Helix angle', fmt(pr.max_helix_deg, 0), '°', 'channels'], ['Largest overhang from vertical', fmt(90 - pr.min_roof_deg, 0), '°', 'fig-printability'], ['Print direction', H(String((engine.cfg.cooling || [{}])[0].build || 'nozzle_up').replace(/_/g, ' ')), '', 'channels']].map(r => r.concat(['idle'])));
     }
   };
 

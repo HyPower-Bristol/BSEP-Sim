@@ -153,13 +153,14 @@
     '11.4': V('', 'sec-extchecks', false, [['nozzle-ext-structure', 'Wall and joint']])
   };
   const css = document.createElement('style'); css.id = 'branchcss'; document.head.appendChild(css);
-  const viewOf = C.branchView = id => VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
+  const DRY = V('', 'sec-cstart', false, [['cooling-layout', 'Jacket layout'], ['channels', 'Channels']], 'plain');      /* every Cooling page of an engine without a jacket */
+  const viewOf = C.branchView = id => (/^4\./.test(id) && C.coolNone && C.coolNone() ? DRY : null) || VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
   const kid = () => { const n = C.here(); if (A.mode !== 'design' || A.emb || n === A.stage) return null; const f = ST.find(n); return f && f.stage === A.stage && viewOf(n) ? Object.assign({ f, res: /^r:/.test(A.node) }, f.p || f.k) : null; };
   C.nodeNow = kid;
 
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */
-  const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', cooling: 'sec-wall sec-flux sec-press sec-fe sec-margin', structure: 'sec-worst sec-lifesum sec-margins', injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', make: 'sec-print sec-geo sec-mass' };
-  const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && C.state && !['off'].includes(C.state.stages[A.stage].status), wideRules = () => { const l = WHOLE[A.stage].split(' '); return l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
+  const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, structure: 'sec-worst sec-lifesum sec-margins', injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', make: 'sec-print sec-geo sec-mass' };
+  const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && C.state && (A.stage === 'cooling' || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (A.stage === 'cooling' && C.coolNone()) return rules('cooling', DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
     const rows = v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
@@ -170,22 +171,22 @@
     if (v.side === false || !v.secs.length) out.push('#body>.xy{grid-template-columns:minmax(0,1fr)}');
     return out.join('\n');
   };
-  const order = () => ST.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(ST.partsOf(k))).map(k => ({ id: k.id, label: k.label })));
+  const order = id => ST.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(C.brOf(k.id).list === false && !String(id).startsWith(k.id + '/') ? [] : ST.partsOf(k))).map(k => ({ id: k.id, label: k.label })));
   const title = k => ST.num(k.id) + '  ' + k.label;
   /* a table with a way into each branch or part, its value and its state */
   const table = (l, head, rp, add) => {
-    const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b></td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
+    const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key && !C.noResult(x.id) ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b></td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
     let ov = q('#brparts'); if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
   };
   /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
     const s = ST.SID[A.stage], foot = q('#brfoot'), old = q('#brbar'); const rp = /^r:/.test(A.node || '') ? 'r:' : ''; if (!k) { if (old) old.remove(); if (foot) foot.remove(); if (wide()) { const g = ST.TREE.find(x => x.stage === A.stage); table(g.kids, 'Branches of ' + s.n + '  ' + s.name, rp); return; } const x = q('#brparts'); if (x) x.remove(); return; }
-    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : o.act, why = act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
+    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : A.stage === 'cooling' && C.noJacketAct && C.noJacketAct() || o.act, why = act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
     const html = '<button class="bt sm" id="brall">' + (k.res ? 'Results of ' : 'All of ') + s.n + ' ' + H(s.name) + '</button>' + (k.f.p ? '<button class="bt sm" data-brgo="' + rp + k.f.k.id + '">' + H(title(k.f.k)) + '</button>' : '') + '<b>' + H(title(k)) + '</b>' + (act ? '<button class="bt def" id="bract"' + (why || busy ? ' disabled' : '') + (why ? ' title="' + H(why) + '"' : '') + '>' + H(busy ? act.doing || 'Running' : act.label) + '</button>' + (busy && act.cancel ? '<button class="bt sm" id="brcancel">Cancel</button>' : '') + (why ? '<span class="hint">' + H(why) + '</span>' : '') : '') + '<span class="sp"></span><span>Wiki:</span>' + viewOf(k.id).wiki.map(w => C.wk(w[0], H(w[1]))).join('');
     let el = old; if (!el) { el = document.createElement('div'); el.id = 'brbar'; el.className = 'brbar'; q('#content').insertBefore(el, q('#content').firstChild); }
     if (el._h !== html) { el._h = html; C.keepFocus(el, () => { el.innerHTML = html; }); q('#brall').onclick = () => (/^r:/.test(A.node || '') ? C.openResult(A.stage) : C.gotoStage(A.stage)); const b = q('#bract'), cn = q('#brcancel'); if (b) b.onclick = () => { act.run(); bar(k); }; if (cn) cn.onclick = () => { act.cancel(); bar(k); }; }
-    const parts = k.f.p || o.list === false ? [] : ST.partsOf(k.f.k); if (parts.length) table(parts, 'Parts of ' + title(k), rp, k.res ? null : o.add && [k.id, o.add.label]); else { const ov = q('#brparts'); if (ov) ov.remove(); }
-    const all = order(), i = all.findIndex(x => x.id === k.id), pv = all[i - 1], nx = all[i + 1], f = (pv ? '<button class="bt" data-brgo="' + rp + pv.id + '">\u2039 ' + H(title(pv)) + '</button>' : '<span></span>') + (nx ? '<button class="bt def" data-brgo="' + rp + nx.id + '">Next: ' + H(title(nx)) + ' \u203a</button>' : '');
+    const parts = k.f.p || o.list === false || viewOf(k.id) === DRY ? [] : ST.partsOf(k.f.k); if (parts.length) table(parts, 'Parts of ' + title(k), rp, k.res ? null : o.add && [k.id, o.add.label]); else { const ov = q('#brparts'); if (ov) ov.remove(); }
+    const all = order(k.id), i = all.findIndex(x => x.id === k.id), pv = all[i - 1], nx = all[i + 1], f = (pv ? '<button class="bt" data-brgo="' + rp + pv.id + '">\u2039 ' + H(title(pv)) + '</button>' : '<span></span>') + (nx ? '<button class="bt def" data-brgo="' + rp + nx.id + '">Next: ' + H(title(nx)) + ' \u203a</button>' : '');
     let e2 = foot; if (!e2) { e2 = document.createElement('div'); e2.id = 'brfoot'; e2.className = 'brfoot'; } if (q('#content').lastElementChild !== e2) q('#content').appendChild(e2); if (e2._h !== f) { e2._h = f; e2.innerHTML = f; }
   };
   document.addEventListener('click', e => { const bt = e.target.closest('button'), b0 = e.target.closest('[data-brgo]'), b = bt && b0 && bt !== b0 && b0.contains(bt) ? null : b0, a = e.target.closest('[data-bradd]'); if (b) { if (!/^r:/.test(b.dataset.brgo) && A.tab !== 'model') A.tab = 'model'; C.selectNode(b.dataset.brgo); } else if (a) { C.BR[a.dataset.bradd].add.run(); C.renderTree(); } });
@@ -199,13 +200,19 @@
     const f = ST.find(id), own = f ? one(id, f) : [null, '']; if (!f || f.p || own[0] === 'idle') return own;
     const all = [own].concat(ST.partsOf(f.k).map(x => { const [st, w] = one(x.id, ST.find(x.id)); return [st, w && st !== 'pass' ? x.label + ': ' + w : w]; })), bad = WORST.map(w => all.find(x => x[0] === w)).find(Boolean); return bad || all.find(x => x[0] === 'pass') || own;
   };
+  /* why a branch has no result for the design as it is now, or ''. What a page still holds is then of the design before, so it gives no pass and no value */
+  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.|5\.|7\.1(\/fuel)?$)/, GEOM = /^4\.(3\/|13$|7$)/;
+  C.noResult = id => { if (!NEEDS.test(id) || C.coolNone() && !/^[45]\./.test(id)) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
+  /* pages that work a result out on request do not carry the verdict of the steady run */
+  const ASKED = /^(3\.3|4\.13$|4\.6|4\.7)/;
   const one = (id, f) => {
     const g = f.g, v = viewOf(id), o = C.brOf(id), sg = g && C.state && C.state.stages[g.stage]; if (!sg) return [null, ''];
     if (sg.status === 'off' || sg.status === 'idle' && ST.SID[g.stage].optional) return ['idle', 'Off'];
     if (o.act && o.act.busy && o.act.busy()) return ['running', o.act.doing || 'Running'];
     const k = f.p || f.k, gap = ((typeof k.input === 'function' ? k.input(engine.cfg) : k.input) || []).filter(p => { const x = p.split('.').reduce((a, y) => (a == null ? a : a[y]), engine.cfg), r = (C.ROWS[g.stage] || []).find(y => y.path === p); return (x == null || x === '') && (!r || C.rowState(r) === 'need'); }); if (gap.length) return ['need', 'Needs ' + (typeof meta === 'function' && meta(gap[0]) && meta(gap[0]).label || gap[0].split('.').pop().replace(/_/g, ' '))];
+    const none = GEOM.test(id) ? '' : C.noResult(id); if (none && !(ASKED.test(id) && /\//.test(id))) return ['fail', none];
     if (o.st) { const own = o.st(); if (own) return own; }
-    if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
+    if (ASKED.test(id) || GEOM.test(id) && C.noResult(id)) return [null, '']; if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
     C.FLAG_ = window.CAE_FLAG || C.FLAG_; const rs = (sg.reasons || []).filter(r => mine(id, r)), bad = rs.filter(r => r.st === 'fail'), all = bad.length ? bad : rs.filter(r => r.st === 'warn');
     if (all.length) return [bad.length ? 'fail' : 'warn', all.map(r => r.text).join('\n')];
     return v && v.ck && ['pass', 'warn', 'fail'].includes(sg.status) ? ['pass', 'Within the limits that are set'] : [null, ''];
@@ -214,7 +221,8 @@
   const there = v => !v.secs.length || v.secs.some(x => { const e = q('#' + x); return e && !e.hidden; });
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
   C.branchShown = () => !!css.textContent;
-  C.applyBranch = () => { const k = kid(), t = k && there(viewOf(k.id)) ? rules(A.stage, viewOf(k.id)) : !k && wide() ? wideRules() : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
+  /* pre: before the page of the stage is built, so that no card of another branch is on the screen for a moment and starts its work */
+  C.applyBranch = pre => { const k = kid(), t = k && (pre || there(viewOf(k.id))) ? rules(A.stage, viewOf(k.id)) : !k && wide() ? wideRules(pre) : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
   C.branchBar = () => bar(kid());
   C.nodeMenu = id => {
     const o = C.brOf(id), f = ST.find(id), up = f && f.p ? C.brOf(f.k.id) : {}, v = viewOf(id), out = [], here = fn => () => { if (A.node !== id) C.selectNode(id); setTimeout(() => { fn(); C.renderTree(); }, 60); };
@@ -249,6 +257,6 @@
     from = true; try { await C.openNode(id); } finally { from = false; }
   });
 
-  const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(); rc(); C.applyBranch(); sync(); };
+  const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(true); rc(); C.applyBranch(); sync(); };
   const rt = C.renderTree; C.renderTree = () => { rt(); if (kid() || wide()) C.branchBar(); };
 })(CAE);

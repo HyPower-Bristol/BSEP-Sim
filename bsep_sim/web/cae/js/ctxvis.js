@@ -134,9 +134,9 @@
   V.register({
     id: 'feed', title: 'Pressure budget', keys: /^(feed:|injector:feed\.)/,
     draw(host) {
-      const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), jdp = t2 && t2.summary ? t2.summary.jacket_dp : null, pc = t.perf.pc;
+      const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), cl = ((engine.cfg.cooling || [])[0] || {}).coolant, oxS = cl === (engine.cfg.operating.oxidizer || 'LOX'), jdp = t2 && t2.summary && engine.ready2() && cl !== 'WATER' ? t2.summary.jacket_dp : null, pc = t.perf.pc;
       host.innerHTML = '<div class="sub2">Fuel side</div><div id="cvwf1"></div><div class="sub2">Oxidiser side</div><div id="cvwf2"></div>';
-      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, jdp, pc).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, null, pc).items, { unit: ku('P') + ' abs', h: 150 });
+      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, oxS ? null : jdp, pc).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, oxS ? jdp : null, pc).items, { unit: ku('P') + ' abs', h: 150 });
     }
   });
 

@@ -114,7 +114,7 @@
       return '<b data-corev="' + k + '">' + (v == null ? '-' : kd(kk, v, kk === '' ? 3 : undefined)) + '</b><u>' + u + '</u>';
     }
     if (r.type === 'choice') {
-      const cur = val(r), ch = C.choicesFor(r); if (!ch.length) return '<b>' + H(cur == null ? 'none' : String(cur).replace(/_/g, ' ')) + '</b>';
+      const cur = r.path === 'liner' ? engine.cfg.liner || null : val(r), ch = C.choicesFor(r);      /* no liner set: none is shown as picked */ if (!ch.length) return '<b>' + H(cur == null ? 'none' : String(cur).replace(/_/g, ' ')) + '</b>';
       return '<select data-p="' + r.path + '" aria-label="' + H(pl(r)) + '" ' + ds + '>' + (cur == null ? '<option value="" selected disabled>choose</option>' : '') + ch.map(c => '<option value="' + H(c[0]) + '"' + (c[0] === cur ? ' selected' : '') + '>' + H(c[1]) + '</option>').join('') + '</select>';
     }
     const v = val(r), k = kindOf(r), mt = r.path ? meta(r.path) || {} : {};

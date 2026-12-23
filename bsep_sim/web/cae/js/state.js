@@ -120,7 +120,7 @@
       }
       case 'material': {
         const L = c.liner, mats = (m.materials || []).find(x => x.name === L);
-        if (!L) r = st('need', 'No liner material');
+        if (!L) r = cool ? st('need', 'No liner material') : st('off', 'Not cooled', 'Not cooled');
         else if (mats && (!mats.thermal_complete)) r = st('fail', 'Thermal data missing');
         else if (mats && (mats.T_wg_limit == null || !mats.structural_complete)) r = st('warn', mats.T_wg_limit == null ? 'No source for a hot-wall limit' : 'Structural data incomplete');
         else r = st(mats || !(m.materials && m.materials.length) ? 'pass' : 'warn', 'Assigned');
@@ -139,6 +139,7 @@
           if (num(tmax) && num(s.T_wg_max) && s.T_wg_max > tmax) bad.push('Hot wall above ' + (typeof kd === 'function' ? kd('T', tmax, 0) + ' ' + ku('T') : Math.round(tmax) + ' K'));
           if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax && !(s.T_wg_max > tmax)) bad.push('Hot wall above the limit in the 2-D section');
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
+          if (num(s.ox_p_margin) && s.ox_p_margin < 0 && (t2.circuits || []).some(k => k.coolant === 'LOX')) bad.push('No spare oxidiser pressure');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
           if (pr && pr.within_limits === false) bad.push('Print limit');
           r = bad.length ? st('fail', bad.join('; ')) : null;

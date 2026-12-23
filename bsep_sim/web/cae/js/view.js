@@ -44,6 +44,7 @@
   const pressNote = (m, t1, t2) => {
     if (!m.L) return ['No coolant pressure yet: it comes from the Cooling stage']; const f = t1.feed || {}, P = v => kd('P', v, 1), s = (t2 && t2.summary) || {}, out = [], ox = (engine.cfg.operating || {}).oxidizer || 'LOX', dp = Math.max(1, C.pressDp(m));
     if (f.fuel) out.push('Fuel line ' + P(f.fuel.delivery) + ' to ' + P(f.fuel.delivery - f.fuel.lines) + (isNum(s.fuel_p_margin) ? (s.fuel_p_margin < 0 ? ', short by ' : ', spare ') + P(Math.abs(s.fuel_p_margin)) : ''));
+    if (f.ox && isNum(s.ox_p_margin) && (t2.circuits || []).some(c => c.coolant === ox)) out.push('Oxidiser line ' + P(f.ox.delivery) + ' to ' + P(f.ox.delivery - f.ox.lines) + (s.ox_p_margin < 0 ? ', short by ' : ', spare ') + P(Math.abs(s.ox_p_margin)));
     out.push('Jacket ' + kd('P', m.ranges.press[1] * 1e5, dp) + ' to ' + kd('P', m.ranges.press[0] * 1e5, dp) + (t2.circuits.length > 1 ? ', circuit 1 of ' + t2.circuits.length : ''));
     if (f.fuel) out.push('Injector ' + P(t1.perf.pc + f.fuel.injector_dp) + ' fuel, ' + P(t1.perf.pc + f.ox.injector_dp) + ' ' + (ox === 'LOX' ? 'LOx' : ox)); out.push('Chamber ' + P(t1.perf.pc));
     return out;

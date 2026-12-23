@@ -44,3 +44,21 @@ def test_variants_beside_the_design(cfg):
     for p in ({}, {"variants": []}, {"variants": [{"label": "x"}]}):
         with pytest.raises(InputError):
             tier3.run_task("st_variants", cfg, p)
+
+
+def test_every_pair_works_on_the_demo_and_on_an_n2o_engine(cfg):
+    """Use takes the liquids' temperatures, the coolant and, where the swirl model has no data, plain holes with it, at an O/F the jacket can take."""
+    pairs = [[p, of] for p, of in (("LOX/IPA", 1.9), ("LOX/ETHANOL", 1.7), ("LOX/METHANE", 3.06), ("LOX/RP1", 2.45), ("N2O/IPA", 6.06), ("N2O/ETHANOL", 5.33))]
+    for c in (cfg, io.load(DEMO.with_name("example_2kN_30bar_n2o_ipa.yaml"))):
+        for r in tier3.run_task("st_pairs", c, {"pairs": pairs})["rows"]:
+            assert r["ok"] and not r.get("error") and r["T_wg_max_K"] <= r["limit_K"], (c.name, r)
+            ox, fuel = r["pair"].split("/")
+            assert (r["patch"].get("operating.ox_T", c.operating.ox_T) is None) == (ox == "LOX") and r["patch"].get("cooling.0.coolant", c.cooling[0].coolant) == fuel
+
+
+def test_a_jacket_to_start_from(cfg):
+    bare = cfg.model_copy(update=dict(cooling=None))
+    d = tier3.run_task("jacket_start", bare, {})
+    assert d["ok"] and d["T_wg_max_K"] < d["limit_K"] and d["patch"]["cooling"][0]["coolant"] == "IPA"
+    with pytest.raises(InputError):
+        tier3.run_task("jacket_start", cfg, {})

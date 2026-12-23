@@ -75,7 +75,13 @@ const engine = (() => {
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell; otherwise Isp has no shape loss and says so.') }
-      if ('operating.fuel' in ch) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.coolant'; if (k.coolant === E.cfg.operating.fuel && ch['operating.fuel'] !== k.coolant && !(p in ch)) { ch[p] = ch['operating.fuel']; log('info', 'The circuit is cooled by the fuel, so the coolant follows it.') } });
+      /* a change of propellant takes its temperature and the circuit it cools with it. The design file may leave the propellants out: LOx and IPA */
+      { const o = E.cfg.operating || {}, f0 = o.fuel || 'IPA', x0 = o.oxidizer || 'LOX', f1 = ch['operating.fuel'] || f0, x1 = ch['operating.oxidizer'] || x0, cold = f => (f === 'METHANE' ? 111 : 293.15), say = [];
+        if (f1 !== f0 && !('operating.fuel_T' in ch)) ch['operating.fuel_T'] = cold(f1);
+        if (x1 !== x0 && !('operating.ox_T' in ch)) { ch['operating.ox_T'] = x1 === 'N2O' ? 288.15 : null; if (x1 === 'N2O') say.push('N2O is taken at 288 K') }
+        if (f1 !== f0 || x1 !== x0) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.'; if (k.coolant && k.coolant !== 'WATER' && k.coolant !== f1 && k.coolant !== x1 && !(p + 'coolant' in ch)) { ch[p + 'coolant'] = f1; ch[p + 'T_in'] = cold(f1); say.push('the circuit is cooled by the new fuel') } });
+        if ((f1 !== f0 || x1 !== x0) && E.cfg.injector && !('injector' in ch) && !('orifice_injector' in ch) && (x1 !== 'LOX' || !['IPA', 'ETHANOL'].includes(f1))) { const n = 4 * (E.cfg.injector.n_elements || 6); ch.injector = null; ch.orifice_injector = { n_holes_ox: n, n_holes_fuel: n, cd_ox: 0.66, cd_fuel: 0.66, cd_source: 'Dyer 2007, sharp-edged holes' }; say.push(n + ' plain holes a side take the place of the swirl elements, which the model holds for LOx with IPA or ethanol') }
+        if (say.length) log('info', say.join(', ').replace(/^./, c => c.toUpperCase()) + '.') }
       if ('deposit.thickness' in ch && !ch['deposit.thickness']) { delete ch['deposit.thickness']; ch.deposit = null }      // 0 or blank: no silica layer
       const ks = Object.keys(ch); if (!ks.length) return;
       if (!noUndo) pushUndo(ks.join('|'));

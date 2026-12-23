@@ -49,7 +49,7 @@
   C.ROWS.cooling.push(...OP.rows);
   C.ROWS.cooling.push({ k: 'o_sw2', lab: '2-D wall section', wk: 'wall-section', vkey: 'screens.wall_section', html: () => onOff('scr.w2', !!sc().wall_section), stateFn: state(() => !!sc().wall_section) });
   /* the channel count is the count at the exit and throat; a split doubles it toward the injector, so the unit says so */
-  const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > (cfg().cooling[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
+  const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > ((cfg().cooling || [])[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
 
   const sets = {
     'rough.on': v => { if (v === 'on') engine.edit('gas_side.roughness', A.optMem.rough || { ks: 25e-6 }); else { A.optMem.rough = rg(); engine.edit('gas_side.roughness', null); } },
