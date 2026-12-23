@@ -8,7 +8,7 @@
 (function (C) {
   const { q, qa, H, A, wk, SY, GL } = C, card = C.card, ST = CAE_STATE;
   const T1 = () => engine.s.t1, shown = id => { const e = q('#' + id); return !!(e && e.offsetParent); }, chamber = () => (engine.cfg || {}).chamber || {}, file = () => !!chamber().contour_xr;
-  const at = id => A.mode === 'design' && !A.emb && (A.node === id || String(A.node || '').startsWith(id + '/'));
+  const at = id => A.mode === 'design' && !A.emb && (C.here() === id || String(C.here()).startsWith(id + '/'));
   const S = C.NZ_ = { cham: 'ls', thr: 'r1', pick: {}, fq: 'mach', lines: true, plume: false, quality: 'fast', low: 50 };
   const put = (e, h) => { if (e && e._h !== h) { e._h = h; C.keepFocus(e, () => { e.innerHTML = h; }); return true; } return false; };
   const bad = t => '<div class="banner bad">' + GL.fail + '<span>' + H(t) + '</span></div>', wait = t => (t && t.err ? bad(t.err) : C.waitBox('Calculating'));
@@ -193,7 +193,7 @@
   const SX = ['eps', 'ls', 'contr', 'lf', 'alt'], SY_ = ['cf', 'cf_vac', 'isp', 'pe', 'pe_over_pa', 'sep', 'd_e', 'd_t', 'd_c', 'length', 'l_div', 'l_chamber', 'v_chamber', 'area', 't_res', 'lam', 'thrust'], SX_ = () => SX.filter(k => k !== 'lf' || (chamber().l_frac != null && chamber().divergent !== 'cone'));
   const DEF = () => [{ id: '2.6/eps', label: 'Area ratio', x: 'eps', y: 'cf', y2: 'd_e' }, { id: '2.6/lstar', label: 'Chamber length', x: 'ls', y: 'length', y2: 't_res' }, { id: '2.6/alt', label: 'Altitude', x: 'alt', y: 'cf', y2: 'pe_over_pa' }];
   let L; try { L = JSON.parse(localStorage.getItem('bsepCaeNozzleSweeps') || 'null'); } catch (e) { L = null; } if (!Array.isArray(L) || !L.length || !L.every(x => x && /^2\.6\//.test(x.id) && x.label && SX.includes(x.x) && SY_.includes(x.y) && SY_.includes(x.y2))) L = DEF();
-  const keep = () => { try { localStorage.setItem('bsepCaeNozzleSweeps', JSON.stringify(L)); } catch (e) { /* private window */ } }, now = () => L.find(x => x.id === A.node) || L[0];
+  const keep = () => { try { localStorage.setItem('bsepCaeNozzleSweeps', JSON.stringify(L)); } catch (e) { /* private window */ } }, now = () => L.find(x => x.id === C.here()) || L[0];
   ST.DYN['2.6'] = () => L.map(x => ({ id: x.id, label: x.label }));
   const addSweep = from => { const n = Math.max(0, ...L.map(x => +(x.id.match(/s(\d+)$/) || [0, 0])[1])) + 1, s = { id: '2.6/s' + n, label: from ? from.label + ', copy' : 'Sweep ' + n, x: from ? from.x : 'contr', y: from ? from.y : 'd_c', y2: from ? from.y2 : 'length' }; L.push(s); keep(); C.selectNode(s.id); };
   const drawOver = () => {      /* the page of 2.6 itself: six quantities over the area ratio */
@@ -212,7 +212,7 @@
   /* ================================================================== 2.3 and the side tables ================================================================== */
   const lossState = () => { const e = engine.s; return !engine.cfg.losses ? 'none' : e.vl === e.v && e.losses ? 'ok' : e.serverError ? 'err' : 'busy'; };
   const drawSide = () => {
-    const t = T1(), g = t.geometry, p = t.perf, c = chamber(), Z = segs(), R = C.rTable, on = (id, node) => { const e = q('#' + id); if (!e) return false; e.style.display = A.node === node || !node ? '' : 'none'; return true; }, mm = (v, dp) => [fmt(v, dp), 'mm'], tb = C.deliveredIsp();
+    const t = T1(), g = t.geometry, p = t.perf, c = chamber(), Z = segs(), R = C.rTable, on = (id, node) => { const e = q('#' + id); if (!e) return false; e.style.display = C.here() === node || !node ? '' : 'none'; return true; }, mm = (v, dp) => [fmt(v, dp), 'mm'], tb = C.deliveredIsp();
     if (on('sdExp')) put(q('#sdExp'), R('Expansion', [['Thrust coefficient, at ambient', fmt(p.cf_amb, 3), '', 'perf'], ['Thrust coefficient, vacuum', fmt(p.cf_vac, 3), '', 'perf'], ['Exit p', kd('P', p.pe, 3), ku('P') + '(abs)', 'perf'], ['Exit p / ambient', fmt(p.pe_over_pamb, 2), '', 'separation'], ['Exit p / separation p', p.pe_over_psep == null ? 'NOT CHECKED' : fmt(p.pe_over_psep, 2), '', 'separation'], ['Exit Mach number', fmt(C.model.mach(C.model.xmax), 2), '', 'perf'], ['Exit Ø', fmt(g.d_e * 1e3, 2), 'mm', 'contour']]));
     if (on('sdGeo')) put(q('#sdGeo'), R('Geometry', [['Throat ' + SY.Dt.replace('D', 'Ø'), fmt(g.d_t * 1e3, 3), 'mm', 'discharge'], ['Throat area', fmt(g.A_t * 1e4, 3), 'cm²', 'discharge'], ['Exit Ø', fmt(g.d_e * 1e3, 2), 'mm', 'contour'], ['Exit area', fmt(g.A_e * 1e4, 2), 'cm²', 'contour'], ['Chamber Ø', fmt(g.d_c * 1e3, 2), 'mm', 'contour'], ['Chamber volume', fmt(g.v_chamber * 1e6, 1), 'cm³', 'contour'], ['Length', fmt(g.length * 1e3, 1), 'mm', 'contour'], [SY.Ls, sig(KIND.Lm.to(g.l_star), 4), ku('Lm'), 'contour']]));
     const len = k => (Z[k] ? Z[k][1] - Z[k][0] : null), rowsOf = l => l.filter(r => r && r[1] != null);
@@ -246,7 +246,7 @@
     sweeps: () => card('sec-nzswp', 'sweep', 'One input over a range', 'nozzle and chamber', '<div class="htools act" id="nsTools"></div><div id="ch-ns1"></div><div id="ch-ns2"></div><div id="nsTbl"></div>'),
     draw() { if (!T1() || !C.model) return; [drawSide, drawEps, drawWallX, () => { if (shown('sec-contour')) C.nozzleDraw(q('#ch-contour'), { part: 'all', h: 230 }); }, drawCham, drawThr, drawBell, () => { if (shown('sec-size')) C.nozzleDraw(q('#dr-size'), { part: 'size', limits: cfgLimits() }); }, drawAlt, drawThrottle, drawFlow, drawField, drawJet, drawOver, drawSweep].forEach(f => { try { f(); } catch (e) { console.error(e); } });
       /* the button in a card that the bar above already has */
-      [['#szFit', '2.2/size'], ['#xhRun', '2.5/out'], ['#nzRun', '2.7'], ['#ctCsv', '2.2']].forEach(([s, n]) => { const b = q(s); if (b) b.style.display = A.node === n ? 'none' : ''; }); if (C.branchBar) C.branchBar(); }
+      [['#szFit', '2.2/size'], ['#xhRun', '2.5/out'], ['#nzRun', '2.7'], ['#ctCsv', '2.2']].forEach(([s, n]) => { const b = q(s); if (b) b.style.display = C.here() === n ? 'none' : ''; }); if (C.branchBar) C.branchBar(); }
   };
 
   /* ================================================================== main actions, values beside the name, states ================================================================== */
@@ -266,6 +266,6 @@
   C.branch('2.5', { act: flowAct, st: flowSt });
   C.branch('2.5/in', { about: () => 'Mach number, temperature and pressure in two dimensions', act: flowAct, st: flowSt, key: () => { const r = flowRes(); return r && r.d && !r.old && r.d.summary.converged ? kd('F', r.d.summary.thrust_amb, 0) + ' ' + ku('F') : ''; } });
   C.branch('2.5/out', { about: () => 'Force and heat of the jet on a deflector, and plume radiation', act: { label: 'Work out the loads', doing: 'Working', run: press('#xhRun'), busy: () => !!(A.exh && A.exh.busy), off: () => (A.xhV && !(A.xhV.distance > 0) ? 'Needs the distance to the plate' : '') }, key: () => { const t = A.exh; return t && t.d && t.v === engine.s.v ? kd('F', t.d.force.along, 0) + ' ' + ku('F') : ''; } });
-  C.branch('2.6', { act: { label: 'New sweep', run: () => addSweep() }, add: { label: 'New sweep', run: () => addSweep() }, lines: id => { const x = L.find(y => y.id === id); return !x ? [] : [{ t: 'Rename...', f: () => { const n = window.prompt('Name of the sweep', x.label); if (n && n.trim()) { x.label = n.trim().slice(0, 40); keep(); C.renderContent(); C.renderTree(); } } }, { t: 'Duplicate', f: () => addSweep(x) }, { t: 'Delete', f: () => { L = L.filter(y => y.id !== id); if (!L.length) L = DEF(); keep(); if (A.node === id) C.selectNode('2.6'); else C.renderTree(); } }]; } });
+  C.branch('2.6', { act: { label: 'New sweep', run: () => addSweep() }, add: { label: 'New sweep', run: () => addSweep() }, lines: id => { const x = L.find(y => y.id === id); return !x ? [] : [{ t: 'Rename...', f: () => { const n = window.prompt('Name of the sweep', x.label); if (n && n.trim()) { x.label = n.trim().slice(0, 40); keep(); C.renderContent(); C.renderTree(); } } }, { t: 'Duplicate', f: () => addSweep(x) }, { t: 'Delete', f: () => { L = L.filter(y => y.id !== id); if (!L.length) L = DEF(); keep(); if (C.here() === id) C.selectNode('2.6'); else C.renderTree(); } }]; } });
   C.branchLine['2.6'] = id => { const x = L.find(y => y.id === id), pk = () => x && IN[x.x].set && isNum(S.pick[x.x]); return { about: () => (x ? strip(Q[x.y][0]) + ' and ' + strip(Q[x.y2][0]).replace(/^[A-Z](?=[a-z])/, l => l.toLowerCase()) + ' over ' + IN[x.x].name.replace(/^[A-Z](?=[a-z])/, l => l.toLowerCase()) : ''), act: { get label() { return pk() ? pickAct('', () => IN[x.x]).label : 'Save as CSV'; }, run: () => { if (pk()) pickAct('', () => IN[x.x]).run(); else if (S.rows) csvRows(S.rows[2], S.rows[1].id === 'alt' ? 'altitude_m' : S.rows[1].id, x.label.replace(/\W+/g, '_')); }, off: () => (pk() || S.rows ? '' : 'Calculating') } }; };
 })(CAE);

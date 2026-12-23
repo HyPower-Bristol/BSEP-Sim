@@ -163,7 +163,7 @@
   C.nodeOf = nodeOf; const inputs_ = nd => (typeof nd.input === 'function' ? nd.input(engine.cfg) : nd.input);      /* the input can depend on the design: elements or plain holes */
   C.selectNode = id => {
     if (/^r:/.test(id)) { C.openResult(id.slice(2)); return; }
-    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const f = ST.find(id); if (f && ST.partsOf(f.k).length) A.open.add(f.k.id); }
+    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const r = /^r:/.test(id) ? 'r:' : '', f = ST.find(id.replace(/^r:/, '')); if (f && ST.partsOf(f.k).length) A.open.add(r + f.k.id); }
     if (A.mode === 'test' || n.stage && !ST.TREE.some(g => g.stage === id) && A.tab !== 'model' && !n.sec && n.emb) { C.openEmbed(n.emb, id); return; }
     if (n.coming) { C.gotoStage(n.stage || A.stage, null, null, id); C.log(n.label + ': model not built (Coming).', 'w'); return; }
     if (A.tab !== 'model') { if (n.emb) C.openEmbed(n.emb, id); else if (n.stage) { A.tab = 'model'; C.gotoStage(n.stage, n.sec); } return; }

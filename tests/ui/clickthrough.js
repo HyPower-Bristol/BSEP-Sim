@@ -135,7 +135,7 @@
         step = name + ' tree: ' + label;
         (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
         if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
-          if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
+          if (!location.hash.endsWith('node=' + encodeURIComponent(CAE.STATE.slug(id)))) note('ADDRESS is ' + location.hash);
 if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
           if (window.scrollY > 0) note('BRANCH does not open at the top');
           let empty = blankCards(); for (let i = 0; i < 80 && (empty.length || document.querySelector('#body .skelw')); i++) { await sleep(100); empty = blankCards(); }
@@ -143,10 +143,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
         }
         if (/^r:\d+\.\d+$/.test(id) && CAE.BRANCH_VIEW[id.slice(2)]) {
-          const h = [...document.querySelectorAll('.rsec')].find(x => x.dataset.kids.split(' ').includes(id.slice(2))), y = h && h.getBoundingClientRect().top;
-          if (!h && CAE.state.stages[CAE.A.stage].status === 'off') { /* an optional stage that is off has its switch only */ } else if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
+          if (!document.querySelector('#brbar') || !document.querySelector('#brbar').innerText.includes(CAE.STATE.num(id.slice(2)))) note('RESULTS branch has no page of its own');
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
-          if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
+          if (!location.hash.endsWith('node=' + encodeURIComponent('r:' + CAE.STATE.slug(id.slice(2))))) note('ADDRESS is ' + location.hash);
         }
         /* rows of the material, make and test pages open the wiki; a list of files or parts to pick from and the second line of a form are none */
         if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list,tr[data-cadsel]') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
@@ -355,13 +354,13 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return f(); }, quiet = async s => { await settle(); await sleep(250); const ok = await wait(() => !busy(), s || 150); await sleep(350); return ok; };
     const body = () => { const c = el('#body').cloneNode(true), vis = [...el('#body').querySelectorAll('*')], cp = [...c.querySelectorAll('*')]; vis.forEach((v, i) => { if (v.matches('.xyt,.panelbox') && !v.offsetParent) cp[i].dataset.gone = '1'; }); c.querySelectorAll('[data-gone]').forEach(x => x.remove()); const p = el('#brparts'); return (c.innerHTML + (p ? p.innerHTML : '')).replace(/\s+/g, ' '); };
     const text = () => [...el('#body').querySelectorAll('.xyt,.panelbox')].filter(e => e.offsetParent).map(e => e.innerText).join(' ').replace(/\s+/g, ' ').trim(), back = async id => { if (JSON.stringify(engine.cfg) !== base || Object.keys(CAE.A.vars).length) { CAE.A.vars = {}; engine.load(JSON.parse(base), src); await settle(); } if (CAE.A.node !== id || CAE.A.emb) { CAE.setTab('model'); CAE.selectNode(id); } await quiet(); };
-    let files = 0; ['saveText', 'saveBlob', 'download'].forEach(f => { window[f] = () => { files++; return Promise.resolve(); }; }); window.prompt = () => null; window.confirm = () => false;
+    let files = 0; ['saveText', 'saveBlob', 'download'].forEach(f => { window[f] = () => { files++; return Promise.resolve(); }; }); window.prompt = () => null; window.confirm = () => true;
     for (const g of ST.TREE.filter(x => stages.includes(x.stage))) for (const k of g.kids) for (const [x, nth] of [[k, 0]].concat(ST.partsOf(k).map((p, i) => [p, i]))) {
       const id = x.id, off = () => (CAE.branchState(id) || [])[0] === 'idle'; step = 'branch ' + ST.num(id) + ' ' + x.label; seen.push(step); await back(id);
       if (CAE.A.emb) { look(); continue; }      /* a page of its own */
       const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
       if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
-      const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); if ([...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent)) note('BRANCH still waits after its runs have ended');
+      await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); if ([...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent)) note('BRANCH still waits after its runs have ended');
       if (t.length > 60 || !parts) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
       look(); if (nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
       /* one input of the page moves a result */
@@ -374,9 +373,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       }
       if (!moved) note('BRANCH none of its ' + n0 + ' inputs moves its results');
       /* the main action */
-      if (worked) continue; const b = el('#bract'); if (!b) { if (!off()) note('BRANCH has no main action'); continue; } if (b.disabled) { if (!b.title && !(b.nextElementSibling || {}).innerText) note('BRANCH main action is off without a reason'); continue; }
-      const was = body(), wn = CAE.A.node, wt = CAE.A.tab, wc = JSON.stringify(engine.cfg), wj = CAE.A.jobs.length, wf = files, wm = CAE.A.mode, wl = (el('.log,#msgs,#msg') || {}).innerText; b.click(); await sleep(400); if (busy() && !(await wait(() => !busy(), 90))) { const c = el('#brcancel'); if (c) { c.click(); if (!(await wait(() => !busy(), 60))) note('BRANCH main action does not stop when it is cancelled'); } else note('BRANCH main action runs longer than 90 s and cannot be cancelled'); }
-      await settle(); await sleep(300); if (body() === was && CAE.A.node === wn && CAE.A.tab === wt && JSON.stringify(engine.cfg) === wc && CAE.A.jobs.length === wj && files === wf && CAE.A.mode === wm && !el('.dlg') && !el('dialog[open]')) note('BRANCH main action "' + b.innerText + '" does nothing');
+      if (worked) continue; const b = el('#bract'); if (!b) { if (!off()) note('BRANCH has no main action'); continue; } { const a = CAE.brOf(id).act; if (a && a.busy) await wait(() => !a.busy(), 90); CAE.branchBar(); } if (b.disabled) { if (!b.title && !(b.nextElementSibling || {}).innerText) note('BRANCH main action is off without a reason'); continue; }
+      const was = body(), wn = CAE.A.node, wt = CAE.A.tab, wc = JSON.stringify(engine.cfg), wj = CAE.A.jobSeq, wf = files, wm = CAE.A.mode, wl = (el('.log,#msgs,#msg') || {}).innerText; b.click(); await sleep(400); if (busy() && !(await wait(() => !busy(), 90))) { const c = el('#brcancel'); if (c) { c.click(); if (!(await wait(() => !busy(), 60))) note('BRANCH main action does not stop when it is cancelled'); } else note('BRANCH main action runs longer than 90 s and cannot be cancelled'); }
+      await settle(); await sleep(300); if (body() === was && CAE.A.node === wn && CAE.A.tab === wt && JSON.stringify(engine.cfg) === wc && CAE.A.jobSeq === wj && files === wf && CAE.A.mode === wm && !el('.dlg') && !el('dialog[open]')) note('BRANCH main action "' + b.innerText + '" does nothing');
       look(); document.querySelectorAll('.dlg,.modal').forEach(d => { const c = [...d.querySelectorAll('button')].find(z => /Cancel|Close/.test(z.innerText)); if (c) c.click(); }); if (CAE.A.mode !== wm) CAE.setMode(wm); await back(id);
     }
     /* the keys of the tree, and Back */

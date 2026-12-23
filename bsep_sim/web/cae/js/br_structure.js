@@ -97,7 +97,7 @@
   C.unitForms.push(() => drawJoint(true));
 
   /* ---- 5.6 the 3-D model: the picture of the page turns to 3-D while this branch is open, and goes back after it ---- */
-  const V3 = () => (C.view3d && C.view3d.stageView ? C.view3d.stageView() : null), PART3 = [['closeout', 'Outer wall'], ['chan', 'Channels'], ['liner', 'Liner'], ['gas', 'Gas'], ['inj', 'Injector']], on3 = () => A.mode === 'design' && !A.emb && A.node === '5.6';
+  const V3 = () => (C.view3d && C.view3d.stageView ? C.view3d.stageView() : null), PART3 = [['closeout', 'Outer wall'], ['chan', 'Channels'], ['liner', 'Liner'], ['gas', 'Gas'], ['inj', 'Injector']], on3 = () => A.mode === 'design' && !A.emb && C.here() === '5.6';
   const enter = () => { if (on3() && !S.was) { S.was = { view: A.view, st: null }; A.view = '3d'; const v = q('#vp'); if (v) { v.style.height = Math.max(A.vpH, 460) + 'px'; v.classList.add('v3tall'); } C.renderToolbar(); } else if (!on3() && S.was) { const v = q('#vp'), W = V3(); A.view = S.was.view; if (W && S.was.st) { Object.assign(W.st, S.was.st); W.capKey = null; } if (v) { v.style.height = A.vpH + 'px'; v.classList.remove('v3tall'); } S.was = null; C.renderToolbar(); } };
   const preset = () => { const W = V3(); if (W && S.was && !S.was.st) { S.was.st = { closeout: W.st.closeout, axial: W.st.axial, alpha: W.st.alpha }; W.st.closeout = false; W.capKey = null; W.syncPanel(); W.invalidate(); } };
   const draw3 = () => {

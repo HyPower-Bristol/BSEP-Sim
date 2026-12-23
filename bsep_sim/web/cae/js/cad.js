@@ -23,7 +23,7 @@
     ['injector_face', 'injector', 'Injector face plate', 0.1, 'Machined', 'First design of the plate with the fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector results.', 'inj'],
     ['injector_posts', 'injector', 'LOx post plate', 0.1, 'Machined', 'First design of the plate with the LOx posts, their swirl stages and the LOx manifold, drawn from the injector results.', 'inj']].map(p => ({ name: p[0], group: p[1], label: p[2], voxel_mm: p[3], how: p[4], what: p[5], at: p[6] }));
   const GROUPS = [['simple', 'Simple parts'], ['engine', 'Engine'], ['injector', 'Injector, first design']];
-  const partNow = () => { const f = CAE_STATE.find(A.node || ''); return f && f.p && f.k.id === '9.6' ? f.p.id.slice(4) : null; };
+  const partNow = () => { const f = CAE_STATE.find(C.here()); return f && f.p && f.k.id === '9.6' ? f.p.id.slice(4) : null; };
   const prm = () => (S.voxel ? { voxel: +S.voxel } : {});
   const info = () => { const t = A.tk[TID]; return t && t.d && t.key === engine.key() + JSON.stringify(prm()) ? t.d : null; };
   const nodes = () => PARTS;

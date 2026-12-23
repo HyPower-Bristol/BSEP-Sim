@@ -118,7 +118,7 @@
     try { await loadSchema(); } catch (e) { q('#body').innerHTML = '<div class="banner bad">The calculation server is not reachable: ' + H(e.message) + '</div>'; return; }
     try { A.materials = (await api('GET', '/api/materials')).materials; for (const m of A.materials) CHOICE_WORDS[m.name] = m.description; } catch (e) { C.log('Materials list: ' + e.message, 'w'); }
     engine.connect();
-    const h = location.hash.replace(/%3A/gi, ':'), g = k => (new RegExp(k + '=([\\w.:-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
+    const h = location.hash.replace(/%3A/gi, ':').replace(/%2F/gi, '/'), g = k => (new RegExp(k + '=([\\w.:/-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
     const want = g('preset') ? ['preset', g('preset')] : g('design') ? ['design', g('design')] : last.length === 2 ? last : ['preset', 'demo_3kN_40bar'];
     let known = null; try { known = { preset: (await api('GET', '/api/presets')).presets.map(x => x.name), design: (await api('GET', '/api/designs')).designs.map(x => x.name) }; } catch (e) { }
     const listed = ([k, n]) => !known || (known[k] || []).includes(n);

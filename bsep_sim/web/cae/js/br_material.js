@@ -18,7 +18,7 @@
 
   /* ---- the lines of the library ---- */
   ST.DYN['3.1'] = () => mats().map(m => ({ id: '3.1/' + m.name, label: nm(m.name) }));
-  const nameNow = () => (/^3\.1\//.test(A.node || '') ? A.node.slice(4) : null), rec = n => mats().find(m => m.name === n);
+  const nameNow = () => (/^3\.1\//.test(C.here()) ? C.here().slice(4) : engine.cfg.liner), rec = n => mats().find(m => m.name === n);
   const assign = n => { if (A.vars && A.vars['limit:T_wg_max']) { delete A.vars['limit:T_wg_max']; C.log('The hot-wall limit chip was set for ' + nm(engine.cfg.liner) + ' and was dropped.', 'w'); } engine.edit('liner', n); C.log('Liner assigned: ' + nm(n)); C.noteChange(); };
 
   const drawOne = () => {

@@ -44,17 +44,6 @@ def test_pages_name_cards_and_wiki_pages_that_exist(data):
             assert f"'{sec}'" in everything.replace(SRC["branch.js"], "") or f'"{sec}"' in everything, (node, sec)
 
 
-def test_every_branch_heads_a_section_of_the_results(data):
-    """Results tab (issue #18): each branch of the model tree has its own heading, or shares one where two branches read the same card."""
-    js = (f"const {{heads}} = require({json.dumps(str(JS / 'results_tree.js'))}), d = {json.dumps(data)};"
-          "console.log(JSON.stringify(d.tree.map(g => heads(g.kids, d.view).map(([k, s]) => [k.id, s]))))")
-    got = [x for g in json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) for x in g]
-    ids = {k["id"] for g in data["tree"] for k in g["kids"]}
-    assert {k for k, _ in got} == ids and all(s for _, s in got)
-    shared = [s for s in {s for _, s in got} if s != "results" and sum(x == s for _, x in got) > 3]
-    assert shared == []
-
-
 def test_results_pages_show_the_field_of_their_stage():
     """Every Results page showed the Mach contour (issue #40). The viewport follows the stage of the page: wall temperature for the wall pages,
     Mach for the gas pages, von Mises for Structure."""
