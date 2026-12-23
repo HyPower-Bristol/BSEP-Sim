@@ -24,7 +24,7 @@ def demo(**patch):
 
 
 def task(name, p=None, **patch):
-    return json.loads(json.dumps(tier3.run_task(name, demo(**patch), p or {}), default=float))
+    return json.loads(json.dumps(tier3.run_task(name, demo(**patch), p or {}), default=lambda v: v.tolist() if hasattr(v, "tolist") else float(v)))
 
 
 def number(s):
@@ -303,3 +303,32 @@ def test_ribs_corners_mass_and_volume_of_the_make_page():
     for x0, x1, r0, r1 in zip(c.x, c.x[1:], c.r, c.r[1:]):
         area[bool(r0 > c.r[0] * (1 - 1e-6) and x1 < 0)] += (r0 + r1) * ((x1 - x0) ** 2 + (r1 - r0) ** 2) ** 0.5
     assert 100 * area[1] / sum(area) == about(69, 0)
+
+
+def test_what_each_input_changes_on_the_nozzle_page():
+    fields = {"ε": "chamber__eps", "L\\": "chamber__l_star", "Contraction": "chamber__contraction", "Bell length": "chamber__l_frac"}
+    shapes = {"None": {}, "Ideal contour, cut": dict(chamber__divergent="tic"), "Optimum bell": dict(chamber__divergent="toc")}
+    rows = re.findall(r"^\| ([^|]+) \| ([\d.]+) s \| ([\d.]+) mm \| (\d+) mm \| ([\d.]+) \| ([\d,]+) K \| ([\d.]+) bar \|$", NOZZLE, re.M)
+    assert len(rows) == 12
+    for name, *v in rows:
+        isp, d_e, length, sep, T, dp = (number(x) for x in v)
+        patch = shapes[name] if name in shapes else next({path: float(re.search(r"([\d.]+)(?: m)?$", name)[1])} for word, path in fields.items() if name.startswith(word))
+        s, g = summary(**patch), nozzle(**patch)
+        assert (s["isp_sl_delivered"], g["d_e"] * 1e3, g["length"] * 1e3, s["pe_over_psep"], s["c0_IPA_dp"] / 1e5) == (about(isp), about(d_e), about(length, 0), about(sep, 2), about(dp)), name
+        assert s["T_wg_max"] == pytest.approx(T, abs=1.0), name
+
+
+@pytest.mark.slow
+def test_the_cut_back_of_the_nozzle_page():
+    says(NOZZLE, "Cut back to an area ratio of 4.8, the demo engine loses 16 mm and 23 N at sea level. The new edge leaves the wall at 14.5° where the old one had 9°")
+    d = task("nozzle", dict(mode="cut", change=dict(eps=4.8), setting=dict(pc=40e5, of=1.2)))
+    g = d["geometry"]
+    assert (g["added_length"] * 1e3, -d["sea_level"]["delta_thrust"]) == (about(16, 0), about(23, 0)) and (g["theta_end_deg"], g["theta_joint_deg"]) == (about(14.5), about(9.0))
+
+
+def test_what_would_fit_on_the_nozzle_page():
+    says(NOZZLE, "| Throat at least 30 mm | a thrust of 4,248 N or more, or a chamber pressure of 29.3 bar or less |", "| Exit at most 55 mm | a thrust of 2,380 N or less, or an area ratio of 4.75 or less |", "| Length at most 240 mm | an area ratio of 3.80 or less |")
+    limits = json.loads(json.dumps(store.get_preset("demo_3kN_40bar")["limits"]))
+    for more, words in (dict(throat_diameter=dict(min=0.030)), ("4248 N or more", "29.3 bar")), (dict(exit_diameter=dict(max=0.055)), ("2380 N or less", "4.75")), (dict(length=dict(max=0.240)), ("3.80",)):
+        advice = " ".join(map(str, task("size_fit", limits=dict(limits, **more))["advice"]))
+        assert all(w in advice for w in words), advice

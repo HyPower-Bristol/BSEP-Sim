@@ -95,7 +95,15 @@ Do not choose the parabola because its number is the highest. Its λ is read fro
 
 Open **Size limits** and enter what you can make or measure: the smallest throat, the largest exit diameter and the greatest length. No limit is assumed. A limit that is broken fails the stage.
 
-**What would fit** then gives the thrust, the area ratio or the chamber pressure that meets the limit. [Size limits](../models/size-limits.md) has an example with the demo engine.
+**What would fit** then gives the largest or smallest value that meets it.
+
+| Limit | Answer for the demo engine |
+|---|---|
+| Throat at least 30 mm | a thrust of 4,248 N or more, or a chamber pressure of 29.3 bar or less |
+| Exit at most 55 mm | a thrust of 2,380 N or less, or an area ratio of 4.75 or less |
+| Length at most 240 mm | an area ratio of 3.80 or less |
+
+[Size limits](../models/size-limits.md) shows how the values are found.
 
 ## See where the specific impulse goes
 
@@ -139,7 +147,7 @@ Open **Exhaust** and enter where the plate stands, its angle to the jet and what
 
 ## Shorten or swap the bell
 
-Open **Cut-back and swap**. **Cut back** shortens the bell of a finished engine, and **Swap** puts another one on the same chamber. Cut back to an area ratio of 4.8, the demo engine loses 16 mm and 22 N at sea level. The new edge leaves the wall at 14.5° where the old one had 9°, so the divergence loss goes up.
+Open **Cut-back and swap**. **Cut back** shortens the bell of a finished engine, and **Swap** puts another one on the same chamber. Cut back to an area ratio of 4.8, the demo engine loses 16 mm and 23 N at sea level. The new edge leaves the wall at 14.5° where the old one had 9°, so the divergence loss goes up.
 
 A bolt-on extension has [its own stage](extension.md), and [Nozzle extension and swap](../models/nozzle-extension.md) describes all three.
 
@@ -175,7 +183,7 @@ These are the inputs of the whole stage. Each branch shows the ones it uses.
 | Characteristic length, L\* | `chamber.l_star` | 1.1 m | Chamber volume up to the throat, divided by throat area. The cylinder length is solved from it |
 | Contraction ratio | `chamber.contraction` | 6 | Chamber area divided by throat area |
 | Ambient pressure | `operating.p_amb` | 1.0132 bar | Pressure outside the nozzle |
-| Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, cone, or an [ideal contour from characteristics](../models/nozzle-moc.md) |
+| Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, optimum bell, [ideal contour](../models/nozzle-moc.md) or cone. A cone needs its half angle |
 | Bell start angle | `chamber.theta_n_deg` | 24° | Wall angle just after the throat |
 | Bell exit angle | `chamber.theta_e_deg` | 9° | Wall angle at the exit |
 | Cone half-angle | `chamber.alpha_deg` | not used | Only for a cone. The app starts it at 15° |
@@ -188,7 +196,7 @@ These are the inputs of the whole stage. Each branch shows the ones it uses.
 
 ## What each input changes
 
-Each row is one change to the demo engine, run with `bsep run`. The first row is the starting point.
+Each row is one change to the demo engine. The first row is the starting point. Wall temperatures are those of the app. `bsep run` prints up to 1 K less, because the app reads the IPA properties from a table.
 
 | Change | Isp delivered | Exit Ø | Length | Exit p / separation p | Hot wall | Δp jacket |
 |---|---:|---:|---:|---:|---:|---:|
@@ -201,13 +209,14 @@ Each row is one change to the demo engine, run with `bsep run`. The first row is
 | L\* 1.4 m | 226.0 s | 61.8 mm | 310 mm | 2.72 | 1,164 K | 8.3 bar |
 | Contraction 4 | 226.0 s | 61.8 mm | 346 mm | 2.72 | 1,164 K | 8.6 bar |
 | Contraction 8 | 226.0 s | 61.8 mm | 219 mm | 2.72 | 1,164 K | 7.0 bar |
-| Ideal contour | 224.8 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.5 bar |
+| Ideal contour, cut | 225.0 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.5 bar |
+| Optimum bell | 225.1 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.4 bar |
 | Bell length 1.0 | 226.0 s | 61.8 mm | 270 mm | 2.72 | 1,158 K | 7.6 bar |
 
 Three things in this table need care.
 
 - The divergence loss of a parabola is read from a chart against bell length. It does not respond to the start and exit angles, so changing those leaves the specific impulse at 226.0 s.
-- The chart is held at bell lengths of 0.60, 0.85 and 1.00 only. At any other length, and for a cone, the software gives no delivered specific impulse.
+- The chart is held at bell lengths of 0.60, 0.85 and 1.00 only. For a parabola of any other length the software gives no delivered specific impulse.
 - L\* and contraction leave the specific impulse unchanged because the c\* efficiency is an input. A real chamber that is too short burns less completely.
 
 ## When a check fails
@@ -224,7 +233,7 @@ The [separation criterion](../models/nozzle-separation.md) missed measured bell 
 
 ### No delivered specific impulse
 
-A loss has no source for this shape or length, so the total is left out. The value with c\* efficiency is still given on the Combustion stage. Use a parabola with a bell length of 0.60, 0.85 or 1.00, or the ideal contour.
+A loss has no source for this shape or length, so the total is left out. The value with c\* efficiency is still given on the Combustion stage. Use a parabola with a bell length of 0.60, 0.85 or 1.00, the optimum bell, the ideal contour or a cone.
 
 ### The engine is too long
 
@@ -249,7 +258,7 @@ chamber:
   r_cu_over_rt: 1.0       # radius where the chamber meets the convergent part / throat radius
   r1_over_rt: 1.5         # wall radius before the throat / throat radius
   r2_over_rt: 0.8         # wall radius after the throat / throat radius
-  divergent: parabola     # parabola, cone or tic
+  divergent: parabola     # parabola, toc, tic or cone
   theta_n_deg: 24.0
   theta_e_deg: 9.0
   l_frac: 0.85

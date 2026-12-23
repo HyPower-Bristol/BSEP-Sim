@@ -21,7 +21,7 @@ This stage checks whether the cooled wall survives. It covers the stress while f
 
 <figure markdown>
 ![The Structure stage with the wall coloured by von Mises stress and the checks at a glance](../img/app/structure.webp)
-<figcaption>The Structure stage with the demo engine. The two amber checks are about yield at the hot face.</figcaption>
+<figcaption>The Structure stage with the demo engine. Two of the amber checks are about yield at the hot face, and the third is about fuel trapped in the jacket.</figcaption>
 </figure>
 
 | Branch | Use it to |
@@ -60,7 +60,7 @@ Open **Loads** and set **MEOP**, the maximum expected operating pressure. With t
 | 80 bar(g) | 120 bar(g) | 200 bar(g) | 3.20 | 1.90 |
 | 100 bar(g) | 150 bar(g) | 250 bar(g) | 2.36 | 1.32 |
 
-A margin of 0 means the part just meets its limit. Pressure surges when a valve closes are not modelled, so add them to MEOP yourself.
+A margin of 0 means the part just meets its limit. MEOP does not include pressure surges. **Start and stop** on the [Feed stage](feed.md) gives the highest line pressure. Add the surge to MEOP yourself.
 
 The table on the page lists the load cases. Each one has its own pressure and wall temperature.
 
