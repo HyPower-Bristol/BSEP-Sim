@@ -22,7 +22,6 @@ import json
 import math
 import re
 import struct
-import time
 
 import numpy as np
 
@@ -169,7 +168,7 @@ def live_expect(cfg, p, ctx):
     return dict(task="live_expect", expected=asdict(e))
 
 
-_FOLLOW = {}                         # file and map -> (follower, time it last grew). Each worker reads the file for itself
+_FOLLOW = {}                         # file and map -> follower. Each worker reads the file for itself
 
 
 def live_read(cfg, p, ctx):
@@ -196,7 +195,7 @@ def live_read(cfg, p, ctx):
         _FOLLOW.clear()
         raise _bad("path", x) from x
     t, until = w.t, p.get("until")
-    silent = max(0.0, time.time() - f.stat().st_mtime)              # from the clock of the file, so a worker that looks at it for the first time knows too
+    silent = w.silence()
     if until is not None:
         n = int(np.searchsorted(t, float(until), side="right"))
         t, si, silent = t[:n], {k: v[:n] for k, v in si.items()}, 0.0

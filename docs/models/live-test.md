@@ -44,12 +44,18 @@ The band is an alarm level that you set. It says nothing of the error of the pre
 | Chamber pressure above its band | from ignition on, also during the start |
 | Both propellants flow for 0.5 s and the chamber pressure does not rise | as such |
 | The chamber pressure falls before 90 % of the planned burn | with the time it lasted |
-| The file has not grown for 2 s | No data for every channel |
-| A channel without numbers | No data, and later Not checked |
+| No row that can be used for 2 s, or no answer from the server for 4 s | No data for every channel |
+| The fire runs on for more than 10 %, and at least 0.5 s, past the planned burn | as such, and it stays red until the pressure falls |
+| The chamber pressure rises again after a fire | as a new fire. The table is then that of the new one, and the deviations of both stay on the list |
+| A channel without numbers, or one that was never compared because the fire was too short | No data, and later Not checked |
 | A quantity that the map does not name | left out of the table |
 
-A channel is never called inside without fresh numbers. A line that the logger has not finished is left for the next look. A tared channel stays blank until its tare window is over. A sensor that is stuck at one value inside its band is not noticed.
+A channel is never called inside without fresh numbers. A line that the logger has not finished is left for the next look. One row with a wild time does not hide those after it: a run of rows takes the place of the later ones as soon as it is longer than they are. When every row is older than the last one, for example after the clock of the logger has started again, the page says No data.
+
+The silence is counted on the clock of the computer that runs the software. The time stamp of the file comes from the logger, and its clock can be wrong. It is used only until a row has been seen to arrive.
+
+The map has to name the chamber pressure. A tared channel stays blank until its tare window is over. A sensor that is stuck at one value inside its band is not noticed.
 
 ## Verification
 
-An oxidiser flow that falls by 20 % at 4.00 s leaves a band of 10 % when half of the 0.1 s mean is low, at 4.05 s, and is reported at 4.25 s. The test gets 4.055 s, one sample later. A made-up file that arrives in pieces cut at any byte gives the same series as the [reader of finished files](test-data.md). A rehearsal at ten times the pace passes through waiting, starting, steady and ended.
+An oxidiser flow that falls by 20 % at 4.00 s leaves a band of 10 % when half of the 0.1 s mean is low, at 4.05 s, and is reported at 4.25 s. The test gets 4.055 s, one sample later. A made-up file that arrives in pieces cut at any byte gives the same series as the [reader of finished files](test-data.md). A rehearsal at ten times the pace passes through waiting, starting, steady and ended. Further tests stop the server, send rows with a wild time, light a second fire in the same file and set the clock of the logger an hour off.

@@ -45,7 +45,7 @@ other:
 
 | | |
 |---|---|
-| Workbook | `sheet` names the sheet of an `.xlsx` file. Its rows are the lines, and `delimiter` and `decimal` are not used |
+| Workbook | `sheet` names the sheet of an `.xlsx` file. Its rows are the lines, and `delimiter` and `decimal` are not used. A damaged or locked workbook is refused, and so is a table of more than 20 million cells |
 | Value | (raw × `scale` + `offset`) in `unit`, then to SI. `scale` and `offset` are for a channel logged in volts or counts |
 | Pressure units | bar, mbar, kPa, MPa, Pa, psi, each as (g) or (a). A pressure that does not say gauge or absolute is refused |
 | Gauge pressure | needs the ambient pressure of the day. None is assumed |

@@ -211,3 +211,118 @@ def test_tasks_and_page(tmp_path, monkeypatch, expected):
         run("live_read", dict(p, expected=dict(value={})))
     js = (ROOT / "bsep_sim/web/cae/js/test_live.js").read_text(encoding="utf-8")
     assert "no part of the safety" in js and "'no data'" in js and "test_live.js" in (ROOT / "bsep_sim/web/cae/index.html").read_text(encoding="utf-8")
+
+
+# --- faults that could mislead someone during a fire. Each of these failed on the first version of the page -------------------------------------------------------------
+
+
+def test_the_page_says_no_data_when_the_server_does_not_answer():
+    import shutil
+    import subprocess
+    if shutil.which("node") is None:
+        pytest.skip("needs node")
+    r = subprocess.run(["node", str(ROOT / "tests/live_page.js")], capture_output=True, text=True, encoding="utf-8", check=True)
+    d = json.loads(r.stdout)
+    assert d["asked"] == 2 and "Steady" in d["fresh"] and "Inside" in d["fresh"]
+    assert "No data" in d["late"] and "Steady" not in d["late"] and "Inside" not in d["late"] and "40" not in d["late"].split("Expected")[-1].split("36")[0].replace("4000000", "")
+
+
+ONE = D.ChannelMap(time="t", header=1, channels=dict(pc=dict(column="p", unit="bar(a)")))
+ALONE = L.Expected(value=dict(pc=40e5), scale=dict(pc=40e5), settle=dict(pc=0.75), burn=5.0, p_amb=AMB)
+
+
+def grow(f, w, rows):
+    with open(f, "a", encoding="utf-8") as h:
+        h.writelines(f"{t:.3f},{p}\n" for t, p in rows)
+    return w.poll()
+
+
+def begin(tmp_path):
+    f = tmp_path / "run.csv"
+    f.write_text("t,p\n", encoding="utf-8")
+    return f, L.Follower(f, ONE)
+
+
+@pytest.mark.parametrize("wild", [[99999.0], [99999.0, 100000.0, 100001.0], [4.9]])
+def test_a_wild_time_stamp_hides_nothing(tmp_path, wild):
+    """A steady fire, then one or three rows with a wild time, then 90 bar for 3 s."""
+    f, w = begin(tmp_path)
+    grow(f, w, [(t, 1 if t < 2 else 40) for t in np.arange(0, 4, 0.01)])
+    grow(f, w, [(t, 40) for t in wild])
+    grow(f, w, [(t, 90) for t in np.arange(4, 7, 0.01)])
+    r = L.judge(w.t, w.si(), ALONE)
+    assert r["state"] == "outside" and r["time"] == pytest.approx(6.99) and state(r, "pc") == "outside" and r["rows"][0]["now"] == pytest.approx(90e5)
+    assert w.bad <= len(wild) + (90 if wild == [4.9] else 0) and (np.diff(w.t) > 0).all()
+
+
+def test_rows_that_are_all_left_out_are_silence(tmp_path):
+    """The clock of the logger starts again at 0. Rows arrive, and none can be used: that is no data and not a steady fire."""
+    f, w = begin(tmp_path)
+    grow(f, w, [(t, 1 if t < 2 else 40) for t in np.arange(0, 4, 0.01)])
+    clock = [100.0]
+    w.clock = lambda: clock[0]
+    grow(f, w, [(4.0, 40)])
+    clock[0] += 3.0
+    assert grow(f, w, [(t, 90) for t in np.arange(0, 1, 0.01)]) == 0 and w.silence() == pytest.approx(3.0)
+    assert L.judge(w.t, w.si(), ALONE, silent=w.silence())["state"] == "no data"
+
+
+def test_a_second_fire_in_the_file_is_judged():
+    t = np.arange(0, 20, 0.005)
+    p = np.where((t >= 2) & (t < 7), 40e5, np.where((t >= 12) & (t < 17), 75e5, AMB))
+    j = lambda u: L.judge(t[:np.searchsorted(t, u)], dict(pc=p[:np.searchsorted(t, u)]), ALONE)                             # noqa: E731
+    assert [j(u)["phase"] for u in (4.0, 9.0, 12.3, 14.0, 19.0)] == ["steady", "ended", "start", "steady", "ended"]
+    r = j(14.0)
+    assert r["state"] == "outside" and state(r, "pc") == "outside" and r["fires"] == 2 and r["ignition"] == pytest.approx(12.0, abs=0.02)
+    assert j(9.0)["state"] == "ended" and j(19.0)["state"] == "ended with deviations" and state(j(19.0), "pc") == "was outside"
+    bad = np.where((t >= 2) & (t < 7), 60e5, np.where(t >= 12, 40e5, AMB))                                                      # the first fire too hot, the second as planned
+    r = L.judge(t[:2900], dict(pc=bad[:2900]), ALONE)
+    assert r["state"] == "steady" and [e["fire"] for e in r["events"] if "new fire" not in e["text"]] == [1]
+
+
+@pytest.mark.parametrize("ahead", [3600.0, 0.0, -3600.0])
+def test_silence_does_not_rest_on_the_clock_of_the_logger(tmp_path, ahead):
+    """The computer of the logger writes the time of the file. It can be an hour ahead or behind."""
+    import os
+    f, w = begin(tmp_path)
+    clock = [50.0]
+    w.clock = lambda: clock[0]
+
+    def add(rows):
+        with open(f, "a", encoding="utf-8") as h:
+            h.writelines(f"{t:.3f},{p}\n" for t, p in rows)
+        os.utime(f, (time.time() + ahead,) * 2)
+        w.poll()
+    add([(t, 40) for t in np.arange(0, 1, 0.01)])
+    clock[0] += 1.0
+    add([(t, 40) for t in np.arange(1, 2, 0.01)])
+    assert w.silence() == 0.0
+    clock[0] += 3.0
+    w.poll()
+    assert w.silence() == pytest.approx(3.0)
+    late = L.Follower(f, ONE)                                                                                                     # a worker that looks for the first time
+    late.poll()
+    assert (late.silence() > L.STALE) == (ahead != 0.0)                                                                           # a clock that is off says nothing: no data until it sees a row arrive
+
+
+def test_a_burn_past_its_plan_is_reported():
+    t = np.arange(0, 12, 0.005)
+    p = np.where(t >= 2, 40e5, AMB)
+    r = L.judge(t[:np.searchsorted(t, 7.4)], dict(pc=p[:np.searchsorted(t, 7.4)]), ALONE)
+    assert r["state"] == "steady"
+    r = L.judge(t, dict(pc=p), ALONE)
+    assert r["state"] == "past the planned burn" and "5 s were planned" in r["events"][0]["text"] and r["events"][0]["end"] is None
+
+
+def test_smaller_faults_of_the_live_reader(tmp_path):
+    with pytest.raises(ValueError, match="chamber pressure"):
+        L.Follower(tmp_path / "a.csv", D.ChannelMap(time="t", channels=dict(thrust=dict(column="F", unit="N"))))
+    e = L.Expected(value=dict(pc=40e5, T_jacket_out=400.0), scale=dict(pc=40e5, T_jacket_out=100.0), settle=dict(pc=0.75, T_jacket_out=2.05), burn=1.0, p_amb=AMB)
+    si = dict(pc=np.where((T >= 2) & (T < 3), 40e5, AMB), T_jacket_out=np.full(len(T), 300.0))
+    r = L.judge(T, si, e)
+    assert state(r, "T_jacket_out") == "not checked" and r["state"] == "not checked"                                              # never compared, so no green end
+    f = tmp_path / "w.csv"
+    f.write_bytes("t,p,T [°C]\n0,1,20\n1,2,21\n2,3,22\n".encode("cp1252"))
+    m = D.ChannelMap(time="t", header=1, channels=dict(pc=dict(column="p", unit="bar(a)"), T_jacket_out=dict(column="T [°C]", unit="degC")))
+    w = L.Follower(f, m)
+    assert w.poll() == 3 and w.si()["T_jacket_out"][0] == pytest.approx(293.15) == pytest.approx(D.load(f, m).si["T_jacket_out"][0])

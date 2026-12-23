@@ -120,3 +120,83 @@ def test_command_and_task(tmp_path, monkeypatch, capsys):
     d = tier3.TASKS["testdata_read"](None, dict(path="data/uploads/b.xlsx", map=look["map"]), Ctx())
     assert look["sheet"] == "Log 1" and d["rows_read"] == 121 and tier3.TASKS["testdata_peek"](None, dict(path="data/uploads/b.xlsx", sheet="Of day"), Ctx())["sheet"] == "Of day"
     assert "data/uploads/b.xlsx" in tier3.TASKS["datafiles"](None, dict(q="uploads/"), Ctx())["files"]
+
+
+# --- damaged and hostile workbooks ----------------------------------------------------------------------------------------------------------------------------------------
+
+
+def _changed(tmp_path, part, change, drop=()):
+    """The made-up workbook with one part changed: change(bytes) -> bytes."""
+    f = tmp_path / "bad.xlsx"
+    with zipfile.ZipFile(BOOK) as a, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as b:
+        for n in a.namelist():
+            if n not in drop:
+                b.writestr(n, change(a.read(n)) if n == part else a.read(n))
+    return f
+
+
+SHEET2 = "xl/worksheets/sheet2.xml"
+
+
+@pytest.mark.parametrize("name, part, change, drop, says", [
+    ("cut XML", SHEET2, lambda b: b[:len(b) // 2], (), "no complete XML"),
+    ("sheet gone", None, None, (SHEET2,), "missing"),
+    ("relations gone", None, None, ("xl/_rels/workbook.xml.rels",), "missing"),
+    ("text index too large", SHEET2, lambda b: b.replace(b't="s"><v>', b't="s"><v>99', 1), (), "missing"),
+    ("text index below 0", SHEET2, lambda b: b.replace(b't="s"><v>', b't="s"><v>-', 1), (), "missing|damaged"),
+    ("style is a word", SHEET2, lambda b: b.replace(b' s="', b' s="x'), (), "damaged"),
+])
+def test_a_damaged_workbook_is_named_as_such(tmp_path, name, part, change, drop, says):
+    f = _changed(tmp_path, part, change, drop)
+    for read in (lambda: S.rows(f, "Log 1"), lambda: D.load(f, _map())):
+        with pytest.raises(S.SheetError, match=says) as e:
+            read()
+        assert str(e.value).startswith("bad.xlsx is damaged")
+
+
+def test_damaged_packing_and_passwords(tmp_path):
+    b = bytearray(BOOK.read_bytes())
+    with zipfile.ZipFile(BOOK) as z:
+        i = z.getinfo(SHEET2)
+    b[i.header_offset + 400:i.header_offset + 460] = b"\xff" * 60
+    f = tmp_path / "packed.xlsx"
+    f.write_bytes(b)
+    with pytest.raises(S.SheetError, match="cannot be unpacked"):
+        S.rows(f, "Log 1")
+    f.write_bytes(BOOK.read_bytes()[:9000])
+    with pytest.raises(S.SheetError, match="only a part of one"):
+        S.sheets(f)
+    f.write_bytes(bytes.fromhex("D0CF11E0A1B11AE1") + bytes(2000))                       # how Excel stores a workbook with a password
+    with pytest.raises(S.SheetError, match="password"):
+        S.sheets(f)
+    b = bytearray(BOOK.read_bytes())                                                      # the flag of a locked part, in its own header and in the list at the end
+    b[i.header_offset + 6] |= 1
+    at = b.index(SHEET2.encode(), i.header_offset + 60 + len(SHEET2)) - 46
+    b[at + 8] |= 1
+    f.write_bytes(b)
+    with pytest.raises(S.SheetError, match="locked with a password"):
+        S.rows(f, "Log 1")
+
+
+def _cells(tmp_path, *rows):
+    x = "".join(f'<row r="{i}">' + "".join(f'<c r="{r}"><v>{v}</v></c>' for r, v in row) + "</row>" for i, row in enumerate(rows, 1))
+    return _changed(tmp_path, SHEET2, lambda b: b[:b.index(b"<sheetData>") + 11] + x.encode() + b[b.index(b"</sheetData>"):])
+
+
+def test_cells_far_out_and_out_of_order(tmp_path):
+    import time
+    t = time.monotonic()
+    for ref in ("AAAAAA1", "XFE1", "1", "Ä1"):
+        with pytest.raises(S.SheetError, match="outside the 16,384 columns"):
+            S.rows(_cells(tmp_path, [("A1", 1), (ref, 2)]), "Log 1")
+    f = _cells(tmp_path, *[[(f"A{i}", i), (f"XFD{i}", 1)] for i in range(1, 2001)])       # two cells a row, 33 million with the blanks between them
+    with pytest.raises(S.SheetError, match="too large"):
+        S.rows(f, "Log 1")
+    f = _cells(tmp_path, [("A1", 1), ("XFD1", 1)], *[[(f"A{i}", i), (f"B{i}", 1)] for i in range(2, 2002)])
+    with pytest.raises(S.SheetError, match="16,384 columns wide"):
+        S.text(f, "Log 1")
+    assert time.monotonic() - t < 15
+    f = _cells(tmp_path, [("C1", 3), ("A1", 1), ("B1", 2)], [("B2", 5)])
+    assert S.rows(f, "Log 1") == [["1", "2", "3"], ["", "5"]]                              # each value in the column that its cell names
+    with pytest.raises(S.SheetError, match="twice"):
+        S.rows(_cells(tmp_path, [("A1", 1), ("B1", 2), ("A1", 3)]), "Log 1")

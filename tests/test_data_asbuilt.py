@@ -156,3 +156,21 @@ def test_task_record_and_page(tmp_path, monkeypatch):
     assert "Array.isArray(ab[k])) sub[k] = ab[k]" in js and "asbuilt_import" in js
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(ROOT / "bsep_sim/web/cae/js/test_mode.js")], check=True)
+
+
+def test_a_wrong_digit_among_repeats_is_refused(tmp_path, hw):
+    """25.25, 25.27 and 35.25 mm: the mean is 28.59 mm and the area 29 % too large. The third row is 40 % off the other two."""
+    t = "quantity,value,unit\nthroat diameter,25.25,mm\nthroat diameter,25.27,mm\nthroat diameter,35.25,mm\n"
+    with pytest.raises(ValueError, match=r"row 4: throat diameter is \+40 % off the other readings"):
+        A.build(_read(tmp_path, t), hw)
+    d = A.build(_read(tmp_path, t.replace("35.25", "25.26")), hw)
+    assert d["as_built"]["throat_diameter"] == pytest.approx(25.26e-3) and not any("differ by" in f for f in d["flags"])
+
+
+def test_repeats_that_differ_are_reported(tmp_path, hw):
+    d = A.build(_read(tmp_path, "quantity,value,unit\nthroat diameter,25.25,mm\nthroat diameter,25.27,mm\nthroat diameter,26.25,mm\n"), hw)
+    assert any(f.startswith("NOT CHECKED: the readings of throat diameter differ by 3.9 %") and "row 4" in f for f in d["flags"])
+    d = A.build(_read(tmp_path, "quantity,value,unit\nthroat diameter,25.25,mm\nthroat diameter,35.25,mm\n"), hw)                 # of two, no one can say which is wrong
+    assert any("differ by 33.1 %" in f for f in d["flags"])
+    d = A.build(_read(tmp_path, "quantity,value,unit\nroughness Ra,6,um\nroughness Ra,9,um\nroughness Ra,14,um\n"), hw)            # roughness scatters by nature
+    assert not any("differ by" in f for f in d["flags"])
