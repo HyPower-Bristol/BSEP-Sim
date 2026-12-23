@@ -99,27 +99,6 @@ def diff(a, b) -> list[dict]:
     return out
 
 
-RESULTS = (("thrust_sl", "Thrust at sea level, ideal nozzle", "N"), ("isp_sl_delivered", "Isp at sea level, delivered", "s"), ("mdot", "Total flow", "kg/s"),
-           ("d_t_mm", "Throat diameter", "mm"), ("T_wg_max", "Peak hot wall", "K"), ("fuel_p_margin", "Fuel pressure to spare", "Pa"), ("ox_p_margin", "Oxidiser pressure to spare", "Pa"),
-           ("chf_margin_min", "Critical heat flux margin", "-"), ("min_sf_yield", "Yield factor", "-"))
-
-
-def results(a, b) -> list[dict]:
-    """Main results of two designs from a steady analysis of each. A design that cannot be solved has the reason in place of its numbers."""
-    from bsep_sim.engine.analysis import analyze
-    from bsep_sim.engine.config import EngineConfig
-    got = []
-    for d in (a, b):
-        try:
-            got.append(analyze(EngineConfig.model_validate(_plain(d))).summary)
-        except (ValueError, RuntimeError) as e:
-            got.append(str(e))
-    why = [g for g in got if isinstance(g, str)]
-    if why:
-        raise ValueError("no comparison of results: " + "; ".join(why))
-    return [dict(quantity=lab, unit=u, old=got[0].get(k), new=got[1].get(k)) for k, lab, u in RESULTS if k in got[0] or k in got[1]]
-
-
 def show(v) -> str:
     """One value in one line."""
     s = "none" if v is None else yaml.safe_dump(v, default_flow_style=True, width=10 ** 6).replace("\n...", "").strip()

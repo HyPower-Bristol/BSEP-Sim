@@ -973,18 +973,6 @@ bsep versions NAME [options]
 | `--diff A B` | What changed from version A to version B |  |
 | `--restore N` | Save version N as the newest one |  |
 
-### bsep diff
-
-What differs between two design files.
-
-```bash
-bsep diff A B [options]
-```
-
-| Option | Meaning | Default |
-|---|---|---|
-| `--run` | Analyse both and compare the main results |  |
-
 ### bsep schema
 
 Print the config JSON schema.

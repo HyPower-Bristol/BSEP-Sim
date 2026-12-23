@@ -1,13 +1,13 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""`bsep project`, `bsep versions` and `bsep diff` (docs/models/project-files.md)."""
+"""`bsep project` and `bsep versions` (docs/models/project-files.md)."""
 from __future__ import annotations
 
 import json
 import tempfile
 from pathlib import Path
 
-COMMANDS = ("project", "versions", "diff")
+COMMANDS = ("project", "versions")
 
 
 def add_cli(sub):
@@ -32,10 +32,6 @@ def add_cli(sub):
     v.add_argument("--show", type=int, default=None, metavar="N", help="print version N")
     v.add_argument("--diff", type=int, nargs=2, default=None, metavar=("A", "B"), help="what changed from version A to version B")
     v.add_argument("--restore", type=int, default=None, metavar="N", help="save version N as the newest one")
-    d = sub.add_parser("diff", help="what differs between two design files")
-    d.add_argument("a")
-    d.add_argument("b")
-    d.add_argument("--run", action="store_true", help="analyse both and compare the main results")
 
 
 def _rows(rows):
@@ -82,16 +78,7 @@ def _pack(a):
 
 
 def cli_main(a) -> int:
-    from bsep_sim.engine import io
-    from bsep_sim.project import bundle, history
-    if a.cmd == "diff":
-        x, y = io.load(a.a), io.load(a.b)
-        _rows(history.diff(x, y))
-        if a.run:
-            from bsep_sim.cli import _table
-            print()
-            _table(history.results(x, y), ["quantity", "unit", "old", "new"])
-        return 0
+    from bsep_sim.project import bundle
     if a.cmd == "versions":
         from bsep_sim.server import store
         if a.show is not None:

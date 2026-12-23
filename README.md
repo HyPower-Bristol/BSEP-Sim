@@ -197,7 +197,6 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep project` | one file with a design, its as-built engine, test data, results and notes |
 | `bsep versions` | earlier versions of a design saved in the app |
-| `bsep diff` | what differs between two designs |
 | `bsep jobs` | jobs of the running app: list, add, cancel, result |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |

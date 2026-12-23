@@ -3,7 +3,7 @@ no_source: "the page describes a file format"
 facts:
   Gives: One file with a design and all that belongs to it, and the earlier versions of a design
   features: [X05, X06, X08]
-  Command line: "`bsep project`, `bsep versions`, `bsep diff`, `bsep report --zip`"
+  Command line: "`bsep project`, `bsep versions`, `bsep report --zip`"
   Code: "`bsep_sim/project/`, tests in `tests/test_project_files.py`"
 ---
 # Project files and versions
@@ -82,14 +82,7 @@ bsep versions my_engine --diff 1 3      # what changed from version 1 to version
 bsep versions my_engine --restore 1     # save version 1 as the newest one
 ```
 
-## Compare two designs
-
-```bash
-bsep diff my_engine.yaml other.yaml
-bsep diff my_engine.yaml other.yaml --run     # also the main results of both
-```
-
-Defaults are filled in first. An entry that one file leaves out and the other writes with its default value is no difference, and `4.0e6` is the same as `4000000`.
+Before two versions are compared, defaults are filled in. An entry that one file leaves out and the other writes with its default value is no difference, and `4.0e6` is the same as `4000000`.
 
 ## For developers
 

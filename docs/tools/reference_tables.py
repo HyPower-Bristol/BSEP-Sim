@@ -22,7 +22,7 @@ GROUPS = (
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
     ("Check the software", "verify handcalc band cfd"),
-    ("Files", "project versions diff schema migrate"),
+    ("Files", "project versions schema migrate"),
     ("Jobs of the running app", "jobs"),
 )
 

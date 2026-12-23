@@ -814,7 +814,7 @@ def _main(argv=None):
                 raise
             print(f"bsep jobs: {e}", file=sys.stderr)
             return EXIT_MODEL if isinstance(e, RuntimeError) else EXIT_CONFIG
-    if a.cmd in ("project", "versions", "diff"):
+    if a.cmd in ("project", "versions"):
         from bsep_sim.engine.io import ConfigError
         from bsep_sim.project.cli import cli_main as _project
         from bsep_sim.project.bundle import ProjectError

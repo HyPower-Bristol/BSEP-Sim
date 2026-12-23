@@ -277,21 +277,9 @@ def test_versions_and_diff_from_the_command_line(designs, tmp_path, capsys):
     assert {"versions/0001.yaml", "versions/0002.yaml", "versions/0003.yaml"} <= set(bundle.read(out).files)
 
 
-def test_diff_of_two_files_sees_values_and_not_spelling(tmp_path, capsys):
+def test_diff_of_two_designs_sees_values_and_not_spelling():
     a, b = demo(), demo(operating__pc="4.0e6", losses=None)
     b["operating"]["frozen"] = False                                                          # the default written out
     b["cooling"] = b["cooling"][0] if isinstance(b["cooling"], list) else [b["cooling"]]        # one circuit, written the other way
-    for n, d in (("a", a), ("b", b)):
-        (tmp_path / f"{n}.yaml").write_text(yaml.safe_dump(d), encoding="utf-8")
     rows = history.diff(a, b)
     assert [(r["path"], r["change"]) for r in rows] == [("losses", "removed")]
-    assert cli.main(["diff", str(tmp_path / "a.yaml"), str(tmp_path / "a.yaml")]) == 0 and "no difference" in capsys.readouterr().out
-    assert cli.main(["diff", str(tmp_path / "a.yaml"), str(tmp_path / "none.yaml")]) == 2
-
-
-def test_diff_of_the_results_by_hand():
-    """Thrust fixed, chamber pressure up by a tenth: the throat area goes with 1 / (Pc Cf), and Cf changes by under 2 % here."""
-    a, b = demo(cooling=None, structures=None, transient=None, deposit=None, losses=None), demo(operating__pc=4.4e6, cooling=None, structures=None, transient=None, deposit=None, losses=None)
-    r = {x["quantity"]: x for x in history.results(a, b)}
-    assert r["Throat diameter"]["new"] / r["Throat diameter"]["old"] == pytest.approx(1.1 ** -0.5, rel=0.01)
-    assert r["Thrust at sea level, ideal nozzle"]["new"] == pytest.approx(3000.0, rel=1e-3)
