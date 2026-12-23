@@ -157,10 +157,10 @@
   }
   const dims = (e, m, W) => {
     const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;
-    const rc = m.rAt(m.xmin), re = m.rAt(m.xmax);
+    const rc = m.rAt(m.xmin), re = m.rAt(m.xmax), dia = (v, dp) => C.mmT(v, dp).replace(/ \S+$/, '');
     const vd = (x, r, lab, side) => '<path d="M' + x + ',' + Y(r) + 'V' + Y(-r) + 'M' + (x - 4) + ',' + Y(r) + 'h8M' + (x - 4) + ',' + Y(-r) + 'h8" stroke="#fff" fill="none"/>' + t(x + (side < 0 ? -8 : 8), cy + 4, lab, side < 0 ? 'end' : 'start');
-    let o = vd(X(m.x0inj) - 16, rc, 'Ø' + fmt(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + fmt(2 * re, 1), 1);
-    o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + fmt(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
+    let o = vd(X(m.x0inj) - 16, rc, 'Ø' + dia(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + dia(2 * re, 1), 1);
+    o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + dia(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
     const by = Y(-m.rmax) + 18; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + C.mmT(m.xmax - m.xmin, 0));
   };
 

@@ -512,6 +512,8 @@ def _heat_zones(res, gas, st, subdiv=1):
     x0, x1 = res.circuits[0]["x_range"]
     xlo, xhi = min(x0, x1), max(x0, x1)
     cyl_end = seg[0][2]
+    if not any(s[0].startswith("cone") for s in seg):
+        raise ValueError("the wall comes from a file, so it has no cylinder, cone and arcs to take as zones")
     cone_end = next(s[2] for s in seg if s[0].startswith("cone"))
     throat_end = next(s[2] for s in seg if s[0] == "throat arc R2")
     edges = [xlo, cyl_end, cone_end, throat_end, xhi]

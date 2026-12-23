@@ -103,3 +103,11 @@ def test_the_flow_field_is_drawn_on_its_own_branch():
     src = (JS / "br_nozzle.js").read_text(encoding="utf-8")
     assert "C.resKit.heat(" in src and "C.resKit = { heat," in (JS / "results.js").read_text(encoding="utf-8")
     assert "data-open-emb" not in (JS / "stages.js").read_text(encoding="utf-8").split("ST.nozzle = {")[1].split("/* ---- size limits")[0]
+
+
+def test_hand_checks_of_a_wall_from_a_file():
+    """A wall from a file has no named pieces. The hand checks stopped with an empty message that the app then showed on every page."""
+    t = compute.tier1(demo())["geometry"]
+    x, r = t["contour_x_mm"][::4], t["contour_r_mm"][::4]
+    cfg = demo(contour_xr=[[float(a) * 1e-3, float(b) * 1e-3] for a, b in zip(x, r)], thrust=None, r_t=float(min(r)) * 1e-3, eps=float((r[-1] / min(r)) ** 2))
+    assert compute.hand_checks(compute.analyse_cooled(cfg)[0], cfg)

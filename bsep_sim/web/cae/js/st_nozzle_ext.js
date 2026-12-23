@@ -52,7 +52,7 @@
         const sw = d.swapped || {}, pf = sw.performance || {}, dl = d.delta || {}, sp = d.separation || {}, a0 = (d.altitude || [])[0] || {};
         if (sw.ok === false) { k.innerHTML = '<div class="banner bad">' + GL.fail + '<span>The swapped nozzle does not give a working fire. ' + H(sw.infeasible || '') + '</span></div>'; o.innerHTML = ''; return; }
         k.innerHTML = stale + rTable('Swapped nozzle', [['Thrust, sea level', kd('F', a0.thrust, 0), ku('F'), 'delivered'], ['Change in thrust', isNum(dl.thrust) ? kd('F', dl.thrust, 0) : '-', ku('F'), 'delivered'], [SY.isp + ', sea level', fmt(a0.isp, 1), 's', 'delivered'], ['Change in ' + SY.isp, isNum(dl.isp_sl) ? fmt(dl.isp_sl, 1) : '-', 's', 'delivered'], [SY.pc, isNum(pf.pc_bar) ? kd('P', pf.pc_bar * 1e5, 1) : '-', ku('P') + '(abs)', 'perf'], ['Flow separates at sea level', sp.separated ? 'yes' : 'no', '', 'separation', sp.separated ? 'need' : 'solve'], ['Exit p / ambient', fmt(sp.pe_over_pa, 2), '', 'separation']]);
-        o.innerHTML = '<div class="sub2">' + H(d.label || 'Swapped nozzle') + ': thrust against altitude</div><div id="nzC1"></div><div class="sub2">' + SY.isp + ' against altitude</div><div id="nzC2"></div>' + mx.table(['Stays', 'Changes'], [[mx.flags(d.frozen), mx.flags(d.changed)]]) + mx.flags((d.flags || []).concat(sw.flags || []));
+        o.innerHTML = '<div class="sub2">' + H((d.label || 'Swapped nozzle').replace(/^eps /, 'Area ratio ')) + ': thrust against altitude</div><div id="nzC1"></div><div class="sub2">' + SY.isp + ' against altitude</div><div id="nzC2"></div>' + mx.table(['Stays', 'Changes'], [[mx.flags(d.frozen), mx.flags(d.changed)]]) + mx.flags((d.flags || []).concat(sw.flags || []));
         EXT.chartsSwap(d); return;
       }
       const alt = d.altitude, s = d.sea_level, jt = d.joint || {}, cr = s.crossover, sp = d.separation || {}, gm = d.geometry || {};
@@ -68,7 +68,7 @@
       mk('#nzC1', 'thrust', v => KIND.F.to(v), ku('F')); mk('#nzC2', 'isp', v => v, 's');
     },
     chartsSwap(d) {
-      const al = d.altitude, mk = (id, key, f, unit) => C.chart(q(id), { h: 150, series: [{ n: 'Swapped', c: '--s1', x: al.map(z => z.z / 1e3), y: al.map(z => f(z[key])) }], unit, xlab: 'altitude, km', dec: 0, tipTitle: x => fmt(x, 1) + ' km', right: 80, xlo: 0 });
+      const al = d.altitude, mk = (id, key, f, unit) => C.chart(q(id), { h: 150, series: [{ n: 'Swapped', c: '--s1', x: al.filter(z => z.z != null).map(z => z.z / 1e3), y: al.filter(z => z.z != null).map(z => f(z[key])) }], unit, xlab: 'altitude, km', dec: 0, tipTitle: x => fmt(x, 1) + ' km', right: 80, xlo: 0 });
       mk('#nzC1', 'thrust', v => KIND.F.to(v), ku('F')); mk('#nzC2', 'isp', v => v, 's');
     }
   };
@@ -92,7 +92,7 @@
       const ch = change(); if (Object.values(ch).some(v => typeof v === 'number' && !isFinite(v))) { msg.textContent = 'Every value needs to be a number.'; return; } msg.textContent = '';
       delete A.tk.nzext; const params = { mode: NZ.mode, change: ch, setting: mx.setting(NZ.pc, NZ.of) }; C.task('nzext', 'nozzle', params, { run: true, label: 'Nozzle ' + NZ.mode, stage: 'nozzle' }).params = params; EXT.out();
   };
-  C.branch('2.7', { act: { label: 'Work out the change', doing: 'Working', run: () => EXT.run(), busy: () => !!(A.tk.nzext && A.tk.nzext.busy) }, key: () => (NZ.mode === 'swap' ? 'swap' : ''),
+  C.branch('2.7', { act: { label: 'Work out the change', doing: 'Working', run: () => EXT.run(), busy: () => !!(A.tk.nzext && A.tk.nzext.busy) }, 
     st: () => { const t = A.tk.nzext; if (!t || t.busy) return null; if (t.err) return ['fail', t.err]; if (t.d && !t.key.startsWith(engine.key())) return ['stale', 'The design has changed since this was worked out']; const s = t.d && (t.d.mode === 'swap' ? t.d.separation : (t.d.separation || {})['cut-back']); return s && s.separated ? ['fail', 'The changed nozzle separates at sea level'] : null; } });
   C.unitForms.push(() => { const f = q('#nzForm'); if (f) f.innerHTML = formHTML(); });
   document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.nzs) { NZ[el.dataset.nzs] = el.value; el.blur(); EXT.form(); EXT.pic(); } });
