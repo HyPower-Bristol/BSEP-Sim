@@ -231,7 +231,7 @@ def test_the_html_prints_on_one_page(demo_ds):
 
 
 def test_bsep_report_writes_the_sheet(tmp_path, capsys):
-    assert cli.main(["report", str(EX), "--quick", "--pdf", "--datasheet", "-o", str(tmp_path)]) == 0
+    assert cli.main(["report", str(EX), "--quick", "--pdf", "--datasheet", "-o", str(tmp_path)]) == cli.EXIT_FAILED          # the hot wall of this example fails
     assert pages(tmp_path / "datasheet.pdf") == 1 and "Evidence for the model" in (tmp_path / "datasheet.html").read_text(encoding="utf-8") and pages(tmp_path / "report.pdf") >= 4
     assert "datasheet.pdf" in capsys.readouterr().out
 
