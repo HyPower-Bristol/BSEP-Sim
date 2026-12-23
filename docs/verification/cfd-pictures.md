@@ -59,7 +59,7 @@ Mach 1.5 at 5.99 times ambient pressure, the same run. **Failed**, 9.9 % too far
 
 ![Jet at Mach 2: pressure and speed](img/cfd_runs/jet_mach20_fine.png)
 
-Mach 2 at 3.13 times ambient pressure, 64,845 cells, run 51188764761. **Failed**, 17 % too far downstream. The shock closes to a point on the axis, where the test had a normal shock 0.7 exit diameters wide.
+Mach 2 at 3.13 times ambient pressure, 64,845 cells, run 51188764761. **Failed**, 17 % too far downstream. The shock closes to a point on the axis, where the test had a normal shock 0.7 exit diameters wide. The turbulence model causes that.
 
 ![Jet at Mach 2.5: pressure and speed](img/cfd_runs/jet_mach25_fine.png)
 
