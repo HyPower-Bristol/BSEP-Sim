@@ -128,6 +128,8 @@ Let the fuel run on after the LOx closes, or push it out with nitrogen.
 |---|---|
 | Sudden heating of a slab against the exact series | within 0.5 % |
 | Steady state against the cooling march with 401 stations, 25 stations here | wall within 0.5 K |
+| Demo engine at the end of a 5 s fire against the cooling march, both fully turbulent (`re_turb: 2301`) | coolant outlet within 0.3 K, hottest wall within 0.5 K |
+| The same with the default `re_turb` of 10,000, which weakens the film coefficient below it | coolant outlet 1.2 K lower |
 | Coolant temperature at the stations for an even heat flux, with 5, 9 and 17 stations | within 0.2 % of the rise |
 | Heat into the coolant against heat from the gas | 1 part in 10,000 |
 

@@ -106,7 +106,9 @@ def test_transient_on_demo(demo_run):
     r, i = run.result, run.inputs
     assert set(i) == {"t", "pc_n", "mdot", "p_out", "of"} and all(len(v) == len(r.t) for v in i.values())
     i_f = np.nonzero(i["pc_n"] >= 0.9)[0][-1]
-    assert abs(r.T_b[i_f, -1] - res.circuits[0]["T_out"]) < 1.0
+    # the start-up run takes a weaker film coefficient below a Reynolds number of 10^4 and the steady march does not: 1.1 K less at the outlet with any grid. The old bound of 1.0 K
+    # held because the coolant of each station was half a cell too warm. The same rule for both is compared in the next test, with a tighter bound.
+    assert r.T_b[i_f, -1] - res.circuits[0]["T_out"] == pytest.approx(-1.2, abs=0.2)
     assert run.summary["Tout_steady_K"] == pytest.approx(res.circuits[0]["T_out"], abs=0.5)
     assert abs(run.summary["Twg_steady_K"] - res.summary["T_wg_max"]) < 40.0      # coarse transient grid can miss the peak (40 st: 5 K)
     assert 0.0 < run.summary["t_Twg95_s"] < 1.5 and run.summary["Twg_overshoot_K"] >= 0.0
@@ -115,6 +117,14 @@ def test_transient_on_demo(demo_run):
     assert run.summary["closeout_mismatch_steady_K"] > 100.0
     assert any("UNVALIDATED" in f for f in run.flags)
     assert not any("burn too short" in f for f in run.flags)
+
+
+def test_transient_settles_to_the_march_with_the_same_flow_rule(demo_run):
+    res, _ = demo_run
+    run = analysis.transient(res, res.config.transient.model_copy(update=dict(re_turb=2301.0, t_after=0.2)))
+    r = run.result
+    i_f = np.nonzero(run.inputs["pc_n"] >= 0.9)[0][-1]
+    assert abs(r.T_b[i_f, -1] - res.circuits[0]["T_out"]) < 0.4 and abs(r.T_wg[i_f].max() - res.summary["T_wg_max"]) < 0.8
 
 
 def test_short_burn_flagged():
