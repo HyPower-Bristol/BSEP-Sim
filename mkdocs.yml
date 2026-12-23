@@ -159,6 +159,7 @@ nav:
           - Streamlines and the sonic line: models/flow-lines.md
           - Exhaust on the stand: models/exhaust-loads.md
           - Bell contours: models/nozzle-moc.md
+          - Bell inside a length: models/nozzle-optimise.md
           - Flow separation and side loads: models/nozzle-separation.md
           - 2-D nozzle flow (Euler): models/fast-cfd.md
       - Propellants and properties:
@@ -231,6 +232,7 @@ nav:
           - Wall heat flux on heated air: verification/gas-wall-validation.md
           - CFD of a cooled nozzle: verification/gas-side-cfd.md
           - Nozzle and plume CFD: verification/plume-cfd.md
+          - Chosen bell in OpenFOAM: verification/bell-cfd.md
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
           - Printed channels: verification/printed-channel-friction.md

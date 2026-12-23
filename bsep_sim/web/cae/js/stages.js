@@ -153,6 +153,7 @@
     html: () => skeleton(
       card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
       + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
+      + C.bellCard.html()
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
@@ -172,7 +173,7 @@
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
-      C.sizeCard(g); C.contourFileRow(); C.sideCard(); C.exhaustCard();
+      C.sizeCard(g); C.bellCard.draw(); C.contourFileRow(); C.sideCard(); C.exhaustCard();
       const xr = [m.xmin, m.xmax];
       C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });

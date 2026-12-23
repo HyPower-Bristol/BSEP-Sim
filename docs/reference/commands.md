@@ -454,6 +454,25 @@ bsep size CONFIG [options]
 | `--max-exit MM` | Largest exit diameter |  |
 | `--max-length MM` | Largest length from injector face to exit |  |
 
+### bsep nozzle
+
+Bell with the highest delivered thrust at sea level inside a length, on the throat and chamber of the design.
+
+```bash
+bsep nozzle CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--max-length MM` | Largest length from injector face to exit, or the printed height (default: limits.length of the design) |  |
+| `--max-exit MM` | Largest exit diameter (default: limits.exit_diameter of the design) |  |
+| `--max-angle DEG` | Steepest wall to the axis (default 45, the overhang limit of the print check for an engine printed along its axis) |  |
+| `--margin MARGIN` | Smallest exit wall pressure over separation pressure (default 1.26) |  |
+| `--flow` | Check the gain with the 2-D flow solver on two meshes, about 3 minutes |  |
+| `--engine` | Analyse both designs with their cooling and list what else changes |  |
+| `-o, --out OUT` | JSON path of the result |  |
+| `--save YAML` | Save the design with the chosen bell |  |
+
 ### bsep exhaust
 
 Exhaust on a deflector or the ground, and plume radiation to a nearby surface.

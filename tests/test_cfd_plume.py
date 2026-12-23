@@ -212,3 +212,20 @@ def test_stored_records_hold_every_check_of_the_reader(name):
         assert {a: b for a, b in got.items() if a != "value"} == {a: b for a, b in c.items() if a != "value"}
         assert got["value"] is None if c["value"] is None else got["value"] == pytest.approx(c["value"], abs=4e-6)      # six digits are stored
     assert r["checks"]["mesh_change"]["status"] == "NOT CHECKED"
+
+
+def test_wall_pressure_and_thrust_halves(tmp_path):
+    """Made-up samples: the wall pressure is 2 bar less 1 bar over the length, 10 % higher in the first half of the run, which does not count."""
+    d = tmp_path / "postProcessing/wallRaw"
+    for i in range(1, 11):
+        p = d / f"{i / 10}/p_wall.raw"
+        p.parent.mkdir(parents=True)
+        rows = [(x, 0.01, 0.0, (2e5 - 1e5 * x) * (1.1 if i <= 5 else 1.0)) for x in (0.6, 0.2, 0.4)]
+        p.write_text("# p  FACE_DATA 3\n# x y z p\n" + "".join(" ".join(map(str, r)) + "\n" for r in rows), encoding="utf-8")
+    x, p = pc.wall_pressure(tmp_path)
+    assert x.tolist() == [0.2, 0.4, 0.6] and p == pytest.approx([1.8e5, 1.6e5, 1.4e5])
+    assert pc.wall_pressure(tmp_path / "none") is None
+    base = dict(shock_share=1.0, halves_differ=0.001, not_checked=None)
+    assert "thrust_averaged_long_enough" not in pc.checks(base)
+    for v, want in ((0.0005, "pass"), (0.002, "fail")):
+        assert pc.checks(dict(base, thrust_halves=v))["thrust_averaged_long_enough"]["status"] == want

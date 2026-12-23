@@ -105,6 +105,7 @@ These results have no measured data behind them. The software marks them UNVALID
 | Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
 | Gain of a ring with two ports | OpenFOAM | the spread falls by 1.5 points, against a mesh difference of 0.4. The ring of least volume misses its pressure limit | [Ring shape](manifold-optimisation.md) |
 | Thrust and mass flow of the demo nozzle | OpenFOAM | within 0.8 %, against a limit of 1 % | [Nozzle and plume CFD](plume-cfd.md) |
+| Gain of the bell chosen for a longer engine | OpenFOAM | 1.33 %, against 1.30 % from the 2-D nozzle flow | [Chosen bell](bell-cfd.md) |
 | First shock of a free air jet, OpenFOAM | measured in NASA TR R-6 | a sonic jet 1.3 % off. A Mach 1.5 jet is 9.9 % off and **failed** its limit of 5 % | [Nozzle and plume CFD](plume-cfd.md) |
 
 [Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
