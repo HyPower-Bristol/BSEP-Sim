@@ -50,6 +50,7 @@ const WIKIMAP = {
   'contour-file': ['models/contour-import/', 'A gas-side wall from a CSV or DXF file, analysed as the engine.'],
   'side-load': ['models/nozzle-separation/#side-load-screening', 'Side load of a separated nozzle: the published screen and the ceiling of one-sided separation.'],
   'flow-lines': ['models/flow-lines/', 'Streamlines and the sonic line on the 2-D gas field.'],
+  'plume-cfd': ['verification/plume-cfd/', 'First shock of the plume against measured air jets.'],
   'exhaust-loads': ['models/exhaust-loads/', 'Force, pressure and heat of the exhaust on a deflector, and plume radiation.'],
   'size-limits': ['models/size-limits/', 'Throat, exit and length against what can be made, and what would fit.'],
   'moc': ['models/nozzle-moc/', 'Bell contour by the method of characteristics: method, hand checks, against the parabola.'],

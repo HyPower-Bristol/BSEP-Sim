@@ -259,3 +259,19 @@ def test_width_of_a_normal_shock_by_hand():
 def test_a_search_run_changes_one_file(name, changed):
     a, b = cases.build("jet_mach20_coarse"), cases.build(name)
     assert {k for k in a.files if a.files[k] != b.files[k]} == {changed}
+
+
+def test_the_plume_card_says_that_shock_positions_failed():
+    """36 of 45 points within 10 % with the larger block, counted again from the list, in the message of the solver, on the page and on the card."""
+    import csv
+    from pathlib import Path
+    from bsep_sim.cfd import euler2d
+    root = Path(__file__).resolve().parents[1]
+    with open(root / "data/validation/plume_shock_residuals_large_block.csv", encoding="utf-8") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["quality"] == "fine"]
+    miss = sorted(abs(float(r["calculated"]) / float(r["l_over_dj"]) - 1) for r in rows)
+    assert len(miss) == 45 and sum(m <= 0.10 for m in miss) == 36 and miss[-2:] == pytest.approx([0.427, 2.848], abs=1e-3)
+    assert "Of 45 measured" in euler2d.PLUME_SHOCKS and "36 are within 10 %" in euler2d.PLUME_SHOCKS and "up to 43 %" in euler2d.PLUME_SHOCKS and "FAILED" in euler2d.PLUME_SHOCKS
+    assert "80 % (36 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+    js = (root / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    assert "/^plume.shocks.failed/i.test(f)" in js and "Shock positions failed their check: they are not good to 10 %." in js and "bad.indexOf('Of 45')" in js

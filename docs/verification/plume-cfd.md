@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "OpenFOAM and the [2-D nozzle flow](../models/fast-cfd.md) with measured free jets, and with each other on the demo nozzle"
-  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream. At Mach 2 to 3 the fast solver fails its limits, and OpenFOAM is 17 and 19 % too far on two of three jets
+  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream. At Mach 2 to 3 the fast solver has 80 % of 45 points within 10 % and fails its limit of 90 %, and OpenFOAM is 17 and 19 % too far on two of three jets
   Not covered: UNVALIDATED for a rocket plume. The jets are air, and no measurement of a demo plume exists
   Command line: "`bsep cfd run DIR --case jet_sonic_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_plume.py`, results in `data/verification/plume/`"
@@ -198,6 +198,33 @@ The size was not tried on more than the five points of the table above, which ha
 | Largest difference, `fine` | 20 % |
 | Block half as large again, at Mach 2 (5°, 2.69), Mach 2.5 (5°, 4.05) and Mach 3 (5°, 5.08), `fast` | shock moves by less than 5 % |
 | Discharge coefficient and vacuum thrust of the demo nozzle against the smaller block | change below 0.05 % |
+
+### Results (2026-12-23)
+
+The larger block nearly doubles the number of points that are met, and **the solver still fails**. The work on this solver stops here.
+
+| Check | Limit | Result |
+|---|---|---|
+| Points within 10 %, all 45, `fine` | at least 90 % | 80 % (36 of 45) **FAIL** |
+| Points within 10 %, the 40 that were not used before | at least 90 % | 80 % (32 of 40) **FAIL** |
+| Largest difference, `fine` | 20 % | 285 % **FAIL** |
+| Block half as large again, Mach 2, 2.5 and 3 | shock moves by less than 5 % | −0.9, +0.0 and −6.9 % **FAIL** at Mach 3 |
+| Discharge coefficient and vacuum thrust of the demo nozzle | change below 0.05 % | below 0.002 % pass |
+
+| Exit pressure over ambient | Points | Within 10 % | Middle value of calculated over measured | Range |
+|---|---:|---:|---:|---|
+| below 2.3 | 25 | 80 % | 0.97 | 0.57 to 3.85 |
+| 2.3 and above | 20 | 80 % | 0.99 | 0.71 to 1.09 |
+
+The largest difference comes from the reading rule again. In that jet, at Mach 3, 5° and 1.05 times ambient, the first shock is near 1.9 d and 2.27 d was measured, 16 % off. The rule takes a stronger one at the end of the block. Without this point the largest difference is 43 %.
+
+Six of the nine points that are missed are at Mach 2, with 5° and 20°. The shock lies 12 to 29 % too far upstream there. `fast` also has 80 % of the points within 10 %.
+
+The larger block is kept in the software. The app and the solver's own messages say that the shock positions failed. A run with the plume takes about twice as long as before.
+
+The two points at Mach 1.5 in [Fast solver against the measured shock position](#fast-solver-against-the-measured-shock-position) come out 2.3 % short and 3.3 % long at `fast`, and 2.7 and 2.6 % long at `fine`. On the demo nozzle the first shock stays at 0.49 d at `fine`. At `fast` the rule takes a later one at 1.79 d.
+
+`data/validation/plume_shock_residuals_large_block.csv` lists every point.
 
 ## OpenFOAM at exit Mach numbers 2 to 3
 

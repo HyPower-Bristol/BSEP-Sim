@@ -1,7 +1,8 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """First shock in the plume of the fast solver (bsep_sim/cfd/euler2d.py) against the free jets of NASA TR R-6 Fig 8 at exit Mach numbers 2 to 3.
-Plan and limits: docs/verification/plume-cfd.md. Writes data/validation/plume_shock_residuals.csv.
+Plan and limits: docs/verification/plume-cfd.md. Writes data/validation/plume_shock_residuals_large_block.csv. The first comparison, with a plume block half as long and
+wide, is kept in plume_shock_residuals.csv.
 
     python tools/validate_plume_shock.py [--workers 3] [--quality fine fast]"""
 import argparse
@@ -15,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 POINTS = ROOT / "data/extracted/nozzle/19980228067_Fig8cde_shock_position_figure_digitised.csv"
-OUT = ROOT / "data/validation/plume_shock_residuals.csv"
+OUT = ROOT / "data/validation/plume_shock_residuals_large_block.csv"
 GAMMA, R, T0, P_AMB, R_T = 1.4, 287.05, 300.0, 101325.0, 0.01
 
 
