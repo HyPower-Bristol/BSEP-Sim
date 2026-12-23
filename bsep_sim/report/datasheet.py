@@ -104,6 +104,9 @@ def _limits(cfg):
     lim, notes = default_limits(cfg), []
     if cfg.cooling is not None:
         notes += wall_limit.flags(cfg)
+        w = wall_limit.wall_limit(cfg, tensile_table=True)             # the limit of the design checks of `bsep run` and the report
+        cap = [t for t in (lim.T_wg_caution, w.limit) if t is not None]
+        lim = lim.model_copy(update=dict(T_wg_limit=w.limit, T_wg_ceiling=w.ceiling if w.limit is None else None, T_wg_caution=min(cap) if cap else None))
     prof = {k: v for k, v in wall_limit.design_limits(cfg).items() if isinstance(v, dict)}
     return lim, prof, notes
 

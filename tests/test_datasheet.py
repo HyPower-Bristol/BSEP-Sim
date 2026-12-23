@@ -205,6 +205,17 @@ def test_every_example_gives_a_sheet(name, tmp_path):
     ds = D.build(io.load(ROOT / f"configs/{name}.yaml"))
     paths = D.write(ds, tmp_path / "s")
     assert pages(paths["pdf"]) == 1 and all(r.rank for r in ds.rows)
+    if ds.cfg.cooling is not None:          # the same limit and the same answer as the design checks of `bsep run`: the end of the yield table, 1089 K, for the N2O examples
+        from bsep_sim.engine.wall_limit import wall_limit
+        w, r, T = wall_limit(ds.cfg, tensile_table=True), next(r for r in ds.rows if r.quantity.startswith("Peak hot-wall T")), ds.res.summary["T_wg_max"]
+        assert r.limit.startswith(f"<= {w.limit:.4g} K") and r.check.startswith("OUTSIDE") == (w.judge(T) == "FAIL"), (r.limit, r.check)
+
+
+def test_the_wall_limit_is_the_end_of_the_yield_table():
+    ds = D.build(io.load(ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml"))
+    r = by(ds, "Peak hot-wall T")
+    assert r.limit.startswith("<= 1089 K") and r.check.startswith("OUTSIDE by 66")
+    assert D._limits(ds.cfg)[0].T_wg_limit == pytest.approx(1088.7, abs=0.1)          # the line in the figure
 
 
 @pytest.mark.skipif(importlib.util.find_spec("playwright") is None, reason="playwright not installed")
