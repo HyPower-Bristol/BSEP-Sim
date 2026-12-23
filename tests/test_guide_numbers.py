@@ -50,7 +50,7 @@ def test_the_jacket_at_other_mixture_ratios():
     T = {of: summary(operating__of=of, chamber__thrust=None, chamber__r_t=r_t)["T_wg_max"] for of in (1.3, 1.4, 1.9)}
     assert T[1.3] < 1255 < T[1.4] and T[1.9] - 1255 == pytest.approx(180, abs=5) and "about 180 K over its limit" in COMBUSTION
     best = summary(operating__of=1.32)["T_wg_max"]
-    assert 1255 - best == pytest.approx(4, abs=1) and "At 1.32 the wall is only 4 K under its limit" in COMBUSTION
+    assert 1255 - best == pytest.approx(5, abs=0.5) and "At 1.32 the wall is only 5 K under its limit" in COMBUSTION
 
 
 def test_the_first_jacket_of_the_cooling_page():

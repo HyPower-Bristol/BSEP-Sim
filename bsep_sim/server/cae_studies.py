@@ -541,14 +541,11 @@ def _nozzle_row(cfg, march, contour):
     """Gas-side results of one design in SI (angles in deg, residence time in s), from the first tier, so a number here is the one the pages show."""
     import math
 
-    from bsep_sim.nozzle import performance
     from bsep_sim.stability.chug import gas_residence_time_gamma
     t1 = compute.tier1(cfg.model_copy(update=dict(cooling=None, feed=None)))
     p, g, c = t1["perf"], t1["geometry"], cfg.chamber
-    lam, basis, isp_div = p["lambda_div"], "model", p["isp_sl_div"]
-    if lam is None and c.divergent == "cone" and not c.contour_xr:      # SP-125 Eq 4-8, as in nozzle.extension
-        lam, basis = 0.5 * (1.0 + math.cos(math.radians(c.alpha_deg))), "cone formula"
-        isp_div = p["cstar"] * performance.delivered_cf(p["cf_vac"], p["pc"], p["pe"], cfg.operating.p_amb, p["eps"], lam) / 9.80665
+    lam, isp_div = p["lambda_div"], p["isp_sl_div"]
+    basis = "cone formula" if c.divergent == "cone" and not c.contour_xr else "model"      # SP-125 Eq 4-8, worked out by the analysis
     if p["separated"]:
         isp_div = None      # the divergence loss is worked out for a nozzle that flows full
     x, r = g["contour_x_mm"], g["contour_r_mm"]

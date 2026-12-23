@@ -66,7 +66,7 @@ Open :app-operating_point:. The chart shows where the design stands on the curve
 
 1. Set the thrust, the chamber pressure and the c\* efficiency.
 2. Press **Find the best O/F the wall allows**. The software runs your cooling jacket over a range of mixture ratios, which takes about 15 s.
-3. The button then names the answer, 1.32 for the demo engine. Press it again to take that value, or type a lower one. At 1.32 the wall is only 4 K under its limit.
+3. The button then names the answer, 1.32 for the demo engine. Press it again to take that value, or type a lower one. At 1.32 the wall is only 5 K under its limit.
 
 For an engine without a jacket the button takes the best mixture ratio for performance.
 
