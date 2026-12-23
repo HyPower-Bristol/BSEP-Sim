@@ -51,11 +51,31 @@ def results(ra, rb):
     return out
 
 
+def open_checks(r):
+    """[(check, result, limit, status)] of the design checks of one EngineResult that failed or are not checked, the failed ones first. The rows are those of `bsep run`."""
+    from bsep_sim.report.collect import ReportData
+    from bsep_sim.report.document import checks
+    from bsep_sim.report.safety_case import FAILED, OPEN, STATE
+    rows = [(*x[:4], STATE.get(x[3], OPEN)) for x in checks(ReportData(r.config, r))]
+    return [x[:4] for s in (FAILED, OPEN) for x in rows if x[4] == s]
+
+
+def headline(name, rows):
+    n = sum(x[3] == "FAIL" for x in rows)
+    return f"{name}: {n} {'check' if n == 1 else 'checks'} failed, {len(rows) - n} not checked"
+
+
 def layout(a, b, ra, rb):
     from bsep_sim.report.document import Doc, num
     doc, rows = Doc(), inputs(a, b)
     n = sum(r["changed"] for r in rows)
     doc.p(f"A is {a.name}. B is {b.name}. {n} of {len(rows)} inputs differ." if n else f"A is {a.name}. B is {b.name}. Every one of the {len(rows)} inputs is the same.")
+    doc.h("Checks that failed or are open", "checks")
+    for side, cfg, r in (("A", a, ra), ("B", b, rb)):
+        rows_ = open_checks(r)
+        doc.h3(headline(f"{side}, {cfg.name}", rows_))
+        if rows_:
+            doc.table(["check", "result", "limit, or why it is open", "status"], [list(x) for x in rows_], status_col=3)
     doc.h("Inputs that differ", "changed")
     if n:
         doc.table(["input", "A", "B", "state"], [[r["path"], num(r["a"], 7), num(r["b"], 7), "CHANGED"] for r in rows if r["changed"]], status_col=3)

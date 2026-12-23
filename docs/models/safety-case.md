@@ -58,7 +58,7 @@ The rows are compared with the written report by a separate path: for each examp
 | Demo engine, full run | Rows |
 |---|---|
 | Failed | 1 (bulk boiling in the transient) |
-| Not checked | 5 (Reynolds number of the coolant, residual band, wall life, two flow limits), and 10 subjects without a check |
+| Not checked | 5 (Reynolds number of the coolant, residual band, wall life, two flow limits), and 11 subjects without a check |
 | Need a decision, or rest on an assumption | 5 and 3 |
 
 ## Limits

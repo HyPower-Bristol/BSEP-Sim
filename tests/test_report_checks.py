@@ -86,6 +86,24 @@ def test_the_comparison_is_written_with_its_marks(tmp_path, capsys):
     assert "design_diff.md" in out
 
 
+def test_the_comparison_marks_what_failed_and_what_is_open(tmp_path, capsys):
+    """The wall of the 1 kN example is at 1791 K, above melting, and the table of results alone does not say so."""
+    ex = ROOT / "configs/example_1kN_50bar.yaml"
+    assert cli.main(["diff", str(DEMO), str(ex), "-o", str(tmp_path)]) == 0
+    out, md = capsys.readouterr().out, (tmp_path / "design_diff.md").read_text(encoding="utf-8")
+    assert "A, demo_3kN_40bar: 0 checks failed" in out and "B, example_1kN_50bar: 1 check failed" in out and re.search(r"FAIL\s+Hot-wall temperature\s+T_wg max 1791 K", out)
+    part = md[md.index("Checks that failed or are open"):md.index("Inputs that differ")]
+    a, b = part.split("B, example_1kN_50bar")
+    assert "| Coolant side |" in a and "NOT CHECKED" in a and "FAIL" not in a and re.search(r"\| Hot-wall temperature \| T_wg max 1791 K.*FAIL", b)
+    from bsep_sim.engine import io
+    from bsep_sim.engine.analysis import analyze
+    r = analyze(io.load(ex), ipa_table=True)
+    want = [x for x in document.checks(collect.ReportData(r.config, r)) if x[3] in ("FAIL", "NOT CHECKED", "NOT RUN", "NO DATA")]
+    assert sorted(x[0] for x in diff.open_checks(r)) == sorted(x[0] for x in want) and diff.open_checks(r)[0][3] == "FAIL"
+    js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    assert "openHTML(ok) : '') + diffHTML()" in js and "'Failed', l.label" in js
+
+
 def test_each_plot_has_a_picture_and_its_numbers(written, demo):
     figs = {p.stem for p in (written / "figures").glob("*.svg")}
     plots = {f for f in figs if "matplotlib" in (written / f"figures/{f}.svg").read_text(encoding="utf-8")}

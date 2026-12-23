@@ -81,7 +81,8 @@ def test_a_requirement_does_not_read_as_a_result(demo, tmp_path):
 
 def test_the_subjects_without_a_check_are_always_there(demo, tmp_path):
     md = sc.write(sc.from_report(demo), tmp_path, formats=("md",))["md"].read_text(encoding="utf-8")
-    assert len(sc.OUTSIDE) >= 10 and all(f"| {a} | {why} | **NOT CHECKED** |" in md for a, why in sc.OUTSIDE)
+    assert any(a == "A wall without a cooling jacket" for a, _ in sc.OUTSIDE)
+    assert len(sc.OUTSIDE) >= 11 and all(f"| {a} | {why} | **NOT CHECKED** |" in md for a, why in sc.OUTSIDE)
     assert "is not complete" in md
 
 

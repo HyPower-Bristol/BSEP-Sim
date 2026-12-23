@@ -873,6 +873,10 @@ def _dispatch(a, cfg):
         _table([dict(input=r["path"], A=r["a"], B=r["b"]) for r in rows], fmt=".7g") if rows else None
         print("\nresults, difference is B less A")
         _table([dict(quantity=q, unit=u, A="-" if x is None else x, B="-" if y is None else y, difference="-" if z is None else z) for q, u, x, y, z in df.results(ra, rb)], fmt=".5g")
+        for side, r in (("A", ra), ("B", rb)):
+            rows = df.open_checks(r)
+            print("\n" + df.headline(f"{side}, {r.config.name}", rows))
+            _table([dict(status=s, check=c, result=v, limit=k) for c, v, k, s in rows]) if rows else None
         if a.out:
             print("".join(f"\n{k + ':':6s}{v}" for k, v in df.write(cfg, b, ra, rb, a.out, (a.config, a.other)).items()))
     elif a.cmd == "safety-case":

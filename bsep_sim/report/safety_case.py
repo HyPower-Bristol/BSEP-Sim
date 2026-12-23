@@ -36,6 +36,7 @@ OUTSIDE = (
     ("Ignition, hard start and flame-out", "the igniter page sizes a torch, and a hard start or a flame-out is not modelled"),
     ("High-frequency combustion oscillation", "the screen of the Injector page is not part of the design checks"),
     ("Nozzle side loads and vibration", "bsep sideload gives the side load of a start, which is not part of the design checks"),
+    ("A wall without a cooling jacket", "the design checks read the wall over the cooling channels, and bsep uncooled, which heats a bare wall, is not part of them"),
     ("Joints, seals, bolts, welds and leaks", "the design checks cover the cooled wall alone"),
     ("Tanks, lines, valves, regulators and relief devices", "the design checks hold only the pressure left at the engine inlet"),
     ("Oxidiser compatibility and cleanliness", "there is no model of ignition of materials or contamination"),

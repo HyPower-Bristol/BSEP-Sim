@@ -91,7 +91,7 @@ If the design has no limit for something, the check says so and gives no verdict
 bsep diff configs/demo_3kN_40bar.yaml configs/example_1kN_50bar.yaml -o runs/compare
 ```
 
-The command lists every input that differs and the main results of both designs. Both files are read with their defaults first, so an input that one file leaves out is compared as the number it stands for. `-o` writes `design_diff.html` and `.md`, with all inputs side by side and the changed ones marked. In the app, **Compare designs** on the Results tab shows the changed inputs under the results.
+The command lists every input that differs, the main results of both designs, and the checks of each that failed or are not checked. Both files are read with their defaults first, so an input that one file leaves out is compared as the number it stands for. `-o` writes `design_diff.html` and `.md`, with all inputs side by side and the changed ones marked. In the app, **Compare designs** on the Results tab shows the limits that are broken or not checked and the changed inputs under the results.
 
 ## Residual band
 

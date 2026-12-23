@@ -176,6 +176,16 @@
     if (okk.length > 1) { try { CMP.diff = { a: okk[0], sets: await Promise.all(okk.slice(1).map(async k => Object.assign({ b: k }, await api('POST', '/api/design-diff', { a: CMP.res[okk[0]].cfg, b: CMP.res[k].cfg })))) }; } catch (e) { CMP.diff = { err: e.message }; } }
     CMP.busy = false; void G0; render();
   };
+  /* [state, check] of the limits of one design that are broken or not checked: r is { t1, t2 } of the server */
+  const cmpOpen = r => {
+    const s = (r.t2 || {}).summary || {}, L = [...new Map(((r.t1 || {}).limits || []).concat((r.t2 || {}).limits || []).map(l => [l.name, l])).values()], out = L.filter(l => !l.ok).map(l => ['Failed', l.label]);
+    if (r.t2 && !L.some(l => l.name === 'T_wg_max')) out.push(['Not checked', 'Peak hot-wall temperature: no strength limit is held for this liner']);
+    if (!r.t2) out.push(['Not checked', 'Hot wall and coolant: there is no cooling result']);
+    L.filter(l => l.ok && l.close).forEach(l => out.push(['Not checked', l.label + ': close to the limit, and the one-dimensional value can read low']));
+    if (s.coolant_not_checked_stations > 0) out.push(['Not checked', 'Coolant side at ' + s.coolant_not_checked_stations + ' stations: outside the range of the correlation']);
+    return out.concat([['Not checked', 'Start-up, shutdown and wall strength are not part of this comparison']]);
+  };
+  const openHTML = ks => '<div class="xyt">' + cap('design-diff', 'Checks that failed or are open', 'limits of each design') + '<div class="cbd" style="overflow-x:auto">' + dt([['Design'], ['State'], ['Check']], ks.flatMap(k => cmpOpen(CMP.res[k]).map(o => ({ cls: o[0] === 'Failed' ? 'bad' : 'warnrow', cells: [H(cmpLabel(k)), o[0], H(C.unitText(o[1]))] })))) + '</div></div>';
   /* the inputs that differ from the first design, each marked */
   const diffHTML = () => {
     const D = CMP.diff; if (!D) return ''; if (D.err) return '<div class="banner bad">' + GL.fail + '<span>' + H(D.err) + '</span></div>';
@@ -193,7 +203,7 @@
       const fv = (v, k_, dp) => v == null ? '-' : k_ === 'S' ? H(String(v).replace(/_/g, ' ')) : k_ ? fmt(KIND[k_].to(v), dp) + ' <span class="u">' + ku(k_) + '</span>' : fmt(v, dp);
       const diff = ok.length === 2 ? (r => { const a = r[1](ok[0]), b = r[1](ok[1]); return a == null || b == null || r[2] === 'S' ? '-' : sgn(r[2] && r[2] !== 'dT' ? KIND[r[2]].to(b) - KIND[r[2]].to(a) : b - a, r[3]); }) : null;
       out = '<div class="xyt">' + cap('report', 'Side by side', ok.length === 2 ? 'the last column is the second design minus the first' : '') + '<div class="cbd" style="overflow-x:auto">' + dt([['Quantity']].concat(keys.map(k => [H(cmpLabel(k)) + (CMP.res[k].err ? ' ' + GL.fail : ''), 1])).concat(diff ? [['Difference', 1]] : []), rows.map(r => ({ cells: [r[0]].concat(keys.map(k => CMP.res[k].err ? '-' : fv(r[1](k), r[2], r[3]))).concat(diff ? [diff(r)] : []) }))) + keys.filter(k => CMP.res[k].err).map(k => '<div class="banner bad">' + GL.fail + '<span>' + H(cmpLabel(k)) + ': ' + H(CMP.res[k].err) + '</span></div>').join('') + '</div></div>'
-        + diffHTML()
+        + (ok.length ? openHTML(ok) : '') + diffHTML()
         + '<div class="xyt">' + cap('fig-stacked', 'Along the engine', 'overlay of the designs', '<div class="seg" data-cq="1">' + [['T_wg', 'Hot wall'], ['T_wc', 'Coolant-side wall'], ['T_b', 'Coolant'], ['q_MW_m2', 'Heat flux'], ['p_bar', 'Pressure']].map(v => '<button data-v="' + v[0] + '" class="' + (CMP.q === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</div>') + '<div class="cbd"><div id="cmpch"></div></div></div>';
       draw = () => { const ks = keys.filter(k => CMP.res[k].t2), qn = CMP.q, cvv = v => qn.startsWith('T_') ? kT(v) : qn === 'p_bar' ? kB(v) : v, S = ks.map((k, i) => { const leg = CMP.res[k].t2.circuits[0].legs[0], ix = leg.x_mm.map((_, j) => j).sort((a, b) => leg.x_mm[a] - leg.x_mm[b]); return { n: cmpLabel(k), c: KC[i % 6], x: ix.map(j => leg.x_mm[j]), y: ix.map(j => cvv(leg[qn][j])), dash: i >= 6 ? '5 3' : null, w: 2 }; }); if (!S.length) return; C.chart(q('#cmpch'), { h: 230, series: S, unit: qn.startsWith('T_') ? ku('T') : qn === 'p_bar' ? ku('P') + '(abs)' : 'MW/m²', xlab: 'x, mm', right: 150, dec: 0, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' }); };
     } else if (CMP.busy) out = wait('Solving');
