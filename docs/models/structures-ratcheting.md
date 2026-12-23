@@ -53,6 +53,7 @@ The constants of IN718 at 1200 °F (922 K) are those of Table 3 of the report.
 | Assumption or limit | Consequence |
 |---|---|
 | Constants at 922 K only | a wall that goes from ambient to above 922 K reads NOT CHECKED. The other two laws use the strength tables of the wall |
+| No `burn_time` in the design | shown for fires of 5 s, and the result reads NOT CHECKED |
 | One back stress | ratcheting is on the high side after many cycles |
 | The strain rate enters as one number, 0.001 per second | a rate ten times higher raises \(k\) from 621 to 778 MPa |
 | Softening over the first cycles and recovery with time are left out | the constants are those of the softened metal. At the rate of a fire recovery lowers the limit of the back stress by 6 % |

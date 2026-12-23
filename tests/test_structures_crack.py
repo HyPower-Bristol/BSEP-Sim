@@ -126,7 +126,7 @@ def design(**s):
     d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["cooling"][0]["n_stations"] = 40
     d.update(losses=None, transient=None)
-    d["structures"].update(s)
+    d["structures"].update(dict(n_fires=3), **s)
     return d
 
 
@@ -149,7 +149,18 @@ def test_demo_engine(res):
 def test_a_cool_wall_can_pass_and_other_liners_are_not_checked(res):
     cool = [SimpleNamespace(x=r.x, T_wg=min(r.T_wg, 800.0), T_wc=min(r.T_wc, 700.0), stress=r.stress) for r in res.structures]
     fake = SimpleNamespace(config=res.config, structures=cool, circuits=res.circuits, contour=res.contour)
-    assert C.assess(fake, 0.05e-3)["status"] == "PASS" and C.assess(fake)["status"] == "NOT CHECKED"
+    assert C.assess(fake, 0.2e-3)["status"] == "PASS" and C.assess(fake)["status"] == "NOT CHECKED"
+    # the review cases: a small flaw grows slower than any test, and a printed wall has no growth data
+    small = C.assess(fake, 0.02e-3)
+    assert small["status"] == "NOT CHECKED" and small["beyond"] > 0.3 and "outside the growth data" in small["why"]
+    for s in (dict(tensile_condition="lpbf_AB_Li2024"), dict(printed="lpbf_STDA_Li2024")):
+        c = SimpleNamespace(**{**vars(fake), "config": res.config.model_copy(update=dict(structures=res.config.structures.model_copy(update=s)))})
+        o = C.assess(c, 0.2e-3)
+        assert o["status"] == "NOT CHECKED" and "growth data are of wrought metal" in o["why"], (s, o["why"])
+        assert C.assess(c, 0.2e-3, n_fires=500)["status"] == "FAIL"
+    blank = SimpleNamespace(**{**vars(fake), "config": res.config.model_copy(update=dict(structures=res.config.structures.model_copy(update=dict(n_fires=None, required_cycles=None))))})
+    o = C.assess(blank, 0.2e-3)
+    assert o["status"] == "NOT CHECKED" and o["n_fires"] == 3 and "number of fires is not given" in o["why"]
     cu = SimpleNamespace(config=res.config.model_copy(update=dict(liner="GRCop84_wrought")), structures=cool, circuits=res.circuits, contour=res.contour)
     assert C.assess(cu, 0.05e-3)["status"] == "NOT CHECKED" and "IN718 only" in C.assess(cu, 0.05e-3)["why"]
 

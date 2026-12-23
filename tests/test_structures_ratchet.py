@@ -113,6 +113,18 @@ def test_plate_with_a_thermal_cycle(X, Y, ratchets):
 
 
 @pytest.mark.slow
+def test_a_blank_fire_length_is_shown_for_five_seconds():
+    from bsep_sim.engine import analysis, io
+    c = io.load("configs/demo_3kN_40bar.yaml").model_copy(update=dict(losses=None, transient=None))
+    c.cooling[0].n_stations = 40
+    assert c.structures.burn_time is None
+    res = analysis.analyze(c)
+    o = R.assess(res, 2)
+    assert o["status"] == "NOT CHECKED" and "Shown for 5 s" in o["why"]
+    assert "Shown for" not in R.assess(res, 2, burn=5.0)["why"]
+
+
+@pytest.mark.slow
 def test_wall_of_the_demo_engine(tmp_path, capsys):
     import json
 

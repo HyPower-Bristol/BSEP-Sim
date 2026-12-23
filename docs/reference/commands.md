@@ -250,7 +250,7 @@ bsep flaw CONFIG [options]
 | `CONFIG` | Design file with cooling and structures | |
 | `--depth DEPTH` | Depth of the flaw, mm (default structures.flaw.depth) |  |
 | `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
-| `--fires FIRES` | Fires to survive (default structures.n_fires) |  |
+| `--fires FIRES` | Fires to survive (default the larger of structures.n_fires and required_cycles) |  |
 
 ### bsep printstrain
 

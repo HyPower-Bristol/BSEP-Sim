@@ -111,7 +111,7 @@ def life(fires=3):
         i, st = int(np.argmin(np.abs(a["x"] - x))), min(res.structures, key=lambda q: abs(q.x - x))
         T0, Tw = float(res.gas.t_drive(x)), np.linspace(300.0, 1500.0, 13)
         bc = ratchet.fire_history([res.gas.q(x, float(v))[0] / (T0 - v) for v in Tw], T0, float(a["h_c"][i]), float(a["T_b"][i]), float(a["p"][i]), float(analysis.gas_static_pressure(res)(x)),
-                                  s.burn_time, T_wall=Tw, T_amb=s.T_start)
+                                  s.burn_time or 5.0, T_wall=Tw, T_amb=s.T_start)
         mat = in718(res.config, False)
         out = cy.run_fires(section(res, x, mat), bc, nfires=fires)
         q = [r["hc"] for r in [out["fires"][-2]["recs"][-1], *out["fires"][-1]["recs"]]]

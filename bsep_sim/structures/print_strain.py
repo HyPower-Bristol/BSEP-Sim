@@ -161,6 +161,11 @@ def metal(liner):
     return al.youngs_modulus(T_ROOM, liner), al.poisson(T_ROOM, condition=liner), al.yield_strength(T_ROOM, liner)
 
 
+def as_built(liner):
+    """Whether `metal` holds the yield strength of this liner as built, before any treatment."""
+    return liner.startswith("IN718") or "asbuilt" in liner
+
+
 def estimate(E, nu, Sy):
     """In-plane strain of a layer that is held in both directions and pulls with the yield strength: -(1 - nu) S_y/E. A size to start from, no bound."""
     return -(1.0 - nu) * Sy / E
@@ -260,15 +265,21 @@ def assess(res, strain=None, along=None, tolerance=None, layers=160):
     top = max(float(mises(np.array(list(q.values()))).max()) for q in st.values())
     k = int(np.argmax(np.abs(o["radial_cut"])))
     out = dict(given=given, strain=float(e), along=float(along), tolerance=tolerance, x_throat=float(o["x"][i]), r_throat=float(o["r"][i]), move_throat=float(o["radial_cut"][i]), area_change=float((1 + o["radial_cut"][i] / o["r"][i]) ** 2 - 1),
-               move_max=float(o["radial_cut"][k]), x_max=float(o["x"][k]), shorter=float(abs(o["axial_cut"][-1] - o["axial_cut"][0])), numerical_error=o["error"], stress_max=top, yield_as_built=Sy,
+               move_max=float(o["radial_cut"][k]), x_max=float(o["x"][k]), shorter=float(abs(o["axial_cut"][-1] - o["axial_cut"][0])), numerical_error=o["error"], stress_max=top, yield_as_built=Sy, as_built=as_built(res.config.liner),
                x_hottest=hot, stress={n: {f: dict(axial=float(v[1]), hoop=float(v[2])) for f, v in q.items()} for n, q in st.items()}, rows=[dict(x=float(a), r=float(b), plate=float(c), cut=float(d)) for a, b, c, d in zip(o["x"], o["r"], o["radial_plate"], o["radial_cut"])], fields=o)
     why = []
     if not given:
         why.append("no measured inherent strain is given (structures.print_strain.strain), so the numbers come from an estimate out of the yield strength")
+    elif strain == 0.0:
+        why.append("a strain of 0 is no measurement: every printed layer shrinks")
+    if len(res.circuits) > 1:
+        why.append(f"the wall has {len(res.circuits)} cooling circuits and only the first is calculated")
+    if not as_built(res.config.liner):
+        why.append(f"no as-built strength is held for {res.config.liner}, its own yield strength is of treated metal")
     if tolerance is None:
         why.append("no tolerance is given (structures.print_strain.tolerance)")
     if top > Sy:
-        why.append(f"the elastic stress reaches {top / 1e6:.0f} MPa, above the as-built yield strength of {Sy / 1e6:.0f} MPa, so the wall yields there and the method leaves that out")
+        why.append(f"the elastic stress reaches {top / 1e6:.0f} MPa, above the {'as-built ' if as_built(res.config.liner) else ''}yield strength of {Sy / 1e6:.0f} MPa, so the wall yields there and the method leaves that out")
     over = given and tolerance is not None and abs(out["move_max"]) > tolerance
     # yielding spreads the movement, it does not remove it: a wall over the tolerance fails, one below it is judged only while the wall stays elastic
     return dict(out, status=FAIL if over else NOT if why else PASS, why=". ".join(([f"the bore moves {1e3 * abs(out['move_max']):.3f} mm at x = {1e3 * out['x_max']:.0f} mm, more than the {1e3 * tolerance:.3f} mm allowed"] if over else []) + why))
@@ -329,7 +340,7 @@ def run_cli(a, cfg):
     print(f"  largest movement of the bore {1e3 * o['move_max']:+.3f} mm at x = {1e3 * o['x_max']:.0f} mm, length {-1e3 * o['shorter']:+.3f} mm, numerical error {1e3 * o['numerical_error']:.3f} mm")
     for n, q in o["stress"].items():
         print(f"  residual stress at the {n + ' station' if n == 'hottest' else n}: hot face {q['hot']['hoop'] / 1e6:.0f} MPa around and {q['hot']['axial'] / 1e6:.0f} MPa along, channel side {q['wet']['hoop'] / 1e6:.0f} and {q['wet']['axial'] / 1e6:.0f} MPa")
-    print(f"  yield strength as built {o['yield_as_built'] / 1e6:.0f} MPa")
+    print(f"  yield strength {'as built' if o['as_built'] else 'of the treated metal'} {o['yield_as_built'] / 1e6:.0f} MPa")
     if a.fires >= 2:
         q = first_fires(res, o, a.fires)
         print(f"  plastic strain range of the hot face at x = {1e3 * q['x']:.0f} mm, fired as printed:")

@@ -110,6 +110,21 @@ def test_verdicts(res, monkeypatch):
     assert o["status"] == "NOT CHECKED" and "yields" in o["why"]
 
 
+def test_what_the_method_does_not_cover_is_no_pass(res, monkeypatch):
+    """The review cases: a strain of 0, a second cooling circuit, and a liner whose strength is that of treated metal."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(P, "stress_at", lambda *a, **k: {f: np.array([0.0, 1e7, 1e7, 0.0]) for f in P.FACES})
+    zero = P.assess(res, 0.0, tolerance=1e-3, layers=60)
+    assert zero["status"] == "NOT CHECKED" and "strain of 0" in zero["why"]
+    two = SimpleNamespace(**{**vars(res), "circuits": res.circuits * 2})
+    o = P.assess(two, EPS, tolerance=1e-3, layers=60)
+    assert o["status"] == "NOT CHECKED" and "2 cooling circuits" in o["why"] and P.assess(two, EPS, tolerance=2e-5, layers=60)["status"] == "FAIL"
+    cu = SimpleNamespace(**{**vars(res), "config": res.config.model_copy(update=dict(liner="GRCop84_wrought"))})
+    o = P.assess(cu, EPS, tolerance=1e-3, layers=60)
+    assert o["status"] == "NOT CHECKED" and "treated metal" in o["why"] and o["as_built"] is False
+    assert P.assess(res, EPS, tolerance=1e-3, layers=60)["status"] == "PASS"
+
+
 def test_hand_calculation(res):
     from bsep_sim.validation import handcalc
     rows = [r for r in handcalc.engine_checks(analysis.analyze(design(strain=-0.003))) if r.sim == "Print distortion"]

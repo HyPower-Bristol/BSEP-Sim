@@ -346,7 +346,7 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.joints[].preload_fraction` | Nominal preload over the yield load (NASA TM-106943) |  | `0.65` |
 | `structures.joints[].preload_spread` | Preload uncertainty: 0.25 for a hand torque wrench on a lubricated bolt, 0.05 with load-sensing bolts |  | `0.25` |
 | `structures.joints[].load_plane` | Distance between the loading planes over the grip length |  | `0.5` |
-| `structures.joints[].pressure` | Gauge pressure inside the seal, Pa (None = structures.meop_g, else fuel delivery pressure) |  |  |
+| `structures.joints[].pressure` | Gauge pressure inside the seal, Pa (None = the highest of structures.meop_g and the fuel and oxidiser delivery pressures) |  |  |
 | `structures.joints[].gasket_load` | Load the seal needs, N in all (0 for an O-ring in a groove) |  |  |
 | `structures.joints[].T_flange` | Flange temperature in service, K |  |  |
 | `structures.joints[].T_bolt` | Bolt temperature in service, K |  |  |

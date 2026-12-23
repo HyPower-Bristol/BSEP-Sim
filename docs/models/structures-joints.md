@@ -82,7 +82,7 @@ with \(W\) the load of all bolts and \(h\) the thickness.
 
 | Assumption or limit | Consequence |
 |---|---|
-| The pressure is the higher of `meop_g` and the fuel delivery pressure, unless `pressure` is given | on the safe side for a joint that only sees the chamber |
+| The pressure is the highest of `meop_g` and the delivery pressures of fuel and oxidiser, unless `pressure` is given | on the safe side for a joint that only sees the chamber |
 | End load of a closed vessel | too high for a joint in front of an open nozzle |
 | The report takes \(\alpha\) = 45°, which makes the plates too stiff | the bolts use 30°, "the popular value" of [@nasa2025preloaded], page 20, which quotes 21.8 to 36° from tests. Separation and heat use 45°, the unsafe side for them |
 | Metric threads take the stress area of inch threads, 0.9743 pitches off the diameter | about 1 to 2 % too small, the safe side |
@@ -92,7 +92,7 @@ with \(W\) the load of all bolts and \(h\) the thickness.
 
 An O-ring is squeezed by 8 to 32 % of its thickness ([@nasa1976couplings], section 2.5.1.1.1), and it must fill less than the whole groove, because rubber does not compress. Its temperature limit comes from its supplier.
 
-A check without its input reads NOT CHECKED, and the joint then does not pass. These are the seal load, the hot temperatures of flange and bolts, the groove and the temperature limit of the seal.
+A check without its input reads NOT CHECKED, and the joint then does not pass. The same holds for a flange or bolt at a temperature where no modulus or strength is held, such as a flange at the temperature of liquid oxygen. The rest of the analysis goes on. A proof or burst factor below 1 fails, because the test would load the joint less than it runs. These are the seal load, the hot temperatures of flange and bolts, the groove and the temperature limit of the seal.
 
 ## Use in the software
 
@@ -119,7 +119,7 @@ structures:
 bsep joints my_engine.yaml
 ```
 
-Without `bolt`, `n_bolts` and `thickness` the joint is not checked, and the command lists the smallest number of bolts of each size that passes, with its flange thickness. In the app the card "Bolted joints" on the Structure stage shows the same.
+Without `bolt`, `n_bolts` and `thickness` the joint is not checked, and the command lists the smallest number of bolts of each size that passes, with its flange thickness. Checks that did not run, and an O-ring that fails, are named beside these sizes as still open. In the app the card "Bolted joints" on the Structure stage shows the same.
 
 The joint above on the demo engine, with a made-up flange, at 71 bar gauge, the fuel delivery pressure:
 

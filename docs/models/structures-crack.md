@@ -67,9 +67,9 @@ Near 650 °C slow cycles let the crack grow about seven times faster than quick 
 | The exponent comes from a single pull, and cycles can change it | not known by how much |
 | The report asks for care when the metal is also pulled along the crack, as here | no finite-element result for that case is held |
 | The closeout does not give way | the strain is on the high side for a thin closeout |
-| Below the lowest measured growth the line is carried on | the share of the depths where this happens is printed. Very small cracks can grow faster than such a line |
+| Below the lowest measured growth the line is carried on | the check reads NOT CHECKED, with the share of the depths where this happens. Very small cracks can grow faster than such a line |
 | Above the highest measured growth the count stops | the flaw counts as through the wall there |
-| Wrought metal | printed metal has other grains and more flaws, and its growth is not known here |
+| Wrought metal | printed metal has other grains and more flaws, and its growth is not known here. A design with a printed `tensile_condition` or `printed` never passes, and it can fail |
 | One flaw, open to the hot gas | flaws that join up, pores inside the wall and the channel side are not covered |
 
 The wall can also break before it leaks. The stress intensity at the end depth is compared with 93 MPa m^0.5, from tests of wrought sheet at room temperature ([@pettit1969flaw], Table 22).
@@ -86,7 +86,7 @@ structures:
 bsep flaw configs/demo_3kN_40bar.yaml --depth 0.05
 ```
 
-Without a depth the command gives only the largest flaw that survives, and the check reads NOT CHECKED. No flaw size is assumed. Use the smallest one that your inspection cannot miss.
+Without a number of fires the result is shown for 3 and reads NOT CHECKED. Without a depth the command gives only the largest flaw that survives, and the check reads NOT CHECKED. No flaw size is assumed. Use the smallest one that your inspection cannot miss.
 
 The demo engine, 3 fires:
 

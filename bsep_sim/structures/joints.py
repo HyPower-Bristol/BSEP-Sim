@@ -118,7 +118,7 @@ def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, 
         rows[-1].update(status=NOT, why=hot)
     W = n * max(hi + proof * q * F, proof * F)
     s = ring_stress(W, j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, min(t1, j.mate_thickness or t1))
-    rows.append(_ms("flange", "Flange ring, yield at proof pressure", Sy, s, "Pa"))
+    rows.append(_ms("flange", "Flange ring, yield at proof pressure", Sy, s, "Pa") if Sy else _row("flange", "Flange ring, yield at proof pressure", NOT, value=s, unit="Pa", why="no yield strength is held for the flange at its temperature"))
     rows.append(_ms("spacing", "Bolt heads fit round the circle", math.pi * j.bolt_circle, n * HEAD * d, "m"))
     edge = min(j.outer_diameter - j.bolt_circle, j.bolt_circle - j.seal_diameter)
     rows.append(_ms("edge", "Bolt heads fit between seal and rim", edge, HEAD * d, "m"))
@@ -181,13 +181,20 @@ def of(res):
     s = cfg.structures
     if s is None or not s.joints:
         return []
-    P, amb, out = sv.Props(cfg, s.printed), cfg.operating.p_amb, []
+    amb, out = cfg.operating.p_amb, []
+    try:
+        P = sv.Props(cfg, s.printed)
+    except ValueError:                                                # a liner without strength data
+        P = None
     f = sv.FACTORS["component"]
     kw0 = dict(proof=s.proof_factor or f[0], burst=s.burst_factor or f[1])
     for j in s.joints:
         q = [] if s.meop_g is None else [(s.meop_g, "structures.meop_g")]
-        q += [] if cfg.feed is None else [(cfg.feed.p_fuel_delivery - amb, "fuel delivery pressure, the highest the jacket can see")]
-        p, basis = (j.pressure, "given") if j.pressure is not None else max(q) if q else (None, "")          # a given maximum below what the feed can deliver does not count
+        q += [] if cfg.feed is None else [(cfg.feed.p_fuel_delivery - amb, "fuel delivery pressure"), (cfg.feed.p_ox_delivery - amb, "oxidiser delivery pressure")]
+        p, basis = max(q) if q else (None, "")          # a given maximum below what the feed can deliver does not count
+        if j.pressure is not None:
+            basis = "given for this joint" + (f", below the {p / 1e5:.0f} bar gauge of the {basis}" if p is not None and j.pressure < p else "")
+            p = j.pressure
         if p is None:
             out.append(dict(name=j.label, status=NOT, rows=[_row("pressure", "Pressure", NOT, why="give pressure, structures.meop_g or a feed block")], sizes=[], pressure=None, basis=basis))
             continue
@@ -197,14 +204,35 @@ def of(res):
                 ds = _strain(cfg, cfg.liner, Tf, s.T_start) - _strain(cfg, j.bolt_material, Tb, s.T_start)
             except (registry.NoData, ValueError) as e:
                 hot = str(e)
-        Eb = registry.get(j.bolt_material).E(Tb)
-        kw = dict(kw0, p=p, Sy=P.Sy(Tf), Eb=Eb, Ej=P.E(Tf), dstrain=ds, hot=hot)
-        sizes = size(j, **kw)
+        take = P.take if P is not None else list
+        take()
+        gone, held = [], {}
+        for k, name, get in (("Eb", f"modulus of the {j.bolt_material} bolt at {Tb:.0f} K", lambda: registry.get(j.bolt_material).E(Tb)), ("Ej", f"modulus of the flange at {Tf:.0f} K", lambda: P.E(Tf)),
+                             ("Sy", f"yield strength of the flange at {Tf:.0f} K", lambda: P.Sy(Tf))):
+            try:
+                held[k] = get()
+                out_of = take()
+            except (ValueError, KeyError, TypeError, AttributeError):
+                held[k], out_of = None, [name]
+            if out_of or not held[k]:
+                held[k] = None
+                gone.append(name)
+        if held["Eb"] is None or held["Ej"] is None:                  # without a stiffness no bolt load can be found, and the engine goes on
+            rows = [_row("data", "Bolts and flange", NOT, why="no data are held for the " + " and the ".join(gone))] + o_ring(j)
+            out.append(dict(name=j.label, pressure=p, basis=basis, sizes=[], Sy=held["Sy"], T_flange=Tf, T_bolt=Tb, rows=rows, status=status(rows)))
+            continue
+        kw = dict(kw0, p=p, dstrain=ds, hot=hot, **held)
+        low = [f"{k} factor {kw0[k]:g}" for k in ("proof", "burst") if kw0[k] < 1.0]
+        sizes = size(j, **kw) if held["Sy"] and not low else []
         r = dict(name=j.label, pressure=p, basis=basis, sizes=sizes, Sy=kw["Sy"], T_flange=Tf, T_bolt=Tb)
         if j.n_bolts and j.bolt and j.thickness:
             r.update(check(j, **kw))
         else:
-            r["rows"] = [_row("joint", "Joint", NOT, why="give bolt, n_bolts and thickness to check a joint. The sizes that pass are listed")]
+            r["rows"] = [_row("joint", "Joint", NOT, why="give bolt, n_bolts and thickness to check a joint")]
+        first = next((q for q in sizes if q["n"]), None)              # what is still open for the sizes listed: checks that did not run, and the O-ring, which no size changes
+        r["sizes_open"] = [q["label"] for q in check(j, n=first["n"], bolt=first["bolt"], t=first["thickness"], **kw)["rows"] if q["status"] != PASS] if first else []
+        if low:
+            r["rows"] = r["rows"] + [_row("factors", "Proof and burst factors", FAIL, min(kw0["proof"], kw0["burst"]) - 1.0, min(kw0["proof"], kw0["burst"]), 1.0, "-", ", ".join(low) + ": below 1 the test would load the joint less than it runs")]
         r["status"] = status(r["rows"])
         out.append(r)
     return out
@@ -239,8 +267,8 @@ def run_cli(a, cfg):
             print(f"  {j['n']} x {j['bolt']}, preload {j['preload_min'] / 1e3:.2f} to {j['preload_max'] / 1e3:.2f} kN a bolt, pressure load {j['load_per_bolt'] / 1e3:.2f} kN a bolt, {100 * j['phi_bolt']:.0f} % of it on the bolt if it acts under the head")
         for r in j["rows"]:
             print(f"  {r['status']:<12} {r['label']:<38} " + (f"margin {r['margin']:+.2f}" if r["margin"] is not None else r["why"]))
-        if j["sizes"]:
-            print("  smallest that passes:  " + ", ".join(f"{s['n']} x {s['bolt']} with {1e3 * s['thickness']:.1f} mm" for s in j["sizes"] if s["n"]))
+        if any(s["n"] for s in j["sizes"]):
+            print(("  smallest that passes:  " if not j["sizes_open"] else f"  smallest for bolts and flange, still open: {', '.join(j['sizes_open']).lower()}:  ") + ", ".join(f"{s['n']} x {s['bolt']} with {1e3 * s['thickness']:.1f} mm" for s in j["sizes"] if s["n"]))
     print("\nUNVALIDATED: no joint test is held")
     if a.out:
         import csv

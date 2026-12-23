@@ -77,6 +77,8 @@ bsep printstrain configs/demo_3kN_40bar.yaml --strain -0.003 --tolerance 0.1 --f
 
 The print direction is `cooling.0.build`. In the app the card "Print distortion" on the Structure stage has fields for the strain and the tolerance. It reads NOT CHECKED until you give both. The check fails when the bore moves more than the tolerance. It passes only with your strain, your tolerance and a stress below the yield strength.
 
+These cases also read NOT CHECKED: a strain of 0, a wall with more than one cooling circuit, because only the first is calculated, and a liner whose strength is held for treated metal only, such as GRCop-84.
+
 The demo engine, printed with the nozzle up:
 
 | Inherent strain | Throat radius, 12.63 mm | Throat area | Largest movement of the bore |

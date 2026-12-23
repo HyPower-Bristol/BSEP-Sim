@@ -368,7 +368,7 @@ class Joint(_M):
     preload_fraction: float = Field(0.65, gt=0, le=1, description="nominal preload over the yield load (NASA TM-106943)")
     preload_spread: float = Field(0.25, ge=0, lt=1, description="preload uncertainty: 0.25 for a hand torque wrench on a lubricated bolt, 0.05 with load-sensing bolts")
     load_plane: float = Field(0.5, ge=0, le=1, description="distance between the loading planes over the grip length")
-    pressure: float | None = Field(None, gt=0, description="gauge pressure inside the seal, Pa (None = structures.meop_g, else fuel delivery pressure)")
+    pressure: float | None = Field(None, gt=0, description="gauge pressure inside the seal, Pa (None = the highest of structures.meop_g and the fuel and oxidiser delivery pressures)")
     gasket_load: float | None = Field(None, ge=0, description="load the seal needs, N in all (0 for an O-ring in a groove)")
     T_flange: float | None = Field(None, gt=0, description="flange temperature in service, K")
     T_bolt: float | None = Field(None, gt=0, description="bolt temperature in service, K")

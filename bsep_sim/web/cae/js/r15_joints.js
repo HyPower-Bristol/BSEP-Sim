@@ -15,7 +15,7 @@
     if (!d) { host.innerHTML = t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t); return; }
     host.innerHTML = d.joints.map(j => '<div class="sub2">' + H(j.name) + ' ' + chip(j.status) + '</div>' + (j.pressure == null ? '' : '<div class="hint">' + kd('P', j.pressure, 1) + ' ' + ku('P') + ' gauge, ' + H(j.basis) + (j.phi == null ? '' : '. ' + j.n + ' x ' + H(j.bolt) + ', preload ' + fmt(j.preload_min / 1e3, 1) + ' to ' + fmt(j.preload_max / 1e3, 1) + ' kN a bolt') + '.</div>')
       + table(['Check', 'Margin', ''], j.rows.map(r => [H(r.label) + (r.why ? '<div class="hint">' + H(r.why) + '</div>' : ''), r.margin == null ? '' : (r.margin >= 0 ? '+' : '') + fmt(r.margin, 2), chip(r.status)]))
-      + (j.sizes.some(s => s.n) ? table(['Smallest that passes', 'Bolts', 'Flange, ' + ku('Lmm')], j.sizes.filter(s => s.n).map(s => [H(s.bolt), String(s.n), kd('Lmm', s.thickness, 1)])) : j.sizes.length ? '<div class="hint">No bolt size passes with these diameters.</div>' : '')).join('');
+      + (j.sizes.some(s => s.n) ? table([(j.sizes_open || []).length ? 'Smallest for bolts and flange' : 'Smallest that passes', 'Bolts', 'Flange, ' + ku('Lmm')], j.sizes.filter(s => s.n).map(s => [H(s.bolt), String(s.n), kd('Lmm', s.thickness, 1)])) + ((j.sizes_open || []).length ? '<div class="hint">Still open for these sizes: ' + H(j.sizes_open.join(', ').toLowerCase()) + '.</div>' : '') : j.sizes.length ? '<div class="hint">No bolt size passes with these diameters.</div>' : '')).join('');
   };
   const flaw = () => {
     const host = q('#flawBody'); if (!host) return;
@@ -44,7 +44,7 @@
     const mm = v => (v > 0 ? '+' : '') + kd('Lmm', v, 3), MP = v => fmt(v / 1e6, 0), st = d.stress.throat;
     host.innerHTML = (t.key !== engine.key() + JSON.stringify({}) ? '<div class="hint">Out of date: the design changed since this run. Run it again.</div>' + chip('NOT CHECKED') : head(d.status)) + (d.why && !no ? '<div class="hint">' + H(C.unitText(d.why)) + '.</div>' : '')
       + table(['After the cut from the plate', ''], [['Inherent strain, ' + (d.given ? 'given' : 'estimate'), fmt(100 * d.strain, 3) + ' %'], ['Throat radius, ' + ku('Lmm'), mm(d.move_throat)], ['Throat area', (d.area_change > 0 ? '+' : '') + fmt(100 * d.area_change, 2) + ' %'], ['Largest movement of the bore, ' + ku('Lmm'), mm(d.move_max)],
-        ['Stress at the throat, hot face, around and along, MPa', MP(st.hot.hoop) + ', ' + MP(st.hot.axial)], ['Stress at the throat, channel side, around and along, MPa', MP(st.wet.hoop) + ', ' + MP(st.wet.axial)], ['Yield strength as built, MPa', MP(d.yield_as_built)]]);
+        ['Stress at the throat, hot face, around and along, MPa', MP(st.hot.hoop) + ', ' + MP(st.hot.axial)], ['Stress at the throat, channel side, around and along, MPa', MP(st.wet.hoop) + ', ' + MP(st.wet.axial)], [d.as_built === false ? 'Yield strength of the treated metal, MPa' : 'Yield strength as built, MPa', MP(d.yield_as_built)]]);
   };
   const num = id => { const s = String(IN[id] == null ? '' : IN[id]).trim(); return s ? Number(s) : null; };
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.pstrain; if (k) IN[k] = e.target.value; });

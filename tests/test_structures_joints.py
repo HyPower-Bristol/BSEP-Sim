@@ -243,6 +243,48 @@ def test_a_given_maximum_below_the_feed_does_not_count(design):
     assert own["pressure"] == 5e6                                                                 # a joint that sees only the chamber
 
 
+def one(design, joint=None, **s):
+    """The first joint of the design with changes to the joint and to the structures block."""
+    top = {k: s.pop(k) for k in ("liner", "feed") if k in s}
+    d = {**design, **top, "structures": dict(design["structures"], joints=[dict(BASE, **(joint or {}))], **s)}
+    return analysis.analyze(EngineConfig.model_validate(d), run_regen=False)
+
+
+def test_the_joint_sees_the_oxidiser_pressure(design):
+    """The review case: with 500 bar on the oxidiser side the joint was checked at 71 bar and passed."""
+    r = one(design, feed=dict(design["feed"], p_ox_delivery=500e5)).joints[0]
+    assert r["pressure"] == pytest.approx(500e5 - 101325.0, rel=1e-3) and "oxidiser" in r["basis"] and r["status"] == "FAIL"
+    own = one(design, dict(pressure=5e6)).joints[0]
+    assert "given for this joint, below the" in own["basis"]
+
+
+@pytest.mark.parametrize("change,s", [(dict(T_flange=50.0, T_bolt=50.0), {}), (dict(T_flange=1500.0, T_bolt=1500.0, T_seal=400.0), {}), ({}, dict(liner="GRCop42_LPBF_HIP"))])
+def test_a_joint_outside_the_data_does_not_stop_the_engine(design, change, s):
+    """The review case: a flange at 50 K or 1500 K, or a liner without strength data, ended the whole analysis."""
+    res = one(design, change, **s)
+    j = res.joints[0]
+    assert res.summary["cstar"] > 1000 and j["status"] == "NOT CHECKED" and not j["sizes"]
+    assert any(f.startswith("JOINT injector to chamber: NOT CHECKED") and "held for the" in f for f in res.flags)
+    assert row(j, "squeeze")["status"] == "PASS"                                                  # the ring is still checked
+
+
+def test_a_factor_below_one_fails(design):
+    j = one(design, proof_factor=0.1, burst_factor=0.1).joints[0]
+    assert j["status"] == "FAIL" and "proof factor 0.1, burst factor 0.1" in row(j, "factors")["why"] and not j["sizes"]
+    assert one(design, proof_factor=1.2, burst_factor=1.5).joints[0]["status"] == "PASS"
+
+
+def test_sizes_do_not_pass_what_was_not_checked(design, tmp_path, capsys):
+    j = one(design, dict(gasket_load=None)).joints[0]
+    assert any(s["n"] for s in j["sizes"]) and j["sizes_open"] == ["Joint stays closed"]
+    assert one(design).joints[0]["sizes_open"] == []
+    f = tmp_path / "d.yaml"
+    f.write_text(yaml.safe_dump({**design, "structures": dict(design["structures"], joints=[dict(BASE, gasket_load=None)])}), encoding="utf-8")
+    cli.main(["joints", str(f)])
+    out = capsys.readouterr().out
+    assert "smallest that passes" not in out and "still open: joint stays closed" in out
+
+
 def test_other_results_do_not_move(design):
     on = analysis.analyze(EngineConfig.model_validate(design))
     off = analysis.analyze(EngineConfig.model_validate({**design, "structures": {k: v for k, v in design["structures"].items() if k != "joints"}}))

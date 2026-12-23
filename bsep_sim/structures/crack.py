@@ -25,6 +25,7 @@ LINES = {"538C, 0.6 cycles/min": ((2.61e-3, 3.72e-4), (1.096e-1, 1.18e-1)), "593
 COOL, SLOW = "538C, 0.6 cycles/min", "650 to 480C gradient"
 T_COOL, T_END = 811.15, 922.15
 A_END = 0.8
+SHOWN_FIRES = 3               # calculated when no number of fires is given, as in the creep check
 K_IC = 84.9 * 1.0988 * 1e6                    # Pa m^0.5
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
 
@@ -87,7 +88,7 @@ def cycle(deps, E, nu, Sy_hot, Sy_cold, part="full"):
 
 
 def fires(a0, a_c, t, T, ds, dep, E, n=15.0, steps=400):
-    """(fires from depth a0 to 0.8 t, share of the growth beyond the data). inf when nothing drives it."""
+    """(fires from depth a0 to 0.8 t, share of the depths whose growth lies outside the data). inf when nothing drives it."""
     end = A_END * t
     if a0 >= end:
         return 0.0, 0.0
@@ -117,6 +118,7 @@ def allowable(n_fires, a_c, t, T, ds, dep, E, n=15.0, a_min=1e-6):
 def assess(res, depth=None, aspect=1.0, n_fires=None):
     """The flaw over the cooled wall of an analysed engine. -> dict(status, rows per station, worst, allowable, ...)."""
     from bsep_sim.structures import allowables as al
+    from bsep_sim.structures.checks import fires_needed
     cfg, s = res.config, res.config.structures
     if s is None or not getattr(res, "structures", None):
         raise ValueError("the crack check needs a structures block and wall stresses (cooling, tensile data at the wall temperature)")
@@ -125,7 +127,8 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
     f = s.flaw
     depth = depth if depth is not None else f.depth if f else None
     aspect = f.aspect if f and aspect == 1.0 else aspect
-    n = n_fires or s.n_fires
+    need = n_fires or fires_needed(s)
+    n = need or SHOWN_FIRES
     out = dict(depth=depth, aspect=aspect, n_fires=n, rows=[], K_Ic=K_IC)
     if not cfg.liner.startswith("IN718"):
         return dict(out, status=NOT, why=f"growth data are held for IN718 only, the liner is {cfg.liner}", worst=None)
@@ -156,9 +159,12 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
         out["rows"].append(row)
     known = [r for r in out["rows"] if "allowable" in r]
     out["not_covered"], out["stations"] = len(out["rows"]) - len(known), len(out["rows"])
-    why = [f"{out['not_covered']} of {out['stations']} stations are above {T_END:.0f} K, where no growth data are held"] if out["not_covered"] else []
+    why = [] if need else [f"the number of fires is not given (structures.n_fires or required_cycles). Shown for {n}"]
+    if s.printed != "wrought" or s.tensile_condition.startswith("lpbf"):
+        why.append("the wall is printed and the growth data are of wrought metal")
+    why += [f"{out['not_covered']} of {out['stations']} stations are above {T_END:.0f} K, where no growth data are held"] if out["not_covered"] else []
     if not known:
-        return dict(out, status=NOT, why=why[0], worst=None)
+        return dict(out, status=NOT, why=". ".join(why), worst=None)
     w = out["worst"] = min(known, key=lambda r: r["allowable"])
     out.update(allowable=w["allowable"], allowable_tension=min(r["allowable_tension"] for r in known), K_end=max(r["K_end"] for r in known))
     bad = []
@@ -167,8 +173,10 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
     else:
         q = min(known, key=lambda r: r["fires"])
         out.update(fires=q["fires"], fires_tension=min(r["fires_tension"] for r in known), x_fires=q["x"])
-        if q["beyond"]:
-            out["beyond"] = q["beyond"]
+        b = max(known, key=lambda r: r["beyond"])
+        if b["beyond"]:
+            out["beyond"] = b["beyond"]
+            why.append(f"{100 * b['beyond']:.0f} % of the crack depths at x = {1e3 * b['x']:.0f} mm are outside the growth data, on a line carried on")
         if q["fires"] < n:
             bad.append(f"a flaw {1e3 * depth:.3g} mm deep grows through 0.8 of the wall in {q['fires']:.0f} fires at x = {1e3 * q['x']:.0f} mm, {n} are needed")
     if out["K_end"] > K_IC:
@@ -181,7 +189,7 @@ def add_cli(sub):
     p.add_argument("config", help="design file with cooling and structures")
     p.add_argument("--depth", type=float, default=None, help="depth of the flaw, mm (default structures.flaw.depth)")
     p.add_argument("--aspect", type=float, default=1.0, help="depth over half the surface length, up to 1 for a half circle")
-    p.add_argument("--fires", type=int, default=None, help="fires to survive (default structures.n_fires)")
+    p.add_argument("--fires", type=int, default=None, help="fires to survive (default the larger of structures.n_fires and required_cycles)")
 
 
 def run_cli(a, cfg):
@@ -193,6 +201,6 @@ def run_cli(a, cfg):
         print(f"  largest half-ellipse that survives {o['n_fires']} fires: {1e3 * o['allowable']:.3f} mm deep at x = {1e3 * w['x']:.0f} mm, wall {1e3 * w['t']:.2f} mm, {w['T_wg']:.0f} K, strain range {100 * w['strain']:.2f} %")
         print(f"  if only the tensile part of the cycle opens it: {1e3 * o['allowable_tension']:.3f} mm")
         if "fires" in o:
-            print(f"  the given flaw lasts {o['fires']:.0f} fires, {o['fires_tension']:.0f} with the tensile part only" + (f". {100 * o['beyond']:.0f} % of the crack depths grow slower than the data show, on the line carried on" if o.get("beyond") else ""))
+            print(f"  the given flaw lasts {o['fires']:.0f} fires, {o['fires_tension']:.0f} with the tensile part only")
     print("UNVALIDATED: growth data of wrought IN718, 538 to 649 C")
     return 1 if o["status"] == FAIL else 0

@@ -103,6 +103,7 @@ def run_section(w, land, t, h, closeout, bc, mat, thermal, fires=3, mesh=(6, 4, 
     return dict(ok=bool(all(f["ok"] for f in out["fires"])), T_peak=float(max(x.max() for x in T)), T_min=float(min(x.min() for x in T)), per_fire=per, slice=s)
 
 
+SHOWN_BURN = 5.0               # s, calculated when no fire length is given, as in the creep check
 LAWS = ("kin", "epp", "chab")
 
 
@@ -119,7 +120,7 @@ def section(res, x=None, burn=None):
     w, h, t, _, land, _, _ = c["channels"].section(xs, float(res.contour.radius(xs)))
     T0, Tw = float(res.gas.t_drive(xs)), np.linspace(300.0, 1600.0, 9)
     bc = fire_history([res.gas.q(xs, float(T))[0] / (T0 - T) for T in Tw], T0, float(a["h_c"][i]), float(a["T_b"][i]), float(a["p"][i]), float(gas_static_pressure(res)(xs)),
-                      burn or s.burn_time, T_wall=Tw, T_amb=s.T_start)
+                      burn or s.burn_time or SHOWN_BURN, T_wall=Tw, T_amb=s.T_start)
     return i, xs, w, land, t, h, s.closeout_thickness, bc
 
 
@@ -140,6 +141,8 @@ def assess(res, fires=3, burn=None, rate=1e-3, x=None):
     o = laws.get("chab")
     why = f"no published Chaboche constants are held for {cfg.liner}" if o is None else "the run with nonlinear hardening did not converge" if not o["ok"] else \
         "" if o["covered"] else f"the published constants are for {T_IN718:.0f} K and the wall goes from {o['T_min']:.0f} to {o['T_peak']:.0f} K, so the nonlinear law is an illustration here"
+    if burn is None and s.burn_time is None:
+        why = ". ".join([f"the length of a fire is not given (structures.burn_time). Shown for {SHOWN_BURN:g} s"] + ([why] if why else []))
     return dict(status="NOT CHECKED" if why else "DONE", why=why, x=xs, T_wg=float(a["T_wg"][i]), wall=float(t), fires=fires, laws=laws)
 
 
