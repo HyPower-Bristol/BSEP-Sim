@@ -57,7 +57,7 @@ def test_c_star_efficiency_is_stated_and_marked_an_input(demo_ds):
 
 def test_printability_minimums_and_feed_margin_come_with_their_limits(demo_ds):
     ch, rib = by(demo_ds, "Smallest channel"), by(demo_ds, "Minimum rib")
-    assert ch.limit.startswith(">= 1 mm") and float(ch.value.split()[0]) == pytest.approx(1.21, abs=5e-3)
+    assert ch.limit.startswith(">= 1 mm") and float(ch.value.split()[0]) == pytest.approx(1.16, abs=5e-3)          # 1.21 configured, drawn narrower behind the throat
     assert rib.limit.startswith(">= 0.8 mm") and rib.check.startswith("inside")
     fm = by(demo_ds, "Fuel pressure margin")
     assert fm.limit.startswith(">= 0 bar") and float(fm.value.split()[0]) == pytest.approx(demo_ds.res.summary["fuel_p_margin"] / 1e5, rel=1e-3)

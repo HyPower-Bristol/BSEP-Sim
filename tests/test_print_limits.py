@@ -68,6 +68,13 @@ def test_both_legs_of_a_jacket_count_for_the_rib():
     assert r["rib_min_mm"] == pytest.approx(_measure(c, solid=False)["rib"][0] * 1e3, rel=0.01)
 
 
+def test_the_kept_measurement_follows_the_channels():
+    c = _demo()
+    run = lambda q: an.analyze(q.model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)       # noqa: E731
+    a, b = pl.measured(run(c)), pl.measured(run(_demo(dict(helix_deg=40.0))))
+    assert a == pl.measure(run(c)) and b["roof"][0] < a["roof"][0] - 5 and pl.measured(run(c)) is a
+
+
 def test_a_limit_that_is_not_held_is_not_a_pass():
     r = pl.check(_demo())
     assert r["ok"] is None and r["open"] == ["rib", "roof angle", "closeout"] and [x["name"] for x in r["rows"]] == ["liner", "channel"]

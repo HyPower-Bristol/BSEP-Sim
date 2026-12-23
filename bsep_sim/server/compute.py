@@ -607,7 +607,7 @@ def tier2(cfg: EngineConfig, options=None):
     held = {k: lim[k] for k in ("rib_min", "channel_min", "roof_min", "closeout_min") if (lim.get(k) or {}).get("min") is not None}
     if held and opt.get("print_3d", True):                          # tier 1 checks the sections, this is the printed channel
         t1 = time.perf_counter()
-        out["print_3d"] = [r for r in print_limits.rows(print_limits.measure(res, tc=closeout(cfg)), held) if r["name"] != "rib_tip"]
+        out["print_3d"] = [r for r in print_limits.rows(print_limits.measured(res, tc=closeout(cfg)), held) if r["name"] != "rib_tip"]
         out["timing_ms"]["print_3d"] = _ms(t1)
     out["timing_ms"]["total"] = _ms(t0)
     return out

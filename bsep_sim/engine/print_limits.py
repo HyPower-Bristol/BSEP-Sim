@@ -119,6 +119,21 @@ def measure(res, n=200, solid=True, tc=None) -> dict:
     return out
 
 
+_DONE = {}
+
+
+def measured(res, solid=True, tc=None) -> dict:
+    """`measure`, kept for the last few channel sets: the cases of one design and a page that is drawn again have the same channels."""
+    c, con = res.config, res.contour
+    key = (solid, tc, con.x.tobytes(), con.r.tobytes(), str([k.model_dump(exclude={"ra", "roughness", "T_in", "p_in", "n_stations"}) for k in c.cooling or []]),
+           str(c.structures and c.structures.closeout_thickness))
+    if key not in _DONE:
+        if len(_DONE) > 8:
+            _DONE.clear()
+        _DONE[key] = measure(res, solid=solid, tc=tc)
+    return _DONE[key]
+
+
 def held(base) -> dict:
     """{limit name: dict(min, source)} of the print limits that a design holds. base: an EngineConfig or its dict."""
     from bsep_sim.server.compute import merged_limits
