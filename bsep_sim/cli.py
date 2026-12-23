@@ -1084,7 +1084,7 @@ def _dispatch(a, cfg):
             rows += [(f"radiation, {n}", f"{q['low'][k] / 1e3:.2f} to {q['high'][k] / 1e3:.2f} kW/m2") for n, k in (("beside the plume", "beside"), ("in the exit plane", "base"))]
         for n, v in rows:
             print(f"  {n:<34} {v}")
-        for n in r["notes"]:
+        for n in [r["speed_check"], *r["notes"]]:
             print("  " + n)
         print("  UNVALIDATED for small engines: no measured deflector or plume is held")
     elif a.cmd == "sideload":

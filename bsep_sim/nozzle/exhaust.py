@@ -18,6 +18,10 @@ from bsep_sim.textio import TABLES
 
 G0, SIGMA = 9.80665, 5.670374e-8
 CORE_EQ1 = 0.5 / 0.053             # Eq 1: length of undiminished velocity, exit diameters
+# speeds of two OpenFOAM runs, docs/models/exhaust-loads.md, read again from data/verification/exhaust by tests/test_nozzle_exhaust.py
+SPEED_CHECK = ("The speed in the core FAILED its check on the demo engine in OpenFOAM. From 1 to 6.7 exit diameters it is 0.78 to 1.11 times the exit speed, where at least 0.80 and "
+               "at most 1.05 were asked for, and 1.00 is used here. The pressure on the axis runs from 0.3 to 4.3 bar abs, so pressure and heat on a plate near a shock can be far off. "
+               "Beyond 6.7 exit diameters it is NOT CHECKED. The force is that of the whole jet and does not depend on this")
 CORE = 52.5 * 12 / 43.14           # the longer core of the two engines measured in Fig 1 and 2 (12.5 and 14.6), above Eq 1
 MEASURED = TABLES / "nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv"
 EMISSIVITY = TABLES / "hotgas/19730019075_Fig6-33_total_emissivity_water_vapour.csv"
@@ -222,7 +226,7 @@ def analyse(cfg, *, distance, angle_deg, shape="plate", plate=None, target=None)
     xd = distance / d_e
     u = axis_velocity(xd)
     out = dict(thrust=F, exit_diameter=d_e, distance=distance, x_over_d=xd, core_length=CORE * d_e, in_core=xd <= CORE, velocity_ratio=u, gas=g, force=plate_force(F, a, shape),
-               angle_deg=angle_deg, shape=shape, notes=[])
+               angle_deg=angle_deg, shape=shape, speed_check=SPEED_CHECK, notes=[])
     if "nozzle_separated" not in res.summary:
         out["notes"].append("Flow separation in the nozzle is NOT CHECKED: this point is outside the range of the criterion. The loads are those of a full nozzle")
     sh = oblique_shock(g["mach"], g["gamma"], a)

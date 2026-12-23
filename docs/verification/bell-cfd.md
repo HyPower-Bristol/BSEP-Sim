@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "The bell that [`bsep nozzle`](../models/nozzle-optimise.md) gives the demo engine for a length of 290 mm with OpenFOAM, beside the starting nozzle"
-  Result: The bell gains 1.33 % of thrust in OpenFOAM, against 1.30 % from the 2-D nozzle flow. All 15 checks are inside their limits
+  Result: The bell gains 1.33 % of thrust in OpenFOAM, against 1.30 % from the 2-D nozzle flow. All 15 checks of thrust, wall pressure and separation are inside their limits. The speed of the exhaust failed [its own check](../models/exhaust-loads.md#small-engine)
   Not covered: UNVALIDATED. No measured thrust is involved, and the nozzle walls are without friction
   Command line: "`bsep cfd run DIR --case demo_bell_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_bell.py`, results in `data/verification/nozzle_optimise/`"
@@ -80,3 +80,4 @@ The position of the first shock is not one of the checks. For the bell it had no
 - The nozzle walls are frictionless in every solver compared here. With friction the 2-D nozzle flow leaves 1.03 % of gain.
 - The three methods treat the exhaust as one perfect gas without reactions.
 - No measured thrust is involved.
+- The speed of the exhaust behind these nozzles has its own check in the same runs, and it [failed](../models/exhaust-loads.md#small-engine). The 15 checks here cover thrust, wall pressure and separation.

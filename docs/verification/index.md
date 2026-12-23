@@ -77,6 +77,7 @@ These are the differences on the engines and rigs that were tested. They are not
 | [Friction of printed channels](printed-channel-friction.md) | 1.43 or 1.14 times the measured pressure drop as built, by the roughness value that is used. Open, read as a fail | keep a margin on the jacket pressure drop and say how the roughness was filtered |
 | [Nozzle side load, published screen](../models/nozzle-separation.md#side-loads) | up to 20 times below the loads measured on three small nozzles | read the ceiling beside it, which is a bound |
 | [Coolant coefficient of the march](registry.md#coolant-coefficient) | corrected CFD of a channel gives 1.81 to 2.06 times the coefficient at the throat, against a limit of 0.91 to 1.54. No measurement is involved | the march reads the wall hotter than this CFD does, so do not lower a margin because of it |
+| [Speed of the exhaust on the stand](../models/exhaust-loads.md#small-engine) | on the demo engine in OpenFOAM 0.78 to 1.11 times the exit speed, against limits of 0.80 and 1.05. No measurement is involved | keep the deflector away from the first shocks, and take pressure and heat on it as UNVALIDATED |
 | [LOx coolant correlations](../models/heat-coolant-oxygen.md) | three of them failed on oxygen data near the pressure of interest | treat LOx cooling as UNVALIDATED |
 
 ## Not validated
