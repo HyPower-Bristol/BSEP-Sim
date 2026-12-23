@@ -61,7 +61,7 @@ The shape of the channel changes the cooling as well as the printing. These were
 
 | Check | What to look for |
 |---|---|
-| Overhang | below the limit everywhere, or shaped with a gable |
+| Overhang | below your printer's limit everywhere, or shaped with a gable |
 | Rib between channels | thick enough to print. The narrowest place is the throat |
 | Channel width and height | the smaller of the two, measured across the flow |
 | Liner thickness | above the limit |
@@ -93,11 +93,12 @@ The mass is a lower bound, because it holds only the parts that the software dra
 | Channels CSV | width, height, liner, rib, pitch and helix angle at each station |
 | Stations CSV | temperature, pressure and stress at each station |
 | Contour DXF | contour and jacket lines for CAD, in mm |
-| STL files | the gas volume, the liner and the coolant channels as closed surfaces, in mm |
+| Contour DXF, boundary-layer allowance | the wall moved outwards by the [boundary layer](../models/nozzle-moc.md#boundary-layer-allowance) |
+| Build the datasheet | the engine on one page, as PDF and HTML |
 | Data zip | the contour and tables together |
 | Design YAML | the config, to open again or share |
 
-There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+STL files of the gas volume, the liner and the channels are in the same list, and `bsep export` writes them too. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
 
 ### Printable parts
 
