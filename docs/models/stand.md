@@ -12,7 +12,7 @@ facts:
 
 A planned fire on a given stand: is it inside the limits, what should the instruments read, and how well will the fire be known afterwards.
 
-In the app this is the page **T8 Stand** in Test mode. The fire itself comes from [test-day mode](test-day.md).
+In the app this is the page :app-stand: in Test mode. The fire itself comes from [test-day mode](test-day.md).
 
 ```bash
 bsep stand list

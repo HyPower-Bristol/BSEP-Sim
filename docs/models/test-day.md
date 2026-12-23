@@ -178,7 +178,7 @@ IPA cannot boil above 47.6 bar. At 40 bar the jacket outlet of the demo engine i
 
 ## Cold flow
 
-A water test before the first fire finds the flow area of the injector. **T5 Cold flow** predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
+A water test before the first fire finds the flow area of the injector. :app-cold_flow: predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
 
 [Reduce a cold-flow test](injector-cold-flow.md) turns your readings into the CdA of each side.
 
@@ -208,7 +208,7 @@ No worked example with measured data is given yet, because no fire record with i
 <a id="calibration-and-the-inbox"></a>
 ## Calibration
 
-Each value found from a fire can be accepted or rejected in **T7 Calibration**. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
+Each value found from a fire can be accepted or rejected in :app-calibration:. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
 
 ## Sensors
 

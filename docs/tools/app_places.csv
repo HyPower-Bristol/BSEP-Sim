@@ -15,3 +15,11 @@ all_cooling,All of 4 Cooling,branch
 channels,4.3 Channels,4.3
 freeze_card,As-built and Freeze,9.5
 freeze,Freeze as built,button
+predict_fire,T1 Predict fire,T1
+envelope,T2 Envelope,T2
+test_plan,T3 Test plan and red lines,T3
+pre_fire_sheet,T4 Pre-fire sheet,T4
+cold_flow,T5 Cold flow,T5
+after_the_fire,T6 After the fire,T6
+calibration,T7 Calibration,T7
+stand,T8 Stand,T8

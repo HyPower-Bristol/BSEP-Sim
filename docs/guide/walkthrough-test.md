@@ -27,7 +27,7 @@ Measured values go in **As-built measurements**. The two that matter most are th
 
 ## 2. Predict a fire
 
-Open **T1 Predict fire**. Under **Give two of**, choose the pair of values you will control. This can be the chamber pressure and mixture ratio, the two flows, or the two delivery pressures. The software solves the rest.
+Open :app-predict_fire:. Under **Give two of**, choose the pair of values you will control. This can be the chamber pressure and mixture ratio, the two flows, or the two delivery pressures. The software solves the rest.
 
 Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 
@@ -77,7 +77,7 @@ Raising the pressure in the jacket fixes this without raising the chamber pressu
 
 ## 4. Map the envelope
 
-Open **T2 Envelope** and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each cell is marked as allowed, close to a limit, not shown to be safe or over a limit, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
+Open :app-envelope: and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each cell is marked as allowed, close to a limit, not shown to be safe or over a limit, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
 
 <figure markdown>
 ![Map of chamber pressure and mixture ratio, coloured by the result of each cell](../img/app/test-envelope.webp)
@@ -92,7 +92,7 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:7 --of 1.0:1.4:5 --eta 0.93
 
 ## 5. Write the test plan
 
-**T3 Test plan and red lines** takes a list of fires and gives, for each one, the settings, the range of readings to expect, the values at which to abort and the condition for going on to the next.
+:app-test_plan: takes a list of fires and gives, for each one, the settings, the range of readings to expect, the values at which to abort and the condition for going on to the next.
 
 Press **Build the plan** with the fires it suggests, which are at 24, 32 and 40 bar. This takes a few minutes, because every fire is solved at four heat loads.
 
@@ -105,7 +105,7 @@ The plan marks the 24 and 32 bar fires as failed. The jacket needs a restrictor,
 
 The range of readings comes from how far the model missed on other engines. It is not an uncertainty for this engine. The model has not under-predicted the coolant heating on any engine so far, so a reading above the top of the range is a reason to stop.
 
-**T4 Pre-fire sheet** puts the settings, expected readings, red lines and sign-off lines on one page to print.
+:app-pre_fire_sheet: puts the settings, expected readings, red lines and sign-off lines on one page to print.
 
 <figure markdown>
 ![The pre-fire sheet for the demo engine](../img/app/test-sheet.webp)
@@ -117,7 +117,7 @@ The range of readings comes from how far the model missed on other engines. It i
 
 ## 6. Compare with the measurement
 
-After the fire, load the data in **T6 After the fire**, or use the command line.
+After the fire, load the data in :app-after_the_fire:, or use the command line.
 
 ```bash
 bsep compare-fire HARDWARE fire.csv --p-amb 1.013
@@ -125,13 +125,13 @@ bsep compare-fire HARDWARE fire.csv --p-amb 1.013
 
 You get two comparisons. The first is blind. It uses the measured flows and the assumptions made before the fire, and it shows how good the prediction was. The second works out the c\* efficiency and a heat-load factor from the fire and uses them to predict the rest.
 
-Take the values from the second comparison to the next fire through **T7 Calibration**. They are labelled with the fire they came from and are never written into a model.
+Take the values from the second comparison to the next fire through :app-calibration:. They are labelled with the fire they came from and are never written into a model.
 
 ## The other two steps
 
-**T5 Cold flow** takes the readings of a water test and gives the C<sub>d</sub>A of each side of the injector and the friction of the jacket. Do it before the first fire and put the results in T0.
+:app-cold_flow: takes the readings of a water test and gives the C<sub>d</sub>A of each side of the injector and the friction of the jacket. Do it before the first fire and put the results in T0.
 
-**T8 Stand** holds the limits and the instruments of your stand. It checks the predicted fire against them, gives the reading to expect on each instrument, and works out the water run for the jacket and the safe distances. See [Test stand](../models/stand.md).
+:app-stand: holds the limits and the instruments of your stand. It checks the predicted fire against them, gives the reading to expect on each instrument, and works out the water run for the jacket and the safe distances. See [Test stand](../models/stand.md).
 
 ## Where to go next
 
