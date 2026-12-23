@@ -42,7 +42,9 @@
       { k: 'dpo', lab: 'LOx injector ' + SY.dp + ' / ' + SY.pc, path: 'feed.dp_inj_over_pc_ox', kind: '', dp: 3, wk: 'injector' }, { k: 'tp', lab: 'LOx post wall', path: 'injector.t_post', kind: 'Lmm', dp: 3, wk: 'injector' }],
     feed: [
       { k: 'pf', lab: 'Fuel delivery', path: 'feed.p_fuel_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' }, { k: 'po', lab: 'LOx delivery', path: 'feed.p_ox_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' },
-      { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' },
+      { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'lo', lab: 'LOx line ' + SY.dp, path: 'feed.dp_lines_ox', kind: 'P', opt: 1, wk: 'feed' },
+      { k: 'of', lab: 'Fuel orifice ' + SY.dp, path: 'feed.dp_orifice_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'oo', lab: 'LOx orifice ' + SY.dp, path: 'feed.dp_orifice_ox', kind: 'P', opt: 1, wk: 'feed' },
+      { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' }, { k: 'mo', lab: 'LOx flow limit', path: 'feed.mdot_ox_max', kind: 'M', opt: 1, wk: 'feed' },
       { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
     igniter: [], vehicle: [], extension: [],
     make: [
