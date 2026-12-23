@@ -963,5 +963,5 @@ def test_circuits_cannot_carry_more_than_the_engine_burns(tmp_path, capsys):
     two = lambda f: cool(cooling=[dict(k, x_to=-0.05, flow_fraction=f), dict(k, x_from=-0.05, flow_fraction=f)])          # noqa: E731
     assert table(two(1.0))[1]["Coolant flow"][3] == "NOT CHECKED" and strict(tmp_path, capsys, two(1.0))[1] == 3
     assert "Coolant flow" not in table(two(0.5))[1] and "Coolant flow" not in table(cool())[1]
-    c = cool(cooling__0__mdot=1.0)                               # the engine burns 0.755 kg/s of fuel
+    c = cool(cooling__0__mdot=0.8)                               # the engine burns 0.755 kg/s of fuel
     assert table(c)[1]["Coolant flow"][3] == "FAIL" and strict(tmp_path, capsys, c)[0] == 3

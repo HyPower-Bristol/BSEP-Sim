@@ -281,7 +281,7 @@ def checks(d):
         g = cfg.gas_side                                 # a heat load set by hand below the correlation makes every wall result better: a decision, not a detail
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "REVIEW" if g is not None and (g.scale < 1 or g.ratio_table) else "ASSUMED", "Cooling")
         rows.append(chf_row(res))
-        from bsep_sim.engine.analysis import FUEL_COOLANTS
+        from bsep_sim.props.fluids import FUEL_COOLANTS
         for prop, flow, names in (("fuel", res.mdot_fuel, FUEL_COOLANTS), ("oxidiser", res.mdot_ox, ("LOX",))):
             ms = [float(c["mdot"]) for c in res.circuits if c["cfg"].coolant in names]
             if sum(ms) > flow * (1 + 1e-6):
