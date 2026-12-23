@@ -26,8 +26,8 @@
       { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour', hide: () => isFile() }, { k: 'rcu', lab: 'Chamber arc radius / throat radius', path: 'chamber.r_cu_over_rt', kind: '', wk: 'contour', hide: () => isFile() },
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'r1', lab: 'Upstream radius / throat radius', path: 'chamber.r1_over_rt', kind: '', wk: 'discharge', hide: () => isFile() }, { k: 'r2', lab: 'Downstream radius / throat radius', path: 'chamber.r2_over_rt', kind: '', wk: 'contour', hide: () => isFile() }],
     material: [
-      { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' },
-      { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables' }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables' },
+      { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) },
+      { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) },
       { k: 'ra', lab: 'As-built Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }],
     cooling: [
       { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
@@ -139,16 +139,20 @@
   C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => { const p = C.unitPair(r[1], r[2]); return [r[0], p[0], p[1], r[3], r[4]]; }).map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
 
   /* ---- committing edits ---- */
+  const no = el => el.classList.contains('bad') || !!el.dataset.why;      /* refused while it was typed on: the first digits of 90000 are a value, the whole is not */
   const debCore = debounce(el => {
+    if (no(el)) return;
     const k = el.dataset.core, kd_ = el.dataset.k, v = num(el.value); if (!isNum(v) || v <= 0) { el.classList.add('bad'); return; } el.classList.remove('bad');
     engine.setCore(k, kd_ ? KIND[kd_].from(v) : v);
   }, 320);
   const debMulti = debounce(el => {
+    if (no(el)) return;
     const v = num(el.value), kd_ = el.dataset.k; if (!isNum(v) || v <= 0) { el.classList.add('bad'); return; } el.classList.remove('bad'); const si = kd_ ? KIND[kd_].from(v) : v, ch = {};
     el.dataset.multi.split(',').forEach(p => { ch[p] = si; }); engine.edit(ch);
   }, 320);
   const rkRow = el => { const tr = el.closest('tr[data-r]'), t = el.closest('table.q[data-inp]'); return tr && t ? (OPTS[t.dataset.inp] || []).find(x => x.k === tr.dataset.r) : null; };
   const debRk = debounce(el => {
+    if (no(el)) return;
     const v = num(el.value), kd_ = el.dataset.k, r = rkRow(el), blank = r && r.blank && el.value.trim() === ''; if (!r || (!blank && (!isNum(v) || (v <= 0 && !r.any)))) { if (r) el.classList.add('bad'); return; } el.classList.remove('bad');
     const patch = r.set(blank ? null : kd_ ? KIND[kd_].from(v) : v); if (!patch) { C.log('Not applied: ' + String(r.lab) + ' cannot be set from the values now held.', 'w'); return; } engine.edit(patch); C.afterEdit();
   }, 320);

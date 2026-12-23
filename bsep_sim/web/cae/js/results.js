@@ -42,8 +42,8 @@
     return { html: card('rc-stack', 'fig-stacked', 'Cause and effect along the engine', 'one cursor across every panel. Hover any chart', stackHosts('stk', P.length), csvBtn('stations')), draw: () => drawStack('stk', P) };
   };
   const figCharts = () => {
-    const t = task('fig-cooling', 'fig_cooling', {}), d = t && t.d, out = [];
-    if (!d) return [{ html: card('rc-fig', 'fig-coolant-margin', 'Gas side, heat split, coolant margin and jacket flow', '', '<div class="hint">' + (t && t.err ? H(t.err) : 'The station columns are being worked out') + '</div>' + taskBox(t, 'Station columns')) }];
+    const t = C.coolNone() ? null : task('fig-cooling', 'fig_cooling', {}), d = t && t.d, out = [];
+    if (!d) return [{ html: card('rc-fig', 'fig-coolant-margin', 'Gas side, heat split, coolant margin and jacket flow', '', '<div class="hint">' + (C.coolNone() ? C.coolWait('') : t && t.err ? H(t.err) : 'The station columns are being worked out') + '</div>' + taskBox(t, 'Station columns')) }];
     const L = d.legs[0], x = nz(L.x_mm), nzl = d.nozzle, mk = (k, f) => ({ x, y: nz(L[k]).map(f || (v => v)) });
     const mkS = (k, n, c, f, dash) => Object.assign({ n, c, dash, w: 1.9 }, mk(k, f));
     // coolant margin

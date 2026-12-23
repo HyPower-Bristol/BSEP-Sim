@@ -25,6 +25,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Access', run: '__access()' }])
   .concat([{ id: 'Waiting', run: '__waiting()' }])
   .concat([{ id: 'Refused', run: '__refused()' }])
+  .concat([{ id: 'Old results', run: '__old()' }])
   .concat([{ id: '3-D view', run: '__view3d()' }])
   .concat([0, 1, 2].map(i => ({ id: 'Injector cards', run: `__injector(${i})` })))
   .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-11', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))

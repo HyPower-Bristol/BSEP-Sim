@@ -57,7 +57,9 @@ def test_every_fail_names_limit_value_and_required():
     r = _js(f"F.reasons({json.dumps(dict(t1=t1, t2=t2))})")
     assert any(x["text"] == "Rib 0.62 mm < 0.80 mm print limit" for x in r["make"])
     assert any(x["text"] == "Hot wall 1,262 K > 1,255 K limit" for x in r["cooling"])
-    assert r["combustion"][0]["st"] == "fail"
+    # a limit of another stage is said there and does not turn Combustion red. One that no stage names does
+    assert "combustion" not in r
+    assert _js(f"F.reasons({json.dumps(dict(t1=dict(within_limits=False, limits=[], perf={}, circuits=[])))})")["combustion"][0]["st"] == "fail"
     # GRCop-84: two failing margins make Structure fail
     sv = dict(assessed=True, min_MS_proof=-0.46, min_MS_burst=-0.49)
     r = _js(f"F.reasons({json.dumps(dict(surv=sv))})")

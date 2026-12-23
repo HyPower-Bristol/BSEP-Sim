@@ -9,7 +9,7 @@
   C.runFires = () => { const e = q('#tfCase'), cs = e ? e.value : (C.stx && C.stx.tfCase) || 'asis', t = A.tk.tf; if (t && !t.busy) delete A.tk.tf; C.task('tf', 'three_fires', { case: cs }, { run: true, label: 'Three fires (' + cs + ')', stage: 'structure' }); ST.structure.tf(); };
   document.addEventListener('click', e => {
     if (e.target.closest('#tfRun')) { C.runFires(); }
-    if (e.target.closest('#addSt')) { engine.edit('structures', C.structStart()); C.noteChange(); }
+    if (e.target.closest('#addSt')) { C.addStruct.run(); }
   });
 
   document.addEventListener('click', async e => {

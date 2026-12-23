@@ -47,12 +47,12 @@
   };
 
   /* ---- viewport marks (2-D half section, top half) ---- */
-  const where = () => (engine.cfg.cooling || []).length > 0 && (A.stage === 'cooling' || (A.mode === 'test' && A.node === 'T3'));
+  const where = () => (engine.cfg.cooling || []).length > 0 && (A.stage === 'cooling' && C.here && C.here() === '4.12' || (A.mode === 'test' && A.node === 'T3'));
   const marks = () => {
     const g = q('#vpg'), old = q('#tcMarks'); if (old) old.remove(); const e = C.vpE, m = C.model;
     if (!g || !e || !m || !S.on || !where() || !depthsOk() || A.view === '3d') return;
     let h = '<g id="tcMarks"><title>Planned thermocouples</title>';
-    stX().forEach((x, si) => { const r0 = m.rAt(x), lab = !stX().slice(0, si).some(v => Math.abs(v - x) < 12); depthList().forEach((d, i) => { const px = e.X(x), y0 = e.Y(r0), y1 = e.Y(r0 + d); h += '<path d="M' + px.toFixed(1) + ',' + y0.toFixed(1) + 'V' + y1.toFixed(1) + '" stroke="#ffd23f" stroke-width="1" stroke-dasharray="2 2"/><circle cx="' + px.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="3.6" fill="#ffd23f" stroke="#0e1117" stroke-width="1.2"/>' + (lab ? '<text x="' + (px + 7).toFixed(1) + '" y="' + (y1 - 4 - i * 11).toFixed(1) + '" fill="#ffd23f" font-size="10" font-family="Verdana,sans-serif">TC' + (i + 1) + ' ' + C.mmT(d, 2) + '</text>' : ''); }); });
+    stX().forEach((x, si) => { const r0 = m.rAt(x), lab = !stX().slice(0, si).some(v => Math.abs(v - x) < 12); depthList().forEach((d, i) => { const px = e.X(x), y0 = e.Y(r0), y1 = e.Y(r0 + d * (e.wk || 1)); h += '<path d="M' + px.toFixed(1) + ',' + y0.toFixed(1) + 'V' + y1.toFixed(1) + '" stroke="#ffd23f" stroke-width="1" stroke-dasharray="2 2"/><circle cx="' + px.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="3.6" fill="#ffd23f" stroke="#0e1117" stroke-width="1.2"/>' + (lab ? '<text x="' + (px + 7).toFixed(1) + '" y="' + (y1 - 4 - i * 11).toFixed(1) + '" fill="#ffd23f" font-size="10" font-family="Verdana,sans-serif">TC' + (i + 1) + ' ' + C.mmT(d, 2) + '</text>' : ''); }); });
     g.insertAdjacentHTML('beforeend', h + '</g>');
   };
   C.tcMarks3 = () => (A.mode !== 'test' && S.on && where() && depthsOk() && C.model) ? { x: xNow(), depths: depthList().slice(0, 12), angleMode: S.angleMode, angle: +S.angle || 0 } : null;

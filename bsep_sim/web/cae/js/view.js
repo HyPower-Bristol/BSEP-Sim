@@ -173,7 +173,7 @@
     }
     const half = '<g id="half">' + g + '</g>';
     const axisL = '<line x1="' + (X(xa) - 14) + '" x2="' + (X(xb) + 14) + '" y1="' + cy + '" y2="' + cy + '" stroke="#fff" stroke-width=".7" stroke-dasharray="14 3 2 3" opacity=".6"/>';
-    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left };
+    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left, wk: WK };
   }
   const dims = (e, m, W) => {
     const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;
@@ -193,7 +193,7 @@
   /* the fields of a run that has not given a result: a scale beside them would show numbers that belong to nothing */
   const empty = (f, m) => (['mises', 'util'].includes(f) ? !m.F : ['wall_t', 'coolant_t', 'q', 'press'].includes(f) ? !m.L : f === 'roof' ? !m.S : false);
   function legend(f, m) {
-    if (empty(f, m)) return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="margin-top:3px;color:#444;font-size:11px">' + (C.coolNone && C.coolNone() ? 'No jacket' : C.coolFail && C.coolFail() ? 'No cooling result' : 'No result yet') + '</div></div>';
+    if (empty(f, m)) return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="margin-top:3px;color:#444;font-size:11px">' + (C.coolNone && C.coolNone() ? 'No jacket' : C.coolFail && C.coolFail() ? 'No cooling result' : 'No result') + '</div></div>';
     if (['plain', 'assign', 'elements'].includes(f) || f === 'press' && !m.L) return '';
     const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');

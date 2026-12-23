@@ -103,7 +103,7 @@
         else if (m.valid && !m.valid.ok && m.valid.code === 'states') r = st('need', 'Quantity set does not close');
         else if (m.valid && !m.valid.ok) r = st('need', m.validWhy || 'An input is not valid');
         else if (!t1) r = st('idle', 'Not run');
-        else if (t1.within_limits === false) r = st('fail', 'A limit is exceeded');
+        else if (t1.within_limits === false && (!m.reasons || (m.reasons.combustion || []).some(x => x.st === 'fail'))) r = st('fail', 'A limit is exceeded');      /* a limit of another stage, such as a channel width, is said on that stage */
         else if ((t1.flags || []).length && /not validated|unvalidated|unknown/i.test(t1.flags.join(' '))) r = st('warn', 'Flag');
         else r = st('pass', 'Run');
         break;

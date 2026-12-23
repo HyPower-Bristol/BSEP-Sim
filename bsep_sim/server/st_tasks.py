@@ -99,7 +99,7 @@ def survival(cfg, p, ctx):
     if sv is None:
         why = flags[0] if flags else ("the structures screen has no result for this liner (outside the held tables or no data)"
                                       if not r.summary.get("structures_ok") else "no MEOP: set structures.meop_g or a feed block")
-        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed)
+        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, screen=[f for f in r.flags if f.startswith("STRUCTURES: no ")][:1])
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
 

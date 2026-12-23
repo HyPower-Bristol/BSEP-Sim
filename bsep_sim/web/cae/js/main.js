@@ -91,7 +91,7 @@
   };
 
   /* ---- engine events ---- */
-  engine.on('tier1', () => { record(['combustion', 'nozzle', 'material', 'injector', 'make']); C.pageRefresh(); });
+  engine.on('tier1', () => { record(['combustion', 'nozzle', 'material', 'injector', 'make'].concat(C.coolNone && C.coolNone() ? ['feed'] : [])); C.pageRefresh(); });      /* without a jacket no cooling run follows that would record Feed */
   engine.on('tier2', () => { if (engine.s.t2stage === 'full' || engine.ready2()) { record(['cooling', 'feed']); } C.pageRefresh(); });
   engine.on('validation', () => C.pageRefresh());
   C.serverMessage = () => { const e = engine.s.serverError; return e && e.message ? String(e.message).replace(/^[A-Za-z]*(Error|Unavailable): /, '') : ''; };

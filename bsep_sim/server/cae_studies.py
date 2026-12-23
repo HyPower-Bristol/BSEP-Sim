@@ -154,6 +154,42 @@ def jacket_start(cfg, p, ctx):
     return dict(task="jacket_start", liner=liner, liner_set=cfg.liner is None, tried=len(sizes), **best)
 
 
+def jacket_check(cfg, p, ctx):
+    """Whether the jacket of a new engine keeps its limits. When it does not, the sizes of jacket_start are tried in its place."""
+    if cfg.cooling is None:
+        return dict(task="jacket_check", ok=True, patch=None)
+    ctx.own_progress()
+    now, why = None, ""
+    try:
+        c2 = cfg.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in cfg.cooling]))
+        s, lims = compute.analyse_cooled(c2)[0].summary, compute.merged_limits(None, c2)
+        limit, spare = (lims.get("T_wg_max") or {}).get("max"), s.get("fuel_p_margin")
+        now = dict(T_wg_max_K=float(s["T_wg_max"]), limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5,
+                   ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0))
+        if now["ok"]:
+            return dict(task="jacket_check", patch=None, before=now, **now)
+    except Exception as e:  # noqa: BLE001 - a jacket without a solution is replaced
+        why = str(e)[:200]
+    bare = cfg.model_copy(update=dict(cooling=None))
+    try:
+        d = jacket_start(bare, p, ctx)
+    except inputs.InputError as e:
+        return dict(task="jacket_check", ok=False, patch=None, before=now, error=str(e)[:240] or why)
+    out = dict(d, task="jacket_check", before=now, why=why)
+    if not d["ok"]:          # the highest O/F below the one asked for at which one of the sizes holds
+        for step in (0.9, 0.8, 0.7, 0.6):
+            ctx.check()
+            of = round(cfg.operating.of * step, 2)
+            c2 = _variant(bare, {"operating.of": of})[0]
+            try:
+                low = jacket_start(c2, p, ctx) if c2 is not None else None
+            except inputs.InputError:
+                continue
+            if low and low["ok"]:
+                return dict(out, of_ok=of, of_T_K=low["T_wg_max_K"])
+    return out
+
+
 # what a screen of the cooling run adds to its summary
 _SCREENS = ("wall2d_T_wg_max", "axial_T_peak_1d", "axial_T_peak_screen", "ipa_decomp_conv_bulk", "ipa_decomp_conv_wall_film", "tbc_T_surface_max", "tbc_T_bond_max", "gas_rough_F_max")
 
@@ -260,6 +296,9 @@ def st_pairs(cfg, p, ctx):
                 row.update(got)
             if got.get("ok"):
                 break
+        if row.get("ok") and cfg.cooling is not None and cfg.structures is not None:          # what the Structure stage would then say
+            c2 = _variant(cfg, row["patch"])[0]
+            row["structure"] = _wall_screen(c2, ctx)["stress_note"] if c2 is not None else None
         rows.append(row)
     return dict(task="st_pairs", rows=rows, cooled=cfg.cooling is not None)
 
@@ -600,6 +639,6 @@ def st_nozzle(cfg, p, ctx):
     return dict(task="st_nozzle", rows=rows, throat_held=cfg.chamber.r_t is not None)
 
 
-TASKS = dict(st_materials=st_materials, st_coolants=st_coolants, st_variants=st_variants, st_pairs=st_pairs, jacket_start=jacket_start, st_opmap=st_opmap, st_range=st_range, st_nozzle=st_nozzle)
-DESCRIPTIONS = dict(jacket_start="a cooling jacket to start from on an engine that has none", st_pairs="the design with each propellant pair and its cooling", st_variants="the design beside variants of it: hot wall, outlet, pressure drop", st_materials="the design with each liner material: hot wall, its limit, margins, yield factor and life", st_coolants="the jacket with each coolant: hot wall, outlet, pressure drop", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
+TASKS = dict(st_materials=st_materials, st_coolants=st_coolants, st_variants=st_variants, st_pairs=st_pairs, jacket_start=jacket_start, jacket_check=jacket_check, st_opmap=st_opmap, st_range=st_range, st_nozzle=st_nozzle)
+DESCRIPTIONS = dict(jacket_start="a cooling jacket to start from on an engine that has none", jacket_check="whether the jacket of a new engine keeps its limits, or a start size that does", st_pairs="the design with each propellant pair and its cooling", st_variants="the design beside variants of it: hot wall, outlet, pressure drop", st_materials="the design with each liner material: hot wall, its limit, margins, yield factor and life", st_coolants="the jacket with each coolant: hot wall, outlet, pressure drop", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
                     st_range="one input over its Range: the results of its stage at each value", st_nozzle="the nozzle with a few inputs changed: size, thrust coefficient, exit pressure, separation, contour")
