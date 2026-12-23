@@ -93,7 +93,7 @@ with \(h_c\) the channel height and \(Q_B\) the heat that lands on the rib strip
 | Random, IN718 | 349 | −29 to +414 K | 1.32 to 3.53 |
 | Random, copper | 51 | −198 to +29 K | none is above 80 K |
 
-In these 577 sections it was never too low where the gap is above 80 K. Other shapes break it. With 9,144 random IN718 walls it read too low in 91, by up to 58 K, mostly with ribs of 8 to 11 mm over shallow channels. With wide channels over a thin liner the middle of the channel is hottest, which the two strips do not know. That is why every station within 100 K of the limit is solved. `python tools/check_wide_ribs.py` repeats it, with the rows in `data/verification/wide_rib_gap.csv`.
+In these 577 sections it was never too low where the gap is above 80 K. Other shapes break it. With 9,144 random IN718 walls it read too low in 91, by up to 58 K, mostly with ribs of 8 to 11 mm over shallow channels. With wide channels over a thin liner the middle of the channel is hottest, which the two strips do not know. That is why every station within 100 K of the limit is solved. The distance held for those 9,144 walls. A search for the worst case found 86 and 88 K, and one extreme shape reached 108 K, so 100 K is no proof for every shape. `python tools/check_wide_ribs.py` repeats it, with the rows in `data/verification/wide_rib_gap.csv`.
 
 ### By hand
 
