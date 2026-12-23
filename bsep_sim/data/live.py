@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import bisect
 import csv
+import hashlib
 import math
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +25,7 @@ HOLD = 0.2                   # s a channel has to be outside its band before it 
 SETTLE = 0.5                 # s after the predicted rise before the flows, pressures and thrust are compared
 UNLIT = 0.5                  # s with both propellants flowing and no rise of the chamber pressure before that is reported
 STALE = 2.0                  # s without a new row that can be used: no data
+AGAIN, WILD, JUMPS = 3, 5, 50   # rows in order after which an earlier time counts as real, most rows of a wild time ahead, most jumps of a clock in one file
 LONGER = 0.1                 # share of the planned burn by which a fire can run on before it is reported
 WORDS = dict(waiting="waiting for ignition", start="starting", steady="steady", ended="ended")
 
@@ -84,6 +87,7 @@ class Follower:
             raise ValueError("the channel map names no chamber pressure, and ignition is found from it")
         self.clock, self.looked, self.grown = time.monotonic, None, None
         self.path, self.map, self.p_amb = Path(path), cmap, p_amb
+        self.replaced = 0                               # times that another file was found under the name
         self._start()
 
     def _start(self):
@@ -92,6 +96,8 @@ class Follower:
         self.raw = {k: np.empty(0) for k in self.map.channels}
         self.zero = {}
         self.first_clock = None
+        self.shift, self.jumps = 0.0, []                # s added to the times of the file since its clock jumped back, and [(time, s)] of the jumps
+        self.head, self.tail, self.id, self.sum = b"", b"", None, hashlib.sha256()          # what was read, to know the file again
         self.held, self.back = [], []                   # rows whose time is not settled yet: a jump far ahead, and a run of rows older than the last one kept
 
     def silence(self) -> float:
@@ -102,7 +108,10 @@ class Follower:
             return now - self.grown
         if self.looked is None:
             return math.inf
-        age = time.time() - self.path.stat().st_mtime
+        try:
+            age = time.time() - self.path.stat().st_mtime
+        except OSError:                                 # away
+            return math.inf
         return max(age, now - self.looked) if age > -1.0 else 1.5 * STALE + now - self.looked
 
     def poll(self) -> int:
@@ -114,14 +123,18 @@ class Follower:
         return n
 
     def _poll(self):
-        size = self.path.stat().st_size
-        if size < self.at:                              # a new file under the same name, of which no row has been seen to arrive
-            self._start()
-            self.looked = self.grown = None
         with open(self.path, "rb") as f:
+            if self.at and not self._same(f):           # another file under the name, of which no row has been seen to arrive
+                self._start()
+                self.looked = self.grown = None
+                self.replaced += 1
+            st = os.fstat(f.fileno())
+            self.id = (st.st_dev, st.st_ino)
             f.seek(self.at)
             data = f.read(64_000_000)
         self.at += len(data)
+        self.head, self.tail = (self.head + data[:4096])[:4096], (self.tail + data)[-256:]
+        self.sum.update(data)
         lines = (self.rest + data).split(b"\n")
         self.rest = lines.pop()
         m, first, new = self.map, (self.map.first or (self.map.header or 0) + 1), []
@@ -138,6 +151,24 @@ class Follower:
         if not new:
             return 0
         return self._take(list(csv.reader(new, delimiter=m.delimiter)))
+
+    def _same(self, f):
+        """Is the open file the one that was read, with more behind it? Its first 4096 bytes and the last 256 read tell. A new file, as a program that copies the folder makes it, is
+        compared in full."""
+        st = os.fstat(f.fileno())
+        if st.st_size < self.at or f.read(len(self.head)) != self.head:
+            return False
+        f.seek(self.at - len(self.tail))
+        if f.read(len(self.tail)) != self.tail:
+            return False
+        if (st.st_dev, st.st_ino) == self.id:
+            return True
+        f.seek(0)
+        h, left = hashlib.sha256(), self.at
+        while left and (part := f.read(min(left, 1 << 20))):
+            h.update(part)
+            left -= len(part)
+        return h.digest() == self.sum.digest()
 
     def _take(self, rows):
         m = self.map
@@ -168,43 +199,58 @@ class Follower:
         return self._keep(self.held + list(zip(t.tolist(), np.column_stack([v[k] for k in keys]))), keys)
 
     def _keep(self, new, keys):
-        """Puts rows (time, values) behind the others in the order of time. One row with a wild time must not hide those after it, so a run of rows older than the last ones takes their
-        place as soon as it is longer than what it replaces. A row far ahead of the others waits for the next one."""
+        """Puts rows (time in the file, values) behind the others. A row far ahead of the others waits for the next one. A few rows with a wild time ahead are taken out as soon as the
+        time goes on where it was before them. In any other case a run of `AGAIN` rows older than the last one means that the clock of the logger jumped back: the rows carry on one
+        step after the last time and `jumps` names it, so that neither they nor the ones before are lost."""
         self.held = []
         t = [q[0] for q in new]
         step = float(np.median(np.diff(self.t[-50:]))) if len(self.t) > 2 else None
-        if step and len(new) and math.isfinite(t[-1]) and t[-1] - max([self.t[-1]] + [x for x in t[:-1] if math.isfinite(x)]) > max(1.0, 20 * step):
+        if step and len(new) and math.isfinite(t[-1]) and t[-1] - max([self.t[-1] - self.shift] + [x for x in t[:-1] if math.isfinite(x)]) > max(1.0, 20 * step):
             self.held = [new.pop()]
-        kept, times = [], []
+        kept, times, n = [], [], 0
+
+        def store():
+            nonlocal kept, times
+            if kept:
+                v = np.array(kept, float)
+                self.t = np.concatenate([self.t, times])
+                self.raw = {k: np.concatenate([self.raw[k], v[:, i]]) for i, k in enumerate(keys)}
+            kept, times = [], []
         for q in new:
             if not math.isfinite(q[0]):
                 self.bad += 1
                 continue
-            last = times[-1] if times else self.t[-1] if len(self.t) else -math.inf
-            if q[0] > last:
+            at, last = q[0] + self.shift, times[-1] if times else self.t[-1] if len(self.t) else -math.inf
+            if at > last:
                 self.bad += len(self.back)
                 self.back = []
-                kept.append(q)
-                times.append(q[0])
+                kept.append(q[1])
+                times.append(at)
+                n += 1
                 continue
             if self.back and q[0] <= self.back[-1][0]:
                 self.bad += len(self.back)
                 self.back = []
             self.back.append(q)
-            start = self.back[0][0]
-            i, j = bisect.bisect_left(times, start), int(np.searchsorted(self.t, start))
-            tail = len(times) - i + (len(self.t) - j if i == 0 else 0)
-            if len(self.back) > tail:
-                self.bad += tail
-                kept, times = kept[:i] + self.back, times[:i] + [b[0] for b in self.back]
-                if i == 0 and j < len(self.t):
-                    self.t, self.raw, self.zero = self.t[:j], {k: x[:j] for k, x in self.raw.items()}, {}
-                self.back = []
-        if kept:
-            v = np.array([q[1] for q in kept], float)
-            self.t = np.concatenate([self.t, times])
-            self.raw = {k: np.concatenate([self.raw[k], v[:, i]]) for i, k in enumerate(keys)}
-        return len(kept)
+            if len(self.back) < AGAIN:
+                continue
+            store()
+            gap = float(np.median(np.diff(self.t[-50:]))) if len(self.t) > 2 else (self.back[-1][0] - self.back[0][0]) / (AGAIN - 1)
+            start = self.back[0][0] + self.shift
+            k = int(np.searchsorted(self.t, start))
+            if len(self.t) - k <= WILD and (k == 0 or self.t[k] - self.t[k - 1] > 20 * gap):
+                self.bad += len(self.t) - k
+                self.t, self.raw, self.zero = self.t[:k], {c: x[:k] for c, x in self.raw.items()}, {}
+            else:
+                self.jumps.append((float(last), float(last + gap - start)))
+                if len(self.jumps) > JUMPS:
+                    raise ValueError(f"the time column starts again more than {JUMPS} times. Check which column of the file holds the time")
+                self.shift = last + gap - self.back[0][0]
+            kept, times = [b[1] for b in self.back], [b[0] + self.shift for b in self.back]
+            n += len(self.back)
+            self.back = []
+        store()
+        return n
 
     def si(self):
         """{quantity: SI array}. A tared channel is blank until its tare window is over."""
@@ -255,10 +301,10 @@ def _fires(t, p, e):
         out.append((float(t[k]), float(t[i])))
 
 
-def judge(t, si, e: Expected, band=10.0, hold=HOLD, silent=0.0):
+def judge(t, si, e: Expected, band=10.0, hold=HOLD, silent=0.0, jumps=()):
     """dict(phase, ignition, shutdown, fires, rows, events, state). band: per cent, one number or {quantity: number}. It is an alarm level that the user sets, and says nothing of
     the error of the prediction. silent: s since the last row that could be used (Follower.silence). A channel without fresh numbers reads `no data`, never inside. The rows are those
-    of the last fire in the record, the events those of all."""
+    of the last fire in the record, the events those of all. jumps: Follower.jumps, listed among the events."""
     b_of = lambda k: float(band.get(k, band.get("all", 10.0)) if isinstance(band, dict) else band)                 # noqa: E731
     y = {k: _trailing(t, v, MEAN) for k, v in si.items()}
     stale = silent > STALE
@@ -318,10 +364,12 @@ def judge(t, si, e: Expected, band=10.0, hold=HOLD, silent=0.0):
                 r["state"] = "no data" if not fresh else "outside" if gone and gone[-1][1] >= t[-1] else "inside" if sel.any() else "waiting"
             else:
                 r["state"] = "was outside" if gone else "not checked" if blank or not np.isfinite(d).any() else "was inside"
+    for at, by in jumps:
+        add(max(1, sum(a <= at for a, _ in fires)), "clock", at, at, None, f"the clock of the logger jumped back by {by:.4g} s. The rows after it carry on from the last time")
     events.sort(key=lambda q: q["start"])
     phase = "waiting" if on is None else "ended" if off is not None else "steady" if t[-1] - on > e.settle["pc"] else "start"
     st = [r["state"] for r in rows if r["state"] != "not in the map"]
-    mine = [q for q in events if q["fire"] == len(fires) and "new fire" not in q["text"]]
+    mine = [q for q in events if q["fire"] == len(fires) and "new fire" not in q["text"] and q["key"] != "clock"]
     state = "no data" if not len(t) or (stale and off is None) else "outside" if "outside" in st else "no data" if "no data" in st and off is None else "past the planned burn" if past else \
         "ended with deviations" if phase == "ended" and mine else "not checked" if phase == "ended" and "not checked" in st else WORDS[phase]
     return dict(phase=phase, ignition=on, shutdown=off, fires=len(fires), rows=rows, events=events, state=state, time=float(t[-1]) if len(t) else None)

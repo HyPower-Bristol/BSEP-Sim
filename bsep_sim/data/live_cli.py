@@ -3,6 +3,8 @@
 """`bsep live`: watch the file of a running test beside the prediction (docs/models/live-test.md)."""
 from __future__ import annotations
 
+import math
+import re
 import time
 from pathlib import Path
 
@@ -51,17 +53,27 @@ def cli_main(a):
     e = live.expect(od.load_hardware(a.engine), od.FireSetting(pc=a.pc * BAR, of=a.of, burn=a.burn, p_amb=a.p_amb * BAR, eta_cstar=a.eta))
     print("watching only: this is no part of the safety of the test\n")
     began = time.monotonic()
-    f, told, r = None, 0, None
+    f, told, r, files = None, set(), None, 0
     while True:
         now = time.monotonic()
         if f is None and Path(a.file).is_file():
             f = live.Follower(a.file, m, a.p_amb * BAR)
         if f is not None:
-            f.poll()
-            r = live.judge(f.t, f.si(), e, a.band, silent=0.0 if a.once else f.silence())
-            for q in r["events"][told:]:
-                print(f"  ! {q['start']:.2f} s: {q['text']}")
-            told = len(r["events"])
+            try:
+                f.poll()
+                silent = 0.0 if a.once else f.silence()
+            except OSError as x:                         # away for a moment, or held by another program
+                if a.once:
+                    raise ValueError(f"{a.file} cannot be read: {x.strerror}") from None
+                silent = math.inf
+            if f.replaced > files:
+                files, told = f.replaced, set()
+                print("  ! another file under this name. It is read from its start")
+            r = live.judge(f.t, f.si(), e, a.band, silent=silent, jumps=f.jumps)
+            for q in r["events"]:
+                if (k := (q["fire"], q["key"], round(q["start"], 1), re.sub(r"[\d.]+", "", q["text"]))) not in told:
+                    told.add(k)
+                    print(f"  ! {q['start']:.2f} s: {q['text']}")
             print(f"{r['time'] if r['time'] is not None else 0:8.2f} s  {r['state']:24s} {_show(r)}")
         if a.once or (r and r["phase"] == "ended" and f.silence() > QUIET) or ((r is None or r["phase"] == "waiting") and now - began > a.wait):
             break

@@ -50,12 +50,21 @@ The band is an alarm level that you set. It says nothing of the error of the pre
 | A channel without numbers, or one that was never compared because the fire was too short | No data, and later Not checked |
 | A quantity that the map does not name | left out of the table |
 
-A channel is never called inside without fresh numbers. A line that the logger has not finished is left for the next look. One row with a wild time does not hide those after it: a run of rows takes the place of the later ones as soon as it is longer than they are. When every row is older than the last one, for example after the clock of the logger has started again, the page says No data.
+A channel is never called inside without fresh numbers. A line that the logger has not finished is left for the next look. Up to five rows with a wild time ahead are taken out when the time goes on where it was before them.
 
-The silence is counted on the clock of the computer that runs the software. The time stamp of the file comes from the logger, and its clock can be wrong. It is used only until a row has been seen to arrive.
+If the clock of the logger jumps back, the rows after the jump carry on one step after the last time, and the jump is listed with its size. This takes three rows in order. How long the logger really paused at the jump is not known, so times after it can be short by that pause. A time column that starts again more than 50 times is refused.
+
+If another file comes under the same name, it is read from its start and the page says so. A copy with the same first part and more rows goes on where it was. If the file is away for a moment, the page and the command say No data and keep looking.
+
+The silence is counted on a clock that goes on evenly when the time of the computer is set. The time stamp of the file comes from the logger, and its clock can be wrong. It is used only until a row has been seen to arrive.
 
 The map has to name the chamber pressure. A tared channel stays blank until its tare window is over. A sensor that is stuck at one value inside its band is not noticed.
 
 ## Verification
 
-An oxidiser flow that falls by 20 % at 4.00 s leaves a band of 10 % when half of the 0.1 s mean is low, at 4.05 s, and is reported at 4.25 s. The test gets 4.055 s, one sample later. A made-up file that arrives in pieces cut at any byte gives the same series as the [reader of finished files](test-data.md). A rehearsal at ten times the pace passes through waiting, starting, steady and ended. Further tests stop the server, send rows with a wild time, light a second fire in the same file and set the clock of the logger an hour off.
+An oxidiser flow that falls by 20 % at 4.00 s leaves a band of 10 % when half of the 0.1 s mean is low, at 4.05 s, and is reported at 4.25 s. The test gets 4.055 s, one sample later. A made-up file that arrives in pieces cut at any byte gives the same series as the [reader of finished files](test-data.md). A rehearsal at ten times the pace passes through waiting, starting, steady and ended. Further tests cover what can go wrong during a fire:
+
+- the server stops and the clock of the computer is set back an hour
+- rows with a wild time, and a clock of the logger that jumps back
+- another file put in place, and a file that is away for a moment
+- a second fire in the same file
