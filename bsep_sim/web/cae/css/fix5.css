@@ -84,3 +84,7 @@ table.q td.s.rkd{white-space:nowrap}table.q td.s .rk{margin:0 0 0 4px}table.q tr
 body.resview #inpcol,body.resview #sec-inputs{display:none}body.resview #top{grid-template-columns:minmax(0,1fr)}
 .rsec{font-size:14px;font-weight:600;margin:10px 0 6px;padding-bottom:3px;border-bottom:1px solid #b9c0c9;scroll-margin-top:44px}.rsec:first-child{margin-top:0}
 .dlgerr{color:var(--st-need,#b3261e);font-size:12px;margin-top:8px}.dlg input.bad{border-color:var(--st-need,#b3261e)}
+.brbar b{font-size:14px}.brfoot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.tree .ngrp{padding:3px 0 1px 36px;font-size:11px;color:var(--ink3);letter-spacing:.02em}
+#brparts{margin-bottom:10px}#brparts tr.pick{cursor:pointer}#brparts tr.pick:hover{background:var(--hover)}#brparts td b{white-space:nowrap}.brst svg{width:13px;height:13px;vertical-align:-2px;margin-right:5px}
+.tree .nt{flex:1 0 auto;max-width:calc(100% - 44px)}.tree .nm{flex:0 1 auto;min-width:0;max-width:110px}

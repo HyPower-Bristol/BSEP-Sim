@@ -32,6 +32,7 @@ const WIKIMAP = {
   'sym-throat': ['reference/symbols/#sym-throat', 'Throat diameter and area.'],
   'sym-lstar': ['reference/symbols/#sym-lstar', 'Chamber volume over throat area.'],
   'sym-gain': ['reference/symbols/#sym-gain', 'Chug gain of the oxidiser side and of the fuel side.'],
+  'prop-compare': ['models/propellants/#comparing-pairs', 'Propellant pairs side by side, each at its best O/F.'],
   'view-wall-map': ['models/result-views/#wall-temperature-map', 'Hot-wall temperature along the engine and across one channel pitch, from 2-D conduction.'],
   'view-heat-balance': ['models/result-views/#heat-balance', 'Heat from the gas, into the coolant and into the wall, with what does not close.'],
   'view-circuit': ['models/result-views/#cooling-circuit', 'The cooling circuit in the direction of flow, with the share of the pressure drop at every station.'],

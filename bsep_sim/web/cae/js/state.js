@@ -12,12 +12,12 @@
     { id: 'material', n: 3, name: 'Material', accent: '--a-material', menus: ['Library', 'Assign', 'Study'] },
     { id: 'cooling', n: 4, name: 'Cooling', accent: '--a-cooling', menus: ['Coolant', 'Channels', 'Study'] },
     { id: 'structure', n: 5, name: 'Structure', accent: '--a-structure', menus: ['Loads', 'Checks', 'Study'] },
-    { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'] },
-    { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'] },
-    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'] },
+    { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'], wip: true },
+    { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'], wip: true },
+    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'], wip: true },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
-    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true },
-    { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true }
+    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true, wip: true },
+    { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true, wip: true }
   ];
   const SID = {}; STAGES.forEach(s => { SID[s.id] = s; });
 
@@ -236,11 +236,22 @@
   /* Model tree: FINAL.md section 3. kind: in (an input), out (a result section), st (study), emb (page opened in the content area); a node with no sec scrolls to the stage top.
      sub-item status: an input node is 'need' when its value is missing; others inherit the stage. */
   const T = (id, label, o) => Object.assign({ id, label }, o || {});
+  /* The id of a branch never changes, so that links and saved addresses stay right. The number shown is its place in the list (num), and the address
+     holds its name (slug), such as cooling-channels. An address with an id, #...&node=4.3, still opens the branch it was made for. */
+  const DYN = {};      /* branch id -> () => [{ id, label }], for lines that come and go: a material, an element type, a part */
+  const partsOf = k => (k.kids || []).concat(DYN[k.id] ? DYN[k.id]() : []);
+  /* where an id is: { stage, g, k (the branch), p (its part, or null), i, j }. The id of a part is that of its branch, a slash and a name: 1.1/fuel */
+  const find = id => { const top = String(id).split('/')[0]; for (const g of TREE) { const i = g.kids.findIndex(k => k.id === top); if (i < 0) continue; const k = g.kids[i]; if (top === id) return { stage: g.stage, g, k, p: null, i, j: -1 }; const l = partsOf(k), j = l.findIndex(x => x.id === id); return j < 0 ? null : { stage: g.stage, g, k, p: l[j], i, j }; } return null; };
+  const numOf = id => { const f = find(id); return f ? SID[f.stage].n + '.' + (f.i + 1) + (f.p ? '.' + (f.j + 1) : '') : id; };
+  const flat = t => String(t).toLowerCase().replace(/<[^>]*>/g, '').replace(/\*/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = id => { const f = find(id); return f ? f.stage + '-' + flat(f.k.label) + (f.p ? '/' + flat(f.p.label) : '') : id; };
+  const bySlug = t => { if (find(t)) return t; for (const g of TREE) for (const k of g.kids) { if (slug(k.id) === t) return k.id; if (t.startsWith(slug(k.id) + '/')) { const x = partsOf(k).find(y => slug(y.id) === t); return x ? x.id : k.id; } } return SID[t] || !/\//.test(t) ? t : bySlug(t.split('/')[0]); };
   const TREE = [
-    { stage: 'combustion', kids: [T('1.1', 'Propellants', { sec: 'sec-prop', input: ['operating.fuel', 'operating.oxidizer'] }), T('1.2', 'Operating point', { sec: 'sec-inputs', input: ['operating.pc', 'operating.of'] }), T('1.3', 'Gas properties', { sec: 'sec-gas' }), T('1.4', 'Sweeps', { sec: 'sec-sweeps' }), T('1.5', 'Operating window', { sec: 'sec-window' })] },
+    { stage: 'combustion', kids: [T('1.1', 'Propellants', { kids: [T('1.1/fuel', 'Fuel'), T('1.1/ox', 'Oxidiser'), T('1.1/pairs', 'Compare pairs')], sec: 'sec-prop', input: ['operating.fuel', 'operating.oxidizer'] }), T('1.2', 'Operating point', { sec: 'sec-inputs', input: ['operating.pc', 'operating.of'] }), T('1.3', 'Gas properties', { kids: [T('1.3/x', 'Along the engine'), T('1.3/of', 'Over O/F'), T('1.3/mix', 'Composition')], sec: 'sec-gas' }), T('1.4', 'Sweeps', { sec: 'sec-sweeps' }), T('1.5', 'Operating window', { sec: 'sec-window' })] },
     { stage: 'nozzle', kids: [T('2.1', 'Expansion', { sec: 'sec-inputs', input: ['chamber.eps'] }), T('2.2', 'Chamber and contour', { sec: 'sec-contour' }), T('2.3', 'Performance and losses', { sec: 'sec-losses' }), T('2.4', 'Altitude and throttle design', { sec: 'sec-alt' }), T('2.5', 'Flow field', { sec: 'sec-flow' }), T('2.6', 'Sweeps', { sec: 'sec-sweeps' })] },
-    { stage: 'material', kids: [T('3.1', 'Library', { sec: 'sec-library' }), T('3.2', 'Selection and condition', { sec: 'sec-inputs', input: ['liner'] })] },
-    { stage: 'cooling', kids: [T('4.1', 'Coolant', { sec: 'sec-inputs', input: ['cooling.0.coolant'] }), T('4.2', 'Gas side', { sec: 'sec-gas' }), T('4.3', 'Channels', { sec: 'sec-channels', input: ['cooling.0.n_channels'] }), T('4.4', 'Manifolds and jacket', { sec: 'sec-jacket' }), T('4.5', 'Steady result', { sec: 'sec-wall' }), T('4.6', 'Transient', { sec: 'sec-trans' }), T('4.7', 'Sweeps and sensitivity', { sec: 'sec-sens' }), T('4.8', 'Hot-wall roughness', { sec: 'sec-rough' }), T('4.9', 'Coating', { sec: 'sec-coat' }), T('4.10', 'Screens', { sec: 'sec-screens' }), T('4.11', 'Channel fault', { sec: 'sec-fault' }), T('4.12', 'Thermocouple planning', { sec: 'sec-tc' })] },
+    { stage: 'material', kids: [T('3.1', 'Library', { sec: 'sec-library' }), T('3.2', 'Selection and condition', { sec: 'sec-inputs', input: ['liner'] }), T('3.3', 'Compare materials', { sec: 'sec-matcmp' })] },
+    { stage: 'cooling', kids: [T('4.1', 'Coolant', { grp: 'Inputs', sec: 'sec-inputs', input: ['cooling.0.coolant'] }), T('4.3', 'Channels', { sec: 'sec-channels', input: ['cooling.0.n_channels'] }), T('4.13', 'Optimise the channels', { sec: 'sec-chopt' }), T('4.4', 'Manifolds and jacket', { sec: 'sec-jacket' }), T('4.9', 'Coating', { sec: 'sec-coat' }),
+      T('4.2', 'Gas side', { grp: 'Results', sec: 'sec-gas' }), T('4.5', 'Steady result', { sec: 'sec-wall' }), T('4.6', 'Start-up and shutdown', { sec: 'sec-trans' }), T('4.7', 'Sweeps and sensitivity', { sec: 'sec-sens' }), T('4.8', 'Hot-wall roughness', { grp: 'Checks', sec: 'sec-rough' }), T('4.10', 'Screens', { sec: 'sec-screens' }), T('4.11', 'Channel fault', { sec: 'sec-fault' }), T('4.12', 'Thermocouples', { sec: 'sec-tc' })] },
     { stage: 'structure', kids: [T('5.1', 'Loads', { sec: 'sec-inputs' }), T('5.2', 'Wall stress', { sec: 'sec-stress' }), T('5.3', 'Wall FE', { sec: 'sec-fe' }), T('5.4', 'Fires and life', { sec: 'sec-fires' }), T('5.5', 'Pressure parts and joints', { sec: 'sec-checks' }), T('5.6', '3-D and Abaqus', { sec: 'sec-3d' })] },
     { stage: 'injector', kids: [T('6.1', 'Elements', { emb: 'injector', input: ['injector.n_elements'] }), T('6.2', 'Spray, face and efficiency', { emb: 'injector' }), T('6.3', 'Stability', { emb: 'stab' }), T('6.4', 'Sweeps', { emb: 'sweep' })] },
     { stage: 'feed', kids: [T('7.1', 'Pressure budget', { emb: 'feed', input: ['feed.p_fuel_delivery'] }), T('7.2', 'Tanks and pressurant', { emb: 'fire' }), T('7.3', 'Lines, valves, regulators', { coming: true })] },
@@ -264,6 +275,6 @@
     T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' })
   ];
 
-  const API = { ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
+  const API = { ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, num: numOf, slug, bySlug, find, partsOf, DYN, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CAE_STATE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

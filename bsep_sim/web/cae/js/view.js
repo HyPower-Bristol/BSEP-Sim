@@ -11,7 +11,7 @@
     combustion: [['mach', 'Mach', ''], ['gas_t', 'Gas T', 'K'], ['plain', 'Plain', '']],
     nozzle: [['mach', 'Mach', ''], ['wall_p', 'Wall p', 'bar(abs)'], ['plain', 'Plain', '']],
     material: [['assign', 'Assigned material', ''], ['plain', 'Plain', '']],
-    cooling: [['wall_t', 'Wall T', 'K'], ['plain', 'Plain', '']],
+    cooling: [['wall_t', 'Wall T', 'K'], ['coolant_t', 'Coolant T', 'K'], ['q', 'Heat flux', 'MW/m²'], ['press', 'Coolant pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     structure: [['mises', 'von Mises', 'MPa'], ['util', 'Utilisation', ''], ['plain', 'Plain', '']],
     injector: [['elements', 'Elements', ''], ['plain', 'Plain', '']],
     feed: [['press', 'Pressure', 'bar(abs)'], ['plain', 'Plain', '']],
@@ -19,7 +19,7 @@
     make: [['roof', 'Overhang angle', '°'], ['plain', 'Plain', '']],
     vehicle: [['plain', 'Plain', '']], extension: [['plain', 'Plain', '']]
   };
-  const FNAME = { life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang angle', plain: 'Plain' };
+  const FNAME = { coolant_t: 'Coolant T', q: 'Heat flux', life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang angle', plain: 'Plain' };
   const PLAIN = { liner: '#c4c9d3', coolant: '#aeb6c4', shell: '#b3b8c3', inj: '#bcc1cc' }, STEEL = { liner: '#8d97a6', coolant: '#7c8696', shell: '#9aa3b2', inj: '#a3abb8' };
   const REGNAME = { liner: 'Liner', coolant: 'Coolant', shell: 'Shell', inj: 'Injector' };
   const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -66,6 +66,8 @@
     m.ranges.wall_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_wg) / 10) * 10) : [290, 1300];
     m.ranges.mises = m.F ? nice(0, Math.max(...m.F.vm)) : [0, 1];
     m.ranges.util = m.F ? nice(0, Math.max(...m.F.util)) : [0, 1];
+    m.ranges.coolant_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_b) / 10) * 10) : [290, 400];
+    m.ranges.q = L ? nice(0, Math.max(...L.q_MW_m2)) : [0, 10];
     m.ranges.press = L ? nice(Math.min(pc * 0.98, ...L.p_bar), Math.max(...L.p_bar, pc)) : [0, pc];
     m.ranges.roof = C.overhangRange(c0 && c0.printability);
     return (C.model = m);
@@ -81,7 +83,7 @@
   const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
   const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
   const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
-  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof') ? v.toFixed(1) : String(Math.round(v));
+  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
   const fmtv = (f, v) => fmtv0(f, dispV(f, v));
 
   /* field value at (region, x, t) with t = 0 at the gas side; null = not coloured by this field */
@@ -92,6 +94,8 @@
       case 'gas_t': return reg === 'core' ? m.tgas(x) : null;
       case 'wall_p': return reg === 'core' ? m.pwall(x) : null;
       case 'wall_t': { if (!sub_) return null; const Twg = near(m.L.x, m.L.T_wg), Twc = near(m.L.x, m.L.T_wc), Tb = near(m.L.x, m.L.T_b); return reg === 'liner' ? Twg + (Twc - Twg) * t : reg === 'coolant' ? Tb : reg === 'shell' ? Tb : 293; }
+      case 'coolant_t': return sub_ && reg === 'coolant' ? near(m.L.x, m.L.T_b) : null;
+      case 'q': return sub_ && reg === 'liner' ? near(m.L.x, m.L.q_MW_m2) : null;
       case 'mises': case 'util': case 'life': { if (!m.F) return null; if (f === 'life' && !m.F.life) return null; if (reg === 'liner') return f === 'mises' ? near(m.F.x, m.F.vm) : f === 'life' ? near(m.F.x, m.F.life) : near(m.F.x, m.F.util); return null; }
       case 'press': { if (!m.L) return null; if (reg === 'coolant') return near(m.L.x, m.L.p_bar); if (reg === 'inj') return m.pc; return null; }
       case 'roof': { if (!m.S) return null; return reg === 'coolant' || reg === 'liner' ? near(m.S.x, m.S.roof) : null; }

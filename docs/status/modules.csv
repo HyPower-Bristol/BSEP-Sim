@@ -176,6 +176,7 @@ server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/materials_curves.py,test_materials_curves.py,,,alpha
 server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha
+server/propellant_tasks.py,test_propellant_data.py,propellants.md,test:tests/test_propellant_data.py::test_values_against_published_ones,
 server/quantities.py,test_server.py,live-server.md,,alpha
 server/result_view_tasks.py,test_result_views.py,result-views.md,test:tests/test_result_views.py::test_tasks_answer_in_the_units_of_the_app,
 server/schema.py,test_server.py,,no-numbers,alpha

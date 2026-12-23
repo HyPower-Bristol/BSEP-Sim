@@ -93,6 +93,12 @@ const CAE = window.CAE = {};
   /* a symbol in a label opens its own definition (docs/reference/symbols.md), the rest of the label opens the section of the quantity */
   const SYMS = [[sub('p', 'c'), 'pc'], [sub('p', 'e'), 'pe'], [sub('p', 'inj'), 'pinj'], [sub('p', 'sat'), 'psat'], [sub('I', 'sp'), 'isp'], [sub('T', 'c'), 'tc'], [sub('T', 'r'), 'tr'], [sub('A', 't'), 'throat'], [sub('D', 't'), 'throat'], [sub('A', 'o'), 'gain'],
     [sub('B', 'f'), 'gain'], [sub('p', '2'), 'pdown'], [sub('ρ', '1'), 'rho'], [sub('ρ', 'liquid'), 'rho'], ['O/F', 'of'], ['c*', 'cstar'], ['L*', 'lstar'], ['Δp', 'dp'], ['ṁ', 'mdot'], ['ε', 'eps'], ['γ', 'gamma']];
+  /* what a branch does besides showing its cards. The stage files fill it: C.branch('1.1', { act: { label, run, busy, off }, key: () => text beside the name, st: () => [state, why] })
+     act.busy() is true while the main action runs, act.off() gives the reason it cannot run now, or ''. */
+  /* C.branchLine[parent] = id => the same object, for lines that come and go. C.brOf(id) reads both */
+  C.branchLine = {}; C.brOf = id => C.BR[id] || (C.branchLine[String(id).split('/')[0]] && /\//.test(id) ? C.branchLine[String(id).split('/')[0]](id) : null) || {};
+  C.BR = {}; C.branch = (id, o) => Object.assign(C.BR[id] = C.BR[id] || {}, o);
+
   /* draws a part of the page again and gives the focus back to the same control: the one with the same id, else the same data, else the same place */
   C.keepFocus = (host, draw_) => {
     const a = document.activeElement, F = 'a[href],button,input,select,textarea,[tabindex]'; if (!a || a === host || !host.contains(a)) return draw_();

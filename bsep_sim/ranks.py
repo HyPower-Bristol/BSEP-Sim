@@ -16,7 +16,7 @@ NAMES = {5: "Validated", 4: "Verified", 3: "Works, unchecked", 2: "Partial", 1: 
 INPUT = "input"
 
 _BY_FEATURE = {
-    "L01": "perf perf-valid", "L17": "sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
+    "L01": "perf perf-valid", "L09": "prop-compare", "L17": "sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
     "L02": "sweep", "E07": "delivered bl-loss kinetics", "E08": "separation", "E10": "throttle", "E14": "feed", "E17": "mass-volumes",
     "H01": "wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-coolant-margin fig-xs-strip fig-anim-section fig-anim-flow",
     "H02": "coolant-props prop-coolants fig-coolant-props", "H03": "cooling-layout fig-cool-sweep", "H04": "film", "H05": "radiation silica",

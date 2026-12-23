@@ -18,16 +18,17 @@
   C.resultRows = (row, S) => ST.TREE.map(g => {
     const s = ST.SID[g.stage], cur = g.stage === A.stage && /^r:/.test(A.node || ''), open = A.open.has(g.stage) || (cur && !A.collapsed), sg = S.stages[g.stage];
     return row({ id: 'r:' + g.stage, t: s.n + '  ' + s.name, ico: 'chart', d: 1, has: 1, open, sel: A.node === 'r:' + g.stage, here: cur, acc: cur ? s.accent : '', st: sg.status, why: sg.why || '', dim: s.optional })
-      + (open ? g.kids.map(k => row({ id: 'r:' + k.id, t: k.id + '  ' + k.label, ico: 'xy', d: 2, sel: A.node === 'r:' + k.id, acc: A.node === 'r:' + k.id ? s.accent : '', dim: k.coming, st: k.coming ? 'coming' : null })).join('') : '');
+      + (open ? g.kids.map(k => C.branchRows(k, s, 'r:', () => 'xy')).join('') : '');
   }).join('') + row({ id: 'rroot', t: 'Whole engine', ico: 'chart', d: 0, has: 1, open: 1 });
 
   const mark = () => {
     document.body.classList.toggle('resview', on()); const page = q('#body'); if (!page) return; if (!on()) { qa('.rsec', page).forEach(x => x.remove()); return; }
     const at = new Map(); heads(kidsOf(A.stage), C.BRANCH_VIEW, x => q('#' + x, page)).forEach(([k, s]) => { let el = q('#' + s, page); if (s === 'results' && el) el = el.closest('.panelbox') || el; if (el) at.set(el, (at.get(el) || []).concat(k)); });
     qa('.rsec', page).forEach(x => { if (!at.has(x.nextElementSibling)) x.remove(); });
-    at.forEach((ks, el) => { const t = ks.map(k => k.id + '  ' + k.label).join(', '), p = el.previousElementSibling; if (p && p.classList.contains('rsec')) { if (p.textContent !== t) p.textContent = t; return; } const h = document.createElement('h3'); h.className = 'rsec'; h.dataset.kids = ks.map(k => k.id).join(' '); h.textContent = t; el.before(h); });
+    at.forEach((ks, el) => { const t = ks.map(k => ST.num(k.id) + '  ' + k.label).join(', '), p = el.previousElementSibling; if (p && p.classList.contains('rsec')) { if (p.textContent !== t) p.textContent = t; return; } const h = document.createElement('h3'); h.className = 'rsec'; h.dataset.kids = ks.map(k => k.id).join(' '); h.textContent = t; el.before(h); });
   };
-  const head = id => qa('.rsec').find(x => x.dataset.kids.split(' ').includes(id));
+  /* a part has no heading of its own under Results: its first card is what is shown */
+  const head = id => { const v = /\//.test(id) && C.branchView(id), c = v && v.secs.map(x => q('#' + x)).find(e => e && e.offsetParent); return c || qa('.rsec').find(x => x.dataset.kids.split(' ').includes(id.split('/')[0])); };
   /* the cards above a section grow while they fill: the page stays with the section until the reader scrolls, types or clicks, at most 30 s */
   let stop = () => { };
   const follow = id => {
@@ -38,8 +39,8 @@
   };
   const scroll = id => { const h = head(id); if (h) C.scrollToEl(h); return !!h; };
   C.openResult = id => {
-    const st = ST.SID[id] ? id : (ST.TREE.find(g => g.kids.some(k => k.id === id)) || {}).stage; if (!st) return false;
-    const k = kidsOf(st).find(x => x.id === id);
+    const st = ST.SID[id] ? id : (ST.find(id) || {}).stage; if (!st) return false;
+    const at_ = ST.find(id), k = at_ && (at_.p || at_.k);
     if (k && k.emb && C.natPages && C.natPages[k.emb]) { C.gotoStage(st, null, k.emb, 'r:' + id, 'results'); return true; }
     C.gotoStage(st, null, null, 'r:' + id, 'results'); mark();
     if (k && k.coming) { C.log(k.label + ': model not built (Coming).', 'w'); return true; }

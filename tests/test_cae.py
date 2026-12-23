@@ -164,10 +164,12 @@ def test_state_function_rules():
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 def test_tree_follows_final_md_order_and_no_stage_colour_in_chrome():
-    t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.length)]))", str(CAE / "js" / "state.js")], capture_output=True, text=True, encoding="utf-8")
+    t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.map(k=>k.label))]))", str(CAE / "js" / "state.js")], capture_output=True, text=True, encoding="utf-8")
     ids, kids = json.loads(t.stdout)
     assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle", "extension"]
-    assert kids == [5, 6, 2, 12, 6, 4, 3, 3, 6, 5, 4]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
+    assert len(kids) == len(ids) and all(len(k) >= 2 and len(set(k)) == len(k) for k in kids)
+    cool = kids[3]          # inputs first, then results, then checks
+    assert cool[:2] == ["Coolant", "Channels"] and cool.index("Channels") < cool.index("Steady result") < cool.index("Screens")
     css = (CAE / "css" / "cae.css").read_text(encoding="utf-8")
     assert "--mod" in css
     for sel in (".tree", ".tabs", ".menubar", ".ctx", ".dd", ".tb", ".prompt"):

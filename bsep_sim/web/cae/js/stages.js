@@ -73,7 +73,7 @@
       chartCard('sec-sweeps', 'sweep', SY.isp + ', O/F sweep', 'sea level, c* efficiency ' + (engine.cfg.operating.eta_cstar || ''), 'ch-isp', '<span id="isp-leg"></span>')
       + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied; wall limit shaded',
         '<div class="act"><button class="bt sm def" id="winrun">Run the jacket curves</button><button class="bt sm" id="winapply" disabled>Apply best point</button><span id="winmsg" class="hint"></span></div><div id="ch-win-w"></div><div id="ch-win-c"></div><div id="ch-win-s"></div>')
-      + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
+      + C.CB.html() + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
       inspector() + '<div class="panelbox" id="sec-prop"><div id="results"></div></div>'),
     update() {
       const t = T1_(); q('#banner').innerHTML = banner(); C.fillInspector('combustion'); if (!t) return;
@@ -83,7 +83,7 @@
         [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust delivered, sea level', tb.full && isNum(p.mdot) ? kd('F', tb.v * p.mdot * 9.80665, 0) : tb.pending ? 'calculating' : 'not stated', tb.full ? ku('F') : '', 'delivered']].concat(wm ? [C.wallMarginRow(wm)] : []))
         + '<div class="sub2">' + wk('delivered', SY.isp + ', where it goes') + '</div>' + C.ispHTML();
       q('#gasTbl').innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th></th><th></th></tr>' + [['Chamber ' + SY.Tc, kd('T', p.tc, 0), ku('T')], ['Chamber γ', fmt(p.gamma, 3), ''], ['Molar mass', fmt(p.mw, 2), 'g/mol'], ['Ideal ' + SY.cs, fmt(p.cstar_ideal, 0), 'm/s'], ['Throat Cd', fmt(p.cd_throat, 4), ''], ['Vacuum ' + SY.isp + ', ideal', fmt(p.isp_vac_ideal, 1), 's'], ['Exit pressure', kd('P', p.pe, 3), uP() + '(abs)']].map(r => '<tr><td class="sy">' + wk('perf', r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + r[2] + '</u></td><td></td></tr>').join('') + '</table>';
-      this.sweep(); this.win();
+      this.sweep(); this.win(); C.CB.draw();
     },
     sweep() {
       const id = 'sw-of', t = C.task(id, 'sweep', { name: 'of' }, { run: true, label: 'O/F sweep', stage: 'combustion' }), host = q('#ch-isp'); if (!host) return;

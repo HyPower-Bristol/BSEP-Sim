@@ -28,11 +28,11 @@ def data():
 
 
 def test_every_branch_has_a_page(data):
-    ids = {k["id"] for g in data["tree"] for k in g["kids"]}
+    ids = {k["id"] for g in data["tree"] for b in g["kids"] for k in [b, *b.get("kids", [])]}
     more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
     assert {"2.7", "6.5", "6.6", "6.7"} <= more
     ids |= more
-    assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
+    assert ids - {"9.6"} == {v for v in data["view"] if not v.endswith("/*")}      # 9.6 CAD parts opens a page of its own (cad.js), 1.4/* is the page of every line under 1.4
 
 
 def test_pages_name_cards_and_wiki_pages_that_exist(data):
@@ -83,3 +83,14 @@ def test_feed_branches_say_what_they_need():
     assert "#fsAdd, [data-fsadd]" in feed
     for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
         assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name
+
+
+def test_numbers_come_from_the_place_and_addresses_keep_working():
+    """The number of a branch is its place in the list. The address holds its name, and an address with an old number opens the branch it was made for."""
+    js = (f"const S = require({json.dumps(str(JS / 'state.js'))}); S.DYN['1.4'] = () => [{{id: '1.4/of', label: 'O/F'}}];"
+          "const ids = S.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(S.partsOf(k))).map(k => k.id));"
+          "console.log(JSON.stringify({num: S.num('4.3'), sub: [S.num('1.1/pairs'), S.slug('1.1/pairs'), S.num('1.4/of')], back: ids.every(i => S.bySlug(S.slug(i)) === i && S.bySlug(i) === i),"
+          "one: new Set(ids.map(S.slug)).size === ids.length, gone: S.bySlug('combustion-sweeps/deleted'), stage: S.bySlug('cooling'), none: S.find('99.9')}))")
+    d = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert d["num"] == "4.2" and d["sub"] == ["1.1.3", "combustion-propellants/compare-pairs", "1.4.1"] and d["back"] and d["one"]
+    assert d["gone"] == "1.4" and d["stage"] == "cooling" and d["none"] is None
