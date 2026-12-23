@@ -152,7 +152,7 @@ def field(folder, plane):
     ps, rho = _module(folder).planes(folder)
     for p in ps:
         if p.name == plane:
-            return fields.load(folder, p, rho)
+            return fields.load(folder, p, rho, absolute=_module(folder) is plume_case)
     raise of.OpenFOAMError(f"unknown plane {plane!r}; known: {', '.join(p.name for p in ps)}")
 
 
