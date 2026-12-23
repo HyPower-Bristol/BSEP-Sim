@@ -5,7 +5,7 @@ facts:
   features: [E06, E12]
   Known error: The gain agrees with the 2-D flow solver within 0.03 points on the demo engine
   Not covered: UNVALIDATED. No measured thrust is involved. Chemical losses, weight and altitude are left out
-  Command line: "`bsep nozzle`"
+  Used in: "[Nozzle stage](../guide/nozzle.md), `bsep nozzle`"
   Code: "`bsep_sim/optimise/nozzle.py`, `bsep_sim/optimise/nozzle_cli.py`, `bsep_sim/server/nozzle_tasks.py`, tests in `tests/test_optimise_nozzle.py`"
 ---
 # Bell for the highest thrust inside a length
@@ -52,11 +52,13 @@ The starting nozzle is rated in the same way along its own wall.
 |---|---|
 | Length | `limits.length.max` of the design. Needed |
 | Exit diameter | `limits.exit_diameter.max` of the design, if there is one |
-| Steepest wall, in degrees to the axis | none |
+| Steepest wall, in degrees to the axis | 45, the overhang limit of the print check for an engine printed along its axis |
 | Exit pressure over the separation pressure | 1.26 |
 | Shape | 0.6 to 1.2 times the length of a 15° cone, the range of a design file |
 
 The separation pressure is that of Schmucker. The margin of 1.26 is one plus its average error on bells that were held out, see [Separation](nozzle-separation.md). A limit that you did not give reads NOT CHECKED in the result. The result says which limit decides the length and the area ratio.
+
+Every result also carries the print check of the cooling channels on the chosen wall. It measures the real channel in 3-D and compares overhang, rib, liner and closeout with the limits of the software.
 
 ## Assumptions and valid range
 
@@ -70,7 +72,9 @@ The separation pressure is that of Schmucker. The margin of 1.26 is one plus its
 
 ## Use in the software
 
-`--flow` puts both nozzles through the [2-D nozzle flow](fast-cfd.md) on two meshes. The gain passes when it is larger than the change between the meshes. Without it that check reads NOT CHECKED. `--engine` analyses both designs with their cooling and lists what else changes. `--save` writes the design with the chosen bell.
+`--flow` puts both nozzles through the [2-D nozzle flow](fast-cfd.md) on two meshes. The gain passes when it is larger than the change between the meshes. The separation margin is then worked out again from the wall pressure of that solver. Without `--flow` both checks read NOT CHECKED. `--engine` analyses both designs with their cooling and lists what else changes. `--save` writes the design with the chosen bell.
+
+In the app the card is **Bell inside a length** on the [Nozzle stage](../guide/nozzle.md). It draws both contours, the thrust at each length and, after the check in the flow solver, the wall pressure of both nozzles. **Use this bell** puts the result into the design.
 
 The server task `nozzle_optimise` takes `max_length` and `max_exit` in metres, `max_angle` in degrees, `margin`, `flow` and `engine`.
 
@@ -114,6 +118,8 @@ The area ratio at which the exit pressure equals the air pressure is 5.52. By ha
 ### Search
 
 On a made-up thrust formula that costs nothing, the search was compared with trying 25,600 bells for eleven sets of limits. It came within 0.04 % of the best thrust each time. A wider limit never gives less thrust.
+
+[OpenFOAM](../verification/bell-cfd.md) gives the bell for 290 mm a gain of 1.33 % before friction, against 1.30 % from the 2-D nozzle flow.
 
 ## Validation
 

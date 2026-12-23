@@ -34,10 +34,15 @@ def _demo_shape(ports, side, cell):
     return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
 
 
-def _demo_plume(cells):
+# the bell that `bsep nozzle` gives the demo engine for a limit of 290 mm (data/verification/nozzle_optimise/demo_length_290.json)
+BELL = dict(divergent="toc", eps=5.3662, l_frac=1.19988, r_t=0.012605399928387068, thrust=None, theta_n_deg=None, theta_e_deg=None, alpha_deg=None, lambda_div=None)
+
+
+def _demo_plume(cells, **chamber):
     from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
     cfg = io.load(DEMO)
+    cfg = cfg.model_copy(update=dict(chamber=cfg.chamber.model_copy(update=chamber)))
     return plume_case.from_engine(analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None))), cells, passes=6.0)
 
 
@@ -65,6 +70,8 @@ CASES = {
     "jet_mach15_medium": lambda: plume_case.build_jet(MACH15, 46),
     "demo_plume_coarse": lambda: _demo_plume(30),
     "demo_plume_medium": lambda: _demo_plume(44),
+    "demo_bell_coarse": lambda: _demo_plume(30, **BELL),
+    "demo_bell_medium": lambda: _demo_plume(44, **BELL),
 }
 TITLES = {
     "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
@@ -88,6 +95,8 @@ TITLES = {
     "jet_mach15_medium": "Free jet at Mach 1.5, measured shock position, medium mesh",
     "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
     "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
+    "demo_bell_coarse": "Demo engine with the bell for a length of 290 mm, coarse mesh",
+    "demo_bell_medium": "Demo engine with the bell for a length of 290 mm, medium mesh",
 }
 ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
                 "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved"}

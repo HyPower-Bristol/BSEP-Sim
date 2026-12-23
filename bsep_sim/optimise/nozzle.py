@@ -21,6 +21,8 @@ LENGTHS, REFINE = 6, 2      # lengths on the curve, and halvings around a best l
 TOL_EPS = 0.02
 OVER = 1.2                  # area ratios up to this many times the adapted one are searched
 FLOW = "gain in the 2-D flow solver"
+PRINT = "print check of the cooling channels"
+SEP2 = "separation with the wall pressure of the 2-D flow solver"
 
 
 def _bare(cfg, **chamber):
@@ -116,7 +118,7 @@ def _refuse(d, lim):
         return d["why"]
     if lim["exit_diameter"] and d["exit_diameter"] > lim["exit_diameter"] * (1 + 1e-9):
         return "exit diameter above the limit"
-    if lim["angle"] and d["theta_n"] > lim["angle"] + 1e-9:
+    if d["theta_n"] > lim["angle"] + 1e-9:
         return "wall steeper than the limit"
     if d["margin"] is None:
         return "separation cannot be checked"
@@ -145,19 +147,21 @@ def _best(rate, length, lim, lo, hi):
 
 
 def optimise(cfg, max_length=None, max_exit=None, max_angle=None, margin=MARGIN, res=None, progress=lambda f, text: None):
-    """Best bell for an EngineConfig. max_length (injector face to exit) and max_exit in m, max_angle in deg. Without them the `limits` block
+    """Best bell for an EngineConfig. max_length (injector face to exit) and max_exit in m, max_angle (wall to the axis) in deg.
+    Without max_angle the overhang limit of geometry/printcheck.py holds, for an engine printed along its axis. Without the others the `limits` block
     of the design is used. A length limit is needed. Returns plain numbers: start, best, curve over length, checks."""
     from scipy.optimize import brentq
 
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.size_limits import normalise
+    from bsep_sim.geometry.printcheck import LIMITS as PRINTED
     if cfg.chamber.contour_xr:
         raise ValueError("the wall of this design comes from a file. The bell is optimised from the throat radii of a parametric design")
     if cfg.chamber.r1_over_rt < 0.6 or not cfg.chamber.r2_over_rt > 0:
         raise ValueError("the optimum bell needs r1_over_rt of 0.6 or more and r2_over_rt above 0")
     own = normalise(cfg.limits) or {}
     get = lambda k: (own.get(k) or {}).get("max")  # noqa: E731
-    lim = dict(length=get("length") if max_length is None else max_length, exit_diameter=get("exit_diameter") if max_exit is None else max_exit, angle=max_angle, margin=margin)
+    lim = dict(length=get("length") if max_length is None else max_length, exit_diameter=get("exit_diameter") if max_exit is None else max_exit, angle=90.0 - PRINTED["overhang_deg"] if max_angle is None else max_angle, margin=margin)
     for k, v in lim.items():
         if (v is not None or k == "margin") and not (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < math.inf):
             raise ValueError(f"{k}: a finite number above 0 is needed")
@@ -211,7 +215,7 @@ def optimise(cfg, max_length=None, max_exit=None, max_angle=None, margin=MARGIN,
     at_limit = best is not None and best["length"] >= 0.999 * room
     at_cap = best is not None and best["l_frac"] >= 0.985 * L_FRAC_MAX
     near = [] if best is None else [name for name, hit in (("exit diameter", lim["exit_diameter"] and best["exit_diameter"] >= 0.998 * lim["exit_diameter"]),
-                                                           ("wall angle", lim["angle"] and best["theta_n"] >= 0.99 * lim["angle"]), ("separation", best["margin"] <= 1.01 * lim["margin"])) if hit]
+                                                           ("wall angle", best["theta_n"] >= 0.99 * lim["angle"]), ("separation", best["margin"] <= 1.01 * lim["margin"])) if hit]
     better = best is not None and best["cf"] > start["cf"]
     start_ok = _refuse(start, lim) or ("longer than the limit" if start["total_length"] > lim["length"] * (1 + 1e-9) else None)
     out = dict(limits=lim, ahead=ahead, start=start, start_refused=start_ok, best=best, better=better or (best is not None and start_ok is not None), at_length_limit=at_limit, at_shape_cap=at_cap, area_ratio_limits=near, adapted_eps=adapted, curve=curve,
@@ -261,7 +265,8 @@ def _checks(out):
     rows = [_c("length", d["total_length"] <= lim["length"] * (1 + 1e-6), f"{d['total_length'] * 1e3:.1f} mm, limit {lim['length'] * 1e3:.1f} mm"),
             _c("exit diameter", None if not lim["exit_diameter"] else d["exit_diameter"] <= lim["exit_diameter"] * (1 + 1e-6),
                f"{d['exit_diameter'] * 1e3:.1f} mm, " + (f"limit {lim['exit_diameter'] * 1e3:.1f} mm" if lim["exit_diameter"] else "no limit was given")),
-            _c("steepest wall", None if not lim["angle"] else d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis, " + (f"limit {lim['angle']:g} deg" if lim["angle"] else "no limit was given")),
+            _c("steepest wall", d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis, limit {lim['angle']:g} deg. Printed along the axis that is {90 - d['theta_n']:.1f} deg from horizontal"),
+            _c(PRINT, None, "not run"),
             _c("separation at sea level", None if d["margin"] is None else d["margin"] >= lim["margin"],
                "outside the range of the criterion" if d["margin"] is None else f"exit pressure {d['margin']:.2f} times the separation pressure (Schmucker), limit {lim['margin']:g}"),
             _c(FLOW, None, "not run")]
@@ -272,8 +277,39 @@ def _checks(out):
     return rows
 
 
+def check_print(cfg, out):
+    """The 3-D print check of the cooling channels (geometry/printcheck.py) on both designs, and both contours for a picture."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.geometry.printcheck import print_check
+    r_t = 0.5 * out["start"]["exit_diameter"] / math.sqrt(out["start"]["eps"])
+    pair = dict(start=cfg, **({"best": apply(cfg, out)} if out["better"] else {}))
+    out["contours"] = {}
+    for who, c in pair.items():
+        con = analyze(_bare(c, r_t=r_t), run_regen=False).contour
+        out["contours"][who] = dict(x=[float(v) for v in con.x], r=[float(v) for v in con.r])
+    rows = [k for k in out["checks"] if k["name"] != PRINT]
+    if out["best"] is None:
+        return dict(out, checks=rows)
+    if not cfg.cooling:
+        row = _c(PRINT, None, "the design has no cooling channels")
+    else:
+        try:
+            got = {who: print_check(c) for who, c in pair.items()}
+            last = got["best" if out["better"] else "start"]
+            out["print"] = {who: {k: float(r[k]) for k in ("min_overhang_deg", "liner_min_mm", "rib_min_mm", "closeout_min_mm")} for who, r in got.items()}
+            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"smallest overhang {last['min_overhang_deg']:.1f} deg from horizontal, rib {last['rib_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
+            if last["violations"] and got["start"]["violations"]:
+                row["detail"] += ". The starting design fails this check as well"
+        except (ValueError, RuntimeError) as ex:
+            row = _c(PRINT, None, str(ex))
+    at = next(i for i, k in enumerate(rows) if k["name"] == "steepest wall") + 1
+    out["checks"] = rows[:at] + [row] + rows[at:]
+    return out
+
+
 def check_flow(cfg, out, progress=lambda f, text: None):
-    """Both nozzles in the 2-D flow solver on two meshes. The gain counts when it is larger than the change between the meshes."""
+    """Both nozzles in the 2-D flow solver on two meshes. The gain counts when it is larger than the change between the meshes. Keeps the wall
+    pressure of the finer mesh, and checks separation with it: the rating takes the exit pressure of one-dimensional flow."""
     from bsep_sim.cfd import euler2d
     from bsep_sim.engine.analysis import analyze
     out["checks"] = [c for c in out["checks"] if c["name"] != FLOW]
@@ -282,24 +318,41 @@ def check_flow(cfg, out, progress=lambda f, text: None):
         return out
     r_t = out["changes"]["chamber.r_t"]
     pair = dict(start=analyze(_bare(cfg, r_t=r_t), run_regen=False), best=analyze(_bare(apply(cfg, out), r_t=r_t), run_regen=False))
-    got = {}
+    got, walls = {}, {}
+    pc, pa = cfg.operating.pc, cfg.operating.p_amb
     for i, (who, res) in enumerate(pair.items()):
         for j, q in enumerate(("fast", "fine")):
             progress((2 * i + j) / 4, f"2-D flow, {who}, {q} mesh")
-            s = euler2d.from_engine(res, p_amb=cfg.operating.p_amb, quality=q).summary
-            got[who, q] = float(s["thrust_amb"] / s["mdot"])
+            f = euler2d.from_engine(res, p_amb=pa, quality=q)
+            got[who, q] = float(f.summary["thrust_amb"] / f.summary["mdot"])
+        w = f.wall
+        walls[who] = dict(x=[float(v) for v in w["x"]], p_over_pc=[float(v) for v in np.asarray(w["p"]) / pc], exit_p=float(w["p"][-1]), exit_mach=float(w["mach"][-1]))
+        walls[who]["margin"] = _margin(walls[who]["exit_p"], walls[who]["exit_mach"], pa)
     gain = {q: got["best", q] / got["start", q] - 1 for q in ("fast", "fine")}
     mesh = max(abs(got[w, "fine"] / got[w, "fast"] - 1) for w in pair)
     b, s = out["best"], out["start"]
     drag = 0.0 if b["d_cf_friction"] is None else (b["d_cf_friction"] - s["d_cf_friction"]) / s["cf"]
     net = gain["fine"] - drag
-    out["flow"] = dict(gain_fast=gain["fast"], gain_fine=gain["fine"], mesh=mesh, friction=drag, net=net, predicted=b["cf_inviscid"] / s["cf_inviscid"] - 1)
+    out["flow"] = dict(gain_fast=gain["fast"], gain_fine=gain["fine"], mesh=mesh, friction=drag, net=net, predicted=b["cf_inviscid"] / s["cf_inviscid"] - 1,
+                       thrust_per_mdot={who: got[who, "fine"] for who in pair}, wall=walls)
     text = f"{100 * net:+.2f} % after friction, change between the meshes {100 * mesh:.2f} %"
     if out["start_refused"]:                        # the new bell is there to meet a limit, so a loss against the start is no failure
         out["checks"].append(_c(FLOW, None, f"{text}. The starting nozzle was not allowed: {out['start_refused']}"))
     else:
         out["checks"].append(_c(FLOW, net > mesh, text))
+    m = walls["best"]["margin"]
+    out["checks"] = [c for c in out["checks"] if c["name"] != SEP2] + [_c(SEP2, None if m is None else m >= out["limits"]["margin"], "outside the range of the criterion" if m is None else
+                     f"exit wall at {walls['best']['exit_p'] / 1e5:.3f} bar, {m:.2f} times the separation pressure (Schmucker), limit {out['limits']['margin']:g}")]
     return out
+
+
+def _margin(p, mach, pa):
+    """Exit wall pressure over the Schmucker separation pressure, None outside its range of Mach number."""
+    from bsep_sim.nozzle import separation as sep
+    try:
+        return float(p / (sep.psep_over_pa("schmucker", mach=mach) * pa))
+    except ValueError:
+        return None
 
 
 def check_engine(cfg, out, res=None):

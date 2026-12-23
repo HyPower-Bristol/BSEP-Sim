@@ -103,7 +103,7 @@ def test_what_was_not_checked_does_not_pass(cfg, res, monkeypatch):
     monkeypatch.setattr(N, "_Rater", Plain)
     out = N.optimise(cfg, max_length=0.2598, res=res)
     s = {c["name"]: c["status"] for c in out["checks"]}
-    assert s == {"length": "pass", "exit diameter": "NOT CHECKED", "steepest wall": "NOT CHECKED", "separation at sea level": "pass", N.FLOW: "NOT CHECKED"}
+    assert s == {"length": "pass", "exit diameter": "NOT CHECKED", "steepest wall": "pass", N.PRINT: "NOT CHECKED", "separation at sea level": "pass", N.FLOW: "NOT CHECKED"}
     monkeypatch.setattr(Plain, "one", lambda self, e, x, f=Plain.one: dict(f(self, e, x), **({} if f(self, e, x)["why"] else dict(margin=None))))
     out = N.optimise(cfg, max_length=0.2598, res=res)
     assert out["best"] is None and out["answer"] == "no bell meets the limits" and out["changes"] == {} and out["checks"][0]["status"] == "FAIL"
@@ -119,7 +119,7 @@ def test_limits_that_make_no_sense_are_refused(cfg, res, k, why):
 def test_the_limits_of_the_design_are_used(cfg, res, monkeypatch):
     monkeypatch.setattr(N, "_Rater", Plain)
     c = cfg.model_copy(update=dict(limits=dict(length=dict(max=0.25), exit_diameter=dict(max=0.05))))
-    assert N.optimise(c, res=res)["limits"] == dict(length=0.25, exit_diameter=0.05, angle=None, margin=N.MARGIN)
+    assert N.optimise(c, res=res)["limits"] == dict(length=0.25, exit_diameter=0.05, angle=45.0, margin=N.MARGIN)
     assert N.optimise(c, max_length=0.24, res=res)["limits"]["length"] == 0.24
 
 
@@ -171,13 +171,13 @@ def test_a_gain_below_the_mesh_change_fails(cfg, res, monkeypatch):
     from bsep_sim.cfd import euler2d
     monkeypatch.setattr(N, "_Rater", Plain)
 
-    def solver(gain, coarse=0.0):
+    def solver(gain, coarse=0.0, p_exit=1.4e5):
         n = []
 
         def f(r, p_amb, quality):
             n.append(1)
             v = 1000.0 * (1 + (gain if len(n) > 2 else 0)) * (1 + (coarse if quality == "fast" else 0))
-            return type("F", (), dict(summary=dict(thrust_amb=v, mdot=1.0)))()
+            return type("F", (), dict(summary=dict(thrust_amb=v, mdot=1.0), wall=dict(x=[0.0, 0.05], p=np.array([22e5, p_exit]), mach=np.array([1.0, 2.7]))))()
         return f
     base = N.optimise(cfg, max_length=0.2598, res=res)
     for gain, coarse, want in ((0.01, 0.001, "pass"), (0.01, 0.02, "FAIL"), (-0.01, 0.001, "FAIL")):
@@ -223,3 +223,59 @@ def test_the_rating_has_the_expansion_of_the_design(cfg, option):
     b = analyze(N._bare(c, r_t=rater.r_t, divergent="toc", eps=e, l_frac=1.0, theta_n_deg=None, theta_e_deg=None, alpha_deg=None), run_regen=False)
     from bsep_sim.engine.analysis import exit_pressure
     assert exit_pressure(b) == pytest.approx(c.operating.p_amb, rel=2e-3)
+
+
+def test_separation_is_checked_with_the_wall_pressure_of_the_solver(cfg, res, monkeypatch):
+    """Schmucker at Mach 2.7: (1.88 x 2.7 - 1)^-0.64 = 0.4068, so 41.2 kPa in air at sea level. An exit wall at 140 kPa is 3.40 times that, one at 45 kPa 1.09 times."""
+    from bsep_sim.cfd import euler2d
+    monkeypatch.setattr(N, "_Rater", Plain)
+    assert (1.88 * 2.7 - 1) ** -0.64 == pytest.approx(0.4068, abs=1e-4)
+    base = N.optimise(cfg, max_length=0.2598, res=res)
+    for p_exit, margin, want in ((1.4e5, 3.397, "pass"), (4.5e4, 1.092, "FAIL")):
+        n = []
+
+        def f(r, p_amb, quality):
+            n.append(1)
+            return type("F", (), dict(summary=dict(thrust_amb=1000.0 + 20 * (len(n) > 2), mdot=1.0), wall=dict(x=[0.0, 0.05], p=np.array([22e5, p_exit]), mach=np.array([1.0, 2.7]))))()
+        monkeypatch.setattr(euler2d, "from_engine", f)
+        out = N.check_flow(cfg, json.loads(json.dumps(base)))
+        assert out["flow"]["wall"]["best"]["margin"] == pytest.approx(margin, abs=2e-3) and out["flow"]["wall"]["best"]["p_over_pc"][0] == pytest.approx(0.55)
+        assert [c["status"] for c in out["checks"] if c["name"] == N.SEP2] == [want]
+
+
+def test_the_named_cfd_case_is_the_kept_bell():
+    from bsep_sim.cfd import cases
+    ch = json.loads((KEPT / "demo_length_290.json").read_text(encoding="utf-8"))["changes"]
+    assert {k.split(".")[1]: v for k, v in ch.items()} == cases.BELL
+
+
+def test_print_limits_are_kept(cfg, res, monkeypatch):
+    """The demo engine is sized by its thrust, so the throat of the picture has to come from the result. The print check of the channels runs on the chosen wall."""
+    from bsep_sim.geometry import printcheck
+    monkeypatch.setattr(N, "_Rater", Plain)
+    out = N.check_print(cfg, N.optimise(cfg, max_length=0.2598, res=res))
+    s = {c["name"]: c for c in out["checks"]}
+    assert out["limits"]["angle"] == 90 - printcheck.LIMITS["overhang_deg"] and s["steepest wall"]["status"] == "pass"
+    assert s[N.PRINT]["status"] == "pass" and out["print"]["best"]["min_overhang_deg"] >= 45
+    assert min(out["contours"]["start"]["r"]) == pytest.approx(res.contour.r_t, rel=1e-6) == pytest.approx(min(out["contours"]["best"]["r"]), rel=1e-6)
+    assert out["contours"]["best"]["r"][-1] == pytest.approx(out["best"]["exit_diameter"] / 2, rel=1e-3)
+    bad = dict(violations=["rib 0.10 mm is below 0.8 mm"], min_overhang_deg=50.0, liner_min_mm=0.8, rib_min_mm=0.1, closeout_min_mm=1.5)
+    monkeypatch.setattr(printcheck, "print_check", lambda c: bad)
+    out = N.check_print(cfg, N.optimise(cfg, max_length=0.2598, res=res))
+    row = next(c for c in out["checks"] if c["name"] == N.PRINT)
+    assert row["status"] == "FAIL" and "rib 0.10 mm" in row["detail"] and "starting design fails" in row["detail"]
+    bare = cfg.model_copy(update=dict(cooling=None, structures=None, transient=None))
+    row = next(c for c in N.check_print(bare, N.optimise(bare, max_length=0.2598, res=res))["checks"] if c["name"] == N.PRINT)
+    assert row["status"] == "NOT CHECKED" and "no cooling" in row["detail"]
+
+
+def test_the_stored_openfoam_runs_keep_the_limits_of_the_page():
+    """Every check is worked out again from the records, and the thrust gain by hand from the four thrusts and mass flows."""
+    import sys
+    sys.path.insert(0, str(KEPT.parents[2] / "tools"))
+    import compare_bell as cb
+    ours, runs = cb.load()
+    rows = cb.checks(ours, runs)
+    assert len(rows) == 15 and {r["status"] for r in rows.values()} == {"pass"}
+    gain = {m: runs["best", m]["thrust"] / runs["best", m]["mdot"] / (runs["start", m]["thrust"] / runs["start", m]["mdot"]) - 1 for m in cb.MESHES}
+    assert (gain["coarse"], gain["medium"]) == pytest.approx((0.01364, 0.01333), abs=2e-5)
