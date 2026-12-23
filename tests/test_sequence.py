@@ -157,7 +157,8 @@ def test_order_of_the_demo_sequence(res):
     c = t["Chill-down", "ox"]
     assert c["end"] == -2.0 and c["end"] - c["start"] == pytest.approx(60.0) and not c["bound"]
     assert not any("no chill time" in f for f in o["flags"])
-    assert t["Fills to the chamber", "ox"]["end"] < t["Fills to the chamber", "fuel"]["end"] < t["Burn", "engine"]["start"] < o["t_90"]
+    assert t["Fills to the chamber", "fuel"]["end"] < t["Fills to the chamber", "ox"]["end"] < t["Burn", "engine"]["start"] < o["t_90"]
+    assert o["screened"] and not any(f.startswith("START") for f in o["flags"])
     assert t["Burn", "engine"]["end"] == 5.0 and t["Purge, liquid out", "fuel"]["start"] == pytest.approx(t["Main valve shuts", "fuel"]["end"])
     assert all(x["ratio"] == pytest.approx(1.0, abs=0.03) for x in o["checks"])
 
@@ -226,10 +227,11 @@ def test_fuel_that_ends_last_is_a_note_and_no_failure(res):
 @pytest.mark.slow
 def test_a_blank_igniter_delay_is_said(res):
     ig = torch().model_copy(update=dict(delay=None))
-    assert any("no ignition delay above 0 is entered for the igniter. The 10 ms of the start valve times is used" in x for x in Q.plan(res, system(), ig)["flags"])
+    assert any("no ignition delay above 0 is entered for the igniter. The 0.6 ms of the start valve times is used" in x for x in Q.plan(res, system(), ig)["flags"])
     f = Q.plan(res, system(), torch())["flags"]
     assert not any("no ignition delay above 0" in x for x in f)
-    assert any(x.startswith("NOT CHECKED ox: in the start the pressure falls to the vapour pressure") for x in f)
+    fast = Q.plan(res, valves(fuel=dict(open_time=0.05), ox=dict(open_time=0.05)), torch())["flags"]            # valves of 50 ms draw the LOx line down
+    assert any(x.startswith("NOT CHECKED ox: in the start the pressure falls to the vapour pressure") for x in fast)
 
 
 @pytest.mark.slow
@@ -238,9 +240,9 @@ def test_the_igniter_checks_reach_the_sequence(res):
                       (dict(d_chamber=1e-3), "SPARK: pressure")):
         assert any(x.startswith(word) for x in Q.plan(res, system(), torch(**dev))["flags"]), word
     f = Q.plan(res, system(), torch())["flags"]
-    assert any("ms after the oxidiser main valve starts to open" in x for x in f) and not any(x.startswith("TIMING") for x in f)
-    f = Q.plan(res, system(), torch(fuel_open=0.1))["flags"]
-    assert any(re.match(r"TIMING: the igniter is ready at 128 ms, 6\d ms after the oxidiser reaches the chamber at 6\d ms", x) for x in f)
+    assert any("ms after the fuel main valve starts to open" in x for x in f) and not any(x.startswith("TIMING") for x in f)
+    f = Q.plan(res, system(), torch(fuel_open=0.2))["flags"]
+    assert any(re.match(r"TIMING: the igniter is ready at 228 ms, 9\d ms after the fuel reaches the chamber at 13\d ms", x) for x in f)
 
 
 def test_metal_at_the_boiling_point_needs_no_chill():

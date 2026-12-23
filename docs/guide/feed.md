@@ -100,7 +100,7 @@ Blowdown needs fewer parts. The mixture moves towards LOx as the pressure falls,
 <figcaption>A start of the example system. The peaks come when the liquid reaches the injector.</figcaption>
 </figure>
 
-Liquid that runs into an empty line stops hard at the injector. In the example the peak is 192 bar with a tank at 57.5 bar. A slower valve or a restriction next to it lowers the peak. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
+Liquid that runs into an empty line stops hard at the injector. In the example the peak is 123 bar with a tank at 57.5 bar. A slower valve or a restriction next to it lowers the peak: with valves that open in 50 ms it is 191 bar. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
 
 ## When a check fails
 
