@@ -722,6 +722,26 @@ def test_a_damaged_archive_leaves_nothing_and_can_be_fetched_again(tmp_path, mon
     assert main(["fetch", str(d), "77", "duct_coarse"]) == 0 and of.history(d, "p1") and sorted(p.name for p in d.iterdir()) == [github.LOCK, "job.json", "postProcessing"]
 
 
+def test_no_changed_byte_in_the_results_is_taken_as_good(tmp_path, monkeypatch):
+    """Each byte of the inner archive changed in turn. Bytes 4 to 9 are the time and the system in the gzip header: they carry no results. Every other one is
+    refused, the checksum at the end included."""
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        tar = z.read("history.tar.gz")
+    taken = []
+    for i in range(len(tar)):
+        new = io.BytesIO()
+        with zipfile.ZipFile(new, "w") as f:
+            f.writestr("history.tar.gz", tar[:i] + bytes([tar[i] ^ 0xFF]) + tar[i + 1:])
+        monkeypatch.setattr(github, "_api", GitHub(new.getvalue()))
+        try:
+            github.fetch(tmp_path / f"c{i}", "77", "duct_coarse")
+            taken.append(i)
+        except of.OpenFOAMError as e:
+            assert "could not be unpacked" in str(e)
+    assert set(taken) <= set(range(4, 10))
+
+
 def test_a_fetch_cut_off_by_a_kill_can_be_tried_again(tmp_path, monkeypatch):
     """The program ends while it unpacks. What it left is cleared by the next fetch."""
     from bsep_sim.cfd.__main__ import main
