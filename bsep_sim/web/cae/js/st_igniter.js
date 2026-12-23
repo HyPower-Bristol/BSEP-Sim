@@ -62,7 +62,8 @@
       const d = t.d, w = d.times, x = d.t.map(v => v * 1e3);
       C.chart(ch, { series: [{ n: 'Chamber', c: '--s2', x, y: d.series.pc.map(v => KIND.P.to(v)) }], xlab: 'time, ms', xlo: 0, xhi: x[x.length - 1], tipTitle: v => fmt(v, 1) + ' ms', h: 180, unit: ku('P') + '(abs)', dec: 0, zero: true });
       const rows = [['Igniter ready', w.ready], [mx.prop().fuelName + ' in the chamber', w.arrives.fuel], [mx.prop().oxName + ' in the chamber', w.arrives.ox], ['Engine burns', w.t_ignition], ['Torch no longer choked', w.t_unchoke], ['90 % of steady p<sub>c</sub>', w.t_90], ['Igniter off', w.off]].filter(r => r[1] != null).sort((a, c) => a[1] - c[1]);
-      o.innerHTML = (C.fresh('igniter-start', {}) ? '' : '<div class="hint">Inputs changed since this run</div>') + mx.table(['Event', 'ms'], rows.map(r => [r[0], ms(r[1])])) + '<div class="act"><button class="bt sm" id="igUse">Use these igniter times on the Feed page</button></div>' + mx.flags(d.flags);
+      const on = w.t_unchoke != null && w.t_ignition != null && w.off > w.t_unchoke ? '<div class="hint" id="igOn">The engine passes ' + fmt(KIND.P.to(w.p_unchoke), 1) + ' ' + ku('P') + '(abs) ' + ms(w.t_unchoke - w.t_ignition) + ' ms after it lights. By then the torch has to be off, purged, or at a pressure that stays above the engine.</div>' : '';
+      o.innerHTML = (C.fresh('igniter-start', {}) ? '' : '<div class="hint">Inputs changed since this run</div>') + on + mx.table(['Event', 'ms'], rows.map(r => [r[0], ms(r[1])])) + '<div class="act"><button class="bt sm" id="igUse">Use these igniter times on the Feed page</button></div>' + mx.flags(d.flags);
     }
   };
   document.addEventListener('change', e => {
