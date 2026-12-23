@@ -404,6 +404,27 @@ def _gas_hand_ok(res):
     return cfg.film is None and cfg.coating is None and (cfg.gas_side is None or cfg.gas_side.model == "bartz")
 
 
+def _why_no_gas_hand(res):
+    """Why the hand calculation does not cover the hot gas side of a cooled engine, or '' when it does."""
+    cfg = res.config
+    if cfg.film is not None:
+        return "a gas film is not in the hand calculation"
+    if cfg.coating is not None:
+        return "a coating is not in the hand calculation"
+    if cfg.gas_side is not None and cfg.gas_side.model != "bartz":
+        return f"the {cfg.gas_side.model} gas side is not in the hand calculation"
+    return ""
+
+
+def _why_no_circuit(res):
+    """Why the first cooling circuit is not covered, or '' when it is or when the engine has none."""
+    c = getattr(res, "circuits", None)
+    if not c or _circuit(res) is not None:
+        return ""
+    k = c[0]["cfg"]
+    return f"the hand calculation covers one leg, not {k.n_legs}" if k.n_legs != 1 else f"the {k.correlation} correlation is not in the hand calculation"
+
+
 def _gas_is_plain(res):
     """True when the hot-gas heat flux is plain Bartz x scale, the only gas side the hand calc reproduces."""
     cfg = res.config
@@ -555,6 +576,9 @@ def engine_checks(res) -> list[HandCheck]:
     """Hand calcs for an EngineResult (bsep_sim.engine.analysis.analyze)."""
     cfg = res.config
     out: list[HandCheck] = []
+    why = _why_no_circuit(res) or (_why_no_gas_hand(res) if getattr(res, "circuits", None) else "")
+    groups = ["Hot gas side", "Cooling"] + (["Structures"] if cfg.structures is not None else []) + (["Feed"] if cfg.feed is not None else [])
+    res.handcalc_skipped = [f"{g}: {why}" for g in groups] if why else []
     out += _section(_performance, res)
     out += _section(_geometry, res)
     out += _section(_nozzle, res)
@@ -1700,6 +1724,9 @@ def transient_checks(res, run) -> list[HandCheck]:
     """Hand calcs for a transient run (analysis.transient) against its steady engine result."""
     from bsep_sim.materials import liner as lm
     circ = _circuit(res)
+    why = _why_no_circuit(res) or _why_no_gas_hand(res) or ("" if circ is not None and _gas_is_plain(res) else "the gas side is not plain Bartz with a scale")
+    if circ is None or not _gas_is_plain(res):
+        res.handcalc_skipped = getattr(res, "handcalc_skipped", []) + [f"Transient: {why}"]
     if circ is None:
         return []
     if not _gas_is_plain(res):

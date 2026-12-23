@@ -3,18 +3,22 @@
 """Verification / validation registry: one entry per cross-check, status read from the data files and test files.
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
-residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED,
-FAILED (compared with measurement and does no better than a fixed assumed value, or a compared quantity is outside the limit written
-before the comparison. The headline names it: that quantity is not for design use).
-Nothing here computes physics or sets an uncertainty: headlines are statistics of residual columns already in the files.
+residual reported as the data give it), CROSS-CHECKED (compared with an independent code, the difference is stated and below its limit), PENDING (files
+absent, or no numbers in them), BLOCKED, FAILED (a number is above its limit in LIMITS, a stated residual does not follow from its own row, the check
+stopped on its data, a prediction does no better than a fixed assumed value, or a compared quantity is outside the limit written before the comparison.
+The headline names it: that quantity is not for design use).
+No uncertainty is set here. Headlines are statistics of residual columns already in the files. The two test-locked entries run a short case.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
 from __future__ import annotations
 
 import argparse
+import functools
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable
 
 import numpy as np
@@ -56,7 +60,67 @@ def _col(df, name, path):
     return df[name]
 
 
+# Largest value each check may reach and keep its status. docs/verification/registry.md says for each one how it was set: from the result held on
+# 2026-12-22 rounded up, or by a reason given there. They catch a result that has changed. They are no accuracy requirement for a design.
+LIMITS = dict(cell_dT_K=1.0, cell_dMises_pct=1.0, slab_K=0.5, mesh_K=1.0, plate_pct=0.5, thermochem_pct=0.1, rpa_bartz_pct=40.0, steady_dT_K=15.0,
+              flow_split_pct=2.0, sector_dT_K=5.0, sector_dMises_pct=20.0, sector_mesh_pct=2.0, factor=5.0, cd_pct=70.0, angle_deg=40.0,
+              series_pct=0.5, closure_pct=0.01, uniform=1e-4, symmetry=1e-6)
+UNITS = dict(K="K", pct="%", deg="deg")
+
+
+def _blanks(d, file, cols, may=None):
+    """'' when every row of `d` holds a number in every one of `cols`, else how many do not. may(row): rows that are blank for a stated reason."""
+    cols = [c for c in cols if c in d.columns]
+    bad = d[~np.isfinite(d[cols].apply(_numbers).astype(float)).all(axis=1)]
+    n = len(bad) if may is None else sum(not may(r) for _, r in bad.iterrows())
+    return f"{n} of {len(d)} rows of {Path(file).name} lack a number" if n else ""
+
+
+def judge(status, head, details, values, wrong=(), blanks=()):
+    """(status, headline, details) of a check whose numbers may not support `status`. values: {name in LIMITS: number}. A number that is
+    missing makes the check PENDING, and so does a row without its numbers (`blanks`), which max() and median() would leave out. One above its limit, or a stated residual that does not follow from its own row (`wrong`), makes it FAILED."""
+    lost = [k for k, v in values.items() if v is None or not math.isfinite(v)]
+    gaps = [b for b in blanks if b]
+    if gaps:
+        return "PENDING", "; ".join(gaps), dict(details, blank_rows=gaps)
+    if lost:
+        return "PENDING", "no number for " + ", ".join(k.replace("_", " ") for k in lost) + " in the files", dict(details, no_number=lost)
+    over = [f"{k.rsplit('_', 1)[0].replace('_', ' ')} {v:.4g} is above {LIMITS[k]:g} {UNITS.get(k.rsplit('_', 1)[-1], '')}".rstrip()
+            for k, v in values.items() if abs(v) > LIMITS[k]]
+    bad = over + [w for w in wrong if w]
+    return ("FAILED" if bad else status), head + ("; FAILED: " + "; ".join(bad) if bad else ""), dict(details, limits={k: LIMITS[k] for k in values})
+
+
+def _numbers(col):
+    return pd.to_numeric(col, errors="coerce")
+
+
+def _follows(d, name, needs, fn, tol):
+    """'' when column `name` equals fn(d) to `tol` in every row that holds both, else what is wrong. '' too when the file lacks the raw columns."""
+    if not set(needs) <= set(d.columns):
+        return ""
+    raw = {c: _numbers(d[c]) for c in needs}
+    n = int(((_numbers(d[name]) - fn(raw)).abs() > tol).sum())
+    return f"{name} does not follow from {' and '.join(needs)} in {n} of {len(d)} rows" if n else ""
+
+
+def _blank_file(root, sources):
+    """Name of the first CSV source that is present and holds no number, else None."""
+    for s in sources:
+        f = Path(root) / s
+        f = f / "comparison.csv" if f.is_dir() else f
+        if f.suffix == ".csv" and f.is_file():
+            try:
+                d = read_csv(f)
+            except pd.errors.EmptyDataError:
+                return f.name
+            if not any(np.isfinite(_numbers(d[c]).astype(float)).any() for c in d.columns):
+                return f.name
+    return None
+
+
 def _tests(root, rel, names, headline):
+    """PENDING unless the named tests are in the test file. They are not run here, so VERIFIED also needs numbers worked out by the caller."""
     miss = _missing(root, [rel])
     if miss:
         return "PENDING", f"files absent: {rel}", {"missing": miss}
@@ -78,8 +142,16 @@ def wall_fe_vs_matlab(root):
     dM = _col(d, "dMises_pct", f).abs()
     per = {s: dict(max_abs_dT_K=float(g.dT_K.abs().max()), max_abs_dMises_pct=float(g.dMises_pct.abs().max()))
            for s, g in d.groupby("station")}
-    return ("CROSS-CHECKED", f"max |dT| {dT.max():.2f} K, max |dMises| {dM.max():.2f} % (n={len(d)})",
-            dict(max_abs_dT_K=float(dT.max()), max_abs_dMises_pct=float(dM.max()), n=len(d), per_station=per))
+    wrong = [_follows(d, "dT_K", ("T_K_ml", "T_K_bsep"), lambda c: c["T_K_ml"] - c["T_K_bsep"], 1e-3)]
+    raw = Path(root) / "data/verification/wall_cell_matlab_pde.csv"
+    if raw.is_file() and "T_K_ml" in d:
+        m = d.merge(read_csv(raw), on=["station", "point"])
+        n = len(d) - int(((m.T_K_ml - _numbers(m.T_K)).abs() < 1e-3).sum())
+        wrong.append(f"T_K_ml is not the value of {raw.name} in {n} of {len(d)} rows" if n else "")
+    return judge("CROSS-CHECKED", f"max |dT| {dT.max():.2f} K, max |dMises| {dM.max():.2f} % (n={len(d)})",
+                 dict(max_abs_dT_K=float(dT.max()), max_abs_dMises_pct=float(dM.max()), n=len(d), per_station=per),
+                 dict(cell_dT_K=dT.max(skipna=False), cell_dMises_pct=dM.max(skipna=False)), wrong,
+                 [_blanks(d, f, ("T_K_ml", "T_K_bsep", "dT_K", "Mises_MPa", "dMises_pct"))])
 
 
 def wall_fe_solver(root):
@@ -97,8 +169,10 @@ def wall_fe_solver(root):
     det = dict(slab_fe_K=float(slab[1]), slab_exact_K=float(slab[2]), mesh_T_wg_K=m, mesh_96_minus_48_K=m[2] - m[1],
                plate_fe_MPa=plate[1], plate_exact_MPa=plate[2], source=f,
                locking_tests="none: numbers are from tools/verify_wall2d.py and tools/verify_wall_fea.py runs recorded in the doc")
-    return ("VERIFIED", f"slab {slab[1]} vs exact {slab[2]} K; mesh 24/48/96 {m[0]}/{m[1]}/{m[2]} K; plate {plate[1]} vs "
-            f"{plate[2]} MPa (doc-cited, no test locks them)", det)
+    pl = [float(plate[i].replace("\u2212", "-").replace(",", "")) for i in (1, 2)]
+    return judge("VERIFIED", f"slab {slab[1]} vs exact {slab[2]} K; mesh 24/48/96 {m[0]}/{m[1]}/{m[2]} K; plate {plate[1]} vs "
+                 f"{plate[2]} MPa (doc-cited, no test locks them)", det,
+                 dict(slab_K=float(slab[1]) - float(slab[2]), mesh_K=m[2] - m[1], plate_pct=100 * (pl[0] / pl[1] - 1)))
 
 
 def rpa_crosscheck(root):
@@ -113,10 +187,14 @@ def rpa_crosscheck(root):
     if len(t) != len(thermo):
         raise ValueError(f"{f}: thermochemistry rows missing: {sorted(set(thermo) - set(t.quantity))}")
     b = d[d.quantity.str.startswith(("h_g_", "q_"))].dropna(subset=["diff"])
-    return ("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %; Bartz h/q max |diff| "
-            f"{b['diff'].abs().max():.1f} % (RPA vs BSEP)",
-            dict(thermochem_max_abs_pct=float(t["diff"].abs().max()), thermochem=dict(zip(t.quantity, t["diff"])),
-                 bartz_max_abs_pct=float(b["diff"].abs().max()), bartz=dict(zip(b.quantity, b["diff"]))))
+    # the file holds the percentage to three digits and the two values to four or more
+    wrong = _follows(d, "rpa_over_bsep_minus_1_pct", ("rpa", "bsep"), lambda c: 100 * (c["rpa"] / c["bsep"] - 1), 0.1)
+    return judge("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %; Bartz h and q differ by "
+                 f"up to {b['diff'].abs().max():.1f} % (RPA vs BSEP), so only the thermochemistry agrees",
+                 dict(thermochem_max_abs_pct=float(t["diff"].abs().max()), thermochem=dict(zip(t.quantity, t["diff"])),
+                      bartz_max_abs_pct=float(b["diff"].abs().max()), bartz=dict(zip(b.quantity, b["diff"]))),
+                 dict(thermochem_pct=t["diff"].abs().max(skipna=False), rpa_bartz_pct=b["diff"].abs().max()), [wrong],
+                 [_blanks(d[d.quantity.isin(thermo) | d.quantity.str.startswith(("h_g_", "q_"))], f, ("rpa", "bsep", "rpa_over_bsep_minus_1_pct"))])
 
 
 def bartz_jpl(root):
@@ -127,6 +205,7 @@ def bartz_jpl(root):
     d = read_csv(Path(root) / f)
     for c in ("ratio", "region", "p_t_psia"):
         _col(d, c, f)
+    raw = d
     d = d.dropna(subset=["ratio"])
     reg = d.groupby("region").ratio.agg(["median", "size"])
     band = pd.Series({n: d[(d.p_t_psia >= lo) & (d.p_t_psia < hi)].ratio.median() for n, lo, hi in P_BANDS})
@@ -135,9 +214,16 @@ def bartz_jpl(root):
             for rg, g in d.groupby("region")}
     head = ("median q_pred/q_meas by region " + ", ".join(f"{k} {v:.2f}" for k, v in reg["median"].items())
             + "; by p_t (psia) " + ", ".join(f"{k} {v:.2f}" for k, v in band.items()) + f" (n={len(d)})")
-    return ("VALIDATED-WITH-RESIDUAL", head,
-            dict(median_by_region=reg["median"].to_dict(), n_by_region=reg["size"].to_dict(),
-                 median_by_band=band.to_dict(), n_by_band=nb, median_region_x_band=grid, n=len(d)))
+    return judge("VALIDATED-WITH-RESIDUAL", head,
+                 dict(median_by_region=reg["median"].to_dict(), n_by_region=reg["size"].to_dict(),
+                      median_by_band=band.to_dict(), n_by_band=nb, median_region_x_band=grid, n=len(d)),
+                 dict(factor=_factor(d.ratio.median())), [_follows(d, "ratio", ("q_pred", "q_meas"), lambda c: c["q_pred"] / c["q_meas"], 1e-3)],
+                 [_blanks(raw, f, ("q_meas", "q_pred", "ratio"))] if {"q_meas", "q_pred"} <= set(d.columns) else [])
+
+
+def _factor(r):
+    """How many times too high or too low a predicted / measured ratio is."""
+    return max(r, 1.0 / r) if r > 0 else float("nan")
 
 
 def _private(root):
@@ -186,11 +272,36 @@ def ipsa_transient(root):
                                                  by_t0_mode={k: dict(v) for k, v in by.to_dict("index").items()})
 
 
+@functools.lru_cache(maxsize=1)
+def transient_numbers():
+    """(largest error against the exact series of a slab heated on one face, steady energy balance), both in percent: the transient model
+    of this code run on a wall 1 mm thick (Carslaw and Jaeger series, the case of test_flux_step_matches_slab_series)."""
+    from bsep_sim.heat import regen
+    from bsep_sim.heat import transient as tr
+    flat = SimpleNamespace(x_injector=0.0, x_exit=0.05, radius=lambda x: 2.0)
+    ch = regen.Channels(n=2000, width=lambda x: 3e-3, height=lambda x: 2e-3, wall=lambda x: 1e-3)
+    fluid = lambda T, p: dict(rho=1000.0, h=4000.0 * T, cp=4000.0, mu=1e-3, k=0.6, T=T, boil=False)                     # noqa: E731
+    circuit = lambda n, h: tr.TransientCircuit(flat, ch, fluid, lambda ctx: h, lambda T: 20.0, lambda T: 500.0, 8000.0,  # noqa: E731
+                                               t_closeout=1e-3, n_stations=3, n_liner=n)
+    inputs = lambda m, q: tr.Inputs(mdot=lambda t: m, p_out=lambda t: 1e6, T_in=lambda t: 300.0, gas_q=lambda x, T, t: q)  # noqa: E731
+    q, k, L, a = 2e6, 20.0, 1e-3, 20.0 / (8000.0 * 500.0)
+    ts, c, n = np.array([0.02, 0.05, 0.1, 0.3]), circuit(24, 1e9), 2 * np.arange(200) + 1
+    got = c.run(inputs(1e4, q), (0, 0.3), c.initial(300.0), ts, max_step=1e-3, rtol=1e-8, atol=1e-6).T_wg[:, 1]
+    exact = np.array([300.0 + q * L / k * (1 - np.sum(8 / (n * math.pi) ** 2 * np.exp(-(n * math.pi / 2) ** 2 * a * t / L ** 2))) for t in ts])
+    c = circuit(6, 2e4)
+    r = c.run(inputs(50.0, 1e6), (0, 10.0), c.initial(300.0), np.array([10.0]))
+    return float(100 * np.max(np.abs(got / exact - 1))), float(100 * abs(r.Q_coolant[-1] / r.Q_gas[-1] - 1))
+
+
 def transient_model(root):
-    return _tests(root, "tests/test_transient.py",
-                  ["test_flux_step_matches_slab_series", "test_steady_limit_matches_march", "test_energy_closure_steady"],
-                  "tests: slab series, steady limit vs march, energy closure (test_flux_step_matches_slab_series, "
-                  "test_steady_limit_matches_march, test_energy_closure_steady)")
+    s, h, d = _tests(root, "tests/test_transient.py",
+                     ["test_flux_step_matches_slab_series", "test_steady_limit_matches_march", "test_energy_closure_steady"], "")
+    if s != "VERIFIED":
+        return s, h, d
+    series, closure = transient_numbers()
+    return judge("VERIFIED", f"run now: {series:.2f} % at most from the exact slab series, steady energy balance to {closure:.1e} %. "
+                 "The steady limit against the march is locked by test_steady_limit_matches_march, which is not run here", d,
+                 dict(series_pct=series, closure_pct=closure))
 
 
 def tca_steady_limit(root):
@@ -202,15 +313,36 @@ def tca_steady_limit(root):
     _col(d, "max_abs_dT_wg", f)
     last = d.sort_values("t").groupby("scale").tail(1)
     per = {float(s): dict(t=float(t), max_abs_dT_wg_K=float(v)) for s, t, v in zip(last.scale, last.t, last.max_abs_dT_wg)}
-    return ("CROSS-CHECKED", "max |dT_wg| at last time: " + ", ".join(
-        f"scale {s:g} {v['max_abs_dT_wg_K']:.2f} K (t={v['t']:g} s)" for s, v in per.items()), dict(per_scale=per))
+    peaks = {"T_wg_max", "march_T_wg_max"} <= set(d.columns)          # the largest difference is at least the difference of the two peaks
+    n = int(((_numbers(d.T_wg_max) - _numbers(d.march_T_wg_max)).abs() > d.max_abs_dT_wg + 1e-3).sum()) if peaks else 0
+    return judge("CROSS-CHECKED", "max |dT_wg| at last time: " + ", ".join(
+        f"scale {s:g} {v['max_abs_dT_wg_K']:.2f} K (t={v['t']:g} s)" for s, v in per.items()), dict(per_scale=per),
+        dict(steady_dT_K=last.max_abs_dT_wg.max(skipna=False)), [f"max_abs_dT_wg is below the difference of the peaks in {n} rows" if n else ""],
+        [_blanks(d, f, ("t", "scale", "max_abs_dT_wg", "T_wg_max", "march_T_wg_max"))])
+
+
+@functools.lru_cache(maxsize=1)
+def manifold_numbers():
+    """(uneven flow with very large headers, difference between the two halves of a layout that repeats): the manifold model run on the
+    cases of test_large_headers_give_uniform_flow and test_symmetric_ports_symmetric_flow. Both are zero in the exact solution."""
+    from bsep_sim.heat import manifold as mf
+    ring = lambda A, n: mf.Ring(area=A, dh=2 * math.sqrt(A / math.pi), radius=0.025, rho=780.0, mu=2e-3, n_ports=n, gamma=0.0)      # noqa: E731
+    dp = lambda m: 4e5 * (m / 0.035) * abs(m / 0.035)                                                                              # noqa: E731
+    even = mf.distribute(9, 0.315, ring(1e-2, 1), ring(1e-2, 1), dp, 4.5e-6, 780.0, 0.5, 1.0).nonuniformity
+    m = mf.distribute(8, 0.3, ring(4e-6, 2), ring(4e-6, 2), dp, 4.5e-6, 780.0, 0.5, 1.0).m
+    return float(even), float(np.max(np.abs(m[:4] / m[4:] - 1)))
 
 
 def manifold_tests(root):
-    return _tests(root, "tests/test_manifold.py",
+    s, h, d = _tests(root, "tests/test_manifold.py",
                   ["test_large_headers_give_uniform_flow", "test_symmetric_ports_symmetric_flow",
-                   "test_ring_walk_mirror_symmetry", "test_smaller_header_more_maldistribution", "test_ring_input_checks"],
-                  "tests: uniform flow, symmetry, mirror symmetry, maldistribution trend, input checks")
+                   "test_ring_walk_mirror_symmetry", "test_smaller_header_more_maldistribution", "test_ring_input_checks"], "")
+    if s != "VERIFIED":
+        return s, h, d
+    even, sym = manifold_numbers()
+    return judge("VERIFIED", f"run now: uneven flow {even:.1e} with very large headers, {sym:.1e} between the halves of a layout that repeats. "
+                 "Mirror symmetry, the trend with header size and the input checks are locked by tests, which are not run here", d,
+                 dict(uniform=even, symmetry=sym))
 
 
 def manifold_cfd(root):
@@ -247,7 +379,11 @@ def manifold_cfd(root):
                 f"{word} (hand/CFD {', '.join(f'{c.ratio:.3f}' for c in bare)}) left out the "
                 "sharp-entry loss downstream of the inlet plane and the velocity-profile factor; with both, "
                 f"{', '.join(f'{c.ratio:.3f}' for c in full)}. The CFD did not meet its convergence criterion")
-    return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det
+    r = q.loc["min_over_mean"]
+    return judge("CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det,
+                 dict(flow_split_pct=max(abs(100 * (r[f"bsep_gamma{g}"] / r["cfd"] - 1)) for g in (0, 1))),
+                 blanks=[_blanks(q.loc[["min_over_mean", "max_over_mean", "dp_total_port_to_outlet_Pa"]] if "dp_total_port_to_outlet_Pa" in q.index else q.loc[["min_over_mean"]],
+                                 f, ("cfd", "bsep_gamma0", "bsep_gamma1"))])
 
 
 def coolant_cht(root):
@@ -310,9 +446,13 @@ def abaqus(root):
                 {"decks": "abaqus/wall_cell/", "substitute": "wall_fe_matlab"})
     d = read_csv(Path(root) / f)
     dT, dm = _col(d, "dT_K", f).abs().max(), _col(d, "dMises_pct", f).abs().max()
-    return ("CROSS-CHECKED", f"Abaqus 2026 HF5 (university engineering desktop) vs BSEP wall FE: max |dT| {dT:.2f} K, "
-            f"max |dMises| {dm:.2f} % (n={len(d)}, 3 TC-A stations + plate)",
-            {"max_abs_dT_K": float(dT), "max_abs_dMises_pct": float(dm), "n": int(len(d))})
+    wrong = [_follows(d, "dT_K", ("T_K_abq", "T_K_bsep"), lambda c: c["T_K_abq"] - c["T_K_bsep"], 1e-3),
+             _follows(d, "dMises_pct", ("Mises_MPa_abq", "Mises_MPa_bsep"), lambda c: 100 * (c["Mises_MPa_abq"] / c["Mises_MPa_bsep"] - 1), 1e-3)]
+    return judge("CROSS-CHECKED", f"Abaqus 2026 HF5 (university engineering desktop) vs BSEP wall FE: max |dT| {dT:.2f} K, "
+                 f"max |dMises| {dm:.2f} % (n={len(d)}, 3 TC-A stations + plate)",
+                 {"max_abs_dT_K": float(dT), "max_abs_dMises_pct": float(dm), "n": int(len(d))}, dict(cell_dT_K=dT, cell_dMises_pct=dm), wrong,
+                 [_blanks(d, f, ("T_K_abq", "T_K_bsep", "dT_K", "Mises_MPa_abq", "Mises_MPa_bsep", "dMises_pct"), lambda r: r.get("station") == "plate"),
+                  _blanks(d, f, ("S11_MPa_abq", "S11_MPa_bsep", "dS11_pct", "Mises_MPa_abq"))])
 
 
 def abaqus_3d(root):
@@ -322,6 +462,11 @@ def abaqus_3d(root):
     if r:
         return r
     s, c, w = (read_csv(Path(root) / f) for f in fs)
+    gaps = [_blanks(s, fs[0], ("T_K", "elastic_Mises_MPa", "ep_PEEQ")), _blanks(c, fs[1], ("fire", "Tpeak_K", "plastic_range_pct")),
+            _blanks(c[(c["design"] == "R2_1.5rt") & (c["point"] == "worst_hot_face")], fs[1], ("PE22_net_pct",)),
+            _blanks(w[w["station"] != "plate"], fs[2], ("T_K_abq", "Mises_MPa_abq"))]
+    if any(gaps):                       # the rows below are looked up by their fire number
+        return judge("PENDING", "", {}, {}, blanks=gaps)
     ref = w[(w["station"] == "max_q") & (w["point"] == "hot_mid")].iloc[0]
     m = s[(s["mesh"] == "m") & (s["probe"] == "hc_x0")].iloc[0]
     dT = float(m["T_K"] - ref["T_K_abq"])
@@ -333,12 +478,13 @@ def abaqus_3d(root):
            "worst_hot_face": float(w3.loc["worst_hot_face", "plastic_range_pct"])}
     d = c[(c["design"] == "R2_1.5rt") & (c["point"] == "worst_hot_face")].set_index("fire")
     drift = float(d.loc[3, "PE22_net_pct"] - d.loc[2, "PE22_net_pct"])
-    return ("CROSS-CHECKED",
+    return judge("CROSS-CHECKED",
             f"Abaqus 3-D sector vs 2-D cell at the throat hot face: dT {dT:+.1f} K, elastic Mises {dM:+.0f} %; "
             f"m vs f mesh max |dPEEQ| {mf:.1f} %. Corrected run (side faces tied), wide R2, fire 3 plastic strain range "
             f"{rng['channel_centre']:.2f} % (channel centre), {rng['worst_hot_face']:.2f} % (worst rib point); "
             f"net hoop drift {drift:+.3f} %/fire. No independent cyclic reference and no IN718 LCF data above 760 C",
-            {"dT_K": dT, "dMises_pct": dM, "mesh_m_vs_f_max_pct": mf, "range_pct": rng, "worst_point_hoop_drift_pct_per_fire": drift})
+            {"dT_K": dT, "dMises_pct": dM, "mesh_m_vs_f_max_pct": mf, "range_pct": rng, "worst_point_hoop_drift_pct_per_fire": drift},
+            dict(sector_dT_K=dT, sector_dMises_pct=dM, sector_mesh_pct=mf))
 
 
 def aerojet_bartz(root):
@@ -347,15 +493,18 @@ def aerojet_bartz(root):
     if r:
         return r
     d = read_csv(Path(root) / f)
+    # a gauge that read a heat flux below zero has no ratio
+    gap = _blanks(d, f, ("q_meas_MW_m2", "q_pred_MW_m2", "dev_base"), lambda r: r["q_meas_MW_m2"] <= 0)
     dev = _col(d, "dev_base", f).dropna()
     d = d.loc[dev.index]
     reg = d.groupby("region").dev_base.median()
-    return ("VALIDATED-WITH-RESIDUAL", f"q_pred/q_meas - 1: median {dev.median():+.3f}, 10-90 % {dev.quantile(0.1):+.3f} to "
+    return judge("VALIDATED-WITH-RESIDUAL", f"q_pred/q_meas - 1: median {dev.median():+.3f}, 10-90 % {dev.quantile(0.1):+.3f} to "
             f"{dev.quantile(0.9):+.3f}, full range {dev.min():+.3f} to {dev.max():+.2f} "
             f"({int((dev > 2).sum())} rows >+2, regions {sorted(d.region[dev > 2].unique())}, q_meas <= "
             f"{d.q_meas_MW_m2[dev > 2].max():.2f} MW/m2) (n={len(dev)}); median " + ", ".join(f"{k} {v:+.3f}" for k, v in reg.items()),
             dict(median=float(dev.median()), min=float(dev.min()), max=float(dev.max()), n=int(len(dev)),
-                 median_by_region=reg.to_dict(), dataset=sorted(d.dataset.unique())))
+                 median_by_region=reg.to_dict(), dataset=sorted(d.dataset.unique())), dict(factor=_factor(1 + dev.median())),
+            [_follows(d, "dev_base", ("q_pred_MW_m2", "q_meas_MW_m2"), lambda c: c["q_pred_MW_m2"] / c["q_meas_MW_m2"] - 1, 1e-2)], [gap])
 
 
 def swirl_cd(root):
@@ -366,17 +515,26 @@ def swirl_cd(root):
         return r
     k = read_csv(Path(root) / fk)
     k = k[(k.n == 3) & (k.Pc_MPa == k.Pc_MPa.min())]
-    a = read_csv(Path(root) / fa).dropna(subset=["residual_pct"])
+    a = read_csv(Path(root) / fa)
+    gaps = [_blanks(a, fa, ("Cd_measured_mean",)), _blanks(a, fa, ("Cd_predicted", "residual_pct"), lambda r: str(r.get("re_range", "")).startswith("OUT OF RANGE")),
+            _blanks(k, fk, ("Cd_meas", "Cd_model", "Cd_resid_pct"))]
+    a = a.dropna(subset=["residual_pct"])
     e = read_csv(Path(root) / fe)
     e = e[e.scored.astype(str) == "True"]
+    gaps.append(_blanks(e, fe, ("CdA_meas_mm2", "CdA_friction", "resid_friction_pct")))
     ai, af = a[a.model == "inviscid"].residual_pct, a[a.model == "friction"].residual_pct
     kf = float(_col(k, "Cd_resid_pct", fk)[k.model == "friction"].iloc[0])
-    return ("VALIDATED-WITH-RESIDUAL",
+    pct = lambda p, m: lambda c: 100 * (c[p] / c[m] - 1)                                                                    # noqa: E731
+    wrong = [_follows(a, "residual_pct", ("Cd_predicted", "Cd_measured_mean"), pct("Cd_predicted", "Cd_measured_mean"), 1e-3),
+             _follows(k, "Cd_resid_pct", ("Cd_model", "Cd_meas"), pct("Cd_model", "Cd_meas"), 1e-3),
+             _follows(e, "resid_friction_pct", ("CdA_friction", "CdA_meas_mm2"), pct("CdA_friction", "CdA_meas_mm2"), 1e-3)]
+    return judge("VALIDATED-WITH-RESIDUAL",
             f"Cd over-predicted: Ahn & Lee inviscid {ai.min():+.0f} to {ai.max():+.0f} %, friction {af.min():+.0f} to "
             f"{af.max():+.0f} %; Kenny n=3 friction {kf:+.1f} %; E4 CdA friction mean {e.resid_friction_pct.mean():+.1f} % "
             f"(n={len(e)}); no fix (closed-swirler loss term not sourced)",
             dict(ahn_inviscid=ai.tolist(), ahn_friction=af.tolist(), kenny_friction=kf,
-                 e4_friction=e.resid_friction_pct.tolist()))
+                 e4_friction=e.resid_friction_pct.tolist()),
+            dict(cd_pct=max(ai.abs().max(), af.abs().max(), abs(kf), e.resid_friction_pct.abs().max(), key=lambda v: math.inf if v != v else v)), wrong, gaps)
 
 
 def swirl_angle(root):
@@ -391,12 +549,18 @@ def swirl_angle(root):
     ex = [c for c in a.columns if c.startswith("exit_angle_residual")]
     if not ex:
         raise ValueError(f"{fa}: no exit_angle_residual column")
-    return ("VALIDATED-WITH-RESIDUAL",
+    off = lambda p, m: lambda c: c[p] - c[m]                                                                                # noqa: E731
+    wrong = [_follows(a, "residual_deg", ("angle_predicted_full_deg", "angle_measured_full_deg"), off("angle_predicted_full_deg", "angle_measured_full_deg"), 1e-3),
+             _follows(k.to_frame().T, "angle_resid_deg", ("angle_model", "angle_meas"), off("angle_model", "angle_meas"), 1e-3)]
+    return judge("VALIDATED-WITH-RESIDUAL",
             f"full cone angle, free-surface formula: Ahn & Lee {a.residual_deg.min():+.0f} to {a.residual_deg.max():+.0f} deg, "
             f"Kenny {k.angle_resid_deg:+.1f}; exit angle (Yoon & Ahn Eq 8): Ahn & Lee {a[ex[0]].min():+.1f} to "
             f"{a[ex[0]].max():+.1f}, Kenny {k.angle_exit_resid_deg:+.1f} (chosen after Ahn & Lee seen; not blind)",
             dict(ahn_free=a.residual_deg.tolist(), ahn_exit=a[ex[0]].tolist(), kenny_free=float(k.angle_resid_deg),
-                 kenny_exit=float(k.angle_exit_resid_deg)))
+                 kenny_exit=float(k.angle_exit_resid_deg)),
+            dict(angle_deg=max(a.residual_deg.abs().max(), abs(float(k.angle_resid_deg)), key=lambda v: math.inf if v != v else v)), wrong,
+            [_blanks(a, fa, ("angle_measured_full_deg", "angle_predicted_full_deg", "residual_deg", ex[0])),
+             _blanks(k.to_frame().T, fk, ("angle_meas", "angle_model", "angle_resid_deg", "angle_exit_resid_deg"))])
 
 
 ETA_ASSUMED = 0.94      # the fixed c* efficiency a design would assume without the model
@@ -417,6 +581,11 @@ def injector_cstar(root):
     head = (f"held engine E4, n={len(d)} scored fires: predicted {d.eta_pred.min():.3f} to {d.eta_pred.max():.3f}, measured "
             f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points; a fixed "
             f"{ETA_ASSUMED:g} misses by {base.abs().mean():.1f}")
+    if not all(np.isfinite(_numbers(d[c])).all() for c in ("resid_points", "eta_meas", "eta_pred")):
+        return "PENDING", f"a scored fire in {f} holds no number", {"n": len(d)}
+    wrong = _follows(d, "resid_points", ("eta_pred", "eta_meas"), lambda c: 100 * (c["eta_pred"] - c["eta_meas"]), 1e-3)
+    if wrong or not d[["eta_pred", "eta_meas"]].stack().between(0, 1.2).all():
+        return "FAILED", head + "; FAILED: " + (wrong or "a c* efficiency is outside 0 to 1.2"), {"n": len(d)}
     return ("FAILED" if failed else "VALIDATED-WITH-RESIDUAL",
             head + ("; the model adds no information, not for design use" if failed else ""),
             dict(residual_points=res.tolist(), fixed_value_residual_points=base.tolist(), n=len(d)))
@@ -439,6 +608,9 @@ class Check:
     fn: Callable
 
     def compute(self, root=ROOT):
+        blank = _blank_file(root, self.sources)
+        if blank:
+            return "PENDING", f"{blank} holds no numbers", {"blank": blank}
         status, head, det = self.fn(root)
         if status not in STATUSES:
             raise ValueError(f"{self.id}: bad status {status!r}")
@@ -529,10 +701,14 @@ REGISTRY = (
 
 
 def run_all(root=ROOT):
-    """List of dicts: id, title, kind, status, headline, sources, details."""
+    """List of dicts: id, title, kind, status, headline, sources, details. A check that stops on its data reads FAILED with the reason, and
+    the other checks still run."""
     out = []
     for c in REGISTRY:
-        s, h, d = c.compute(root)
+        try:
+            s, h, d = c.compute(root)
+        except Exception as e:  # noqa: BLE001  the row says what stopped it
+            s, h, d = "FAILED", f"the check stopped: {type(e).__name__}: {e}", {"error": type(e).__name__}
         out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), details=d))
     return out
 
@@ -561,6 +737,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="bsep verify", description="Verification/validation registry.")
     ap.add_argument("--csv", type=Path)
     ap.add_argument("--md", type=Path)
+    ap.add_argument("--strict", action="store_true", help="exit 3 also when an entry is PENDING or BLOCKED")
     a = ap.parse_args(argv)
     rows = run_all()
     print(to_text(rows))
@@ -570,7 +747,8 @@ def main(argv=None) -> int:
         pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
     if a.md:
         a.md.write_text(to_markdown(rows), encoding="utf-8")
-    return 0
+    from bsep_sim.cli import verdict_code
+    return verdict_code([r["id"] for r in rows if r["status"] == "FAILED"], [r["id"] for r in rows if r["status"] in ("PENDING", "BLOCKED")], a.strict)
 
 
 if __name__ == "__main__":

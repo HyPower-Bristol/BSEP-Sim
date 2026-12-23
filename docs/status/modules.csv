@@ -41,6 +41,7 @@ engine/provenance.py,test_provenance.py,design-report.md,no-numbers,alpha
 engine/rules.py,test_rules_of_thumb.py,rules-of-thumb.md,test:tests/test_rules_of_thumb.py::test_demo_rows_by_hand,
 engine/screens.py,,heat-survival-screens.md,,alpha
 engine/size_limits.py,test_contour_import.py,size-limits.md,test:tests/test_contour_import.py::test_fit_by_hand,
+engine/wall_limit.py,test_false_passes.py,test-day.md,test:tests/test_false_passes.py::test_a_stricter_design_limit_applies_in_every_tool,
 feed/calibrate.py,test_feed_calibrate.py,feed-calibration.md,test:tests/test_feed_calibrate.py::test_a_fire_left_out_by_hand,
 feed/chill.py,test_sequence.py,sequence.md,test:tests/test_sequence.py::test_worked_example_of_the_report,
 feed/example.py,test_feed_system.py,feed-system.md,no-numbers,

@@ -1,0 +1,713 @@
+"""A verdict that did not run, rests on a blank input or is out of its data range must not read as a pass.
+
+One test for each fault found by changing one input at a time, and a slow sweep that changes every input of two example engines and
+compares every verdict with the numbers behind it."""
+import copy
+import json
+import math
+
+import pytest
+
+from bsep_sim.engine import analysis, io
+from bsep_sim.engine import offdesign as od
+from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine.hardware import default_limits, freeze
+from bsep_sim.engine.wall_limit import wall_limit
+from bsep_sim.report import document as D
+from bsep_sim.report.collect import ReportData
+from bsep_sim.server import compute
+
+DEMO, SMALL = "configs/demo_3kN_40bar.yaml", "configs/example_1kN_50bar.yaml"
+ALSI = "AlSi10Mg_LPBF_asbuilt_0deg"             # no strength limit and no melting temperature held
+UNCOOLED = dict(cooling=None, structures=None, deposit=None, gas_side=None, transient=None, losses=None, limits=None)
+
+
+def raw(path=DEMO, n_stations=24):
+    d = json.loads(io.load(path).model_dump_json())
+    for k in d["cooling"]:
+        k["n_stations"] = n_stations
+    return d
+
+
+def make(path=DEMO, **change):
+    d = raw(path)
+    for k, v in change.items():
+        *pre, last = k.split("__")
+        t = d
+        for q in pre:
+            t = t[q]
+        t[last] = v
+    return EngineConfig.model_validate(d)
+
+
+def table(cfg):
+    res = analysis.analyze(cfg, ipa_table=True)
+    return res, {r[0]: r for r in D.checks(ReportData(cfg, res))}
+
+
+# ---------- the hot-wall limit ----------
+def limit(**entry):
+    return {"T_wg_max": dict(unit="K", label="Peak hot wall", source="my tests", **entry)}
+
+
+def test_a_stricter_design_limit_applies_in_every_tool():
+    c = make(limits=limit(max=900.0))
+    res, rows = table(c)
+    assert res.summary["T_wg_max"] > 900
+    assert rows["Hot-wall temperature"][3] == "FAIL" and "900 K" in rows["Hot-wall temperature"][2]
+    assert default_limits(c).T_wg_limit == 900.0 and "design's own limit" in default_limits(c).source["T_wg_limit"]
+    assert compute.merged_limits(None, c)["T_wg_max"]["max"] == 900.0
+    from bsep_sim.report import datasheet
+    from bsep_sim.ui.options import wall_limits
+    assert datasheet._limits(c)[0].T_wg_limit == 900.0
+    assert wall_limits(res)[0][1] == 900.0
+
+
+def test_the_demo_wall_fails_a_700_K_limit_everywhere():
+    from bsep_sim.report import datasheet
+    c = make(limits=limit(max=700.0))
+    res, rows = table(c)
+    assert rows["Hot-wall temperature"][3] == "FAIL"
+    sheet = [r for r in datasheet.build(c, res=res).rows if "hot-wall T" in r.quantity]
+    assert sheet and all(r.check.startswith("OUTSIDE") and "700" in r.limit for r in sheet)
+    hw = freeze(res)
+    p = od.predict_fire(hw, od.FireSetting(pc=40e5, of=1.2), fast=True)
+    row = next(x for x in p.checks if x.name == od.HOT_WALL)
+    assert (p.status, row.status, row.limit) == ("fail", "fail", 700.0)
+    m = od.envelope_map(od.envelope_grid(hw, pc=[36e5, 40e5], of=[1.1, 1.3], workers=1, cache=False), hw, 4, 4)
+    assert set(m.status.ravel()) == {"fail"} and od.HOT_WALL in m.limiting and (m.util[od.HOT_WALL] > 1).all()
+    plan = od.plan_fires(hw, [od.FireSetting(pc=40e5, of=1.2)], spread={"as published": 1.0}, workers=1, fast=True)
+    assert [r["status"] for r in plan.fires] == ["fail"]
+
+
+def test_a_looser_design_limit_leaves_the_material_value_and_says_so():
+    c = make(limits=limit(max=1400.0))
+    res, rows = table(c)
+    said = "the design file's 1400 K is above the 1255 K held for IN718_wrought_Haynes and was not used. Test data that reach higher go into the materials registry"
+    assert default_limits(c).T_wg_limit == 1255.0 and said in default_limits(c).source["T_wg_limit"]
+    from bsep_sim.report import datasheet
+    assert any(said in n for n in datasheet._limits(c)[2])
+    assert "1255 K" in rows["Hot-wall temperature"][2] and "was not used" in rows["Hot-wall temperature"][2]
+    assert any(f.startswith("HOT-WALL LIMIT") and D.severity(f) == "warn" for f in res.flags)
+
+
+def test_the_limit_typed_for_another_liner_does_not_loosen_the_new_one():
+    c = make(liner="CuCrZr_wrought_SAA")                            # the design file still holds the 1255 K of IN718
+    assert default_limits(c).T_wg_limit < 700 and "belongs to IN718, not to CuCrZr_wrought_SAA" in default_limits(c).source["T_wg_limit"]
+    assert table(c)[1]["Hot-wall temperature"][3] == "FAIL"
+
+
+def test_a_liner_without_a_strength_limit_never_passes():
+    for lim in (None, limit(max=1255.0)):
+        w = wall_limit(make(liner=ALSI, limits=lim))
+        assert w.limit is None and w.judge(500.0) == w.judge(math.nan) == w.judge(None) == "NOT CHECKED"
+    assert w.judge(1300.0) == "FAIL"                                # above the design's own number
+    own = wall_limit(make(liner=ALSI, limits=limit(max=500.0, material=ALSI)))
+    assert (own.judge(499.0), own.judge(501.0)) == ("PASS", "FAIL")
+    copper = wall_limit(make(liner="GRCop42_LPBF_HIP", limits=None))
+    assert copper.limit is None and (copper.judge(1000.0), copper.judge(1400.0)) == ("NOT CHECKED", "FAIL")          # melting is held
+
+
+@pytest.mark.parametrize("entry", [{}, {"maximum": 300}, {"max": None}, {"max": math.nan}, {"max": 0}, {"max": -5}, {"max": "900"}, 900])
+def test_a_design_limit_without_a_usable_number_is_not_a_pass(entry):
+    d = make()
+    c = d.model_copy(update=dict(limits={"T_wg_max": entry}))
+    w = wall_limit(c)
+    assert w.judge(1000.0) == "NOT CHECKED" and w.judge(1300.0) == "FAIL" and default_limits(c).T_wg_limit is None
+
+
+def test_wall_above_melting_fails_without_a_structures_block():
+    res, rows = table(make(SMALL, structures=None))
+    assert res.summary["T_wg_max"] > 1533 and rows["Hot-wall temperature"][3] == "FAIL" and "1533 K" in rows["Hot-wall temperature"][2]
+
+
+# ---------- test-day tools ----------
+@pytest.fixture(scope="module")
+def hardware():
+    d = make(liner=ALSI, structures=None, limits=None, transient=None)
+    return freeze(d), freeze(make(structures=None, transient=None))
+
+
+def test_a_fire_without_a_hot_wall_limit_is_not_ok(hardware):
+    p = od.predict_fire(hardware[0], od.FireSetting(pc=40e5, of=1.2), fast=True)
+    assert p.status == "unvalidated" and od.HOT_WALL in od.not_shown(p.checks)
+    assert od.HOT_WALL not in od.not_shown(od.predict_fire(hardware[1], od.FireSetting(pc=40e5, of=1.2), fast=True).checks)
+
+
+def test_an_envelope_without_a_hot_wall_limit_allows_nothing(hardware):
+    without, held = (od.envelope_map(od.envelope_grid(hw, pc=[36e5, 40e5], of=[1.1, 1.3], workers=1, cache=False), hw, 4, 4) for hw in hardware)
+    assert not without.allowed.any() and set(without.status.ravel()) <= {"unvalidated", "fail"}
+    assert "no hard limit held" in without.sources[od.HOT_WALL_OPEN] and od.HOT_WALL_OPEN not in held.sources and od.HOT_WALL in held.util
+
+
+def test_a_missing_number_is_not_a_pass(hardware):
+    hw = hardware[1]
+    q = dict(od.predict_fire(hw, od.FireSetting(pc=40e5, of=1.2), fast=True).quantities)
+    assert od.verdict([]) == "unvalidated"
+    for k in ("T_wg_max", "p_fuel_req", "p_ox_req", "thrust"):
+        for v in (math.nan, None):
+            assert od.verdict(od.limit_checks(hw, {**q, k: v})) == "unvalidated", (k, v)
+
+
+def test_hot_wall_ceiling_fails_a_fire():
+    hw = freeze(make(liner="GRCop42_LPBF_HIP", structures=None, limits=limit(max=600.0), transient=None))
+    p = od.predict_fire(hw, od.FireSetting(pc=40e5, of=1.2), fast=True)
+    assert p.status == "fail" and [c.name for c in p.checks if c.status == "fail"] == [od.HOT_WALL_CEILING]
+
+
+# ---------- proof, burst and buckling ----------
+def test_failed_proof_and_buckling_margins_fail_the_report():
+    for change, row in ((dict(structures__proof_factor=50.0), "Proof pressure"), (dict(structures__closeout_thickness=5e-5), "Proof pressure")):
+        res, rows = table(make(**change))
+        assert res.summary["surv_min_MS_proof"] < 0 and rows[row][3] == "FAIL"
+        assert all(D.severity(f) == "bad" for f in res.flags if "NEGATIVE" in f)
+    rows = table(make())[1]
+    assert [rows[k][3] for k in ("Proof pressure", "Burst pressure", "Liner buckling")] == ["PASS"] * 3
+
+
+def test_a_negative_buckling_margin_fails_the_report():
+    res, _ = table(make())
+    res.survival = copy.deepcopy(res.survival)
+    d = res.survival["buckling"]["steady"]
+    d["ligament_primary"] = (-0.2,) + tuple(d["ligament_primary"][1:])
+    row = D.survival_rows(res, res.config)[2]
+    assert row[0] == "Liner buckling" and row[3] == "FAIL" and "steady" in row[1]
+    d["ligament_primary"] = (math.nan,) + tuple(d["ligament_primary"][1:])
+    res.survival["buckling"] = {"steady": d}
+    assert D.survival_rows(res, res.config)[2][3] == "NOT CHECKED"
+
+
+def test_survival_checks_that_did_not_run_read_not_checked():
+    for change in (dict(structures__closeout_thickness=None), dict(structures__tensile_condition="nonsense")):
+        row = table(make(**change))[1]["Proof, burst and buckling"]
+        assert row[3] == "NOT CHECKED" and len(row[2]) > 10
+
+
+# ---------- the design's other limits, and the feed budget ----------
+def test_the_design_print_limits_are_in_the_report():
+    rows = table(make(limits=dict(liner_min=dict(min=2e-3, unit="m", source="my printer"), channel_min=dict(min=1e-3, unit="m", source="x"),
+                                  rib_mn=dict(min=1e-3), rib_min=dict(minimum=1e-3))))[1]
+    assert rows["liner_min"][3] == "FAIL" and "2 mm" in rows["liner_min"][2] and rows["channel_min"][3] == "PASS"
+    assert rows["Design limit rib_mn"][3] == rows["Design limit rib_min"][3] == "NOT CHECKED"
+
+
+def test_the_app_stress_result_carries_the_pressure_checks():
+    from types import SimpleNamespace
+
+    from bsep_sim.server import tier3
+    ctx = SimpleNamespace(progress=lambda *a: None, check=lambda: None)
+    out = tier3.stress(make(structures__proof_factor=50.0), {}, ctx)
+    assert {r["check"]: r["status"] for r in out["pressure"]}["Proof pressure"] == "FAIL" and not [f for f in out["flags"] if f.startswith("SURVIVAL")]
+    out = tier3.stress(make(structures__closeout_thickness=None), {}, ctx)
+    assert [r["status"] for r in out["pressure"]] == ["NOT CHECKED"]
+
+
+@pytest.mark.parametrize("text, number", [("1e-3", 1e-3), ("8e-4", 8e-4)])
+def test_a_limit_that_yaml_reads_as_text_is_a_number(tmp_path, text, number):
+    """YAML 1.1 reads 1e-3, without a point, as text. Every other number field takes it, so a limit does too."""
+    from bsep_sim import cli
+    f = tmp_path / "d.yaml"
+    t = (io.Path(DEMO)).read_text(encoding="utf-8").replace("channel_min: {min: 1.0e-3", f"channel_min: {{min: {text}")
+    assert f"min: {text}," in t
+    f.write_text(t, encoding="utf-8")
+    assert io.load(f).limits["channel_min"]["min"] == number
+    assert cli.main(["run", str(f), "-o", str(tmp_path / "r")]) == 0
+
+
+@pytest.mark.parametrize("bad", ["abc", "1 mm", [1e-3], True, ".nan"])
+def test_a_limit_that_is_no_number_is_a_config_error_with_its_name(tmp_path, capsys, bad):
+    import yaml
+
+    from bsep_sim import cli
+    d = yaml.safe_load(io.Path(DEMO).read_text(encoding="utf-8"))
+    d["limits"]["channel_min"]["min"] = math.nan if bad == ".nan" else bad
+    f = tmp_path / "d.yaml"
+    f.write_text(yaml.safe_dump(d), encoding="utf-8")
+    for cmd in ("check", "run"):
+        assert cli.main([cmd, str(f)]) == 2
+        assert "limits: Value error, channel_min.min = " in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("own", [None, 900.0])
+def test_a_design_without_cooling_says_that_the_wall_is_not_checked(tmp_path, capsys, own):
+    from bsep_sim import cli
+    c = make(**{**UNCOOLED, "losses": dict(boundary_layer=False), "limits": None if own is None else limit(max=own)})
+    rows = table(c)[1]
+    assert rows["Hot-wall temperature"][3] == rows["Wall strength"][3] == "NOT CHECKED"
+    assert ("900 K (the design's own limit" if own else "1255 K") in rows["Hot-wall temperature"][2]
+    f = write(tmp_path, c)
+    assert cli.main(["run", f, "-o", str(tmp_path / "r")]) == 0 and "NOT CHECKED: Hot-wall temperature; Wall strength" in capsys.readouterr().out
+    assert cli.main(["run", f, "-o", str(tmp_path / "r"), "--strict"]) == 3
+
+
+def test_the_march_left_out_by_hand_reads_not_run():
+    c = make()
+    rows = {r[0]: r for r in D.checks(ReportData(c, analysis.analyze(c, run_regen=False)))}
+    assert rows["Hot-wall temperature"][3] == rows["Wall strength"][3] == "NOT RUN"
+
+
+def test_a_limits_profile_counts_in_every_tool(tmp_path):
+    """The profile lpbf_in718 asks for 0.8 mm of liner. The app fails a liner of 0.5 mm, and so must the report, the datasheet and `bsep run`."""
+    from bsep_sim import cli
+    from bsep_sim.report import datasheet
+    thin = dict(cooling__0__wall=dict(chamber=5e-4, throat=5e-4, exit=5e-4), limits=None, limits_profile="lpbf_in718")
+    d = raw()
+    d["cooling"][0]["wall"] = thin["cooling__0__wall"]
+    c = EngineConfig.model_validate({**d, "limits": None, "limits_profile": "lpbf_in718"})
+    assert not next(x for x in compute.tier1(c)["circuits"][0]["printability"]["checks"] if x["name"] == "liner_min")["ok"]
+    res, rows = table(c)
+    assert rows["Liner thickness"][3] == "FAIL" and rows["Rib between channels (normal)"][3] == "PASS"
+    assert next(r for r in datasheet.build(c, res=res).rows if r.quantity.startswith("Liner thickness")).check.startswith("OUTSIDE")
+    assert cli.main(["run", write(tmp_path, c), "-o", str(tmp_path / "r")]) == 3
+    # an entry of the design goes over the profile's, and a null one removes it
+    own = EngineConfig.model_validate({**d, "limits": dict(liner_min=dict(min=4e-4), rib_min=None), "limits_profile": "lpbf_in718"})
+    rows = table(own)[1]
+    assert rows["Liner thickness"][3] == "PASS" and "Rib between channels (normal)" not in rows
+    other = make(liner="CuCrZr_wrought_SAA", limits=None, limits_profile="lpbf_in718")
+    assert default_limits(other).T_wg_limit < 700 and not wall_limit(other).note                 # the 1255 K of the profile is for IN718
+    with pytest.raises(ValueError, match="unknown limits profile 'lpbf'"):
+        make(limits_profile="lpbf")
+
+
+def test_feed_pressure_is_checked_without_cooling():
+    res, rows = table(make(**UNCOOLED, feed__p_fuel_delivery=10e5, feed__p_ox_delivery=10e5))
+    assert rows["Fuel feed pressure"][3] == rows["Oxidiser feed pressure"][3] == "FAIL"
+    assert sum(f.startswith("FEED") for f in res.flags) == 2
+    rows = table(make(**UNCOOLED))[1]
+    assert rows["Fuel feed pressure"][3] == rows["Oxidiser feed pressure"][3] == "PASS"
+
+
+def test_the_fast_app_pass_leaves_the_budget_of_a_cooled_design_to_the_march():
+    short = dict(feed__p_fuel_delivery=10e5)
+    assert not [f for f in compute.tier1(make(**short))["flags"] if f.startswith("FEED")]
+    assert [f for f in compute.tier1(make(**UNCOOLED, **short))["flags"] if f.startswith("FEED: fuel needs")]
+
+
+# ---------- checks that did not run ----------
+def test_hand_checks_name_the_groups_they_leave_out():
+    from bsep_sim.validation import handcalc as hc
+    full = {c.sim for c in hc.engine_checks(analysis.analyze(make(), ipa_table=True))}
+    for change, word in ((dict(gas_side=dict(model="integral")), "integral"), (dict(coating=dict(thickness=5e-5, conductivity=1.0)), "coating")):
+        res = analysis.analyze(make(**change), ipa_table=True)
+        for _ in range(2):                                      # a second call must not list them twice
+            left = full - {c.sim for c in hc.engine_checks(res)}
+            assert left == {"Hot gas side", "Cooling", "Structures", "Feed"}
+            assert sorted(s.split(":")[0] for s in res.handcalc_skipped) == sorted(left) and all(word in s for s in res.handcalc_skipped)
+    res = analysis.analyze(make(), ipa_table=True)
+    hc.engine_checks(res)
+    assert res.handcalc_skipped == []
+
+
+def test_bsep_handcalc_prints_what_it_left_out(tmp_path, capsys):
+    import yaml
+
+    from bsep_sim import cli
+    f = tmp_path / "d.yaml"
+    f.write_text(yaml.safe_dump(json.loads(make(gas_side=dict(model="integral")).model_dump_json())), encoding="utf-8")
+    cli.main(["handcalc", str(f)])
+    assert "NOT CHECKED: Cooling: the integral gas side" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["lox_methane", "lox_rp1", "n2o_ethanol"])
+def test_a_coolant_without_a_boiling_model_reads_not_checked(name):
+    row = table(make(f"configs/example_2kN_30bar_{name}.yaml"))[1]["Coolant CHF margin"]
+    assert row[3] == "NOT CHECKED" and "not modelled" in row[2]
+
+
+def test_the_burnout_row_of_the_other_cases():
+    from types import SimpleNamespace as N
+    ipa = [dict(cfg=N(coolant="IPA"))]
+    row = lambda flags=(), circuits=ipa, **sm: D.chf_row(N(summary=sm, flags=list(flags), circuits=circuits))[3]             # noqa: E731
+    assert row(chf_margin_min=1.5) == "PASS" and row(chf_margin_min=0.9) == row(chf_margin_min=math.nan) == "FAIL" and row() == "INFO"
+    assert row(["bulk IPA saturated at x = 0.1 m"], chf_margin_min=1.5) == "FAIL"
+    assert row(["IPA within 1.6 K of critical saturation: boiling screen not computed"], chf_margin_min=1.5) == "NOT CHECKED"
+    assert row(["minimum CHF/q_coolant = 1.50 at x = 0 m (Meyer extrapolated)"], chf_margin_min=1.5) == "REVIEW"
+    assert row(circuits=ipa + [dict(cfg=N(coolant="LOX"))], chf_margin_min=1.5) == "NOT CHECKED"
+
+
+def test_separation_transient_and_strength_leave_a_row_when_they_did_not_run():
+    row = table(make(operating__p_amb=101.0))[1]["Nozzle flow at sea level"]
+    assert row[3] == "NOT CHECKED" and "validity range" in row[2]
+    c = make(structures=None)
+    d = ReportData(c, analysis.analyze(c, ipa_table=True), transient_note="not run: transient: IPA coolant only")
+    rows = {r[0]: r for r in D.checks(d)}
+    assert rows["Transient: coolant bulk boiling"][3] == "NOT CHECKED" and "IPA coolant only" in rows["Transient: coolant bulk boiling"][2]
+    assert rows["Wall strength"][3] == "NOT CHECKED"
+    d.transient_note = "skipped (--no-transient)"
+    assert {r[0]: r for r in D.checks(d)}["Transient: coolant bulk boiling"][3] == "NOT RUN"
+
+
+def test_a_fire_without_a_separation_result_is_open(hardware):
+    q = dict(od.predict_fire(hardware[1], od.FireSetting(pc=40e5, of=1.2), fast=True).quantities, pe_over_psep=None)
+    assert "nozzle separation (pe / p_sep)" in od.not_shown(od.limit_checks(hardware[1], q))
+
+
+# ---------- results of an earlier run, and a loss that failed ----------
+def files(folder):
+    return {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_a_second_run_leaves_no_file_of_the_first(tmp_path):
+    full, bare = (analysis.analyze(make(**c), ipa_table=True) for c in ({}, UNCOOLED))
+    for name, first in (("twice", full), ("once", None)):
+        if first is not None:
+            io.write_run(first, tmp_path / name)
+            (tmp_path / name / "transient.csv").write_text("t\n0\n", encoding="utf-8")
+            (tmp_path / name / "my_notes.csv").write_text("kept\n", encoding="utf-8")
+        io.write_run(bare, tmp_path / name)
+    assert files(tmp_path / "twice") == files(tmp_path / "once") | {"my_notes.csv"}
+
+
+def test_a_transient_stays_with_the_run_of_its_design(tmp_path):
+    """`bsep transient -o X`, then `bsep run -o X`, in both orders and for another design."""
+    from bsep_sim.engine.config import Transient
+    c, other = make(), make(operating__of=1.25)
+    a, b = (analysis.analyze(q, ipa_table=True) for q in (c, other))
+    run = analysis.transient(a, Transient(closeout_thickness=1e-3, burn=1.0, n_stations=12))
+    x = tmp_path / "x"
+    io.write_transient(run, x, a.manifest)
+    (x / "startup_stress.csv").write_text("t\n", encoding="utf-8")
+    io.write_run(a, x)
+    kept = {"transient.csv", "transient_summary.json", "transient_flags.txt", "startup_stress.csv"}
+    assert kept <= files(x) and "summary.json" in files(x)
+    io.write_run(a, x)
+    assert kept <= files(x)
+    io.write_run(b, x)                                          # another design: its folder holds no transient
+    assert not kept & files(x) and "summary.json" in files(x)
+    io.write_transient(run, x, a.manifest)                      # and the transient of the first design takes the run of the second away
+    assert "transient.csv" in files(x) and "summary.json" not in files(x)
+    y = tmp_path / "y"                                          # a transient that nothing identifies, written by an older version
+    y.mkdir()
+    (y / "transient.csv").write_text("t\n", encoding="utf-8")
+    io.write_run(a, y)
+    assert "transient.csv" in files(y)
+
+
+def test_nothing_is_removed_through_a_link(tmp_path):
+    c = make(**UNCOOLED)
+    d = ReportData(c, analysis.analyze(c, ipa_table=True))
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "summary.json").write_text("mine", encoding="utf-8")
+    (tmp_path / "x").mkdir()
+    try:
+        (tmp_path / "x" / "data").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    except OSError:
+        pytest.skip("this account may not make links")
+    with pytest.raises(ValueError, match="is a link to"):
+        D.write(d, tmp_path / "x")
+    assert (tmp_path / "elsewhere" / "summary.json").read_text(encoding="utf-8") == "mine"
+
+
+def test_a_second_report_leaves_no_file_of_the_first(tmp_path):
+    full, bare = (ReportData(c, analysis.analyze(c, ipa_table=True)) for c in (make(), make(**UNCOOLED)))
+    D.write(full, tmp_path / "twice")
+    for f in ("data/band.csv", "data/transient.csv", "figures/transient.svg", "report.pdf"):
+        (tmp_path / "twice" / f).write_text("old", encoding="utf-8")
+    for name in ("twice", "once"):
+        D.write(bare, tmp_path / name)
+    assert files(tmp_path / "twice") == files(tmp_path / "once")
+
+
+def test_no_delivered_isp_when_a_loss_could_not_be_worked_out(monkeypatch):
+    from bsep_sim.nozzle import kinetics
+    good = analysis.analyze(make(), ipa_table=True)
+    assert od._isp_basis(good.summary)[1] == "delivered (divergence, boundary layer, kinetics)"
+
+    def stop(*a, **k):
+        raise RuntimeError("step size too small")
+    monkeypatch.setattr(kinetics, "kinetic_efficiency", stop)
+    res = analysis.analyze(make(), ipa_table=True)
+    assert "isp_sl_delivered" not in res.summary and "delivered" not in od._isp_basis(res.summary)[1]
+    assert [D.severity(f) for f in res.flags if "kinetic loss not evaluated" in f] == ["warn"]
+    off = analysis.analyze(make(losses__kinetics=False), ipa_table=True)
+    assert od._isp_basis(off.summary)[1] == "delivered (divergence, boundary layer)"
+
+
+# ---------- exit codes ----------
+def write(tmp_path, cfg):
+    import yaml
+    f = tmp_path / f"d{len(list(tmp_path.glob('d*.yaml')))}.yaml"
+    f.write_text(yaml.safe_dump(json.loads(cfg.model_dump_json())), encoding="utf-8")
+    return str(f)
+
+
+def test_the_example_with_a_hot_wall_ends_with_code_3_and_its_files(tmp_path, capsys):
+    """The wheel job of CI, the README and the install pages count on this, and on the demo that passes."""
+    from bsep_sim import cli
+    assert cli.main(["run", SMALL, "-o", str(tmp_path / "hot")]) == 3
+    assert "FAILED: Hot-wall temperature" in capsys.readouterr().out
+    assert set(io.RUN_FILES) <= {f.name for f in (tmp_path / "hot").iterdir() if f.stat().st_size}
+
+
+def test_exit_code_of_run_and_report(tmp_path, capsys):
+    from bsep_sim import cli
+    out = ["-o", str(tmp_path / "r")]
+    demo, short, thin = (write(tmp_path, make(**c)) for c in ({}, dict(feed__p_fuel_delivery=10e5), dict(structures=None)))
+    assert cli.main(["run", demo, *out]) == 0
+    is_open = "NOT CHECKED: " in capsys.readouterr().out
+    assert cli.main(["run", demo, *out, "--strict"]) == (3 if is_open else 0)
+    assert cli.main(["run", thin, *out]) == 0 and "Wall strength" in capsys.readouterr().out.split("NOT CHECKED: ")[-1]
+    assert cli.main(["run", thin, *out, "--strict"]) == 3
+    assert cli.main(["run", short, *out]) == 3 and "FAILED: Fuel feed pressure" in capsys.readouterr().out
+    assert cli.main(["report", short, *out, "--quick"]) == 3
+    assert cli.main(["run", write(tmp_path, make(operating__of=30.0)), *out]) == 1
+
+
+def test_exit_code_of_check(tmp_path, capsys):
+    from bsep_sim import cli
+    from bsep_sim.engine.analysis import certain_stops
+    assert cli.main(["check", DEMO]) == 0
+    bare = {**UNCOOLED}
+    bare.pop("losses")
+    for c in (make(feed=None), make(**bare)):
+        assert cli.main(["check", write(tmp_path, c)]) == 2
+        said = certain_stops(c)[0]
+        assert said in capsys.readouterr().out
+        with pytest.raises(ValueError, match=said[:25]):
+            analysis.analyze(c, ipa_table=True)
+
+
+def test_exit_code_of_fire_and_plan(tmp_path, capsys, hardware):
+    from bsep_sim import cli
+    open_, held = (str(hw.save(tmp_path / f"h{i}.yaml")) for i, hw in enumerate(hardware))
+    fire = ["--pc", "40", "--of", "1.2", "--fast"]
+    assert cli.main(["fire", held, *fire]) == 0
+    is_open = "NOT CHECKED: " in capsys.readouterr().out
+    assert cli.main(["fire", held, *fire, "--strict"]) == (3 if is_open else 0)
+    assert cli.main(["fire", held, "--pc", "40", "--of", "2.2", "--fast"]) == 3 and "FAILED: hot wall temperature" in capsys.readouterr().out
+    assert cli.main(["fire", open_, *fire]) == 0 and "hot wall temperature" in capsys.readouterr().out.split("NOT CHECKED: ")[1]
+    assert cli.main(["fire", open_, *fire, "--strict"]) == 3
+    plan = ["--pc", "40", "--of", "1.2", "--workers", "3", "-o", str(tmp_path / "p")]
+    want = {r["status"] for r in od.plan_fires(hardware[1], [od.FireSetting(pc=40e5, of=1.2)], workers=3).fires}
+    assert cli.main(["plan", held, *plan]) == (3 if want & {"fail", "infeasible"} else 0)
+
+
+def test_exit_code_of_verify(monkeypatch, capsys):
+    from bsep_sim.validation import registry as rg
+    row = lambda s: dict(id=s.lower(), title="", kind="", status=s, headline="", sources="", details={})                       # noqa: E731
+    for got, code, strict in ((["VERIFIED"], 0, 0), (["VERIFIED", "PENDING"], 0, 3), (["FAILED", "PENDING"], 3, 3)):
+        monkeypatch.setattr(rg, "run_all", lambda got=got: [row(s) for s in got])
+        assert (rg.main([]), rg.main(["--strict"])) == (code, strict)
+    assert "FAILED: failed" in capsys.readouterr().out
+
+
+# ---------- the registry ----------
+@pytest.fixture()
+def repo(tmp_path):
+    import shutil
+
+    from bsep_sim.validation import registry as rg
+    for d in ("data/verification", "data/validation", "tests", "docs/verification"):
+        if (rg.ROOT / d).is_dir():
+            shutil.copytree(rg.ROOT / d, tmp_path / d, ignore=shutil.ignore_patterns("*.png", "*.svg", "__pycache__"))
+    return tmp_path
+
+
+def rewrite(path, fn):
+    """The CSV with every number v of column j replaced by fn(v, j)."""
+    import csv
+    lines = path.read_text(encoding="utf-8").splitlines()
+    h = next(i for i, x in enumerate(lines) if not x.startswith("#"))
+    out = []
+    for row in csv.reader(lines[h + 1:]):
+        cells = []
+        for j, v in enumerate(row):
+            try:
+                v = str(fn(float(v), j))
+            except ValueError:
+                pass
+            cells.append(f'"{v}"' if "," in v else v)
+        out.append(",".join(cells))
+    path.write_text("\n".join(lines[:h + 1] + out) + "\n", encoding="utf-8")
+
+
+@pytest.mark.needs_data
+def test_no_registry_entry_keeps_its_status_without_its_numbers(repo):
+    from bsep_sim.validation import registry as rg
+    good = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED")
+    before = {r["id"]: r["status"] for r in rg.run_all(repo)}
+    tried = 0
+    for c in rg.REGISTRY:
+        for f in (repo / s for s in c.sources):
+            if before[c.id] not in good or f.suffix != ".csv" or not f.is_file():
+                continue
+            text = f.read_text(encoding="utf-8")
+            for kind, fn, want in (("blank", lambda v, j: "", "PENDING"), ("nan", lambda v, j: "nan", "PENDING"),
+                                   ("ten times and a tenth", lambda v, j: v * (10 if j % 2 else 0.1), "FAILED")):
+                rewrite(f, fn)
+                got = {r["id"]: r["status"] for r in rg.run_all(repo)}      # the other entries still run
+                assert got[c.id] == want, (c.id, f.name, kind)
+                f.write_text(text, encoding="utf-8")
+                tried += 1
+            f.write_text(text.split("\n", 1)[0] + "\n" if not text.startswith("#") else "", encoding="utf-8")
+            assert {r["id"]: r["status"] for r in rg.run_all(repo)}[c.id] == "PENDING", (c.id, f.name, "header only")
+            f.write_text(text, encoding="utf-8")
+    assert tried > 25
+
+
+def blank_row(path, where):
+    """Blank the numbers of the first row for which where(cells by name) holds."""
+    import csv
+    lines = path.read_text(encoding="utf-8").splitlines()
+    h = next(i for i, x in enumerate(lines) if not x.startswith("#"))
+    names = next(csv.reader([lines[h]]))
+    for i in range(h + 1, len(lines)):
+        cells = next(csv.reader([lines[i]]))
+        if where(dict(zip(names, cells))):
+            def text(v):
+                try:
+                    float(v)
+                    return ""
+                except ValueError:
+                    return f'"{v}"' if "," in v else v
+            lines[i] = ",".join(text(v) for v in cells)
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return
+    raise AssertionError("no such row")
+
+
+ONE_ROW = [("wall_fe_matlab", "verification/wall_cell_bsep_vs_matlab.csv", lambda r: r["point"] == "hot_root"),
+           ("abaqus", "verification/wall_cell_bsep_vs_abaqus.csv", lambda r: r["station"] == "chamber"),
+           ("abaqus_3d", "verification/abaqus3d_sector_steady.csv", lambda r: r["probe"] == "hr_x0"),
+           ("abaqus_3d", "verification/abaqus3d_sector_r2_fires.csv", lambda r: r["fire"] == "2"),
+           ("abaqus_3d", "verification/wall_cell_bsep_vs_abaqus.csv", lambda r: r["station"] == "exit" or r["point"] == "cold_mid"),
+           ("rpa", "verification/tca_rpa_crosscheck.csv", lambda r: r["quantity"].startswith("h_g_")),
+           ("bartz_jpl", "validation/bartz_bmg_TR32-415.csv", lambda r: r["region"] == "throat"),
+           ("tca_steady_limit", "verification/tca_transient_steady_check.csv", lambda r: True),
+           ("aerojet_bartz", "validation/bartz_aerojet_ethanol_residuals.csv", lambda r: r["region"] == "nozzle"),
+           ("swirl_cd", "verification/injector_cfd/caseA_cd_residuals.csv", lambda r: r["model"] == "friction"),
+           ("swirl_angle", "verification/injector_cfd/caseA_cone_angle_residuals.csv", lambda r: r["model"] == "inviscid"),
+           ("manifold_cfd", "verification/manifold_cfd/comparison.csv", lambda r: r["mesh"] == "fine" and r["quantity"] == "max_over_mean")]
+
+
+@pytest.mark.needs_data
+@pytest.mark.parametrize("name, file, where", ONE_ROW, ids=[f"{a}-{b.split('/')[-1][:-4]}" for a, b, _ in ONE_ROW])
+def test_one_row_without_its_numbers_is_not_left_out_in_silence(repo, name, file, where):
+    from bsep_sim.validation import registry as rg
+    c = next(c for c in rg.REGISTRY if c.id == name)
+    assert c.compute(repo)[0] in ("CROSS-CHECKED", "VALIDATED-WITH-RESIDUAL")
+    blank_row(repo / "data" / file, where)
+    status, head, _ = c.compute(repo)
+    assert status == "PENDING" and "lack a number" in head
+
+
+@pytest.mark.needs_data
+def test_a_registry_number_above_its_limit_fails(repo):
+    from bsep_sim.validation import registry as rg
+    f = repo / "data/verification/abaqus3d_sector_steady.csv"
+    f.write_text(f.read_text(encoding="utf-8").replace("m,hc_x0,", "m,hc_x0,1").replace("\r", ""), encoding="utf-8")
+    row = next(r for r in rg.run_all(repo) if r["id"] == "abaqus_3d")
+    assert row["status"] == "FAILED" and "sector dT" in row["headline"] and "above 5 K" in row["headline"]
+
+
+def test_the_test_entries_rest_on_numbers(monkeypatch):
+    from bsep_sim.validation import registry as rg
+    assert max(rg.transient_numbers()) < 0.5 and max(rg.manifold_numbers()) < 1e-6
+    for name, bad in (("transient_numbers", (3.0, 0.0)), ("manifold_numbers", (0.0, 0.2)), ("transient_numbers", (math.nan, 0.0))):
+        with monkeypatch.context() as m:
+            m.setattr(rg, name, lambda bad=bad: bad)
+            row = next(r for r in rg.run_all() if r["id"] == {"transient_numbers": "transient_model", "manifold_numbers": "manifold_tests"}[name])
+            assert row["status"] == ("PENDING" if math.isnan(bad[0]) else "FAILED")
+
+
+# ---------- the sweep ----------
+def leaves(d, pre=()):
+    if isinstance(d, dict):
+        for k, v in d.items():
+            yield from leaves(v, pre + (k,))
+    elif isinstance(d, list):
+        for i, v in enumerate(d):
+            yield from leaves(v, pre + (i,))
+    else:
+        yield pre, d
+
+
+def variants(v):
+    if isinstance(v, bool):
+        return [not v]
+    if v is None:
+        return [0.0, -1.0, math.nan, math.inf, 1e6, 1e-9]
+    return [None, 0.0, -abs(v), math.nan, math.inf, v * 1e3, v * 1e-3]
+
+
+def cases(path):
+    """(name, design file) with one block left out, or one number blank, zero, negative, not a number, infinite or far out of range."""
+    full = raw(path)
+    full.setdefault("limits", None)
+    for k, v in full.items():
+        if isinstance(v, (dict, list)) and v:
+            yield k, "blank", {**copy.deepcopy(full), k: None}
+    for p, v in leaves(full):
+        if p[0] in ("name", "schema_version", "transient") or isinstance(v, str):
+            continue
+        for x in variants(v):
+            if p[-1] == "n_stations" and x and x > 1e3:
+                continue                                        # a thousand times the grid only costs time
+            d = copy.deepcopy(full)
+            t = d
+            for k in p[:-1]:
+                t = t[k]
+            t[p[-1]] = x
+            yield ".".join(map(str, p)), repr(x), d
+
+
+def false_passes(cfg, res):
+    """Every verdict of the report and the app that the numbers behind it do not support."""
+    s, bad = res.summary, []
+    rows = {r[0]: r for r in D.checks(ReportData(cfg, res))}
+    status = {k: r[3] for k, r in rows.items()}
+    known = lambda v: v is not None and math.isfinite(v)                                         # noqa: E731
+
+    def need(row, holds, what):
+        """`row` must be there. It must fail when `holds` is False, and must not pass when it is None (no number)."""
+        got = status.get(row)
+        if got is None or (holds is False and got != "FAIL") or (holds is None and got in ("PASS", "RELIES ON LAYER")):
+            bad.append(f"{row} reads {got}: {what}")
+
+    for prop, row in (("fuel", "Fuel feed pressure"), ("ox", "Oxidiser feed pressure")):
+        if cfg.feed is not None:
+            m = s.get(f"{prop}_p_margin")
+            need(row, m >= 0 if known(m) else None, f"margin {m}")
+    for a in ("Nozzle flow at sea level", "Verification registry") + (("Coolant CHF margin", "Transient: coolant bulk boiling") if res.regen is not None else ()):
+        if a not in status:
+            bad.append(f"no row {a}")
+    if res.regen is not None and not {"Wall yield, steady", "Wall strength"} & set(status):
+        bad.append("no row for the wall strength")
+    if res.regen is not None:
+        T, w = s["T_wg_max"], wall_limit(cfg, tensile_table=True)
+        bounds = [b for b in (w.limit, w.ceiling) if b is not None]
+        need("Hot-wall temperature", None if not known(T) else False if any(T > b for b in bounds) else None if w.limit is None else True, f"{T} K, limits {bounds}")
+        app = {x["name"]: x for x in compute.evaluate_limits(dict(s), compute.merged_limits(None, cfg))}
+        for name in ("T_wg_max", "T_wg_melt"):
+            if name in app and not app[name]["ok"] and status.get("Hot-wall temperature") not in ("FAIL", "NOT CHECKED"):
+                bad.append(f"the app fails {name} and the report reads {status.get('Hot-wall temperature')}")
+        if cfg.structures is not None:
+            for key, row in (("surv_min_MS_proof", "Proof pressure"), ("surv_min_MS_burst", "Burst pressure")):
+                if key in s:
+                    need(row, s[key] >= 0 if known(s[key]) else None, f"margin {s[key]}")
+                else:
+                    need("Proof, burst and buckling", None, "the check has no result")
+    bad += [f"{k} passes with no number ({r[1]})" for k, r in rows.items() if r[3] == "PASS" and (r[1] in ("-", "") or "nan" in str(r[1]).split() or "margin -" in str(r[1]))]
+    return bad
+
+
+GROUPS = 8
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("path", [DEMO, SMALL])
+@pytest.mark.parametrize("group", range(GROUPS))
+def test_no_single_input_gives_a_false_pass(path, group):
+    ran, found = 0, []
+    for i, (name, value, d) in enumerate(cases(path)):
+        if i % GROUPS != group:
+            continue
+        try:
+            cfg = EngineConfig.model_validate(d)
+            res = analysis.analyze(cfg, ipa_table=True)
+        except Exception:                                       # refused by the schema or by the model: a stop is not a pass
+            continue
+        ran += 1
+        found += [f"{name} = {value}: {b}" for b in false_passes(cfg, res)]
+    assert not found, "\n".join(found)
+    assert ran > 3

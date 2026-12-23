@@ -135,6 +135,10 @@ A pass or a fail needs a limit to compare with. Limits are saved with the design
 - A design can name the set `lpbf_in718`, which holds typical limits for a printed IN718 chamber.
 - A design with neither is checked only for spare feed pressure. Everything else reads **No limit set**, and the stage can pass without having been checked.
 
+A design's own hot-wall limit counts when it is stricter than the value held for the liner. A looser one is not used, and the source of the limit says so ([hot-wall limit](models/test-day.md#hot-wall-limit)).
+
+Melting is compared with the solidus of the liner when one is held. That is 1,533 K for IN718.
+
 An elastic stress above yield is shown as a caution. The hot face of a cooled chamber yields on every fire, and the [Structure stage](guide/structure.md) decides whether that matters.
 
 <a id="wiki"></a>

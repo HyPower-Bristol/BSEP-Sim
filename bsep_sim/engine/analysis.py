@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from bsep_sim.engine import wall_limit
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
 from bsep_sim.geometry import bell_angles
@@ -189,6 +190,22 @@ def moc_gamma(cfg: EngineConfig) -> float:
     return float(tr.cp / (tr.cp - R))
 
 
+NO_FEED = "p_in=None needs a feed block (injector dP/Pc) to set the jacket outlet pressure"
+WATER_P_IN = "WATER coolant needs p_in"
+NO_WALL_T = "losses.boundary_layer needs a cooling block (wall temperature) or losses.t_wall_over_t0"
+
+
+def certain_stops(cfg) -> list[str]:
+    """Reasons why analyze() will refuse a config that the schema accepts, as far as the config alone shows them."""
+    out = []
+    for k in cfg.cooling or []:
+        if k.p_in is None and (cfg.feed is None or k.coolant == "WATER"):
+            out.append(NO_FEED if cfg.feed is None else WATER_P_IN)
+    if cfg.losses is not None and cfg.losses.boundary_layer and cfg.cooling is None and cfg.losses.t_wall_over_t0 is None:
+        out.append(NO_WALL_T)
+    return list(dict.fromkeys(out))
+
+
 def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, ipa_table: bool = False) -> EngineResult:
     """gas_scale multiplies the Bartz constant. It exists only to evaluate the held-out residual band
     (engine/band.py); any value other than 1 is flagged and is not a design value. ipa_table swaps the IPA property
@@ -257,6 +274,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+        res.flags.extend(wall_limit.flags(cfg))
+    elif cfg.cooling is None and cfg.feed is not None:
+        _budget(res)
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
         from bsep_sim.heat import injector_face as _face
         _face.run(res)
@@ -299,7 +319,7 @@ def _losses(res):
         elif lc.t_wall_over_t0 is not None:
             tw, tw_note = lc.t_wall_over_t0, f"given T_w/T_0 = {lc.t_wall_over_t0:g}"
         else:
-            raise ValueError("losses.boundary_layer needs a cooling block (wall temperature) or losses.t_wall_over_t0")
+            raise ValueError(NO_WALL_T)
         tr = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
         bl = losses.boundary_layer(res.contour, res.mdot, tr.mu, gam, tw)
         d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop)
@@ -319,7 +339,8 @@ def _losses(res):
             ncf(f"kinetics eta {k.eta:.4f} (frozen-from-throat bound {k.eta_frozen:.4f}); GRI-Mech 3.0 H/C/O subset "
                 "outside its 10 atm / 2500 K validation, equilibrium to the throat, UNVALIDATED")
         except (ValueError, RuntimeError, KeyError) as e:
-            ncf(f"kinetic loss not evaluated: {e}")
+            ncf(f"kinetic loss not evaluated: {e}. No delivered Isp is given, because it would leave this loss out")
+            return
     if lam is None:
         ncf("no divergence efficiency for this contour: components reported, no delivered Isp total")
         return
@@ -328,6 +349,11 @@ def _losses(res):
     ncf(f"{sm['isp_sl_delivered']:.2f} s sea level = divergence {sm['isp_sl_div']:.2f} - boundary layer "
         f"{sm.get('d_isp_bl', 0.0):.2f} - kinetics {sm.get('d_isp_kin', 0.0):.2f} s; c* efficiency is the input "
         f"{o.eta_cstar:g}; injector mixing/vaporisation losses are inside that input")
+
+
+def delivered_losses(sm):
+    """Names of the losses inside isp_sl_delivered of a summary, for its label."""
+    return "divergence" + (", boundary layer" if "d_isp_bl" in sm else "") + (", kinetics" if "d_isp_kin" in sm else "")
 
 
 def _nozzle(res):
@@ -747,9 +773,9 @@ def _regen(res: EngineResult):
             c = _march_circuit(res, k, gas, k.p_in)
         else:
             if f is None:
-                raise ValueError("p_in=None needs a feed block (injector dP/Pc) to set the jacket outlet pressure")
+                raise ValueError(NO_FEED)
             if k.coolant == "WATER":
-                raise ValueError("WATER coolant needs p_in")
+                raise ValueError(WATER_P_IN)
             fu = k.coolant in FUEL_COOLANTS
             need = o.pc * (1 + (f.dp_inj_over_pc_fuel if fu else f.dp_inj_over_pc_ox)) + \
                 (f.dp_orifice_fuel if fu else f.dp_orifice_ox)
@@ -1104,7 +1130,11 @@ def _survival(res):
     res.flags.extend(sv.flags(out))
 
 
+BUDGET_FLAGS = tuple(f"FEED: {p} {w}" for p in ("fuel", "ox") for w in ("needs", "flow"))
+
+
 def _budget(res):
+    """Feed pressure and flow against the delivery limits. Without cooling circuits the requirement holds no jacket drop."""
     o, f = res.config.operating, res.config.feed
     for prop, deliv, dpi, lines, orf, mmax, mdot in (
             ("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel, f.dp_lines_fuel, f.dp_orifice_fuel, f.mdot_fuel_max,
@@ -1112,7 +1142,7 @@ def _budget(res):
             ("ox", f.p_ox_delivery, f.dp_inj_over_pc_ox, f.dp_lines_ox, f.dp_orifice_ox, f.mdot_ox_max, res.mdot_ox)):
         cool = FUEL_COOLANTS if prop == "fuel" else ("LOX",)
         need = o.pc * (1 + dpi) + orf
-        jac = [c for c in res.circuits if c["cfg"].coolant in cool]
+        jac = [c for c in getattr(res, "circuits", []) if c["cfg"].coolant in cool]
         p_req = max([c["p_in"] + c.get("dp_manifold", 0.0) + (need - c["p_out"] if c["p_out"] < need else 0.0)
                      for c in jac], default=need) + lines
         res.summary[f"{prop}_p_required"] = p_req
