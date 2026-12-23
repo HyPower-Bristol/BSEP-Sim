@@ -612,5 +612,17 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.n_stations` | Number of stations |  | `41` |
 | `limits_profile` | Named set of design limits that travel with this design (server: lpbf_in718). None = no limits beyond the feed margin |  |  |
 | `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one. T_wg_max: `material` names the liner it was measured on. For another liner the limit held for that liner is used |  |  |
+
+## `stated_errors[]`
+
+Errors of measured or made inputs, each with its source. See [Ranges that have a source](../models/sensitivity-presets.md#stated-ranges).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `stated_errors[].input` | Input name of the what-if table: pc, of, eta_cstar, channel_width, ... |  | **Needed** |
+| `stated_errors[].plus_minus` | Half width, in the unit of the what-if table (bar, mm, um, K, N), or in percent of the value |  | **Needed** |
+| `stated_errors[].percent` | plus_minus is in percent of the value |  | no |
+| `stated_errors[].kind` | Standard: one standard uncertainty. limit: the value is inside +- plus_minus: `standard`, `limit` |  | `limit` |
+| `stated_errors[].source` | Where the number is stated: data sheet, calibration certificate, inspection report |  | **Needed** |
 | `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  | `IN718` |
 | `gas_side_constant` | Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615). Published alternatives, neither tuned: `bartz_1957`, `bartz_1965` |  | `bartz_1957` |

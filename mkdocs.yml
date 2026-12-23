@@ -138,6 +138,7 @@ nav:
           - Size limits: models/size-limits.md
           - Optimiser, trades and sweeps: models/optimise.md
           - Sensitivity, presets and datasheet: models/sensitivity-presets.md
+          - Known uncertainty: models/uncertainty.md
           - Throttle map: models/engine-throttle.md
           - Rules of thumb: models/rules-of-thumb.md
       - Results:

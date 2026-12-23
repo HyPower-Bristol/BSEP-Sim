@@ -12,6 +12,7 @@
 .natpage .hint{padding:2px 0 4px}
 .natpage .empty{color:var(--ink3);padding:14px 4px}
 .natpage .scrolly{overflow:auto;max-height:340px}.natpage .scrolly.tall{max-height:520px}
+#st-vars,#st-res .cbd{overflow-x:auto}
 .natpage select,.natpage .optrow input{height:22px}
 .natpage select{border:1px solid #8e8f94;background:#fff;padding:0 4px;max-width:260px}
 .natpage .xyt .cap{height:auto;min-height:20px;flex-wrap:wrap;row-gap:4px;padding-top:3px;padding-bottom:2px;white-space:normal}

@@ -81,11 +81,12 @@ bsep report CONFIG [options]
 | `-o, --out OUT` | Report folder (default runs/&lt;name>_report) |  |
 | `--format FORMAT` | Comma list of html, md, pdf (default html,md) |  |
 | `--pdf` | Also write report.pdf (A4. Text and tables vector, figures 300 dpi) |  |
-| `--quick` | Skip the residual band and the transient |  |
+| `--quick` | Skip the residual band, the transient and the what-if sensitivity |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
 | `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
+| `--no-sensitivity` | Leave out the what-if sensitivity |  |
 
 ### bsep datasheet
 
@@ -523,6 +524,7 @@ bsep apogee CONFIG FLIGHT [options]
 | `--full` | Run the cooling march and the losses for every design (slower) |  |
 | `--workers WORKERS` | Number of processes to use | `4` |
 | `--seed SEED` | Start value of the random search | `1` |
+| `--fresh` | Start again. The files already in the study folder are kept in a before_ folder |  |
 | `-o, --out OUT` | Study folder (default runs/studies/apogee_&lt;name>) |  |
 
 ## Studies
@@ -570,7 +572,23 @@ bsep sensitivity CONFIG [options]
 | `-o, --out OUT` | CSV path (default runs/&lt;name>_sensitivity.csv) |  |
 | `--json JSON` | Also write the full result as JSON |  |
 | `--svg SVG` | Folder for one tornado SVG per output |  |
+| `--ranges` | Also move each input over its stated range: stated_errors of the design, held residuals, published ranges |  |
 | `--handcheck` | Closed-form derivatives next to the table (analyses the base design once more) |  |
+
+### bsep uncertainty
+
+The known part of the uncertainty: stated measurement errors and held residuals carried to each result.
+
+```bash
+bsep uncertainty CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--outputs OUTPUTS` | Metric names (default as `bsep sensitivity`) |  |
+| `--workers WORKERS` | Worker processes (1 = in this process) | `4` |
+| `--ipa-table` | IPA property table (about 20x faster) |  |
+| `--json JSON` | Write the result as JSON |  |
 
 ### bsep optimise
 
@@ -585,7 +603,9 @@ bsep optimise STUDY [options]
 | `STUDY` | Study YAML (configs/studies/) | |
 | `-o, --out OUT` | Study folder (default runs/studies/&lt;name>) |  |
 | `--workers WORKERS` | Worker processes (at most 4) | `4` |
-| `--fresh` | Ignore designs already saved in the study folder |  |
+| `--fresh` | Start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there |  |
+| `--over K` | Robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1 |  |
+| `--closest N` | Spend up to N designs on the feasible design closest to the starting one |  |
 | `--seed SEED` | Start value of the random search |  |
 
 ### bsep trade
@@ -601,7 +621,9 @@ bsep trade STUDY [options]
 | `STUDY` | Study YAML (configs/studies/) | |
 | `-o, --out OUT` | Study folder (default runs/studies/&lt;name>) |  |
 | `--workers WORKERS` | Worker processes (at most 4) | `4` |
-| `--fresh` | Ignore designs already saved in the study folder |  |
+| `--fresh` | Start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there |  |
+| `--over K` | Robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1 |  |
+| `--closest N` | Spend up to N designs on the feasible design closest to the starting one |  |
 | `--seed SEED` | Start value of the random search |  |
 | `--levels LEVELS` | Grid levels per variable (default: the spec's method.levels) |  |
 

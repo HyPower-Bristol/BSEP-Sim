@@ -142,8 +142,10 @@ optimise/problems.py,test_optimise.py,,,alpha
 optimise/propellants.py,test_user_propellant.py,propellants.md,test:tests/test_user_propellant.py::test_best_mixture_ratio_against_a_fine_scan,
 optimise/sensitivity.py,test_sensitivity.py,sensitivity-presets.md,test:tests/test_sensitivity.py::test_closed_form_derivatives_line_up,alpha
 optimise/spec.py,test_optimise.py,,no-numbers,alpha
-optimise/study.py,,,,alpha
+optimise/stated.py,test_sensitivity.py,sensitivity-presets.md,test:tests/test_sensitivity.py::test_the_heat_flux_range_is_the_one_in_the_file,
+optimise/study.py,test_optimise.py,optimise.md,test:tests/test_optimise.py::test_the_closest_feasible_design_is_the_projection_by_hand,
 optimise/sweeps.py,test_optimise.py,optimise.md,test:tests/test_optimise.py::test_sweep_of_cstar_hand_check_and_speed,alpha
+optimise/uncertainty.py,test_uncertainty.py,uncertainty.md,test:tests/test_uncertainty.py::test_standard_errors_agree_with_a_monte_carlo_run_on_cea,
 props/chung.py,,props-ipa-transport.md,test:tests/test_props_ipa_transport.py::test_chung_reproduces_paper_aad_on_reference_fluids,alpha
 props/fluids.py,,propellants.md,,alpha
 props/ipa.py,test_props_ipa.py,props-ipa.md,test:tests/test_props_ipa.py::test_table27_reproduced_to_printed_digits,alpha

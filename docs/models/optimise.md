@@ -1,11 +1,11 @@
 ---
 facts:
   Decides: Which values of several inputs together give the best design within the limits
-  features: [O01, O03, O04, O05, M11]
+  features: [O01, O03, O04, O05, O06, O07, O08, O09, O10, O11, M11]
   Gives: The best design, a trade-off between two goals, a map over two inputs, or the value that reaches a target
   Command line: "`bsep optimise`, `bsep trade`, `bsep sweep`"
   Known error: The best design is the best one of the model. A gain smaller than the error of the model means nothing
-  Code: "`bsep_sim/optimise/problem.py`, `bsep_sim/optimise/sweeps.py`, `bsep_sim/optimise/macros.py`, tests in `tests/test_optimise.py`"
+  Code: "`bsep_sim/optimise/study.py`, `bsep_sim/optimise/problem.py`, `bsep_sim/optimise/sweeps.py`, `bsep_sim/optimise/macros.py`, tests in `tests/test_optimise.py`"
 moved:
   example-on-the-demo-engine: [study-2-wall-temperature-against-delivered-isp-over-pc-and-of, study-3-thrust-and-contraction-ratio-bsep-trade]
 ---
@@ -133,7 +133,72 @@ Metrics include `T_wg_max_K`, `isp_delivered_s`, `jacket_dp_bar`, `pressure_marg
 
 Some inputs only make sense together, and a **macro** moves them as one. `@helix.angle` changes the helix angle and works out the channel count that keeps a minimum rib. `@height_profile`, `@split`, `@finish_ra` and `@extension` do the same for the channel height, a channel split, the surface finish and a [nozzle extension](nozzle-extension.md).
 
-The result folder holds every design in `designs.csv`, the best one as a design file and the study itself. Running it again continues from the designs already saved.
+The result folder holds every design in `designs.csv`, the best one as a design file and the study itself. Running it again [continues from the designs already saved](#study-resume). `configs/studies/demo_channels.yaml` is a small study to start from.
+
+<a id="study-resume"></a>
+## Stop, resume and the closest feasible design
+
+**Progress.** `total` is the most designs the method can ask for (population times generations, refinement, closest search and sensitivity). `frac` is the share asked for so far. A search that settles early ends before 100 %.
+
+**Stop.** Ctrl-C in `bsep optimise`, or Stop in the app. The result has every design done so far, `info["status"]` is `cancelled` and the command exits with a code other than 0. The study folder is also written every 5 s, so a killed run keeps its designs.
+
+**Resume.** Run the same command again, or Resume in the app. The searches are seeded and the stored values are exact, so a resumed study asks for the same designs in the same order, takes the stored ones from the file and calculates the rest. The final table is the same as that of a run that was never stopped. The app keeps the 12 newest unfinished studies in `runs/studies/.unfinished`. The content of a heat-flux table or start profile that the design names counts as well. When such a file changes, the stored designs are set aside.
+
+**What is stored and refused.** Every row of `designs.csv` holds the version of the code and data tables it came from (`code`) and one hash of the study and its engine (`study`).
+
+| In the study folder | What happens |
+|---|---|
+| The same study, the same code | goes on from there |
+| Designs of another version of the code, or without a version | refused with both versions. `--fresh` starts again |
+| Another study, for example another method or other limits | its files are moved to `before_1` (then `before_2` and so on). Its designs are used where they fit |
+| `--fresh` | the earlier files are moved to a `before_` folder in the same way |
+| An empty file, a file that is not a table of designs, a row that is cut off, or a goal or limit without its number | refused with the reason. In the app the study begins again and says so |
+| A recorded metric that is not a number, such as the life of a wall whose screen gives none | kept as it is |
+
+No designs are written over in any of these cases. The hash covers the Python code of the package without its pages, server and report, and the data tables.
+
+<a id="study-limits"></a>
+**Limits of a study started from the page** (`STUDY_LIMITS` in `bsep_sim/server/tier3.py`). A study that asks for more is refused with the name of the limit. The time and memory limits end a run in the same way as Stop, between two designs, and Resume goes on with a new allowance. The command line has no such limits.
+
+| Limit | Value | Limit | Value |
+|---|---|---|---|
+| Designs in all | 3000 | DE generations (`maxiter`) | 200 |
+| Time of one run | 60 min | NSGA-II generations | 200 |
+| Memory that the run adds (Linux and macOS) | 1.5 GB | Population factor (`popsize`) | 50 |
+| Variables | 12 | Samples (`lhs`) | 1000 |
+| Goals | 4 | Grid levels | 50 |
+| Limits | 20 | Refinement designs | 500 |
+| Heat-load cases | 5 | Closest-design search | 300 |
+| Points of a fast sweep | 5000 | | |
+
+The memory is the present size of the process less its size when the run began, so an earlier task does not count. Windows does not give it to this check, so only the other limits hold there.
+
+<a id="study-closest"></a>
+**Closest feasible design.** When the starting design breaks a limit, the study names the feasible design with the least change from it,
+
+$$ \min_u \sum_i (u_i - u_{i,0})^2 \quad \text{subject to every limit}, \qquad u_i = \frac{x_i - x_{i,low}}{x_{i,high} - x_{i,low}} $$
+
+so the distance depends on the ranges given. `method.closest_evals` (`--closest N`) sets the designs spent on it: sequential quadratic programming (SciPy SLSQP) from the nearest feasible design of the search, with the slopes of the limits from central steps of 0.2 % of the range. Integers and choices stay as in that nearest design. With 0 the answer is the nearest design the search happened to try. It is a local answer: a closer design in another region of the range can be missed. For each limit the table gives the number of designs outside and the best value found. A limit that no design meets is the one to look at first.
+
+A starting design that is inside every limit while one of them could not be checked reads NOT CHECKED, with the names of those limits. A limit on `life_fires` is never met when the analysis says that the life cannot be assessed: no reduction of area for the material, a wall above 1033 K, a printed condition, or a liner without fatigue data. Such designs are NOT CHECKED, also where the formula gives a number. In the plot such designs are open circles.
+
+Infeasible designs are ranked by $10^9 (1 + v)$ with $v$ the summed violation. Earlier versions used $10^9 + v$, and differential evolution then took a population with no feasible design for a converged one and stopped after the first generation.
+
+!!! warning "Studies run before this change"
+    A study with differential evolution whose first generation held no feasible design may have stopped too early, so its result may not be the best one. Run it again. The app shows this note on a saved study that it applies to.
+
+| Check | By hand | Result |
+|---|---|---|
+| $x + y \le 2$ from (2, 3), both ranges 4 wide | (0.5, 1.5), distance $\sqrt{2 (1.5/4)^2}$ = 0.5303 | 0.5303 |
+| The same with $x$ from -1 to 3 and $y$ from -2 to 6 | $x$ = 1.4, $y$ = 0.6, distance 0.3354 | 0.3354 |
+
+The second row by Lagrange: with ranges $R_x$, $R_y$ the changes are in the ratio $R_x^2 : R_y^2$, here 16 : 64 of the 3 to be removed, which is 0.6 and 2.4.
+
+<a id="study-robust"></a>
+## Robust studies
+
+`bsep optimise study.yaml --over 1.3 3.1` asks for a design that also works when the model over-predicts the coolant temperature rise 1.3 and 3.1 times. For each factor $k$ the gas-side scale $s$ is solved on the starting design so that $\Delta T(s) = \Delta T(1) / k$, which matches the residual in the quantity it was measured in. Every design is then analysed once for each case, and each goal and limit takes its worst case. The factors are the user's. The scale is fixed for the whole study, so away from the starting design the factor is only near $k$.
+
 
 <a id="sweeps"></a>
 <a id="standard-sweeps-bsep_simoptimisesweepspy-bsep-sweep-kind"></a>
@@ -196,6 +261,26 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 | ZDT1, a standard test with two goals | front \(f_2 = 1 - \sqrt{f_1}\) | largest miss 0.0045 |
 | Whole number, option and decimal together, on a grid | exact | exact |
 | Area ratio of highest sea-level thrust | exit pressure equals ambient pressure | the test `test_engine_hand_calc_ideal_area_ratio_for_sea_level_thrust` compares the two |
+
+<a id="independent-checks"></a>
+
+### Checks of the optimiser and the studies
+
+`tools/validate_optimiser.py` compares each part with an answer that does not come from the optimiser, on the demo engine. The tolerances are in the tool and were set before the comparison. The table is `data/validation/optimiser_checks.csv`: 64 rows, 5 failed, 5 not checked. A failed row stays in the table as FAIL.
+
+| Part | Compared with | Result |
+|---|---|---|
+| Metric library | hand arithmetic from CEA values, the raw station values, the pressure budget, the tank volumes | 27 of 32 metrics compared, 25 inside their tolerance |
+| Optimum of one variable | exit pressure equal to ambient (area ratio), a scan of 1201 CEA points (O/F) | 5.5226 against 5.5223, 1.8961 against 1.896 |
+| Optimum of two variables, `configs/studies/demo_channels.yaml` | a 21 x 21 grid run by a plain loop, then the helix angle solved for the pressure limit at 21 heights | coolest wall 1122.59 K, best grid point 1124.0 K, on the limit 1122.18 K |
+| Robust optimisation | the same loop in three heat-load cases, 441 designs. 11 work in all three, 146 in the published case alone | 225.71 s against 225.08 s at the best grid point, both limits met in every case |
+| Parallel evaluation | the same 36 designs in one process | bit for bit the same, 2.7 times faster with 4 processes |
+| Fast tiers | the clock, and 480 stations with direct properties | sizing 23 ms (limit 50), march 234 ms with 40 stations and 604 ms with 120 (limit 1000). Peak wall 0.1 K off, jacket drop 0.8 % low |
+| Study runner | 12 rows of the CSV analysed again | the same to the last digit, plot and best design match the CSV |
+
+Failed rows: two pressure margins are 0.003 bar below the hand value: the inlet pressure solve stops once the jacket outlet is within 5 kPa of the injector pressure. From the inlet pressure itself the margin agrees. The other three are one finding: on the study of two variables the optimiser ends 0.4 K and 0.65 deg away from the best design on the pressure limit. The `coordinate` refinement moves one variable at a time and stalls where a limit runs across both. The design it gives is allowed and cooler than every grid point. Where such a difference matters, narrow the ranges around the result and run again.
+
+These are not checked here: the separation margin, the Melan and shakedown ratios, wall life and the rail exit speed. The models behind them have their own pages.
 
 <a id="api-for-the-ui"></a>
 <a id="limits"></a>

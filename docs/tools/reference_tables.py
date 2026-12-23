@@ -19,7 +19,7 @@ GROUPS = (
     ("Start the app", "app serve ui"),
     ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled rules contour size exhaust sideload"),
     ("Fly it", "flight vehicle apogee"),
-    ("Studies", "sweep sensitivity optimise trade preset propellants"),
+    ("Studies", "sweep sensitivity uncertainty optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
     ("Check the software", "verify handcalc band cfd"),
     ("Files", "schema migrate"),
@@ -32,7 +32,7 @@ OPTION = {
     "--ring": "ring to size, the one at the inlet or the one at the outlet of the jacket", "--concept": "how the wall survives the fire", "--emissivity": "emissivity of the outer surface, needed for radiation",
     "--T-limit": "highest wall temperature allowed. Left out, it is the end of the conductivity data", "--frozen": "hold the composition of the chamber through the nozzle",
     "--port": "port on this computer", "--workers": "number of processes to use", "--seed": "start value of the random search",
-    "--no-regen": "leave out the cooling march", "--no-band": "leave out the residual band", "--no-transient": "leave out the start-up and shutdown",
+    "--no-regen": "leave out the cooling march", "--no-band": "leave out the residual band", "--no-transient": "leave out the start-up and shutdown", "--no-sensitivity": "leave out the what-if sensitivity",
     "--n2o-model": "flow model for boiling nitrous oxide", "--purge-T": "temperature of the purge gas, K", "--pdms": "silica layer on the hot wall, on or off",
     "--label": "name to print with the result", "--no-memory-check": "start even if the memory may not be enough", "--json": "write the result to this JSON file", "--model": "wall model for the reading",
     "--axis": "vertical axis of the map, chamber pressure or fuel flow", "--heat-factor": "multiplies the heat from the gas",
@@ -93,6 +93,7 @@ BLOCK = {
     "orifice_injector": "An injector with plain holes. See [Orifices and N2O](../models/injector-n2o.md).",
     "losses": "Losses of specific impulse. See [Delivered Isp losses](../models/nozzle-losses.md).",
     "limits": "Limits that travel with the design. See [the app](../ui.md).",
+    "stated_errors": "Errors of measured or made inputs, each with its source. See [Ranges that have a source](../models/sensitivity-presets.md#stated-ranges).",
 }
 
 

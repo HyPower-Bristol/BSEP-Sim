@@ -255,27 +255,66 @@ def startup_stress(rows):
     return _svg(fig)
 
 
+@_style
+def study(result):
+    """Plot of a optimise.study.StudyResult: the first two objectives against each other, or the objective against the design number with the best so far."""
+    o, d = result.spec.objectives, result.designs
+    cols = [f"obj:{x.metric}@{x.case}" for x in o]
+    d = d[d["status"] != "failed"] if len(d) else d
+    if not len(d):
+        return None
+    from bsep_sim.optimise import metrics as mt
+
+    def name(x):
+        try:
+            m = mt.get(x.metric)
+            return x.label or f"{m.label.split(' (')[0]} ({m.unit})"
+        except mt.MetricError:
+            return x.label or x.metric
+    fig, ax = _fig(3.0)
+    x, y = (cols[0], cols[1]) if len(o) > 1 else ("id", cols[0])
+    ok = d["feasible"].astype(bool)
+    ax.plot(d[x][~ok], d[y][~ok], "x", color=C2, ms=4, label="outside a limit")
+    open_ = ok & (d["status"] == "not checked")
+    ax.plot(d[x][ok & ~open_], d[y][ok & ~open_], "o", color=C1, ms=3.5, label="meets every limit")
+    if open_.any():
+        ax.plot(d[x][open_], d[y][open_], "o", color=C1, mfc="none", ms=4.0, label="inside the limits, NOT CHECKED")
+    if len(o) > 1 and len(result.pareto):
+        p = result.pareto.sort_values(x)
+        ax.plot(p[x], p[y], "-", color=INK, lw=0.9, label="front")
+    elif len(o) == 1 and ok.any():
+        g = d[ok]
+        ax.step(g[x], g[y].cummin() if o[0].sense == "min" else g[y].cummax(), where="post", color=INK, lw=0.9, label="best so far")
+    ax.set_xlabel(name(o[0]) if len(o) > 1 else "design number")
+    ax.set_ylabel(name(o[1] if len(o) > 1 else o[0]))
+    _legend(ax, 3)
+    return _svg(fig)
+
+
 def finite(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 @_style
-def tornado(result, output):
+def tornado(result, output, stated=False):
     """Tornado of one output of a optimise.sensitivity.SensitivityResult: bars from the output at the low step to the output at the high step,
-    about the base value, widest first. A what-if sensitivity, not an uncertainty."""
-    rows = result.tornado(output)
+    about the base value, widest first. stated: over the ranges that have a source. A what-if sensitivity, not an uncertainty."""
+    rows = result.tornado(output, stated)
     if not rows:
         return None
     y0, meta = result.base[output], result.outputs[output]
     fig, ax = _fig(0.55 + 0.32 * len(rows))
     for i, r in enumerate(rows):
+        if stated:
+            ax.barh(i, r["ry_hi"] - r["ry_lo"], left=r["ry_lo"], color=C1, height=0.62, lw=0)
+            continue
         for v, col in ((r["y_lo"], C1), (r["y_hi"], C2)):
             ax.barh(i, v - y0, left=y0, color=col, height=0.62, lw=0)
     ax.set_yticks(range(len(rows)))
-    ax.set_yticklabels([f"{r['input_label'].split(' (')[0]} {r['step']}" for r in rows])
+    ax.set_yticklabels([f"{r['input_label'].split(' (')[0]} " + (f"{r['r_lo']:.3g} to {r['r_hi']:.3g} {r['input_unit'].strip('-')}" if stated else r["step"]) for r in rows])
     ax.invert_yaxis()
     ax.axvline(y0, color=INK, lw=0.8)
     ax.grid(axis="y", visible=False)
     ax.set_xlabel(f"{meta['label']} ({meta['unit']}); base {y0:.5g}")
-    ax.set_title("What-if sensitivity, one input at a time (no uncertainty stated). Blue: low step, red: high step", fontsize=8)
+    ax.set_title("What-if sensitivity, one input at a time (no uncertainty stated). " + ("Bar: from the low to the high end of the range" if stated else "Blue: low step, red: high step"), fontsize=8)
     return _svg(fig)

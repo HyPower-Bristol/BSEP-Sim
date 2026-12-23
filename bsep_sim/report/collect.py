@@ -22,6 +22,8 @@ class ReportData:
     stress_note: str = ""
     injector: dict | None = None
     injector_note: str = ""
+    sens: object | None = None              # optimise.sensitivity.SensitivityResult with the stated ranges
+    sens_note: str = ""
     registry: list = field(default_factory=list)
     registry_note: str = ""
     timings: dict = field(default_factory=dict)
@@ -52,7 +54,7 @@ def _threshold_job(cfg_dict, scale, tc):
         return None, str(e)
 
 
-def build(cfg, config_path=None, band=True, transient=True, workers=None, progress=None) -> ReportData:
+def build(cfg, config_path=None, band=True, transient=True, workers=None, progress=None, sensitivity=False) -> ReportData:
     """cfg: EngineConfig. band/transient False skip those parts (stated in the report). progress(str) gets one line
     per stage."""
     from bsep_sim.engine.analysis import analyze, startup_stress
@@ -109,6 +111,16 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
             d.injector = design.size(res)
         except ValueError as e:
             d.injector_note = f"not sized: {e}"
+
+    if not sensitivity:
+        d.sens_note = "Not run for this report."
+    else:
+        from bsep_sim.optimise import sensitivity as sv
+        say("what-if sensitivity: one input at a time")
+        try:
+            d.sens = sv.sensitivity(cfg, ipa_table=True, workers=workers or 4, ranges=True)
+        except ValueError as e:
+            d.sens_note = f"Not run: {e}"
 
     say("verification registry")
     try:

@@ -1,0 +1,13 @@
+# Channel layout of the demo engine for the coolest wall, with the pressure budget as a limit. Demo data only.
+name: demo_channels
+base: configs/demo_3kN_40bar.yaml
+set: {cooling.0.n_stations: 40, losses: null, structures: null, transient: null, injector: null}
+variables:
+- {path: cooling.0.height.throat, low: 1.0, high: 2.0, scale: 0.001, unit: mm, label: Channel height at the throat}
+- {path: cooling.0.helix_deg, low: 15.0, high: 40.0, unit: deg, label: Helix angle}
+objectives:
+- {metric: T_wg_max_K, sense: min}
+constraints:
+- {metric: pressure_margin_bar, op: ">=", limit: 10.0, label: fuel pressure to spare}
+method: {name: de, popsize: 8, maxiter: 12, seed: 1, refine: coordinate, refine_evals: 40}
+ipa_table: true

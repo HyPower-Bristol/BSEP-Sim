@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optimiser, trade-study engine and standard sweeps: analytic problems with known answers, the engine hand calculation (ideal area
 ratio for sea-level thrust), spec validation, caching, cancellation, pool, save/load, macros, sweeps."""
+import csv
 import math
+import runpy
 import threading
 from pathlib import Path
 
@@ -10,9 +12,10 @@ import numpy as np
 import pytest
 import yaml
 
-from bsep_sim.optimise import Constraint, Method, Objective, Study, StudySpec, Variable, list_metrics, list_macros, sweeps
+from bsep_sim.optimise import Constraint, Method, Objective, Study, StudySpec, Variable, list_metrics, list_macros, run_study, sweeps
 from bsep_sim.optimise import problems as P
 from bsep_sim.optimise.evaluate import Problem
+from bsep_sim.optimise.study import read_designs
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = "configs/demo_3kN_40bar.yaml"
@@ -304,3 +307,540 @@ def test_editing_the_bell_drops_its_stored_shape_loss():
     assert d["chamber"]["lambda_div"] == 0.9964
     set_path(d, "chamber.eps", 8.0)
     assert d["chamber"]["lambda_div"] is None
+
+
+# --- stop, resume and the closest feasible design (#82) ---------------------------------------------------------------------------------------------------------------
+
+def _xy(study="s", x=(-2, 2), y=(-1, 3), start=(2, 3), **method):
+    return spec(study, [Variable(path="x", low=x[0], high=x[1], start=start[0]), Variable(path="y", low=y[0], high=y[1], start=start[1])],
+                [Objective(metric="f")], [Constraint(metric="s", op="<=", limit=2.0)], **{**dict(name="de", popsize=5, maxiter=4, seed=3), **method})
+
+
+SAME = ["id", "hash", "tag", "x", "y", "status", "obj:f@worst", "con:s@worst"]
+
+
+@pytest.mark.parametrize("method", [dict(refine="coordinate", refine_evals=20, closest_evals=20), dict(name="grid", levels=5), dict(name="lhs", samples=20)])
+@pytest.mark.parametrize("stop", [1, 7, 23])
+def test_a_stopped_study_ends_with_the_table_of_an_unbroken_one(tmp_path, method, stop):
+    s, calls = _xy(**method), []
+
+    def count(v):
+        calls.append(v)
+        return P.quadratic(v)
+    whole = Study(s, evaluator=P.quadratic, workers=0).run().designs
+    part = Study(s, evaluator=count, workers=0, cancel=lambda: len(calls) >= stop, checkpoint=tmp_path / "d.csv").run()
+    assert part.info["status"] == ("cancelled" if stop < len(whole) else "done") and len(part.designs) == min(stop, len(whole))
+    saved = read_designs(tmp_path / "d.csv")
+    peek = Study(s, evaluator=count, workers=0, cancel=lambda: True, warm=saved).run()        # what there is, with nothing run
+    assert len(peek.designs) == len(saved) and len(calls) == len(saved)
+    rest = Study(s, evaluator=count, workers=0, warm=saved).run()
+    assert rest.info["status"] == "done" and len(calls) == len(whole)
+    assert rest.designs[SAME].equals(whole[SAME])
+
+
+def test_ctrl_c_keeps_the_designs_done(tmp_path):
+    n = []
+
+    def f(v):
+        n.append(1)
+        if len(n) == 6:
+            raise KeyboardInterrupt
+        return P.quadratic(v)
+    r = Study(_xy(), evaluator=f, workers=0, checkpoint=tmp_path / "d.csv").run()
+    assert r.info["status"] == "cancelled" and len(r.designs) == len(read_designs(tmp_path / "d.csv")) == 5
+
+
+@pytest.mark.parametrize("name,kw", [("de", dict(popsize=5, maxiter=4)), ("nsga2", dict(popsize=8, generations=3)), ("lhs", dict(samples=9)), ("grid", dict(levels=4)), ("refine", dict(refine_evals=30))])
+def test_the_total_is_never_passed(name, kw):
+    seen = []
+    Study(_xy(name=name, closest_evals=12, tol=0.0, **kw), evaluator=P.quadratic, workers=0, progress=seen.append).run()
+    assert all(p["done"] <= p["total"] and 0 < p["frac"] < 1 for p in seen) and [p["frac"] for p in seen] == sorted(p["frac"] for p in seen)
+    assert seen[-1]["done"] > 0.4 * seen[-1]["total"]
+
+
+@pytest.mark.parametrize("x,y,want", [((-2, 2), (-1, 3), (0.5, 1.5)), ((-1, 3), (-2, 6), (1.4, 0.6))])
+def test_the_closest_feasible_design_is_the_projection_by_hand(x, y, want):
+    """Least change to x + y = 2 in the unit cube: the changes are in the ratio of the squared ranges."""
+    r = Study(_xy(x=x, y=y, closest_evals=40), evaluator=P.quadratic, workers=0).run()
+    c = r.info["closest"]
+    got = {q["path"]: q["value"] for q in c["changes"]}
+    assert c["state"] == "found" and (got["x"], got["y"]) == pytest.approx(want, abs=2e-3)
+    assert c["distance"] == pytest.approx(np.hypot((2 - want[0]) / (x[1] - x[0]), (3 - want[1]) / (y[1] - y[0])), abs=1e-4)
+    row = r.designs.set_index("id").loc[c["id"]]
+    assert row["feasible"] and row["s@base"] <= 2.0
+    none = Study(_xy(x=x, y=y), evaluator=P.quadratic, workers=0).run().info["closest"]
+    assert none["distance"] > c["distance"]                                                  # the search alone did not find it
+
+
+def test_a_search_goes_on_while_nothing_is_feasible_yet():
+    """The feasible corner is 0.1 % of the range. A population outside it differs by its violation and must not count as converged."""
+    s = spec("corner", [Variable(path="x", low=0, high=1, start=0.1), Variable(path="y", low=0, high=1, start=0.1)], [Objective(metric="f")],
+             [Constraint(metric="s", op=">=", limit=1.955)], name="de", popsize=6, maxiter=25, seed=1)
+    r = Study(s, evaluator=lambda v: dict(f=v["x"], s=v["x"] + v["y"]), workers=0).run()
+    assert r.info["n_ok"] > 0 and r.best["x"] == pytest.approx(0.955, abs=0.02)
+
+
+def test_a_limit_nothing_meets_is_named():
+    s = _xy(name="lhs", samples=10)
+    s = s.model_copy(update=dict(constraints=[Constraint(metric="s", op="<=", limit=-50.0, label="sum")]))
+    r = Study(s, evaluator=P.quadratic, workers=0).run()
+    c = r.info["closest"]
+    assert c["state"] == "none" and c["limits"][0]["n_violated"] == c["limits"][0]["n"] == len(r.designs) and r.best is None
+    assert "No design tried meets it" in r.summary() and "needs <= -50" in r.summary()
+    assert Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run().info["closest"]["state"] == "feasible"
+
+
+def test_the_app_goes_on_from_a_stopped_study(tmp_path, monkeypatch):
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    monkeypatch.setattr(inputs, "RUNS", tmp_path)
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    sp = dict(variables=[dict(path="operating.of", low=1.2, high=1.8)], objectives=[dict(metric="isp_ideal_s", sense="max")], constraints=[dict(metric="mdot_kg_s", op="<=", limit=100.0)],
+              method=dict(name="lhs", samples=3, seed=1), ipa_table=True, set={"cooling.0.n_stations": 20, "structures": None, "transient": None, "injector": None})
+
+    class Stop(Exception):
+        pass
+
+    class Ctx(tier3.Ctx):
+        n, stop, seen = 0, True, []
+
+        def check(self):
+            self.n += 1
+            if self.stop and self.n == 2:
+                raise Stop
+
+        def progress(self, frac=None, msg=""):
+            self.seen.append((frac, msg))
+    c = Ctx()
+    with pytest.raises(Stop):
+        tier3.optimise(cfg, dict(spec=sp), c)
+    assert c.seen[0][0] > 0 and "of at most" in c.seen[0][1]
+    part = tier3.optimise(cfg, dict(spec=sp, saved_only=True), tier3.Ctx())
+    assert part["info"]["status"] == "cancelled" and len(part["designs"]) == 2
+    c = Ctx()
+    c.stop = False
+    r = tier3.optimise(cfg, dict(spec=sp), c)
+    assert r["info"]["status"] == "done" and c.n == len(r["designs"]) - 2 and not list(tmp_path.rglob("*.csv"))
+
+
+# --- independent checks (#225): tools/validate_optimiser.py writes the table, these tests read it and repeat the quick ones ------------------------------------------------
+
+CHECKS = ROOT / "data/validation/optimiser_checks.csv"
+KNOWN_FAILS = {"metric pressure_margin_bar", "metric pressure_margin_stacked_bar", "helix angle of that design", "coolest wall on the pressure limit", "helix angle on the pressure limit"}
+
+
+def _checks():
+    return list(csv.DictReader(x for x in CHECKS.read_text(encoding="utf-8").splitlines() if x[0] != "#"))
+
+
+def test_the_table_of_checks_keeps_its_failures():
+    rows = _checks()
+    assert {r["feature"] for r in rows} == {"O06", "O07", "O09", "O10", "O11"}
+    failed = {r["check"] for r in rows if r["status"] == "FAIL"}
+    assert failed == KNOWN_FAILS and all(r["note"] for r in rows if r["status"] == "FAIL")
+    doc = (ROOT / "docs/models/optimise.md").read_text(encoding="utf-8")
+    assert f"{len(rows)} rows, {len(failed)} failed, {sum(r['status'] == 'NOT CHECKED' for r in rows)} not checked" in doc
+
+
+def test_every_metric_of_the_library_is_in_the_table():
+    from bsep_sim.optimise import metrics as mt
+    named = {r["check"].split()[1] for r in _checks() if r["check"].startswith("metric ")}
+    assert named == {m.name for m in mt.M}
+
+
+def test_a_failed_comparison_is_written_as_failed():
+    ns = runpy.run_path(str(ROOT / "tools/validate_optimiser.py"))
+    ns["add"]("O06", "x", "K", 100.0, 100.2, 1e-3, "hand")
+    ns["add"]("O06", "x", "K", 100.0, 100.05, 1e-3, "hand")
+    ns["add"]("O06", "x", "K", 100.0, math.nan, 1e-3, "hand")
+    ns["below"]("O10", "x", "ms", 50, 51.0, "clock")
+    assert [r["status"] for r in ns["ROWS"]] == ["FAIL", "PASS", "FAIL", "FAIL"]
+
+
+@pytest.fixture(scope="module")
+def light_demo():
+    from bsep_sim.engine.config import EngineConfig
+    d = yaml.safe_load((ROOT / DEMO).read_text(encoding="utf-8"))
+    d.update(losses=None, structures=None, transient=None, injector=None)
+    d["cooling"][0]["n_stations"] = 40
+    return EngineConfig.model_validate(d)
+
+
+def test_over_prediction_cases_divide_the_coolant_rise(light_demo):
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.band import over_prediction_cases, scale_for
+    from bsep_sim.engine.config import EngineConfig
+    cases = over_prediction_cases(light_demo, [1.3, 3.1])
+    rise = [analyze(EngineConfig.model_validate({**light_demo.model_dump(mode="json"), **c}), ipa_table=True).circuits[0]["T_out"] - 293.15 for c in cases.values()]
+    assert list(cases) == ["over_1x", "over_1.3x", "over_3.1x"] and rise[0] / rise[1] == pytest.approx(1.3, rel=5e-3) and rise[0] / rise[2] == pytest.approx(3.1, rel=5e-3)
+    assert cases["over_1x"]["gas_side"]["scale"] == 1.0 and cases["over_1x"]["gas_side"]["radiation"] is True
+    with pytest.raises(ValueError, match="1 or more"):
+        scale_for(light_demo, 0.8)
+
+
+def test_a_robust_study_takes_the_worst_case_of_each_limit(light_demo, tmp_path, capsys):
+    """The wall limit is set by the published heat load and the coolant floor by the lowest one, both read again with plain analyses."""
+    from bsep_sim import cli
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
+    s = dict(name="r", base=light_demo.model_dump(mode="json"), variables=[dict(path="operating.of", low=1.1, high=1.3)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+             constraints=[dict(metric="T_wg_max_K", op="<=", limit=1300.0), dict(metric="T_coolant_out_K", op=">=", limit=300.0)], method=dict(name="grid", levels=2), ipa_table=True)
+    (tmp_path / "s.yaml").write_text(yaml.safe_dump(s), encoding="utf-8")
+    assert cli.main(["optimise", str(tmp_path / "s.yaml"), "-o", str(tmp_path / "o"), "--over", "1.3", "3.1", "--workers", "1"]) == 0
+    r = read_designs(tmp_path / "o/designs.csv")
+    cases = yaml.safe_load((tmp_path / "o/spec.yaml").read_text(encoding="utf-8"))["cases"]
+    d = light_demo.model_dump(mode="json")
+    d["operating"]["of"] = 1.3
+    got = [analyze(EngineConfig.model_validate({**d, **c}), ipa_table=True) for c in cases.values()]
+    row = r[r["operating.of"] == 1.3].iloc[0]
+    assert len(got) == 3 and row["con:T_wg_max_K@worst"] == max(q.summary["T_wg_max"] for q in got) == got[0].summary["T_wg_max"]
+    assert row["con:T_coolant_out_K@worst"] == min(q.circuits[0]["T_out"] for q in got) == got[2].circuits[0]["T_out"]
+
+
+def test_the_study_runner_writes_its_plot(tmp_path):
+    one = Study(_xy(name="lhs", samples=15), evaluator=P.quadratic, workers=0).run()
+    f = one.save(tmp_path / "one") / "study.svg"
+    assert f.read_text(encoding="utf-8").count("<use ") >= 16 and "design number" in f.read_text(encoding="utf-8")
+    two = Study(spec("z", [Variable(path=f"x{i}", low=0, high=1) for i in range(4)], [Objective(metric="f1"), Objective(metric="f2")], name="lhs", samples=20), evaluator=P.zdt1, workers=0).run()
+    assert "front" in (two.save(tmp_path / "two") / "study.svg").read_text(encoding="utf-8")
+
+
+def test_the_example_study_loads_and_holds_only_the_demo_engine():
+    s = StudySpec.from_yaml(ROOT / "configs/studies/demo_channels.yaml")
+    assert Path(s.base).name == "demo_3kN_40bar.yaml" and Problem(s).start()["cooling.0.helix_deg"] == 30.0
+
+
+# --- what a study folder refuses and keeps ----------------------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def quick():
+    """run_study on the analytic problem, with nothing replaced."""
+    return lambda s, folder, **kw: run_study(s, folder, **{**dict(evaluator=P.quadratic, workers=0), **kw})
+
+
+def _stop_after(n):
+    seen = []
+    return lambda: len(seen) >= n or bool(seen.append(1))
+
+
+def test_designs_of_another_code_version_are_refused(tmp_path, quick, monkeypatch, capsys):
+    from bsep_sim.optimise import study
+    assert quick(_xy(), tmp_path, cancel=_stop_after(6)).info["status"] == "cancelled"
+    before = (tmp_path / "designs.csv").read_text(encoding="utf-8")
+    monkeypatch.setattr(study, "results_version", lambda: "0.9 other")
+    with pytest.raises(ValueError, match=r"another version of the code .*now 0.9 other.*--fresh"):
+        quick(_xy(), tmp_path)
+    assert (tmp_path / "designs.csv").read_text(encoding="utf-8") == before
+    r = quick(_xy(), tmp_path, fresh=True)
+    assert r.info["status"] == "done" and set(r.designs["code"]) == {"0.9 other"} and not r.designs["cached"].any()
+    assert (tmp_path / "before_1/designs.csv").read_text(encoding="utf-8") == before and "before_1" in capsys.readouterr().err
+
+
+def test_the_code_version_follows_the_code_and_not_the_pages(tmp_path, monkeypatch):
+    from bsep_sim.engine import provenance as pv
+    for n, t in (("optimise/a.py", "x = 1"), ("server/b.py", "y = 1")):
+        (tmp_path / "bsep_sim" / n).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "bsep_sim" / n).write_text(t, encoding="utf-8")
+    monkeypatch.setattr(pv, "ROOT", tmp_path)
+
+    def now():
+        pv.results_version.cache_clear()
+        pv.data_version.cache_clear()
+        return pv.results_version()
+    try:
+        a = now()
+        (tmp_path / "bsep_sim/server/b.py").write_text("y = 2", encoding="utf-8")
+        assert now() == a
+        (tmp_path / "bsep_sim/optimise/a.py").write_text("x = 2", encoding="utf-8")
+        assert now() != a
+    finally:
+        monkeypatch.undo()
+        now()
+
+
+@pytest.mark.parametrize("damage,msg", [(lambda t: "", "the file is empty"), (lambda t: "a,b\n1,2\n", "not a table of study designs"), (lambda t: t[:-40], "row 7 is cut off"),
+                                        (lambda t: t.rstrip("\n"), "is cut off"), (lambda t: t.replace(",code,", ",kode,"), "do not say which version"),
+                                        (lambda t: t.replace("f@base", "g@base"), "has no value for f@base"), (lambda t: _swap_last(t), "holds text where a number belongs")])
+def test_a_damaged_store_gives_a_message(tmp_path, quick, damage, msg):
+    quick(_xy(), tmp_path, cancel=_stop_after(6))
+    f = tmp_path / "designs.csv"
+    bad = damage(f.read_text(encoding="utf-8"))
+    f.write_text(bad, encoding="utf-8")
+    with pytest.raises(ValueError, match=msg) as e:
+        quick(_xy(), tmp_path)
+    assert "--fresh" in str(e.value) and f.read_text(encoding="utf-8") == bad
+
+
+def _swap_last(t):
+    rows = t.splitlines()
+    k = rows[0].split(",").index("f@base")
+    c = rows[-1].split(",")
+    c[k] = "abc"
+    return "\n".join([*rows[:-1], ",".join(c)]) + "\n"
+
+
+def test_another_study_in_the_folder_loses_nothing(tmp_path, quick, capsys):
+    """The case of the review: a finished study, then another method in the same folder that is stopped."""
+    whole = quick(_xy(), tmp_path).designs
+    old = {f.name: f.read_bytes() for f in tmp_path.iterdir() if f.is_file()}
+    r = quick(_xy(name="lhs", samples=30), tmp_path, cancel=_stop_after(2))
+    assert r.info["status"] == "cancelled" and "another study was in this folder" in capsys.readouterr().err
+    assert {f.name: f.read_bytes() for f in (tmp_path / "before_1").iterdir()} == old and len(read_designs(tmp_path / "before_1/designs.csv")) == len(whole)
+    assert r.designs["cached"].iloc[0]                                                        # the start design is used again
+    quick(_xy(name="grid", levels=3), tmp_path)
+    assert (tmp_path / "before_2/designs.csv").is_file() and len(read_designs(tmp_path / "before_1/designs.csv")) == len(whole)
+
+
+def test_a_stop_while_stored_designs_are_read_back_keeps_them(tmp_path, quick, monkeypatch):
+    n = len(quick(_xy(), tmp_path).designs)
+    record, seen = Study._record, []
+
+    def stop(self, *a):
+        seen.append(1)
+        if len(seen) == 4:
+            raise KeyboardInterrupt
+        return record(self, *a)
+    monkeypatch.setattr(Study, "_record", stop)
+    assert quick(_xy(), tmp_path).info["status"] == "cancelled"
+    assert len(read_designs(tmp_path / "designs.csv")) == n
+
+
+def test_a_design_that_is_not_checked_stays_so_when_it_is_used_again(tmp_path):
+    """The verdict of the demo wall rests on the 2-D value and on the Reynolds number of the coolant, which are no metrics. Read back from the file they must still count."""
+    s = StudySpec.model_validate(dict(name="w", base=str(ROOT / DEMO), variables=[dict(path="cooling.0.helix_deg", low=28, high=32)], objectives=[dict(metric="jacket_dp_bar")],
+                                      constraints=[dict(metric="T_wg_max_K", op="<=", limit=1180.0)], method=dict(name="grid", levels=2), ipa_table=True,
+                                      set={"cooling.0.n_stations": 40, "losses": None, "structures": None, "transient": None, "injector": None}))
+    a = run_study(s, tmp_path, workers=1)
+    b = run_study(s, tmp_path, workers=1)
+    assert set(a.designs["status"]) == {"not checked"} and b.designs["cached"].all()
+    assert b.designs[["status", "reason"]].equals(a.designs[["status", "reason"]]) and b.info["n_ok"] == 0 and b.info["n_not_checked"] == a.info["n_not_checked"]
+
+
+def test_the_same_study_resumes_with_a_function_as_the_engine(tmp_path, quick, capsys):
+    whole = Study(_xy(), evaluator=P.quadratic, workers=0).run().designs
+    assert quick(_xy(), tmp_path, cancel=_stop_after(9)).info["status"] == "cancelled"
+    r = quick(_xy(), tmp_path)
+    assert r.designs[SAME].equals(whole[SAME]) and r.designs["cached"].sum() == 9
+    assert "another study" not in capsys.readouterr().err and not (tmp_path / "before_1").exists()
+
+
+def _no_life(v):
+    """The analytic problem with a life that the screen gives only on one side."""
+    return dict(P.quadratic(v), life=v["x"] if v["x"] > 0 else math.nan)
+
+
+@pytest.mark.parametrize("goal", [False, True])
+def test_a_metric_that_is_not_a_number_survives_a_resume(tmp_path, quick, goal):
+    """life_fires is NaN where the wall screen gives no life. Recorded it is kept, as a goal the design counts as failed. Both resume."""
+    s = _xy()
+    s = s.model_copy(update=dict(record=["life"]) if not goal else dict(objectives=[Objective(metric="life", sense="max")], constraints=[]))
+    whole = Study(s, evaluator=_no_life, workers=0).run().designs
+    gone = whole["life@base"].isna()
+    assert 3 < gone.sum() < len(whole) - 3 and set(whole["status"][gone]) == ({"failed"} if goal else {"ok", "infeasible"})
+    n = int(np.flatnonzero(gone)[2]) + 2
+    assert quick(s, tmp_path, evaluator=_no_life, cancel=_stop_after(n)).info["status"] == "cancelled"
+    r = quick(s, tmp_path, evaluator=_no_life)
+    cols = [c for c in whole.columns if c not in ("cached", "elapsed_s")]
+    assert r.info["status"] == "done" and r.designs["cached"].sum() == n and r.designs[cols].equals(whole[cols])
+
+
+def _demo_study(**kw):
+    return dict(variables=[dict(path="cooling.0.helix_deg", low=20, high=35)], objectives=[dict(metric="T_wg_max_K")], record=["life_fires"], method=dict(name="lhs", samples=3, seed=1), ipa_table=True,
+                set={"cooling.0.n_stations": 20, "losses": None, "transient": None, "injector": None}, **kw)
+
+
+def test_the_page_resumes_a_study_with_no_life(tmp_path, monkeypatch):
+    """The demo engine has no life, so life_fires is NaN in every design."""
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    monkeypatch.setattr(inputs, "RUNS", tmp_path)
+    cfg = io.load(ROOT / DEMO)
+
+    class Two(tier3.Ctx):
+        n = 0
+
+        def cancelled(self):
+            self.n += 1
+            return self.n > 2
+    part = tier3.optimise(cfg, dict(spec=_demo_study()), Two())
+    assert part["info"]["status"] == "cancelled" and len(part["designs"]) == 2 and all(d["life_fires@base"] in (None, "") or math.isnan(d["life_fires@base"]) for d in part["designs"]) and {d["status"] for d in part["designs"]} <= {"ok", "infeasible", "not checked"}
+    seen = tier3.optimise(cfg, dict(spec=_demo_study(), saved_only=True), tier3.Ctx())
+    assert len(seen["designs"]) == 2 and not seen["info"]["note"]
+    r = tier3.optimise(cfg, dict(spec=_demo_study()), tier3.Ctx())
+    assert r["info"]["status"] == "done" and not r["info"]["note"] and [d["cached"] for d in r["designs"]][:3] == [True, True, False]
+
+
+@pytest.mark.parametrize("damage", [lambda t: "", lambda t: t.replace("T_wg_max_K@base", "T_x@base")])
+def test_the_page_begins_again_when_its_store_is_damaged(tmp_path, monkeypatch, damage):
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    monkeypatch.setattr(inputs, "RUNS", tmp_path)
+    cfg = io.load(ROOT / DEMO)
+    stop = _stop_after(1)
+
+    class One(tier3.Ctx):
+        def cancelled(self):
+            return stop()
+    tier3.optimise(cfg, dict(spec=_demo_study()), One())
+    f = next(tmp_path.rglob("*.csv"))
+    f.write_text(damage(f.read_text(encoding="utf-8")), encoding="utf-8")
+    empty = tier3.optimise(cfg, dict(spec=_demo_study(), saved_only=True), tier3.Ctx())
+    assert empty["designs"] == [] and f.is_file()
+    r = tier3.optimise(cfg, dict(spec=_demo_study()), tier3.Ctx())
+    assert r["info"]["status"] == "done" and "began again" in r["info"]["note"] and str(tmp_path) not in r["info"]["note"] and not any(d["cached"] for d in r["designs"])
+
+
+def test_the_present_memory_is_read():
+    from bsep_sim.server import tier3
+    m = tier3._memory_mb()
+    if m is None:
+        pytest.skip("this system does not give the memory of a process")
+    block = np.ones(40_000_000)                                                                # 320 MB, given back below
+    assert tier3._memory_mb() - m > 250
+    del block
+    assert tier3._memory_mb() - m < 100
+
+
+# --- limits of a study started from the page ------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("method,msg", [(dict(maxiter=10**9), "maxiter 1000000000, the limit is 200"), (dict(popsize=10**12), "popsize"), (dict(name="lhs", samples=10**9), "samples"),
+                                        (dict(closest_evals=10**9), "closest evals"), (dict(name="nsga2", generations=10**6), "generations"), (dict(name="grid", levels=10**9), "levels"),
+                                        (dict(refine="coordinate", refine_evals=10**7), "refine evals"), (dict(popsize=50, maxiter=200), "designs, the limit is 3,000")])
+def test_the_page_refuses_a_study_past_its_limits(method, msg):
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    sp = dict(variables=[dict(path="operating.of", low=1.2, high=1.8)], objectives=[dict(metric="isp_ideal_s", sense="max")], method=method)
+    with pytest.raises(inputs.InputError) as e:
+        tier3.optimise(cfg, dict(spec=sp), tier3.Ctx())
+    text = e.value.errors[0]["message"]
+    assert msg in text and "too large for the page" in text
+    with pytest.raises(inputs.InputError) as e:
+        tier3.sweep(cfg, dict(axes={"of": [1.0 + 1e-4 * i for i in range(200)], "pc": list(range(20, 60))}), tier3.Ctx())
+    assert "8,000 points, the limit is 5,000" in e.value.errors[0]["message"]
+
+
+def test_time_and_memory_end_a_run_with_their_name():
+    from bsep_sim.server import tier3
+    t = [0.0]
+    s = tier3.Stopper(tier3.Ctx(), clock=lambda: t[0], memory=lambda: 100.0)
+    assert not s()
+    t[0] = 3601.0
+    r = Study(_xy(), evaluator=P.quadratic, workers=0, cancel=s).run()
+    assert r.info["status"] == "cancelled" and s.why == "the time limit of 60 minutes"
+    mb = iter([100.0, 1550.0, 1650.0])
+    m = tier3.Stopper(tier3.Ctx(), memory=lambda: next(mb))
+    assert not m()
+    assert m() and m.why == "the memory limit of 1.5 GB"
+    assert not tier3.Stopper(tier3.Ctx(), memory=lambda: None)()
+    after_a_heavy_task = tier3.Stopper(tier3.Ctx(), memory=lambda: 4000.0)
+    assert not after_a_heavy_task()                                                            # only what this run adds counts
+    doc = (ROOT / "docs/models/optimise.md").read_text(encoding="utf-8")
+    part = doc[doc.index('<a id="study-limits">'):doc.index('<a id="study-closest">')]
+    assert all(f"| {v} " in part for k, v in tier3.STUDY_LIMITS.items() if k not in ("minutes", "memory_mb")) and "60 min" in part and "1.5 GB" in part
+
+
+def test_an_old_study_that_may_have_stopped_early_is_marked():
+    from bsep_sim.server import tier3
+    s = spec("corner", [Variable(path="x", low=0, high=1, start=0.1), Variable(path="y", low=0, high=1, start=0.1)], [Objective(metric="f")],
+             [Constraint(metric="s", op=">=", limit=1.955)], name="de", popsize=6, maxiter=1, seed=1)
+    r = Study(s, evaluator=lambda v: dict(f=v["x"], s=v["x"] + v["y"]), workers=0).run()
+    assert not tier3.stopped_early(r)                                                          # a run of this version stores its code version
+    del r.info["code"]
+    assert tier3.stopped_early(r)
+    ok = Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run()
+    del ok.info["code"]
+    assert not tier3.stopped_early(ok)
+
+
+def _table_study(csv, **kw):
+    from bsep_sim.engine import io
+    d = io.load(ROOT / DEMO).model_dump(mode="json")
+    d.update(losses=None, structures=None, transient=None, injector=None, deposit=None, gas_side=dict(ratio_table=str(csv)))
+    d["cooling"][0]["n_stations"] = 40
+    return StudySpec.model_validate({**dict(name="t", base=d, ipa_table=True, variables=[dict(path="cooling.0.helix_deg", low=28, high=32)],
+                                            objectives=[dict(metric="T_wg_max_K")], method=dict(name="grid", levels=2)), **kw})
+
+
+def _ratio(path, f):
+    path.write_text("# label: made up\nx_over_rt,h_ratio\n" + "".join(f"{x},{f * h}\n" for x, h in ((-40, 0.8), (0, 1.0), (10, 0.9))), encoding="utf-8")
+
+
+@pytest.mark.parametrize("where", ["base", "case"])
+def test_a_changed_file_is_not_taken_for_the_stored_one(tmp_path, where):
+    """The content of a heat-flux table counts in the hash of each design and in the id of the study, also when a case names it."""
+    from bsep_sim.optimise.study import run_study
+    csv = tmp_path / "r.csv"
+    _ratio(csv, 1.0)
+    s = _table_study(csv)
+    if where == "case":
+        s = _table_study(csv, cases=dict(a=dict(gas_side=dict(ratio_table=str(csv))), b=dict(gas_side=dict(scale=0.9))))
+    a = run_study(s, tmp_path / "s", workers=1)
+    _ratio(csv, 0.7)
+    b, new = run_study(s, tmp_path / "s", workers=1), run_study(s, tmp_path / "new", workers=1)
+    col = "obj:T_wg_max_K@worst"
+    assert list(b.designs[col]) == list(new.designs[col]) and b.designs[col].max() < a.designs[col].max() - 20
+    assert (tmp_path / "s/before_1/designs.csv").is_file() and set(b.designs["study"]) == set(new.designs["study"]) != set(a.designs["study"])
+    again = run_study(s, tmp_path / "s", workers=1)
+    assert again.designs["cached"].all() and list(again.designs[col]) == list(b.designs[col])
+
+
+def test_a_hash_that_looks_like_a_number_stays_text(tmp_path, monkeypatch):
+    from bsep_sim.optimise import study as sd
+    monkeypatch.setattr(sd, "study_id", lambda spec, base: "1234567e8901")
+    monkeypatch.setattr(Problem, "key", lambda self, v, extra="": "0" + format(int(1e6 * (3 + v["x"])), "010d") + format(int(1e3 * (3 + v["y"])), "05d"))
+    a = sd.run_study(_xy(name="lhs", samples=6), tmp_path / "s", workers=0, evaluator=P.quadratic)
+    d = sd.read_designs(tmp_path / "s/designs.csv")
+    assert set(d["study"]) == {"1234567e8901"} and list(d["hash"]) == list(a.designs["hash"]) and all(isinstance(h, str) and h[0] == "0" for h in d["hash"])
+    b = sd.run_study(_xy(name="lhs", samples=6), tmp_path / "s", workers=0, evaluator=P.quadratic)
+    assert not (tmp_path / "s/before_1").exists() and b.designs["cached"].all()
+    assert list(sd.StudyResult.load(tmp_path / "s").designs["hash"]) == list(a.designs["hash"])
+
+
+def test_an_unchecked_start_does_not_meet_every_limit(tmp_path):
+    """The coolant of the demo engine is below the range of its correlation at some stations."""
+    s = StudySpec.model_validate(dict(name="w", base=str(ROOT / DEMO), variables=[dict(path="cooling.0.helix_deg", low=28, high=32)], objectives=[dict(metric="jacket_dp_bar")],
+                                      constraints=[dict(metric="T_wg_max_K", op="<=", limit=1300, label="hot wall"), dict(metric="r_t_mm", op=">=", limit=1, label="throat")],
+                                      method=dict(name="grid", levels=2), ipa_table=True, set={"cooling.0.n_stations": 40, "losses": None, "structures": None, "transient": None, "injector": None}))
+    r = Study(s, workers=1).run()
+    c, text = r.info["closest"], r.summary()
+    assert c["state"] == "feasible" and c["unchecked"] == ["hot wall"] and "Reynolds" in c["open"]
+    assert "meets every limit" not in text and "inside every limit, but NOT CHECKED: hot wall" in text
+    from bsep_sim.report import figures as fg
+    svg = fg.study(r)
+    assert "inside the limits, NOT CHECKED" in svg
+    ok = Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run()
+    assert ok.info["closest"]["unchecked"] == [] and "the starting design meets every limit" in ok.summary() and "NOT CHECKED" not in fg.study(ok)
+
+
+@pytest.mark.parametrize("wall", [dict(RA_pct=30.0), dict(RA_pct=30.0, printed="lpbf_AB_Li2024"), {}])
+def test_a_life_that_cannot_be_assessed_does_not_meet_its_limit(tmp_path, wall):
+    """With a reduction of area the formula gives a life at any temperature. No data stand behind it above 1033 K or for a printed wall, and the analysis says so."""
+    from bsep_sim.engine import io
+    d = io.load(ROOT / DEMO).model_dump(mode="json")
+    d["structures"].update(wall)
+    d["cooling"][0]["n_channels"] = 10
+    s = StudySpec.model_validate(dict(name="l", base=d, ipa_table=True, set={"cooling.0.n_stations": 40, "losses": None, "transient": None, "injector": None},
+                                      variables=[dict(path="operating.of", low=1.19, high=1.21)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+                                      constraints=[dict(metric="life_fires", op=">=", limit=100, label="wall life")], method=dict(name="grid", levels=2)))
+    r = run_study(s, tmp_path / "s", workers=1)
+    assert r.info["n_ok"] == 0 and r.info["n_not_checked"] == r.info["n_designs"] >= 2 and "wall life" in r.info["closest"]["unchecked"]
+    assert "NOT CHECKED: wall life" in r.summary() and "meets every limit" not in r.summary() and "wall life NOT CHECKED" in r.best["reason"]
+    again = run_study(s, tmp_path / "s", workers=1)
+    assert again.designs["cached"].all() and set(again.designs["status"]) == {"not checked"}
+
+
+def test_a_life_inside_the_data_is_checked():
+    """A cool wall with a reduction of area: the limit counts as before."""
+    from bsep_sim.engine import analysis as an, io
+    from bsep_sim.engine.config import EngineConfig
+    d = io.load(ROOT / DEMO).model_dump(mode="json")
+    d["structures"].update(RA_pct=30.0)
+    d.update(gas_side=dict(scale=0.35), losses=None, transient=None, injector=None)
+    r = an.analyze(EngineConfig.model_validate(d), ipa_table=True)
+    assert r.summary["T_wg_max"] < 1033 and r.summary["min_life"] > 0 and r.life_not_assessed == ""
+    s = StudySpec(name="l", base=d, variables=[Variable(path="operating.of", low=1.1, high=1.3)], objectives=[Objective(metric="isp_ideal_s", sense="max")], constraints=[Constraint(metric="life_fires", op=">=", limit=100)])
+    p = Problem(s)
+    m = {"isp_ideal_s@base": 230.0, "life_fires@base": 500.0}
+    assert p.score(dict(status="ok", reason="", metrics=m))["status"] == "ok" and p.score(dict(status="ok", reason="", metrics={**m, "life_fires@base": 50.0}))["status"] == "infeasible"
+    assert p.score(dict(status="ok", reason="", metrics=m, life="hot"))["status"] == "not checked"

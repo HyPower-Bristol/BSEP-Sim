@@ -8,6 +8,7 @@ functions as the UI and the Python API.
   report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
+  uncertainty  known part of the uncertainty: stated measurement errors and held residuals only (docs/models/uncertainty.md)
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
@@ -158,6 +159,17 @@ def _study(a):
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(seed=a.seed))))
         if a.cmd == "trade":
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(name="grid", refine=None, levels=a.levels or spec.method.levels))))
+        if a.closest is not None:
+            spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(closest_evals=a.closest))))
+        if a.over:
+            from bsep_sim.engine.band import over_prediction_cases
+            from bsep_sim.engine.config import EngineConfig
+            if spec.cases:
+                raise ValueError("the study has its own cases, so --over is not used with it")
+            cases = over_prediction_cases(EngineConfig.model_validate(spec.base_dict()), a.over)
+            for k, v in cases.items():
+                print(f"case {k}: gas-side scale {v['gas_side']['scale']:.4g}")
+            spec = spec.model_copy(update=dict(cases=cases))
         out = a.out or STUDIES / (spec.name + ("_trade" if a.cmd == "trade" else ""))
         last = [0.0]
 
@@ -165,7 +177,7 @@ def _study(a):
             if time.time() - last[0] > 2.0:
                 last[0] = time.time()
                 best = "-" if p["best"] is None else f"{p['best']:.5g}"
-                print(f"  [{p['phase']}] {p['done']} designs, {p['n_feasible']} feasible, {p['n_failed']} failed, best {best}, {p['elapsed_s']:.0f} s", file=sys.stderr, flush=True)
+                print(f"  [{p['phase']}] {p['done']} of at most {p['total']} designs, {p['n_feasible']} feasible, {p['n_failed']} failed, best {best}, {p['elapsed_s']:.0f} s", file=sys.stderr, flush=True)
         r = run_study(spec, out, fresh=a.fresh, workers=a.workers, progress=progress)
     except ValueError as e:
         if a.debug:
@@ -197,8 +209,7 @@ def _study(a):
         if r.verified:
             print(f"\nverification (not the table: {r.verified['set']}, ipa_table {r.verified['ipa_table']}): {r.verified['status']} {r.verified['reason']}")
             print("  objectives " + ", ".join(f"{k} {v:.5g} (search {r.verified['table_objectives'][k]:.5g})" for k, v in r.verified["objectives"].items()))
-    f = r.save(out)
-    print(f"\nwritten to {f}")
+    print(f"\nwritten to {out}" + ("" if r.info["status"] == "done" else ". Stopped: the same command goes on from here"))
     return 0 if r.info["status"] == "done" else EXIT_MODEL
 
 
@@ -263,11 +274,37 @@ def _sweep_kind(a, cfg):
     return 0
 
 
+def _uncertainty(a, cfg):
+    from bsep_sim.optimise import uncertainty as un
+    c, r = un.uncertainty(cfg, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers)
+    print(f"design {cfg.name}\n")
+    if not c["known"]:
+        for m in c["unrun"]:
+            print(f"NOT CHECKED. {m['label'].split(' (')[0]}: {m['why']}.")
+        print(un.NONE + " No input has a stated measurement error, and no held residual applies to this design." if r is None and not c["unrun"] else un.NONE if not c["unrun"] else "")
+    for o in c["outputs"].values():
+        print(f"{o['label']}: {o['value']:.5g} {o['unit']}\n  {o['text']}")
+        for t in o["terms"]:
+            print(f"    {t['input']} {t['lo']:.4g} to {t['hi']:.4g} {t['unit']}: {t['y_lo']:.5g} to {t['y_hi']:.5g} {o['unit']}" + ("" if t["standard"] is None else f", standard {t['standard']:.3g}"))
+    for t in {t["input"]: t for o in c["outputs"].values() for t in o["terms"]}.values():
+        print(f"\n{t['input']}: {t['kind']}, {t['source']}" + (f" ({t['note']})" if t["note"] else ""))
+    print("\nnot in it:")
+    for m in c["missing"]:
+        print(f"  {m['input']}: {m['why']}")
+    print("  the models: only the residuals named above are carried")
+    for m in c["skipped"]:
+        print(f"not calculated: {m['output']}: {m['why']}")
+    if a.json:
+        Path(a.json).write_text(json.dumps(c, indent=1), encoding="utf-8")
+        print(f"\nwritten to {a.json}")
+    return 0
+
+
 def _sensitivity(a, cfg):
     from bsep_sim.optimise.sensitivity import sensitivity
-    r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers,
+    r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers, ranges=a.ranges,
                     progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True))
-    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs)} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
+    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs) + 2 * len(r.ranges or [])} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
     _table([dict(input=i["name"], unit=i["unit"], base=i["x0"], step=i["step"], low=i["x_lo"], high=i["x_hi"]) for i in r.inputs], fmt=".5g")
     for i in r.inputs:
         for w in i["failed"]:
@@ -276,6 +313,15 @@ def _sensitivity(a, cfg):
         print(f"\n{m['label']} [{m['unit']}]: base {r.base[o]:.6g}   (sorted by swing = output at the high step minus the low step)")
         _table([dict(input=x["input"], step=x["step"], y_low=x["y_lo"], y_high=x["y_hi"], swing=x["swing"], dY_dX=x["dydx"], per=x["input_unit"], elasticity=x["elasticity"], basis=x["basis"])
                 for x in r.tornado(o)], fmt=".5g")
+        if r.ranges:
+            print("over the stated ranges:")
+            _table([dict(input=x["input"], low=x["r_lo"], high=x["r_hi"], unit=x["input_unit"], y_low=x["ry_lo"], y_high=x["ry_hi"], lowest=x["ry_min"], highest=x["ry_max"], kind=x["r_kind"]) for x in r.tornado(o, True)], fmt=".5g")
+    if r.ranges is not None:
+        print("\nstated ranges:" + ("" if r.ranges else " none"))
+        for x in r.ranges:
+            print(f"  {x['input']} {x['lo']:.4g} to {x['hi']:.4g} {x['unit']}: {x['source']} ({x['note']})")
+        for k, why in r.held:
+            print(f"  {k} held: {why}")
     for k, why in r.skipped:
         print(f"skipped {k}: {why}")
     for n in r.notes:
@@ -297,6 +343,8 @@ def _sensitivity(a, cfg):
         Path(a.svg).mkdir(parents=True, exist_ok=True)
         for o in r.outputs:
             (Path(a.svg) / f"tornado_{o}.svg").write_text(fg.tornado(r, o), encoding="utf-8")
+            if r.tornado(o, True):
+                (Path(a.svg) / f"tornado_stated_{o}.svg").write_text(fg.tornado(r, o, True), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -318,11 +366,12 @@ def parser():
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
     p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
     p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
-    p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
+    p.add_argument("--quick", action="store_true", help="skip the residual band, the transient and the what-if sensitivity")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
     p.add_argument("--strict", action="store_true", help=STRICT_TABLE)
     p.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
+    p.add_argument("--no-sensitivity", action="store_true")
     t = sub.add_parser("transient", help="start-up/firing/shutdown of cooling circuit 0 (config transient block, "
                                          "else schema defaults)")
     t.add_argument("config")
@@ -405,7 +454,14 @@ def parser():
     se.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sensitivity.csv)")
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
+    se.add_argument("--ranges", action="store_true", help="also move each input over its stated range: stated_errors of the design, held residuals, published ranges")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    un = sub.add_parser("uncertainty", help="the known part of the uncertainty: stated measurement errors and held residuals carried to each result")
+    un.add_argument("config")
+    un.add_argument("--outputs", nargs="+", default=None, help="metric names (default as `bsep sensitivity`)")
+    un.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
+    un.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster)")
+    un.add_argument("--json", default=None, help="write the result as JSON")
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
@@ -485,7 +541,9 @@ def parser():
         o.add_argument("study", help="study YAML (configs/studies/)")
         o.add_argument("-o", "--out", default=None, help="study folder (default runs/studies/<name>)")
         o.add_argument("--workers", type=int, default=4, help="worker processes (at most 4)")
-        o.add_argument("--fresh", action="store_true", help="ignore designs already saved in the study folder")
+        o.add_argument("--fresh", action="store_true", help="start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there")
+        o.add_argument("--over", type=float, nargs="+", default=None, metavar="K", help="robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1")
+        o.add_argument("--closest", type=int, default=None, metavar="N", help="spend up to N designs on the feasible design closest to the starting one")
         o.add_argument("--seed", type=int, default=None)
         if n == "trade":
             o.add_argument("--levels", type=int, default=None, help="grid levels per variable (default: the spec's method.levels)")
@@ -866,7 +924,7 @@ def _dispatch(a, cfg):
         if bad or not fmts:
             raise ValueError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
         d = build(cfg, config_path=a.config, band=not (a.quick or a.no_band),
-                  transient=not (a.quick or a.no_transient), workers=a.workers,
+                  transient=not (a.quick or a.no_transient), sensitivity=not (a.quick or a.no_sensitivity), workers=a.workers,
                   progress=lambda s: print(f"  {s}", flush=True))
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
@@ -881,6 +939,8 @@ def _dispatch(a, cfg):
         print(f"\npdf:  {paths['pdf']}\nhtml: {paths['html']}")
         from bsep_sim.report.collect import ReportData
         return table_code(ReportData(cfg, ds.res), a.strict)            # the verdict of `bsep run` on the same design
+    elif a.cmd == "uncertainty":
+        return _uncertainty(a, cfg)
     elif a.cmd == "sensitivity":
         return _sensitivity(a, cfg)
     elif a.cmd == "transient":

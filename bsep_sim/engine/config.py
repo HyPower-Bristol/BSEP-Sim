@@ -8,6 +8,7 @@ definition (e.g. standard sea-level pressure) or an explicit code choice documen
 from __future__ import annotations
 
 import math
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -682,6 +683,32 @@ class NozzleLosses(_M):
 LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")          # of one entry of EngineConfig.limits
 
 
+NO_SOURCE = re.compile(r"\W*((no|without|un)[ -]?(known|source|sourced|reference)?|none( known| given| held)?|unknown|(a |my |our |best |rough |educated )*(guess|guessed|guesstimate|estimate|estimated|assumption|assumed)|"
+                       r"not (known|given|stated|available)|n/?a|tb[cd]|todo|to do|xxx+|source|sources?|test|tests?|experience|engineering judge?ment|judge?ment|rule of thumb|[\W\d_]*)\W*")
+
+
+class StatedError(_M):
+    """Error of one measured or manufactured input, as its source states it. Carried by `bsep sensitivity` and `bsep uncertainty` only."""
+    input: str = Field(description="input name of the what-if table: pc, of, eta_cstar, channel_width, ...")
+    plus_minus: float = Field(gt=0, description="half width, in the unit of the what-if table (bar, mm, um, K, N), or in percent of the value")
+    percent: bool = Field(False, description="plus_minus is in percent of the value")
+    kind: Literal["standard", "limit"] = Field("limit", description="standard: one standard uncertainty. limit: the value is inside +- plus_minus")
+    source: str = Field(min_length=4, description="where the number is stated: data sheet, calibration certificate, inspection report")
+
+    @model_validator(mode="after")
+    def _known(self):
+        from bsep_sim.optimise.sensitivity import INPUTS
+        if NO_SOURCE.fullmatch(self.source.strip().lower()):
+            raise ValueError(f"{self.input}: {self.source!r} is not a source. Name the data sheet, the certificate or the report that states the error, or leave the entry out")
+        if self.input not in INPUTS:
+            raise ValueError(f"unknown input '{self.input}'; choose from {', '.join(INPUTS)}")
+        if INPUTS[self.input].integer:
+            raise ValueError(f"{self.input} is a count and has no measurement error")
+        if self.input == "gas_scale":
+            raise ValueError("gas_scale is the multiplier of the gas-side model. Its error is that of the model, which comes from the held residuals, and a stated measurement error does not replace it")
+        return self
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -711,6 +738,7 @@ class EngineConfig(_M):
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
                                 "overrides the profile; a null entry removes one. T_wg_max: `material` names the liner it was "
                                 "measured on; for another liner the limit held for that liner is used")
+    stated_errors: list[StatedError] | None = Field(None, description="errors of the inputs with their source; no error is assumed for an input that is not listed")
     liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
                                    "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
                                    "structures.*_condition tables; every other condition takes its structural properties "
@@ -761,6 +789,13 @@ class EngineConfig(_M):
         if isinstance(d, dict) and isinstance(d.get("cooling"), dict):
             d = {**d, "cooling": [d["cooling"]]}
         return d
+
+    @model_validator(mode="after")
+    def _one_error_each(self):
+        n = [e.input for e in self.stated_errors or []]
+        if len(set(n)) != len(n):
+            raise ValueError("stated_errors: " + ", ".join(sorted({x for x in n if n.count(x) > 1})) + " is listed more than once")
+        return self
 
     @model_validator(mode="after")
     def _size_limits(self):

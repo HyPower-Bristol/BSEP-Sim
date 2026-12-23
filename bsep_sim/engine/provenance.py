@@ -64,6 +64,18 @@ def data_version() -> dict:
     return dict(sha256=_sha("\n".join(f"{n} {_sha(_text(p))}" for n, p in files).encode()), files=len(files))
 
 
+NO_NUMBERS = ("web", "ui", "server", "report")                          # parts of the package that show results and do not make them
+
+
+@functools.lru_cache(maxsize=1)
+def results_version() -> str:
+    """Package version and one hash over the code and data tables that results come from. Stored designs of another version are not mixed with new ones."""
+    src = ROOT / "bsep_sim"
+    files = sorted((p.relative_to(src).as_posix(), p) for p in src.rglob("*.py") if p.relative_to(src).parts[0] not in NO_NUMBERS)
+    code = "\n".join(f"{n} {_sha(_text(p))}" for n, p in files)
+    return f"{code_version()['version']} {_sha((code + data_version()['sha256']).encode())[:12]}"
+
+
 def input_files(cfg) -> dict:
     """{field: {name, sha256}} of the files the config points to, found the way the model finds them."""
     g, t = cfg.gas_side, cfg.transient

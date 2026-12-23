@@ -75,7 +75,7 @@ def sensitivity_meta():
             outs.append(dict(name=n, label=m.label, unit=m.unit))
         except Exception:  # noqa: BLE001  a default that this build does not know is left out
             continue
-    return dict(inputs=[dict(name=i.name, label=i.label, unit=i.unit, note=i.note, integer=i.integer, absolute_step=i.absolute_step) for i in sv.INPUTS.values()],
+    return dict(inputs=[dict(name=i.name, label=i.label, unit=i.unit, note=i.note, integer=i.integer, absolute_step=i.absolute_step, can_state_error=not i.integer and i.name != "gas_scale") for i in sv.INPUTS.values()],
                 default_inputs=list(sv.DEFAULT_INPUTS), default_outputs=[o["name"] for o in outs], outputs=outs, label=sv.LABEL)
 
 
@@ -88,21 +88,27 @@ def sensitivity(cfg, p, ctx):
     if outs is not None and (not isinstance(outs, list) or not 1 <= len(outs) <= 12):
         raise inputs.InputError([dict(path="outputs", message="1 to 12 output names")])
     step = p.get("step", 0.05)
+    if p.get("stations") is not None and not (isinstance(p["stations"], int) and inputs.STATIONS[0] <= p["stations"] <= inputs.STATIONS[1]):
+        raise inputs.InputError([dict(path="stations", message=f"a whole number from {inputs.STATIONS[0]} to {inputs.STATIONS[1]}")])
     n_jobs = 1 + 2 * len(ins)
     ctx.own_progress()
-    ctx.progress(0.02, f"{n_jobs} analyses, one input at a time")
+    ctx.progress(0.02, f"at least {n_jobs} analyses, one input at a time")
 
     def prog(done, total):
         ctx.check()
         ctx.progress(0.03 + 0.95 * done / total, f"analysis {done} of {total}")
 
     try:
-        r = sv.sensitivity(cfg, inputs=ins, step=step, outputs=outs, ipa_table=bool(p.get("ipa_table", False)), workers=1, progress=prog)
+        r = sv.sensitivity(cfg, inputs=ins, step=step, outputs=outs, ipa_table=bool(p.get("ipa_table", False)), workers=1, progress=prog, ranges=bool(p.get("ranges", False)), stations=p.get("stations"))
     except ValueError as e:
         raise inputs.InputError([dict(path="inputs", message=str(e))]) from e
     d = r.to_dict()
     d["task"] = "sensitivity"
     d["tornado"] = {o: [x["input"] for x in r.tornado(o)] for o in r.outputs}
+    d["stated"] = {o: [x["input"] for x in r.tornado(o, True)] for o in r.outputs}
+    if r.ranges is not None:
+        from bsep_sim.optimise import uncertainty
+        d["uncertainty"] = uncertainty.combine(r)
     return d
 
 
@@ -400,6 +406,11 @@ def add_routes(app, JSON, body):
     @app.get("/api/n2o")
     async def get_n2o(T: float):
         return JSON(n2o_state(T))
+
+    @app.get("/api/studies/limits")
+    async def get_study_limits():
+        from bsep_sim.server.tier3 import STUDY_LIMITS
+        return JSON(STUDY_LIMITS)
 
     @app.get("/api/sensitivity/meta")
     async def get_sens_meta():

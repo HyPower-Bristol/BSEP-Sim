@@ -22,7 +22,7 @@ In the app, open **Report** on the Results tab and press **Build the report**. F
 
 ```bash
 bsep report configs/demo_3kN_40bar.yaml            # full report, exit code 3: the coolant boils after shutdown
-bsep report configs/demo_3kN_40bar.yaml --quick    # without the heat-load band and the start-up
+bsep report configs/demo_3kN_40bar.yaml --quick    # without the heat-load band, the start-up and the sensitivity
 bsep report configs/demo_3kN_40bar.yaml --pdf      # also as PDF
 ```
 
@@ -41,9 +41,10 @@ The files go to `runs/NAME_report/`.
 | 7 | Feed budget | pressure needed and spare on each side |
 | 8 | Injector | element sizes, the effect of the known errors in flow, and the chug screen |
 | 9 | Transient | temperatures through start-up, firing and shutdown |
-| 10 | Verification status | how each model has been checked |
-| 11 | All flags | every warning, most serious first |
-| 12 | Inputs and provenance | the full design, the software version and the time |
+| 10 | What-if sensitivity | how the main results move with each input, over [ranges that have a source](sensitivity-presets.md#stated-ranges), and the [known uncertainty](uncertainty.md) |
+| 11 | Verification status | how each model has been checked |
+| 12 | All flags | every warning, most serious first |
+| 13 | Inputs and provenance | the full design, the software version and the time |
 
 Read the checks first and the flags second. A design with every check passed can still carry a warning that a model was used outside its data.
 
