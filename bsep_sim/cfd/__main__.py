@@ -58,8 +58,8 @@ def _source(p, required=True):
     g.add_argument("--case", help="a named case (bsep cfd list)")
     g.add_argument("--engine", metavar="FILE", help="build the case from this engine config")
     p.add_argument("--kind", choices=list(cases.ENGINE_KINDS), default="manifold_ring", help="with --engine: which part of the engine")
-    p.add_argument("--cells-across", type=int, default=cases.CELLS_ACROSS, help="with --engine: mesh cells across the header (default %(default)s)")
-    p.add_argument("--iterations", type=int, default=cases.ITERATIONS, help="with --engine (default %(default)s)")
+    p.add_argument("--cells-across", type=int, help="with --engine: mesh cells across the ring (default 16), or across the exit radius of the nozzle (default 44)")
+    p.add_argument("--iterations", type=int, help=f"with --engine: length of the steady ring case (default {cases.ITERATIONS})")
 
 
 def parser(prog="bsep cfd"):

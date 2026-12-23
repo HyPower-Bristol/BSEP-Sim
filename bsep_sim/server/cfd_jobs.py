@@ -87,7 +87,7 @@ def add_routes(app, body, root=None):
         return dict(openfoam=dict(found=inst is not None, source=inst.source if inst else None, message=None if inst else of.MISSING),
                     github=dict(found=await call(github.available), message=github.MISSING, note="Runs on GitHub are public"),
                     machine=await call(of.machine), reserve_gb=of.RESERVE_GB,
-                    engine_kinds=[dict(kind=k, title=v) for k, v in cases.ENGINE_KINDS.items()],
+                    engine_kinds=[dict(kind=k, title=v, **cases.ENGINE_INPUTS[k]) for k, v in cases.ENGINE_KINDS.items()],
                     defaults=dict(cells_across=cases.CELLS_ACROSS, iterations=cases.ITERATIONS))
 
     @route("GET", "/cases")

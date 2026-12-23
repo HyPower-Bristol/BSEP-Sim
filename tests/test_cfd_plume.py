@@ -229,3 +229,40 @@ def test_wall_pressure_and_thrust_halves(tmp_path):
     assert "thrust_averaged_long_enough" not in pc.checks(base)
     for v, want in ((0.0005, "pass"), (0.002, "fail")):
         assert pc.checks(dict(base, thrust_halves=v))["thrust_averaged_long_enough"]["status"] == want
+
+
+def _own(**changes):
+    """The stored medium run of the demo nozzle, as the run of a user's own nozzle would be: with the answers of the 2-D solver beside it."""
+    import json
+    from pathlib import Path
+    r = json.loads((Path(__file__).resolve().parents[1] / "data/verification/nozzle_optimise/cfd/demo_plume_medium.json").read_text(encoding="utf-8"))
+    return dict(r, mdot_1d=1.32719, mdot_2d=1.31931, thrust_vac_2d=3246.01, separated=False, **changes)
+
+
+def test_own_nozzle_is_judged_against_the_2_d_solver():
+    """By hand: 1.32937 / 1.31931 = 1.0076 and 3262.8 / 3246.0 = 1.005, both within 1 %. The shocks of the plume are not judged."""
+    r = _own()
+    c = pc.checks(r)
+    assert set(c) == {"thrust_averaged_long_enough", "mass_flow_against_2_d", "vacuum_thrust_against_2_d", "mesh_change"}
+    assert c["mass_flow_against_2_d"]["value"] == pytest.approx(0.0076, abs=1e-4) and c["mass_flow_against_2_d"]["status"] == "pass"
+    assert c["vacuum_thrust_against_2_d"]["value"] == pytest.approx(r["thrust_vac"] / 3246.01 - 1) and c["vacuum_thrust_against_2_d"]["status"] == "pass"
+    assert pc.checks(dict(r, mdot_2d=1.30))["mass_flow_against_2_d"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("change, word", [(dict(cells_across=60), "holds from 88 cells"), (dict(separated=True), "frictionless"), (dict(separated=None), "not known"),
+                                          (dict(thrust_halves=0.002), "not averaged long enough"), (dict(not_checked="the run is stopped, it has not finished"), "has not finished")])
+def test_own_nozzle_is_not_judged_when_it_cannot_be(change, word):
+    c = pc.checks({**_own(), **change})
+    for k in ("mass_flow_against_2_d", "vacuum_thrust_against_2_d"):
+        assert c[k]["status"] == "NOT CHECKED" and c[k]["ok"] is None and word in c[k]["why"] and c[k]["value"] is not None
+
+
+def test_case_of_an_own_nozzle():
+    """The demo engine through the engine door gives the named medium case, with both answers written beside it. A choked throat by hand: 1.3272 kg/s."""
+    from pathlib import Path
+    demo = Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml"
+    a, b = cases.build_engine(demo, "nozzle_plume"), cases.build("demo_plume_medium")
+    assert a.cells == b.cells and a.files["system/blockMeshDict"] == b.files["system/blockMeshDict"] and a.meta["cells_across"] == 88 and a.meta["separated"] is False
+    p = cases.predict_case(a)
+    assert p["mdot_1d"] == pytest.approx(1.3272, abs=2e-4) and abs(p["mdot_2d"] / p["mdot_1d"] - 1) < 0.01 and 3200 < p["thrust_vac_2d"] < 3300
+    assert cases.describe(a)["title"] == "Nozzle and plume of this engine" and set(cases.ENGINE_INPUTS) == set(cases.ENGINE_KINDS)
