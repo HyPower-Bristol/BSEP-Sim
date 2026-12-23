@@ -284,6 +284,9 @@ def test_the_demo_feed_system_and_the_demo_torch_start_without_a_hard_start():
     assert s["screened"] and s["p_bound"] < 0.75 * s["pc_steady"] and w["ready"] < min(w["arrives"].values())
     assert not any("hard start" in f.lower() or f.startswith("START") for f in r.flags)
     assert [f[:40] for f in r.flags if f.startswith("TIMING")] == ["TIMING: the engine pressure passes 5.6 b"]
+    assert 0 < w["t_unchoke"] - w["t_ignition"] < 1.0e-3 and w["off"] > w["t_unchoke"]             # no torch valve shuts in that time
+    js = (ROOT / "bsep_sim/web/cae/js/st_igniter.js").read_text(encoding="utf-8")
+    assert "w.off > w.t_unchoke" in js and "By then the torch has to be off, purged, or at a pressure that stays above the engine." in js
 
 
 @pytest.mark.slow

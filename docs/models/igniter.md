@@ -84,6 +84,8 @@ Propellant that enters before the engine lights can burn at once. The bound \(p 
 
 Three time constants reach 95 %. The time constant is \(V / (A_t\, \Gamma^2 c^*)\). The stage badge shows the igniter's own checks: Not run until they have run for the inputs as they are, a fail with its first failed check, and Part checked while anything is listed as NOT CHECKED. A fail stays until the same run is repeated and passes, or an input changes. The start run lights the igniter when it is ready and uses the [feed transient](feed-transient.md#start). It flags an igniter that is late, one that stops before the engine lights, and a torch that is still on when the engine pressure passes the value that unchokes its throat.
 
+In the demo start the engine lights at 132.5 ms and passes 5.6 bar at 133.0 ms. A torch shut between the two clears the flag in the calculation. That window of 0.5 ms moves by 0.7 ms when the LOx valve opens 0.6 ms later, so the demo keeps its torch on and the flag stands. A check valve in the torch lines or a purge is not modelled. A torch whose pressure stays above the engine does not have the problem.
+
 ## Checks
 
 Checked in `tests/test_igniter.py`.
