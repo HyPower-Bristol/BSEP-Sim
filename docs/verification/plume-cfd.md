@@ -184,6 +184,21 @@ The exit pressure of a sea-level rocket nozzle is usually below twice the ambien
 
 `data/validation/plume_shock_residuals.csv` lists every point.
 
+## Fast solver with a larger plume block
+
+### Plan
+
+This section was written on 2026-12-23, before the runs. The plume block becomes 20 exit radii long and 10 wide, where it was 10 and 5. The mesh beside the nozzle stays as it is. Nothing else in the solver changes, and the reading rule stays.
+
+The size was not tried on more than the five points of the table above, which had shown the cause. They are therefore no test of the change. The other 40 points are.
+
+| Check | Limit |
+|---|---|
+| Points within 10 % of the measured distance, all 45 and the 40 others, `fine` | at least 90 % |
+| Largest difference, `fine` | 20 % |
+| Block half as large again, at Mach 2 (5°, 2.69), Mach 2.5 (5°, 4.05) and Mach 3 (5°, 5.08), `fast` | shock moves by less than 5 % |
+| Discharge coefficient and vacuum thrust of the demo nozzle against the smaller block | change below 0.05 % |
+
 ## OpenFOAM at exit Mach numbers 2 to 3
 
 ### Plan
