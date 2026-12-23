@@ -6,6 +6,7 @@
 (function (C) {
   const { q, H, GL, A } = C, TM = C.TM, init0 = TM.fireInit, LATE = 4000;
   TM.fireInit = () => { init0(); if (TM.lv) TM.lv.on = false; TM.lv = { path: '', map: '', files: null, maps: null, pc: null, of: null, burn: 5, eta: null, amb: null, band: 10, exp: null, key: '', on: false, d: null, at: 0, err: '', msg: '', play: null }; };
+  /* times come from performance.now(), which goes on evenly when the clock of the computer is set */
   const S = () => TM.lv, op = () => (engine.cfg || {}).operating || {};
   const KD = { Pa: 'P', N: 'F', 'kg/s': 'M', K: 'T' }, val = (v, u) => (v == null ? '-' : kd(KD[u], v, { Pa: 1, N: 0, 'kg/s': 3, K: 0 }[u])), un = u => (u === 'Pa' ? ku('P') + '(abs)' : ku(KD[u]));
   const MARK = { inside: ['pass', 'Inside'], outside: ['fail', 'Outside'], 'no data': ['need', 'No data'], waiting: ['idle', 'Not compared yet'], 'was inside': ['pass', 'Was inside'], 'was outside': ['warn', 'Was outside'], 'not checked': ['need', 'Not checked'], 'not in the map': ['idle', 'Not in the map'] };
@@ -16,7 +17,7 @@
   const want = () => { const s = S(), o = []; if (!s.path) o.push('the file'); if (!theMap()) o.push('the channel map'); else if (!(theMap().channels || {}).pc) o.push('a channel map with the chamber pressure'); if (s.amb == null) o.push('the ambient pressure'); if (!(s.band > 0)) o.push('the band'); return o; };
   /* an own timer: when no answer comes, nothing else would redraw the page */
   let watch = null;
-  const guard = () => { clearInterval(watch); watch = setInterval(() => { const s = S(); if (!s.on) { clearInterval(watch); return; } if (s.d && A.mode === 'test' && A.node === 'T10' && Date.now() - s.at > LATE) N.update(); }, 500); };
+  const guard = () => { clearInterval(watch); watch = setInterval(() => { const s = S(); if (!s.on) { clearInterval(watch); return; } if (s.d && A.mode === 'test' && A.node === 'T10' && performance.now() - s.at > LATE) N.update(); }, 500); };
   const stop = why => { const s = S(); s.on = false; clearInterval(watch); if (why) s.msg = why; };
   const N = TM.nodes.T10 = {
     html: () => TM.page(TM.card('sec-lvfile', 'live-test', 'File to follow', 'the text file that the logger is writing', '<div id="lvFile"></div>') + TM.card('sec-lvnow', 'live-test', 'Now', 'moving mean over 0.1 s, against the prediction', '<div id="lvNow"></div>') + TM.card('sec-lvtr', 'live-test', 'Last 15 s', 'measured, and the predicted steady value dashed', '<div id="lvTr"></div>') + TM.card('sec-lvev', 'live-test', 'Deviations', 'every stretch outside a band', '<div id="lvEv"></div>'),
@@ -36,21 +37,21 @@
       const s = S(), w = want(); if (s.on) { stop('Stopped.'); this.fillIn(); this.update(); return; } if (w.length) { s.msg = 'Enter ' + w.join(', ') + '.'; this.update(); return; }
       s.err = ''; s.d = null; s.key = engine.key(); s.on = true; s.msg = 'Working out what to expect, about 20 s.'; this.fillIn(); this.update();
       try { if (!s.exp || s.expKey !== s.key) { s.exp = (await engine.run('live_expect', Object.assign({ setting: setting() }, TM.hw()))).expected; s.expKey = s.key; } } catch (e) { stop(e.superseded ? '' : e.message); this.fillIn(); this.update(); return; }
-      if (!s.on) return; s.msg = ''; if (s.play && s.map === 'play') s.t0 = Date.now(); s.at = Date.now(); guard(); this.look();
+      if (!s.on) return; s.msg = ''; if (s.play && s.map === 'play') s.t0 = performance.now(); s.at = performance.now(); guard(); this.look();
     },
     async look() {
       const s = S(); if (!s.on) return; if (A.mode !== 'test' || A.node !== 'T10') { stop('Stopped when the page was left.'); return; }
-      const e = Object.assign({}, s.exp, { trace: {} }), p = { path: s.path, map: theMap(), p_amb: s.amb, expected: e, band: s.band }, play = s.play && s.map === 'play'; if (play) p.until = (Date.now() - s.t0) / 1000;
-      try { s.d = await engine.run('live_read', p); s.at = Date.now(); s.err = ''; } catch (er) { if (er.superseded) { setTimeout(() => this.look(), 1000); return; } s.err = er.message; }
+      const e = Object.assign({}, s.exp, { trace: {} }), p = { path: s.path, map: theMap(), p_amb: s.amb, expected: e, band: s.band }, play = s.play && s.map === 'play'; if (play) p.until = (performance.now() - s.t0) / 1000;
+      try { s.d = await engine.run('live_read', p); s.at = performance.now(); s.err = ''; } catch (er) { if (er.superseded) { setTimeout(() => this.look(), 1000); return; } s.err = er.message; }
       if (s.on && s.d && !s.err) { const over = s.d.phase === 'ended' && s.d.time > s.d.shutdown + 2; if (over && play) stop('The fire is over.'); else s.msg = over ? 'The fire is over. Still watching the file for another.' : ''; } if (!s.on) this.fillIn(); this.update(); if (s.on) setTimeout(() => this.look(), 1000);
     },
     update() {
       const s = S(), d = s.d, now = q('#lvNow'); if (!now) return; q('#lvGo').textContent = s.on ? 'Stop' : 'Start'; q('#lvMsg').textContent = s.msg;
-      const dead = s.on && d && (s.err || Date.now() - s.at > LATE);
+      const dead = s.on && d && (s.err || performance.now() - s.at > LATE);
       if (!d) { now.innerHTML = s.err ? TM.err(s.err) : '<div class="empty">' + (s.on ? 'Working' : 'Not started.') + '</div>'; q('#lvTr').innerHTML = q('#lvEv').innerHTML = ''; if (s.exp) this.flags(); return; }
       const st = dead ? 'no data' : d.state, g = TOP[st] || 'idle';
-      now.innerHTML = '<div class="banner' + (g === 'fail' ? ' bad' : g === 'pass' ? ' tm-frame' : '') + '">' + GL[g] + '<span><b>' + H(st.charAt(0).toUpperCase() + st.slice(1)) + '</b> at ' + fmt(d.time, 1) + ' s of the file' + (d.ignition == null ? '' : ', ' + fmt(Math.max(0, d.time - d.ignition), 1) + ' s after ignition' + (d.fires > 1 ? ' of fire ' + d.fires : '')) + '. ' + (dead ? H(s.err || 'No answer for ' + fmt((Date.now() - s.at) / 1000, 0) + ' s.') : d.silent > 2 && s.on ? 'No row that can be used for ' + fmt(d.silent, 0) + ' s.' : '') + '</span></div>'
-        + '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Quantity</th><th style="text-align:right">Now</th><th style="text-align:right">Expected</th><th style="text-align:right">Band</th><th>State</th></tr>' + d.rows.filter(r => r.state !== 'not in the map').map(r => { const m = MARK[dead ? 'no data' : r.state]; return '<tr><td class="sy">' + H(r.label) + '</td><td class="v"><b>' + (dead ? '-' : val(r.now, r.unit)) + '</b><u>' + H(un(r.unit)) + '</u></td><td class="v">' + val(r.expected, r.unit) + '</td><td class="v">' + val(r.low, r.unit) + ' to ' + val(r.high, r.unit) + '</td><td class="tm-st">' + GL[m[0]] + '<span>' + m[1] + '</span></td></tr>'; }).join('') + '</table></div>' + (d.left_out ? '<div class="hint">' + d.left_out + ' rows without a time in order are left out.</div>' : '');
+      now.innerHTML = '<div class="banner' + (g === 'fail' ? ' bad' : g === 'pass' ? ' tm-frame' : '') + '">' + GL[g] + '<span><b>' + H(st.charAt(0).toUpperCase() + st.slice(1)) + '</b> at ' + fmt(d.time, 1) + ' s of the file' + (d.ignition == null ? '' : ', ' + fmt(Math.max(0, d.time - d.ignition), 1) + ' s after ignition' + (d.fires > 1 ? ' of fire ' + d.fires : '')) + '. ' + (dead ? H(s.err || 'No answer for ' + fmt((performance.now() - s.at) / 1000, 0) + ' s.') : d.silent > 2 && s.on ? 'No row that can be used for ' + fmt(d.silent, 0) + ' s.' : '') + '</span></div>'
+        + '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Quantity</th><th style="text-align:right">Now</th><th style="text-align:right">Expected</th><th style="text-align:right">Band</th><th>State</th></tr>' + d.rows.filter(r => r.state !== 'not in the map').map(r => { const m = MARK[dead ? 'no data' : r.state]; return '<tr><td class="sy">' + H(r.label) + '</td><td class="v"><b>' + (dead ? '-' : val(r.now, r.unit)) + '</b><u>' + H(un(r.unit)) + '</u></td><td class="v">' + val(r.expected, r.unit) + '</td><td class="v">' + val(r.low, r.unit) + ' to ' + val(r.high, r.unit) + '</td><td class="tm-st">' + GL[m[0]] + '<span>' + m[1] + '</span></td></tr>'; }).join('') + '</table></div>' + (d.left_out ? '<div class="hint">' + d.left_out + ' rows without a time in order are left out.</div>' : '') + (d.replaced ? '<div class="hint">Another file came under this name. It was read from its start.</div>' : '');
       const by = { Pa1: ['pc'], N: ['thrust'], 'kg/s': ['mdot_ox', 'mdot_fuel'], Pa: ['p_fuel_delivery', 'p_ox_delivery', 'p_jacket_in', 'p_jacket_out'], K: ['T_jacket_out'] }, R = Object.fromEntries(d.rows.map(r => [r.key, r])), ks = Object.keys(by).filter(k => by[k].some(x => d.series[x])), CO = ['--s1', '--s2', '--s4', '--s5'];
       q('#lvTr').innerHTML = ks.map((k, i) => '<div id="lvc-' + i + '"></div>').join('');
       if (d.t.length > 1) ks.forEach((k, i) => { const l = by[k].filter(x => d.series[x]), u = R[l[0]].unit, cv = v => (v == null ? null : KIND[KD[u]].to(v)), a = d.t[0], b = d.t[d.t.length - 1];

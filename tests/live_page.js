@@ -1,7 +1,10 @@
 // The Live page on a fake clock (tests/test_data_live.py). The server answers once and then never again: prints what the page shows 1 s and 6 s after that answer.
+// The clock of the computer is set back an hour in between, which must change nothing.
 const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..');
 let now = 1e6; const timers = []; let id = 0;
-Date.now = () => now;
+let back = 0;
+Date.now = () => 1.7e12 + now - back;
+Object.defineProperty(global, 'performance', { value: { now: () => now }, configurable: true });
 global.setTimeout = (f, ms) => { timers.push({ id: ++id, at: now + (ms || 0), f }); return id; };
 global.setInterval = (f, ms) => { timers.push({ id: ++id, at: now + ms, f, every: ms }); return id; };
 global.clearTimeout = global.clearInterval = k => { const i = timers.findIndex(t => t.id === k); if (i >= 0) timers.splice(i, 1); };
@@ -19,5 +22,5 @@ global.CAE = { q, H: String, GL: { fail: '', need: '', pass: '', idle: '', warn:
 (0, eval)(fs.readFileSync(path.join(root, 'bsep_sim/web/cae/js/test_live.js'), 'utf8'));
 (async () => {
   TM.fireInit(); Object.assign(TM.lv, { path: 'data/uploads/a.csv', map: 'td', amb: 1e5 }); TM.nodes.T10.go(); for (let i = 0; i < 20; i++) await flush();
-  await go(1000); const text = () => q('#lvNow').innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); const a = text(); await go(5000); console.log(JSON.stringify({ asked, fresh: a, late: text() }));
+  await go(1000); const text = () => q('#lvNow').innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); const a = text(); back = 3600e3; await go(5000); console.log(JSON.stringify({ asked, fresh: a, late: text() }));
 })();

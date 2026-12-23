@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A running test beside its prediction (bsep_sim/data/live.py, docs/models/live-test.md). Every fire is made up."""
 import json
+import math
 import threading
 import time
 from pathlib import Path
@@ -256,15 +257,99 @@ def test_a_wild_time_stamp_hides_nothing(tmp_path, wild):
 
 
 def test_rows_that_are_all_left_out_are_silence(tmp_path):
-    """The clock of the logger starts again at 0. Rows arrive, and none can be used: that is no data and not a steady fire."""
+    """Rows arrive without a time, and none can be used: that is no data and not a steady fire."""
     f, w = begin(tmp_path)
     grow(f, w, [(t, 1 if t < 2 else 40) for t in np.arange(0, 4, 0.01)])
     clock = [100.0]
     w.clock = lambda: clock[0]
     grow(f, w, [(4.0, 40)])
     clock[0] += 3.0
-    assert grow(f, w, [(t, 90) for t in np.arange(0, 1, 0.01)]) == 0 and w.silence() == pytest.approx(3.0)
+    assert grow(f, w, [(math.nan, 40)] * 100) == 0 and w.bad == 100 and w.silence() == pytest.approx(3.0)
     assert L.judge(w.t, w.si(), ALONE, silent=w.silence())["state"] == "no data"
+
+
+@pytest.mark.parametrize("by", [0.5, 3.0, 3600.0])
+def test_a_clock_that_jumps_back_does_not_blind_the_page(tmp_path, by):
+    """60 bar from 3 to 3.5 s, 40 bar again, then the clock of the logger goes back and the pressure rises to 90 bar."""
+    f, w = begin(tmp_path)
+    grow(f, w, [(t, 1 if t < 2 else 60 if 3 <= t < 3.5 else 40) for t in np.arange(0, 5, 0.01)])
+    before = [e for e in L.judge(w.t, w.si(), ALONE)["events"] if e["key"] == "pc"]
+    grow(f, w, [(t - by, 90) for t in np.arange(5, 5.5, 0.01)])                                 # 50 rows, far fewer than those before
+    r = L.judge(w.t, w.si(), ALONE, jumps=w.jumps)
+    assert len(w.t) == 550 and (np.diff(w.t) > 0).all() and w.bad == 0 and w.t[-1] == pytest.approx(5.49)
+    assert r["state"] == "outside" and r["rows"][0]["now"] == pytest.approx(90e5) and r["fires"] == 1
+    said = [e for e in r["events"] if e["key"] == "clock"]
+    assert len(before) == 1 and before[0] in r["events"] and len(said) == 1
+    assert said[0]["start"] == pytest.approx(4.99) and f"jumped back by {by:.4g} s" in said[0]["text"]
+
+
+def test_a_time_column_that_starts_again_and_again_is_refused(tmp_path):
+    f, w = begin(tmp_path)
+    with pytest.raises(ValueError, match="starts again"):
+        grow(f, w, [((i % 10) / 10, 40) for i in range(2000)])
+
+
+@pytest.mark.parametrize("how", ["new file", "written over"])
+def test_a_longer_file_under_the_same_name_is_read_from_its_start(tmp_path, how):
+    """The second file has its columns the other way round. Read from the old place, 0.7 would be taken for the chamber pressure."""
+    import os
+    f = tmp_path / "run.csv"
+    f.write_text("t,p,m\n" + "".join(f"{t:.2f},40,0.7\n" for t in np.arange(0, 3, 0.01)), encoding="utf-8")
+    m = D.ChannelMap(time="t", header=1, channels=dict(pc=dict(column="p", unit="bar(a)"), mdot_ox=dict(column="m", unit="kg/s")))
+    w = L.Follower(f, m)
+    assert w.poll() == 300
+    text = "t,m,p\n" + "".join(f"{t:.2f},0.7,41\n" for t in np.arange(0, 6, 0.01))
+    if how == "new file":
+        (tmp_path / "next").write_text(text, encoding="utf-8")
+        os.replace(tmp_path / "next", f)
+    else:
+        f.write_text(text, encoding="utf-8")
+    assert w.poll() == 600 and w.replaced == 1
+    assert w.si()["pc"] == pytest.approx(41e5) and w.si()["mdot_ox"] == pytest.approx(0.7)
+    f.write_text("t,x,y\n" + "0,1,2\n" * 9000, encoding="utf-8")                                   # and one without the columns of the map
+    with pytest.raises(ValueError, match="no column"):
+        w.poll()
+
+
+def test_a_copy_that_replaces_the_file_with_more_rows_goes_on(tmp_path):
+    """A program that copies the logger's folder puts a new file in place each time. Its first part is the same, so nothing starts again."""
+    import os
+    f, w = begin(tmp_path)
+    clock = [10.0]
+    w.clock = lambda: clock[0]
+    rows = lambda a, b: "".join(f"{t:.2f},40\n" for t in np.arange(a, b, 0.01))                    # noqa: E731
+    for i in range(1, 4):
+        (tmp_path / "copy").write_text("t,p\n" + rows(0, i), encoding="utf-8")
+        os.replace(tmp_path / "copy", f)
+        clock[0] += 1.0
+        assert w.poll() == 100
+    assert w.replaced == 0 and w.silence() == 0.0
+
+
+def test_the_command_goes_on_when_the_file_is_away_for_a_moment(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    from bsep_sim.data import daq_cli, live_cli
+    from bsep_sim.engine import offdesign as od
+    f = tmp_path / "run.csv"
+    text = "t,p\n" + "".join(f"{t:.2f},{1 if t < 2 else 40}\n" for t in np.arange(0, 4, 0.01))
+    monkeypatch.setattr(daq_cli, "read_map", lambda p: ONE)
+    monkeypatch.setattr(od, "load_hardware", lambda p: None)
+    monkeypatch.setattr(L, "expect", lambda *a: ALONE)
+    f.write_text(text, encoding="utf-8")
+    now, steps = [0.0], []
+
+    def sleep(s):
+        now[0] += s
+        steps.append(s)
+        if len(steps) == 1:
+            f.unlink()
+        if len(steps) == 3:
+            f.write_text(text + "".join(f"{t:.2f},{40 if t < 7 else 1}\n" for t in np.arange(4, 8, 0.01)), encoding="utf-8")
+    monkeypatch.setattr(live_cli, "time", SimpleNamespace(monotonic=lambda: now[0], sleep=sleep))
+    monkeypatch.setattr(L, "time", SimpleNamespace(monotonic=lambda: now[0], time=time.time))
+    live_cli.cli_main(SimpleNamespace(map="", play_to=None, engine="", pc=40.0, of=1.2, p_amb=1.013, burn=5.0, eta=None, band=10.0, every=1.0, once=False, wait=60.0, file=str(f), speed=1.0))
+    said = [q for q in capsys.readouterr().out.splitlines() if q.strip().endswith(")") or " s  " in q]
+    assert ["steady" in said[0], *("no data" in q for q in said[1:3])] == [True] * 3 and "ended" in said[3]
 
 
 def test_a_second_fire_in_the_file_is_judged():

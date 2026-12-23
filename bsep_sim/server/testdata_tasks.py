@@ -191,6 +191,8 @@ def live_read(cfg, p, ctx):
         w = _FOLLOW[key]
         w.poll()
         si = w.si()
+    except OSError as x:                                 # away for a moment, or held by another program. The page says no data and asks again
+        raise inputs.InputError([dict(path="path", message=f"the file cannot be read: {x.strerror}")]) from x
     except ValueError as x:
         _FOLLOW.clear()
         raise _bad("path", x) from x
@@ -199,10 +201,10 @@ def live_read(cfg, p, ctx):
     if until is not None:
         n = int(np.searchsorted(t, float(until), side="right"))
         t, si, silent = t[:n], {k: v[:n] for k, v in si.items()}, 0.0
-    r = live.judge(t, si, e, float(band), silent=silent)
+    r = live.judge(t, si, e, float(band), silent=silent, jumps=[j for j in w.jumps if until is None or j[0] <= float(until)])
     a = max(float(t[-1]) - 15.0, float(t[0])) if len(t) else 0.0
     i = np.nonzero(t >= a)[0][::max(1, int((t >= a).sum()) // 400)] if len(t) else np.empty(0, int)
-    return dict(task="live_read", **r, rows_read=w.rows, left_out=w.bad, silent=silent, span=[float(w.t[0]), float(w.t[-1])] if len(w.t) else None, t=t[i].tolist(), series={k: [None if not math.isfinite(x) else float(x) for x in v[i]] for k, v in si.items()})
+    return dict(task="live_read", **r, rows_read=w.rows, left_out=w.bad, replaced=w.replaced, silent=silent, span=[float(w.t[0]), float(w.t[-1])] if len(w.t) else None, t=t[i].tolist(), series={k: [None if not math.isfinite(x) else float(x) for x in v[i]] for k, v in si.items()})
 
 
 def asbuilt_import(cfg, p, ctx):
