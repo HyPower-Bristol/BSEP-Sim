@@ -190,7 +190,10 @@
     + '<svg class="vtri" width="34" height="34" viewBox="0 0 34 34"><path d="M6 28V6a22 22 0 0 1 22 22Z" fill="#6fb0d8" stroke="#dfe9f3"/><path d="M6 30h22" stroke="#e24" stroke-width="1.5"/></svg>';
   const LOCK = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="rgba(255,255,255,.18)"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
+  /* the fields of a run that has not given a result: a scale beside them would show numbers that belong to nothing */
+  const empty = (f, m) => (['mises', 'util'].includes(f) ? !m.F : ['wall_t', 'coolant_t', 'q', 'press'].includes(f) ? !m.L : f === 'roof' ? !m.S : false);
   function legend(f, m) {
+    if (empty(f, m)) return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="margin-top:3px;color:#444;font-size:11px">' + (C.coolNone && C.coolNone() ? 'No jacket' : C.coolFail && C.coolFail() ? 'No cooling result' : 'No result yet') + '</div></div>';
     if (['plain', 'assign', 'elements'].includes(f) || f === 'press' && !m.L) return '';
     const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');

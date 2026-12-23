@@ -21,7 +21,8 @@
     const prior = chain[name] || Promise.resolve();
     const go = prior.catch(() => { }).then(() => {
       if (A.tk[id] !== mine) { mine.busy = false; C.jobEnd(job, 'Aborted'); return; }
-      return engine.run(name, params || {}).then(d => { mine.d = d; mine.busy = false; C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
+      const up = async () => { for (let i = 0; i < 300 && engine.s.conn !== 'open'; i++) await new Promise(r => setTimeout(r, 100)); };      /* at the start of the app the server may not be there yet */
+      return up().then(() => engine.run(name, params || {})).then(d => { mine.d = d; mine.busy = false; C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
     }).then(() => { if (!mine.superseded) C.keepVerdict(id, base, mine, params); if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
     chain[name] = go;
     return mine;
@@ -41,7 +42,7 @@
   const emptyMsg = m => '<div class="empty">' + m + '</div>';
   const banner = () => {
     const st = C.state && C.state.stages[A.stage]; if (!st) return ''; let h = '';
-    if (st.status === 'need') h += '<div class="banner bad">' + GL.need + '<span>Needs input: ' + H(st.why.replace(/^Needs /, '')) + '. Set the value in the table on the right.</span></div>';
+    if (st.status === 'need') h += '<div class="banner bad">' + GL.need + '<span>Needs input: ' + H(st.why.replace(/^Needs /, '')) + '. ' + (C.needWhere ? C.needWhere() : '') + '</span></div>';
     else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
     else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
     const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';
@@ -80,7 +81,7 @@
       const p = t.perf, eta = p.eta_cstar, tb = C.deliveredIsp(), wm = C.wallMargin && C.wallMargin();
       q('#results').innerHTML = rTable('Results', [
         tb.full ? [SY.isp + ' delivered, sea level', fmt(tb.v, 1), 's', 'delivered'] : [SY.isp + ' delivered, sea level', tb.pending ? 'calculating' : 'not stated', '', 'delivered'], [SY.isp + ' ideal, sea level', fmt(p.isp_sl / eta, 1), 's', 'perf'], [SY.isp + ' with c* eff. ' + fmt(eta, 2) + ', 1-D', fmt(p.isp_sl, 1), 's', 'perf'],
-        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust delivered, sea level', tb.full && isNum(p.mdot) ? kd('F', tb.v * p.mdot * 9.80665, 0) : tb.pending ? 'calculating' : 'not stated', tb.full ? ku('F') : '', 'delivered']].concat(wm ? [C.wallMarginRow(wm)] : []))
+        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], [C.oxName() + ' ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust delivered, sea level', tb.full && isNum(p.mdot) ? kd('F', tb.v * p.mdot * 9.80665, 0) : tb.pending ? 'calculating' : 'not stated', tb.full ? ku('F') : '', 'delivered']].concat(wm ? [C.wallMarginRow(wm)] : []))
         + '<div class="sub2">' + wk('delivered', SY.isp + ', where it goes') + '</div>' + C.ispHTML();
       q('#gasTbl').innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th></th><th></th></tr>' + [['Chamber ' + SY.Tc, kd('T', p.tc, 0), ku('T')], ['Chamber γ', fmt(p.gamma, 3), ''], ['Molar mass', fmt(p.mw, 2), 'g/mol'], ['Ideal ' + SY.cs, fmt(p.cstar_ideal, 0), 'm/s'], ['Throat Cd', fmt(p.cd_throat, 4), ''], ['Vacuum ' + SY.isp + ', ideal', fmt(p.isp_vac_ideal, 1), 's'], ['Exit pressure', kd('P', p.pe, 3), uP() + '(abs)']].map(r => '<tr><td class="sy">' + wk('perf', r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + r[2] + '</u></td><td></td></tr>').join('') + '</table>';
       this.sweep(); this.win(); C.CB.draw();

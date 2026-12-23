@@ -172,7 +172,7 @@ ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0},        # the p
         "chamber.alpha_deg": {"chamber.divergent": "cone", "chamber.alpha_deg": 15.0}}
 RANGE["cooling.0.build"] = ("make", ["nozzle_up", "nozzle_down"], "rib_tip")
 # one other choice of these two cannot run on the demo engine: the row says why (N2O needs a tank temperature, a coolant other than the fuel its own supply)
-CHOICE_WITH_REASON = {"operating.oxidizer": ["LOX", "N2O"], "cooling.0.coolant": ["IPA", "WATER"]}
+CHOICE_WITH_REASON = {"cooling.0.coolant": ["IPA", "WATER"]}
 FREE_TEXT = {"structures.tensile_condition", "structures.modulus_condition", "structures.expansion_condition"}       # no list of options, so the chip offers Fixed only
 
 
@@ -191,7 +191,7 @@ def rows_offering_range():
 
 
 def test_every_input_offering_range_is_covered():
-    assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
+    assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | {"operating.oxidizer"} | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
 
 
 def demo(also=None, preset="demo_3kN_40bar"):
@@ -220,6 +220,12 @@ def test_range_gives_a_result_per_value(path):
 def test_range_over_a_choice_that_cannot_run_gives_the_reason(path):
     out = tier3.run_task("st_range", demo(), dict(paths=[path], values=CHOICE_WITH_REASON[path], stage="combustion"))
     assert out["rows"][0]["isp"] > 0 and len(out["rows"][1]["error"]) > 10
+
+
+def test_range_over_the_oxidiser_takes_what_goes_with_it():
+    """N2O needs its tank temperature and an injector the model holds for it: the Range sets both."""
+    rows = tier3.run_task("st_range", demo(), dict(paths=["operating.oxidizer"], values=["LOX", "N2O"], stage="combustion"))["rows"]
+    assert all("error" not in r and r["isp"] > 0 for r in rows) and rows[0]["isp"] > rows[1]["isp"]
 
 
 def test_range_numbers_match_the_pages():

@@ -139,6 +139,7 @@
   };
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
+    if (!g) { g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = ([-\d.e+]+) m/i.exec(s); if (g) g[3] = String(+g[3] * 1000); }
     if (g) return 'Channel width ' + FIX.mm(+g[1] * 1000, 2) + ' > ' + FIX.mm(+g[2] * 1000, 2) + ' pitch at x = ' + FIX.mm(+g[3], 1);
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
@@ -176,7 +177,12 @@
     return (nm ? nm + ': ' : '') + (/unknown field/.test(e.message) ? 'not a field of this engine' : FIX.plain(e.message).replace(/\.$/, ''));
   };
   /* the server refused the cooling march (two-phase coolant, no solution): its reason replaces every "running" and "waiting" text */
-  C.coolFail = () => { const er = engine.s.serverError; return er && !engine.ready2() && er.message ? String(er.message) : ''; };
+  C.coolFail = () => { const er = engine.s.serverError; if (!(er && !engine.ready2() && er.message)) return ''; const m = String(er.message).replace(/^Cooling channels do not fit: (?=channel width)/, ''), p = FIX.problem(m); return (p !== m.charAt(0).toUpperCase() + m.slice(1) ? p : m).replace(/-?\d+\.\d{5,}(e[-+]?\d+)?/g, d => String(+(+d).toPrecision(4))); };
+  /* Enter in a field redraws the table it stands in: the keyboard stays in that field */
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (e.key !== 'Enter' || t.tagName !== 'INPUT' || !t.closest('#page')) return; const ds = Object.entries(t.dataset).filter(([k]) => k !== 't'), sel = t.id ? '#' + CSS.escape(t.id) : ds.length ? '#page input' + ds.map(([k, v]) => '[data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '="' + CSS.escape(v) + '"]').join('') : ''; if (!sel) return;
+    const back = () => { const a = document.activeElement; if (a && a !== document.body) return; const n = q(sel); if (n && n.offsetParent) n.focus({ preventScroll: true }); }; [60, 400, 1200, 2500].forEach(ms => setTimeout(back, ms));
+  });
   C.coolNone = () => !((engine.cfg || {}).cooling || []).length;
   C.coolWait = text => { if (C.coolNone()) return 'No cooling circuit.'; const m = C.coolFail(); return m ? 'No cooling result: ' + H(m) : text; };
   const cs0 = C.computeState;
@@ -197,11 +203,12 @@
   const ban0 = C.banner;
   C.banner = () => {
     let h = ban0(); const st = C.state && C.state.stages[A.stage]; if (!st) return h;
-    const rs = (st.reasons || []).filter(x => x.st === 'fail'), ws = (st.reasons || []).filter(x => x.st === 'warn');
+    const k = C.nodeNow && C.nodeNow(), own = x => !k || C.aboutBranch(k.id, x), all = (st.reasons || []).filter(x => x.st === 'fail'), rs = all.filter(own), ws = (st.reasons || []).filter(x => x.st === 'warn' && own(x));
+    if (st.status === 'fail' && all.length && !rs.length && !C.noResult(k.id)) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '');      /* the page of a branch says what is about itself */
     if (st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
     if (['pass', 'warn'].includes(st.status) && ws.length) h += '<div class="banner">' + GL.warn + '<span>' + ws.map(x => H(x.text)).join('<br>') + '</span></div>';
-    if (st.status === 'off' && ['cooling', 'structure', 'make'].includes(A.stage)) h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
-    h += C.linerNote_(); return h;
+    if (st.status === 'off' && !q('#sec-cstart') && ['cooling', 'structure', 'make'].includes(A.stage)) h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
+    if (!k || !/^(5\.6|9\.[2-9])/.test(k.id)) h += C.linerNote_(); return h;
   };
 
   /* ---------------- non-IN718 liner: note, own data names ---------------- */

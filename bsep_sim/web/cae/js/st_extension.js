@@ -61,7 +61,7 @@
     const cell = opts ? '<select data-ex="' + k + '">' + opts.map(p => '<option value="' + H(p[0]) + '"' + (p[0] === v[k] ? ' selected' : '') + '>' + H(p[1]) + '</option>').join('') + '</select>'
       : '<input data-ex="' + k + '"' + (kind ? ' data-exk="' + kind + '"' : '') + ' value="' + (blank ? '' : H(kind ? sig(KIND[kind].to(v[k]), 5) : C.conv(u) && isNum(+v[k]) ? sig(C.conv(u).f(+v[k]), 5) : v[k])) + '" inputmode="decimal"' + (o && o.ph ? ' placeholder="' + call(o.ph, v) + '"' : '') + '><u>' + (kind ? KU[kind]() : C.conv(u) ? C.conv(u).u : u) + '</u>';
     const st = bad ? 'need' : 'fixed';
-    return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk('nozzle-ext-structure', call(lab, v)) + '</td><td class="v">' + cell + '</td><td class="s s-' + st + '">' + CHIPG[st] + '<span>' + C.CHIPW[st] + '</span></td></tr>';
+    return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk('nozzle-ext-structure', call(lab, v)) + '</td><td class="v">' + cell + '</td><td class="s s-' + st + '">' + CHIPG[st] + '<span>' + C.CHIPW[st] + '</span></td></tr>' + (k === 'emis' && bad ? '<tr><td colspan="3" class="hint">No emissivity is held for ' + H(C.matName(v.material)) + '. <button class="bt sm" data-exem="0.85" title="Gross, NASA CR-160874 p15 and Hart, NASA CR-167714 p108: typical 0.85 for the coated nozzle extension">Use 0.85</button> typical of a coated wall, NASA CR-160874 p15</td></tr>' : '');
   }).join('') + '</table>';
 
   /* ---- the task ---- */
@@ -164,6 +164,7 @@
   /* ---- events ---- */
   const setOn = on => { const v = load(); v.on = on; save(); delete A.tk.ext; delete A.ran.extension; X.ran = null; C.log(on ? 'Nozzle extension added.' : 'Nozzle extension removed.'); C.computeState(); C.renderContent(); C.pageRefresh(true); };
   document.addEventListener('click', e => { if (e.target.closest('#exOn,[data-exon]')) setOn(true); else if (e.target.closest('#exOff')) setOn(false); else if (e.target.closest('#exRun')) run(); else if (e.target.closest('#exGo')) C.gotoStage('extension'); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-exem]'); if (!b) return; load().emis = +b.dataset.exem; save(); ST.extension.form(); C.log('Emissivity ' + b.dataset.exem + ', typical of a coated wall, NASA CR-160874 p15.', 'k'); C.noteChange(); });
   C.unitForms.push(() => { if (ST.extension && ST.extension.form) ST.extension.form(); });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.ex; if (!k) return; const v = load(), s = el.value.trim();

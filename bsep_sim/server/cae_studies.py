@@ -117,6 +117,8 @@ def jacket_start(cfg, p, ctx):
     if cfg.cooling is not None:
         raise inputs.InputError([dict(path="cooling", message="the engine has a cooling jacket already")])
     fuel = cfg.operating.fuel
+    if getattr(cfg.operating, "fuel_water", None):
+        raise inputs.InputError([dict(path="operating.fuel_water", message="the fuel holds water, and no properties of that blend as a coolant are held")])
     if fuel not in COOLANT_T:
         raise inputs.InputError([dict(path="operating.fuel", message="no coolant properties are held for this fuel, so it cannot cool a jacket")])
     ctx.own_progress()
@@ -142,8 +144,10 @@ def jacket_start(cfg, p, ctx):
         except Exception as e:  # noqa: BLE001 - a size without a solution is left out
             why = why or str(e)[:200]
             continue
-        limit, spare = (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"), s.get("fuel_p_margin")
-        tried.append(dict(patch=patch, T_wg_max_K=float(s["T_wg_max"]), ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0), limit_K=limit))
+        lims, spare = compute.merged_limits(None, c2), s.get("fuel_p_margin")
+        limit, melt = ((lims.get(k) or {}).get("max") for k in ("T_wg_max", "T_wg_melt"))
+        melt = melt or (compute.melting_data(c2.liner) or [None])[0]
+        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and s["T_wg_max"] > melt, T_wg_max_K=float(s["T_wg_max"]), ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0), limit_K=limit))
     if not tried:
         raise inputs.InputError([dict(path="cooling", message=f"no start size of a jacket has a solution on this engine: {why}")])
     best = min(tried, key=lambda t: (not t["ok"], t["T_wg_max_K"]))

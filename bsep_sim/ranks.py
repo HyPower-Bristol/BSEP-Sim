@@ -12,7 +12,8 @@ import csv
 from functools import lru_cache
 from pathlib import Path
 
-CSV = Path(__file__).resolve().parents[1] / "docs" / "status" / "features.csv"
+_HERE = Path(__file__).resolve().parent
+CSV = next((p for p in (_HERE.parent / "docs" / "status" / "features.csv", _HERE / "features.csv") if p.is_file()), _HERE / "features.csv")      # a clone, then the installed package
 NAMES = {5: "Validated", 4: "Verified", 3: "Works, unchecked", 2: "Partial", 1: "Not built"}
 INPUT = "input"
 

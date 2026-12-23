@@ -12,6 +12,8 @@
   const ms = v => (v == null ? '-' : fmt(v * 1e3, 1)), pc1 = v => (v == null ? '-' : fmt(v * 100, v < 0.01 ? 2 : 1));
   const two = (head, rows) => '<table class="q mt"><tr class="gh"><th>' + head + '</th><th class="n"></th></tr>' + rows.map(r => '<tr><td class="sy">' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>').join('') + '</table>';
 
+  /* the made-up torch lights 10 ms after full flow, over the limit of the demo engine: said in one line, so that it does not read as a fault of the page */
+  const demoLine = (g, lim) => (g && g.device && g.device.kind === 'torch' && g.device.mdot === 0.018 && g.device.volume === 2e-6 && g.delay > lim ? '<div class="hint" id="igDemo">This is the made-up demo torch, set to show a hard start: the engine lights ' + ms(g.delay) + ' ms after full flow. A delay under ' + fmt(lim * 1e3, 2) + ' ms stays below the pressure limit.</div>' : '');
   const ig = {
     draw() {
       const o = q('#igIn'); if (!o) return; const g = engine.cfg.igniter; ['sec-igeng', 'sec-igstart'].forEach(i => C.needCard(i, !g));
@@ -24,7 +26,7 @@
       const r = mx.auto('igniter', 'igniter', {}, 'Igniter', 'igniter'), d = r.t && r.t.err ? null : r.d, tor = g.device.kind === 'torch', a = document.activeElement;
       if (!(a && a.closest('#igIn') && a.dataset.fp)) o.innerHTML = this.inputs(g, tor);
       if (!(a && a.closest('#igLate') && a.dataset.fp)) q('#igLate').innerHTML = '<div class="act"><label>Delay to burning ' + inp('igniter.delay', 'ms', { opt: 1, ph: 'none' }) + '</label><label>Pressure limit ' + inp('igniter.p_limit', 'P', { opt: 1, ph: 'steady' }) + '</label><label>Heat to ' + inp('igniter.T_ignite', 'T', { opt: 1, ph: 'auto' }) + '</label></div>';
-      if (!d || d.kind !== g.device.kind) { q('#igOut').innerHTML = mx.note(Object.assign({}, r, { d: null })); q('#igEng').innerHTML = ''; } else { q('#igOut').innerHTML = this.out(d); q('#igEng').innerHTML = this.eng(d); this.pics(d); }
+      if (!d || d.kind !== g.device.kind) { q('#igOut').innerHTML = mx.note(Object.assign({}, r, { d: null })); q('#igEng').innerHTML = ''; } else { const dl = demoLine(g, d.delay.delay_limit); q('#igOut').innerHTML = dl + this.out(d); q('#igEng').innerHTML = dl + this.eng(d); this.pics(d); }
       this.start();
     },
     inputs(g, tor) {

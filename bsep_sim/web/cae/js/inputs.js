@@ -13,11 +13,11 @@
     combustion: [
       { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
       { k: 'eta', lab: 'c* efficiency', path: 'operating.eta_cstar', kind: '', dp: 4, wk: 'perf', hint: 'assumed' }, { k: 'fuel', lab: 'Fuel', path: 'operating.fuel', type: 'choice', req: 1, wk: 'prop-cards' }, { k: 'ox', lab: 'Oxidiser', path: 'operating.oxidizer', type: 'choice', req: 1, wk: 'prop-cards' },
-      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' },
+      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' }, { k: 'oT', lab: 'Oxidiser tank T', path: 'operating.ox_T', kind: 'T', wk: 'n2o-feed', hide: () => (engine.cfg.operating || {}).oxidizer !== 'N2O' },
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: 'Mass flow, ' + SY.md, core: 'mdot', wk: 'perf' }],
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
-      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
+      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs', sub: v => (U.p === 'atm' || !isNum(v) ? '' : fmt(v / 101325, 3) + ' atm') },
       { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'al', lab: 'Cone half-angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || !isCone() },
       { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
@@ -57,6 +57,8 @@
   function shaped() { const c = ((engine.cfg || {}).cooling || [])[0] || {}; return !!(c.roof_overhang_deg || c.roof_overhang_points || c.roof_gable_deg || c.roughness_orientation); }
   C.roofShaped = shaped;
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
+  /* the oxidiser of the design by its name: N2O delivery on an N2O engine */
+  ['injector', 'feed'].forEach(st => OPTS[st].forEach(r => { if (/^LOx (?!post)/.test(r.lab)) { const t = r.lab.slice(3); Object.defineProperty(r, 'lab', { get: () => C.oxName() + t, enumerable: true, configurable: true }); } }));
   C.ROWS = OPTS;
 
   const val = r => { if (r.get) return r.get(); if (r.core) return coreVal(r.core); if (r.path) return cfgVal(r.path); if (r.multi) return cfgVal(r.multi[1]); return undefined; };
@@ -91,6 +93,8 @@
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
+  /* a Range leaves out your own fuel when the design holds no data of one */
+  C.rangeChoices = r => C.choicesFor(r).filter(c => c[0] !== 'user' || (engine.cfg.operating || {}).user_fuel);
   C.choicesFor = r => {
     if (r.path === 'liner') return (A.materials || []).map(m => [m.name, C.matName(m.name)]);
     const own = r.choices && r.choices(); if (own) return own;
@@ -126,7 +130,7 @@
     if (r.head) return '<tr class="gh sub"><th colspan="3">' + (r.wk ? C.wk(r.wk, r.head) : r.head) + '</th></tr>';
     if (r.hide && r.hide()) return '';
     const stt = C.rowState(r), canEdit = r.html || r.asLimit ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
-    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(C.symOf(r.lab) || r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : r.asLimit ? 'A requirement: it sets the pass line' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
+    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(C.symOf(r.lab) || r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + (r.sub && r.sub(val(r)) ? '<div class="hint" style="padding:0">' + r.sub(val(r)) + '</div>' : '') + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : r.asLimit ? 'A requirement: it sets the pass line' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
   };
   C.inputsHTML = (stage, title) => {
     const rows = OPTS[stage] || []; if (!rows.length) return '';

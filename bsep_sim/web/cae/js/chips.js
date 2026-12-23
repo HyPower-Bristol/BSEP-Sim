@@ -74,7 +74,7 @@
   C.rangeColumns = columns;
   const rangeTask = c => {
     const r = c.r, paths = r.core ? [CORE[r.core].path] : r.multi ? r.multi : [r.path || r.rp];
-    const values = r.type === 'choice' ? (c.v.choices || C.choicesFor(r).map(x => x[0])) : P.rangeValues(c.v.min, c.v.max, c.v.n || 5, r.int);
+    const values = r.type === 'choice' ? (c.v.choices || C.rangeChoices(r).map(x => x[0])) : P.rangeValues(c.v.min, c.v.max, c.v.n || 5, r.int);
     return C.task('range:' + c.key, 'st_range', { paths, values, stage: c.v.stage }, { run: true, label: 'Range of ' + strip(r.lab), stage: c.v.stage });
   };
 

@@ -10,7 +10,7 @@
 
   C.resultRows = (row, S) => ST.TREE.map(g => {
     const s = ST.SID[g.stage], cur = g.stage === A.stage && /^r:/.test(A.node || ''), open = A.open.has(g.stage) || (cur && !A.collapsed), sg = S.stages[g.stage];
-    return row({ id: 'r:' + g.stage, t: s.n + '  ' + s.name, ico: 'chart', d: 1, has: 1, open, sel: A.node === 'r:' + g.stage, here: cur, acc: cur ? s.accent : '', st: sg.status, why: sg.why || '', dim: s.optional })
+    return row({ id: 'r:' + g.stage, t: s.n + '  ' + s.name, ico: 'chart', d: 1, has: 1, open, sel: A.node === 'r:' + g.stage, here: cur, acc: cur ? s.accent : '', st: (C.stageShown ? C.stageShown(g, sg) : [sg.status])[0], why: (C.stageShown ? C.stageShown(g, sg) : [0, sg.why || ''])[1], dim: s.optional })
       + (open ? g.kids.map(k => C.branchRows(k, s, 'r:', () => 'xy')).join('') : '');
   }).join('') + row({ id: 'rroot', t: 'Whole engine', ico: 'chart', d: 0, has: 1, open: 1 });
 

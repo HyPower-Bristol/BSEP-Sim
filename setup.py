@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The settings are in pyproject.toml. This puts the example engines of configs/ in the wheel, as bsep_sim/examples."""
+"""The settings are in pyproject.toml. This puts the example engines of configs/ in the wheel, as bsep_sim/examples,
+and the feature list with the validation ranks, as bsep_sim/features.csv."""
 import shutil
 from pathlib import Path
 
@@ -19,6 +20,7 @@ class Build(build_py):
                 to = dst / f.relative_to(src)
                 to.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, to)
+        shutil.copyfile(src.parent / "docs/status/features.csv", Path(self.build_lib) / "bsep_sim/features.csv")
 
 
 setup(cmdclass={"build_py": Build})

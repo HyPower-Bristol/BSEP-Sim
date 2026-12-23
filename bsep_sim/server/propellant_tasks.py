@@ -46,6 +46,13 @@ def propellant_data(cfg, p, ctx):
         T = (o.fuel_T if name == now else FUEL_T.get(name, 293.15)) if kind == "fuel" else (o.ox_T if name == now and o.ox_T else 90.17 if name == "LOX" else N2O_T)
         pr = 1.2 * o.pc
         row = dict(name=name, T=float(T), p=float(pr), used=name == now, source=SOURCE.get(name, "CoolProp"))
+        if name != "IPA":          # under its vapour pressure it would be a gas: the tank holds it as a liquid at the vapour pressure
+            import CoolProp.CoolProp as CP
+            f = FLUID[name]
+            ps = float(CP.PropsSI("P", "T", T, "Q", 0, f)) if T < CP.PropsSI("Tcrit", f) else 0.0
+            if ps > pr:
+                pr = 1.001 * ps
+                row.update(p=float(pr), at_vapour=True)
         try:
             row["rho"] = float(density(name, T, pr))
         except (ValueError, RuntimeError, KeyError):

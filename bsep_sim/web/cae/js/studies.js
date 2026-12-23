@@ -53,7 +53,10 @@
   const FLOOR = { 'cooling.0.wall.throat': 'liner_min', 'cooling.0.roof_overhang_deg': 'roof_min' };
   const floorOf = path => { const k = FLOOR[path], l = k && engine.s.t1 && engine.s.t1.limit_defs && engine.s.t1.limit_defs[k]; return l && l.min != null ? l.min : null; };
   const withFloor = (r, d) => { const fl = floorOf(r.path || (r.multi && r.multi[1])); return d && fl != null ? [Math.max(d[0], fl), Math.max(d[1], fl * 1.05)] : d; };
+  /* where a Range starts on an input that is not set or is zero */
+  const SPAN = { 'cooling.0.p_in': () => { const pc = (engine.cfg.operating || {}).pc; return pc ? [1.4 * pc, 2 * pc] : null; }, 'cooling.0.roof_gable_deg': () => [20, 45], 'cooling.0.corner_fillet': () => [1e-4, 3e-4] };
   const defRange = r => {
+    if (SPAN[r.path] && !C.rowVal(r)) return SPAN[r.path]();
     const held = C.rowVal(r), cur = +(held == null ? (r.def != null ? r.def : r.seed) : held); if (!isFinite(cur) || cur === 0) return null;      /* def: the value that is used while nothing is typed. seed: where a Range starts when there is none */
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
     if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
@@ -111,7 +114,7 @@
     for (const key in A.vars) {
       const v = A.vars[key]; if (v.state !== 'range') continue; const r = rowByKey(key); if (!r || !C.canRange(r)) continue;
       const path = r.core ? CORE[r.core].path : r.path || (r.multi && r.multi[1]) || r.rp;
-      out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.choicesFor(r).map(c => c[0])) : null, row: r, core: r.core || null });
+      out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.rangeChoices(r).map(c => c[0])) : null, row: r, core: r.core || null });
     }
     return out.sort((a, b) => STG.indexOf(a.stage) - STG.indexOf(b.stage));
   };
@@ -202,7 +205,8 @@
   C.studyMsg = node => (S.pageMsg && S.pageMsg.node === node ? S.pageMsg.t : '');
   C.studyCancel = node => { const r = C.studyOf(node); if (r) cancelRun(r); };
   C.studyLimits = () => limitsNow(); C.studyLabel = n => mlabel(n); C.studyValue = (n, v) => mval(n, v); C.studyMetrics = () => { if (!A.metrics) loadMetrics(); return metricsList(); };
-  C.studySize = () => ({ now: S.size, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, z.de[0] * z.de[1]])) }); C.studySetSize = v => { S.size = v; };
+  /* the designs a search works out: population x inputs for the start and each round, and the check of each round. The time is that of the last runs here */
+  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), k_ = z => (z.de[0] * n + 1) * (z.de[1] + 1); return { now: S.size, rate: r, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, k_(z)])) }; }; C.studySetSize = v => { S.size = v; };
   C.studyView = (host, run, head) => { const v = resultView(run); host.innerHTML = (head || '') + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
   C.setChip = (stage, k, state, o) => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
     const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
@@ -222,7 +226,7 @@
   };
   const runOpt = async (run, vars, method) => {
     run.task = 'optimise'; startJob(run);
-    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
+    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; if (r.info && r.info.n_designs > 5 && r.info.elapsed_s > 0) try { localStorage.setItem('bsepCaeDesignS', (r.info.elapsed_s / r.info.n_designs).toFixed(3)); } catch (e) { /* private window */ } S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
   };
   const matChoices = vars => { const v = vars.find(x => x.path === 'liner' && x.choice); const all = (A.materials || []).filter(m => m.thermal_complete).map(m => m.name); return v && v.choice.length ? v.choice.filter(n => all.includes(n)) : all; };
   const runBest = async (run, vars) => {

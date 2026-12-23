@@ -55,7 +55,7 @@
   const caseBar = () => A.cs === 'Design point' ? '' : '<div class="cs-note">Case: ' + H(A.cs) + '. <a data-act-case="Design point">Back to Design point</a></div>';
 
   const designHTML = () => skeleton(
-    C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
+    C.coolStart.html() + C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
     + C.STR.worst() + card('sec-stress', 'fig-stress-allow', 'Hot-face stress against yield', 'components along the engine', '<div id="ch-sig"></div><div id="sigTbl"></div>', '<span class="lgb" id="sig-leg"></span>')
     + card('sec-util', 'stress', 'Utilisation', 'hot-face von Mises over yield. Above 1 the hot face yields each fire', '<div id="ch-util"></div><div id="utilTbl"></div>')
     + card('sec-bree', 'fig-bree', 'Bree diagram', 'every station. Pressure stress over yield across, thermal stress over yield up', '<div id="ch-bree"></div>', '<span class="hint" style="padding:0">injector end light, exit dark, throat ringed</span>')
@@ -69,7 +69,7 @@
     + card('sec-throat', 'st-throat-growth', 'Throat growth while firing', '', '<div id="growBody"></div>') + card('sec-trap', 'st-trapped', 'Liquid closed into the jacket after cut-off', '', '<div id="trapBody"></div>') + C.STR.joints() + C.STR.model3d(),
     inspector() + '<div class="panelbox" id="sec-res"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:6px 0"></div></div>');
 
-  const transHTML = () => skeleton(caseBar()
+  const transHTML = () => skeleton(C.coolStart.html() + caseBar()
     + card('sec-case', 'transient', A.cs, 'transient solver, circuit 0. The viewport and the charts follow the time bar', '<div id="csHead"></div>')
     + chartCard('cs-along', 'wall-temp', 'Temperature along the engine', 'at the time on the bar', 'cs-ch-x')
     + chartCard('cs-time', 'transient', 'Peak temperatures against time', 'click to move the time bar', 'cs-ch-t')
@@ -78,7 +78,7 @@
     + card('cs-surv', 'st-buckling', 'Survival checks for this case', 'from the survival checks, same hardware', '<div id="cs-surv-b"></div>'),
     inspector() + '<div class="panelbox" id="sec-res"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:6px 0"></div></div>');
 
-  const firesHTML = () => skeleton(caseBar()
+  const firesHTML = () => skeleton(C.coolStart.html() + caseBar()
     + card('sec-fires', 'three-fires', 'Three fires', 'cyclic elastic-plastic slice, three fires of 5 s, about 2 min', '<div id="tfBody"></div>')
     + chartCard('tf-ch1', 'three-fires', 'Plastic strain range per fire', 'hot face, each station and property bracket', 'tf-c1')
     + chartCard('tf-ch2', 'three-fires', 'Ductility used, running total', 'ratchet exhaustion. 1 is used up', 'tf-c2')
@@ -176,7 +176,7 @@
       const thr = pts.reduce((b, p, i) => (Math.abs(p.xm) < Math.abs(pts[b].xm) ? i : b), 0), xy = [];
       pts.forEach((p, i) => { const px = X(Math.min(p.X, xm_)), py = Y(Math.min(p.Y, ym_)), o = 0.2 + 0.8 * i / Math.max(1, n - 1); xy.push([p.xm, +px.toFixed(1), +py.toFixed(1)]); s += '<circle data-x="' + p.xm + '" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="' + (i === thr ? 5.5 : 3.6) + '" style="fill:var(--mod);fill-opacity:' + o.toFixed(2) + ';stroke:' + (i === thr ? ink : 'none') + ';stroke-width:1.6;cursor:pointer"><title>x ' + C.mmT(p.xm, 0) + ': X ' + fmt(p.X, 2) + ', Y ' + fmt(p.Y, 2) + ', hot wall ' + C.T(p.T, 0) + '</title></circle>'; });
       s += '<circle id="breeRing" display="none" r="8" fill="none" stroke="' + ink + '" stroke-width="1.5"/><text x="' + (W - mr) + '" y="' + (Hh - 4) + '" text-anchor="end" class="unit" fill="' + ink2 + '">Pressure stress / yield</text><text x="6" y="10" class="unit" fill="' + ink2 + '">Thermal stress / yield</text>';
-      host.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="display:block">' + s + '</svg><div class="hint">' + pts.filter(p => p.Y > 1 - p.X).length + ' of ' + n + ' stations lie outside the elastic region. Boundaries: Bree 1967, as coded in the three-fire tool. The restraint by the outer wall is not in X or Y.</div>';
+      host.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="display:block">' + s + '</svg><div class="hint">' + pts.filter(p => p.Y > 1 - p.X).length + ' of ' + n + ' stations lie outside the elastic region. The diagram leaves out The restraint by the cold outer wall, so it shows less yielding than Utilisation, which counts it. Boundaries: Bree 1967.</div>';
       host.classList.add('chart'); host.dataset.pts = JSON.stringify(xy); qa('circle[data-x]', host).forEach(c => { c.onclick = () => C.setCursor(+c.dataset.x, 'bree'); }); this.cursor();
     },
     life(d, t) {

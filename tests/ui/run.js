@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const { chromium } = require('playwright');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const URL_ = arg('url', 'http://127.0.0.1:8765'), PAGES = +arg('pages', 6), only = arg('only', '').split(',').filter(Boolean);
+const URL_ = arg('url', 'http://127.0.0.1:8765'), PAGES = +arg('pages', 6), only = arg('only', '').split(arg('only', '').includes(';') ? ';' : ',').filter(Boolean);
 const SCRIPT = fs.readFileSync(path.join(__dirname, 'clickthrough.js'), 'utf8');
 const STAGES = ['combustion', 'nozzle', 'material', 'cooling', 'structure', 'injector', 'feed', 'igniter', 'make', 'vehicle', 'extension'];
 const PARTS = { cooling: 6, nozzle: 4, combustion: 3, structure: 2, injector: 2, feed: 2 };      // long stages are split by input row
@@ -20,6 +20,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Limits', run: '__limits()' }])
   .concat([{ id: 'Ranges', run: '__ranges()' }])
   .concat(STAGES.map(s => ({ id: 'Branches ' + s, run: `__branches(['${s}'])` })))
+  .concat(['n2o', 'methane', 'lox_cooled', 'uncooled'].flatMap(e => ['combustion', 'material', 'cooling', 'structure', 'make'].map(s => ({ id: `Branches ${s} on ${e}`, run: `__branches(['${s}'], '${e}')` }))))
   .concat([{ id: 'Links', run: '__links()' }])
   .concat([{ id: 'Access', run: '__access()' }])
   .concat([{ id: 'Waiting', run: '__waiting()' }])

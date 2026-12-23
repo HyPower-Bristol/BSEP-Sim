@@ -71,7 +71,7 @@ const engine = (() => {
     stale1() { return E.v1 !== E.v }, stale2() { return E.v2 !== E.v }, blocked() { return !E.valid.ok && E.valid.v === E.v },
     ready2() { return E.v2 === E.v && !!E.t2 },
     get(path) { return getPath(E.cfg, path) },
-    load(cfg, src) { E.cfg = normalise(cfg); E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = key(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
+    load(cfg, src) { E.cfg = normalise(cfg); if ((E.cfg.cooling || []).length && !E.cfg.liner) { E.cfg.liner = 'IN718'; log('info', 'The design names no liner. It is worked with IN718, and its limit is the one shown.') } E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = key(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell. Otherwise Isp has no shape loss and says so.') }

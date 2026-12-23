@@ -96,7 +96,8 @@
         ok.click(); await settle(); done.states++;
         if (CAE.rowState(r) !== st) note('CHIP shows ' + CAE.rowState(r));
         const held = CAE.A.vars[key];
-        if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
+        const flip = kind && KIND[kind].flip ? { min: 'max', max: 'min' } : {};      /* the overhang from vertical is held as an angle from horizontal, so the ends change places */
+        if (held) typed.forEach(([k, v]) => { const y = held[flip[k] || k], x = kind ? KIND[kind].to(y) : y; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
         if (st === 'range') {
           const task = () => CAE.A.tk['range:' + key];
           for (let i = 0; i < 1800 && !(task() && (task().d || task().err)); i++) await sleep(100);
@@ -363,9 +364,11 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
 
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
   /* every branch and part of the model tree: it opens with its own content and address, an input of it moves a result, its main action does something, and no two pages are the same */
-  window.__branches = async stages => {
+  window.__branches = async (stages, engine_) => {
+    /* other engines than the demo: what a page takes for granted shows on them */
+    if (engine_) { const [preset, change] = { n2o: ['example_2kN_30bar_n2o_ipa'], methane: ['example_2kN_30bar_lox_methane'], lox_cooled: ['demo_3kN_40bar', { 'cooling.0.coolant': 'LOX', 'cooling.0.T_in': 90.17 }], uncooled: ['demo_3kN_40bar', 'uncooled'] }[engine_]; await CAE.openDesign('preset', preset); if (change === 'uncooled') { const c = JSON.parse(JSON.stringify(engine.cfg)); ['cooling', 'liner', 'structures', 'transient'].forEach(k => delete c[k]); engine.load(c, engine.src); } else if (change) engine.edit(change); await settle(); for (let i = 0; i < 200 && !(engine.ready2() || engine.s.serverError || change === 'uncooled'); i++) await sleep(100); }
     const ST = CAE.STATE, el = s => document.querySelector(s), seen = [], pages = {}, base = JSON.stringify(engine.cfg), src = engine.src, busy = () => Object.values(CAE.A.tk).some(t => t && t.busy) || CAE.study.runs.some(r => r.status === 'Running') || !!(CAE.A.win && CAE.A.win.busy);
-    const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return f(); }, quiet = async s => { await settle(); await sleep(250); const ok = await wait(() => !busy(), s || 150); await sleep(350); return ok; };
+    const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return f(); }, quiet = async s => { await settle(); await sleep(250); let ok = true; for (let i = 0, calm = 0; i < 12 && calm < 2; i++) { ok = await wait(() => !busy(), s || 150); await sleep(450); calm = busy() || [...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent) && i < 8 ? 0 : calm + 1; } return ok; };      /* one result can start the next */
     const body = () => { const c = el('#body').cloneNode(true), vis = [...el('#body').querySelectorAll('*')], cp = [...c.querySelectorAll('*')]; vis.forEach((v, i) => { if (v.matches('.xyt,.panelbox') && !v.offsetParent) cp[i].dataset.gone = '1'; }); c.querySelectorAll('[data-gone]').forEach(x => x.remove()); const p = el('#brparts'); return (c.innerHTML + (p ? p.innerHTML : '')).replace(/\s+/g, ' '); };
     const text = () => [...el('#body').querySelectorAll('.xyt,.panelbox')].filter(e => e.offsetParent).map(e => e.innerText).join(' ').replace(/\s+/g, ' ').trim(), back = async id => { if (JSON.stringify(engine.cfg) !== base || Object.keys(CAE.A.vars).length) { CAE.A.vars = {}; engine.load(JSON.parse(base), src); await settle(); } if (CAE.A.node !== id || CAE.A.emb) { CAE.setTab('model'); CAE.selectNode(id); } await quiet(); };
     let files = 0; ['saveText', 'saveBlob', 'download'].forEach(f => { window[f] = () => { files++; return Promise.resolve(); }; }); window.prompt = () => null; window.confirm = () => true;
@@ -375,8 +378,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
       if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
       await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); if ([...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent)) note('BRANCH still waits after its runs have ended');
-      if (t.length > 60 || !parts) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
-      look(); if (nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
+      const shut = (() => { const a = CAE.brOf(id).act; return /NOT CHECKED/.test(t) && !!(a && a.off && a.off()); })();      /* a page that says why this engine has no result here */
+      if (!shut && (t.length > 60 || !parts)) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
+      look(); if (shut || nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
       /* one input of the page moves a result */
       let worked = false;
       const n0 = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0).length; let moved = !n0;
