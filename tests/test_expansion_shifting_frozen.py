@@ -20,7 +20,7 @@ def test_enough_cases_are_stored():
 def test_cea_against_cantera(r):
     isp = {}
     for name, fz in (("shifting", False), ("frozen", True)):
-        p = cea.performance(float(r["pc_bar"]) * 1e5, float(r["of"]), float(r["eps"]), "chao_rossini_1965", frozen=fz, fuel=r["fuel"])
+        p = cea.performance(float(r["pc_bar"]) * 1e5, float(r["of"]), float(r["eps"]), "chao_rossini_1965", frozen=fz, fuel=r["fuel"], fuel_p=cea.P_ATM)          # the state that the stored results were given
         assert p.isp_vac == pytest.approx(float(r[f"isp_vac_{name}_cantera"]), rel=1e-3)
         assert p.cstar == pytest.approx(float(r[f"cstar_{name}_cantera"]), rel=1e-3)
         isp[name] = p.isp_vac
