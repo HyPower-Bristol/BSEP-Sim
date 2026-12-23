@@ -757,7 +757,7 @@ def optimise(cfg, p, ctx):
     st = Study(sp, workers=1, progress=prog, cancel=lambda: ctx.cancelled())
     r = st.run()
     wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
-    return dict(task="optimise", wall_note=compute.study_wall_note(spec["base"], min(wall)) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "the hot wall of each design is an ESTIMATE from some of its stations, open a design to solve all of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):
@@ -1035,8 +1035,8 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=None if metric != "T_wg_max_K" or op != "<=" else ("Hot wall: every value below was judged with the heat that spreads sideways in the wall, by the 2-D wall section where an "
-                                                                                      "estimate for it would pass the limit. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=None if metric != "T_wg_max_K" or op != "<=" else ("Hot wall: every value below was judged with the heat that spreads sideways in the wall, by the 2-D wall section at some of the "
+                                                                                      "stations that come near the limit. That is an estimate: apply the change to solve all of them. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

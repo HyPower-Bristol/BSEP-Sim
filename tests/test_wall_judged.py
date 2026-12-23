@@ -82,7 +82,7 @@ def test_the_16_channel_engine_does_not_pass(wide):
     assert s["T_wg_max"] == pytest.approx(1123, abs=3) and s["T_wg_max"] < 1255 - 125      # far under the limit for the run, so the fixed 80 K saw nothing
     assert s["wall_judged_ok"] == 0.0 and s["wall_judged_T_max"] == pytest.approx(1272, abs=3) and s["wall_judged_limit"] == 1255.0
     j = r.wall_judged
-    assert j.state == "above in the section" and j.due == 60 and j.solved >= 40 and "above the limit" in j.text()
+    assert j.state == "above in the section" and j.due == j.solved == 60 and not j.coarse and "above the limit" in j.text()
     assert any(f.startswith("HOT WALL:") and "2-D wall section" in f for f in r.flags) and ws.ONE_D_FLAG not in r.flags
     assert ws.judge(r, 1533.0).state == "clear" and ws.judge(r, 1100.0).state == "above"
 
@@ -94,7 +94,7 @@ def test_the_app_the_datasheet_and_the_report_do_not_pass_it(wide):
     c, r = wide
     t2 = compute.tier2(c, dict(hand_checks=False))
     row = next(v for v in t2["limits"] if v["name"] == "T_wg_max")
-    assert not row["ok"] and row["run"] < row["max"] < row["value"] and row["judged"]["state"] == "above in the section" and len(row["judged"]["x_solved_mm"]) >= 40
+    assert not row["ok"] and row["run"] < row["max"] < row["value"] and row["judged"]["state"] == "above in the section" and len(row["judged"]["x_solved_mm"]) == row["judged"]["due"] == 60
     assert t2["summary"]["wall_judged_T_max"] == row["value"] == pytest.approx(r.summary["wall_judged_T_max"], abs=1.0)
     assert next(v for v in t2["limits"] if v["name"] == "T_wg_melt")["ok"]
     bare = c.model_copy(update=dict(deposit=None))
@@ -164,13 +164,39 @@ def test_a_fire_and_the_envelope_do_not_pass_it():
     assert n == len(f) and m.status[1, 1] == "fail" and m.status[0, 1] == "caution" and m.status[0, 0] == "ok"
 
 
-def test_the_demo_is_clear_without_the_section_and_the_section_decides_when_the_limit_comes_close(demo):
+def test_the_demo_is_clear_and_the_section_decides_when_the_limit_comes_close(demo):
     _, r = demo
     j = r.wall_judged
-    assert (j.state, j.due, j.solved) == ("clear", 0, 0) and j.reach == pytest.approx(j.T_run + ws.ONE_D_LOW, abs=0.1) and "stays" not in j.text()
+    assert j.state == "clear" and j.solved == j.due > 0 and j.reach == pytest.approx(j.T_run + ws.ONE_D_LOW, abs=0.1) and 1185 < j.T_section < 1195
+    far = ws.judge(r, 1500.0)                                                             # even far from the limit the section is solved where the estimate is highest
+    assert (far.state, far.due, far.solved, far.coarse) == ("clear", 0, 1, False) and 1185 < far.T_section < 1195 and "100 K under the limit" in far.text()
     near, over = ws.judge(r, 1205.0), ws.judge(r, 1180.0)
     assert near.state == "clear" and near.solved > 0 and 1185 < near.T_section < 1195 and near.T_wall == near.T_section
     assert over.state == "above in the section" and over.T_run < 1180 < over.T_wall and over.due > near.due
+
+
+def test_a_hot_spot_between_the_samples_is_not_skipped():
+    """16 channels at 22 bar whose width falls from 2.2 to 0.9 mm and back over 2 mm. Of the 120 stations that came too close 41 were solved, and the hottest was not one of them."""
+    d = design(16, 22e5, 1.2).model_dump()
+    w, n, rt = 2.2e-3, 0.9e-3, 18e-3
+    d["cooling"][0].update(n_stations=120, width=dict(chamber=w, throat=w, exit=w, points=[[-12, w], [-11e-3 / rt, w], [-10e-3 / rt, n], [-9e-3 / rt, w], [8, w]]))
+    d["feed"].update(p_fuel_delivery=1.5e7, p_ox_delivery=1.5e7)
+    r = analysis.analyze(EngineConfig.model_validate(d), judge_wall=False)
+    few, all_ = ws.judge(r, 1270.0, n=40), ws.judge(r, 1270.0)
+    assert few.state == "clear" and few.coarse and "ESTIMATE" in few.text()
+    assert all_.state == "above in the section" and all_.solved == all_.due == 120 and all_.T_section == pytest.approx(1281, abs=3) and -11 < all_.x_section_mm < -9
+
+
+def test_a_wall_the_estimate_reads_too_low_is_not_cleared_by_it():
+    """Channels of 4.0 mm, ribs of 0.8 mm and a liner of 0.3 mm at 15 bar: the middle of the channel is hottest, which the estimate does not know."""
+    k = lambda v: dict(chamber=v, throat=v, exit=v)          # noqa: E731
+    c = design(29, 15e5, 1.45, wall=k(0.3e-3), width=k(4.0e-3), height=k(2.0e-3))
+    r = analysis.analyze(c, judge_wall=False)
+    j = ws.judge(r, 1318.0)
+    assert j.reach < 1318.0 < j.T_section and j.state == "above in the section" and j.T_run < 1240
+    leg = r.circuits[0]["legs"][0]
+    s = ws.solved(r, r.circuits[0], 0, j.x_section_mm * 1e-3, ws._march(r, r.circuits[0], leg, 1.5e-3), 1.5e-3)
+    assert s["T_channel"] == pytest.approx(s["T_max"], abs=0.1) and ws.ESTIMATE_ERROR > 58.0
 
 
 def test_a_layout_the_section_cannot_solve_reads_check():

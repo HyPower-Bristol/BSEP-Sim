@@ -317,3 +317,12 @@ def test_the_app_has_the_switch():
         assert dry[0] == "fail" and "dries out" in dry[1] and open_[0] == "warn" and "Boiling not checked at 5" in open_[1] and "oiling" not in plain[1]
         r = subprocess.run([shutil.which("node"), "--check", str(ROOT / "bsep_sim/web/cae/js/opts.js")], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stderr[:300]
+
+
+def test_the_report_does_not_file_a_failure_under_information():
+    from bsep_sim.report.document import severity
+    r = analysis.analyze(engine(pc=25e5, of=1.0))
+    for f in boiling_flags(r):
+        assert severity(f) == ("bad" if "FAIL" in f else "warn"), f
+    assert severity("subcooled boiling (T_wc > T_sat): FAIL, the wall dries out: minimum CHF/q_coolant = 0.94") == "bad" and severity("HOT WALL: it is above the limit") == "bad"
+    assert severity("boiling: no clear pass") == "warn" and severity("IPA above its critical pressure throughout: no boiling") == "info"

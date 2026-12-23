@@ -6,6 +6,7 @@ only judgements made here are comparisons against limits the config or a model s
 from __future__ import annotations
 
 import csv
+import re
 import html
 import json
 import math
@@ -28,10 +29,10 @@ def severity(flag):
     """'bad' constraint violated or no data; 'warn' UNVALIDATED / extrapolated / not modelled; 'info' otherwise."""
     f = flag.upper()
     if flag.startswith(("FEED", "STRUCTURES", "NOZZLE", "BULK BOILING", "CHUG", "MANIFOLD", "GAS SIDE SCALED")) \
-            or "SATURATED" in f or "NO ALLOWABLE" in f:
+            or "SATURATED" in f or "NO ALLOWABLE" in f or re.search(r"\bFAIL\b", flag) or (flag.startswith("HOT WALL") and "above the limit" in flag):
         return "bad"
     if "UNVALIDATED" in f or "EXTRAPOLAT" in f or "NOT MODELLED" in f or "NOT COMPUTED" in f or "SUPERHEAT" in f \
-            or "OUTSIDE" in f:
+            or "OUTSIDE" in f or "NOT CHECKED" in f or "NO CLEAR PASS" in f:
         return "warn"
     return "info"
 
