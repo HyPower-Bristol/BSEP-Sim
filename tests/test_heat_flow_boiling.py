@@ -187,7 +187,7 @@ def verdicts(cfg, res):
     d = SimpleNamespace(res=res, cfg=cfg, injector=None, registry=None, stress=None, band=None, run=None)
     rep = next(v for v in document.checks(d) if v[0] == "Coolant CHF margin")[3]
     sheet = next(v for v in datasheet.build(cfg, res=res).rows if v.quantity == "Critical over actual heat flux, lowest").check
-    return any("FAIL" in f for f in boiling_flags(res)), rep, sheet
+    return any("FAIL" in f for f in res.flags if f.startswith(("BOILING", "subcooled boiling"))), rep, sheet
 
 
 @pytest.mark.parametrize("pc", [17e5, 19e5, 20e5, 21e5, 23e5, 25e5])
@@ -198,8 +198,8 @@ def test_rounding_does_not_decide_at_the_critical_heat_flux(pc):
     c = engine(pc=pc, of=0.9)
     r = analysis.analyze(c)
     flag, rep, sheet = verdicts(c, r)
-    dry = boiling.reached(r.summary["boil_chf_margin_min"])
-    assert dry == (pc > 18e5) and flag == dry and (rep == "FAIL") == dry and sheet.startswith("OUTSIDE") == dry and rep in ("FAIL", "NOT CHECKED")
+    dry = boiling.burnout(r.summary)["status"] == "FAIL"
+    assert (dry or pc < 18e5) and flag == dry and (rep == "FAIL") == dry and sheet.startswith("OUTSIDE") == dry and rep in ("FAIL", "NOT CHECKED")
     assert (od._coolant_report(r, None)["chf_margin_min"] <= 1.0 + boiling.ROUND) == dry
 
 

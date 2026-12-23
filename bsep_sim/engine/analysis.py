@@ -1331,7 +1331,8 @@ def _screen_ipa(res, c, leg):
             m, i, tag = min((m / (up[i] if up else 1.0), i, tag) for m, i, tag in near)
             worst = (m, a["x"][i], tag)
         if worst:
-            out.append(f"subcooled boiling (T_wc > T_sat): minimum CHF/q_coolant = {worst[0]:.2f} at x = "
+            say = "FAIL, the wall dries out: " if boiling.reached(worst[0]) else "no clear pass: " if worst[0] < boiling.CAUTION else ""
+            out.append(f"subcooled boiling (T_wc > T_sat): {say}minimum CHF/q_coolant = {worst[0]:.2f} at x = "
                        f"{worst[1]:.3f} m{worst[2]}; Meyer 1998 in-sample scatter +/-20 %, ethanol data")
             res.summary["chf_margin_min"] = min(worst[0], res.summary.get("chf_margin_min", np.inf))
     else:
