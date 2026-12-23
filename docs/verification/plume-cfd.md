@@ -122,3 +122,15 @@ At `fine` the plume does not affect it, shown on the JPL 30-15 nozzle.
 | Wall pressure over chamber pressure against 283 measured taps, rms difference | 0.00771 | 0.00779 |
 
 The recorded value of the reference case in `data/verification/euler2d/jpl_summary.csv` is 0.00771.
+
+## Is there thrust to gain by reshaping the demo nozzle?
+
+Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/plume/demo_nozzle_scan.csv` (2026-12-22). Change of thrust per mass flow against the start (24 and 9 deg, 85 % length, area ratio 6). Friction and the weight and heat load of a longer nozzle are left out, so a longer nozzle looks better here than it is.
+
+| Changed | Range | Best found | Gain |
+|---|---|---|---|
+| Bell angles | start angle 20 to 32 deg, exit angle 5 to 13 deg | 24 and 11 deg | 0.03 % in vacuum, 0.01 % at `fine` |
+| Area ratio, at sea level | 4.5 to 8 | 6, the start | none |
+| Length at area ratio 6, at sea level | 70 to 100 % of the 15 deg cone | 100 % | 0.8 % |
+
+The mesh difference of the OpenFOAM thrust is 0.16 %, so a gain from the angles is too small to confirm. Poor angles do cost thrust: 32 and 5 deg lose 0.6 % in vacuum. The only gain large enough to check comes from length, and it has no optimum without a price for length.
