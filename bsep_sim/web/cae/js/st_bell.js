@@ -4,6 +4,9 @@
 /* BSEP-Sim/CAE: the Bell inside a length card of the Nozzle page: area ratio and length of the bell with the most thrust at sea level, from the 'nozzle_optimise'
    task (bsep_sim/optimise/nozzle.py, docs/models/nozzle-optimise.md). A long search, so it runs on a press only. */
 (function (C) {
+  /* the checks that a bell failed: it goes into the design only after a question. Tested in node (tests/test_optimise_nozzle.py) */
+  const failed = d => ((d && d.checks) || []).filter(c => c.status === 'FAIL');
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { failed }; return; }
   const { q, H, rTable, card, wk, SY, GL } = C, A = C.A, W = 'bell-length';
   const F = [['max_length', 'Injector face to exit, at most', 'length'], ['max_exit', 'Exit Ø, at most', 'exit_diameter']], pct = (v, d) => (v > 0 ? '+' : '') + fmt(100 * v, d == null ? 2 : d) + ' %';
   const own = k => { const v = ((engine.cfg.limits || {})[k] || {}).max; return v == null ? null : v; }, V = () => A.bell = A.bell || { flow: false };
@@ -43,6 +46,9 @@
   });
   document.addEventListener('click', e => {
     if (e.target.closest('#blRun')) { C.task(W, 'nozzle_optimise', params(), { run: true, label: 'Bell inside a length', stage: 'nozzle' }); B.draw(); }
-    if (e.target.closest('#blUse')) { const t = C.task(W, 'nozzle_optimise', params()), d = t && !t.old && t.d; if (d && d.better) { engine.edit(Object.assign({}, d.changes)); C.noteChange(); C.log('The bell was put into the design (one undoable edit).', 'k'); } }
+    if (e.target.closest('#blUse')) { const t = C.task(W, 'nozzle_optimise', params()), d = t && !t.old && t.d; if (!d || !d.better) return;
+      const use = () => { engine.edit(Object.assign({}, d.changes)); C.noteChange(); C.log('The bell was put into the design (one undoable edit).', 'k'); }, bad = failed(d);
+      if (!bad.length) { use(); return; }
+      C.dialog('Use this bell', '<div class="note" style="margin:10px 14px">This bell failed ' + (bad.length === 1 ? 'a check' : bad.length + ' checks') + '. Put it into the design all the same?</div>' + bad.map(c => '<div class="banner bad" style="margin:0 14px 8px">' + GL_('fail') + '<span>' + H(c.name.charAt(0).toUpperCase() + c.name.slice(1) + ': ' + c.detail) + '.</span></div>').join(''), [['Cancel', 'cancel', 1], ['Use it', 'ok']], { w: 460, on: k => { if (k === 'ok') use(); } }); }
   });
-})(CAE);
+})(typeof CAE !== 'undefined' ? CAE : null);

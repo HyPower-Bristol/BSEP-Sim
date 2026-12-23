@@ -52,11 +52,15 @@ The starting nozzle is rated in the same way along its own wall.
 |---|---|
 | Length | `limits.length.max` of the design. Needed |
 | Exit diameter | `limits.exit_diameter.max` of the design, if there is one |
-| Steepest wall, in degrees to the axis | 45, the overhang limit of the print check for an engine printed along its axis |
+| Steepest wall, in degrees to the axis, at any point behind the throat | 45, the overhang limit of the print check for an engine printed along its axis |
 | Exit pressure over the separation pressure | 1.26 |
 | Shape | 0.6 to 1.2 times the length of a 15° cone, the range of a design file |
 
 The separation pressure is that of Schmucker. The margin of 1.26 is one plus its average error on bells that were held out, see [Separation](nozzle-separation.md). A limit that you did not give reads NOT CHECKED in the result. The result says which limit decides the length and the area ratio.
+
+The search covers area ratios from 1.6 to 60. When the answer lies at an end of that range, or at the shortest shape, the result says so and a check reads NOT CHECKED, because a better bell may lie outside. When the separation of a bell cannot be checked, as at a very low ambient pressure, the bell is left out and the result gives the number of them.
+
+In the app, **Use this bell** asks first when a check of the bell has failed, and names the check.
 
 Every result also carries the print check of the cooling channels on the chosen wall. It measures the real channel in 3-D and compares overhang, rib, liner and closeout with the limits of the software.
 

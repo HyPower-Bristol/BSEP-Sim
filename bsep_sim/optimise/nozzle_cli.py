@@ -36,6 +36,9 @@ def cli_main(a, cfg):
         Path(a.save).parent.mkdir(parents=True, exist_ok=True)
         Path(a.save).write_text(yaml.safe_dump(N.apply(cfg, out).model_dump(mode="json", exclude_none=True), sort_keys=False), encoding="utf-8")
         print(f"design saved to {a.save}")
+        for c in out["checks"]:
+            if c["status"] == N.FAIL:
+                print(f"  this design FAILED a check, {c['name']}: {c['detail']}")
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -54,7 +57,7 @@ def text(out):
         L.append(row("best", out["best"]))
     L.append("Best at each length")
     for c in out["curve"]:
-        L.append(row("", c["best"]) if c["best"] else f"  {'':12s} {1e3 * c['total_length']:10.1f}  no bell meets the limits")
+        L.append(row("", c["best"]) if c["best"] else f"  {'':12s} {1e3 * c['total_length']:10.1f}  no bell inside the limits")
     L.append("Checks")
     L += [f"  {c['status']:12s} {c['name']}: {c['detail']}" for c in out["checks"]]
     if "engine" in out:
