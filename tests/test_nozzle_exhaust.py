@@ -140,3 +140,36 @@ def test_command_and_server_task(capsys):
     for bad in (dict(distance=0.5), dict(distance=0.5, angle_deg=30, thickness=0.01)):
         with pytest.raises(inputs.InputError):
             wiring.exhaust(io.load(DEMO), bad, None)
+
+
+def test_the_speed_of_a_small_engine_misses_the_planned_limits():
+    """Highest and lowest axis speed of the two OpenFOAM runs, read again from the stored line. The page has to give them as they are."""
+    import json
+    folder = DEMO.parents[1] / "data/verification/exhaust"
+    page = (DEMO.parents[1] / "docs/models/exhaust-loads.md").read_text(encoding="utf-8")
+    for name, high, low in (("demo_plume_medium", 1.075, 0.781), ("demo_bell_medium", 1.107, 0.841)):
+        d = json.loads((folder / f"{name}_axis.json").read_text(encoding="utf-8"))
+        u = [v for x, v in zip(d["x_over_d"], d["speed_ratio"]) if x >= 1]
+        assert (max(u), min(u)) == (high, low) and max(u) > 1.05 and d["x_over_d"][-1] < 6.7
+        assert f"{max(u):.2f} at" in page or f"{max(u) + 1e-6:.2f} at" in page
+    assert "**NOT CHECKED**" in page
+
+
+def test_the_missed_speed_limits_are_shown_where_the_loads_are(capsys):
+    """The command, the card, the summary of the page, the list of failed models and the feature list all say failed, with the numbers of the stored runs."""
+    import json
+    folder = DEMO.parents[1] / "data/verification/exhaust"
+    u, p = [], []
+    for f in sorted(folder.glob("*_axis.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        u += [v for x, v in zip(d["x_over_d"], d["speed_ratio"]) if x >= 1]
+        p += [v for x, v in zip(d["x_over_d"], d["p_bar"]) if x >= 1]
+    assert f"{min(u):.2f} to {max(u):.2f} times" in ex.SPEED_CHECK and f"{min(p):.1f} to {max(p):.1f} bar" in ex.SPEED_CHECK and "FAILED" in ex.SPEED_CHECK
+    assert cli.main(["exhaust", str(DEMO), "--distance", "0.5", "--angle", "30"]) == 0 and "FAILED its check" in capsys.readouterr().out
+    assert "d.speed_check ? '<div class=\"banner bad\">'" in (ROOT / "bsep_sim/web/cae/js/stages.js").read_text(encoding="utf-8")
+    page = (ROOT / "docs/models/exhaust-loads.md").read_text(encoding="utf-8")
+    assert "**failed**" in page.split("---")[1] and "0.78 to 1.11" in page.split("---")[1]
+    fails = (ROOT / "docs/verification/index.md").read_text(encoding="utf-8").split("### Models that failed")[1].split("## ")[0]
+    assert "exhaust-loads.md#small-engine" in fails
+    row = next(r for r in (ROOT / "docs/status/features.csv").read_text(encoding="utf-8").splitlines() if r.startswith("D07,"))
+    assert ",2,Partial," in row and "failed its check" in row
