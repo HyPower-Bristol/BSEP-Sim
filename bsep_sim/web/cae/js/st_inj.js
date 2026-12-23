@@ -63,6 +63,7 @@
         hf.baffle ? [F('bn', 'Baffle blades', 'baffle.blades', { int: 1 }), F('bl', 'Baffle length', 'baffle.length', { kind: 'Lmm', dp: 2 })] : []); }
     if (sig_(want) !== sig_(rows)) { rows.length = 0; want.forEach(r => rows.push(r)); }
   };
+  C.syncInjRows = syncRows;
   syncRows();
   ['load', 'edit', 'tier1'].forEach(ev => { try { engine.on(ev, syncRows); } catch (e) { } });
   /* the 'an injector block' need is true for the swirl block only; an orifice block counts too (read by C.needs) */
