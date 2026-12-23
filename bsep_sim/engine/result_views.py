@@ -17,6 +17,8 @@ from scipy.interpolate import PchipInterpolator
 
 ACROSS = 25                 # points between two rib centres in the wall map
 FINE = 8                    # steps of the heat integral per step of the march
+HOT_CLOSE = "the hot wall is nearer its limit than the one-dimensional value can read low"
+COOLANT_OPEN = "the coolant side is below the Reynolds number of its correlation at part of the stations"
 MAP_MAX = 400               # points of a two-variable map
 
 
@@ -94,10 +96,19 @@ def heat_balance(res, run=None):
     lo, hi = min(c["x_range"][0] for c in res.circuits), max(c["x_range"][1] for c in res.circuits)
     out = dict(convection=conv, radiation=rad, radiation_on=q_rad is not None, from_gas=total, coolant_pickup=pick, wall_storage=0.0, residual=total - pick,
                residual_rel=(total - pick) / total, circuits=circuits, x_range=(lo, hi),
-               uncooled_length=max(0.0, (lo - float(x.x_injector)) + (float(x.x_exit) - hi)))
+               uncooled_length=_bare(float(x.x_injector), float(x.x_exit), [c["x_range"] for c in res.circuits]))
     if run is not None:
         out["fire"] = _fire(run)
     return out
+
+
+def _bare(a, b, spans):
+    """Length between a and b that none of the spans covers, m."""
+    at, bare = a, 0.0
+    for lo, hi in sorted((min(s), max(s)) for s in spans):
+        bare += max(0.0, lo - at)
+        at = max(at, hi)
+    return float(bare + max(0.0, b - at))
 
 
 def _fire(run):
@@ -148,7 +159,8 @@ def circuit_table(res, circuit=0):
                               velocity_max=max(r["velocity"] for r in sub), Re_min=min(r["Re"] for r in sub), T_wg_max=max(r["T_wg"] for r in sub)))
     if rows[0]["x"] > rows[-1]["x"]:
         parts.reverse()
-    return dict(circuit=circuit, coolant=k.coolant, layout=k.layout, direction=k.direction, legs=n_legs, mdot=c["mdot"], channels=k.n_channels, p_in=c["p_in"], p_out=c["p_out"], T_in=k.T_in,
+    from bsep_sim.engine.analysis import RE_RANGE
+    return dict(circuit=circuit, Re_low=RE_RANGE.get(k.correlation), coolant=k.coolant, layout=k.layout, direction=k.direction, legs=n_legs, mdot=c["mdot"], channels=k.n_channels, p_in=c["p_in"], p_out=c["p_out"], T_in=k.T_in,
                 T_out=c["T_out"], dp=drop, dp_manifold=c.get("dp_manifold"), Q=c["Q"], x_in=rows[0]["x"], x_out=rows[-1]["x"], parts=parts, rows=rows)
 
 
@@ -220,7 +232,7 @@ def _margin(row):
 def two_variable_map(cfg, x, y, output, limits=None, progress=None, cancelled=lambda: False):
     """One output over two inputs. x, y: (name, values in the unit of INPUTS). Every other input stays as in the design.
 
-    dict(x, y, z [ny][nx], limits [{name, label, margin [ny][nx]}], feasible [ny][nx] True/False/None, failed [{x, y, why}], design {x, y}).
+    dict(x, y, z [ny][nx], limits [{name, label, margin [ny][nx]}], feasible [ny][nx] True/False/None, open [ny][nx] list of what is not checked there, failed [{x, y, why}], design {x, y}).
     A point that cannot be solved is None in z and in `feasible`, and `failed` holds the reason. The limits are those the app checks for the design."""
     from pydantic import ValidationError
 
@@ -244,6 +256,7 @@ def two_variable_map(cfg, x, y, output, limits=None, progress=None, cancelled=la
     jacket = bool(cfg.cooling)
     z = [[None] * len(xv) for _ in yv]
     ok, margins, failed = [[None] * len(xv) for _ in yv], {}, []
+    open_ = [[[] for _ in xv] for _ in yv]
     for n in range(len(xv) * len(yv)):
         if cancelled():
             break
@@ -273,8 +286,10 @@ def two_variable_map(cfg, x, y, output, limits=None, progress=None, cancelled=la
             v = _margin(r)
             m[j][i] = v if m[j][i] is None else min(m[j][i], v)
         ok[j][i] = all(r["ok"] for r in rows)
+        if t2:
+            open_[j][i] = ([HOT_CLOSE] if any(r.get("close") for r in t2["limits"]) else []) + ([COOLANT_OPEN] if t2["summary"].get("coolant_not_checked_stations") else [])
     pick = lambda name: dict(name=name, **have[name])          # noqa: E731
-    return dict(x=dict(pick(xn), values=xv), y=dict(pick(yn), values=yv), output=dict(name=output, label=OUTPUTS[output][0], unit=OUTPUTS[output][1]), z=z, limits=list(margins.values()), feasible=ok,
+    return dict(x=dict(pick(xn), values=xv), y=dict(pick(yn), values=yv), output=dict(name=output, label=OUTPUTS[output][0], unit=OUTPUTS[output][1]), z=z, limits=list(margins.values()), feasible=ok, open=open_,
                 failed=failed)
 
 
@@ -312,12 +327,14 @@ def cli_main(a, cfg):
         m = two_variable_map(cfg, _axis(a.x, "--x"), _axis(a.y, "--y"), a.result)
         x, y, out = m["x"], m["y"], m["output"]
         name = lambda v: f"{v['label']}, {v['unit']}" if v["unit"] else v["label"]          # noqa: E731
-        print(f"{name(out)} over {name(x)} (across) and {name(y)} (down). * = outside a limit, - = no solution")
+        print(f"{name(out)} over {name(x)} (across) and {name(y)} (down). * = outside a limit, ? = inside with something not checked, - = no solution")
         print(" " * 10 + "".join(f"{v:>10.4g}" for v in x["values"]))
         for j, v in enumerate(y["values"]):
-            print(f"{v:>10.4g}" + "".join(f"{'-':>10}" if z is None else f"{z:>9.4g}" + (" " if m["feasible"][j][i] else "*") for i, z in enumerate(m["z"][j])))
-            rows += [{x["name"]: u, y["name"]: v, out["name"]: m["z"][j][i], "inside_limits": m["feasible"][j][i], **{"margin_" + q["name"]: q["margin"][j][i] for q in m["limits"]}}
+            print(f"{v:>10.4g}" + "".join(f"{'-':>10}" if z is None else f"{z:>9.4g}" + ("*" if not m["feasible"][j][i] else "?" if m["open"][j][i] else " ") for i, z in enumerate(m["z"][j])))
+            rows += [{x["name"]: u, y["name"]: v, out["name"]: m["z"][j][i], "inside_limits": m["feasible"][j][i], "not_checked": "; ".join(m["open"][j][i]), **{"margin_" + q["name"]: q["margin"][j][i] for q in m["limits"]}}
                      for i, u in enumerate(x["values"])]
+        for w in dict.fromkeys(w for r in m["open"] for c in r for w in c):
+            print(f"not checked at {sum(w in c for r in m['open'] for c in r)} points: {w}")
         for w in dict.fromkeys(f["why"] for f in m["failed"]):
             print(f"no solution at {sum(f['why'] == w for f in m['failed'])} points: {w}")
     else:

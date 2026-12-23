@@ -49,7 +49,7 @@
   /* forms with typed values are drawn once. When the unit switch has moved, each is drawn again with its values in the new units. */
   let units = JSON.stringify(U);
   C.pageRefresh = force => {
-    if (units !== JSON.stringify(U)) { units = JSON.stringify(U); C.unitForms.forEach(f => f()); }
+    if (units !== JSON.stringify(U)) { units = JSON.stringify(U); C.unitForms.forEach(f => { try { f(); } catch (e) { console.error(e); } }); if (A.emb && C.natMount) C.natMount(); }
     if (C._rq && !force) return; C._rq = 1; requestAnimationFrame(() => { C._rq = 0; refresh(force); });
   };
   const refresh = force => {

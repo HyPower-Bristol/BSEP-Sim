@@ -72,3 +72,26 @@ def test_every_state_of_the_runner_has_its_words():
     assert all(w[0] in ("idle", "running", "warn", "pass", "fail") and w[1] for w in words) and dict(zip(sorted(states), words))["interrupted"][0] == "warn"
     index = (CAE / "index.html").read_text(encoding="utf-8")
     assert index.index("js/solver_runs.js") < index.index("js/results_tree.js")
+
+
+def test_only_a_check_with_a_limit_and_a_number_passes():
+    judge = lambda **c: page("P.verdict({checks: {a: D.c, b: {value: 1, limit: 2, status: 'pass'}}})", c=c)[0]          # noqa: E731
+    assert judge(value=1, limit=2, status="pass") == "pass" and judge(value=3, limit=2, status="fail") == "fail"
+    assert judge(value=None, limit=2, status="pass") == "warn" and judge(value=[1, None], limit=2, status="pass") == "warn"
+    assert judge(value=1, limit=2) == "warn" and judge(value=1, limit=2, status="maybe") == "warn"          # a status nobody knows
+    assert page("P.verdict({checks: {a: {value: 1, limit: null}}})")[0] == "idle"          # no limit at all
+
+
+def test_the_list_shows_the_verdict_and_never_a_bare_finished(tmp_path):
+    from bsep_sim.server.cfd_jobs import verdict
+    good = verdict(steady_ring(tmp_path / "a", range(10, 3010, 10), state="finished"))
+    assert good["total"] == good["passed"] + good["failed"] + good["open"] > 0 and good["not_checked"] is None
+    (tmp_path / "b").mkdir()
+    assert "error" in verdict(tmp_path / "b")
+    say = lambda v: page("P.listed({state: 'finished', verdict: D.v})", v=v)          # noqa: E731
+    assert say(dict(total=5, passed=5, failed=0, open=0)) == ["pass", "Finished"]
+    assert say(dict(total=5, passed=3, failed=2, open=0)) == ["fail", "Finished, 2 of 5 checks outside"]
+    assert say(dict(total=5, passed=0, failed=0, open=5, not_checked="values that are not numbers"))[0] == "warn"
+    assert say(dict(error="no results yet")) == ["warn", "Finished, no results"] and say(dict(total=0, passed=0, failed=0, open=0))[0] == "idle"
+    assert page("P.listed({state: 'running', verdict: null})")[1] == "Running"
+    assert "did not meet" in page("P.line({state: 'finished', time: 100, end: 100, dt: 1, converged: false})")
