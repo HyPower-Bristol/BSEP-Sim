@@ -93,3 +93,8 @@ def test_the_form_asks_for_what_the_part_needs():
     ask = lambda k: page("P.asks(D.kinds, D.k, D.d)", kinds=kinds, k=k, d=d)                       # noqa: E731
     assert ask("nozzle_plume") == dict(cells="Cells across the exit radius", n=44, iterations=None)
     assert ask("manifold_ring") == dict(cells="Cells across the ring", n=16, iterations=3000)
+
+
+def test_no_broken_picture_before_the_first_fields():
+    js = (CAE / "js/solver_runs.js").read_text(encoding="utf-8")
+    assert "document.addEventListener('error'" in js and "}, true);" in js and "The first picture comes when the solver writes its fields." in js

@@ -160,6 +160,8 @@
     if (k === 'stop') act(k, '', async () => { await post('/jobs/' + encodeURIComponent(S.sel) + '/stop'); S.msg = 'The solver writes its fields and ends at the next iteration.'; await readJob(false); });
     if (k === 'start') act(k, '', async () => { await post('/jobs/' + encodeURIComponent(S.sel) + '/start', { where: S.job.where || 'local' }); await readList(); await readJob(false); });
   });
+  /* the server has no picture before the solver has written its first fields: words in its place, and the next look asks again */
+  document.addEventListener('error', e => { const i = e.target; if (!i || !i.classList || !i.classList.contains('rn-pic')) return; const h = q('#rnPic'); if (h) { h._h = null; h.innerHTML = '<div class="empty">The first picture comes when the solver writes its fields.</div>'; } }, true);
   document.addEventListener('keydown', e => { if (on() && (e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.rnj) { e.preventDefault(); pick(e.target.dataset.rnj); } });
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rnf; if (!k || e.target.tagName !== 'INPUT') return; S.form[k] = e.target.value; const m = formError(); e.target.classList.toggle('bad', !!m && m.startsWith(RANGE[k][2])); if (k === 'cells' || k === 'iters') S.pred = null; });
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.rnf; if (!k || e.target.tagName !== 'SELECT') return; S.form[k] = e.target.value; if (k === 'src') { S.pred = null; if (S.form.src.startsWith('engine:')) S.form.where = 'local'; } S.err = S.msg = ''; e.target.blur(); draw(); });
