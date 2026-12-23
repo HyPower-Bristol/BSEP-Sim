@@ -157,14 +157,14 @@ def test_exit_integrals_of_a_uniform_flow(tmp_path):
 
 
 def test_recorded_runs_give_the_verdicts_of_the_page():
-    """The records in data/verification/plume with the limits written before the runs. The Mach 1.5 jet fails two of them."""
+    """The records in data/verification/plume with the limits written before the runs. The Mach 1.5 jet fails two of them, those at Mach 2 and 2.5 one each."""
     import importlib.util
     from pathlib import Path
     spec = importlib.util.spec_from_file_location("compare_plume", Path(__file__).resolve().parents[1] / "tools/compare_plume.py")
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
     failed = {k for k, (_, _, ok) in tool.checks().items() if not ok}
-    assert failed == {"jet_mach15 shock position, medium", "jet_mach15 shock position, coarse to medium"}
+    assert failed == {"jet_mach15 shock position, medium", "jet_mach15 shock position, coarse to medium", "jet_mach20 shock position, fine", "jet_mach25 shock position, fine"}
     # by hand: p0/p = 9.8 x 1.893 = 18.55, 0.67 x 4.307 = 2.886
     assert tool.mach_disc(1.0, 9.8) == pytest.approx(2.886, abs=1e-3)
     for name in ("jet_sonic", "jet_mach15"):
@@ -199,7 +199,8 @@ def test_the_extra_run_is_no_evidence():
     assert r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None and "not part of the plan" in r["note"]
 
 
-@pytest.mark.parametrize("name", ["jet_sonic_coarse", "jet_sonic_medium", "jet_mach15_coarse", "jet_mach15_medium", "demo_plume_coarse", "demo_plume_medium"])
+@pytest.mark.parametrize("name", ["jet_sonic_coarse", "jet_sonic_medium", "jet_mach15_coarse", "jet_mach15_medium", "demo_plume_coarse", "demo_plume_medium",
+                                  *(f"jet_mach{m}_{q}" for m in (20, 25, 30) for q in ("medium", "fine"))])
 def test_stored_records_hold_every_check_of_the_reader(name):
     """Worked out from the numbers of the record itself, by the function that judges a run."""
     import json

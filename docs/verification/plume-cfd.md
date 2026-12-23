@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "OpenFOAM and the [2-D nozzle flow](../models/fast-cfd.md) with measured free jets, and with each other on the demo nozzle"
-  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream. The fast solver fails its limits at Mach 2 to 3
+  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream. At Mach 2 to 3 the fast solver fails its limits, and OpenFOAM is 17 and 19 % too far on two of three jets
   Not covered: UNVALIDATED for a rocket plume. The jets are air, and no measurement of a demo plume exists
   Command line: "`bsep cfd run DIR --case jet_sonic_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_plume.py`, results in `data/verification/plume/`"
@@ -218,6 +218,22 @@ The nozzles of these points end parallel to the axis, which is the even exit flo
 | Averaged long enough, and a shock in every sample | as before |
 | Shock position on the fine mesh | within 5 % of the measured value |
 | Change of the shock position from the medium to the fine mesh | below 3 % |
+
+### Results (2026-12-23)
+
+GitHub Actions run 51188764761. All six runs had a shock in every sample and an average that stood still.
+
+| Jet | Measured l/d | Medium, 46 cells | Fine, 68 cells | Fine against measured (limit 5 %) | Medium to fine (limit 3 %) |
+|---|---:|---:|---:|---|---|
+| Mach 2.0, 3.13 times ambient | 2.95 | 3.42 | 3.44 | +16.6 % **FAIL** | +0.5 % **pass** |
+| Mach 2.5, 4.13 times ambient | 4.28 | 5.07 | 5.09 | +18.9 % **FAIL** | +0.3 % **pass** |
+| Mach 3.0, 2.66 times ambient | 4.25 | 4.37 | 4.40 | +3.4 % **pass** | +0.6 % **pass** |
+
+Two of three jets fail. The mesh is not the reason, because the position no longer moves with it. The end of the domain is ten diameters behind the exit and the pressure there shows no build-up. The cause was not found. What remains is the turbulence model at the edge of the jet, the real exit flow of the test nozzles, and the difference between a normal shock and a crossing of shocks in the reading of the photographs.
+
+The shock of the Mach 2.5 jet lies at the end of the region with the smallest cells, which stops at five diameters.
+
+At these Mach numbers, take a shock position from OpenFOAM as good to about 20 %.
 
 ## Is there thrust to gain by reshaping the demo nozzle?
 
