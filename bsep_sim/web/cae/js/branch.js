@@ -11,7 +11,7 @@
   const { q, H, A, GL } = C, ST = C.STATE;
   const V = (rows, secs, side, wiki, field, ck) => ({ rows: rows ? rows.split(' ') : [], secs: secs ? secs.split(' ') : [], side, wiki, field: field || '', ck: !!ck });
   const VIEW = C.BRANCH_VIEW = {
-    '1.1': V('fuel ox fT', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
+    '1.1': V('fuel ox', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
     '1.1/fuel': V('fuel fT', 'sec-fuel', false, [['prop-cards', 'Propellant data'], ['coolant-props', 'Fluid properties']], 'gas_t'),
     '1.1/ox': V('ox', 'sec-ox', false, [['prop-cards', 'Propellant data']], 'gas_t'),
     '1.1/pairs': V('fuel ox', 'sec-pairs', false, [['prop-compare', 'Comparing pairs']], 'gas_t'),

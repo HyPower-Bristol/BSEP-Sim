@@ -85,7 +85,7 @@
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
   C.choicesFor = r => {
-    if (r.path === 'liner') return (A.materials || []).map(m => [m.name, m.name.replace(/_/g, ' ')]);
+    if (r.path === 'liner') return (A.materials || []).map(m => [m.name, C.matName(m.name)]);
     const m = meta(r.path); const ch = (m && m.choices) || []; return ch.map(c => [c, CHOICE_WORDS[c] || String(c).replace(/_/g, ' ')]);
   };
 

@@ -206,7 +206,7 @@
   /* rows for the Data panel: the liner's own condition and source for yield, modulus and expansion */
   C.linerDataRows = () => {
     const L = engine.cfg && engine.cfg.liner, m = (A.materials || []).find(x => x.name === L); if (!m || isIN718(L)) return null;
-    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
+    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || C.matName(m.name)) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
     return [nm('yield', 'Yield and tensile'), nm('E', 'Modulus'), nm('thermal_strain', 'Expansion')];
   };
 
@@ -371,7 +371,7 @@
   rows.splice(at, 0, dimRow('wth', 'Width, throat', 'width', 'throat'), dimRow('wch', 'Width, chamber', 'width', 'chamber'), dimRow('wex', 'Width, exit', 'width', 'exit'), dimRow('hth', 'Height, throat', 'height', 'throat'), dimRow('hch', 'Height, chamber', 'height', 'chamber'), dimRow('hex', 'Height, exit', 'height', 'exit'), ribRow,
     { k: 'roof', lab: 'Roof angle', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
   const mk = C.ROWS.make; if (mk) { const o = mk.find(r => r.k === 'ov'); if (o) o.lab = 'Roof angle, design'; mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Roof angle, print limit', limit: 'roof_min', kind: '', unit: '°', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
-  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => ((engine.cfg.liner || 'none').replace(/_/g, ' ')) + ' (same as the liner)', wk: 'liner' });
+  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => (C.matName(engine.cfg.liner || 'none')) + ' (same as the liner)', wk: 'liner' });
   CHIPG.assumed = CHIPG.fixed; CHIPW.assumed = 'Assumed'; CHIPG.warn = '<svg viewBox="0 0 12 12" class="sg"><path d="M6 1.6 11 10.4H1Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 4.8v2.6M6 8.7v.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>'; CHIPW.warn = 'Check';
   /* profile rows: height and width along x */
   [['hprof', 'Height profile', 'height'], ['wprof', 'Width profile', 'width']].forEach(([k, lab, f]) => rows.splice(rows.findIndex(r => r.k === 'rib'), 0, { k, lab, wk: 'channels', vkey: CH + f, prof: f, text: () => { const st = ((engine.cfg.cooling || [])[0] || {})[f]; return st && st.points ? st.points.length + ' points along x' : 'chamber, throat, exit'; } }));

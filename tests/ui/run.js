@@ -19,6 +19,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Units', run: '__units()' }])
   .concat([{ id: 'Limits', run: '__limits()' }])
   .concat([{ id: 'Ranges', run: '__ranges()' }])
+  .concat(STAGES.map(s => ({ id: 'Branches ' + s, run: `__branches(['${s}'])` })))
   .concat([{ id: 'Links', run: '__links()' }])
   .concat([{ id: 'Access', run: '__access()' }])
   .concat([{ id: 'Waiting', run: '__waiting()' }])
