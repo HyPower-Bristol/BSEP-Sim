@@ -156,7 +156,7 @@
       if (A.tab === 'results') h += C.resultRows(row, S);
       list.forEach(k => { h += row({ id: k.id, t: k.label, ico: A.tab === 'studies' ? 'resp' : 'xy', d: 1, sel: A.node === k.id }); });
     }
-    if (tree._h === h) return; tree._h = h; C.keepFocus(tree, () => { tree.innerHTML = h; }); const on = q('.n.sel', tree); if (on && A._seen !== A.node) { A._seen = A.node; on.scrollIntoView({ block: 'nearest' }); }
+    if (tree._h === h) return; tree._h = h; C.keepFocus(tree, () => { tree.innerHTML = h; }); const on = q('.n.sel', tree); if (on && A._seen !== A.node) { A._seen = A.node; const r = on.getBoundingClientRect(), t = tree.getBoundingClientRect(); if (r.top < t.top) tree.scrollTop -= t.top - r.top; else if (r.bottom > t.bottom) tree.scrollTop += r.bottom - t.bottom; }      /* the tree alone: scrollIntoView moves the page as well */
     try { localStorage.setItem('bsepCaeOpen', JSON.stringify([...A.open])); } catch (e) { /* private window */ }
   };
   try { JSON.parse(localStorage.getItem('bsepCaeOpen') || '[]').forEach(x => A.open.add(x)); } catch (e) { /* nothing stored */ }
