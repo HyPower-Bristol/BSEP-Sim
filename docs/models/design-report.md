@@ -151,6 +151,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 | Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
 | Proof, burst or buckling | the stated `meop_g`, or the test pressure from it, is below the pressure in the jacket in steady firing |
 | Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
+| Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
 | Header wall | `structures.header_wall` is given for a circuit without a manifold |
 | Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed |
 | Fuel and oxidiser feed pressure | the design has no feed block |

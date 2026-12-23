@@ -955,3 +955,13 @@ def test_a_part_that_was_given_is_judged(tmp_path, capsys, change, row, status):
     assert rows[row][3] == status, rows[row]
     code, st, text = strict(tmp_path, capsys, c)
     assert (code, st) == ((3, 3) if status == "FAIL" else (0, 0) if status == "PASS" else (0, 3)) and (row in text.split("Not run here")[0]) == (status != "PASS")
+
+
+def test_circuits_cannot_carry_more_than_the_engine_burns(tmp_path, capsys):
+    """Two circuits with flow_fraction 1 cooled the engine with twice its fuel, and passed with --strict."""
+    k = json.loads(cool().model_dump_json())["cooling"][0]
+    two = lambda f: cool(cooling=[dict(k, x_to=-0.05, flow_fraction=f), dict(k, x_from=-0.05, flow_fraction=f)])          # noqa: E731
+    assert table(two(1.0))[1]["Coolant flow"][3] == "NOT CHECKED" and strict(tmp_path, capsys, two(1.0))[1] == 3
+    assert "Coolant flow" not in table(two(0.5))[1] and "Coolant flow" not in table(cool())[1]
+    c = cool(cooling__0__mdot=1.0)                               # the engine burns 0.755 kg/s of fuel
+    assert table(c)[1]["Coolant flow"][3] == "FAIL" and strict(tmp_path, capsys, c)[0] == 3

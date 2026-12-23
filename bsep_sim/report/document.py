@@ -281,6 +281,13 @@ def checks(d):
         g = cfg.gas_side                                 # a heat load set by hand below the correlation makes every wall result better: a decision, not a detail
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "REVIEW" if g is not None and (g.scale < 1 or g.ratio_table) else "ASSUMED", "Cooling")
         rows.append(chf_row(res))
+        from bsep_sim.engine.analysis import FUEL_COOLANTS
+        for prop, flow, names in (("fuel", res.mdot_fuel, FUEL_COOLANTS), ("oxidiser", res.mdot_ox, ("LOX",))):
+            ms = [float(c["mdot"]) for c in res.circuits if c["cfg"].coolant in names]
+            if sum(ms) > flow * (1 + 1e-6):
+                one = max(ms) > flow * (1 + 1e-6)
+                add("Coolant flow", f"{num(sum(ms), 3)} kg/s of {prop} in the cooling circuits", f"<= {num(flow, 3)} kg/s, the {prop} flow of the engine" + (
+                    "" if one else ". Each circuit is worked out with its own inlet, and circuits in series are not modelled"), "FAIL" if one else "NOT CHECKED", "Cooling")
     else:
         w = wall_limit(cfg)
         why, st = ("the cooling march was left out", "NOT RUN") if cfg.cooling is not None else ("no wall temperature is worked out for a design without cooling", "NOT CHECKED")
