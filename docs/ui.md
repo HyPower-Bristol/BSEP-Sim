@@ -130,7 +130,7 @@ The Tools menu changes the units of every number and axis at once, between bar a
 
 ## Limits
 
-A pass or a fail needs a limit to compare with. Limits are saved with the design, and each one carries its source.
+A pass or a fail needs a limit to compare with. Limits are saved with the design, and each one carries its source. An entry may hold `min`, `max`, `unit`, `label`, `source`, `metric` and `material`. A file with any other key in an entry is refused, with the name of the key.
 
 - The demo engine has limits for the hot wall, the liner thickness and the smallest channel.
 - A design can name the set `lpbf_in718`, which holds typical limits for a printed IN718 chamber.

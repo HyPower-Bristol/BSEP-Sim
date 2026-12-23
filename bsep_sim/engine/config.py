@@ -365,6 +365,8 @@ class Structures(_M):
     required_cycles: float | None = Field(None, gt=0)
     meop_g: float | None = Field(None, gt=0, description="survival checks: max expected operating pressure of the jacket, Pa "
                                  "gauge; None = feed.p_fuel_delivery - ambient (zero-flow delivery pressure)")
+    relief_g: float | None = Field(None, gt=0, description="opening pressure of a relief valve on the cooling jacket, Pa gauge. Needed when meop_g is below "
+                                   "the supply pressure; its area is not worked out")
     proof_factor: float | None = Field(None, gt=0, description="proof factor x MEOP; None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1)")
     burst_factor: float | None = Field(None, gt=0, description="design burst factor x MEOP; None = 2.5 (same table, pressure components)")
     printed: Literal["wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024"] = Field(
@@ -672,6 +674,9 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
+LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")          # of one entry of EngineConfig.limits
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -712,10 +717,16 @@ class EngineConfig(_M):
     @field_validator("limits")
     @classmethod
     def _limit_numbers(cls, v):
-        """min and max of every entry as numbers. The entries are free-form, so nothing else reads `1e-3` (text in YAML 1.1) as the number it is."""
+        """min and max of every entry as numbers, and no key that nothing reads. The entries are free-form, so nothing else reads `1e-3` (text in
+        YAML 1.1) as the number it is, or finds a misspelt key."""
         out = {}
         for name, e in (v or {}).items():
+            if e is not None and not isinstance(e, dict):
+                raise ValueError(f"{name}: {e!r} is no limit. Give the number and what it is, for example {name}: {{max: 900}}, or null to remove a limit")
             e = dict(e) if isinstance(e, dict) else e
+            odd = [k for k in e if k not in LIMIT_KEYS] if isinstance(e, dict) else []
+            if odd:
+                raise ValueError(f"{name}: unknown key {', '.join(map(repr, odd))}, one of {', '.join(LIMIT_KEYS)}")
             for k in ("min", "max") if isinstance(e, dict) else ():
                 x = e.get(k)
                 if x is None:

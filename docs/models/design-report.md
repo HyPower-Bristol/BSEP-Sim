@@ -157,16 +157,41 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `safety-case`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
 
 | Code | Meaning |
 |---|---|
 | 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
 | 1 | The model could not solve the case |
-| 2 | The config is not valid. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
+| 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file. This is found before the analysis starts. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
 | 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
-- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open.
+- `--strict` also counts rows that **need a decision**. They are listed on a line of their own, with the status from the table below.
+- The registry row does not count here, because it is about the program. `bsep verify --strict` covers it.
+- ASSUMED rows, such as the heat load, belong to every design and do not count.
+- With `bsep run --no-regen` the hot wall and the wall strength are listed as left out, and the side that feeds a jacket reads NOT CHECKED. All of them count with `--strict`.
+- Other parts that a command does not run, or that were left out with `--quick`, are named under "Not run here" and do not count.
+
+| Needs a decision | When |
+|---|---|
+| REVIEW | a value is too close to its limit for the model, or no rule is set for it |
+| REVIEW, heat load | `gas_side.scale` below 1 or a ratio table lowers the heat load by hand |
+| RELIES ON LAYER | the wall holds only with the assumed silica layer or a coating |
+| RELIES ON RESIDUAL | the design works only if the model reads as high as it did on engines that fired |
+
+| Reads NOT CHECKED | When |
+|---|---|
+| Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
+| Proof, burst or buckling | the stated `meop_g`, or the test pressure from it, is below the pressure in the jacket in steady firing |
+| MEOP against the supply pressure, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
+| Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
+| Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
+| Header wall | `structures.header_wall` is given for a circuit without a manifold |
+| Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed |
+| Fuel and oxidiser feed pressure | the design has no feed block |
+
+- `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.
+- `bsep transient` counts the checks of the transient only.
 - Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.
 - `bsep cad` keeps its own codes ([CAD parts](cad-parts.md)).

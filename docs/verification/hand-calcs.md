@@ -201,20 +201,20 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| Closeout hoop stress at proof pressure, x = 59.1 mm | Lame thick cylinder, inner surface: p (ro^2 + ri^2)/(ro^2 - ri^2) | 206.7 MPa | 206.6 MPa | 1.000 | lines up |
+| Closeout hoop stress at proof pressure, x = 59.1 mm | Lame thick cylinder, inner surface: p (ro^2 + ri^2)/(ro^2 - ri^2) | 248 MPa | 247.9 MPa | 1.000 | lines up |
 | Unsupported-liner buckling pressure, multi-lobe mode (cold) | NASA SP-8007 eq (16): 0.855 E sqrt(gamma) / ((1 - nu^2)^0.75 (r/t)^2.5 (L/r)), gamma 0.75 | 20.35 bar | 20.95 bar | 0.971 | lines up |
 | Liner-on-ties buckling pressure (cold) | ring on a radial foundation, n treated as continuous: q = 2 gamma sqrt(k E I) / R | 735.9 bar | 736.6 bar | 0.999 | lines up |
 | Throat free thermal strain (hot face at T_wg) | eps = alpha_mean (T - 25 C), alpha_mean = 17.2e-6 /K printed for 25-900 C | 0.01488 | 0.01487 | 1.001 | lines up |
-| Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station) | dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0) | 0.5696 K | 0.5697 K | 1.000 | lines up |
+| Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station) | dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0) | 1.781 K | 1.782 K | 0.999 | lines up |
 | Rupture time at 900 C, 75 MPa (printed test) | Chen, Dong, Yao 2021: wrought IN718 ruptured at 8.3 h | 2.988e+04 s | 2.988e+04 s | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- Closeout hoop stress at proof pressure, x = 59.1 mm. Within 2 %: for t/r = 1/27 the Lame inner-surface stress and the thin-wall stress at the mean radius differ by about 0.2 %. Band for hand/sim: 0.99 to 1.02. Inputs: proof pressure = 90 bar(g), ri = 33.677 mm, ro = 35.177 mm.
+- Closeout hoop stress at proof pressure, x = 59.1 mm. Within 2 %: for t/r = 1/27 the Lame inner-surface stress and the thin-wall stress at the mean radius differ by about 0.2 %. Band for hand/sim: 0.99 to 1.02. Inputs: proof pressure = 108 bar(g), ri = 33.677 mm, ro = 35.177 mm.
 - Unsupported-liner buckling pressure, multi-lobe mode (cold). Within 3 %: eq (16) is the stated straight-line form of the eq (14) minimum for gamma Z > 100. Band for hand/sim: 0.97 to 1.03. Inputs: E, nu (cold) = 199.9 GPa, 0.294, r, t, L = 30.9, 0.80, 260 mm.
 - Liner-on-ties buckling pressure (cold). Within 5 %: the integer wave number cannot sit exactly at the continuous minimum, which can only raise the code's value. Band for hand/sim: 0.95 to 1.001. Inputs: k (rib ties in series with closeout hoop) = 252.16 GPa/m, E I = 9.3383 N m, R = 31.277 mm.
 - Throat free thermal strain (hot face at T_wg). Within 5 %: the code uses the table's mean CTE at T_wg (extrapolated above 1173 K) from the start temperature; the hand value is one printed constant. Band for hand/sim: 0.95 to 1.05. Inputs: T_wg at the throat = 1163.3 K, alpha_mean 25-900 C (Haynes H-3055D p.3) = 17.2e-6 /K.
-- Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station). Within 3 %: a 0.6 K step is linear in p; the identity uses the same equation of state through different derivatives. Band for hand/sim: 0.97 to 1.03. Inputs: T0, p0 = 293.2 K, 55.4 bar abs, beta/kappa_T = 9.9062 bar/K, target = 61.013 bar abs.
+- Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station). Within 3 %: a step of 1.8 K is close to linear in p; the identity uses the same equation of state through different derivatives. Band for hand/sim: 0.97 to 1.03. Inputs: T0, p0 = 293.2 K, 55.4 bar abs, beta/kappa_T = 9.9062 bar/K, target = 73.013 bar abs.
 - Rupture time at 900 C, 75 MPa (printed test). Equal to 0.1 %: the anchor is that printed test. Band for hand/sim: 0.999 to 1.001. Inputs: T = 1173.15 K, stress = 75 MPa.
 
 </details>

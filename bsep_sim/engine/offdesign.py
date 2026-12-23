@@ -40,6 +40,7 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.engine.wall_limit import bare_text, bare_wall
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 from bsep_sim.textio import WORK
 
@@ -365,6 +366,7 @@ def _wall_caution(L):
 
 HOT_WALL = "hot wall temperature"
 HOT_WALL_CEILING = "hot wall below melting or the design's number"
+HOT_WALL_BARE = "hot wall without a jacket"
 
 
 def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[LimitCheck]:
@@ -389,6 +391,8 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
             value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
         if L.T_wg_ceiling is not None:
             add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=q["T_wg_max"] + off)
+        if q.get("bare_wall"):
+            out.append(LimitCheck(HOT_WALL_BARE, None, L.T_wg_limit, None, "K", "max", "n/a", None, None, "no cooling circuit covers it", f"{q['bare_wall']}: no temperature is worked out there"))
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
@@ -438,7 +442,7 @@ def not_shown(checks: list[LimitCheck]) -> list[str]:
     correlation. A limit that is not held keeps its own row and does not enter, except the hot wall."""
     if not checks:
         return ["no check was made"]
-    return [c.name for c in checks if (c.name in (HOT_WALL, CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a"))
+    return [c.name for c in checks if (c.name in (HOT_WALL, HOT_WALL_BARE, CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a"))
             or (c.status == "n/a" and c.limit is not None)]
 
 
@@ -1266,6 +1270,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
         q.update(coolant_re_min=float(sm["coolant_Re_min"]), coolant_re_limit=an.RE_RANGE[k.correlation],
                  coolant_re_note="" if not n_low else f"{n_low} of {int(sm['coolant_stations'])} stations are below the range of the correlation, lowest at x = {sm['coolant_Re_min_x_mm']:.0f} mm; "
                  f"the hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
+        q["bare_wall"] = bare_text(spans) if (spans := bare_wall(res.config, res.contour)) else ""
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
     # nozzle
@@ -1675,6 +1680,15 @@ def _fine(ax, n):
     return v
 
 
+def _bare(hw):
+    """The wall of the engine that no cooling circuit covers, in words, or ''."""
+    if any((k.x_from, k.x_to) == ("injector", "exit") for k in hw.config.cooling or []):
+        return ""
+    from bsep_sim.engine import analysis as an
+    spans = bare_wall(hw.config, an.analyze(hw.config, run_regen=False).contour)
+    return bare_text(spans) if spans else ""
+
+
 def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", burn: float | None = None,
                  points: list | None = None) -> EnvelopeMap:
     """Interpolate the node grid to a fine grid (bilinear; a fine cell touching an unsolved node is infeasible with that
@@ -1749,11 +1763,13 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         better = u0 > worst
         worst = np.where(better, u0, worst)
         worst_name = np.where(better, name, worst_name)
-    wall_open = (status != "fail") & (~np.isfinite(F["T_wg_max"]) | (hw.limits.T_wg_limit is None))
+    bare = _bare(hw)
+    wall_open = (status != "fail") & (~np.isfinite(F["T_wg_max"]) | (hw.limits.T_wg_limit is None) | bool(bare))
     status = np.where(wall_open, "unvalidated", status)
     worst_name = np.where(wall_open, HOT_WALL_OPEN, worst_name)
     if wall_open.any():
-        sources[HOT_WALL_OPEN] = hw.limits.source.get("T_wg_limit", "") if hw.limits.T_wg_limit is None else "no wall temperature in these grid fires"
+        sources[HOT_WALL_OPEN] = hw.limits.source.get("T_wg_limit", "") if hw.limits.T_wg_limit is None else f"no cooling circuit covers {bare}" if bare else \
+            "no wall temperature in these grid fires"
     chug_fail = F["chug_state"] == 2
     status = np.where(chug_fail, "fail", status)
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
@@ -2493,7 +2509,7 @@ def _print_prediction(p: FirePrediction):
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
         if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
             print(f"{'':16s}{ONE_D_NOTE}")
-        if ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" and ck.note:
+        if ck.name in (CHUG, COOLANT_RE, HOT_WALL_BARE) and ck.status != "ok" and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")
     for fl in p.flags:

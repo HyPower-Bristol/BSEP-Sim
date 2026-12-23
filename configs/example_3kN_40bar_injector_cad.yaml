@@ -50,7 +50,7 @@ structures:
   modulus_condition: wrought_SM_T4
   skip_life_without_ra: true
   closeout_thickness: 1.5e-3
-  meop_g: 6.0e6
+  meop_g: 7.2e6              # the fuel supply of 72 bar, which a closed valve puts on the jacket
 liner: IN718_wrought_Haynes
 gas_side:
   scale: 1.0

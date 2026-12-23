@@ -58,22 +58,34 @@ from pathlib import Path
 
 EXIT_CONFIG, EXIT_MODEL, EXIT_FAILED = 2, 1, 3          # docs/models/design-report.md#exit-codes
 STRICT = "exit 3 also when a check is open (NOT CHECKED or NO DATA)"
+STRICT_TABLE = STRICT + " or needs a decision"
 
 
-def verdict_code(failed, open_, strict=False) -> int:
-    """Print the failed and the open checks of a solved case and return the exit code: 3 when one failed (with strict: or is open), else 0."""
-    if failed:
-        print("\nFAILED: " + "; ".join(failed))
-    if open_:
-        print(("" if failed else "\n") + "NOT CHECKED: " + "; ".join(open_))
-    return EXIT_FAILED if failed or (strict and open_) else 0
+def verdict_code(failed, open_, strict=False, decide=(), left_out=()) -> int:
+    """Print the failed and the open checks of a solved case, those that need a decision and those that were left out, and return the exit code: 3 when one
+    failed (with strict: or is any of the others), else 0."""
+    rows = [(k, v) for k, v in (("FAILED", failed), ("NOT CHECKED", open_), ("NEEDS A DECISION", decide), ("LEFT OUT WITH --no-regen", left_out)) if v]
+    if rows:
+        print("\n" + "\n".join(f"{k}: " + "; ".join(v) for k, v in rows))
+    return EXIT_FAILED if failed or (strict and rows) else 0
 
 
-def table_code(d, strict=False) -> int:
-    """verdict_code of the design-checks table of a ReportData."""
+DECIDE = ("REVIEW", "RELIES ON LAYER", "RELIES ON RESIDUAL")          # a value close to its limit, without a rule, or held up by an assumption
+
+
+def table_code(d, strict=False, where=None) -> int:
+    """verdict_code of the design-checks table of a ReportData. where: only the rows of this part of the table."""
     from bsep_sim.report.document import checks
-    rows = checks(d)
-    return verdict_code([r[0] for r in rows if r[3] == "FAIL"], [r[0] for r in rows if r[3] in ("NOT CHECKED", "NO DATA")], strict)
+    rows = [r for r in checks(d) if where in (None, r[4])]
+    named = lambda *st: [r[0] for r in rows if r[3] in st]          # noqa: E731
+    # the registry is about the program and has its own command. The parts of `bsep report` that a command never runs are named, and do not count
+    decide = [f"{r[0]} ({r[3].lower()})" for r in rows if r[3] in DECIDE and r[4] != "Verification"]
+    left = [r[0] for r in rows if r[3] == "NOT RUN" and r[4] in ("Cooling", "Structures")]
+    code = verdict_code(named("FAIL"), named("NOT CHECKED", "NO DATA"), strict, decide, left)
+    rest = [n for n in named("NOT RUN") if n not in left]
+    if rest:
+        print("Not run here: " + "; ".join(rest))
+    return code
 
 
 def _verify(rest):
@@ -302,7 +314,7 @@ def parser():
     r.add_argument("config")
     r.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>)")
     r.add_argument("--no-regen", action="store_true")
-    r.add_argument("--strict", action="store_true", help=STRICT)
+    r.add_argument("--strict", action="store_true", help=STRICT_TABLE + ", or was left out with --no-regen")
     p = sub.add_parser("report", help="full design report (HTML + Markdown + data files)")
     p.add_argument("config")
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
@@ -311,12 +323,13 @@ def parser():
     p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
-    p.add_argument("--strict", action="store_true", help=STRICT)
+    p.add_argument("--strict", action="store_true", help=STRICT_TABLE)
     p.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
     t = sub.add_parser("transient", help="start-up/firing/shutdown of cooling circuit 0 (config transient block, "
                                          "else schema defaults)")
     t.add_argument("config")
     t.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>_transient)")
+    t.add_argument("--strict", action="store_true", help=STRICT_TABLE)
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
     t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
@@ -392,6 +405,7 @@ def parser():
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
+    d.add_argument("--strict", action="store_true", help=STRICT_TABLE)
     se = sub.add_parser("sensitivity", help="one-at-a-time what-if sensitivity of the design: dOutput/dInput and tornado data (no uncertainty stated)")
     se.add_argument("config")
     se.add_argument("--step", default="5%", help="default step, relative ('5%%'); each input may carry its own: pc=2%%, n_channels=1, coolant_T_in=10 (input's unit)")
@@ -824,6 +838,9 @@ def main(argv=None):
     from bsep_sim.engine import io
     try:
         cfg = io.load(a.config)
+        if a.cmd in RESULT_FOLDERS:
+            end, inside = RESULT_FOLDERS[a.cmd]
+            io.check_folder(a.out or f"runs/{cfg.name}{end}", *inside)
     except io.ConfigError as e:
         print(f"bsep {a.cmd}: {e}", file=sys.stderr)
         return EXIT_CONFIG
@@ -834,6 +851,9 @@ def main(argv=None):
             raise
         print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
         return EXIT_MODEL
+
+
+RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ())}     # end of the default name, folders inside
 
 
 def _dispatch(a, cfg):
@@ -898,6 +918,8 @@ def _dispatch(a, cfg):
         for r in ds.rows:
             print(f"{r.quantity[:62]:62s} {r.value:>16s}  {r.status:13s} {r.limit.splitlines()[0] if r.limit else ''}")
         print(f"\npdf:  {paths['pdf']}\nhtml: {paths['html']}")
+        from bsep_sim.report.collect import ReportData
+        return table_code(ReportData(cfg, ds.res), a.strict)            # the verdict of `bsep run` on the same design
     elif a.cmd == "sensitivity":
         return _sensitivity(a, cfg)
     elif a.cmd == "transient":
@@ -918,6 +940,7 @@ def _dispatch(a, cfg):
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient", res.manifest)
         _print_kv(run.summary)
         _flags(run.flags)
+        rows = None
         if a.stress:
             rows = startup_stress(res, run)
             _write_csv(Path(out) / "startup_stress.csv", rows)
@@ -928,6 +951,8 @@ def _dispatch(a, cfg):
                 print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm; "
                       f"max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
         print(f"\nwritten to {out}")
+        from bsep_sim.report.collect import ReportData
+        return table_code(ReportData(cfg, res, run=run, stress=rows), a.strict, where="Transient")
     elif a.cmd == "mass":
         return _mass(a, cfg)
     elif a.cmd == "gas":

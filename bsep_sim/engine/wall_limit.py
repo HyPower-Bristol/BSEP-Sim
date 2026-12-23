@@ -107,7 +107,28 @@ def wall_limit(cfg, tensile_table=False) -> WallLimit:
     return WallLimit(cfg.liner, limit, src, ceiling, c_src, note, unused)
 
 
-def flags(cfg) -> list[str]:
-    """Flag for the result when the design holds a hot-wall limit that was not used."""
-    w = wall_limit(cfg)
-    return [f"HOT-WALL LIMIT: {w.note}"] if w.unused else []
+BARE = 1e-4                         # m, a shorter stretch between two jackets is no bare wall
+
+
+def bare_wall(cfg, contour) -> list:
+    """[(x0, x1)] m of every stretch of a cooled engine that no cooling circuit covers. [] without cooling: such a design has a row of its own."""
+    if not cfg.cooling:
+        return []
+    at = lambda w: {"injector": contour.x_injector, "throat": 0.0, "exit": contour.x_exit}[w] if isinstance(w, str) else float(w)          # noqa: E731
+    out, end = [], contour.x_injector
+    for a, b in sorted(sorted((at(k.x_from), at(k.x_to))) for k in cfg.cooling):
+        out.append((end, a))
+        end = max(end, b)
+    out.append((end, contour.x_exit))
+    return [(float(a), float(b)) for a, b in out if b - a > BARE]
+
+
+def bare_text(spans) -> str:
+    return f"{1e3 * sum(b - a for a, b in spans):.0f} mm of the wall, x = " + " and ".join(f"{1e3 * a:.0f} to {1e3 * b:.0f} mm" for a, b in spans)
+
+
+def flags(cfg, contour=None) -> list[str]:
+    """Flags for the result: a hot-wall limit of the design that was not used, and a wall that no cooling circuit covers."""
+    w, bare = wall_limit(cfg), bare_wall(cfg, contour) if contour is not None else []
+    return ([f"HOT-WALL LIMIT: {w.note}"] if w.unused else []) + (
+        [f"HOT WALL: NOT CHECKED on {bare_text(bare)}: no cooling circuit covers it, and the cooling march gives no temperature there"] if bare else [])
