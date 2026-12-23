@@ -292,3 +292,27 @@ def test_the_plume_card_says_that_shock_positions_failed():
     assert "80 % (36 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
     js = (root / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     assert "/^plume.shocks.failed/i.test(f)" in js and "Shock positions failed their check: they are not good to 10 %." in js and "bad.indexOf('Of 45')" in js
+
+
+def test_every_kept_picture_exists_and_is_small():
+    import re
+    from pathlib import Path
+    folder = Path(__file__).resolve().parents[1] / "docs/verification"
+    shown = re.findall(r"\]\((img/cfd_runs/[^)]+)\)", (folder / "cfd-pictures.md").read_text(encoding="utf-8"))
+    kept = list((folder / "img/cfd_runs").glob("*.png"))
+    assert len(shown) == 14 and all((folder / s).is_file() for s in shown)
+    assert len(kept) == 30 and max(p.stat().st_size for p in kept) < 40_000 and sum(p.stat().st_size for p in kept) < 600_000
+
+
+def test_jets_are_drawn_with_absolute_pressure(monkeypatch):
+    """The compressible solver holds absolute pressure, the ring solver pressure above the channel exits. The drawing gets the label of its own case."""
+    from types import SimpleNamespace as N
+
+    from bsep_sim.cfd import fields, manifold_case
+    seen = []
+    monkeypatch.setattr(fields, "load", lambda folder, plane, rho, absolute=False: seen.append(absolute))
+    for module in (pc, manifold_case):
+        monkeypatch.setattr(module, "planes", lambda folder: ([N(name="a")], 1.0))
+        monkeypatch.setattr(cases, "_module", lambda folder, m=module: m)
+        cases.field("x", "a")
+    assert seen == [True, False]
