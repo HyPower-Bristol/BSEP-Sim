@@ -14,12 +14,12 @@
     cooling: [['wall_t', 'Wall T', 'K'], ['coolant_t', 'Coolant T', 'K'], ['q', 'Heat flux', 'MW/m²'], ['press', 'Coolant pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     structure: [['mises', 'von Mises', 'MPa'], ['util', 'Utilisation', ''], ['plain', 'Plain', '']],
     injector: [['elements', 'Elements', ''], ['plain', 'Plain', '']],
-    feed: [['press', 'Pressure', 'bar(abs)'], ['plain', 'Plain', '']],
+    feed: [['press', 'Coolant pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     igniter: [['plain', 'Plain', '']],
     make: [['roof', 'Overhang angle', '°'], ['plain', 'Plain', '']],
     vehicle: [['plain', 'Plain', '']], extension: [['plain', 'Plain', '']]
   };
-  const FNAME = { coolant_t: 'Coolant T', q: 'Heat flux', life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang angle', plain: 'Plain' };
+  const FNAME = { coolant_t: 'Coolant T', q: 'Heat flux', life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Coolant pressure', roof: 'Overhang angle', plain: 'Plain' };
   const PLAIN = { liner: '#c4c9d3', coolant: '#aeb6c4', shell: '#b3b8c3', inj: '#bcc1cc' }, STEEL = { liner: '#8d97a6', coolant: '#7c8696', shell: '#9aa3b2', inj: '#a3abb8' };
   const REGNAME = { liner: 'Liner', coolant: 'Coolant', shell: 'Shell', inj: 'Injector' };
   const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -30,6 +30,17 @@
   /* overhang angle from horizontal: a vertical face is 90 and the coldest colour, the print limit and anything flatter is the hottest */
   C.overhangRange = pr => { const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return [90, k && k.min != null ? Math.min(k.min, 85) : 35]; };
 
+  /* the coolant pressure over the range of the jacket alone: it falls by a few bar in it, or by a tenth of a bar, and the scale ends on the numbers of the station table.
+     The lines, the injector and the chamber lie far outside that range, so they are written out beside the picture */
+  C.pressRange = p => { const v = p.filter(Number.isFinite), lo = Math.min(...v), hi = Math.max(...v); return hi - lo > 1e-4 ? [lo, hi] : [lo - 0.01, hi + 0.01]; };
+  C.pressDp = m => { const [lo, hi] = m.ranges.press, step = Math.abs(KIND.P.to((hi - lo) * 1e5) - KIND.P.to(0)) / 12; return Math.max(0, Math.min(3, Math.ceil(-Math.log10(step)))); };
+  const pressNote = (m, t1, t2) => {
+    if (!m.L) return ['No coolant pressure yet: it comes from the Cooling stage']; const f = t1.feed || {}, P = v => kd('P', v, 1), s = (t2 && t2.summary) || {}, out = [], ox = (engine.cfg.operating || {}).oxidizer || 'LOX', dp = Math.max(1, C.pressDp(m));
+    if (f.fuel) out.push('Fuel line ' + P(f.fuel.delivery) + ' to ' + P(f.fuel.delivery - f.fuel.lines) + (isNum(s.fuel_p_margin) ? (s.fuel_p_margin < 0 ? ', short by ' : ', spare ') + P(Math.abs(s.fuel_p_margin)) : ''));
+    out.push('Jacket ' + kd('P', m.ranges.press[1] * 1e5, dp) + ' to ' + kd('P', m.ranges.press[0] * 1e5, dp) + (t2.circuits.length > 1 ? ', circuit 1 of ' + t2.circuits.length : ''));
+    if (f.fuel) out.push('Injector ' + P(t1.perf.pc + f.fuel.injector_dp) + ' fuel, ' + P(t1.perf.pc + f.ox.injector_dp) + ' ' + (ox === 'LOX' ? 'LOx' : ox)); out.push('Chamber ' + P(t1.perf.pc));
+    return out;
+  };
   C.buildModel = () => {
     const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
     const g = t1.geometry, stride = Math.max(1, Math.floor(g.contour_x_mm.length / 380));
@@ -68,7 +79,8 @@
     m.ranges.util = m.F ? nice(0, Math.max(...m.F.util)) : [0, 1];
     m.ranges.coolant_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_b) / 10) * 10) : [290, 400];
     m.ranges.q = L ? nice(0, Math.max(...L.q_MW_m2)) : [0, 10];
-    m.ranges.press = L ? nice(Math.min(pc * 0.98, ...L.p_bar), Math.max(...L.p_bar, pc)) : [0, pc];
+    m.ranges.press = L ? C.pressRange(L.p_bar) : [0, pc];
+    m.pressNote = pressNote(m, t1, t2);
     m.ranges.roof = C.overhangRange(c0 && c0.printability);
     return (C.model = m);
   };
@@ -84,7 +96,7 @@
   const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
   const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
   const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
-  const fmtv = (f, v) => fmtv0(f, dispV(f, v));
+  const fmtv = (f, v) => (f === 'press' && C.model ? dispV(f, v).toFixed(C.pressDp(C.model)) : fmtv0(f, dispV(f, v)));
 
   /* field value at (region, x, t) with t = 0 at the gas side; null = not coloured by this field */
   function value(f, reg, x, t, m) {
@@ -97,7 +109,7 @@
       case 'coolant_t': return sub_ && reg === 'coolant' ? near(m.L.x, m.L.T_b) : null;
       case 'q': return sub_ && reg === 'liner' ? near(m.L.x, m.L.q_MW_m2) : null;
       case 'mises': case 'util': case 'life': { if (!m.F) return null; if (f === 'life' && !m.F.life) return null; if (reg === 'liner') return f === 'mises' ? near(m.F.x, m.F.vm) : f === 'life' ? near(m.F.x, m.F.life) : near(m.F.x, m.F.util); return null; }
-      case 'press': { if (!m.L) return null; if (reg === 'coolant') return near(m.L.x, m.L.p_bar); if (reg === 'inj') return m.pc; return null; }
+      case 'press': { if (!m.L) return null; return reg === 'coolant' ? near(m.L.x, m.L.p_bar) : null; }
       case 'roof': { if (!m.S) return null; return reg === 'coolant' || reg === 'liner' ? near(m.S.x, m.S.roof) : null; }
       default: return null;
     }
@@ -113,9 +125,9 @@
 
   /* ---- section drawing (half section, mirrored) ---- */
   function section(W, H_, m, o) {
-    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - 6, vs = 1;
+    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - (o.f === 'press' ? 22 : 6), vs = 1;      /* the pressure picture has more lines of text below it */
     const rout = Math.max(m.rmax, ...m.gxs.map(x => m.rAt(x) + (m.wallAt(x) + m.hAt(x) + m.shellT) * WK));
-    const ML = W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - 26) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
+    const ML = W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - (o.f === 'press' ? 42 : 26)) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
     const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
     const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
     const xs = NB() > 12 ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs;
@@ -171,7 +183,7 @@
   const LOCK = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="rgba(255,255,255,.18)"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
   function legend(f, m) {
-    if (['plain', 'assign', 'elements'].includes(f)) return '';
+    if (['plain', 'assign', 'elements'].includes(f) || f === 'press' && !m.L) return '';
     const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');
     return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + '</div></div>';
@@ -191,12 +203,12 @@
     if (C.view3d) C.view3d.park();
     if (!m) { vp.innerHTML = '<div style="color:#fff;padding:20px;font-family:var(--vfont)">Waiting for the first calculation</div>'; return; }
     let f = A.field[st]; if (!FIELDS[st].some(a => a[0] === f)) f = A.field[st] = FIELDS[st][0][0];
-    const o = { f, steel: test, wire: A.wire, thick: ['material', 'structure'].includes(st) ? 2 : st === 'cooling' ? 3 : 1 };
+    const o = { f, steel: test, wire: A.wire, thick: ['material', 'structure'].includes(st) ? 2 : st === 'cooling' || f === 'press' ? 3 : 1 };
     let inner, e = null;
     const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
     { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + dims(e, m, W) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
     C.vpE = e;
-    const tb = [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
+    const tb = f === 'press' && !test ? [(engine.cfg.name || 'engine') + ' (BSEP-Sim)' + (o.thick > 1 ? ', wall thickness x' + o.thick : ''), 'Primary var: ' + FNAME[f] + ', ' + ku('P') + '(abs)'].concat(m.pressNote).join('\n') : [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
     vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
     C.wireView(m, e, o);
     C.updateViewCursor();

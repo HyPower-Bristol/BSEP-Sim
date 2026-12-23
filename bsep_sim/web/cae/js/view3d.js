@@ -92,7 +92,7 @@
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
   const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' || f === 'press' ? v.toFixed(1) : String(Math.round(v)));
-  const fmtv = (f, v) => fmtv0(f, C.dispV(f, v));
+  const fmtv = (f, v) => ((f === 'p' || f === 'press') && C.model ? C.dispV(f, v).toFixed(C.pressDp(C.model)) : fmtv0(f, C.dispV(f, v)));
   const REGN = ['core', 'liner', 'coolant', 'shell'];
 
   /* ================================================================ geometry: stations -> meshes ================================================================ */
@@ -251,7 +251,7 @@
     const own = { T_wg: 'T_wg', T_wc: 'T_wc', T_b: 'T_b', q: 'q_MW_m2', p: 'p_bar' }, cool = f === 'coolant_t' || f === 'press';      /* fields of the coolant alone, over the range of the jacket: the pressure falls by a few bar in it */
     if (own[f] || cool) {
       if (!L) return null; const k = f === 'coolant_t' ? 'T_b' : f === 'press' ? 'p_bar' : own[f], fn = Lk(k), a = mk(fn), fin = Array.from(a).filter(Number.isFinite);
-      const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' || f === 'press' ? niceR(Math.floor(lo), Math.ceil(hi)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
+      const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' || f === 'press' ? C.pressRange(Array.from(L.p_bar)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
       const prof = cool ? [null, null, [a, a], null] : f === 'q' ? [null, [a, a], [a, a], null] : [null, [a, a], [a, a], [a, a]];
       return { id: f, name: nameOf(f), unit: unitOf(f), lo: rg[0], hi: rg[1], P: prof };
     }
@@ -499,6 +499,7 @@
     const o = this.opts, F = this.F, s = this.st, t = [];
     t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
     t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
+    if (F && F.id === 'press' && this.model && this.model.pressNote && !o.test) { t[1] += ', ' + ku('P') + '(abs)'; t.push(...this.model.pressNote); }
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
     const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => kd('Lmm', v.x * 1e-3, U.l === 'in' ? 2 : 1)).join(', ') + ' ' + ku('Lmm') + ', depths ' + tcm[0].depths.map(v => sig(KIND.Lmm.to(v * 1e-3), 3)).join(', ') + ' ' + ku('Lmm'));
     const txt = t.join('\n'); if (txt !== this._cap) { this._cap = txt; this.capEl.textContent = txt; }
