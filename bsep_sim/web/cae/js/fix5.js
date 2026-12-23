@@ -108,6 +108,7 @@
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, not unconditionally stable');
     const sv = m.surv; if (sv && sv.assessed) {
+      if (sv.supply && sv.supply.open) add('structure', 'warn', 'Proof, burst and buckling not checked: ' + sv.supply.open);
       if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
       if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
       try { const b = sv.buckling, ms = ['startup', 'steady', 'shutdown'].map(k => Math.min(b[k].ligament.MS, b[k].ring_on_ties.MS)), mn = Math.min(...ms); if (mn < 0) add('structure', 'fail', 'Buckling margin ' + nf(mn, 2) + ' < 0'); } catch (e) { /* no buckling block */ }

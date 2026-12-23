@@ -317,6 +317,7 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.required_sf_yield` | Yield factor that a design has to reach |  |  |
 | `structures.required_cycles` | Number of fires that a design has to reach |  |  |
 | `structures.meop_g` | Survival checks: max expected operating pressure of the jacket, Pa gauge. None = feed.p_fuel_delivery - ambient (zero-flow delivery pressure) |  |  |
+| `structures.relief_g` | Opening pressure of a relief valve on the cooling jacket, Pa gauge. Needed when meop_g is below the supply pressure. Its area is not worked out |  |  |
 | `structures.proof_factor` | Proof factor x MEOP. None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1) |  |  |
 | `structures.burst_factor` | Design burst factor x MEOP. None = 2.5 (same table, pressure components) |  |  |
 | `structures.printed` | Survival checks: material condition. Wrought = the tables as they are (default), others scale Sy, Su, elongation by held LPBF/wrought ratios: `wrought`, `lpbf_HIP_HT_Sufiiarov2022`, `lpbf_STDA_Li2024`, `lpbf_ST_Li2024`, `lpbf_AB_Li2024` |  | `wrought` |

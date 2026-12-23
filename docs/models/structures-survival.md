@@ -32,7 +32,7 @@ The factors are those for pressure components in [@nasa2011jsc65828]. Small pipe
 | Ribs | \(p \, (l + w)/w\) | the same |
 | Closeout and ribs as one ring | \(p \, \phi h / A\) | the same, plus the gas pressure |
 
-The margin of safety is the allowed stress over the stress, less 1. Thermal stress is left out, because it goes away when the metal yields. The closeout on its own is a cautious case, since the ribs and liner carry part of the load. It gives the lowest margin in the demo engine, 4.60 in proof and 2.87 in burst.
+The margin of safety is the allowed stress over the stress, less 1. Thermal stress is left out, because it goes away when the metal yields. The closeout on its own is a cautious case, since the ribs and liner carry part of the load. It gives the lowest margin in the demo engine, 3.67 in proof and 2.22 in burst.
 
 <a id="2-s11-buckling-under-coolant-over-pressure"></a>
 ## Buckling
@@ -57,9 +57,9 @@ q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^
 
 | Demo engine, margin of safety | Start | Steady | Shutdown |
 |---|---:|---:|---:|
-| Between ribs | 56 | 43 | 29 |
-| Ring held by the ribs | 11.3 | 11.2 | 10.0 |
-| No ribs | −0.65 | −0.69 | −0.72 |
+| Between ribs | 47 | 43 | 24 |
+| Ring held by the ribs | 9.2 | 11.2 | 8.2 |
+| No ribs | −0.71 | −0.69 | −0.77 |
 
 The last row shows that the liner depends on its ribs being joined to the closeout. The spring term in Eq. (2) was derived for this software and has not been compared with a textbook. The factor of 0.75 is borrowed from cylinders.
 
@@ -123,8 +123,8 @@ Liquid shut into a stiff jacket cannot expand. Its pressure follows the [equatio
 
 | Demo engine, from its running pressure | Warming needed |
 |---|---:|
-| To MEOP, 60 bar | 0.6 K |
-| To the proof pressure, 90 bar | 3.6 K |
+| To MEOP, 72 bar | 1.8 K |
+| To the proof pressure, 108 bar | 5.4 K |
 
 If the wall and the fuel come to the same temperature after cut-off, the fuel warms by 261 K. That is an upper limit without any heat loss. It is so far above a few kelvin that no closed jacket is safe, whatever its proof pressure. Leave the outlet open or fit a relief valve.
 

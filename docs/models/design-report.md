@@ -159,6 +159,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 |---|---|
 | Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
 | Proof, burst or buckling | the stated `meop_g`, or the test pressure from it, is below the pressure in the jacket in steady firing |
+| MEOP against the supply pressure, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
 | Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
 | Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
 | Header wall | `structures.header_wall` is given for a circuit without a manifold |

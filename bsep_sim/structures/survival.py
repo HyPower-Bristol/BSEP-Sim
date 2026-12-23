@@ -499,6 +499,8 @@ def assess(res):
         Tpl = ip.T if ip.T is not None else T0
         out["optional"]["injector_plate"] = clamped_plate(meop, ip.radius, ip.thickness, P.E(Tpl), P.nu(Tpl), P.Sy(Tpl))
     out["props_held_above_table"] = P.held_above
+    out["inside"] = max(float(c["p_in"]) for c in res.circuits) - p_amb          # highest coolant pressure in steady firing, gauge
+    out["supply"] = supply_check(cfg, res.circuits, meop)
     if P.mat is not None:
         out["extrapolated_props"] = {p: n for p, n in P.mat.extrap.items() if n}
     return out
@@ -528,6 +530,31 @@ def creep_screen(secs, P, s):
     w = max(rows, key=lambda r: r["fraction_hotface"])
     return dict(n_fires=n, burn_time=burn, worst=w, T_max=max(r["T"] for r in rows),
                 above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0), rows=rows)
+
+
+def supply_check(cfg, circuits, meop):
+    """MEOP against the pressure that the supply can put on the jacket: with a valve closed behind it, the jacket sees the full delivery pressure.
+    -> dict(supply, side, inside, relief, status, why), pressures gauge [Pa], or None without a feed block. status is PASS (MEOP covers the supply),
+    ASSUMED (a relief valve opens below MEOP and above the pressure in firing) or NOT CHECKED, with the reason in `why`."""
+    if cfg.feed is None or not circuits:
+        return None
+    p_amb, relief = cfg.operating.p_amb, cfg.structures.relief_g
+    supply, side = max(((cfg.feed.p_ox_delivery, "oxidiser") if c["cfg"].coolant == "LOX" else (cfg.feed.p_fuel_delivery, "fuel")) for c in circuits)
+    supply, inside = supply - p_amb, max(float(c["p_in"]) for c in circuits) - p_amb
+    bar = lambda p: f"{p / 1e5:.1f} bar(g)"                                                                     # noqa: E731
+    out = dict(supply=supply, side=side, inside=inside, relief=relief, status="PASS", why="")
+    if meop >= supply * (1 - 1e-9):
+        return out
+    low = f"the MEOP of {bar(meop)} is below the {bar(supply)} of the {side} supply, which a closed valve puts on the jacket"
+    if relief is None:
+        why = f"{low}. Raise structures.meop_g to {bar(supply)} or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
+    elif relief >= meop:
+        why = f"{low}, and the relief valve opens at {bar(relief)}, not below the MEOP"
+    elif relief <= inside:
+        why = f"{low}, and the relief valve at {bar(relief)} would open in firing, where the jacket holds {bar(inside)}"
+    else:
+        return dict(out, status="ASSUMED", why=f"{low}. The relief valve opens at {bar(relief)}. Its area is not worked out here, and it has to pass the full flow of the supply below the MEOP")
+    return dict(out, status="NOT CHECKED", why=why)
 
 
 def summary_keys(o):
@@ -560,6 +587,9 @@ def flags(o):
              f"{o['burst_pressure'] / 1e5:.1f} bar(g) at operating temperature ({o['standard']}); MS proof "
              f"{o['min_MS_proof']:.2f} ({gov_p}), MS burst {o['min_MS_burst']:.2f} ({gov_b}); first yield in proof at "
              f"{o['max_proof_pressure'] / 1e5:.0f} bar(g); transient surge not modelled; UNVALIDATED for printed IN718")
+    sup = o.get("supply")
+    if sup and sup["status"] != "PASS":
+        f.append(f"SURVIVAL: {'NOT CHECKED against the supply pressure' if sup['status'] == 'NOT CHECKED' else 'relies on a relief valve'}: {sup['why']}")
     if o["printed"] == pr.DEFAULT:
         f.append("SURVIVAL: material is the WROUGHT table (structures.printed = wrought); printed LPBF Sy, Su and elongation "
                  "differ (bsep_sim.structures.printed): no wrought allowable is a printed allowable")

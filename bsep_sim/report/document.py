@@ -159,10 +159,13 @@ def survival_rows(res, cfg):
             "the wall screen has no result for this design" if not res.summary.get("structures_ok") else "needs structures.meop_g or a feed block")
         return [["Proof, burst and buckling", "-", why, "NOT CHECKED", where]]
     held = "; strength data held at the end of their table" if sv.get("props_held_above_table") else ""
-    out, inside = [], max(c["p_in"] for c in res.circuits) - cfg.operating.p_amb          # highest coolant pressure of the steady engine, gauge
+    sup = sv.get("supply")
+    shut = sup is not None and sup["status"] == "NOT CHECKED"          # a closed valve can put more on the jacket than these margins are for
+    out, inside = [], sv["inside"]
 
     def add(name, ms, member, criterion, hot, p):
         low = f"; {p / 1e5:.0f} bar(g) is below the {inside / 1e5:.0f} bar(g) that the jacket holds in steady firing ({sv['meop_basis']})" if p < inside else ""
+        low += "; the MEOP is below the supply pressure" if shut else ""
         st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if (hot and held) or low else "PASS"
         out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else "") + low, st, where])
 
@@ -171,6 +174,8 @@ def survival_rows(res, cfg):
         add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst", min(p, sv["meop"]))
     ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
     add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True, sv["meop"])
+    if sup is not None:
+        out.append(["MEOP against the supply pressure", f"{sv['meop'] / 1e5:.1f} bar(g)", sup["why"] or f">= {sup['supply'] / 1e5:.1f} bar(g), the {sup['side']} supply with a valve closed behind the jacket", sup["status"], where])
     s, extra = cfg.structures, sv.get("optional") or {}
     at = f">= 0 at {sv['meop'] / 1e5:.0f} bar(g)"
     if "injector_plate" in extra:

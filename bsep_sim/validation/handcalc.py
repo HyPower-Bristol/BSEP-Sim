@@ -1457,7 +1457,7 @@ def _survival(res):
         out.append(_mk(S, "Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station)", "dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0)",
                        {"T0, p0": f"{T0:.1f} K, {p0 / 1e5:.1f} bar abs", "beta/kappa_T": _v(dpdT / 1e5, "bar/K"), "target": _v(p_t / 1e5, "bar abs")},
                        (p_t - p0) / dpdT, t_["heating_to_reach"]["MEOP"], "K",
-                       "Within 3 %: a 0.6 K step is linear in p; the identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
+                       "Within 3 %: a step of 1.8 K is close to linear in p; the identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
     # 6. rupture time at the printed Chen 900 C point
     from bsep_sim.structures import creep as cr
     out.append(_mk(S, "Rupture time at 900 C, 75 MPa (printed test)", "Chen, Dong, Yao 2021: wrought IN718 ruptured at 8.3 h",

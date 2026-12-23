@@ -35,7 +35,8 @@ Two kinds of load act together. They fail the wall in different ways, so they ha
 |---|---|---|---|
 | Fires required | `structures.required_cycles` | not set | Turns the life result into a pass or fail |
 | Yield factor required | `structures.required_sf_yield` | not set | |
-| MEOP, gauge | `structures.meop_g` | 60 bar | Highest pressure the jacket can see. Blank uses the fuel delivery pressure |
+| MEOP, gauge | `structures.meop_g` | 72 bar | Highest pressure the jacket can see. Blank uses the fuel delivery pressure |
+| Relief valve opens at, gauge | `structures.relief_g` | not set | Only needed when MEOP is below the supply pressure |
 | Proof factor | `structures.proof_factor` | 1.5 | From NASA JSC 65828 |
 | Burst factor | `structures.burst_factor` | 2.5 | Same source |
 | Printed condition | `structures.printed` | wrought table | Scales the strength to a printed condition |
@@ -52,10 +53,18 @@ MEOP is the maximum expected operating pressure. With the fuel valves shut the j
 
 | MEOP | Proof test | Design burst | Proof margin | Burst margin |
 |---:|---:|---:|---:|---:|
-| **60 bar(g)** | **90 bar(g)** | **150 bar(g)** | **4.60** | **2.87** |
-| 71 bar(g), from the delivery pressure | 106 bar(g) | 177 bar(g) | 3.73 | 2.27 |
+| 60 bar(g), below the supply | 90 bar(g) | 150 bar(g) | 4.60, not checked | 2.87, not checked |
+| 71 bar(g), left blank | 106 bar(g) | 177 bar(g) | 3.73 | 2.27 |
+| **72 bar(g)** | **108 bar(g)** | **180 bar(g)** | **3.67** | **2.22** |
 | 80 bar(g) | 120 bar(g) | 200 bar(g) | 3.20 | 1.90 |
 | 100 bar(g) | 150 bar(g) | 250 bar(g) | 2.36 | 1.32 |
+
+The demo engine uses 72 bar(g), the full supply pressure of 72 bar. The supply is stated as an absolute pressure, so this value also holds where the air outside is thin. The part has strength to spare for it, and no relief valve has to be relied on.
+
+When MEOP is below the supply pressure, the proof, burst and buckling checks read **NOT CHECKED**. There are two ways out.
+
+- Raise MEOP to the supply pressure. The proof test pressure rises with it.
+- Fit a relief valve that opens below MEOP and above the pressure in firing, and enter its opening pressure. The checks then count, and a row of the design checks states that they rely on the valve. The valve has to pass the full flow of the supply, which is not worked out here.
 
 A margin of 0 means the part just meets its limit. Pressure surges when a valve closes are not modelled, so add them to MEOP yourself.
 
@@ -150,7 +159,7 @@ The card notes that the liner cannot stand the coolant pressure without its ribs
 
 ### Trapped liquid
 
-Fuel shut into the jacket after cut-off is heated by the hot metal and cannot expand. On the demo engine a rise of 0.6 K takes it from the running pressure to MEOP. Leave the jacket outlet open, or fit a relief valve.
+Fuel shut into the jacket after cut-off is heated by the hot metal and cannot expand. On the demo engine a rise of 1.8 K takes it from the running pressure to MEOP. Leave the jacket outlet open, or fit a relief valve.
 
 ### Three-fire check
 
@@ -165,7 +174,7 @@ bsep report configs/demo_3kN_40bar.yaml     # with charts and tables, exit code 
 
 ```yaml
 structures:
-  meop_g: 6.0e6                  # Pa gauge
+  meop_g: 7.2e6                  # Pa gauge
   closeout_thickness: 1.5e-3
   n_fires: 3
   burn_time: 5.0

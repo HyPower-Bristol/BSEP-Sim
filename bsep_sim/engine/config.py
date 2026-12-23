@@ -365,6 +365,8 @@ class Structures(_M):
     required_cycles: float | None = Field(None, gt=0)
     meop_g: float | None = Field(None, gt=0, description="survival checks: max expected operating pressure of the jacket, Pa "
                                  "gauge; None = feed.p_fuel_delivery - ambient (zero-flow delivery pressure)")
+    relief_g: float | None = Field(None, gt=0, description="opening pressure of a relief valve on the cooling jacket, Pa gauge. Needed when meop_g is below "
+                                   "the supply pressure; its area is not worked out")
     proof_factor: float | None = Field(None, gt=0, description="proof factor x MEOP; None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1)")
     burst_factor: float | None = Field(None, gt=0, description="design burst factor x MEOP; None = 2.5 (same table, pressure components)")
     printed: Literal["wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024"] = Field(

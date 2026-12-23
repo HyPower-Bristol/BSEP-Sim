@@ -809,7 +809,7 @@ def sound(**change):
     d = json.loads(eio.load(DEMO).model_dump_json())
     d["operating"]["of"], d["deposit"] = 0.95, None
     d["cooling"][0]["n_channels"] = 10
-    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=115e5)
+    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=170e5)
     d["feed"]["p_fuel_delivery"] = 170e5
     for k, v in change.items():
         *pre, last = k.split("__")
@@ -896,7 +896,7 @@ def test_a_fire_of_a_partly_cooled_engine_is_not_a_pass():
 
 
 @pytest.mark.parametrize("change, names", [(dict(meop_g=20e5), {"Proof pressure", "Burst pressure", "Liner buckling"}), (dict(meop_g=60e5), {"Proof pressure", "Burst pressure", "Liner buckling"}),
-                                           (dict(meop_g=115e5, proof_factor=0.5), {"Proof pressure"}), (dict(meop_g=115e5), set())])
+                                           (dict(meop_g=170e5, proof_factor=0.5), {"Proof pressure"}), (dict(meop_g=170e5), set())])
 def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(capsys, change, names):
     """The jacket holds 112 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
     c = cool(**{f"structures__{k}": v for k, v in change.items()})
@@ -968,7 +968,7 @@ BOLTS = dict(seal_diameter=0.09, n_bolts=2, bolt_stress_area=1e-6, bolt_proof_st
     (dict(structures__header_wall=1e-4), "Header wall", "NOT CHECKED"),
     (dict(structures__burn_time=500.0, structures__n_fires=1000), "Creep rupture of the hot face", "REVIEW"),
     (dict(structures__burn_time=5000.0, structures__n_fires=1000), "Creep rupture of the hot face", "FAIL"),
-    (dict(structures__printed="lpbf_AB_Li2024"), "Creep rupture of the hot face", "NOT CHECKED")])
+    (dict(structures__printed="lpbf_STDA_Li2024"), "Creep rupture of the hot face", "NOT CHECKED")])
 def test_a_part_that_was_given_is_judged(capsys, change, row, status):
     """Each of these ended with 0 and --strict, although the program had worked the value out, or had left it out without a word."""
     c = cool(**change)
@@ -986,3 +986,60 @@ def test_circuits_cannot_carry_more_than_the_engine_burns(capsys):
     assert "Coolant flow" not in rows_of(two(0.5))[1] and "Coolant flow" not in rows_of(cool())[1]
     c = cool(cooling__0__mdot=0.8)                               # the engine burns 0.755 kg/s of fuel
     assert rows_of(c)[1]["Coolant flow"][3] == "FAIL" and verdict(capsys, c)[0] == 3
+
+
+# ---------- MEOP against the supply: a closed valve puts the full supply pressure on the jacket ----------
+PRESSURE = ("Proof pressure", "Burst pressure", "Liner buckling")
+
+
+@pytest.mark.parametrize("meop, relief, status, words", [
+    (120e5, None, "NOT CHECKED", ("120.0 bar(g)", "169.0 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
+    (120e5, 120e5, "NOT CHECKED", ("opens at 120.0 bar(g), not below the MEOP",)),
+    (120e5, 100e5, "NOT CHECKED", ("would open in firing, where the jacket holds 111",)),
+    (120e5, 115e5, "ASSUMED", ("opens at 115.0 bar(g)", "area is not worked out here")),
+    (168.9e5, None, "NOT CHECKED", ("168.9 bar(g)", "169.0 bar(g)")),
+    (169e5, None, "PASS", (">= 169.0 bar(g), the fuel supply",)), (None, None, "PASS", (">= 169.0 bar(g)",))])
+def test_a_meop_below_the_supply_is_not_checked(capsys, meop, relief, status, words):
+    c = cool(structures__meop_g=meop, structures__relief_g=relief)
+    res, rows = rows_of(c)
+    row = rows["MEOP against the supply pressure"]
+    assert row[3] == status and all(w in row[2] for w in words), row
+    assert [rows[n][3] for n in PRESSURE] == ["NOT CHECKED" if status == "NOT CHECKED" else "PASS"] * 3
+    assert any(f.startswith("SURVIVAL") and words[-1] in f for f in res.flags) == (status != "PASS")
+    assert verdict(capsys, c)[:2] == (0, 3 if status == "NOT CHECKED" else 0)
+
+
+def test_a_failed_margin_stays_failed_below_the_supply():
+    assert rows_of(cool(structures__meop_g=120e5, structures__closeout_thickness=5e-5))[1]["Proof pressure"][3] == "FAIL"
+
+
+def test_the_supply_of_the_side_that_cools():
+    """An engine cooled with its oxidiser is held against the oxidiser supply, a jacket of both against the higher one, one without a feed block against none."""
+    from types import SimpleNamespace as N
+
+    from bsep_sim.structures.survival import supply_check
+    c = cool(feed__p_ox_delivery=200e5)
+    jacket = lambda name: dict(cfg=N(coolant=name), p_in=90e5)          # noqa: E731
+    for names, side, bar in ((["LOX"], "oxidiser", 200), (["IPA"], "fuel", 170), (["IPA", "LOX"], "oxidiser", 200)):
+        got = supply_check(c, [jacket(n) for n in names], 180e5)
+        assert (got["side"], got["supply"]) == (side, bar * 1e5 - 101325) and got["status"] == ("NOT CHECKED" if bar == 200 else "PASS")
+    assert supply_check(cool(feed=None), [jacket("IPA")], 1e5) is None
+
+
+@pytest.mark.parametrize("path", [DEMO, "configs/example_3kN_40bar_injector_cad.yaml"])
+def test_the_demo_holds_its_supply_with_margin(path):
+    """72 bar(g) covers the supply of 72 bar absolute at any pressure outside. The weakest printed condition held still has margin."""
+    c = io.load(path)
+    assert c.structures.meop_g == c.feed.p_fuel_delivery == 72e5 and c.structures.relief_g is None
+    for printed, proof, burst in (("wrought", 3.67, 2.22), ("lpbf_ST_Li2024", 1.30, 1.11)):
+        d = c.model_copy(update=dict(structures=c.structures.model_copy(update=dict(printed=printed))))
+        res, rows = table(d)
+        assert (res.summary["surv_min_MS_proof"], res.summary["surv_min_MS_burst"]) == pytest.approx((proof, burst), abs=0.01)
+        assert rows["MEOP against the supply pressure"][3] == "PASS" and [rows[n][3] for n in PRESSURE] == ["PASS"] * 3
+
+
+def test_the_app_does_not_show_a_pass_for_these_margins():
+    from bsep_sim.server import st_tasks
+    ctx = type("Ctx", (), {"progress": lambda *a, **k: None, "check": lambda *a: None})()
+    low, held = (st_tasks.survival(cool(**{f"structures__{k}": v for k, v in q.items()}), {}, ctx)["supply"] for q in (dict(meop_g=120e5), dict(meop_g=120e5, relief_g=115e5)))
+    assert "169.0 bar(g)" in low["open"] and held["open"] is None and "115.0 bar(g)" in held["note"]
