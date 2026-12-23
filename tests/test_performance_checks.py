@@ -113,30 +113,47 @@ def test_delivered_prediction_reproduces_the_file():
 GEO = [dict(contraction=4.0), dict(contraction=9.0), dict(l_star=0.8), dict(l_star=1.4), dict(theta_conv_deg=25.0)]
 
 
+def _geometry(g):
+    res = analysis.analyze(cfg(g))
+    circ, st = H._circuit(res), H._st(res)
+    i = int(np.argmax(st["T_wg"]))
+    b = H._station_balance(res, H._Gas(res), circ["cfg"], circ["cool"], st, i)
+    dp = H._segments(res, circ["cfg"], st)[0]
+    Q = H._heat_zones(res, H._Gas(res), st, 10)[0]
+    return SimpleNamespace(g=g, res=res, T=b["Twg"], T_sim=float(st["T_wg"][i]), dp=dp, dp_sim=circ["p_in"] - circ["p_out"], Q=Q, Q_sim=circ["Q"])
+
+
 @pytest.fixture(scope="module")
 def trade():
-    out = []
-    for g in [{}, *GEO]:
-        res = analysis.analyze(cfg(g))
-        circ, st = H._circuit(res), H._st(res)
-        i = int(np.argmax(st["T_wg"]))
-        b = H._station_balance(res, H._Gas(res), circ["cfg"], circ["cool"], st, i)
-        dp = H._segments(res, circ["cfg"], st)[0]
-        Q = H._heat_zones(res, H._Gas(res), st, 10)[0]
-        out.append(SimpleNamespace(g=g, res=res, T=b["Twg"], T_sim=float(st["T_wg"][i]), dp=dp, dp_sim=circ["p_in"] - circ["p_out"], Q=Q, Q_sim=circ["Q"]))
-    return out
+    return [_geometry(g) for g in [{}, *GEO]]
 
 
 def test_geometry_trade_changes_by_hand(trade):
-    """E13: wall temperature, heat load and pressure drop of five geometries by hand, and their changes from the base geometry."""
+    """E13: wall temperature, heat load and pressure drop of five geometries by hand, and their changes from the base geometry. The hand values use the
+    same published equations with their own arithmetic, so the bands are narrow enough to see 5 % on either heat transfer coefficient."""
     base = trade[0]
     for t in trade:
-        assert t.T == pytest.approx(t.T_sim, rel=0.02) and t.Q == pytest.approx(t.Q_sim, rel=0.05), t.g
+        assert t.T == pytest.approx(t.T_sim, rel=0.003) and t.Q == pytest.approx(t.Q_sim, rel=0.01) and t.dp == pytest.approx(t.dp_sim, rel=0.05), t.g
     for t in trade[1:]:
         dq, dq_sim = t.Q / base.Q - 1, t.Q_sim / base.Q_sim - 1
-        assert dq == pytest.approx(dq_sim, abs=0.03), t.g
+        assert dq == pytest.approx(dq_sim, abs=0.005), t.g
         r, r_sim = t.dp / base.dp, t.dp_sim / base.dp_sim
-        assert r == pytest.approx(r_sim, rel=0.12), (t.g, r, r_sim)
+        assert r == pytest.approx(r_sim, rel=0.03), (t.g, r, r_sim)
+
+
+@pytest.mark.parametrize("module, name, seen", [("bartz", "h_gas", ("T", "Q")), ("coolant", "dittus_boelter", ("T",))])
+@pytest.mark.parametrize("k", [0.95, 1.05])
+def test_geometry_trade_notices_5_percent_on_a_heat_transfer_coefficient(monkeypatch, trade, module, name, seen, k):
+    """E13: the bands above fail when the program's own coefficient is 5 % off."""
+    import importlib
+    import sys
+    f = getattr(importlib.import_module(f"bsep_sim.heat.{module}"), name)
+    for m in [m for n, m in sys.modules.items() if n.startswith("bsep_sim") and n != "bsep_sim.validation.handcalc"]:
+        for q in [q for q, v in vars(m).items() if v is f]:
+            monkeypatch.setattr(m, q, lambda *a, **kw: f(*a, **kw) * k)
+    t = _geometry({})
+    off = dict(T=abs(t.T / t.T_sim - 1) / 0.003, Q=abs(t.Q / t.Q_sim - 1) / 0.01)
+    assert all(off[s] > 1.5 for s in seen), off
 
 
 def test_geometry_trade_volumes(trade):
