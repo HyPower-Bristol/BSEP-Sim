@@ -79,6 +79,12 @@
     const val = v => (mm ? FIX.mm(v * k, dp) : nf(v * k, dp) + ' ' + u);
     return (SHORT[l.name] || l.label || l.name) + ' ' + val(l.value) + ' ' + (below ? '<' : '>') + ' ' + val(lim) + (printLimit ? ' print limit' : ' limit');
   };
+  /* the note over an open result page: why the design on screen has no result, else ''. t1, t2: the first results and the cooling march belong to it */
+  FIX.refusal = m => {
+    if (m.blocked) return 'The design is not valid: ' + (m.invalid || 'these values do not fit together') + '. The results are those of the last good design.';
+    if (!m.error || (m.t1 && m.t2)) return '';
+    return (m.t1 ? 'The cooling march has no result: ' : 'The design cannot be worked out: ') + FIX.plain(m.error) + (m.t1 ? ' The cooling figures are those of the last good design.' : ' The results are those of the last good design.');
+  };
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
     if (m.refused) m = Object.assign({}, m, { t2: null, stress: null, surv: null, tf: null });      // the march has no answer: what stands is of the design before

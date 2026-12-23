@@ -43,7 +43,7 @@
   C.renderContent = () => {
     const c = q('#content'), bd = q('#body'); if (!c || !bd) return; C.clearCharts(); C.onCursor(cursorGlobal); C.renderHead(); window.scrollTo(0, 0);
     { const ic = q('#inpcol'); if (ic) ic.innerHTML = ''; }      // the table of the stage before, which a stage without inputs left standing
-    if (A.emb) { bd.innerHTML = C.natFull(); C.mountTop(); C.natMount(); return; }
+    if (A.emb) { bd.innerHTML = C.natFull(); C.mountTop(); C.natMount(); C.natNote(); return; }
     bd.innerHTML = ST_[A.stage].html(); ST_[A.stage].update(); C.mountTop();
   };
   /* forms with typed values are drawn once. When the unit switch has moved, each is drawn again with its values in the new units. */
@@ -55,6 +55,7 @@
   const refresh = force => {
     if (!engine.cfg) return; C.buildModel(); C.computeState(); { const pg = q('#page'), late = ['cooling', 'structure', 'feed'].includes(A.stage) ? engine.stale2() : engine.stale1(); if (pg) pg.classList.toggle('stalep', !!(late && engine.s.t1 && !A.emb && A.mode === 'design')); } C.renderTitle(); C.renderCtx(); C.renderTree();
     if (!A.emb && A.mode === 'design' && q('#body') && q('#body').firstChild) { try { ST_[A.stage].update(); } catch (e) { console.error(e); } }
+    if (A.emb) C.natNote();
     if (A.mode === 'test' && C.TM) C.TM.update();
     clearTimeout(C._dv); C._dv = setTimeout(() => C.drawView(), force ? 0 : 90);
     if (A.cursor == null && engine.s.t2 && engine.s.t2.summary) C.setCursor(engine.s.t2.summary.T_wg_max_x_mm, 'init');

@@ -86,6 +86,7 @@ const WIKIMAP = {
   'separation': ['models/nozzle-separation/#criteria', 'When the flow separates in an over-expanded nozzle.'],
   'discharge': ['models/nozzle-discharge/#model', 'Throat discharge coefficient.'],
   'injector': ['models/injector-swirl/#inviscid-theory', 'Swirl injector sizing: the inviscid theory.'],
+  'injector-count': ['models/injector-swirl/#use-in-the-software', 'Injector sized again for several element counts.'],
   'injector-friction': ['models/injector-swirl/#viscous-friction-model', 'Friction correction to the injector flow coefficient.'],
   'injector-valid': ['models/injector-swirl/#validation-2-e4-cda-held-out', 'Injector model against measured flow coefficients.'],
   'cstar-model': ['models/injector-cstar-model/#what-it-does', 'Predicted c* efficiency from drop size, vaporisation length and mixing. UNVALIDATED; over-predicts E4.'],

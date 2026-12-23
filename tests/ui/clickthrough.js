@@ -28,10 +28,11 @@
     const er = engine.s.serverError;
     if (er && (er.code === 'server' || unshown())) note('SERVER ' + JSON.stringify(er).slice(0, 200));
   };
-  /* every card and result row has its validation rank, on its own line or on the card it stands in */
+  /* every card and result row has its validation rank, on its own line or on the card it stands in, and a dash where it says it was not checked */
   const ranked = () => {
     const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
     document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
+    document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && /(?<![a-z])(not checked|not run|no data)(?![a-z])/i.test(h.innerText)) note('RANK beside a result that was not checked: ' + name(h)); });
     document.querySelectorAll('#page table.q tr').forEach(t => {
       if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
       const chip = t.querySelector('td.s'); if (chip && !chip.classList.contains('s-solve') && /Fixed|Limit|Input|Assumed/.test(chip.innerText)) return;      // labelled as an input
@@ -309,6 +310,19 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await page(st.name); }
     for (const r of CAE.STATE.STUDIES) { CAE.openEmbed(r.emb, r); await page(r.label); } for (const r of CAE.STATE.RESULTS) { CAE.openEmbed(r.emb, r); await page(r.label); }
     CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
+    return seen;
+  };
+
+  /* a design that is refused while a result page is open: the page says so, and Undo takes the note away */
+  window.__refused = async () => {
+    const pages = CAE.STATE.RESULTS.filter(r => /^r:/.test(r.emb)), seen = [], text = () => (document.querySelector('#natnote') || { innerText: '' }).innerText;
+    for (let i = 0; i < 300 && !engine.ready2(); i++) await sleep(100);
+    for (const p of pages) for (const [path, bad] of [['operating.fuel_T', 900], ['chamber.contraction', 0.5]]) {
+      step = 'Refused design on ' + p.label + ', ' + path; CAE.openEmbed(p.emb); await sleep(300); if (text()) note('NOTE before the design was refused');
+      engine.edit(path, bad); for (let i = 0; i < 60 && !text(); i++) await sleep(100); if (!/last good design/.test(text())) note('NOTE missing');
+      engine.undo(); for (let i = 0; i < 100 && text(); i++) await sleep(100); if (text()) note('NOTE stays after Undo: ' + text());
+      seen.push('Refused: ' + p.label + ', ' + path);
+    }
     return seen;
   };
 

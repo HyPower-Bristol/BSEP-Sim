@@ -75,12 +75,12 @@ class Doc:
         self.blocks.append(("p", text))
 
     def table(self, cols, rows, status_col=None, cls=None, num_cols=None, topic=None):
-        """topic: the wiki topic of every row, or one per row. It adds the validation rank of the results as the last column."""
+        """topic: the wiki topic of every row, or one per row. It adds the validation rank of the results as the last column, a dash in a row that says it was not checked."""
         if topic is not None:
             tt = [topic] * len(rows) if isinstance(topic, str) else topic
             if len(tt) != len(rows):
                 raise ValueError("one topic per row")
-            cols, rows = [*cols, "rank"], [[*r, ranks.text(t)] for r, t in zip(rows, tt)]
+            cols, rows = [*cols, "rank"], [[*r, "-" if ranks.unchecked(r) else ranks.text(t)] for r, t in zip(rows, tt)]
         self.blocks.append(("table", cols, rows, status_col, cls, num_cols))
 
     def fig(self, name, svg, caption, topic):
@@ -298,7 +298,7 @@ def layout(d) -> Doc:
     doc.h("Design checks", "checks")
     doc.p("The rank column gives how well each result has been checked: "
           + ", ".join(f"{r} {n[0].lower() + n[1:]}" for r, n in sorted(ranks.NAMES.items(), reverse=True) if r > 1)
-          + ". Input marks a value that was entered or taken from a source.")
+          + ". Input marks a value that was entered or taken from a source. A dash marks a result that was not checked, with the reason in its row.")
     doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
@@ -308,7 +308,7 @@ def layout(d) -> Doc:
     topics = {"Performance": "separation", "Cooling": "wall-temp", "Residual band": "wall-temp", "Structures": "stress", "Feed": "feed", "Transient": "transient",
               "Injector": "injector", "Verification": "registry"}
     doc.table(["check", "result", "criterion", "status", "section"], rows, status_col=3,
-              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else topics[r[4]] for r in rows])
+              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else "feed" if r[0].startswith("Fuel margin") else topics[r[4]] for r in rows])
 
     doc.h("Performance", "performance")
     perf_t = ["limit-defs"] * 3 + (["delivered"] * 2 if "isp_sl_delivered" in sm else []) + ["perf"] * 2
@@ -465,21 +465,21 @@ def layout(d) -> Doc:
             doc.p(f"A finished injector is used in place of the sized one. Source: {inj['source']}. Every injector result "
                   "below, the sized table excepted, is for the finished injector.")
         doc.h3("Sized (inviscid)")
-        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)), topic="injector")
+        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)), topic="injector-friction")
         if inj.get("source"):
             doc.h3("Finished injector")
             doc.table(cols[:6] + ["Cd", "dP bar", "full cone deg", "film mm", "Cd measured", "cone measured"],
                       [er(r) + ["yes" if r["cd_measured"] else "no", "yes" if "measured_cone_deg" in r else "no"]
-                       for r in inj["resized"]], num_cols=list(range(1, 10)), topic="injector")
+                       for r in inj["resized"]], num_cols=list(range(1, 10)), topic="injector-friction")
         elif inj["resized"]:
             doc.h3("Re-sized so the friction model gives the design dP")
             doc.table(cols + ["scale"], [er(r) + [num(r["scale"], 4)] for r in inj["resized"]],
-                      num_cols=list(range(1, 11)), topic="injector")
+                      num_cols=list(range(1, 11)), topic="injector-friction")
         if inj["residuals"]:
             doc.h3("If the printed swirlers' Cd is below the model by a held residual")
             doc.table(["held residual", "Cd over-predicted by %", "dP LOx bar", "dP fuel bar", "fuel feed margin bar"],
                       [[r["residual"], num(r["cd_over_pct"], 3), num(r["dp_ox_bar"], 4), num(r["dp_fuel_bar"], 4),
-                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4], topic="injector")
+                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4], topic="injector-friction")
         ch = inj["chug"]
         doc.p(f"Chug (Wenzel-Szuch): d ln c*/d ln O/F = {ch['nu_dlncstar_dlnOF']:.3f}, gains A_o {ch['A_o']:.3f}, "
               f"B_f {ch['B_f']:.3f}; unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}. Rank: {ranks.text('stability')}.")
