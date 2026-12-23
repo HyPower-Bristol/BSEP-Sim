@@ -16,8 +16,10 @@ J-2D (qualitative, "agree rather well"), and states quantitative ratios are not 
 The +-20 percent is the source's scatter on K_fl, not a model uncertainty band.
 
 Against three small nozzles (throat radius 5 to 25 mm, tools/validate_nozzle_sideload.py) Eq (21) gives the largest load of a start within
-a factor of about two, and is up to 20 times too low at the pressure ratios where the loads were measured. `side_load_ceiling` is the load
-with the flow attached to the exit on one side and separated on the other. It has no fitted constant and lies above every held reading.
+a factor of about two. At the pressure ratios of the measurements it is up to 20 times too low, and up to 57 times on a fourth. `side_load_ceiling` is the load
+with the flow attached to the exit on one side and separated on the other. It has no fitted constant and lies above the readings of those three
+and of a fourth, a thrust-optimised bell (throat radius 19 mm, NTRS 20120014182, 0.13 to 0.31 of it). Four nozzles do not prove a bound: where the flow comes
+back to the wall behind the separation it can press on it above ambient pressure, and the ceiling has no such pressure in it.
 """
 
 from __future__ import annotations
@@ -28,7 +30,8 @@ import numpy as np
 
 from bsep_sim.nozzle import separation as sep
 
-SCREEN_NOTE = "the published screen failed its comparison: up to 20 times below the loads measured on three small nozzles at the same pressure ratio"
+SCREEN_NOTE = "the published screen failed its comparison: up to 57 times below the loads measured on four small nozzles at the same pressure ratio"
+CEILING_NOTE = "the ceiling lies above every held reading of four small nozzles, which does not prove that it is a bound"
 RANGE_FROM = 2.0        # p_c / p_a a start is followed from. The separation criterion does not hold much below
 
 K_FL = 0.05
@@ -45,7 +48,7 @@ class SideLoad:
     r_local: float
     dl_fl: float        # m
     force: float        # N
-    status: str = "UNVALIDATED: up to 20 times below the loads measured on small nozzles at the same pressure ratio, see side_load_ceiling"
+    status: str = "UNVALIDATED: up to 57 times below the loads measured on small nozzles at the same pressure ratio, see side_load_ceiling"
 
 
 def side_load_at(contour, pc, p_amb, gamma, k_g=K_G_MAX, k_fl=K_FL):
@@ -72,7 +75,7 @@ def side_load_at(contour, pc, p_amb, gamma, k_g=K_G_MAX, k_fl=K_FL):
 
 
 def side_load_ceiling(contour, pc, p_amb, gamma, n=300):
-    """Largest side load [N] that one-sided separation can give: from the separation point to the exit one half of the circumference is at
+    """Side load [N] of one-sided separation at its worst, compared with four nozzles only (CEILING_NOTE): from the separation point to the exit one half of the circumference is at
     ambient pressure and the other still has the attached 1-D wall pressure, F = integral of 2 r (p_a - p_w) dx. 0 when the nozzle flows full."""
     s = sep.separation_location(contour, pc, p_amb, gamma, "schmucker")
     if not s.separated:
