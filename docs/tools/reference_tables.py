@@ -19,7 +19,7 @@ GROUPS = (
     ("Start the app", "app serve ui"),
     ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled view rules contour size exhaust sideload"),
     ("Fly it", "flight vehicle apogee"),
-    ("Studies", "sweep sensitivity optimise trade preset propellants"),
+    ("Studies", "solve sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
     ("Check the software", "verify handcalc band cfd"),
     ("Files", "schema migrate"),

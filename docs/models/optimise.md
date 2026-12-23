@@ -44,6 +44,8 @@ Every design tried is kept with the reason if it failed.
 | Compare | each option is tried, such as each liner |
 
 <a id="chip-states"></a>
+The card **Range, limits and targets** and the page of all chips count the free inputs, targets and limits of the design, and say what can run with them.
+
 An input takes part when its state is **Range**. **Limit** keeps a result inside a bound, and **Target** gives a value to aim for. The states are described on [the app page](../ui.md#change-an-input).
 
 | Method | Use it for | Time |
@@ -172,7 +174,15 @@ For the demo engine at 40 bar:
 <a id="fixed-solved-range-target-limit-bsep_simoptimiseproblempy"></a>
 ## Solve for any quantity
 
-From Python, any quantity can be given and any other solved.
+From the command line or from Python, any quantity can be given and any other solved. Values are in SI units.
+
+```
+bsep solve CONFIG thrust=3000 d_t=0.027 pc=solve
+bsep solve CONFIG of=1.0:1.6
+bsep solve CONFIG thrust=3000 "isp>=230" --count
+```
+
+`--count` only says how many inputs are free, how many equations hold them, and what is missing or too much. The code is `bsep_sim/optimise/solve_cli.py`.
 
 ```python
 from bsep_sim.engine import io

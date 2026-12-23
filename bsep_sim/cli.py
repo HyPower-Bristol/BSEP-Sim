@@ -29,6 +29,7 @@ functions as the UI and the Python API.
   propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
+  solve      give some quantities and solve for others, with a count of what is free (docs/models/optimise.md)
   optimise   design optimiser from a study YAML (bsep_sim.optimise)
   trade      trade table (grid) from a study YAML
   fire       fixed hardware: predict a fire from flows, pressures or Pc and O/F (docs/models/test-day.md)
@@ -376,6 +377,8 @@ def parser():
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    from bsep_sim.optimise.solve_cli import add_cli as _add_solve
+    _add_solve(sub)
     from bsep_sim.engine.result_views import add_cli as _add_view
     _add_view(sub)
     from bsep_sim.engine.presets import add_cli as _add_presets
@@ -894,6 +897,9 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), rows)
             print(f"written to {a.out}")
+    elif a.cmd == "solve":
+        from bsep_sim.optimise.solve_cli import cli_main as _solve
+        return _solve(a, cfg)
     elif a.cmd == "view":
         from bsep_sim.engine.result_views import cli_main as _view
         return _view(a, cfg)

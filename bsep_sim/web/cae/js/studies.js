@@ -29,10 +29,13 @@
   const stageOfRow = r => Object.keys(C.ROWS).find(s => C.ROWS[s].includes(r));
   const rowByKey = key => { for (const s in C.ROWS) { const r = C.ROWS[s].find(x => rowKey(x) === key); if (r) return r; } return null; };
   const METRIC_OF = { 'limit:T_wg_max': 'T_wg_max_K', 'solved:fuel_p_margin': 'pressure_margin_bar', 'solved:jacket_dp': 'jacket_dp_bar' };
-  C.varOf = r => A.vars[rowKey(r)] || null;
+  C.varOf = r => { const v = A.vars[rowKey(r)] || null; return v && v.state === 'range' && !C.canRange(r) ? null : v; };      /* a Range set before a profile of points came has nothing to move */
   C.chipEff = (r, e0) => { const v = C.varOf(r); return v ? { state: v.state, spec: v } : e0; };
+  C.hasPoints = r => { const f = ((engine.cfg.cooling || [])[0] || {})[r.vkey.split('.').pop()]; return !!(f && f.points && f.points.length); };
+  C.canRange = r => !!r.core || C.rowAllowed(r).includes('range');
   C.rowAllowed = r => {
     if (r.core) return null;
+    if (r.stRow) return C.hasPoints(r) ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* a size at the chamber, throat or exit. A profile of points has no such size to move */
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
     if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
@@ -96,8 +99,8 @@
   C.studyVars = () => {
     const out = [];
     for (const key in A.vars) {
-      const v = A.vars[key]; if (v.state !== 'range') continue; const r = rowByKey(key); if (!r) continue;
-      const path = r.core ? CORE[r.core].path : r.path || r.multi[1];
+      const v = A.vars[key]; if (v.state !== 'range') continue; const r = rowByKey(key); if (!r || !C.canRange(r)) continue;
+      const path = r.core ? CORE[r.core].path : r.path || (r.multi && r.multi[1]) || r.rp;
       out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.choicesFor(r).map(c => c[0])) : null, row: r, core: r.core || null });
     }
     return out.sort((a, b) => STG.indexOf(a.stage) - STG.indexOf(b.stage));
@@ -395,7 +398,7 @@
     const rows = []; for (const key in A.vars) { const v = A.vars[key], r = rowByKey(key); if (!r) continue; rows.push({ key, v, r }); }
     const t = rows.length ? '<table class="dt"><thead><tr><th>Stage</th><th>Quantity</th><th>Chip</th><th>Value</th><th>Feeds</th><th></th></tr></thead><tbody>' + rows.map(({ key, v, r }) => '<tr><td>' + H(sname(v.stage || stageOfRow(r))) + '</td><td>' + H(strip(r.lab)) + '</td><td>' + H(C.CHIPW[v.state]) + '</td><td>' + (C.varCell(r) || '').replace(/<b>|<\/b>|<u>/g, '').replace(/<\/u>/g, '') + '</td><td>' + (v.state === 'range' ? 'Sweep, optimiser and map variables' : v.state === 'target' ? 'Solve to a target, ranked goal' : 'Limit of every study') + '</td><td><button class="bt sm" data-vclear="' + key + '">Clear</button> <button class="bt sm" data-goto="' + (v.stage || stageOfRow(r)) + '">Open stage</button></td></tr>').join('') + '</tbody></table>' : '<div class="empty">No Range, Limit or Target chip is set. Click a chip in any input table.</div>';
     const clr = rows.length ? '<div class="act"><button class="bt sm" id="vclearall">Clear all chips</button><span class="hint" style="padding:0">Range chips from a study stay on the input tables until cleared.</span></div>' : '';
-    return '<div class="xyt">' + cap('chip-states', 'Range, Target and Limit chips', 'what each chip feeds') + '<div class="cbd">' + t + '<div class="hint">Range: Study board variables. Limit: study limit. Target: aim of Solve to a target.</div>' + clr + '</div></div>' + versionsCard();
+    return '<div class="xyt">' + cap('chip-states', 'Range, Target and Limit chips', 'what each chip feeds') + '<div class="cbd">' + (rows.length ? C.chipCount() : '') + t + '<div class="hint">Range: Study board variables. Limit: study limit. Target: aim of Solve to a target.</div>' + clr + '</div></div>' + versionsCard();
   };
 
   /* ---- the coupling object ---- */

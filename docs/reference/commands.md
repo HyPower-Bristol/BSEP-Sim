@@ -540,6 +540,19 @@ bsep apogee CONFIG FLIGHT [options]
 
 ## Studies
 
+### bsep solve
+
+Give some quantities and solve for others, with a count of what is free and what is asked.
+
+```bash
+bsep solve CONFIG QUANTITY [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `QUANTITY` | SI units. NAME=VALUE fixes it, NAME=solve frees it, NAME=solve:LOW:HIGH frees it between two values, NAME=LOW:HIGH is a range, "NAME&lt;=VALUE" and "NAME>=VALUE" are limits. NAME is pc, of, eps, d_t, eta_cstar, p_amb, thrust, mdot, isp, pe, an input path such as cooling.0.helix_deg or a study result such as T_wg_max_K | |
+| `--count` | Only count: free inputs, equations, ranges and limits, and what is missing or too much |  |
+
 ### bsep sweep
 
 Ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point.

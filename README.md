@@ -168,6 +168,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |
 | `bsep throttle` | the same hardware at other chamber pressures |
+| `bsep solve` | give some quantities of a design and solve for others, with a count of what is free |
 | `bsep optimise` | searches for the best design of a study file |
 | `bsep trade` | tabulates the designs of a study file |
 | `bsep extension` | nozzle extension, cut-back or swap |

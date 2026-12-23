@@ -50,6 +50,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |
 | `bsep throttle` | the same hardware at other chamber pressures |
+| `bsep solve` | give some quantities of a design and solve for others, with a count of what is free |
 | `bsep optimise`, `bsep trade` | searches or tabulates designs from a study file |
 | `bsep extension` | nozzle extension, cut-back or swap |
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
