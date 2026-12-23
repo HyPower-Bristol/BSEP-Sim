@@ -70,7 +70,7 @@ A flow share below the lowest of these is flagged. Whether an igniter lights a g
 <a id="delay"></a>
 ## Late ignition
 
-Propellant that enters before the engine lights can burn at once. The bound \(p = p_{amb} + m\,\gamma\,(\Gamma c^*)^2 / V\) is the one on the [feed start page](feed-transient.md#hard-start). The page gives the mass collected at full flow in the entered delay and the delay that keeps the bound at the pressure limit. The limit is the steady chamber pressure unless one is entered. With no delay entered, or a delay of 0, the check is reported as not run.
+Propellant that enters before the engine lights can burn at once. The bound \(p = p_{amb} + m\,\gamma\,(\Gamma c^*)^2 / V\) is the one on the [feed start page](feed-transient.md#hard-start). The page gives the mass collected at full flow in the entered delay and the delay that keeps the bound at the pressure limit. The limit is the steady chamber pressure unless one is entered. With no delay entered, or a delay of 0, the check is reported as not run. The demo engine burns 1.32 kg/s, so 10 ms collect 13.2 g and the bound is 331 bar. The made-up 0.6 ms of the demo torch collect 0.79 g and give 21 bar. The flow into an empty chamber is higher than the design flow, so the [start run](#start) can still find a hard start.
 
 <a id="start"></a>
 ## Start sequence
