@@ -229,3 +229,27 @@ def test_wall_pressure_and_thrust_halves(tmp_path):
     assert "thrust_averaged_long_enough" not in pc.checks(base)
     for v, want in ((0.0005, "pass"), (0.002, "fail")):
         assert pc.checks(dict(base, thrust_halves=v))["thrust_averaged_long_enough"]["status"] == want
+
+
+def test_every_kept_picture_exists_and_is_small():
+    import re
+    from pathlib import Path
+    folder = Path(__file__).resolve().parents[1] / "docs/verification"
+    shown = re.findall(r"\]\((img/cfd_runs/[^)]+)\)", (folder / "cfd-pictures.md").read_text(encoding="utf-8"))
+    kept = list((folder / "img/cfd_runs").glob("*.png"))
+    assert len(shown) == 14 and all((folder / s).is_file() for s in shown)
+    assert len(kept) == 30 and max(p.stat().st_size for p in kept) < 40_000 and sum(p.stat().st_size for p in kept) < 600_000
+
+
+def test_jets_are_drawn_with_absolute_pressure(monkeypatch):
+    """The compressible solver holds absolute pressure, the ring solver pressure above the channel exits. The drawing gets the label of its own case."""
+    from types import SimpleNamespace as N
+
+    from bsep_sim.cfd import fields, manifold_case
+    seen = []
+    monkeypatch.setattr(fields, "load", lambda folder, plane, rho, absolute=False: seen.append(absolute))
+    for module in (pc, manifold_case):
+        monkeypatch.setattr(module, "planes", lambda folder: ([N(name="a")], 1.0))
+        monkeypatch.setattr(cases, "_module", lambda folder, m=module: m)
+        cases.field("x", "a")
+    assert seen == [True, False]

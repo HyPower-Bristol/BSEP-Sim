@@ -55,8 +55,9 @@ def _latest(folder, name):
     raise of.OpenFOAMError(f"no field pictures in {folder} yet: they are written every few hundred iterations and at the end")
 
 
-def load(folder, plane, rho):
-    """One plane of the last written time: dict(plane, title, labels, iteration, x, y (mm), triangles, p (bar), speed (m/s))."""
+def load(folder, plane, rho, absolute=False):
+    """One plane of the last written time: dict(plane, title, labels, iteration, x, y (mm), triangles, p (bar), speed (m/s)).
+    absolute: the solver works with absolute pressure, as the compressible one does."""
     from matplotlib.tri import Triangulation
 
     t, p, u = _latest(folder, plane.name)
@@ -71,7 +72,7 @@ def load(folder, plane, rho):
     used, tri = np.unique(tri, return_inverse=True)
     return dict(plane=plane.name, title=plane.title, labels=list(plane.labels), iteration=t, x=a[used], y=b[used],
                 triangles=tri.reshape(-1, 3), p=p[used, 3] * rho / 1e5, speed=np.linalg.norm(u[used, 3:6], axis=1),
-                quantities={k: dict(label=v[0], unit=v[1]) for k, v in QUANTITIES.items()})
+                quantities={k: dict(label="static pressure, absolute" if absolute and k == "p" else v[0], unit=v[1]) for k, v in QUANTITIES.items()})
 
 
 def png(f, out):
@@ -84,10 +85,10 @@ def png(f, out):
     tall = np.ptp(f["y"]) > 2 * np.ptp(f["x"])
     fig = Figure(figsize=(6.5, 6) if tall else (11, 5.2), dpi=110, layout="constrained")
     FigureCanvasAgg(fig)
-    for ax, (k, (label, unit)) in zip(fig.subplots(1, 2), QUANTITIES.items()):
+    for ax, (k, q) in zip(fig.subplots(1, 2), f["quantities"].items()):
         m = ax.tripcolor(tri, f[k], shading="gouraud", cmap="viridis")
         fig.colorbar(m, ax=ax, shrink=0.8)
         ax.locator_params(axis="x", nbins=3 if tall else 7)
-        ax.set(aspect="equal", xlabel=f["labels"][0], ylabel=f["labels"][1], title=f"{label}, {unit}")
+        ax.set(aspect="equal", xlabel=f["labels"][0], ylabel=f["labels"][1], title=f"{q['label']}, {q['unit']}")
     fig.savefig(out, format="png")
     return out
