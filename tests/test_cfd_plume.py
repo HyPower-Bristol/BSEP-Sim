@@ -157,14 +157,14 @@ def test_exit_integrals_of_a_uniform_flow(tmp_path):
 
 
 def test_recorded_runs_give_the_verdicts_of_the_page():
-    """The records in data/verification/plume with the limits written before the runs. The Mach 1.5 jet fails two of them."""
+    """The records in data/verification/plume with the limits written before the runs. The Mach 1.5 jet fails two of them, those at Mach 2 and 2.5 one each."""
     import importlib.util
     from pathlib import Path
     spec = importlib.util.spec_from_file_location("compare_plume", Path(__file__).resolve().parents[1] / "tools/compare_plume.py")
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
     failed = {k for k, (_, _, ok) in tool.checks().items() if not ok}
-    assert failed == {"jet_mach15 shock position, medium", "jet_mach15 shock position, coarse to medium"}
+    assert failed == {"jet_mach15 shock position, medium", "jet_mach15 shock position, coarse to medium", "jet_mach20 shock position, fine", "jet_mach25 shock position, fine"}
     # by hand: p0/p = 9.8 x 1.893 = 18.55, 0.67 x 4.307 = 2.886
     assert tool.mach_disc(1.0, 9.8) == pytest.approx(2.886, abs=1e-3)
     for name in ("jet_sonic", "jet_mach15"):
@@ -199,7 +199,8 @@ def test_the_extra_run_is_no_evidence():
     assert r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None and "not part of the plan" in r["note"]
 
 
-@pytest.mark.parametrize("name", ["jet_sonic_coarse", "jet_sonic_medium", "jet_mach15_coarse", "jet_mach15_medium", "demo_plume_coarse", "demo_plume_medium"])
+@pytest.mark.parametrize("name", ["jet_sonic_coarse", "jet_sonic_medium", "jet_mach15_coarse", "jet_mach15_medium", "demo_plume_coarse", "demo_plume_medium",
+                                  *(f"jet_mach{m}_{q}" for m in (20, 25, 30) for q in ("medium", "fine"))])
 def test_stored_records_hold_every_check_of_the_reader(name):
     """Worked out from the numbers of the record itself, by the function that judges a run."""
     import json
@@ -229,3 +230,65 @@ def test_wall_pressure_and_thrust_halves(tmp_path):
     assert "thrust_averaged_long_enough" not in pc.checks(base)
     for v, want in ((0.0005, "pass"), (0.002, "fail")):
         assert pc.checks(dict(base, thrust_halves=v))["thrust_averaged_long_enough"]["status"] == want
+
+
+def test_the_fast_solver_fails_the_shock_positions_at_mach_2_to_3():
+    """The stored comparison with the 45 points of NASA TR R-6 Fig 8, counted again. The page has to say that it fails."""
+    import csv
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    rows = [r for r in csv.DictReader(open(root / "data/validation/plume_shock_residuals.csv", encoding="utf-8")) if r["quality"] == "fine"]
+    points = list(csv.DictReader(open(root / "data/extracted/nozzle/19980228067_Fig8cde_shock_position_figure_digitised.csv", encoding="utf-8")))
+    assert [(r["jet_mach"], r["pj_over_pinf"], r["l_over_dj"]) for r in rows] == [(r["jet_mach"], r["pj_over_pinf"], r["l_over_dj"]) for r in points] and len(rows) == 45
+    miss = [abs(float(r["calculated"]) / float(r["l_over_dj"]) - 1) for r in rows]
+    assert sum(m <= 0.10 for m in miss) == 19 and max(miss) == pytest.approx(1.736, abs=1e-3)
+    assert "42 % (19 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+
+
+def test_the_turbulence_model_hides_the_normal_shock():
+    """The search of the page: five changes one at a time. Only the run without turbulence model has slow flow on the axis, and only it comes within 5 %."""
+    import json
+    from pathlib import Path
+    folder = Path(__file__).resolve().parents[1] / "data/verification/plume"
+    shock = json.loads((folder / "normal_shock.json").read_text(encoding="utf-8"))
+    run = {n: json.loads((folder / f"{n}.json").read_text(encoding="utf-8")) for n in shock}
+    for n in ("coarse", "inlet", "domain", "minmod"):
+        assert run[f"jet_mach20_{n}"]["shock_over_d"] / 2.95 > 1.14 and shock[f"jet_mach20_{n}"]["width"] == 0
+    assert run["jet_mach20_laminar"]["checks"]["shock_position"]["status"] == "pass" and shock["jet_mach20_laminar"]["width"] == 0.5
+    assert run["jet_mach25_laminar"]["checks"]["shock_position"]["status"] == "NOT CHECKED" and abs(run["jet_mach25_laminar"]["shock_over_d"] / 4.28 - 1) < 0.01
+    assert run["jet_mach30_laminar"]["checks"]["shock_position"]["status"] == "fail"
+
+
+def test_width_of_a_normal_shock_by_hand():
+    """Slow flow out to 0.3 diameters behind station 2, and a slow layer at 0.8 that does not join the axis: width 0.6 there and nothing before it."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("normal_shock", Path(__file__).resolve().parents[1] / "tools/normal_shock.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    x, r = (a.ravel() for a in np.meshgrid(np.arange(1, 3.001, 0.05), np.arange(0, 1.001, 0.05)))
+    speed = np.where(((x > 2.01) & (r < 0.31)) | (r > 0.79), 100.0, 600.0)
+    w = tool.width(x, r, speed, 317.0, 0.05, stop=2.95)
+    assert set(w) == {f"{c:.1f}" for c in np.arange(2.1, 2.95, 0.1)} and set(w.values()) == {0.6}
+
+
+@pytest.mark.parametrize("name, changed", [("jet_mach20_laminar", "constant/turbulenceProperties"), ("jet_mach20_minmod", "system/fvSchemes")])
+def test_a_search_run_changes_one_file(name, changed):
+    a, b = cases.build("jet_mach20_coarse"), cases.build(name)
+    assert {k for k in a.files if a.files[k] != b.files[k]} == {changed}
+
+
+def test_the_plume_card_says_that_shock_positions_failed():
+    """36 of 45 points within 10 % with the larger block, counted again from the list, in the message of the solver, on the page and on the card."""
+    import csv
+    from pathlib import Path
+    from bsep_sim.cfd import euler2d
+    root = Path(__file__).resolve().parents[1]
+    with open(root / "data/validation/plume_shock_residuals_large_block.csv", encoding="utf-8") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["quality"] == "fine"]
+    miss = sorted(abs(float(r["calculated"]) / float(r["l_over_dj"]) - 1) for r in rows)
+    assert len(miss) == 45 and sum(m <= 0.10 for m in miss) == 36 and miss[-2:] == pytest.approx([0.427, 2.848], abs=1e-3)
+    assert "Of 45 measured" in euler2d.PLUME_SHOCKS and "36 are within 10 %" in euler2d.PLUME_SHOCKS and "up to 43 %" in euler2d.PLUME_SHOCKS and "FAILED" in euler2d.PLUME_SHOCKS
+    assert "80 % (36 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+    js = (root / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    assert "/^plume.shocks.failed/i.test(f)" in js and "Shock positions failed their check: they are not good to 10 %." in js and "bad.indexOf('Of 45')" in js

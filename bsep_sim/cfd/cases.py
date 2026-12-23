@@ -48,6 +48,7 @@ def _demo_plume(cells, **chamber):
 
 # Mach number and pressure ratio of a measured point of NASA TR R-6 Fig 8
 SONIC, MACH15 = plume_case.Jet(1.0, 9.8), plume_case.Jet(1.5, 5.99)
+MACH20, MACH25, MACH30 = plume_case.Jet(2.0, 3.13), plume_case.Jet(2.5, 4.13), plume_case.Jet(3.0, 2.66)
 CASES = {
     "duct_coarse": lambda: duct_case.build(16),
     "duct_fine": lambda: duct_case.build(32),
@@ -70,6 +71,13 @@ CASES = {
     "jet_sonic_medium": lambda: plume_case.build_jet(SONIC, 46),
     "jet_mach15_coarse": lambda: plume_case.build_jet(MACH15, 30),
     "jet_mach15_medium": lambda: plume_case.build_jet(MACH15, 46),
+    **{f"jet_mach{m}_{n}": (lambda j=j, k=k: plume_case.build_jet(j, k)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30)) for n, k in (("medium", 46), ("fine", 68))},
+    # search for the cause of the misses at Mach 2 and 2.5: one change each, coarse mesh (docs/verification/plume-cfd.md)
+    "jet_mach20_coarse": lambda: plume_case.build_jet(MACH20, 30),
+    "jet_mach20_inlet": lambda: plume_case.build_jet(replace(MACH20, mach=1.96, ratio=3.33), 30),
+    "jet_mach20_domain": lambda: plume_case.build_jet(replace(MACH20, length=20.0, width=10.0), 30, passes=4.0),
+    "jet_mach20_minmod": lambda: plume_case.build_jet(MACH20, 30, limiter="Minmod"),
+    **{f"jet_mach{m}_laminar": (lambda j=j: plume_case.build_jet(j, 30, turbulence=False)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30))},
     "demo_plume_coarse": lambda: _demo_plume(30),
     "demo_plume_medium": lambda: _demo_plume(44),
     "demo_bell_coarse": lambda: _demo_plume(30, **BELL),
@@ -97,6 +105,12 @@ TITLES = {
     "jet_sonic_medium": "Free jet from a sonic nozzle, measured shock position, medium mesh",
     "jet_mach15_coarse": "Free jet at Mach 1.5, measured shock position, coarse mesh",
     "jet_mach15_medium": "Free jet at Mach 1.5, measured shock position, medium mesh",
+    **{f"jet_mach{m}_{n}": f"Free air jet, exit Mach number {m[0]}.{m[1]}, {n} mesh" for m in ("20", "25", "30") for n in ("medium", "fine")},
+    "jet_mach20_coarse": "Free air jet, exit Mach number 2.0, coarse mesh",
+    "jet_mach20_inlet": "Free air jet at Mach 2.0 with the largest Mach number error of the test nozzle, coarse mesh",
+    "jet_mach20_domain": "Free air jet, exit Mach number 2.0, domain twice as long and wide, coarse mesh",
+    "jet_mach20_minmod": "Free air jet, exit Mach number 2.0, more smearing scheme, coarse mesh",
+    **{f"jet_mach{m}_laminar": f"Free air jet, exit Mach number {m[0]}.{m[1]}, without turbulence model, coarse mesh" for m in ("20", "25", "30")},
     "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
     "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
     "demo_bell_coarse": "Demo engine with the bell for a length of 290 mm, coarse mesh",
