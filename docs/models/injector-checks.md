@@ -21,6 +21,8 @@ python tools/injector_checks_handcalc.py
 
 With 3, 6 and 12 elements, at two pressure drops, the nozzle and inlet radii of both swirlers agree to every printed digit. The flow through each finished size is the design flow within 0.001 %.
 
+The same scan with drilled holes (unlike doublet, unlike triplet, showerhead) and with a shear coaxial element agrees to six digits. There the hand value is \(\dot m = C_d A \sqrt{2 \rho \Delta p}\) for each hole, and the annulus lies round the wall of the post.
+
 <a id="changing-the-injector-pressure-drop"></a>
 ## Pressure drop
 
@@ -46,8 +48,8 @@ The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The
 
 With the jacket the software gives +0.64 % and −0.60 %, because the injector then gets heated fuel. The hand value does not cover that.
 
-!!! note "Fuel below 7 °C is refused"
-    The properties of IPA are valid from 280 K. A fuel at 5 °C stops with an error.
+!!! note "Fuel at 5 °C"
+    By hand, fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % against 20 °C. The properties of IPA in this version start at 280 K (7 °C), so the software stops with an error there.
 
 ## Reported efficiencies
 

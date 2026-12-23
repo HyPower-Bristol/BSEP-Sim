@@ -23,6 +23,27 @@ def test_element_scan_and_pressure_drop_trade_match_the_hand_calculation():
         assert sim == pytest.approx(hand, rel=1e-3), (case, q)
 
 
+def test_element_scan_of_holes_and_coaxial_elements_matches_the_hand_calculation():
+    rows = hc.type_scan_rows()
+    assert len(rows) == 2 * len(hc.COUNTS) * (len(hc.HOLES) + 1)
+    for case, q, hand, sim in rows:
+        assert sim == pytest.approx(hand, rel=1e-6), (case, q)
+    lox = [h for c, q, h, _ in rows if c.startswith("unlike_doublet") and q.startswith("LOx")]
+    assert lox[0] / lox[2] == pytest.approx(2.0)                       # four times the elements, half the hole
+
+
+def test_fuel_at_5_degrees():
+    """The hand value rests on the density measured at 278.15 K. A copy that holds IPA from 280 K only has to refuse, not to extrapolate."""
+    from bsep_sim.props import ipa
+    if getattr(ipa, "T_COLD", ipa.T_MIN) > 278.15:
+        with pytest.raises(ValueError, match="280"):
+            hc.cold_fuel_rows((278.15, 293.15))
+        return
+    rows = {(c, q): (h, s) for c, q, h, s in hc.cold_fuel_rows((278.15, 293.15))}
+    flow, of = rows["20 C to 5 C", "change of fuel flow, %"], rows["20 C to 5 C", "change of O/F, %"]
+    assert flow == pytest.approx((0.742, 0.732), abs=0.005) and of == pytest.approx((-0.542, -0.533), abs=0.005)
+
+
 def test_cold_fuel_matches_the_hand_calculation():
     rows = {(c, q): (h, s) for c, q, h, s in hc.cold_fuel_rows()}
     for (case, q), (hand, sim) in rows.items():
