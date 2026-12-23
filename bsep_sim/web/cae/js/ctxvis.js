@@ -80,7 +80,7 @@
 
   /* ---- chamber outline and nozzle contour with dimensions ---- */
   const contour = part => host => {
-    const m = C.model; if (!m) return wait(host); const W = svgW(host), Hh = 170, pad = { l: 40, r: 44, t: 24, b: 30 }, cfg = engine.cfg.chamber || {};
+    const m = C.model; if (!m) return wait(host); const W = svgW(host), Hh = 170, pad = { l: 60, r: 60, t: 24, b: 30 }, cfg = engine.cfg.chamber || {};
     const sx = (W - pad.l - pad.r) / (m.xmax - m.xmin), sy = (Hh - pad.t - pad.b) / (2 * Math.max(...m.cr)), sc = Math.min(sx, sy * 1.0), cy = Hh / 2, X = x => pad.l + (x - m.xmin) * sc, Y = r => cy - r * sc;
     const seg = (a, b) => m.cx.map((x, i) => [x, m.cr[i]]).filter(p => p[0] >= a && p[0] <= b);
     const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
@@ -89,7 +89,7 @@
     g += '<path d="' + path(hi) + '" fill="none" stroke="' + acc + '" stroke-width="3"/><path d="' + path(hi.map(p => [p[0], -p[1]])) + '" fill="none" stroke="' + acc + '" stroke-width="3"/>';
     g += '<path d="M' + X(m.xmin) + ' ' + cy + 'H' + X(m.xmax) + '" stroke="' + cv('--axis') + '" stroke-dasharray="10 3 2 3"/><path d="M' + X(m.xt) + ' ' + Y(m.rmax || Math.max(...m.cr)) + 'V' + Y(-(m.rmax || Math.max(...m.cr))) + '" stroke="' + cv('--axis') + '" stroke-dasharray="3 3"/>';
     const rc = m.rAt(m.xmin), re = m.rAt(m.xmax), dim = (x, r, t, a) => '<path d="M' + x + ' ' + Y(r) + 'V' + Y(-r) + '" stroke="' + ink2 + '"/>' + tx(x + (a === 'end' ? -4 : 4), cy + 4, t, a, 'tick');
-    g += dim(X(m.xmin) - 6, rc, 'Ø' + fmt(2 * rc, 1), 'end') + dim(X(m.xmax) + 6, re, 'Ø' + fmt(2 * re, 1), 'start') + tx(X(m.xt), Y(-m.rt) + 16, 'Ø' + fmt(2 * m.rt, 2) + ' throat', 'middle', 'lab');
+    g += dim(X(m.xmin) - 6, rc, 'Ø' + fmt(2 * rc, 1), 'end') + dim(X(m.xmax) + 6, re, 'Ø' + fmt(2 * re, 1), 'start') + '<g style="paint-order:stroke;stroke:#fff;stroke-width:5px">' + tx(X(m.xt), Y(-m.rt) + 20, 'Ø' + fmt(2 * m.rt, 2) + ' throat', 'middle', 'lab') + '</g>';
     g += '<path d="M' + X(m.xmin) + ' ' + (Hh - 14) + 'H' + X(m.xmax) + '" stroke="' + ink2 + '"/>' + tx((X(m.xmin) + X(m.xmax)) / 2, Hh - 3, 'L ' + C.mmT(m.xmax - m.xmin, 0), 'middle', 'tick');
     const t1 = T1(), perf = t1 && t1.perf, a = [];
     if (ch) { if (cfg.l_star != null) a.push('L* ' + fmt(cfg.l_star, 2) + ' m'); if (cfg.contraction != null) a.push('contraction ' + fmt(cfg.contraction, 2)); if (cfg.theta_conv_deg != null) a.push('convergent ' + fmt(cfg.theta_conv_deg, 0) + '°'); }

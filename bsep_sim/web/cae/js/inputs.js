@@ -17,7 +17,7 @@
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: 'Mass flow, ' + SY.md, core: 'mdot', wk: 'perf' }],
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
-      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
+      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs', sub: v => (U.p === 'atm' || !isNum(v) ? '' : fmt(v / 101325, 3) + ' atm') },
       { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'al', lab: 'Cone half-angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || !isCone() },
       { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
@@ -130,7 +130,7 @@
     if (r.head) return '<tr class="gh sub"><th colspan="3">' + (r.wk ? C.wk(r.wk, r.head) : r.head) + '</th></tr>';
     if (r.hide && r.hide()) return '';
     const stt = C.rowState(r), canEdit = r.html || r.asLimit ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
-    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(C.symOf(r.lab) || r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : r.asLimit ? 'A requirement: it sets the pass line' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
+    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(C.symOf(r.lab) || r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + (r.sub && r.sub(val(r)) ? '<div class="hint" style="padding:0">' + r.sub(val(r)) + '</div>' : '') + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : r.asLimit ? 'A requirement: it sets the pass line' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
   };
   C.inputsHTML = (stage, title) => {
     const rows = OPTS[stage] || []; if (!rows.length) return '';

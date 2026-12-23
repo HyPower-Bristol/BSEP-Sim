@@ -14,7 +14,13 @@
   mx.mm = (v, dp) => kd('Lmm', v * 1e-3, dp == null ? 2 : dp);
   mx.umm = () => ku('Lmm');
   mx.table = (cols, rows, o) => '<table class="q mt' + (o && o.cls ? ' ' + o.cls : '') + '"><tr class="gh">' + cols.map((c, i) => '<th' + (i ? ' class="n"' : '') + '>' + c + '</th>').join('') + '</tr>' + rows.map(r => '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + '>' + (r.cells || r).map((c, i) => '<td' + (i ? ' class="n"' : ' class="sy"') + '>' + c + '</td>').join('') + '</tr>').join('') + '</table>';
-  mx.flags = list => (list && list.length ? '<ul class="flagl">' + list.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : '');
+  /* what limits a result stands open. The rest of a long list, on how the model works, opens on a click */
+  const LOUD = /NOT CHECKED|HARD START|UNVALIDATED|two-phase|cannot|too (small|large|close|short|long|hot)|exceed|short by/i;
+  mx.flags = list => {
+    const ul = l => (l.length ? '<ul class="flagl">' + l.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : ''), all = list || [], loud = all.filter(f => LOUD.test(f)), rest = all.filter(f => !LOUD.test(f)); if (rest.length < 3) return ul(all);
+    return ul(loud) + '<details class="notes"' + (A.notesOpen ? ' open' : '') + '><summary>' + rest.length + ' notes on the model</summary>' + ul(rest) + '</details>';
+  };
+  document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.notes')) A.notesOpen = e.target.open; }, true);
   /* is the card on the screen: a card of a branch that is not open does no work */
   C.cardShown = id => { const e = q('#' + id); return !!(e && e.offsetParent); };
   /* a page that waits for a block or a switch: what it holds after that, and the way in. The main action of the branch is the same button, so on a branch page the one

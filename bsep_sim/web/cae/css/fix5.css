@@ -112,3 +112,4 @@ table.dt tr.pick{cursor:pointer}
 #sec-pairs tr.prc td{padding-top:0;font-size:11px;color:#666;border-top:0}
 input.chv.bad{border:1px solid var(--crit);background:#fff4f4}.ferr{font-size:11px;white-space:normal}
 @media(max-width:760px){#results,#inspector,.side .panelbox{overflow-x:auto}}
+details.notes>summary{cursor:pointer;padding:4px 8px;font-size:12px}
