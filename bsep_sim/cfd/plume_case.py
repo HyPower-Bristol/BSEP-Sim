@@ -252,8 +252,9 @@ def _pictures():
     return fields.surfaces([("plume", (0, 0, 0), (0, 0, 1))])
 
 
-def build_jet(j, cells, passes=8.0, name="jet"):
-    """A free jet with `cells` cells across the exit diameter. The run lasts `passes` times the passage of the domain at the exit speed."""
+def build_jet(j, cells, passes=8.0, name="jet", turbulence=True, limiter=None):
+    """A free jet with `cells` cells across the exit diameter. The run lasts `passes` times the passage of the domain at the exit speed.
+    turbulence False leaves the turbulence model out. limiter replaces van Leer in the reconstruction (Minmod is the one that smears most)."""
     p, T, u = j.exit()
     dx, re = j.d / cells, j.d / 2
     m = _Mesh()
@@ -270,7 +271,14 @@ def build_jet(j, cells, passes=8.0, name="jet"):
                  k=k, omega=om)
     dt = float(f"{COURANT * dx / top_speed(j.gamma, j.R, j.T0, 8.0):.2g}")
     meta = dict(kind="jet", jet=asdict(j), cells_across=cells, x_exit=0.0, d_exit=j.d, far=j.width * j.d)
-    return _case(m, (j.gamma, j.R), j.p_amb, T_AMB, init, inlet, dt, passes * j.length * j.d / u, 0.5 * dx, (0.0, j.length * j.d), name, meta, _pictures())
+    case = _case(m, (j.gamma, j.R), j.p_amb, T_AMB, init, inlet, dt, passes * j.length * j.d / u, 0.5 * dx, (0.0, j.length * j.d), name, meta, _pictures())
+    if not turbulence:
+        meta["turbulence"] = False
+        case.files["constant/turbulenceProperties"] = of.foam_header("turbulenceProperties") + "simulationType laminar;\n"
+    if limiter:
+        meta["limiter"] = limiter
+        case.files["system/fvSchemes"] = case.files["system/fvSchemes"].replace("vanLeerV", limiter + "V").replace("vanLeer;", limiter + ";")
+    return case
 
 
 def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="nozzle"):

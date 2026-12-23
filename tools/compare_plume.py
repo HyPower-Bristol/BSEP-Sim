@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "data/verification/plume"
 MEASURED = dict(jet_sonic=2.90, jet_mach15=3.07)        # NASA TR R-6 Fig 8
+FASTER = dict(jet_mach20=2.95, jet_mach25=4.28, jet_mach30=4.25)        # the second plan of the page, meshes medium and fine
 EXIT = dict(jet_sonic=(1.0, 9.80), jet_mach15=(1.5, 5.99))
 
 
@@ -32,6 +33,7 @@ def mach_disc(mach, ratio, gamma=1.4):
 def checks():
     """{check: (value, limit, inside)}, values as fractions. inside is None when a run cannot be judged."""
     r = {n: load(n) for n in (f"{k}_{m}" for k in (*MEASURED, "demo_plume") for m in ("coarse", "medium"))}
+    r |= {n: load(n) for n in (f"{k}_{m}" for k in FASTER for m in ("medium", "fine"))}
     fast = load("demo_fast_solver")["fast"]
     out = {}
 
@@ -48,6 +50,10 @@ def checks():
         a, b = f"{k}_coarse", f"{k}_medium"
         add(f"{k} shock position, medium", r[b]["shock_over_d"] / m - 1, 0.05, b)
         add(f"{k} shock position, coarse to medium", r[b]["shock_over_d"] / r[a]["shock_over_d"] - 1, 0.03, a, b)
+    for k, m in FASTER.items():
+        a, b = f"{k}_medium", f"{k}_fine"
+        add(f"{k} shock position, fine", r[b]["shock_over_d"] / m - 1, 0.05, b)
+        add(f"{k} shock position, medium to fine", r[b]["shock_over_d"] / r[a]["shock_over_d"] - 1, 0.03, a, b)
     a, b = "demo_plume_coarse", "demo_plume_medium"
     for q in ("mdot", "thrust_vac"):
         add(f"demo {q}, medium against fast solver", r[b][q] / fast[q] - 1, 0.01, b)

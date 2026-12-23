@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "OpenFOAM and the [2-D nozzle flow](../models/fast-cfd.md) with measured free jets, and with each other on the demo nozzle"
-  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream
+  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream. At Mach 2 to 3 the fast solver has 80 % of 45 points within 10 % and fails its limit of 90 %, and OpenFOAM is 17 and 19 % too far on two of three jets
   Not covered: UNVALIDATED for a rocket plume. The jets are air, and no measurement of a demo plume exists
   Command line: "`bsep cfd run DIR --case jet_sonic_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_plume.py`, results in `data/verification/plume/`"
@@ -122,6 +122,195 @@ At `fine` the plume does not affect it, shown on the JPL 30-15 nozzle.
 | Wall pressure over chamber pressure against 283 measured taps, rms difference | 0.00771 | 0.00779 |
 
 The recorded value of the reference case in `data/verification/euler2d/jpl_summary.csv` is 0.00771.
+
+## Fast solver at exit Mach numbers 2 to 3
+
+### Plan
+
+This section was written on 2026-12-22, before Fig 8 of the report was read for these Mach numbers and before any run. The two points of the table above are at exit Mach number 1.5. A rocket nozzle at sea level has 2.5 to 3.
+
+| Choice | Value |
+|---|---|
+| Measured points | every readable open or half-filled symbol of [NASA TR R-6](../sources/nozzle/19980228067.md) Fig 8 at exit Mach numbers 2.0, 2.5 and 3.0 with a nozzle angle of 5 to 20°, for an exit pressure of 0.8 to 6 times ambient |
+| Left out | an angle of 0°, because the contour of those nozzles is not printed |
+| Quantity | distance on the axis from the exit to the normal shock, or to the point where the shocks cross when there is no normal shock, over the exit diameter |
+| Same quantity in the solver | the steepest point of the first main pressure rise on the axis |
+| Exit pressure | static pressure at the nozzle wall just before the exit, as in the report. The report works it out from the measured total pressure and the design Mach number, and so does the comparison |
+| Solver | `bsep_sim.cfd.euler2d` with its plume, quality `fine`, air. The last state of the iteration counts |
+| Nozzle | cone with the printed angle and the area ratio of the Mach number. The throat rounding is not printed, and 1.5 throat radii before and 0.4 after the throat are taken |
+
+| Check | Limit |
+|---|---|
+| Points within 10 % of the measured distance | at least 90 % of them |
+| Largest difference | 20 % |
+
+A point without a shock in the solver counts as outside. `fast` is worked out as well and has no limit. The gas is air with a ratio of heat capacities of 1.4, where exhaust gas has 1.2 to 1.25, so a pass covers the shock pattern and not the exhaust of a rocket.
+
+### Results (2026-12-22)
+
+Both limits are missed. The fast solver does not place the first shock of a jet at these Mach numbers.
+
+| Check | Limit | Result at `fine` |
+|---|---|---|
+| Points within 10 % of the measured distance | at least 90 % | 42 % (19 of 45) **FAIL** |
+| Largest difference | 20 % | 174 % **FAIL** |
+
+| Exit pressure over ambient | Points | Within 10 % | Middle value of calculated over measured | Range |
+|---|---:|---:|---:|---|
+| below 2.3 | 25 | 68 % | 0.95 | 0.57 to 2.74 |
+| 2.3 and above | 20 | 10 % | 0.76 | 0.37 to 0.91 |
+
+At a high exit pressure every shock lies upstream of the measured one, and the error grows with that pressure. At Mach 3 and 5° it is 0.91, 0.83 and 0.61 of the measured distance at 1.82, 2.71 and 5.08 times ambient.
+
+The largest difference is a fault of the reading rule. That jet, at Mach 2.5 and 1.10 times ambient, has a clear shock near 1.7 d, where 1.63 d was measured. A stronger one follows at 4.5 d and the rule takes that. Without this point the largest difference is 63 %, so both limits are missed either way.
+
+`fast` has 49 % of the points within 10 % and a largest difference of 105 %.
+
+### Cause, found after the comparison
+
+The plume block of the solver ended five exit diameters behind the nozzle and was five exit radii wide. Four of the measured shocks lie beyond that end. In the solutions looked at, the pressure on the axis climbed to 3 to 5 times ambient at the end of the block and pushed the shock upstream. Five points were run again at `fast` with larger blocks.
+
+| Exit Mach number, angle, exit pressure over ambient | Measured l/d | Block as it was | Twice as long | Twice as long and wide |
+|---|---:|---:|---:|---:|
+| 3.0, 5°, 5.08 | 5.83 | 0.62 | 0.71 | 0.95 |
+| 2.5, 5°, 4.05 | 4.24 | 0.71 | 1.12 | 1.12 |
+| 2.0, 5°, 2.69 | 2.68 | 1.08 | 1.08 | 1.08 |
+| 2.5, 20°, 4.12 | 3.90 | 0.86 | 1.05 | 0.97 |
+| 3.0, 15°, 2.57 | 3.85 | 0.69 | 1.08 | 1.08 |
+
+The last three columns are calculated over measured.
+
+The exit pressure of a sea-level rocket nozzle is usually below twice the ambient pressure. The solver is closer there, and still misses the limit. The flow inside the nozzle, the thrust and the wall pressure are not touched by this.
+
+`data/validation/plume_shock_residuals.csv` lists every point.
+
+## Fast solver with a larger plume block
+
+### Plan
+
+This section was written on 2026-12-23, before the runs. The plume block becomes 20 exit radii long and 10 wide, where it was 10 and 5. The mesh beside the nozzle stays as it is. Nothing else in the solver changes, and the reading rule stays.
+
+The size was not tried on more than the five points of the table above, which had shown the cause. They are therefore no test of the change. The other 40 points are.
+
+| Check | Limit |
+|---|---|
+| Points within 10 % of the measured distance, all 45 and the 40 others, `fine` | at least 90 % |
+| Largest difference, `fine` | 20 % |
+| Block half as large again, at Mach 2 (5°, 2.69), Mach 2.5 (5°, 4.05) and Mach 3 (5°, 5.08), `fast` | shock moves by less than 5 % |
+| Discharge coefficient and vacuum thrust of the demo nozzle against the smaller block | change below 0.05 % |
+
+### Results (2026-12-23)
+
+The larger block nearly doubles the number of points that are met, and **the solver still fails**. The work on this solver stops here.
+
+| Check | Limit | Result |
+|---|---|---|
+| Points within 10 %, all 45, `fine` | at least 90 % | 80 % (36 of 45) **FAIL** |
+| Points within 10 %, the 40 that were not used before | at least 90 % | 80 % (32 of 40) **FAIL** |
+| Largest difference, `fine` | 20 % | 285 % **FAIL** |
+| Block half as large again, Mach 2, 2.5 and 3 | shock moves by less than 5 % | −0.9, +0.0 and −6.9 % **FAIL** at Mach 3 |
+| Discharge coefficient and vacuum thrust of the demo nozzle | change below 0.05 % | below 0.002 % pass |
+
+| Exit pressure over ambient | Points | Within 10 % | Middle value of calculated over measured | Range |
+|---|---:|---:|---:|---|
+| below 2.3 | 25 | 80 % | 0.97 | 0.57 to 3.85 |
+| 2.3 and above | 20 | 80 % | 0.99 | 0.71 to 1.09 |
+
+The largest difference comes from the reading rule again. In that jet, at Mach 3, 5° and 1.05 times ambient, the first shock is near 1.9 d and 2.27 d was measured, 16 % off. The rule takes a stronger one at the end of the block. Without this point the largest difference is 43 %.
+
+Six of the nine points that are missed are at Mach 2, with 5° and 20°. The shock lies 12 to 29 % too far upstream there. `fast` also has 80 % of the points within 10 %.
+
+The larger block is kept in the software. The app and the solver's own messages say that the shock positions failed. A run with the plume takes about twice as long as before.
+
+The two points at Mach 1.5 in [Fast solver against the measured shock position](#fast-solver-against-the-measured-shock-position) come out 2.3 % short and 3.3 % long at `fast`, and 2.7 and 2.6 % long at `fine`. On the demo nozzle the first shock stays at 0.49 d at `fine`. At `fast` the rule takes a later one at 1.79 d.
+
+`data/validation/plume_shock_residuals_large_block.csv` lists every point.
+
+## OpenFOAM at exit Mach numbers 2 to 3
+
+### Plan
+
+This section was written on 2026-12-22, before the runs. The Mach 1.5 jet above failed because its meshes were too coarse, so these runs start at the medium mesh of that plan.
+
+| Case | Exit pressure over ambient | Measured l/d, Fig 8 |
+|---|---:|---:|
+| `jet_mach20_medium`, `jet_mach20_fine` | 3.13 | 2.95 |
+| `jet_mach25_medium`, `jet_mach25_fine` | 4.13 | 4.28 |
+| `jet_mach30_medium`, `jet_mach30_fine` | 2.66 | 4.25 |
+
+The nozzles of these points end parallel to the axis, which is the even exit flow of the case. The points were read before the runs and are not part of the set for the fast solver. The meshes have 46 and 68 cells across the exit. Everything else is as in the plan of the first jets.
+
+| Check | Limit |
+|---|---|
+| Averaged long enough, and a shock in every sample | as before |
+| Shock position on the fine mesh | within 5 % of the measured value |
+| Change of the shock position from the medium to the fine mesh | below 3 % |
+
+### Results (2026-12-23)
+
+GitHub Actions run 51188764761. All six runs had a shock in every sample and an average that stood still.
+
+| Jet | Measured l/d | Medium, 46 cells | Fine, 68 cells | Fine against measured (limit 5 %) | Medium to fine (limit 3 %) |
+|---|---:|---:|---:|---|---|
+| Mach 2.0, 3.13 times ambient | 2.95 | 3.42 | 3.44 | +16.6 % **FAIL** | +0.5 % **pass** |
+| Mach 2.5, 4.13 times ambient | 4.28 | 5.07 | 5.09 | +18.9 % **FAIL** | +0.3 % **pass** |
+| Mach 3.0, 2.66 times ambient | 4.25 | 4.37 | 4.40 | +3.4 % **pass** | +0.6 % **pass** |
+
+Two of three jets fail. The mesh is not the reason, because the position no longer moves with it. The end of the domain is ten diameters behind the exit and the pressure there shows no build-up. The cause is in [the search below](#search-for-the-cause-result).
+
+The shock of the Mach 2.5 jet lies at the end of the region with the smallest cells, which stops at five diameters.
+
+At these Mach numbers, take a shock position from OpenFOAM as good to about 20 %.
+
+### Search for the cause: plan
+
+This section was written on 2026-12-23, before the runs. The search is bounded to seven runs on a coarse mesh and at most two hours of computing.
+
+What the stored runs and the report already show:
+
+- The measured distance runs from the exit plane to the normal shock on the axis, and to the crossing of the shocks when there is no normal shock. The software reads the same place.
+- The exit pressure of the report is the static pressure at the nozzle wall, worked out from the measured total pressure and the design Mach number. The case uses the same two numbers. The test gas is dry air.
+- Fig 9 of the report gives a normal shock 0.7 exit diameters wide at Mach 2 and at Mach 2.5, and 0.2 or less at Mach 3.
+- In OpenFOAM the shock closes to a point in all three jets. Behind it the pressure at Mach 2 is 3.3 times ambient, where a normal shock leaves 1.1 times. The jet that passes is the one whose normal shock is almost gone in the test.
+
+So the question is why the normal shock is missing.
+
+| Run at 30 cells across | Changed |
+|---|---|
+| `jet_mach20_coarse` | nothing |
+| `jet_mach20_inlet` | Mach 1.96 at the same total pressure, the largest error that the report gives for its nozzles |
+| `jet_mach20_domain` | domain twice as long and wide |
+| `jet_mach20_minmod` | a scheme that smears more |
+| `jet_mach20_laminar`, `jet_mach25_laminar`, `jet_mach30_laminar` | no turbulence model |
+
+A change counts as the cause when the normal shock appears, seen as flow below the speed of sound on the axis, and the distance comes within 5 % of the measured one. The failed verdicts above stay in any case.
+
+### Search for the cause: result
+
+**The turbulence model is the cause at Mach 2 and 2.5.** It makes the layer round the jet mix too fast. The normal shock then disappears and the shock closes to a point further downstream. GitHub Actions run 51216598710, 54 minutes of solver time in all.
+
+| Run at 30 cells across | First shock, l/d | Over measured | Normal shock, width over exit diameter |
+|---|---:|---:|---|
+| Nothing changed | 3.40 | 1.15 | none |
+| Mach 1.96 at the same total pressure | 3.49 | 1.18 | none |
+| Domain twice as long and wide | 3.40 | 1.15 | none |
+| Scheme that smears more | 3.39 | 1.15 | none |
+| No turbulence model | 2.83 | 0.96 | 0.5 to 0.6, measured 0.73 |
+| Mach 2.5, no turbulence model | 4.27 | 1.00 | 0.6 to 0.8, measured 0.70 |
+| Mach 3.0, no turbulence model | 4.54 | 1.07 | none, measured 0.06 |
+
+The Mach 2.5 run without turbulence model misses the averaging limit, with 2.7 % between its halves against 2 %. Its distance reads **NOT CHECKED** by the rule of this page.
+
+Ruled out:
+
+- the inflow. The report gives its contoured nozzles an error of up to −0.04 in Mach number. That moves the shock further downstream, so it makes the miss larger
+- total against static pressure, and the definition of the distance. Both are the same in the report and in the case
+- the gas. The test used dry air, and the case has its ratio of heat capacities of 1.4
+- the mesh, the size of the domain and the scheme
+
+This does not mean that a jet is free of turbulence. At Mach 3 the run without the model is worse, 7 % against 3 %. The model used here, k-omega SST, has no correction for mixing at supersonic speed. A model with one was not tried.
+
+The plume cases keep the turbulence model and the failed verdicts stay. The flow inside the nozzle, the thrust and the wall pressure do not depend on this layer.
 
 ## Is there thrust to gain by reshaping the demo nozzle?
 
