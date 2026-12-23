@@ -160,7 +160,7 @@ class Cstar:
     def __init__(self, cfg: EngineConfig, p_amb, fuel_T, ox_T, ox_p):
         o = cfg.operating
         self.kw = dict(dfh_source=o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=p_amb, fuel_T=fuel_T,
-                       fuel=o.fuel, ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
+                       fuel=o.fuel_spec(fuel_T), ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
         self.eps = cfg.chamber.eps if not cfg.chamber.contour_xr else None
         self._cache = {}
         self._spl = None

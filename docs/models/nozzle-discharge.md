@@ -61,7 +61,7 @@ Re^* = \frac{1}{\sqrt R} \, \frac{\rho^* u^* D}{\mu^*} \tag{4}
 | Assumption or limit | Consequence |
 |---|---|
 | Circular-arc throat | a throat of another shape needs its own solution |
-| \(R\) of 0.6 or more | the series starts to diverge below about 0.66, and the code refuses values under 0.6 |
+| \(R\) of 0.6 or more | the series starts to diverge below about 0.66, and no value is given under 0.6. The engine still runs, and the discharge coefficient reads **not checked** |
 | Laminar boundary layer | fired engines have a turbulent one, which takes away more flow |
 | \(Re^*\) from 200 to 3.4 × 10⁴ | an engine is far above this. Using it there needs `allow_extrapolation=True`, and the result says so |
 | The two parts add | an assumption of this model, tested below |

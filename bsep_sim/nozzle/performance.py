@@ -30,7 +30,7 @@ def cea_pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None):
     """CEA (RocketCEA) p_c/p_e at area ratio eps for the propellant cards of bsep_sim.thermochem.cea.
     prop: optional dict(fuel, ox, ox_T, ox_p) for non-LOx/IPA propellants."""
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(prop or {})}
-    c, _, _ = cea._obj(dfh_source, 298.15, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
+    c, _, _ = cea._obj(dfh_source, 298.15, cea.fuel_pressure(p["fuel"], 298.15, pc_pa), p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
     return c.get_PcOvPe(Pc=pc_pa * cea.PSIA_PER_PA, MR=of, eps=eps, frozen=1 if frozen else 0)
 
 

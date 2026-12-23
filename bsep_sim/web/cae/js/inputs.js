@@ -14,6 +14,8 @@
       { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
       { k: 'eta', lab: 'c* efficiency', path: 'operating.eta_cstar', kind: '', dp: 4, wk: 'perf', hint: 'assumed' }, { k: 'fuel', lab: 'Fuel', path: 'operating.fuel', type: 'choice', req: 1, wk: 'prop-cards' }, { k: 'ox', lab: 'Oxidiser', path: 'operating.oxidizer', type: 'choice', req: 1, wk: 'prop-cards' },
       { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' },
+      { k: 'fp', lab: 'Fuel enthalpy taken at', path: 'operating.fuel_p', type: 'choice', pick: () => fuelPChoices(), wk: 'fuel-pressure', hide: () => fuelPOff() },
+      { k: 'fpv', lab: 'Enthalpy pressure', path: 'operating.fuel_p', kind: 'P', plain: 1, wk: 'fuel-pressure', basis: 'abs', hide: () => typeof cfgVal('operating.fuel_p') !== 'number' },
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: 'Mass flow, ' + SY.md, core: 'mdot', wk: 'perf' }],
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
@@ -82,6 +84,9 @@
   const chamber = () => (engine.cfg || {}).chamber || {}, isToc = () => !chamber().contour_xr && chamber().divergent === 'toc', isTic = () => !chamber().contour_xr && (isToc() || chamber().divergent === 'tic');
   const isFile = () => !!chamber().contour_xr;
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
+  /* the pressure of the fuel enthalpy: left to the program, ahead of the injector, or a pressure of your own that starts at the one ahead of the injector */
+  const fuelPOff = () => cfgVal('operating.fuel_p') == null && ['RP1', 'USER'].includes(cfgVal('operating.fuel'));
+  const fuelPChoices = () => { const v = cfgVal('operating.fuel_p'), f = (engine.cfg || {}).feed, own = typeof v === 'number' ? v : Math.round(cfgVal('operating.pc') * (1 + ((f || {}).dp_inj_over_pc_fuel || 0))); return [['', '1 atm or automatic'], ['injector', 'Ahead of the injector'], [String(own), 'Own pressure']]; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
   C.choicesFor = r => {
@@ -105,6 +110,7 @@
       if (e.state === 'limit') return '<b>' + (sp.min != null ? sig(kk ? KIND[kk].to(sp.min) : sp.min, 4) : '') + ' to ' + (sp.max != null ? sig(kk ? KIND[kk].to(sp.max) : sp.max, 4) : '') + '</b><u>' + u + '</u>';
       return '<b data-corev="' + k + '">' + (v == null ? '-' : kd(kk, v, kk === '' ? 3 : undefined)) + '</b><u>' + u + '</u>';
     }
+    if (r.pick) { const cur = val(r) == null ? '' : String(val(r)); return '<select data-p="' + r.path + '" aria-label="' + H(pl(r)) + '" ' + ds + '>' + r.pick().map(c => '<option value="' + H(c[0]) + '"' + (c[0] === cur ? ' selected' : '') + '>' + H(c[1]) + '</option>').join('') + '</select>'; }
     if (r.type === 'choice') {
       const cur = val(r), ch = C.choicesFor(r); if (!ch.length) return '<b>' + H(cur == null ? 'none' : String(cur).replace(/_/g, ' ')) + '</b>';
       return '<select data-p="' + r.path + '" aria-label="' + H(pl(r)) + '" ' + ds + '>' + (cur == null ? '<option value="" selected disabled>choose</option>' : '') + ch.map(c => '<option value="' + H(c[0]) + '"' + (c[0] === cur ? ' selected' : '') + '>' + H(c[1]) + '</option>').join('') + '</select>';

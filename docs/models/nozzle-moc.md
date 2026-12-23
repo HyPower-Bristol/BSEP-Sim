@@ -56,7 +56,7 @@ The divergence efficiency compares the thrust with that of a 1-D nozzle of the s
 <a id="ideal-bell"></a>
 ## Ideal bell
 
-1. **Start.** The net starts on the wave that leaves the wall at the throat. The flow on it is the transonic solution of [@kliegel1969transonic] for the upstream throat arc, with the coefficients checked in [the derivation](../sources/nozzle/transonic-series-derivation.md). It needs `r1_over_rt` of 0.6 or more. `moc_start: uniform` takes the flow as even and straight at Mach 1.01 instead.
+1. **Start.** The net starts on the wave that leaves the wall at the throat. The flow on it is the transonic solution of [@kliegel1969transonic] for the upstream throat arc, with the coefficients checked in [the derivation](../sources/nozzle/transonic-series-derivation.md). It needs `r1_over_rt` of 0.6 or more. `moc_start: uniform` takes the flow as even and straight at Mach 1.01 instead, and works for any throat radius. A cooled engine with `r1_over_rt` under 0.667 also needs `gas_side.model: integral`, because the Bartz equation does not cover sharper throats. That is another model of the heat flow. On the demo engine it reads about 140 K less at the wall than Bartz for the same throat, so the lower temperature is no gain.
 2. **Expansion.** The wall follows the throat arc. Waves are followed until the one from the end of the arc reaches the axis at the design Mach number.
 3. **Turning.** From there on the wall is the path that the gas itself takes until it is straight.
 4. **Cut.** The contour is cut at the bell length, a fraction of a 15° cone. The design Mach number is adjusted until the radius at the cut gives the area ratio you asked for.

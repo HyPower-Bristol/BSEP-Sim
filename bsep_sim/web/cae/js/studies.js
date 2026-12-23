@@ -33,7 +33,7 @@
   C.chipEff = (r, e0) => { const v = C.varOf(r); return v ? { state: v.state, spec: v } : e0; };
   C.rowAllowed = r => {
     if (r.core) return null;
-    if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
+    if (r.get || r.text || r.prof || r.html || r.head || r.pick || r.plain) return ['fixed'];          /* plain: two rows share one path */
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
     if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];

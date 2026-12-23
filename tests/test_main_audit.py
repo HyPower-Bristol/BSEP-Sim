@@ -233,10 +233,13 @@ def cold_methane():
 
 @pytest.mark.parametrize("T, pc, bar", [(200.0, 30, 53.65), (200.0, 15, 31.27), (180.0, 15, 28.84), (293.15, 30, 74.67), (460.0, 45, 140.03), (111.6, 30, 36.00)])
 def test_pressure_and_density_of_a_gaseous_fuel_are_solved_together(cold_methane, T, pc, bar):
-    """With chamber pressure and O/F given, 200 K and 30 bar gave 41.07 bar ahead of the injector, with `last change nan` and the state solved. bar: the root of the orifice equation."""
+    """With chamber pressure and O/F given, 200 K and 30 bar gave 41.07 bar ahead of the injector, with `last change nan` and the state solved. bar: the root of the orifice equation, worked out apart from the program and again here."""
+    from scipy.optimize import brentq
     p = od.predict_fire(cold_methane, od.FireSetting(pc=pc * 1e5, of=3.0, eta_cstar=0.9, fuel_T=T), fast=True)
     ahead, rho = pc * 1e5 + p.injector["dp_fuel"], p.injector["rho_fuel"]
-    assert p.ok and ahead / 1e5 == pytest.approx(bar, abs=0.01) and rho == pytest.approx(density("METHANE", T, ahead), rel=1e-6)
+    k = (p.performance["mdot_fuel"] / cold_methane.cda_fuel.value) ** 2 / 2
+    root = brentq(lambda q: q - pc * 1e5 - k / density("METHANE", T, q), pc * 1e5 * 1.0001, 3e7)
+    assert p.ok and ahead == pytest.approx(root, rel=1e-5) and root / 1e5 == pytest.approx(bar, abs=0.06) and rho == pytest.approx(density("METHANE", T, ahead), rel=1e-6)
     assert p.performance["mdot_fuel"] == pytest.approx(cold_methane.cda_fuel.value * math.sqrt(2 * rho * p.injector["dp_fuel"]), rel=1e-6)
     assert any("formula for a liquid" in f for f in p.flags) is (T > 111.6)
 

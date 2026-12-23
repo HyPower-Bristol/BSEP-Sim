@@ -563,7 +563,7 @@ class FilmPerformance:
 
 def film_performance_penalty(pc, of_core, film_fraction, eps, *, of_film=0.0, basis="fuel", frozen=False,
                              p_amb=None, cea=None, dfh_source="snelson_skinner_1961", fuel_T=298.15,
-                             fuel_p=0.101325e6, ox_T=None, ox_p=None):
+                             fuel_p=None, ox_T=None, ox_p=None, fuel="IPA", ox="LOX"):
     """Delivered c* and Isp of a two-stream-tube mixture: core at of_core, film stream at of_film (0 = unmixed
     pure fuel, the largest penalty), versus uniform mixing at the overall O/F.
 
@@ -575,7 +575,7 @@ def film_performance_penalty(pc, of_core, film_fraction, eps, *, of_film=0.0, ba
     replaced by an explicit film stream. It contains no mixing-efficiency fit (E_m = 1 inside each tube).
     film_fraction: fraction of total fuel flow ('fuel') or of total mass flow ('total') in the film stream.
     pc [Pa]; eps = overall Ae/At. cea: object with get_IvacCstrTc, get_eps_at_PcOvPe (RocketCEA API, Pc psia);
-    default liquid-IPA/LOx cards from bsep_sim.thermochem.cea (dfh_source names the IPA dfH primary,
+    default the cards of fuel and ox from bsep_sim.thermochem.cea, in the state of fuel_T, fuel_p, ox_T and ox_p (dfh_source names the IPA dfH primary,
     docs/sources/conflicts.md T-1). Ambient correction ignores separation (pe/p_amb is returned via .pe).
     """
     if not 0.0 <= film_fraction < 1.0:
@@ -593,7 +593,7 @@ def film_performance_penalty(pc, of_core, film_fraction, eps, *, of_film=0.0, ba
     of_overall = (m_fc * of_core + m_ff * of_film) / (m_fc + m_ff)
     if cea is None:
         from bsep_sim.thermochem import cea as _cea
-        cea, _, _ = _cea._obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p)
+        cea, _, _ = _cea._obj(dfh_source, fuel_T, _cea.fuel_pressure(fuel, fuel_T, pc) if fuel_p is None else fuel_p, ox_T, ox_p, fuel, ox)
     pc_psia = pc / 6894.757293168
     fz = 1 if frozen else 0
     FTS = 0.3048

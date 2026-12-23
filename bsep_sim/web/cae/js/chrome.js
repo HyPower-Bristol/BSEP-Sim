@@ -28,7 +28,7 @@
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
 
   const sa = (t, f, k) => ({ t, f, k });
-  const PROP = r => ['fuel', 'ox', 'fT'].includes(r.k);
+  const PROP = r => ['fuel', 'ox', 'fT', 'fp', 'fpv'].includes(r.k);
   const editItems = (stage, only) => (C.ROWS[stage] || []).map((r, i) => [r, i]).filter(([r]) => !r.head && !r.html && (!only || only(r))).map(([r, i]) => sa('Edit ' + String(r.lab).replace(/<[^>]+>/g, '') + '...', () => C.editRow(stage, i, 0)));
   const exp = (f, w, lab) => sa(lab, async () => { try { await download('/api/export/' + f, Object.assign(engine.body(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + f); C.log('Exported ' + lab, 'k'); } catch (e) { C.log(e.message, 'e'); } });
   const goSec = (id, sec) => sa(sec.label, () => C.gotoStage(id, sec.id));

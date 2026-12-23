@@ -20,7 +20,7 @@ _L = {
     "pc": ("Chamber pressure", "Pa", "bar", 1e-5), "of": ("O/F mass ratio", "", "", 1.0),
     "eta_cstar": ("c* efficiency", "", "", 1.0), "p_amb": ("Ambient pressure", "Pa", "bar", 1e-5),
     "fuel_T": ("Fuel injection temperature", "K", "K", 1.0), "ox_T": ("Oxidiser injection temperature", "K", "K", 1.0),
-    "ox_p": ("Oxidiser injection pressure", "Pa", "bar", 1e-5),
+    "ox_p": ("Oxidiser injection pressure", "Pa", "bar", 1e-5), "fuel_p": ("Pressure of the fuel enthalpy", "Pa", "bar", 1e-5),
     "thrust": ("Sea-level thrust", "N", "N", 1.0), "r_t": ("Throat radius", "m", "mm", 1e3),
     "eps": ("Nozzle area ratio", "", "", 1.0), "contraction": ("Contraction ratio", "", "", 1.0),
     "l_star": ("Characteristic length L*", "m", "m", 1.0), "theta_conv_deg": ("Convergent half-angle", "deg", "deg", 1.0),
@@ -122,6 +122,9 @@ def _walk(model, path, group, out):
                  limits=_limits(f))
         if kind == "literal":
             e["choices"] = list(get_args(t))
+        words = [w for a in get_args(t) if get_origin(a) is Literal for w in get_args(a)] if kind == "scalar" and float in get_args(t) else []
+        if words:                                          # a number, or one of these words
+            e.update(kind="number", words=words)
         out.append(e)
 
 
