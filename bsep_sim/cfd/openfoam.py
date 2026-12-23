@@ -226,13 +226,22 @@ def _pid_alive(pid):
     return True
 
 
+def _read(f):
+    for _ in range(20):                     # Windows refuses to open the file while _save swaps it
+        try:
+            return f.read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(0.05)
+    return f.read_text(encoding="utf-8")
+
+
 def status(folder):
     """Last recorded state of the job in `folder` (dict; keys in docs/models/openfoam-runner.md). A job recorded as running
     whose process is gone is reported as `interrupted`. It can be resumed."""
     f = _job(folder)
     if not f.is_file():
         raise OpenFOAMError(f"no job.json in {folder}")
-    job = json.loads(f.read_text(encoding="utf-8"))
+    job = json.loads(_read(f))
     if job["state"] == "running" and job.get("where") != "github" and not (
             _pid_alive(job.get("pid")) and time.time() - job.get("updated", 0.0) < STALE_S):
         job["state"] = "interrupted"
