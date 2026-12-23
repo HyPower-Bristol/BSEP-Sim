@@ -42,7 +42,7 @@ The proof and burst margins fall with copper because the closeout is copper too.
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
-| Liner | `liner` | IN718, Haynes data | Pick it here or click a row of the library |
+| Liner | `liner` | IN718, Haynes data | Pick it here or press **Use** in the library |
 | Tensile data | `structures.tensile_condition` | wrought Haynes plate | IN718 only. Other materials use their own entry |
 | Modulus data | `structures.modulus_condition` | wrought, Special Metals | IN718 only |
 | Expansion data | `structures.expansion_condition` | wrought Haynes | IN718 only |
@@ -54,11 +54,23 @@ The roughness has a large effect on the jacket pressure drop. On the demo engine
 !!! warning "The hot-wall limit does not follow the material"
     A design keeps its own hot-wall limit when you change the liner. The demo engine stays at 1,255 K, so with CuCrZr at 900 K the app shows a pass, although the limit held for that alloy is 673 K. The liner comparison under Studies uses the same number for every row. After changing the liner, set **Hot-wall limit** to the T<sub>wg</sub> limit in the library.
 
+### The pages of this stage
+
+Each branch of the model tree has its own inputs, picture and main action.
+
+| Branch | What it shows | Main action |
+|---|---|---|
+| Library | every held material. Each has a page with its property curves, the span the data cover and their source | uses the material |
+| Selection and condition | the strength and conductivity the wall is worked with, against its temperature | compares materials |
+| Compare: Property curves | one property of any materials on one plot | saves the curves |
+| Compare: This design in each | hot wall, margins, yield factor and life with the channels held | takes the material with the largest margin |
+| Compare: Best channels for each | the channels optimised again for each material, against its own limit | optimises for each material |
+
 ## The library
 
 <figure markdown>
 ![The material library with thermal and structural data, limits and melting temperatures](../img/app/material-library.webp)
-<figcaption>Every material in the library. Click a row to assign it to the liner.</figcaption>
+<figcaption>Every material in the library. Click a row to open its page, or **Use** to assign it to the liner.</figcaption>
 </figure>
 
 | Mark | Meaning |
