@@ -57,22 +57,42 @@ def test_acceleration_from_the_area_alone(demo):
     from bsep_sim.thermochem import cea
     o = res.config.operating
     mu = cea.chamber_transport(o.pc, o.of, res.config.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop).mu * (u(x)[1] / T0) ** 0.6
-    G = res.mdot / (math.pi * float(res.contour.radius(x)) ** 2)
-    assert d["K"][k] == pytest.approx(mu / (G * u(x)[0]) * du, rel=0.03) and d["K"][k] == pytest.approx(7.9e-6, rel=0.03)
+    r = lambda v: float(res.contour.radius(v))          # noqa: E731
+    G, slope = res.mdot / (math.pi * r(x) ** 2), (r(x + h) - r(x - h)) / (2 * h)
+    byhand = mu / G * (du / u(x)[0] + 0.4 * slope / r(x)) / math.hypot(1.0, slope)                # SP-8124 equation 4, distance along the contour
+    assert d["K"][k] == pytest.approx(byhand, rel=0.03) and d["K"][k] == pytest.approx(5.16e-6, rel=0.03)
 
 
 def test_shape_of_the_layer_and_the_bands(demo):
     res, d = demo
     s = L.summary(d)
     assert s["delta_throat"] < 0.3 * s["delta_max"] and s["delta_exit"] > s["delta_throat"] and np.all(d["delta"] > 0) and np.all(d["delta"] < d["r"])
-    assert np.all(np.diff(d["K_upstream"]) >= 0) and set(d["band"][d["x"] > 0]) == {3} and set(d["band"][d["x"] <= 0]) == {0, 1}
-    assert s["x_falling"] < s["x_K_max"] < 0 and s["x_midway"] is None
+    assert np.all(np.diff(d["K_upstream"]) >= 0) and set(d["band"][d["x"] > 0]) == {3}
+    assert set(d["band"][(d["x"] <= 0) & (d["K_upstream"] >= L.K_DATA[0])]) == {0, 1, 2} and set(d["band"][d["K_upstream"] < L.K_DATA[0]]) == {3}
+    assert s["x_above"][0] < s["x_above"][1] < s["x_K_max"] < 0 and not s["not_cooled"] and d["cooled"].all() and "re_theta_min" not in s
+
+
+def test_the_measured_ratios_are_those_of_the_held_comparison():
+    import pandas as pd
+    q = pd.read_csv(ROOT / "data/validation/laminarisation_jpl_TR32-415.csv")
+    m = q.groupby(np.digitize(q.K_max, (L.K_LOW, L.K_HIGH))).meas_over_turb.median()
+    assert list(m) == pytest.approx(L.MEASURED, abs=0.005) and (q.K_max.min(), q.K_max.max()) == pytest.approx(L.K_DATA, rel=0.01)
+
+
+def test_a_wall_without_a_jacket_is_not_drawn():
+    """The review case: with x_from at -30 mm the whole barrel took the wall temperature of the first cooled station, and the page did not say so."""
+    c = config()
+    c.cooling[0].x_from = -0.03
+    d = L.along(analysis.analyze(c))
+    s = L.summary(d)
+    assert not d["cooled"][d["x"] < -0.035].any() and d["cooled"][d["x"] > -0.029].all() and len(s["not_cooled"]) == 1 and s["not_cooled"][0][1] == pytest.approx(-0.03, abs=0.004)
+    assert s["delta_max"] == d["delta"][d["cooled"] & (d["x"] <= 0)].max()
 
 
 def test_low_pressure_reaches_the_upper_band():
     d = L.along(analysis.analyze(config(10e5)))
     s = L.summary(d)
-    assert s["K_max"] > L.K_HIGH and s["x_midway"] is not None and 2 in d["band"]
+    assert s["K_max"] > L.K_HIGH and s["x_above"][1] is not None and 2 in d["band"]
 
 
 def test_what_it_refuses(demo):
@@ -88,9 +108,9 @@ def test_command_line_and_drawing(tmp_path, capsys):
     svg, table = tmp_path / "a.svg", tmp_path / "a.csv"
     assert cli.main(["layer", str(DEMO), "--svg", str(svg), "--csv", str(table)]) == 0
     t = capsys.readouterr().out
-    assert "UNVALIDATED" in t and "thick at the throat" in t and "nowhere" in t
+    assert "UNVALIDATED" in t and "thick at the throat" in t and "1.13" in t and "at least upstream" not in t
     s = svg.read_text(encoding="utf-8")
-    assert "heat flux starts to fall" in s and "not compared" in s and "laminar in tests" not in s          # only the bands that occur
+    assert "measured 1.13" in s and "measured 0.96" in s and "not compared" in s and "turbulent" not in s
     v = np.genfromtxt(table, encoding="utf-8", delimiter=",", names=True)
     assert len(v) > 500 and v["delta"][np.argmin(np.abs(v["x"]))] == pytest.approx(0.714e-3, rel=0.02)
 
@@ -112,8 +132,8 @@ def test_the_card():
         return json.loads(p.stdout)
     o = show(cfg, d)
     h = o["html"]["layerBody"]
-    assert "0.71" in h and "nowhere" in h and "UNVALIDATED" in h and 'id="layerBody"' in o["stage"]
+    assert "0.71" in h and "1.13" in h and "0.79" in h and "UNVALIDATED" in h and 'id="layerBody"' in o["stage"]
     names = [s["n"] for s in o["charts"][0]["series"]]
-    assert names == ["Wall", "Edge, turbulent", "Edge, flux starts to fall", "Edge, not compared"] and len(o["charts"][1]["series"]) == 3
+    assert names == ["Wall", "Edge, K up to 3.3 millionths", "Edge, 3.3 to 5.0", "Edge, above 5.0", "Edge, not compared"] and len(o["charts"][1]["series"]) == 3
     assert "Needs a cooling circuit" in show(cfg.model_copy(update=dict(cooling=None)), None)["html"]["layerBody"]
     assert "went wrong" in show(cfg, dict(error="went wrong"))["html"]["layerBody"]

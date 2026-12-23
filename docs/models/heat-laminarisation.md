@@ -3,7 +3,7 @@ stage: cooling
 facts:
   Compares: Measured heat flux in the convergent with a turbulent and a laminar prediction
   features: [H06]
-  Result: The flux moves gradually towards the laminar value. The published threshold of 3.3e-6 is not supported
+  Result: The flux moves gradually towards the laminar value. Above the published threshold of 3.3e-6 it is lower, and it does not switch to laminar there
   Not covered: UNVALIDATED for combustion gas. The data are heated air in one nozzle
   Code: "`bsep_sim/heat/laminar.py`, `tools/validate_laminarisation_jpl.py`, tests in `tests/test_heat_laminar.py`"
 ---
@@ -11,32 +11,32 @@ facts:
 
 A strong acceleration can turn a turbulent boundary layer back towards laminar, and the heat flux then falls below any turbulent prediction. This page compares measured convergent heat flux with a turbulent and a laminar prediction at every station.
 
-From the held data the answer is partly, and gradually. The measured flux moves from the turbulent towards the laminar value as the acceleration parameter K rises. Above K = 10⁻⁵ it lies about midway between the two. There is no step at the published threshold of 3.3×10⁻⁶.
+From the held data the answer is partly, and gradually. The measured flux moves from the turbulent towards the laminar value as the acceleration parameter K rises. Above K = 5×10⁻⁶ it lies about midway between the two. Below the published threshold of 3.3×10⁻⁶ the median flux is 13 % above the turbulent model, and above it 15 % below. The flux does not switch to laminar at that value.
 
 ## Method
 
 - The data are the 282 convergent stations of 36 runs of [@back1965convective] (heated air, 30 to 254 psia).
 - The turbulent value comes from the [integral boundary-layer model](heat-gas-integral.md), as published, with nothing fitted.
 - The laminar value is local similarity for a body of revolution, St = 0.418 μ^½ r G^0.435 / (∫G^1.87 r² dx)^½, on the same edge flow and wall temperature, starting at the nozzle inlet.
-- **K** = μ/(ρu²) du/dx in the free stream. Each station takes the largest K at or upstream of it.
+- **K** = μ/(ρu) [(1/u) du/ds + 0.4 (1/r) dr/ds] in the free stream, with s along the contour and r the radius ([@ewen1977liquid], equation 4). Each station takes the largest K at or upstream of it. The source asks for the value "over a certain distance upstream" and does not say how far.
 - **γ** = (q − q_laminar)/(q_turbulent − q_laminar): 0 is laminar, 1 turbulent.
 
 The criterion was written before the comparison ran: laminarisation at K = 3.3×10⁻⁶ [@ewen1977liquid] is supported if the median γ is 0.5 or lower above it and 0.8 or higher below it.
 
 ## Result
 
-**The criterion is not met.** Above 3.3×10⁻⁶ the median γ is 0.84, below it 1.23.
+**The criterion is not met.** Above 3.3×10⁻⁶ the median γ is 0.65, below it 1.18. The second half of the criterion holds and the first does not. So these data do not support a laminar layer at the threshold. They do support a lower heat flux above it.
 
 | Largest K upstream | Stations | Runs | Measured / turbulent | Measured / laminar | Median γ | Middle half of γ |
 |---|---|---|---|---|---|---|
-| below 3.3×10⁻⁶ | 72 | 10 | 1.16 | 3.33 | 1.23 | 1.03 to 1.37 |
-| 3.3 to 5×10⁻⁶ | 55 | 8 | 1.02 | 3.26 | 1.04 | 0.91 to 1.32 |
-| 5 to 10×10⁻⁶ | 76 | 10 | 0.93 | 2.00 | 0.86 | 0.67 to 1.12 |
-| above 10×10⁻⁶ | 79 | 10 | 0.76 | 1.36 | 0.44 | 0.30 to 0.61 |
+| below 3.3×10⁻⁶ | 127 | 16 | 1.13 | 3.32 | 1.18 | 0.96 to 1.35 |
+| 3.3 to 5×10⁻⁶ | 38 | 5 | 0.96 | 2.47 | 0.91 | 0.82 to 1.22 |
+| 5 to 10×10⁻⁶ | 101 | 13 | 0.78 | 1.44 | 0.56 | 0.35 to 0.85 |
+| above 10×10⁻⁶ | 16 | 2 | 0.81 | 1.37 | 0.49 | 0.39 to 0.84 |
 
 The bands above 3.3×10⁻⁶ were chosen after the criterion had failed. They describe the data and are no test. Run by run, γ falls with K with a rank correlation of −0.86 (36 runs).
 
-The integral model is tested by this too. Its over-prediction at low pressure (median 36 % below 75 psia) lies in the runs with the highest K. There the measured flux is only 1.4 times the laminar value. At low K the model reads 14 % low. No correction is derived from these data, because they would then no longer be a check.
+The integral model is tested by this too. Its over-prediction at low pressure (median 36 % below 75 psia) lies in the runs with the highest K. There the measured flux is only 1.4 times the laminar value. At low K the model reads 11 % low. No correction is derived from these data, because they would then no longer be a check.
 
 The data have a limit. K and Reynolds number vary together in these runs: γ follows Re_θ as closely (rank correlation 0.63 against −0.61 by station). The data cannot tell acceleration from low Reynolds number as the cause.
 
@@ -46,11 +46,22 @@ Largest K in the convergent of the demo engine (3 kN, made up), near the inlet a
 
 | Pc | K |
 |---|---|
-| 40 bar | 7.9×10⁻⁶ |
-| 20 bar | 1.1×10⁻⁵ |
-| 10 bar | 1.4×10⁻⁵ |
+| 40 bar | 5.2×10⁻⁶ |
+| 20 bar | 6.9×10⁻⁶ |
+| 10 bar | 9.1×10⁻⁶ |
 
-K is largest in the convergent and much lower at the throat, so a throat value below the threshold says nothing about the convergent. In the JPL runs with K between 5 and 10×10⁻⁶ the measured flux was 7 % below the turbulent model. A design that relies on the turbulent flux in the convergent is therefore slightly on the safe side. This rests on heated air in one 30° nozzle. Combustion gas is untested.
+K is largest in the convergent and much lower at the throat, so a throat value below the threshold says nothing about the convergent. In the JPL runs with K between 5 and 10×10⁻⁶ the measured flux was 22 % below the turbulent model, so the turbulent flux is on the safe side there. Below 3.3×10⁻⁶ it was 13 % above the model, the unsafe side. The same source says that laminar flow is typical below a chamber pressure times thrust of 10⁵ lbf²/in². The demo engine has 3.9×10⁵. This rests on heated air in one 30° nozzle. Combustion gas is untested.
+
+## Correction
+
+The first version of this page used K = μ/(ρu²) du/dx on the axial distance and cited equation 4 for it. That form leaves out the radius term, which is negative in a convergent, and read 1.4 to 1.5 times the published quantity on the demo and example engines. The test was repeated with the full equation and the same criterion.
+
+| K used | Median γ above 3.3×10⁻⁶ | Median γ below it | Criterion met |
+|---|---:|---:|---|
+| Equation 4 | 0.65 | 1.18 | no |
+| First version | 0.84 | 1.23 | no |
+
+The first version concluded that the published threshold was not supported. That was too strong, because the threshold belongs to the other quantity.
 
 ## Still open
 

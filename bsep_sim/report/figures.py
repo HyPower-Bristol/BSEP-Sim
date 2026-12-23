@@ -288,11 +288,14 @@ def gas_layer(d):
     fig, ax = _fig(4.2, nrows=2, sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1]))
     a, b = ax
     a.plot(x, r, color=INK, lw=1.6, label="wall")
-    for k, (c, lab) in enumerate(((BAND, "turbulent"), ("#e0a458", "heat flux starts to fall"), (C2, "midway to laminar in tests"), ("#c9ced4", "behind the throat, not compared"))):
-        on = np.asarray(d["band"]) == k
+    from bsep_sim.heat.layer import MEASURED
+    has = np.asarray(d["cooled"], bool)
+    for k, (c, lab) in enumerate(((BAND, f"K below {1e6 * K_LOW:g}e-6, measured {MEASURED[0]:.2f}"), ("#e0a458", f"up to {1e6 * K_HIGH:g}e-6, measured {MEASURED[1]:.2f}"), (C2, f"above, measured {MEASURED[2]:.2f}"),
+                                  ("#c9ced4", "not compared"))):
+        on = (np.asarray(d["band"]) == k) & has
         if on.any():
-            a.fill_between(x, r - dl, r, where=on | np.roll(on, 1), color=c, lw=0, alpha=0.85, label=lab)
-    a.plot(x, r - 1e3 * np.asarray(d["delta_star"]), color=C1, lw=0.8, ls="--", label="displacement")
+            a.fill_between(x, r - dl, r, where=(on | np.roll(on, 1)) & has, color=c, lw=0, alpha=0.85, label=lab)
+    a.plot(x, np.where(has, r - 1e3 * np.asarray(d["delta_star"]), np.nan), color=C1, lw=0.8, ls="--", label="displacement")
     a.set_ylabel("radius, mm")
     a.set_ylim(bottom=0)
     _legend(a, ncol=3)
