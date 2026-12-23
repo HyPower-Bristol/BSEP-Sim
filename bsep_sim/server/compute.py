@@ -23,7 +23,7 @@ from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine import size_limits
-from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
+from bsep_sim.heat import wall_section
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -543,10 +543,10 @@ def analyse_cooled(cfg, table=True):
         return res, hit[1], "march reused"
     used, note = table, ""
     try:
-        res = an.analyze(cfg2, ipa_table=table)
+        res = an.analyze(cfg2, ipa_table=table, judge_wall=False)          # held to the limits of the design by judge_wall below
     except ValueError as e:
         if table and ("IPA table" in str(e) or "property table" in str(e)):
-            res = an.analyze(cfg2, ipa_table=False)
+            res = an.analyze(cfg2, ipa_table=False, judge_wall=False)
             used, note = False, f"direct IPA model used, the state left the property table ({e})"
         else:
             raise
@@ -554,6 +554,12 @@ def analyse_cooled(cfg, table=True):
     while len(_CACHE) > _CACHE_MAX:
         _CACHE.popitem(last=False)
     return res, used, note
+
+
+def judge_wall(res, cfg, limit, **k):
+    """The hot wall of a cooled result against a limit, with the heat that spreads sideways (heat.wall_section.judge). cfg: the design with its structures
+    block, which holds the closeout and which analyse_cooled leaves out. None without a limit."""
+    return None if limit is None else wall_section.judge(res, limit, closeout=wall_section.closeout_of(cfg), **k)
 
 
 def clear_cache():
@@ -591,7 +597,6 @@ def tier2(cfg: EngineConfig, options=None):
         raise ValueError("no cooling circuit in the config: tier 2 needs cooling[0]")
     res, used_table, note = analyse_cooled(cfg, table=opt.get("table", True))
     if cfg.screens is not None and cfg.screens.wall_section:
-        from bsep_sim.heat import wall_section
         res = copy.copy(res)
         res.config, res.summary, res.flags = cfg, dict(res.summary), list(res.flags)
         wall_section.run(res)
@@ -614,13 +619,21 @@ def tier2(cfg: EngineConfig, options=None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
     keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
-    two, one_d = section_value(res)
-    if two is not None and (keep.get("T_wg_max") or {}).get("max") is not None:
+    jd = {k: judge_wall(res, cfg, keep[k]["max"]) for k in ("T_wg_max", "T_wg_melt") if (keep.get(k) or {}).get("max") is not None}
+    two = max((t for t in [summ.get("wall2d_T_wg_max")] + [j.T_section for j in jd.values()] if t is not None), default=None)
+    if two is not None and "T_wg_max" in jd:
         keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
-    w = next((r for r in limits if r["name"] == "T_wg_max"), None)
-    if w is not None and w["max"] is not None and one_d:
-        w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=two, fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    for r in limits:
+        if r["name"] in jd:
+            j = jd[r["name"]]
+            r.update(value=j.T_wall, run=j.T_run, note=j.text(), close=j.open, ok=j.ok, judged=j.payload())          # value: hottest known, the run or the section. close: under the limit, but not a clear pass
+    main = jd.get("T_wg_max") or jd.get("T_wg_melt")
+    if main is not None:
+        res = copy.copy(res)
+        res.summary, res.flags = dict(res.summary), list(res.flags)
+        wall_section.record(res, main)
+        summ.update(main.summary())
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",

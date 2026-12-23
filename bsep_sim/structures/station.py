@@ -56,7 +56,7 @@ MUS_SPAN = (61.0, 167720.0)         # cycles spanned by the NASA TN D-7532 IN718
 def assess_stations(res, channels, contour, p_gas, *, T_start=al.T_REF, closeout="bulk",
                     tensile_condition="wrought_SM_T19", modulus_condition="wrought_SM_T4", RA_pct=None,
                     required_cycles=None, allow_extrapolation=False, expansion_condition="wrought_SM_T5",
-                    skip_life_without_ra=False, t_closeout=None):
+                    skip_life_without_ra=False, t_closeout=None, T_hot=None):
     """Margins at every station of a regen.march StationResult.
 
     res        StationResult (x, T_wg, T_wc, T_b, p [coolant, Pa]); x in march order
@@ -69,6 +69,8 @@ def assess_stations(res, channels, contour, p_gas, *, T_start=al.T_REF, closeout
                report life as NaN (LCF not assessable) instead of raising
     t_closeout closeout thickness [m]: adds the closeout-restraint membrane to the yield screen (chamber_wall.py);
                None leaves it out (non-conservative at the hot face)
+    T_hot      hottest metal of the hot face at each station of res [K], from the 2-D wall section (engine.analysis.hot_faces). It replaces
+               the march's T_wg, which leaves out the heat that spreads sideways. None: the march's T_wg
     Returns list[StationMargin]. Raises (with the station x) outside any property table unless allow_extrapolation."""
     rows = []
     n = len(res.x)
@@ -79,7 +81,7 @@ def assess_stations(res, channels, contour, p_gas, *, T_start=al.T_REF, closeout
         try:
             r = float(contour.radius(x))
             w_n, h, t, pitch, land, area, dh = channels.section(x, r)
-            Twg, Twc = res.T_wg[i], res.T_wc[i]
+            Twg, Twc = res.T_wg[i] if T_hot is None else float(T_hot[i]), res.T_wc[i]
             To = res.T_b[i] if closeout == "bulk" else float(closeout(x))
             Ti = 0.5 * (Twg + Twc)
             ws = cw.wall_stress(p_coolant=res.p[i], p_gas=pg[i], T_wg=Twg, T_wc=Twc, t=t, ell=w_n, w=land, r=r,

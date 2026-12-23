@@ -57,7 +57,7 @@ q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^
 
 | Demo engine, margin of safety | Start | Steady | Shutdown |
 |---|---:|---:|---:|
-| Between ribs | 56 | 43 | 29 |
+| Between ribs | 56 | 37 | 23 |
 | Ring held by the ribs | 11.3 | 11.2 | 10.0 |
 | No ribs | −0.65 | −0.69 | −0.72 |
 
@@ -101,7 +101,7 @@ D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 | 1,123 K | 100 MPa | 24.1 h |
 | 1,173 K | 75 MPa | 8.3 h |
 
-Two cases are given. One assumes the hot face stays at its yield stress for the whole fire, which is the worst it can be. The other uses the pressure load only. The demo engine uses 0.3 % of its life in three fires of 5 s in the first case and almost nothing in the second. Above 1,173 K the life is extrapolated.
+Two cases are given. One assumes the hot face stays at its yield stress for the whole fire, which is the worst it can be. The other uses the pressure load only. The demo engine uses 0.7 % of its life in three fires of 5 s in the first case and almost nothing in the second. Above 1,173 K the life is extrapolated.
 
 <a id="5-e23-throat-growth"></a>
 ## Throat growth
@@ -110,8 +110,8 @@ A hot throat is wider than a cold one. At the same flow the chamber pressure fal
 
 | Demo engine | Held by the closeout | Hot face free to grow |
 |---|---:|---:|
-| Growth of the radius | 0.39 % | 1.49 % |
-| Chamber pressure | −0.78 % | |
+| Growth of the radius | 0.40 % | 1.55 % |
+| Chamber pressure | −0.79 % | |
 | Thrust at the same flow | −0.08 % | |
 
 The first column is the best estimate and the second an upper limit. Growth that stays after many fires is not worked out.

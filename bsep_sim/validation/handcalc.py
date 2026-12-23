@@ -1233,14 +1233,16 @@ def _thermal_options(res):
     cg = getattr(res.config, "coating", None)
     if cg is not None and "tbc_T_surface_max" in res.summary:
         st = _st(res)
-        hand = float(np.max(st["T_wg"] + st["q"] * cg.thickness / cg.conductivity))
+        cp = res.coating_profile                                      # hottest metal of the 2-D section, and the heat flux the gas gives at that temperature
+        q_hot = (cp["T_surface"] - cp["T_metal"]) / (cg.thickness / cg.conductivity)
+        hand = float(np.max(cp["T_metal"] + np.array([res.gas.q(float(x), float(T))[0] for x, T in zip(cp["x"], cp["T_metal"])]) * cg.thickness / cg.conductivity))
         out.append(_mk(S, "TBC surface temperature (coating gas-side face), hottest station",
                        "T_s = T_wg + q t / k, maximum over stations",
                        {"t, k": f"{cg.thickness * 1e6:.0f} um, {cg.conductivity:g} W/(m K)", "q at hottest station": _v(float(st["q"].max()) / 1e6, "MW/m2")},
                        hand, res.summary["tbc_T_surface_max"], "K",
                        "Within 0.5 %: the same series resistance, solved by the surface-temperature iteration in the code.", (0.995, 1.005)))
         if cg.bond_thickness > 0:
-            hb = float(np.max(st["T_wg"] + st["q"] * cg.bond_thickness / cg.bond_conductivity))
+            hb = float(np.max(cp["T_metal"] + q_hot * cg.bond_thickness / cg.bond_conductivity))
             out.append(_mk(S, "TBC bond-line temperature", "T_bond = T_wg + q t_bond / k_bond, maximum over stations",
                            {"t_bond, k_bond": f"{cg.bond_thickness * 1e6:.0f} um, {cg.bond_conductivity:g} W/(m K)"},
                            hb, res.summary["tbc_T_bond_max"], "K", "Within 0.1 %: one line of arithmetic.", (0.999, 1.001)))

@@ -360,7 +360,8 @@ BOIL_CHECK = "boiling at the wall, stations outside its tests"
 
 
 def _wall_caution(L):
-    """Caution level of the hot wall, K: the held one, and at least the known shortfall of the 1-D wall below the limit unless the hardware carries a 2-D offset."""
+    """Caution level of the hot wall, K, where a fire was not judged with the 2-D wall section (heat.wall_section.judge): the held one, and at least the least gap
+    of the 1-D wall below the limit unless the hardware carries a 2-D offset."""
     v = [t for t in (L.T_wg_caution, None if L.T_wg_limit is None or L.wall_2d_offset else L.T_wg_limit - ONE_D_LOW) if t is not None]
     return min(v) if v else None
 
@@ -382,9 +383,15 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 
     off = L.wall_2d_offset
     if q.get("T_wg_max") is not None:
-        caut = _wall_caution(L)
-        add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
-            value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
+        held = f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else ""
+        if q.get("T_wall_known") is not None:                      # judged station by station with the heat that spreads sideways
+            add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution,
+                value=max(q["T_wg_max"] + off, q["T_wall_known"]), note="; ".join(v for v in (held, q.get("wall_note", "")) if v))
+            if q.get("wall_open") and out[-1].status == "ok":
+                out[-1].status = "caution"
+        else:
+            add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), _wall_caution(L),
+                value=q["T_wg_max"] + off, note="; ".join(v for v in (held, "" if off else ONE_D_NOTE) if v))
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
@@ -1199,10 +1206,10 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
                           f"{float(np.max(np.abs(state - prev) / np.abs(prev))):.2g})")
     if not fast:
         ctx.apply_losses(res, pc, of, mf, mo, dp_inj_f, dp_orif)
-    _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup)
+    _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast)
 
 
-def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
+def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast=False):
     from bsep_sim.engine.analysis import stations
     hw, S = ctx.hw, ctx.S
     sm = res.summary
@@ -1259,6 +1266,21 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                  f"the hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"], boil_open=cr["boil_open"], boil_total=cr["boil_total"])
+        if hw.limits.T_wg_limit is not None:
+            from bsep_sim.heat import wall_section
+            jd = wall_section.judge(res, hw.limits.T_wg_limit, closeout=hw.closeout_thickness or 0.0, n=12 if fast else wall_section.N_STATIONS)
+            pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
+            if hw.limits.T_wc_limit is not None:
+                try:                                                       # the hottest wetted point of the section, which can be above the run's
+                    wet = [wall_section.wet_flux_ratio(res, c, i, leg, range(0, len(leg.x), max(1, len(leg.x) // 20)), closeout=hw.closeout_thickness or 0.0)
+                           for i, c in enumerate(res.circuits) for leg in c["legs"]]
+                    if all(w is not None for w in wet):
+                        legs = [leg.arrays() for c in res.circuits for leg in c["legs"]]
+                        q["T_wc_max"] = max([q["T_wc_max"]] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for w, a in zip(wet, legs) for k, r in w.items()])
+                except (RuntimeError, ValueError):
+                    pass
+            # T_wall_judged: what a map holds to the limit between fires. A fire that needed no section keeps march plus gap, which is on the safe side
+            q.update(T_wall_known=jd.T_wall, T_wall_judged=jd.reach if not jd.due and jd.ok else jd.T_wall, wall_open=float(jd.open), wall_note=jd.text())
     # nozzle
     pred.nozzle = dict(separated=bool(sm.get("nozzle_separated", 0.0)), pe_over_psep=sm.get("pe_over_psep"),
                        psep_over_pa=sm.get("psep_over_pa"), eps=float(res.contour.area_ratio(res.contour.x_exit)),
@@ -1470,7 +1492,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 
 # --- envelope --------------------------------------------------------------------------------------------------------
 
-NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min", "boil_open",
+NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wall_known", "T_wall_judged", "wall_open", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min", "boil_open",
              "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit")
 
 
@@ -1724,13 +1746,21 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         v = F[key] + off_
         if lim is None or not np.isfinite(v).any():
             continue
+        judged = F.get("T_wall_judged") if key == "T_wg_max" else None
+        if judged is not None:                                         # the wall with the heat that spreads sideways, where the grid fires were judged
+            v = np.fmax(v, F["T_wall_known"])
         with np.errstate(invalid="ignore", divide="ignore"):
             u = v / lim if kind == "max" else lim / np.where(v > 0, v, np.nan)
         util[name], sources[name] = u, src
         tol = 1e-9 * abs(lim) if key != "chf_margin_min" else -boiling.ROUND * lim          # as boiling.reached. Else a map point on the limit is at the limit
         beyond = (v > lim + tol) if kind == "max" else (v < lim - tol)          # false where v is not known; a margin below a limit of 0 has no utilisation
         near = np.zeros_like(beyond)
-        if caut is not None:
+        if judged is not None:
+            has = np.isfinite(judged)
+            beyond = beyond | (has & (judged > lim + tol))
+            held = hw.limits.T_wg_caution
+            near = np.where(has, (v > (np.inf if held is None else held)) | (F["wall_open"] > 0), v > caut)
+        elif caut is not None:
             near = (v > caut) if kind == "max" else (v < caut)
         status = np.where(beyond, "fail", np.where(near & (status != "fail"), "caution", status))
         u0 = np.where(beyond, np.maximum(np.nan_to_num(u, nan=0.0), 1.0 + 1e-9), np.nan_to_num(u, nan=0.0))
@@ -2007,7 +2037,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         for r in runs:
             if r.get("ok") and r.get("thermal"):
                 xs.append(r["heat_factor_used"])
-                ys.append(r["thermal"]["T_wg_max"] + L.wall_2d_offset)
+                ys.append(max(r["thermal"]["T_wg_max"] + L.wall_2d_offset, r["thermal"].get("T_wall_known") or 0.0))
         thr_f = _interp_threshold(xs, ys, limit_wall) if (limit_wall is not None and xs) else None
         if thr_f is not None and math.isfinite(thr_f) and len(xs) >= 2:
             bf = sorted((r["heat_factor_used"], r["thermal"]["T_wc_max"]) for r in runs if r.get("ok") and r.get("thermal"))
@@ -2476,8 +2506,8 @@ def _print_prediction(p: FirePrediction):
         l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
         word = "NOT CHECKED" if ck.status == "n/a" else ck.status.upper()
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
-        if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
-            print(f"{'':16s}{ONE_D_NOTE}")
+        if ck.name == "hot wall temperature" and (ONE_D_NOTE in ck.note or p.quantities.get("wall_note")):
+            print(f"{'':16s}{p.quantities.get('wall_note') or ONE_D_NOTE}")
         if ck.name in (CHUG, COOLANT_RE, BOIL_CHECK) and ck.status != "ok" and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")

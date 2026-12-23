@@ -71,7 +71,9 @@ The values are for the demo engine. Design to the first one, and check the engin
 | Δp jacket | pressure the tanks must supply on top of the chamber and injector |
 | Spare fuel pressure | what is left of the delivery pressure. Negative means the engine cannot reach its chamber pressure |
 
-**Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 28 K for the demo engine, because the metal over a rib is further from the coolant. Switch **2-D wall section** on under Screens to compare that value with the limit along the whole engine. While it is off, a margin under 80 K reads **Check**.
+**Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 28 K for the demo engine, because the metal over a rib is further from the coolant. Wide ribs make the difference larger, up to 149 K at the injector end of the demo engine.
+
+**Stations judged in 2-D** appears when the wall comes close to its limit. The app then solves the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) at those stations by itself, draws them in the wall chart and compares the hottest one with the limit. If the section cannot be solved, for example with rounded channel corners, the wall reads **Check**. Switch **2-D wall section** on under Screens to see it along the whole engine.
 
 **Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has 4,774 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
 

@@ -114,7 +114,7 @@ It happens at the cold inlet of the jacket, because IPA at 293 K is 4.7 times as
 |---|---|
 | Steady state | start-up and shutdown are in the [transient model](transient-regen.md) |
 | Radial conduction only | no heat spreads around or along the liner. [Axial conduction](heat-survival-screens.md) is available as a screen |
-| Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The hot face reads low where ribs are wide or the coolant coefficient is high. The [wall section](heat-wall-section.md) gives the 2-D value beside it |
+| Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The hot face reads low where ribs are wide or the coolant coefficient is high. The limit checks [add it](heat-wall-section.md#the-hot-wall-against-its-limit). The [wall section](heat-wall-section.md) gives the 2-D value beside it |
 | Friction is fully developed | entrance effects are left out |
 | Channel curvature and the rib shadow do not change \(h_c\) | helical and throat curvature effects are left out |
 | The coolant stays single phase | the run stops with an error if the bulk coolant boils |

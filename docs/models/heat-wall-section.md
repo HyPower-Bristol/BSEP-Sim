@@ -4,13 +4,13 @@ facts:
   Predicts: The hot-wall temperature with the heat that spreads sideways in the liner and the ribs
   features: [H17]
   Known error: Within 1 K of an independent finite-element solution in 18 cases
-  Not covered: UNVALIDATED. Roof angles, fillets and two-pass jackets read NOT CHECKED. No heat flows along the engine
-  Used in: "[Cooling stage](../guide/cooling.md), 2-D wall section. Config `screens.wall_section`, off by default"
+  Not covered: UNVALIDATED. No held test measured a hot wall over wide ribs. Roof angles, fillets and two-pass jackets read NOT CHECKED. No heat flows along the engine
+  Used in: "Every check of the hot wall against a limit. For the whole wall: [Cooling stage](../guide/cooling.md), 2-D wall section, config `screens.wall_section`"
   Code: "`bsep_sim/heat/wall_section.py`, tests in `tests/test_heat_wall_section.py`"
 ---
 # Hot-wall temperature from a 2-D wall section
 
-In the app: Cooling, Inputs, 2-D wall section. The result is in the Jacket table and as its own limit row.
+The section is solved without being asked for wherever the hot wall [comes close to its limit](#the-hot-wall-against-its-limit). To see it along the whole wall, switch on Cooling, Inputs, 2-D wall section.
 
 ## Why
 
@@ -52,19 +52,84 @@ Difference to the march, K:
 
 The gap at the hottest point is large where the coolant coefficient is high (methane, 49 kW/m²K). Under wide ribs in the chamber it is 100 to 235 K, at places that stay cooler than the throat in these designs.
 
-### While the option is off
+## The hot wall against its limit
 
-The hot wall is then a one-dimensional value, and the result says so. It reads 28 K low at the hottest point of the demo engine and 80 K low on the LOX/methane example. 80 K is the largest gap among the example designs. It is no bound for another design, which can differ by more, so a design with a wall margin near 80 K needs the option on. A margin under 80 K to the limit is not a clear pass:
+The march treats the rib as a thin fin. That holds while \(h\,b/(2k)\) is well below 1, with \(b\) the rib width. At the injector end of the demo engine it is 3.4, and the way across half the rib resists more than the coolant film does. No fixed allowance covers that, so every station is judged in steps:
 
-| Where | A smaller margin reads |
+1. The march gives a temperature and an estimate gives the gap above it, never less than 80 K.
+2. Where the sum is above the limit, the 2-D section is solved, at up to 40 of those stations and always at the hottest ones. Its temperature counts.
+3. Where the section cannot be solved, the wall reads **Check**.
+
+| Result | Reads |
 |---|---|
-| Cooling page | Check, with the margin |
-| `bsep fire`, plan, envelope | caution |
-| Study, optimiser | within the limits but NOT CHECKED |
-| Report | REVIEW |
-| Datasheet | NOT A CLEAR PASS, with the margin |
+| March or section above the limit | Fail. Studies count the design as infeasible, a fire fails |
+| Section solved and under the limit, or not needed | Pass |
+| Too close, and the section cannot be solved | Check on the Cooling page, caution for a fire and on the envelope, NOT CHECKED in a study, REVIEW in the report. The datasheet says that it is no clear pass |
 
-With the option on, the 2-D value is compared with the limit as well, and the wall fails when either value is above it. A circuit that the section cannot solve keeps the rule above.
+The result names the stations, the span they cover and the hottest point, which can be away from the throat. The app draws the solved stations in the wall chart.
+
+### The estimate
+
+Two strips of half a pitch, one over the channel (\(a\), half the channel width) and one over the rib (\(B\), half the rib width), per metre of channel.
+
+\[
+G_a = \frac{1}{\frac{t}{k a} + \frac{1}{h a}}, \qquad G_B = \frac{1}{\frac{t}{k B} + \frac{1}{G_f}}, \qquad G_s = \frac{3 k t}{a + B}, \qquad R = \frac{1}{h} + \frac{B}{3 k}
+\]
+
+\(G_f\) is a fin of thickness \(B\) and side resistance \(R\) that ends in the closeout as a second fin. \(R\) adds the mean way across half the rib to the coolant film. The strips take in the heat flux of the march and exchange \(Q_s\) through \(G_s\), which gives the mean over the rib \(T_B\). The hottest point is its middle:
+
+\[
+T_{hot} = T_B + \frac{Q_s B}{6 k t} + \frac{(Q_B - Q_s) B}{6 k (t + h_c)}
+\]
+
+with \(h_c\) the channel height and \(Q_B\) the heat that lands on the rib strip. The estimate reads high, mainly because a hotter wall takes in less heat than the march says.
+
+| Sections | Number | Gap above the march | Estimate over the gap, where that is above 80 K |
+|---|---:|---:|---:|
+| Seven designs, 25 stations and the hottest | 177 | −13 to +235 K | 1.45 to 3.05 |
+| Random, IN718 | 349 | −29 to +414 K | 1.32 to 3.53 |
+| Random, copper | 51 | −198 to +29 K | none is above 80 K |
+
+It was never too low where it decides, in 577 sections. That is a test on these cases and no proof for others. `python tools/check_wide_ribs.py` repeats it, with the rows in `data/verification/wide_rib_gap.csv`.
+
+### By hand
+
+Demo engine at the injector end: rib 5.44 mm, channel 1.74 mm, liner 0.8 mm, height 2.0 mm, closeout 1.5 mm, q = 4.42 MW/m², h = 22.7 kW/m²K, coolant 404 K, k = 19.6 and 18.2 W/m K.
+
+- Heat on the strips: 3,748 and 11,719 W/m.
+- Side resistance of the rib: film 4.4 × 10⁻⁵ and half rib 5.0 × 10⁻⁵ m²K/W.
+- Conductances: 10.25, 16.4 and 13.1 W/m K. Mean over the rib 1,027 K, hottest 1,161 K.
+- The section gives 1,047 K and the march 899 K.
+
+### A design that passed before
+
+The demo engine with 16 channels in place of 24, at 30 bar, O/F 1.2 and 120 bar feed pressure, has ribs of 4.1 mm near the throat.
+
+| | Hot wall |
+|---|---:|
+| March | 1,123 K |
+| Section, 9 mm ahead of the throat | 1,272 K |
+| Limit | 1,255 K |
+
+The margin of the march is 132 K, so a fixed 80 K let it pass. It fails now.
+
+### Which checks use the hotter wall
+
+| Check | Hot-wall temperature it reads |
+|---|---|
+| Strength limit, melting point | march, or the section where it was solved and is hotter |
+| Yield, shakedown, fatigue, creep, buckling, throat growth | hottest point of the section, at 40 stations and between them on a straight line |
+| Coating surface and bond line | hottest point of the section |
+| Channel-fault what-if | march, and beside it the hottest point of the section |
+| Heat-load threshold of the report | hottest point of the section |
+| Critical heat flux | hottest wetted point of the section, at the stations with the smallest margins |
+| Hardware offset `wall_2d_offset` | it counts only where it is hotter than the section |
+| Bulk coolant, jacket pressure, heat into the coolant | march. The section takes in 2 to 6 % less heat, so these read high |
+| Start of boiling, decomposition of the fuel | march. The wetted wall of the seven designs is within 0.5 % of it or cooler. On other sections the hottest wetted corner was up to 14 % further above the coolant |
+| Start-up peak, soak-back | march. The page gives the overshoot, and no limit is held against the peak |
+| Delivered Isp, axial conduction | march. No limit depends on them |
+
+The structural checks put the hottest point in place of the whole hot face. That is on the safe side: at the injector end the elastic stress reads 41 % above finite elements, at the throat 4 % below the flat section.
 
 ### The wall cell of the app
 
@@ -104,7 +169,24 @@ Away from the throat the sector solver reads up to 18 K hotter 12 mm on either s
 - On a helical channel the ring has the radius of the chamber wall, which keeps the areas right.
 - Conduction along the engine is left out ([axial conduction screen](heat-survival-screens.md)).
 
-Summary keys: `wall2d_T_wg_max`, `wall2d_x_mm`, `wall2d_over_march_at_hottest`, `wall2d_over_march_max`, `wall2d_over_march_max_x_mm`, `wall2d_heat_change`.
+## Against measurements
+
+No held test gives the temperature of a hot wall over wide ribs. The copper chambers of NASA TM-88805 and TM-81503 had thermocouples in the ribs, and neither report prints the channel dimensions. The section therefore stays UNVALIDATED.
+
+The two fires of [Engine 4](../verification/e4-regen.md), with ribs of 4.0 mm in the chamber, test only the heat:
+
+| Fire | Predicted over fitted coolant rise, march | With the heat of the section | Hot wall, march | Hot wall, section |
+|---|---:|---:|---:|---:|
+| 3 | 2.95 | 2.90 | 948 K | 969 K |
+| 4 | 2.24 | 2.20 | 1,094 K | 1,123 K |
+
+The prediction moves 2 % towards the measurement. That is far less than the other causes on that page, so it says nothing about the wall temperature.
+
+## Keys
+
+`wall_judged_T_max`, `wall_judged_x_mm`, `wall_judged_limit`, `wall_judged_due`, `wall_judged_solved`, `wall_judged_stations`, `wall_judged_open`, `wall_judged_ok`. From Python: `heat.wall_section.judge(res, limit)`.
+
+With the option on also: `wall2d_T_wg_max`, `wall2d_x_mm`, `wall2d_over_march_at_hottest`, `wall2d_over_march_max`, `wall2d_over_march_max_x_mm`, `wall2d_heat_change`.
 
 ## References
 

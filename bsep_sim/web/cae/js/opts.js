@@ -174,11 +174,11 @@
     if (d) {
       const stale = t.key !== (engine.key() + JSON.stringify(A.faultP || {})); const lim = d.limit_K;
       h += (stale ? '<div class="hint">Out of date: the design changed since this run. Run it again.</div>' : '') + ot(['Case', 'Flow, faulty / nominal', 'Faulty peak, ' + ku('T'), 'Others peak, ' + ku('T'), 'Faulty minus others, ' + ku('dT'), 'Coolant out, ' + ku('T')], d.cases.map(c => {
-        const s = OP.faultStats(c); if (c.case === 'healthy') return ['Healthy', '1.00', kd('T', c.faulty.T_wg_max, 0), kd('T', c.others.T_wg_max, 0), '0', kd('T', c.faulty.T_out, 0)];
+        const s = OP.faultStats(c); if (c.case === 'healthy') return ['Healthy', '1.00', kd('T', s.f, 0), kd('T', s.o, 0), '0', kd('T', c.faulty.T_out, 0)];
         return s ? [H(c.case), fmt(c.m_faulty_over_nom, 2), kd('T', s.f, 0) + (lim != null && s.f > lim ? ' ' + GL.fail : ''), kd('T', s.o, 0), fmt(KIND.dT.to(s.d), 0), kd('T', c.faulty.T_out, 0)] : [H(c.case), fmt(c.m_faulty_over_nom, 2), '<span title="' + H(c.failure || '') + '">no steady solution</span>', '', '', ''];
       }));
       const bad = d.cases.filter(c => c.failure); if (bad.length) h += '<div class="hint">' + H(bad.map(c => c.case + ': ' + c.failure).join('. ')) + '</div>';
-      h += '<div id="fault-ch"></div><div class="hint">' + H(d.basis) + '</div>';
+      h += '<div id="fault-ch"></div><div class="hint">' + H(d.basis) + ' ' + (d.cases.some(c => !c.failure && c.faulty.T_wall_max == null) ? 'The peaks leave out the heat that spreads sideways in the wall: not checked for this layout.' : 'The peaks count the heat that spreads sideways in the wall, the curves do not.') + '</div>';
     } else if (!(t && t.busy)) h += '<div class="hint">Not run. Runs a march at each flow and Ra, takes a few seconds to a few minutes.</div>';
     host.innerHTML = h; if (d) OP.drawFault(q('#fault-ch'), d);
   };

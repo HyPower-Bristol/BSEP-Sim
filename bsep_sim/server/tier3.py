@@ -624,7 +624,8 @@ def heat_spread(cfg, p, ctx):
             continue
         try:
             res, _, _ = compute.analyse_cooled(c2)
-            out.append(dict(label=label, T_wg_max=float(res.summary["T_wg_max"]), silica=bool(keep_dep and base.get("deposit"))))
+            jd = compute.judge_wall(res, c2, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"), n=12)          # with the heat that spreads sideways
+            out.append(dict(label=label, T_wg_max=float(res.summary["T_wg_max"]) if jd is None else jd.T_wall, silica=bool(keep_dep and base.get("deposit"))))
         except (ValueError, RuntimeError) as e:
             out.append(dict(label=label, error=str(e)[:120], silica=bool(keep_dep and base.get("deposit"))))
     return dict(task="heat_spread", cases=out)
@@ -944,11 +945,12 @@ def fixes(cfg, p, ctx):
     side = [m for m in ("isp_ideal_s", "thrust_N", "pressure_margin_bar") if m != metric]
     try:
         spec = StudySpec.model_validate(dict(name="fixes", base=base, variables=vs, objectives=[dict(metric=metric, sense="min" if op == "<=" else "max")], record=side,
+                                             constraints=[dict(metric=metric, op=op, limit=limit)],
                                              ipa_table=True, set={"cooling.0.n_stations": 40, "structures": None, "transient": None, "injector": None, "injector_face": None}))
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start, notes = pr.start(), []
+    start, notes, open_wall = pr.start(), [], []
 
     def ev(over):
         ctx.check()
@@ -961,8 +963,14 @@ def fixes(cfg, p, ctx):
             notes.append(rec["not_checked"])
         if rec.get("burnout"):
             notes.append(rec["burnout"][1])
-        m = rec["metrics"]
-        return {k.split("@")[0]: x for k, x in m.items()}
+        out = {k.split("@")[0]: x for k, x in rec["metrics"].items()}
+        for w in (rec.get("wall") or {}).get("base", {}).values():          # the hot wall with the heat that spreads sideways
+            out["_wall"] = w
+            if w["state"].startswith("above"):
+                out[metric] = max(out[metric], w["T"])
+            elif w["state"] == "check":
+                open_wall.append(w["note"])
+        return out
 
     ctx.own_progress()
     ctx.progress(0.02, "this design")
@@ -1026,7 +1034,8 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=None if metric != "T_wg_max_K" or op != "<=" else ("Hot wall: every value below was judged with the heat that spreads sideways in the wall, by the 2-D wall section where an "
+                                                                                      "estimate for it would pass the limit. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 
