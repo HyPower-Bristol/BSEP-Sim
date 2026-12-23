@@ -48,7 +48,17 @@ def test_the_jacket_at_other_mixture_ratios():
     """The jacket curves hold the throat: 1.3 is inside the limit, 1.4 is over it, and the best one for performance is far over it."""
     r_t = summary()["r_t_mm"] / 1e3
     T = {of: summary(operating__of=of, chamber__thrust=None, chamber__r_t=r_t)["T_wg_max"] for of in (1.3, 1.4, 1.9)}
-    assert T[1.3] < 1255 < T[1.4] and T[1.9] - 1255 == pytest.approx(190, abs=10)
+    assert T[1.3] < 1255 < T[1.4] and T[1.9] - 1255 == pytest.approx(180, abs=5) and "about 180 K over its limit" in COMBUSTION
+    best = summary(operating__of=1.32)["T_wg_max"]
+    assert 1255 - best == pytest.approx(4, abs=1) and "At 1.32 the wall is only 4 K under its limit" in COMBUSTION
+
+
+def test_the_first_jacket_of_the_cooling_page():
+    p = task("jacket_start", cooling=None)
+    c, s = p["patch"]["cooling"][0], summary(cooling=p["patch"]["cooling"], liner=p["patch"]["liner"])
+    assert p["tried"] == 6 and (c["n_channels"], c["width"]["throat"], c["height"]["throat"]) == (42, 1e-3, 1e-3)
+    assert s["T_wg_max"] == pytest.approx(1126, abs=1.0) and s["fuel_p_margin"] / 1e5 == pytest.approx(11.5, abs=0.06)
+    assert "it chose 42 channels of 1.0 × 1.0 mm at the throat, with the wall at 1,126 K and 11.5 bar" in COOLING
 
 
 def test_coolants_of_the_cooling_page():

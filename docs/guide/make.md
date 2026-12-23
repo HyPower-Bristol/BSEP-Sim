@@ -103,7 +103,7 @@ There is no STEP file. The columns of each table are on the [export page](../mod
 
 **CAD parts**, the last entry under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
-**Freeze as built** copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
+:app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
 ## When a check fails
 

@@ -105,7 +105,7 @@ class Browser:
         if clip:
             box = self.js(f"(()=>{{const r=[...document.querySelectorAll({json.dumps(clip)})].map(e=>e.getBoundingClientRect()).filter(r=>r.width>4);"
                           "if(!r.length)return null;const x=Math.min(...r.map(r=>r.left)),y=Math.min(...r.map(r=>r.top));"
-                          "return [x,y,Math.max(...r.map(r=>r.right))-x,Math.max(...r.map(r=>r.bottom))-y]})()")
+                          "return [x+scrollX,y+scrollY,Math.max(...r.map(r=>r.right))-x,Math.max(...r.map(r=>r.bottom))-y]})()")
             if box and height:
                 box[3] = min(box[3], height)
             if not box or box[2] < 5 or box[3] < 5:

@@ -52,7 +52,7 @@ TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for 
 _COOLING = (4, "handcalc:docs/verification/hand-calcs.md#Cooling", "Agrees with a hand calculation. The measurements behind this feature are of heat flux, and no fired engine has given a wall temperature to compare with")
 _GAS_SIDE = (4, "handcalc:docs/verification/hand-calcs.md#Hot gas side", "Agrees with a hand calculation. The measurements behind this feature are of heat flux, and this figure shows more than that")
 BELOW = {
-    **dict.fromkeys("wall-temp fig-stacked fig-wall-budget fig-jacket-flow fig-anim-section fig-anim-flow".split(), _COOLING),
+    **dict.fromkeys("wall-temp guide-window guide-steady guide-coolants fig-stacked fig-wall-budget fig-jacket-flow fig-anim-section fig-anim-flow".split(), _COOLING),
     **dict.fromkeys("fig-gas-side fig-heat-split".split(), _GAS_SIDE),
     "injector-friction": (4, "test:tests/test_injector_swirl.py::test_kenny_bazarov_prediction_reproduced", "Agrees with one published calculation. The measurements behind this feature are of flow and cone angle, and no film thickness was compared"),
 }
