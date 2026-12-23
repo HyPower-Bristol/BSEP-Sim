@@ -222,7 +222,7 @@
     if (sg.status === 'off' || sg.status === 'idle' && ST.SID[g.stage].optional) return ['idle', 'Off'];
     if (o.act && o.act.busy && o.act.busy()) return ['running', o.act.doing || 'Running'];
     const k = f.p || f.k, gap = ((typeof k.input === 'function' ? k.input(engine.cfg) : k.input) || []).filter(p => { const x = p.split('.').reduce((a, y) => (a == null ? a : a[y]), engine.cfg), r = (C.ROWS[g.stage] || []).find(y => y.path === p); return (x == null || x === '') && (!r || C.rowState(r) === 'need'); }); if (gap.length) return ['need', 'Needs ' + (typeof meta === 'function' && meta(gap[0]) && meta(gap[0]).label || gap[0].split('.').pop().replace(/_/g, ' '))];
-    const none = GEOM.test(id) ? '' : C.noResult(id); if (none && !(ASKED.test(id) && /\//.test(id))) return ['fail', none];
+    const none = GEOM.test(id) ? '' : C.noResult(id); if (none && !(ASKED.test(id) && /\//.test(id))) return ['fail', none]; if (!none && C.gated(id)) return [null, ''];      /* no tick on a page that shows nothing */
     if (GEOM.test(id) && C.coolFail() && (/channel width/i.test(C.coolFail()) ? /^4\.3\/w$/ : /channel (height|depth)/i.test(C.coolFail()) ? /^4\.3\/h$/ : /^$/).test(id)) return ['fail', C.coolFail()];      /* the page that holds the input to change */
     if (o.st) { const own = o.st(); if (own) return own; }
     if (ASKED.test(id) || GEOM.test(id) && C.noResult(id)) return [null, '']; if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
