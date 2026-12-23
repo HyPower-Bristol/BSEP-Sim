@@ -847,7 +847,7 @@ def test_a_wall_without_a_jacket_is_not_checked(tmp_path, capsys, spans, mm):
     jackets = [c.cooling[0].model_copy(update=dict(x_from=a, x_to=b)) for a, b in spans]
     c = EngineConfig.model_validate({**json.loads(c.model_dump_json()), "cooling": [json.loads(k.model_dump_json()) for k in jackets]})
     code, st, text = strict(tmp_path, capsys, c)
-    assert (code, st) == (0, 3) and "NOT CHECKED: Wall outside the cooling jacket" in text
+    assert (code, st) == (0, 3) and "Wall outside the cooling jacket" in text.split("NOT CHECKED: ")[1].splitlines()[0]
     res, rows = table(c)
     assert rows["Wall outside the cooling jacket"][1] == mm and any(f.startswith("HOT WALL: NOT CHECKED on " + mm) for f in res.flags)
     left = analysis.analyze(c, run_regen=False)
