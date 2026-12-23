@@ -16,11 +16,11 @@ NAMES = {5: "Validated", 4: "Verified", 3: "Works, unchecked", 2: "Partial", 1: 
 INPUT = "input"
 
 _BY_FEATURE = {
-    "L01": "perf perf-valid", "L09": "prop-compare", "L17": "sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
-    "L02": "sweep", "E07": "delivered bl-loss kinetics", "E08": "separation", "E10": "throttle", "E14": "feed", "E17": "mass-volumes",
-    "H01": "wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-coolant-margin fig-xs-strip fig-anim-section fig-anim-flow",
+    "L01": "guide-point guide-gas perf perf-valid", "L09": "guide-pairs prop-compare", "L16": "worked-examples", "L17": "guide-coolsweep sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
+    "L02": "guide-csweep sweep", "E07": "delivered bl-loss kinetics", "E08": "separation", "E10": "throttle", "E14": "feed", "E17": "mass-volumes",
+    "H01": "guide-window guide-steady guide-coolants wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-coolant-margin fig-xs-strip fig-anim-section fig-anim-flow",
     "H02": "coolant-props prop-coolants fig-coolant-props", "H03": "cooling-layout fig-cool-sweep", "H04": "film", "H05": "radiation silica",
-    "H06": "heat-load heat-valid fig-heat-cases", "H07": "channels", "H09": "fault", "H10": "transient fig-anim-startup", "H11": "profile-table engine-sequence",
+    "H06": "guide-heat heat-load heat-valid fig-heat-cases", "H07": "guide-channels channel-theory channels", "H09": "fault", "H10": "guide-startstop transient fig-anim-startup", "H11": "profile-table engine-sequence",
     "H12": "boiling", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
@@ -32,11 +32,11 @@ _BY_FEATURE = {
     "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
     "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
-    "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "X06": "study-versions", "M01": "chip-states",
+    "O01": "guide-chopt optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "guide-materials study-materials", "X06": "study-versions", "M01": "chip-states",
     "W13": "view-map2", "W20": "view-circuit", "W22": "view-wall-map", "W23": "view-heat-balance",
     "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
-_INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
+_INPUTS = ("guide-library guide-liner rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources "
            "sym-pc sym-pe sym-pinj sym-psat sym-of sym-mdot sym-cstar sym-isp sym-eps sym-tc sym-tr sym-gamma sym-dp sym-throat sym-lstar sym-gain sym-pdown sym-rho")          # definitions of symbols
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
