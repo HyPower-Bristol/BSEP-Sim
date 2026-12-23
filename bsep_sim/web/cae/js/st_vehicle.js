@@ -93,7 +93,7 @@
     },
     async update() {
       q('#banner').innerHTML = C.banner(); if (!A.vehicleOn) return;
-      if (!A.fl) { if (A.flBusy) return; A.flBusy = true; try { const r = await api('GET', '/api/flight/example'); A.fl = { cfg: clone(r.config), base: clone(r.config), name: 'example vehicle, illustrative numbers', notes: [] }; } catch (e) { A.fl = { err: e.message }; } A.flBusy = false; C.pageRefresh(true); }
+      if (!A.fl) { await loadExample(); if (!A.fl) return; }
       const f = q('#vehForm'); if (!f) return;
       if (A.fl.err) { f.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(A.fl.err) + '</span></div>'; return; }
       if (!f.firstChild || f.dataset.v !== '1') { f.dataset.v = '1'; f.innerHTML = formHTML(A.fl.cfg); q('#vehEngine').innerHTML = engHTML(); q('#vehLim').innerHTML = limHTML(); q('#vehOptBox').innerHTML = optHTML(); }
@@ -101,26 +101,57 @@
       this.pic(); this.out(); this.best();
     }
   };
-  /* the vehicle to scale in the picture of the stage, with the centre of gravity of its dry masses. 3-D shows the engine */
+  /* centre of gravity at lift-off and centre of pressure there, m from the nose: the dry masses and the propellant of the flight, and its static margin in body
+     diameters. null where the masses do not add up to the lift-off mass of the flight (a lower stage, solid propellant), or the body changes its diameter */
+  C.liftoffPoints = (c, d) => {
+    if (!d || !d.tanks || !d.summary || (c.boosters || []).length || (c.body.sections || []).length) return null; const lumps = (c.dry || []).map(x => [x.mass, x.x_cg]);
+    for (const [k, n] of [['ox', 'ox_tank'], ['fuel', 'fuel_tank']]) { const t = c[n], g = d.tanks[k]; if (!t || !g) return null; lumps.push([g.mass, t.x_outlet - g.mass / (t.density * Math.PI * g.radius * g.radius) / 2]); }
+    const m = lumps.reduce((a, x) => a + x[0], 0), cg = lumps.reduce((a, x) => a + x[0] * x[1], 0) / m; if (!(Math.abs(m - d.summary.liftoff_mass) < 0.002 * m) || !isNum(d.summary.static_margin_0)) return null;
+    return { cg, cp: cg + d.summary.static_margin_0 * 2 * c.body.radius };
+  };
+  /* the vehicle to scale in the picture of the stage: its tanks, the centre of gravity, and after a flight the centre of pressure */
   const cgOf = c => { const dry = c.dry || [], m = dry.reduce((a, x) => a + x.mass, 0); return [m, m ? dry.reduce((a, x) => a + x.mass * x.x_cg, 0) / m : null]; };
   const picture = vp => {
-    const c = A.fl.cfg, b = c.body, secs = (b.sections || []).concat(...(c.boosters || []).map(x => x.sections)), L = b.nose_length + b.body_length + secs.reduce((a, x) => a + x.length, 0), fins = [].concat(c.fins || [], c.more_fins || []), rm = Math.max(b.radius, ...secs.map(x => x.radius)) + Math.max(0, ...fins.map(f => f.semispan || 0));
+    const c = A.fl.cfg, b = c.body, secs = (b.sections || []).concat(...(c.boosters || []).map(x => x.sections)), L = b.nose_length + b.body_length + secs.reduce((a, x) => a + x.length, 0), fins = [].concat(c.fins || [], c.more_fins || []), rm = Math.max(b.radius, ...secs.map(x => x.radius)) + Math.max(0, ...fins.map(f => f.semispan || 0)), fl = flownNow(), lo = C.liftoffPoints(c, fl);
     const W = vp.clientWidth, H2 = vp.clientHeight, s = Math.min((W - 60) / L, (H2 * 0.5) / (2 * rm)), x0 = (W - L * s) / 2, cy = H2 * 0.42, X = x => (x0 + x * s).toFixed(1), Y = r => (cy - r * s).toFixed(1), g = [], line = ' stroke="#10151d" stroke-width="1.2"', body = '#c4c9d3', pt = l => l.map(p => X(p[0]) + ',' + Y(p[1])).join(' '), [m, cg] = cgOf(c);
     let x = b.nose_length, r = b.radius; const nose = '<path d="M' + X(0) + ' ' + Y(0) + 'Q' + X(b.nose_length * 0.45) + ' ' + Y(b.radius) + ' ' + X(b.nose_length) + ' ' + Y(b.radius) + 'L' + X(b.nose_length) + ' ' + Y(-b.radius) + 'Q' + X(b.nose_length * 0.45) + ' ' + Y(-b.radius) + ' ' + X(0) + ' ' + Y(0) + 'Z" fill="' + body + '"' + line + '/>';
     [{ length: b.body_length, radius: b.radius }].concat(secs).forEach(k => { g.push('<polygon points="' + pt([[x, r], [x + k.length, k.radius], [x + k.length, -k.radius], [x, -r]]) + '" fill="' + body + '"' + line + '/>'); x += k.length; r = k.radius; });
     fins.forEach(f => { const te = L - (f.root_te_from_tail || 0), le = te - f.root_chord; [1, -1].forEach(k => g.push('<polygon points="' + pt([[le, k * r], [le + f.sweep_x, k * (r + f.semispan)], [le + f.sweep_x + f.tip_chord, k * (r + f.semispan)], [te, k * r]]) + '" fill="#8d97a6"' + line + '/>')); });
-    const tanks = [['ox_tank', '#5aa9e6', C.oxName()], ['fuel_tank', '#f2a65a', 'fuel']].filter(([k]) => c[k] && c[k].length && c[k].radius); tanks.forEach(([k, col]) => { const t = c[k]; g.push('<rect x="' + X(t.x_outlet - t.length) + '" y="' + Y(t.radius) + '" width="' + (t.length * s).toFixed(1) + '" height="' + (2 * t.radius * s).toFixed(1) + '" fill="' + col + '"' + line + '/>'); });
+    const tanks = [['ox_tank', '#5aa9e6', C.oxName()], ['fuel_tank', '#f2a65a', 'fuel']].filter(([k]) => c[k] && c[k].length && c[k].radius); tanks.forEach(([k, col]) => { const t = c[k]; g.push('<rect x="' + X(t.x_outlet - t.length) + '" y="' + Y(t.radius) + '" width="' + (t.length * s).toFixed(1) + '" height="' + (2 * t.radius * s).toFixed(1) + '" fill="' + col + '"' + line + '/>' + (t.length * s > 70 && 2 * t.radius * s > 20 ? '<text x="' + (+X(t.x_outlet - t.length) + 6) + '" y="' + (+Y(-t.radius) - 6) + '" fill="#10151d" font-size="12">' + H(t2name(k)) + '</text>' : '')); });
     const tx = (x, y, t, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="13" text-anchor="' + (a || 'middle') + '">' + H(t) + '</text>', yd = +Y(-rm) + 26;
-    if (cg != null) g.push('<g id="vehCg"><circle cx="' + X(cg) + '" cy="' + cy + '" r="8" fill="#fff" stroke="#10151d" stroke-width="1.5"/><path d="M' + X(cg) + ' ' + cy + 'v-8a8 8 0 0 1 8 8zM' + X(cg) + ' ' + cy + 'v8a8 8 0 0 1 -8 -8z" fill="#10151d"/><line x1="' + X(cg) + '" x2="' + X(cg) + '" y1="' + (cy - 8) + '" y2="' + (+Y(rm) - 8) + '" stroke="#fff"/>' + tx(X(cg), +Y(rm) - 14, 'Centre of gravity, dry: ' + fmt(cg, 2) + ' m from the nose') + '</g>');
-    g.push('<path d="M' + X(0) + ' ' + yd + 'H' + X(L) + 'M' + X(0) + ' ' + (yd - 5) + 'v10M' + X(L) + ' ' + (yd - 5) + 'v10" stroke="#fff" fill="none"/>' + tx(X(L / 2), yd + 18, fmt(L, 2) + ' m, ' + fmt(m, 1) + ' kg dry'));
-    vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Vehicle to scale with its centre of gravity" width="' + W + '" height="' + H2 + '">' + nose + g.join('') + '</svg><div class="tblock">' + H(A.fl.name) + (tanks.length ? '\nTanks: ' + tanks.map(t => t[2] + (t[0] === 'ox_tank' ? ' blue' : ' orange')).join(', ') : '') + '</div>';
+    /* a label over or under its point, kept inside the picture. On a phone it is short */
+    const thin = W < 620, lab = (x, y, long, short) => { const t = thin ? short : long, w = t.length * 3.5 + 6; return tx(Math.min(W - w, Math.max(w, +x)).toFixed(1), y, t); }, gx = lo ? lo.cg : cg;
+    if (cg != null) g.push('<g id="vehCg"><circle cx="' + X(gx) + '" cy="' + cy + '" r="8" fill="#fff" stroke="#10151d" stroke-width="1.5"/><path d="M' + X(gx) + ' ' + cy + 'v-8a8 8 0 0 1 8 8zM' + X(gx) + ' ' + cy + 'v8a8 8 0 0 1 -8 -8z" fill="#10151d"/><line x1="' + X(gx) + '" x2="' + X(gx) + '" y1="' + (cy - 8) + '" y2="' + (+Y(rm) - 8) + '" stroke="#fff"/>'
+      + lab(X(gx), +Y(rm) - 14, lo ? 'Centre of gravity at lift-off: ' + fmt(lo.cg, 2) + ' m from the nose, dry ' + fmt(cg, 2) + ' m' : 'Centre of gravity, dry: ' + fmt(cg, 2) + ' m from the nose', 'Centre of gravity: ' + fmt(gx, 2) + ' m') + '</g>');
+    if (lo) g.push('<g id="vehCp"><circle cx="' + X(lo.cp) + '" cy="' + cy + '" r="8" fill="none" stroke="#b3261e" stroke-width="2.5"/><circle cx="' + X(lo.cp) + '" cy="' + cy + '" r="2.5" fill="#b3261e"/><line x1="' + X(lo.cp) + '" x2="' + X(lo.cp) + '" y1="' + (cy + 8) + '" y2="' + (yd + 26) + '" stroke="#fff"/>'
+      + lab(X(lo.cp), yd + 40, 'Centre of pressure at lift-off: ' + fmt(lo.cp, 2) + ' m, ' + fmt(Math.abs(fl.summary.static_margin_0), 1) + ' calibres ' + (lo.cp >= lo.cg ? 'behind' : 'AHEAD of') + ' the centre of gravity', 'Centre of pressure: ' + fmt(lo.cp, 2) + ' m') + '</g>');
+    g.push('<path d="M' + X(0) + ' ' + yd + 'H' + X(L) + 'M' + X(0) + ' ' + (yd - 5) + 'v10M' + X(L) + ' ' + (yd - 5) + 'v10" stroke="#fff" fill="none"/>' + tx(X(L * (lo ? 0.25 : 0.5)), yd + 18, fmt(L, 2) + ' m, ' + fmt(m, 1) + ' kg dry'));
+    vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Vehicle to scale with its tanks' + (lo ? ', centre of gravity and centre of pressure' : ' and centre of gravity') + '" width="' + W + '" height="' + H2 + '">' + nose + g.join('') + '</svg><div class="tblock">' + H(A.fl.name) + (A.vehicleOn ? '' : '\nThe vehicle is switched off') + (A.view === '3d' ? '\nThe vehicle is drawn as a section only' : '') + (!A.vehicleOn || lo ? '' : '\nCentre of pressure: ' + (fl ? 'not worked out for this layout, static margin ' + fmt(fl.summary.static_margin_0, 1) + ' calibres' : 'after a flight')) + (tanks.length ? '\nTanks: ' + tanks.map(t => t[2] + (t[0] === 'ox_tank' ? ' blue' : ' orange')).join(', ') : '') + '</div>';
   };
+  /* the flight path of 10.2: height against the distance from the pad, each to its own scale, with the events of the climb and the place of the landing. The descent itself has no path in the results */
+  const pathPic = (vp, d) => {
+    const W = vp.clientWidth, H2 = vp.clientHeight, s = d.summary, land = d.descent && isNum(s.landing_distance_m) ? s.landing_distance_m : null, xm = Math.max(1, land || 0, ...d.downrange) * 1.02, ym = Math.max(1, ...d.altitude) * 1.02, x0 = 74, x1 = W - 40, y0 = H2 - 44, y1 = 30;
+    const X = x => x0 + (x1 - x0) * x / xm, Y = y => y0 - (y0 - y1) * y / ym, step = (m, n) => { const r = m / n, p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 5, 10].map(k => k * p).find(k => k >= r); }, sx = step(xm, 6), sy = step(ym, 5), g = [], thin = W < 620, tx = (x, y, t, a) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="#fff" font-size="13" text-anchor="' + (a || 'middle') + '">' + H(t) + '</text>';
+    for (let v = 0; v <= ym; v += sy) g.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#fff" stroke-opacity=".25"/>' + tx(x0 - 6, Y(v) + 4, fmt(v, 0), 'end')); for (let v = 0; v <= xm; v += sx) g.push(tx(X(v), y0 + 16, fmt(v, 0)));
+    g.push(tx(x0 - 6, y1 - 12, 'height, m', 'start') + tx(x1, y0 + 34, 'distance from the pad, m', 'end') + '<path id="vehPath" d="' + d.t.map((_, i) => (i ? 'L' : 'M') + X(d.downrange[i]).toFixed(1) + ' ' + Y(d.altitude[i]).toFixed(1)).join('') + '" fill="none" stroke="#fff" stroke-width="2.2"/>');
+    const at = t => { let i = d.t.findIndex(v => v >= t); if (i < 0) i = d.t.length - 1; return d.downrange[i]; };
+    d.events.filter(e => e.t <= s.t_apogee + 1e-6 && e.name !== 'rail exit').forEach(e => { const px = X(at(e.t)), py = Y(e.altitude), t = e.name + ', ' + fmt(e.altitude, 0) + ' m' + (thin ? '' : ' at ' + fmt(e.t, 1) + ' s'), left = px + 14 + t.length * 7 > W; g.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(px + (left ? -10 : 10), Math.max(py, 16) + 5, t, left ? 'end' : 'start')); });
+    if (land != null) g.push('<circle cx="' + X(land).toFixed(1) + '" cy="' + y0 + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(X(land) - 8, y0 - 10, 'landing, ' + fmt(land, 0) + (thin ? ' m' : ' m from the pad at ' + fmt(s.landing_speed, 0) + ' m/s'), 'end'));
+    vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Flight path to apogee" width="' + W + '" height="' + H2 + '">' + g.join('') + '</svg>';
+  };
+  /* the example vehicle stands in the picture while the stage is off, so its pages never show the engine */
+  const loadExample = async () => {
+    if (A.fl || A.flBusy) return; A.flBusy = true; try { const r = await api('GET', '/api/flight/example'); A.fl = { cfg: clone(r.config), base: clone(r.config), name: 'example vehicle, illustrative numbers', notes: [] }; } catch (e) { A.fl = { err: e.message }; } A.flBusy = false; C.pageRefresh(true);
+  };
+  const flownNow = () => { const t = A.vehicleOn && A.tk.flight; return t && t.d && A.flRan === keyOf() ? t.d : null; }, t2name = k => (k === 'ox_tank' ? C.oxName() : 'fuel');
   const dv = C.drawView; C.drawView = () => {
-    const vp = q('#vp'), on = A.stage === 'vehicle' && A.mode !== 'test' && A.view !== '3d' && A.vehicleOn && A.fl && A.fl.cfg && A.fl.cfg.body; if (!on || !vp || vp.clientWidth < 50) { dv(); return; }
-    if (C.view3d) C.view3d.park(); C.vpE = null; try { picture(vp); } catch (e) { console.error(e); dv(); }
+    const vp = q('#vp'); if (A.stage !== 'vehicle' || A.mode === 'test' || !vp || vp.clientWidth < 50) { dv(); return; }
+    if (C.view3d) C.view3d.park(); C.vpE = null; if (!A.fl) loadExample();
+    const say = t => { vp.innerHTML = '<div class="tblock">' + H(t) + '</div>'; }, d = A.node === '10.2' && flownNow(); if (!A.fl || !A.fl.cfg || !A.fl.cfg.body) { say(A.fl ? 'No picture: ' + (A.fl.err || 'the vehicle file has no body') : 'Loading the vehicle'); return; }
+    try { if (d) pathPic(vp, d); else picture(vp); } catch (e) { console.error(e); say('No picture of this vehicle'); }
   };
   ST.vehicle.pic = function () {
-    if (A.stage === 'vehicle' && A.view !== '3d') C.drawView(); const t = q('#vehMass'), c = A.fl.cfg; if (!t || !c.body) return; const [m, cg] = cgOf(c);
+    if (A.stage === 'vehicle') C.drawView(); const t = q('#vehMass'), c = A.fl.cfg; if (!t || !c.body) return; const [m, cg] = cgOf(c);
     t.innerHTML = mx.table(['Dry mass', 'kg', 'From the nose, m'], (c.dry || []).map(d => [H(String(d.name || '-').replace(/_/g, ' ')), fmt(d.mass, 2), fmt(d.x_cg, 2)]).concat([{ cls: 'sel', cells: ['Together', fmt(m, 2), cg == null ? '-' : fmt(cg, 2)] }]));
   };
   /* the results block, kept separate so its destructuring is plain */
