@@ -212,3 +212,16 @@ def test_stored_records_hold_every_check_of_the_reader(name):
         assert {a: b for a, b in got.items() if a != "value"} == {a: b for a, b in c.items() if a != "value"}
         assert got["value"] is None if c["value"] is None else got["value"] == pytest.approx(c["value"], abs=4e-6)      # six digits are stored
     assert r["checks"]["mesh_change"]["status"] == "NOT CHECKED"
+
+
+def test_the_fast_solver_fails_the_shock_positions_at_mach_2_to_3():
+    """The stored comparison with the 45 points of NASA TR R-6 Fig 8, counted again. The page has to say that it fails."""
+    import csv
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    rows = [r for r in csv.DictReader(open(root / "data/validation/plume_shock_residuals.csv", encoding="utf-8")) if r["quality"] == "fine"]
+    points = list(csv.DictReader(open(root / "data/extracted/nozzle/19980228067_Fig8cde_shock_position_figure_digitised.csv", encoding="utf-8")))
+    assert [(r["jet_mach"], r["pj_over_pinf"], r["l_over_dj"]) for r in rows] == [(r["jet_mach"], r["pj_over_pinf"], r["l_over_dj"]) for r in points] and len(rows) == 45
+    miss = [abs(float(r["calculated"]) / float(r["l_over_dj"]) - 1) for r in rows]
+    assert sum(m <= 0.10 for m in miss) == 19 and max(miss) == pytest.approx(1.736, abs=1e-3)
+    assert "42 % (19 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")

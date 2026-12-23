@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "OpenFOAM and the [2-D nozzle flow](../models/fast-cfd.md) with measured free jets, and with each other on the demo nozzle"
-  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream
+  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream. The fast solver fails its limits at Mach 2 to 3
   Not covered: UNVALIDATED for a rocket plume. The jets are air, and no measurement of a demo plume exists
   Command line: "`bsep cfd run DIR --case jet_sonic_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_plume.py`, results in `data/verification/plume/`"
@@ -145,6 +145,44 @@ This section was written on 2026-12-22, before Fig 8 of the report was read for 
 | Largest difference | 20 % |
 
 A point without a shock in the solver counts as outside. `fast` is worked out as well and has no limit. The gas is air with a ratio of heat capacities of 1.4, where exhaust gas has 1.2 to 1.25, so a pass covers the shock pattern and not the exhaust of a rocket.
+
+### Results (2026-12-22)
+
+Both limits are missed. The fast solver does not place the first shock of a jet at these Mach numbers.
+
+| Check | Limit | Result at `fine` |
+|---|---|---|
+| Points within 10 % of the measured distance | at least 90 % | 42 % (19 of 45) **FAIL** |
+| Largest difference | 20 % | 174 % **FAIL** |
+
+| Exit pressure over ambient | Points | Within 10 % | Middle value of calculated over measured | Range |
+|---|---:|---:|---:|---|
+| below 2.3 | 25 | 68 % | 0.95 | 0.57 to 2.74 |
+| 2.3 and above | 20 | 10 % | 0.76 | 0.37 to 0.91 |
+
+At a high exit pressure every shock lies upstream of the measured one, and the error grows with that pressure. At Mach 3 and 5° it is 0.91, 0.83 and 0.61 of the measured distance at 1.82, 2.71 and 5.08 times ambient.
+
+The largest difference is a fault of the reading rule. That jet, at Mach 2.5 and 1.10 times ambient, has a clear shock near 1.7 d, where 1.63 d was measured. A stronger one follows at 4.5 d and the rule takes that. Without this point the largest difference is 63 %, so both limits are missed either way.
+
+`fast` has 49 % of the points within 10 % and a largest difference of 105 %.
+
+### Cause, found after the comparison
+
+The plume block of the solver ended five exit diameters behind the nozzle and was five exit radii wide. Four of the measured shocks lie beyond that end. In the solutions looked at, the pressure on the axis climbed to 3 to 5 times ambient at the end of the block and pushed the shock upstream. Five points were run again at `fast` with larger blocks.
+
+| Exit Mach number, angle, exit pressure over ambient | Measured l/d | Block as it was | Twice as long | Twice as long and wide |
+|---|---:|---:|---:|---:|
+| 3.0, 5°, 5.08 | 5.83 | 0.62 | 0.71 | 0.95 |
+| 2.5, 5°, 4.05 | 4.24 | 0.71 | 1.12 | 1.12 |
+| 2.0, 5°, 2.69 | 2.68 | 1.08 | 1.08 | 1.08 |
+| 2.5, 20°, 4.12 | 3.90 | 0.86 | 1.05 | 0.97 |
+| 3.0, 15°, 2.57 | 3.85 | 0.69 | 1.08 | 1.08 |
+
+The last three columns are calculated over measured.
+
+The exit pressure of a sea-level rocket nozzle is usually below twice the ambient pressure. The solver is closer there, and still misses the limit. The flow inside the nozzle, the thrust and the wall pressure are not touched by this.
+
+`data/validation/plume_shock_residuals.csv` lists every point.
 
 ## OpenFOAM at exit Mach numbers 2 to 3
 
