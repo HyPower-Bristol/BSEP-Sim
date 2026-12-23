@@ -11,7 +11,7 @@
   const { q, H, A, GL } = C, ST = C.STATE;
   const V = (rows, secs, side, wiki, field, ck) => ({ rows: rows ? rows.split(' ') : [], secs: secs ? secs.split(' ') : [], side, wiki, field: field || '', ck: !!ck });
   const VIEW = C.BRANCH_VIEW = {
-    '1.1': V('fuel ox oT', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
+    '1.1': V('fuel ox', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
     '1.1/fuel': V('fuel fT', 'sec-fuel', false, [['prop-cards', 'Propellant data'], ['coolant-props', 'Fluid properties']], 'gas_t'),
     '1.1/ox': V('ox oT', 'sec-ox', false, [['prop-cards', 'Propellant data']], 'gas_t'),
     '1.1/pairs': V('fuel ox', 'sec-pairs', false, [['prop-compare', 'Comparing pairs']], 'gas_t'),
@@ -160,7 +160,7 @@
 
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */
   const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, structure: 'sec-worst sec-lifesum sec-margins', injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', make: 'sec-print sec-geo sec-mass' };
-  const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && C.state && (A.stage === 'cooling' || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (A.stage === 'cooling' && C.coolNone()) return rules('cooling', DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
+  const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && (!C.state || A.stage === 'cooling' || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (A.stage === 'cooling' && C.coolNone()) return rules('cooling', DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
     const rows = v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
