@@ -5,7 +5,8 @@
    The cards of test_stand_runs.js follow below. Tasks: stand_library, stand_fire, stand_save, stand_delete (bsep_sim/stand, docs/models/stand.md). */
 (function (C) {
   const { q, H, GL, A } = C, TM = C.TM, init0 = TM.fireInit;
-  TM.fireInit = () => { init0(); TM.st = TM.st || { list: null, rec: null, pick: 'AEL J1', i: 0, last: null }; TM.st.last = null; };
+  TM.st = { list: null, rec: null, pick: 'AEL J1', i: 0, last: null };      /* there from the start: the page can be opened while a frozen copy is still loading */
+  TM.fireInit = () => { init0(); TM.st.last = null; };
   const S = () => TM.st, clone = TM.clone, flags = l => (l && l.length ? '<ul class="flagl">' + l.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : '');
   const KINDS = [['load_cell', 'Load cell'], ['coriolis', 'Mass flow meter'], ['turbine', 'Turbine meter'], ['orifice', 'Orifice meter'], ['pressure', 'Pressure transducer']];
   const MEAS = { load_cell: [['thrust', 'Thrust']], pressure: [['pc', 'Chamber pressure'], ['p_fuel', 'Fuel delivery'], ['p_ox', 'Oxidiser delivery']] }, FLOW = [['mdot_fuel', 'Fuel flow'], ['mdot_ox', 'Oxidiser flow']];
