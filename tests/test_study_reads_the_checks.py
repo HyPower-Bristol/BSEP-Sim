@@ -38,7 +38,7 @@ def test_an_open_check_of_the_design_is_not_ok(case):
     rec = p.evaluate(p.start())
     sc = p.score(rec)
     assert sc["status"] == "not checked" and sc["feasible"] and row in sc["reason"] and words in sc["reason"], sc
-    assert list(rec["checks"]) == [row] and p.unchecked(rec)[0] == row
+    assert list(rec["checks"]) == [row] and p.unchecked(rec)[-1] == row
 
 
 def test_a_sound_design_and_one_without_structures_stay_ok():

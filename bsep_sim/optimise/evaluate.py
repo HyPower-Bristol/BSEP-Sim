@@ -173,7 +173,7 @@ class Problem:
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
     def unchecked(self, rec):
-        """The open checks of the design itself, and the labels of the limits, or of the goals when no limit is one, that a design with status `not checked` rests on."""
+        """The labels of the limits, or of the goals when no limit is one, and the open checks of the design itself, that a design with status `not checked` rests on."""
         sp, cons = self.spec, [self.agg(c.metric, c.case, c.op == "<=", rec["metrics"], limit=True) for c in self.spec.constraints]
         why = []
         if rec.get("not_checked"):
@@ -183,7 +183,7 @@ class Problem:
         if rec.get("life"):
             why.append(lambda q: q.metric == LIFE)
         hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
-        return [*(rec.get("checks") or {}), *([c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)])]
+        return [*([c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]), *(rec.get("checks") or {})]
 
     def _wall_open(self, rec, cons):
         """Why a met hot-wall limit is not a clear pass: the 1-D value is closer to it than such a value can read low, or the 2-D value is above it."""
