@@ -45,7 +45,7 @@ def liquid(fluid: str, T: float, p: float) -> Liquid:
     rho = density(f, T, p)
     if f == "IPA":
         from bsep_sim.props import ipa, ipa_transport
-        return Liquid(f, T, rho, float(ipa_transport.viscosity(T, p)), float(ipa.saturation(T)[0]))
+        return Liquid(f, T, rho, float(ipa_transport.viscosity_es(T, p, allow_extrapolation=True)), float(ipa.saturation(T)[0]))
     if f == "LOX":
         from bsep_sim.props import oxygen
         return Liquid(f, T, rho, oxygen.state_Tp(T, p).mu, oxygen.saturation_T(T)[0])
