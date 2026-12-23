@@ -29,11 +29,33 @@ This stage draws the inside shape of the engine. The throat size comes from the 
 | Characteristic length, L\* | `chamber.l_star` | 1.1 m | Chamber volume up to the throat, divided by throat area. The cylinder length is solved from it |
 | Contraction ratio | `chamber.contraction` | 6 | Chamber area divided by throat area |
 | Ambient pressure | `operating.p_amb` | 1.0132 bar | Pressure outside the nozzle |
-| Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, optimum bell, [ideal contour](../models/nozzle-moc.md) or cone. A cone needs its half angle |
+| Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, cone, or an [ideal contour from characteristics](../models/nozzle-moc.md) |
 | Bell start angle | `chamber.theta_n_deg` | 24° | Wall angle just after the throat |
 | Bell exit angle | `chamber.theta_e_deg` | 9° | Wall angle at the exit |
-| Bell length | `chamber.l_frac` | 0.85 | Fraction of the length of a 15° cone with the same area ratio |
+| Cone half-angle | `chamber.alpha_deg` | not used | Only for a cone. The app starts it at 15° |
+| Bell length, 15° cone is 1 | `chamber.l_frac` | 0.85 | Fraction of the length of a 15° cone with the same area ratio |
 | Convergent angle | `chamber.theta_conv_deg` | 35° | Slope of the wall between the chamber and the throat |
+| Chamber arc radius / throat radius | `chamber.r_cu_over_rt` | 1 | Rounds the corner where the cylinder meets the convergent part |
+| Upstream radius / throat radius | `chamber.r1_over_rt` | 1.5 | Wall radius just before the throat. It sets the [discharge coefficient](../models/nozzle-discharge.md) and moves the hot wall a little |
+| Downstream radius / throat radius | `chamber.r2_over_rt` | 0.8 | Wall radius just after the throat |
+| Boundary-layer loss, reaction-rate loss | `losses` | included | What the delivered specific impulse takes into account |
+
+### The pages of this stage
+
+Each branch of the model tree has its own inputs, picture and main action.
+
+| Branch | What it shows | Main action |
+|---|---|---|
+| Expansion | specific impulse over the area ratio, wall pressure against the ambient and the separation pressure, Mach number, side load at start | sets the area ratio with the highest value at this ambient pressure |
+| Chamber and contour | the whole wall with its dimensions, and a wall from a file | saves the contour as CSV |
+| Chamber, Throat | that piece with its dimensions, and its size, residence time, discharge coefficient or hot wall over one input | sets the value picked in the chart |
+| Bell | the wall from the throat to the exit, with other shapes drawn over it | compares a cone and three bells |
+| Size limits | the wall against the limits | works out what would fit |
+| Performance and losses | every loss from ideal to delivered | works the losses out again |
+| Altitude and throttle design | specific impulse and thrust over altitude, and this hardware at lower chamber pressures | runs the throttle points |
+| Flow field | the two-dimensional gas flow beside the one-dimensional values, the field inside the nozzle, and the exhaust on a deflector | runs the flow solver |
+| Sweeps | one input over a range against thrust coefficient, exit pressure, size and separation margin. You can add, copy and rename sweeps | new sweep |
+| Cut-back and swap | the cut or the new divergent part drawn on the wall, thrust and separation | works out the change |
 
 ### Choosing the area ratio
 
@@ -81,7 +103,7 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 
 | Entry | What it does |
 |---|---|
-| Nozzle shape | a parabola, the optimum bell, a cut ideal bell or a cone. **Take the angles from Rao's chart** on the Contour card sets both angles of a parabola from a [published chart](../models/nozzle-moc.md#bell-angles) |
+| Shape of the bell | a parabola, the optimum bell, a cut ideal bell or a cone. Leave both angles of a parabola empty to take them from a [published chart](../models/nozzle-moc.md#bell-angles) |
 | Contour from a file | analyses the wall of a [CSV or DXF drawing](../models/contour-import.md) as the engine's own |
 | Size limits | compares throat, exit and length with [what you can make](../models/size-limits.md) |
 | Side load at start | the sideways force while the flow is separated. The published estimate [failed its comparison](../models/nozzle-separation.md#side-loads), so read the ceiling with it |
@@ -90,12 +112,12 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 ### Studies on this stage
 
 - **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock.
-- **Cut-back and swap** compares a shorter or a different nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it. A bolt-on extension has [its own stage](extension.md).
+- **Extension, cut-back and swap** compares another nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it.
 - **Isp against altitude** shows the gain from sea level to vacuum with this nozzle.
 
 ## What each input changes
 
-Each row is one change to the demo engine. The first row is the starting point. Wall temperatures are those of the app. `bsep run` prints up to 1 K less, because the app reads the IPA properties from a table.
+Each row is one change to the demo engine, run with `bsep run`. The first row is the starting point.
 
 | Change | Isp delivered | Exit Ø | Length | Exit p / separation p | Hot wall | Δp jacket |
 |---|---:|---:|---:|---:|---:|---:|
@@ -108,14 +130,13 @@ Each row is one change to the demo engine. The first row is the starting point. 
 | L\* 1.4 m | 226.0 s | 61.8 mm | 310 mm | 2.72 | 1,164 K | 8.3 bar |
 | Contraction 4 | 226.0 s | 61.8 mm | 346 mm | 2.72 | 1,164 K | 8.6 bar |
 | Contraction 8 | 226.0 s | 61.8 mm | 219 mm | 2.72 | 1,164 K | 7.0 bar |
-| Ideal contour, cut | 225.0 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.5 bar |
-| Optimum bell | 225.1 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.4 bar |
+| Ideal contour | 224.8 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.5 bar |
 | Bell length 1.0 | 226.0 s | 61.8 mm | 270 mm | 2.72 | 1,158 K | 7.6 bar |
 
 Three things in this table need care.
 
 - The divergence loss of a parabola is read from a chart against bell length. It does not respond to the start and exit angles, so changing those leaves the specific impulse at 226.0 s.
-- The chart is held at bell lengths of 0.60, 0.85 and 1.00 only. For a parabola of any other length the software gives no delivered specific impulse.
+- The chart is held at bell lengths of 0.60, 0.85 and 1.00 only. At any other length, and for a cone, the software gives no delivered specific impulse.
 - L\* and contraction leave the specific impulse unchanged because the c\* efficiency is an input. A real chamber that is too short burns less completely.
 
 ## When a check fails
@@ -132,7 +153,7 @@ The [separation criterion](../models/nozzle-separation.md) missed measured bell 
 
 ### No delivered specific impulse
 
-A loss has no source for this shape or length, so the total is left out. The value with c\* efficiency is still given on the Combustion stage. Use a parabola with a bell length of 0.60, 0.85 or 1.00, the optimum bell, the ideal contour or a cone.
+A loss has no source for this shape or length, so the total is left out. The value with c\* efficiency is still given on the Combustion stage. Use a parabola with a bell length of 0.60, 0.85 or 1.00, or the ideal contour.
 
 ### The engine is too long
 
@@ -154,10 +175,10 @@ chamber:
   contraction: 6.0        # chamber area / throat area
   l_star: 1.1             # m
   theta_conv_deg: 35.0
-  r_cu_over_rt: 1.0       # throat radius of curvature upstream / throat radius
-  r1_over_rt: 1.5         # radius where the chamber meets the convergent
-  r2_over_rt: 0.8         # radius after the throat
-  divergent: parabola     # parabola, toc, tic or cone
+  r_cu_over_rt: 1.0       # radius where the chamber meets the convergent part / throat radius
+  r1_over_rt: 1.5         # wall radius before the throat / throat radius
+  r2_over_rt: 0.8         # wall radius after the throat / throat radius
+  divergent: parabola     # parabola, cone or tic
   theta_n_deg: 24.0
   theta_e_deg: 9.0
   l_frac: 0.85

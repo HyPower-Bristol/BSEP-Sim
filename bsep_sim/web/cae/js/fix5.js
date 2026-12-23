@@ -68,16 +68,23 @@
   };
 
   /* ---------------- reasons: every Fail and Check says which limit, value against limit ---------------- */
-  const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Roof angle', l_star: 'L*' };
+  const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Overhang', l_star: 'L*' };
   /* a number with its unit. The app replaces these with the units on the screen. */
   Object.assign(FIX, { T: v => nf(v, 0) + ' K', mm: (v, dp) => nf(v, dp) + ' mm', bar: (v, dp) => nf(v, dp) + ' bar' });
   const limStage = n => (n === 'l_star' ? 'nozzle' : /^T_wg|^fuel_p/.test(n) ? 'cooling' : 'make');
   const limText = (l, printLimit) => {
+    if (l.name === 'roof_min') l = Object.assign({}, l, { value: 90 - l.value, max: typeof l.min === 'number' ? 90 - l.min : null, min: typeof l.max === 'number' ? 90 - l.max : null });      // held from horizontal, shown from vertical
     const mm = l.unit === 'm' && l.name !== 'l_star', k = mm ? 1000 : 1, u = mm ? 'mm' : l.unit === 'deg' ? '°' : l.unit || '', dp = mm ? 2 : l.unit === 'deg' ? 0 : l.name === 'l_star' ? 3 : 2;
     const below = typeof l.min === 'number' && l.value < l.min; const lim = below ? l.min : l.max;
     const lim0 = below ? l.min : l.max; while (dp < 6 && nf(l.value * k, dp) === nf(lim0 * k, dp)) dp++;   // a failing value must not print equal to its limit
     const val = v => (mm ? FIX.mm(v * k, dp) : nf(v * k, dp) + ' ' + u);
     return (SHORT[l.name] || l.label || l.name) + ' ' + val(l.value) + ' ' + (below ? '<' : '>') + ' ' + val(lim) + (printLimit ? ' print limit' : ' limit');
+  };
+  /* the note over an open result page: why the design on screen has no result, else ''. t1, t2: the first results and the cooling march belong to it */
+  FIX.refusal = m => {
+    if (m.blocked) return 'The design is not valid: ' + (m.invalid || 'these values do not fit together') + '. The results are those of the last good design.';
+    if (!m.error || (m.t1 && m.t2)) return '';
+    return (m.t1 ? 'The cooling march has no result: ' : 'The design cannot be worked out: ') + FIX.plain(m.error) + (m.t1 ? ' The cooling figures are those of the last good design.' : ' The results are those of the last good design.');
   };
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
@@ -105,7 +112,7 @@
       if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
       if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
-      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0');
+      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) { const tx = 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0'; if ((t2.circuits || []).some(c => c.coolant === 'LOX')) add('cooling', 'fail', tx); add('feed', 'fail', tx); }
       /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
       if (typeof tmax !== 'number') {
         const sl = (t1 && t1.study_limits) || {}, w = (sl.limits || []).find(x => x.kind === 'wall'), only = w && sl.melting && w.limit === sl.melting.limit;
@@ -193,7 +200,7 @@
     const rs = (st.reasons || []).filter(x => x.st === 'fail'), ws = (st.reasons || []).filter(x => x.st === 'warn');
     if (st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
     if (['pass', 'warn'].includes(st.status) && ws.length) h += '<div class="banner">' + GL.warn + '<span>' + ws.map(x => H(x.text)).join('<br>') + '</span></div>';
-    if (st.status === 'off' && A.stage !== 'vehicle') h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
+    if (st.status === 'off' && ['cooling', 'structure', 'make'].includes(A.stage)) h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
     h += C.linerNote_(); return h;
   };
 
@@ -206,7 +213,7 @@
   /* rows for the Data panel: the liner's own condition and source for yield, modulus and expansion */
   C.linerDataRows = () => {
     const L = engine.cfg && engine.cfg.liner, m = (A.materials || []).find(x => x.name === L); if (!m || isIN718(L)) return null;
-    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
+    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || C.matName(m.name)) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
     return [nm('yield', 'Yield and tensile'), nm('E', 'Modulus'), nm('thermal_strain', 'Expansion')];
   };
 
@@ -293,6 +300,9 @@
       if (el.value.trim() === '') continue; const v = FIX.checkNumber(el.value, { int: !!r.int }); el.classList.toggle('bad', false);
       const e = !v.ok ? v.msg : outside(r, kk && KIND[kk] ? KIND[kk].from(v.v) : v.v, kk, unit); if (e) { el.classList.add('bad'); el.focus(); return e; }
     }
+    if (rad && r.type !== 'choice') { const [a, b] = qa('[data-mm]', rad); if (a && b) { if (a.value.trim() === '' || b.value.trim() === '') { (a.value.trim() === '' ? a : b).focus(); return 'Give the lowest and the highest value.'; } if (!(num(b.value) > num(a.value))) { b.focus(); return 'The highest value must lie above the lowest.'; } } }
+    const bx = on && qa('[data-mm]', on.closest('.rad')); if (on && on.value === 'limit' && bx.length === 2 && bx.every(x => x.value.trim() === '')) { bx[0].focus(); return 'Give a lowest or a highest value.'; }
+    if (on && on.value === 'target' && bx.length === 1 && !isNum(num(bx[0].value))) { bx[0].focus(); return 'Give the value to aim at.'; }
     return '';
   };
   const check = el => {
@@ -366,9 +376,9 @@
   };
   const rows = C.ROWS.cooling, at = rows.findIndex(r => r.k === 'hx') + 1;
   rows.splice(at, 0, dimRow('wth', 'Width, throat', 'width', 'throat'), dimRow('wch', 'Width, chamber', 'width', 'chamber'), dimRow('wex', 'Width, exit', 'width', 'exit'), dimRow('hth', 'Height, throat', 'height', 'throat'), dimRow('hch', 'Height, chamber', 'height', 'chamber'), dimRow('hex', 'Height, exit', 'height', 'exit'), ribRow,
-    { k: 'roof', lab: 'Roof angle', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
-  const mk = C.ROWS.make; if (mk) { const o = mk.find(r => r.k === 'ov'); if (o) o.lab = 'Roof angle, design'; mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Roof angle, print limit', limit: 'roof_min', kind: '', unit: '°', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
-  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => ((engine.cfg.liner || 'none').replace(/_/g, ' ')) + ' (same as the liner)', wk: 'liner' });
+    { k: 'roof', lab: 'Largest overhang', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', seed: 60, opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
+  const mk = C.ROWS.make; if (mk) { mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Overhang, print limit', limit: 'roof_min', kind: 'Ov', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
+  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => (C.matName(engine.cfg.liner || 'none')) + ' (same as the liner)', wk: 'liner' });
   CHIPG.assumed = CHIPG.fixed; CHIPW.assumed = 'Assumed'; CHIPG.warn = '<svg viewBox="0 0 12 12" class="sg"><path d="M6 1.6 11 10.4H1Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 4.8v2.6M6 8.7v.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>'; CHIPW.warn = 'Check';
   /* profile rows: height and width along x */
   [['hprof', 'Height profile', 'height'], ['wprof', 'Width profile', 'width']].forEach(([k, lab, f]) => rows.splice(rows.findIndex(r => r.k === 'rib'), 0, { k, lab, wk: 'channels', vkey: CH + f, prof: f, text: () => { const st = ((engine.cfg.cooling || [])[0] || {})[f]; return st && st.points ? st.points.length + ' points along x' : 'chamber, throat, exit'; } }));

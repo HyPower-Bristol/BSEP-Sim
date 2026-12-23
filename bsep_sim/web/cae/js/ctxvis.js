@@ -97,7 +97,7 @@
     g += tx(W / 2, 14, a.join(', '), 'middle', 'lab');
     host.innerHTML = wrap(W, Hh, g);
   };
-  V.register({ id: 'chamber', title: 'Chamber outline', keys: /^nozzle:chamber\.(l_star|contraction|theta_conv_deg)/, draw: contour('chamber') });
+  V.register({ id: 'chamber', title: 'Chamber outline', keys: /^nozzle:chamber\.(l_star|contraction|theta_conv_deg|r_cu_over_rt)/, draw: contour('chamber') });
   V.register({ id: 'nozzle', title: 'Nozzle contour', keys: /^nozzle:/, draw: contour('nozzle') });
 
   /* ---- liner properties against temperature (GET /api/materials/{liner}/curves): each curve inside its own held span, the liner's limit, caution and melting marked, the hot-wall peak as a line ---- */
@@ -119,7 +119,7 @@
       const hi = Math.max(...[L.melt && L.melt.value, peak, ...all.map(k => cs[k].span[1])].filter(v => isFinite(v))) * 1.03, lo = Math.min(...all.map(k => cs[k].span[0]), 300);
       const kT = v => kd('T', v, 0) + ' ' + ku('T'), TX = v => KIND.T.to(v), marks = [['Peak ' + (peak != null ? kT(peak) : ''), peak, '--ink', null, 1.5], ['Limit ' + (L.T_wg_limit && L.T_wg_limit.value ? kT(L.T_wg_limit.value) : ''), L.T_wg_limit && L.T_wg_limit.value, '--crit', '5 4', 1.4], ['Caution ' + (L.T_wg_caution && L.T_wg_caution.value ? kT(L.T_wg_caution.value) : ''), L.T_wg_caution && L.T_wg_caution.value, '--s4', '5 4', 1.4], ['Melting ' + (L.melt && L.melt.value ? kT(L.melt.value) : ''), L.melt && L.melt.value, '--s5', null, 1.4]].filter(m => m[1] != null && isFinite(m[1]));
       host.innerHTML = '<div class="legend">' + marks.map(m => '<span><i style="background:' + cv(m[2]) + '"></i>' + H(m[0]) + '</span>').join('') + '</div>' + V.matPanels.map((p, i) => '<div class="sub2">' + H(p[1].map(k => V.matName[k]).join(' and ')) + '</div><div id="mc' + i + '"></div>').join('')
-        + '<div class="hint" style="padding:0">' + H((engine.cfg.liner || '').replace(/_/g, ' ')) + '. Each curve covers the span its data cover.' + (L.T_wg_limit && L.T_wg_limit.value ? '' : ' No hot-wall limit held.') + (d.missing && d.missing.length ? ' Not held: ' + H(d.missing.join(', ')) + '.' : '') + '</div>';
+        + '<div class="hint" style="padding:0">' + H(C.matName(engine.cfg.liner || '')) + '. Each curve covers the span its data cover.' + (L.T_wg_limit && L.T_wg_limit.value ? '' : ' No hot-wall limit held.') + (d.missing && d.missing.length ? ' Not held: ' + H(d.missing.join(', ')) + '.' : '') + '</div>';
       V.matPanels.forEach((p, i) => {
         const hostc = q('#mc' + i, host), ks = p[1].filter(k => cs[k] && cs[k].span[1] - cs[k].span[0] > 1e-6); if (!ks.length) { hostc.innerHTML = '<div class="hint" style="padding:2px 0">Not held for this liner.</div>'; return; }
         const ys = ks.flatMap(k => cs[k].v), y0 = p[0] === 'strength' || p[0] === 'k' || p[0] === 'E' ? 0 : Math.min(...ys), y1 = Math.max(...ys) * 1.06;
@@ -134,9 +134,9 @@
   V.register({
     id: 'feed', title: 'Pressure budget', keys: /^(feed:|injector:feed\.)/,
     draw(host) {
-      const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), jdp = t2 && t2.summary ? t2.summary.jacket_dp : null, pc = t.perf.pc;
+      const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), cl = ((engine.cfg.cooling || [])[0] || {}).coolant, oxS = cl === (engine.cfg.operating.oxidizer || 'LOX'), jdp = t2 && t2.summary && engine.ready2() && cl !== 'WATER' ? t2.summary.jacket_dp : null, pc = t.perf.pc;
       host.innerHTML = '<div class="sub2">Fuel side</div><div id="cvwf1"></div><div class="sub2">Oxidiser side</div><div id="cvwf2"></div>';
-      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, jdp, pc).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, null, pc).items, { unit: ku('P') + ' abs', h: 150 });
+      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, oxS ? null : jdp, pc).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, oxS ? jdp : null, pc).items, { unit: ku('P') + ' abs', h: 150 });
     }
   });
 

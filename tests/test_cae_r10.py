@@ -14,7 +14,7 @@ def test_splash_and_loader_are_wired_into_the_page():
 
 
 def test_every_long_task_card_uses_the_progress_box():
-    for name in ("stages.js", "stages3.js", "st_structure.js", "test_mode.js", "results.js", "r8_profile.js", "r8_tc.js"):
+    for name in ("stages.js", "st_structure.js", "br_structure.js", "st_make.js", "br_make.js", "test_mode.js", "results.js", "r8_profile.js", "r8_tc.js"):
         assert "progBox(" in (JS / name).read_text(encoding="utf-8"), name
     box = (JS / "r10_load.js").read_text(encoding="utf-8")
     assert "data-pcancel" in box and "eta" in box and "aria-valuemin" in box
@@ -35,14 +35,14 @@ def test_charts_and_tables_follow_the_unit_setting_and_tree_labels_have_tooltips
         src = (JS / name).read_text(encoding="utf-8")
         assert "KIND.T.to(L)" in src, name
     assert "kd('T', s.T_wg_max, 0), ku('T')" in (JS / "stages2.js").read_text(encoding="utf-8")
-    assert 'class="nt" title=' in (JS / "chrome.js").read_text(encoding="utf-8")
+    assert "H(String(o.t).replace(/<[^>]*>/g, '') + (o.why" in (JS / "chrome.js").read_text(encoding="utf-8")
     assert 'class="nt" title=' in (JS / "test_mode.js").read_text(encoding="utf-8")
 
 
 def test_failed_cooling_march_shows_its_reason_and_make_does_not_claim_limits():
     fix = (JS / "fix5.js").read_text(encoding="utf-8")
     assert "C.coolFail" in fix and "No cooling result: " in fix
-    for name in ("stages2.js", "st_structure.js", "stages3.js", "results.js"):
+    for name in ("stages2.js", "st_structure.js", "br_structure.js", "results.js"):
         assert "coolWait(" in (JS / name).read_text(encoding="utf-8") or "coolFail()" in (JS / name).read_text(encoding="utf-8"), name
     mk = (JS / "st_make.js").read_text(encoding="utf-8")
     assert "No print limits held" in mk
@@ -128,7 +128,7 @@ def test_heat_table_notes_name_the_cfd_table():
 
 def test_per_station_roof_replaces_the_single_roof_rows():
     t = (JS / "r12_heat.js").read_text(encoding="utf-8")
-    assert "roof_overhang_points" in t and "per station, " in t and "see Make roof chart" in t
+    assert "roof_overhang_points" in t and "per station, " in t and "from vertical" in t
 
 
 def test_bsep_logo_replaces_the_placeholder_cube():

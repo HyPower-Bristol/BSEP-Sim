@@ -144,14 +144,14 @@ def feed(b, url):
     stage(b, "feed")
     checked(b)
     b.js("document.querySelector('#fsAdd').click()")
-    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
+    b.wait("document.querySelectorAll('#fsLinefuel table tr').length>6")
     b.wait(SETTLED)
     checked(b)
-    b.shot(OUT / "feed-lines.webp", "#sec-lines")
+    b.shot(OUT / "feed-lines.webp", "#sec-linefuel")
     b.js("document.querySelector('[data-fs=start]').click()")
-    b.wait("!document.querySelector('#fsTrCh').hidden&&!!document.querySelector('#ch-fstp svg')", 180)
+    b.wait("!document.querySelector('#fsTrChstart').hidden&&!!document.querySelector('#ch-fstpstart svg')", 180)
     time.sleep(1)
-    b.shot(OUT / "feed-start.webp", "#sec-start", height=452)
+    b.shot(OUT / "feed-start.webp", "#sec-runstart", height=452)
     b.size(1440, 900)
 
 

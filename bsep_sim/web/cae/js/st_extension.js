@@ -115,15 +115,23 @@
   const val = (v, u) => (v == null ? '-' : u === 'Pa' ? fmt(v / 1e6, Math.abs(v) < 1e8 ? 1 : 0) : u === 'K' ? kd('T', v, 0) : sig(v, 3)), unit = u => (u === 'Pa' ? 'MPa' : u === 'K' ? ku('T') : ''), W_ = { pass: 'Pass', fail: 'Fail', unknown: 'NOT CHECKED' }, G_ = { pass: 'pass', fail: 'fail', unknown: 'idle' };
   const checkTable = c => mx.table(['Check', 'Result', 'Case', 'Value', 'Limit', 'Margin'], c.map(r => [wk('nozzle-ext-structure', H(r.label)) + (r.note && r.status !== 'pass' ? '<div class="hint" style="padding:0">' + H(C.unitText(r.note)) + '</div>' : ''), '<span class="st-pill">' + GL[G_[r.status]] + W_[r.status] + '</span>', H(r.case), val(r.value, r.unit) + (r.value == null ? '' : ' ' + unit(r.unit)), val(r.limit, r.unit) + (r.limit == null ? '' : ' ' + unit(r.unit)), r.margin == null ? '-' : fmt(r.margin, Math.abs(r.margin) < 10 ? 2 : 0)]));
 
+  const HOLDS = { 'sec-extperf': ['Thrust and I<sub>sp</sub> against altitude, with and without the extension', 'Altitude above which it is the better nozzle', 'Whether the flow separates at ambient pressure'], 'sec-exttemp': ['Wall temperature along the extension', 'Hottest place against the limit of the material'],
+    'sec-extchecks': ['Strength and buckling of the shell at its temperature', 'Loads at the joint', 'Bolts, flange and seal, when a flange is entered'], 'sec-extnotes': ['What the numbers assume', 'What was not checked'] };
   ST.extension = {
     run,
     html() {
-      if (!load().on) return skeleton(card('sec-extdef', 'nozzle-ext-structure', 'Nozzle extension', 'optional, off', '<div class="coming" style="padding:14px 12px;color:var(--ink2)">No extension on this chamber.</div><div class="act"><button class="bt sm def" id="exOn">Add an extension</button></div>'), '');
+      if (!load().on) {
+        const s = (id, w, t, l, f) => mx.startCard(id, w, t, 'optional, off', 'With a bolt-on extension this page holds', l, '<button class="bt sm def mainact"' + (f ? ' id="exOn"' : ' data-exon="1"') + '>Add an extension</button>', f);
+        return skeleton(s('sec-extdef', 'nozzle-ext', 'Nozzle extension', ['Area ratio, exit pressure or length of the longer nozzle, and its contour', 'Wall material, thickness and cooling', 'A drawing of the chamber with the extension, and its mass'], 1)
+          + s('sec-extperf', 'nozzle-ext', 'Thrust and separation', HOLDS['sec-extperf'])
+          + s('sec-exttemp', 'nozzle-ext-structure', 'Wall temperature', HOLDS['sec-exttemp'])
+          + s('sec-extchecks', 'nozzle-ext-structure', 'Strength, buckling and joint', HOLDS['sec-extchecks']), '');
+      }
       return skeleton(
-        card('sec-extdef', 'nozzle-ext', 'Extension', 'on the frozen chamber and throat', '<div class="act"><button class="bt sm def" id="exRun">Evaluate</button><button class="bt sm" id="exOff">Remove the extension</button><span class="hint" id="exMsg">About 15 s</span></div><div id="exOut"></div><div id="exSec"></div>')
+        card('sec-extdef', 'nozzle-ext', 'Extension', 'on the frozen chamber and throat', '<div class="act"><button class="bt sm def mainact" id="exRun">Evaluate</button><button class="bt sm" id="exOff">Remove the extension</button><span class="hint" id="exMsg">About 15 s</span></div><div id="exOut"></div><div id="exSec"></div>')
         + card('sec-extchecks', 'nozzle-ext-structure', 'Strength, buckling and joint', 'margin 0 is the limit, unvalidated', '<div id="exChk" style="overflow-x:auto"></div><div id="exJoint" style="overflow-x:auto"></div>')
-        + card('sec-exttemp', 'nozzle-ext', 'Wall temperature', 'along the extension', '<div id="exTw"></div>')
-        + card('sec-extperf', 'nozzle-ext', 'Thrust and separation', 'against altitude', '<div class="sub2">Thrust</div><div id="exF"></div><div class="sub2">' + SY.isp + '</div><div id="exI"></div><div id="exSep"></div>')
+        + card('sec-exttemp', 'nozzle-ext', 'Wall temperature', 'along the extension', '<div id="exTw"></div><div id="exTt"></div>')
+        + card('sec-extperf', 'nozzle-ext', 'Thrust and separation', 'against altitude', '<div id="exPlots"><div class="sub2">Thrust</div><div id="exF"></div><div class="sub2">' + SY.isp + '</div><div id="exI"></div></div><div id="exSep"></div>')
         + card('sec-extnotes', 'nozzle-ext', 'Assumptions', '', '<div id="exFlags"></div>'),
         '<div class="panelbox" id="sec-inputs"><div id="exForm"></div></div>');
     },
@@ -134,8 +142,8 @@
     },
     form() { const f = q('#exForm'); if (f && X.mats && !f.contains(document.activeElement)) f.innerHTML = formHTML(X.v); },
     out() {
-      const o = q('#exOut'), t = A.tk.ext, ids = ['#exSec', '#exChk', '#exJoint', '#exTw', '#exF', '#exI', '#exSep', '#exFlags']; if (!o) return;
-      const d = t && t.d; if (!d) { o.innerHTML = !t ? '<div class="hint">Not run. Press Evaluate.</div>' : t.busy ? emptyMsg('Solving the engine and the extension') : '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; ids.forEach(i => { q(i).innerHTML = ''; }); q('#exChk').innerHTML = '<div class="hint">No result yet.</div>'; return; }
+      const o = q('#exOut'), t = A.tk.ext, ids = ['#exSec', '#exChk', '#exJoint', '#exTw', '#exTt', '#exF', '#exI', '#exSep', '#exFlags']; if (!o) return;
+      const d = t && t.d; if (!d) { o.innerHTML = !t ? mx.startBox('Not run. Enter the table on the right and evaluate it for', ['Area ratio, added length and mass', 'Change of thrust at ambient pressure and in vacuum', 'A drawing of the chamber with the extension']) : t.busy ? emptyMsg('Solving the engine and the extension') : '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; ids.forEach(i => { q(i).innerHTML = ''; }); [['#exChk', 'sec-extchecks'], ['#exTw', 'sec-exttemp'], ['#exSep', 'sec-extperf'], ['#exFlags', 'sec-extnotes']].forEach(([i, k]) => { q(i).innerHTML = t && t.busy ? emptyMsg('Solving the engine and the extension') : mx.startBox('Evaluate the extension and this page shows', HOLDS[k]); }); q('#exPlots').hidden = true; return; } q('#exPlots').hidden = false;
       const s = d.sea_level, g = d.geometry, cl = d.cooling || {}, sr = d.structure || {}, sp = d.separation || {}, a = sp.existing || {}, b = sp.extended || {}, pm = v => (v >= 0 ? '+' : '') + fmt(v, 1);
       o.innerHTML = (X.ran !== sigOf(X.v) ? '<div class="banner stl">' + GL.stale + '<span>The extension inputs changed. Press Evaluate.</span></div>' : '')
         + rTable('Result', [['Area ratio, old and new', fmt(g.eps_old, 2) + ', ' + fmt(g.eps_new, 2), '', 'nozzle-ext'], ['Added length', kd('Lmm', g.added_length, 0), ku('Lmm'), 'nozzle-ext'], ['Shell mass', d.mass && isNum(d.mass.mass_kg) ? fmt(d.mass.mass_kg * 1e3, 0) : '-', 'g', 'nozzle-ext'],
@@ -145,7 +153,7 @@
       const ld = sr.loads || {}, L = Object.keys(ld), j = sr.joint, cr = sr.critical;
       q('#exJoint').innerHTML = (L.length ? '<div class="sub2">Loads at the joint</div><div class="hint" style="padding:0">The side moment uses the published side-load screen, which failed its comparison: up to 20 times below the loads measured on three small nozzles.</div>' + mx.table(['Case', 'Axial, ' + ku('F') + ', + joint pressed closed', 'Side moment, N m', 'Outside over inside pressure, kPa'].concat(j ? ['Bolt load, ' + ku('F')] : []), L.map(k => [H(k), kd('F', ld[k].axial_forward, 0), fmt(ld[k].moment, 2), fmt(ld[k].external_pressure / 1e3, 1)].concat(j ? [fmt(j.bolt_load[k], 0)] : []))) : '')
         + (cr ? rTable('Critical loads at the hottest wall', [['External pressure', kd('P', cr.p, 1), ku('P'), 'nozzle-ext-structure'], ['Axial compression', kd('F', cr.P, 0), ku('F'), 'nozzle-ext-structure'], ['Bending', fmt(cr.M, 0), 'N m', 'nozzle-ext-structure']]) : '');
-      if (isNum(cl.T_w_max)) { const Ti = ((mat(d.change) || {}).T_limit); C.chart(q('#exTw'), { h: 150, series: [{ n: 'Wall', c: '--s2', x: cl.x.map(v => v * 1e3), y: cl.T_w }], unit: KIND.T.u(), dec: 0, xlab: 'x, mm from throat', limit: isNum(Ti) ? { y: Ti, label: 'Limit' } : null, right: 60, tipTitle: x => 'x ' + C.mmT(x, 1) }); } else q('#exTw').innerHTML = '<div class="hint">' + H(cl.reason || 'Not solved') + '</div>';
+      if (isNum(cl.T_w_max)) { const Ti = ((mat(d.change) || {}).T_limit); C.chart(q('#exTw'), { h: 150, series: [{ n: 'Wall', c: '--s2', x: cl.x.map(v => v * 1e3), y: cl.T_w }], unit: KIND.T.u(), dec: 0, xlab: 'x, mm from throat', limit: isNum(Ti) ? { y: Ti, label: 'Limit' } : null, right: 60, tipTitle: x => 'x ' + C.mmT(x, 1) }); q('#exTt').innerHTML = rTable('', [['Hottest wall', kd('T', cl.T_w_max, 0), ku('T'), 'nozzle-ext-structure', isNum(Ti) && cl.T_w_max > Ti ? 'fail' : 'solve'], ['At the joint', kd('T', cl.T_w[0], 0), ku('T'), 'nozzle-ext-structure'], ['At the exit', kd('T', cl.T_w[cl.T_w.length - 1], 0), ku('T'), 'nozzle-ext-structure'], ['Limit of the material', isNum(Ti) ? kd('T', Ti, 0) : 'no data', ku('T'), 'nozzle-ext-structure', 'limit'], ['Spare to the limit', isNum(Ti) ? kd('dT', Ti - cl.T_w_max, 0) : 'NOT CHECKED', isNum(Ti) ? ku('dT') : '', 'nozzle-ext-structure']]); } else q('#exTw').innerHTML = '<div class="hint">' + H(cl.reason || 'Not solved') + '</div>';
       const al = d.altitude, mk = (id, key, f, u) => { const ser = [['Existing', al.existing, '--s2'], ['Extended', al.extended, '--s1'], ['New nozzle', al['new nozzle (same area ratio)'], '--s3', '5 4']].filter(z => z[1]).map(([n, r, c, dash]) => { const w = r.filter(z => z.z != null); return { n, c, dash, x: w.map(z => z.z / 1e3), y: w.map(z => f(z[key])) }; }); C.chart(q(id), { h: 150, series: ser, unit: u, xlab: 'altitude, km', dec: 0, tipTitle: x => fmt(x, 1) + ' km', right: 90, xlo: 0 }); };
       mk('#exF', 'thrust', v => KIND.F.to(v), ku('F')); mk('#exI', 'isp', v => v, 's');
       q('#exSep').innerHTML = rTable('At ambient', [['Exit p / separation p, old and new', fmt(a.pe_over_psep, 2) + ', ' + fmt(b.pe_over_psep, 2), '', 'separation'], ['Flow separates', b.separated ? 'yes' : 'no', '', 'separation'], ['Better than the old nozzle above', s.crossover && isNum(s.crossover.z) ? fmt(s.crossover.z / 1e3, 1) : '-', 'km', 'nozzle-ext']]);
@@ -155,7 +163,7 @@
 
   /* ---- events ---- */
   const setOn = on => { const v = load(); v.on = on; save(); delete A.tk.ext; delete A.ran.extension; X.ran = null; C.log(on ? 'Nozzle extension added.' : 'Nozzle extension removed.'); C.computeState(); C.renderContent(); C.pageRefresh(true); };
-  document.addEventListener('click', e => { if (e.target.closest('#exOn')) setOn(true); else if (e.target.closest('#exOff')) setOn(false); else if (e.target.closest('#exRun')) run(); else if (e.target.closest('#exGo')) C.gotoStage('extension'); });
+  document.addEventListener('click', e => { if (e.target.closest('#exOn,[data-exon]')) setOn(true); else if (e.target.closest('#exOff')) setOn(false); else if (e.target.closest('#exRun')) run(); else if (e.target.closest('#exGo')) C.gotoStage('extension'); });
   C.unitForms.push(() => { if (ST.extension && ST.extension.form) ST.extension.form(); });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.ex; if (!k) return; const v = load(), s = el.value.trim();
@@ -168,4 +176,14 @@
     }
     save(); el.blur(); ST.extension.form(); C.noteChange();
   });
+
+  /* ---------- the branches ---------- */
+  const on = () => !!(engine.cfg && load().on), first = { label: 'Add an extension', run: () => setOn(true) }, D = () => { const t = on() && A.tk.ext; return t && t.d && X.ran === sigOf(X.v) ? t.d : null; }, busy = () => !!(A.tk.ext && A.tk.ext.busy), need = () => { const l = missing(load()); return l.length ? 'Needs ' + l.join(', ').replace(/<[^>]+>/g, '') : ''; };
+  /* evaluate first, then save what the page shows */
+  const page = (head, rows) => C.actOr(on, first, { get label() { return D() ? 'Save as CSV' : need() ? 'Enter the extension' : 'Evaluate'; }, doing: 'Running', run: () => { const d = D(); if (!d) { if (need()) C.selectNode('11.1'); else run(); return; } saveText(csvOf(head, rows(d)), name() + '_extension.csv'); }, busy });
+  const alt = d => { const k = Object.keys(d.altitude); return k.flatMap(n => d.altitude[n].filter(z => z.z != null).map(z => [n, z.z, z.thrust, z.isp])); };
+  C.branch('11.1', { act: C.actOr(on, first, { label: 'Evaluate', doing: 'Running', run, busy, off: need }), key: () => { const d = D(); return d ? 'ε ' + fmt(d.geometry.eps_new, 1) : ''; }, st: () => { const s = on() && C.extState(); return !s || s.status === 'idle' ? null : ['need', 'stale', 'running'].includes(s.status) || !D() ? [s.status, s.why] : null; } });
+  C.branch('11.2', { act: page(['nozzle', 'altitude_m', 'thrust_N', 'isp_s'], alt), key: () => { const d = D(), v = d && d.sea_level.vacuum_gain_pct; return isNum(v) ? (v >= 0 ? '+' : '') + fmt(v, 1) + ' % in vacuum' : ''; }, st: () => { const d = D(), b = d && d.separation && d.separation.extended; return !b ? null : b.separated ? ['warn', 'The flow separates at ambient pressure'] : null; } });
+  C.branch('11.3', { act: page(['x_m', 'T_wall_K'], d => (d.cooling && d.cooling.x || []).map((x, i) => [x, d.cooling.T_w[i]])), key: () => { const c = (D() || {}).cooling; return c && isNum(c.T_w_max) ? kd('T', c.T_w_max, 0) + ' ' + ku('T') : ''; }, st: () => { const d = D(), c = d && d.cooling, T = c && (mat(d.change) || {}).T_limit; return !c ? null : !isNum(c.T_w_max) ? ['warn', c.reason || 'Not solved'] : !isNum(T) ? ['warn', 'Not checked: no temperature limit for this material'] : c.T_w_max > T ? ['fail', 'Hotter than the limit of the material'] : ['pass', 'Below the limit of the material']; } });
+  C.branch('11.4', { act: page(['check', 'case', 'status', 'value', 'limit', 'margin'], d => ((d.structure || {}).checks || []).map(c => [c.label, c.case, c.status, c.value, c.limit, c.margin])), key: () => { const c = D() && (D().structure || {}).checks; return c && c.length ? c.filter(x => x.status === 'pass').length + ' of ' + c.length + ' pass' : ''; }, st: () => { const s = D() && C.extState(); return s ? [s.status, s.why] : null; } });
 })(CAE);

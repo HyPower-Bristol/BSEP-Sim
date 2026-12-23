@@ -93,9 +93,14 @@ const CAE = window.CAE = {};
   /* a symbol in a label opens its own definition (docs/reference/symbols.md), the rest of the label opens the section of the quantity */
   const SYMS = [[sub('p', 'c'), 'pc'], [sub('p', 'e'), 'pe'], [sub('p', 'inj'), 'pinj'], [sub('p', 'sat'), 'psat'], [sub('I', 'sp'), 'isp'], [sub('T', 'c'), 'tc'], [sub('T', 'r'), 'tr'], [sub('A', 't'), 'throat'], [sub('D', 't'), 'throat'], [sub('A', 'o'), 'gain'],
     [sub('B', 'f'), 'gain'], [sub('p', '2'), 'pdown'], [sub('ρ', '1'), 'rho'], [sub('ρ', 'liquid'), 'rho'], ['O/F', 'of'], ['c*', 'cstar'], ['L*', 'lstar'], ['Δp', 'dp'], ['ṁ', 'mdot'], ['ε', 'eps'], ['γ', 'gamma']];
+  /* the definition an input name opens: that of its symbol, when the name ends with one */
+  C.symOf = html => { const s = SYMS.find(x => String(html).endsWith(x[0])); return s && WIKIMAP['sym-' + s[1]] ? 'sym-' + s[1] : null; };
   /* what a branch does besides showing its cards. The stage files fill it: C.branch('1.1', { act: { label, run, busy, off }, key: () => text beside the name, st: () => [state, why] })
      act.busy() is true while the main action runs, act.off() gives the reason it cannot run now, or ''. */
   /* C.branchLine[parent] = id => the same object, for lines that come and go. C.brOf(id) reads both */
+  /* the name of a held material in words: CuCrZr_LPBF_solution_aged_RT -> CuCrZr LPBF, solution aged, room temperature data */
+  C.matName = n => { if (!n) return ''; const w = [[/solutionannealed/, 'solution annealed'], [/twostepaged/, 'two-step aged'], [/stressrelief(\d+)C/, 'stress relieved at $1 °C'], [/annealed(\d+)C/, 'annealed at $1 °C'], [/asbuilt/, 'as built'], [/direct_aged/, 'direct aged'], [/solution_aged/, 'solution aged'], [/_(\d+)deg/, ' at $1°'], [/_RT$/, ', room temperature data'], [/_SAA/, ', solution annealed and aged'], [/_HIP/, ', hot isostatic pressed'], [/wrought_Haynes$/, 'wrought, Haynes data']]; let t = String(n); w.forEach(([a, b]) => { t = t.replace(a, b); }); t = t.replace(/_/g, ' ').replace(/ ,/g, ','); return t.replace(/^(\w+) (LPBF|wrought) (?=\w)/, '$1 $2, '); };
+  C.here = () => String(A.node || '').replace(/^r:/, '');      /* the branch on the screen, under Model or under Results */
   C.branchLine = {}; C.brOf = id => C.BR[id] || (C.branchLine[String(id).split('/')[0]] && /\//.test(id) ? C.branchLine[String(id).split('/')[0]](id) : null) || {};
   C.BR = {}; C.branch = (id, o) => Object.assign(C.BR[id] = C.BR[id] || {}, o);
 

@@ -124,11 +124,11 @@
     '4.1': () => ((engine.cfg.cooling || [])[0] || {}).coolant || '', '4.3': () => { const s = T1() && T1().circuits[0] && T1().circuits[0].sections; if (!s) return ''; const lo = Math.min(...s.n_channels), hi = Math.max(...s.n_channels); return lo === hi ? String(lo) : lo + ' to ' + hi; }, '4.5': () => T2() ? kd('T', T2().summary.T_wg_max, 0) + ' ' + ku('T') : '', '5.2': () => C.stress_() ? 'SF ' + fmt(C.stress_().summary.min_sf_yield, 2) : '', '6.1': () => String((engine.cfg.injector || {}).n_elements || ''), '7.1': () => T1() ? kd('P', T1().feed.fuel.delivery, 0) + ' ' + ku('P') : '', '9.1': () => T1() && T1().circuits[0] ? fmt(T1().circuits[0].printability.min_roof_deg, 0) + '°' : ''
   };
   C.stress_ = () => { const t = A.tk.stress; return t && t.d ? t.d : null; };
-  const row = (o) => '<div class="n' + (o.sel ? ' sel' : '') + (o.here ? ' here' : '') + (o.dim ? ' dimm' : '') + (o.u ? ' u' : '') + (o.acc ? ' acc' : '') + '" data-id="' + o.id + '" tabindex="' + (o.sel ? 0 : -1) + '" title="' + H(o.why || '') + '" style="padding-left:' + (4 + o.d * 14) + 'px' + (o.acc ? ';--rc:var(' + o.acc + ')' : '') + '"><span class="ex ' + (o.has ? (o.open ? '' : 'p') : 'no') + '" data-ex></span><span class="ni">' + ico(o.ico) + '</span><span class="nt" title="' + H(String(o.t).replace(/<[^>]*>/g, '')) + '">' + o.t + '</span>' + '' + (o.meta ? '<span class="nm">' + H(o.meta) + '</span>' : '') + (o.st ? '<span class="ns" title="' + H(C.STATE.WORD[o.st] + (o.why ? ': ' + o.why : '')) + '">' + GL[o.st] + '</span>' : '') + '</div>';
+  const row = (o) => '<div class="n' + (o.sel ? ' sel' : '') + (o.here ? ' here' : '') + (o.dim ? ' dimm' : '') + (o.u ? ' u' : '') + (o.acc ? ' acc' : '') + '" data-id="' + o.id + '" tabindex="' + (o.sel ? 0 : -1) + '" title="' + H(String(o.t).replace(/<[^>]*>/g, '') + (o.why ? '\n' + o.why : '')) + '" style="padding-left:' + (4 + o.d * 14) + 'px' + (o.acc ? ';--rc:var(' + o.acc + ')' : '') + '"><span class="ex ' + (o.has ? (o.open ? '' : 'p') : 'no') + '" data-ex></span><span class="ni">' + ico(o.ico) + '</span><span class="nw"><span class="nt">' + o.t + '</span>' + (o.meta ? '<span class="nm">' + H(o.meta) + '</span>' : '') + '</span>' + (o.st ? '<span class="ns" title="' + H(C.STATE.WORD[o.st] + (o.why ? ': ' + o.why : '')) + '">' + GL[o.st] + '</span>' : '') + '</div>';
   /* a branch and, when it is open, its parts. pre is 'r:' under Results */
   C.branchRows = (k, s, pre, icon) => {
     const parts = ST.partsOf(k), has = parts.length > 0, inside = String(A.node || '').startsWith(pre + k.id + '/'), open = has && (A.open.has(pre + k.id) || (inside && !A.shut)), line = (x, d) => {
-      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : '';
+      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' || (C.noResult && C.noResult(x.id)) ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : x.wip ? 'in progress' : '';
       return row({ id: pre + x.id, t: ST.num(x.id) + '  ' + x.label, ico: icon(x), d, has: d === 2 && has, open, sel: A.node === pre + x.id, acc: A.node === pre + x.id ? s.accent : '', dim: x.coming || st === 'idle', meta, st: st === 'idle' ? null : st, u: st === 'stale', why });
     };
     return line(k, 2) + (open ? parts.map(x => line(x, 3)).join('') : '');
@@ -160,10 +160,10 @@
   };
   try { JSON.parse(localStorage.getItem('bsepCaeOpen') || '[]').forEach(x => A.open.add(x)); } catch (e) { /* nothing stored */ }
   const nodeOf = id => { for (const g of ST.TREE) { if (g.stage === id) return { stage: g.stage }; const k = g.kids.find(x => x.id === id); if (k) return Object.assign({ stage: g.stage }, k); } { const f = ST.find(id); if (f) return Object.assign({ stage: f.stage }, f.p); } return ST.TEST.concat(ST.STUDIES, ST.RESULTS).find(x => x.id === id) || null; };
-  C.nodeOf = nodeOf;
+  C.nodeOf = nodeOf; const inputs_ = nd => (typeof nd.input === 'function' ? nd.input(engine.cfg) : nd.input);      /* the input can depend on the design: elements or plain holes */
   C.selectNode = id => {
     if (/^r:/.test(id)) { C.openResult(id.slice(2)); return; }
-    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const f = ST.find(id); if (f && ST.partsOf(f.k).length) A.open.add(f.k.id); }
+    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const r = /^r:/.test(id) ? 'r:' : '', f = ST.find(id.replace(/^r:/, '')); if (f && ST.partsOf(f.k).length) A.open.add(r + f.k.id); }
     if (A.mode === 'test' || n.stage && !ST.TREE.some(g => g.stage === id) && A.tab !== 'model' && !n.sec && n.emb) { C.openEmbed(n.emb, id); return; }
     if (n.coming) { C.gotoStage(n.stage || A.stage, null, null, id); C.log(n.label + ': model not built (Coming).', 'w'); return; }
     if (A.tab !== 'model') { if (n.emb) C.openEmbed(n.emb, id); else if (n.stage) { A.tab = 'model'; C.gotoStage(n.stage, n.sec); } return; }
@@ -176,11 +176,11 @@
     A.shut = false; if (id === 'root' || id === 'troot' || id === 'sroot' || id === 'rroot') return;
     if (ST.SID[id] && A.mode === 'design') { C.gotoStage(id); return; } C.selectNode(id);
   });
-  q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
+  q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === inputs_(nd)[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
   q('#tree').addEventListener('contextmenu', e => {
     const n = e.target.closest('.n'); if (!n) return; e.preventDefault(); const id = n.dataset.id, nd = nodeOf(id.replace(/^r:/, '')), isSt = !!ST.SID[id];
     const items = isSt ? [{ hd: stageName(id) }, { t: 'Open', f: () => C.gotoStage(id) }, { t: 'Run stage', f: () => C.runStage(id) }, 0, { t: 'Wiki', f: () => C.helpOpen({ combustion: 'perf', nozzle: 'contour', material: 'liner', cooling: 'wall-temp', structure: 'stress', injector: 'injector', feed: 'feed', make: 'channels', igniter: 'igniter', vehicle: 'flight', extension: 'nozzle-ext' }[id] || 'perf') }]
-      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }].concat(C.nodeMenu ? C.nodeMenu(id.replace(/^r:/, '')) : [], nd && nd.input ? [{ t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } }] : []);
+      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }].concat(C.nodeMenu ? C.nodeMenu(id.replace(/^r:/, '')) : [], nd && nd.input ? [{ t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === inputs_(nd)[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } }] : []);
     C.menuAt(e.clientX, e.clientY, items, 'ctxm');
   });
   C.setTab = t => { if (A.mode === 'test' && t !== 'model') return; A.tab = t; A.node = null; C.renderTree(); if (t === 'studies') C.selectNode(ST.STUDIES[0].id); else if (t === 'results') C.openResult(A.stage); };
