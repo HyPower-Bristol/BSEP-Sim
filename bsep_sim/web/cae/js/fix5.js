@@ -105,7 +105,7 @@
         if (f.mdot_ok === false) add('feed', 'fail', nm + ' flow ' + nf(f.mdot, 3) + ' kg/s > ' + nf(f.mdot_max, 3) + ' kg/s stand limit');
         if (k === 'ox' && typeof f.available_for_jacket === 'number' && f.available_for_jacket < 0 && !(t2 && t2.summary && typeof t2.summary.ox_p_margin === 'number')) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(f.available_for_jacket / 1e5, 1) + ' < 0');
       });
-      if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
+      if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); if (!first.length) add('combustion', 'fail', 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
       const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
@@ -183,13 +183,17 @@
     return (nm ? nm + ': ' : '') + (/unknown field/.test(e.message) ? 'not a field of this engine' : FIX.plain(e.message).replace(/\.$/, ''));
   };
   /* the server refused the cooling march (two-phase coolant, no solution): its reason replaces every "running" and "waiting" text */
-  C.coolFail = () => { const er = engine.s.serverError; if (!(er && !engine.ready2() && er.message)) return ''; const m = String(er.message).replace(/^Cooling channels do not fit: (?=channel width)/, ''), p = FIX.problem(m); return (p !== m.charAt(0).toUpperCase() + m.slice(1) ? p : m).replace(/-?\d+\.\d{5,}(e[-+]?\d+)?/g, d => String(+(+d).toPrecision(4))); };
+  /* a message of the server without its long digits */
+  C.shortMsg = t => { const m = String(t).replace(/^Cooling channels do not fit: (?=channel width)/, ''), p = FIX.problem(m); return (p !== m.charAt(0).toUpperCase() + m.slice(1) ? p : m).replace(/-?\d+\.\d{5,}(e[-+]?\d+)?/g, d => String(+(+d).toPrecision(4))); };
+  const sm0 = C.serverMessage; C.serverMessage = () => { const m = sm0(); return m && C.shortMsg(m); };
+  C.coolFail = () => { const er = engine.s.serverError; return er && !engine.ready2() && er.message ? C.shortMsg(er.message) : ''; };
   /* Enter in a field redraws the table it stands in: the keyboard stays in that field */
   document.addEventListener('keydown', e => {
     const t = e.target; if (e.key !== 'Enter' || t.tagName !== 'INPUT' || !t.closest('#page')) return; const ds = Object.entries(t.dataset).filter(([k]) => k !== 't'), sel = t.id ? '#' + CSS.escape(t.id) : ds.length ? '#page input' + ds.map(([k, v]) => '[data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '="' + CSS.escape(v) + '"]').join('') : ''; if (!sel) return;
     const back = () => { const a = document.activeElement; if (a && a !== document.body) return; const n = q(sel); if (n && n.offsetParent) n.focus({ preventScroll: true }); }; [60, 400, 1200, 2500].forEach(ms => setTimeout(back, ms));
   });
   C.coolNone = () => !((engine.cfg || {}).cooling || []).length;
+  C.coolBox = () => (C.coolFail() ? '<div class="empty">' + C.coolWait('') + '</div>' : C.waitBox('The cooling run is on its way'));
   C.coolWait = text => { if (C.coolNone()) return 'No cooling circuit.'; const m = C.coolFail(); return m ? 'No cooling result: ' + H(m) : text; };
   const cs0 = C.computeState;
   C.computeState = () => {
@@ -428,9 +432,16 @@
         if (!F.ok) return err('Thrust: ' + F.msg); if (!pc.ok) return err('Chamber pressure: ' + pc.msg); if (!of.ok) return err('O/F: ' + of.msg);
         const [ox, fuel] = q('#nePair', root).value.split('|'); q('#neErr', root).textContent = 'Sizing the engine, a few seconds.';
         fetch('/api/cae/new_engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, oxidizer: ox, fuel, thrust_N: KIND.F.from(F.v), pc_bar: KIND.P.from(pc.v) / 1e5, of: of.v, cooled: q('#neCool', root).value === '1' }) })
-          .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+          .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(async ({ ok, j }) => {
             if (!ok) { const e = ((j.error || {}).errors || [])[0] || {}; q('#neErr', root).textContent = (e.path ? e.path + ': ' : '') + FIX.plain(e.message || (j.error || {}).message); return; }
-            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v) + ' ' + ku('F') + ', ' + fmt(pc.v) + ' ' + ku('P') + '.', 'k'); C.gotoStage('combustion');
+            let note = '';
+            if ((j.config.cooling || []).length) {
+              q('#neErr', root).textContent = 'Checking the cooling jacket, about 10 s.'; const r = await fetch('/api/task/jacket_check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: j.config, states: {}, params: {} }) }), d = await r.json(); if (!root.isConnected) return; const T = v => kd('T', v, 0) + ' ' + ku('T');
+              if (!r.ok || !d.ok) { const bad = 'No start size of a jacket keeps its limits at O/F ' + fmt(of.v, 2) + (d.T_wg_max_K ? ': the coolest wall is ' + T(d.T_wg_max_K) + (d.limit_K ? ', over ' + T(d.limit_K) : '') : d.error ? ': ' + FIX.plain(d.error) : '');
+                if (d.of_ok) { q('#neOF', root).value = d.of_ok; q('#neErr', root).textContent = bad + '. At O/F ' + fmt(d.of_ok, 2) + ' one does, with a wall of ' + T(d.of_T_K) + '. That O/F is entered: press Create.'; } else { q('#neCool', root).value = '0'; q('#neErr', root).textContent = bad + ', nor at a lower O/F. Change the pressure or the thrust, or press Create for an engine without a jacket.'; } return; }
+              if (d.patch) { Object.assign(j.config, d.patch); note = ' The jacket of the example did not hold, so its channels were sized for this throat: ' + d.patch.cooling[0].n_channels + ' channels, wall ' + T(d.T_wg_max_K) + '.'; }
+            }
+            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v) + ' ' + ku('F') + ', ' + fmt(pc.v) + ' ' + ku('P') + '.' + note, 'k'); C.gotoStage('combustion');
           }).catch(e => { q('#neErr', root).textContent = FIX.plain(e.message); });
         return false;
       }

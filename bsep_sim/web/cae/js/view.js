@@ -173,7 +173,7 @@
     }
     const half = '<g id="half">' + g + '</g>';
     const axisL = '<line x1="' + (X(xa) - 14) + '" x2="' + (X(xb) + 14) + '" y1="' + cy + '" y2="' + cy + '" stroke="#fff" stroke-width=".7" stroke-dasharray="14 3 2 3" opacity=".6"/>';
-    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left };
+    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left, wk: WK };
   }
   const dims = (e, m, W) => {
     const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;

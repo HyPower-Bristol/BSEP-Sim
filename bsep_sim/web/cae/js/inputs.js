@@ -26,8 +26,8 @@
       { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour', hide: () => isFile() }, { k: 'rcu', lab: 'Chamber arc radius / throat radius', path: 'chamber.r_cu_over_rt', kind: '', wk: 'contour', hide: () => isFile() },
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'r1', lab: 'Upstream radius / throat radius', path: 'chamber.r1_over_rt', kind: '', wk: 'discharge', hide: () => isFile() }, { k: 'r2', lab: 'Downstream radius / throat radius', path: 'chamber.r2_over_rt', kind: '', wk: 'contour', hide: () => isFile() }],
     material: [
-      { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' },
-      { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables' }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables' },
+      { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) },
+      { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) },
       { k: 'ra', lab: 'As-built Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }],
     cooling: [
       { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },

@@ -12,17 +12,21 @@
 
   /* ---- tasks: one at a time per task name, cached against the inputs, progress shown in the job manager ---- */
   const chain = {};
+  const KEPT = new Map(), back = (id, kept) => { A.tk[id] = kept; C.keepVerdict(id, tkey(), kept, kept.params); if (id === 'stress') A.ran.structure = { sig: C.sigs() }; if (id === 'fig-stress') A.figStress = { key: tkey(), d: kept.d }; };
+  /* Undo and Redo: every run of that design is there again, also of the pages that are not open */
+  engine.on('edit', ks => { if (!ks || !['undo', 'redo'].includes(ks[0])) return; for (const id in A.tk) { const t = A.tk[id], kept = t && t.tail != null && KEPT.get(id + tkey() + t.tail); if (kept && kept !== t) back(id, kept); } });
   C.task = (id, name, params, o) => {
     o = o || {}; const key = tkey() + JSON.stringify(params || {}); let t = A.tk[id];
     if (t && t.key === key && (t.busy || t.d || t.err)) return t;
+    const kept = t && t.key !== key && KEPT.get(id + key); if (kept) { back(id, kept); return kept; }      /* after Undo the results of that design are there again */
     if (!o.run) return t && t.key === key ? t : (t ? Object.assign({}, t, { old: true }) : null);
-    const base = tkey(), mine = A.tk[id] = { key, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
+    const base = tkey(), mine = A.tk[id] = { key, tail: JSON.stringify(params || {}), params, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
     const job = C.jobStart(mine.label, mine.stage, () => engine.cancel(name), name);
     const prior = chain[name] || Promise.resolve();
     const go = prior.catch(() => { }).then(() => {
       if (A.tk[id] !== mine) { mine.busy = false; C.jobEnd(job, 'Aborted'); return; }
       const up = async () => { for (let i = 0; i < 300 && engine.s.conn !== 'open'; i++) await new Promise(r => setTimeout(r, 100)); };      /* at the start of the app the server may not be there yet */
-      return up().then(() => engine.run(name, params || {})).then(d => { mine.d = d; mine.busy = false; C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
+      return up().then(() => engine.run(name, params || {})).then(d => { mine.d = d; mine.busy = false; KEPT.set(id + key, mine); if (KEPT.size > 60) KEPT.delete(KEPT.keys().next().value); C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = C.shortMsg ? C.shortMsg(CAE_FIX.plain(e.message)) : CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); if (!(C.coolFail && C.coolFail())) C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
     }).then(() => { if (!mine.superseded) C.keepVerdict(id, base, mine, params); if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
     chain[name] = go;
     return mine;
@@ -46,7 +50,7 @@
     else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
     else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
     const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';
-    const er = C.serverMessage(); if (er) h += '<div class="banner bad" id="serverr">' + GL.fail + '<span>Not calculated: ' + H(er) + '. The figures below are from the last valid values.</span></div>';
+    const er = C.serverMessage(); if (er && !(C.coolFail && C.coolFail())) h += '<div class="banner bad" id="serverr">' + GL.fail + '<span>Not calculated: ' + H(er) + '. The figures below are from the last valid values.</span></div>';
     return h;
   };
   C.banner = banner;

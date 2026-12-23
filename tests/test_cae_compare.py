@@ -62,3 +62,16 @@ def test_a_jacket_to_start_from(cfg):
     assert d["ok"] and d["T_wg_max_K"] < d["limit_K"] and d["patch"]["cooling"][0]["coolant"] == "IPA"
     with pytest.raises(InputError):
         tier3.run_task("jacket_start", cfg, {})
+
+
+@pytest.mark.parametrize("ox, fuel, thrust, of", [("LOX", "IPA", 2000.0, 1.5), ("N2O", "ETHANOL", 1500.0, 3.0)])
+def test_a_new_engine_gets_a_jacket_that_holds(ox, fuel, thrust, of):
+    """The dialog checks the jacket: it keeps it, sizes another, or names a lower O/F at which one keeps its limits."""
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.server.cae_fix import new_engine
+    spec = dict(name="n", oxidizer=ox, fuel=fuel, thrust_N=thrust, pc_bar=30.0, of=of)
+    d = tier3.run_task("jacket_check", EngineConfig(**new_engine(spec)), {})
+    if not d["ok"]:
+        assert d["of_ok"] < of and d["T_wg_max_K"] > d["limit_K"]
+        d = tier3.run_task("jacket_check", EngineConfig(**new_engine(dict(spec, of=d["of_ok"]))), {})
+    assert d["ok"] and d["T_wg_max_K"] <= d["limit_K"]

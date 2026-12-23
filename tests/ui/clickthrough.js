@@ -14,7 +14,7 @@
   const ce = console.error.bind(console);
   console.error = (...a) => { note(a.map(x => x && x.stack ? x.stack.split('\n').slice(0, 3).join(' | ') : x).join(' ')); ce(...a); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const unshown = () => engine.s.serverError && CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr');
+  const unshown = () => engine.s.serverError && CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr, #nocool');
   const settle = async () => { await sleep(420); for (let i = 0; i < 40; i++) { if (engine.s.v1 === engine.s.v || !engine.s.valid.ok || engine.s.serverError) break; await sleep(100); } await sleep(80);
     for (let i = 0; i < 20 && unshown(); i++) await sleep(50); };      // an error that has just come in has one second to reach the page
   const look = () => {
@@ -360,6 +360,25 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     }
     step_('range over the limit'); await open_('demo_3kN_40bar', 'cooling'); set('cooling', 'sc', { state: 'range', min: 0.5, max: 3, n: 3 }); if (!await wait(() => /over the limit of 1,255/.test(card()))) note('RANGE does not mark a wall over its limit: ' + card()); look();
     CAE.A.vars = {}; await CAE.openDesign('preset', 'demo_3kN_40bar'); await settle(); return seen;
+  };
+
+  /* results that outlive their design: an old study is not offered, a refused design shows no numbers, Undo brings the results back, a jacket for the old throat is dropped */
+  window.__old = async () => {
+    const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return !!f(); }, q = x => document.querySelector(x), text = x => (q(x) || { innerText: '' }).innerText;
+    const quiet = async () => { await settle(); await sleep(500); await wait(() => !Object.values(CAE.A.tk).some(t => t.busy) && !CAE.study.runs.some(r => r.status === 'Running') && (engine.ready2() || engine.s.serverError || CAE.coolNone()), 200); await sleep(500); };
+    const open_ = async id => { await CAE.openNode(id); await quiet(); }, fresh = async () => { await CAE.openDesign('preset', 'demo_3kN_40bar'); await quiet(); }, change = async (p, v) => { engine.edit(p, v); CAE.noteChange(); await quiet(); }, undo = async () => { engine.undo(); CAE.noteChange(); await quiet(); };
+    const dry = async () => { const c = JSON.parse(JSON.stringify(engine.cfg)); ['cooling', 'liner', 'structures', 'transient'].forEach(k => delete c[k]); engine.load(c, engine.s.src); await quiet(); };
+    step = 'old optimiser result'; await fresh(); await open_('4.13'); CAE.brOf('4.13').act.run(); await quiet(); const use = () => q('#coBest [data-use]');
+    if (!use() || use().disabled || q('.oldrun')) note('OLD a fresh result cannot be used');
+    await change('operating.pc', 55e5); if (!use() || !use().disabled || !q('.oldrun')) note('OLD a result of 40 bar is offered at 55 bar');
+    await undo(); if (use().disabled || q('.oldrun')) note('OLD the result is not back after Undo');
+    step = 'refused design'; await open_('4.6'); CAE.brOf('4.6').act.run(); await quiet(); const had = !!(CAE.A.tk['cs-tr'] && CAE.A.tk['cs-tr'].d); if (!had) note('OLD no start-up result to begin with');
+    await change('cooling.0.width.throat', 0.0036); for (const id of ['4.4', '4.5', '4.6', '4.3/w', '4.5/wall']) { await open_(id); const t = text('#page'); if (/on its way|\brunning\b/i.test(t)) note('OLD ' + id + ' waits for a run that does not come'); if (/\d under [\d,]+ (K|°C)/.test(t)) note('OLD ' + id + ' judges a wall that has no result'); const long = /.{0,40}\d{7,}.{0,20}/.exec(t + text('.msg')); if (long) note('OLD ' + id + ' prints long digits in ' + [...document.querySelectorAll('#page *, .msg *')].filter(e => !e.children.length && /\d{7,}/.test(e.textContent)).map(e => '#' + (e.closest('[id]') || {}).id + ' .' + e.className).slice(0, 2) + ': ' + long[0]); }
+    if (/All stages current/.test(text('#ctx'))) note('OLD the header says that all stages are current'); if (CAE.model && CAE.model.L) note('OLD the picture keeps the wall temperatures'); if (CAE.branchState('4.3/w')[0] !== 'fail') note('OLD Widths has no mark'); if (CAE.state.stages.combustion.status === 'fail') note('OLD Combustion fails for a channel width');
+    await undo(); await open_('4.6'); if (!(CAE.A.tk['cs-tr'] && CAE.A.tk['cs-tr'].d)) note('OLD start-up is not back after Undo'); if (CAE.state.count) note('OLD stale after Undo: ' + CAE.state.stale);
+    step = 'added jacket and Undo'; await dry(); await open_('4.5'); q('#bract').click(); await quiet(); await quiet(); if (CAE.coolNone()) note('OLD no jacket was added'); await undo(); if (!CAE.coolNone()) note('OLD Undo left the jacket'); if (CAE.state.stages.feed.status === 'stale' || CAE.state.count) note('OLD Undo leaves a stale stage'); await open_('material'); CAE.A.field.material = 'wall_t'; CAE.drawView(); if (/\d{3}/.test(text('.legend'))) note('OLD a wall temperature scale without a jacket');
+    step = 'jacket for the throat before'; await open_('4.5'); q('#bract').click(); await sleep(300); await change('chamber.thrust', 4500); await quiet(); if (!CAE.coolNone()) note('OLD the jacket of the old throat went in'); else if (!q('#cstLate')) note('OLD the dropped jacket is not said');
+    await fresh(); return window.__errs;
   };
 
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
