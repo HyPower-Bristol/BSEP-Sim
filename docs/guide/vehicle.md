@@ -50,7 +50,7 @@ Lower stages, parachutes and your own limits can be added to the vehicle. Each l
 
 ## The engine that flies highest
 
-**Highest apogee** searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Give a tank material as well, or the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
+**Highest apogee** searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Fill in **Tank wall stress over density** as well, the stress that you allow in the tank wall divided by the density of its metal. Without it a tank costs no mass at higher pressure, and the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
 
 ## Results
 

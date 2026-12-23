@@ -87,9 +87,13 @@ A [hot cooling jacket](structures-survival.md#trapped-fuel) that is shut in is a
 
 ## Use in the software
 
+This runs a start and a stop of the demo engine with a made-up feed system. It takes a few seconds and prints the numbers of [the demo engine](#the-demo-engine) below.
+
 ```bash
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both
 ```
+
+In the app open :app-feed_start:. Without a feed system in the design its button loads the same made-up one. For your own engine leave `--example` out and give the pipes and valves in the design file, with these lines for the timing and the shut-in liquid.
 
 ```yaml
 feed_system:

@@ -290,25 +290,31 @@ def changed(b, url):
 
 
 def own_engine(b, url):
-    """The page about a new engine: the window with the five answers, and the wall after the changes of step 4."""
+    """The page about a new engine: the window that refuses the first mixture ratio, the wall after step 3, and the Wall stress page before other strength data are taken."""
     open_demo(b, url)
     b.size(1440, 900, 2)
     b.js("CAE.newEngineDialog()")
     time.sleep(1)
-    b.js("""(()=>{for(const [k,v] of [['neName','my_engine'],['neF','2000'],['nePc','30'],['neOF','1.2']])document.querySelector('#'+k).value=v;
-            document.querySelector('.dlg').dataset.shot=1;document.activeElement.blur()})()""")
+    b.js("""(()=>{for(const [k,v] of [['neName','my_engine'],['neF','2000'],['nePc','30'],['neOF','1.2']])document.querySelector('#'+k).value=v})()""")
+    create = "[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='Create').click()"
+    b.js(create)
+    b.wait("/press Create/.test(document.querySelector('.dlg').innerText)", 120)
+    b.js("document.querySelector('.dlg').dataset.shot=1;document.activeElement.blur()")
     b.shot(OUT / "new-engine.webp", "[data-shot]")
-    b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='Create').click()")
-    b.wait("engine.cfg.name==='my_engine'")
+    b.js(create)
+    b.wait("engine.cfg.name==='my_engine'", 120)
     b.wait(SETTLED)
-    b.js("""(async()=>{const k=['chamber','throat','exit'],s=(p,v)=>engine.edit(p,v);s('feed.dp_orifice_fuel',14e5);s('operating.of',1.1);s('cooling.0.n_channels',24);
-            s('cooling.0.helix_deg',30);k.forEach(x=>s('cooling.0.width.'+x,1.2e-3));k.forEach((x,i)=>s('cooling.0.height.'+x,[1.4e-3,1e-3,1.4e-3][i]))})()""")
+    b.js("engine.edit({'feed.dp_orifice_fuel':14e5,'cooling.0.n_channels':32,'cooling.0.helix_deg':30,'cooling.0.width.throat':1.2e-3})")
     time.sleep(2)
     b.wait(SETTLED)
     print("own engine", json.dumps(b.js("(s=>({T:s.T_wg_max,spare:s.fuel_p_margin}))(engine.s.t2.summary)")))
     b.size(1440, 3000, 2)
     stage(b, "cooling")
     b.shot(OUT / "own-engine-cooling.webp", "#sec-wall")
+    b.size(1440, 900, 1.5)
+    show(b, "5.2")
+    b.wait("/Haynes/.test(document.querySelector('#bract').innerText)")
+    b.shot(OUT / "own-engine-structure.webp", "#page", height=604)
 
 
 def branch(b, node, card, name, height=None, run=None, done=None, wait=240):

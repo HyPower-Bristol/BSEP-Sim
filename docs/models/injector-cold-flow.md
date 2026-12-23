@@ -14,9 +14,11 @@ moved:
 ---
 # Reduce a cold-flow test
 
-Before the first fire you flow water through the injector and measure flow and pressure. This tool takes off the zero reading and the loss in the line, and gives the CdA of each circuit beside the design. Use it on the Cold-flow test card of the [Injector stage](../guide/injector.md) or from the command line.
+Before the first fire you flow water through the injector and measure flow and pressure. This tool takes off the zero reading and the loss in the line, and gives the CdA of each circuit beside the design. In the app it is under :app-cold_test: on the [Injector stage](../guide/injector.md).
 
 ## Run it
+
+To try it first, save the rows under [The table](#the-table) as `points.csv` and go to step 4. They give the result shown further down.
 
 1. Read the sensors with no flow. These are the `zero` rows.
 2. Flow water with the injector taken off. These are the `line` rows.
