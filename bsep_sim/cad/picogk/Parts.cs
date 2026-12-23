@@ -38,7 +38,7 @@ public sealed class Prims
 }
 
 /// <summary>A part made of primitives only (params.parts.extra[i]): solids and voids. `wall_gap` keeps the solids that far outside the jacket's outer wall;
-/// `void_outside_wall` keeps the voids out of the jacket; `tear` are horizontal bores (a, b, r) with a pointed roof at tear_deg from horizontal.</summary>
+/// `wall_gap_top` is the height above which that side of the solids stands upright instead of following the jacket; `void_outside_wall` keeps the voids out of the jacket; `tear` are horizontal bores (a, b, r) with a pointed roof at tear_deg from horizontal.</summary>
 public sealed class ExtraPart : IPart
 {
     readonly Prims solids, voids; readonly Wall W; readonly float shift, gap; readonly bool clipV;
@@ -47,7 +47,7 @@ public sealed class ExtraPart : IPart
     readonly List<(Vector3 o, Vector3 ex, Vector3 ey, Vector3 ez, Vector2[] poly, float w0, float w1, Vector3 cone, Vector2 above)> prisms = new();
     // passage between two section planes: lower and upper edge linear along u, width linear between two stations, cross section a stadium (a circle where width = height)
     readonly List<(Vector3 o, Vector3 eu, Vector3 en, Vector3 et, Vector2 lo, Vector2 hi, float u0, float w0, float u1, float w1, float a, float b)> lofts = new();
-    readonly float vgap;
+    readonly float vgap, gapTop;
     public string Name { get; }
     public BBox3 Bounds { get; }
     public ExtraPart(Model M, Wall wall, System.Text.Json.JsonElement e, float shift)
@@ -56,6 +56,7 @@ public sealed class ExtraPart : IPart
         Name = e.GetProperty("name").GetString()!;
         solids = new Prims(e, "solids"); voids = new Prims(e, "voids");
         gap = e.TryGetProperty("wall_gap", out var g) ? g.GetSingle() : -1e3f;
+        gapTop = e.TryGetProperty("wall_gap_top", out var gt) ? gt.GetSingle() : 1e9f;
         clipV = e.TryGetProperty("void_outside_wall", out var c) && c.GetBoolean();
         vgap = e.TryGetProperty("void_gap", out var vg) ? vg.GetSingle() : 0f;
         static float[] F(System.Text.Json.JsonElement q) => q.EnumerateArray().Select(v => v.GetSingle()).ToArray();
@@ -94,7 +95,7 @@ public sealed class ExtraPart : IPart
             c = MathF.Max(c, MathF.Min(q.above.Y - rr, p.Z - q.above.X));                                                  // above = (z, least radius)
             d = MathF.Min(d, c);
         }
-        if (gap > -100f && d < 1f) d = MathF.Max(d, W.Ro(p.Z - shift) + gap - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
+        if (gap > -100f && d < 1f) d = MathF.Max(d, W.Ro(MathF.Min(p.Z - shift, gapTop)) + gap - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
         return d;
     }
     public float Void(in Vector3 p)

@@ -24,9 +24,9 @@ public sealed class Wall
     /// <summary>Rings outside the closeout reached by a passage with two parallel faces (params.wall.passage). Channel head ends level at HeadEnd; the head slot's upper end
     /// is cut square to the channel where its centreline passes HeadTop. At the exit the channels end under a pointed roof rising at atan(T) from the liner face and the
     /// outer wall, the slot's ends fall outward at the same angle, and a cap (Cap on the liner side, CapOut on the outer side, at most Top above the exit plane) closes them.</summary>
-    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top, float BackCut);
+    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top, float BackCut, float TipCut);
     public readonly Passage? Pass;
-    readonly float z0, z1, mTop;
+    readonly float z0, z1, mTop, mEnd;
     public readonly float BoreStock;
     public bool Outer => ends is not null || Pass is not null;
     public float Past => Pass is not null ? -Pass.HeadEnd : ends?.Past ?? 0f;
@@ -76,8 +76,8 @@ public sealed class Wall
         if (M.Has("wall", "passage"))
         {
             float E(string k) => M.F("wall", "passage", k);
-            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"), M.Has("wall", "passage", "back_cut") ? E("back_cut") : 0f);
-            mTop = At(m, Pass.HeadTop);
+            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"), M.Has("wall", "passage", "back_cut") ? E("back_cut") : 0f, M.Has("wall", "passage", "tip_cut") ? E("tip_cut") : 0f);
+            mTop = At(m, Pass.HeadTop); mEnd = At(m, Pass.HeadEnd);
         }
         if (M.Has("wall", "ends"))
         {
@@ -260,21 +260,22 @@ public sealed class Wall
             float n = -dc * cb;
             float sA = q is null ? 0f : -q.Side * ((mm - q.M0) / cb + dc * sb);
             float pitch = 0.5f * cell * rq * cb;
-            v = MathF.Max(v, MathF.Min(Void1(q, sA, n, ch, ww, lift, pitch, rf), endC));
+            float nc = 0f, tip = 1e3f;                        // nc: middle of the branch this point is in, about whose centre line the square cuts are taken
+            if (atHead)
+            {
+                if (q is not null)
+                {
+                    var (bot, top) = Div(q, sA, ww, pitch);
+                    float shift = liftS - MathF.Max(yy - (hh - cham), 0f) * g2;
+                    if (n < 0.5f * (bot + top + shift)) nc = Low(q, sA, ww, pitch) + ww / 2;
+                }
+                if (p.TipCut > 0f) tip = (mm - mEnd) / cb + dc * sb + nc * tb + 0.5f * ww * tb - p.TipCut;      // the sharp end over the level floor, cut off square to the channel
+            }
+            v = MathF.Max(v, MathF.Min(Void1(q, sA, n, ch, ww, lift, pitch, rf), MathF.Min(endC, tip)));
             if (sl > -0.6f)
             {
                 float endS = 1e3f;
-                if (atHead)
-                {
-                    float nc = 0f;                            // middle of the branch this point is in: the square cut is taken about its own centre line
-                    if (q is not null)
-                    {
-                        var (bot, top) = Div(q, sA, ww, pitch);
-                        float shift = liftS - MathF.Max(yy - (hh - cham), 0f) * g2;
-                        if (n < 0.5f * (bot + top + shift)) nc = Low(q, sA, ww, pitch) + ww / 2;
-                    }
-                    endS = MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb + nc * tb));
-                }
+                if (atHead) endS = MathF.Min(MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb + nc * tb)), tip);
                 else if (atExit) endS = MathF.Min((zc - (L - p.ExitSlot - MathF.Max(yy - hh, 0f) * (At(rl, L) - At(r, L)) / At(t, L) * p.T)) * cosT, ceil);
                 v = MathF.Max(v, MathF.Min(Void1(q, sA, n, sl, ww, liftS, pitch, 0f, drop), endS));
             }
