@@ -422,6 +422,23 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return seen;
   };
 
+  /* the vehicle and the extension worked through on one engine: the example flies, an extension of a material with a held emissivity is evaluated, and every branch
+     shows a result or the reason why there is none. The picture of the Vehicle stage is the vehicle, and the flight path on 10.2 */
+  window.__vehicle = async engine_ => {
+    if (engine_) await window.__branches([], engine_); const el = s => document.querySelector(s), seen = [], idle = async s => { await sleep(400); for (let i = 0; i < s * 10 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await settle(); await sleep(300); };
+    const open = async id => { step = (engine_ || 'demo') + ': branch ' + id; seen.push('Vehicle: ' + step); CAE.setTab('model'); CAE.selectNode(id); await sleep(700); }, shown = () => [...document.querySelectorAll('#body .xyt')].filter(e => e.offsetParent).map(e => e.innerText).join(' ').replace(/\s+/g, ' ');
+    const press = async s => { const b = el('#bract'); if (!b) { note('VEHICLE has no main action'); return; } if (b.disabled) { if (!/NOT CHECKED/.test(shown() + el('#banner').innerText)) note('VEHICLE main action is off without a reason on the page'); return; } b.click(); await idle(s); look(); };
+    const answers = () => { const t = shown() + ' ' + el('#banner').innerText; if (!/NOT CHECKED: an extension/.test(t) && (/No result yet|No flight yet|Not run/.test(t) || !/\d/.test(shown()))) note('VEHICLE no result and no reason: ' + t.slice(0, 120)); };
+    CAE.A.vehicleOn = false; await open('10.1'); for (let i = 0; i < 100 && !el('#vehCg'); i++) await sleep(100); if (!el('#vehCg') || !/switched off/.test(el('#vp').innerText)) note('VEHICLE picture is not the vehicle while the stage is off');
+    el('#vehOn').click(); await idle(5); if (!el('#vehCg') || !/after a flight/.test(el('#vp').innerText)) note('VEHICLE picture has no centre of gravity, or does not say when the centre of pressure comes');
+    await open('10.2'); await press(120); if (!el('#vehPath') || !/apogee/.test(el('#vp').innerText)) note('VEHICLE no flight path on 10.2'); answers();
+    for (const id of ['10.1', '10.3', '10.4', '10.5']) { await open(id); if (!el('#vehCg') || !el('#vehCp')) note('VEHICLE picture lacks the centre of gravity or of pressure'); if (id === '10.5') await press(240); answers(); }
+    await open('11.1'); if (el('#exOn')) el('#exOn').click(); await idle(5); const dry = !(engine.cfg.cooling || []).length;
+    if (!dry) { if (!/Held with a source: .*C103/.test(el('#exForm').innerText)) note('EXTENSION does not say which materials hold an emissivity'); await open('11.3'); const go = el('#banner [data-brgo]'); if (!go || go.dataset.brgo !== '11.1') note('EXTENSION 11.3 has no link to the input on 11.1'); await open('11.1'); }
+    const m = el('[data-ex="material"]'); m.value = 'C103'; m.dispatchEvent(new Event('change', { bubbles: true })); await idle(5); if (!/Held for C103: .*Materion/.test(el('#exForm').innerText)) note('EXTENSION held emissivity without its source');
+    await press(120); for (const id of ['11.1', '11.2', '11.3', '11.4']) { await open(id); look(); answers(); } return seen;
+  };
+
   window.__menus = async stages => {
     const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
     const dialogs = () => { const m = document.querySelector('#modal'); if (m) CAE.closeDialog(); const h = document.querySelector('#drawer'); if (h && !h.hidden && CAE.helpClose) CAE.helpClose(); };

@@ -21,6 +21,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Ranges', run: '__ranges()' }])
   .concat(STAGES.map(s => ({ id: 'Branches ' + s, run: `__branches(['${s}'])` })))
   .concat(['n2o', 'methane', 'lox_cooled', 'uncooled'].flatMap(e => ['combustion', 'material', 'cooling', 'structure', 'make'].map(s => ({ id: `Branches ${s} on ${e}`, run: `__branches(['${s}'], '${e}')` }))))
+  .concat(['', 'n2o', 'uncooled'].map(e => ({ id: 'Vehicle' + (e && ' on ' + e), run: `__vehicle('${e}')` })))
   .concat([{ id: 'Links', run: '__links()' }])
   .concat([{ id: 'Access', run: '__access()' }])
   .concat([{ id: 'Waiting', run: '__waiting()' }])
