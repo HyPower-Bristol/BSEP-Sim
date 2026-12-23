@@ -27,6 +27,7 @@ from scipy.sparse.linalg import spsolve
 # K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
 # engine and the largest one. Another design can differ by more, so ONE_D_LOW is only the least gap that `judge` allows for
 ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
+ESTIMATE_ERROR = 100.0          # K, distance to the limit within which every station is solved: strip_gap read up to 58 K low on random walls (docs/models/heat-wall-section.md)
 ONE_D_NOTE = (f"one-dimensional value, can read low: the heat that spreads sideways in the wall is left out. That is {ONE_D_LOW_DEMO:.0f} K at the hottest point of the demo engine and more "
               f"with wide ribs or a thin wall. Each station is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and by the 2-D section where that would pass the limit")
 ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of the whole wall"
@@ -73,7 +74,7 @@ def mesh(w, p, t, h, closeout, r, planar=False, nx=NX, nl=NL, nr=NR, nc=NC):
     return np.column_stack([X.ravel(), Y.ravel()])[used], new[quads], new[hot], new[np.concatenate(cool)]
 
 
-def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=False, tol=1e-3, psi=1.0, **n):
+def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=False, tol=1e-3, psi=1.0, start=None, **n):
     """dict(T_max, T_channel, T_rib, T_mean on the hot face, q_mean on the hot face, Q per length of channel (whole cell), T_floor mean, nodes, T, balance).
 
     gas_q(T) -> heat flux at the hot face, k_of_T(T) -> conductivity. psi: factor on h_c at the channel floor of a curved channel, 1/psi on the closeout face
@@ -104,6 +105,8 @@ def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=Fals
     nh = np.unique(hot)
     T = np.full(N, 0.5 * (T_guess + T_b))
     T[nh] = T_guess
+    if start is not None and len(start) == N:                                # the solution of a section beside this one, on a mesh of the same kind
+        T = np.array(start, float)
     for it in range(60):
         kq = [k_of_T_vec(k_of_T, T[el] @ sh) for sh, _ in parts]
         Ke = sum(k[:, None, None] * m for k, (_, m) in zip(kq, parts))
@@ -160,12 +163,12 @@ def _k_table(liner):
 N_STATIONS = 40
 
 
-def station(res, circuit, x, st, closeout, planar=False):
-    """Section solve at one station of a march. st: the march's sorted arrays of that leg."""
+def station(res, circuit, x, st, closeout, planar=False, start=None):
+    """Section solve at one station of a march. st: the march's sorted arrays of that leg. start: nodal temperatures of a neighbouring station, for speed."""
     ch, r = circuit["channels"], float(res.contour.radius(x))
     w, h, t, _, b, _, _ = ch.section(x, r)
     at = lambda k: float(np.interp(x, st["x"], st[k]))          # noqa: E731
-    return solve(lambda T: res.gas.q(x, T)[0], _k_table(res.liner), at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=at("psi_floor") if "psi_floor" in st else 1.0)
+    return solve(lambda T: res.gas.q(x, T)[0], _k_table(res.liner), at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=at("psi_floor") if "psi_floor" in st else 1.0, start=start)
 
 
 def why_not(circuit):
@@ -231,7 +234,14 @@ def solved(res, circuit, i, x, st, closeout):
     kept = res.__dict__.setdefault("_wall_solved", {})
     key = (id(circuit), float(x), closeout)
     if key not in kept:
-        v = station(res, circuit, float(x), st, closeout)
+        near = kept.get(("last", id(circuit), closeout))
+        try:
+            v = station(res, circuit, float(x), st, closeout, start=near)
+        except RuntimeError:                                                 # once more from a plain start
+            if near is None:
+                raise
+            v = station(res, circuit, float(x), st, closeout)
+        kept[("last", id(circuit), closeout)] = v["T"]
         kept[key] = {k: v[k] for k in ("T_max", "T_channel", "T_rib", "T_mean", "q_mean", "T_wet")}
     return kept[key]
 
@@ -254,6 +264,7 @@ class Judged:
     x_from_mm: float | None = None     # span of the stations that were due
     x_to_mm: float | None = None
     why: str = ""
+    coarse: bool = False               # only some of the due stations were solved: an estimate for sweeps, no verdict
     x_solved_mm: list = field(default_factory=list)
     T_solved: list = field(default_factory=list)
 
@@ -268,13 +279,20 @@ class Judged:
     def text(self):
         if self.state == "above":
             return f"the run alone gives {self.T_run:.0f} K, above the limit of {self.limit:.0f} K"
+        if not self.due and self.coarse:
+            return (f"ESTIMATE, not solved in 2-D: the run gives {self.T_run:.0f} K, and with an estimate for the heat that spreads sideways in the wall it reaches {self.reach:.0f} K, more than "
+                    f"{ESTIMATE_ERROR:.0f} K under the limit of {self.limit:.0f} K")
         if not self.due:
             return (f"the run gives {self.T_run:.0f} K and leaves out the heat that spreads sideways in the wall. With an estimate for that at every station, at least {ONE_D_LOW:.0f} K, "
-                    f"it reaches {self.reach:.0f} K, under the limit of {self.limit:.0f} K")
+                    f"it reaches {self.reach:.0f} K, more than {ESTIMATE_ERROR:.0f} K under the limit of {self.limit:.0f} K. "
+                    f"The 2-D wall section gives {self.T_section:.0f} K at the {'station' if self.solved == 1 else f'{self.solved} stations'} where that is highest" if self.T_section is not None else
+                    f"the run gives {self.T_run:.0f} K, and with an estimate for the heat that spreads sideways it reaches {self.reach:.0f} K, more than {ESTIMATE_ERROR:.0f} K under the limit of "
+                    f"{self.limit:.0f} K. Not checked in 2-D: {self.why}")
         a, b = f"{self.x_from_mm:.0f}", f"{self.x_to_mm:.0f}"
         where = (f"{self.due} of {self.stations} stations, x = {a if a == b else a + ' to ' + b} mm, {'comes' if self.due == 1 else 'come'} too close to the limit of {self.limit:.0f} K "
                  "for the run alone")
-        sec = "" if self.T_section is None else (f"The 2-D wall section, solved at {self.solved} of them, gives {self.T_section:.0f} K at x = {self.x_section_mm:.0f} mm, "
+        some = "ESTIMATE from some of the stations: " if self.coarse else ""
+        sec = "" if self.T_section is None else (f"{some}The 2-D wall section, solved at {'all' if self.solved >= self.due else self.solved} of them, gives {self.T_section:.0f} K at x = {self.x_section_mm:.0f} mm, "
                                                  f"{'above' if self.T_section > self.limit else 'under'} the limit. The run gives {self.T_run:.0f} K")
         if self.state == "check":
             return f"{where}. Not checked in 2-D: {self.why}" + (f". {sec}" if sec else "")
@@ -290,10 +308,11 @@ class Judged:
         return dict(asdict(self), ok=self.ok, open=self.open, note=self.text())
 
 
-def judge(res, limit, closeout=None, circuits=None, n=N_STATIONS):
-    """Hold the hot wall of a finished march to `limit` [K]. Each station gets the estimated gap, never under ONE_D_LOW. Where the march plus gap is above the
-    limit the section is solved, at up to n of those stations and always at the hottest ones, and its temperature counts. circuits: other marches of the
-    same engine, such as a starved channel."""
+def judge(res, limit, closeout=None, circuits=None, n=None):
+    """Hold the hot wall of a finished march to `limit` [K]. Each station gets the estimated gap, never under ONE_D_LOW. The estimate only picks the stations:
+    the section is solved at every station whose march plus gap comes within ESTIMATE_ERROR of the limit, and where that is highest if none does. n: solve no
+    more than about n of them, for sweeps of many designs. The result is then marked `coarse`, an estimate. circuits: other marches of the same engine, such as
+    a starved channel."""
     clo = closeout_of(res.config) if closeout is None else closeout
     legs = [(i, c, _march(res, c, leg, clo)) for i, c in enumerate(res.circuits if circuits is None else circuits) for leg in c["legs"]]
     i, c, st = max(legs, key=lambda v: v[2]["T_wg"].max())
@@ -302,12 +321,16 @@ def judge(res, limit, closeout=None, circuits=None, n=N_STATIONS):
     if T_run > limit:
         out.state = "above"
         return out
-    due = [(i, c, st, np.nonzero(st["T_wg"] + st["gap"] > limit)[0]) for i, c, st in legs]
+    due = [(i, c, st, np.nonzero(st["T_wg"] + st["gap"] > limit - ESTIMATE_ERROR)[0]) for i, c, st in legs]
     out.due = sum(len(d) for *_, d in due)
-    if not out.due:
+    if out.due:
+        xs = np.concatenate([st["x"][d] for _, _, st, d in due]) * 1e3
+        out.x_from_mm, out.x_to_mm = float(xs.min()), float(xs.max())
+    elif n is not None:
+        out.coarse = True
         return out
-    xs = np.concatenate([st["x"][d] for _, _, st, d in due]) * 1e3
-    out.x_from_mm, out.x_to_mm = float(xs.min()), float(xs.max())
+    else:                                                                    # the estimate never clears a wall alone
+        due = [(i, c, st, np.array([int(np.argmax(st["T_wg"] + st["gap"]))])) for i, c, st in legs]
     why = []
     for i, c, st, d in due:
         if not len(d):
@@ -317,7 +340,8 @@ def judge(res, limit, closeout=None, circuits=None, n=N_STATIONS):
             why.append(f"circuit {i + 1}: {no}")
             continue
         top = st["T_wg"] + st["gap"]
-        pick = set(d[np.unique(np.linspace(0, len(d) - 1, min(n, len(d))).round().astype(int))].tolist()) | {int(d[np.argmax(top[d])]), int(d[np.argmax(st["T_wg"][d])])}
+        pick = set(d.tolist()) if n is None or len(d) <= n else set(d[np.unique(np.linspace(0, len(d) - 1, n).round().astype(int))].tolist()) | {int(d[np.argmax(top[d])]), int(d[np.argmax(st["T_wg"][d])])}
+        out.coarse |= len(pick) < len(d)
         for j in sorted(pick):
             x = float(st["x"][j])
             try:
@@ -334,18 +358,18 @@ def judge(res, limit, closeout=None, circuits=None, n=N_STATIONS):
         if out.T_section > T_run:
             out.T_wall, out.x_wall_mm = out.T_section, out.x_section_mm
     out.why = "; ".join(dict.fromkeys(why))
-    out.state = "above in the section" if out.T_wall > limit else "check" if why else "clear"
+    out.state = "above in the section" if out.T_wall > limit else "check" if why else "clear"          # a wall that cannot be solved is never cleared by the estimate
     return out
 
 
-def over_march(res, circuit, i, leg, closeout=None, n=N_STATIONS):
+def over_march(res, circuit, i, leg, closeout=None, n=None):
     """K, how far the section is above the march at every station of a leg, in the leg's own order and never below 0, or None where the section cannot be solved.
-    Solved at n stations and the hottest one, linear between them."""
+    n: solve only n stations and the hottest one, linear between them."""
     if why_not(circuit):
         return None
     clo = closeout_of(res.config) if closeout is None else closeout
     st = _march(res, circuit, leg, clo)
-    pick = sorted(set(np.linspace(0, len(st["x"]) - 1, min(n, len(st["x"]))).round().astype(int).tolist()) | {int(np.argmax(st["T_wg"]))})
+    pick = sorted(set(np.linspace(0, len(st["x"]) - 1, len(st["x"]) if n is None else min(n, len(st["x"]))).round().astype(int).tolist()) | {int(np.argmax(st["T_wg"]))})
     d = [solved(res, circuit, i, float(st["x"][j]), st, clo)["T_max"] - st["T_wg"][j] for j in pick]
     return np.maximum(np.interp(np.asarray(leg.arrays()["x"], float), st["x"][pick], d), 0.0)
 

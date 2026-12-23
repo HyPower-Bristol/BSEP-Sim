@@ -54,11 +54,14 @@ The gap at the hottest point is large where the coolant coefficient is high (met
 
 ## The hot wall against its limit
 
-The march treats the rib as a thin fin. That holds while \(h\,b/(2k)\) is well below 1, with \(b\) the rib width. At the injector end of the demo engine it is 3.4, and the way across half the rib resists more than the coolant film does. No fixed allowance covers that, so every station is judged in steps:
+The march treats the rib as a thin fin. That holds while \(h\,b/(2k)\) is well below 1, with \(b\) the rib width. At the injector end of the demo engine it is 3.4, and the way across half the rib resists more than the coolant film does. No fixed allowance covers that, so the wall is judged in steps:
 
 1. The march gives a temperature and an estimate gives the gap above it, never less than 80 K.
-2. Where the sum is above the limit, the 2-D section is solved, at up to 40 of those stations and always at the hottest ones. Its temperature counts.
-3. Where the section cannot be solved, the wall reads **Check**.
+2. The section is solved at **every** station where the sum comes within 100 K of the limit, and its temperature counts.
+3. If no station comes that close, the section is solved where the sum is highest. The estimate only picks stations. It never clears a wall on its own.
+4. Where the section cannot be solved, the wall reads **Check**.
+
+This takes 1 to 3 s for 120 stations. Studies, maps, the envelope and quick fires judge many designs, so they solve about 12 of the stations and say **ESTIMATE**. A hot spot between those stations can be missed there. Analyse the design on its own before you trust it.
 
 | Result | Reads |
 |---|---|
@@ -90,7 +93,7 @@ with \(h_c\) the channel height and \(Q_B\) the heat that lands on the rib strip
 | Random, IN718 | 349 | −29 to +414 K | 1.32 to 3.53 |
 | Random, copper | 51 | −198 to +29 K | none is above 80 K |
 
-It was never too low where it decides, in 577 sections. That is a test on these cases and no proof for others. `python tools/check_wide_ribs.py` repeats it, with the rows in `data/verification/wide_rib_gap.csv`.
+In these 577 sections it was never too low where the gap is above 80 K. Other shapes break it. With 9,144 random IN718 walls it read too low in 91, by up to 58 K, mostly with ribs of 8 to 11 mm over shallow channels. With wide channels over a thin liner the middle of the channel is hottest, which the two strips do not know. That is why every station within 100 K of the limit is solved. `python tools/check_wide_ribs.py` repeats it, with the rows in `data/verification/wide_rib_gap.csv`.
 
 ### By hand
 
@@ -118,7 +121,7 @@ The margin of the march is 132 K, so a fixed 80 K let it pass. It fails now.
 | Check | Hot-wall temperature it reads |
 |---|---|
 | Strength limit, melting point | march, or the section where it was solved and is hotter |
-| Yield, shakedown, fatigue, creep, buckling, throat growth | hottest point of the section, at 40 stations and between them on a straight line |
+| Yield, shakedown, fatigue, creep, buckling, throat growth | hottest point of the section, solved at every station |
 | Coating surface and bond line | hottest point of the section |
 | Channel-fault what-if | march, and beside it the hottest point of the section |
 | Heat-load threshold of the report | hottest point of the section |

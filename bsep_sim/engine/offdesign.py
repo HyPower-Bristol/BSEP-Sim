@@ -1259,7 +1259,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
         if hw.limits.T_wg_limit is not None:
             from bsep_sim.heat import wall_section
-            jd = wall_section.judge(res, hw.limits.T_wg_limit, closeout=hw.closeout_thickness or 0.0, n=12 if fast else wall_section.N_STATIONS)
+            jd = wall_section.judge(res, hw.limits.T_wg_limit, closeout=hw.closeout_thickness or 0.0, n=12 if fast else None)
             pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
             if hw.limits.T_wc_limit is not None:
                 try:                                                       # the hottest wetted point of the section, which can be above the run's

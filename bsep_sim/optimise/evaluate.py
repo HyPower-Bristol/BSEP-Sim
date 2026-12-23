@@ -125,7 +125,8 @@ class Problem:
         return sorted({c.limit for c in self.spec.constraints if c.metric == "T_wg_max_K" and c.op == "<="})
 
     def _wall(self, res):
-        """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge)."""
+        """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). An estimate
+        from some of the stations, for speed. A design is judged at every station near the limit when it is analysed on its own."""
         from bsep_sim.heat import wall_section
         s = (self.spec.base if isinstance(self.spec.base, dict) else self.base).get("structures") or {}          # a study may switch the block off, the closeout stays
         clo = wall_section.closeout_of(res.config) or float(s.get("closeout_thickness") or 0.0)
