@@ -222,6 +222,51 @@ def test_a_gaseous_fuel_has_the_density_of_its_injector_pressure():
         assert f.performance["mdot_fuel"] == pytest.approx(math.sqrt((p - pc) / (1 / (2 * rho * hw.cda_fuel.value ** 2) + hw.k_lines_fuel)), rel=0.01)
 
 
+@pytest.fixture(scope="module")
+def cold_methane():
+    """The methane engine without its jacket, its injector sized for the liquid at 111.6 K."""
+    d = json.loads(config(METHANE).model_dump_json())
+    d.update(cooling=None, structures=None, losses=None, transient=None)
+    d["operating"]["fuel_T"] = 111.6
+    return freeze(EngineConfig.model_validate(d))
+
+
+@pytest.mark.parametrize("T, pc, bar", [(200.0, 30, 53.65), (200.0, 15, 31.27), (180.0, 15, 28.84), (293.15, 30, 74.67), (460.0, 45, 140.03), (111.6, 30, 36.00)])
+def test_pressure_and_density_of_a_gaseous_fuel_are_solved_together(cold_methane, T, pc, bar):
+    """With chamber pressure and O/F given, 200 K and 30 bar gave 41.07 bar ahead of the injector, with `last change nan` and the state solved. bar: the root of the orifice equation."""
+    p = od.predict_fire(cold_methane, od.FireSetting(pc=pc * 1e5, of=3.0, eta_cstar=0.9, fuel_T=T), fast=True)
+    ahead, rho = pc * 1e5 + p.injector["dp_fuel"], p.injector["rho_fuel"]
+    assert p.ok and ahead / 1e5 == pytest.approx(bar, abs=0.01) and rho == pytest.approx(density("METHANE", T, ahead), rel=1e-6)
+    assert p.performance["mdot_fuel"] == pytest.approx(cold_methane.cda_fuel.value * math.sqrt(2 * rho * p.injector["dp_fuel"]), rel=1e-6)
+    assert any("formula for a liquid" in f for f in p.flags) is (T > 111.6)
+
+
+def test_the_two_ways_to_set_a_fire_agree_for_a_gaseous_fuel(cold_methane):
+    """The supply pressures of a fire with chamber pressure and O/F given lead back to that fire."""
+    kw = dict(eta_cstar=0.9, fuel_T=200.0)
+    a = od.predict_fire(cold_methane, od.FireSetting(pc=30e5, of=3.0, **kw), fast=True)
+    b = od.predict_fire(cold_methane, od.FireSetting(p_fuel_delivery=a.feed["p_fuel_required"], p_ox_delivery=a.feed["p_ox_required"], **kw), fast=True)
+    assert b.ok and b.performance["pc_bar"] == pytest.approx(30.0, rel=1e-4) and b.performance["of"] == pytest.approx(3.0, rel=1e-4)
+
+
+def test_a_fuel_on_its_vapour_line_is_not_solved(cold_methane):
+    """At 180 K methane boils at 32.85 bar. Between the gas that needs more pressure and the liquid that needs less there is no solution."""
+    p = od.predict_fire(cold_methane, od.FireSetting(pc=25e5, of=3.0, eta_cstar=0.9, fuel_T=180.0), fast=True)
+    assert not p.ok and p.status == "infeasible" and "vapour line, at 32.9 bar" in p.infeasible
+
+
+def test_a_balance_that_does_not_settle_is_no_result(cold_methane, monkeypatch):
+    n = iter(range(1000))
+    real = od._Ctx.algebra
+
+    def wanders(self):
+        pc, mf, mo = real(self)
+        return pc, mf * (1.05 if next(n) % 2 else 1.0), mo
+    monkeypatch.setattr(od._Ctx, "algebra", wanders)
+    p = od.predict_fire(cold_methane, od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
+    assert not p.ok and "did not settle in 24 passes" in p.infeasible and "nan" not in p.infeasible
+
+
 def test_the_fuel_cda_of_a_fire_uses_the_measured_jacket_outlet():
     """A fire made up with 1.08 times the fuel CdA and 0.7 times the heat load gives both back. The CdA came out as 1.114."""
     hw = freeze(config(n_stations=40, losses=None, transient=None, structures=None))

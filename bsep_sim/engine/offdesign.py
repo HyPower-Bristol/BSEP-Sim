@@ -550,6 +550,8 @@ class _Ctx:
                        rho=d.rho_fuel_inj or density(self.fuel_name, S.fuel_T, 40e5))
         if self.water or not self.cooled:
             self.jm.update(dp0=0.0, rho=density(self.fuel_name, S.fuel_T, 40e5))
+        p = hw.design.pc                                    # a fuel whose density follows the pressure is solved inside the balance, any other between its passes
+        self.light = self.direct and density(self.fuel_name, S.fuel_T, 2.0 * p) > 1.05 * density(self.fuel_name, S.fuel_T, p)
         self.silica = None
         self.jac_extra = 0.0
         self._dpf = None
@@ -571,6 +573,40 @@ class _Ctx:
         T = self.S.ox_T if self.S.ox_T is not None else 90.17
         return density("LOX" if self.hw.config.operating.oxidizer == "LOX" else "N2O", T, p)
 
+    @property
+    def direct(self):
+        """The fuel meets the injector at its supply temperature: no jacket, or one that is cooled by water."""
+        return self.water or not self.cooled
+
+    def inlet(self, pc, mf):
+        """(pressure ahead of the injector, density there, True) for a fuel that comes straight from its supply. A gas gets denser with that pressure and then needs less of it,
+        so the two are solved together: p - pc = (mf / CdA)^2 / (2 rho(T, p)). The left side less the right one rises with p, so there is one solution. It can lie on the vapour
+        line, where the fuel is neither gas nor liquid: the third value is then False."""
+        rho = lambda p: density(self.fuel_name, self.S.fuel_T, p)                      # noqa: E731
+        if self.S.p_jacket_out is not None or not self.cda_fuel:
+            f = self.hw.config.feed
+            p = self.S.p_jacket_out or pc * (1.0 + (f.dp_inj_over_pc_fuel if f else 0.0))
+            return p, rho(p), True
+        k = (mf / self.cda_fuel) ** 2 / 2.0
+        miss = lambda p: p - pc - k / rho(p)                 # noqa: E731
+        lo, hi = pc, pc * 1.2 + 1e4
+        while miss(hi) < 0.0:
+            lo, hi = hi, 1.5 * hi
+        for _ in range(60):                                  # halves, because the density jumps on the vapour line
+            p = 0.5 * (lo + hi)
+            try:
+                low = miss(p) < 0.0
+            except ValueError:                               # the property model has no density within a millionth of the vapour line
+                if hi - lo < 5e-6 * hi:
+                    return p, rho(hi), False
+                p *= 1.0 + 2e-6
+                low = miss(p) < 0.0
+            lo, hi = (p, hi) if low else (lo, p)
+            if hi - lo < 1e-9 * hi:
+                break
+        a, b = rho(lo), rho(hi)
+        return hi, b, b < 1.02 * a
+
     def dp_jac(self, mf):
         if self.water or not self.cooled:
             return 0.0
@@ -584,9 +620,9 @@ class _Ctx:
             if self.cda_fuel is None:
                 raise ValueError("this hardware has no fuel CdA (none designed or measured): give p_jacket_out, or "
                                  "measure the injector in cold flow and put it in the as-built block")
-            jout = pc + orifice_dp(self.cda_fuel, self.jm["rho"], mf)
+            jout, rho, _ = self.inlet(pc, mf) if self.light else (pc + orifice_dp(self.cda_fuel, self.jm["rho"], mf), self.jm["rho"], True)
             if self.orif_f:
-                jout += orifice_dp(self.orif_f, self.jm["rho"], mf)
+                jout += orifice_dp(self.orif_f, rho, mf)
         return jout + self.dp_jac(mf) + self.k_f * mf ** 2
 
     def ox_req(self, pc, mo):
@@ -1155,10 +1191,15 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
     prev = None
     res = None
     retries = 0
-    for it in range(max_iter):
+    for it in range(3 * max_iter):
         pc, mf, mo = ctx.algebra()
         of = mo / mf
         ctx.rho_ox = ctx.rho_o(pc + (orifice_dp(ctx.cda_ox, ctx.rho_o(1.2 * pc), mo) if ctx.cda_ox else 0.2 * pc))
+        if ctx.direct:
+            p_in, ctx.jm["rho"], one_phase = ctx.inlet(pc, mf)
+            if not one_phase:
+                raise Infeasible(f"the fuel at {S.fuel_T:.1f} K meets the injector on its vapour line, at {p_in / BAR:.1f} bar: this flow needs more pressure than that as a gas and "
+                                 "less as a liquid. A mixture of the two is not modelled")
         if S.p_jacket_out is not None:
             dp_inj_f = S.p_jacket_out - pc
             if dp_inj_f <= 0:
@@ -1194,17 +1235,21 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
             new = dict(m0=mf * ctx.fj, dp0=0.0 if ctx.water else max(dp_eff, 1.0), T_out=cr["T_out"], rho=rho_new)
         else:
             cr, new = None, dict(ctx.jm)
-            if not ctx.water:                       # no jacket: the fuel meets the injector at its supply temperature and the pressure there
-                new["rho"] = density(ctx.fuel_name, S.fuel_T, pc + dp_inj_f)
         state = np.array([pc, mf, mo, new["rho"], new["dp0"]])
         done = prev is not None and np.all(np.abs(state - prev) <= 2e-4 * np.abs(prev) + [1.0, 1e-7, 1e-7, 0.3, 3e3])
+        change = math.inf if prev is None else max(abs(a - b) / abs(b) for a, b in zip(state, prev) if b)
+        if not done and it >= max_iter - 1:                 # it swings: go on from the middle of the last two
+            new.update({k: 0.5 * (new[k] + ctx.jm[k]) for k in ("rho", "dp0")})
         ctx.jm = new
         prev = state
         if done:
             break
     else:
-        pred.flags.append(f"balance not fully converged after {max_iter} passes (last change "
-                          f"{float(np.max(np.abs(state - prev) / np.abs(prev))):.2g})")
+        raise Infeasible(f"the balance did not settle in {it + 1} passes (last change {change:.2g} of the value), so no result is given")
+    if ctx.direct:
+        thin = 1.0 - density(ctx.fuel_name, S.fuel_T, pc) / ctx.jm["rho"]
+        if thin > 0.1:
+            pred.flags.append(f"NOT CHECKED: the density of the fuel falls by {100 * thin:.0f} % across the injector, and its flow is worked out with the formula for a liquid. A gas passes less, so it needs more pressure")
     if not fast:
         ctx.apply_losses(res, pc, of, mf, mo, dp_inj_f, dp_orif)
     _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup)
