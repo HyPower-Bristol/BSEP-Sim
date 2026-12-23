@@ -269,7 +269,7 @@ def test_lowest_chamber_pressure_that_flows_full(op, con, gas):
     pf = m.pc_over_pa_full_flow()
     assert 24.0 < pf < 30.0                                    # about 27 bar at sea level for the demo nozzle extended to 9
     for k, sepd in ((0.97, True), (1.03, False)):
-        op2 = ex.OpPoint.from_values(SimpleNamespace(config=SimpleNamespace(operating=SimpleNamespace(ipa_dfh_source=op.dfh, frozen=op.frozen, prop=op.prop, finite_area=False, freeze_eps=None),
+        op2 = ex.OpPoint.from_values(SimpleNamespace(config=SimpleNamespace(operating=SimpleNamespace(ipa_dfh_source=op.dfh, frozen=op.frozen, prop=op.prop, fuel_spec=lambda T: op.prop["fuel"], finite_area=False, freeze_eps=None),
                                                       chamber=SimpleNamespace(eps=6.0)), throat_area=op.A_t, r_t=op.r_t),
                                      k * pf * 101325.0, op.of, op.eta)
         m2 = ex.NozzleModel(geo.contour, op2, 0.99, losses=False)
