@@ -132,6 +132,8 @@ class IPATable:
         self.clamped = 0
         self.tsat = np.array([brentq(lambda t: ipa.psat_ancillary(t) - pp, 250.0, ipa.TC - 1e-3) if pp < ipa.PC
                               else np.inf for pp in self.p])
+        held = np.isfinite(self.tsat)                                     # the boiling line ends at the critical point, which lies between two isobars
+        self._line = np.append(self.p[held], ipa.PC), np.append(self.tsat[held], ipa.TC)
         self.tab = {k: np.full((len(self.p), len(self.T)), np.nan) for k in ("rho", "h", "cp", "mu", "k")}
         for i, pp in enumerate(self.p):
             for j, tt in enumerate(self.T):
@@ -145,7 +147,9 @@ class IPATable:
             self.tab["h"][i, jl + 1:] = self.tab["h"][i, jl] + self.tab["cp"][i, jl] * (self.T[jl + 1:] - self.T[jl])
 
     def tsat_at(self, p):
-        return float(_interp(p, self.p, self.tsat))
+        """Saturation temperature [K] at p [Pa], infinite from the critical pressure on (props/ipa.py TC, PC)."""
+        ps, ts = self._line
+        return math.inf if p >= ps[-1] else float(_interp(p, ps, ts))
 
     def __call__(self, T, p):
         boil = T >= self.tsat_at(p) - 0.5

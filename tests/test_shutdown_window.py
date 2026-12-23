@@ -285,3 +285,42 @@ def test_report_server_and_command_line(example, typed, res, monkeypatch, tmp_pa
     assert json.loads((tmp_path / "out/transient_boiling.json").read_text(encoding="utf-8"))["status"] == "NOT CHECKED"
     rows = an.shutdown_study(res, lags=(1.0,), holds=(20 * BAR,), workers=1)
     assert rows[0]["boiling_check"] == "NOT CHECKED" and rows[0]["after_cutoff_s"] == pytest.approx(6.0, abs=0.1)
+
+
+@pytest.mark.parametrize("bar", [41, 44, 47])
+def test_boiling_just_below_the_critical_pressure_is_found(res, bar):
+    """The boiling line stopped at 40 bar and began again as "never" at once, so a jacket held at 41 to 47.6 bar passed while its coolant went through the boiling point."""
+    r = run(res, fuel_lag=0.0, p_hold=bar * BAR)
+    b = r.boiling_check
+    assert b["status"] == "FAIL" and b["after_cutoff"] == "FAIL" and b["before_cutoff"] == "PASS"
+    # by hand: 1/T on ln(p) between 40 bar, 497.9 K and the critical point 47.64 bar, 508.3 K. 503.5 K at 44 bar
+    by_hand = 1.0 / (1.0 / 508.3 + math.log(47.64 / bar) * (1.0 / 497.9 - 1.0 / 508.3) / math.log(47.64 / 40.0))
+    assert bar != 44 or by_hand == pytest.approx(503.5, abs=0.1)
+    assert an._ipa_table().tsat_at(bar * BAR) == pytest.approx(by_hand, abs=0.5)
+    assert by_hand - 2.0 < b["T_K"] < by_hand + 6.0
+
+
+def test_above_the_critical_pressure_nothing_boils_and_the_text_warns(res):
+    b = run(res, fuel_lag=0.0, p_hold=48 * BAR).boiling_check
+    assert b["status"] == "PASS" and b["T_K"] > 508 and b["T_boil_K"] is None and "above the critical 47.6 bar" in b["text"] and "change fast near 508 K" in b["text"]
+
+
+def test_a_cool_jacket_above_the_critical_pressure_has_no_warning(res):
+    b = run(res, fuel_lag=5.0, p_hold=48 * BAR).boiling_check
+    assert b["status"] == "PASS" and "change fast" not in b["text"]
+
+
+def test_every_boiling_line_ends_at_the_critical_point():
+    """The tables of the transient and of the test-day tools agree with the equation of state, and are infinite only from the critical pressure on."""
+    from bsep_sim.engine.offdesign import IPATableWide
+    from bsep_sim.props import ipa
+    t, w = an._ipa_table(), IPATableWide()
+    for p in (41, 44, 46.2):
+        for got in (t.tsat_at(p * BAR), float(w.tsat(p * BAR))):
+            assert got == pytest.approx(ipa.t_sat(p * BAR), abs=0.6), p
+    for p in (47.0, 47.5, 47.6, 47.63):
+        for got in (t.tsat_at(p * BAR), float(w.tsat(p * BAR)), w._iso(p * BAR)[1]):
+            assert 500.0 < got <= ipa.TC, p
+    for p in (ipa.PC, 48 * BAR, 60 * BAR):
+        assert math.isinf(t.tsat_at(p)) and math.isinf(float(w.tsat(p))) and math.isinf(w._iso(p)[1])
+    assert [t.tsat_at(p * BAR) for p in (1, 20, 40)] == [pytest.approx(v, abs=0.1) for v in (355.1, 460.5, 497.9)]
