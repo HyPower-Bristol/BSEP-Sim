@@ -51,7 +51,7 @@
     o = o || {}; const p = prog(name) || {}, f = isN(p.frac) && p.frac > 0 ? Math.min(1, p.frac) : null; if (!T0[name]) T0[name] = (p && p.t0) || Date.now();
     return '<div class="pbx" data-ptask="' + name + '" role="progressbar" aria-label="' + H(label || 'Calculating') + '" aria-valuemin="0" aria-valuemax="100"' + (f != null ? ' aria-valuenow="' + Math.round(f * 100) + '"' : '') + '>'
       + '<span class="pl">' + H(label || 'Calculating') + '</span><span class="pb' + (f == null ? ' ind' : '') + '"><i style="width:' + (f == null ? '' : (f * 100).toFixed(1) + '%') + '"></i></span><span class="pc">' + (f == null ? '' : Math.round(f * 100) + ' %') + '</span><span class="el"></span><span class="eta"></span>'
-      + (o.cancel === false ? '' : '<button class="bt sm" data-pcancel="' + name + '">Cancel</button>') + '<span class="pm">' + H(p.msg && p.msg !== 'queued' ? p.msg : '') + '</span></div>';
+      + (o.cancel === false ? '' : '<button class="bt sm" data-pcancel="' + name + '">Cancel</button>') + '<span class="pm">' + H(p.msg && p.msg !== 'queued' ? C.unitText(p.msg) : '') + '</span></div>';
   };
   const upd = () => {
     qa('.pbx[data-ptask]').forEach(b => {
@@ -60,7 +60,7 @@
       bar.classList.toggle('ind', f == null); b.querySelector('.pb i').style.width = f == null ? '' : (f * 100).toFixed(1) + '%';
       b.querySelector('.pc').textContent = f == null ? '' : Math.round(f * 100) + ' %'; b.querySelector('.el').textContent = fmtT(el);
       b.querySelector('.eta').textContent = f != null && f > 0.05 && f < 0.995 && el > 3 ? 'about ' + fmtT(el * (1 - f) / f) + ' left' : '';
-      const pm = b.querySelector('.pm'); const m = p.msg && p.msg !== 'queued' ? p.msg : (p.msg === 'queued' ? 'Queued' : ''); if (pm.textContent !== m) pm.textContent = m;
+      const pm = b.querySelector('.pm'); const m = p.msg && p.msg !== 'queued' ? C.unitText(p.msg) : (p.msg === 'queued' ? 'Queued' : ''); if (pm.textContent !== m) pm.textContent = m;
       if (f != null) b.setAttribute('aria-valuenow', Math.round(f * 100));
     });
   };
