@@ -21,7 +21,7 @@
     [/^Flow separates/, ['pe', 'pam'], /^Exit p \/ separation p$/, 'separation'],
     [/^(Rib|Rib at the roof tip) /, ['rib', 'lrib'], /^Rib/, 'channels'],
     [/^Liner /, ['wl', 'lli'], /^Liner/, 'channels'],
-    [/^Roof angle /, ['roof', 'ov', 'lroof'], /^Roof angle/, 'channels'],
+    [/^Overhang /, ['roof', 'ov', 'lroof'], /^(Largest overhang|Overhang)/, 'fig-printability'],
     [/^Channel (width )?[\d.]/, ['wth', 'wch', 'wex', 'lch'], /^Channel/, 'channels'],
     [/^Yield factor/, ['sf'], /^Yield factor, hot face$/, 'stress'],
     [/^Melan ratio/, [], /^Melan ratio/, 'stress'],

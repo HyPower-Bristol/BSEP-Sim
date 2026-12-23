@@ -88,3 +88,13 @@ body.resview #inpcol,body.resview #sec-inputs{display:none}body.resview #top{gri
 .tree .ngrp{padding:3px 0 1px 36px;font-size:11px;color:var(--ink3);letter-spacing:.02em}
 #brparts{margin-bottom:10px}#brparts tr.pick{cursor:pointer}#brparts tr.pick:hover{background:var(--hover)}#brparts td b{white-space:nowrap}.brst svg{width:13px;height:13px;vertical-align:-2px;margin-right:5px}
 .tree .nt{flex:1 0 auto;max-width:calc(100% - 44px)}.tree .nm{flex:0 1 auto;min-width:0;max-width:110px}
+/* bars of Make and Structure: the mark is the limit at 100 %, the track runs to 125 % */
+.mkb{display:grid;grid-template-columns:minmax(120px,230px) minmax(60px,1fr) 118px;gap:10px;align-items:center;min-height:23px;padding:0 8px;font-size:12px}
+.mkb .mkt{position:relative;height:11px;background:#e9ebef}.mkb .mkt i{position:absolute;left:0;top:0;bottom:0}.mkb .mkt em{position:absolute;left:80%;top:-3px;bottom:-3px;border-left:1.5px solid var(--crit)}
+.mkb b{text-align:right;font-weight:600;white-space:nowrap}.mkb b svg{width:12px;height:12px;vertical-align:-2px;margin-right:4px}
+.mkpre{margin:4px 8px;padding:8px;background:#f6f7f9;border:1px solid #dfe2e7;font:11.5px/1.45 var(--mono);max-height:420px;overflow:auto}
+table.dt tr.pick{cursor:pointer}.dt .brst{white-space:nowrap}
+.jgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;align-items:start}.jt input.vin{width:86px;height:21px;border:1px solid #b9bcc3;text-align:right;padding:0 4px;background:#fff}.jt input.vin.bad{border-color:var(--crit)}
+#c3 .act{row-gap:4px}.vp.v3tall{max-height:62vh}
+@media (max-width:600px){.mkb{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 8px}.mkb .mkt{grid-column:1/-1;grid-row:2}}
+.fecells{display:flex;gap:18px;padding:6px 8px;flex-wrap:wrap}.fecells canvas{max-width:100%;height:auto}

@@ -38,6 +38,7 @@
     if (r.stRow) return C.hasPoints(r) ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* a size at the chamber, throat or exit. A profile of points has no such size to move */
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
+    if (r.acts && !r.acts()) return ['fixed'];      /* no result follows it in this design */
     if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
     if (r.solved) return ['solve', 'limit', 'target'];
@@ -48,7 +49,7 @@
   const floorOf = path => { const k = FLOOR[path], l = k && engine.s.t1 && engine.s.t1.limit_defs && engine.s.t1.limit_defs[k]; return l && l.min != null ? l.min : null; };
   const withFloor = (r, d) => { const fl = floorOf(r.path || (r.multi && r.multi[1])); return d && fl != null ? [Math.max(d[0], fl), Math.max(d[1], fl * 1.05)] : d; };
   const defRange = r => {
-    const cur = +C.rowVal(r); if (!isFinite(cur) || cur === 0) return null;
+    const held = C.rowVal(r), cur = +(held == null ? (r.def != null ? r.def : r.seed) : held); if (!isFinite(cur) || cur === 0) return null;      /* def: the value that is used while nothing is typed. seed: where a Range starts when there is none */
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
     if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
     if (r.int) return [Math.max(1, Math.round(cur * 0.6)), Math.round(cur * 1.4)];
@@ -60,18 +61,21 @@
   /* shown under the value: the input stays editable, the chip's span or aim is added */
   C.varCell = r => {
     const v = C.varOf(r); if (!v) return ''; const u = H(unitOf(r)), f = x => fmtv(r, x), note = t => '<i class="now">' + t + '</i>';
-    if (v.state === 'range') return note(r.type === 'choice' ? 'range: ' + (v.choices ? v.choices.length + ' choices' : 'all choices') : 'range ' + f(v.min) + ' to ' + f(v.max) + ' ' + u);
+    if (v.state === 'range') return note(r.type === 'choice' ? 'range: ' + (v.choices ? v.choices.length + ' choices' : 'all choices') : 'range ' + C.chipSpan(r, v) + ' ' + u);
     if (v.state === 'target') return note('aim ' + f(v.value) + ' ' + u);
-    if (v.state === 'limit') return note('limit ' + (v.min != null ? (v.max != null ? f(v.min) + ' to ' + f(v.max) : 'at least ' + f(v.min)) : 'up to ' + f(v.max)) + ' ' + u);
+    if (v.state === 'limit') return note('limit ' + C.chipSpan(r, v) + ' ' + u);
     return '';
   };
+  /* the ends of a Range or a Limit as they are read on the screen: a kind that flips (overhang) shows its highest held value first */
+  const flips = r => !!(KIND[kindFor(r)] || {}).flip, ends = (r, v) => (flips(r) ? [v.max, v.min] : [v.min, v.max]);
+  C.chipSpan = (r, v) => { const [a, b] = ends(r, v), f = x => fmtv(r, x); return a != null ? (b != null ? f(a) + ' to ' + f(b) : 'at least ' + f(a)) : 'up to ' + f(b); };
   C.rowKeyOf = rowKey; C.rowKindOf = kindFor; C.rowUnitOf = unitOf; C.chipText = fmtv;
   C.chipExtra = (r, s, sp, kk, u) => {
     if (r.core && s !== 'range') return null;      /* a core quantity offers its Range span here, like every other input */
     if (r.asLimit) return '<span></span>';
     const inp = (nm, val) => '<input type="text" data-mm="' + nm + '" style="width:70px" value="' + H(val == null ? '' : sig(kk ? KIND[kk].to(val) : val, 4)) + '">';
-    if (s === 'range') { if (r.type === 'choice') return '<span style="margin-left:auto;color:#666">all choices</span>'; const R = C.rowRange && C.rowRange(r), d = (defRange(r) || []).map(v => (R ? Math.min(R[1], Math.max(R[0], v)) : v)); return '<span style="margin-left:auto">' + inp('min', sp.min != null ? sp.min : d[0]) + ' to ' + inp('max', sp.max != null ? sp.max : d[1]) + ' ' + H(u) + '</span>'; }
-    if (s === 'limit') return '<span style="margin-left:auto">' + inp('min', sp.min) + ' to ' + inp('max', sp.max) + ' ' + H(u) + '</span>';
+    if (s === 'range') { if (r.type === 'choice') return '<span style="margin-left:auto;color:#666">all choices</span>'; const R = C.rowRange && C.rowRange(r), d = (defRange(r) || []).map(v => (R ? Math.min(R[1], Math.max(R[0], v)) : v)); return '<span style="margin-left:auto">' + ((e) => inp('min', e[0]) + ' to ' + inp('max', e[1]))(ends(r, { min: sp.min != null ? sp.min : d[0], max: sp.max != null ? sp.max : d[1] })) + ' ' + H(u) + '</span>'; }
+    if (s === 'limit') return '<span style="margin-left:auto">' + inp('min', ends(r, sp)[0]) + ' to ' + inp('max', ends(r, sp)[1]) + ' ' + H(u) + '</span>';
     if (s === 'target') return '<span style="margin-left:auto">' + inp('value', sp.value) + ' ' + H(u) + '</span>';
     return '';
   };
@@ -82,7 +86,7 @@
     if (r.core && st !== 'range') { delete A.vars[key]; return false; }
     if (r.core && engine.states[r.core] && engine.states[r.core].state !== 'fixed') engine.setQ(r.core, null);      /* a Range starts from the value held now */
     const on = q('input[name=st]:checked', root), rad = (on && on.closest('.rad')) || root;      /* the boxes beside the state picked: Range and Limit each have their own pair */
-    const mn = q('[data-mm=min]', rad), mx = q('[data-mm=max]', rad), vl = q('[data-mm=value]', rad), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
+    const mn = q(flips(r) ? '[data-mm=max]' : '[data-mm=min]', rad), mx = q(flips(r) ? '[data-mm=min]' : '[data-mm=max]', rad), vl = q('[data-mm=value]', rad), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
     if (st === 'fixed' || (r.solved && st === 'solve')) { delete A.vars[key]; C.log(strip(r.lab) + ': ' + CHIPW_(st)); return !!(r.limit || r.solved); }
     if (st === 'solve') { delete A.vars[key]; return false; }
     const spec = { state: st, stage: stageOfRow(r), k: r.k, core: r.core || null };
@@ -91,7 +95,7 @@
     } else if (st === 'limit') { spec.min = mn ? cvt(mn.value) : null; spec.max = mx ? cvt(mx.value) : null; if (spec.min == null && spec.max == null) { delete A.vars[key]; return true; } }
     else if (st === 'target') { spec.value = vl ? cvt(vl.value) : null; if (spec.value == null) { C.log('Target needs a value.', 'w'); return true; } }
     else return false;
-    A.vars[key] = spec; C.log(strip(r.lab) + ': ' + CHIPW_(st) + (st === 'range' && r.type !== 'choice' ? ' ' + fmtv(r, spec.min) + ' to ' + fmtv(r, spec.max) : st === 'target' ? ' ' + fmtv(r, spec.value) : '')); return true;
+    A.vars[key] = spec; C.log(strip(r.lab) + ': ' + CHIPW_(st) + (st === 'range' && r.type !== 'choice' ? ' ' + C.chipSpan(r, spec) : st === 'target' ? ' ' + fmtv(r, spec.value) : '')); return true;
   };
   const CHIPW_ = s => C.CHIPW[s] || s;
 
@@ -150,7 +154,7 @@
     if (engine.cfg.feed && engine.cfg.feed.mdot_fuel_max != null && !L.some(x => x.metric === 'mdot_fuel_margin_kg_s')) L.push({ metric: 'mdot_fuel_margin_kg_s', op: '>=', limit: 0, source: 'Feed block: the stand fuel flow limit' });
     return L; };
   /* limits held for the design that are not solver constraints: floors on a Range, and the Structure checks on the chosen design */
-  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; if (ld.liner_min) out.push(['Liner thickness at least ' + C.mmT(ld.liner_min.min * 1e3, 2), 'floor of the Range', ld.liner_min.source]); if (ld.roof_min) out.push(['Roof angle at least ' + fmt(ld.roof_min.min, 0) + '\u00b0', 'floor of the Range', ld.roof_min.source]); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
+  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; if (ld.liner_min) out.push(['Liner thickness at least ' + C.mmT(ld.liner_min.min * 1e3, 2), 'floor of the Range', ld.liner_min.source]); if (ld.roof_min) out.push(['Overhang up to ' + fmt(90 - ld.roof_min.min, 0) + '\u00b0', 'floor of the Range', ld.roof_min.source]); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
   const specFor = (vars, method, goals, base) => {
     const sz = SIZE[S.size], m = method === 'grid' ? { name: 'grid', levels: sz.grid } : method === 'nsga2' ? { name: 'nsga2', popsize: sz.nsga2[0], generations: sz.nsga2[1] } : { name: 'de', popsize: sz.de[0], maxiter: sz.de[1] };
     const spec = { name: 'cae_study', description: 'Study started from BSEP-Sim/CAE on ' + (engine.cfg.name || 'the design'), variables: vars.map(v => v.choice ? { path: v.path, kind: 'choice', choices: v.choice, label: v.label } : { path: v.path, low: Math.max(v.lo, floorOf(v.path) == null ? -Infinity : floorOf(v.path)), high: Math.max(v.hi, floorOf(v.path) == null ? -Infinity : floorOf(v.path) * 1.05), kind: v.int ? 'int' : 'float', label: v.label, unit: v.unit, scale: 1 }),

@@ -11,7 +11,7 @@ from test_web import _get
 
 ROOT = Path(__file__).resolve().parents[1]
 CAE = ROOT / "bsep_sim" / "web" / "cae"
-MINE = ["st_inj.js", "st_feed.js", "st_make.js", "st_vehicle.js", "st_nozzle_ext.js", "st_extension.js", "responsive.js"]
+MINE = ["st_inj.js", "st_feed.js", "st_make.js", "br_make.js", "st_vehicle.js", "st_nozzle_ext.js", "st_extension.js", "responsive.js"]
 
 
 def _js(name):
@@ -52,7 +52,7 @@ def test_every_section_the_tree_scrolls_to_exists_in_the_page_html():
 
 
 def test_freeze_markup_is_unchanged_for_the_test_mode_code():
-    t = _js("st_make.js")
+    t = _js("br_make.js")
     for needle in ('id="frzBox"', 'id="freezeBtn"', 'id="toTest"', "Freeze as built"):
         assert needle in t
 
