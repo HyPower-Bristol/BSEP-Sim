@@ -161,7 +161,7 @@ No test covers 600 to 1,100 K, where a chamber wall works.
 | OFHC | 103 | 11 | 177 |
 | NARloy-Z | 839 | 3 | 679 |
 
-The measured lives are from [@quentmeyer1977experimental]. The authors of the method knew them, so the comparison is not independent. The inputs are the authors' own.
+The measured lives are from [@quentmeyer1977experimental]. The authors of the method knew them, so the comparison is not independent. The inputs are the authors' own. The life of cylinder 42 (OFHC) reads as 56 or 58 fires in the scan, and 56 is used here. With 58 the ratio for that cylinder is 1.78 in place of 1.85, and no median changes.
 
 ## What is missing
 

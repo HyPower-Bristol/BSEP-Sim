@@ -69,8 +69,34 @@ FUELS = ("IPA", "ETHANOL", "METHANE", "RP1")
 OXIDIZERS = ("LOX", "N2O")
 
 
+P_ATM = 0.101325e6
+CH4_T_BOIL = 111.667             # K at 1 atm
+CH4_T_CRIT = 190.564             # K (Setzmann & Wagner 1991)
+
+
+def split_pressure(spec):
+    """'IPA:w=0.1:p=x1.2' -> ('IPA:w=0.1', 'x1.2'). The pressure at which the fuel enthalpy is taken: a number in Pa, x and a factor on the
+    chamber pressure of each calculation, or None."""
+    from bsep_sim.thermochem import userprop
+    if userprop.is_user(spec) or ":p=" not in spec:
+        return spec, None
+    base, _, p = spec.rpartition(":p=")
+    return base, p if p[:1] == "x" else float(p)
+
+
+def fuel_pressure(spec, T, pc):
+    """Pressure [Pa] of the fuel enthalpy for a calculation at chamber pressure pc. Without one in the spec it is 1 atm. Methane between its boiling
+    point at 1 atm and its critical temperature is liquid or gas depending on the pressure, so there it is the pressure ahead of the injector if
+    the spec gives it (Operating.prop does), or else the chamber pressure."""
+    base, p = split_pressure(spec)
+    if p is not None:
+        return pc * float(p[1:]) if isinstance(p, str) else p
+    return pc if base == "METHANE" and T is not None and CH4_T_BOIL < T < CH4_T_CRIT else P_ATM
+
+
 def parse_fuel(spec):
     """'ETHANOL' -> ('ETHANOL', 0.0); 'ETHANOL:w=0.1' -> ('ETHANOL', 0.1) (water mass fraction of the fuel stream)."""
+    spec = split_pressure(spec)[0]
     base, _, tail = spec.partition(":w=")
     if base not in FUELS:
         raise ValueError(f"fuel must be one of {FUELS}")
@@ -82,8 +108,8 @@ def parse_fuel(spec):
     return base, w
 
 
-def fuel_spec(fuel, water=0.0):
-    return fuel if not water else f"{fuel}:w={water:.6g}"
+def fuel_spec(fuel, water=0.0, p=None):
+    return fuel + (f":w={water:.6g}" if water else "") + ("" if p is None else f":p={p}" if isinstance(p, str) else f":p={float(p)!r}")
 
 
 def water_card_enthalpy(T=298.15, p=0.101325e6):
@@ -96,15 +122,23 @@ def water_card_enthalpy(T=298.15, p=0.101325e6):
     return H2O_DFH_LIQ + (st.hmass() - h0) * H2O_M
 
 
+def methane_state(T, p):
+    """'liquid', 'gas' or 'supercritical' (above both critical values) of methane at T [K], p [Pa]."""
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "Methane")
+    st.update(CP.PT_INPUTS, p, T)
+    if T >= st.T_critical():
+        return "supercritical" if p >= st.p_critical() else "gas"
+    return "gas" if st.phase() == CP.iphase_gas else "liquid"
+
+
 def methane_card_enthalpy(T, p):
-    """Assigned molar enthalpy [J/mol] of liquid methane at T [K], p [Pa] (liquid or supercritical)."""
+    """Assigned molar enthalpy [J/mol] of methane at T [K], p [Pa]: liquid, gas or supercritical, whichever is stable there."""
     import CoolProp.CoolProp as CP
     st = CP.AbstractState("HEOS", "Methane")
     st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
     h_ig = st.keyed_output(CP.iHmass_idealgas)
     st.update(CP.PT_INPUTS, p, T)
-    if T < st.T_critical() and st.phase() == CP.iphase_gas:
-        raise ValueError(f"methane at {T} K, {p} Pa is gas, not liquid")
     return CH4_DFH_GAS + (st.hmass() - h_ig) * CH4_M
 
 
@@ -120,15 +154,15 @@ def rp1_card_enthalpy(T=298.15):
     return RP1_H_298 + (st.hmass() - h0) * RP1_M
 
 
-def ethanol_card_enthalpy(T=298.15, p=0.101325e6):
-    """Assigned molar enthalpy [J/mol] of liquid ethanol at T [K], p [Pa]."""
+def ethanol_card_enthalpy(T=298.15, p=0.101325e6, stable=False):
+    """Assigned molar enthalpy [J/mol] of liquid ethanol at T [K], p [Pa]. stable: vapour too, where that is the state."""
     import CoolProp.CoolProp as CP
     st = CP.AbstractState("HEOS", "Ethanol")
     st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
     h0 = st.hmass()
     st.update(CP.PT_INPUTS, p, T)
-    if st.phase() not in (CP.iphase_liquid, CP.iphase_supercritical_liquid, CP.iphase_supercritical):
-        raise ValueError(f"ethanol at {T} K, {p} Pa is not liquid")
+    if not stable and st.phase() not in (CP.iphase_liquid, CP.iphase_supercritical_liquid, CP.iphase_supercritical):
+        raise ValueError(f"ethanol at {T} K, {p} Pa is not liquid. operating.fuel_p: injector takes the enthalpy at the pressure ahead of the injector")
     return ETOH_DFH_LIQ + (st.hmass() - h0) * ETOH_M
 
 
@@ -146,12 +180,12 @@ def n2o_card_enthalpy(T, p):
     return N2O_DFH_GAS + (st.hmass() - h_ig) * N2O_M
 
 
-def ipa_card_enthalpy(dfh_source, T=298.15, p=0.101325e6):
-    """Assigned molar enthalpy [J/mol] of liquid IPA at T [K], p [Pa]."""
+def ipa_card_enthalpy(dfh_source, T=298.15, p=0.101325e6, stable=False):
+    """Assigned molar enthalpy [J/mol] of liquid IPA at T [K], p [Pa]. stable: vapour too, where that is the state."""
     dfh = IPA_DFH_LIQ[dfh_source]
     if T == 298.15 and p == 0.101325e6:
         return dfh
-    h = ipa.state_Tp(T, p, phase="liquid").h
+    h = ipa.state_Tp(T, p, phase=None if stable else "liquid").h
     h0 = ipa.state_Tp(298.15, 0.101325e6, phase="liquid").h
     return dfh + (h - h0) * ipa.M
 
@@ -207,7 +241,10 @@ def _card_name(prefix, h, T):
 
 
 def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
+    """(CEA object, fuel enthalpy, oxidiser enthalpy). fuel_p: fuel_pressure(fuel, fuel_T, pc) of the calculation."""
     from bsep_sim.thermochem import userprop
+    fuel, given = split_pressure(fuel)                      # with a pressure given, the fuel is in the state that is stable there
+    stable = given is not None
     tf = 298.15 if fuel_T is None else fuel_T
     user = fuel if userprop.is_user(fuel) else None
     fuel, w = ("USER", 0.0) if user else parse_fuel(fuel)
@@ -217,11 +254,11 @@ def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
         line, hf = userprop.card(user, "fuel", tf)
         tag = "USRF" + hashlib.sha1(user.encode()).hexdigest()[:8]
     elif fuel == "IPA":
-        hf = ipa_card_enthalpy(dfh_source, fuel_T, fuel_p)
+        hf = ipa_card_enthalpy(dfh_source, fuel_T, fuel_p, stable)
         line = f"fuel IPA-liq-bsep C 3 H 8 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
         tag = "IPAL"
     elif fuel == "ETHANOL":
-        hf = ethanol_card_enthalpy(tf, fuel_p)
+        hf = ethanol_card_enthalpy(tf, fuel_p, stable)
         line = f"fuel EtOH-liq-bsep C 2 H 6 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
         tag = "ETOHL"
     elif fuel == "METHANE":
@@ -280,14 +317,16 @@ class Performance:
 
 
 def performance(pc_pa, of, eps, dfh_source, frozen=False, p_amb_pa=None,
-                fuel_T=298.15, fuel_p=0.101325e6, ox_T=None, ox_p=None, fuel="IPA", ox="LOX", finite_area_cr=None, freeze_eps=None):
+                fuel_T=298.15, fuel_p=None, ox_T=None, ox_p=None, fuel="IPA", ox="LOX", finite_area_cr=None, freeze_eps=None):
     """Ideal performance at chamber pressure pc_pa, mixture ratio of, area ratio eps.
 
-    fuel_T/fuel_p: IPA injection state (liquid); ox_T/ox_p: LOx injection state (None: CEA's 90.17 K).
+    fuel_T/fuel_p: fuel injection state (fuel_p None: fuel_pressure of the spec); ox_T/ox_p: LOx injection state (None: CEA's 90.17 K).
     finite_area_cr: contraction ratio of a finite-area combustor (thermochem/expansion.py). pc_pa is then the injector-end pressure, c* and
     the thrust coefficients stay referred to it, and the nozzle runs from the lower stagnation pressure.
     freeze_eps: area ratio from which the composition is held (1 = throat; frozen=True freezes at the chamber instead).
     """
+    if fuel_p is None:
+        fuel_p = fuel_pressure(fuel, fuel_T, pc_pa)
     if finite_area_cr is not None or freeze_eps is not None:
         return _performance_expansion(pc_pa, of, eps, dfh_source, frozen, p_amb_pa, finite_area_cr, freeze_eps,
                                       dict(fuel_T=fuel_T, fuel_p=fuel_p, ox_T=ox_T, ox_p=ox_p, fuel=fuel, ox=ox))
@@ -344,10 +383,10 @@ class ChamberTransport:
     frozen: bool
 
 
-def chamber_transport(pc_pa, of, eps, dfh_source, frozen=True, fuel_T=298.15, fuel_p=0.101325e6,
+def chamber_transport(pc_pa, of, eps, dfh_source, frozen=True, fuel_T=298.15, fuel_p=None,
                       ox_T=None, ox_p=None, fuel="IPA", ox="LOX"):
     """CEA chamber mixture transport (RocketCEA get_Chamber_Transport). Units converted from RocketCEA's
     BTU/(lbm R), millipoise and mcal/(cm s K)."""
-    c, _, _ = _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel, ox)
+    c, _, _ = _obj(dfh_source, fuel_T, fuel_pressure(fuel, fuel_T, pc_pa) if fuel_p is None else fuel_p, ox_T, ox_p, fuel, ox)
     cp, mu, k, pr = c.get_Chamber_Transport(Pc=pc_pa * PSIA_PER_PA, MR=of, eps=eps, frozen=1 if frozen else 0)
     return ChamberTransport(cp * 4186.8, mu * 1e-4, k * 0.4184, pr, frozen)

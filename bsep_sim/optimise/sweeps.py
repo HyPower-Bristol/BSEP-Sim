@@ -79,10 +79,10 @@ def eps_for_exit_pressure_hand(gamma, pe_over_pc):
 
 
 @lru_cache(maxsize=64)
-def _obj(pid, dfh, fuel_T, prop):
+def _obj(pid, dfh, fuel_T, fuel_p, prop):
     from bsep_sim.thermochem import cea
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **dict(prop)}
-    return cea._obj(dfh, fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
+    return cea._obj(dfh, fuel_T, fuel_p, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
 
 
 def _perf(pid, pc, of, eps, frozen, pa, dfh, fuel_T, prop):
@@ -98,7 +98,7 @@ def _perf1(pid, pc, of, eps, frozen, pa, dfh, fuel_T, prop):
     """thermochem.cea.performance and nozzle.performance.cea_pc_over_pe with the CEA object kept (the library call rebuilds
     the IPA card from the equation of state every time, 20 ms); same numbers. pid keeps forked workers on their own CEA directory."""
     from bsep_sim.thermochem import cea
-    c, hf, ho = _obj(pid, dfh, fuel_T, prop)
+    c, hf, ho = _obj(pid, dfh, fuel_T, cea.fuel_pressure(dict(prop).get("fuel", "IPA"), fuel_T, pc), prop)
     cea._rc.ROCKETCEA_DATA_DIR = cea._data_dir()
     pp, fz = pc * cea.PSIA_PER_PA, int(frozen)
     isp_vac, cs, tc = c.get_IvacCstrTc(Pc=pp, MR=of, eps=eps, frozen=fz)

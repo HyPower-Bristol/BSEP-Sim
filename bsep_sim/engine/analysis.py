@@ -425,9 +425,13 @@ def _nozzle(res):
     if cfg.film is not None:
         res.flags.append("nozzle separation and divergence Cf evaluated for uniform mixing at the overall O/F "
                          "(film stream not resolved)")
-    cd = discharge.cd_throat(cfg.chamber.r1_over_rt, res.perf.gamma_chamber)
-    res.summary["cd_inviscid"] = cd.cd
-    res.flags.append(f"throat Cd {cd.cd:.4f} inviscid, {cd.status}: {cd.note}")
+    if cfg.chamber.r1_over_rt < discharge.R_MIN:              # reported only: the throat size does not use it
+        res.flags.append(f"throat Cd NOT CHECKED: r1_over_rt {cfg.chamber.r1_over_rt:g} is below {discharge.R_MIN:g}, where the series for the discharge coefficient "
+                         "diverges. A sharp throat passes less flow than the ideal value used here")
+    else:
+        cd = discharge.cd_throat(cfg.chamber.r1_over_rt, res.perf.gamma_chamber)
+        res.summary["cd_inviscid"] = cd.cd
+        res.flags.append(f"throat Cd {cd.cd:.4f} inviscid, {cd.status}: {cd.note}")
 
 
 def _where(w, con):
@@ -684,6 +688,9 @@ def _regen(res: EngineResult):
             res.flags.append("gas_side.ratio_table is a ratio to Bartz and is applied here on the integral heat flux: the table already holds measured "
                              "JPL heat flux, so the two are not independent (UNVALIDATED combination)")
     else:
+        if cfg.chamber.r1_over_rt * bz.D_OVER_RC_MAX < 2.0:
+            raise ValueError(f"r1_over_rt {cfg.chamber.r1_over_rt:g} is sharper than the throats that the Bartz equation covers ({2.0 / bz.D_OVER_RC_MAX:.3f} or more), "
+                             "so the cooling cannot be worked out. Raise it, or set gas_side.model to integral")
         gas = regen.BartzGas(con, t0, pc_core.gamma_chamber, tr.cp, tr.mu, tr.pr, res.mdot,
                              r_curv=cfg.chamber.r1_over_rt * con.r_t, C=C, ratio=ratio)
     core_gas = gas

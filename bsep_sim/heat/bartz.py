@@ -33,6 +33,7 @@ import math
 
 from scipy.optimize import brentq
 
+D_OVER_RC_MAX = 3.0            # sharpest throat Bartz 1957 states: throat diameter over the radius of curvature
 C_BARTZ_1957 = 0.026
 C_BARTZ_1965 = 0.0225
 OMEGA_1957 = 0.60
@@ -76,8 +77,8 @@ def h_gas(d_throat, r_curv, mu0, cp0, pr0, g_throat, eps, mach, gamma, tw_over_t
                     ("g_throat", g_throat), ("eps", eps)):
         if not v > 0:
             raise ValueError(f"{name} must be > 0")
-    if d_throat / r_curv > 3.0:
-        raise ValueError("D*/r_c > 3 is outside the range Bartz 1957 states")
+    if d_throat / r_curv > D_OVER_RC_MAX * (1 + 1e-9):
+        raise ValueError(f"D*/r_c > {D_OVER_RC_MAX:g} is outside the range Bartz 1957 states")
     bracket = (C / d_throat ** 0.2 * mu0 ** 0.2 * cp0 / pr0 ** 0.6 * g_throat ** 0.8
                * (d_throat / r_curv) ** 0.1)
     return bracket * (1.0 / eps) ** 0.9 * sigma(tw_over_t0, mach, gamma, omega)

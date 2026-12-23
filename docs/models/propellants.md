@@ -43,7 +43,7 @@ H(T) = \Delta_f H^\circ + \int_{298.15}^{T} c_p \, dT + \left( H_{real} - H_{ide
 |---|---|
 | Ethanol | [@schroeder2014ethanol] |
 | N₂O | [@lemmon2006short] |
-| Methane | CoolProp. Above its critical temperature at 1 atm, which is within 0.4 % at 40 bar |
+| Methane | CoolProp. Between 111.7 and 190.6 K it is liquid or gas as the pressure ahead of the injector decides. Outside that range the enthalpy is taken at 1 atm, unless you [choose another pressure](thermochem-cea.md#fuel-pressure) |
 | RP-1 | n-dodecane, and the result is marked |
 
 Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of formation and \(c_p\) the heat capacity.
@@ -120,6 +120,8 @@ The best O/F is checked against a scan in steps of 0.05, and c\* against √(R T
 
 - The blend of fuel and water gives the same result as a single card with the same atoms and enthalpy, to 1 part in 10,000.
 - The methane card at its boiling point is within 18 J/mol of the one built into CEA, out of 89,233 J/mol.
+- Methane gas and supercritical methane were compared with the tables of [@johnson1972tables], which rest on another equation of state. From 190 to 200 K and up to 100 bar the enthalpy agrees within 1.5 kJ/kg and the density within 0.3 %. From 120 to 180 K, close to the vapour line, the differences reach 9 kJ/kg and 1.3 %.
+- The heat of vaporisation from 115 to 180 K agrees within 1.5 % with the slope of the vapour pressure equation in the same report. This checks the liquid.
 
 ## Validation
 

@@ -167,6 +167,7 @@ Not included: thermal stress at the joint, conduction into the flange, creep, ox
 | Side load | a sideways force while the flow is separated. UNVALIDATED |
 | Joint | wall temperature on each side, pressure step, axial force and bending |
 | Wall temperature | against the limit of the material |
+| Creep and fatigue data | for IN718, whether the wall is colder than 1,033 K. The creep, rupture and fatigue data end there. A hotter wall reads **not checked**, although its strength is held up to 1,255 K |
 | Loss change | the change in divergence, boundary-layer and kinetic loss |
 
 `--euler` also solves the 2-D flow in both nozzles, which takes about 20 s, and compares the two answers.

@@ -1,7 +1,7 @@
 # source: NASA TM X-73665 (NTRS 19770024295), Quentmeyer 1977, "Experimental fatigue life investigation of cylindrical thrust chambers"
 # page: PDF p9 (printed p7), Table I "Cylinder configurations and cycles to failure data"
 # conditions: H2/O2, Pc=4.14 MN/m2 (600 psia), O/F=6.0, avg throat heat flux 54 MW/m2, LH2 coolant 0.91 kg/s, 72 channels 0.169 wide x 0.127 high cm, hot wall 0.089 cm, 3.5 s cycle (1.7 s hot, 1.8 s chilldown)
-# transcription: table (typed numbers), checked against page image: yes
+# transcription: table (typed numbers), checked against page image: yes, except cylinder 42, whose last digit is not clear (56 or 58)
 # N.I. = no rib/backside thermocouples (not in the source's figures). liner_length given in cm and (in). Cylinder 48: no failure, test stopped at 2044 cycles (run-out). Cylinder 56: Amzirc cold spun to 1/2-hard then aged at 482 C (900 F) 4 h.
 serial_no,liner_material,liner_length_cm,liner_length_in,cycles_to_failure_Nf,failed,instrumented,note
 1,OFHC Copper,10.16,4,817,yes,no,N.I.
@@ -13,7 +13,7 @@ serial_no,liner_material,liner_length_cm,liner_length_in,cycles_to_failure_Nf,fa
 34,OFHC Copper,15.24,6,210,yes,yes,
 35,OFHC Copper,15.24,6,220,yes,yes,
 41,OFHC Copper,15.24,6,98,yes,no,N.I.
-42,OFHC Copper,15.24,6,56,yes,yes,
+42,OFHC Copper,15.24,6,56,yes,yes,"doubtful reading: 56 or 58, the last digit is not clear in the scan (58 in data/verification/external_benchmarks/quentmeyer_1977_tmx73665_cycles_to_failure.csv)"
 43,OFHC Copper,15.24,6,177,yes,yes,
 48,OFHC Copper,10.16,4,2044,no,yes,run-out; hot-gas wall 514 K (925 R) steady state
 27,1/2-hard Amzirc,10.16,4,944,yes,yes,

@@ -615,7 +615,7 @@ def _performance(res):
     from bsep_sim.engine.analysis import exit_pressure
     pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
-    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.prop["fuel"], o.prop["ox"])
+    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(o.prop["fuel"], o.fuel_T, o.pc), o.ox_T, o.ox_p, o.prop["fuel"], o.prop["ox"])
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
@@ -684,7 +684,7 @@ def _frozen_part(res):
     o, ch, perf = res.config.operating, res.config.chamber, res.perf
     pn = o.pc / perf.pinj_over_pinf
     f = expansion.frozen_from(pn, o.of, o.freeze_eps, ch.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
-    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, *(o.prop[k] for k in ("fuel", "ox")))[0]
+    c = cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(o.prop["fuel"], o.fuel_T, o.pc), o.ox_T, o.ox_p, *(o.prop[k] for k in ("fuel", "ox")))[0]
     kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=max(o.freeze_eps, 1.01))
     cp = float((c.get_Throat_Transport if o.freeze_eps == 1.0 else c.get_Exit_Transport)(**kw, frozen=1)[0]) * 4186.8      # CEA frozen cp at the freeze point
     mw = float((c.get_Throat_MolWt_gamma if o.freeze_eps == 1.0 else c.get_exit_MolWt_gamma)(**kw)[0])
@@ -804,6 +804,8 @@ def _nozzle(res):
                        pe / (0.4 * o.p_amb), res.summary["pe_over_psep"], "-",
                        "Same sign of the verdict and within 25 %: both say attached when above 1.", (0.75, 1.25),
                        why="Summerfield 0.4 against Schmucker's criterion, and the pe difference above"))
+    if "cd_inviscid" not in res.summary:            # throat too sharp for the series
+        return out
     R = ch.r1_over_rt
     cd1 = 1.0 - (g + 1.0) / (96.0 * (1.0 + R) ** 2)
     out.append(_mk(S, "Throat discharge coefficient", "Cd = 1 - (g+1) / (96 (1+R)^2),  R = throat curvature radius / r_t (Kliegel-Levine toroidal series, leading term)",

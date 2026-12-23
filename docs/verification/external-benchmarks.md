@@ -46,10 +46,10 @@ The first one would help most, because it is a printed nozzle and the properties
 
 | Source | Hardware | Result |
 |---|---|---|
-| [Quentmeyer 1977](https://ntrs.nasa.gov/citations/19770024295) | 22 chambers with copper-alloy liners, hydrogen and oxygen at 41 bar, 54 MW/m² at the throat | cracked at the throat after 58 to 944 fires. One lasted 2,044 without a crack |
+| [Quentmeyer 1977](https://ntrs.nasa.gov/citations/19770024295) | 22 chambers with copper-alloy liners, hydrogen and oxygen at 41 bar, 54 MW/m² at the throat | cracked at the throat after 56 or 58 to 944 fires. One lasted 2,044 without a crack |
 | [Hannum and Price 1981](https://ntrs.nasa.gov/citations/19810011648) | five chambers with three alloys, 60 channels, 41 bar | cracked after 154 to 301 fires |
 
-The liner got thinner with every fire, bulged into the chamber and tore. The number of fires did not follow from strain tests on bars, so do not use these as a simple fatigue curve. The tables are in `data/verification/external_benchmarks/`. The [repeated-fire model](cyclic-fea.md) has not been run on them.
+The liner got thinner with every fire, bulged into the chamber and tore. The number of fires did not follow from strain tests on bars, so do not use these as a simple fatigue curve. The last digit of cylinder 42 cannot be read with certainty in the scan. It is 58 in `data/verification/external_benchmarks` and 56 in `data/extracted/structures`, and neither has been preferred. The tables are in `data/verification/external_benchmarks/`. The [repeated-fire model](cyclic-fea.md) has not been run on them.
 
 ## Plume, manifold and injector
 
