@@ -74,9 +74,9 @@
 
   C.optsCards = () => {
     const card = C.card;
-    return card('sec-rough', 'rough', 'Hot-wall roughness', 'F = h rough / h smooth along the wall', '<div id="roughBody"></div>', badge())
-      + card('sec-coat', 'tbc', 'Coating', 'thermal-barrier layer on the hot face', '<div id="coatBody"></div>', badge())
-      + card('sec-screens', 'screens', 'Screens', 'axial conduction at the throat, IPA decomposition', '<div id="scrBody"></div>', badge())
+    return card('sec-rough', 'rough', 'Hot-wall roughness', 'F = h rough / h smooth along the wall', '<div id="cmpRough"></div><div id="roughBody"></div>', badge())
+      + card('sec-coat', 'tbc', 'Coating', 'thermal-barrier layer on the hot face', '<div id="cmpCoat"></div><div id="coatBody"></div>', badge())
+      + card('sec-screens', 'screens', 'Screens', 'axial conduction at the throat, IPA decomposition', '<div id="cmpScr"></div><div id="scrBody"></div>', badge())
       + card('sec-fault', 'fault', 'Channel fault', 'one blocked, partly blocked or rougher channel', '<div id="faultForm"></div><div id="faultBody"></div>', badge());
   };
 
@@ -94,7 +94,7 @@
     /* roughness */
     const rb = q('#roughBody'); if (rb) {
       let h = '';
-      if (!on.r) h += '<div class="hint">Off. Switch it on under Hot-wall roughness in the inputs.</div>';
+      if (!on.r) h += '<div class="hint">Off in this design.</div>';
       else if (!d) h += wait || '<div class="hint">Calculating</div>';
       else {
         const r = d.rough || {};
@@ -105,7 +105,7 @@
     /* coating */
     const cb = q('#coatBody'); if (cb) {
       let h = '';
-      if (!on.c) h = '<div class="hint">Off. Switch it on under Coating in the inputs.</div>';
+      if (!on.c) h = '<div class="hint">Off in this design.</div>';
       else if (!d || !d.coating) h = wait || '<div class="hint">Calculating</div>';
       else {
         const c = d.coating, row = (lab, v, lim, id) => ['<span class="sy">' + wk('tbc', lab) + '</span>', fmt(v, 0) + ' ' + KU(), lim == null ? 'no limit given' : fmt(lim, 0) + ' ' + KU(), lim == null ? chip('idle', 'No limit') : v <= lim ? chip('pass', 'Within') : chip('fail', 'Over by ' + fmt(v - lim, 0) + ' ' + KU())];
@@ -121,7 +121,7 @@
     const S = d ? d.summary : {};
     const sb = q('#scrBody'); if (sb) {
       let h = '';
-      if (!sc().axial_conduction && !sc().ipa_decomposition) h = '<div class="hint">Both off. Switch them on under Screens in the inputs.</div>';
+      if (!sc().axial_conduction && !sc().ipa_decomposition) h = '<div class="hint">Off in this design.</div>';
       else if (!d) h = wait || '<div class="hint">Calculating</div>';
       else {
         if (sc().axial_conduction) h += '<div class="sub2">' + wk('axial', 'Axial conduction at the throat') + '</div>' + kv([['Peak, 1-D march', kd('T', S.axial_T_peak_1d, 0), ku('T'), 'axial', 'solve', ''], ['Peak, with conduction', kd('T', S.axial_T_peak_screen, 0), ku('T'), 'axial', 'solve', ''], ['Throat window drop', fmt(KIND.dT.to(S.axial_throat_peak_drop), 1), ku('dT'), 'axial', 'solve', ''], ['Global peak drop', fmt(KIND.dT.to(Math.abs(S.axial_peak_drop) < 0.05 ? 0 : S.axial_peak_drop), 1), ku('dT'), 'axial', 'solve', ''], ['Fin length, throat', fmt(S.axial_fin_length_throat * 1e3, 2), 'mm', 'axial', 'solve', '']]) + '<div id="axial-ch"></div>' + flags(d, /axial/i);

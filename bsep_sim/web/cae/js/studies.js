@@ -158,7 +158,7 @@
     if (base) spec.base = base; return spec;
   };
   const designsEstimate = () => { const sz = SIZE[S.size]; return S.method === 'pareto' ? sz.nsga2[0] * sz.nsga2[1] : S.method === 'optimise' ? sz.de[0] * sz.de[1] : S.method === 'sweep' ? Math.pow(sz.grid, Math.min(4, activeVars().length || 1)) : null; };
-  const newRun = (label, task, stage) => { const r = { id: ++S.seq, label, task, stage, status: 'Running', t0: Date.now(), frac: null, msg: '', result: null, err: null, ac: null }; S.runs.unshift(r); if (S.runs.length > 12) S.runs.pop(); return r; };
+  const newRun = (label, task, stage) => { const r = { id: ++S.seq, label, task, stage, status: 'Running', t0: Date.now(), frac: null, msg: '', result: null, err: null, ac: null, from: S.from || null }; S.runs.unshift(r); if (S.runs.length > 12) S.runs.pop(); return r; };
   const finish = (run, status, msg) => { run.status = status; run.t1 = Date.now(); if (msg) run.err = msg; if (run.job) C.jobEnd(run.job, status === 'Completed' ? 'Completed' : 'Aborted', msg || ''); S.sel = status === 'Completed' ? run.id : S.sel; C.log(status === 'Completed' ? 'The job "' + run.label + '" has completed successfully.' : 'The job "' + run.label + '" ' + (status === 'Cancelled' ? 'was cancelled.' : 'failed: ' + (msg || '')), status === 'Completed' ? 'k' : 'w'); render(); };
   const startJob = run => { run.job = C.jobStart(run.label, run.stage, () => cancelRun(run), run.task, () => (run.frac != null ? run.frac : (engine.s.tprog[run.task] || {}).frac)); C.log('The job "' + run.label + '" has been submitted for analysis.'); };
   const cancelRun = run => { run.cancelled = true; try { engine.cancel(run.task); } catch (e) { } if (run.ac) run.ac.abort(); };
@@ -182,6 +182,21 @@
       else if (method === 'opmap') await runMap(run, vars);
       else if (method === 'solve') await runSolve(run, vars);
     } catch (e) { if (run.cancelled || (e && (e.superseded || e.name === 'AbortError'))) finish(run, 'Cancelled'); else { run.err = CAE_FIX.plain(e.message); finish(run, 'Failed', run.err); } }
+  };
+  /* a study started from a branch page: the board, the goals and the method are set as on the Studies tab, so the same run is listed there. Its result is drawn on the page */
+  C.studyRun = (node, method, o) => {
+    S.method = method; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); Object.assign(S.board, o.board || {}); if (o.goals) S.goals = o.goals.map(g => Object.assign({}, g)); if (o.size) S.size = o.size; S.from = node; S.msg = '';
+    const p = go(); S.from = null; if (S.msg) S.pageMsg = { node, t: S.msg }; else S.pageMsg = null; return p;
+  };
+  C.studyOf = node => S.runs.find(r => r.from === node) || null;
+  C.studyMsg = node => (S.pageMsg && S.pageMsg.node === node ? S.pageMsg.t : '');
+  C.studyCancel = node => { const r = C.studyOf(node); if (r) cancelRun(r); };
+  C.studyLimits = () => limitsNow(); C.studyLabel = n => mlabel(n); C.studyValue = (n, v) => mval(n, v); C.studyMetrics = () => { if (!A.metrics) loadMetrics(); return metricsList(); };
+  C.studySize = () => ({ now: S.size, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, z.de[0] * z.de[1]])) }); C.studySetSize = v => { S.size = v; };
+  C.studyView = (host, run) => { const v = resultView(run); host.innerHTML = v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
+  C.setChip = (stage, k, state, o) => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
+    const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
+    const d = defRange(r) || [], sp = Object.assign({ min: state === 'range' ? d[0] : null, max: state === 'range' ? d[1] : null }, old && old.state === state ? { min: old.min, max: old.max } : {}, o || {}); if (state === 'range' && !(sp.max > sp.min)) return false; A.vars[key] = { state, stage, k: r.k, core: r.core || null, min: sp.min, max: sp.max, n: 5 }; return true;
   };
   const FASTAX = { 'operating.of': 'of', 'operating.pc': 'pc', 'chamber.eps': 'eps', 'chamber.l_star': 'l_star' };
   const lin = (lo, hi, n) => Array.from({ length: n }, (_, i) => lo + (hi - lo) * i / Math.max(1, n - 1));
@@ -311,9 +326,9 @@
   };
   const resWhat = (run, d) => {
     const outs = Object.keys(d.outputs); S.wo = S.wo && outs.includes(S.wo) ? S.wo : outs[0]; const rows = d.rows.filter(r => r.output === S.wo && isFinite(r.swing)).sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing)), o = d.outputs[S.wo];
-    const lo = Math.min(...rows.map(r => Math.min(r.y_lo, r.y_hi, r.y0))), hi = Math.max(...rows.map(r => Math.max(r.y_lo, r.y_hi, r.y0))), span = hi - lo || 1, W = 560, rowH = 26, L = 190, Rr = 20, sxv = y => L + (y - lo) / span * (W - L - Rr);
+    const all_ = rows.flatMap(r => [r.y_lo, r.y_hi, r.y0]).filter(isNum), lo = Math.min(...all_), hi = Math.max(...all_), span = hi - lo || 1, W = 560, rowH = 26, L = 240, Rr = 70, sxv = y => L + (y - lo) / span * (W - L - Rr);
     let g = '<line x1="' + sxv(rows[0] ? rows[0].y0 : lo) + '" x2="' + sxv(rows[0] ? rows[0].y0 : lo) + '" y1="0" y2="' + (rows.length * rowH + 8) + '" stroke="' + cv('--ink2') + '" stroke-dasharray="3 3"/>';
-    rows.forEach((r, i) => { const y = 6 + i * rowH, a = Math.min(r.y_lo, r.y_hi), b = Math.max(r.y_lo, r.y_hi), hiNeg = r.y_hi < r.y0; g += '<text x="' + (L - 8) + '" y="' + (y + 14) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(r.input_label.replace(/ \(.*/, '')) + '</text>'
+    rows.forEach((r0, i) => { const r = Object.assign({}, r0, { y_lo: isNum(r0.y_lo) ? r0.y_lo : r0.y0, y_hi: isNum(r0.y_hi) ? r0.y_hi : r0.y0 }); const y = 6 + i * rowH, a = Math.min(r.y_lo, r.y_hi), b = Math.max(r.y_lo, r.y_hi), hiNeg = r.y_hi < r.y0; g += '<text x="' + (L - 8) + '" y="' + (y + 14) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(r.input_label.replace(/ \(.*/, '')) + '</text>'
       + '<rect x="' + sxv(Math.min(r.y0, r.y_lo)) + '" y="' + y + '" width="' + Math.max(1, Math.abs(sxv(r.y_lo) - sxv(r.y0))) + '" height="18" fill="' + cv('--k1') + '"><title>input at ' + fnum(r.x_lo, 3) + ' ' + H(r.input_unit) + ': ' + fnum(r.y_lo, 2) + '</title></rect><rect x="' + sxv(Math.min(r.y0, r.y_hi)) + '" y="' + y + '" width="' + Math.max(1, Math.abs(sxv(r.y_hi) - sxv(r.y0))) + '" height="18" fill="' + cv('--k2') + '"><title>input at ' + fnum(r.x_hi, 3) + ' ' + H(r.input_unit) + ': ' + fnum(r.y_hi, 2) + '</title></rect><text x="' + (sxv(b) + 5) + '" y="' + (y + 13) + '" class="lab" fill="' + cv('--ink2') + '">' + fnum(r.y_hi, 1) + '</text><text x="' + (sxv(a) - 5) + '" y="' + (y + 13) + '" text-anchor="end" class="lab" fill="' + cv('--ink2') + '">' + fnum(r.y_lo, 1) + '</text>'; });
     const h = '<div class="xyt">' + cap('sens-tornado', 'Tornado: ' + H(o.label), 'each input moved by ' + (d.rows[0] ? H(d.rows[0].step) : '') + ', the others held', '<select id="st-wo">' + outs.map(k => '<option value="' + k + '"' + (k === S.wo ? ' selected' : '') + '>' + H(d.outputs[k].label) + '</option>').join('') + '</select>') + '<div class="cbd"><div class="key2"><span><i class="kf"></i>input lower</span><span><i class="kg"></i>input higher</span><span>centre ' + fnum(d.base[S.wo], 2) + ' ' + H(o.unit === '-' ? '' : o.unit) + '</span></div>' + SVG(W, rows.length * rowH + 12, g) + '</div></div>'
       + '<div class="xyt">' + cap('sens-table', 'Derivatives', 'what-if steps') + '<div class="cbd scrolly">' + dtable([['Input'], ['Low', 1], ['y low', 1], ['y centre', 1], ['y high', 1], ['dy/dx', 1]], rows.map(r => ({ cells: [H(r.input_label.replace(/ \(.*/, '')), fnum(r.x_lo, 3), fnum(r.y_lo, 2), fnum(r.y0, 2), fnum(r.y_hi, 2), fnum(r.dydx, 3)] }))) + '</div></div>';
@@ -467,7 +482,7 @@
   /* render the open Studies page into #nat, keeping the scroll */
   let busyRender = false;
   const render = () => {
-    const id = pid(); if (!id) return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (A.tab !== 'studies') return;
+    if (C.branchStudy) C.branchStudy(); const id = pid(); if (!id) return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (A.tab !== 'studies') return;
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && ae.type !== 'radio' && ae.type !== 'checkbox') return;
     const st = c.scrollTop; C.clearCharts(); C.onCursor(cursorGlobal_); nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + PAGES_[id]() + '</div>'; wire(nat);
     const run = S.runs.find(r => r.id === S.sel), host = q('#st-res');
@@ -514,7 +529,7 @@
   };
 
   /* progress bars and clocks without a re-render */
-  setInterval(() => { if (!pid() || A.tab !== 'studies') return; S.runs.forEach(r => { const i = q('[data-prog="' + r.id + '"]'); if (!i) return; const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; i.style.width = Math.round((p == null ? 0.1 : p) * 100) + '%'; const tr = i.closest('tr'); if (tr) { const em = tr.querySelector('em'); const m = (engine.s.tprog[r.task] || {}).msg; if (r.status === 'Running' && m && em) em.textContent = ' ' + m; const tt = tr.querySelector('td.n'); if (tt) tt.textContent = (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s'; } }); }, 700);
+  setInterval(() => { if (C.branchStudy && S.runs.some(r => r.from && r.status === 'Running')) C.branchStudy(); if (!pid() || A.tab !== 'studies') return; S.runs.forEach(r => { const i = q('[data-prog="' + r.id + '"]'); if (!i) return; const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; i.style.width = Math.round((p == null ? 0.1 : p) * 100) + '%'; const tr = i.closest('tr'); if (tr) { const em = tr.querySelector('em'); const m = (engine.s.tprog[r.task] || {}).msg; if (r.status === 'Running' && m && em) em.textContent = ' ' + m; const tt = tr.querySelector('td.n'); if (tt) tt.textContent = (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s'; } }); }, 700);
 
   /* ================================================================== registration ================================================================== */
   const NATIVE_ST = new Set(Object.keys(PAGES_));

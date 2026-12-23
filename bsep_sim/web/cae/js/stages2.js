@@ -9,19 +9,18 @@
   ST.material = {
     html: () => skeleton(
       card('sec-assign', 'liner', 'Assigned materials', 'what each part is made of', '<div id="assignTbl"></div>')
-      + card('sec-library', 'liner-registry', 'Library', 'held property sets; a click assigns the liner', '<div id="libTbl" style="max-height:330px;overflow:auto"></div>'),
+      + card('sec-library', 'liner-registry', 'Library', 'held property sets', '<div id="libTbl" style="max-height:330px;overflow:auto"></div>') + C.BM.html(),
       inspector() + '<div class="panelbox"><div id="results"></div></div>'),
     update() {
       q('#banner').innerHTML = C.banner(); C.fillInspector('material');
-      const mats = A.materials || [], cur = engine.cfg.liner, mm = mats.find(m => m.name === cur), t = T1_(), lim = t && t.limit_defs && t.limit_defs.T_wg_max;
+      C.BM.draw(); const mats = A.materials || [], cur = engine.cfg.liner, mm = mats.find(m => m.name === cur), t = T1_(), lim = t && t.limit_defs && t.limit_defs.T_wg_max;
       const cool = (engine.cfg.cooling || [])[0] || {};
       const row = (reg, mat, st) => '<tr><td class="sy">' + wk('liner', reg) + '</td><td class="v" style="text-align:left"><b>' + H(mat) + '</b></td><td class="s s-' + st + '">' + (st === 'need' ? GL.warn + '<span>Not assigned</span>' : '<span>Assigned</span>') + '</td></tr>';
       q('#assignTbl').innerHTML = '<table class="q">' + row('Liner', cur ? cur.replace(/_/g, ' ') : 'none', cur ? 'solve' : 'need') + row('Closeout and shell', cur ? cur.replace(/_/g, ' ') + ' (same as the liner)' : 'none', cur ? 'solve' : 'need') + row('Coolant', cool.coolant || 'none', cool.coolant ? 'solve' : 'need') + '<tr><td class="sy">' + wk('liner', 'Injector plate') + '</td><td class="v" style="text-align:left"><b>not modelled</b></td><td class="s s-need">' + GL.warn + '<span>Not assigned</span></td></tr></table><div class="hint">The injector plate has no material in the model. It is drawn in the warning colour.</div>';
-      q('#libTbl').innerHTML = '<table class="q"><tr class="gh"><th>Material</th><th style="text-align:right">Thermal</th><th style="text-align:right">Structural</th><th style="text-align:right">T<sub>wg</sub> limit, ' + ku('T') + '</th><th style="text-align:right">Melts, ' + ku('T') + '</th></tr>' + mats.map(m => '<tr class="pickrow" data-mat="' + H(m.name) + '" style="cursor:pointer;' + (m.name === cur ? 'background:var(--band)' : '') + '"><td class="sy" style="width:auto">' + H(m.name.replace(/_/g, ' ')) + (m.name === cur ? ' <b>(in use)</b>' : '') + '</td><td class="v">' + (m.thermal_complete ? 'held' : '<span style="color:var(--st-need)" title="The steady march needs only conductivity; the transient also needs density and specific heat.">no ' + H((m.thermal_missing || []).join(', ')) + '</span>') + '</td><td class="v">' + (m.structural_complete ? 'held' : 'no data') + '</td><td class="v">' + (m.T_wg_limit != null ? kd('T', m.T_wg_limit, 0) : 'no source') + '</td><td class="v">' + (m.T_melt ? kd('T', m.T_melt, 0) : '-') + '</td></tr>').join('') + '</table>';
+      q('#libTbl').innerHTML = '<table class="q"><tr class="gh"><th>Material</th><th style="text-align:right">Thermal</th><th style="text-align:right">Structural</th><th style="text-align:right">T<sub>wg</sub> limit, ' + ku('T') + '</th><th style="text-align:right">Melts, ' + ku('T') + '</th><th></th></tr>' + mats.map(m => '<tr class="pickrow" data-brgo="3.1/' + H(m.name) + '" tabindex="0" style="cursor:pointer;' + (m.name === cur ? 'background:var(--band)' : '') + '"><td class="sy" style="width:auto">' + H(m.name.replace(/_/g, ' ')) + '</td><td class="v">' + (m.thermal_complete ? 'held' : '<span style="color:var(--st-need)" title="The steady march needs only conductivity; the transient also needs density and specific heat.">no ' + H((m.thermal_missing || []).join(', ')) + '</span>') + '</td><td class="v">' + (m.structural_complete ? 'held' : 'no data') + '</td><td class="v">' + (m.T_wg_limit != null ? kd('T', m.T_wg_limit, 0) : 'no source') + '</td><td class="v">' + (m.T_melt ? kd('T', m.T_melt, 0) : '-') + '</td><td>' + (m.name === cur ? 'in use' : '<button class="bt sm" data-matuse="' + H(m.name) + '">Use</button>') + '</td></tr>').join('') + '</table>';
       q('#results').innerHTML = rTable('Selected liner', [['Hot-wall limit', mm && mm.T_wg_limit != null ? kd('T', mm.T_wg_limit, 0) : (lim && isNum(lim.max) ? kd('T', lim.max, 0) : 'none'), ku('T'), 'wall-limit'], ['Caution', mm && mm.T_wg_caution ? kd('T', mm.T_wg_caution, 0) : '-', ku('T'), 'liner-limit'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit'], ['Thermal data', mm ? (mm.thermal_complete ? 'held' : 'no ' + (mm.thermal_missing || []).join(', ')) : '-', '', 'liner-registry'], ['Structural data', mm ? (mm.structural_complete ? 'held' : 'no data for ' + (mm.structural_missing || []).join(', ')) : '-', '', 'liner-registry'], ['Oxygen', mm && mm.aluminium ? 'ignition hazard' : 'rated', '', 'liner-oxygen']]);
     }
   };
-  document.addEventListener('click', e => { const r = e.target.closest('tr[data-mat]'); if (r) { if (A.vars && A.vars['limit:T_wg_max'] && r.dataset.mat !== engine.cfg.liner) { delete A.vars['limit:T_wg_max']; C.log('The hot-wall limit chip was set for ' + engine.cfg.liner + ' and was dropped.', 'w'); } engine.edit('liner', r.dataset.mat); C.log('Liner assigned: ' + r.dataset.mat); C.noteChange(); } });
 
   /* ===================================================== 4 Cooling ===================================================== */
   function sectionSVG(x) {
@@ -50,17 +49,17 @@
 
   ST.cooling = {
     html: () => skeleton(
-      chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '; smooth wall, roughness off (4.8)'), 'ch-twall')
+      chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '; smooth wall, roughness off'), 'ch-twall')
       + chartCard('sec-flux', 'heat-load', 'Heat flux', '', 'ch-flux') + chartCard('sec-press', 'cooling-layout', 'Coolant pressure', 'outlet at the injector end', 'ch-press')
       + card('sec-fe', 'fig-xs-strip', 'Wall cell at the hottest station', 'Finite-element section, updated after each cooling run', '<div id="feBody"></div>', '<span id="feLeg"></span>')
       + chartCard('sec-gas', 'fig-heat-split', 'Heat flux split', 'convective and radiative', 'ch-split')
       + chartCard('sec-margin', 'fig-coolant-margin', 'Coolant margin', 'coolant against the pseudo-critical temperature', 'ch-margin')
-      + card('sec-trans', 'transient', 'Transient and sensitivity', '', '<div class="act"><button class="bt sm" data-case="Start-up">Start-up</button><button class="bt sm" data-case="Shutdown">Shutdown</button><button class="bt sm" data-open-emb="st:board" data-node="ST.sens">What-if sensitivity</button></div>')
+      + C.BC.html()
       + card('sec-tc', 'thermocouple', 'Thermocouple planning', 'where a thermocouple reads, and what a reading means', '<div id="tcCool"></div>')
       + (C.optsCards ? C.optsCards() : ''),
       '<div class="xyt" id="sec-channels">' + cap('channels', 'Channel section', '') + '<div id="secSvg" style="display:flex;justify-content:center"></div></div><div class="panelbox"><div id="rdo" style="padding:4px 0"></div></div>' + inspector() + '<div class="panelbox" id="sec-jacket"><div id="results"></div></div><div class="panelbox"><div id="linerCard"></div></div>'),
     update() {
-      q('#banner').innerHTML = C.banner(); C.fillInspector('cooling'); try { C.OPTS.update(); } catch (e) { console.error(e); } const t1 = T1_(), t2 = T2_(); if (C.tc) C.tc.render('cool'); if (!t1) return;
+      C.coolRows(); q('#banner').innerHTML = C.banner(); C.fillInspector('cooling'); C.BC.draw(); try { C.OPTS.update(); } catch (e) { console.error(e); } const t1 = T1_(), t2 = T2_(); if (C.tc) C.tc.render('cool'); if (!t1) return;
       const c0 = t2 && t2.circuits && t2.circuits[0], L = C.limitK(), m = C.model;
       const dim = engine.stale2() ? ' style="opacity:.5"' : '';
       if (!t2 || !m || !m.L) { ['#ch-twall', '#ch-flux', '#ch-press', '#ch-split', '#ch-margin'].forEach(s => { q(s).innerHTML = emptyMsg(C.coolFail() || C.coolNone() ? C.coolWait('') : engine.s.t2stage === 'preview' ? 'Preview running' : 'The cooling march is running, about 2 s'); }); q('#results').innerHTML = ''; } else {

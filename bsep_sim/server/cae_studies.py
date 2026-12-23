@@ -86,11 +86,104 @@ def st_materials(cfg, p, ctx):
                    limit_K=(lim.get("T_wg_max") or {}).get("max"))
         row["wall_margin_K"] = None if tw is None or row["limit_K"] is None else row["limit_K"] - tw
         row["melt_margin_K"] = None if tw is None or md is None else md[0] - tw
+        row.update(_wall_screen(c2, ctx))
         row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
                 coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
                 basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
+
+
+def _wall_screen(cfg, ctx):
+    """Yield factor and life of the wall for one liner, with the words of the screen where it has no value. None is filled in."""
+    if cfg.structures is None:
+        return dict(sf_yield=None, life=None, stress_note="The design has no structures block.")
+    from bsep_sim.server import tier3
+    try:
+        r = tier3.stress(cfg, {}, _Quiet(ctx))
+    except Exception as e:  # noqa: BLE001 - the thermal row stands without the screen
+        return dict(sf_yield=None, life=None, stress_note=str(e)[:200])
+    s, ok = r["summary"], r["summary"].get("structures_ok") != 0.0
+    num = lambda v: None if v is None or v != v else float(v)  # noqa: E731
+    life = next((f.split(":", 1)[-1].strip() for f in r["flags"] if "life not assessed" in f or "life needs" in f), None)
+    return dict(sf_yield=num(s.get("min_sf_yield")) if ok else None, life=num(s.get("min_life")) if ok else None, stress_note=None if ok else _screen_reason(r["flags"]), life_note=life)
+
+
+# what a screen of the cooling run adds to its summary
+_SCREENS = ("wall2d_T_wg_max", "axial_T_peak_1d", "axial_T_peak_screen", "ipa_decomp_conv_bulk", "ipa_decomp_conv_wall_film", "tbc_T_surface_max", "tbc_T_bond_max", "gas_rough_F_max")
+
+
+def st_variants(cfg, p, ctx):
+    """The design as it is and with each patch of p["variants"] ([{label, patch}], at most 8), one cooling march each."""
+    vs = p.get("variants")
+    if not isinstance(vs, list) or not 1 <= len(vs) <= 8 or not all(isinstance(v, dict) and isinstance(v.get("patch"), dict) and isinstance(v.get("label"), str) for v in vs):
+        raise inputs.InputError([dict(path="variants", message="1 to 8 entries with a label and a patch")])
+    if cfg.cooling is None:
+        raise inputs.InputError([dict(path="cooling", message="this comparison needs a cooling circuit")])
+    ctx.own_progress()
+    rows = []
+    for i, v in enumerate([dict(label="This design", patch={})] + vs):
+        ctx.check()
+        ctx.progress(i / (len(vs) + 1), v["label"][:80])
+        c2, err = _variant(cfg, v["patch"])
+        row = dict(label=v["label"][:80])
+        if c2 is None:
+            rows.append(dict(row, error=err))
+            continue
+        try:
+            res = compute.analyse_cooled(c2)[0]
+        except Exception as e:  # noqa: BLE001 - a variant that has no solution is shown as such
+            rows.append(dict(row, error=str(e)[:200]))
+            continue
+        if c2.screens is not None and c2.screens.wall_section:          # the server solves the section after the march
+            row["wall2d_T_wg_max"] = compute.tier2(c2)["summary"].get("wall2d_T_wg_max")
+        rows.append(dict(row, **_metrics(res), limit_K=(compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"),
+                         **{k: float(res.summary[k]) for k in _SCREENS if res.summary.get(k) is not None}))
+    return dict(task="st_variants", rows=rows)
+
+
+# inlet temperature a coolant that is not a propellant of the design is taken at, K: room temperature, or near the boiling point at 1 atm
+COOLANT_T = dict(IPA=293.15, ETHANOL=293.15, WATER=293.15, RP1=293.15, METHANE=111.67, LOX=90.17)
+
+
+def st_coolants(cfg, p, ctx):
+    """The jacket of the design with each coolant, one cooling march each. A propellant keeps its own flow. Any other coolant gets the flow and the inlet pressure
+    of the present one, which makes the rows comparable and needs a supply of its own."""
+    if cfg.cooling is None:
+        raise inputs.InputError([dict(path="cooling", message="a coolant comparison needs a cooling circuit")])
+    from bsep_sim.thermochem import cea
+    ctx.own_progress()
+    now, o = cfg.cooling[0].coolant, cfg.operating
+    base = compute.analyse_cooled(cfg)[0]
+    s = base.summary
+    mdot, p_in = float(s[f"c0_{now}_mdot"]), float(s[f"c0_{now}_p_in"])
+    rows = []
+    for i, nm in enumerate(COOLANT_T):
+        ctx.check()
+        ctx.progress(i / len(COOLANT_T), f"coolant {i + 1} of {len(COOLANT_T)}: {nm}")
+        prop = nm == o.fuel or nm == o.oxidizer
+        patch = {"cooling.0.coolant": nm}
+        if nm != now:
+            patch.update({"cooling.0.T_in": float((o.fuel_T if nm == o.fuel else o.ox_T if nm == o.oxidizer else None) or COOLANT_T[nm]),
+                          "cooling.0.mdot": None if prop else mdot, "cooling.0.p_in": None if prop else p_in})
+        c2, err = _variant(cfg, patch) if prop or nm == "WATER" else (None, "Cools the jacket only when it is the fuel")
+        row = dict(coolant=nm, supply="fuel" if nm == o.fuel else "oxidiser" if nm == o.oxidizer else "own", T_in_K=c2.cooling[0].T_in if c2 else None, patch=patch)
+        if c2 is None:
+            rows.append(dict(row, error=err))
+            continue
+        try:
+            res = compute.analyse_cooled(c2)[0]
+        except Exception as e:  # noqa: BLE001 - a coolant that has no solution is shown as such
+            rows.append(dict(row, error=str(e)[:200]))
+            continue
+        row.update(_metrics(res), limit_K=(compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"))
+        if nm == o.oxidizer:          # the spare pressure of the side that feeds the jacket
+            row["pressure_margin_bar"] = None if res.summary.get("ox_p_margin") is None else float(res.summary["ox_p_margin"]) / 1e5
+        elif not prop:
+            row["pressure_margin_bar"] = None
+        rows.append(row)
+    return dict(task="st_coolants", rows=rows, current=now, mdot=mdot, p_in=p_in, coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
+                not_held=[f for f in cea.OXIDIZERS if f not in COOLANT_T])
 
 
 def st_opmap(cfg, p, ctx):
@@ -301,6 +394,6 @@ def st_range(cfg, p, ctx):
                 throat_held=cfg.chamber.r_t is not None)
 
 
-TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range)
-DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
+TASKS = dict(st_materials=st_materials, st_coolants=st_coolants, st_variants=st_variants, st_opmap=st_opmap, st_range=st_range)
+DESCRIPTIONS = dict(st_variants="the design beside variants of it: hot wall, outlet, pressure drop", st_materials="the design with each liner material: hot wall, its limit, margins, yield factor and life", st_coolants="the jacket with each coolant: hot wall, outlet, pressure drop", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
                     st_range="one input over its Range: the results of its stage at each value")

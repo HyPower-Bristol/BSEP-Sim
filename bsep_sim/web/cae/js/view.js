@@ -10,7 +10,7 @@
   const FIELDS = C.FIELDS = {
     combustion: [['mach', 'Mach', ''], ['gas_t', 'Gas T', 'K'], ['plain', 'Plain', '']],
     nozzle: [['mach', 'Mach', ''], ['wall_p', 'Wall p', 'bar(abs)'], ['plain', 'Plain', '']],
-    material: [['assign', 'Assigned material', ''], ['plain', 'Plain', '']],
+    material: [['assign', 'Assigned material', ''], ['wall_t', 'Wall T', 'K'], ['plain', 'Plain', '']],
     cooling: [['wall_t', 'Wall T', 'K'], ['coolant_t', 'Coolant T', 'K'], ['q', 'Heat flux', 'MW/m²'], ['press', 'Coolant pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     structure: [['mises', 'von Mises', 'MPa'], ['util', 'Utilisation', ''], ['plain', 'Plain', '']],
     injector: [['elements', 'Elements', ''], ['plain', 'Plain', '']],

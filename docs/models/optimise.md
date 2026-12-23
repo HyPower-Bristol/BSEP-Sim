@@ -60,7 +60,10 @@ An input takes part when its state is **Range**. **Limit** keeps a result inside
 | Solve to a target | the value of one input that gives a result | about a minute |
 
 <a id="study-materials"></a>
-**Compare materials** measures every liner against the hot-wall limit of the design. Check each one against its own limit in the [material library](../guide/material.md#the-library).
+**Compare materials** measures every liner against the hot-wall limit of the design. Check each one against its own limit in the [material library](../guide/material.md#the-library). Each row also has the lowest yield factor of the wall screen and the life. A material without the data for them reads **not checked**.
+
+<a id="study-coolants"></a>
+**Compare coolants** runs the same channels with each coolant. A propellant keeps its own flow. Water gets the flow and the inlet pressure of the present coolant and needs a supply of its own. A fuel cools the jacket only when it is the fuel that is burnt.
 
 <a id="study-couple"></a>
 **O/F and p<sub>c</sub> map** resizes the throat at each point to keep the thrust. The best point is the highest specific impulse with the wall under its limit and fuel pressure to spare.

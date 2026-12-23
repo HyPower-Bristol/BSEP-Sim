@@ -106,7 +106,8 @@
 
   C.chipCard = () => {
     const bd = q('#body'); if (!bd) return; let card = q('#sec-range', bd);
-    const list = A.mode === 'design' && !A.emb ? C.chipsOf(A.stage) : [];
+    const br = C.nodeNow && C.nodeNow(), v = br && C.branchView(br.id);      /* a branch page lists the chips of its own inputs. The optimiser pages have a table of their own */
+    const list = A.mode === 'design' && !A.emb ? C.chipsOf(A.stage).filter(c => !v || (v.rows.includes(c.r.k) && !['4.13', '3.3/best'].includes(br.id))) : [];
     if (!list.length) { if (card) card.remove(); return; }
     if (!card) {
       card = document.createElement('div'); card.id = 'sec-range'; card.className = 'xyt';
@@ -115,7 +116,7 @@
     }
     const ranges = list.filter(c => c.v.state === 'range'), checks = list.filter(c => c.v.state !== 'range');
     const html = C.chipCount() + ranges.map(rangeHTML).join('') + (checks.length ? '<div class="scrolly"><table class="dt rgt"><thead><tr><th>Quantity</th><th>Chip</th><th class="n">Set</th><th class="n">Now</th><th></th><th></th></tr></thead><tbody>' + checks.map(checkRow).join('') + '</tbody></table></div>' : '');
-    const body = q('#rgBody', card); if (body._html === html) return; body._html = html; body.innerHTML = html;
+    const body = q('#rgBody', card); if (body._html === html && !(card.offsetParent && ranges.length && !q('[data-rgc] svg', body))) return; body._html = html; body.innerHTML = html;
     ranges.forEach((c, i) => drawRange(c, q('[data-rgc="' + i + '"]', body)));
     reveal(card);
   };
