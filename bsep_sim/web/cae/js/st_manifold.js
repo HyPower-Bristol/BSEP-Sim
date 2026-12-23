@@ -9,7 +9,7 @@
   const M = C.manifoldCard = {
     html: () => card('sec-manifold', 'manifold-shape', 'Jacket ring manifold', 'smallest ring with even flow to the cooling channels', '<div id="mfIn"></div><div class="two" id="mfCh" hidden><div id="ch-mfm"></div><div id="ch-mfs"></div></div><div id="mfOut"></div>'),
     draw() {
-      const i = q('#mfIn'), o = q('#mfOut'), ch = q('#mfCh'); if (!i) return; const g = engine.cfg.manifold_shape, k = (engine.cfg.cooling || [])[0]; C.needCard('sec-manifold', !k || !g); if (!C.cardShown('sec-manifold')) return;
+      const i = q('#mfIn'), o = q('#mfOut'), ch = q('#mfCh'); if (!i) return; const g = engine.cfg.manifold_shape, k = (engine.cfg.cooling || [])[0]; C.needCard('sec-manifold', !k); if (!C.cardShown('sec-manifold')) return;
       const off = t => { i.innerHTML = t; o.innerHTML = ''; ch.hidden = true; };
       if (!k) return off('<div class="empty">This engine has no cooling jacket.</div>');
       if (!g) return off(mx.startBox('The ring that feeds the channels from one or more ports. Size the ring and this page shows', ['Flow of each channel round the ring, against the mean', 'Section of the ring from a port to midway, tapered or constant', 'Smallest ring for each number of ports'], '<button class="bt sm def mainact" id="mfAdd">Size the ring</button>'));
@@ -39,7 +39,7 @@
   /* the smallest ring for the spread that is asked: a new block, or the entered sides taken out again */
   const size = () => (block() ? edit({ [P + 'side_port']: null, [P + 'side_end']: null }) : edit({ manifold_shape: { ring: 'inlet', target: 0.02, side_min: 0.0015, side_max: 0.015, ports_max: 2, ports: 1, gammas: [0, 1] } }));
   C.branch('7.8', { act: { label: 'Size the ring', doing: 'Sizing', run: size, busy: () => !!(block() && C.A.tk['manifold-shape'] && C.A.tk['manifold-shape'].busy), off: () => (!(engine.cfg.cooling || []).length ? 'This engine has no cooling jacket' : block() && block().side_port == null ? 'This is the smallest ring for the spread that is asked' : '') },
-    key: () => { const d = block() && C.taskData('manifold-shape'); return d && d.shape ? mm(d.shape.side_port) + ' to ' + mm(d.shape.side_end) + ' ' + ku('Lmm') : ''; }, st: C.runState(['manifold-shape'], block) });
+    key: () => { const d = block() && C.taskData('manifold-shape'); return d && d.shape ? mm(d.shape.side_port) + ' ' + ku('Lmm') : ''; }, st: C.runState(['manifold-shape'], block) });
   document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.fp; if (f && f.startsWith(P)) M.draw(); });
   document.addEventListener('click', e => {
     if (e.target.closest('#mfAdd')) size();

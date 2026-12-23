@@ -39,7 +39,7 @@
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
     if (r.acts && !r.acts()) return ['fixed'];      /* no result follows it in this design */
-    if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
+    if (r.type === 'choice') return C.choicesFor(r).length > 1 && !r.noVar ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
     if (r.solved) return r.perf ? ['solve', 'limit'] : ['solve', 'limit', 'target'];      /* perf: no study solves for it, so no Target */
     return r.noVar ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* noVar: no result follows it */
@@ -52,7 +52,7 @@
     const held = C.rowVal(r), cur = +(held == null ? (r.def != null ? r.def : r.seed) : held); if (!isFinite(cur) || cur === 0) return null;      /* def: the value that is used while nothing is typed. seed: where a Range starts when there is none */
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
     if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
-    if (r.int) return [Math.max(1, Math.round(cur * 0.6)), Math.round(cur * 1.4)];
+    if (r.int) { const lo = Math.max(1, Math.round(cur * 0.6)); return [lo, Math.max(lo + 1, Math.round(cur * 1.4))]; }      /* one element ranges to two */
     return withFloor(r, [cur * 0.8, cur * 1.2]);
   };
   const kindFor = r => (r.core ? ({ thrust: 'F', d_t: 'Lmm', pc: 'P', mdot: 'M', pe: 'P' }[r.core] || '') : C.rowKind(r));

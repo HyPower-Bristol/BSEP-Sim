@@ -106,7 +106,7 @@
     '6.10/water': V('', 'sec-cold', false, [['cold-flow', 'Cold flow']], 'elements'),
     '6.10/test': V('', 'sec-coldred', false, [['cold-flow-reduction', 'Reducing a test']], 'elements'),
     '6.5': V('', 'sec-orifice', false, [['orifice-tool', 'Plain orifice']], 'elements'),
-    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', ['#feedBanner', '.panelbox:has(>#results)'], [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']], 'press', 1),
+    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', ['.panelbox:has(>#results)'], [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']], 'press', 1),
     '7.1/fuel': V('pf lf of mf sp', 'sec-budfuel', false, [['feed', 'Pressure budget']], 'press', 1),
     '7.1/ox': V('po lo oo mo', 'sec-budox sec-n2o', false, [['feed', 'Pressure budget'], ['n2o-feed', 'N2O tank pressure']], 'press', 1),
     '7.2': V('', 'sec-tanks', false, [['feed', 'Tanks'], ['stand-limits', 'Stand limits']], 'press'),

@@ -35,7 +35,7 @@ def test_charts_and_tables_follow_the_unit_setting_and_tree_labels_have_tooltips
         src = (JS / name).read_text(encoding="utf-8")
         assert "KIND.T.to(L)" in src, name
     assert "kd('T', s.T_wg_max, 0), ku('T')" in (JS / "stages2.js").read_text(encoding="utf-8")
-    assert 'class="nt" title=' in (JS / "chrome.js").read_text(encoding="utf-8")
+    assert "H(String(o.t).replace(/<[^>]*>/g, '') + (o.why" in (JS / "chrome.js").read_text(encoding="utf-8")
     assert 'class="nt" title=' in (JS / "test_mode.js").read_text(encoding="utf-8")
 
 
