@@ -111,8 +111,11 @@
   const fmtWhen = s => (s ? String(s).slice(0, 16).replace('T', ' ') : '');
   const toFrozen = (s, cfg, states) => ({ file: s.file, name: s.name, hash: s.sha256, when: fmtWhen(s.created), cfg, states: states || {}, as_built: s.as_built || {}, hw: s.hardware || null, as_built_updated: s.as_built_updated });
   C.freeze = () => { if (TM.freezing) return TM.freezing; TM.freezing = freeze0().finally(() => { TM.freezing = null; }); return TM.freezing; };
+  /* a design without a result is not one to build */
+  C.freezeOff = () => { if (!engine.s.t1) return 'Calculating'; const m = C.coolFail(); if (m) return 'No cooling result: ' + m; return !C.coolNone() && !engine.ready2() ? 'Waiting for the cooling run' : ''; };
   const freeze0 = async () => {
     if (A.mode === 'test') { C.log('Test mode already works on a frozen copy.', 'w'); return null; }
+    if (C.freezeOff()) { C.log('Not frozen: ' + C.freezeOff() + '.', 'e'); return null; }
     let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate. The unresolved copy was frozen (' + e.message + ').', 'w'); }
     try {
       const r = await api('POST', '/api/cae/frozen', { config: cfg, states: {}, name: cfg.name || 'engine', source: (engine.s.src && engine.s.src.name) || '', as_built: {} });

@@ -12,8 +12,6 @@
   const ms = v => (v == null ? '-' : fmt(v * 1e3, 1)), pc1 = v => (v == null ? '-' : fmt(v * 100, v < 0.01 ? 2 : 1));
   const two = (head, rows) => '<table class="q mt"><tr class="gh"><th>' + head + '</th><th class="n"></th></tr>' + rows.map(r => '<tr><td class="sy">' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>').join('') + '</table>';
 
-  /* the made-up torch lights 10 ms after full flow, over the limit of the demo engine: said in one line, so that it does not read as a fault of the page */
-  const demoLine = (g, lim) => (g && g.device && g.device.kind === 'torch' && g.device.mdot === 0.018 && g.device.volume === 2e-6 && g.delay > lim ? '<div class="hint" id="igDemo">This is the made-up demo torch, set to show a hard start: the engine lights ' + ms(g.delay) + ' ms after full flow. A delay under ' + fmt(lim * 1e3, 2) + ' ms stays below the pressure limit.</div>' : '');
   const ig = {
     draw() {
       const o = q('#igIn'); if (!o) return; const g = engine.cfg.igniter; ['sec-igeng', 'sec-igstart'].forEach(i => C.needCard(i, !g));
@@ -26,7 +24,7 @@
       const r = mx.auto('igniter', 'igniter', {}, 'Igniter', 'igniter'), d = r.t && r.t.err ? null : r.d, tor = g.device.kind === 'torch', a = document.activeElement;
       if (!(a && a.closest('#igIn') && a.dataset.fp)) o.innerHTML = this.inputs(g, tor);
       if (!(a && a.closest('#igLate') && a.dataset.fp)) q('#igLate').innerHTML = '<div class="act"><label>Delay to burning ' + inp('igniter.delay', 'ms', { opt: 1, ph: 'none' }) + '</label><label>Pressure limit ' + inp('igniter.p_limit', 'P', { opt: 1, ph: 'steady' }) + '</label><label>Heat to ' + inp('igniter.T_ignite', 'T', { opt: 1, ph: 'auto' }) + '</label></div>';
-      if (!d || d.kind !== g.device.kind) { q('#igOut').innerHTML = mx.note(Object.assign({}, r, { d: null })); q('#igEng').innerHTML = ''; } else { const dl = demoLine(g, d.delay.delay_limit); q('#igOut').innerHTML = dl + this.out(d); q('#igEng').innerHTML = dl + this.eng(d); this.pics(d); }
+      if (!d || d.kind !== g.device.kind) { q('#igOut').innerHTML = mx.note(Object.assign({}, r, { d: null })); q('#igEng').innerHTML = ''; } else { q('#igOut').innerHTML = this.out(d); q('#igEng').innerHTML = this.eng(d); this.pics(d); }
       this.start();
     },
     inputs(g, tor) {
@@ -64,7 +62,8 @@
       const d = t.d, w = d.times, x = d.t.map(v => v * 1e3);
       C.chart(ch, { series: [{ n: 'Chamber', c: '--s2', x, y: d.series.pc.map(v => KIND.P.to(v)) }], xlab: 'time, ms', xlo: 0, xhi: x[x.length - 1], tipTitle: v => fmt(v, 1) + ' ms', h: 180, unit: ku('P') + '(abs)', dec: 0, zero: true });
       const rows = [['Igniter ready', w.ready], [mx.prop().fuelName + ' in the chamber', w.arrives.fuel], [mx.prop().oxName + ' in the chamber', w.arrives.ox], ['Engine burns', w.t_ignition], ['Torch no longer choked', w.t_unchoke], ['90 % of steady p<sub>c</sub>', w.t_90], ['Igniter off', w.off]].filter(r => r[1] != null).sort((a, c) => a[1] - c[1]);
-      o.innerHTML = (C.fresh('igniter-start', {}) ? '' : '<div class="hint">Inputs changed since this run</div>') + mx.table(['Event', 'ms'], rows.map(r => [r[0], ms(r[1])])) + '<div class="act"><button class="bt sm" id="igUse">Use these igniter times on the Feed page</button></div>' + mx.flags(d.flags);
+      const on = w.t_unchoke != null && w.t_ignition != null && w.off > w.t_unchoke ? '<div class="hint" id="igOn">The engine passes ' + fmt(KIND.P.to(w.p_unchoke), 1) + ' ' + ku('P') + '(abs) ' + ms(w.t_unchoke - w.t_ignition) + ' ms after it lights. By then the torch has to be off, purged, or at a pressure that stays above the engine.</div>' : '';
+      o.innerHTML = (C.fresh('igniter-start', {}) ? '' : '<div class="hint">Inputs changed since this run</div>') + on + mx.table(['Event', 'ms'], rows.map(r => [r[0], ms(r[1])])) + '<div class="act"><button class="bt sm" id="igUse">Use these igniter times on the Feed page</button></div>' + mx.flags(d.flags);
     }
   };
   document.addEventListener('change', e => {
@@ -84,7 +83,7 @@
   const csv = () => { const d = res(), t = d.torch; saveText(csvOf(['quantity', 'value', 'unit'], [['oxygen flow', t.flows.ox, 'kg/s'], ['fuel flow at the spark', t.flows.core, 'kg/s'], ['cooling fuel flow', t.flows.coolant, 'kg/s'], ['oxygen orifice', t.d_orifice.oxygen, 'm'], ['core fuel orifice', t.d_orifice.core, 'm'], ['cooling fuel orifice', t.d_orifice.cool, 'm'], ['throat', t.throat.d, 'm']]), (engine.cfg.name || 'design') + '_igniter.csv'); };
   C.branch('8.1', { act: C.actOr(has, first, { label: 'Save the sizes, CSV', run: csv, off: () => (engine.cfg.igniter.device.kind !== 'torch' ? 'Only a torch has sizes' : res() ? '' : 'Calculating') }), key: () => (has() ? KINDS[engine.cfg.igniter.device.kind] : ''), st: C.runState(['igniter'], has) });
   const limit = () => { const d = res(), v = d && d.delay && d.delay.delay_limit; return isNum(v) ? Math.floor(v * 1e5) / 1e5 : null; };
-  C.branch('8.2', { act: C.actOr(has, first, { label: 'Set the longest safe delay', run: () => { const v = limit(); engine.edit('igniter.delay', v); C.noteChange(); ig.draw(); C.log('Delay to burning ' + fmt(v * 1e3, 2) + ' ms: the upper bound of the pressure stays at the limit (one undoable edit).', 'k'); }, off: () => (limit() == null ? 'Calculating' : engine.cfg.igniter.delay != null && Math.abs(engine.cfg.igniter.delay - limit()) < 1e-6 ? 'The delay is the longest safe one' : '') }), key: () => { const d = res(), e = d && d.engine; return e && e.flow_share ? pc1(e.flow_share) + ' % of the flow' : ''; },
+  C.branch('8.2', { act: C.actOr(has, first, { label: 'Set the limit at full flow', run: () => { const v = limit(); engine.edit('igniter.delay', v); C.noteChange(); ig.draw(); C.log('Delay to burning ' + fmt(v * 1e3, 2) + ' ms: the pressure bound is at the limit at full flow. More flows into an empty chamber, so run the start as well (one undoable edit).', 'k'); }, off: () => (limit() == null ? 'Calculating' : engine.cfg.igniter.delay != null && Math.abs(engine.cfg.igniter.delay - limit()) < 1e-6 ? 'The delay is at the limit' : '') }), key: () => { const d = res(), e = d && d.engine; return e && e.flow_share ? pc1(e.flow_share) + ' % of the flow' : ''; },
     st: () => { const l = (res() || {}).delay; return !l ? null : !l.checked ? ['warn', 'Not checked: no delay is entered'] : engine.cfg.igniter.delay > l.delay_limit * (1 + 1e-6) ? ['fail', 'A late start can pass the pressure limit'] : ['pass', 'The delay is within the limit']; } });
   C.branch('8.3', { act: C.actOr(() => has() && fsys() && fsys().start, { get label() { return !has() ? first.label : !fsys() ? 'Start from the demo feed system' : 'Add valve times'; }, run: () => (!has() ? ig.add() : C.addFeedPart(fsys() ? 'start' : '')) }, { label: 'Run the start', doing: 'Running', run, busy: () => !!(A.tk['igniter-start'] && A.tk['igniter-start'].busy) }), key: () => { const d = has() && C.taskData('igniter-start'); return d ? 'burns at ' + ms(d.times.t_ignition) + ' ms' : ''; }, st: C.runState(['igniter-start'], has) });
   ST.igniter = {

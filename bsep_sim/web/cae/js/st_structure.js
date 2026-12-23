@@ -224,7 +224,7 @@
 
     /* ---------- printed condition ---------- */
     printed() {
-      const h = q('#printedBody'); if (!h) return; const t = A.tk['st-prn'], cur = (engine.cfg.structures || {}).printed || 'wrought', sv = C.taskData('st-surv');
+      const h = q('#printedBody'); if (!h) return; const t0_ = A.tk['st-prn'], t = t0_ && !t0_.busy && !t0_.key.startsWith(engine.key()) ? null : t0_, cur = (engine.cfg.structures || {}).printed || 'wrought', sv = C.taskData('st-surv');
       const LAB = { wrought: 'Wrought table (default)', lpbf_HIP_HT_Sufiiarov2022: 'LPBF, HIP and heat treated', lpbf_STDA_Li2024: 'LPBF, solution and aged', lpbf_ST_Li2024: 'LPBF, solution treated', lpbf_AB_Li2024: 'LPBF, as built' }, conds = Object.keys(LAB);
       const rows = t && t.d ? t.d.rows : null, by = {}; (rows || []).forEach(r => { by[r.condition] = r; });
       const body = conds.map(c => { const r = by[c], on = c === cur; return '<tr class="' + (on ? 'cur' : '') + '" data-prn="' + c + '" style="cursor:pointer"><td class="sy"><span class="rb' + (on ? ' on' : '') + '"></span>' + H(LAB[c]) + '</td>' + (on && !r && sv && sv.assessed ? '<td class="v">' + nf(sv.min_MS_proof) + '</td><td class="v">' + nf(sv.min_MS_burst) + '</td><td class="v">' + nf(Math.min(...['startup', 'steady', 'shutdown'].map(k => sv.buckling[k].ligament.MS))) + '</td><td class="v">' + nf(sv.creep.worst.fraction_hotface * 100, 1) + '</td>' : r && !r.error ? '<td class="v">' + nf(r.min_MS_proof) + '</td><td class="v">' + nf(r.min_MS_burst) + '</td><td class="v">' + nf(r.MS_buckle) + '</td><td class="v">' + nf(r.creep_hotface * 100, 1) + '</td>' : '<td class="v" colspan="4" style="color:var(--ink3)">' + (r && r.error ? H(r.error) : '') + '</td>') + '</tr>'; }).join('');

@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """CAE Test mode server side: frozen copies with a SHA-256 hash, the Calibration inbox, stand limits and safety items."""
+import json
 import re
 from pathlib import Path
 
@@ -69,3 +70,15 @@ def test_test_mode_has_no_iframe_embeds():
     assert not re.search(r"T\('T\d', '[^']+', \{ emb", st)
     for n in ("test_mode", "test_fire", "test_plan", "test_after"):
         assert "iframe" not in (JS / f"{n}.js").read_text(encoding="utf-8")
+
+
+def test_a_design_without_a_cooling_result_is_not_frozen():
+    """Channels wider than their pitch have no cooling result. A copy of that design would hold channels of zero width."""
+    import yaml
+    cfg = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    cae_test.check_frozen(cfg)
+    bad = json.loads(json.dumps(cfg))
+    c = bad["cooling"][0] if isinstance(bad["cooling"], list) else bad["cooling"]
+    c["width"]["throat"] = 3.6e-3
+    with pytest.raises(inputs.InputError, match="no result"):
+        cae_test.check_frozen(bad)

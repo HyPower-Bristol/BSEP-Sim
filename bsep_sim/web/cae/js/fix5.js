@@ -214,8 +214,9 @@
   C.banner = () => {
     let h = ban0(); const st = C.state && C.state.stages[A.stage]; if (!st) return h;
     const k = C.nodeNow && C.nodeNow(), own = x => !k || C.aboutBranch(k.id, x), all = (st.reasons || []).filter(x => x.st === 'fail'), rs = all.filter(own), ws = (st.reasons || []).filter(x => x.st === 'warn' && own(x));
-    if (st.status === 'fail' && all.length && !rs.length && !C.noResult(k.id)) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '');      /* the page of a branch says what is about itself */
-    if (st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
+    const shut = C.gated(k ? k.id : A.stage); if (shut && !h.includes('No cooling result')) h = '<div class="banner bad">' + GL.fail + '<span>' + H(shut) + '</span></div>' + h;      /* the page of a refused design says so in place of its results */
+    if (!shut && st.status === 'fail' && all.length && !rs.length && !C.noResult(k.id)) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '');      /* the page of a branch says what is about itself */
+    if (!shut && st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
     if (['pass', 'warn'].includes(st.status) && ws.length) h += '<div class="banner">' + GL.warn + '<span>' + ws.map(x => H(x.text)).join('<br>') + '</span></div>';
     if (st.status === 'off' && !q('#sec-cstart') && ['cooling', 'structure', 'make'].includes(A.stage)) h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
     if (!k || !/^(5\.6|9\.[2-9])/.test(k.id)) h += C.linerNote_(); return h;

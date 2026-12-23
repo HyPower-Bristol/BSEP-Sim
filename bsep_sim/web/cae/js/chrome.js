@@ -129,7 +129,7 @@
   /* a branch and, when it is open, its parts. pre is 'r:' under Results */
   C.branchRows = (k, s, pre, icon) => {
     const parts = ST.partsOf(k), has = parts.length > 0, inside = String(A.node || '').startsWith(pre + k.id + '/'), open = has && (A.open.has(pre + k.id) || (inside && !A.shut)), line = (x, d) => {
-      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' || (C.noResult && C.noResult(x.id)) ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : x.wip ? 'in progress' : '';
+      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' || (C.noResult && (C.noResult(x.id) || C.gated(x.id))) ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : x.wip ? 'in progress' : '';
       return row({ id: pre + x.id, t: ST.num(x.id) + '  ' + x.label, ico: icon(x), d, has: d === 2 && has, open, sel: A.node === pre + x.id, acc: A.node === pre + x.id ? s.accent : '', dim: x.coming || st === 'idle', meta, st: st === 'idle' ? null : st, u: st === 'stale', why });
     };
     return line(k, 2) + (open ? parts.map(x => line(x, 3)).join('') : '');
@@ -156,7 +156,7 @@
       if (A.tab === 'results') h += C.resultRows(row, S);
       list.forEach(k => { h += row({ id: k.id, t: k.label, ico: A.tab === 'studies' ? 'resp' : 'xy', d: 1, sel: A.node === k.id }); });
     }
-    if (tree._h === h) return; tree._h = h; C.keepFocus(tree, () => { tree.innerHTML = h; }); const on = q('.n.sel', tree); if (on && A._seen !== A.node) { A._seen = A.node; on.scrollIntoView({ block: 'nearest' }); }
+    if (tree._h === h) return; tree._h = h; C.keepFocus(tree, () => { tree.innerHTML = h; }); const on = q('.n.sel', tree); if (on && A._seen !== A.node) { A._seen = A.node; const r = on.getBoundingClientRect(), t = tree.getBoundingClientRect(); if (r.top < t.top) tree.scrollTop -= t.top - r.top; else if (r.bottom > t.bottom) tree.scrollTop += r.bottom - t.bottom; }      /* the tree alone: scrollIntoView moves the page as well */
     try { localStorage.setItem('bsepCaeOpen', JSON.stringify([...A.open])); } catch (e) { /* private window */ }
   };
   try { JSON.parse(localStorage.getItem('bsepCaeOpen') || '[]').forEach(x => A.open.add(x)); } catch (e) { /* nothing stored */ }

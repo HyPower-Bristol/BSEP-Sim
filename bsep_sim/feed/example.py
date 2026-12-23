@@ -1,10 +1,11 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Example feed system for the demo engine (configs/demo_3kN_40bar.yaml). Made up: not a team design and no supplier's parts."""
+"""Example feed system for the demo engine (configs/demo_3kN_40bar.yaml). Made up: not a team design and no supplier's parts.
+The valve times bring both propellants to the chamber within 1 ms, so that little collects before it lights (docs/models/feed-transient.md)."""
 
 EXAMPLE = dict(
-    start=dict(fuel=dict(open_at=0.10, open_time=0.05, close_at=0.02, close_time=0.02, volume=1.0e-4),
-               ox=dict(open_at=0.0, open_time=0.05, close_at=0.0, close_time=0.02, volume=0.5e-4), ignition_at=0.0, ignition_delay=0.01, duration=0.6),
+    start=dict(fuel=dict(open_at=0.0, open_time=0.5, close_at=0.02, close_time=0.02, volume=1.0e-4),
+               ox=dict(open_at=0.0025, open_time=0.5, close_at=0.0, close_time=0.02, volume=0.5e-4), ignition_at=0.0, ignition_delay=0.0006, duration=0.6),
     sequence=dict(hold=2.0, burn=5.0, purge_fuel=dict(p=30e5, cda=2.0e-6, volumes=5.0), purge_ox=dict(p=30e5, cda=2.0e-6, volumes=5.0),
                   chill=dict(p=5e5, vent_cda=2.0e-5, wall=1.65e-3, metal=[dict(name="Main LOx valve", at=2, mass=0.8), dict(name="LOx filter", at=1, mass=0.5)])),
     trapped=[dict(name="LOx run", side="ox", volume=1.2e-4, p=48e5, T_env=300.0, limit=100e5, heat=200.0, relief=70e5),

@@ -93,12 +93,11 @@
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
-  /* a Range leaves out your own fuel when the design holds no data of one */
-  C.rangeChoices = r => C.choicesFor(r).filter(c => c[0] !== 'user' || (engine.cfg.operating || {}).user_fuel);
+  C.rangeChoices = r => C.choicesFor(r).filter(c => c[0] !== 'USER');
   C.choicesFor = r => {
     if (r.path === 'liner') return (A.materials || []).map(m => [m.name, C.matName(m.name)]);
     const own = r.choices && r.choices(); if (own) return own;
-    const m = meta(r.path); const ch = (m && m.choices) || []; return ch.map(c => [c, CHOICE_WORDS[c] || String(c).replace(/_/g, ' ')]);
+    const m = meta(r.path); const o = (engine.cfg && engine.cfg.operating) || {}, ch = ((m && m.choices) || []).filter(c => c !== 'USER' || o[r.path === 'operating.fuel' ? 'user_fuel' : 'user_oxidizer']);      /* an own propellant only where the design holds its data */ return ch.map(c => [c, CHOICE_WORDS[c] || (c === 'USER' ? 'Own propellant' : '') || String(c).replace(/_/g, ' ')]);
   };
 
   const pl = r => String(r.lab == null ? '' : r.lab).replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').trim();

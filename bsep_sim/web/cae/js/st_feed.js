@@ -90,7 +90,9 @@
     'sec-igstart': ['Chamber pressure from the first valve to steady burning', 'When the igniter is ready against when each propellant arrives', 'Igniter times for the start on the Feed page'],
     'sec-feedcal': ['Readings of the fires', 'Line loss factor and orifice area that fit them', 'How well a fire left out is predicted']
   };
-  C.needFeed = id => mx.startBox('With a feed system in the design this page shows', HOLDS[id], '<button class="bt sm def mainact"' + (id === 'sec-lines' ? ' id="fsAdd"' : ' data-fsadd="1"') + '>Start from the demo system</button>');
+  /* the made-up feed system is one for LOx and a fuel that is a liquid in its tank */
+  C.demoFeedOff = () => { const o = (engine.cfg || {}).operating || {}, x = o.oxidizer || 'LOX', f = o.fuel || 'IPA'; return x !== 'LOX' ? 'The demo system is made for LOx and has no model of an ' + C.oxName() + ' feed' : f === 'METHANE' ? 'The demo system is made for a fuel that is liquid at room temperature' : ''; };
+  C.needFeed = id => mx.startBox('With a feed system in the design this page shows', HOLDS[id], C.demoFeedOff() ? '<span class="hint">' + C.demoFeedOff() + '.</span>' : '<button class="bt sm def mainact"' + (id === 'sec-lines' ? ' id="fsAdd"' : ' data-fsadd="1"') + '>Start from the demo system</button>');
   /* a page that waits for a block shows on its own branch only: the stage page has one card with the way in */
   C.needCard = (id, on) => { const e = q('#' + id); if (e) e.classList.toggle('needx', on); return on; };
 
@@ -243,7 +245,7 @@
   const LV = () => ['Delivery', 'Lines', 'Orifice', 'Jacket', 'Injector', 'Chamber'], LVS = ['Deliv.', 'Lines', 'Orif.', 'Jkt.', 'Inj.', 'pc'];
   /* the budget of both sides in Pa. jdp: jacket drop, null while the cooling march runs */
   const budget = () => {
-    const t = T1_(), t2 = T2_(), f = t && t.feed; if (!f || !f.fuel) return null; const pc = t.perf.pc, none = !!(C.coolNone && C.coolNone()), cool = ((engine.cfg.cooling || [])[0] || {}).coolant, side = none ? '' : cool === (engine.cfg.operating.oxidizer || 'LOX') ? 'ox' : cool === 'WATER' ? '' : 'fuel', jdp = none || !side ? 0 : !C.coolFail() && t2 && t2.summary && isNum(t2.summary.jacket_dp) ? t2.summary.jacket_dp : null;
+    const t = T1_(), t2 = T2_(), f = t && t.feed; if (!f || !f.fuel || C.coolFail()) return null;      /* a refused design has no jacket drop, so it has no spare pressure either */ const pc = t.perf.pc, none = !!(C.coolNone && C.coolNone()), cool = ((engine.cfg.cooling || [])[0] || {}).coolant, side = none ? '' : cool === (engine.cfg.operating.oxidizer || 'LOX') ? 'ox' : cool === 'WATER' ? '' : 'fuel', jdp = none || !side ? 0 : !C.coolFail() && t2 && t2.summary && isNum(t2.summary.jacket_dp) ? t2.summary.jacket_dp : null;
     return { t, f, pc, jdp, none: none || !side, side, fuel: budgetItems(f.fuel, side === 'fuel' ? jdp : null, pc), ox: budgetItems(f.ox, side === 'ox' ? jdp : null, pc) };      /* the jacket stands on the side that feeds it. Water has a supply of its own */
   };
   const signed = v => (v < 0 ? '-' : '+') + kd('P', Math.abs(v), 1) + ' ' + ku('P');
@@ -313,15 +315,16 @@
       return { b, st, longest: pr.burn_available_s, fuel: { rate: mf, start: st, used: mf * b + st, held: pr.fuel_tank_kg, long: pr.burn_fuel_s }, ox: { rate: mo, start: 0, used: mo * b, held: pr.ox_tank_kg, long: pr.burn_ox_s } };
     },
     tanks(t) {
-      const on = ['sec-tanks', 'sec-tankfuel', 'sec-tankox'].filter(shown); if (!on.length) return; const r = this.fire(t), u = this.use(t), S = SD(); if (!u) { on.forEach(i => { q({ 'sec-tanks': '#tankTbl', 'sec-tankfuel': '#tkTblfuel', 'sec-tankox': '#tkTblox' }[i]).innerHTML = mx.note(r, 'about 15 s'); }); return; }
+      const on = ['sec-tanks', 'sec-tankfuel', 'sec-tankox'].filter(shown); if (!on.length) return; if (C.coolNone()) { on.forEach(i => { q({ 'sec-tanks': '#tankTbl', 'sec-tankfuel': '#tkTblfuel', 'sec-tankox': '#tkTblox' }[i]).innerHTML = emptyMsg('NOT CHECKED: the fire on the stand tanks is worked with the cooled engine, and this engine has no jacket.'); }); return; }
+      const r = this.fire(t), u = this.use(t), S = SD(); if (!u) { on.forEach(i => { q({ 'sec-tanks': '#tankTbl', 'sec-tankfuel': '#tkTblfuel', 'sec-tankox': '#tkTblox' }[i]).innerHTML = mx.note(r, 'about 15 s'); }); return; }
       const L = 11.5, over = x => x.used > x.held;        // L: usable fuel tank, ICD AEDN-1904 p9
       q('#tankTbl').innerHTML = mx.table(['', 'Stand tank', 'This fire', 'Longest fire'], S.map(s => [s[1] + ', kg', fmt(u[s[0]].held, 2), (over(u[s[0]]) ? GL.fail : '') + fmt(u[s[0]].used, 2), fmt(u[s[0]].long, 1) + ' s']).concat([[S[0][1] + ' volume, L', fmt(L, 1), fmt(u.fuel.used / u.fuel.held * L, 1), '']]))
         + '<div class="hint">' + S[0][1] + ' includes ' + fmt(u.st, 1) + ' kg for start, stop and purge. Longest fire on both tanks: ' + fmt(u.longest, 1) + ' s.</div>';
       const m = q('#tankMsg'); m.textContent = S.filter(s => over(u[s[0]])).map(s => 'This fire needs more ' + s[1] + ' than the stand tank holds.').join(' ');
       S.forEach(s => {
-        if (!shown('sec-tank' + s[0])) return; const x = u[s[0]], end = Math.max(u.b, Math.min(x.long, 4 * u.b)) * 1.15;
-        C.chart(q('#ch-tank' + s[0]), { h: 180, series: [{ n: 'Used', c: s[0] === 'fuel' ? '--s1' : '--s3', x: [0, end], y: [x.start, x.start + x.rate * end], w: 2 }], xlo: 0, xhi: end, unit: 'kg', dec: 1, zero: true, xlab: 'fire time, s', right: 48, limit: x.long <= end ? { y: x.held, label: ' ' } : null, marks: [{ x: u.b, y: x.used, label: 'This fire' }].concat(x.long <= end ? [{ x: x.long, y: x.held, label: 'Stand tank empty', dy: 20, fill: '--ink' }] : []), tipTitle: v => fmt(v, 1) + ' s' });
-        q('#tkTbl' + s[0]).innerHTML = rTable('', [['Stand tank holds', fmt(x.held, 2), 'kg', 'feed', 'fixed'], ['This fire takes', fmt(x.used, 2), 'kg', 'feed', over(x) ? 'fail' : 'solve'], ['Share of the tank', fmt(100 * x.used / x.held, 0), '%', 'feed'], ['Start, stop and purge', fmt(x.start, 1), 'kg', 'feed', 'fixed'], ['Longest fire on this tank', fmt(x.long, 1), 's', 'feed']]);
+        if (!shown('sec-tank' + s[0])) return; const x = u[s[0]], end = Math.max(u.b, Math.min(x.long || 0, 4 * u.b)) * 1.15, full = isNum(x.held) && isNum(x.long) && x.long <= end;      /* no stand tank is held for some liquids */
+        if (!isNum(x.used) || !isNum(x.start)) q('#ch-tank' + s[0]).innerHTML = emptyMsg('NOT CHECKED: the stand holds no data for this propellant.'); else C.chart(q('#ch-tank' + s[0]), { h: 180, series: [{ n: 'Used', c: s[0] === 'fuel' ? '--s1' : '--s3', x: [0, end], y: [x.start, x.start + x.rate * end], w: 2 }], xlo: 0, xhi: end, unit: 'kg', dec: 1, zero: true, xlab: 'fire time, s', right: 48, limit: full ? { y: x.held, label: ' ' } : null, marks: [{ x: u.b, y: x.used, label: 'This fire' }].concat(full ? [{ x: x.long, y: x.held, label: 'Stand tank empty', dy: 20, fill: '--ink' }] : []), tipTitle: v => fmt(v, 1) + ' s' });
+        q('#tkTbl' + s[0]).innerHTML = rTable('', [['Stand tank holds', fmt(x.held, 2), 'kg', 'feed', 'fixed'], ['This fire takes', fmt(x.used, 2), 'kg', 'feed', over(x) ? 'fail' : 'solve'], ['Share of the tank', isNum(x.held) ? fmt(100 * x.used / x.held, 0) : 'no data', '%', 'feed'], ['Start, stop and purge', fmt(x.start, 1), 'kg', 'feed', 'fixed'], ['Longest fire on this tank', fmt(x.long, 1), 's', 'feed']]);
       });
     }
   };
@@ -342,8 +345,8 @@
     const nc = k.find(x => x.verdict !== 'ok'); return nc ? ['warn', nc.why || 'Not checked'] : k.length < ids.length ? null : ['pass', 'Checked'];
   };
   /* an action of a page that needs a block first: it adds the block while there is none */
-  C.actOr = (has, add, act) => ({ get label() { return has() ? act.label : add.label; }, get doing() { return act.doing; }, run: () => (has() ? act.run() : add.run()), busy: () => !!(has() && act.busy && act.busy()), off: () => (has() ? (act.off ? act.off() : '') : '') });
-  const addFs = { label: 'Start from the demo system', run: addSystem }, withFs = act => C.actOr(fs, addFs, act), addFeed = { label: 'Add the feed pressures', run: addPressures }, withFeed = act => C.actOr(() => !!engine.cfg.feed, addFeed, act);
+  C.actOr = (has, add, act) => ({ get label() { return has() ? act.label : add.label; }, get doing() { return act.doing; }, run: () => (has() ? act.run() : add.run()), busy: () => !!(has() && act.busy && act.busy()), off: () => (has() ? (act.off ? act.off() : '') : add.off ? add.off() : '') });
+  const addFs = { label: 'Start from the demo system', run: addSystem, off: C.demoFeedOff }, withFs = act => C.actOr(fs, addFs, act), addFeed = { label: 'Add the feed pressures', run: addPressures }, withFeed = act => C.actOr(() => !!engine.cfg.feed, addFeed, act);
   /* the least delivery pressure of a side, up to the next 0.1 bar */
   const least_ = s => { const b = budget(); return !b || s === b.side && b.jdp == null ? null : Math.ceil((b.f[s].delivery - b[s].spare) / 1e4 - 1e-6) * 1e4; };
   const setLeast = l => ({ label: l.length > 1 ? 'Set the least delivery' : 'Set the least ' + (l[0] === 'fuel' ? 'fuel' : 'oxidiser') + ' delivery', run: () => { const ch = {}; l.forEach(s => { const p = least_(s); if (p != null) ch['feed.p_' + s + '_delivery'] = p; }); engine.edit(ch); C.noteChange(); C.log('Delivery set to the pressure that is needed, to the next 0.1 bar (one undoable edit).', 'k'); },
@@ -353,7 +356,7 @@
   C.branch('7.1', { act: withFeed(setLeast(SIDES)), key: () => { const b = budget(); return b && (b.none || b.jdp != null) ? signed(Math.min(b.fuel.spare, b.ox.spare)) : ''; } });
   SIDES.forEach(s => C.branch('7.1/' + s, { act: withFeed(setLeast([s])), key: () => { const b = budget(); return b && !(s === b.side && b.jdp == null) ? signed(b[s].spare) : ''; }, st: spareState(s), about: about(s) }));
   const used = () => (T1_() ? ST.feed.use(T1_()) : null), longS = v => Math.max(0.1, Math.floor(v * 10) / 10);
-  const longAct = f => ({ label: 'Set the longest fire', run: () => { const u = used(); if (u) { setBurn(longS(f(u))); C.log('Fire time ' + burnS() + ' s, the longest on the stand ' + (f(u) === u.longest ? 'tanks' : 'tank') + '.', 'k'); } }, busy: busy('fire-feed'), doing: 'Calculating', off: () => { const u = used(); return !u ? 'Waiting for the predicted fire' : f(u) > 600 ? 'Longer than 600 s' : Math.abs(longS(f(u)) - burnS()) < 1e-6 ? 'The fire time is the longest' : ''; } });
+  const longAct = f => ({ label: 'Set the longest fire', run: () => { const u = used(); if (u) { setBurn(longS(f(u))); C.log('Fire time ' + burnS() + ' s, the longest on the stand ' + (f(u) === u.longest ? 'tanks' : 'tank') + '.', 'k'); } }, busy: busy('fire-feed'), doing: 'Calculating', off: () => { const u = used(); return !u ? (C.coolNone() ? 'This engine has no jacket' : 'Waiting for the predicted fire') : f(u) > 600 ? 'Longer than 600 s' : Math.abs(longS(f(u)) - burnS()) < 1e-6 ? 'The fire time is the longest' : ''; } });
   const tankState = l => () => { const u = used(); if (!u) return null; const o = l.filter(s => u[s].used > u[s].held); return o.length ? ['fail', 'This fire needs more ' + o.map(s => mx.prop()[s + 'Name']).join(' and ') + ' than the stand tank holds'] : ['pass', 'The stand tank holds enough']; };
   C.branch('7.2', { act: withFeed(longAct(u => u.longest)), key: () => { const u = used(); return u ? fmt(u.longest, 1) + ' s' : ''; } });
   SIDES.forEach(s => C.branch('7.2/' + s, { act: withFeed(longAct(u => u[s].long)), key: () => { const u = used(); return u ? fmt(u[s].long, 1) + ' s' : ''; }, st: tankState([s]), about: () => { const u = used(); return u ? fmt(u[s].used, 2) + ' of ' + fmt(u[s].held, 2) + ' kg for ' + burnS() + ' s' : 'Propellant for the fire against the stand tank'; } }));
