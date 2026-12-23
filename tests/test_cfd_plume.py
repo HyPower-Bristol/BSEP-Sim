@@ -275,3 +275,13 @@ def test_the_plume_card_says_that_shock_positions_failed():
     assert "80 % (36 of 45) **FAIL**" in (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
     js = (root / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     assert "/^plume.shocks.failed/i.test(f)" in js and "Shock positions failed their check: they are not good to 10 %." in js and "bad.indexOf('Of 45')" in js
+
+
+def test_the_cause_is_claimed_only_where_the_run_settled():
+    """The run without a turbulence model settled at Mach 2 (halves within 2 %) and did not at Mach 2.5, so the page names the cause at Mach 2 alone."""
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    halves = {m: json.loads((root / f"data/verification/plume/jet_mach{m}_laminar.json").read_text(encoding="utf-8"))["halves_differ"] for m in ("20", "25")}
+    page = (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+    assert halves["20"] < 0.02 < halves["25"] and "is the cause at Mach 2.**" in page and "cause there is **NOT CHECKED**" in page

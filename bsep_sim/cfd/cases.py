@@ -65,7 +65,7 @@ CASES = {
     "jet_mach15_coarse": lambda: plume_case.build_jet(MACH15, 30),
     "jet_mach15_medium": lambda: plume_case.build_jet(MACH15, 46),
     **{f"jet_mach{m}_{n}": (lambda j=j, k=k: plume_case.build_jet(j, k)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30)) for n, k in (("medium", 46), ("fine", 68))},
-    # search for the cause of the misses at Mach 2 and 2.5: one change each, coarse mesh (docs/verification/plume-cfd.md)
+    # search for the cause of the misses at Mach 2 to 3: one change each, coarse mesh (docs/verification/plume-cfd.md)
     "jet_mach20_coarse": lambda: plume_case.build_jet(MACH20, 30),
     "jet_mach20_inlet": lambda: plume_case.build_jet(replace(MACH20, mach=1.96, ratio=3.33), 30),
     "jet_mach20_domain": lambda: plume_case.build_jet(replace(MACH20, length=20.0, width=10.0), 30, passes=4.0),

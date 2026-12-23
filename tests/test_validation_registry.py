@@ -140,8 +140,10 @@ def test_fast_solver_rows_hold_their_residuals():
 
 
 def test_plume_and_coupled_solve_do_not_pass():
+    """By hand from the list of jets: 36 of 45 within 10 % is 80 %, and the worst ratio of 3.85 is 285 % off."""
     s, h, d = entry("fast_plume")
-    assert s == "PENDING" and h.startswith("INDICATIVE ONLY") and d["n"] == 2 and d["openfoam_vs_measured_pct"] == pytest.approx(9.9, abs=0.1)
+    assert s == "FAILED" and d["n"] == 45 and d["within_10_pct"] == pytest.approx(80) and d["largest_pct"] == pytest.approx(285, abs=0.5) and "45 air jets" in h
+    assert d["openfoam_vs_measured_pct"] == pytest.approx(9.9, abs=0.1)
     s, h, _ = entry("fast_coupled")
     assert s == "PENDING" and "no reference" in h
 
