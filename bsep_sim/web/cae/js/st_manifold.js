@@ -38,7 +38,7 @@
   const edit = o => { engine.edit(o); C.noteChange(); M.draw(); }, block = () => engine.cfg.manifold_shape;
   /* the smallest ring for the spread that is asked: a new block, or the entered sides taken out again */
   const size = () => (block() ? edit({ [P + 'side_port']: null, [P + 'side_end']: null }) : edit({ manifold_shape: { ring: 'inlet', target: 0.02, side_min: 0.0015, side_max: 0.015, ports_max: 2, ports: 1, gammas: [0, 1] } }));
-  C.branch('7.8', { act: { label: 'Size the ring', doing: 'Sizing', run: size, busy: () => !!(block() && C.A.tk['manifold-shape'] && C.A.tk['manifold-shape'].busy), off: () => (!(engine.cfg.cooling || []).length ? 'This engine has no cooling jacket' : block() && block().side_port == null ? 'This is the smallest ring for the spread that is asked' : '') },
+  C.branch('7.8', { act: { label: 'Size the ring', doing: 'Sizing', run: size, cancel: () => engine.cancel('manifold_shape'), busy: () => !!(block() && C.A.tk['manifold-shape'] && C.A.tk['manifold-shape'].busy), off: () => (!(engine.cfg.cooling || []).length ? 'This engine has no cooling jacket' : block() && block().side_port == null ? 'This is the smallest ring for the spread that is asked' : '') },
     key: () => { const d = block() && C.taskData('manifold-shape'); return d && d.shape ? mm(d.shape.side_port) + ' ' + ku('Lmm') : ''; }, st: C.runState(['manifold-shape'], block) });
   document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.fp; if (f && f.startsWith(P)) M.draw(); });
   document.addEventListener('click', e => {

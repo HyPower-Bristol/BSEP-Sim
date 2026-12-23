@@ -58,7 +58,7 @@
     '4.5': V('cool tin n wl sc lim', 'sec-fe', true, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'wall_t', 1),
     '4.5/tw': V('wl lim sil', 'sec-wall', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'wall_t', 1),
     '4.5/cool': V('cool tin', 'sec-margin', false, [['coolant-props', 'Coolant'], ['coolant-range', 'Range of the correlation']], 'coolant_t', 1),
-    '4.5/q': V('sc sil', 'sec-flux', false, [['heat-load', 'Heat load']], 'q'),
+    '4.5/q': V('sc sil', 'sec-flux sec-qsum', false, [['heat-load', 'Heat load']], 'q'),
     '4.5/p': V('n dpj pin', 'sec-press', false, [['cooling-layout', 'Jacket layout']], 'press', 1),
     '4.6': V('tld trp tbn tsd tfl lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
     '4.6/up': V('tld trp lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),

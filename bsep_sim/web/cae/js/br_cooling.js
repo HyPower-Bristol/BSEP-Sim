@@ -167,6 +167,11 @@
     put(h, '<div class="mcb">' + d.rows.map(r => '<div class="mcr"><span>' + H(r.label) + '</span>' + (r.error ? '<i></i><em>no solution</em>' : '<i><b style="width:' + p(r.T_wg_max_K) + ';background:var(' + (r.limit_K && r.T_wg_max_K > r.limit_K ? '--crit' : '--s1') + ')"></b>' + (r.limit_K ? '<u style="left:' + p(r.limit_K) + '"></u>' : '') + '</i><em>' + kd('T', r.T_wg_max_K, 0) + ' ' + ku('T') + '</em>') + '</div>').join('') + '</div><div class="tm-scroll"><table class="dt"><thead><tr><th></th><th class="n">Metal hot wall, ' + ku('T') + '</th><th class="n">Change, ' + ku('dT') + '</th><th class="n">Coolant wall, ' + ku('T') + '</th><th class="n">Coolant outlet, ' + ku('T') + '</th><th class="n">Highest heat flux, MW/m²</th></tr></thead><tbody>' + d.rows.map(r => '<tr><td>' + H(r.label) + '</td>' + (r.error ? '<td colspan="5">' + H(CAE_FIX.plain(r.error)) + '</td>' : '<td class="n">' + kd('T', r.T_wg_max_K, 0) + '</td><td class="n">' + kd('dT', r.T_wg_max_K - b.T_wg_max_K, 0) + '</td><td class="n">' + kd('T', r.T_wc_max_K, 0) + '</td><td class="n">' + kd('T', r.T_coolant_out_K, 0) + '</td><td class="n">' + fmt(r.q_max_MW_m2, 2) + '</td>') + '</tr>').join('') + '</tbody></table></div><div class="hint">Values to compare with, none is measured on this engine.</div>');
   };
 
+  const drawQ = () => {
+    if (!shown('sec-qsum')) return; const m = C.model, s = S3(), h = q('#qsB'); if (!m || !m.L || !s) { put(h, C.waitBox('The cooling run is on its way')); return; } const Lg = m.L, i = Lg.q_MW_m2.indexOf(Math.max(...Lg.q_MW_m2)), mean = Lg.q_MW_m2.reduce((a, v) => a + v, 0) / Lg.q_MW_m2.length, at0 = C.interp(Lg.x, Lg.q_MW_m2, m.xmin), rad = v => (v == null ? '-' : fmt(v / 1e6, 2) + ' MW/m²');
+    put(h, '<div class="kstrip">' + [['Highest', fmt(Lg.q_MW_m2[i], 2) + ' MW/m²'], ['At x', C.mmT(Lg.x[i], 1)], ['In the chamber', fmt(at0, 2) + ' MW/m²'], ['Mean of the stations', fmt(mean, 2) + ' MW/m²'], ['Heat into the coolant', fmt(s.Q_jacket / 1e3, 0) + ' kW'], ['Radiation, chamber', rad(s.q_rad_barrel)], ['Radiation, throat', rad(s.q_rad_throat)]].map(z => '<div class="kc"><span>' + z[0] + '</span><b>' + z[1] + '</b></div>').join('') + '</div>');
+  };
+
   /* ================================================ start-up and shutdown ================================================ */
   const trTask = run => { const cs = C.cases; return C.task('cs-tr', cs.tname(), cs.params(), { run, label: 'Start-up and shutdown', stage: 'cooling' }); };
   const drawTr = () => {
@@ -193,7 +198,7 @@
     if (run.status !== 'Completed') { put(o, '<div class="banner bad">' + GL.fail + '<span>' + H(run.err || run.status) + '</span></div>'); return; } const k = [run.id, C.study.wo, JSON.stringify(U)].join(); if (o._k !== k || !o.firstChild) { o._k = k; o._h = null; C.studyView(o, run); if (JSON.stringify(run.cfg0) !== JSON.stringify(engine.cfg)) o.insertAdjacentHTML('afterbegin', '<div class="banner stl">' + GL.warn + '<span>Run before the last change of the design.</span></div>'); }
   };
 
-  const draw = () => { late(); [() => dimPage('chw', 'width', 'Width', 'wid'), () => dimPage('chh', 'height', 'Depth', 'h'), drawHelix, drawSplit, drawRoof, drawPl, drawOpt, drawCool, drawLay, drawGs, () => drawVar('rough', 'sec-rough', '#cmpRough'), () => drawVar('coat', 'sec-coat', '#cmpCoat'), () => drawVar('scr', 'sec-screens', '#cmpScr'), drawTr, drawSw, drawSens].forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
+  const draw = () => { late(); [() => dimPage('chw', 'width', 'Width', 'wid'), () => dimPage('chh', 'height', 'Depth', 'h'), drawHelix, drawSplit, drawRoof, drawPl, drawOpt, drawCool, drawLay, drawGs, drawQ, () => drawVar('rough', 'sec-rough', '#cmpRough'), () => drawVar('coat', 'sec-coat', '#cmpCoat'), () => drawVar('scr', 'sec-screens', '#cmpScr'), drawTr, drawSw, drawSens].forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
   const ed = (sid, t, wkk, sub, tail, id = sid.slice(4)) => card(sid, wkk, t, sub, '<div id="' + id + 'Top"></div><div id="' + id + 'Ed"></div><div id="' + id + 'Tb"></div>' + tail);
   C.BC = {
     draw,
@@ -203,6 +208,7 @@
       + card('sec-plim', 'channels', 'Print limits', 'what the printer can make', '<div id="cplT"></div><div id="cplC1"></div><div id="cplC2"></div><div id="cplC3"></div>')
       + card('sec-chopt', 'optimise', 'Channels to optimise', 'material and coolant held', '<div id="coT"></div><div id="coG"></div><div id="coR"></div>')
       + card('sec-lay', 'cooling-layout', 'Way of the coolant', '', '<div id="layD"></div><div id="layT"></div>') + card('sec-gsb', 'heat-load', 'If the heat load is off', '', '<div id="gsC"></div><div id="gsT"></div>')
+      + card('sec-qsum', 'heat-load', 'Heat load in numbers', '', '<div id="qsB"></div>')
       + card('sec-tr', 'transient', 'Wall and coolant over time', '', '<div class="act"><button class="bt sm" data-case="Start-up">Start-up in the picture</button><button class="bt sm" data-case="Shutdown">Shutdown in the picture</button><button class="bt sm" data-case="Design point">Steady picture</button></div><div id="trB"></div>')
       + card('sec-csw', 'sweep', 'One input over a range', '', '<div class="htools act" id="cswF"></div><div id="cswC1"></div><div id="cswC2"></div><div id="cswT"></div>') + card('sec-sens', 'sens-tornado', 'What moves the result', 'one input at a time', '<div id="snB"></div>')
   };
