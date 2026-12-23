@@ -1059,6 +1059,7 @@ def fixes(cfg, p, ctx):
         rec = pr.evaluate(v)
         if rec["status"] != "ok":
             return None
+        notes.extend((rec.get("checks") or {}).values())
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
         m = rec["metrics"]

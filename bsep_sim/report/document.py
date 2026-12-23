@@ -511,6 +511,21 @@ def sensitivity_section(doc, d):
             doc.p("Terms: " + "; ".join(f"{t['label'].split(' (')[0]}, {t['source']}" + (f" ({t['note']})" if t["note"] else "") for t in seen.values()) + ".")
 
 
+# Rows about something that the design file states. A study may leave out the structures or the transient, and that is no fault of its designs
+STATED = ("Wall outside the cooling jacket", "Circuits over the same wall", "Coolant flow", "Faulty channel", "Proof pressure", "Burst pressure", "Liner buckling",
+          "MEOP against the supply pressure", "Relief valve on the jacket")
+
+
+def stated_open(cfg, res) -> dict:
+    """{row: reason} of the STATED rows of the design checks that are not a pass, for the verdict of a study on one of its designs."""
+    from bsep_sim.report.collect import ReportData
+    word = {"FAIL": "fails", "REVIEW": "needs a decision", "RELIES ON LAYER": "relies on a layer"}
+    rows = [r for r in checks(ReportData(cfg, res)) if r[0] in STATED and r[3] not in ("PASS", "INFO", "NOT RUN")]
+    supply = any(r[0] == "MEOP against the supply pressure" for r in rows)          # it is the reason of the pressure rows, which then only repeat it
+    return {r[0]: f"{r[0]} {word.get(r[3], 'NOT CHECKED')}: {r[1]}. {r[2]}" for r in rows
+            if not (supply and r[3] == "NOT CHECKED" and r[0] in ("Proof pressure", "Burst pressure", "Liner buckling"))}
+
+
 def layout(d) -> Doc:
     res, cfg, sm = d.res, d.cfg, d.res.summary
     o, c = cfg.operating, cfg.chamber

@@ -126,6 +126,10 @@ class Problem:
                     if low and any("cooling" in mt.get(n).needs for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
                                               f"{res.summary['coolant_Re_min']:.0f}")
+                    from bsep_sim.report.document import stated_open
+                    found = stated_open(res.config, res)
+                    if found:
+                        rec.setdefault("checks", {}).update(found)
         except CRASH as e:
             txt = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'config'}: {x['msg']}" for x in e.errors()) if hasattr(e, "errors") else (str(e).splitlines() or [""])[0]
             rec.update(status="failed", reason=f"{type(e).__name__}: {txt[:300]}", metrics={})
@@ -145,7 +149,7 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but no data stand behind the life of the wall, the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
+        not checked: every limit is met by the numbers, but a check of the design itself is open (report.document.STATED), no data stand behind the life of the wall, the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
         smaller than what the 1-D wall can read low. It keeps feasible True, which
         steers the search, and is not counted as ok."""
         if rec["status"] == "failed":
@@ -165,11 +169,11 @@ class Problem:
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
         life = rec.get("life") if any(q.metric == LIFE for q in [*sp.constraints, *sp.objectives]) else None
-        open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
+        open_ = "; ".join(v for v in (*(rec.get("checks") or {}).values(), rec.get("not_checked"), None if bad else self._wall_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
     def unchecked(self, rec):
-        """Labels of the limits, or of the goals when no limit is one, that a design with status `not checked` rests on."""
+        """The open checks of the design itself, and the labels of the limits, or of the goals when no limit is one, that a design with status `not checked` rests on."""
         sp, cons = self.spec, [self.agg(c.metric, c.case, c.op == "<=", rec["metrics"], limit=True) for c in self.spec.constraints]
         why = []
         if rec.get("not_checked"):
@@ -179,7 +183,7 @@ class Problem:
         if rec.get("life"):
             why.append(lambda q: q.metric == LIFE)
         hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
-        return [c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]
+        return [*(rec.get("checks") or {}), *([c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)])]
 
     def _wall_open(self, rec, cons):
         """Why a met hot-wall limit is not a clear pass: the 1-D value is closer to it than such a value can read low, or the 2-D value is above it."""

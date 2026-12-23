@@ -148,7 +148,7 @@ def _g(v):
 
 COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study", "basis")
 TEXT = {c: str for c in ("hash", "tag", "code", "study")}          # a hash such as 1234567e8901 is not a number
-BASIS = ("not_checked", "wall_2d", "life")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
+BASIS = ("checks", "not_checked", "wall_2d", "life")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
 
 

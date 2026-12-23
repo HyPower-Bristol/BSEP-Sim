@@ -182,6 +182,8 @@ so the distance depends on the ranges given. `method.closest_evals` (`--closest 
 
 A starting design that is inside every limit while one of them could not be checked reads NOT CHECKED, with the names of those limits. A limit on `life_fires` is never met when the analysis says that the life cannot be assessed: no reduction of area for the material, a wall above 1033 K, a printed condition, or a liner without fatigue data. Such designs are NOT CHECKED, also where the formula gives a number. In the plot such designs are open circles.
 
+A study also reads the [design checks](design-report.md#exit-codes) of each design, so far as they concern something that the design file states. These are a wall without a jacket, two circuits over the same wall, the coolant flow, a faulty channel, and the pressure margins with their MEOP and relief valve. When one of them is open, the design counts as within the limits but NOT CHECKED. Parts that the study leaves out, such as the structures, are not held against its designs.
+
 Infeasible designs are ranked by $10^9 (1 + v)$ with $v$ the summed violation. Earlier versions used $10^9 + v$, and differential evolution then took a population with no feasible design for a converged one and stopped after the first generation.
 
 !!! warning "Studies run before this change"
