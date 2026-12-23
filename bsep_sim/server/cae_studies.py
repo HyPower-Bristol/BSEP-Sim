@@ -260,6 +260,9 @@ def st_pairs(cfg, p, ctx):
                 row.update(got)
             if got.get("ok"):
                 break
+        if row.get("ok") and cfg.cooling is not None and cfg.structures is not None:          # what the Structure stage would then say
+            c2 = _variant(cfg, row["patch"])[0]
+            row["structure"] = _wall_screen(c2, ctx)["stress_note"] if c2 is not None else None
         rows.append(row)
     return dict(task="st_pairs", rows=rows, cooled=cfg.cooling is not None)
 

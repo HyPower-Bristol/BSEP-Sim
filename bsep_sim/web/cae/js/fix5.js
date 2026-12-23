@@ -125,7 +125,7 @@
       if (typeof sd.max_melan_hot === 'number' && sd.max_melan_hot > 1) add('structure', 'warn', 'Melan ratio ' + nf(sd.max_melan_hot, 2) + ' > 1.00 at the hot face');
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
       const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
-      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
+      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result: ' + FIX.noScreen(m.stress.flags));
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
     const sv = m.surv; if (sv && sv.assessed) {
@@ -136,6 +136,12 @@
     }
     if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
     return out;
+  };
+  /* why the wall screen gave no result, in one line */
+  FIX.noData = flags => { const g = /T = ([\d.]+) K outside the (?:table span|tabulated range) ([\d.]+)-([\d.]+) K/.exec((flags || []).find(x => /no allowable data|no data for/.test(x)) || ''); return g ? { T: +g[1], lo: +g[2], hi: +g[3] } : null; };
+  FIX.noScreen = flags => {
+    const f = (flags || []).find(x => /no allowable data|no data for/.test(x)) || '', g = FIX.noData(flags);
+    return /no reduction of area/.test(f) ? 'the strength table holds no reduction of area, which the fatigue life needs' : g ? 'the strength tables run from ' + FIX.T(g.lo) + ' to ' + FIX.T(g.hi) + ', and the wall is at ' + FIX.T(g.T) : 'the wall is outside the material tables';
   };
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);

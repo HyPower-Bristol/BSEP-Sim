@@ -54,8 +54,9 @@
   const glance = (st, label, wkid, v, u, note, sec, word) => '<tr' + (sec ? ' data-goto="' + sec + '" style="cursor:pointer"' : '') + '><td style="width:20px"><span style="display:block;width:14px;height:14px">' + GL[st] + '</span></td><td class="sy">' + wk(wkid, label) + (note ? '<div class="hint" style="padding:0">' + H(note) + '</div>' : '') + '</td><td class="v"><b>' + v + '</b><u>' + (u || '') + '</u></td><td class="s" style="width:76px">' + (word || C.STATE.WORD[st]) + '</td></tr>';
   const caseBar = () => A.cs === 'Design point' ? '' : '<div class="cs-note">Case: ' + H(A.cs) + '. <a data-act-case="Design point">Back to Design point</a></div>';
 
+  const bareCard = () => card('sec-ststart', 'stress', 'This design has no structures check', '', '<div class="hint">NOT CHECKED. A structures check compares the stress of the cooled wall with its strength. It needs an outer wall and a strength table, and starts from:</div><ul class="hint"><li>an outer wall of 1 mm</li><li>wrought IN718 plate, Haynes data</li></ul><div class="act"><button class="bt sm def mainact" id="addSt">Add a structures check</button></div>');
   const designHTML = () => skeleton(
-    C.coolStart.html() + C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
+    bareCard() + C.coolStart.html() + C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
     + C.STR.worst() + card('sec-stress', 'fig-stress-allow', 'Hot-face stress against yield', 'components along the engine', '<div id="ch-sig"></div><div id="sigTbl"></div>', '<span class="lgb" id="sig-leg"></span>')
     + card('sec-util', 'stress', 'Utilisation', 'hot-face von Mises over yield. Above 1 the hot face yields each fire', '<div id="ch-util"></div><div id="utilTbl"></div>')
     + card('sec-bree', 'fig-bree', 'Bree diagram', 'every station; pressure stress over yield across, thermal stress over yield up', '<div id="ch-bree"></div>', '<span class="hint" style="padding:0">injector end light, exit dark, throat ringed</span>')
@@ -95,7 +96,7 @@
       if (!engine.cfg.structures) { C.STR.instead('<div class="empty">NOT CHECKED: this design has no structures block. <button class="bt sm" id="addSt">Add a structures check</button></div>'); return; }
       if (!engine.ready2()) { C.STR.instead(emptyMsg(C.coolWait('Waiting for the cooling run'))); return; }
       const t = C.task('stress', 'stress', {}, { run: !C.STR.stopped('stress'), label: 'Structural wall screen', stage: 'structure', done: () => { A.ran.structure = { sig: C.sigs() }; } });
-      const f = C.task('fig-stress', 'fig_stress', {}, { run: !C.STR.stopped('fig-stress'), label: 'Stress figures', stage: 'structure', done: d => { A.figStress = { key: tkey(), d }; } });
+      const f = C.task('fig-stress', 'fig_stress', {}, { run: !C.STR.stopped('fig-stress') && !!(t && t.d && t.d.summary.structures_ok), label: 'Stress figures', stage: 'structure', done: d => { A.figStress = { key: tkey(), d }; } });
       if (f && f.d) A.figStress = { key: tkey(), d: f.d };
       clearTimeout(SC.tm); const key0 = tkey();
       SC.tm = setTimeout(() => {

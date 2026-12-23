@@ -208,6 +208,7 @@
   const ed = (sid, t, wkk, sub, tail, id = sid.slice(4)) => card(sid, wkk, t, sub, '<div id="' + id + 'Top"></div><div id="' + id + 'Ed"></div><div id="' + id + 'Tb"></div>' + tail);
   /* a structures block to start from. This strength table holds no reduction of area, so fatigue is left out and says so */
   C.structStart = () => ({ closeout_thickness: 0.001, tensile_condition: 'wrought_Haynes_plate', modulus_condition: 'wrought_SM_T4', expansion_condition: 'wrought_Haynes', skip_life_without_ra: true });
+  C.addStruct = { label: 'Add a structures check', run: () => { edit({ structures: C.structStart() }, 'A structures check was added: outer wall 1 mm, wrought IN718 plate. One undoable edit.'); } };
   C.coolStart = { html: () => card('sec-cstart', 'cooling-layout', 'This engine is not cooled', '', '<div class="hint" id="cstW"></div><div class="hint">A cooling jacket is a ring of channels in the wall that the fuel flows through before it burns. The button adds one sized for this throat, as a first guess to work on:</div><ul class="hint"><li>straight channels, cooled by the fuel, from the exit to the injector</li><li>the coolest of six channel sizes that keeps the limits</li><li id="cstL"></li></ul><div id="cstM"></div>'), draw: () => drawStart() };
   C.BC = {
     draw,

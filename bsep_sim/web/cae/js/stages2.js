@@ -76,6 +76,7 @@
       q('#linerCard').innerHTML = rTable('Liner', [['Material', H(C.matName(engine.cfg.liner || 'none')), '', 'liner', 'fixed'], ['Hot-wall limit', lm && isNum(lm.max) ? kd('T', lm.max, 0) : 'none', ku('T'), 'wall-limit', 'fixed'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit', 'fixed'], ['Silica layer', fmt((engine.cfg.deposit || {}).thickness * 1e6, 0), 'µm', 'silica', 'fixed'], ['Gas side basis', H((t2 && t2.summary && t2.summary.gas_side) || '-'), '', 'heat-load', 'fixed']]);
     },
     figs() {
+      if (C.coolNone()) return;
       const f = C.task('fig-cool', 'fig_cooling', {}, { run: true, label: 'Cooling figures', stage: 'cooling' }), t2 = T2_(), m = C.model; if (!f || !f.d || !m) { q('#ch-split').innerHTML = emptyMsg('Calculating'); q('#ch-margin').innerHTML = emptyMsg('Calculating'); return; }
       const lg = f.d.legs[0], [X, qc] = C.sorted(lg.x_mm, lg.q_conv), qr = C.sorted(lg.x_mm, lg.q_rad)[1], tb = C.sorted(lg.x_mm, lg.T_b)[1], twc = C.sorted(lg.x_mm, lg.T_wc)[1], tpc = C.sorted(lg.x_mm, lg.T_pc)[1], xr = [m.xmin, m.xmax];
       C.chart(q('#ch-split'), { h: 120, series: [{ n: 'Convective', c: '--s2', x: X, y: qc }, { n: 'Radiative', c: '--s4', x: X, y: qr }], xlo: xr[0], xhi: xr[1], unit: 'MW/m²', sync: true, dec: 1, ylo: 0, tipTitle: x => 'x ' + C.mmT(x, 1) });
