@@ -53,7 +53,10 @@
   const FLOOR = { 'cooling.0.wall.throat': 'liner_min', 'cooling.0.roof_overhang_deg': 'roof_min' };
   const floorOf = path => { const k = FLOOR[path], l = k && engine.s.t1 && engine.s.t1.limit_defs && engine.s.t1.limit_defs[k]; return l && l.min != null ? l.min : null; };
   const withFloor = (r, d) => { const fl = floorOf(r.path || (r.multi && r.multi[1])); return d && fl != null ? [Math.max(d[0], fl), Math.max(d[1], fl * 1.05)] : d; };
+  /* where a Range starts on an input that is not set or is zero */
+  const SPAN = { 'cooling.0.p_in': () => { const pc = (engine.cfg.operating || {}).pc; return pc ? [1.4 * pc, 2 * pc] : null; }, 'cooling.0.roof_gable_deg': () => [20, 45], 'cooling.0.corner_fillet': () => [1e-4, 3e-4] };
   const defRange = r => {
+    if (SPAN[r.path] && !C.rowVal(r)) return SPAN[r.path]();
     const held = C.rowVal(r), cur = +(held == null ? (r.def != null ? r.def : r.seed) : held); if (!isFinite(cur) || cur === 0) return null;      /* def: the value that is used while nothing is typed. seed: where a Range starts when there is none */
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
     if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
