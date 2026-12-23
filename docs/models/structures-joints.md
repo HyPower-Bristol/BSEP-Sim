@@ -92,6 +92,8 @@ with \(W\) the load of all bolts and \(h\) the thickness.
 
 An O-ring is squeezed by 8 to 32 % of its thickness ([@nasa1976couplings], section 2.5.1.1.1), and it must fill less than the whole groove, because rubber does not compress. Its temperature limit comes from its supplier.
 
+The bolt strengths of the design file are those of a cold bolt. With `T_bolt` they are lowered by the ratio that the held data of `bolt_material` give between that temperature and the start. Where no strength is held at `T_bolt`, a passing bolt check reads NOT CHECKED.
+
 A check without its input reads NOT CHECKED, and the joint then does not pass. The same holds for a flange or bolt at a temperature where no modulus or strength is held, such as a flange at the temperature of liquid oxygen. The rest of the analysis goes on. A proof or burst factor below 1 fails, because the test would load the joint less than it runs. These are the seal load, the hot temperatures of flange and bolts, the groove and the temperature limit of the seal.
 
 ## Use in the software

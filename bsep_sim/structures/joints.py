@@ -87,9 +87,9 @@ def _strain(cfg, name, T, T0):
     return expansion(m, T) - expansion(m, T0)
 
 
-def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, dstrain=None, hot=""):
+def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, dstrain=None, hot="", warm=(1.0, 1.0, "")):
     """One joint at gauge pressure p. j: config Joint. Sy(T): flange yield. dstrain: thermal strain of the flange less that of the bolt, None = not given.
-    n, bolt, t replace the joint's own values (sizing). -> dict(values, rows)."""
+    warm: (yield, tensile strength) of the bolt material at T_bolt over those when cold, and why they are not known. n, bolt, t replace the joint's own values (sizing). -> dict(values, rows)."""
     n, bolt = n or j.n_bolts, bolt or j.bolt
     d, A = float(bolt[1:]) * 1e-3, tensile_area(float(bolt[1:]) * 1e-3, PITCH[bolt])
     t1 = t or j.thickness
@@ -103,9 +103,13 @@ def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, 
         lo, hi = lo + min(dP, 0.0), hi + max(dP, 0.0)
     F = p * math.pi / 4.0 * j.seal_diameter ** 2 / n
     q, qs = j.load_plane * phi_bolt, j.load_plane * phi
-    rows, y, u = [], j.bolt_yield * A, j.bolt_uts * A
+    rows, y, u = [], warm[0] * j.bolt_yield * A, warm[1] * j.bolt_uts * A
     rows.append(_ms("bolt_yield", "Bolt, yield at proof pressure", y, max(hi + proof * q * F, proof * F), "N"))
     rows.append(_ms("bolt_ultimate", "Bolt, ultimate at burst pressure", u, max(hi + burst * q * F, burst * F), "N"))
+    if warm[2]:
+        for r in rows:
+            if r["status"] == PASS:
+                r.update(status=NOT, why=warm[2])
     need = SF_SEPARATION * (1.0 - qs) * F
     if j.gasket_load is None:
         short = lo < need
@@ -124,6 +128,17 @@ def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, 
     rows.append(_ms("edge", "Bolt heads fit between seal and rim", edge, HEAD * d, "m"))
     return dict(rows=rows + o_ring(j), bolt=bolt, n=n, d=d, area=A, thickness=t1, grip=L, phi=phi, phi_bolt=phi_bolt, kb=kb, kj=kj, preload_min=lo, preload_max=hi, preload_cold=cold, load_per_bolt=F, end_load=F * n,
                 clamp_load=W, ring_stress=s, need=need)
+
+
+def _warm(registry, name, T, T0):
+    """(yield, tensile strength) of a bolt material at T over those at T0, at most 1, and why they are not known. The strengths given for a bolt are those of a cold bolt."""
+    if T is None:
+        return 1.0, 1.0, ""
+    try:
+        m = registry.get(name)
+        return (*(min(m.value(q, T) / m.value(q, T0), 1.0) for q in ("yield", "uts")), "")
+    except (registry.NoData, ValueError) as e:
+        return 1.0, 1.0, f"the strength of the {name} bolt at {T:.0f} K is not known: {e}"
 
 
 def o_ring(j):
@@ -204,6 +219,7 @@ def of(res):
                 ds = _strain(cfg, cfg.liner, Tf, s.T_start) - _strain(cfg, j.bolt_material, Tb, s.T_start)
             except (registry.NoData, ValueError) as e:
                 hot = str(e)
+        warm = _warm(registry, j.bolt_material, j.T_bolt, s.T_start)
         take = P.take if P is not None else list
         take()
         gone, held = [], {}
@@ -221,7 +237,7 @@ def of(res):
             rows = [_row("data", "Bolts and flange", NOT, why="no data are held for the " + " and the ".join(gone))] + o_ring(j)
             out.append(dict(name=j.label, pressure=p, basis=basis, sizes=[], Sy=held["Sy"], T_flange=Tf, T_bolt=Tb, rows=rows, status=status(rows)))
             continue
-        kw = dict(kw0, p=p, dstrain=ds, hot=hot, **held)
+        kw = dict(kw0, p=p, dstrain=ds, hot=hot, warm=warm, **held)
         low = [f"{k} factor {kw0[k]:g}" for k in ("proof", "burst") if kw0[k] < 1.0]
         sizes = size(j, **kw) if held["Sy"] and not low else []
         r = dict(name=j.label, pressure=p, basis=basis, sizes=sizes, Sy=kw["Sy"], T_flange=Tf, T_bolt=Tb)

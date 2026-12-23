@@ -30,6 +30,9 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 | Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring). A preload above the proof strength fails |
 | Flange stays closed at proof pressure | the same with `preload_stress` |
 | Injector plate at proof pressure | `structures.injector_plate` with its temperature `T` and `material` |
+| Joint, one row for each | the design has a `structures.joints` list ([joints](structures-joints.md)). A joint that fails also shows when the jacket has no result |
+| Flaw in the hot wall | `structures.flaw.depth` is set ([flaw](structures-crack.md)) |
+| Print distortion | listed as NOT CHECKED when `structures.print_strain` is set, because it takes about 40 s: `bsep printstrain` |
 | Wall outside the cooling jacket | listed as NOT CHECKED when part of the contour has no jacket |
 | Pressure surge when a valve closes | never here: add the surge to `structures.meop_g` |
 
@@ -85,7 +88,8 @@ Demo engine: 0.38 mm of closeout is needed for the burst pressure of 150 bar(g),
 
 - Elastic stresses and simple collapse formulas. Welds, ports, corners and defects are not covered.
 - The closeout and ribs are taken to be the material of the liner.
-- Bolts are checked at the strength given, with no loss at temperature.
+- The bolts of `structures.flange` are checked at the strength given, with no loss at temperature. Those of `structures.joints` lose strength with `T_bolt`.
+- The creep row shows a station that fails, with the spread of the tests counted, before one that is only outside the tests.
 - Proof and burst factors are those of [@nasa2011jsc65828], as on the [survival page](structures-survival.md).
 
 ## References

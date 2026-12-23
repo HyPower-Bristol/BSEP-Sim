@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from scipy.optimize import brentq
 
 from bsep_sim import cli
@@ -567,3 +568,94 @@ def test_printed_conditions_carry_their_verdicts():
 def test_engine_flags_name_the_rupture_data_that_are_held(copper):
     assert any(f.startswith("STRUCTURES: creep, rupture and LCF data: none held for OFHC_annealed") for f in copper.flags)
     assert any(f.startswith("STRUCTURES: LCF data: none held for GRCop84_wrought") for f in analysis.analyze(_config(liner="GRCop84_wrought")).flags)
+
+
+# --- wrong or silent verdicts found in review ---------------------------------------------------------------------------
+
+JOINT = dict(label="injector to chamber", bore=0.062, seal_diameter=0.070, bolt_circle=0.085, outer_diameter=0.100, thickness=0.02, bolt="M8", n_bolts=16, bolt_yield=9e8, bolt_uts=1.1e9, gasket_load=0.0)
+
+
+def reviewed(structures=None, cooling=None, of=0.9, **top):
+    """The demo engine with the IN718 table that has a reduction of area, 3 fires of 5 s, at a mixture ratio where the wall stays in every table."""
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d.update(transient=None, losses=None, injector=None, liner="IN718", **top)
+    d["operating"]["of"] = of
+    d["cooling"][0].update(n_stations=40, **(cooling or {}))
+    d["structures"].update(dict(tensile_condition="wrought_SM_T19", expansion_condition="wrought_SM_T5", modulus_condition="wrought_SM_T4", required_cycles=3, n_fires=3, burn_time=5.0), **(structures or {}))
+    return EngineConfig.model_validate(d)
+
+
+def named(res):
+    return {r["name"]: r for r in ck.of(res)["rows"]}
+
+
+def test_a_station_that_fails_in_creep_is_not_hidden_by_one_that_is_open():
+    """At O/F 1.05 the hottest station uses 17 % of its life, twice the whole life with the spread of the tests. A cool station outside the tests stood in the row in its place."""
+    r = analysis.analyze(reviewed(of=1.05))
+    top = max(r.survival["creep"]["rows"], key=lambda q: q["liner"]["fraction"])["liner"]
+    row = named(r)["Creep rupture of the hot face"]
+    assert top["inside"] and top["fraction"] < 1 < top["fraction"] * top["spread"]
+    assert row["status"] == ck.FAIL and row["value"] == pytest.approx(top["fraction"])
+
+
+def test_each_leg_keeps_its_own_coolant_in_the_flaw_check():
+    """Two legs stand at the same x. The cold leg got the coolant temperature of the warm one, so its strain read up to 18 % low."""
+    from bsep_sim.structures import allowables as al, crack
+    r = analysis.analyze(reviewed(dict(flaw=dict(depth=1e-4)), dict(layout="up_and_back")))
+    legs = [leg for c in r.circuits for leg in c["legs"]]
+    x, Tw, Tb = (np.concatenate([np.asarray(getattr(q, k), float) for q in legs]) for k in ("x", "T_wg", "T_b"))
+    e = lambda T: al.thermal_strain(float(T), True, "wrought_SM_T5")          # noqa: E731
+    rows = crack.assess(r)["rows"]
+    assert len(legs) == 2 and len(rows) == len(x) and max(abs(Tb[:40] - Tb[40:][::-1])) > 20
+    assert [q["strain"] for q in rows] == pytest.approx([abs(e(a) - e(b)) for a, b in zip(Tw, Tb)])
+
+
+def test_the_ratchet_run_takes_the_hottest_of_two_circuits():
+    from bsep_sim.structures import ratchet
+    d = reviewed().model_dump()
+    k = d["cooling"][0]
+    d["cooling"] = [dict(k, x_from=0.0, x_to="exit"), dict(k, x_from="injector", x_to=0.0)]
+    r = analysis.analyze(EngineConfig.model_validate(d))
+    top = [max(leg.T_wg) for c in r.circuits for leg in c["legs"]]
+    assert top[1] > top[0] + 5 and ratchet.section(r)[0] == pytest.approx(top[1])
+
+
+def test_a_joint_that_fails_reaches_the_check_list_the_report_and_the_datasheet():
+    from types import SimpleNamespace
+    from bsep_sim.report import datasheet, document
+    c = reviewed(dict(joints=[dict(JOINT, bolt="M3", n_bolts=4, thickness=0.002)]))
+    r = analysis.analyze(c)
+    row = named(r)["Joint, injector to chamber"]
+    assert row["status"] == ck.FAIL and row["value"] < 0 and "bolt, yield" in row["why"] and ck.of(r)["verdict"] == ck.FAIL
+    assert next(v for v in datasheet.build(c, res=r).rows if v.quantity == "Pressure-part checks").check == "OUTSIDE"
+    d = SimpleNamespace(res=r, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)
+    assert next(v for v in document.checks(d) if v[0] == "Joint, injector to chamber")[3] == "FAIL"
+    cold = analysis.analyze(c, run_regen=False)                                        # without a jacket result the joint is still named
+    assert ck.of(cold)["verdict"] == ck.FAIL and "Joint, injector to chamber" in ck.of(cold)["failed"]
+
+
+def test_a_flaw_that_grows_through_the_wall_reaches_the_check_list():
+    r = analysis.analyze(reviewed(dict(flaw=dict(depth=6e-4), n_fires=100000)))
+    row = named(r)["Flaw in the hot wall"]
+    assert row["status"] == ck.FAIL and row["value"] < 100000 and any(f.startswith("SURVIVAL: FAIL") and "flaw in the hot wall" in f for f in r.flags)
+    r = analysis.analyze(reviewed(dict(print_strain=dict(strain=-0.003, tolerance=1e-4))))
+    assert named(r)["Print distortion"]["status"] == ck.NOT and "Flaw in the hot wall" not in named(r)
+
+
+def test_a_hot_bolt_has_the_strength_of_a_hot_bolt():
+    """The bolt strengths are those of a cold bolt. At 1150 K the bolts passed with them."""
+    from bsep_sim.materials import registry
+    from bsep_sim.structures import joints
+    q = {T: {v["id"]: v for v in analysis.analyze(reviewed(dict(joints=[dict(JOINT, T_flange=T, T_bolt=T)])), run_regen=False).joints[0]["rows"]} for T in (None, 900.0, 1150.0, 1400.0)}
+    m = registry.get("IN718")
+    for T in (900.0, 1150.0):
+        assert q[T]["bolt_yield"]["limit"] / q[None]["bolt_yield"]["limit"] == pytest.approx(m.value("yield", T) / m.value("yield", 293.15), rel=1e-6)
+    assert q[900.0]["bolt_yield"]["status"] == joints.PASS and q[1150.0]["bolt_yield"]["status"] == q[1150.0]["bolt_ultimate"]["status"] == joints.FAIL
+    assert joints._warm(registry, "IN718", 1400.0, 293.15)[2] and joints._warm(registry, "IN718", None, 293.15) == (1.0, 1.0, "")
+
+
+def test_fatigue_reads_the_hottest_metal_the_wall_screen_used():
+    r = analysis.analyze(reviewed())
+    assert ck.fatigue_row(r)["status"] == ck.PASS
+    r.summary["structures_T_hot_max"] = 1050.0                                         # what the 2-D wall section gives where the run says 931 K
+    assert ck.fatigue_row(r)["status"] == ck.NOT and "1050 K, above the hottest fatigue test" in ck.fatigue_row(r)["why"]

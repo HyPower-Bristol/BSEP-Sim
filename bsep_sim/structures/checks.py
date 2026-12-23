@@ -193,7 +193,8 @@ def fatigue_row(res):
     s, sm, name = res.config.structures, res.summary, FATIGUE
     if s is None:
         return _row(name, NOT, why="the fatigue check needs a structures block", group="life")
-    life, need, T, liner = sm.get("min_life"), fires_needed(s), sm.get("T_wg_max"), str(res.config.liner)
+    T = sm.get("structures_T_hot_max", sm.get("T_wg_max"))          # with the heat that spreads sideways in the wall, where the wall screen counts it
+    life, need, liner = sm.get("min_life"), fires_needed(s), str(res.config.liner)
     limit = "" if need is None else f"at least {need:g} fires"
     no = lambda why, v=life: _row(name, NOT, v, limit, why, "life")                                          # noqa: E731
     if life is None or not math.isfinite(life):
@@ -271,8 +272,32 @@ def checklist(o, res):
     bare = uncooled(res)
     if bare:
         rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))
+    rows += own_rows(res)
     rows.append(_row("Pressure surge when a valve closes", NOT, group="pressure", why="not in these checks: add the surge to structures.meop_g"))
     return summarise(rows)
+
+
+def own_rows(res):
+    """Checks that a design asks for with a block of its own: every joint, the flaw and the print distortion. A block that is given is never silent."""
+    from bsep_sim.structures import crack, joints
+    s, rows = res.config.structures, []
+    if s is None:
+        return rows
+    for j in getattr(res, "joints", None) or joints.of(res):
+        bad, gone = ([r["label"].lower() for r in j["rows"] if r["status"] == k] for k in (FAIL, NOT))
+        known = [r["margin"] for r in j["rows"] if r["status"] != NOT and r["margin"] is not None]
+        rows.append(_row(f"Joint, {j['name']}", j["status"], min(known) if known and j["status"] != NOT else None, "every margin at least 0", ", ".join(bad or gone), "joints"))
+    if s.flaw is not None and s.flaw.depth is not None:
+        name, limit = "Flaw in the hot wall", "survives the fires"
+        if not getattr(res, "structures", None):
+            rows.append(_row(name, NOT, None, limit, "the wall stress screen has no result", "life"))
+        else:
+            f = crack.assess(res)
+            n = f.get("fires")
+            rows.append(_row(name, f["status"], n if n is not None and math.isfinite(n) else None, f"at least {f['n_fires']} fires" if n is not None else limit, f["why"], "life"))
+    if s.print_strain is not None:
+        rows.append(_row("Print distortion", NOT, group="wall", why="not run here, it takes about 40 s: bsep printstrain"))
+    return rows
 
 
 def uncooled(res):
@@ -304,13 +329,13 @@ def of(res):
     o = getattr(res, "survival", None)
     if o is not None:
         return o["checklist"]
-    return not_run(why_none(res))
+    return not_run(why_none(res), res)
 
 
 def why_none(res):
     """Why an engine result has no pressure-part checks: the input that is missing, or what stopped them."""
     s = res.config.structures
-    if s is None or not res.circuits:
+    if s is None or not getattr(res, "circuits", None):
         return "the checks need a cooling circuit and a structures block"
     if s.closeout_thickness is None:
         return "not given: structures.closeout_thickness"
@@ -322,9 +347,10 @@ def why_none(res):
     return "not given: structures.meop_g or a feed block"
 
 
-def not_run(why):
-    """The check list of a design whose checks could not run at all."""
-    return dict(summarise([_row("Pressure-part checks", NOT, why=why)]), verdict=NOT)
+def not_run(why, res=None):
+    """The check list of a design whose pressure-part checks could not run at all. The checks it asks for itself are still in it."""
+    out = summarise([_row("Pressure-part checks", NOT, why=why)] + (own_rows(res) if res is not None else []))
+    return out if out["failed"] else dict(out, verdict=NOT)
 
 
 # ---------- command line ----------
@@ -345,7 +371,9 @@ def run_cli(a):
     if o is None:
         why = why_none(res)
         print(f"pressure parts: NOT CHECKED: {why}")
-        o = dict(checklist=not_run(why), load_split=None, sizing=None)
+        o = dict(checklist=not_run(why, res), load_split=None, sizing=None)
+        for r in o["checklist"]["rows"][1:]:
+            print(f"  {r['status']:11s} {r['name']}{'  (' + r['why'] + ')' if r['why'] else ''}")
     else:
         print_cli(o)
     if a.out:
