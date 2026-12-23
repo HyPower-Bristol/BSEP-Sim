@@ -331,6 +331,8 @@ def test_the_print_allowance_counts_in_the_printed_height():
 def test_what_migrate_writes_opens_again(tmp_path, layout):
     text = OLD_DEMO.read_text(encoding="utf-8")
     d = yaml.safe_load(text)
+    if layout in ("document", "directive"):                                    # a version 0 file: the stamp is a new line
+        text = "".join(x for x in text.splitlines(True) if not x.startswith("schema_version"))
     p = tmp_path / ("e.json" if layout == "json" else "e.yaml")
     p.write_text({"document": "---\n" + text, "directive": "%YAML 1.1\n---\n" + text, "flow": yaml.safe_dump(d, default_flow_style=True, width=1e9), "json": json.dumps(d),
                   "indented": "".join("  " + x for x in text.splitlines(True)), "quoted": '"schema_version": 1\n' + yaml.safe_dump({k: v for k, v in d.items() if k != "schema_version"})}[layout], encoding="utf-8")
