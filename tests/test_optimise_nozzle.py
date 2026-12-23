@@ -267,3 +267,15 @@ def test_print_limits_are_kept(cfg, res, monkeypatch):
     bare = cfg.model_copy(update=dict(cooling=None, structures=None, transient=None))
     row = next(c for c in N.check_print(bare, N.optimise(bare, max_length=0.2598, res=res))["checks"] if c["name"] == N.PRINT)
     assert row["status"] == "NOT CHECKED" and "no cooling" in row["detail"]
+
+
+def test_the_stored_openfoam_runs_keep_the_limits_of_the_page():
+    """Every check is worked out again from the records, and the thrust gain by hand from the four thrusts and mass flows."""
+    import sys
+    sys.path.insert(0, str(KEPT.parents[2] / "tools"))
+    import compare_bell as cb
+    ours, runs = cb.load()
+    rows = cb.checks(ours, runs)
+    assert len(rows) == 15 and {r["status"] for r in rows.values()} == {"pass"}
+    gain = {m: runs["best", m]["thrust"] / runs["best", m]["mdot"] / (runs["start", m]["thrust"] / runs["start", m]["mdot"]) - 1 for m in cb.MESHES}
+    assert (gain["coarse"], gain["medium"]) == pytest.approx((0.01364, 0.01333), abs=2e-5)

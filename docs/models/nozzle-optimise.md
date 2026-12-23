@@ -119,6 +119,8 @@ The area ratio at which the exit pressure equals the air pressure is 5.52. By ha
 
 On a made-up thrust formula that costs nothing, the search was compared with trying 25,600 bells for eleven sets of limits. It came within 0.04 % of the best thrust each time. A wider limit never gives less thrust.
 
+[OpenFOAM](../verification/bell-cfd.md) gives the bell for 290 mm a gain of 1.33 % before friction, against 1.30 % from the 2-D nozzle flow.
+
 ## Validation
 
 None. No nozzle of this size with a measured thrust at two lengths is in the software.
