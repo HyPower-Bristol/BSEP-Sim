@@ -14,6 +14,8 @@
     secondary, assumed here) and ambient 101325 Pa (not stated for the cold stand; the hot stand is test-cell air).
     Stark's force is the equivalent force at the exit plane. One cold and one hot point: a plausibility check on
     order of magnitude and on the location of the peak, not a validation and not a source of any band.
+(4) Moments of the thrust-optimised bell of NTRS 20120014182 at four pressure ratios against the moment of the ceiling about the same point. Plan and limits:
+    docs/models/nozzle-separation.md. Writes data/validation/nozzle_sideload_moments.csv.
 """
 import csv
 import math
@@ -101,7 +103,45 @@ def readings(write=True):
     return rows
 
 
+TOP = dict(r_t=0.01905, eps=38.0, length=18.40 * 0.01905, p0=9.2 * 101325.0, gauge=0.280, gamma=1.4)
+TOP_ANGLES = ((30.0, 12.0), (34.0, 9.0), (37.0, 6.0))       # wall angles at the throat and the exit. Not printed: a wide range for a parabola of this size
+
+
+def moments(write=True):
+    """Largest measured moment against that of the ceiling about the strain gauges, for a range of wall angles. The report prints its moments times NPR p_atm / p_0 (Eq. 1),
+    which is taken out again. The force acts where the pressures put it. `half_empty`: one
+    half of the wall at ambient pressure and none on the other, the most that pressures up to ambient can give."""
+    from bsep_sim.nozzle import separation as sep
+    out = []
+    with open(NOZ / "20120014182_Fig10b_Table1_side_moments.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for m in rows:
+        q, got = float(m["pc_over_pa"]), dict(ceiling=[], half_empty=[], screen=[])
+        pa = TOP["p0"] / q
+        for a, b in TOP_ANGLES:
+            c = bell(TOP["r_t"], TOP["eps"], a, b, TOP["length"])
+            s = sep.separation_location(c, TOP["p0"], pa, TOP["gamma"], "schmucker")
+            x = np.linspace(s.x_sep, c.x_exit, 400)
+            r = np.interp(x, c.x, c.r)
+            pw = TOP["p0"] * np.array([sep.wall_pressure_ratio(max(v, 1.0), TOP["gamma"]) for v in (r / c.r_t) ** 2])
+            got["ceiling"].append(np.trapezoid(2 * r * np.maximum(pa - pw, 0.0) * (x + TOP["gauge"]), x))
+            got["half_empty"].append(np.trapezoid(2 * r * pa * (x + TOP["gauge"]), x))
+            got["screen"].append(sl.side_load_at(c, TOP["p0"], pa, TOP["gamma"]).force * (c.x_exit + TOP["gauge"]))
+        scale = q * 101325.0 / TOP["p0"]
+        big = float(m["largest_moment_Nm"]) / scale
+        out.append(dict(pc_over_pa=q, flow_state=m["flow_state"], printed_Nm=float(m["largest_moment_Nm"]), scale=f"{scale:.3f}", measured_Nm=f"{big:.1f}", ceiling_low_Nm=f"{min(got['ceiling']):.0f}", ceiling_high_Nm=f"{max(got['ceiling']):.0f}", half_empty_Nm=f"{max(got['half_empty']):.0f}",
+                        screen_Nm=f"{max(got['screen']):.1f}", measured_over_ceiling_low=f"{big / max(got['ceiling']):.2f}", measured_over_ceiling_high=f"{big / min(got['ceiling']):.2f}"))
+    if write:
+        with open(ROOT / "data" / "validation" / "nozzle_sideload_moments.csv", "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(out[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(out)
+    return out
+
+
 if __name__ == "__main__":
+    for o in moments():
+        print(o)
     for o in readings():
         print(o)
     r = shi()
