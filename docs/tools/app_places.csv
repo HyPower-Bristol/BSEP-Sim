@@ -12,7 +12,7 @@ injector,6 Injector,stage
 feed,7 Feed,stage
 make,9 Make,stage
 all_cooling,All of 4 Cooling,branch
-channels,4.3 Channels,4.3
+channels,4.2 Channels,4.3
 freeze_card,As-built and Freeze,9.5
 freeze,Freeze as built,button
 predict_fire,T1 Predict fire,T1
@@ -23,3 +23,35 @@ cold_flow,T5 Cold flow,T5
 after_the_fire,T6 After the fire,T6
 calibration,T7 Calibration,T7
 stand,T8 Stand,T8
+material,3 Material,stage
+propellants,1.1 Propellants,1.1
+fuel,1.1.1 Fuel,1.1/fuel
+oxidiser,1.1.2 Oxidiser,1.1/ox
+pairs,1.1.3 Compare pairs,1.1/pairs
+operating_point,1.2 Operating point,1.2
+gas,1.3 Gas properties,1.3
+comb_sweeps,1.4 Sweeps,1.4
+window,1.5 Operating window,1.5
+library,3.1 Library,3.1
+selection,3.2 Selection and condition,3.2
+compare_materials,3.3 Compare materials,3.3
+curves,3.3.1 Property curves,3.3/props
+each_material,3.3.2 This design in each,3.3/design
+best_channels,3.3.3 Best channels for each,3.3/best
+coolant,4.1 Coolant,4.1
+widths,4.2.1 Widths,4.3/w
+depths,4.2.2 Depths,4.3/h
+spiral,4.2.3 Spiral,4.3/hx
+split,4.2.4 Split,4.3/split
+roof,4.2.5 Roof and corners,4.3/roof
+print_limits,4.2.6 Print limits,4.3/limits
+optimise_channels,4.3 Optimise the channels,4.13
+gas_side,4.6 Gas side,4.2
+steady,4.7 Steady result,4.5
+startstop,4.8 Start-up and shutdown,4.6
+cool_sweeps,4.9 Sweeps and sensitivity,4.7
+one_input,4.9.1 One input over a range,4.7/sweep
+what_moves,4.9.2 What moves the result,4.7/sens
+screens,4.11 Screens,4.10
+fault,4.12 Channel fault,4.11
+thermocouples,4.13 Thermocouples,4.12

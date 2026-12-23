@@ -98,16 +98,10 @@ This is the stage that decides whether the engine survives while it burns.
 
 The wall is inside its limit, and the bar still reads **Check: Coolant side not checked at 18 of 120 stations**. At the cold inlet the fuel flows too slowly for the formula that gives its cooling, so the wall there may be hotter than shown. The hottest point is not one of those stations.
 
-The result at the throat rests on one assumption. The design counts on a 25 µm layer of silica on the wall, left by an additive in the fuel. Take the layer away and the engine fails:
-
-```bash
-bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
-```
-
-The list of limits then has `FAIL hot wall temperature: 1373 K`. The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
+The result at the throat rests on one assumption. The design counts on a 25 µm layer of silica on the wall, left by an additive in the fuel. Open :app-gas_side: and choose **No silica layer** under **Heat-load basis**. The wall goes to 1,373 K and the engine fails. Press **Back to design** to put the layer back. [Cooling](cooling.md#choose-the-heat-load) explains the other choices.
 
 !!! note "Not checked"
-    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under **2-D wall section**.
+    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under :app-screens:.
 
 ## 6. Structure, injector, feed and make
 
@@ -182,8 +176,8 @@ Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its o
 <figcaption>The report opens with its checks.</figcaption>
 </figure>
 
-!!! warning "The report in the app leaves out the shutdown"
-    :app-report: in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
+!!! warning "The report in the app can leave out the shutdown"
+    :app-report: in the app builds a shorter report in the same folder and replaces the full one. Tick **Include start-up and shutdown** there. Without it the failure below is missing.
 
 The first table is the part to discuss at a design review.
 

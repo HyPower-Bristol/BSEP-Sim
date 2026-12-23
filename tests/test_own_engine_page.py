@@ -4,7 +4,10 @@
 app, docs/tools/app_places.csv, against the app."""
 import copy
 import csv
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -126,7 +129,12 @@ def test_the_names_of_app_places_are_those_of_the_app():
     import app_style
     state, chrome = ((WEB / f"{n}.js").read_text(encoding="utf-8") for n in ("state", "chrome"))
     every = "\n".join(p.read_text(encoding="utf-8") for p in sorted(WEB.glob("*.js")))
-    tree = dict(re.findall(r"T\('([\w.]+)', '([^']+)'", state))
+    tree = dict(re.findall(r"T\('([\w./]+)', '([^']+)'", state))
+    if shutil.which("node"):                                                # the number on screen is not the id of a branch, so the app works it out
+        code = "const S=require(process.argv[1]);console.log(JSON.stringify(Object.fromEntries(S.TREE.flatMap(g=>g.kids).flatMap(k=>[k].concat(S.partsOf(k))).map(k=>[k.id,S.num(k.id)+' '+k.label]))))"
+        numbered = json.loads(subprocess.run(["node", "-e", code, str(WEB / "state.js")], capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout)
+    else:
+        numbered = {}
     stages = {f"{n} {name}" for _, n, name, _ in app_style.stages()}
     rows = list(csv.DictReader((ROOT / "docs/tools/app_places.csv").read_text(encoding="utf-8").splitlines()))
     assert len({r["key"] for r in rows}) == len(rows)
@@ -142,7 +150,7 @@ def test_the_names_of_app_places_are_those_of_the_app():
         elif where == "button":
             assert text in every, r
         else:
-            assert text in (f"{where} {tree[where]}", tree[where], f"Results, {tree[where]}"), r
+            assert text in (numbered.get(where), tree[where], f"Results, {tree[where]}", f"{where} {tree[where]}" if where[0] == "T" or not numbered else None), r
 
 
 def test_pages_take_the_names_from_the_file():

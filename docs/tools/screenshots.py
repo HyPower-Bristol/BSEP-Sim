@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, own_engine, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, own_engine, branches, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -56,7 +56,6 @@ CARDS = {                                                                     # 
     "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
     "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
     "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
-    "material-library": ("material", "#sec-library", None),
     "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
     "structure-fe": ("structure", "#sec-fe", None),
     "feed-budget": ("feed", "#sec-budget", None),
@@ -284,6 +283,44 @@ def own_engine(b, url):
     b.shot(OUT / "own-engine-cooling.webp", "#sec-wall")
 
 
+def branch(b, node, card, name, height=None, run=None, done=None, wait=240):
+    """One card of a branch page. run: press its main button first and wait for done."""
+    b.js(f"CAE.selectNode({json.dumps(node)})")
+    time.sleep(1.5)
+    b.wait(SETTLED)
+    if run:
+        b.js("document.querySelector('#bract').click()")
+        time.sleep(1)
+    b.wait(done or f"!/Calculating|Running|on its way/.test((document.querySelector({json.dumps(card)})||{{}}).innerText)", wait)
+    time.sleep(2)
+    if name:
+        b.shot(OUT / f"{name}.webp", card, height=height)
+
+
+def branches(b, url):
+    """The pages of the tree for Combustion, Material and Cooling, all in a window of the same width. The optimiser takes minutes. Prints its answer, for the guide page."""
+    open_demo(b, url)
+    b.size(1440, 2600, 2)
+    branch(b, "1.1/pairs", "#sec-pairs", "combustion-pairs")
+    branch(b, "1.2", "#sec-point", "combustion-point")
+    branch(b, "1.5", "#sec-window", "combustion-window", run=True, done="/Best feasible/.test(document.querySelector('#sec-window').innerText)")
+    branch(b, "3.1", "#sec-library", "material-library")
+    branch(b, "3.3/props", "#sec-matprops", "material-curves")
+    branch(b, "3.3/design", "#sec-matcmp", "material-each")
+    branch(b, "4.1", "#sec-ccmp", "cooling-coolants")
+    branch(b, "4.3/w", "#sec-chw", "cooling-widths")
+    branch(b, "4.6/down", "#sec-tr", "cooling-shutdown", run=True, done="/Coolant boils/.test(document.querySelector('#sec-tr').innerText)")
+    b.js("CAE.selectNode('4.13')")
+    time.sleep(1.5)
+    for name in ("Channels", "Helix", "Width, throat", "Height, throat"):
+        b.js("(n=>[...[...document.querySelectorAll('#sec-chopt tr')].find(r=>r.innerText.trim().startsWith(n)).querySelectorAll('button')].find(b=>b.innerText.trim()==='Optimise').click())(%s)" % json.dumps(name))
+        time.sleep(0.8)
+    b.js("(s=>{s.value=[...s.options].find(o=>/Standard/.test(o.text)).value;s.dispatchEvent(new Event('change',{bubbles:true}))})(document.querySelector('#coSize'))")
+    time.sleep(0.8)
+    branch(b, "4.13", "#coR", "cooling-optimise", height=735, run=True, done="/Use this design/.test(document.querySelector('#coR').innerText)", wait=1200)
+    print("optimiser", b.js("document.querySelector('#coR').innerText.slice(0,1500)"))
+
+
 def results(b, url):
     open_demo(b, url)
     b.js("CAE.setTab('results')")
@@ -430,12 +467,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, branches=branches, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, own_engine, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, own_engine, branches, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

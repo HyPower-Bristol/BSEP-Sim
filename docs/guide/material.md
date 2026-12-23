@@ -5,6 +5,9 @@ facts:
   Gives: Hot-wall limit, melting temperature and which properties are held
   Command line: "`liner` in the config, then `bsep run`"
   Theory: "[Cooling march](../models/regen-cooling.md#wall-material-in718), [Chamber wall stress](../models/structures-chamber.md#allowables)"
+moved:
+  compare-materials: [choosing-a-liner]
+  choose-the-liner-and-its-data: [inputs]
 ---
 # Material
 
@@ -15,7 +18,13 @@ This stage assigns a material to the liner. The choice sets how well the wall co
 <figcaption>The Material stage with the demo engine. The injector plate is drawn in amber because the model holds no material for it.</figcaption>
 </figure>
 
-## Choosing a liner
+| Branch | Use it to |
+|---|---|
+| :app-library: | read what is held for each material, with its curves and sources |
+| :app-selection: | assign the liner and choose its strength data |
+| :app-compare_materials: | compare the curves, this design in every material, and the best channels for each |
+
+## Compare materials
 
 Two properties pull against each other. Copper alloys conduct heat about 14 times better than nickel alloys at 900 K, so the hot face runs cooler. Nickel alloys keep their strength at temperatures where copper has very little left.
 
@@ -24,7 +33,35 @@ Two properties pull against each other. Copper alloys conduct heat about 14 time
 <figcaption>Yield strength held in the library. Lines end where the data end.</figcaption>
 </figure>
 
-The demo engine was run with each material that has strength data. Nothing else was changed.
+### Compare the curves
+
+Open :app-curves:. Tick the materials and choose a property. Each line covers only the temperatures its data cover, and the table below says what is held at your hot-wall temperature and where it comes from.
+
+<figure markdown>
+![Conductivity of four materials against temperature, with the source of each](../img/app/material-curves.webp)
+<figcaption>Conductivity of four materials. The dashed line is the hot wall of the demo engine, and the two copper alloys have no data there.</figcaption>
+</figure>
+
+### Your design in each material
+
+Open :app-each_material:. The software runs your engine with each liner, with the channels, coolant and flows held, and measures the wall against the limit of that material.
+
+<figure markdown>
+![Hot wall of the demo engine in eleven materials against the limit of each](../img/app/material-each.webp)
+<figcaption>The demo engine in eleven materials. The mark on a bar is the limit of the material, and a grey bar has none.</figcaption>
+</figure>
+
+| State | Meaning |
+|---|---|
+| above the limit | the wall is too hot for this material |
+| no limit held | the wall temperature is known, but nothing says how hot this material may get |
+| short of fuel pressure | the wall is fine and the jacket takes more pressure than there is |
+| stress not checked | no strength data are held |
+| limit met, read the notes | inside the limit, with something open that the lines below the table name |
+
+**Use the largest margin** assigns the material with the most room under its limit. That is Haynes 282 for the demo engine, with 116 K. Look at the strength before you take it.
+
+The table below adds the proof and burst margins for the materials that have strength data. Nothing else was changed.
 
 | Liner | Conductivity at 300 K | Peak hot wall | Hot-wall limit | Proof margin | Burst margin | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
@@ -38,11 +75,17 @@ A copper liner lowers the hot wall by about 260 K on this engine. The coolant si
 
 The proof and burst margins fall with copper because the closeout is copper too. A real engine would use a stronger closeout, which this software cannot describe yet.
 
-## Inputs
+### The best channels for each material
+
+The comparison above is unfair to a material that would like other channels. :app-best_channels: runs the [channel optimiser](cooling.md#let-the-optimiser-do-it) again for each one, with the inputs you marked there. It takes minutes per material. Look at the comparison above first, and mark the inputs before you start.
+
+## Choose the liner and its data
+
+Open :app-selection:. **Assigned materials** lists what each part is made of, and the plot below it shows the strength and conductivity that the wall is worked out with.
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
-| Liner | `liner` | IN718, Haynes data | Pick it here or click a row of the library |
+| Liner | `liner` | IN718, Haynes data | Pick it here, or press **Use** in the library |
 | Tensile data | `structures.tensile_condition` | wrought Haynes plate | IN718 only. Other materials use their own entry |
 | Modulus data | `structures.modulus_condition` | wrought, Special Metals | IN718 only |
 | Expansion data | `structures.expansion_condition` | wrought Haynes | IN718 only |
@@ -56,9 +99,11 @@ The roughness has a large effect on the jacket pressure drop. On the demo engine
 
 ## The library
 
+:app-library: lists what is held. Each material has a page of its own below it, with all its curves, the temperatures they cover, the state of the metal and the source.
+
 <figure markdown>
 ![The material library with thermal and structural data, limits and melting temperatures](../img/app/material-library.webp)
-<figcaption>Every material in the library. Click a row to assign it to the liner.</figcaption>
+<figcaption>Every material in the library. A click on a row opens its page, and **Use** assigns it to the liner.</figcaption>
 </figure>
 
 | Mark | Meaning |

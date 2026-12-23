@@ -61,6 +61,8 @@ If a value cannot work, its field turns red with the reason under it. The result
 
 A click on a branch of the tree, such as :app-channels:, leaves only its inputs and results on the page. :app-all_cooling: brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
 
+Combustion, Material and Cooling have branches below their branches, such as :app-widths:. The button beside the name does the main task of the page, and the one at the bottom right goes to the next branch. The links after **Wiki** open these pages beside the engine. **Guide** shows how to do the task, and the others explain the model behind it.
+
 A failed limit or an open check stands beside the value it is about, with a link to the page that explains it.
 
 ## While it calculates

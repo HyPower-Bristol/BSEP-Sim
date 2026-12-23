@@ -143,6 +143,7 @@ nav:
           - Rules of thumb: models/rules-of-thumb.md
       - Results:
           - Figures and animations: models/figures.md
+          - Views of a result: models/result-views.md
           - Design report: models/design-report.md
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
@@ -191,7 +192,6 @@ nav:
           - 3-D channel sector: models/fast-cht-sector.md
           - Coupled gas side and sector: models/fast-coupled.md
           - Thermocouple placement: models/thermocouple.md
-          - Views of a result: models/result-views.md
       - Structures and mass:
           - Chamber wall stress and life: models/structures-chamber.md
           - Proof, burst, buckling, creep: models/structures-survival.md
