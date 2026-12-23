@@ -20,6 +20,8 @@ IN, PSIA, BTU, LB = 0.0254, 6894.757293168, 1055.05585, 0.45359237
 # SP-125 sample calculation 4-6 (printed page 120): c, R_r, R_v, C_p Btu/(lb F), rho lb/in3, k Btu/(in2 s F/in), L_p Btu/lb, T_d R
 SILICA_PHENOLIC = dict(c=1.05, Rr=0.3, Rv=0.41, cp=0.38, rho=0.061, k=9.8e-6, Lp=686.0, Td=1460.0)
 EROSION_IN_S = (0.00005, 0.0005)            # throat erosion rates below 150 psia, same page
+# how the lines of a failed check start (bsep uncooled, exit code 3)
+FAILS = ("UNCOOLED CHAMBER: above the", "UNCOOLED CHAMBER: the bore reaches", "UNCOOLED CHAMBER: the char")
 ABLATIVE_PC_PSIA = (300.0, 1000.0)          # most designs up to 300 psia, with film or a throat insert up to 1000 psia (printed page 118)
 
 
@@ -178,6 +180,8 @@ def run(res):
                  unc_erosion_high=EROSION_IN_S[1] * IN * u.burn)
         F.append(f"UNCOOLED CHAMBER, ablative: char depth {a * 1e3:.2f} mm after {u.burn:g} s against a thinnest wall of {th.min() * 1e3:.2f} mm (silica-phenolic, NASA SP-125 equation 4-36). "
                  "UNVALIDATED for this engine")
+        if a >= float(th.min()):
+            F.append(f"UNCOOLED CHAMBER: the char reaches the outside of the thinnest wall within the {u.burn:g} s burn")
         p = cfg.operating.pc / PSIA
         if p > ABLATIVE_PC_PSIA[0]:
             F.append(f"UNCOOLED CHAMBER: {p:.0f} psia is above the 300 psia of most ablative chambers" + (" and above the 1000 psia reached with film cooling or a throat insert" if p > ABLATIVE_PC_PSIA[1]

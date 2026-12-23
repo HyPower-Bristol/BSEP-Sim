@@ -11,7 +11,7 @@ import functools
 import math
 import warnings
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 import numpy as np
 from scipy.optimize import brentq, minimize_scalar
 

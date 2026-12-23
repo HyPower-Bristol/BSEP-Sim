@@ -292,5 +292,5 @@ def test_verdict_words():
 @pytest.mark.slow
 def test_cli(tmp_path, capsys):
     from bsep_sim.cli import main
-    assert main(["feed", str(DEMO), "--example", "--no-march", "--sequence", "-o", str(tmp_path)]) == 0
+    assert main(["feed", str(DEMO), "--example", "--no-march", "--sequence", "-o", str(tmp_path)]) == 3
     assert json.loads((tmp_path / "feed.json").read_text(encoding="utf-8"))["sequence"]["events"] and "Chill-down (lower bound)" in capsys.readouterr().out

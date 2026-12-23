@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 
 from bsep_sim.injector import n2o
 from bsep_sim.props.fluids import COOLPROP

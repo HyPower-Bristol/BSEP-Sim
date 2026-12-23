@@ -43,7 +43,7 @@ def design_point(cfg):
 
 
 def cli_main(a, cfg):
-    from bsep_sim.cli import _flags, _table
+    from bsep_sim.cli import _flags, _table, flag_code
     from bsep_sim.igniter import model as M
     from bsep_sim.report.document import _json_default
     stage = load_stage(cfg, a.igniter, a.example)
@@ -85,4 +85,4 @@ def cli_main(a, cfg):
     out.mkdir(parents=True, exist_ok=True)
     (out / "igniter.json").write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
-    return 0
+    return flag_code(flags, a.strict, ("SPARK:", "TIMING:", "TORCH:", "HARD START:"))

@@ -1876,6 +1876,7 @@ def plot_extension(r: ExtensionResult, path):
 
 def cli_main(a, hw) -> int:
     from pathlib import Path
+    from bsep_sim.cli import verdict_code
     from bsep_sim.engine.offdesign import setting_from_args
     S = setting_from_args(a)
     alt = DEFAULT_ALT if not a.alt_km else tuple(float(v) * 1e3 for v in a.alt_km.split(","))
@@ -1935,7 +1936,10 @@ def cli_main(a, hw) -> int:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
             Path(a.json).write_text(dump_json(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
-        return 0
+        sw = r.get("swapped") or {}
+        apart = bool((sw.get("nozzle") or {}).get("separated"))
+        return verdict_code((["the flow separates in the new nozzle"] if apart else []) + ([] if sw.get("status") not in ("fail", "infeasible") else [f"the fire with the new nozzle: {sw['status']}"]),
+                            [f"the fire with the new nozzle: {sw['status']}"] if sw.get("status") in ("unvalidated", "not checked") else [] if sw else ["the fire with the new nozzle"], a.strict)
     thr = None if not a.throttle else [float(v) * 1e5 for v in a.throttle.split(",")]
     r = evaluate_extension(hw, ch, S, losses=not a.no_losses, altitudes=alt, throttle_pc=thr, p_amb=S.p_amb, euler=a.euler,
                            compare_new=not a.no_new)
@@ -1954,4 +1958,21 @@ def cli_main(a, hw) -> int:
         print(f"written to {a.csv}")
     if a.plot:
         print(f"written to {plot_extension(r, a.plot)}")
-    return 0
+    return verdict_code(*verdicts(r), a.strict)
+
+
+def verdicts(r) -> tuple[list, list]:
+    """(failed, open) checks of an ExtensionResult: separation at sea level on the new nozzle, the structure of the extension and its wall limit."""
+    new = "extended" if r.change["kind"] == "extend" else "cut-back"
+    apart = [n for n, d in r.separation.items() if d["separated"] and n != "existing"]
+    bad = [f"the flow separates at sea level ({new})"] if apart else []
+    checks = r.structure.get("checks") or []
+    bad += [f"{c['label']}, {c['case']}" for c in checks if c["status"] == "fail"]
+    left = [f"{c['label']}, {c['case']}" for c in checks if c["status"] == "unknown"]
+    if r.change["kind"] == "extend" and not checks:
+        left.append("the structure of the extension")
+    if r.cooling and r.cooling.get("t_to_limit"):
+        bad.append(f"the extension wall reaches its limit after {r.cooling['t_to_limit']:.2f} s")
+    if r.cooling and r.cooling.get("limit_status") in ("fail", "infeasible"):
+        bad.append(f"the cooled wall: {r.cooling['limit_status']}")
+    return bad, left

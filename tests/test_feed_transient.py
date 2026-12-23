@@ -317,7 +317,7 @@ def test_sudden_stop_against_joukowsky(hw):
 def test_cli_and_server(tmp_path, capsys):
     from bsep_sim.cli import main
     from bsep_sim.server import tier3
-    assert main(["feed", str(DEMO), "--example", "--no-march", "--transient", "start", "-o", str(tmp_path)]) == 0
+    assert main(["feed", str(DEMO), "--example", "--no-march", "--transient", "start", "-o", str(tmp_path)]) == 3
     out = json.loads((tmp_path / "feed.json").read_text(encoding="utf-8"))
     assert out["start"]["summary"]["t_90"] > 0 and len(out["trapped"]) == 2 and (tmp_path / "feed_start.csv").is_file()
     assert "shut-in segments" in capsys.readouterr().out

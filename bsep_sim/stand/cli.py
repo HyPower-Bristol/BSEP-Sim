@@ -71,14 +71,19 @@ def _setting(a, hw):
     return setting_from_args(a)
 
 
-def _finish(out, name, data, flags):
-    from bsep_sim.cli import _flags
+def _finish(out, name, data, flags, failed=(), open_=(), strict=False):
+    """Write the result and return the exit code: 3 when a check failed (docs/models/design-report.md#exit-codes)."""
+    from bsep_sim.cli import _flags, verdict_code
     from bsep_sim.report.document import _json_default
     _flags(flags)
     out.mkdir(parents=True, exist_ok=True)
     (out / name).write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
-    return 0
+    return verdict_code(failed, open_, strict)
+
+
+def _open_flags(flags):
+    return [f.removeprefix("NOT CHECKED").lstrip(": ").split(". ")[0] for f in flags if f.startswith("NOT CHECKED")]
 
 
 def _pct(v):
@@ -155,7 +160,8 @@ def _stand(a):
     print(f"{hw.name} at {a.pc:g} bar, O/F {a.of:g} on {rec.name}: {o['verdict'].upper()}\n")
     _table([dict(check=r["name"], value=_show(r["value"], r["unit"]), limit=_show(r["limit"], r["unit"]), unit="bar" if r["unit"] == "Pa" else r["unit"], kind=r["kind"], status=r["status"],
                  source=r["source"][:60]) for r in o["rows"]])
-    return _finish(Path(a.out or f"runs/{hw.name.replace(' ', '_')}_stand"), "stand.json", dict(stand=rec.model_dump(mode="json"), result=o), o["flags"])
+    return _finish(Path(a.out or f"runs/{hw.name.replace(' ', '_')}_stand"), "stand.json", dict(stand=rec.model_dump(mode="json"), result=o), o["flags"],
+                   [r["name"] for r in o["rows"] if r["status"] == "fail"], [r["name"] for r in o["rows"] if r["status"] == "not checked"] + _open_flags(o["flags"]), a.strict)
 
 
 def _water(a):
@@ -182,7 +188,7 @@ def _water(a):
     out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_water")
     out.mkdir(parents=True, exist_ok=True)
     _write_csv(out / "water.csv", rows)
-    return _finish(out, "water.json", dict(run=w.model_dump(mode="json"), result=o), o["flags"])
+    return _finish(out, "water.json", dict(run=w.model_dump(mode="json"), result=o), o["flags"], [] if k else ["no water flow in this range works"], _open_flags(o["flags"]), a.strict)
 
 
 def _hazard(a):
@@ -205,7 +211,8 @@ def _hazard(a):
     _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])
     out = Path(a.out or f"runs/{cfg.name.replace(' ', '_')}_hazard")
     out.mkdir(parents=True, exist_ok=True)
-    return _finish(out, "hazard.json", dict(site=s.model_dump(mode="json"), result=o), o["flags"])
+    return _finish(out, "hazard.json", dict(site=s.model_dump(mode="json"), result=o), o["flags"],
+                   [r["name"] for r in o["rows"] if r["status"] == "fail"], [r["name"] for r in o["rows"] if r["status"] == "not checked"] + _open_flags(o["flags"]), a.strict)
 
 
 def cli_main(a):

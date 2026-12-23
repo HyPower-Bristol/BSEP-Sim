@@ -35,7 +35,7 @@ Enter the delay between the first propellant in the chamber and the flame under 
 **Run the start** uses the valves of the [Feed stage](feed.md) and gives the time of each event. The checks fail when the igniter is late, stops before the engine lights, or is still on when the engine pressure can push gas back into it. Shut or purge a torch that runs below the chamber pressure.
 
 ```bash
-bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example
+bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example     # exit code 3: the made-up delay of 10 ms can give a hard start
 ```
 
 The [test sequence](../models/sequence.md) adds the purge and the chill-down of the LOx line.

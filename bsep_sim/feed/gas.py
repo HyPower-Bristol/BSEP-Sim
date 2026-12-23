@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 from scipy.optimize import brentq
 
 R_U = 8.314462618

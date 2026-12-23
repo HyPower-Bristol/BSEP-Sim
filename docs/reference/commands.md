@@ -167,6 +167,7 @@ bsep feed CONFIG [options]
 | `--err-p BAR` | Stated error of the pressures in --fire-csv |  |
 | `--gas-model adiabatic\|isothermal` | Override the heat-exchange limit of the gas |  |
 | `-o, --out OUT` | Folder for feed.json and feed_burn.csv (default runs/&lt;name>_feed) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep igniter
 
@@ -183,6 +184,7 @@ bsep igniter CONFIG [options]
 | `--start` | Also run the engine start on its feed lines with this igniter (needs a feed_system block with valve times) |  |
 | `--feed-example` | Use the made-up feed system of the demo engine for --start |  |
 | `-o, --out OUT` | Folder for igniter.json (default runs/&lt;name>_igniter) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep manifold
 
@@ -201,6 +203,7 @@ bsep manifold CONFIG [options]
 | `--ports-max PORTS_MAX` | Size rings with 1 port up to this many (default 2) |  |
 | `--shape PORT_MM END_MM PORTS` | Check this ring and do no search |  |
 | `-o, --out OUT` | Folder for manifold.json and ring_section.csv (default runs/&lt;name>_manifold) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep mass
 
@@ -301,6 +304,7 @@ bsep extension HARDWARE [options]
 | `--csv CSV` | Altitude table CSV |  |
 | `--plot PLOT` | PNG of thrust and Isp against altitude |  |
 | `--json JSON` | Write the result to this JSON file |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep throttle
 
@@ -397,6 +401,7 @@ bsep uncooled CONFIG [options]
 | `--emissivity EMISSIVITY` | Emissivity of the outer surface, needed for radiation |  |
 | `--T-limit K` | Highest wall temperature allowed. Left out, it is the end of the conductivity data |  |
 | `-o, --out OUT` | CSV path of the wall along the axis |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep rules
 
@@ -438,6 +443,7 @@ bsep size CONFIG [options]
 | `--min-throat MM` | Smallest throat diameter that can be made |  |
 | `--max-exit MM` | Largest exit diameter |  |
 | `--max-length MM` | Largest length from injector face to exit |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep exhaust
 
@@ -813,6 +819,7 @@ bsep stand ACTION HARDWARE [options]
 | `--eta ETA` | C\* efficiency |  |
 | `--burn BURN` | Burn time, s |  |
 | `-o, --out OUT` | Folder for stand.json (default runs/&lt;name>_stand) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep readings
 
@@ -852,6 +859,7 @@ bsep water HARDWARE [options]
 | `--run FILE.yaml` | Water supply, instruments and wanted error (class WaterRun) |  |
 | `--example` | Use a made-up water supply |  |
 | `-o, --out OUT` | Folder for water.json and water.csv (default runs/&lt;name>_water) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep hazard
 
@@ -873,6 +881,7 @@ bsep hazard CONFIG [options]
 | `--no-fragments` | Propellants held by thin casings or none: blast distance only |  |
 | `--barricade` | A barricade stands between this stand and the next |  |
 | `-o, --out OUT` | Folder for hazard.json (default runs/&lt;name>_hazard) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ## Check the software
 

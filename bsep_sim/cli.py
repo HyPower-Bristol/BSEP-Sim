@@ -76,6 +76,14 @@ def table_code(d, strict=False, where=None) -> int:
     return verdict_code([r[0] for r in rows if r[3] == "FAIL"], [r[0] for r in rows if r[3] in ("NOT CHECKED", "NO DATA")], strict)
 
 
+def flag_code(flags, strict=False, failed=()) -> int:
+    """verdict_code of a command whose checks are lines of text. failed: how a line of a failed check starts. A line with NOT CHECKED in it is open."""
+    short = lambda f: f.split(". ")[0].rstrip(".")                                                           # noqa: E731
+    open_ = [f for f in dict.fromkeys(flags) if "NOT CHECKED" in f]
+    bad = [f for f in dict.fromkeys(flags) if f not in open_ and f.startswith(tuple(failed) or "\0")]
+    return verdict_code([short(f) for f in bad], [short(f).replace("NOT CHECKED: ", "").replace("NOT CHECKED ", "") for f in open_], strict)
+
+
 def _verify(rest):
     try:
         from bsep_sim.validation import registry
@@ -503,6 +511,8 @@ def parser():
     dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
     dk.add_argument("--page", default="/cae/", help="page to open, / for the older app (default /cae/)")
     dk.add_argument("--workers", type=int, default=2)
+    for name in ("size", "uncooled", "feed", "manifold", "igniter", "stand", "water", "hazard", "extension"):
+        sub.choices[name].add_argument("--strict", action="store_true", help=STRICT)
     return ap
 
 
@@ -998,6 +1008,7 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), unc.profile(res))
             print(f"written to {a.out}")
+        return flag_code([f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))], a.strict, unc.FAILS)
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)
@@ -1197,6 +1208,7 @@ def _dispatch(a, cfg):
             print(f"  {x['label']:<24} {x['value'] * 1e3:9.2f} mm   {'at least' if x['side'] == 'min' else 'at most '} {x['limit'] * 1e3:9.2f} mm   {'fits' if x['ok'] else 'DOES NOT FIT'}")
         for t in sl.advice(r):
             print("  " + t)
+        return verdict_code([x["label"] for x in r["rows"] if not x["ok"]], [], a.strict)
     elif a.cmd == "export":
         from bsep_sim.engine.analysis import _where, build_channels
         from bsep_sim.geometry import export

@@ -141,8 +141,8 @@ def test_studies_are_written_where_the_program_is_started(tmp_path):
 def test_files_of_an_earlier_run_do_not_stay_beside_the_new_ones(tmp_path):
     """The feed folder kept the burn of an older design, and the export folder the channels and solids of one with a jacket."""
     out = tmp_path / "x"
-    assert cli.main(["feed", DEMO, "--example", "--burn", "0.5", "-o", str(out)]) == 0 and (out / "feed_burn.csv").is_file()
-    assert cli.main(["feed", DEMO, "--example", "--no-march", "-o", str(out)]) == 0
+    assert cli.main(["feed", DEMO, "--example", "--burn", "0.5", "-o", str(out)]) == 3 and (out / "feed_burn.csv").is_file()
+    assert cli.main(["feed", DEMO, "--example", "--no-march", "-o", str(out)]) == 3
     assert {f.name for f in out.iterdir()} == {"feed.json"}
     (out / "notes.stl").write_text("mine", encoding="utf-8")
     assert cli.main(["export", DEMO, "-o", str(out)]) == 0 and {"channels_c0.csv", "channels.stl"} <= {f.name for f in out.iterdir()}

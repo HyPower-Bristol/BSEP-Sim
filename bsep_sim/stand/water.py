@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 

@@ -351,18 +351,24 @@ def burn(hw, fs: FeedSystem, duration=5.0, steps=40, eta_cstar=None, progress=No
     if not start["ok"]:
         raise ValueError(f"the engine does not run at the start tank pressures: {start['reason']}")
     say(0.4, "burn")
-    run = _march(eng, fs, liq, duration, steps)
+    cf = (start["thrust"] + eng.S.p_amb * _exit_area(eng)) / start["pc_full"]             # vacuum thrust over chamber pressure of `bsep fire` at the start, losses included
+    run = _march(eng, fs, liq, duration, steps, cf)
     m = run["mdot_fuel"]
     p_end = {s: run[f"p_tank_{s}"][-1] for s in SIDES}
     say(0.6, "engine at the end pressures")
     end = eng.anchor("end", fs, liq, p_end)
     if end["ok"] and abs(m[-1] / m[0] - 1.0) > 5e-3:             # the jacket drop changed with the flow: march again between the two states
         say(0.85, "burn, with the jacket at both ends")
-        run = _march(eng, fs, liq, duration, steps)
+        run = _march(eng, fs, liq, duration, steps, cf)
     return _collect(eng, fs, liq, run, start, end, duration)
 
 
-def _march(eng, fs, liq, duration, steps):
+def _exit_area(eng):
+    return eng.hw.throat_area * eng.hw.config.chamber.eps
+
+
+def _march(eng, fs, liq, duration, steps, cf):
+    """cf: vacuum thrust over chamber pressure, m2, constant over the burn."""
     gs = GasSystem(fs)
     keys = ["t", "pc", "of", "thrust", "p_bottle", "T_bottle", "gas_used"] + [f"{k}_{s}" for k in (
         "mdot", "p_tank", "T_gas", "p_inlet", "liquid", "dpi_pc") for s in SIDES] + ["limited"]
@@ -370,8 +376,7 @@ def _march(eng, fs, liq, duration, steps):
     left = {s: getattr(fs, s).tank.liquid for s in SIDES}
     stop = {s: getattr(fs, s).tank.liquid * getattr(fs, s).tank.unusable for s in SIDES}
     dt, t, prev, why, held_until = duration / steps, 0.0, None, "burn time reached", None
-    d = eng.hw.design
-    Ae = eng.hw.throat_area * eng.hw.config.chamber.eps
+    Ae = _exit_area(eng)
     pa = eng.S.p_amb
     top = {s: working_pressure(getattr(fs, s)) for s in SIDES}        # with flow a regulated tank sits at the set pressure less the droop from the start
     last = False
@@ -386,7 +391,7 @@ def _march(eng, fs, liq, duration, steps):
         out["t"].append(t)
         out["pc"].append(pc)
         out["of"].append(m["ox"] / m["fuel"])
-        out["thrust"].append((d.thrust + pa * Ae) * pc / d.pc - pa * Ae)      # constant vacuum thrust coefficient
+        out["thrust"].append(cf * pc - pa * Ae)
         out["p_bottle"].append(gs.bottle.p if gs.bottle else None)
         out["T_bottle"].append(gs.bottle.T if gs.bottle else None)
         out["gas_used"].append(sum(gs.used.values()))

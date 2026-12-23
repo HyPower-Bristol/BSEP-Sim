@@ -129,7 +129,7 @@ The LOx side has no jacket, so only the lines, the orifice and the injector take
 
 ```bash
 bsep run configs/demo_3kN_40bar.yaml                                       # pressure budget
-bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn
+bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn. Exit code 3: the made-up fuel line has no relief valve
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both  # start and stop
 ```
 

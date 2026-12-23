@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 
 T_TRIPLE = 54.361
 T_MAX_EOS = 300.0
@@ -45,9 +45,11 @@ class State:
     extrapolated: bool
 
 
-_PHASES = {CP.iphase_liquid: "liquid", CP.iphase_gas: "gas", CP.iphase_supercritical: "supercritical",
-           CP.iphase_supercritical_gas: "supercritical_gas",
-           CP.iphase_supercritical_liquid: "supercritical_liquid", CP.iphase_twophase: "twophase"}
+_PHASES = ("liquid", "gas", "supercritical", "supercritical_gas", "supercritical_liquid", "twophase")
+
+
+def _phase(ph):
+    return next((n for n in _PHASES if getattr(CP, f"iphase_{n}") == ph), str(ph))
 
 
 def _check(T, p, allow):
@@ -88,4 +90,4 @@ def _pack(st, extrap):
     if ph == CP.iphase_twophase:
         raise ValueError("two-phase state: specify a single-phase state")
     return State(st.T(), st.p(), st.rhomass(), st.hmass(), st.smass(), st.cvmass(), st.cpmass(),
-                 st.speed_sound(), st.viscosity(), st.conductivity(), _PHASES.get(ph, str(ph)), extrap)
+                 st.speed_sound(), st.viscosity(), st.conductivity(), _phase(ph), extrap)

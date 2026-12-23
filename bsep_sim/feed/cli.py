@@ -143,7 +143,7 @@ def _calibrate(a, cfg, fs):
 
 
 def cli_main(a, cfg):
-    from bsep_sim.cli import _flags, _table, _write_csv
+    from bsep_sim.cli import _flags, _table, _write_csv, flag_code
     from bsep_sim.engine.hardware import freeze
     from bsep_sim.feed import system as S
     from bsep_sim.report.document import _json_default
@@ -213,4 +213,4 @@ def cli_main(a, cfg):
     _flags(list(dict.fromkeys(flags)))
     (out / "feed.json").write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
-    return 0
+    return flag_code(flags, a.strict, ("FEED", "START", "STOP", "SEQUENCE", "TRAPPED"))

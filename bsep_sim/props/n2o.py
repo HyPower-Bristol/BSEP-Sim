@@ -9,22 +9,33 @@ isenthalpic, so the enthalpy is unchanged).
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 
 FLUID = "NitrousOxide"
 M = 44.0128e-3
-_st = CP.AbstractState("HEOS", FLUID)
-T_CRIT = _st.T_critical()
-P_CRIT = _st.p_critical()
-T_TRIPLE = _st.Ttriple()
+
+
+@functools.lru_cache(maxsize=1)
+def _points():
+    st = CP.AbstractState("HEOS", FLUID)
+    return dict(T_CRIT=st.T_critical(), P_CRIT=st.p_critical(), T_TRIPLE=st.Ttriple())
+
+
+def __getattr__(name):
+    """T_CRIT, P_CRIT [Pa] and T_TRIPLE of the equation of state, read at the first use (props/lazy.py)."""
+    if name in ("T_CRIT", "P_CRIT", "T_TRIPLE"):
+        return _points()[name]
+    raise AttributeError(name)
 
 
 def psat(T):
     """Vapour pressure, Pa, T below the critical temperature."""
-    if not T_TRIPLE < T < T_CRIT:
-        raise ValueError(f"N2O vapour pressure needs {T_TRIPLE:.1f} K < T < {T_CRIT:.2f} K (critical), got {T}")
+    q = _points()
+    if not q["T_TRIPLE"] < T < q["T_CRIT"]:
+        raise ValueError(f"N2O vapour pressure needs {q['T_TRIPLE']:.1f} K < T < {q['T_CRIT']:.2f} K (critical), got {T}")
     return CP.PropsSI("P", "T", T, "Q", 0, FLUID)
 
 

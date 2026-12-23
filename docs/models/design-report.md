@@ -132,7 +132,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `datasheet`, `transient`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `datasheet`, `transient`, `fire`, `plan`, `verify`, `size`, `uncooled`, `feed`, `manifold`, `igniter`, `stand check`, `water`, `hazard` and `extension` end with one of these codes. The failed and the open checks are listed at the end of the output.
 
 | Code | Meaning |
 |---|---|
@@ -144,6 +144,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
 - Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open. The feed pressure is different: with `bsep run --no-regen` the side that feeds a jacket reads NOT CHECKED and counts, because the supply may be short.
 - `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.
+- `bsep compare-fire`, `readings`, `sideload` and `exhaust` hold no limit, so they have nothing that can fail.
 - `bsep transient` counts the checks of the transient only.
 - Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.
 - `bsep cad` keeps its own codes ([CAD parts](cad-parts.md)).
