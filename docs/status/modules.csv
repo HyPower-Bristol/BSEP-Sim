@@ -22,6 +22,7 @@ cfd/github.py,test_cfd_jobs.py,openfoam-runner.md,no-numbers,
 cfd/jobs.py,test_cfd_jobs.py,openfoam-runner.md,no-numbers,
 cfd/manifold_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_hand_budget,
 cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
+cfd/plume_case.py,test_cfd_plume.py,openfoam-runner.md,test:tests/test_cfd_plume.py::test_exit_integrals_of_a_uniform_flow,
 data/ael.py,test_ael.py,test-day.md,,alpha
 data/ambient.py,test_reduce.py,,,alpha
 data/reduce.py,test_reduce.py,test-day.md,,alpha
@@ -139,6 +140,7 @@ optimise/metrics.py,,sensitivity-presets.md,,alpha
 optimise/problem.py,test_optimise.py,optimise.md,,alpha
 optimise/problems.py,test_optimise.py,,,alpha
 optimise/propellants.py,test_user_propellant.py,propellants.md,test:tests/test_user_propellant.py::test_best_mixture_ratio_against_a_fine_scan,
+optimise/ring.py,test_optimise_ring.py,manifold-optimise.md,test:tests/test_optimise_ring.py::test_spread_by_hand,
 optimise/sensitivity.py,test_sensitivity.py,sensitivity-presets.md,test:tests/test_sensitivity.py::test_closed_form_derivatives_line_up,alpha
 optimise/spec.py,test_optimise.py,,no-numbers,alpha
 optimise/study.py,,,,alpha
@@ -172,6 +174,7 @@ server/igniter_tasks.py,test_igniter.py,live-server.md,no-numbers,
 server/inputs.py,test_cad.py,,no-numbers,alpha
 server/jobs.py,test_server.py,,,alpha
 server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
+server/manifold_tasks.py,test_optimise_ring.py,manifold-optimise.md,no-numbers,
 server/materials_curves.py,test_materials_curves.py,,,alpha
 server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha

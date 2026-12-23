@@ -76,6 +76,7 @@ These are the differences on the engines and rigs that were tested. They are not
 | [Bartz with a published soot layer](copper-chamber-tests.md) | gave 57 % less heat flux than a copper chamber with LOx and RP-1 measured | do not add a soot layer on top of Bartz for RP-1 |
 | [Friction of printed channels](printed-channel-friction.md) | 1.43 or 1.14 times the measured pressure drop as built, by the roughness value that is used. Open, read as a fail | keep a margin on the jacket pressure drop and say how the roughness was filtered |
 | [Nozzle side load, published screen](../models/nozzle-separation.md#side-loads) | up to 20 times below the loads measured on three small nozzles | read the ceiling beside it, which is a bound |
+| [Coolant coefficient of the march](registry.md#coolant-coefficient) | corrected CFD of a channel gives 1.81 to 2.06 times the coefficient at the throat, against a limit of 0.91 to 1.54. No measurement is involved | the march reads the wall hotter than this CFD does, so do not lower a margin because of it |
 | [LOx coolant correlations](../models/heat-coolant-oxygen.md) | three of them failed on oxygen data near the pressure of interest | treat LOx cooling as UNVALIDATED |
 
 ## Not validated
@@ -102,6 +103,9 @@ These results have no measured data behind them. The software marks them UNVALID
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
 | Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
+| Gain of a ring with two ports | OpenFOAM | the spread falls by 1.5 points, against a mesh difference of 0.4. The ring of least volume misses its pressure limit | [Ring shape](manifold-optimisation.md) |
+| Thrust and mass flow of the demo nozzle | OpenFOAM | within 0.8 %, against a limit of 1 % | [Nozzle and plume CFD](plume-cfd.md) |
+| First shock of a free air jet, OpenFOAM | measured in NASA TR R-6 | a sonic jet 1.3 % off. A Mach 1.5 jet is 9.9 % off and **failed** its limit of 5 % | [Nozzle and plume CFD](plume-cfd.md) |
 
 [Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
 
