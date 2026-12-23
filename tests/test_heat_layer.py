@@ -91,7 +91,7 @@ def test_command_line_and_drawing(tmp_path, capsys):
     assert "UNVALIDATED" in t and "thick at the throat" in t and "nowhere" in t
     s = svg.read_text(encoding="utf-8")
     assert "heat flux starts to fall" in s and "not compared" in s and "laminar in tests" not in s          # only the bands that occur
-    v = np.genfromtxt(table, delimiter=",", names=True)
+    v = np.genfromtxt(table, encoding="utf-8", delimiter=",", names=True)
     assert len(v) > 500 and v["delta"][np.argmin(np.abs(v["x"]))] == pytest.approx(0.714e-3, rel=0.02)
 
 
