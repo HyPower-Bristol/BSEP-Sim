@@ -151,12 +151,13 @@
   /* ===================================================== 2 Nozzle and chamber ===================================================== */
   ST.nozzle = {
     html: () => skeleton(
-      card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
-      + C.NZB.html()
-      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="dr-size"></div><div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
+      C.NZB.exp()
       + card('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient and the separation pressure', '<div id="ch-wallx"></div><div id="ch-wallp"></div>')
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
+      + card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
+      + C.NZB.html()
+      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="dr-size"></div><div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
       + card('sec-losses', 'delivered', 'Where the ' + SY.isp + ' goes', 'ideal to delivered', '<div id="lossTbl"></div>')
       + card('sec-alt', 'sweep', 'Against altitude', 'sea level to vacuum', '<div class="sub2">' + SY.isp + ' with c* efficiency, 1-D</div><div id="ch-alt"></div><div class="sub2">Thrust of this nozzle</div><div id="ch-alt2"></div><div id="altTxt"></div>')
       + C.NZB.alt()
