@@ -146,6 +146,7 @@ nav:
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
           - Run CFD with OpenFOAM: models/openfoam-runner.md
+          - Outside CFD, FE and test results: models/outside-results.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
           - Reduce a cold-flow test: models/injector-cold-flow.md

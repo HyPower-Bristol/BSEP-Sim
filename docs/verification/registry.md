@@ -43,6 +43,7 @@ VALIDATED-WITH-RESIDUAL does not mean that the model is accurate. Read the numbe
 | `fast_cht_sector` | channel in 3-D with CFD of three channels | [Channel in 3-D](../models/fast-cht-sector.md) |
 | `fast_coupled` | gas, wall and coolant together. PENDING, no reference exists | [Coupled solve](../models/fast-coupled.md) |
 | `fast_plume` | first shock in the plume of the 2-D nozzle flow with 45 measured air jets at Mach 2 to 3. FAILED, 80 % within 10 % where 90 % was the limit | [Nozzle and plume CFD](plume-cfd.md) |
+| `outside_...` | one row per comparison kept with `bsep outside --record` | [Outside results](../models/outside-results.md) |
 | `transient_model` | start-up model with exact solutions | [Start-up and shutdown](../models/transient-regen.md#verification) |
 | `wall_fe_solver` | finite-element wall with exact solutions | [Wall in two dimensions](wall-2d-conduction.md) |
 | `manifold_tests`, `manifold_cfd` | manifold model with its own limits and with CFD | [Manifold CFD](manifold-cfd-results.md) |

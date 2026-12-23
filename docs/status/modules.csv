@@ -178,6 +178,7 @@ server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/manifold_tasks.py,test_optimise_ring.py,manifold-optimise.md,no-numbers,
 server/materials_curves.py,test_materials_curves.py,,,alpha
 server/nozzle_tasks.py,test_optimise_nozzle.py,nozzle-optimise.md,no-numbers,
+server/outside_tasks.py,test_outside_results.py,outside-results.md,no-numbers,
 server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha
 server/quantities.py,test_server.py,live-server.md,,alpha
@@ -217,6 +218,8 @@ ui/heatmaps_tab.py,,,no-numbers,alpha
 ui/options.py,test_ui_heatmaps.py,,no-numbers,alpha
 ui/theme.py,,,no-numbers,alpha
 ui/wallcell.py,test_ui_heatmaps.py,,,alpha
+validation/cells.py,test_outside_strict.py,outside-results.md,no-numbers,
 validation/cfd_ingest.py,test_cfd_ingest.py,verification/nozzle-cfd.md,,alpha
 validation/handcalc.py,test_handcalc.py,engine-api.md,test:tests/test_handcalc.py::test_demo_design_cooled_groups_have_hand_calcs_that_line_up,alpha
+validation/outside.py,test_outside_results.py,outside-results.md,test:tests/test_outside_results.py::test_kept_examples_agree_with_the_tools_of_their_pages,
 validation/registry.py,test_validation_registry.py,engine-api.md,no-numbers,alpha

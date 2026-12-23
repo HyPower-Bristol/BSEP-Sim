@@ -944,6 +944,23 @@ bsep band CONFIG [options]
 | `-o, --out OUT` | CSV path (default runs/&lt;name>_band.csv) |  |
 | `--workers WORKERS` | Number of processes to use |  |
 
+### bsep outside
+
+Results of an outside CFD, FE or test program beside the prediction.
+
+```bash
+bsep outside RESULT CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `RESULT` | Result file (YAML or JSON), tables in the same folder. With --template: the engine config | |
+| `CONFIG` | Engine config the result was made for | |
+| `--template nozzle\|plume\|manifold\|coolant\|gas_side\|injector\|wall_fe` | Print an example result file of this kind, tied to the engine config when one is given |  |
+| `--record` | Keep the comparison in data/verification/outside/, where the verification registry shows it |  |
+| `--replace` | With --record: replace a kept comparison of the same name |  |
+| `-o, --out OUT` | JSON path of the comparison |  |
+
 ### bsep cfd
 
 Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md).
