@@ -86,7 +86,7 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 | Bell inside a length | finds the bell with the [most thrust at sea level](../models/nozzle-optimise.md) inside a length that you give |
 | Size limits | compares throat, exit and length with [what you can make](../models/size-limits.md) |
 | Side load at start | the sideways force while the flow is separated. The published estimate [failed its comparison](../models/nozzle-separation.md#side-loads), so read the ceiling with it |
-| Exhaust on the stand | force and heat on a [deflector](../models/exhaust-loads.md) |
+| Exhaust on the stand | force and heat on a [deflector](../models/exhaust-loads.md). The exhaust speed behind the heat and the pressure [failed its check](../models/exhaust-loads.md#small-engine) on the demo engine. The force does not depend on it |
 
 ### Studies on this stage
 

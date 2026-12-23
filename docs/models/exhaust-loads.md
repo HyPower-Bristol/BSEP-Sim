@@ -94,7 +94,7 @@ The value used is at or above every tip and every reading between them. Far from
 
 ### Exhaust of the demo engine in OpenFOAM
 
-This section was written on 2026-12-22, before any speed was read from the runs. The two engines above have several hundred times the thrust of the demo engine, and no measured exhaust of a small one is held. The runs `demo_plume_medium` and `demo_bell_medium` of [Chosen bell in OpenFOAM](../verification/bell-cfd.md) reach 10 exit diameters behind the exit, which lies inside the core that this page takes.
+This section was written on 2026-12-22, before any speed was read from the runs. The two engines above have several hundred times the thrust of the demo engine, and no measured exhaust of a small one is held. The runs `demo_plume_medium` and `demo_bell_medium` of [Chosen bell in OpenFOAM](../verification/bell-cfd.md) were taken to reach 10 exit diameters behind the exit, which lies inside the core that this page takes. Their line on the axis ends at 6.7, which was seen when the speeds were read. The range and the limits below are those of the plan.
 
 The quantity is the speed on the axis over the speed at the exit of one-dimensional flow, both with the gas of the run, at the last time of the run. The gas around the plume is exhaust gas in the runs, where a real one mixes with air.
 
@@ -109,12 +109,16 @@ The first limit says whether the page is on the safe side. The second says wheth
 
 | Speed on the axis over exit speed, 1 to 6.7 diameters | Limit | Starting nozzle | Longer bell |
 |---|---|---|---|
-| Highest | at most 1.05 | 1.08 at 1.75 **FAIL** | 1.11 at 1.78 **FAIL** |
+| Highest | at most 1.05 | 1.08 at 1.73 **FAIL** | 1.11 at 1.78 **FAIL** |
 | Lowest | at least 0.80 | 0.78 at 1.85 **FAIL** | 0.84 at 1.89 pass |
 | Middle value | none | 1.01 | 1.01 |
 | Pressure on the axis, bar abs | none | 0.36 to 4.3 | 0.31 to 3.1 |
 
-The core exists. Its speed is not constant, because each shock cell speeds the gas up and then slows it down. Just before the shock the gas is up to 11 % faster than at the exit, at about a third of the ambient pressure. Behind it the flow is 16 to 22 % slower and still supersonic. The page takes the exit speed throughout, so close to a shock the speed of a small engine can be 11 % higher than the page says. The pressure and the heat on a plate near a shock are affected as well, because the pressure in the jet itself runs from a third of the ambient pressure to four times it. The place of the shocks is itself uncertain, see [Nozzle and plume CFD](../verification/plume-cfd.md). The force on the deflector follows from the momentum of the whole jet and does not depend on this. `bsep exhaust` and the card in the app show that the check failed. The speeds are in `data/verification/exhaust/`.
+The core exists. Its speed is not constant, because each shock cell speeds the gas up and then slows it down. Just before the shock the gas is up to 11 % faster than at the exit, at about a third of the ambient pressure. Behind it the flow is 16 to 22 % slower and still supersonic. The page takes the exit speed throughout, so close to a shock the speed of a small engine can be 11 % higher than the page says.
+
+Nearer to the exit it can be higher still. The checked range starts at 1 exit diameter. Before that, the speed on the axis of the starting nozzle reaches 1.14 times the exit speed at 0.45 exit diameters, which is 14 % more than the page takes. The longer bell stays within 2 % there. A plate that close to the exit is **NOT CHECKED**.
+
+The pressure and the heat on a plate near a shock are affected as well, because the pressure in the jet itself runs from a third of the ambient pressure to four times it. The place of the shocks is itself uncertain, see [Nozzle and plume CFD](../verification/plume-cfd.md). The force on the deflector follows from the momentum of the whole jet and does not depend on this. `bsep exhaust` and the card in the app show that the check failed. The speeds are in `data/verification/exhaust/`.
 
 ### By hand
 
