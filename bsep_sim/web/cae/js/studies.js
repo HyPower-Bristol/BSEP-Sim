@@ -40,7 +40,7 @@
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
     if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
-    if (r.solved) return ['solve', 'limit', 'target'];
+    if (r.solved) return r.perf ? ['solve', 'limit'] : ['solve', 'limit', 'target'];      /* perf: no study solves for it, so no Target */
     return r.noVar ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* noVar: no result follows it */
   };
   /* project print limits held as floors on a Range: the liner and the roof angle are variables, so their limits bound the span */

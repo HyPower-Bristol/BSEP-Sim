@@ -8,7 +8,7 @@
 (function (C) {
   const { q, qa, H, SY, GL, CHIPG, CHIPW, A } = C;
   const CORE_K = { thrust: 'F', d_t: 'Lmm', pc: 'P', of: '', mdot: 'M', eps: '', pe: 'P' };
-  const CORE_STATES = { thrust: ['fixed', 'solve', 'target'], d_t: ['fixed', 'solve', 'target'], mdot: ['solve', 'fixed', 'target'], pc: ['fixed', 'range', 'target', 'solve'], of: ['fixed', 'range', 'target', 'solve'], eps: ['fixed', 'range', 'target', 'solve'], pe: ['solve', 'fixed', 'target'] };
+  const CORE_STATES = { thrust: ['fixed', 'solve', 'target'], d_t: ['fixed', 'solve', 'target'], mdot: ['solve', 'fixed', 'target'], pc: ['fixed', 'range', 'target', 'solve'], of: ['fixed', 'range', 'target', 'solve'], eps: ['fixed', 'range', 'solve'], pe: ['solve', 'fixed', 'target'] };
   const OPTS = { // rows per stage: k id, lab (html), wk (wikimap id), path | multi | core, kind (unit kind), st (allowed states), req (value is required)
     combustion: [
       { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
@@ -17,7 +17,7 @@
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: 'Mass flow, ' + SY.md, core: 'mdot', wk: 'perf' }],
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
-      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure, ' + sub_('p', 'a'), path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
+      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
       { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'al', lab: 'Cone half-angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || !isCone() },
       { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },

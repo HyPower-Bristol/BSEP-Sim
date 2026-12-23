@@ -97,7 +97,7 @@
     g += tx(W / 2, 14, a.join(', '), 'middle', 'lab');
     host.innerHTML = wrap(W, Hh, g);
   };
-  V.register({ id: 'chamber', title: 'Chamber outline', keys: /^nozzle:chamber\.(l_star|contraction|theta_conv_deg)/, draw: contour('chamber') });
+  V.register({ id: 'chamber', title: 'Chamber outline', keys: /^nozzle:chamber\.(l_star|contraction|theta_conv_deg|r_cu_over_rt)/, draw: contour('chamber') });
   V.register({ id: 'nozzle', title: 'Nozzle contour', keys: /^nozzle:/, draw: contour('nozzle') });
 
   /* ---- liner properties against temperature (GET /api/materials/{liner}/curves): each curve inside its own held span, the liner's limit, caution and melting marked, the hot-wall peak as a line ---- */
