@@ -43,7 +43,7 @@
   };
   const figCharts = () => {
     const t = task('fig-cooling', 'fig_cooling', {}), d = t && t.d, out = [];
-    if (!d) return [{ html: card('rc-fig', 'fig-gas-side', 'Gas side, heat split, coolant margin and jacket flow', '', '<div class="hint">' + (t && t.err ? H(t.err) : 'The station columns are being worked out') + '</div>' + taskBox(t, 'Station columns')) }];
+    if (!d) return [{ html: card('rc-fig', 'fig-coolant-margin', 'Gas side, heat split, coolant margin and jacket flow', '', '<div class="hint">' + (t && t.err ? H(t.err) : 'The station columns are being worked out') + '</div>' + taskBox(t, 'Station columns')) }];
     const L = d.legs[0], x = nz(L.x_mm), nzl = d.nozzle, mk = (k, f) => ({ x, y: nz(L[k]).map(f || (v => v)) });
     const mkS = (k, n, c, f, dash) => Object.assign({ n, c, dash, w: 1.9 }, mk(k, f));
     // coolant margin
@@ -257,8 +257,7 @@
     const id = pid(); if (!id || A.tab !== 'results') return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (!T1()) { nat.innerHTML = '<div class="natpage">' + wait('Waiting for the first calculation') + '</div>'; return; }
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(ae.type)) return;
     const st = window.scrollY; C.clearCharts(); C.onCursor(C.natCursor); let p; try { p = PG[id](); } catch (e) { console.error(e); p = { html: '<div class="banner bad">' + GL.fail + '<span>' + H(e.message) + '</span></div>' }; }
-    const old = engine.s.serverError && engine.stale1() ? '<div class="banner bad">' + GL.fail + '<span>The design cannot be worked out: ' + H(CAE_FIX.plain(engine.s.serverError.message || 'see its inputs')) + ' The results are those of the last good design.</span></div>' : '';
-    C.keepFocus(nat, () => { nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + old + p.html + '</div>'; }); wire(nat); if (p.wire) p.wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
+    C.keepFocus(nat, () => { nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; }); wire(nat); if (p.wire) p.wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
   };
   C.resRender = () => render();
   const dbRender = (() => { let t; return () => { clearTimeout(t); t = setTimeout(render, 140); }; })();

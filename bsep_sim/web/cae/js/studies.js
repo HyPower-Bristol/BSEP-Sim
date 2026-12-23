@@ -19,7 +19,12 @@
   const rh0 = C.renderHead, at0 = C.afterTask;
   const isNat = () => A.emb && C.natPages[A.emb.page];
   C.openEmbed = (page, node) => { const n = C.natPages[page]; if (!n) { C.log('No page named ' + page + '.', 'w'); return; } A.emb = { page, node: node || null }; if (n.stage && (n.stage !== 'cooling' || ((engine.cfg || {}).cooling || []).length)) A.stage = n.stage;      /* the viewport shows the field of this stage */ A.tab = /^r:/.test(page) ? 'results' : 'studies'; const nd = node || (A.tab === 'results' ? ST.RESULTS : ST.STUDIES).find(x => x.emb === page); A.node = nd && nd.id || node || null; if (n.enter) n.enter(A.node); C.renderTree(); C.renderContent(); C.drawView(); };
-  C.natFull = () => '<div class="nat" id="nat"></div>';
+  C.natFull = () => '<div id="natnote"></div><div class="nat" id="nat"></div>';
+  /* the note over an open result page when the design was refused. It stands beside the page, so that a refusal needs no redraw and typed values stay. */
+  C.natNote = () => {
+    const el = q('#natnote'); if (!el) return; const e = engine.s.serverError, t = /^r:/.test((A.emb || {}).page || '') ? CAE_FIX.refusal({ blocked: engine.blocked(), invalid: C.validWhy(), error: e && (e.message || 'see its inputs'), t1: !engine.stale1(), t2: !engine.stale2() }) : '';
+    if (el.dataset.t === t) return; el.dataset.t = t; el.innerHTML = t ? '<div class="banner bad">' + GL.fail + '<span>' + H(t) + '</span></div>' : '';
+  };
   C.natMount = () => { if (isNat()) { const n = C.natPages[A.emb.page]; n.mount && n.mount(A.emb.page); } };
   C.renderHead = () => { rh0(); if (isNat() && A.mode !== 'test') { const t = q('#chead .ttl'); if (t) t.textContent = C.natPages[A.emb.page].title || ''; const pg = q('#page'); if (pg) pg.style.setProperty('--mod', 'var(--a-neutral)'); } };
   C.afterTask = id => { at0(id); if (isNat()) { const n = C.natPages[A.emb.page]; n.after && n.after(id); } };

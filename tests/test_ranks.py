@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Every result of the app and the report has a validation rank or an input label (issue #5)."""
 import ast
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -22,7 +25,7 @@ def test_every_topic_of_the_app_has_a_rank():
 
 def test_ranks_are_those_of_the_status_table():
     f = ranks.features()
-    assert ranks.of_topic("wall-temp")["rank"] == f["H01"]["rank"] and ranks.of_topic("perf")["rank"] == f["L01"]["rank"]
+    assert ranks.of_topic("injector")["rank"] == f["I01"]["rank"] and ranks.of_topic("perf")["rank"] == f["L01"]["rank"]
     assert all(r["rank"] == ranks.INPUT or 2 <= r["rank"] <= 5 for r in map(ranks.of_topic, ranks.TOPIC))      # a result on the screen is built
     assert ranks.text("perf") == f"{f['L01']['rank']} {ranks.NAMES[f['L01']['rank']]}" and ranks.text("limit-defs") == "input"
     with pytest.raises(KeyError, match="no validation rank"):
@@ -59,6 +62,71 @@ def test_no_table_or_figure_of_the_report_goes_without_a_rank():
     calls = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "table"]
     bare = [ast.unparse(n.args[0]) for n in calls if not any(k.arg == "topic" for k in n.keywords)]
     assert sorted(bare) == ["['id', 'title', 'kind', 'status', 'headline']", "['item', 'value']"]
+
+
+def test_no_result_ranks_above_its_feature():
+    f = ranks.features()
+    for t, feature in ranks.TOPIC.items():
+        r = ranks.of_topic(t)["rank"]
+        if feature in f:
+            assert r <= max(2, f[feature]["rank"]), t
+    for t, (rank, evidence, why) in ranks.BELOW.items():
+        assert rank < f[ranks.TOPIC[t]]["rank"] and why, f"{t}: BELOW is for results under the rank of their feature"
+        kind, ref = evidence.split(":", 1)
+        path, name = re.split("::|#", ref)
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert (f"def {name}(" if kind == "test" else f"## {name}\n") in text, evidence
+
+
+def test_only_a_compared_result_shows_validated():
+    """The measurements in the repository are of heat flux (H01) and of the flow and cone angle of swirl elements (I01). No wall temperature was compared."""
+    assert sorted(t for t in ranks.TOPIC if ranks.of_topic(t)["rank"] == 5) == ["injector", "injector-valid"]
+    for key in ("T_wg_max", "T_wc_max", "c0_T_out"):
+        assert ranks.of_key(key)["rank"] < 5
+    assert ranks.features()["H01"]["rank"] == 5 and ranks.text("wall-temp") == "4 Verified" and "heat flux" in ranks.of_topic("wall-temp")["notes"]
+    assert "No fired engine has given a wall temperature" in (ROOT / "docs/models/regen-cooling.md").read_text(encoding="utf-8")
+
+
+def test_no_rank_beside_not_checked_in_the_report():
+    from bsep_sim.report.document import Doc
+    doc = Doc()
+    doc.table(["check", "result", "criterion", "status"], [["Coolant side", "Re 4774", "10000", "NOT CHECKED"], ["Start-up", "-", "left out", "NOT RUN"],
+              ["Wall yield", "outside", "", "NO DATA"], ["Life", "12 cycles", "", "PASS"], ["Wall", "NOT CHECKED: no data", "", ""]], status_col=3, topic="wall-temp")
+    assert [r[-1] for r in doc.blocks[0][2]] == ["-", "-", "-", "4 Verified", "-"]
+
+
+def test_no_rank_beside_not_checked_in_a_whole_report():
+    from bsep_sim.engine import io
+    from bsep_sim.report import collect, document
+    d = collect.build(io.load(ROOT / "configs" / "demo_3kN_40bar.yaml"), band=False, transient=False)
+    f, seen = ranks.features(), 0
+    for b in document.layout(d).blocks:
+        if b[0] == "table" and b[1][-1] == "rank":
+            for r in b[2]:
+                if ranks.unchecked(r):
+                    seen += 1
+                    assert r[-1] == "-", r
+                elif r[-1].startswith("5"):
+                    raise AssertionError(f"a table of the demo engine shows a compared result: {r}")
+    assert seen >= 2 and f
+
+
+def test_the_app_shows_a_dash_beside_not_checked():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    js = """const {open} = require(process.argv[1]);
+      console.log(JSON.stringify(['Coolant Reynolds number, lowest4,774not checked at 18 stations', 'Hot wall NOT CHECKED: no limit', 'Life no data', 'Hot wall 1,164 K', 'checked', ''].map(open)));"""
+    out = subprocess.run([node, "-e", js, str(ROOT / "bsep_sim/web/cae/js/ranks.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert json.loads(out) == ["Coolant Reynolds number, lowest4,774not checked at 18 stations", "Hot wall NOT CHECKED: no limit", "Life no data", None, None, None]
+
+
+def test_a_card_names_the_model_that_made_it():
+    """The measurements are of swirl elements, so the card of another injector type may not take their rank."""
+    src = (ROOT / "bsep_sim/web/cae/js/st_inj.js").read_text(encoding="utf-8")
+    assert "card('sec-els', k === 'orifice' ? 'orifice' : typed() ? 'injector-types' : 'injector'" in src
+    fluids = re.search(r"rTable\('Fluids at the injector'.*?\]\]\)", src)[0]
+    assert "'injector'" not in fluids and "'sym-dp'" in fluids
 
 
 def test_server_gives_the_ranks():

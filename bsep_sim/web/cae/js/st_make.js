@@ -87,7 +87,7 @@
         + card('sec-walls', 'fig-printability', 'Ribs, channels and liner along the engine', '', '<div class="sub2">Rib between channels, ' + ku('Lmm') + '</div><div id="ch-rib"></div><div class="sub2">Channel width and height, ' + ku('Lmm') + '</div><div id="ch-chw"></div><div class="sub2">Liner thickness, ' + ku('Lmm') + '</div><div id="ch-lin"></div>')
         + card('sec-count', 'channels', 'Rib against the number of channels', 'the design worked at each count', '<div id="st-count"></div>')
         + card('sec-geo', 'hand-geometry', 'Main dimensions', '', '<div id="geoTbl"></div>') + B.draw()
-        + card('sec-sections', 'fig-xs-strip', 'Channel sections', 'true shape, square to the flow', '<div class="secs" id="secStrip"></div><div class="act"><label>Station x, ' + ku('Lmm') + ' <input type="range" id="secX" aria-label="Station along the engine" style="width:240px"></label><b id="secXv"></b></div><div id="secTbl"></div><div class="hint" id="secNote"></div>') + B.vols()
+        + card('sec-sections', 'channels', 'Channel sections', 'true shape, square to the flow', '<div class="secs" id="secStrip"></div><div class="act"><label>Station x, ' + ku('Lmm') + ' <input type="range" id="secX" aria-label="Station along the engine" style="width:240px"></label><b id="secXv"></b></div><div id="secTbl"></div><div class="hint" id="secNote"></div>') + B.vols()
         + card('sec-mass', 'mass-volumes', 'Mass of the cooled shell', 'liner, ribs and outer wall', '<div id="massBox"></div>') + B.mass() + B.files() + B.frozen() + (C.CADP ? C.CADP.html() : ''),
         inspector() + '<div class="panelbox"><div id="results"></div></div>');
     },
