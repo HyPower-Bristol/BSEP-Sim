@@ -8,7 +8,8 @@
   /* ---- pure part, tested in node (tests/test_solver_runs.py) ---- */
   const WORD = { written: ['idle', 'Written, not started'], starting: ['running', 'Starting'], queued: ['running', 'Queued'], running: ['running', 'Running'], stopped: ['warn', 'Stopped'], finished: ['pass', 'Finished'], failed: ['fail', 'Failed'], interrupted: ['warn', 'Interrupted'] };
   const CHECK = { swing_200_max: 'Change of the stub flows over the last 200 iterations', halves_flow_max: 'Stub flows, last half of the window against the first', halves_port_total: 'Inlet pressure, last half against the first', exit_head_over_q: 'Exit loss over the dynamic pressure of a stub',
-    open_to_exit_static: 'Pressure from the stub opening to the exit', stub_flow_worst: 'Stub flow, largest difference from 1-D', port_total_over_1d: 'Inlet pressure above 1-D' };
+    open_to_exit_static: 'Pressure from the stub opening to the exit', stub_flow_worst: 'Stub flow, largest difference from 1-D', port_total_over_1d: 'Inlet pressure above 1-D',
+    thrust_averaged_long_enough: 'Thrust, last quarter of the run against the one before', mass_flow_against_2_d: 'Mass flow, difference from the 2-D solver', vacuum_thrust_against_2_d: 'Thrust in vacuum, difference from the 2-D solver', mesh_change: 'Change to a finer mesh' };
   const live = s => s === 'running' || s === 'starting' || s === 'queued';
   const g4 = v => (typeof v !== 'number' || !isFinite(v) ? '-' : v === 0 ? '0' : Math.abs(v) < 1e-3 || Math.abs(v) >= 1e5 ? v.toExponential(2) : String(+v.toPrecision(4)));
   const words = k => { const t = String(k).replace(/_/g, ' '); return t[0].toUpperCase() + t.slice(1); };
@@ -29,10 +30,16 @@
       if (typeof r.f_re === 'number') out.push(['Friction factor times Reynolds number', r.f_re, r.f_re_exact, '']);
       if (typeof r.porous_error === 'number') out.push(['Drop of the porous block over the exact one', 1 + r.porous_error, 1, '']);
       if (p) { out.push(['Lowest stub flow over the mean', r.min_over_mean, both('min_over_mean'), ''], ['Highest stub flow over the mean', r.max_over_mean, both('max_over_mean'), ''], ['Inlet pressure, total', r.port_total, both('port_total'), 'P'], ['Pressure from the ring to the exit', r.node_minus_exit_static, both('node_minus_exit_static'), 'P']); }
+      if (typeof r.mdot_2d === 'number') out.push(['Mass flow', r.mdot, r.mdot_2d, 'M'], ['Thrust in vacuum', r.thrust_vac, r.thrust_vac_2d, 'F']);
       return out.filter(x => typeof x[1] === 'number');
     },
     /* the checks of a run: { label, value, limit, st } with st pass, fail, warn (NOT CHECKED) or idle (no limit is held) */
     checks: r => Object.entries((r && r.checks) || {}).map(([k, c]) => ({ label: CHECK[k] || words(k), value: span(c.value), limit: c.limit == null ? '' : Array.isArray(c.limit) ? span(c.limit) : '\u2264 ' + g4(c.limit), st: { pass: 'pass', fail: 'fail', 'NOT CHECKED': 'warn' }[c.status] || 'idle', word: { pass: 'Within', fail: 'Outside', 'NOT CHECKED': 'NOT CHECKED' }[c.status] || 'No limit held' })),
+    against: r => (r && typeof r.mdot_2d === 'number' ? '2-D' : r && r.prediction ? '1-D' : 'Exact'),
+    /* why a check was not made, each reason once */
+    whys: r => [...new Set(Object.values((r && r.checks) || {}).filter(c => c.status === 'NOT CHECKED' && c.why).map(c => c.why))],
+    /* what the form asks for with a part of the engine. A server that does not say so has rings only */
+    asks: (kinds, kind, d) => { const k = (kinds || []).find(x => x.kind === kind) || {}; return { cells: P.words(k.cells || 'cells across the ring'), n: k.cells_across || d.cells_across, iterations: k.iterations === undefined ? d.iterations : k.iterations }; },
     /* the verdict of the whole run, for the list and the head of the page. A run that cannot be judged never reads as good. */
     verdict: r => { if (!r) return null; const c = P.checks(r); if (r.not_checked) return ['warn', 'NOT CHECKED: ' + r.not_checked]; if (!c.length) return ['idle', 'No limits are held for this case']; const bad = c.filter(x => x.st === 'fail').length, open_ = c.filter(x => x.st === 'warn').length; return bad ? ['fail', bad + ' of ' + c.length + ' checks outside'] : open_ ? ['warn', open_ + ' of ' + c.length + ' checks NOT CHECKED'] : ['pass', 'Checks within their limits']; },
     /* the watched quantities, one chart for each: a flow ratio and a pressure do not share an axis */
@@ -47,9 +54,9 @@
   const S = A.runs = { over: null, cases: null, list: null, sel: ls.get('Run', '') || null, job: null, hist: null, res: null, resErr: '', plane: 'p', at: 0, form: { src: '', nprocs: '', hours: '', where: 'local', cells: '', iters: '' }, pred: null, msg: '', err: '', busy: '', log: null };
   const on = () => A.emb && A.emb.page === PAGE && A.tab === 'results' && A.mode === 'design', get = u => api('GET', '/api/cfd' + u), post = (u, b) => api('POST', '/api/cfd' + u, b || {});
   const when = s => { if (!s) return ''; const d = new Date(s * 1000), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
-  const glyph = g => GL[g] || GL.idle, title = n => { const c = (S.cases || []).find(x => x.name === n); return c ? c.title : P.words(n); };
+  const glyph = g => GL[g] || GL.idle, title = n => { const c = (S.cases || []).find(x => x.name === n); const k = ((S.over || {}).engine_kinds || []).find(x => x.kind === n); return c ? c.title : k ? k.title : P.words(n); };
   const row = cells => '<tr>' + cells.map((c, i) => '<td class="' + (i === 0 ? 'sy' : i === cells.length - 1 && cells.length > 3 ? 'tm-st' : 'v') + '">' + c + '</td>').join('') + '</tr>';
-  const press = v => C.valueText(v / 1e5, 3, 'bar'), val = (v, k) => (Array.isArray(v) ? (Math.abs(v[0] - v[1]) < 1e-3 * Math.abs(v[1] || 1) ? val(v[0], k) : val(v[0], k).replace(k === 'P' ? /\s\S+$/ : /$^/, '') + ' to ' + val(v[1], k)) : typeof v !== 'number' ? '-' : k === 'P' ? press(v) : fmt(v, 4));
+  const press = v => C.valueText(v / 1e5, 3, 'bar'), val = (v, k) => (Array.isArray(v) ? (Math.abs(v[0] - v[1]) < 1e-3 * Math.abs(v[1] || 1) ? val(v[0], k) : val(v[0], k).replace(k === 'P' ? /\s\S+$/ : /$^/, '') + ' to ' + val(v[1], k)) : typeof v !== 'number' ? '-' : k === 'P' ? press(v) : k === 'M' ? kd('M', v, 4) + ' ' + ku('M') : k === 'F' ? kd('F', v, 0) + ' ' + ku('F') : fmt(v, 4));
 
   /* ---- the run on the screen ---- */
   const headHTML = () => {
@@ -69,8 +76,8 @@
   const tabHTML = () => {
     const j = S.job, r = S.res; if (!j) return ''; if (!r) return '<div class="empty">' + H(S.resErr || (P.live(j.state) ? 'The comparison comes with the first results.' : 'No results yet.')) + '</div>';
     const cmp = P.compare(r), ch = P.checks(r);
-    return (cmp.length ? '<table class="q tm-chk"><tr class="gh"><th>Quantity</th><th style="text-align:right">CFD</th><th style="text-align:right">' + (r.prediction ? '1-D' : 'Exact') + '</th></tr>' + cmp.map(c => row([H(c[0]), '<b>' + val(c[1], c[3]) + '</b>', val(c[2], c[3])])).join('') + '</table>' : '')
-      + (ch.length ? '<table class="q tm-chk"><tr class="gh"><th>Check</th><th style="text-align:right">Value</th><th style="text-align:right">Limit</th><th>State</th></tr>' + ch.map(c => row([H(c.label), '<b>' + H(c.value) + '</b>', H(c.limit), glyph(c.st) + '<span>' + c.word + '</span>'])).join('') + '</table>' : '') + (r.not_checked ? '<div class="banner">' + GL.warn + '<span>NOT CHECKED: ' + H(r.not_checked) + '.</span></div>' : '');
+    return (cmp.length ? '<table class="q tm-chk"><tr class="gh"><th>Quantity</th><th style="text-align:right">CFD</th><th style="text-align:right">' + P.against(r) + '</th></tr>' + cmp.map(c => row([H(c[0]), '<b>' + val(c[1], c[3]) + '</b>', val(c[2], c[3])])).join('') + '</table>' : '')
+      + (ch.length ? '<table class="q tm-chk"><tr class="gh"><th>Check</th><th style="text-align:right">Value</th><th style="text-align:right">Limit</th><th>State</th></tr>' + ch.map(c => row([H(c.label), '<b>' + H(c.value) + '</b>', H(c.limit), glyph(c.st) + '<span>' + c.word + '</span>'])).join('') + '</table>' : '') + (r.not_checked ? '<div class="banner">' + GL.warn + '<span>NOT CHECKED: ' + H(r.not_checked) + '.</span></div>' : P.whys(r).map(w => '<div class="hint">NOT CHECKED: ' + H(w) + '.</div>').join(''));
   };
   const key = ser => '<div class="key2">' + ser.map(s => '<span><i style="background:var(' + s.c + ');border-color:var(' + s.c + ')"></i>' + H(s.n) + '</span>').join('') + '</div>';
   const drawHist = () => {
@@ -94,15 +101,15 @@
   };
 
   /* ---- a new run ---- */
-  const src = () => { const f = S.form; if (!f.src) return null; if (f.src.startsWith('case:')) return { case: f.src.slice(5) }; const o = { config: engine.noFault(engine.cfg), kind: f.src.slice(7) }, c = num(f.cells), i = num(f.iters); if (isNum(c)) o.cells_across = c; if (isNum(i)) o.iterations = i; return o; };
-  const RANGE = { nprocs: [1, () => (S.over ? S.over.machine.cores : 1), 'Processes', 1], hours: [0.01, () => 240, 'Time limit'], cells: [8, () => 64, 'Cells across the ring', 1], iters: [10, () => 50000, 'Iterations', 1] };
+  const src = () => { const f = S.form; if (!f.src) return null; if (f.src.startsWith('case:')) return { case: f.src.slice(5) }; const o = { config: engine.noFault(engine.cfg), kind: f.src.slice(7) }, c = num(f.cells), i = num(f.iters); if (isNum(c)) o.cells_across = c; if (isNum(i) && P.asks(S.over.engine_kinds, o.kind, S.over.defaults).iterations) o.iterations = i; return o; };
+  const RANGE = { nprocs: [1, () => (S.over ? S.over.machine.cores : 1), 'Processes', 1], hours: [0.01, () => 240, 'Time limit'], cells: [8, () => 64, 'Cells across', 1], iters: [10, () => 50000, 'Iterations', 1] };
   const formError = () => { for (const k in RANGE) { const t = String(S.form[k]).trim(), R = RANGE[k], v = num(t); if (t === '') continue; if (!isNum(v) || v < R[0] || v > R[1]() || (R[3] && v !== Math.round(v))) return R[2] + ': ' + (R[3] ? 'a whole number' : 'a number') + ' from ' + R[0] + ' to ' + R[1]() + '.'; } return ''; };
   const formHTML = () => {
-    const o = S.over, f = S.form; if (!o) return '<div class="empty">Reading what this computer can run</div>'; const own = f.src.startsWith('engine:'), of = o.openfoam, inp = (k, ph, u) => '<input data-rnf="' + k + '" inputmode="decimal" autocomplete="off" aria-label="' + RANGE[k][2] + '" value="' + H(f[k]) + '" placeholder="' + ph + '"><u>' + (u || '') + '</u>';
+    const o = S.over, f = S.form; if (!o) return '<div class="empty">Reading what this computer can run</div>'; const own = f.src.startsWith('engine:'), ask = P.asks(o.engine_kinds, f.src.slice(7), o.defaults), of = o.openfoam, inp = (k, ph, u) => '<input data-rnf="' + k + '" inputmode="decimal" autocomplete="off" aria-label="' + RANGE[k][2] + '" value="' + H(f[k]) + '" placeholder="' + ph + '"><u>' + (u || '') + '</u>';
     const opt = (v, t) => '<option value="' + H(v) + '"' + (f.src === v ? ' selected' : '') + '>' + H(t) + '</option>', R = (l, c) => '<tr><td class="sy">' + l + '</td><td class="v">' + c + '</td></tr>', p = S.pred, tight = p && p.estimate.memory_gb > o.machine.available_gb - o.reserve_gb;
     return (of.found ? '' : '<div class="banner">' + GL.warn + '<span>' + H(of.message) + '</span></div>')
       + '<div class="two"><table class="q rn-f"><tr class="gh"><th colspan="2">Case</th></tr>' + R(C.wk('cfd-runs', 'Case'), '<select data-rnf="src"><option value="">Choose a case</option><optgroup label="This engine">' + o.engine_kinds.map(k => opt('engine:' + k.kind, k.title)).join('') + '</optgroup><optgroup label="Named cases">' + (S.cases || []).map(c => opt('case:' + c.name, c.title)).join('') + '</optgroup></select>')
-      + (own ? R('Cells across the ring', inp('cells', o.defaults.cells_across)) + R('Iterations', inp('iters', o.defaults.iterations)) : '') + '</table>'
+      + (own ? R(ask.cells, inp('cells', ask.n)) + (ask.iterations ? R('Iterations', inp('iters', ask.iterations)) : '') : '') + '</table>'
       + '<table class="q rn-f"><tr class="gh"><th colspan="2">Computer</th></tr>' + R('Run on', '<select data-rnf="where"><option value="local"' + (f.where === 'local' ? ' selected' : '') + '>This computer</option>' + (o.github.found && !own ? '<option value="github"' + (f.where === 'github' ? ' selected' : '') + '>GitHub, public</option>' : '') + '</select>') + (f.where === 'local' ? R('Processes', inp('nprocs', 'all that fit', 'of ' + o.machine.cores)) + R('Time limit', inp('hours', 'none', 'h')) : '') + '</table></div>'
       + (p ? '<div class="hint' + (tight ? ' rn-tight' : '') + '">' + H(fmt(p.cells) + ' cells, ' + fmt(p.iterations) + ' iterations, about ' + fmt(p.estimate.memory_gb, 1) + ' GB and ' + P.time(p.estimate.seconds) + ' on ' + p.estimate.nprocs + ' processes.' + (tight ? ' This computer has ' + fmt(o.machine.available_gb, 1) + ' GB free, of which ' + fmt(o.reserve_gb, 1) + ' GB are kept for the rest.' : '')) + '</div>' : '')
       + '<div class="act"><button class="bt" data-rn="predict"' + (f.src && !S.busy ? '' : ' disabled') + '>Estimate size and time</button><button class="bt def" data-rn="new"' + (f.src && !S.busy && (of.found || f.where === 'github') ? '' : ' disabled') + '>Start</button>' + (S.busy ? '<span class="hint">' + GL.running + ' ' + H(S.busy) + '</span>' : '') + '</div>' + (S.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(S.err) + '</span></div>' : '') + (S.msg ? '<div class="hint">' + H(S.msg) + '</div>' : '');

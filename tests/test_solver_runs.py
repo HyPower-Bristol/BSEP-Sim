@@ -72,3 +72,24 @@ def test_every_state_of_the_runner_has_its_words():
     assert all(w[0] in ("idle", "running", "warn", "pass", "fail") and w[1] for w in words) and dict(zip(sorted(states), words))["interrupted"][0] == "warn"
     index = (CAE / "index.html").read_text(encoding="utf-8")
     assert index.index("js/solver_runs.js") < index.index("js/results_tree.js")
+
+
+NOZZLE = dict(mdot=1.3558, mdot_2d=1.3193, thrust_vac=3277.3, thrust_vac_2d=3246.0, not_checked=None, checks=dict(
+    mass_flow_against_2_d=dict(value=0.0277, limit=0.01, ok=None, status="NOT CHECKED", why="the limit holds from 88 cells across the exit, and this run has 16"),
+    vacuum_thrust_against_2_d=dict(value=0.0096, limit=0.01, ok=None, status="NOT CHECKED", why="the limit holds from 88 cells across the exit, and this run has 16")))
+
+
+def test_a_nozzle_stands_beside_the_2d_solver_and_says_why_it_is_not_judged():
+    """Mass flow in kg/s and thrust in N, each with the 2-D answer. One reason for two checks is said once."""
+    rows, head, whys, verdict = page("[P.compare(D.r), P.against(D.r), P.whys(D.r), P.verdict(D.r)]", r=NOZZLE)
+    assert rows == [["Mass flow", 1.3558, 1.3193, "M"], ["Thrust in vacuum", 3277.3, 3246.0, "F"]] and head == "2-D"
+    assert whys == ["the limit holds from 88 cells across the exit, and this run has 16"] and verdict == ["warn", "2 of 2 checks NOT CHECKED"]
+    assert page("[P.against({prediction: []}), P.against({}), P.whys(null)]") == ["1-D", "Exact", []]
+
+
+def test_the_form_asks_for_what_the_part_needs():
+    """A nozzle is meshed across its exit radius and has no number of iterations. A server without these answers has rings only."""
+    kinds, d = [dict(kind="manifold_ring"), dict(kind="nozzle_plume", cells="cells across the exit radius", cells_across=44, iterations=None)], dict(cells_across=16, iterations=3000)
+    ask = lambda k: page("P.asks(D.kinds, D.k, D.d)", kinds=kinds, k=k, d=d)                       # noqa: E731
+    assert ask("nozzle_plume") == dict(cells="Cells across the exit radius", n=44, iterations=None)
+    assert ask("manifold_ring") == dict(cells="Cells across the ring", n=16, iterations=3000)
