@@ -30,7 +30,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: '3-D view', run: '__view3d()' }])
   .concat([0, 1, 2].map(i => ({ id: 'Injector cards', run: `__injector(${i})` })))
   .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-11', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
-  .filter(j => !only.length || only.includes(j.id));
+  .filter(j => (!only.length || only.includes(j.id)) && !(process.argv.includes('--demo') && / on (n2o|methane|lox_cooled|uncooled)$/.test(j.id)));      // --demo leaves out the other engines
 
 (async () => {
   const browser = await chromium.launch(), t0 = Date.now(), out = { inputs: {}, pages: [], menus: [], faults: [] }, queue = JOBS.slice();
@@ -56,7 +56,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   await Promise.all(Array.from({ length: PAGES }, worker)); await browser.close();
   const n = k => Object.values(out.inputs).reduce((a, s) => a + s[k], 0);
   let version = ''; try { version = execSync('git describe --always --dirty', { cwd: __dirname }).toString().trim(); } catch (e) { }
-  const head = { date: new Date().toISOString().slice(0, 10), version, design: 'demo_3kN_40bar', input_rows: n('rows'), values_typed: n('inputs'), chip_states: n('states'), pages_opened: out.pages.length, menu_items: out.menus.length, faults: out.faults.length };
+  const head = { date: new Date().toISOString().slice(0, 10), version, design: 'demo_3kN_40bar', other_engines: !process.argv.includes('--demo'), input_rows: n('rows'), values_typed: n('inputs'), chip_states: n('states'), pages_opened: out.pages.length, menu_items: out.menus.length, faults: out.faults.length };
   out.inputs = Object.fromEntries(STAGES.filter(s => out.inputs[s]).map(s => [s, out.inputs[s]])); out.pages.sort(); out.menus.sort();
   if (!only.length && !process.argv.includes('--no-save')) fs.writeFileSync(path.join(__dirname, 'last_run.json'), JSON.stringify(Object.assign(head, out), null, 1) + '\n');
   console.log(head);
