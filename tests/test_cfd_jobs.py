@@ -901,3 +901,22 @@ def test_a_changed_byte_of_the_outer_zip_ends_in_a_plain_refusal(tmp_path, monke
         except of.OpenFOAMError:
             continue
         assert {p.relative_to(d).as_posix(): p.read_bytes() for p in (d / "postProcessing").rglob("*") if p.is_file()} == good, i
+
+
+def test_a_stop_during_the_swap_of_the_job_file_is_not_lost(tmp_path, monkeypatch):
+    """Windows refuses to open job.json at the moment the runner swaps it. The request waits for that and goes through. A file that stays closed is still an error."""
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    real, left = Path.read_text, [3]
+
+    def read(self, *a, **k):
+        if self.name == "job.json" and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "Permission denied")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", read)
+    monkeypatch.setattr(of.time, "sleep", lambda s: None)
+    of.stop(d)
+    assert (d / "STOP").exists() and left[0] == 0
+    left[0] = 10**6
+    with pytest.raises(PermissionError):
+        of.status(d)
