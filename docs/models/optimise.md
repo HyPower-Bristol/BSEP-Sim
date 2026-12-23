@@ -180,7 +180,7 @@ $$ \min_u \sum_i (u_i - u_{i,0})^2 \quad \text{subject to every limit}, \qquad u
 
 so the distance depends on the ranges given. `method.closest_evals` (`--closest N`) sets the designs spent on it: sequential quadratic programming (SciPy SLSQP) from the nearest feasible design of the search, with the slopes of the limits from central steps of 0.2 % of the range. Integers and choices stay as in that nearest design. With 0 the answer is the nearest design the search happened to try. It is a local answer: a closer design in another region of the range can be missed. For each limit the table gives the number of designs outside and the best value found. A limit that no design meets is the one to look at first.
 
-A starting design that is inside every limit while one of them could not be checked reads NOT CHECKED, with the names of those limits. In the plot such designs are open circles.
+A starting design that is inside every limit while one of them could not be checked reads NOT CHECKED, with the names of those limits. A limit on `life_fires` is never met when the analysis says that the life cannot be assessed: no reduction of area for the material, a wall above 1033 K, a printed condition, or a liner without fatigue data. Such designs are NOT CHECKED, also where the formula gives a number. In the plot such designs are open circles.
 
 Infeasible designs are ranked by $10^9 (1 + v)$ with $v$ the summed violation. Earlier versions used $10^9 + v$, and differential evolution then took a population with no feasible design for a converged one and stopped after the first generation.
 

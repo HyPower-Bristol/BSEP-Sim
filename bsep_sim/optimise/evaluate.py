@@ -15,6 +15,7 @@ from bsep_sim.optimise import metrics as mt
 from bsep_sim.optimise.spec import StudySpec, check_variable_path, get_path, set_path
 
 BIG = 1e9
+LIFE = "life_fires"
 CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
 
 
@@ -119,6 +120,8 @@ class Problem:
                         rec["metrics"][f"{n}@{cname}"] = v
                     if "T_wg_max" in res.summary:
                         rec.setdefault("wall_2d", {})[cname] = res.summary.get("wall2d_T_wg_max")          # None: the wall value is one-dimensional
+                    if LIFE in self.needed and getattr(res, "life_not_assessed", ""):
+                        rec["life"] = res.life_not_assessed
                     low = res.summary.get("coolant_not_checked_stations")
                     if low and any("cooling" in mt.get(n).needs for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
@@ -130,8 +133,10 @@ class Problem:
         return rec
 
     # -- scoring ----------------------------------------------------------------------------------------------------------
-    def agg(self, metric, rule, higher_is_worse, m):
+    def agg(self, metric, rule, higher_is_worse, m, limit=False):
         vals = {c: m[f"{metric}@{c}"] for c in self.cases}
+        if limit and metric == LIFE and any(v != v for v in vals.values()):
+            return math.nan                                # no life can be given. The limit is then not checked (see `score`)
         if any(v != v for v in vals.values()):
             raise mt.MetricError(f"{metric} is NaN" + (f" in case {[c for c, v in vals.items() if v != v][0]}" if len(vals) > 1 else ""))
         if rule in ("worst", "best"):
@@ -140,7 +145,7 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
+        not checked: every limit is met by the numbers, but no data stand behind the life of the wall, the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
         smaller than what the 1-D wall can read low. It keeps feasible True, which
         steers the search, and is not counted as ok."""
         if rec["status"] == "failed":
@@ -149,7 +154,7 @@ class Problem:
         m, sp = rec["metrics"], self.spec
         try:
             objs = [self.agg(o.metric, o.case, o.sense == "min", m) for o in sp.objectives]
-            cons = [self.agg(c.metric, c.case, c.op == "<=", m) for c in sp.constraints]
+            cons = [self.agg(c.metric, c.case, c.op == "<=", m, limit=True) for c in sp.constraints]
         except mt.MetricError as e:
             return self.score(dict(status="failed", reason=f"MetricError: {e}"))
         spread = [max(m[f"{o.metric}@{c}"] for c in self.cases) - min(m[f"{o.metric}@{c}"] for c in self.cases) for o in sp.objectives]
@@ -159,18 +164,21 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
-        open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons)) if v)
+        life = rec.get("life") if any(q.metric == LIFE for q in [*sp.constraints, *sp.objectives]) else None
+        open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
     def unchecked(self, rec):
         """Labels of the limits, or of the goals when no limit is one, that a design with status `not checked` rests on."""
-        sp = self.spec
+        sp, cons = self.spec, [self.agg(c.metric, c.case, c.op == "<=", rec["metrics"], limit=True) for c in self.spec.constraints]
+        why = []
         if rec.get("not_checked"):
-            hit = lambda q: "cooling" in mt.get(q.metric).needs                                                     # noqa: E731
-        else:
-            hit = lambda q: q.metric == "T_wg_max_K"                                                               # noqa: E731
-        if self.evaluator:
-            hit = lambda q: True                                                                                   # noqa: E731
+            why.append(lambda q: self.evaluator or "cooling" in mt.get(q.metric).needs)
+        if self._wall_open(rec, cons):
+            why.append(lambda q: q.metric == "T_wg_max_K")
+        if rec.get("life"):
+            why.append(lambda q: q.metric == LIFE)
+        hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
         return [c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]
 
     def _wall_open(self, rec, cons):

@@ -152,8 +152,8 @@ def test_an_interval_holds_the_model_value_at_an_optimum(demo):
     y, a, b = isp(1.9), isp(1.6), isp(2.2)
     assert a < y and b < y
     w = un.uncertainty(c, outputs=["isp_ideal_s"], workers=1)[0]["outputs"]["isp_ideal_s"]
-    assert w["value"] == pytest.approx(y, rel=1e-6) and w["interval"] == pytest.approx([min(a, b), y], rel=1e-6)
-    assert "in the same direction" in w["text"]
+    assert w["value"] == pytest.approx(y, rel=1e-6) and w["interval"] == pytest.approx([min(a, b), max(isp(1.85 + 0.002 * i) for i in range(50))], rel=1e-6)      # the top lies at 1.896
+    assert w["interval"][0] < y <= w["interval"][1] and "inside the range of O/F" in w["text"]
     s = un.uncertainty(_hot(demo, input="of", plus_minus=0.3, kind="standard", source="flow meter data sheet"), outputs=["isp_ideal_s"], workers=1)[0]["outputs"]["isp_ideal_s"]
     assert s["standard"] == pytest.approx(y - min(a, b), rel=1e-5) and s["standard"] > abs(b - a) / 2
 
@@ -167,3 +167,56 @@ def test_an_error_of_the_chamber_pressure_moves_the_thrust_of_the_finished_engin
     w = un.uncertainty(c, outputs=["thrust_N"], workers=1)[0]["outputs"]["thrust_N"]
     assert w["value"] == pytest.approx(3000.0) and w["interval"] == pytest.approx([3000 * f(39e5) / f(40e5), 3000 * f(41e5) / f(40e5)], rel=1e-5)
     assert w["interval"][1] - w["interval"][0] > 150 and "The throat is held" in w["text"]
+
+
+def test_a_peak_inside_a_range_is_found(demo):
+    """c* over O/F 1.2 to 2.0 has its top near 1.74. A scan of CEA in steps of 0.002 gives the same extremes."""
+    from bsep_sim.thermochem import cea
+    c = _hot(demo, input="of", plus_minus=0.4, kind="limit", source="flow meter data sheet")
+    c = c.model_copy(update=dict(operating=c.operating.model_copy(update=dict(of=1.6))))
+    o = c.operating
+    y = [o.eta_cstar * cea.performance(o.pc, 1.2 + 0.002 * i, c.chamber.eps, o.ipa_dfh_source, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop).cstar for i in range(401)]
+    w = un.uncertainty(c, outputs=["cstar_m_s"], workers=1)[0]["outputs"]["cstar_m_s"]
+    assert w["interval"] == pytest.approx([min(y), max(y)], abs=0.05) and w["interval"][1] > w["value"] + 5 and max(y) > max(y[0], y[-1]) + 5
+    assert w["terms"][0]["inside"] == pytest.approx([1.2 + 0.002 * int(np.argmax(y))], abs=0.02)
+
+
+@pytest.mark.parametrize("name, pm, output, free", [("pc", 40.0, "isp_ideal_s", None), ("roughness", 50.0, "jacket_dp_bar", "isp_ideal_s")])
+def test_a_stated_error_that_cannot_be_run_is_not_checked(demo, name, pm, output, free):
+    """A range that starts below zero has no analysis. The results it can move say so with the input and the reason, and the others do not."""
+    c = _with(demo, (name, pm, "limit"))
+    got = un.uncertainty(c, outputs=[output] + ([free] if free else []), ipa_table=True, stations=40, workers=1)[0]["outputs"]
+    d = got[output]
+    assert d["text"].startswith("NOT CHECKED") and sv.INPUTS[name].label.split(" (")[0] in d["text"] and "its stated range starts at" in d["text"] and d["interval"] is None and d["standard"] is None
+    assert free is None or "NOT CHECKED" not in got[free]["text"]
+
+
+def test_a_stated_error_of_a_missing_input_is_not_checked(demo):
+    """The jacket has a sand-grain roughness and no Ra, so an error of Ra has nothing to act on."""
+    d = _with(demo, ("roughness", 2.0, "limit")).model_dump(mode="json")
+    d["cooling"][0].update(ra=None, roughness=1e-5)
+    r = un.uncertainty(EngineConfig.model_validate(d), outputs=["jacket_dp_bar"], ipa_table=True, stations=40, workers=1)[0]
+    assert "no Ra" in r["outputs"]["jacket_dp_bar"]["text"] and r["outputs"]["jacket_dp_bar"]["text"].startswith("NOT CHECKED")
+
+
+def test_the_residuals_are_for_oxygen_and_the_fuel_is_named(demo):
+    from bsep_sim.engine import io
+    from bsep_sim.optimise.stated import stated_ranges
+    have, none = stated_ranges(io.load(ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml"))
+    assert "gas_scale" not in have and "oxygen" in none["gas_scale"] and "N2O" in none["gas_scale"]
+    note = stated_ranges(demo)[0]["gas_scale"].note
+    assert "the tests burned ethanol, this design burns IPA" in note and "21 of them are above the prediction, up to 1.32 times, 4 above the upper end used here" in note
+    e = demo.model_dump(mode="json")
+    e["operating"]["fuel"], e["cooling"][0]["coolant"] = "ETHANOL", "ETHANOL"
+    assert "burned ethanol" not in stated_ranges(EngineConfig.model_validate(e))[0]["gas_scale"].note
+
+
+@pytest.mark.parametrize("source", ["none", "None.", "guess", "my best guess", "unknown", "no source", "????", "n/a  ", "TBD.", "estimated", "engineering judgement"])
+def test_a_word_that_names_no_source_is_refused(demo, source):
+    with pytest.raises(ValueError):
+        EngineConfig.model_validate({**demo.model_dump(mode="json"), "stated_errors": [dict(input="pc", plus_minus=0.4, source=source)]})
+
+
+def test_real_sources_are_kept(demo):
+    for source in ("Kistler 4260 data sheet", "calibration certificate 2217", "inspection report, estimated by the maker", "test report TR-12", "source: Omega manual"):
+        assert _with(demo, ("pc", 0.4, "limit")).model_copy() and EngineConfig.model_validate({**demo.model_dump(mode="json"), "stated_errors": [dict(input="pc", plus_minus=0.4, source=source)]})

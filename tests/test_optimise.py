@@ -811,3 +811,36 @@ def test_an_unchecked_start_does_not_meet_every_limit(tmp_path):
     assert "inside the limits, NOT CHECKED" in svg
     ok = Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run()
     assert ok.info["closest"]["unchecked"] == [] and "the starting design meets every limit" in ok.summary() and "NOT CHECKED" not in fg.study(ok)
+
+
+@pytest.mark.parametrize("wall", [dict(RA_pct=30.0), dict(RA_pct=30.0, printed="lpbf_AB_Li2024"), {}])
+def test_a_life_that_cannot_be_assessed_does_not_meet_its_limit(tmp_path, wall):
+    """With a reduction of area the formula gives a life at any temperature. No data stand behind it above 1033 K or for a printed wall, and the analysis says so."""
+    from bsep_sim.engine import io
+    d = io.load(ROOT / DEMO).model_dump(mode="json")
+    d["structures"].update(wall)
+    d["cooling"][0]["n_channels"] = 10
+    s = StudySpec.model_validate(dict(name="l", base=d, ipa_table=True, set={"cooling.0.n_stations": 40, "losses": None, "transient": None, "injector": None},
+                                      variables=[dict(path="operating.of", low=1.19, high=1.21)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+                                      constraints=[dict(metric="life_fires", op=">=", limit=100, label="wall life")], method=dict(name="grid", levels=2)))
+    r = run_study(s, tmp_path / "s", workers=1)
+    assert r.info["n_ok"] == 0 and r.info["n_not_checked"] == r.info["n_designs"] >= 2 and "wall life" in r.info["closest"]["unchecked"]
+    assert "NOT CHECKED: wall life" in r.summary() and "meets every limit" not in r.summary() and "wall life NOT CHECKED" in r.best["reason"]
+    again = run_study(s, tmp_path / "s", workers=1)
+    assert again.designs["cached"].all() and set(again.designs["status"]) == {"not checked"}
+
+
+def test_a_life_inside_the_data_is_checked():
+    """A cool wall with a reduction of area: the limit counts as before."""
+    from bsep_sim.engine import analysis as an, io
+    from bsep_sim.engine.config import EngineConfig
+    d = io.load(ROOT / DEMO).model_dump(mode="json")
+    d["structures"].update(RA_pct=30.0)
+    d.update(gas_side=dict(scale=0.35), losses=None, transient=None, injector=None)
+    r = an.analyze(EngineConfig.model_validate(d), ipa_table=True)
+    assert r.summary["T_wg_max"] < 1033 and r.summary["min_life"] > 0 and r.life_not_assessed == ""
+    s = StudySpec(name="l", base=d, variables=[Variable(path="operating.of", low=1.1, high=1.3)], objectives=[Objective(metric="isp_ideal_s", sense="max")], constraints=[Constraint(metric="life_fires", op=">=", limit=100)])
+    p = Problem(s)
+    m = {"isp_ideal_s@base": 230.0, "life_fires@base": 500.0}
+    assert p.score(dict(status="ok", reason="", metrics=m))["status"] == "ok" and p.score(dict(status="ok", reason="", metrics={**m, "life_fires@base": 50.0}))["status"] == "infeasible"
+    assert p.score(dict(status="ok", reason="", metrics=m, life="hot"))["status"] == "not checked"
