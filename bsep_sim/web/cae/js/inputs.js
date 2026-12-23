@@ -93,6 +93,8 @@
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
+  /* a Range leaves out your own fuel when the design holds no data of one */
+  C.rangeChoices = r => C.choicesFor(r).filter(c => c[0] !== 'user' || (engine.cfg.operating || {}).user_fuel);
   C.choicesFor = r => {
     if (r.path === 'liner') return (A.materials || []).map(m => [m.name, C.matName(m.name)]);
     const own = r.choices && r.choices(); if (own) return own;

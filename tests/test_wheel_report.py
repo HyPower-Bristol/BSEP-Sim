@@ -22,9 +22,9 @@ def test_report_from_an_installed_wheel(tmp_path):
         if (ROOT / f).is_file():
             shutil.copy(ROOT / f, src / f)
     cmd = [sys.executable, "-m", "pip", "wheel", str(src), "--no-deps", "-q", "-w", str(tmp_path / "dist")]
-    r = subprocess.run(cmd + ["--no-build-isolation"], capture_output=True, text=True, cwd=tmp_path)
+    r = subprocess.run(cmd + ["--no-build-isolation"], capture_output=True, text=True, encoding="utf-8", cwd=tmp_path)
     if r.returncode:          # setuptools is not beside the tests: pip fetches it
-        r = subprocess.run(cmd, capture_output=True, text=True, cwd=tmp_path)
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=tmp_path)
         if r.returncode and "No matching distribution" in r.stderr:
             pytest.skip("setuptools is not installed and cannot be fetched")
     assert r.returncode == 0, r.stderr[-800:]
@@ -33,9 +33,9 @@ def test_report_from_an_installed_wheel(tmp_path):
     assert (site / "bsep_sim" / "features.csv").read_bytes() == (ROOT / "docs" / "status" / "features.csv").read_bytes()
     env = dict(os.environ, PYTHONPATH=str(site), PYTHONSAFEPATH="1")
     demo = site / "bsep_sim" / "examples" / "demo_3kN_40bar.yaml"
-    where = subprocess.run([sys.executable, "-c", "import bsep_sim, bsep_sim.ranks as r; print(bsep_sim.__file__, r.CSV, len(r.features()))"], capture_output=True, text=True, env=env, cwd=tmp_path, check=True).stdout.split()
+    where = subprocess.run([sys.executable, "-c", "import bsep_sim, bsep_sim.ranks as r; print(bsep_sim.__file__, r.CSV, len(r.features()))"], capture_output=True, text=True, encoding="utf-8", env=env, cwd=tmp_path, check=True).stdout.split()
     assert where[0].startswith(str(site)) and where[1].startswith(str(site)) and int(where[2]) > 100
-    r = subprocess.run([sys.executable, "-m", "bsep_sim.cli", "report", str(demo), "--quick", "-o", str(tmp_path / "out")], capture_output=True, text=True, env=env, cwd=tmp_path)
+    r = subprocess.run([sys.executable, "-m", "bsep_sim.cli", "report", str(demo), "--quick", "-o", str(tmp_path / "out")], capture_output=True, text=True, encoding="utf-8", env=env, cwd=tmp_path)
     assert r.returncode == 0, r.stderr[-800:]
     html = next((tmp_path / "out").glob("*.html")).read_text(encoding="utf-8")
     assert "Verified" in html and len(html) > 20000

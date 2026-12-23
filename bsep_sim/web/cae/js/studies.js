@@ -111,7 +111,7 @@
     for (const key in A.vars) {
       const v = A.vars[key]; if (v.state !== 'range') continue; const r = rowByKey(key); if (!r || !C.canRange(r)) continue;
       const path = r.core ? CORE[r.core].path : r.path || (r.multi && r.multi[1]) || r.rp;
-      out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.choicesFor(r).map(c => c[0])) : null, row: r, core: r.core || null });
+      out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.rangeChoices(r).map(c => c[0])) : null, row: r, core: r.core || null });
     }
     return out.sort((a, b) => STG.indexOf(a.stage) - STG.indexOf(b.stage));
   };

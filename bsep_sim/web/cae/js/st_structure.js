@@ -55,7 +55,7 @@
   const caseBar = () => A.cs === 'Design point' ? '' : '<div class="cs-note">Case: ' + H(A.cs) + '. <a data-act-case="Design point">Back to Design point</a></div>';
 
   const designHTML = () => skeleton(
-    C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
+    C.coolStart.html() + C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
     + C.STR.worst() + card('sec-stress', 'fig-stress-allow', 'Hot-face stress against yield', 'components along the engine', '<div id="ch-sig"></div><div id="sigTbl"></div>', '<span class="lgb" id="sig-leg"></span>')
     + card('sec-util', 'stress', 'Utilisation', 'hot-face von Mises over yield. Above 1 the hot face yields each fire', '<div id="ch-util"></div><div id="utilTbl"></div>')
     + card('sec-bree', 'fig-bree', 'Bree diagram', 'every station; pressure stress over yield across, thermal stress over yield up', '<div id="ch-bree"></div>', '<span class="hint" style="padding:0">injector end light, exit dark, throat ringed</span>')
@@ -69,7 +69,7 @@
     + card('sec-throat', 'st-throat-growth', 'Throat growth while firing', '', '<div id="growBody"></div>') + card('sec-trap', 'st-trapped', 'Liquid closed into the jacket after cut-off', '', '<div id="trapBody"></div>') + C.STR.joints() + C.STR.model3d(),
     inspector() + '<div class="panelbox" id="sec-res"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:6px 0"></div></div>');
 
-  const transHTML = () => skeleton(caseBar()
+  const transHTML = () => skeleton(C.coolStart.html() + caseBar()
     + card('sec-case', 'transient', A.cs, 'transient solver, circuit 0; the viewport and the charts follow the time bar', '<div id="csHead"></div>')
     + chartCard('cs-along', 'wall-temp', 'Temperature along the engine', 'at the time on the bar', 'cs-ch-x')
     + chartCard('cs-time', 'transient', 'Peak temperatures against time', 'click to move the time bar', 'cs-ch-t')
@@ -78,7 +78,7 @@
     + card('cs-surv', 'st-buckling', 'Survival checks for this case', 'from the survival checks, same hardware', '<div id="cs-surv-b"></div>'),
     inspector() + '<div class="panelbox" id="sec-res"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:6px 0"></div></div>');
 
-  const firesHTML = () => skeleton(caseBar()
+  const firesHTML = () => skeleton(C.coolStart.html() + caseBar()
     + card('sec-fires', 'three-fires', 'Three fires', 'cyclic elastic-plastic slice, three fires of 5 s, about 2 min', '<div id="tfBody"></div>')
     + chartCard('tf-ch1', 'three-fires', 'Plastic strain range per fire', 'hot face, each station and property bracket', 'tf-c1')
     + chartCard('tf-ch2', 'three-fires', 'Ductility used, running total', 'ratchet exhaustion; 1 is used up', 'tf-c2')

@@ -154,13 +154,14 @@
   };
   const css = document.createElement('style'); css.id = 'branchcss'; document.head.appendChild(css);
   const DRY = V('', 'sec-cstart', false, [['cooling-layout', 'Jacket layout'], ['channels', 'Channels']], 'plain');      /* every Cooling page of an engine without a jacket */
-  const viewOf = C.branchView = id => (/^4\./.test(id) && C.coolNone && C.coolNone() ? DRY : null) || VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
+  const WET = /^(4\.|5\.[1-5]|9\.(1|4|6)(\/|$)|9\.2\/section$)/;      /* pages that work on the jacket: without one they show the way to it */
+  const viewOf = C.branchView = id => (WET.test(id) && C.coolNone && C.coolNone() ? DRY : null) || VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
   const kid = () => { const n = C.here(); if (A.mode !== 'design' || A.emb || n === A.stage) return null; const f = ST.find(n); return f && f.stage === A.stage && viewOf(n) ? Object.assign({ f, res: /^r:/.test(A.node) }, f.p || f.k) : null; };
   C.nodeNow = kid;
 
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */
-  const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, structure: 'sec-worst sec-lifesum sec-margins', injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', make: 'sec-print sec-geo sec-mass' };
-  const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && (!C.state || A.stage === 'cooling' || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (A.stage === 'cooling' && C.coolNone()) return rules('cooling', DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
+  const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, get structure() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-worst sec-lifesum sec-margins'; }, injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', get make() { return C.coolNone && C.coolNone() ? 'sec-cstart sec-geo' : 'sec-print sec-geo sec-mass'; } };
+  const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && (!C.state || A.stage === 'cooling' || ['structure', 'make'].includes(A.stage) && C.coolNone() || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (['cooling', 'structure'].includes(A.stage) && C.coolNone()) return rules(A.stage, DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
     const rows = v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
@@ -181,7 +182,7 @@
   /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
     const s = ST.SID[A.stage], foot = q('#brfoot'), old = q('#brbar'); const rp = /^r:/.test(A.node || '') ? 'r:' : ''; if (!k) { if (old) old.remove(); if (foot) foot.remove(); if (wide()) { const g = ST.TREE.find(x => x.stage === A.stage); table(g.kids, 'Branches of ' + s.n + '  ' + s.name, rp); return; } const x = q('#brparts'); if (x) x.remove(); return; }
-    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : A.stage === 'cooling' && C.noJacketAct && C.noJacketAct() || o.act, why = act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
+    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : viewOf(k.id) === DRY && C.noJacketAct && C.noJacketAct() || o.act, why = act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
     const html = '<button class="bt sm" id="brall">' + (k.res ? 'Results of ' : 'All of ') + s.n + ' ' + H(s.name) + '</button>' + (k.f.p ? '<button class="bt sm" data-brgo="' + rp + k.f.k.id + '">' + H(title(k.f.k)) + '</button>' : '') + '<b>' + H(title(k)) + '</b>' + (act ? '<button class="bt def" id="bract"' + (why || busy ? ' disabled' : '') + (why ? ' title="' + H(why) + '"' : '') + '>' + H(busy ? act.doing || 'Running' : act.label) + '</button>' + (busy && act.cancel ? '<button class="bt sm" id="brcancel">Cancel</button>' : '') + (why ? '<span class="hint">' + H(why) + '</span>' : '') : '') + '<span class="sp"></span><span>Wiki:</span>' + viewOf(k.id).wiki.map(w => C.wk(w[0], H(w[1]))).join('');
     let el = old; if (!el) { el = document.createElement('div'); el.id = 'brbar'; el.className = 'brbar'; q('#content').insertBefore(el, q('#content').firstChild); }
     if (el._h !== html) { el._h = html; C.keepFocus(el, () => { el.innerHTML = html; }); q('#brall').onclick = () => (/^r:/.test(A.node || '') ? C.openResult(A.stage) : C.gotoStage(A.stage)); const b = q('#bract'), cn = q('#brcancel'); if (b) b.onclick = () => { act.run(); bar(k); }; if (cn) cn.onclick = () => { act.cancel(); bar(k); }; }
@@ -194,6 +195,11 @@
 
   /* ---- the state of a branch in the tree: [state, why]. A reason of the stage belongs to the branches that hold its input or its topic ---- */
   const mine = (id, r) => { const v = viewOf(id), p = C.FLAG_.place(r.text), stage = (ST.find(id) || {}).stage; if (!v) return false; if (r.key) return v.rows.some(k => { const x = (C.ROWS[stage] || []).find(y => y.k === k); return x && C.rowKeyOf(x) === r.key; }); if (!p) return false; if (p.rows.some(k => v.rows.includes(k))) return true; return !(/\//.test(id) && p.rows.length) && v.wiki.some(w => w[0] === p.wk); };
+  /* reasons that belong to certain branches only. The page of the stage shows all of them */
+  const ABOUT = [[/^Yield factor|^The wall screen/, /^5\.2(\/(hot|util))?$/], [/^(Melan|Shakedown) ratio/, /^5\.2(\/bree)?$/], [/^Life /, /^5\.4(\/life)?$/], [/^(Proof|Burst) margin|^Pressure parts/, /^5\.(1|5|5\/proof)$/], [/^Buckling/, /^5\.5(\/buckling)?$/],
+    [/^Creep/, /^5\.(4\/life|5|5\/creep)$/], [/^Three fires/, /^5\.4(\/fires)?$/], [/^Chug/, /^6\.3(\/chug)?$/], [/^Overhang .*NOT CHECKED/, /^9\.1(\/over)?$/], [/^Print NOT CHECKED/, /^9\.1(\/|$)/], [/^(Rib|Channel|Liner)\b.*NOT CHECKED/, /^9\.1(\/walls)?$/],
+    [/^Hot wall|^Spare (fuel|oxidiser) pressure/, /^(3\.|4\.([1-5]|7|13)(\/|$)|7\.1)/]];
+  const about = C.aboutBranch = (id, r) => { const a = !r.key && ABOUT.find(x => x[0].test(r.text)); return a ? a[1].test(id) : mine(id, r); };
   C.FLAG_ = window.CAE_FLAG || { place: () => null };
   const WORST = ['fail', 'need', 'running', 'stale', 'warn'];
   C.branchState = id => {
@@ -213,7 +219,7 @@
     const none = GEOM.test(id) ? '' : C.noResult(id); if (none && !(ASKED.test(id) && /\//.test(id))) return ['fail', none];
     if (o.st) { const own = o.st(); if (own) return own; }
     if (ASKED.test(id) || GEOM.test(id) && C.noResult(id)) return [null, '']; if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
-    C.FLAG_ = window.CAE_FLAG || C.FLAG_; const rs = (sg.reasons || []).filter(r => mine(id, r)), bad = rs.filter(r => r.st === 'fail'), all = bad.length ? bad : rs.filter(r => r.st === 'warn');
+    C.FLAG_ = window.CAE_FLAG || C.FLAG_; const rs = (sg.reasons || []).filter(r => about(id, r)), bad = rs.filter(r => r.st === 'fail'), all = bad.length ? bad : rs.filter(r => r.st === 'warn');
     if (all.length) return [bad.length ? 'fail' : 'warn', all.map(r => r.text).join('\n')];
     return v && v.ck && ['pass', 'warn', 'fail'].includes(sg.status) ? ['pass', 'Within the limits that are set'] : [null, ''];
   };
@@ -224,15 +230,21 @@
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
   C.branchShown = () => !!css.textContent;
   /* pre: before the page of the stage is built, so that no card of another branch is on the screen for a moment and starts its work */
-  C.applyBranch = pre => { const k = kid(), t = k && (pre || there(viewOf(k.id))) ? rules(A.stage, viewOf(k.id)) : !k && wide() ? wideRules(pre) : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
+  C.applyBranch = pre => { if (!pre && C.coolNone && C.coolNone()) C.coolStart.draw(); const k = kid(), t = k && (pre || there(viewOf(k.id))) ? rules(A.stage, viewOf(k.id)) : !k && wide() ? wideRules(pre) : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
   C.branchBar = () => bar(kid());
   C.nodeMenu = id => {
     const o = C.brOf(id), f = ST.find(id), up = f && f.p ? C.brOf(f.k.id) : {}, v = viewOf(id), out = [], here = fn => () => { if (A.node !== id) C.selectNode(id); setTimeout(() => { fn(); C.renderTree(); }, 60); };
-    if (o.act) out.push({ t: o.act.label, f: here(o.act.run) }); if (o.add) out.push({ t: o.add.label, f: here(o.add.run) }); if (o.csv) out.push({ t: 'Save as CSV', f: here(o.csv) });
+    const act = v === DRY && C.noJacketAct() || o.act; if (act && !(act.off && act.off())) out.push({ t: act.label, f: here(act.run) }); if (o.add) out.push({ t: o.add.label, f: here(o.add.run) }); if (o.csv) out.push({ t: 'Save as CSV', f: here(o.csv) });
     if (o.menu) out.push(...o.menu()); if (f && f.p && up.lines) out.push(...up.lines(id)); if (v && v.wiki[0]) out.push(0, { t: 'Wiki', f: () => C.helpOpen(v.wiki[0][0]) }); return out;
   };
   /* the picture shows the field of the topic when the branch is opened. Another field can be picked after that */
   let at = ''; C.branchField = () => { const k = kid(), id = k ? k.id : A.stage; if (id === at) return; at = id; const f = k && viewOf(k.id).field; if (f && (C.FIELDS[A.stage] || []).some(x => x[0] === f)) A.field[A.stage] = f; };
+
+  /* where the value that is missing is entered: in the table beside the picture, or on another branch */
+  C.needWhere = () => {
+    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.';
+    const to = order(k.id).find(x => { const w = viewOf(x.id); return w && (r ? w.rows.includes(r.k) : w.form); }); return to ? 'Set it on <button class="bt sm" data-brgo="' + to.id + '">' + H(title(to)) + '</button>' : '';
+  };
 
   /* ---- the address ---- */
   let from = false;      // a change that came from the address does not write it

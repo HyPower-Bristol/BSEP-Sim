@@ -79,7 +79,7 @@
   ST.make = {
     html() {
       rowsMake(); const B = C.MK;
-      return skeleton(
+      return skeleton(C.coolStart.html() +
         card('sec-print', 'fig-printability', 'How much of each print limit is used', '100 % is at the limit', '<div id="prnBars"></div>', '<span id="prnWord"></span>')
         + card('sec-over', 'fig-printability', 'Overhang along the engine', 'steepest face of the channel roof, from vertical', '<div id="ch-roof"></div><div class="hint">' + C.OVER_LINE + '<span id="dirNote"></span></div>')
         + card('sec-hist', 'fig-printability', 'Overhang by area', '', '<div id="roofHist"></div><div class="hint" id="roofHistH"></div>')

@@ -42,7 +42,7 @@
   const emptyMsg = m => '<div class="empty">' + m + '</div>';
   const banner = () => {
     const st = C.state && C.state.stages[A.stage]; if (!st) return ''; let h = '';
-    if (st.status === 'need') h += '<div class="banner bad">' + GL.need + '<span>Needs input: ' + H(st.why.replace(/^Needs /, '')) + '. Set the value in the table on the right.</span></div>';
+    if (st.status === 'need') h += '<div class="banner bad">' + GL.need + '<span>Needs input: ' + H(st.why.replace(/^Needs /, '')) + '. ' + (C.needWhere ? C.needWhere() : '') + '</span></div>';
     else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
     else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
     const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';

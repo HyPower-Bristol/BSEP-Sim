@@ -96,7 +96,8 @@
         ok.click(); await settle(); done.states++;
         if (CAE.rowState(r) !== st) note('CHIP shows ' + CAE.rowState(r));
         const held = CAE.A.vars[key];
-        if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
+        const flip = kind && KIND[kind].flip ? { min: 'max', max: 'min' } : {};      /* the overhang from vertical is held as an angle from horizontal, so the ends change places */
+        if (held) typed.forEach(([k, v]) => { const y = held[flip[k] || k], x = kind ? KIND[kind].to(y) : y; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
         if (st === 'range') {
           const task = () => CAE.A.tk['range:' + key];
           for (let i = 0; i < 1800 && !(task() && (task().d || task().err)); i++) await sleep(100);
