@@ -47,9 +47,13 @@
   const TEXT = new Set(['preload', 'sealLoad', 'alpha', 'emis', 'sealD', 'boltD', 'outerD', 'TSeal', 'TFlange', 'TBolt']);       // may be blank
   const mat = v => (X.mats || []).find(m => m.name === v.material) || {};
   const heldEmis = v => !!mat(v).emissivity;
+  /* the held emissivity of a material in words, with its source */
+  const emisText = m => { const e = m.emissivity, at = i => fmt(e.v[i], 2) + ' at ' + kd('T', e.T[i], 0) + ' ' + ku('T'), n = e.T.length - 1; return at(0) + (n ? ' to ' + at(n) : '') + ', ' + e.source.replace(/; /g, ', '); };
   const call = (f, v) => (typeof f === 'function' ? f(v) : f);
   const KU = { P: () => ku('P') + '(abs)', T: () => ku('T') };
   const shown = v => ROWS.filter(r => r.length > 1 && (!r[3] || r[3](v)));
+  /* the task works on frozen hardware with a cooling jacket: an engine without one has the reason here in place of a result */
+  const dry = () => (engine.cfg && !(engine.cfg.cooling || []).length ? 'NOT CHECKED: an extension is worked out on a chamber with a cooling jacket, and this engine has none' : '');
   const missing = v => shown(v).filter(r => r[4] && r[4].need && r[4].need(v) && String(v[r[0]]).trim() === '').map(r => call(r[1], v));
 
   /* lengths are kept in mm and an exit pressure in bar. The form shows the units on the screen. */
@@ -61,7 +65,7 @@
     const cell = opts ? '<select data-ex="' + k + '">' + opts.map(p => '<option value="' + H(p[0]) + '"' + (p[0] === v[k] ? ' selected' : '') + '>' + H(p[1]) + '</option>').join('') + '</select>'
       : '<input data-ex="' + k + '"' + (kind ? ' data-exk="' + kind + '"' : '') + ' value="' + (blank ? '' : H(kind ? sig(KIND[kind].to(v[k]), 5) : C.conv(u) && isNum(+v[k]) ? sig(C.conv(u).f(+v[k]), 5) : v[k])) + '" inputmode="decimal"' + (o && o.ph ? ' placeholder="' + call(o.ph, v) + '"' : '') + '><u>' + (kind ? KU[kind]() : C.conv(u) ? C.conv(u).u : u) + '</u>';
     const st = bad ? 'need' : 'fixed';
-    return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk('nozzle-ext-structure', call(lab, v)) + '</td><td class="v">' + cell + '</td><td class="s s-' + st + '">' + CHIPG[st] + '<span>' + C.CHIPW[st] + '</span></td></tr>' + (k === 'emis' && bad ? '<tr><td colspan="3" class="hint">No emissivity is held for ' + H(C.matName(v.material)) + '. <button class="bt sm" data-exem="0.85" title="Gross, NASA CR-160874 p15 and Hart, NASA CR-167714 p108: typical 0.85 for the coated nozzle extension">Use 0.85</button> typical of a coated wall, NASA CR-160874 p15</td></tr>' : '');
+    return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk('nozzle-ext-structure', call(lab, v)) + '</td><td class="v">' + cell + '</td><td class="s s-' + st + '">' + CHIPG[st] + '<span>' + C.CHIPW[st] + '</span></td></tr>' + (k === 'emis' && bad ? '<tr><td colspan="3" class="hint">No emissivity is held for ' + H(C.matName(v.material)) + '. <button class="bt sm" data-exem="0.85" title="Gross, NASA CR-160874 p15 and Hart, NASA CR-167714 p108: typical 0.85 for the coated nozzle extension">Use 0.85</button> typical of a coated wall, NASA CR-160874 p15. Held with a source: ' + (X.mats || []).filter(m => m.emissivity).map(m => H(C.matName(m.name))).join(', ') + '.</td></tr>' : k === 'emis' && blank && heldEmis(v) ? '<tr id="exEmis"><td colspan="3" class="hint">Held for ' + H(C.matName(v.material)) + ': ' + H(emisText(mat(v))) + '</td></tr>' : '');
   }).join('') + '</table>';
 
   /* ---- the task ---- */
@@ -82,7 +86,7 @@
   const sigOf = v => JSON.stringify([v.pc, v.of, change(v)]);
   const run = () => {
     const v = load(), m = q('#exMsg'); if (!v.on) return;
-    const need = missing(v); if (need.length) { if (m) m.innerHTML = 'Needs ' + need.join(', ') + '.'; return; }
+    const need = missing(v); if (dry()) { if (m) m.textContent = dry() + '.'; return; } if (need.length) { if (m) m.innerHTML = 'Needs ' + need.join(', ') + '.'; return; }
     if (m) m.textContent = ''; const sg = C.sigs(), s = sigOf(v); delete A.tk.ext;
     C.task('ext', 'nozzle', { mode: 'extend', change: change(v), setting: mx.setting(v.pc, v.of) }, { run: true, label: 'Nozzle extension', stage: 'extension', done: () => { X.ran = s; A.ran.extension = { sig: sg }; } });
     C.pageRefresh(true);
@@ -91,8 +95,8 @@
   /* ---- state for the tree ---- */
   C.extState = () => {
     if (!engine.cfg) return null; const v = load(); if (!v.on) return null;
-    const need = missing(v), t = A.tk.ext; if (need.length) return { status: 'need', why: 'Needs ' + need.join(', ').replace(/<[^>]+>/g, '') };
-    if (!t) return { status: 'idle', why: 'Not run' }; if (t.busy) return { status: 'running', why: 'Running' }; if (t.err) return { status: 'fail', why: t.err };
+    const need = missing(v), t = A.tk.ext; if (dry()) return { status: 'warn', why: dry() }; if (need.length) return { status: 'need', why: 'Needs ' + need.join(', ').replace(/<[^>]+>/g, '') };
+    if (!t) return { status: 'idle', why: 'Not run' }; if (t.busy) return { status: 'running', why: 'Running' }; if (t.err) return { status: 'fail', why: String(t.err).replace(/\.$/, '') };
     if (X.ran !== sigOf(v)) return { status: 'stale', why: 'Extension input changed' };
     const c = (t.d.structure || {}).checks || [], f = c.filter(x => x.status === 'fail'), u = c.filter(x => x.status === 'unknown'), un = a => [...new Set(a.map(x => x.label))].join(', ');
     if (f.length) return { status: 'fail', why: 'Over the limit: ' + un(f) }; if (u.length || !c.length) return { status: 'warn', why: u.length ? 'Not checked: ' + un(u) : 'Structure not checked' };
@@ -143,7 +147,7 @@
     form() { const f = q('#exForm'); if (f && X.mats && !f.contains(document.activeElement)) f.innerHTML = formHTML(X.v); },
     out() {
       const o = q('#exOut'), t = A.tk.ext, ids = ['#exSec', '#exChk', '#exJoint', '#exTw', '#exTt', '#exF', '#exI', '#exSep', '#exFlags']; if (!o) return;
-      const d = t && t.d; if (!d) { o.innerHTML = !t ? mx.startBox('Not run. Enter the table on the right and evaluate it for', ['Area ratio, added length and mass', 'Change of thrust at ambient pressure and in vacuum', 'A drawing of the chamber with the extension']) : t.busy ? emptyMsg('Solving the engine and the extension') : '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; ids.forEach(i => { q(i).innerHTML = ''; }); [['#exChk', 'sec-extchecks'], ['#exTw', 'sec-exttemp'], ['#exSep', 'sec-extperf'], ['#exFlags', 'sec-extnotes']].forEach(([i, k]) => { q(i).innerHTML = t && t.busy ? emptyMsg('Solving the engine and the extension') : mx.startBox('Evaluate the extension and this page shows', HOLDS[k]); }); q('#exPlots').hidden = true; return; } q('#exPlots').hidden = false;
+      const d = t && t.d; if (!d) { const no = dry() && '<div class="empty">' + H(dry()) + '.</div>'; o.innerHTML = no || !t ? no || mx.startBox('Not run. Enter the table on the right and evaluate it for', ['Area ratio, added length and mass', 'Change of thrust at ambient pressure and in vacuum', 'A drawing of the chamber with the extension']) : t.busy ? emptyMsg('Solving the engine and the extension') : '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; ids.forEach(i => { q(i).innerHTML = ''; }); [['#exChk', 'sec-extchecks'], ['#exTw', 'sec-exttemp'], ['#exSep', 'sec-extperf'], ['#exFlags', 'sec-extnotes']].forEach(([i, k]) => { q(i).innerHTML = no || (t && t.busy) ? no || emptyMsg('Solving the engine and the extension') : mx.startBox('Evaluate the extension and this page shows', HOLDS[k]); }); q('#exPlots').hidden = true; return; } q('#exPlots').hidden = false;
       const s = d.sea_level, g = d.geometry, cl = d.cooling || {}, sr = d.structure || {}, sp = d.separation || {}, a = sp.existing || {}, b = sp.extended || {}, pm = v => (v >= 0 ? '+' : '') + fmt(v, 1);
       o.innerHTML = (X.ran !== sigOf(X.v) ? '<div class="banner stl">' + GL.stale + '<span>The extension inputs changed. Press Evaluate.</span></div>' : '')
         + rTable('Result', [['Area ratio, old and new', fmt(g.eps_old, 2) + ', ' + fmt(g.eps_new, 2), '', 'nozzle-ext'], ['Added length', kd('Lmm', g.added_length, 0), ku('Lmm'), 'nozzle-ext'], ['Shell mass', d.mass && isNum(d.mass.mass_kg) ? fmt(d.mass.mass_kg * 1e3, 0) : '-', 'g', 'nozzle-ext'],
@@ -179,9 +183,9 @@
   });
 
   /* ---------- the branches ---------- */
-  const on = () => !!(engine.cfg && load().on), first = { label: 'Add an extension', run: () => setOn(true) }, D = () => { const t = on() && A.tk.ext; return t && t.d && X.ran === sigOf(X.v) ? t.d : null; }, busy = () => !!(A.tk.ext && A.tk.ext.busy), need = () => { const l = missing(load()); return l.length ? 'Needs ' + l.join(', ').replace(/<[^>]+>/g, '') : ''; };
+  const on = () => !!(engine.cfg && load().on), first = { label: 'Add an extension', run: () => setOn(true) }, D = () => { const t = on() && A.tk.ext; return t && t.d && X.ran === sigOf(X.v) ? t.d : null; }, busy = () => !!(A.tk.ext && A.tk.ext.busy), need = () => { if (dry()) return dry(); const l = missing(load()); return l.length ? 'Needs ' + l.join(', ').replace(/<[^>]+>/g, '') : ''; };
   /* evaluate first, then save what the page shows */
-  const page = (head, rows) => C.actOr(on, first, { get label() { return D() ? 'Save as CSV' : need() ? 'Enter the extension' : 'Evaluate'; }, doing: 'Running', run: () => { const d = D(); if (!d) { if (need()) C.selectNode('11.1'); else run(); return; } saveText(csvOf(head, rows(d)), name() + '_extension.csv'); }, busy });
+  const page = (head, rows) => C.actOr(on, first, { get label() { return D() ? 'Save as CSV' : need() ? 'Enter the extension' : 'Evaluate'; }, doing: 'Running', off: () => (D() ? '' : dry()), run: () => { const d = D(); if (!d) { if (need()) C.selectNode('11.1'); else run(); return; } saveText(csvOf(head, rows(d)), name() + '_extension.csv'); }, busy });
   const alt = d => { const k = Object.keys(d.altitude); return k.flatMap(n => d.altitude[n].filter(z => z.z != null).map(z => [n, z.z, z.thrust, z.isp])); };
   C.branch('11.1', { act: C.actOr(on, first, { label: 'Evaluate', doing: 'Running', run, busy, off: need }), key: () => { const d = D(); return d ? 'ε ' + fmt(d.geometry.eps_new, 1) : ''; }, st: () => { const s = on() && C.extState(); return !s || s.status === 'idle' ? null : ['need', 'stale', 'running'].includes(s.status) || !D() ? [s.status, s.why] : null; } });
   C.branch('11.2', { act: page(['nozzle', 'altitude_m', 'thrust_N', 'isp_s'], alt), key: () => { const d = D(), v = d && d.sea_level.vacuum_gain_pct; return isNum(v) ? (v >= 0 ? '+' : '') + fmt(v, 1) + ' % in vacuum' : ''; }, st: () => { const d = D(), b = d && d.separation && d.separation.extended; return !b ? null : b.separated ? ['warn', 'The flow separates at ambient pressure'] : null; } });
