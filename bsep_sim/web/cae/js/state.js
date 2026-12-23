@@ -139,6 +139,7 @@
           if (num(tmax) && num(s.T_wg_max) && s.T_wg_max > tmax) bad.push('Hot wall above ' + (typeof kd === 'function' ? kd('T', tmax, 0) + ' ' + ku('T') : Math.round(tmax) + ' K'));
           if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax && !(s.T_wg_max > tmax)) bad.push('Hot wall above the limit in the 2-D section');
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
+          if (num(s.boil_chf_margin_min) && s.boil_chf_margin_min < 1.000001) bad.push('Coolant dries out at the wall');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
           if (pr && pr.within_limits === false) bad.push('Print limit');
           r = bad.length ? st('fail', bad.join('; ')) : null;
@@ -146,6 +147,7 @@
             const open = [], wl = (t2.limits || []).find(l => l.name === 'T_wg_max');
             if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low');
             if (s.coolant_not_checked_stations > 0) open.push('Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min));
+            if (s.boil_not_checked_stations > 0) open.push('Boiling not checked at ' + s.boil_not_checked_stations + ' stations');
             if (!num(tmax) && t1) open.push('Hot wall not checked: no strength limit for this material');
             r = open.length ? Object.assign(st('warn', open.join('; ')), { open }) : st('pass', 'Run');
           }

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Coolant that boils at the wall (bsep_sim/heat/flow_boiling.py, docs/models/heat-flow-boiling.md)."""
 import importlib.util
+import json
 import math
 import shutil
 import subprocess
@@ -173,5 +174,12 @@ def test_the_app_has_the_switch():
     js = (ROOT / "bsep_sim/web/cae/js/opts.js").read_text(encoding="utf-8")
     assert "k: 'o_boil'" in js and "'cool.boil'" in js and "'liu_winterton' : 'dittus_boelter'" in js and "o_boil" in (ROOT / "bsep_sim/web/cae/js/branch.js").read_text(encoding="utf-8")
     if shutil.which("node"):
+        code = """const S = require(process.argv[1]); const c = {liner: 'x', cooling: [{coolant: 'IPA', n_channels: 24}]};
+          const t = s => { const r = S.computeState({cfg: c, t1: {limits: [], circuits: []}, t2: {summary: Object.assign({T_wg_max: 900}, s), limits: []}, valid: {ok: true}, stale1: false, stale2: false}); const k = r.stages.cooling; return [k.status, k.why || k.reason || k.text || JSON.stringify(k)]; };
+          console.log(JSON.stringify([t({}), t({boil_chf_margin_min: 1, boil_not_checked_stations: 5}), t({boil_chf_margin_min: 1.5, boil_not_checked_stations: 5})]));"""
+        r = subprocess.run([shutil.which("node"), "-e", code, str(ROOT / "bsep_sim/web/cae/js/state.js")], capture_output=True, text=True, encoding="utf-8")
+        assert r.returncode == 0, r.stderr[:500]
+        plain, dry, open_ = json.loads(r.stdout)
+        assert dry[0] == "fail" and "dries out" in dry[1] and open_[0] == "warn" and "Boiling not checked at 5" in open_[1] and "oiling" not in plain[1]
         r = subprocess.run([shutil.which("node"), "--check", str(ROOT / "bsep_sim/web/cae/js/opts.js")], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stderr[:300]
