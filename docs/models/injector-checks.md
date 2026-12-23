@@ -43,8 +43,7 @@ The [c\* page](injector-cstar-link.md) sets your c\* efficiency against the rang
 
 ## Cold fuel
 
-The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity] at 1 bar, raised to the pressure of the injector with the measurements of [@moreau2021viscosities].
- Fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % by hand. A test compares the software with that wherever its properties of IPA reach 5 °C.
+The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity] at 1 bar, raised to the pressure of the injector with the measurements of [@moreau2021viscosities]. Fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % by hand. A test compares the software with that wherever its properties of IPA reach 5 °C.
 
 | Fuel at 10 °C in place of 20 °C | By hand | Software |
 |---|---:|---:|

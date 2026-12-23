@@ -31,7 +31,8 @@ CASES = [("demo_3kN_40bar", dict(type="coax_swirl", n_elements=6, t_post=0.0005)
          ("example_2kN_30bar_lox_methane", dict(type="unlike_doublet", n_elements=4, element=JETS), {"free_length_over_d"}),
          ("example_2kN_30bar_lox_methane", dict(type="unlike_pentad", n_elements=4, element=dict(JETS, outer="ox")), {"included_angle_deg"}),
          ("example_2kN_30bar_n2o_ipa", dict(type="like_triplet", n_elements=4, element=JETS), {"free_length_over_d"}),
-         ("example_2kN_30bar_n2o_ipa", dict(type="unlike_doublet", n_elements=4, element=JETS), {"free_length_over_d"})]
+         # 7 diameters: with 6 this one fits or fails by the N2O flow model that sizes the holes
+         ("example_2kN_30bar_n2o_ipa", dict(type="unlike_doublet", n_elements=4, element=dict(JETS, free_length_over_d=7.0)), {"free_length_over_d"})]
 
 
 @pytest.mark.parametrize("name, block, moved", CASES, ids=[f"{n[:12]}-{b['type']}" for n, b, _ in CASES])
