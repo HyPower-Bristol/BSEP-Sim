@@ -192,7 +192,7 @@ def injector_face(cfg, p, ctx):
     res = compute.analyse_cooled(cfg)[0] if cfg.cooling is not None else analyze(cfg.model_copy(update=dict(losses=None, structures=None, transient=None)))
     fc = res.injector_face
     return dict(task="injector_face", summary={k: _f(v) for k, v in res.summary.items() if k.startswith("face_")}, flags=[f for f in res.flags if f.startswith("INJECTOR FACE")],
-                cases=list(fc["cells"]), material=fc["material"], T_limit=cfg.injector_face.T_limit, n_passages=fc["n"], verdicts=fc["verdicts"])
+                cases=list(fc["cells"]), material=fc["material"], T_limit=cfg.injector_face.T_limit, n_passages=fc["n"], verdicts=fc["verdicts"], limit_note=fc.get("limit_note"))
 
 
 def soak_back(cfg, p, ctx):

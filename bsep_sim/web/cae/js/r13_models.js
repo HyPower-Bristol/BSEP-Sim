@@ -68,6 +68,7 @@
     const t = C.task('fplate', 'injector_face', {}, { run: true, label: 'Injector face plate', stage: 'injector' }), d = t && t.d; if (!d) { host.innerHTML = wait(t); return; }
     const S = d.summary, why = [...new Set(d.cases.flatMap(c => ((d.verdicts || {})[c] || {}).outside || []))];
     host.innerHTML = ot(['Heat flux on the face', 'MW/m²', 'Hot face, ' + KU(), 'Fuel side, ' + KU(), ''], d.cases.map(c => { const v = S['face_' + c + '_T_max']; return [CASE[c] || H(c), fmt(S['face_' + c + '_q_mean'] / 1e6, 2), T(v), T(S['face_' + c + '_T_back_max']), verdict((d.verdicts || {})[c])]; }))
+      + (d.limit_note ? '<div class="hint">' + H(C.unitText(d.limit_note.charAt(0).toUpperCase() + d.limit_note.slice(1))) + '.</div>' : '')
       + (why.length ? '<div class="hint">Outside the data: ' + H(C.unitText(why.join(', and '))) + '.</div>' : '')
       + kv([['Fuel temperature rise behind the plate', fmt(KIND.dT.to(S.face_fuel_rise), 1), ku('dT'), 'injector-face', 'solve', ''], ['Time to settle', S.face_time_constant == null ? '-' : fmt(S.face_time_constant, 2), S.face_time_constant == null ? '' : 's', 'injector-face', 'solve', ''], ['Plate material', H(String(d.material).replace(/_/g, ' ')), '', 'injector-face', 'idle']]) + flags(d);
   };

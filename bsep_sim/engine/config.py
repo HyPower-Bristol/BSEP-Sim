@@ -650,7 +650,7 @@ class Uncooled(_M):
     burn: float = Field(5.0, gt=0, le=600, description="burn time, s (heat sink and ablative)")
     T_start: float = Field(293.15, gt=0, description="wall temperature before the fire, K")
     emissivity: float | None = Field(None, gt=0, le=1, description="outer surface emissivity (needed for radiation, optional for the heat sink)")
-    T_limit: float | None = Field(None, gt=0, description="wall temperature limit, K (None = end of the material data)")
+    T_limit: float | None = Field(None, gt=0, description="wall temperature limit, K (None = the limit of the material; a higher value does not raise that limit)")
     n_stations: int = Field(41, ge=10, le=400)
 
     @model_validator(mode="after")

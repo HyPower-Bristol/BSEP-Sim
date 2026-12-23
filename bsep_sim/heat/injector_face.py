@@ -168,12 +168,15 @@ def beyond_the_flux_data(cfg):
     return out
 
 
-def verdict(T, limit, k_max, outside=(), T_melt=None):
+def verdict(T, limit, k_max, outside=(), T_melt=None, T_use=None):
     """Status of one case against the plate limit: pass, fail (above the limit or above melting), outside (below the limit, with data that do not reach this case) or no limit, with what is
-    outside. T: hottest plate temperature, k_max: end of the conductivity data, outside: what else lies outside its data."""
+    outside. T: hottest plate temperature, k_max: end of the conductivity data, T_use: the material's own hot-wall limit (above it nothing passes, whatever
+    the user's limit is, as in heat.uncooled), outside: what else lies outside its data."""
     out = list(outside)
     if T > k_max:
         out.append(f"the plate reaches {T:.0f} K and its conductivity data end at {k_max:.0f} K")
+    if T_use is not None and T > T_use:
+        out.append(f"the plate reaches {T:.0f} K, above the limit of the material, {T_use:.0f} K")
     if T_melt is not None and T >= T_melt:
         return dict(status="fail", outside=out + [f"the plate reaches {T:.0f} K and melts from {T_melt:.0f} K on"])
     status = "no limit" if limit is None else "fail" if T > limit else "outside" if out else "pass"
@@ -237,6 +240,8 @@ def run(res):
     if beyond:
         F.append("INJECTOR FACE: outside the range of the data: " + ", ".join(beyond))
     ts = getattr(cool, "t_sat", lambda _: None)(p)
+    if ts is not None and Tb >= ts:
+        ts = None                                                   # the fuel is a gas already: nothing is left to boil
     if ts is not None and max(float(main.T_back.max()), float(main.T_bore.max())) > ts:
         F.append(f"INJECTOR FACE: the wetted side of the plate reaches {max(float(main.T_back.max()), float(main.T_bore.max())):.0f} K, above the fuel's saturation temperature {ts:.0f} K: "
                  "boiling at the wall is not modelled")
@@ -245,12 +250,17 @@ def run(res):
         F.append(f"INJECTOR FACE: plate above the conductivity data of {name} ({hi:.0f} K)")
     beyond += [f"the {nm} Reynolds number {re:.0f} is below 10^4, the start of the Dittus-Boelter range" for nm, re in (("passage", re_bore), ("gallery", re_back)) if re < 1.0e4]
     from bsep_sim.materials import registry
-    verdicts, melt = {}, registry.get(name).T_melt
+    held = registry.get(name)
+    verdicts, melt, use = {}, held.T_melt, held.T_wg_limit
     for tag, c in cells.items():
         wet = max(float(c.T_back.max()), float(c.T_bore.max()))
         boil = [f"the wetted side reaches {wet:.0f} K, above the saturation temperature {ts:.0f} K, and boiling is not modelled"] if ts is not None and wet > ts else []
-        verdicts[tag] = verdict(float(c.T_face.max()), fc.T_limit, hi, beyond + boil, melt)
+        verdicts[tag] = verdict(float(c.T_face.max()), fc.T_limit, hi, beyond + boil, melt, use)
     res.injector_face["verdicts"] = verdicts
+    own = min(v for v in (use, hi) if v is not None)
+    if fc.T_limit is not None and fc.T_limit > own:
+        res.injector_face["limit_note"] = f"the user limit {fc.T_limit:g} K is above the limit of {name}, {own:.0f} K, so {own:.0f} K applies"
+        F.append("INJECTOR FACE: " + res.injector_face["limit_note"])
     unsure = [t for t, v in verdicts.items() if v["status"] == "outside"]
     if unsure:
         why = list(dict.fromkeys(w for t in unsure for w in verdicts[t]["outside"]))

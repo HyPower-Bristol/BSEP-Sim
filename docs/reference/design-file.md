@@ -608,7 +608,7 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.burn` | Burn time, s (heat sink and ablative) | s | `5` |
 | `uncooled.T_start` | Pre-fire wall temperature. Wall temperature before the fire | K | `293.15` |
 | `uncooled.emissivity` | Outer surface emissivity (needed for radiation, optional for the heat sink) |  |  |
-| `uncooled.T_limit` | Wall temperature limit, K (None = end of the material data) |  |  |
+| `uncooled.T_limit` | Wall temperature limit, K (None = the limit of the material. A higher value does not raise that limit) |  |  |
 | `uncooled.n_stations` | Number of stations |  | `41` |
 | `limits_profile` | Named set of design limits that travel with this design (server: lpbf_in718). None = no limits beyond the feed margin |  |  |
 | `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one. T_wg_max: `material` names the liner it was measured on. For another liner the limit held for that liner is used |  |  |

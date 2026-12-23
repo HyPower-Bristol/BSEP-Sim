@@ -133,6 +133,43 @@ def test_verdict_of_every_reason():
     assert jf.verdict(950.0, 1000.0, 900.0)["status"] == "outside" and jf.verdict(500.0, 600.0, 900.0, ["x"]) == dict(status="outside", outside=["x"])
 
 
+@pytest.mark.parametrize("mat,own", [("GRCop84_wrought", 973.0), ("IN718_wrought_Haynes", 1255.0), ("Haynes282_wrought_twostepaged", None)])
+def test_a_plate_above_the_limit_of_its_material_does_not_pass(mat, own):
+    """The review case: GRCop-84 at 1101 K with a user limit of 1150 K and a given flux read "Within", and the library limit of the material is 973 K."""
+    from bsep_sim.materials import liner as lm, registry
+    use, end = registry.get(mat).T_wg_limit, lm.get(mat).T_range[1]
+    assert own is None or use == own
+    assert use < end                                                                       # the gap: the conductivity data go on above the limit
+    lo, T = 1.0e5, 0.5 * (use + min(end, use + 200.0))
+    kw = dict(material=mat, h_back=3.0e4, gallery_height=None, T_limit=T + 50.0)
+    hi = 6.0e7
+    for _ in range(40):                                                                    # the flux that puts the plate between the two
+        q = 0.5 * (lo + hi)
+        c, d = _face(heat_flux=q, **kw)
+        lo, hi = (q, hi) if d["summary"]["face_given_T_max"] < T else (lo, q)
+        if abs(d["summary"]["face_given_T_max"] - T) < 1.0:
+            break
+    v = d["verdicts"]["given"]
+    assert v["status"] == "outside" and any("limit of the material" in w for w in v["outside"])
+    html = _plate(c, d)
+    assert _chips(html) == [("idle", "Outside the data")] and f"{use:.0f} K applies" in _text(html)
+    assert any("NOT CHECKED" in f for f in d["flags"])
+
+
+def test_gaseous_methane_behind_the_plate_does_not_boil():
+    from bsep_sim.heat import regen
+    cool = regen.CoolPropCoolant("Methane")
+    ts = cool.t_sat(38e5)
+    assert 175.0 < ts < 190.0
+    d = io.load(ROOT / "configs/example_2kN_30bar_lox_methane.yaml").model_dump(mode="json")
+    d.update(structures=None, transient=None, losses=None, cooling=None, coating=None, deposit=None, injector_face=dict(thickness=3e-3, gallery_height=3e-3, T_limit=1000.0))
+    for T, boils in ((111.0, True), (300.0, False)):
+        d["operating"]["fuel_T"] = T
+        r = _j(cae_opts.injector_face(EngineConfig.model_validate(d), {}, Ctx()))
+        said = any("saturation" in f for f in r["flags"]) or any("saturation" in w for v in r["verdicts"].values() for w in v["outside"])
+        assert said is boils, (T, r["flags"])
+
+
 def test_the_plate_card_waits_reports_errors_and_is_off():
     c = _cfg(injector_face=dict(thickness=3e-3, gallery_height=3e-3))
     run = lambda cfg, tasks: _text(_show(cfg, tasks, [dict(card="fplate")], ["fplateBody"])["html"]["fplateBody"])          # noqa: E731
