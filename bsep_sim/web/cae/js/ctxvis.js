@@ -153,7 +153,7 @@
   V.register({
     id: 'perf', title: 'Isp against O/F', keys: /^combustion:(core\.(pc|of|thrust|d_t|mdot)|operating\.)/,
     draw(host) {
-      const t = C.task('sw-of', 'sweep', { name: 'of' }, { run: true, label: 'O/F sweep', stage: 'combustion' }); if (!t || !t.d) return wait(host);
+      const t = C.swOf(); if (!t || !t.d || !t.d.optimum) return wait(host);      /* the one O/F sweep of the app: a second one with a span of its own would push it out, and each would start the other again */
       const ps = engine.cfg.operating.pc / 1e5, ser = C.sweepSeries(t.d, 'of', 'isp_amb_eff', C.SCOL).find(s => Math.abs(s.k - ps) < 0.5) || C.sweepSeries(t.d, 'of', 'isp_amb_eff', C.SCOL)[0]; if (!ser || !T1()) return wait(host);      // no result yet: a design has just been opened
       const p = T1().perf; host.innerHTML = '<div id="cvch"></div>';
       C.chart(q('#cvch', host), { h: 160, series: [{ n: C.barT(ser.k, 0, '(abs)'), c: '--s1', x: ser.x, y: ser.y, w: 2 }], unit: 's', dec: 0, xlab: 'O/F', right: 60, mark: { x: p.of, y: p.isp_sl, label: fmt(p.isp_sl, 1) + ' s' }, tipTitle: x => 'O/F ' + fmt(x, 2) });

@@ -377,8 +377,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
       if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
       await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); if ([...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent)) note('BRANCH still waits after its runs have ended');
-      if (t.length > 60 || !parts) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
-      look(); if (nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
+      const shut = (() => { const a = CAE.brOf(id).act; return /NOT CHECKED/.test(t) && !!(a && a.off && a.off()); })();      /* a page that says why this engine has no result here */
+      if (!shut && (t.length > 60 || !parts)) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
+      look(); if (shut || nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
       /* one input of the page moves a result */
       let worked = false;
       const n0 = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0).length; let moved = !n0;
