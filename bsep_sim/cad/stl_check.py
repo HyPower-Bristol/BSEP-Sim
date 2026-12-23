@@ -40,6 +40,25 @@ def _trimesh():
     return trimesh
 
 
+def _whole(p):
+    """Refuses an STL file that is cut short, before a reader makes something else of it. A binary file says how many triangles it holds. A text file ends with endsolid."""
+    size = p.stat().st_size
+    with open(p, "rb") as f:
+        head = f.read(84)
+        f.seek(max(0, size - 400))
+        tail = f.read()
+    text = head.lstrip()[:5].lower() == b"solid" and b"\0" not in head
+    if not text and size >= 84:
+        n = int.from_bytes(head[80:84], "little")
+        have = (size - 84) // 50
+        if have < n:
+            raise ValueError(f"{p.name} is incomplete: it says it holds {n:,} triangles, and {have:,} are there. Export or copy it again")
+    elif text and b"endsolid" not in tail.lower():
+        raise ValueError(f"{p.name} is incomplete: a text STL ends with the word endsolid, and this one does not. Export or copy it again")
+    elif not text:
+        raise ValueError(f"{p.name} is no STL file, or only the start of one")
+
+
 def load(path, unit="mm"):
     """The mesh in mm, corners joined."""
     trimesh = _trimesh()
@@ -48,6 +67,7 @@ def load(path, unit="mm"):
         raise ValueError(f"unit: one of {', '.join(UNITS)}")
     if p.suffix.lower() != ".stl":
         raise ValueError(f"{p.name} is no STL file")
+    _whole(p)
     try:
         with open(p, "rb") as f:
             m = trimesh.load(f, file_type="stl", force="mesh", process=True)

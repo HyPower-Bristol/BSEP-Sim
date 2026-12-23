@@ -36,7 +36,7 @@ The limits are those of the [parts that the software builds](cad-parts.md#checks
 
 The result also lists the height and the overhang for six build directions.
 
-An STL file holds no unit. It is read in mm unless you say otherwise.
+An STL file holds no unit. It is read in mm unless you say otherwise. A file that is cut short is refused as incomplete.
 
 ## Walls and gaps
 

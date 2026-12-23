@@ -127,7 +127,7 @@ def test_units_and_files(tmp_path):
     t.write_text(trimesh.exchange.stl.export_stl_ascii(trimesh.creation.box((5, 6, 7))), encoding="utf-8")
     assert K.check(t)["size"] == pytest.approx([5, 6, 7])
     (tmp_path / "bad.stl").write_bytes(b"not a mesh")
-    for name, msg in (("bad.stl", "cannot be read|no triangles"), ("part.step", "no STL")):
+    for name, msg in (("bad.stl", "no STL file, or only the start"), ("part.step", "no STL")):
         with pytest.raises(ValueError, match=msg):
             K.check(tmp_path / name)
     with pytest.raises(ValueError, match="above 0"):
@@ -170,3 +170,22 @@ def test_the_normal_install_is_enough(tmp_path):
             "assert stl_check.check(sys.argv[1])['ok']\ntry: stl_geometry.read(sys.argv[1], axis='z')\nexcept ValueError as e: assert 'no throat' in str(e)\n")
     r = subprocess.run([sys.executable, "-c", code, str(f)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
+
+
+def test_a_file_cut_short_is_incomplete(tmp_path):
+    f = save(tmp_path, trimesh.creation.icosphere(3, 10.0))
+    b, n = f.read_bytes(), 20 * 4 ** 3
+    f.write_bytes(b[:len(b) // 2])
+    from bsep_sim.cad import stl_geometry as G
+    for read in (K.check, G.read):
+        with pytest.raises(ValueError, match=rf"part.stl is incomplete: it says it holds {n:,} triangles, and \d+ are there"):
+            read(f)
+    f.write_bytes(b[:60])
+    with pytest.raises(ValueError, match="only the start of one"):
+        K.check(f)
+    text = trimesh.exchange.stl.export_stl_ascii(trimesh.creation.box((5, 6, 7)))
+    f.write_text(text[:len(text) // 2], encoding="utf-8")
+    with pytest.raises(ValueError, match="endsolid"):
+        K.check(f)
+    f.write_bytes(b"solid made by a program that starts a binary file this way".ljust(80, b"\0") + b[80:])          # some do
+    assert len(K.load(f).faces) == n
