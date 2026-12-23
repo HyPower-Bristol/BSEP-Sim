@@ -97,6 +97,50 @@ bsep datasheet CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Output path or stem. Writes .pdf and .html (default runs/&lt;name>_datasheet.pdf) |  |
 
+### bsep materials
+
+Material library: list, preview, compare, or try other liners in a design.
+
+```bash
+bsep materials NAMES [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `NAMES` | Liner or table names: one previews it, two or more compare them | |
+| `--property k\|cp\|rho\|E\|nu\|thermal_strain\|alpha\|yield\|uts\|elongation` | Property to compare (default k) |  |
+| `--T T` | Temperature of the preview, K | `600` |
+| `--design CONFIG` | What-if table: this design with each liner that has the data (or with the names given) |  |
+| `-o, --out OUT` | Also write the result as JSON |  |
+
+### bsep checks
+
+Pressure-part checks of a cooled design: PASS, FAIL or NOT CHECKED, load split and wall sizing.
+
+```bash
+bsep checks CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Also write the result as JSON |  |
+
+### bsep sector
+
+3-D sector of the cooled wall: one channel pitch, solved here, with Abaqus and CalculiX decks.
+
+```bash
+bsep sector CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--x-mm X_MM` | Middle of the sector, mm from the throat (default: the hottest station) |  |
+| `--fine` | A finer mesh, about 5 times slower |  |
+| `--decks FOLDER` | Write mesh.inp, heat.inp and stress.inp |  |
+| `--solver abaqus\|calculix` | Solver the decks are for | `abaqus` |
+| `--check` | Run the decks in CalculiX and compare (needs ccx) |  |
+
 ### bsep injector
 
 Injector sizing at the design point, every element type (config injector block).

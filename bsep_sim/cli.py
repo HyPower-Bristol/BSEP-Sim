@@ -360,6 +360,12 @@ def parser():
                                                         "prediction")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
+    from bsep_sim.structures.sector3d import add_cli as _add_sector
+    _add_sector(sub)
+    from bsep_sim.structures.checks import add_cli as _add_checks
+    _add_checks(sub)
+    from bsep_sim.materials.library import add_cli as _add_materials
+    _add_materials(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
@@ -776,14 +782,15 @@ def main(argv=None):
                 raise
             print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
-    if a.cmd == "coldflow":
-        from bsep_sim.injector.cold_flow import run_cli
+    if a.cmd in ("coldflow", "materials", "checks", "sector"):
+        from importlib import import_module
+        where = dict(coldflow="injector.cold_flow", materials="materials.library", checks="structures.checks", sector="structures.sector3d")
         try:
-            return run_cli(a)
+            return import_module("bsep_sim." + where[a.cmd]).run_cli(a)
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep coldflow: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     if a.cmd == "serve":
         from bsep_sim.server.app import serve

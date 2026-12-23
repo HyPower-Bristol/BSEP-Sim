@@ -320,15 +320,15 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.proof_factor` | Proof factor x MEOP. None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1) |  |  |
 | `structures.burst_factor` | Design burst factor x MEOP. None = 2.5 (same table, pressure components) |  |  |
 | `structures.printed` | Survival checks: material condition. Wrought = the tables as they are (default), others scale Sy, Su, elongation by held LPBF/wrought ratios: `wrought`, `lpbf_HIP_HT_Sufiiarov2022`, `lpbf_STDA_Li2024`, `lpbf_ST_Li2024`, `lpbf_AB_Li2024` |  | `wrought` |
-| `structures.n_fires` | Creep screen: fires to survive |  | `3` |
-| `structures.burn_time` | Creep screen: seconds at steady wall temperature per fire |  | `5` |
+| `structures.n_fires` | Fires to survive. Blank: creep is shown for 3 and reads NOT CHECKED |  |  |
+| `structures.burn_time` | Seconds at steady wall temperature per fire. Blank: creep is shown for 5 s and reads NOT CHECKED |  |  |
 | `structures.header_wall` | Inlet/outlet header wall thickness, m (needs cooling.manifold) |  |  |
 | `structures.flange.seal_diameter` | Effective seal diameter, m |  | **Needed** |
 | `structures.flange.n_bolts` | Number of bolts |  | **Needed** |
 | `structures.flange.bolt_stress_area` | Tensile stress area of one bolt, m2 |  | **Needed** |
 | `structures.flange.bolt_proof_strength` | Bolt proof strength, Pa |  | **Needed** |
 | `structures.flange.bolt_uts` | Bolt ultimate tensile strength, Pa |  | **Needed** |
-| `structures.flange.gasket_load` | Seal compression load, N |  | `0` |
+| `structures.flange.gasket_load` | Seal compression load, N (0 for a self-energising O-ring). Blank: the bolts read NOT CHECKED |  |  |
 | `structures.flange.preload_stress` | Bolt preload stress, Pa (for the separation margin) |  |  |
 | `structures.joints[].label` | For example injector to chamber |  | **Needed** |
 | `structures.joints[].bore` | Inner diameter of the flange, m |  | **Needed** |
@@ -357,7 +357,8 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.joints[].o_ring.T_max` | Highest temperature its supplier allows, K |  |  |
 | `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
 | `structures.injector_plate.thickness` | Thickness | m | **Needed** |
-| `structures.injector_plate.T` | Plate temperature for the allowables, K (None = T_start) |  |  |
+| `structures.injector_plate.T` | Plate temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED |  |  |
+| `structures.injector_plate.material` | Plate material condition. Blank: shown for the liner's, reads NOT CHECKED: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
 | `structures.flaw.depth` | Depth, m: the largest that your inspection can miss, or that your prints have |  |  |
 | `structures.flaw.aspect` | Depth over half the surface length (1 = half circle) |  | `1` |
 | `structures.print_strain.strain` | Inherent strain in the plane of a layer, negative for shrinking, measured on a coupon of your machine and treatment |  |  |
@@ -603,7 +604,7 @@ The plate between the fuel gallery and the chamber. See [Injector face](../model
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
 | `injector_face.thickness` | Layer thickness. Face plate thickness between the fuel gallery and the chamber | m | **Needed** |
-| `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
+| `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
 | `injector_face.gallery_height` | Height of the fuel gallery behind the plate, m (sets the back-face coefficient) |  |  |
 | `injector_face.h_back` | Back-face coefficient, W/(m2 K), in place of gallery_height |  |  |
 | `injector_face.heat_flux` | Gas-side heat flux on the face, W/m2 (None = range from the OMS platelet injector data) |  |  |
@@ -630,7 +631,7 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.thickness.throat` | At throat | m | **Needed** |
 | `uncooled.thickness.exit` | At exit | m | **Needed** |
 | `uncooled.thickness.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
-| `uncooled.material` | Wall material condition (None = the liner). Not for ablative: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
+| `uncooled.material` | Wall material condition (None = the liner). Not for ablative: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
 | `uncooled.conductivity` | Layer conductivity. Another material: conductivity, W/(m K), with cp and density | W/(m K) |  |
 | `uncooled.cp` | Another material: heat capacity, J/(kg K) |  |  |
 | `uncooled.density` | Another material: density, kg/m3 |  |  |
@@ -641,5 +642,5 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.n_stations` | Number of stations |  | `41` |
 | `limits_profile` | Named set of design limits that travel with this design (server: lpbf_in718). None = no limits beyond the feed margin |  |  |
 | `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one. T_wg_max: `material` names the liner it was measured on. For another liner the limit held for that liner is used |  |  |
-| `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  | `IN718` |
+| `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  | `IN718` |
 | `gas_side_constant` | Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615). Published alternatives, neither tuned: `bartz_1957`, `bartz_1965` |  | `bartz_1957` |

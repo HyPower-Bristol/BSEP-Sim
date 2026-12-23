@@ -17,6 +17,7 @@ Data CSVs: data/extracted/structures/ (`data/extracted/structures/`). Image-chec
 | [20180006945](20180006945.md) | AM IN718 particle impact (poster, no thresholds) | PDF 1 | n/a |
 | [20160006998](20160006998.md) | SLM IN718 HCF surface knockdown | PDF 4-10 | partly |
 | [20180006088](20180006088.md), [20170008950](20170008950.md), [20190030435](20190030435.md) | AM chamber hot-fire experience | see pages | partly |
+| [19720024270](rupture-tests-2026-12-22.md) Wilson, [19980201213](rupture-tests-2026-12-22.md) Walter, [20020070630](rupture-tests-2026-12-22.md) Ellis | rupture tests of IN718 sheet, NARloy-Z and GRCop-84 | see page | yes |
 | [19710019929](19710019929.md) Huzel and Huang | tubular wall stress equations | PDF 116-120 | yes |
 | BAM Zenodo 14617176 (web, CC BY 4.0) | E, G vs T for LPBF IN718 (3 orientations, HT per sheet) and wrought IN718, 24-800 C | xlsx | n/a |
 

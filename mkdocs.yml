@@ -196,6 +196,10 @@ nav:
           - Flaws in the hot wall: models/structures-crack.md
           - Ratcheting: models/structures-ratcheting.md
           - Print distortion: models/structures-print-strain.md
+          - Pressure-part checks and wall sizing: models/structures-checks.md
+          - Creep rupture in short fires: models/creep.md
+          - 3-D wall sector: models/structures-sector3d.md
+          - Material library and other liners: models/materials.md
           - Mass, volumes and purge: models/mass-volumes.md
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md

@@ -173,14 +173,18 @@ def checks(d):
                 st, crit = ("PASS" if sf >= s.required_sf_yield else "FAIL"), f">= {s.required_sf_yield:g} (config)"
             else:
                 st, crit = ("REVIEW" if sf < 1 else "INFO"), "no required SF set (structures.required_sf_yield)"
+            if st == "PASS" and sm.get("structures_beyond_data"):
+                st, crit = "NO DATA", crit + ", with properties used outside their data"
             add("Wall yield, steady", f"min SF {num(sf, 3)}", crit, st, "Structures")
-            life = sm.get("min_life", float("nan"))
-            if s.required_cycles is not None:
-                add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)",
-                    "NO DATA" if life != life else ("PASS" if life >= s.required_cycles else "FAIL"), "Structures")
         else:
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
+        from bsep_sim.structures import checks as parts
+        lcf = parts.fatigue_row(res)
+        add("Wall LCF life", "-" if lcf["value"] is None else f"{num(lcf['value'], 3)} cycles", ". ".join(q for q in (lcf["limit"], lcf["why"]) if q) or "-", lcf["status"], "Structures")
+        for r in parts.of(res)["rows"]:
+            if r["name"] != parts.FATIGUE:
+                add(r["name"], "-" if r["value"] is None else num(r["value"], 3), ". ".join(q for q in (r["limit"], r["why"]) if q) or "-", r["status"], "Structures")
     if cfg.feed is not None:
         for prop in ("fuel", "ox"):
             m = sm.get(f"{prop}_p_margin")
@@ -382,10 +386,11 @@ def layout(d) -> Doc:
               f"{s.modulus_condition}, expansion {s.expansion_condition}; cycle from a uniform {s.T_start:.1f} K "
               "start to steady firing. UNVALIDATED for this chamber.")
         if sm.get("structures_ok") == 1.0:
+            from bsep_sim.structures import checks as parts
             rows = [[lab, num(sm.get(k), 3), u] for k, lab, u in (
                 ("min_sf_yield", "min yield SF (hot face)", "-"), ("min_sf_yield_tube", "min yield SF (tube)", "-"),
                 ("min_sf_rib", "min rib SF", "-"), ("max_melan_hot", "hot-face Melan ratio max", "-"),
-                ("max_shakedown_ratio", "shakedown ratio max", "-"), ("min_life", "LCF life min", "cycles"))
+                ("max_shakedown_ratio", "shakedown ratio max", "-"), ("min_life", "LCF life min, " + parts.fatigue_row(res)["status"], "cycles"))
                 if k in sm]
             doc.table(["quantity", "value", "unit"], rows, num_cols=[1], cls="kv")
             doc.fig("structures", fg.structures(res), "Yield safety factor and shakedown ratio along the wall.")

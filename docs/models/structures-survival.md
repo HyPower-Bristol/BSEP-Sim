@@ -15,7 +15,9 @@ These checks ask whether the chamber survives its pressure test, its fires and w
 <a id="1-s10-proof-and-burst"></a>
 ## Proof and burst
 
-The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the fuel delivery pressure with the engine side closed.
+The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the delivery pressure of the propellant in the circuit, with the engine side closed.
+
+The result of every check as PASS, FAIL or NOT CHECKED, the split into primary and secondary stress and the wall thickness needed are on [their own page](structures-checks.md).
 
 | | Factor on MEOP | At | Compared with |
 |---|---:|---|---|
@@ -92,7 +94,7 @@ Hot metal under load stretches slowly and breaks in the end. The share of life u
 D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 \]
 
-\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718].
+\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718]. A Larson-Miller relation from other tests stands beside it, other liners use their own tests, and the shorter life counts: see [creep rupture](creep.md).
 
 | Temperature | Stress | Time to rupture |
 |---:|---:|---:|
