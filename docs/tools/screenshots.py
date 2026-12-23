@@ -61,7 +61,7 @@ CARDS = {                                                                      #
     "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None, None),
     "structure-checks": ("structure", "#brparts", None, None), "structure-margins": ("5.5", "#sec-margins", None, None), "structure-stress": ("5.2/hot", "#sec-stress", None, None),
     "structure-fe": ("5.3/cell", "#sec-fe", None, None), "structure-bree": ("5.2/bree", "#sec-bree", None, None), "structure-survival": ("5.5/proof", "#sec-checks", None, None),
-    "injector-elements": ("6.2", "#sec-spray", None, None), "injector-sheets": ("6.6", "#sec-sheets", None, None), "injector-face": ("6.7", "#sec-face", None, None),
+    "injector-elements": ("6.2", "#sec-spray", 690, None), "injector-sheets": ("6.6", "#sec-sheets", None, None), "injector-face": ("6.7", "#sec-face", None, None),
     "injector-hf": ("6.3/hf", "#sec-hf", None, None), "injector-chug": ("6.3/chug", "#sec-stab", None, None), "injector-cold": ("6.10/water", "#sec-cold", None, "!!document.querySelector('#ch-cold svg')"),
     "feed-budget": ("7.1", "#sec-budget", None, None),
     "make-overhang": ("9.1/over", "#sec-helix", None, "/this design/.test(document.querySelector('#sec-helix').innerText)"), "make-print": ("9.1/walls", "#sec-walls", None, None),

@@ -65,7 +65,7 @@ The curve shows that the best mixture ratio for performance is near 1.9. The dem
 
 ## 4. Nozzle and material
 
-Press **Next**. The nozzle stage draws the contour and plots Mach number, wall pressure and specific impulse against altitude.
+Press **Next**. The nozzle stage draws the contour, the wall pressure and the losses. Mach number and altitude are on its branches.
 
 <figure markdown>
 ![The inputs of the Nozzle and chamber stage](../img/app/nozzle-inputs.webp){width=435}
@@ -114,13 +114,13 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 | Stage | Demo engine | What it means |
 |---|---|---|
-| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber. How many fires it then survives is not known, because Life reads **Not assessed** on this engine |
+| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber. How many fires it then survives is not known, because fatigue reads **NOT CHECKED** on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
 | :stage-feed: Feed | pass | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side |
-| :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
+| :stage-make: Make | amber, NOT CHECKED | The liner is 0.80 mm against a least value of 0.80 mm. The design has no limit for ribs and overhang, so nothing says whether they can be printed |
 
 !!! note "Not checked"
-    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the card for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
+    The fatigue life reads **NOT CHECKED**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the page for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
 
 ## 7. Start and stop
 
@@ -254,7 +254,7 @@ A misspelt field is refused by name, so a typing error cannot slip through. The 
 Three more things are open.
 
 - **The 20 bar.** The calculation assumes that something holds this pressure at the jacket outlet after the fire. It does not say what, and that hardware is not designed here. A relief valve alone does not do it. The outlet is at about 48 bar during the fire, so a valve set to 20 bar would be open through every fire. After the fire the jacket drains through the injector.
-- **How many fires the chamber takes.** Life reads **Not assessed**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
+- **How many fires the chamber takes.** The fatigue life reads **NOT CHECKED**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
 - **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.
 
 Your file is also in the app, under :app-open:.

@@ -79,9 +79,11 @@ The bar still warns that the wall is only 78 K under its limit. The one-dimensio
 
 ## 5. Finish the design file
 
-:app-structure: still has a red cross. The strength data that New engine picks end at 1,089 K, below the wall temperature, and the app cannot change them. The design file can.
+:app-structure: still has a red cross. The strength data that New engine picks end at 1,089 K, below the wall temperature. The app has better ones under :app-wall_stress:, **Tensile data**, but they hold no ductility, and then the stage gives no result until one line in the design file allows it. So finish the design in its file.
 
-Use :app-save:. The file is `designs/my_engine.yaml`. Open it in a text editor and change or add these lines. Leave the other lines of each block as they are.
+Use :app-save:. The window offers the name `my_engine_copy`. Change it to `my_engine`, so that the commands below find the file `designs/my_engine.yaml`.
+
+Open the file in a text editor. It already has all of these lines with other values, so change them where they are. Leave the other lines of each block alone.
 
 ```yaml
 limits_profile: lpbf_in718
@@ -98,7 +100,7 @@ injector:
 
 | Line | Why |
 |---|---|
-| `limits_profile` | typical limits for a printed IN718 chamber. Without them :app-make: passes without having checked a single dimension |
+| `limits_profile` | typical limits for a printed IN718 chamber. Without them :app-make: reads NOT CHECKED, because it has nothing to compare the dimensions with |
 | `losses` | works out the boundary-layer and reaction losses of the nozzle, for the delivered specific impulse |
 | `eps` | the area ratio, which was 7. The gas left at 0.54 bar, well below the air outside. At 5 it leaves at 0.86 bar, and the delivered specific impulse rises from 210.2 to 214.1 s. The wall gets 14 K hotter |
 | `structures` | strength data up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires |
@@ -113,7 +115,7 @@ bsep report designs/my_engine.yaml
 
 ## 6. Repair the shutdown
 
-The report has one FAIL. The coolant boils 0.1 s after the fire ends, because the fuel stops while the wall is hot. Add the time after the fire to the `transient` block with `t_after: 30.0`, and compare some shutdowns.
+The report has one FAIL. The coolant boils 0.1 s after the fire ends, because the fuel stops while the wall is hot. Change `t_after` in the `transient` block from 6 to 30.0, so that the calculation goes on for 30 s after the fire, and compare some shutdowns.
 
 ```bash
 bsep shutdown designs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
@@ -125,7 +127,7 @@ bsep shutdown designs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
 | 1 s | boils at 6.3 s | no boiling |
 | 2 s | no boiling | no boiling |
 
-The fire ends at 4 s. Two seconds of fuel are enough here without holding any pressure. Put `fuel_lag: 2.0` in the `transient` block and build the report again. The FAIL is gone.
+The fire ends at 4 s. Two seconds of fuel are enough here without holding any pressure. Change `fuel_lag` in the `transient` block to 2.0 and build the report again. The FAIL is gone.
 
 ## 7. What is still open
 
