@@ -5,6 +5,7 @@
   st_materials  the same design with each liner material, one cooling march each (hot wall, its limit, melting, margins)
   st_opmap      the fixed hardware at a grid of chamber pressure and O/F (the "Cooling limits O/F and p_c" coupling)
   st_range      one input over the span of its Range chip
+  st_nozzle     the gas side of the nozzle for a list of changed designs: a sweep of one input, an altitude, or other contours side by side
 
 All reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
 """
@@ -129,7 +130,7 @@ _COOL = [("T_wg", "Hot wall", "T", None), ("jacket_dp", "Jacket pressure drop", 
 _SIZE = [("isp", "Sea-level Isp, 1-D", "s", 1), ("d_t", "Throat diameter", "Lmm", 2), ("mdot", "Total flow", "M", 3)]
 RANGE_COLUMNS = dict(
     combustion=_SIZE + _COOL,
-    nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1)] + _COOL,
+    nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1), ("d_e", "Exit diameter", "Lmm", 1), ("sep", "Exit p / separation p", "", 2), ("cd", "Throat Cd", "", 4)] + _COOL,
     material=_COOL + [("sf_yield", "Yield factor", "", 3)],
     cooling=_COOL + [("T_out", "Coolant outlet", "T", None)],
     structure=_COOL[:1] + [("sf_yield", "Yield factor", "", 3), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
@@ -175,7 +176,7 @@ def _range_row(cfg, stage, ctx):
     """The RANGE_COLUMNS values of one design, in SI (deg for angles). None where the design cannot give one."""
     t1 = compute.tier1(cfg)
     perf, geo, fd = t1["perf"], t1["geometry"], t1.get("feed") or {}
-    row = dict(notes=_missing(cfg, stage), isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"])
+    row = dict(notes=_missing(cfg, stage), isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"], d_e=geo["d_e"], sep=perf["pe_over_psep"], cd=perf["cd_throat"])
     for k, name in (("fuel", "fuel_flow_spare"), ("ox", "ox_flow_spare")):
         f = fd.get(k) or {}
         row[name] = None if f.get("mdot_max") is None else f["mdot_max"] - f["mdot"]
@@ -284,6 +285,8 @@ def st_range(cfg, p, ctx):
         patch = {path: x for path in paths}
         if "operating.fuel" in paths:          # a circuit cooled by the fuel carries the fuel that is burnt
             patch.update({f"cooling.{j}.coolant": x for j, k in enumerate(cfg.cooling or []) if k.coolant == cfg.operating.fuel})
+        if "chamber.divergent" in paths:
+            patch = shape_patch(cfg, x)
         c2, err = _variant(cfg, patch)
         if c2 is None:
             rows.append(dict(x=x, error=err))
@@ -301,6 +304,91 @@ def st_range(cfg, p, ctx):
                 throat_held=cfg.chamber.r_t is not None)
 
 
-TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range)
+_SHAPE = ("chamber.eps", "chamber.l_frac", "chamber.theta_n_deg", "chamber.theta_e_deg", "chamber.r2_over_rt", "chamber.divergent", "chamber.alpha_deg")
+
+
+def shape_patch(cfg, shape):
+    """What a nozzle shape needs besides its name, where the design does not hold it: a 15 degree cone, a bell of 80 % length, angles from Rao's
+    chart when only one is held, and throat radii the method of characteristics can start from."""
+    c, out = cfg.chamber, {"chamber.divergent": shape}
+    if shape == "cone":
+        if c.alpha_deg is None:
+            out["chamber.alpha_deg"] = 15.0
+        return out
+    if c.l_frac is None:
+        out["chamber.l_frac"] = 0.8
+    if shape == "parabola" and (c.theta_n_deg is None) != (c.theta_e_deg is None):
+        out.update({"chamber.theta_n_deg": None, "chamber.theta_e_deg": None})
+    if shape in ("tic", "toc"):
+        if not c.r2_over_rt > 0:
+            out["chamber.r2_over_rt"] = 0.382
+        if c.r1_over_rt < 0.6:
+            out["chamber.r1_over_rt"] = 1.5
+    return out
+
+
+def _nozzle_row(cfg, march, contour):
+    """Gas-side results of one design in SI (angles in deg, residence time in s), from the first tier, so a number here is the one the pages show."""
+    import math
+
+    from bsep_sim.nozzle import performance
+    from bsep_sim.stability.chug import gas_residence_time_gamma
+    t1 = compute.tier1(cfg.model_copy(update=dict(cooling=None, feed=None)))
+    p, g, c = t1["perf"], t1["geometry"], cfg.chamber
+    lam, basis, isp_div = p["lambda_div"], "model", p["isp_sl_div"]
+    if lam is None and c.divergent == "cone" and not c.contour_xr:      # SP-125 Eq 4-8, as in nozzle.extension
+        lam, basis = 0.5 * (1.0 + math.cos(math.radians(c.alpha_deg))), "cone formula"
+        isp_div = p["cstar"] * performance.delivered_cf(p["cf_vac"], p["pc"], p["pe"], cfg.operating.p_amb, p["eps"], lam) / 9.80665
+    if p["separated"]:
+        isp_div = None      # the divergence loss is worked out for a nozzle that flows full
+    x, r = g["contour_x_mm"], g["contour_r_mm"]
+    area = 2 * math.pi * sum(0.5 * (r[i] + r[i + 1]) * math.hypot(x[i + 1] - x[i], r[i + 1] - r[i]) for i in range(len(x) - 1)) * 1e-6
+    psep = p["pe_over_psep"]
+    row = dict(isp=p["isp_sl"], isp_div=isp_div, isp_vac=p["isp_vac_ideal"] * p["eta_cstar"], cf=p["cf_amb"], cf_vac=p["cf_vac"], pe=p["pe"], pe_over_pa=p["pe_over_pamb"],
+               sep=psep if psep is not None and math.isfinite(psep) else None, separated=p["separated"], lam=lam, lam_basis=basis, cd=p["cd_throat"], eps=p["eps"], thrust=p["thrust"], mdot=p["mdot"],
+               d_t=g["d_t"], d_e=g["d_e"], d_c=g["d_c"], length=g["length"], l_chamber=-g["x_injector"], l_div=g["x_exit"], v_chamber=g["v_chamber"], area=area,
+               t_res=gas_residence_time_gamma(g["l_star"], p["cstar"], p["gamma"]), theta_n=p["bell_theta_n_deg"] or p["moc_theta_arc_deg"], theta_e=p["bell_theta_e_deg"] or p["moc_theta_exit_deg"])
+    if march and cfg.cooling is not None:
+        m = _metrics(compute.analyse_cooled(cfg)[0])
+        row.update(T_wg=m["T_wg_max_K"], q=None if m["q_max_MW_m2"] is None else 1e6 * m["q_max_MW_m2"])
+    if contour:
+        k = max(1, len(x) // 240)
+        i = sorted(set(range(0, len(x), k)) | {len(x) - 1, min(range(len(r)), key=lambda j: r[j])})
+        row["contour"] = dict(x_mm=[float(x[j]) for j in i], r_mm=[float(r[j]) for j in i])
+    return row
+
+
+def st_nozzle(cfg, p, ctx):
+    """The nozzle of the open design with a few inputs changed, one row for each item. p: items = [{x, patch}] with paths of the operating and
+    chamber blocks, or {x, alt} for an altitude in m on the throat of the design; march (hot wall too); contour (the wall of each)."""
+    items = p.get("items")
+    if not isinstance(items, list) or not 1 <= len(items) <= 40 or not all(isinstance(i, dict) for i in items):
+        raise inputs.InputError([dict(path="items", message="1 to 40 designs")])
+    ctx.own_progress()
+    rows, r_t = [], None
+    for n, it in enumerate(items):
+        ctx.check()
+        ctx.progress(n / len(items), f"point {n + 1} of {len(items)}")
+        x, patch, alt = it.get("x"), dict(it.get("patch") or {}), it.get("alt")
+        if not all(isinstance(k, str) and k.startswith(("chamber.", "operating.")) for k in patch):
+            raise inputs.InputError([dict(path="items", message="only inputs of the operating point and the chamber")])
+        if "chamber.divergent" in patch:
+            patch = {**shape_patch(cfg, patch["chamber.divergent"]), **patch}
+        if cfg.chamber.lambda_div is not None and any(k in _SHAPE for k in patch):
+            patch.setdefault("chamber.lambda_div", None)      # it was given for the bell of the design
+        try:
+            if alt is not None:
+                from bsep_sim.flight import atmosphere
+                if r_t is None:
+                    r_t = compute.tier1(cfg.model_copy(update=dict(cooling=None, feed=None)))["geometry"]["r_t"]
+                patch.update({"chamber.thrust": None, "chamber.r_t": r_t, "operating.p_amb": atmosphere.pressure(float(alt))})
+            c2, err = _variant(cfg, patch)
+            rows.append(dict(x=x, error=err) if c2 is None else dict(x=x, **_nozzle_row(c2, bool(p.get("march")), bool(p.get("contour")))))
+        except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
+            rows.append(dict(x=x, error=str(e)[:300]))
+    return dict(task="st_nozzle", rows=rows, throat_held=cfg.chamber.r_t is not None)
+
+
+TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range, st_nozzle=st_nozzle)
 DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
-                    st_range="one input over its Range: the results of its stage at each value")
+                    st_range="one input over its Range: the results of its stage at each value", st_nozzle="the nozzle with a few inputs changed: size, thrust coefficient, exit pressure, separation, contour")

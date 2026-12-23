@@ -88,3 +88,4 @@ body.resview #inpcol,body.resview #sec-inputs{display:none}body.resview #top{gri
 .tree .ngrp{padding:3px 0 1px 36px;font-size:11px;color:var(--ink3);letter-spacing:.02em}
 #brparts{margin-bottom:10px}#brparts tr.pick{cursor:pointer}#brparts tr.pick:hover{background:var(--hover)}#brparts td b{white-space:nowrap}.brst svg{width:13px;height:13px;vertical-align:-2px;margin-right:5px}
 .tree .nt{flex:1 0 auto;max-width:calc(100% - 44px)}.tree .nm{flex:0 1 auto;min-width:0;max-width:110px}
+.nzgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:2px 14px;align-items:start}.nzgrid>div{min-width:0}

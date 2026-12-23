@@ -47,7 +47,7 @@
     m.wallAt = x => S ? interp(S.x, S.w, x) : m.wall0;
     m.hAt = x => S ? interp(S.x, S.h, x) : 0;
     const aeat = M => (1 / M) * Math.pow((2 / (gam + 1)) * (1 + (gam - 1) / 2 * M * M), (gam + 1) / (2 * (gam - 1)));
-    m.mach = x => { const ar = Math.pow(m.rAt(x) / rt, 2); if (ar <= 1.0000001) return 1; const sub_ = x < xt; let lo = sub_ ? 0.005 : 1, hi = sub_ ? 1 : 8; for (let i = 0; i < 44; i++) { const mm = (lo + hi) / 2, a = aeat(mm); if (sub_ ? a > ar : a < ar) lo = mm; else hi = mm; } return (lo + hi) / 2; };
+    m.mach = x => { const ar = Math.pow(m.rAt(x) / rt, 2); if (ar <= 1.0000001) return 1; const sub_ = x < xt; let lo = sub_ ? 0.005 : 1, hi = sub_ ? 1 : 40; for (let i = 0; i < 44; i++) { const mm = (lo + hi) / 2, a = aeat(mm); if (sub_ ? a > ar : a < ar) lo = mm; else hi = mm; } return (lo + hi) / 2; };
     m.tgas = x => { const M = m.mach(x); return Tc / (1 + (gam - 1) / 2 * M * M); };
     m.pwall = x => { const M = m.mach(x); return pc / Math.pow(1 + (gam - 1) / 2 * M * M, gam / (gam - 1)); };
     m.angle = x => { const d = (m.rAt(x + 0.5) - m.rAt(x - 0.5)) / 1; return Math.atan(Math.abs(d)) * 180 / Math.PI; };
@@ -147,7 +147,7 @@
       const L = (lines, col) => lines.map(l => '<path d="' + l.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="' + col + '" stroke-width=".7" opacity=".75"/>').join('');
       const pt = (p, lab, tip) => '<g data-wkgo="moc" style="cursor:pointer"><title>' + H(tip + '. Opens the wiki.') + '</title><circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.2" fill="#fff" stroke="#0e1117" stroke-width=".8"/><text x="' + (X(p[0]) + 6).toFixed(1) + '" y="' + (Y(p[1]) - 7).toFixed(1) + '" fill="#fff" font-size="11" font-family="Verdana,sans-serif" stroke="#0e1117" stroke-width="2.4" paint-order="stroke">' + lab + '</text></g>';
       const pm = engine.s.t1.perf || {};
-      g += '<g class="moc-net" pointer-events="none">' + L(net.arc, '#ffffff') + L(net.turning, '#ffe9a8') + (net.ae && net.ae.length ? '<path d="' + net.ae.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="#ffd25a" stroke-width="1.1" stroke-dasharray="5 3"/>' : '') + '</g>'  + '</g>';
+      g += '<g class="moc-net" pointer-events="none">' + L(net.arc, '#ffffff') + L(net.turning, '#ffe9a8') + (net.ae && net.ae.length ? '<path d="' + net.ae.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="#ffd25a" stroke-width="1.1" stroke-dasharray="5 3"/>' : '') + '</g>';
       netMarks = (net.T ? pt(net.T, 'T', 'End of the throat arc' + (isNum(pm.moc_theta_arc_deg) ? ', wall angle ' + fmt(pm.moc_theta_arc_deg, 2) + '°' : '')) : '')
         + (net.A ? net.kind === 'toc' ? pt(net.A, 'D', 'Start of the control surface D-E that fixes the greatest thrust') : pt(net.A, 'A', 'On the axis at the design Mach number' + (isNum(pm.moc_mach_design) ? ' ' + fmt(pm.moc_mach_design, 3) : '') + '. The A-E line leaves here at the Mach angle ' + fmt(net.mu_deg, 1) + '°') : '') ;
     }
