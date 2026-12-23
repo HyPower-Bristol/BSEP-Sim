@@ -301,18 +301,22 @@ def _surrogate(a, cfg):
     if a.range:
         s = su.build(cfg, su.parse_ranges(a.range), n=a.n, holdout=a.holdout, stations=a.stations, workers=a.workers, progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True) if i % 10 == 0 or i == n else None)
         su.save(s, path)
-        print(f"{s['n_fitted']} fitted and {s['n_held_out']} held-out points, {s['n_failed']} failed, {s['seconds']:.0f} s. Error at the held-out points:")
+        print(f"{s['n_fitted']} fitted and {s['n_held_out']} held-out points, {s['n_failed']} failed, {s['seconds']:.0f} s, {s['stations']} stations along the engine. Error at the held-out points:")
         _table([dict(output=o, unit=s["outputs"][o]["unit"], largest=e["largest"], rms=e["rms"], mean=e["mean"], spread=e["spread"]) for o, e in s["error"].items()], fmt=".3g")
         print(f"written to {path}")
     elif not path.is_file():
         raise ValueError(f"{path}: no such file. Give --range to make the surface")
     else:
         s = su.load(path, cfg)
+    if s["stations"] != s["design_stations"]:
+        print(f"The surface uses {s['stations']} stations and the design {s['design_stations']}. The difference between the two is not in the error")
+    from bsep_sim.server.compute import merged_limits
+    top = (merged_limits(None, cfg).get("T_wg_max") or {}).get("max")
     for pt in a.at or []:
-        r = su.ask(s, {k: float(v) for k, _, v in (t.partition("=") for t in pt)})
+        r = su.ask(s, {k: float(v) for k, _, v in (t.partition("=") for t in pt)}, top)
         print("\nat " + ", ".join(f"{k} {v:.5g}" for k, v in r["at"].items()) + ("" if r["checked"] else f"   NOT CHECKED: {r['why']}"))
         for v in r["values"].values():
-            print(f"  {v['label']}: {v['value']:.5g} {v['unit']}, largest held-out error {v['error']:.2g}")
+            print(f"  {v['label']}: {v['value']:.5g} {v['unit']}, largest held-out error {v['error']:.2g}" + (f". {v['word']}" if v['word'] else ""))
     if a.at:
         print("\n" + su.LABEL)
     return 0

@@ -111,6 +111,46 @@ def test_outside_the_box_and_another_design_are_refused(demo, surface, tmp_path)
         su.load(tmp_path / "s.json")
 
 
+def test_a_wall_close_under_its_limit_is_not_a_pass(demo, monkeypatch):
+    """The rule of a study (evaluate._wall_open): the one-dimensional value can read 80 K low."""
+    assert su.word("T_wg_max_K", 1245.0, 2.0, 1255.0) == "Not checked: 10 K under the limit, and the one-dimensional value can read 80 K low"
+    assert su.word("T_wg_max_K", 1174.0, 2.0, 1255.0).startswith("Not checked") and su.word("T_wg_max_K", 1170.0, 2.0, 1255.0) == "Under 1255 K"
+    assert su.word("T_wg_max_K", 1254.0, 2.0, 1255.0) == su.word("pressure_margin_bar", -0.1, 0.2) == "Too close to the limit to tell"
+    assert su.word("T_wg_max_K", 1260.0, 2.0, 1255.0) == "Over the limit" and su.word("pressure_margin_bar", -3.0, 0.2) == "Below zero"
+    assert su.word("T_wg_max_K", 900.0, 2.0, 1255.0, checked=False) == su.word("pressure_margin_bar", 9.0, 0.2, checked=False) == "Not checked"
+    assert su.word("T_wg_max_K", 900.0, 2.0) == su.word("jacket_dp_bar", 7.0, 0.1, 1255.0) == ""
+    from bsep_sim.server import wiring
+    _fake(monkeypatch, lambda of, pc, outs: ({o: 0.0 if o == su.RANGE else 1100.0 + 100 * of for o in outs}, ""))
+    m = su.build(demo, BOX, n=8, holdout=6, outputs=["T_wg_max_K"], workers=1)
+    said = [wiring.surrogate(demo, dict(model=m, at=dict(of=of)), Ctx())["answer"]["values"]["T_wg_max_K"]["word"] for of in (1.0, 1.4)]
+    assert said[0].startswith("Not checked: 55 K under") and said[1].startswith("Not checked: 15 K under")
+    page = (ROOT / "bsep_sim/web/cae/js/st_ranges.js").read_text(encoding="utf-8")
+    assert "v.word" in page and "'Above zero'" not in page          # one rule, on the server
+
+
+def test_a_changed_table_file_makes_the_surface_old(demo, monkeypatch, tmp_path):
+    f = tmp_path / "ratio.csv"
+    f.write_text("x_mm,ratio\n-300,1.0\n100,1.0\n", encoding="utf-8")
+    cfg = EngineConfig.model_validate({**demo.model_dump(mode="json"), "gas_side": dict(ratio_table=str(f))})
+    _fake(monkeypatch, lambda of, pc, outs: ({o: 0.0 if o == su.RANGE else of for o in outs}, ""))
+    s = su.build(cfg, BOX, n=8, holdout=6, outputs=["T_wg_max_K"], workers=1)
+    su.check(s, cfg)
+    f.write_text("x_mm,ratio\n-300,0.5\n100,0.5\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="table files have changed"):
+        su.check(s, cfg)
+
+
+def test_the_surface_uses_the_stations_of_the_design(demo, monkeypatch, tmp_path, capsys):
+    from bsep_sim.server import wiring
+    seen = set()
+    monkeypatch.setattr(se, "_job", lambda a: (seen.add(a[0]["cooling"][0]["n_stations"]), ({o: 0.0 if o == su.RANGE else a[0]["operating"]["of"] for o in a[3]}, ""))[1])
+    m = wiring.surrogate(demo, dict(ranges={"of": [1.0, 1.5]}, n=8, holdout=6), Ctx())["model"]
+    assert seen == {demo.cooling[0].n_stations} == {m["stations"]} == {m["design_stations"]}
+    assert "s.stations + ' stations along the engine'" in (ROOT / "bsep_sim/web/cae/js/st_ranges.js").read_text(encoding="utf-8")
+    assert cli.main(["surrogate", str(DEMO), "--range", "of=1.0:1.5", "-n", "8", "--holdout", "6", "--stations", "40", "--workers", "1", "-o", str(tmp_path / "s.json")]) == 0
+    assert "The surface uses 40 stations and the design 120" in capsys.readouterr().out
+
+
 def test_ranges_are_checked(demo):
     assert su.parse_ranges(["of=1:1.6"]) == {"of": (1.0, 1.6)}
     for t in ("of", "of=1", "of=a:b"):
@@ -141,7 +181,7 @@ def test_the_command_and_the_page_task(demo, tmp_path, capsys):
     from bsep_sim.server import inputs, wiring
     m = su.load(f)
     r = wiring.surrogate(demo, dict(model=m, at=dict(of=1.3, pc=38)), Ctx())["answer"]
-    assert r == su.ask(m, dict(of=1.3, pc=38))
+    assert r == su.ask(m, dict(of=1.3, pc=38), 1255.0)
     for p in (dict(model=m, at=dict(of=9)), dict(model=dict(m, code="x")), dict(model={"a": 1}), dict(ranges={"of": [1]}), dict(ranges={"of": [1, 2]}, n=5000), {}):
         with pytest.raises(inputs.InputError):
             wiring.surrogate(demo, p, Ctx())

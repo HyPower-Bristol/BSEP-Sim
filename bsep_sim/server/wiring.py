@@ -151,19 +151,21 @@ def global_sensitivity(cfg, p, ctx):
 def surrogate(cfg, p, ctx):
     """Without `model`: make a surface over `ranges` {input: [low, high]}. With `model` (what this task gave before) and `at`: read it."""
     from bsep_sim.optimise import surrogate as su
+    from bsep_sim.server.compute import merged_limits
+    top = (merged_limits(None, cfg).get("T_wg_max") or {}).get("max")
     try:
         if p.get("model"):
             s = p["model"]
             su.check(s, cfg)
-            return dict(task="surrogate", answer=su.ask(s, {k: float(v) for k, v in (p.get("at") or {}).items()}))
+            return dict(task="surrogate", answer=su.ask(s, {k: float(v) for k, v in (p.get("at") or {}).items()}, top))
         rg = p.get("ranges")
         if not isinstance(rg, dict) or not all(isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v) for v in rg.values()):
             raise ValueError("give a low and a high value for each input")
-        s = su.build(cfg, {k: (float(a), float(b)) for k, (a, b) in rg.items()}, n=_whole(p, "n", 5, 200), holdout=_whole(p, "holdout", 5, 100, 40), stations=_whole(p, "stations", *inputs.STATIONS, default=40),
+        s = su.build(cfg, {k: (float(a), float(b)) for k, (a, b) in rg.items()}, n=_whole(p, "n", 5, 200), holdout=_whole(p, "holdout", 5, 100, 40), stations=_whole(p, "stations", *inputs.STATIONS),
                      workers=1, progress=_steps(ctx))
     except (ValueError, KeyError, TypeError) as e:
         raise inputs.InputError([dict(path="ranges", message=str(e) if isinstance(e, ValueError) else "the surface cannot be read. Make it again")]) from e
-    return dict(task="surrogate", model=s, answer=su.ask(s, {i["name"]: min(max(i["x0"], i["lo"]), i["hi"]) for i in s["inputs"]}))
+    return dict(task="surrogate", model=s, answer=su.ask(s, {i["name"]: min(max(i["x0"], i["lo"]), i["hi"]) for i in s["inputs"]}, top))
 
 
 # --- presets ------------------------------------------------------------------------------------------------------------

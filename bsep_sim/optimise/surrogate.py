@@ -20,14 +20,15 @@ import numpy as np
 OUTPUTS = ("T_wg_max_K", "T_coolant_out_K", "jacket_dp_bar", "pressure_margin_bar", "q_max_MW_m2", "isp_ideal_s")
 RANGE = "summary:coolant_not_checked_stations"
 MAX_INPUTS = 5
-KIND = "bsep surrogate 1"
+KIND = "bsep surrogate 2"
 LABEL = "These values are read from a fitted surface. The error is the largest one seen at points that were kept out of the fit, and a new point can be further off. It is the error against the cooling march. The error of the march itself is not in it."
 
 
 def _key(base):
-    """(version of the code, one hash over the design)."""
+    """(version of the code, one hash over the design and the files that it names)."""
     from bsep_sim.engine.provenance import results_version
-    return results_version(), hashlib.sha256(json.dumps(base, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    from bsep_sim.optimise.evaluate import files_of
+    return results_version(), hashlib.sha256(json.dumps([base, files_of([base])], sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
 def parse_ranges(tokens) -> dict:
@@ -119,7 +120,7 @@ def build(cfg, ranges, n=None, holdout=40, outputs=None, stations=None, ipa_tabl
     if fit.sum() < 2 * (k + 1) or held.sum() < 3:
         raise ValueError(f"the march worked at {int(fit.sum())} fitted and {int(held.sum())} held-out points, too few. " + next((w for w in why if w), ""))
     code, design = _key(whole)
-    s = dict(kind=KIND, config=c.name, code=code, design=design, stations=base["cooling"][0]["n_stations"], ipa_table=ipa_table, seed=seed,
+    s = dict(kind=KIND, config=c.name, code=code, design=design, stations=base["cooling"][0]["n_stations"], design_stations=whole["cooling"][0]["n_stations"], ipa_table=ipa_table, seed=seed,
              inputs=[dict(name=i.name, label=i.label, unit=i.unit, integer=i.integer, lo=float(a), hi=float(b), x0=float(se.base_value(i, base)[0] * i.unit_scale)) for i, a, b in zip(sel, lo, hi)],
              outputs=meta, x=X.tolist(), y=[[None if v != v else float(v) for v in r] for r in Y[:, :-1]], held_out=test.tolist(), state=state.tolist(), why=[w for w in why if w][:5],
              notes=notes, skipped=[list(q) for q in skipped], label=LABEL)
@@ -141,8 +142,26 @@ def _predict(s, X):
     return RBFInterpolator(_unit(s, [s["x"][i] for i in use]), np.array([s["y"][i] for i in use], float), kernel="cubic", degree=1)(_unit(s, X))
 
 
-def ask(s, at) -> dict:
-    """at: {input: value} (an input left out stays at the design's value). -> dict(at, values {output: dict(value, error, label, unit)}, checked, why). ValueError outside the box."""
+def word(output, value, error, wall_limit=None, checked=True):
+    """How a value stands to its limit, with the rule of the studies for the hot wall: a one-dimensional value that is close under the limit is not a pass. "" without a limit."""
+    from bsep_sim.heat.wall_section import ONE_D_LOW
+    wall = output == "T_wg_max_K"
+    if not (wall and wall_limit is not None or output == "pressure_margin_bar"):
+        return ""
+    m = wall_limit - value if wall else value
+    if m < -error:
+        return "Over the limit" if wall else "Below zero"
+    if m <= error:
+        return "Too close to the limit to tell"
+    if not checked:
+        return "Not checked"
+    if wall and m - error < ONE_D_LOW:
+        return f"Not checked: {m:.0f} K under the limit, and the one-dimensional value can read {ONE_D_LOW:.0f} K low"
+    return f"Under {wall_limit:.0f} K" if wall else "Above zero"
+
+
+def ask(s, at, wall_limit=None) -> dict:
+    """at: {input: value} (an input left out stays at the design's value). -> dict(at, values {output: dict(value, error, label, unit, word)}, checked, why). ValueError outside the box."""
     bad = [n for n in at if n not in {i["name"] for i in s["inputs"]}]
     if bad:
         raise ValueError(f"{bad[0]} is not an input of this surface; it has {', '.join(i['name'] for i in s['inputs'])}")
@@ -159,7 +178,7 @@ def ask(s, at) -> dict:
     near = [s["state"][i] for i in np.argsort(d, kind="stable")[:len(x) + 1]]
     why = "the march failed at a point beside this one" if "failed" in near else "the coolant side of a point beside this one is outside the range of its correlation" if "not checked" in near else ""
     return dict(at=dict(zip((i["name"] for i in s["inputs"]), x)), checked=not why, why=why, label=s["label"],
-                values={o: dict(value=float(v), error=s["error"][o]["largest"], label=m["label"], unit=m["unit"]) for (o, m), v in zip(s["outputs"].items(), y)})
+                values={o: dict(value=float(v), error=s["error"][o]["largest"], label=m["label"], unit=m["unit"], word=word(o, float(v), s["error"][o]["largest"], wall_limit, not why)) for (o, m), v in zip(s["outputs"].items(), y)})
 
 
 def save(s, path):
@@ -168,7 +187,7 @@ def save(s, path):
 
 
 def load(path, cfg=None) -> dict:
-    """A saved surface. ValueError when it came from another version of the code, or from another design than `cfg`."""
+    """A saved surface. ValueError when it came from another version of the code, or from another design than `cfg` or another content of its files."""
     try:
         s = json.loads(Path(path).read_text(encoding="utf-8"))
         if s["kind"] != KIND:
@@ -184,4 +203,4 @@ def check(s, cfg=None):
     if s["code"] != results_version():
         raise ValueError(f"the surface of {s['config']} was made with another version of the code. Make it again")
     if cfg is not None and _key(cfg.model_dump(mode="json"))[1] != s["design"]:
-        raise ValueError(f"the surface was made for another design ({s['config']}). Make it again")
+        raise ValueError(f"the surface was made for another design ({s['config']}) or its table files have changed. Make it again")

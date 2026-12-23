@@ -29,10 +29,11 @@ The first command makes the surface and writes it to `runs/`. The second reads i
 
 - **Every value comes with the largest held-out error.** It is the largest one seen at 40 points. A new point can be further off, on average 1 in 41.
 - **The error is against the march.** What the march itself gets wrong is not in it. Treat the values as you treat those of the [cooling march](regen-cooling.md), UNVALIDATED.
-- **Close to a limit the page does not decide.** When the distance to the limit is smaller than the error, it reads "Too close to the limit to tell".
+- **Close to a limit the page does not decide.** When the distance to the limit is smaller than the error, it reads "Too close to the limit to tell". A hot wall less than 80 K under its limit reads "Not checked", as in a study, because the one-dimensional value can read 80 K low.
+- **The surface uses the station count of the design.** With `--stations` the marches are faster. The command then says that the difference between the two counts is not in the error.
 - **NOT CHECKED** stands beside an answer when the march failed at one of the nearest points, or when the coolant side was outside the range of its correlation there. The demo engine is in that state at its design point.
 - Outside the box there is no answer.
-- A surface belongs to one design and one version of the code. After a change it has to be made again.
+- A surface belongs to one design, the content of the table files that it names and one version of the code. After a change it has to be made again.
 
 ## Demo engine
 
