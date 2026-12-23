@@ -9,7 +9,6 @@ output until a job ends, so the state while it runs is only queued or running an
 
 from __future__ import annotations
 
-import contextlib
 import gzip
 import io
 import json
@@ -36,6 +35,13 @@ MISSING = ("Running on GitHub needs the GitHub command-line program gh (cli.gith
            f"access to {REPO}.")
 
 
+class NoAnswer(of.OpenFOAMError):
+    """A request that GitHub may have taken, although no answer to it came back."""
+
+
+LOST = re.compile(r"HTTP 5\d\d|\bEOF\b|time(d )?[- ]?out|deadline exceeded|connection (was )?(reset|closed|aborted)|broken pipe|forcibly closed", re.I)
+
+
 def available():
     return shutil.which("gh") is not None
 
@@ -47,9 +53,11 @@ def _api(*args):
     try:
         r = subprocess.run([exe, "api", *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
     except subprocess.TimeoutExpired:
-        raise of.OpenFOAMError("GitHub did not answer in time") from None
+        raise NoAnswer("GitHub did not answer in time") from None
     if r.returncode:
         why = re.sub(r"\?\S+", "", r.stderr.decode(errors="replace")).strip()          # download addresses carry a signature
+        if LOST.search(why):
+            raise NoAnswer(f"GitHub gave no clear answer: {why[-400:]}")
         raise of.OpenFOAMError(f"GitHub refused the request: {why[-400:]}")
     return r.stdout
 
@@ -58,28 +66,9 @@ def _get(path):
     return json.loads(_api(path))
 
 
-@contextlib.contextmanager
 def _claim(folder):
-    """True while this caller alone may start or fetch the job in `folder`, False when another request, window or program is at it. The
-    lock belongs to the open file, so the system lifts it when the program ends, however it ends."""
-    with open(Path(folder) / LOCK, "a+b") as f:
-        try:
-            if os.name == "nt":
-                import msvcrt
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            yield False
-            return
-        try:
-            yield True
-        finally:
-            if os.name == "nt":
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    """True while this caller alone may start or fetch the job in `folder`, see openfoam.claim."""
+    return of.claim(folder, LOCK)
 
 
 def start(folder):
@@ -104,6 +93,10 @@ def _start(folder):
     try:
         _api("-X", "POST", f"repos/{REPO}/actions/workflows/{WORKFLOW}/dispatches", "-f", f"ref={BRANCH}",
              "-f", f"inputs[cases]={job['name']}", "-f", f"inputs[tag]={tag}")
+    except NoAnswer as e:               # it may be running: stay queued, and the next looks search for its tag
+        job.update(asked=time.time(), note=f"{e}. The run may have started, so it is looked for on GitHub. If it is not there after {LISTED_S / 60:.0f} minutes, the case can be started again")
+        of._save(folder, job)
+        return job
     except of.OpenFOAMError:
         of._save(folder, before)
         raise
@@ -141,6 +134,7 @@ def _sync(folder):
             of._save(folder, job)
             return job
         job.update(run_id=hit["id"], url=hit["html_url"])
+        job.pop("note", None)
     run = _get(f"repos/{REPO}/actions/runs/{job['run_id']}")
     if run["status"] != "completed":
         now = next((j for j in _get(f"repos/{REPO}/actions/runs/{job['run_id']}/jobs?per_page=100")["jobs"] if j["status"] == "in_progress"), None)
@@ -205,7 +199,9 @@ def _fetch(folder, run_id, case):
                     to = Path(folder) / p.relative_to(part)
                     to.parent.mkdir(parents=True, exist_ok=True)
                     os.replace(p, to)
-    except (KeyError, ValueError, TypeError, AttributeError, EOFError, OSError, zlib.error, zipfile.BadZipFile, tarfile.TarError) as e:
+    except of.OpenFOAMError:
+        raise
+    except (KeyError, ValueError, TypeError, AttributeError, EOFError, OSError, RuntimeError, zlib.error, zipfile.BadZipFile, tarfile.TarError) as e:
         raise of.OpenFOAMError(f"the results of run {run_id} could not be unpacked: {e}") from e
     finally:
         shutil.rmtree(part, ignore_errors=True)
