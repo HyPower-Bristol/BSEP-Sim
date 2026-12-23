@@ -42,6 +42,7 @@ functions as the UI and the Python API.
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
   verify     verification registry
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
+  outside    results of an outside CFD, FE or test program beside the prediction (docs/models/outside-results.md)
   schema     config JSON schema
   ui         browser UI
   serve      live calculation server for the new front end (bsep_sim.server; docs/models/live-server.md)
@@ -464,6 +465,7 @@ def parser():
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
+    sub.add_parser("outside", help="results of an outside CFD, FE or test program beside the prediction")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
     mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
@@ -679,6 +681,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["verify"]:
         return _verify(argv[1:])
+    if argv[:1] == ["outside"]:
+        from bsep_sim.validation.outside_cli import main as _outside
+        return _outside(argv[1:])
     if argv[:1] == ["cfd"]:
         from bsep_sim.cfd.__main__ import main as _cfd
         return _cfd(argv[1:])

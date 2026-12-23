@@ -21,6 +21,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from bsep_sim.validation.cells import csv_cell, markdown_cell, one_line
 from bsep_sim.textio import private_data
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -642,6 +643,17 @@ def run_all(root=ROOT):
     for c in REGISTRY:
         s, h, d = c.compute(root)
         out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), details=d))
+    return out + outside_rows(root)
+
+
+def outside_rows(root=ROOT):
+    """One row per comparison kept by `bsep outside --record`."""
+    from bsep_sim.validation import outside
+    out = []
+    for p in sorted((Path(root) / outside.RECORDS).glob("*.json")):
+        s, h, d = outside.registry_row(p)
+        out.append(dict(id=f"outside_{one_line(p.stem, 60)}", title=f"Outside result: {one_line(d.get('kind', 'not readable'), 40)}, {one_line(p.stem, 60)}", kind="validation" if d.get("measured") else "cross-code", status=s, headline=h,
+                        sources=f"{outside.RECORDS}/{p.name}", details=d))
     return out
 
 
@@ -655,7 +667,7 @@ def no_files(root=ROOT) -> bool:
 
 def to_markdown(rows):
     lines = ["| id | title | kind | status | headline |", "|---|---|---|---|---|"]
-    lines += [f"| {r['id']} | {r['title']} | {r['kind']} | {r['status']} | {r['headline'].replace('|', '/')} |" for r in rows]
+    lines += ["| " + " | ".join(markdown_cell(r[k]) for k in ("id", "title", "kind", "status", "headline")) + " |" for r in rows]
     return "\n".join(lines) + "\n"
 
 
@@ -675,7 +687,7 @@ def main(argv=None) -> int:
     if no_files():
         print("\n" + NO_FILES)
     if a.csv:
-        pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
+        pd.DataFrame([{k: csv_cell(v) for k, v in r.items() if k != "details"} for r in rows]).to_csv(a.csv, index=False)
     if a.md:
         a.md.write_text(to_markdown(rows), encoding="utf-8")
     return 0

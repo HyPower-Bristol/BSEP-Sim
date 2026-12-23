@@ -21,7 +21,7 @@ GROUPS = (
     ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
-    ("Check the software", "verify handcalc band cfd"),
+    ("Check the software", "verify handcalc band outside cfd"),
     ("Files", "schema migrate"),
 )
 
@@ -144,6 +144,14 @@ def _cfd():
     return parser()
 
 
+def _outside():
+    from bsep_sim.validation.outside_cli import parser
+    return parser()
+
+
+# Commands with a parser of their own, outside bsep_sim/cli.py.
+OWN = {"outside": _outside}
+
 # Commands with commands below them: how to type them, what they do, and where the parser is if it is not in bsep_sim/cli.py.
 NESTED = {
     "cfd": (" COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)", _cfd),
@@ -165,6 +173,7 @@ def commands():
         L += [f"## {title}", ""]
         for n in names.split():
             about, p = cmd[n]
+            p = OWN[n]() if n in OWN else p
             pos = [a for a in p._actions if not a.option_strings]
             opt = [a for a in p._actions if a.option_strings and a.dest != "help"]
             use = "".join(f" {str(a.metavar or a.dest).upper()}" for a in pos)

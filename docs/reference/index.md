@@ -72,6 +72,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
 | `bsep verify` | verification registry |
+| `bsep outside` | compares results of an outside CFD, FE or test program with the prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
