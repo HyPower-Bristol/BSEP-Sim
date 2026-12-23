@@ -137,6 +137,7 @@ optimise/evaluate.py,test_optimise.py,,,alpha
 optimise/macros.py,test_extension.py,optimise.md,,alpha
 optimise/methods.py,,,,alpha
 optimise/metrics.py,,sensitivity-presets.md,,alpha
+optimise/nozzle.py,test_optimise_nozzle.py,nozzle-optimise.md,test:tests/test_optimise_nozzle.py::test_hand_calculation,
 optimise/problem.py,test_optimise.py,optimise.md,,alpha
 optimise/problems.py,test_optimise.py,,,alpha
 optimise/propellants.py,test_user_propellant.py,propellants.md,test:tests/test_user_propellant.py::test_best_mixture_ratio_against_a_fine_scan,
@@ -176,6 +177,7 @@ server/jobs.py,test_server.py,,,alpha
 server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/manifold_tasks.py,test_optimise_ring.py,manifold-optimise.md,no-numbers,
 server/materials_curves.py,test_materials_curves.py,,,alpha
+server/nozzle_tasks.py,test_optimise_nozzle.py,nozzle-optimise.md,no-numbers,
 server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha
 server/quantities.py,test_server.py,live-server.md,,alpha

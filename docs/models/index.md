@@ -25,6 +25,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Delivered Isp losses](nozzle-losses.md) | specific impulse lost to divergence, the boundary layer and finite reaction rates |
 | [Throat discharge coefficient](nozzle-discharge.md) | real mass flow through the throat against the one-dimensional value |
 | [Bell contours](nozzle-moc.md) | shape of the optimum bell and of a cut ideal bell, and the angles of a parabola |
+| [Bell inside a length](nozzle-optimise.md) | area ratio and length for the highest thrust at sea level inside a length |
 | [Flow separation and side loads](nozzle-separation.md) | where the flow leaves the wall at sea level, and the force it makes |
 | [2-D nozzle flow (Euler)](fast-cfd.md) | wall pressure, thrust and flow field without viscosity |
 | [Streamlines and the sonic line](flow-lines.md) | where the gas goes, and where it reaches the speed of sound |

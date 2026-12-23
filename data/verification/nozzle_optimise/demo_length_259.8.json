@@ -1,0 +1,254 @@
+{
+ "limits": {
+  "length": 0.25980000000000003,
+  "exit_diameter": null,
+  "angle": null,
+  "margin": 1.26
+ },
+ "ahead": 0.20069852842968167,
+ "start": {
+  "length": 0.059089799515389466,
+  "l_frac": 0.85,
+  "theta_n": 23.98129784592276,
+  "theta_e": 9.032880382391042,
+  "eps": 5.999999999999999,
+  "exit_diameter": 0.06175359565652786,
+  "total_length": 0.2597883279450711,
+  "lambda_div": 0.9860292837968876,
+  "cf_inviscid": 1.4812208713280701,
+  "d_cf_friction": 0.013599335457301631,
+  "cf": 1.4676215358707685,
+  "isp": 225.7933859987843,
+  "thrust": 2930.4694480644316,
+  "margin": 2.717590907610012,
+  "why": null
+ },
+ "start_refused": null,
+ "best": {
+  "length": 0.059101471570318365,
+  "l_frac": 1.061764530149211,
+  "theta_n": 18.332193056398122,
+  "theta_e": 7.156689625987579,
+  "eps": 4.644025663229816,
+  "exit_diameter": 0.05432927757082705,
+  "total_length": 0.25980000000000003,
+  "lambda_div": 0.9944910147208477,
+  "cf_inviscid": 1.492182316858386,
+  "d_cf_friction": 0.014463433382912338,
+  "cf": 1.4777188834754738,
+  "isp": 227.3468616391648,
+  "thrust": 2950.6313003804776,
+  "margin": 3.8985394659996513,
+  "why": null
+ },
+ "better": true,
+ "at_length_limit": true,
+ "at_shape_cap": false,
+ "area_ratio_limits": [],
+ "adapted_eps": 5.5221253404085004,
+ "curve": [
+  {
+   "length": 0.029550735785159182,
+   "total_length": 0.23024926421484085,
+   "best": {
+    "length": 0.029550735785159182,
+    "l_frac": 0.854417023366317,
+    "theta_n": 19.860085188001698,
+    "theta_e": 13.618673950502261,
+    "eps": 2.9137123721290608,
+    "exit_diameter": 0.04303382641049663,
+    "total_length": 0.23024926421484082,
+    "lambda_div": 0.9750016209455716,
+    "cf_inviscid": 1.432378128894151,
+    "d_cf_friction": 0.0085323557110899,
+    "cf": 1.4238457731830612,
+    "isp": 219.05849049585603,
+    "thrust": 2843.060308864295,
+    "margin": 7.696448737571765,
+    "why": null
+   }
+  },
+  {
+   "length": 0.03546088294219102,
+   "total_length": 0.23615941137187269,
+   "best": {
+    "length": 0.03546088294219102,
+    "l_frac": 0.8889258857859655,
+    "theta_n": 19.58660992017115,
+    "theta_e": 12.087820745159783,
+    "eps": 3.31148184627057,
+    "exit_diameter": 0.045877296125545745,
+    "total_length": 0.23615941137187266,
+    "lambda_div": 0.980855822403991,
+    "cf_inviscid": 1.452659761228108,
+    "d_cf_friction": 0.009815962826178914,
+    "cf": 1.4428437984019291,
+    "isp": 221.98133425128876,
+    "thrust": 2880.994565834992,
+    "margin": 6.3618593407378174,
+    "why": null
+   }
+  },
+  {
+   "length": 0.041371030099222855,
+   "total_length": 0.24206955852890452,
+   "best": {
+    "length": 0.041371030099222855,
+    "l_frac": 0.9248022625432127,
+    "theta_n": 19.34245219018269,
+    "theta_e": 10.727323092635425,
+    "eps": 3.6967657038397674,
+    "exit_diameter": 0.0484727420368213,
+    "total_length": 0.2420695585289045,
+    "lambda_div": 0.9854732210562078,
+    "cf_inviscid": 1.4676628277780346,
+    "d_cf_friction": 0.011033500176994115,
+    "cf": 1.4566293276010405,
+    "isp": 224.10223615929033,
+    "thrust": 2908.520785065229,
+    "margin": 5.414170931583057,
+    "why": null
+   }
+  },
+  {
+   "length": 0.04728117725625469,
+   "total_length": 0.24797970568593636,
+   "best": {
+    "length": 0.04728117725625469,
+    "l_frac": 0.9631717438963395,
+    "theta_n": 19.09174352757193,
+    "theta_e": 9.49493018188118,
+    "eps": 4.061232669496222,
+    "exit_diameter": 0.05080606508062604,
+    "total_length": 0.24797970568593633,
+    "lambda_div": 0.9891100043907836,
+    "cf_inviscid": 1.4786303995862313,
+    "d_cf_friction": 0.012197875205960829,
+    "cf": 1.4664325243802705,
+    "isp": 225.61045673271042,
+    "thrust": 2928.0952924928897,
+    "margin": 4.724416549728905,
+    "why": null
+   }
+  },
+  {
+   "length": 0.05319132441328653,
+   "total_length": 0.25388985284296817,
+   "best": {
+    "length": 0.05319132441328653,
+    "l_frac": 1.00819594250053,
+    "theta_n": 18.758856599711105,
+    "theta_e": 8.312484114872262,
+    "eps": 4.381735087257699,
+    "exit_diameter": 0.0527727448148846,
+    "total_length": 0.25388985284296817,
+    "lambda_div": 0.9920802217895281,
+    "cf_inviscid": 1.4865435452938585,
+    "d_cf_friction": 0.013335598371133628,
+    "cf": 1.4732079469227248,
+    "isp": 226.6528546262011,
+    "thrust": 2941.6240996636084,
+    "margin": 4.2359380384954015,
+    "why": null
+   }
+  },
+  {
+   "length": 0.059101471570318365,
+   "total_length": 0.25980000000000003,
+   "best": {
+    "length": 0.059101471570318365,
+    "l_frac": 1.061764530149211,
+    "theta_n": 18.332193056398122,
+    "theta_e": 7.156689625987579,
+    "eps": 4.644025663229816,
+    "exit_diameter": 0.05432927757082705,
+    "total_length": 0.25980000000000003,
+    "lambda_div": 0.9944910147208477,
+    "cf_inviscid": 1.492182316858386,
+    "d_cf_friction": 0.014463433382912338,
+    "cf": 1.4777188834754738,
+    "isp": 227.3468616391648,
+    "thrust": 2950.6313003804776,
+    "margin": 3.8985394659996513,
+    "why": null
+   }
+  }
+ ],
+ "wall": "hot-wall temperature of the starting design, held beyond its exit",
+ "gamma": 1.2363484831281406,
+ "checks": [
+  {
+   "name": "length",
+   "status": "pass",
+   "detail": "259.8 mm, limit 259.8 mm"
+  },
+  {
+   "name": "exit diameter",
+   "status": "NOT CHECKED",
+   "detail": "54.3 mm, no limit was given"
+  },
+  {
+   "name": "steepest wall",
+   "status": "NOT CHECKED",
+   "detail": "18.3 deg to the axis, no limit was given"
+  },
+  {
+   "name": "separation at sea level",
+   "status": "pass",
+   "detail": "exit pressure 3.90 times the separation pressure (Schmucker), limit 1.26"
+  },
+  {
+   "name": "gain in the 2-D flow solver",
+   "status": "pass",
+   "detail": "+0.69 % after friction, change between the meshes 0.09 %"
+  }
+ ],
+ "tried": 59,
+ "answer": "area ratio 4.64, 259.8 mm from the injector face, +0.69 % thrust at the same mass flow. The length limit decides the length: thrust still rises with length there",
+ "changes": {
+  "chamber.divergent": "toc",
+  "chamber.eps": 4.644,
+  "chamber.l_frac": 1.06176,
+  "chamber.r_t": 0.012605399928387068,
+  "chamber.thrust": null,
+  "chamber.theta_n_deg": null,
+  "chamber.theta_e_deg": null,
+  "chamber.alpha_deg": null,
+  "chamber.lambda_div": null
+ },
+ "flow": {
+  "gain_fast": 0.007908718962799766,
+  "gain_fine": 0.0075024290960779005,
+  "mesh": 0.0009077639175123497,
+  "friction": 0.0005887743566654745,
+  "net": 0.006913654739412426,
+  "predicted": 0.007400277529500343
+ },
+ "engine": {
+  "T_wg_max": {
+   "meaning": "highest hot-wall temperature, K",
+   "start": 1163.4591519194007,
+   "best": 1163.4852153111565
+  },
+  "q_max": {
+   "meaning": "highest heat flux, W/m2",
+   "start": 10163219.297403932,
+   "best": 10162500.660805691
+  },
+  "Q_jacket": {
+   "meaning": "heat to the coolant, W",
+   "start": 215736.43236555945,
+   "best": 215721.6331157579
+  },
+  "min_sf_yield": {
+   "meaning": "lowest safety factor on yield",
+   "start": 0.0957971226336047,
+   "best": 0.09577401724521419
+  },
+  "c0_IPA_dp": {
+   "meaning": "pressure drop of a cooling circuit, Pa",
+   "start": 736768.8966818051,
+   "best": 725840.3368793549
+  }
+ }
+}

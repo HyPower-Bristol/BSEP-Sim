@@ -35,6 +35,7 @@ functions as the UI and the Python API.
   envelope   fixed hardware: allowed region over Pc (or flow) and O/F
   compare-fire  a measured fire against the prediction; inferred values
   extension  nozzle extension, cut-back or swap on fixed hardware (docs/models/nozzle-extension.md); fire and envelope take --extend/--cut/--swap
+  nozzle     bell with the highest thrust at sea level inside a length (docs/models/nozzle-optimise.md)
   plan       test plan CSV + printable HTML
   flight     fly a vehicle to apogee and down, from constant thrust, an engine design, a throttle schedule or a thrust table
   vehicle    read an OpenRocket or RASAero file into a flight config
@@ -403,6 +404,8 @@ def parser():
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
     from bsep_sim.cad.cli import add_cli as _add_cad
     _add_cad(sub)
+    from bsep_sim.optimise.nozzle_cli import add_cli as _add_nozzle
+    _add_nozzle(sub)
     pp = sub.add_parser("propellants", help="propellant pairs side by side at their best O/F: Isp, c*, Tc, densities")
     pp.add_argument("config", nargs="?", default=None, help="take Pc, area ratio, ambient pressure and a user-defined propellant from this config")
     pp.add_argument("--pairs", nargs="+", default=None, metavar="OX/FUEL", help="for example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs)")
@@ -876,6 +879,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "manifold":
         from bsep_sim.feed.manifold_cli import cli_main as _manifold
         return _manifold(a, cfg)
+    elif a.cmd == "nozzle":
+        from bsep_sim.optimise.nozzle_cli import cli_main as _nozzle
+        return _nozzle(a, cfg)
     elif a.cmd == "igniter":
         from bsep_sim.igniter.cli import cli_main as _igniter
         return _igniter(a, cfg)

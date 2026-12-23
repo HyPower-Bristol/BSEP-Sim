@@ -1088,6 +1088,8 @@ from bsep_sim.server import igniter_tasks as _igniter_tasks  # noqa: E402  (Igni
 TASKS.update(_igniter_tasks.TASKS); DESCRIPTIONS.update(_igniter_tasks.DESCRIPTIONS)
 from bsep_sim.server import stand_tasks as _stand_tasks  # noqa: E402  (test stand: records, limits, expected readings)
 TASKS.update(_stand_tasks.TASKS); DESCRIPTIONS.update(_stand_tasks.DESCRIPTIONS)
+from bsep_sim.server import nozzle_tasks as _nozzle_tasks  # noqa: E402  (shape of the bell inside a length)
+TASKS.update(_nozzle_tasks.TASKS); DESCRIPTIONS.update(_nozzle_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):
