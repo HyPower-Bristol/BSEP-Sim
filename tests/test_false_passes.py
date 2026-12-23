@@ -3,6 +3,7 @@
 One test for each fault found by changing one input at a time, and a slow sweep that changes every input of two example engines and
 compares every verdict with the numbers behind it."""
 import copy
+import functools
 import json
 import math
 
@@ -819,8 +820,28 @@ def sound(**change):
     return EngineConfig.model_validate(d)
 
 
+@functools.lru_cache(maxsize=4)
+def _solved(text):
+    c = EngineConfig.model_validate_json(text)
+    return c, analysis.analyze(c, ipa_table=True)
+
+
+def rows_of(cfg):
+    c, res = _solved(cfg.model_dump_json())
+    return res, {r[0]: r for r in D.checks(ReportData(c, res))}
+
+
+def verdict(capsys, cfg):
+    """(exit code, exit code with --strict, the lines of the verdict) of `bsep run`, from one solved design"""
+    from bsep_sim.cli import table_code
+    d = ReportData(*_solved(cfg.model_dump_json()))
+    plain = table_code(d)
+    capsys.readouterr()
+    return plain, table_code(d, True), capsys.readouterr().out
+
+
 def strict(tmp_path, capsys, cfg, *args):
-    """(exit code, exit code with --strict, the lines of the verdict)"""
+    """The same through the command line, with a new solution for each code"""
     from bsep_sim import cli
     f, out = write(tmp_path, cfg), ["-o", str(tmp_path / "r")]
     plain = cli.main(["run", f, *out, *args])
@@ -848,7 +869,7 @@ def test_a_wall_without_a_jacket_is_not_checked(tmp_path, capsys, spans, mm):
     c = EngineConfig.model_validate({**json.loads(c.model_dump_json()), "cooling": [json.loads(k.model_dump_json()) for k in jackets]})
     code, st, text = strict(tmp_path, capsys, c)
     assert (code, st) == (0, 3) and "Wall outside the cooling jacket" in text.split("NOT CHECKED: ")[1].splitlines()[0]
-    res, rows = table(c)
+    res, rows = rows_of(c)
     assert rows["Wall outside the cooling jacket"][1] == mm and any(f.startswith("HOT WALL: NOT CHECKED on " + mm) for f in res.flags)
     left = analysis.analyze(c, run_regen=False)
     assert {r[0]: r for r in D.checks(ReportData(c, left))}["Wall outside the cooling jacket"][3] == "NOT CHECKED"
@@ -876,34 +897,34 @@ def test_a_fire_of_a_partly_cooled_engine_is_not_a_pass():
 
 @pytest.mark.parametrize("change, names", [(dict(meop_g=20e5), {"Proof pressure", "Burst pressure", "Liner buckling"}), (dict(meop_g=60e5), {"Proof pressure", "Burst pressure", "Liner buckling"}),
                                            (dict(meop_g=115e5, proof_factor=0.5), {"Proof pressure"}), (dict(meop_g=115e5), set())])
-def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(tmp_path, capsys, change, names):
+def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(capsys, change, names):
     """The jacket holds 112 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
     c = cool(**{f"structures__{k}": v for k, v in change.items()})
-    _, rows = table(c)
+    _, rows = rows_of(c)
     got = {n for n in ("Proof pressure", "Burst pressure", "Liner buckling") if rows[n][3] == "NOT CHECKED"}
     assert got == names and all("below the 111 bar(g) that the jacket holds" in rows[n][2] for n in names)
-    assert strict(tmp_path, capsys, c)[:2] == (0, 3 if names else 0)
+    assert verdict(capsys, c)[:2] == (0, 3 if names else 0)
 
 
 @pytest.mark.parametrize("change, why", [(dict(operating__of=1.03), "is above 1033 K"), (dict(structures__printed="lpbf_AB_Li2024"), "printed condition lpbf_AB_Li2024")])
-def test_a_life_that_no_data_stand_behind_is_not_checked(tmp_path, capsys, change, why):
+def test_a_life_that_no_data_stand_behind_is_not_checked(capsys, change, why):
     c = sound(**change)
-    res, rows = table(c)
+    res, rows = rows_of(c)
     assert res.summary["min_life"] > 5 and why in res.life_not_assessed and why in rows["Wall LCF life"][2] and rows["Wall LCF life"][3] == "NOT CHECKED"
-    assert strict(tmp_path, capsys, c)[1] == 3
-    assert table(sound(structures__required_cycles=1e9))[1]["Wall LCF life"][3] == "FAIL"               # a life that is too short in the formula stays a fail
+    assert verdict(capsys, c)[1] == 3
+    assert rows_of(sound(structures__required_cycles=1e9))[1]["Wall LCF life"][3] == "FAIL"               # a life that is too short in the formula stays a fail
 
 
 def test_a_life_inside_the_data_passes():
     c = sound(operating__of=0.85)
-    res, rows = table(c)
+    res, rows = rows_of(c)
     assert res.summary["T_wg_max"] < 1033 and res.life_not_assessed == "" and rows["Wall LCF life"][3] == "PASS"
 
 
 @pytest.mark.parametrize("change, word", [(dict(operating__of=1.03), "Hot-wall temperature (review)"), (dict(operating__of=1.1, deposit=dict(thickness=2.5e-5, conductivity=0.62)), "Hot-wall temperature (relies on layer)"),
                                           (dict(structures__required_sf_yield=None), "Wall yield, steady (review)")])
-def test_rows_that_need_a_decision_are_printed_and_count(tmp_path, capsys, change, word):
-    code, st, text = strict(tmp_path, capsys, cool(**change))
+def test_rows_that_need_a_decision_are_printed_and_count(capsys, change, word):
+    code, st, text = verdict(capsys, cool(**change))
     assert (code, st) == (0, 3) and word in text.split("NEEDS A DECISION: ")[1].splitlines()[0]
 
 
@@ -924,11 +945,11 @@ def test_a_limit_without_its_max_is_refused_when_the_file_loads(tmp_path, capsys
     assert make(limits={"T_wg_max": None}).limits == {"T_wg_max": None}
 
 
-def test_a_design_without_a_feed_block_says_that_the_supply_is_not_checked(tmp_path, capsys):
+def test_a_design_without_a_feed_block_says_that_the_supply_is_not_checked(capsys):
     c = cool(feed=None, injector=None, cooling__0__p_in=110e5)
-    _, rows = table(c)
+    _, rows = rows_of(c)
     assert rows["Fuel and oxidiser feed pressure"][3] == "NOT CHECKED" and "no feed block" in rows["Fuel and oxidiser feed pressure"][2]
-    assert "Fuel and oxidiser feed pressure" in strict(tmp_path, capsys, c)[2].split("NOT CHECKED: ")[1].splitlines()[0]
+    assert "Fuel and oxidiser feed pressure" in verdict(capsys, c)[2].split("NOT CHECKED: ")[1].splitlines()[0]
 
 
 # ---------- found in the second round, with inputs that no earlier test used ----------
@@ -948,20 +969,20 @@ BOLTS = dict(seal_diameter=0.09, n_bolts=2, bolt_stress_area=1e-6, bolt_proof_st
     (dict(structures__burn_time=500.0, structures__n_fires=1000), "Creep rupture of the hot face", "REVIEW"),
     (dict(structures__burn_time=5000.0, structures__n_fires=1000), "Creep rupture of the hot face", "FAIL"),
     (dict(structures__printed="lpbf_AB_Li2024"), "Creep rupture of the hot face", "NOT CHECKED")])
-def test_a_part_that_was_given_is_judged(tmp_path, capsys, change, row, status):
+def test_a_part_that_was_given_is_judged(capsys, change, row, status):
     """Each of these ended with 0 and --strict, although the program had worked the value out, or had left it out without a word."""
     c = cool(**change)
-    _, rows = table(c)
+    _, rows = rows_of(c)
     assert rows[row][3] == status, rows[row]
-    code, st, text = strict(tmp_path, capsys, c)
+    code, st, text = verdict(capsys, c)
     assert (code, st) == ((3, 3) if status == "FAIL" else (0, 0) if status == "PASS" else (0, 3)) and (row in text.split("Not run here")[0]) == (status != "PASS")
 
 
-def test_circuits_cannot_carry_more_than_the_engine_burns(tmp_path, capsys):
+def test_circuits_cannot_carry_more_than_the_engine_burns(capsys):
     """Two circuits with flow_fraction 1 cooled the engine with twice its fuel, and passed with --strict."""
     k = json.loads(cool().model_dump_json())["cooling"][0]
     two = lambda f: cool(cooling=[dict(k, x_to=-0.05, flow_fraction=f), dict(k, x_from=-0.05, flow_fraction=f)])          # noqa: E731
-    assert table(two(1.0))[1]["Coolant flow"][3] == "NOT CHECKED" and strict(tmp_path, capsys, two(1.0))[1] == 3
-    assert "Coolant flow" not in table(two(0.5))[1] and "Coolant flow" not in table(cool())[1]
+    assert rows_of(two(1.0))[1]["Coolant flow"][3] == "NOT CHECKED" and verdict(capsys, two(1.0))[1] == 3
+    assert "Coolant flow" not in rows_of(two(0.5))[1] and "Coolant flow" not in rows_of(cool())[1]
     c = cool(cooling__0__mdot=0.8)                               # the engine burns 0.755 kg/s of fuel
-    assert table(c)[1]["Coolant flow"][3] == "FAIL" and strict(tmp_path, capsys, c)[0] == 3
+    assert rows_of(c)[1]["Coolant flow"][3] == "FAIL" and verdict(capsys, c)[0] == 3
