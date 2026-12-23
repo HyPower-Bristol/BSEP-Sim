@@ -89,7 +89,7 @@
   const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
   const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
   const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
-  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
+  const fmtv0 = (f, v) => f === 'life' ? (v && v < 0.02 ? v.toFixed(5) : v.toFixed(3)) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
   const fmtv = (f, v) => fmtv0(f, dispV(f, v));
 
   /* field value at (region, x, t) with t = 0 at the gas side; null = not coloured by this field */

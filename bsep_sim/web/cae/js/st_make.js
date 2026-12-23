@@ -123,7 +123,7 @@
     sections() {
       const host = q('#secStrip'), c0 = sec(); if (!host || !c0) return; const s = sortSec(c0.sections); this._s = s; if (!host.offsetParent) return;
       const n = s.x_mm.length, ci = engine.cfg.cooling[0], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, fil = (ci.corner_fillet || 0) * 1e3, gab = ci.roof_gable_deg || 0;
-      const W = Math.max(150, Math.floor(((host.clientWidth || 640) - 8) / 4)), Hh = 170, cur = A.cursor != null ? idxNear(s.x_mm, A.cursor) : idxNear(s.x_mm, 0);
+      const nc = getComputedStyle(host).gridTemplateColumns.split(' ').length || 4, W = Math.max(150, Math.floor((host.clientWidth || 640) / nc) - 8), Hh = 170, cur = A.cursor != null ? idxNear(s.x_mm, A.cursor) : idxNear(s.x_mm, 0);
       const ix = [0, idxNear(s.x_mm, 0), n - 1], names = ['Injector end', 'Throat', 'Exit end'];
       host.innerHTML = ix.map((i, k) => '<div class="secp" data-six="' + i + '">' + sectionSVG(s, i, names[k], W, Hh, co, gab, fil) + '</div>').join('') + '<div class="secp cur" id="secCur">' + sectionSVG(s, cur, 'Station', W, Hh, co, gab, fil) + '</div>';
       const sp = ci.split_outside, nmin = Math.min(...s.n_channels), nmax = Math.max(...s.n_channels), r = q('#secX');
