@@ -57,6 +57,8 @@ Two constant rings were run in 3-D CFD ([results](../verification/manifold-cfd-r
 | Square ring, 9 channels | 2.7 % | 1.4 % | 0.6 % |
 | Demo engine ring, 24 channels | 2.0 % | 0.6 % | 0.3 % |
 
+The pressure of the model was checked on the same rings. On the square one the 3-D flow needs 3.0 % more at the port than the model gives, and the check **failed** its limit of 2 %. The model leaves out the lost speed of the port jet and the uneven flow in a short branch. On the ring of the demo engine it is 2.6 %, inside its limit of 5 %. The card and `bsep manifold` show both.
+
 The model is too even by up to 1.4 points on both, so the two γ rows do not bound the real spread. The model is not changed to fit. A ring that meets its target by less than 1.4 points is listed as NOT CHECKED, which includes every ring sized for a target of 2 %. No tapered ring has been compared with CFD or a test, so the spread is UNVALIDATED.
 
 ## Limits
