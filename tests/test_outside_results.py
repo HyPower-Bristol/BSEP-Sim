@@ -222,3 +222,29 @@ def test_server_tasks(cfg, monkeypatch, res):
     for bad in ({}, dict(result=[1]), dict(result=doc(dp=e)), dict(result=doc(dp=dict(value=1, unit="Pa")), tables=[1]), dict(result=doc(dp=dict(value=1, unit="Pa")), record="yes")):
         with pytest.raises(inputs.InputError):
             task(cfg, bad, Ctx())
+
+
+def test_the_first_try_of_a_new_user(tmp_path, capsys):
+    """The example file with only the mass flow filled in: the message names the line and what to do. With the other lines deleted it runs, and NOT CHECKED ends with 0."""
+    from pathlib import Path
+
+    from bsep_sim.validation import outside_cli
+    demo = str(Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml")
+    assert outside_cli.main(["--template", "nozzle", demo]) == 0
+    text = capsys.readouterr().out
+    f = tmp_path / "my_run.yaml"
+    filled = text.replace("{value: ,", "{value: 1.32,", 1)
+    f.write_text(filled, encoding="utf-8")
+    assert outside_cli.main([str(f), demo]) == 2
+    said = capsys.readouterr().out
+    assert "values.thrust_vac: no value is given" in said and "delete the line" in said and "None" not in said
+    keep, skip = [], False
+    for line in filled.splitlines():
+        if line.startswith("  ") and not line.startswith("    "):
+            skip = not line.strip().startswith("mdot")
+        elif not line.startswith(" "):
+            skip = False
+        if not skip:
+            keep.append(line)
+    f.write_text("\n".join(keep) + "\n", encoding="utf-8")
+    assert outside_cli.main([str(f), demo]) == 0 and "Result: NOT CHECKED" in capsys.readouterr().out

@@ -10,7 +10,8 @@ from pathlib import Path
 def parser():
     import argparse
     from bsep_sim.validation import outside as o
-    p = argparse.ArgumentParser(prog="bsep outside", description="compare the results of an outside CFD, FE or test program with the prediction for an engine")
+    p = argparse.ArgumentParser(prog="bsep outside", description="compare the results of an outside CFD, FE or test program with the prediction for an engine",
+                                epilog="Exit code 0: every check passed, or the result is NOT CHECKED. 1: a check failed. 2: the file cannot be read.")
     p.add_argument("result", nargs="?", help="result file (YAML or JSON), tables in the same folder. With --template: the engine config")
     p.add_argument("config", nargs="?", help="engine config the result was made for")
     p.add_argument("--template", choices=tuple(o.KINDS), help="print an example result file of this kind, tied to the engine config when one is given")

@@ -1,5 +1,7 @@
 ---
+no_source: "the page describes a file format and a comparison"
 facts:
+  features: [D04]
   Gives: The difference between an outside CFD, FE or test result and the prediction for the same engine
   Not covered: It does not judge the outside result itself
   Code: "`bsep_sim/validation/outside.py` and `outside_cli.py`, safe table cells in `bsep_sim/validation/cells.py`, the app task in `bsep_sim/server/outside_tasks.py`, tests in `tests/test_outside_results.py` and `tests/test_outside_strict.py`"
@@ -8,6 +10,16 @@ facts:
 
 `bsep outside` reads the results of a program outside BSEP-Sim (injector VOF or SPH, full plume CFD, 3-D manifold CFD, conjugate cooling CFD, wall FE) or of a test, works out the suite's own prediction for the same engine, and compares the two. A comparison can be kept as a row of the [verification registry](../verification/registry.md).
 
+Try it with a finished OpenFOAM run of the ring manifold that is kept in the repository:
+
+```bash
+bsep outside data/verification/outside/demo_ring.yaml configs/demo_3kN_40bar.yaml
+```
+
+It ends in **FAIL**, because the lowest channel flow changes by 0.37 % between the two meshes, where 0.3 % was allowed. [Independent check](#independent-check) has the numbers.
+
+For a result of your own, print an example file and fill it in. Delete the lines of quantities that you do not have. A line that is left without a value stops the command with a message that names it.
+
 ```
 bsep outside --template manifold engine.yaml > my_run.yaml   # example file of one kind, tied to this engine
 bsep outside my_run.yaml engine.yaml                     # compare
@@ -15,7 +27,13 @@ bsep outside my_run.yaml engine.yaml --record            # and keep it for the r
 bsep outside my_run.yaml engine.yaml -o comparison.json
 ```
 
-The command ends with 0, with 1 when a check fails and with 2 when the file cannot be read.
+| Exit code | When |
+|---:|---|
+| 0 | every check passed, or the result is **NOT CHECKED** |
+| 1 | a check failed |
+| 2 | the file cannot be read |
+
+A script has to read the line `Result:` to tell a pass from **NOT CHECKED**.
 
 ## Result file
 
@@ -42,7 +60,16 @@ values:
 | `unit` | Pa, kPa, MPa, bar, psi, K, degC, m, mm, in, kg/s, g/s, N, kN, W, kW, W/m2, kW/m2, MW/m2, W/m2K, deg, `-`, `%`. A unit of the wrong sort is refused |
 | `limit_percent`, `mesh_limit_percent` | limits on the difference from the prediction and from the coarser mesh |
 
-Quantities along the wall take `x_column` and `x_unit` as well, and both are required. x is measured from the throat, positive toward the exit. The largest difference at any point is judged, and the mean is shown. The compared part of the wall is cut into ten equal pieces, and at least nine of them need a point. A run over a part of the wall states that part with `x_from` and `x_to`, and the result then shows how much of the wall it is. That part has to be at least 20 % of the wall the suite calculates for the leg, and when the throat lies in it, the piece with the throat needs a point. The ten pieces, the nine and the 20 % are rules of this suite and come from no source. A run or a test of the throat alone is compared as `T_hot_throat`, `T_cold_throat`, `h_wetted_throat`, `h_floor_throat` or, for the gas side, `q_throat`, and the verdict then carries the name of the place. With points outside the engine nothing is judged, because the usual reason is a wrong unit or origin. `coarse` is `{file, column, x_column}` of the coarser mesh, which is compared at the points of the fine one.
+### Quantities along the wall
+
+- They take `x_column` and `x_unit` as well, and both are required. x is measured from the throat, positive toward the exit.
+- The largest difference at any point is judged, and the mean is shown.
+- The compared part of the wall is cut into ten equal pieces. At least nine of them need a point. When the throat lies in that part, the piece with the throat needs one.
+- A run over a part of the wall states that part with `x_from` and `x_to`. The result then shows how much of the wall it is. It has to be at least 20 % of the wall that the suite calculates for the leg.
+- The ten pieces, the nine and the 20 % are rules of this suite and come from no source.
+- A run or a test of the throat alone is compared as `T_hot_throat`, `T_cold_throat`, `h_wetted_throat` or `h_floor_throat`. For the gas side it is `q_throat`. The verdict then carries the name of the place.
+- With points outside the engine nothing is judged, because the usual reason is a wrong unit or origin.
+- `coarse` is `{file, column, x_column}` of the coarser mesh. It is compared at the points of the fine one.
 
 A design with several circuits, or with legs that run back along the wall, has a value for each. Name them with `circuit: 1` and `leg: 1`, counted along the coolant, and give a list of entries for several:
 
@@ -71,7 +98,7 @@ The prediction is one exact quantity. A value of another kind under the same nam
 | Quantity | It has to be | Easily confused with |
 |---|---|---|
 | h_wetted | heat flux averaged over the whole wetted wall over mean wetted-wall less bulk temperature. Dittus-Boelter stands for this | h_floor |
-| h_floor | hot-face heat flux over floor less bulk temperature, with the effect of the ribs in it | h_wetted. For the TC-A channels the two differ by 24 to 29 % in the CFD |
+| h_floor | hot-face heat flux over floor less bulk temperature, with the effect of the ribs in it | h_wetted. In the CFD of a cooled channel the two differ by 24 to 29 % |
 | T_hot, T_hot_max | mean across one channel and rib | the hottest single face or node |
 | dp | static pressure between the ends of the channels | total pressure, or a drop with the rings in it |
 | thrust_vac | momentum plus pressure over the exit plane, no friction | thrust with wall shear or with a c* efficiency not in the design |
@@ -114,7 +141,7 @@ A difference is no uncertainty of the model. When both sides are calculations, a
 
 ## In the app
 
-Two tasks of the server, for the page of the app: `outside_form` gives kinds, quantities, units, the design with its key, and example files for it. `outside_compare` takes `{result, tables, record}`, where `tables` holds the text of the files chosen in the browser. It reads no path on the computer. A kept record of the same name is never replaced from the app.
+The app has no page for outside results yet, so use the command. The server has two tasks ready for one. `outside_form` gives kinds, quantities, units, the design with its key, and example files for it. `outside_compare` takes `{result, tables, record}`, where `tables` holds the text of the files chosen in the browser. It reads no path on the computer. A kept record of the same name is never replaced from the app.
 
 ## Independent check
 

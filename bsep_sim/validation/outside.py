@@ -98,6 +98,8 @@ def si(value, unit, quantity, want):
 
 
 def number(v, where):
+    if v is None:
+        raise ResultError(f"{where}: no value is given. Fill it in, or delete the line of a quantity that you do not have")
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         raise ResultError(f"{where}: a finite number is needed, not {v!r}")
     return float(v)
@@ -569,7 +571,7 @@ def template(kind, cfg=None):
     L = [f"kind: {kind}", "name: my_run_medium            # small letters, digits and _", "source: {program: OpenFOAM v2606, by: name, date: 2026-01-31}   # measured: true for a test",
          "design: " + (json.dumps(d) if d else "                      # bsep outside --template KIND engine.yaml fills this in") + ("      # do not change: ties the file to this design" if d else ""),
          "limits_set_by:                 # who set the limits below", "limits_before_run:             # true, or false when they were written after seeing the result",
-         "settled:                       # true, or false when the run did not settle", "values:"]
+         "settled:                       # true, or false when the run did not settle", "values:                        # delete the quantities that you do not have"]
     for q, (unit, text) in KINDS[kind].items():
         if (kind, q) in ALONG_X:
             L += [f"  {q}:                          # {text}", f"    {{file: wall.csv, x_column: x, x_unit: m, column: {q}, unit: {unit}, limit_percent: , mesh_limit_percent: , coarse: {{file: coarse.csv, x_column: x, column: {q}}}}}"]
