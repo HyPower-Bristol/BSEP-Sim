@@ -9,7 +9,7 @@ facts:
 ---
 # Worked examples
 
-Each example gives the numbers of a published problem, the formula, the printed answer and the answer of the software. Work one through by hand to learn a formula, then run it to compare.
+Each example gives the numbers of a published problem, the formula, the answer of the source and the answer of the software. Work one through by hand to learn a formula, then run it to compare.
 
 ```bash
 bsep examples              # the list, with a verdict for each
@@ -24,7 +24,7 @@ In the app, open **Worked examples** on the Results tab. The examples do not use
 <figcaption>Worked examples in the app. A click opens the numbers and the steps.</figcaption>
 </figure>
 
-The band is the largest difference that counts as agreement. It follows from the digits the source prints or from how well its chart can be read. Units are those of the source.
+The band is the largest difference that counts as agreement. It follows from the digits the source prints or from how well its chart can be read. Where a source rounds its steps, the band is chosen as a share of the answer, and the example says which. Units are those of the source.
 
 <!-- examples: written by python -m bsep_sim.validation.examples docs -->
 
@@ -104,7 +104,7 @@ The probe reads the stagnation pressure behind a normal shock. Put the Mach numb
 
 | Answer | Printed | BSEP-Sim | Band |
 |---|---:|---:|---:|
-| p₁ / p behind the shock | 0.1173 | 0.11729 | ±5 × 10⁻⁵ |
+| p₁ / stagnation pressure behind the shock | 0.1173 | 0.11729 | ±5 × 10⁻⁵ |
 
 Source: [@ames1953equations], Table II, page 635.
 
@@ -129,13 +129,13 @@ Solve the relation between turn and shock angle for the weaker shock. The part o
 \tan\theta = 2\cot\beta\,\frac{M^2\sin^2\beta-1}{M^2(\gamma+\cos 2\beta)+2}, \qquad \frac{p_2}{p_1} = 1+\frac{2\gamma}{\gamma+1}\left(M^2\sin^2\beta-1\right)
 \]
 
-| Answer | Printed | BSEP-Sim | Band |
+| Answer | Read from the figure | BSEP-Sim | Band |
 |---|---:|---:|---:|
 | Mach number behind the shock | 1.87 | 1.875 | ±0.02 |
 | static pressure | 50.5 psia | 49.62 psia | ±1.5 |
 | static temperature | 4,750 °R | 4,760 °R | ±48 |
 
-Source: [@evans1963deflector], Figs. 8 to 10, marked points. The source marks these points on charts, so they are read to about 1 to 3 %.
+Source: [@evans1963deflector], Figs. 8 to 10, marked points. The source marks these points on charts, and the bands of 1 to 3 % are how well they can be read.
 
 Run it with `bsep examples deflector`. The [model page](exhaust-loads.md) has the full method.
 
@@ -250,7 +250,7 @@ N = \frac{2H - t_{cr}}{\Delta t}
 | thickness at tearing | 0.02194 in | 0.021941 in | ±5 × 10⁻⁵ |
 | fires to tearing | 103 | 103 | ±1 |
 
-Source: [@porowski1981development], Appendix A, example I.
+Source: [@porowski1981development], Appendix A, example I. The bands of the thinning and of the number of fires are chosen as 1 % of the answer.
 
 Run it with `bsep examples liner`. The [model page](structures-chamber.md) has the full method.
 
@@ -307,12 +307,15 @@ A = \frac{R_{in}R_n}{n\,r_{in}^2}, \qquad \tan\alpha_e = \frac{\sqrt 2\,A\,\varp
 
 | Answer | Printed | BSEP-Sim | Band |
 |---|---:|---:|---:|
-| outer sheet, full angle | 121.41° | 121.415° | ±0.05 |
-| inner sheet, full angle | 57.92° | 57.933° | ±0.05 |
 | recess at which the sheets meet inside | 3.6 mm | 3.61 mm | ±0.03 |
 | recess number at 4.5 mm | 1.25 | 1.245 | ±0.01 |
 
-Source: [@yoon2018swirl], Element 1, lines of Fig. 7a and the recess in the text. The two angles are read from the lines of the figure.
+| Answer | Read from the figure | BSEP-Sim | Band |
+|---|---:|---:|---:|
+| outer sheet, full angle | 121.4° | 121.42° | ±0.2 |
+| inner sheet, full angle | 57.9° | 57.93° | ±0.4 |
+
+Source: [@yoon2018swirl], Element 1, lines of Fig. 7a and the recess in the text. The two angles are read from lines in the figure, where half a point of the drawing is 0.18° and 0.42°. The recess values are printed.
 
 Run it with `bsep examples swirl`. The [model page](injector-coax-swirl.md) has the full method.
 
@@ -344,7 +347,7 @@ T_2 = T_1\left(\frac{p_2}{p_1}\right)^{\frac{n-1}{n}}, \qquad \frac{p_1V}{RT_1} 
 | helium with 2 % reserve | 14.45 lb | 14.438 lb | ±0.15 |
 | bottle volume | 4.82 ft³ | 4.820 ft³ | ±0.05 |
 
-Source: [@huzel1967design], Sample calculation 5-2, case b.
+Source: [@huzel1967design], Sample calculation 5-2, case b. The source rounds every step, so the bands are chosen as 1 % of the answer.
 
 Run it with `bsep examples bottle`. The [model page](feed-system.md) has the full method.
 
@@ -370,7 +373,7 @@ Bernoulli between inlet and throat, with the speed at the inlet taken from conti
 |---|---:|---:|---:|
 | LOx flow | 180.2 lb/s | 179.93 lb/s | ±0.55 |
 
-Source: [@huzel1967design], Sample calculation 7-1.
+Source: [@huzel1967design], Sample calculation 7-1. The band is chosen as 0.3 % of the answer, for the rounded steps of the source.
 
 Run it with `bsep examples venturi`. The [model page](feed-system.md) has the full method.
 
@@ -395,7 +398,7 @@ The loss is a share of the dynamic pressure.
 |---|---:|---:|---:|
 | pressure drop | 24.6 psi | 24.65 psi | ±0.12 |
 
-Source: [@huzel1967design], Sample calculation 7-2.
+Source: [@huzel1967design], Sample calculation 7-2. The band is chosen as 0.5 % of the answer, for the rounded steps of the source.
 
 Run it with `bsep examples valve`. The [model page](feed-system.md) has the full method.
 
@@ -422,7 +425,7 @@ A cold front moves along the line. The heat of the wall behind it makes the gas 
 |---|---:|---:|---:|
 | time to cool the line | 84.2 s | 83.66 s | ±0.84 |
 
-Source: [@steward1967cooldown], The worked example, 200 ft line. The ambient pressure is taken as 12 psia for the altitude of the laboratory. The source gives gauge pressures.
+Source: [@steward1967cooldown], The worked example, 200 ft line. The ambient pressure is taken as 12 psia for the altitude of the laboratory. The source gives gauge pressures. The band is chosen as 1 % of the answer.
 
 Run it with `bsep examples chill`. The [model page](sequence.md) has the full method.
 
@@ -475,7 +478,7 @@ X = \frac{39.3\,A^3}{(t/c)^3\,(A+2)}
 |---|---:|---:|---:|
 | X of his Eq. 19 | 1,250,000 psi | 1,228,125 psi | ±37500 |
 
-Source: [@martin1958flutter], The worked example on page 6. The source gives about 1.25 million psi for this example, and the band is 3 % of it.
+Source: [@martin1958flutter], The worked example on page 6. The source gives about 1.25 million psi for this example, and the band is chosen as 3 % of it.
 
 Run it with `bsep examples fin`. The [model page](flight.md) has the full method.
 

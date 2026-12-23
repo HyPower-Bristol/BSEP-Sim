@@ -75,6 +75,10 @@ def test_thrust_sweep_scales_with_the_throat_area():
     r = sweeps.sweep_throat(cfg(), thrust=[750.0, 3000.0, 6750.0]).rows
     assert [x["r_t_mm"] / r[1]["r_t_mm"] for x in r] == pytest.approx([0.5, 1.0, 1.5]) and [x["mdot"] / r[1]["mdot"] for x in r] == pytest.approx([0.25, 1.0, 2.25])
     assert r[1]["mdot_ox"] / r[1]["mdot_fuel"] == pytest.approx(1.2)
+    for x, F in zip(r, (750.0, 3000.0, 6750.0)):                        # the sizes themselves, from the perfect gas: A_t = F / (Pc Cf), mdot = Pc A_t / (eta c*)
+        cs, cf = perfect_gas(x["tc_K"], x["mw"], x["gamma"], x["eps"], 101325.0 / (x["pc_bar"] * 1e5))
+        at = F / (x["pc_bar"] * 1e5 * cf)
+        assert math.pi * (x["r_t_mm"] * 1e-3) ** 2 == pytest.approx(at, rel=0.02) and x["mdot"] == pytest.approx(x["pc_bar"] * 1e5 * at / (0.93 * cs), rel=0.03)
 
 
 def test_design_from_a_throat_radius():
@@ -153,6 +157,15 @@ def test_hot_throat_growth():
     g = res.survival["throat_growth"]
     assert g["eps_free"] == pytest.approx(17.2e-6 * (g["T_wg"] - 298.15), rel=0.05)          # Haynes H-3055, 25 to 900 C
     assert 0.0 < g["eps_ring"] < g["eps_free"]
+    # the cooled ring: liner, rib and closeout share one strain, the mean of their free strains weighted by area. Mean expansion from 25 C printed by Haynes
+    i = int(np.argmin(np.abs(np.asarray(H._st(res)["x"]))))
+    Twg, Twc, Tb = (float(H._st(res)[k][i]) for k in ("T_wg", "T_wc", "T_b"))
+    free = lambda T: np.interp(T - 273.15, (100, 200, 300, 400, 500, 600, 700, 800, 900), (12.8, 13.5, 13.8, 14.1, 14.3, 14.8, 15.5, 16.3, 17.2)) * 1e-6 * (T - 298.15)          # noqa: E731
+    cos, r_t = math.cos(math.radians(30.0)), res.contour.r_t
+    pitch, width = 2 * math.pi * (r_t + 0.8e-3) / 24 * cos, 1.4e-3 * cos                                   # 24 channels, 1.4 x 1.4 mm, on a 30 degree helix over 0.8 mm of liner
+    area = np.array([0.8e-3 * pitch, 1.4e-3 * (pitch - width), 1.5e-3 * pitch])
+    strain = np.array([free((Twg + Twc) / 2), free((Twc + Tb) / 2), free(Tb)]) - free(293.15)
+    assert g["eps_ring"] == pytest.approx(float(area @ strain / area.sum()), rel=0.03)
     for tag, e in (("free", g["eps_free"]), ("ring", g["eps_ring"])):
         o = g[tag]
         assert o["dr"] == pytest.approx(e * res.contour.r_t) and o["dpc_frac"] == pytest.approx((1 + e) ** -2 - 1, rel=1e-6)

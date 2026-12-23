@@ -3,7 +3,7 @@
 """Worked examples from books and reports, solved again with the functions of this program (docs/models/worked-examples.md).
 
 Each example keeps what the source gives, how to do it by hand, the answer the source prints and the program's own answer. The band beside a
-result comes from the digits the source prints or from how well its chart can be read. It was set before the comparison where a test already held it.
+result comes from the digits the source prints, from how well its chart can be read, or is a chosen share of the answer, which the note then says.
 
     bsep examples                 the list with every result
     bsep examples venturi         one example in full
@@ -24,6 +24,7 @@ class Answer:
     unit: str
     band: float                 # largest difference, in the unit of the answer
     value: float = float("nan")
+    read: bool = False          # read from a chart of the source
 
     @property
     def printed(self) -> float:
@@ -80,14 +81,14 @@ def _expansion():
 
 def _pitot():
     from bsep_sim.nozzle.exhaust import pitot
-    return [Answer("p₁ / p behind the shock", "0.1173", "", 5e-5, 1.0 / pitot(2.5, 1.4))]
+    return [Answer("p₁ / stagnation pressure behind the shock", "0.1173", "", 5e-5, 1.0 / pitot(2.5, 1.4))]
 
 
 def _deflector():
     from bsep_sim.nozzle.exhaust import oblique_shock
     s = oblique_shock(3.12, 1.2, math.radians(30.0))
-    return [Answer("Mach number behind the shock", "1.87", "", 0.02, s["mach"]), Answer("static pressure", "50.5", "psia", 1.5, s["p"] * 9.3),
-            Answer("static temperature", "4,750", "°R", 48.0, s["T"] * 3260.0)]
+    return [Answer("Mach number behind the shock", "1.87", "", 0.02, s["mach"], True), Answer("static pressure", "50.5", "psia", 1.5, s["p"] * 9.3, True),
+            Answer("static temperature", "4,750", "°R", 48.0, s["T"] * 3260.0, True)]
 
 
 def _optimum():
@@ -130,7 +131,7 @@ def _swirl():
     i, o = (cx.nozzle_state(SwirlGeometry(**g), 998.0, 5e5, model="inviscid") for g in (dict(R_n=1.75e-3, R_in=2.45e-3, r_in=0.74e-3, n=8), dict(R_n=3.75e-3, R_in=3.25e-3, r_in=0.43e-3, n=4)))
     s = cx.sheets(i, o, recess=4.5e-3)
     a = s["angles_full_deg"]
-    return [Answer("outer sheet, full angle", "121.41", "°", 0.05, a["outer_exit"]), Answer("inner sheet, full angle", "57.92", "°", 0.05, a["inner_exit"]),
+    return [Answer("outer sheet, full angle", "121.4", "°", 0.2, a["outer_exit"], True), Answer("inner sheet, full angle", "57.9", "°", 0.4, a["inner_exit"], True),
             Answer("recess at which the sheets meet inside", "3.6", "mm", 0.03, s["collision_length_mm"]), Answer("recess number at 4.5 mm", "1.25", "", 0.01, s["recess_number"])]
 
 
@@ -201,7 +202,7 @@ EXAMPLES = [
             [("Mach number", "3.12"), ("angle", "30°"), ("ratio of specific heats", "1.2"), ("exit pressure", "9.3 psia"), ("exit temperature", "3,260 °R")],
             "Solve the relation between turn and shock angle for the weaker shock. The part of the flow square to the shock then obeys the normal-shock relations.",
             r"\tan\theta = 2\cot\beta\,\frac{M^2\sin^2\beta-1}{M^2(\gamma+\cos 2\beta)+2}, \qquad \frac{p_2}{p_1} = 1+\frac{2\gamma}{\gamma+1}\left(M^2\sin^2\beta-1\right)",
-            "exhaust-loads", _deflector, "The source marks these points on charts, so they are read to about 1 to 3 %.", "nozzle.exhaust.oblique_shock"),
+            "exhaust-loads", _deflector, "The source marks these points on charts, and the bands of 1 to 3 % are how well they can be read.", "nozzle.exhaust.oblique_shock"),
     Example("mixture", "Combustion", "Best mixture ratio of LOx and IPA", "burkhardt2004evaluation", "Table 8",
             "At which mixture ratio does LOx with isopropyl alcohol give the highest vacuum specific impulse?",
             [("chamber pressure", "10.34 bar"), ("area ratio", "40"), ("enthalpy of formation of IPA", "−317 kJ/mol")],
@@ -237,29 +238,29 @@ EXAMPLES = [
             [("inner nozzle", "radius 1.75 mm, 8 inlets of 0.74 mm radius at 2.45 mm"), ("outer nozzle", "radius 3.75 mm, 4 inlets of 0.43 mm radius at 3.25 mm"), ("fluid", "water")],
             "The geometry gives the characteristic A of each nozzle, A gives the filled share of the nozzle, and that gives the angle at the exit.",
             r"A = \frac{R_{in}R_n}{n\,r_{in}^2}, \qquad \tan\alpha_e = \frac{\sqrt 2\,A\,\varphi_e}{\sqrt{2-\varphi_e}}, \qquad \varphi_e = \frac{\varphi}{\sqrt{3-2\varphi}}",
-            "injector-coax-swirl", _swirl, "The two angles are read from the lines of the figure.", "injector.coax_swirl.sheets"),
+            "injector-coax-swirl", _swirl, "The two angles are read from lines in the figure, where half a point of the drawing is 0.18° and 0.42°. The recess values are printed.", "injector.coax_swirl.sheets"),
     Example("bottle", "Feed", "Helium bottle for a tank", "huzel1967design", "Sample calculation 5-2, case b",
             "How much helium must be stored at 4,500 psia to push 10.65 lb of it into the tanks and lines and end at 400 psia?",
             [("helium needed", "10.65 lb, and 0.182 lb left in the lines"), ("pressure", "4,500 to 400 psia"), ("temperature at the start", "500 °R, up to 560 °R"), ("expansion", "without heat from outside, exponent 1.67"), ("reserve", "2 %")],
             "The gas left in the bottle cools as it expands. A mass balance between start and end gives the volume.",
             r"T_2 = T_1\left(\frac{p_2}{p_1}\right)^{\frac{n-1}{n}}, \qquad \frac{p_1V}{RT_1} - \frac{p_2V}{RT_2} = m",
-            "feed-system", _bottle, code="feed.gas.bottle_for_net"),
+            "feed-system", _bottle, "The source rounds every step, so the bands are chosen as 1 % of the answer.", code="feed.gas.bottle_for_net"),
     Example("venturi", "Feed", "LOx through a venturi", "huzel1967design", "Sample calculation 7-1",
             "A venturi narrows from 6 in to 3 in. It shows 22.5 psi between inlet and throat. How much LOx flows?",
             [("diameters", "6 in and 3 in"), ("pressure difference", "22.5 psi"), ("flow coefficient", "0.92"), ("density", "71.38 lb/ft³")],
             "Bernoulli between inlet and throat, with the speed at the inlet taken from continuity.",
             r"\dot m = C\,A_2\sqrt{\frac{2\rho\,\Delta p}{1-(d_2/d_1)^4}}",
-            "feed-system", _venturi, code="feed.losses.venturi_flow"),
+            "feed-system", _venturi, "The band is chosen as 0.3 % of the answer, for the rounded steps of the source.", code="feed.losses.venturi_flow"),
     Example("valve", "Feed", "LOx through a butterfly valve", "huzel1967design", "Sample calculation 7-2",
             "LOx passes an open butterfly valve at 101.6 ft/s. How much pressure is lost?",
             [("speed", "101.6 ft/s"), ("density", "71.38 lb/ft³"), ("loss coefficient", "0.31, fully open")],
-            "The loss is a share of the dynamic pressure.", r"\Delta p = K\,\frac{\rho V^2}{2}", "feed-system", _valve, code="feed.losses.valve_K"),
+            "The loss is a share of the dynamic pressure.", r"\Delta p = K\,\frac{\rho V^2}{2}", "feed-system", _valve, "The band is chosen as 0.5 % of the answer, for the rounded steps of the source.", code="feed.losses.valve_K"),
     Example("chill", "Feed", "Cooling down a nitrogen line", "steward1967cooldown", "The worked example, 200 ft line",
             "Liquid nitrogen at 75 psig enters a warm copper line of 200 ft. After how long does liquid leave the end?",
             [("line", "0.625 in inside, 0.75 in outside, 200 ft"), ("friction factor", "0.0158"), ("driving pressure", "75 psig"), ("wall at the start", "300 K"), ("heat of the wall over heat that warms the gas", "73.7")],
             "A cold front moves along the line. The heat of the wall behind it makes the gas that has to leave ahead of it, and friction limits how fast.",
             r"\frac{dt}{dx} = \frac{m' + \rho_g A}{\dot m_{gas}(x)}, \qquad m' = \frac{Q'_{wall} - \rho_l A\,\Delta h_{sub}}{\Delta h_{warm}}",
-            "sequence", _chill, "The ambient pressure is taken as 12 psia for the altitude of the laboratory. The source gives gauge pressures.", "feed.chill.front"),
+            "sequence", _chill, "The ambient pressure is taken as 12 psia for the altitude of the laboratory. The source gives gauge pressures. The band is chosen as 1 % of the answer.", "feed.chill.front"),
     Example("atmosphere", "Vehicle", "Standard atmosphere at 11 and 20 km", "coesa1976standard", "Table I, geopotential altitude",
             "What are the pressure and density of the air at 11 km and 20 km?",
             [("pressure at sea level", "1,013.25 mbar"), ("temperature at sea level", "288.15 K"), ("lapse", "−6.5 K/km up to 11 km, then constant to 20 km")],
@@ -270,12 +271,12 @@ EXAMPLES = [
             "The liner of a copper chamber bulges and thins a little in every fire. After how many fires does it tear?",
             [("channel", "0.0664 in wide"), ("liner", "0.035 in thick"), ("rib", "0.05 in"), ("pressure across the liner", "547 psi"), ("temperature drop in the liner", "200 °F"), ("yield strength", "9,000 psi")],
             "Work out the bulge of one cycle from the plastic strain. The liner tears when it has thinned to the critical thickness.",
-            r"N = \frac{2H - t_{cr}}{\Delta t}", "structures-chamber", _life, code="structures.life.ligament_life"),
+            r"N = \frac{2H - t_{cr}}{\Delta t}", "structures-chamber", _life, "The bands of the thinning and of the number of fires are chosen as 1 % of the answer.", code="structures.life.ligament_life"),
     Example("fin", "Vehicle", "Flutter of a fin", "martin1958flutter", "The worked example on page 6",
             "What is the stiffness term X of a fin of aspect ratio 2 and 4 % thickness?",
             [("aspect ratio of one panel", "2"), ("thickness over chord", "0.04")],
             "Put both numbers into Eq. 19 of the source.", r"X = \frac{39.3\,A^3}{(t/c)^3\,(A+2)}", "flight", _flutter,
-            "The source gives about 1.25 million psi for this example, and the band is 3 % of it.", "flight.flutter.martin_X"),
+            "The source gives about 1.25 million psi for this example, and the band is chosen as 3 % of it.", "flight.flutter.martin_X"),
 ]
 
 
@@ -292,12 +293,17 @@ def get(id_: str) -> Example:
 
 def to_dict(e: Example) -> dict:
     return dict(id=e.id, topic=e.topic, title=e.title, source=e.source, where=e.where, question=e.question, given=[dict(name=n, value=v) for n, v in e.given], by_hand=e.by_hand,
-                model=e.model, note=e.note, code=e.code, ok=e.ok, answers=[dict(name=a.name, printed=a.text, shown=a.shown, value=float(a.value), unit=a.unit, band=a.band, ok=a.ok) for a in e.answers])
+                model=e.model, note=e.note, code=e.code, ok=e.ok, answers=[dict(name=a.name, printed=a.text, read=a.read, shown=a.shown, value=float(a.value), unit=a.unit, band=a.band, ok=a.ok) for a in e.answers])
 
 
 # --- wiki page and command line ---------------------------------------------------------------------------------------------------------
 
 MARK = "<!-- examples: written by python -m bsep_sim.validation.examples docs -->"
+
+
+def by_origin(answers) -> list:
+    """[(heading, answers)]: the printed answers and those read from a chart, apart."""
+    return [(h, g) for h, g in (("Printed", [a for a in answers if not a.read]), ("Read from the figure", [a for a in answers if a.read])) if g]
 
 
 def markdown() -> str:
@@ -308,18 +314,22 @@ def markdown() -> str:
             topic = e.topic
             L += [f"## {topic}", ""]
         L += [f'<a id="{e.id}"></a>', f"### {e.title}", "", e.question, "", "| Given | |", "|---|---|"] + [f"| {n} | {v} |" for n, v in e.given]
-        L += ["", e.by_hand, "", "\\[", e.tex, "\\]", "", "| Answer | Printed | BSEP-Sim | Band |", "|---|---:|---:|---:|"]
-        for a in e.answers:
-            u = f" {a.unit}" if a.unit and a.unit != "°" else a.unit
-            L.append(f"| {a.name} | {a.text}{u} | {a.shown}{u} | ±{a.band:g} |".replace("e-05", " × 10⁻⁵").replace("e-06", " × 10⁻⁶"))
+        L += ["", e.by_hand, "", "\\[", e.tex, "\\]"]
+        for head, group in by_origin(e.answers):
+            L += ["", f"| Answer | {head} | BSEP-Sim | Band |", "|---|---:|---:|---:|"]
+            for a in group:
+                u = f" {a.unit}" if a.unit and a.unit != "°" else a.unit
+                L.append(f"| {a.name} | {a.text}{u} | {a.shown}{u} | ±{a.band:g} |".replace("e-05", " × 10⁻⁵").replace("e-06", " × 10⁻⁶"))
         L += ["", f"Source: [@{e.source}], {e.where}. {e.note}".rstrip(), "", f"Run it with `bsep examples {e.id}`. The [model page]({e.model}.md) has the full method.", ""]
     return "\n".join(L)
 
 
 def text(e: Example) -> str:
     w = max(len(n) for n, _ in e.given)
-    out = [f"{e.title} ({e.id})", "", e.question, ""] + [f"  {n:<{w}}  {v}" for n, v in e.given] + ["", f"By hand: {e.by_hand}", "", f"  {'answer':<42}{'printed':>12}{'BSEP-Sim':>14}{'band':>12}  unit"]
-    out += [f"  {a.name:<42}{a.text:>12}{a.shown:>14}{a.band:>12g}  {a.unit:<16}{'agrees' if a.ok else 'DOES NOT AGREE'}" for a in e.answers]
+    out = [f"{e.title} ({e.id})", "", e.question, ""] + [f"  {n:<{w}}  {v}" for n, v in e.given] + ["", f"By hand: {e.by_hand}"]
+    for head, group in by_origin(e.answers):
+        out += ["", f"  {'answer':<44}{head.lower():>20}{'BSEP-Sim':>14}{'band':>12}  unit"]
+        out += [f"  {a.name:<44}{a.text:>20}{a.shown:>14}{a.band:>12g}  {a.unit:<16}{'agrees' if a.ok else 'DOES NOT AGREE'}" for a in group]
     return "\n".join(out + ["", f"Source: {source_text(e.source)}", f"  {e.where}. {e.note}".rstrip(), f"Function: bsep_sim.{e.code}, wiki page models/{e.model}"])
 
 
@@ -368,8 +378,8 @@ def main(argv=None) -> int:
         import csv
         with open(a.csv, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["id", "topic", "answer", "printed", "value", "band", "unit", "agrees", "source", "where"])
-            w.writerows([e.id, e.topic, x.name, x.printed, f"{x.value:.8g}", x.band, x.unit, x.ok, SOURCES[e.source], e.where] for e in todo for x in e.answers)
+            w.writerow(["id", "topic", "answer", "printed", "read_from_a_figure", "value", "band", "unit", "agrees", "source", "where"])
+            w.writerows([e.id, e.topic, x.name, x.printed, x.read, f"{x.value:.8g}", x.band, x.unit, x.ok, SOURCES[e.source], e.where] for e in todo for x in e.answers)
     if a.id:
         print(text(todo[0]))
     else:

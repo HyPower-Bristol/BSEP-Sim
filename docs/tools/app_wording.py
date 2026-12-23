@@ -16,7 +16,7 @@ SKIP = ("web/vendor/", "web/fonts/", "web/css/", "ui/theme.py")
 RULES = (
     ("long dash", re.compile("\u2014")),
     ("bold in place of a heading", re.compile(r"<b>[^<]{2,45}(?::</b>|</b>:)")),
-    ("semicolon", re.compile(r"^; (?=[A-Za-z])|(?<=[A-Za-z0-9)%.\]>])(?<!&amp)(?<!&nbsp)(?<!&lt)(?<!&gt)(?<!&thinsp)(?<!&middot)(?<!#\d\d\d\d)(?<!#\d\d\d\d\d); (?=[A-Za-z0-9(])")),
+    ("semicolon", re.compile(r"^; (?=[A-Za-z])|(?<=[A-Za-z0-9)%.\]>])(?<!&amp)(?<!&nbsp)(?<!&lt)(?<!&gt)(?<!&thinsp)(?<!&middot)(?<!#\d\d\d\d)(?<!#\d\d\d\d\d); +(?=[A-Za-z0-9(])")),
     ("X, not Y", re.compile(r"\w, not (?:a|an|the|by|from|in|on|to|as)\b", re.IGNORECASE)),
 )
 CODE_LIKE = re.compile(r"\b(?:const|let|var|return|function)\b|=>|\)\s*;|\{[^}]*;[^}]*\}|;\s*$|; \w+=")          # scripts, styles, headers, OpenFOAM entries

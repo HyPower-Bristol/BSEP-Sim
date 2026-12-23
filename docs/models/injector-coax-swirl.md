@@ -97,12 +97,12 @@ The table also shows what each side would need if its discharge coefficient were
 <a id="checks"></a>
 ## Verification
 
-| Element 1 of [@yoon2018swirl], water | Printed line | Software |
+| Element 1 of [@yoon2018swirl], water | Source | Software |
 |---|---:|---:|
-| Inner sheet, full angle | 57.92° | 57.9° |
-| Outer sheet | 121.41° | 121.4° |
-| Inner sheet through the fuel nozzle | 15.55° | 15.56° |
-| Recess at which the sheets just meet inside | 3.6 mm | 3.61 mm |
+| Inner sheet, full angle | 57.9°, read from the figure to 0.4° | 57.9° |
+| Outer sheet | 121.4°, read from the figure to 0.2° | 121.4° |
+| Inner sheet through the fuel nozzle | 15.6°, read from the figure to 0.4° | 15.56° |
+| Recess at which the sheets just meet inside | 3.6 mm, printed | 3.61 mm |
 
 The effect of a machining error agrees with the exact derivative of the theory without friction.
 

@@ -699,7 +699,7 @@ def _frozen_part(res):
     T_e = T0 / (1 + 0.5 * (g - 1) * M_e ** 2)
     u_e = M_e * math.sqrt(g * R * T_e)
     p_e = p_f * (T_e / f.T_f) ** (g / (g - 1))
-    return [_mk("Performance", f"Vacuum specific impulse with the composition held from area ratio {o.freeze_eps:g}", "u_e and p_e of a constant-gamma gas from the freeze point;  Isp = u_e/g0 + p_e eps c*/(pc g0)",
+    return [_mk("Performance", f"Vacuum specific impulse with the composition held from area ratio {o.freeze_eps:g}", "u_e and p_e of a constant-gamma gas from the freeze point,  Isp = u_e/g0 + p_e eps c*/(pc g0)",
                 {"T at the freeze point": _v(f.T_f, "K"), "frozen gamma there (CEA)": _v(g), "M_f": _v(M_f), "M_e": _v(M_e), "T_e": _v(T_e, "K")},
                 u_e / G0 + p_e * ch.eps / G / G0, float(perf.isp_vac), "s", "Within 1.5 %: the heat capacity of the frozen gas is held at its value at the freeze point.", (0.985, 1.015))]
 
@@ -723,7 +723,7 @@ def _geometry(res):
             {"throat radius": _v(rt * 1e3, "mm"), "area ratio": _v(ch.eps)},
             re_ * 1e3, float(con.r[-1]) * 1e3, "mm", "Exact to 0.5 %: pure geometry.", (0.995, 1.005)),
         _mk(S, "Injector face to throat length from L*",
-            "V_c = L* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv",
+            "V_c = L* At,  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle),  length = L_cyl + L_conv",
             {"L*": _v(ch.l_star, "m"), "At": _v(At * 1e6, "mm2"), "r_c": _v(rc * 1e3, "mm"),
              "convergent half angle": _v(ch.theta_conv_deg, "deg")},
             L_cyl + L_conv, -con.x_injector, "m",
@@ -868,7 +868,7 @@ def _hot_gas(res, gas, st):
         if gas.rad is not None:
             extra["radiation q (Kirchberger)"] = _v(gas.q_rad(x) / 1e6, "MW/m2")
         out.append(_mk(S, f"Gas-side heat flux at the {tag} station (x = {x * 1e3:.1f} mm)",
-                       "h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma x ratio;  q = h (T0 - Ts)"
+                       "h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma x ratio,  q = h (T0 - Ts)"
                        + (", Ts from h (T0 - Ts) = (Ts - Twg) t/k" if gas.R_dep else "") + (" + q_rad" if gas.rad is not None else ""),
                        {"D (throat diameter)": _v(gas.D * 1e3, "mm"), f"r_c (throat curvature, {gas.Rc / gas.rt:g} r_t)": _v(gas.Rc * 1e3, "mm"),
                         "mu0, cp0, Pr0 (CEA frozen chamber)": f"{gas.mu:.4g} Pa s, {gas.cp:.5g} J/(kg K), {gas.pr:.4f}",
@@ -922,7 +922,7 @@ def _cooling(res, gas, st, circ):
         sec, bs = b["sec"], b["b"]
         lab = f"{tag} station (x = {b['x'] * 1e3:.1f} mm)"
         if tag == "throat" or i != i_t:
-            out.append(_mk(S, f"Dittus-Boelter coolant h at the {lab}", "Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu",
+            out.append(_mk(S, f"Dittus-Boelter coolant h at the {lab}", "Nu = 0.023 Re^0.8 Pr^0.4,  h = Nu k / Dh,  Re = (mdot/n)/(A) Dh/mu",
                            {"Dh": _v(sec["dh"] * 1e3, "mm"), "channel section": f"{sec['w_n'] * 1e3:.3g} x {sec['h'] * 1e3:.3g} mm, helix {k.helix_deg:g} deg",
                             "bulk T, p (sim station)": f"{b['Tb']:.1f} K, {b['p'] / 1e5:.1f} bar",
                             "rho, mu, k, cp (IPA at that T, p)": f"{bs.rho:.0f}, {bs.mu:.3g}, {bs.k:.4f}, {bs.cp:.0f}",
@@ -937,7 +937,7 @@ def _cooling(res, gas, st, circ):
             simv = {"Twg": st["T_wg"][i], "Twc": st["T_wc"][i], "q": st["q"][i] / 1e6}[key]
             hv = b[key] / (1e6 if key == "q" else 1.0)
             out.append(_mk(S, f"{qty.capitalize()} from three series resistances, {lab}",
-                           "q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL"
+                           "q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL"
                            + (". Gas side with deposit and radiation as above, solved for Twg by bisection" if (gas.R_dep or gas.rad is not None) else ""),
                            {"T0": _v(gas.T0, "K"), "bulk T": _v(b["Tb"], "K"), "hg (Bartz at Twg)": _v(b["hg"], "W/(m2 K)"),
                             "t, k (liner at mean T)": f"{sec['t'] * 1e3:.2f} mm, {b['k']:.1f} W/(m K)",
@@ -967,7 +967,7 @@ def _cooling(res, gas, st, circ):
     out.append(_mk(S, f"Jacket pressure drop ({len(srows)} segments)",
                    "dp = sum [ L (g_a + 4 g_mid + g_b)/6 + G (u_out - u_in) ],  g = f G^2/(2 rho Dh),  L = arc length / cos(helix), f from Haaland "
                    "(rough: von Karman limit)",
-                   {"segments (x_a -> x_b mm: path L mm, mid-segment Dh mm, Re, f)": "; ".join(
+                   {"segments (x_a -> x_b mm: path L mm, mid-segment Dh mm, Re, f)": ", then ".join(
                        f"{r['xa'] * 1e3:.0f}->{r['xb'] * 1e3:.0f}: {r['L'] * 1e3:.0f}, {r['dh'] * 1e3:.2f}, {r['re']:.0f}, {r['f']:.4f}" for r in srows),
                     "helix angle": _v(math.degrees(_helix(k, res.contour, 0.0)), "deg"),
                     "roughness": ("Ra by print orientation (face angles by vectors) -> ks = 18 Ra - 0.05 Dh" if k.roughness_orientation else
@@ -1037,7 +1037,7 @@ def _structures(res, gas, st, circ):
         e_l, e_r, e_c = ts(Tm), ts(0.5 * (Twc + To)), ts(To)
         e0 = (A_l * e_l + A_r * e_r + A_c * e_c) / (A_l + A_r + A_c)
         out.append(_mk(S, f"Closeout-restraint membrane stress in the liner, {lab}",
-                       "liner, ribs and closeout share one mean strain: e0 = sum A e / sum A;  sigma = E/(1-nu) (e0 - e_liner)",
+                       "liner, ribs and closeout share one mean strain: e0 = sum A e / sum A,  sigma = E/(1-nu) (e0 - e_liner)",
                        {"areas liner / rib / closeout": f"{A_l * 1e6:.2f} / {A_r * 1e6:.2f} / {A_c * 1e6:.2f} mm2",
                         "mean thermal strain liner / rib / closeout (expansion table, from T_start)": f"{e_l:.4g} / {e_r:.4g} / {e_c:.4g}"},
                        E / (1.0 - nu) * (e0 - e_l) / 1e6, ws.sigma_mismatch / 1e6, "MPa",
@@ -1263,7 +1263,7 @@ def _curved_and_supercritical(res):
             re = mdot / (k.n_channels * _branches(k, res.contour, x)) / sec["area"] * sec["dh"] / b.mu
             kn = _bend(res, k, x)
             out.append(_mk("Cooling", f"Curvature factor on h at the channel's liner face, {tag} station (x = {x * 1e3:.1f} mm)",
-                           "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05;  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
+                           "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05,  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
                            {"k_n": _v(kn, "1/m"), "Re": _v(re), "Dh": _v(sec["dh"] * 1e3, "mm"), "X": _v(re * (0.5 * sec["dh"] * kn) ** 2)},
                            _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i]), "-",
                            "Within 3 %: the arc radii come from the config here and from the wall profile in the code, and the power 0.05 shrinks "
@@ -1494,7 +1494,7 @@ def _injector(res):
     mu = phi * math.sqrt(phi / (2.0 - phi))
     m_hand = mu * math.pi * Rn * Rn * math.sqrt(2.0 * fl["rho_ox"] * fl["dp_ox"])
     out.append(_mk(S, "LOx swirl element discharge coefficient (inviscid)",
-                   "A = R_in R_n / (n r_in^2);  solve A^2 phi^3 = 2 (1 - phi)^2;  Cd = phi sqrt(phi / (2 - phi))  (Abramovich)",
+                   "A = R_in R_n / (n r_in^2),  solve A^2 phi^3 = 2 (1 - phi)^2,  Cd = phi sqrt(phi / (2 - phi))  (Abramovich)",
                    {"R_n, R_in, r_in, n": f"{Rn * 1e3:.3f}, {Rin * 1e3:.3f}, {rin * 1e3:.3f} mm, {n}", "A": _v(A), "phi": _v(phi)},
                    mu, e0["Cd_inviscid"], "-", "Within 0.5 %: the theory is closed-form. Only the root solve is shared.", (0.995, 1.005)))
     out.append(_mk(S, "LOx element mass flow at the design pressure drop", "mdot = Cd pi R_n^2 sqrt(2 rho dP)",
@@ -1731,7 +1731,7 @@ def transient_checks(res, run) -> list[HandCheck]:
     S = "Transient"
     s = run.summary
     out = [_mk(S, "Time for the throat hot wall to reach 95 % of steady",
-               "lumped wall: tau = rho c t / (hg + hc_eff);  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05)",
+               "lumped wall: tau = rho c t / (hg + hc_eff),  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05)",
                {"rho (IN718)": _v(rho_w, "kg/m3"), "c at mean wall T": _v(cp_w, "J/(kg K)"), "t": _v(sec["t"] * 1e3, "mm"),
                 "hg": _v(b["hg"], "W/(m2 K)"), "hc_eff (fin and perimeter, per hot-wall area)": _v(hc_eff, "W/(m2 K)"),
                 "tau (lumped)": _v(tau * 1e3, "ms"), "Biot number": _v(Bi, digits=3),
@@ -1805,13 +1805,13 @@ def flight_checks(cfg, flown=None) -> list[HandCheck]:
     a_rail = e.thrust_sl / m0 - G0 * math.sin(el)
     out = [
         _mk(S, "Burnout speed (ideal rocket equation less gravity loss)",
-            "dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn;  Isp = F/(mdot g0)",
+            "dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn,  Isp = F/(mdot g0)",
             {"thrust": _v(e.thrust_sl, "N"), "mdot": _v(e.mdot, "kg/s"), "Isp (hand)": _v(isp, "s"), "lift-off mass": _v(m0, "kg"),
              "propellant": _v(mp, "kg"), "burn time": _v(e.burn_time, "s"), "elevation": _v(la.elevation_deg, "deg")},
             dv_grav, v_bo, "m/s",
             "Within 15 % above the sim: drag and the thrust-vs-altitude gain are left out, so the hand value is somewhat high.",
             (0.95, 1.15), why=f"drag over the burn is not in the hand formula: with a drag coefficient of 0.3-0.6 (an assumption for a slender body, separate from the sim's value), mean q about half of the sim's max q, the loss is {dv_drag[0]:.0f}-{dv_drag[1]:.0f} m/s, giving {dv_grav - dv_drag[1]:.0f}-{dv_grav - dv_drag[0]:.0f} m/s against the sim's {v_bo:.0f}"),
-        _mk(S, "Apogee (drag-free upper bound)", "h = h_bo + v_vert^2 / (2 g);  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn",
+        _mk(S, "Apogee (drag-free upper bound)", "h = h_bo + v_vert^2 / (2 g),  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn",
             {"burnout speed (hand)": _v(dv_grav, "m/s"), "elevation": _v(la.elevation_deg, "deg")},
             h_ap_bound, float(tr.apogee), "m",
             "Between 1 and 1.6 of the sim: a drag-free flight must go higher than a flight with drag. Drag removes 10-40 % for a slender vehicle.",

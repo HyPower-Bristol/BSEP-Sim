@@ -53,7 +53,7 @@ None.
 |---|---|---:|---:|---:|---|
 | Chamber radius from the stated contraction ratio | r_c = r_t sqrt(contraction ratio) | 30.88 mm | 30.88 mm | 1.000 | lines up |
 | Exit radius | r_e = r_t sqrt(eps) | 30.88 mm | 30.88 mm | 1.000 | lines up |
-| Injector face to throat length from L\* | V_c = L\* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv | 0.1957 m | 0.2007 m | 0.975 | lines up |
+| Injector face to throat length from L\* | V_c = L\* At,  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle),  length = L_cyl + L_conv | 0.1957 m | 0.2007 m | 0.975 | lines up |
 | Chamber gas volume | V_c = L\* At | 549.1 cm3 | 549.1 cm3 | 1.000 | lines up |
 | Printed height | height = sum of the contour segment lengths + 10 mm depowdering base + 8 mm injector flange + 0.3 mm stock | 278.1 mm | 278.1 mm | 1.000 | lines up |
 
@@ -103,8 +103,8 @@ None.
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| Gas-side heat flux at the throat station (x = 0.1 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
-| Gas-side heat flux at the barrel station (x = -117.7 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 4.352 MW/m2 | 4.352 MW/m2 | 1.000 | lines up |
+| Gas-side heat flux at the throat station (x = 0.1 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio,  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Gas-side heat flux at the barrel station (x = -117.7 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio,  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 4.352 MW/m2 | 4.352 MW/m2 | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
@@ -119,14 +119,14 @@ None.
 |---|---|---:|---:|---:|---|
 | Total heat into the coolant (4 zones) | Q = sum over cylinder, cone, throat arcs, divergent of q(mid zone) x wetted area (frustum 2 pi r_mean slant) | 212.2 kW | 215.7 kW | 0.984 | lines up |
 | Coolant temperature rise | dT = Q / (mdot cp),  cp at the mean of inlet and outlet temperature | 109.7 K | 111.3 K | 0.986 | lines up |
-| Dittus-Boelter coolant h at the throat station (x = 0.1 mm) | Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu | 2.026e+04 W/(m2 K) | 2.026e+04 W/(m2 K) | 1.000 | lines up |
-| Hot-wall temperature from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 1163 K | 1163 K | 1.000 | lines up |
-| Coolant-side wall temperature from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 799.3 K | 811.9 K | 0.985 | lines up |
-| Hot-wall heat flux from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
-| Dittus-Boelter coolant h at the hottest station (x = -2.0 mm) | Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu | 2.042e+04 W/(m2 K) | 2.042e+04 W/(m2 K) | 1.000 | lines up |
-| Hot-wall temperature from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 1163 K | 1163 K | 1.000 | lines up |
-| Coolant-side wall temperature from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 799.5 K | 812 K | 0.985 | lines up |
-| Hot-wall heat flux from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Dittus-Boelter coolant h at the throat station (x = 0.1 mm) | Nu = 0.023 Re^0.8 Pr^0.4,  h = Nu k / Dh,  Re = (mdot/n)/(A) Dh/mu | 2.026e+04 W/(m2 K) | 2.026e+04 W/(m2 K) | 1.000 | lines up |
+| Hot-wall temperature from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 1163 K | 1163 K | 1.000 | lines up |
+| Coolant-side wall temperature from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 799.3 K | 811.9 K | 0.985 | lines up |
+| Hot-wall heat flux from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Dittus-Boelter coolant h at the hottest station (x = -2.0 mm) | Nu = 0.023 Re^0.8 Pr^0.4,  h = Nu k / Dh,  Re = (mdot/n)/(A) Dh/mu | 2.042e+04 W/(m2 K) | 2.042e+04 W/(m2 K) | 1.000 | lines up |
+| Hot-wall temperature from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 1163 K | 1163 K | 1.000 | lines up |
+| Coolant-side wall temperature from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 799.5 K | 812 K | 0.985 | lines up |
+| Hot-wall heat flux from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL. Gas side with deposit and radiation as above, solved for Twg by bisection | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
 | Jacket pressure drop (4 segments) | dp = sum [ L (g_a + 4 g_mid + g_b)/6 + G (u_out - u_in) ],  g = f G^2/(2 rho Dh),  L = arc length / cos(helix), f from Haaland (rough: von Karman limit) | 7.138 bar | 7.368 bar | 0.969 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
@@ -152,7 +152,7 @@ None.
 | Thermal-gradient stress, hottest station (x = -2.0 mm) | sigma = E alpha dT / (2 (1 - nu)),  dT = q t / k | 631.7 MPa | 612.6 MPa | 1.031 | lines up |
 | Channel-span pressure bending (clamped strip), hottest station (x = -2.0 mm) | sigma = 6 M / t^2,  M = dp l^2 / 12 at the rib root  ->  dp l^2 / (2 t^2) | 2.99 MPa | 2.99 MPa | 1.000 | lines up |
 | Hoop stress (thin tube form), hottest station (x = -2.0 mm) | sigma = dp r / t | 41.17 MPa | 41.17 MPa | 1.000 | lines up |
-| Closeout-restraint membrane stress in the liner, hottest station (x = -2.0 mm) | liner, ribs and closeout share one mean strain: e0 = sum A e / sum A;  sigma = E/(1-nu) (e0 - e_liner) | -1543 MPa | -1543 MPa | 1.000 | lines up |
+| Closeout-restraint membrane stress in the liner, hottest station (x = -2.0 mm) | liner, ribs and closeout share one mean strain: e0 = sum A e / sum A,  sigma = E/(1-nu) (e0 - e_liner) | -1543 MPa | -1543 MPa | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
@@ -183,7 +183,7 @@ None.
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| LOx swirl element discharge coefficient (inviscid) | A = R_in R_n / (n r_in^2);  solve A^2 phi^3 = 2 (1 - phi)^2;  Cd = phi sqrt(phi / (2 - phi))  (Abramovich) | 0.1945 | 0.1945 | 1.000 | lines up |
+| LOx swirl element discharge coefficient (inviscid) | A = R_in R_n / (n r_in^2),  solve A^2 phi^3 = 2 (1 - phi)^2,  Cd = phi sqrt(phi / (2 - phi))  (Abramovich) | 0.1945 | 0.1945 | 1.000 | lines up |
 | LOx element mass flow at the design pressure drop | mdot = Cd pi R_n^2 sqrt(2 rho dP) | 120.3 g/s | 120.3 g/s | 1.000 | lines up |
 | LOx element pressure drop from CdA (re-sized, as designed) | dP = (mdot / CdA)^2 / (2 rho) | 8 bar | 8 bar | 1.000 | lines up |
 | fuel element pressure drop from CdA (re-sized, as designed) | dP = (mdot / CdA)^2 / (2 rho) | 8 bar | 8 bar | 1.000 | lines up |
@@ -223,7 +223,7 @@ None.
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| Time for the throat hot wall to reach 95 % of steady | lumped wall: tau = rho c t / (hg + hc_eff);  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05) | 0.4849 s | 0.4 s | 1.212 | lines up |
+| Time for the throat hot wall to reach 95 % of steady | lumped wall: tau = rho c t / (hg + hc_eff),  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05) | 0.4849 s | 0.4 s | 1.212 | lines up |
 | Coolant residence time in the jacket | t = rho A L / mdot_channel,  mean rho (mean bulk T), mean A, path L = arc / cos(helix) | 0.02904 s | 0.02862 s | 1.015 | lines up |
 | Steady closeout-to-liner temperature mismatch at the throat | dT = mean liner T - closeout T, closeout taken at the local coolant bulk T | 826.1 K | 844.5 K | 0.978 | lines up |
 
@@ -265,8 +265,8 @@ Reasons for the differences:
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| Burnout speed (ideal rocket equation less gravity loss) | dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn;  Isp = F/(mdot g0) | 767 m/s | 614.6 m/s | 1.248 | explained difference |
-| Apogee (drag-free upper bound) | h = h_bo + v_vert^2 / (2 g);  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn | 3.282e+04 m | 9490 m | 3.459 | explained difference |
+| Burnout speed (ideal rocket equation less gravity loss) | dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn,  Isp = F/(mdot g0) | 767 m/s | 614.6 m/s | 1.248 | explained difference |
+| Apogee (drag-free upper bound) | h = h_bo + v_vert^2 / (2 g),  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn | 3.282e+04 m | 9490 m | 3.459 | explained difference |
 | Rail exit speed | v = sqrt(2 a L),  a = F/m0 - g sin(elev) | 31.05 m/s | 31.19 m/s | 0.995 | lines up |
 | Dynamic pressure at burnout (sanity check of the max q) | q = rho v^2 / 2 at burnout (speed and altitude from the hand estimate, standard atmosphere density) | 265.9 kPa | 180.3 kPa | 1.475 | lines up |
 
