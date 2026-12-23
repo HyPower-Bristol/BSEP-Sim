@@ -189,7 +189,7 @@
   C.coolFail = () => { const er = engine.s.serverError; return er && !engine.ready2() && er.message ? C.shortMsg(er.message) : ''; };
   /* Enter in a field redraws the table it stands in: the keyboard stays in that field */
   document.addEventListener('keydown', e => {
-    const t = e.target; if (e.key !== 'Enter' || t.tagName !== 'INPUT' || !t.closest('#page')) return; const ds = Object.entries(t.dataset).filter(([k]) => k !== 't'), sel = t.id ? '#' + CSS.escape(t.id) : ds.length ? '#page input' + ds.map(([k, v]) => '[data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '="' + CSS.escape(v) + '"]').join('') : ''; if (!sel) return;
+    const t = e.target; if (e.key !== 'Enter' || t.tagName !== 'INPUT' || !t.closest('#page')) return; const ds = Object.entries(t.dataset).filter(([k]) => !['t', 'why', 'badv', 'was'].includes(k)), sel = t.id ? '#' + CSS.escape(t.id) : ds.length ? '#page input' + ds.map(([k, v]) => '[data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '="' + CSS.escape(v) + '"]').join('') : ''; if (!sel) return;
     const back = () => { const a = document.activeElement; if (a && a !== document.body) return; const n = q(sel); if (n && n.offsetParent) n.focus({ preventScroll: true }); }; [60, 400, 1200, 2500].forEach(ms => setTimeout(back, ms));
   });
   C.coolNone = () => !((engine.cfg || {}).cooling || []).length;
@@ -352,7 +352,9 @@
     const m = form(el) ? C.formError(el) : check(el); msgRow(el, m); el.dataset.why = m || ''; if (!m && form(el)) el.dataset.was = el.value; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w');
+    /* the reason stays under the field until something is typed in it or the design changes */
+    const k = el.closest('tr').dataset.r, why = (el.dataset.why || '').replace(/^[^:]*: /, ''), v = el.value; setTimeout(() => { C.refreshInputs(); const n = k && q('#content table.q[data-inp] tr[data-r="' + CSS.escape(k) + '"] input'); if (n && !n.closest('tr').nextElementSibling?.classList.contains('ferr')) { msgRow(n, '"' + v + '" was refused. ' + why.charAt(0).toUpperCase() + why.slice(1)); n.classList.remove('bad'); n.removeAttribute('aria-invalid'); } }, 0); } });
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {
