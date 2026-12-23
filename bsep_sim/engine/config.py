@@ -342,15 +342,73 @@ class Flange(_M):
     bolt_stress_area: float = Field(gt=0, description="tensile stress area of one bolt, m2")
     bolt_proof_strength: float = Field(gt=0, description="bolt proof strength, Pa")
     bolt_uts: float = Field(gt=0, description="bolt ultimate tensile strength, Pa")
-    gasket_load: float = Field(0.0, ge=0, description="seal compression load, N")
+    gasket_load: float | None = Field(None, ge=0, description="seal compression load, N (0 for a self-energising O-ring). Blank: the bolts read NOT CHECKED")
     preload_stress: float | None = Field(None, gt=0, description="bolt preload stress, Pa (for the separation margin)")
+
+
+class ORing(_M):
+    """O-ring in a face groove (bsep_sim.structures.joints)."""
+    section: float = Field(gt=0, description="cross-section diameter of the ring, m")
+    groove_depth: float = Field(gt=0, description="m")
+    groove_width: float = Field(gt=0, description="m")
+    T_max: float | None = Field(None, gt=0, description="highest temperature its supplier allows, K")
+
+
+class Joint(_M):
+    """Bolted joint of the chamber, for example injector to chamber (bsep_sim.structures.joints, docs/models/structures-joints.md)."""
+    label: str = Field(description="for example injector to chamber")
+    bore: float = Field(gt=0, description="inner diameter of the flange, m")
+    seal_diameter: float = Field(gt=0, description="diameter that the pressure acts on, m")
+    bolt_circle: float = Field(gt=0, description="m")
+    outer_diameter: float = Field(gt=0, description="m")
+    thickness: float | None = Field(None, gt=0, description="flange thickness, m (None = only the thickness that would pass)")
+    mate_thickness: float | None = Field(None, gt=0, description="thickness of the other part under the bolt head, m (None = the same)")
+    bolt: Literal["M3", "M4", "M5", "M6", "M8", "M10", "M12", "M16"] | None = Field(None, description="coarse metric thread")
+    n_bolts: int | None = Field(None, ge=3, description="number of bolts, evenly spread")
+    bolt_yield: float = Field(gt=0, description="yield or proof strength of the bolt, Pa")
+    bolt_uts: float = Field(gt=0, description="ultimate tensile strength of the bolt, Pa")
+    bolt_material: str = Field("IN718", description="material for its modulus and expansion")
+    torque: float | None = Field(None, gt=0, description="tightening torque of a lubricated bolt, N m (None = preload_fraction)")
+    preload_fraction: float = Field(0.65, gt=0, le=1, description="nominal preload over the yield load (NASA TM-106943)")
+    preload_spread: float = Field(0.25, ge=0, lt=1, description="preload uncertainty: 0.25 for a hand torque wrench on a lubricated bolt, 0.05 with load-sensing bolts")
+    load_plane: float = Field(0.5, ge=0, le=1, description="distance between the loading planes over the grip length")
+    pressure: float | None = Field(None, gt=0, description="gauge pressure inside the seal, Pa (None = the highest of structures.meop_g and the fuel and oxidiser delivery pressures)")
+    gasket_load: float | None = Field(None, ge=0, description="load the seal needs, N in all (0 for an O-ring in a groove)")
+    T_flange: float | None = Field(None, gt=0, description="flange temperature in service, K")
+    T_bolt: float | None = Field(None, gt=0, description="bolt temperature in service, K")
+    T_seal: float | None = Field(None, gt=0, description="seal temperature in service, K (None = T_flange)")
+    o_ring: ORing | None = None
+
+    @model_validator(mode="after")
+    def _order(self):
+        if not self.bore < self.seal_diameter < self.bolt_circle < self.outer_diameter:
+            raise ValueError("joint: give diameters in the order bore < seal_diameter < bolt_circle < outer_diameter")
+        if self.bolt_uts < self.bolt_yield:
+            raise ValueError("joint: bolt_uts is below bolt_yield")
+        from bsep_sim.materials import registry
+        registry.get(self.bolt_material)
+        return self
+
+
+class Flaw(_M):
+    """Flaw in the hot face of the liner (bsep_sim.structures.crack, docs/models/structures-crack.md)."""
+    depth: float | None = Field(None, gt=0, description="depth, m: the largest that your inspection can miss, or that your prints have")
+    aspect: float = Field(1.0, gt=0, le=1, description="depth over half the surface length (1 = half circle)")
+
+
+class PrintStrain(_M):
+    """Inherent strain of the print (bsep_sim.structures.print_strain, docs/models/structures-print-strain.md)."""
+    strain: float | None = Field(None, gt=-0.05, lt=0.05, description="inherent strain in the plane of a layer, negative for shrinking, measured on a coupon of your machine and treatment")
+    along: float = Field(0.0, gt=-0.05, lt=0.05, description="inherent strain in the direction of the print, from layer to layer")
+    tolerance: float | None = Field(None, gt=0, description="largest movement of the bore that you accept, m")
 
 
 class InjectorPlate(_M):
     """Clamped circular injector face plate under the propellant dome pressure (survival.clamped_plate)."""
     radius: float = Field(gt=0, description="clamped radius, m")
     thickness: float = Field(gt=0, description="m")
-    T: float | None = Field(None, gt=0, description="plate temperature for the allowables, K (None = T_start)")
+    T: float | None = Field(None, gt=0, description="plate temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED")
+    material: Literal[LINERS] | None = Field(None, description="plate material condition. Blank: shown for the liner's, reads NOT CHECKED")
 
 
 class Structures(_M):
@@ -374,11 +432,14 @@ class Structures(_M):
     printed: Literal["wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024"] = Field(
         "wrought", description="survival checks: material condition; wrought = the tables as they are (default), others scale "
                                "Sy, Su, elongation by held LPBF/wrought ratios (bsep_sim.structures.printed)")
-    n_fires: int = Field(3, ge=1, description="creep screen: fires to survive")
-    burn_time: float = Field(5.0, gt=0, description="creep screen: seconds at steady wall temperature per fire")
+    n_fires: int | None = Field(None, ge=1, description="fires to survive. Blank: creep is shown for 3 and reads NOT CHECKED")
+    burn_time: float | None = Field(None, gt=0, description="seconds at steady wall temperature per fire. Blank: creep is shown for 5 s and reads NOT CHECKED")
     header_wall: float | None = Field(None, gt=0, description="inlet/outlet header wall thickness, m (needs cooling.manifold)")
     flange: "Flange | None" = None
+    joints: list[Joint] | None = Field(None, min_length=1, description="bolted joints to check and size")
     injector_plate: "InjectorPlate | None" = None
+    flaw: "Flaw | None" = None
+    print_strain: "PrintStrain | None" = None
 
 
 class Feed(_M):

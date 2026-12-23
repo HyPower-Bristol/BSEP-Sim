@@ -260,6 +260,10 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         _regen(res)
         if judge_wall:
             _judge_wall(res)
+    if cfg.structures is not None and cfg.structures.joints:
+        from bsep_sim.structures import joints
+        res.joints = joints.of(res)
+        res.flags.extend(joints.flags(res.joints))
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
         from bsep_sim.heat import injector_face as _face
         _face.run(res)
@@ -1155,6 +1159,7 @@ def _structures(res):
     if mat is not None:
         ext = {p: n for p, n in mat.extrap.items() if n}
         res.summary["structures_extrapolated_props"] = float(len(ext))
+        res.summary["structures_beyond_data"] = float(sum(p in ("yield", "uts", "E", "thermal_strain") for p in ext))
         for p, n in ext.items():
             lo, hi = mat.props[p].span
             res.flags.append(f"STRUCTURES: {cfg.liner} {p} used to {mat.T_used[p]:.0f} K, held data {lo:.0f}-{hi:.0f} K: end "
@@ -1166,7 +1171,9 @@ def _structures(res):
         if mat.T_wg_limit is not None and t_hot > mat.T_wg_limit:
             res.flags.append(f"STRUCTURES: hot wall {t_hot:.0f} K above the {cfg.liner} limit {mat.T_wg_limit:.0f} K "
                              f"({mat.T_wg_limit_basis})")
-        res.flags.append(f"STRUCTURES: creep, rupture and LCF data: none held for {cfg.liner}; not assessed")
+        from bsep_sim.structures import rupture
+        none = "LCF data: none held" if rupture.spread(cfg.liner) else "creep, rupture and LCF data: none held"
+        res.flags.append(f"STRUCTURES: {none} for {cfg.liner}; not assessed")
     if mat is None and t_hot > 1033.0:
         res.flags.append(f"STRUCTURES: hot wall {t_hot:.0f} K is above 1033 K (760 C), the limit of every held IN718 creep, "
                          "rupture and LCF dataset: fires to failure cannot be assessed here "
@@ -1176,8 +1183,10 @@ def _structures(res):
                      "structures/station.py (uniform start, steady firing; chilldown not modelled)")
     if s.required_sf_yield is not None and sm["min_sf_yield"] < s.required_sf_yield:
         res.flags.append(f"STRUCTURES: min yield SF {sm['min_sf_yield']:.2f} < required {s.required_sf_yield}")
-    if s.required_cycles is not None and sm["min_life"] < s.required_cycles:
-        res.flags.append(f"STRUCTURES: min life {sm['min_life']:.0f} cycles < required {s.required_cycles:.0f}")
+    from bsep_sim.structures import checks
+    fatigue = checks.fatigue_row(res)
+    if fatigue["status"] == checks.FAIL:
+        res.flags.append(f"STRUCTURES: min life {fatigue['value']:.0f} cycles < required {checks.fires_needed(s):.0f}")
 
 
 def _survival(res):

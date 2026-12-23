@@ -39,6 +39,13 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep joints` | bolts, flange thickness, joint opening and O-ring |
+| `bsep flaw` | growth of a flaw in the hot wall over the fires |
+| `bsep ratchet` | thinning of the hot wall from fire to fire |
+| `bsep printstrain` | distortion and residual stress of the printed wall |
+| `bsep materials` | property tables of liners and other metals, compared |
+| `bsep checks` | pressure-part checks, load split and wall thickness needed |
+| `bsep sector` | 3-D stress in one channel pitch, with Abaqus and CalculiX files |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |

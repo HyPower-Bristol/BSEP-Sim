@@ -445,6 +445,32 @@ class Check:
         return status, head, det
 
 
+def structures_checks(root):
+    """Start-up stress and fatigue life against a finite-element section, printed strength against NASA's tests (docs/verification/structures-checks.md)."""
+    fs = [f"data/verification/structures_checks_{n}.csv" for n in ("start", "life", "printed")]
+    r = _need(root, fs)
+    if r:
+        return r
+    s, n, p = (read_csv(Path(root) / f) for f in fs)
+    ok = all(bool(d.inside.all()) for d in (s, n, p))          # limits written before the first run
+    return ("CROSS-CHECKED" if ok else "FAILED",
+            f"start-up stress over finite elements {s.stress_ratio.min():.2f} to {s.stress_ratio.max():.2f}, limit 0.75 to 1.25. Fatigue strain range {n.strain_ratio.min():.2f}, limit 0.70 to 1.30. "
+            f"Printed yield strength over NASA tests {p.yield_ratio.min():.2f} to {p.yield_ratio.max():.2f} in one heat treatment at room temperature, limit 0.90 to 1.10", dict(inside=ok))
+
+
+def copper_chamber_life(root):
+    """NASA copper cylinders fired to failure against the cyclic wall section. A law passes when both metals are within a factor of 2 of the median of the tests."""
+    f = "data/validation/copper_chamber_life.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    ok = [law for law, g in d.groupby("law") if g.inside.all() and g.order_right.all()]          # limit written before the comparison (docs/verification/copper-chamber-life.md)
+    say = "; ".join(f"{m}: median of {g.tests.iloc[0]} tests {g.N_median.iloc[0]:.0f} fires, predicted " + " and ".join(f"{x.N_predicted:.0f} ({'perfectly plastic' if x.law == 'epp' else 'linear hardening'})" for x in g.itertuples())
+                    for m, g in d.groupby("metal", sort=False))
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED", say + ". Limit: a factor of 2 for both metals with one law. Nothing about IN718 follows", dict(ratio={f"{x.metal}, {x.law}": x.ratio for x in d.itertuples()}))
+
+
 def printed_channel_friction(root):
     """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. The roughness of Eq 9 had its waviness removed with an unstated
     cut-off, so it lies between Sa filtered and unfiltered. It passes only when both are inside the limit."""
@@ -513,6 +539,10 @@ REGISTRY = (
           ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
     Check("coolant_boiling", "Boiling coolant side vs water and ethanol in heated tubes", "validation",
           ("data/validation/coolant_boiling_water.csv", "data/validation/coolant_boiling_ethanol.csv", "docs/verification/coolant-boiling.md"), coolant_boiling),
+    Check("structures_checks", "Start-up stress, fatigue strain and printed strength vs finite elements and NASA tests", "cross-code",
+          ("data/verification/structures_checks_start.csv", "docs/verification/structures-checks.md"), structures_checks),
+    Check("copper_chamber_life", "Cyclic wall section vs NASA copper chambers fired to failure", "validation",
+          ("data/validation/copper_chamber_life.csv", "docs/verification/copper-chamber-life.md"), copper_chamber_life),
     Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
           ("data/validation/copper_calorimeter_residuals.csv", "docs/verification/copper-chamber-tests.md"), copper_calorimeter),
     Check("r2s26_steady", "R2S-26 steady blind regen coolant dT", "validation", ("data/validation/r2s26_*_blind.csv",),

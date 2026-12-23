@@ -19,6 +19,10 @@ functions as the UI and the Python API.
   feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
   manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
+  flaw       growth of a flaw in the hot wall over the fires, and the largest that survives (docs/models/structures-crack.md)
+  printstrain distortion and residual stress of the printed wall (docs/models/structures-print-strain.md)
+  ratchet    thinning of the hot wall over several fires with three hardening laws (docs/models/structures-ratcheting.md)
+  joints     bolts, flange thickness, joint separation and O-ring of the chamber joints (docs/models/structures-joints.md)
   orifice    plain orifice sizing for any fluid (no config)
   stand      test stands on record, and a planned fire against their limits (docs/models/stand.md)
   hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
@@ -356,6 +360,12 @@ def parser():
                                                         "prediction")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
+    from bsep_sim.structures.sector3d import add_cli as _add_sector
+    _add_sector(sub)
+    from bsep_sim.structures.checks import add_cli as _add_checks
+    _add_checks(sub)
+    from bsep_sim.materials.library import add_cli as _add_materials
+    _add_materials(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
@@ -383,6 +393,14 @@ def parser():
     _add_stand(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
+    from bsep_sim.structures.joints import add_cli as _add_joints
+    _add_joints(sub)
+    from bsep_sim.structures.crack import add_cli as _add_flaw
+    _add_flaw(sub)
+    from bsep_sim.structures.ratchet import add_cli as _add_ratchet
+    _add_ratchet(sub)
+    from bsep_sim.structures.print_strain import add_cli as _add_print
+    _add_print(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
@@ -764,14 +782,15 @@ def main(argv=None):
                 raise
             print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
-    if a.cmd == "coldflow":
-        from bsep_sim.injector.cold_flow import run_cli
+    if a.cmd in ("coldflow", "materials", "checks", "sector"):
+        from importlib import import_module
+        where = dict(coldflow="injector.cold_flow", materials="materials.library", checks="structures.checks", sector="structures.sector3d")
         try:
-            return run_cli(a)
+            return import_module("bsep_sim." + where[a.cmd]).run_cli(a)
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep coldflow: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
@@ -876,6 +895,18 @@ def _dispatch(a, cfg):
     elif a.cmd == "igniter":
         from bsep_sim.igniter.cli import cli_main as _igniter
         return _igniter(a, cfg)
+    elif a.cmd == "joints":
+        from bsep_sim.structures.joints import run_cli as _joints
+        return _joints(a, cfg)
+    elif a.cmd == "flaw":
+        from bsep_sim.structures.crack import run_cli as _flaw
+        return _flaw(a, cfg)
+    elif a.cmd == "printstrain":
+        from bsep_sim.structures.print_strain import run_cli as _print_strain
+        return _print_strain(a, cfg)
+    elif a.cmd == "ratchet":
+        from bsep_sim.structures.ratchet import run_cli as _ratchet
+        return _ratchet(a, cfg)
     elif a.cmd == "rules":
         from bsep_sim.engine import rules
         from bsep_sim.engine.analysis import analyze

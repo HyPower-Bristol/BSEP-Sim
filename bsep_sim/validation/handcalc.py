@@ -584,6 +584,9 @@ def engine_checks(res) -> list[HandCheck]:
     out += _section(_uncooled, res)
     out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
+    out += _section(_joints, res)
+    out += _section(_flaw, res)
+    out += _section(_print_strain, res)
     out += _section(_injector_face, res)
     return out
 
@@ -1387,6 +1390,78 @@ def _injector_face(res):
                        {"q Bartz": _v(qB / 1e6, "MW/m2"), "mean face T (by area)": _v(Tf, "K"), "fuel rise": _v(dT, "K")}, 0.51 * qB / 1e6, q / 1e6, "MW/m2",
                        "Within 3 %: Bartz by hand at one mean temperature.", (0.97, 1.03)))
     return out
+
+
+def _print_strain(res):
+    """Middle of the barrel after the cut: every ring that runs round shrinks by the strain, and the ribs tie them together, so the wall moves by the strain times the mean radius of the
+    metal that carries hoop load."""
+    s = res.config.structures
+    if s is None or s.print_strain is None or s.print_strain.strain is None or s.closeout_thickness is None or not getattr(res, "circuits", None) or res.contour.segments[0][0] != "cylinder":
+        return []
+    from bsep_sim.structures import print_strain as P
+    e, o = s.print_strain.strain, P.solve(res, s.print_strain.strain, s.print_strain.along, 80)
+    xm = 0.5 * (res.contour.segments[0][1] + res.contour.segments[0][2])
+    _, h, t, _, _, _, _ = res.circuits[0]["channels"].section(xm, float(res.contour.radius(xm)))
+    r1, tc = float(res.contour.radius(xm)) + 0.5 * t, s.closeout_thickness
+    r3 = r1 + 0.5 * t + h + 0.5 * tc
+    got = float(np.interp(xm, o["x"], o["radial_cut"]) if o["x"][0] < o["x"][-1] else np.interp(xm, o["x"][::-1], o["radial_cut"][::-1]))
+    return [_mk("Print distortion", f"Movement of the bore after the cut, middle of the barrel, x = {1e3 * xm:.0f} mm", "strain x mean radius of liner and closeout, (t1 r1 + t3 r3)/(t1 + t3)",
+                {"strain": _v(100 * e, "%"), "liner": _v(1e3 * t, "mm"), "closeout": _v(1e3 * tc, "mm")}, 1e3 * e * (t * r1 + tc * r3) / (t + tc), 1e3 * got, "mm",
+                "Within 5 %: the ribs and the strain along the wall are left out.", (0.95, 1.05))]
+
+
+def _flaw(res):
+    """Fires that a flaw lasts at its worst station: four equal steps in the logarithm of the depth, each at its middle depth."""
+    s = res.config.structures
+    if s is None or s.flaw is None or s.flaw.depth is None or not getattr(res, "structures", None):
+        return []
+    from bsep_sim.structures import crack
+    o = crack.assess(res)
+    if "fires" not in o:
+        return []
+    r = next(q for q in o["rows"] if q["x"] == o["x_fires"])
+    from bsep_sim.structures import allowables as al_
+    E = al_.youngs_modulus(r["T_wg"] - 20.0, s.modulus_condition, True)
+    W = r["stress"] ** 2 / (2.0 * E) + 0.75 * math.sqrt(r["exponent"]) * r["stress"] * r["plastic"]
+    a0, a1, m, N, q = s.flaw.depth, 0.8 * r["t"], 4, 0.0, 1.0 + 1.464 * s.flaw.aspect ** 1.65
+    k = (a1 / a0) ** (1.0 / m)
+    for i in range(m):
+        a = a0 * k ** (i + 0.5)
+        z, c = a / r["t"], s.flaw.aspect
+        F = (1.13 - 0.09 * c + (-0.54 + 0.89 / (0.2 + c)) * z ** 2 + (0.5 - 1.0 / (0.65 + c) + 14.0 * (1.0 - c) ** 24) * z ** 4) * max(1.0, (1.1 + 0.35 * z * z) * math.sqrt(c))
+        J = 2.0 * math.pi * F * F / q * a * W * 1e-6
+        g = 3.72e-4 * (J / 2.61e-3) ** 1.541
+        if r["T_wg"] > 811.15:
+            g = max(g, 1.96e-2 * (J / 7.28e-3) ** 1.017)
+        N += a * 1e3 * math.log(k) / g
+    return [_mk("Flaw growth", f"Fires from {1e3 * a0:.3g} mm to 0.8 of the wall, x = {1e3 * r['x']:.0f} mm", "four steps in ln(a): dN = a dln(a)/(C dJ^n), dJ = 2 pi F^2/Q a [ds^2/2E + 0.75 sqrt(n) ds de_p]",
+                {"stress range": _v(r["stress"] / 1e6, "MPa"), "plastic strain range": _v(100 * r["plastic"], "%"), "hardening exponent": _v(r["exponent"]), "wall": _v(1e3 * r["t"], "mm"), "hot face": _v(r["T_wg"], "K")}, N, o["fires"], "fires",
+                "Within 10 %: four steps for a curve, and the exponents to three digits.", (0.9, 1.1))]
+
+
+def _joints(res):
+    """First checked joint by another route: end load from a pressure in bar and an area in cm2, plates by summing thin slices of the 30 degree cones, ring by thin-ring bending."""
+    j = next((x for x in getattr(res, "joints", None) or [] if "phi" in x), None)
+    if j is None:
+        return []
+    c = next(x for x in res.config.structures.joints if x.label == j["name"])
+    S, d, L = "Joints", j["d"], j["grip"]
+    F = 10.0 * (j["pressure"] / 1e5) * math.pi / 4.0 * (100.0 * c.seal_diameter) ** 2 / j["n"]
+    ring = (c.outer_diameter - c.bore) / 2.0
+    M = j["clamp_load"] / (2.0 * math.pi) * (c.bolt_circle - c.seal_diameter) / 2.0          # moment turned about the ring's centre line: hoop bending of a thin ring
+    r_in, r_out = c.bore / 2.0, c.outer_diameter / 2.0
+    s = 6.0 * M / (j["thickness"] ** 2 * r_in * math.log(r_out / r_in))
+    n, k = 400, math.tan(math.radians(30.0))
+    Ej = j["kj"] * 2.0 * math.log(5.0 * (L + 0.5 * d) / (L + 2.5 * d)) / (math.pi * d)
+    soft = 2.0 * sum((0.5 * L / n) / (Ej * math.pi / 4.0 * ((1.5 * d + 2.0 * k * (i + 0.5) * 0.5 * L / n) ** 2 - d * d)) for i in range(n))
+    phi = 1.0 / (1.0 + (1.0 / soft) / j["kb"])
+    return [_mk(S, f"{j['name']}: pressure load on one bolt", "p [bar] x 10 N/cm2 x area of the seal circle [cm2] / bolts", {"pressure": _v(j["pressure"] / 1e5, "bar(g)"), "seal diameter": _v(c.seal_diameter * 1e3, "mm"), "bolts": _v(j["n"])},
+                F, j["load_per_bolt"], "N", "The same force from other units.", (0.999, 1.001)),
+            _mk(S, f"{j['name']}: share of the load on the bolt, under the head", "400 slices of two 30 degree cones as springs in series, beside the bolt", {"grip": _v(L * 1e3, "mm"), "bolt": j["bolt"]}, phi, j["phi_bolt"], "-",
+                "Within 1 %: the closed form is the same integral.", (0.99, 1.01)),
+            _mk(S, f"{j['name']}: hoop stress of the flange ring at the bore", "ring turned as a rigid section: sigma = 6 M/(h^2 r_i ln(r_o/r_i)), M = bolt load x arm/(2 pi)",
+                {"bolt load in all": _v(j["clamp_load"] / 1e3, "kN"), "arm": _v((c.bolt_circle - c.seal_diameter) * 500.0, "mm"), "thickness": _v(j["thickness"] * 1e3, "mm"), "ring width": _v(ring * 1e3, "mm")}, s / 1e6, j["ring_stress"] / 1e6, "MPa",
+                "Within 15 %: the rigid section leaves out the radial bending that the plate solution has.", (0.85, 1.15))]
 
 
 def _survival(res):

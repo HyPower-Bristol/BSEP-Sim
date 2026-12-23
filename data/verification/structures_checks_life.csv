@@ -1,0 +1,4 @@
+# tools/check_structures.py, plan and limits in docs/verification/structures-checks.md
+station,T_wg,strain_program_pct,strain_fe_pct,strain_ratio,mode,life_program,life_fe,life_ratio,converged,inside
+hottest,1163.46,1.04843,1.09839,0.954518,elastic_shakedown,3999.31,3326.35,1.20231,True,True
+throat,1163.32,1.04943,1.1004,0.953674,elastic_shakedown,3988.24,3305.97,1.20638,True,True

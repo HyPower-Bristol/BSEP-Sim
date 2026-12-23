@@ -193,6 +193,14 @@ nav:
       - Structures and mass:
           - Chamber wall stress and life: models/structures-chamber.md
           - Proof, burst, buckling, creep: models/structures-survival.md
+          - Bolted joints and seals: models/structures-joints.md
+          - Flaws in the hot wall: models/structures-crack.md
+          - Ratcheting: models/structures-ratcheting.md
+          - Print distortion: models/structures-print-strain.md
+          - Pressure-part checks and wall sizing: models/structures-checks.md
+          - Creep rupture in short fires: models/creep.md
+          - 3-D wall sector: models/structures-sector3d.md
+          - Material library and other liners: models/materials.md
           - Mass, volumes and purge: models/mass-volumes.md
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md
@@ -228,6 +236,8 @@ nav:
           - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
           - Bartz against calorimeter data: verification/bartz-calorimeter.md
           - Published copper chambers: verification/copper-chamber-tests.md
+          - Copper chambers fired to failure: verification/copper-chamber-life.md
+          - Second opinions on three wall checks: verification/structures-checks.md
           - Wall heat flux on heated air: verification/gas-wall-validation.md
           - CFD of a cooled nozzle: verification/gas-side-cfd.md
       - Cooling:

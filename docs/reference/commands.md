@@ -97,6 +97,50 @@ bsep datasheet CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Output path or stem. Writes .pdf and .html (default runs/&lt;name>_datasheet.pdf) |  |
 
+### bsep materials
+
+Material library: list, preview, compare, or try other liners in a design.
+
+```bash
+bsep materials NAMES [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `NAMES` | Liner or table names: one previews it, two or more compare them | |
+| `--property k\|cp\|rho\|E\|nu\|thermal_strain\|alpha\|yield\|uts\|elongation` | Property to compare (default k) |  |
+| `--T T` | Temperature of the preview, K | `600` |
+| `--design CONFIG` | What-if table: this design with each liner that has the data (or with the names given) |  |
+| `-o, --out OUT` | Also write the result as JSON |  |
+
+### bsep checks
+
+Pressure-part checks of a cooled design: PASS, FAIL or NOT CHECKED, load split and wall sizing.
+
+```bash
+bsep checks CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Also write the result as JSON |  |
+
+### bsep sector
+
+3-D sector of the cooled wall: one channel pitch, solved here, with Abaqus and CalculiX decks.
+
+```bash
+bsep sector CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--x-mm X_MM` | Middle of the sector, mm from the throat (default: the hottest station) |  |
+| `--fine` | A finer mesh, about 5 times slower |  |
+| `--decks FOLDER` | Write mesh.inp, heat.inp and stress.inp |  |
+| `--solver abaqus\|calculix` | Solver the decks are for | `abaqus` |
+| `--check` | Run the decks in CalculiX and compare (needs ccx) |  |
+
 ### bsep injector
 
 Injector sizing at the design point, every element type (config injector block).
@@ -179,6 +223,65 @@ bsep igniter CONFIG [options]
 | `--start` | Also run the engine start on its feed lines with this igniter (needs a feed_system block with valve times) |  |
 | `--feed-example` | Use the made-up feed system of the demo engine for --start |  |
 | `-o, --out OUT` | Folder for igniter.json (default runs/&lt;name>_igniter) |  |
+
+### bsep joints
+
+Bolts, flange thickness, joint separation and O-ring of the chamber joints.
+
+```bash
+bsep joints CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with a structures.joints list | |
+| `-o, --out OUT` | Also write the checks as CSV |  |
+
+### bsep flaw
+
+Growth of a flaw in the hot wall over the fires, and the largest flaw that survives them.
+
+```bash
+bsep flaw CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures | |
+| `--depth DEPTH` | Depth of the flaw, mm (default structures.flaw.depth) |  |
+| `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
+| `--fires FIRES` | Fires to survive (default the larger of structures.n_fires and required_cycles) |  |
+
+### bsep printstrain
+
+Distortion and residual stress of the printed wall by the inherent-strain method.
+
+```bash
+bsep printstrain CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures.closeout_thickness | |
+| `--strain STRAIN` | Inherent strain in the plane of a layer, negative for shrinking, such as -0.003 (default structures.print_strain.strain) |  |
+| `--along ALONG` | Inherent strain along the print (default structures.print_strain.along, 0) |  |
+| `--tolerance TOLERANCE` | Largest movement of the bore that you accept, mm |  |
+| `--fires FIRES` | Also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s) |  |
+
+### bsep ratchet
+
+Thinning of the hot wall over several fires with three hardening laws.
+
+```bash
+bsep ratchet CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures.closeout_thickness | |
+| `--fires FIRES` | Number of fires | `3` |
+| `--burn BURN` | Length of each fire, s (default structures.burn_time) |  |
+| `--x X` | Station, mm from the throat (default the hottest) |  |
 
 ### bsep manifold
 

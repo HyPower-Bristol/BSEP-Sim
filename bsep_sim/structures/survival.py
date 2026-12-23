@@ -66,6 +66,8 @@ import numpy as np
 
 from . import allowables as al
 from . import chamber_wall as cw
+from . import checks
+from . import rupture
 from . import creep as cr
 from . import printed as pr
 
@@ -95,6 +97,26 @@ class Props:
         self.lo, self.hi = al.range_K(self.tc)
         self.T_start = s.T_start
         self.held_above = False
+        self._out = set()
+
+    def take(self):
+        """Names of the properties used outside the temperatures they are held for since the last call. Poisson's ratio is left out: one
+        room-temperature value moves these results by a few percent only."""
+        out, self._out = sorted(self._out), set()
+        return out
+
+    def _see(self, prop, name, T, strict):
+        """Note a property that is used outside its data. strict(T) raises ValueError there."""
+        if self.mat is not None:
+            ok = self.mat.prop(prop).inside(T)
+        else:
+            try:
+                strict(T)
+                ok = True
+            except ValueError:
+                ok = False
+        if not ok:
+            self._out.add(name)
 
     def tensile(self, T):
         Tc = min(max(T, self.lo), self.hi) if self.mat is None else T
@@ -103,21 +125,27 @@ class Props:
         ten = al.tensile(Tc, self.tc, True)
         if self.printed != pr.DEFAULT:
             ten = pr.apply(ten, T, self.printed, self.tc)
+            if ten["extrapolated"]:
+                self._out.add("printed strength ratio")
         return ten
 
     def Sy(self, T):
+        self._see("yield", "yield strength", T, lambda t: al.tensile(t, self.tc))
         return self.tensile(T)["Sy"]
 
     def Su(self, T):
+        self._see("uts", "tensile strength", T, lambda t: al.tensile(t, self.tc))
         return self.tensile(T)["Su"]
 
     def E(self, T):
+        self._see("E", "Young's modulus", T, lambda t: al.youngs_modulus(t, self.mc))
         return al.youngs_modulus(T, self.mc, True)
 
     def nu(self, T):
         return al.poisson(T, True, self.mc if self.mat is not None else None)
 
     def strain(self, T):
+        self._see("thermal_strain", "thermal expansion", T, lambda t: al.thermal_strain(t, False, self.ec))
         return al.thermal_strain(T, True, self.ec) - al.thermal_strain(self.T_start, True, self.ec)
 
 
@@ -135,6 +163,19 @@ class Sec:
     Tb: float
     pc: float         # coolant, Pa abs, steady march
     pg: float         # gas static, Pa abs
+    meop: float | None = None        # of its own circuit, Pa gauge. None: the one given to the check
+    coolant: str = ""
+
+
+def circuit_meop(cfg, coolant):
+    """(maximum expected pressure [Pa gauge], where it comes from) of a circuit: structures.meop_g, or the delivery pressure of the propellant in it."""
+    s, f = cfg.structures, cfg.feed
+    if s.meop_g is not None:
+        return s.meop_g, "structures.meop_g"
+    side = "ox" if coolant == cfg.operating.oxidizer else "fuel" if coolant == cfg.operating.fuel or (coolant == "ETHANOL" and "ETHANOL" in str(cfg.operating.fuel)) else None
+    if f is None or side is None:
+        raise ValueError("MEOP: set structures.meop_g" + (" or a feed block" if f is None else f", no propellant tank feeds the {coolant} circuit"))
+    return getattr(f, f"p_{side}_delivery") - cfg.operating.p_amb, f"feed.p_{side}_delivery - ambient"
 
 
 def sections(res):
@@ -144,6 +185,7 @@ def sections(res):
     out = []
     hot = {(i, j): T for i, j, T in analysis.hot_faces(res)}          # hottest metal of the hot face, None where the section cannot be solved
     for ic, c in enumerate(res.circuits):
+        meop = circuit_meop(res.config, c["cfg"].coolant)[0]
         for il, leg in enumerate(c["legs"]):
             a = leg.arrays()
             Th = a["T_wg"] if hot[ic, il] is None else hot[ic, il]
@@ -152,7 +194,7 @@ def sections(res):
                 r = float(res.contour.radius(x))
                 l, h, t, _, land, _, _ = c["channels"].section(x, r)
                 out.append(Sec(x, r, l, h, t, land, t_co, float(Th[i]), float(a["T_wc"][i]), float(a["T_b"][i]),
-                               float(a["p"][i]), float(pgf(x))))
+                               float(a["p"][i]), float(pgf(x)), meop, c["cfg"].coolant))
     return out
 
 
@@ -168,18 +210,24 @@ def header_hoop(p, d, t):
 
 
 def _min_row(rows):
-    return min(rows, key=lambda r: r["MS"])
+    return _lowest(rows, lambda r: r["MS"])
+
+
+def _lowest(rows, key):
+    """The row with the lowest value. A value that is no number comes first: min() alone would pass over it."""
+    return next((r for r in rows if math.isnan(key(r))), None) or min(rows, key=key)
 
 
 def proof_burst(secs, P, *, meop, proof_f, burst_f, p_amb, T_start):
     """Per member: minimum margin of safety over the stations. meop gauge [Pa]. Returns dict member -> dict(
     proof=dict(MS, x, stress, allow, p_yield), burst=dict(MS, x, stress_or_pressure, allow)). MS_proof = Sy/sigma - 1 at the
     proof pressure (no yield); MS_burst = Su/sigma - 1 (or collapse pressure / burst pressure - 1) at the design burst pressure."""
-    pp, pb = proof_f * meop, burst_f * meop
     sy0 = P.Sy(T_start)
     acc = {k: dict(proof=[], burst=[]) for k in ("closeout_hoop", "closeout_panel", "liner_ligament", "rib", "ring_composite")}
     for s in secs:
-        pg = max(s.pg - p_amb, 0.0)
+        own = meop if s.meop is None else s.meop
+        pp, pb = proof_f * own, burst_f * own
+        pg = s.pg - p_amb if s.pg >= p_amb or math.isnan(s.pg) else 0.0
         r_o = s.r + s.t + s.h + 0.5 * s.t_co
         Tm = 0.5 * (s.Twg + s.Twc)
         su_co, su_l, su_r = P.Su(s.Tb), P.Su(Tm), P.Su(s.Twc)
@@ -210,7 +258,7 @@ def proof_burst(secs, P, *, meop, proof_f, burst_f, p_amb, T_start):
     return {k: dict(proof=_min_row(v["proof"]), burst=_min_row(v["burst"])) for k, v in acc.items()}
 
 
-def header_checks(res, P, meop, proof_f, burst_f_line, burst_f_comp, T_start):
+def header_checks(res, P, proof_f, burst_f_line, burst_f_comp, T_start):
     """Inlet and outlet header of every circuit with a manifold block AND structures.header_wall; round-tube form."""
     s = res.config.structures
     out = {}
@@ -218,6 +266,7 @@ def header_checks(res, P, meop, proof_f, burst_f_line, burst_f_comp, T_start):
         m = c["cfg"].manifold
         if m is None or s.header_wall is None:
             continue
+        meop = circuit_meop(res.config, c["cfg"].coolant)[0]
         for name, area, dh in (("inlet", m.inlet_area, m.inlet_dh), ("outlet", m.outlet_area, m.outlet_dh)):
             d = math.sqrt(4.0 * area / math.pi)
             leg = c["legs"][0].arrays()
@@ -306,7 +355,7 @@ def tie_stiffness(s, P):
 def buckling(secs, P, ws_fn, *, meop, p_amb, T_start):
     """Three scenarios x (ligament strip, unsupported liner, liner on ties). ws_fn(s, T_wg, T_wc, dp) -> closeout membrane stress."""
     L = max(s.x for s in secs) - min(s.x for s in secs)
-    scen = {"startup": dict(dp=lambda s: meop, hot=False), "shutdown": dict(dp=lambda s: meop, hot=True),
+    scen = {"startup": dict(dp=lambda s: meop if s.meop is None else s.meop, hot=False), "shutdown": dict(dp=lambda s: meop if s.meop is None else s.meop, hot=True),
             "steady": dict(dp=lambda s: s.pc - s.pg, hot=True)}
     res = {}
     for name, c in scen.items():
@@ -326,8 +375,8 @@ def buckling(secs, P, ws_fn, *, meop, p_amb, T_start):
             ring.append((rg["p"] / dp - 1.0, s.x, rg))
             sh = sp8007_lateral_pcr(E, nu, s.r, s.t, L)
             shell.append((sh["p"] / dp - 1.0, s.x, sh))
-        res[name] = dict(ligament_primary=min(lig_p), ligament_secondary_RF=min(lig_c), ring_on_ties=min(ring, key=lambda z: z[0]),
-                         unsupported_liner=min(shell, key=lambda z: z[0]))
+        res[name] = dict(ligament_primary=_lowest(lig_p, lambda z: z[0]), ligament_secondary_RF=_lowest(lig_c, lambda z: z[0]), ring_on_ties=_lowest(ring, lambda z: z[0]),
+                         unsupported_liner=_lowest(shell, lambda z: z[0]))
     return res
 
 
@@ -406,7 +455,8 @@ def trapped_liquid(res, secs, P, p_amb, targets):
     temperature reaches 600 K (the EoS limit, above IPA's 508 K critical point) are counted in `beyond_eos`."""
     from bsep_sim.materials import liner as lm
     from bsep_sim.props import ipa
-    if res.circuits[0]["cfg"].coolant != "IPA":
+    secs = [s for s in secs if s.coolant == "IPA"]
+    if not secs:
         return dict(note="IPA coolant only")
     cp_w, rho_w = lm.thermal_mass(res.config.liner)
     rows = []
@@ -463,21 +513,21 @@ def assess(res):
     f_pr = s.proof_factor or f_pr
     f_bu = s.burst_factor or f_bu
     f_line = max(FACTORS["line_small"][1], f_bu)
-    if s.meop_g is not None:
-        meop, basis = s.meop_g, "structures.meop_g"
-    elif cfg.feed is not None:
-        meop, basis = cfg.feed.p_fuel_delivery - p_amb, "feed.p_fuel_delivery - ambient"
-    else:
-        raise ValueError("MEOP: set structures.meop_g or a feed block")
+    meop, basis = max(circuit_meop(cfg, c["cfg"].coolant) for c in res.circuits)        # the highest of the circuits, for what they share
     T0 = s.T_start
-    out = dict(standard=STANDARD, printed=s.printed, meop=meop, meop_basis=basis, proof_factor=f_pr, burst_factor=f_bu,
+    beyond = {}                                              # group of checks: properties used outside their data
+    P.Sy(T0)
+    beyond["proof"] = P.take()
+    out = dict(standard=STANDARD, printed=s.printed, meop=meop, meop_basis=basis, proof_factor=f_pr, burst_factor=f_bu, standard_factors=FACTORS["component"],
                proof_pressure=f_pr * meop, burst_pressure=f_bu * meop, flags=[])
     pbm = proof_burst(secs, P, meop=meop, proof_f=f_pr, burst_f=f_bu, p_amb=p_amb, T_start=T0)
-    pbm.update(header_checks(res, P, meop, f_pr, f_line, f_bu, T0))
+    beyond["burst"] = P.take()
+    pbm.update(header_checks(res, P, f_pr, f_line, f_bu, T0))
+    beyond["header"] = P.take()
     out["proof_burst"] = pbm
     out["max_proof_pressure"] = min(v["proof"]["p_yield"] for v in pbm.values())
-    out["min_MS_proof"] = min(v["proof"]["MS"] for v in pbm.values())
-    out["min_MS_burst"] = min(v["burst"]["MS"] for v in pbm.values())
+    out["min_MS_proof"] = checks._worst((v["proof"]["MS"] for v in pbm.values()), min)
+    out["min_MS_burst"] = checks._worst((v["burst"]["MS"] for v in pbm.values()), min)
 
     def smm(s_, dp):
         ws = cw.wall_stress(p_coolant=s_.pc, p_gas=s_.pg, T_wg=s_.Twg, T_wc=s_.Twc, t=s_.t, ell=s_.l, w=s_.land, r=s_.r,
@@ -486,21 +536,47 @@ def assess(res):
                             tensile_condition=P.tc, allow_extrapolation=True)
         return ws.sigma_mismatch
     out["buckling"] = buckling(secs, P, smm, meop=meop, p_amb=p_amb, T_start=T0)
+    beyond["buckling"] = P.take()
     out["throat_growth"] = throat_growth(res, secs, P)
-    out["trapped"] = trapped_liquid(res, secs, P, p_amb, dict(proof=p_amb + f_pr * meop, MEOP=p_amb + meop))
+    ipa = [q.meop for q in secs if q.coolant == "IPA"]
+    own = min(ipa) if ipa else meop
+    try:
+        out["trapped"] = trapped_liquid(res, secs, P, p_amb, dict(proof=p_amb + f_pr * own, MEOP=p_amb + own))
+    except ValueError as e:                                  # a state outside the IPA equation must not stop the pressure checks
+        out["trapped"] = dict(note=f"NOT CHECKED: {e}")
     out["creep"] = creep_screen(secs, P, s)
     st = min(secs, key=lambda q: abs(q.x))
     out["throat_station"] = st
-    out["optional"] = {}
+    tight = _lowest(secs, lambda q: q.meop - (q.pc - p_amb))                              # the circuit closest to its own maximum
+    out["running_pressure"], out["running_meop"] = tight.pc - p_amb, tight.meop
+    out["optional"], out["joints"] = {}, {}
     if s.flange is not None:
         f = s.flange
-        out["optional"]["flange"] = flange_check(meop, f.seal_diameter, f.n_bolts, f.bolt_stress_area, f.bolt_proof_strength,
-                                                 f.bolt_uts, f.gasket_load, f.preload_stress)
+        at = {k: flange_check(q * meop, f.seal_diameter, f.n_bolts, f.bolt_stress_area, f.bolt_proof_strength, f.bolt_uts, f.gasket_load or 0.0,
+                              f.preload_stress) for k, q in dict(meop=1.0, proof=f_pr, burst=f_bu).items()}
+        out["optional"]["flange"] = at["meop"]
+        over = math.inf if f.preload_stress is None else f.bolt_proof_strength / f.preload_stress - 1.0        # tightened past the proof strength
+        out["joints"]["flange"] = dict(MS=over if over < 0 else min(at["proof"]["MS_proof"], at["burst"]["MS_uts"]), overtightened=over < 0, separation=at["proof"]["separation_margin"],
+                                       blank=[] if f.gasket_load is not None else ["structures.flange.gasket_load"])
     if s.injector_plate is not None:
         ip = s.injector_plate
         Tpl = ip.T if ip.T is not None else T0
-        out["optional"]["injector_plate"] = clamped_plate(meop, ip.radius, ip.thickness, P.E(Tpl), P.nu(Tpl), P.Sy(Tpl))
+        P.take()
+        blank = [f"structures.injector_plate.{k}" for k in ("T", "material") if getattr(ip, k) is None]
+        try:
+            Pl = P if ip.material in (None, cfg.liner) else Props(cfg.model_copy(update=dict(liner=ip.material)))
+            plate = {k: clamped_plate(q * meop, ip.radius, ip.thickness, Pl.E(Tpl), Pl.nu(Tpl), Pl.Sy(Tpl)) for k, q in dict(meop=1.0, proof=f_pr).items()}
+            out["optional"]["injector_plate"] = plate["meop"]
+            out["joints"]["injector_plate"] = dict(MS=plate["proof"]["MS_yield"], beyond=Pl.take(), blank=blank)
+        except ValueError as e:                                 # a plate material without strength data must not stop the other checks
+            out["joints"]["injector_plate"] = dict(MS=None, beyond=[], blank=blank, why=str(e))
     out["props_held_above_table"] = P.held_above
+    P.take()
+    out["load_split"] = checks.load_split(secs, P, p_amb, T0)
+    beyond["wall"] = P.take()
+    out["sizing"] = checks.sizing(secs, P, res, meop=meop, factors=(f_pr, f_bu, f_line), T_start=T0)
+    out["beyond"] = beyond
+    out["checklist"] = checks.checklist(out, res)
     if P.mat is not None:
         out["extrapolated_props"] = {p: n for p, n in P.mat.extrap.items() if n}
     return out
@@ -514,22 +590,36 @@ def _alpha(P, T):
 def creep_screen(secs, P, s):
     """Per station: steady hot-face T held for n_fires x burn_time; stress = primary (ligament bending or ring) and the hot face
     at yield (thermal-stress bound). Returns the worst-station rows."""
-    n, burn = s.n_fires, s.burn_time
-    rows = []
+    need = checks.fires_needed(s)
+    n, burn = 3 if need is None else math.ceil(need), s.burn_time or 5.0
+    blank = [f"structures.{k}" for k, v in (("n_fires", need), ("burn_time", s.burn_time)) if v is None]
+    liner, in718, rows = P.liner, P.mat is None, []
     for q in secs:
         dp = q.pc - q.pg
         sb = cw.ligament_bending(abs(dp), q.l, q.t)[0]
         ring = abs(dp) * q.r / (q.t + q.h * q.land / (q.l + q.land) + q.t_co)
         sp_ = max(sb, ring)
         sy = P.Sy(q.Twg)
-        a = cr.steady(q.Twg, max(sp_, 1e6), n * burn)
-        b = cr.steady(q.Twg, max(sy, sp_), n * burn)
+        none = dict(fraction=float("nan"), strain=float("nan"), t_r=float("nan"), basis="no IN718 data used for this liner")
+        a = cr.steady(q.Twg, max(sp_, 1e6), n * burn) if in718 else none
+        b = cr.steady(q.Twg, max(sy, sp_), n * burn) if in718 else none
+        known = math.isfinite(q.Twg) and math.isfinite(sy) and math.isfinite(sp_)
+        held = rupture.screen(liner, q.Twg, max(sy, sp_), n * burn) if known else dict(hours=None, inside=False, why="no wall temperature or stress at a station", fraction=None, spread=rupture.spread(liner))
+        if in718 and held["fraction"] is not None and b["fraction"] > held["fraction"]:
+            held["fraction"], held["hours"] = b["fraction"], b["t_r"] / 3600        # the shorter of the two lives held for IN718
+        if P.printed != pr.DEFAULT:
+            held["inside"], held["why"] = False, "no rupture test is held for printed IN718, the wrought tests are shown"
         rows.append(dict(x=q.x, T=q.Twg, sigma_primary=sp_, sigma_yield=sy, fraction_primary=a["fraction"],
                          fraction_hotface=b["fraction"], strain_primary=a["strain"],
-                         t_r_hotface=b["t_r"], basis=b["basis"]))
-    w = max(rows, key=lambda r: r["fraction_hotface"])
-    return dict(n_fires=n, burn_time=burn, worst=w, T_max=max(r["T"] for r in rows),
-                above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0), rows=rows)
+                         t_r_hotface=b["t_r"], basis=b["basis"], liner=held))
+    w = max(rows, key=lambda r: r["fraction_hotface"]) if in718 else max(rows, key=lambda r: r["T"])
+    # the worst station of the liner's own tests. One station without an answer leaves the whole wall without one, unless another fails
+    known = [r for r in rows if r["liner"]["fraction"] is not None and math.isfinite(r["liner"]["fraction"])]
+    top = max(known, key=lambda r: r["liner"]["fraction"]) if known else None
+    open_ = [r for r in rows if r["liner"]["fraction"] is None or not r["liner"]["inside"]]
+    pick = top if top is not None and (top["liner"]["fraction"] >= 1 or not open_) else next((r for r in open_ if math.isnan(r["T"])), None) or max(open_, key=lambda r: r["T"])
+    return dict(n_fires=n, burn_time=burn, blank=blank, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
+                above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0) if in718 else 0.0, rows=rows)
 
 
 def summary_keys(o):
@@ -582,6 +672,11 @@ def flags(o):
     if c["above_data_K"] > 0:
         f.append(f"SURVIVAL: creep screen: hot wall {c['T_max']:.0f} K is {c['above_data_K']:.0f} K above the highest held rupture "
                  "test (1173 K, wrought, 25-150 MPa); rupture life is an Arrhenius extrapolation")
+    k = o["checklist"]
+    if k["failed"]:
+        f.append("SURVIVAL: FAIL: " + ", ".join(checks.said(r) for r in k["rows"] if r["status"] == checks.FAIL))
+    if k["not_checked"]:
+        f.append("SURVIVAL: NOT CHECKED: " + ", ".join(q[0].lower() + q[1:] for q in k["not_checked"]))
     t = o["trapped"]
     if "heating_to_reach" in t:
         f.append(f"SURVIVAL: closed-in IPA reaches MEOP after {t['heating_to_reach']['MEOP']:.1f} K of heating (isochoric, EoS): a "
