@@ -5,7 +5,7 @@ facts:
   Gives: 3-D flow in a coolant ring, solved by OpenFOAM and set beside the one-dimensional model
   features: [D08, D03]
   Known error: Duct friction within 0.4 % and porous pressure drop within 0.02 % of exact values
-  Not covered: Rings and ducts only. No nozzle, channel or injector case yet
+  Not covered: Rings, ducts, free jets and the demo nozzle with its plume. No channel or injector case yet
   Command line: "`bsep cfd`"
   Code: "`bsep_sim/cfd/openfoam.py`, `bsep_sim/cfd/cases.py`, tests in `tests/test_cfd_openfoam.py` and `tests/test_cfd_jobs.py`"
 moved:
@@ -43,7 +43,7 @@ bsep cfd results my_case                                  # beside the predictio
 bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
 ```
 
-An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time. The named cases are ducts with an exact answer and the two rings of [Manifold CFD](../verification/manifold-cfd-results.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
+An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time. The named cases are ducts with an exact answer, the two rings of [Manifold CFD](../verification/manifold-cfd-results.md), two chosen [ring shapes](../verification/manifold-optimisation.md), and the jets and demo plume of [Nozzle and plume CFD](../verification/plume-cfd.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
 
 ### Stop and carry on
 
@@ -67,6 +67,8 @@ The need is estimated before the run. The run is refused if the estimate and 1 G
 | `demo_ring_medium_time` | 494,088 | 1 h 38 min | 1.25 GB |
 | `demo_even_medium_time` | 536,160 | 1 h 50 min | 1.34 GB |
 | `demo_small_medium_time` | 823,938 | 2 h 12 min | 1.82 GB |
+| `jet_mach15_medium` | 33,517 | 32 min | 0.53 GB |
+| `demo_plume_medium` | 63,904 | 1 h 53 min | 0.68 GB |
 
 ### Stop and crash, tried with the real solver
 
@@ -154,7 +156,7 @@ Send `{"case": "duct_coarse"}` for a named case, or `{"config": {...}, "kind": "
 |---|---|
 | `bsep_sim/cfd/openfoam.py` | finds and runs OpenFOAM |
 | `bsep_sim/cfd/cases.py` | the named cases |
-| `bsep_sim/cfd/duct_case.py`, `bsep_sim/cfd/manifold_case.py` | how each case is written |
+| `bsep_sim/cfd/duct_case.py`, `bsep_sim/cfd/manifold_case.py`, `bsep_sim/cfd/plume_case.py` | how each case is written |
 | `bsep_sim/cfd/jobs.py` | jobs of the app |
 | `bsep_sim/cfd/github.py` | runs on GitHub |
 | `bsep_sim/cfd/fields.py` | pictures of the result |

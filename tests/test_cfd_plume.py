@@ -1,0 +1,199 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Free jet and nozzle plume case for OpenFOAM (bsep_sim/cfd/plume_case.py): mesh, start field, data and reading, without OpenFOAM."""
+import math
+import re
+
+import numpy as np
+import pytest
+
+from bsep_sim.cfd import cases
+from bsep_sim.cfd import openfoam as of
+from bsep_sim.cfd import plume_case as pc
+from bsep_sim.geometry import contour
+
+AIR = dict(gamma=1.4, R=287.05)
+
+
+def cone(eps=1.6, rt=0.01):
+    return contour.build(rt, 2.5 * rt, 3 * rt, math.radians(30), rt, 1.5 * rt, 0.4 * rt, eps, divergent="cone", alpha=math.radians(10))
+
+
+def blocks(text):
+    v = [tuple(float(a) for a in line.strip(" ()").split()) for line in text.split("vertices\n(\n")[1].split("\n);")[0].splitlines()]
+    out = []
+    for line in text.split("blocks\n(\n")[1].split("\n);")[0].splitlines():
+        ids = [int(i) for i in re.search(r"hex \(([^)]*)\)", line).group(1).split()]
+        n = [int(i) for i in re.search(r"\) \((\d+ \d+ \d+)\)", line).group(1).split()]
+        out.append(([v[i] for i in ids], n))
+    return out
+
+
+def test_measured_values_and_fit():
+    assert pc.measured_shock(1.0, 9.8) == 2.9 and pc.measured_shock(1.5, 5.99) == 3.07 and pc.measured_shock(1.5, 3.46, 10) == 2.15
+    assert pc.measured_shock(1.0, 60.0) is None and pc.measured_shock(2.0, 5.0) is None
+    # by hand: 1.52 x 9.8^0.437 = 4.121, 1.55 x 0 = 0, last term 0.5 x (0 - 1) = -0.5
+    assert pc.wavelength_fit(1.0, 9.8) == pytest.approx(3.621, abs=1e-3)
+    # Mach 1.5, ratio 1: 1.55 b - 0.55 b = b = 1.118, the inviscid value
+    assert pc.wavelength_fit(1.5, 1.0) == pytest.approx(math.sqrt(1.25))
+    assert pc.wavelength_fit(1.5, 2.0) == pytest.approx(pc.wavelength_fit(1.5, 2.0 + 1e-9), abs=0.01)       # the two parts meet within 0.008
+
+
+def test_exit_state():
+    """Mach 1.5 from 300 K: T = 300 / 1.45 = 206.9 K, u = 1.5 (1.4 x 287.05 x 206.9)^0.5 = 432.5 m/s."""
+    p, T, u = pc.Jet(1.5, 5.99).exit()
+    assert (p, T, u) == pytest.approx((5.99 * 101325, 206.90, 432.5), rel=1e-3)
+    with pytest.raises(ValueError):
+        pc.Jet(0.5, 2.0)
+
+
+@pytest.mark.parametrize("case", [lambda: pc.build_jet(pc.Jet(1.0, 9.8), 12), lambda: pc.build_nozzle(cone(), 2e6, 300.0, p_amb=1e5, cells=10, **AIR)])
+def test_wedge_mesh_and_start(case):
+    c = case()
+    bs = blocks(c.files["system/blockMeshDict"])
+    assert c.cells == sum(n[0] * n[1] * n[2] for _, n in bs)
+    for v, _ in bs:                                     # right-handed, and thinner than nothing only on the axis
+        a, b, d = (np.array(v[i]) - np.array(v[0]) for i in (1, 3, 7))
+        assert np.dot(np.cross(a, b), d) > 0
+    count = {}
+    for v, n in bs:
+        for axis, pairs in enumerate((((0, 1), (3, 2)), ((0, 3), (1, 2)))):
+            for i, j in pairs:
+                assert count.setdefault(frozenset((v[i], v[j])), n[axis]) == n[axis]
+    for name in ("0/p", "0/T", "0/U"):
+        assert int(c.files[name].split("List<")[1].split("\n")[1]) == c.cells
+    assert "wedge" in c.files["system/blockMeshDict"] and set(re.findall(r"^  (\w+) \{ type", c.files["system/blockMeshDict"], re.M)) >= {"inlet", "plate", "outlet", "side"}
+
+
+def test_nozzle_start_is_isentropic():
+    """Exit of area ratio 1.6 in air: Mach 1.935 from the tables, p/p0 = 0.1413, T/T0 = 0.5718."""
+    c = pc.build_nozzle(cone(), 2e6, 300.0, p_amb=1e5, cells=10, **AIR)
+    p = np.array([float(v) for v in c.files["0/p"].split("(\n")[1].split("\n)")[0].splitlines()])
+    T = np.array([float(v) for v in c.files["0/T"].split("(\n")[1].split("\n)")[0].splitlines()])
+    hot = p < 1e5 * 10
+    k = np.argmin(np.where(T < 299.9, T, 1e9))
+    assert T[k] / 300 == pytest.approx(0.5718, rel=0.02) and (p[k] / 2e6) == pytest.approx(0.1413, rel=0.05) and hot.any()
+    assert p[T < 299.9] / 2e6 == pytest.approx((T[T < 299.9] / 300) ** 3.5, rel=1e-3)
+    # 1-D mass flow by hand: 0.6847 x p0 A / (R T0)^0.5 = 0.6847 x 2e6 x 3.1416e-4 / 293.45
+    assert pc.predict(c)["mdot_1d"] == pytest.approx(0.6847 * 2e6 * math.pi * 1e-4 / math.sqrt(287.05 * 300), rel=1e-3)
+
+
+def profile(x, at, low=0.05, high=3.0):
+    return np.where(x < at, 5.0 * np.exp(-x * math.log(5.0 / low) / at), high * np.exp(-(x - at) / 4)) * 1e5
+
+
+def test_shock_position():
+    x = np.linspace(0.05, 9.95, 100)
+    assert pc.shock_position(x, profile(x, 2.9), 0.0, 1e5) == pytest.approx(2.9, abs=0.1)
+    assert pc.shock_position(x, 5e5 * np.exp(-x), 0.0, 1e5) is None
+    wave = 1e5 * (1 + 0.2 * np.sin(x * 3))              # weak waves are no shock
+    assert pc.shock_position(x, wave, 0.0, 1e5) is None
+
+
+def test_the_weak_internal_shock_is_passed_over():
+    """A conical nozzle sends a compression from the end of its throat arc to the axis ahead of the normal shock: here a factor of 2.1
+    at 0.84 d, then the main shock, a factor of 15, at 1.9 d."""
+    x = np.linspace(0.02, 5.98, 150)
+    p = 1e5 * np.interp(x, [0, 0.8, 0.88, 1.88, 1.94, 3, 6], [3.8, 0.5, 1.05, 0.1, 1.5, 1.8, 1.0])
+    assert pc.shock_position(x, p, 0.0, 1e5) == pytest.approx(1.91, abs=0.04)
+    p = 1e5 * np.interp(x, [0, 0.8, 0.88, 6], [3.8, 0.35, 1.05, 0.9])        # with nothing stronger behind it, it is the first shock
+    assert pc.shock_position(x, p, 0.0, 1e5) == pytest.approx(0.84, abs=0.04)
+
+
+def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, times=60, shape=None):
+    d = of.write_case(case, tmp_path)
+    m = case.meta
+    x = np.linspace(0.05, 9.95, 100)
+    for i in range(1, times + 1):
+        t = case.end * i / times
+        p = d / f"postProcessing/axis/{t:.6g}"
+        p.mkdir(parents=True)
+        q = shape(x, i) if shape else profile(x, at(i / times))
+        if i == bad:
+            q[5] = math.nan
+        (p / "line_p.xy").write_text("".join(f"{m['x_exit'] + a * m['d_exit']:.9g} {b:.9g}\n" for a, b in zip(x, q)), encoding="utf-8")
+    of._save(d, dict(of.status(d), state=state, time=case.end, solver_seconds=10.0, nprocs=1))
+    return d
+
+
+def test_read_a_jet(tmp_path):
+    case = pc.build_jet(pc.Jet(1.0, 9.8), 12)
+    r = cases.read(run_folder(tmp_path / "a", case))
+    assert r["checks"]["shock_position"]["status"] == "pass" and r["shock_share"] == 1.0 and r["not_checked"] is None
+    assert cases.monitor(tmp_path / "a")["series"][0]["values"][-1] == pytest.approx(2.9, abs=0.1)
+    r = cases.read(run_folder(tmp_path / "b", case, at=lambda s: 3.3))
+    assert r["checks"]["shock_position"]["status"] == "fail" and r["checks"]["averaged_long_enough"]["status"] == "pass"
+    r = cases.read(run_folder(tmp_path / "c", case, at=lambda s: 2.0 + s))
+    assert r["checks"]["averaged_long_enough"]["status"] == "fail"
+    for name, k in (("d", dict(state="stopped")), ("e", dict(bad=50)), ("f", dict(times=20))):
+        r = cases.read(run_folder(tmp_path / name, case, **k))
+        assert r["not_checked"] and all(v["status"] == "NOT CHECKED" and v["ok"] is None for v in r["checks"].values()), name
+
+
+def test_the_shock_is_followed_when_a_later_one_is_stronger_for_a_moment(tmp_path):
+    """First shock a factor of 3 at 2 d. The second one at 5 d is a factor of 1.4, and a factor of 12 in every tenth sample. By the rule for one
+    profile those samples would give 5 d and the average 2.3 d."""
+    def two(x, i):
+        low = 0.05 if i % 10 == 0 else 0.42
+        return 1e5 * np.interp(x, [0, 1.95, 2.05, 4.95, 5.05, 10], [1.0, 0.2, 0.6, low, 0.6, 0.5])
+    x = np.linspace(0.05, 9.95, 100)
+    assert pc.shock_position(x, two(x, 10), 0.0, 1e5) == pytest.approx(5.0, abs=0.1)
+    assert pc.shock_position(x, two(x, 10), 0.0, 1e5, near=2.0) == pytest.approx(2.0, abs=0.1)
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12), shape=two))
+    assert r["shock_over_d"] == pytest.approx(2.0, abs=0.1) and r["shock_swing"] < 0.11 and r["shock_share"] == 1.0
+
+
+def test_exit_integrals_of_a_uniform_flow(tmp_path):
+    """rho u A and (p + rho u^2) A of a uniform stream, 1 bar, 300 K, 500 m/s, radius 10 mm."""
+    d, n = tmp_path / "postProcessing/exitRaw/1", 20
+    d.mkdir(parents=True)
+    r = (np.arange(n + 5) + 0.5) * 0.01 / n
+    for name, cols in (("p", ["1e5"]), ("U", ["500", "0", "0"]), ("T", ["300"])):
+        rows = "".join(" ".join([".1", f"{a:.9g}", "0", *cols]) + "\n" for a in r)
+        (d / f"{name}_exit.raw").write_text(f"# {name} FACE_DATA {len(r)}\n# x y z\n" + rows, encoding="utf-8")
+    m, f = pc.exit_integrals(tmp_path, AIR, 0.01, n)[0]
+    rho, A = 1e5 / (287.05 * 300), math.pi * 1e-4
+    assert m == pytest.approx(rho * 500 * A) and f == pytest.approx((1e5 + rho * 500 ** 2) * A)
+
+
+def test_recorded_runs_give_the_verdicts_of_the_page():
+    """The records in data/verification/plume with the limits written before the runs. The Mach 1.5 jet fails two of them."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("compare_plume", Path(__file__).resolve().parents[1] / "tools/compare_plume.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    failed = {k for k, (_, _, ok) in tool.checks().items() if not ok}
+    assert failed == {"jet_mach15 shock position, medium", "jet_mach15 shock position, coarse to medium"}
+    # by hand: p0/p = 9.8 x 1.893 = 18.55, 0.67 x 4.307 = 2.886
+    assert tool.mach_disc(1.0, 9.8) == pytest.approx(2.886, abs=1e-3)
+    for name in ("jet_sonic", "jet_mach15"):
+        r = tool.load(f"{name}_medium")
+        assert pc.shock_position(np.array(r["axis_x_over_d"]), np.array(r["mean_axis_p"]), 0.0, 1.0) == pytest.approx(r["shock_over_d"], rel=0.02)
+
+
+def test_a_shock_in_some_samples_only_does_not_pass(tmp_path):
+    """The plan asks for a shock in every sample. Here two of three samples have none, and the rest sit on the measured value."""
+    none = lambda x: 5e5 * np.exp(-x)  # noqa: E731
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12), shape=lambda x, i: profile(x, 2.9) if i % 3 == 0 else none(x)))
+    assert r["shock_share"] == pytest.approx(1 / 3, abs=0.03) and r["shock_over_d"] == pytest.approx(2.9, abs=0.1)
+    assert r["checks"]["shock_in_every_sample"]["status"] == "fail" and r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None
+
+
+def test_a_mean_that_still_moves_does_not_pass(tmp_path):
+    """The shock moves by a fifth between the halves of the judged time and the mean happens to be the measured value."""
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12), at=lambda s: 2.6 if s <= 0.75 else 3.2))
+    assert abs(r["shock_over_d"] / 2.9 - 1) < 0.05 and r["halves_differ"] > 0.15
+    assert r["checks"]["averaged_long_enough"]["status"] == "fail" and r["checks"]["shock_position"]["status"] == "NOT CHECKED"
+
+
+def test_one_run_is_never_a_mesh_check(tmp_path):
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12)))
+    assert r["checks"]["shock_position"]["status"] == "pass" and r["checks"]["mesh_change"]["status"] == "NOT CHECKED" and "one mesh" in r["checks"]["mesh_change"]["why"]
+
+
+def test_the_extra_run_is_no_evidence():
+    import json
+    from pathlib import Path
+    r = json.loads((Path(__file__).resolve().parents[1] / "data/verification/plume/jet_mach15_68_cells.json").read_text(encoding="utf-8"))
+    assert r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None and "not part of the plan" in r["note"]
