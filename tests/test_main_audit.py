@@ -258,6 +258,14 @@ def test_a_fuel_on_its_vapour_line_is_not_solved(cold_methane):
     assert not p.ok and p.status == "infeasible" and "vapour line, at 32.9 bar" in p.infeasible
 
 
+def test_a_jacket_balance_that_swings_is_settled():
+    """The 1 kN example at 40 bar swung between two states of the hot IPA. It read 60.1 bar of supply pressure, with a jacket outlet at 58.9 bar where its own fuel density needs 48.1."""
+    hw = od.load_hardware(ROOT / "configs/example_1kN_50bar.yaml")
+    p = od.predict_fire(hw, od.FireSetting(pc=40e5, of=hw.config.operating.of, eta_cstar=0.93), fast=True)
+    need = 40e5 + (p.performance["mdot_fuel"] / p.injector["cda_fuel"]) ** 2 / 2 / density("IPA", p.coolant["T_out"], p.coolant["p_out"])
+    assert p.ok and p.coolant["p_out"] == pytest.approx(need, rel=1e-3)
+
+
 def test_a_balance_that_does_not_settle_is_no_result(cold_methane, monkeypatch):
     n = iter(range(1000))
     real = od._Ctx.algebra
