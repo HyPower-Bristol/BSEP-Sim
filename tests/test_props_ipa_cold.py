@@ -84,7 +84,7 @@ def test_colder_than_held_says_what_to_do():
 
 
 def test_the_feed_line_uses_the_checked_viscosity():
-    """It used the Chung method, which is 22 % low at 293 K. Measured: Kerscher et al. 2024, 2.41 mPa s at 293.16 K."""
+    """It used the Chung method, which is 29 % low at 293 K. Measured: Kerscher et al. 2024, 2.41 mPa s at 293.16 K."""
     from bsep_sim.feed import losses as L
     assert L.liquid("IPA", 293.16, 1e5).mu == pytest.approx(2.41e-3, rel=0.03)
     assert L.liquid("IPA", 273.15, 1e5).mu == pytest.approx(4.625e-3, rel=0.06)

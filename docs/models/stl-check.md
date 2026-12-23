@@ -17,7 +17,7 @@ bsep printcheck part.stl
 bsep printcheck part.stl --build=-z --wall 0.5 --gap 0.8 --json result.json
 ```
 
-In the app it is the card **Check an STL** on the Make page. The check needs the packages `trimesh` and `rtree`, which `pip install "bsep-sim[cad]"` brings.
+In the app it is the card **Check an STL** on the Make page.
 
 ## Checks
 

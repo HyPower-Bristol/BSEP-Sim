@@ -39,8 +39,8 @@ def read_main(a):
     for r in d["rows"][::max(1, len(d["rows"]) // 14)]:
         print("  " + "".join(f"{'-' if r[c] is None else r[c] if isinstance(r[c], int) else format(r[c], '.3f'):>11}" for c, _ in cols))
     if a.compare:
-        from bsep_sim.cad.params import load_config
-        d["against"] = sg.compare(d, load_config(Path(a.compare).resolve())[0])
+        from bsep_sim.engine import io
+        d["against"] = sg.compare(d, io.load(a.compare))
         print("\nfile less design\n  " + f"{'':34s}{'mean':>9s}{'largest':>9s}   at x mm")
         for r in d["against"]:
             print(f"  {r['label']:34s}{r['mean']:9.3f}{r['worst']:9.3f}{r['at_x']:10.1f}")

@@ -18,7 +18,7 @@ bsep readstl chamber.stl --compare my_engine.yaml -o my_folder
 bsep readstl liner.stl --axis y --injector high --step 0.5
 ```
 
-In the app it is the card **Read a chamber from an STL** on the Make page. The package `trimesh` is needed, which `pip install "bsep-sim[cad]"` brings.
+In the app it is the card **Read a chamber from an STL** on the Make page.
 
 ## What it gives
 

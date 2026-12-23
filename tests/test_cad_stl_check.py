@@ -156,3 +156,17 @@ def test_command_and_task(tmp_path, capsys, monkeypatch):
             tier3.TASKS["stl_check"](None, p, Ctx())
     js = (ROOT / "bsep_sim/web/cae/js/st_stl.js").read_text(encoding="utf-8")
     assert "'not checked': ['need'" in js and "C.stlCard.html()" in (ROOT / "bsep_sim/web/cae/js/st_make.js").read_text(encoding="utf-8")
+
+
+def test_the_normal_install_is_enough(tmp_path):
+    """The two STL tools need nothing of the cad extra: they run with shapely and manifold3d out of reach."""
+    import subprocess
+    import sys
+    import tomllib
+    deps = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    assert {"trimesh", "rtree"} <= {d.split(">")[0] for d in deps}
+    f = save(tmp_path, trimesh.creation.annulus(10, 12, 20, sections=64))
+    code = ("import sys\nfor m in ('shapely', 'manifold3d', 'gmsh'): sys.modules[m] = None\nfrom bsep_sim.cad import stl_check, stl_geometry, stl_cli\n"
+            "assert stl_check.check(sys.argv[1])['ok']\ntry: stl_geometry.read(sys.argv[1], axis='z')\nexcept ValueError as e: assert 'no throat' in str(e)\n")
+    r = subprocess.run([sys.executable, "-c", code, str(f)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr

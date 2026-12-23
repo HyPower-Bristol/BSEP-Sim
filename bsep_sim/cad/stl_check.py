@@ -36,7 +36,7 @@ def _trimesh():
         import rtree  # noqa: F401
         import trimesh
     except ImportError:
-        raise ValueError('the check needs the packages trimesh and rtree: pip install "bsep-sim[cad]"') from None
+        raise ValueError('STL files need the packages trimesh and rtree, which come with a full install: pip install trimesh rtree') from None
     return trimesh
 
 
