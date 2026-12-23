@@ -140,3 +140,16 @@ def test_command_and_server_task(capsys):
     for bad in (dict(distance=0.5), dict(distance=0.5, angle_deg=30, thickness=0.01)):
         with pytest.raises(inputs.InputError):
             wiring.exhaust(io.load(DEMO), bad, None)
+
+
+def test_the_speed_of_a_small_engine_misses_the_planned_limits():
+    """Highest and lowest axis speed of the two OpenFOAM runs, read again from the stored line. The page has to give them as they are."""
+    import json
+    folder = DEMO.parents[1] / "data/verification/exhaust"
+    page = (DEMO.parents[1] / "docs/models/exhaust-loads.md").read_text(encoding="utf-8")
+    for name, high, low in (("demo_plume_medium", 1.075, 0.781), ("demo_bell_medium", 1.107, 0.841)):
+        d = json.loads((folder / f"{name}_axis.json").read_text(encoding="utf-8"))
+        u = [v for x, v in zip(d["x_over_d"], d["speed_ratio"]) if x >= 1]
+        assert (max(u), min(u)) == (high, low) and max(u) > 1.05 and d["x_over_d"][-1] < 6.7
+        assert f"{max(u):.2f} at" in page or f"{max(u) + 1e-6:.2f} at" in page
+    assert "**NOT CHECKED**" in page

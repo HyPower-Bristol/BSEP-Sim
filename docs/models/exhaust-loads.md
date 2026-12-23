@@ -3,7 +3,7 @@ stage: nozzle
 facts:
   Predicts: Force, pressure and heating of the exhaust on a deflector or the ground, and the plume radiation on a surface nearby
   features: [D07]
-  Known error: Shock on a published deflector within 2 %. The axis velocity is at or above every reading of two large engines
+  Known error: Shock on a published deflector within 2 %. The axis velocity is at or above every reading of two large engines. On the demo engine in OpenFOAM it is up to 11 % too low just before a shock
   Not covered: UNVALIDATED for a small engine. No soot, no base heating by turned-back gas, no water cooling
   Used in: "[Nozzle stage](../guide/nozzle.md), Exhaust on the stand. `bsep exhaust`"
   Code: "`bsep_sim/nozzle/exhaust.py`, tests in `tests/test_nozzle_exhaust.py`"
@@ -100,6 +100,16 @@ The quantity is the speed on the axis over the speed at the exit of one-dimensio
 | Lowest speed on the axis, away from the subsonic pocket behind a normal shock | at least 0.80 |
 
 The first limit says whether the page is on the safe side. The second says whether a core exists at all.
+
+Results of 2026-12-23, medium mesh. The runs end at 6.7 exit diameters, so 6.7 to 10 is **NOT CHECKED**.
+
+| Speed on the axis over exit speed, 1 to 6.7 diameters | Limit | Starting nozzle | Longer bell |
+|---|---|---|---|
+| Highest | at most 1.05 | 1.08 at 1.75 **FAIL** | 1.11 at 1.78 **FAIL** |
+| Lowest | at least 0.80 | 0.78 at 1.85 **FAIL** | 0.84 at 1.89 pass |
+| Middle value | none | 1.01 | 1.01 |
+
+The core exists. Its speed is not constant, because each shock cell speeds the gas up and then slows it down. Just before the shock the gas is up to 11 % faster than at the exit, at about a third of the ambient pressure. Behind it the flow is 16 to 22 % slower and still supersonic. The page takes the exit speed throughout, so close to a shock the speed of a small engine can be 11 % higher than the page says. The force on the deflector follows from the momentum of the whole jet and is not touched by this. The speeds are in `data/verification/exhaust/`.
 
 ### By hand
 
