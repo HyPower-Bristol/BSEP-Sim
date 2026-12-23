@@ -204,7 +204,7 @@
   const drawSweep = () => {
     if (!shown('sec-nzswp')) return; const w = now(), opt = (l, v) => l.map(k => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + strip((IN[k] && l !== SY_ ? IN[k].name : Q[k][0])) + '</option>').join(''), xs = SX_(), a = q('#ch-ns1'), b = q('#ch-ns2'); if (file() && w.x !== 'alt') { put(q('#nsTools'), ''); put(q('#nsTbl'), fileNote); a.innerHTML = b.innerHTML = ''; return; }
     put(q('#nsTools'), '<label>Vary <select id="nsX">' + opt(xs, w.x) + '</select></label><label>Show <select id="nsY">' + opt(SY_, w.y) + '</select></label><label>and <select id="nsZ">' + opt(SY_, w.y2) + '</select></label>');
-    const X = IN[xs.includes(w.x) ? w.x : 'eps'], t = nzTask('swl-' + X.id, X, {}, true), d = t && t.d && !t.old ? t.d : null; if (!d) { a.innerHTML = t && t.err ? bad(t.err) : C.progBox('st_nozzle', 'Working out the range'); b.innerHTML = ''; put(q('#nsTbl'), ''); return; }
+    const X = IN[xs.includes(w.x) ? w.x : 'eps'], t = nzTask('swl-' + X.id, X, {}, true), d = t && t.d && !t.old ? t.d : null; if (!d) { a.innerHTML = t && t.err ? bad(t.err) : C.progBox('st_nozzle', 'Working out the range'); b.innerHTML = ''; put(q('#nsTbl'), ''); S.rows = null; return; }
     [[a, w.y, '--s1'], [b, w.y2, '--s7']].forEach(([h, y, c]) => { h.innerHTML = ''; curve(h, d.rows, X, y, { c, h: 175, limit: y === 'sep' ? { y: 1, label: 'Separates below 1' } : null }); h.insertAdjacentHTML('afterbegin', '<div class="sub2">' + Q[y][0] + '</div>'); });
     const ks = [...new Set([w.y, w.y2, 'cf', 'pe', 'd_e', 'length', 'sep'])]; put(q('#nsTbl'), table(d.rows, X, ks, !!X.set) + '<div class="hint">' + (d.rows.some(r => r.separated) ? 'Shaded: the flow separates. ' : '') + (X.id === 'alt' ? 'The throat and the wall of this design at the pressure of each altitude, US Standard Atmosphere.' : d.throat_held ? 'Throat held.' : 'Thrust held, the throat is re-sized at each value.') + ' ' + SY.isp + ' over O/F and pressure: ' + go('1.4', 'Sweeps') + '.</div>'); S.rows = [w, X, d.rows];
   };
@@ -237,8 +237,8 @@
 
   /* ================================================================== the cards ================================================================== */
   C.NZB = {
-    html: () => card('sec-exp', 'sweep', SY.isp + ' over the area ratio', 'one-dimensional', '<div id="ch-ex"></div><div id="exTxt"></div>')
-      + card('sec-cham', 'contour', 'Chamber', 'injector to throat', '<div id="dr-cham"></div><div class="act" id="chamSeg"></div><div class="nzgrid two2"><div id="ch-cham1"></div><div id="ch-cham2"></div></div><div id="chamTbl"></div>')
+    exp: () => card('sec-exp', 'sweep', SY.isp + ' over the area ratio', 'one-dimensional', '<div id="ch-ex"></div><div id="exTxt"></div>'),
+    html: () => card('sec-cham', 'contour', 'Chamber', 'injector to throat', '<div id="dr-cham"></div><div class="act" id="chamSeg"></div><div class="nzgrid two2"><div id="ch-cham1"></div><div id="ch-cham2"></div></div><div id="chamTbl"></div>')
       + card('sec-thr', 'discharge', 'Throat', 'wall radii and what they do', '<div id="dr-thr"></div><div class="act" id="thrSeg"></div><div class="nzgrid two2"><div id="ch-thr1"></div><div id="ch-thr2"></div></div><div id="thrTbl"></div>')
       + card('sec-bell', 'bell-angles', 'Bell', 'throat to exit', '<div class="act" id="bellAct"></div><div id="dr-bell"></div><div id="shTbl"></div>'),
     alt: () => card('sec-throttle', 'throttle', 'Throttle', 'this hardware at lower chamber pressures', '<div class="act" id="thForm"></div><div class="nzgrid two2"><div id="ch-th1"></div><div id="ch-th2"></div></div><div id="thOut"></div>'),
@@ -246,7 +246,7 @@
     sweeps: () => card('sec-nzswp', 'sweep', 'One input over a range', 'nozzle and chamber', '<div class="htools act" id="nsTools"></div><div id="ch-ns1"></div><div id="ch-ns2"></div><div id="nsTbl"></div>'),
     draw() { if (!T1() || !C.model) return; [drawSide, drawEps, drawWallX, () => { if (shown('sec-contour')) C.nozzleDraw(q('#ch-contour'), { part: 'all', h: 230 }); }, drawCham, drawThr, drawBell, () => { if (shown('sec-size')) C.nozzleDraw(q('#dr-size'), { part: 'size', limits: cfgLimits() }); }, drawAlt, drawThrottle, drawFlow, drawField, drawJet, drawOver, drawSweep].forEach(f => { try { f(); } catch (e) { console.error(e); } });
       /* the button in a card that the bar above already has */
-      [['#szFit', '2.2/size'], ['#xhRun', '2.5/out'], ['#nzRun', '2.7'], ['#ctCsv', '2.2']].forEach(([s, n]) => { const b = q(s); if (b) b.style.display = A.node === n ? 'none' : ''; }); }
+      [['#szFit', '2.2/size'], ['#xhRun', '2.5/out'], ['#nzRun', '2.7'], ['#ctCsv', '2.2']].forEach(([s, n]) => { const b = q(s); if (b) b.style.display = A.node === n ? 'none' : ''; }); if (C.branchBar) C.branchBar(); }
   };
 
   /* ================================================================== main actions, values beside the name, states ================================================================== */
