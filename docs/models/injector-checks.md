@@ -49,7 +49,7 @@ The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The
 With the jacket the software gives +0.64 % and −0.60 %, because the injector then gets heated fuel. The hand value does not cover that.
 
 !!! note "Fuel at 5 °C"
-    By hand, fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % against 20 °C. The properties of IPA in this version start at 280 K (7 °C), so the software stops with an error there.
+    By hand, fuel at 5 °C raises the fuel flow by 0.742 % and lowers O/F by 0.542 % against 20 °C. A test compares the software with these values where the [properties of IPA](props-ipa.md) reach that temperature.
 
 ## Reported efficiencies
 

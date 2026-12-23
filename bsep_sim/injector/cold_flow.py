@@ -30,8 +30,11 @@ FLUIDS = ("WATER", "IPA", "ETHANOL", "LOX", "RP1")
 P_AMBIENT = 1.01325e5           # Pa, for the cavitation number of a test that discharges to the room
 OFFSET_PART = 0.02              # flag a leftover pressure offset above this part of the lowest pressure drop
 BAND = (0.5, 2.0)               # measured over design CdA that is used without asking
-PAIR = 0.08                     # largest difference between the two circuits' measured over design CdA found with the right labels:
-#                                 the two scored hot fires of data/validation/injector_swirl_e4_cda.csv give 7.7 and 8.1 %
+# largest difference between the two circuits' measured over design CdA with the right labels: 7.7 and 8.1 % against the size with friction, 14.4 and
+# 14.8 % against the size without it. One injector (Engine 4, coaxial swirl), its two scored fires, with an inlet length that no drawing gives:
+# data/validation/injector_swirl_e4_cda.csv
+PAIR_FRICTION, PAIR_PLAIN = 0.08105, 0.14767
+PAIR_FROM = "one coaxial swirl injector in two fires, inlet length assumed"
 CARRY = 1.0                     # propellant CdA over water CdA, the held model factor of engine/hardware.py
 
 
@@ -205,28 +208,47 @@ def _refusals(circuits, oxidizer):
                        "circuit and the number of elements flowed")
         elif r["cd"] > 1:
             out.append(f"{k}: the discharge coefficient {r['cd']:.2f} is above 1")
-    if len(circuits) == 2:
-        a, b = circuits["ox"], circuits["fuel"]
-        # an error common to both circuits (meter, density) cancels in the ratio of the two ratios. It is 1 for the right labels and the
-        # square of the design ratio for swapped ones, so past the design ratio itself the swap is the closer explanation
-        apart, seen = math.log(b["design_cda_mm2"] / a["design_cda_mm2"]), math.log(a["ratio"] / b["ratio"])
-        if 2 * abs(apart) > math.log1p(PAIR) < abs(seen) and seen / apart > 1:
-            out.append(f"ox is {a['ratio']:.3g} and fuel {b['ratio']:.3g} times the design, and the two fit better the other way round: "
-                       f"check that ox and fuel are not swapped. This check can be wrong. The designs differ by {100 * math.expm1(abs(apart)):.1f} %, so with the right "
-                       "labels the same readings come from an injector whose circuits are that far off by themselves. If you know the labels are right, say how as the reason")
     if oxidizer == "N2O" and "ox" in circuits:
         out.append("ox: a coefficient measured without flashing is no measurement of N2O flow")
     return out
 
 
-def _swap_unseen(circuits):
-    """True when the readings do not tell a swap from ordinary error: swapped labels would show no more than PAIR, or the readings lean to
-    a swap by less than that."""
+def pair_limit(out):
+    """(largest difference to expect between two rightly labelled circuits, words that say what it rests on) for a sized injector.
+
+    The smaller value holds where the friction model gives the design flow at the design drop in both circuits. No pair is held for holes."""
+    rows = out["resized"] if len(out.get("resized") or []) == 2 else out["elements"]
+    need = [r["dp_friction_bar"] / r["dp_design_bar"] for r in rows if r.get("dp_friction_bar") and r.get("dp_design_bar")]
+    if len(need) == 2 and all(abs(q - 1) <= 0.02 for q in need):
+        return PAIR_FRICTION, PAIR_FROM
+    return PAIR_PLAIN, PAIR_FROM + (", against the size without friction" if len(need) == 2 else ". Nothing is held for this kind of element")
+
+
+def swap_check(circuits, limit=PAIR_FRICTION, basis=PAIR_FROM):
+    """dict(state, text): could ox and fuel be swapped? None for one circuit.
+
+    An error common to both circuits (meter, density) cancels in the quotient of the two ratios. The labels as given leave the difference `seen`,
+    swapped labels leave twice the design difference minus `seen`. An order fits when what it leaves is within `limit`.
+    ok: only the order given fits. swapped: only the other one, or neither and the other one is closer, for designs far enough apart to tell.
+    not checked: everything else."""
     if len(circuits) < 2:
-        return False
+        return None
     a, b = circuits["ox"], circuits["fuel"]
     apart, seen = math.log(b["design_cda_mm2"] / a["design_cda_mm2"]), math.log(a["ratio"] / b["ratio"])
-    return 2 * abs(apart) <= math.log1p(PAIR) or seen / apart > 1
+    given, other, most = abs(seen), abs(2 * apart - seen), math.log1p(limit)
+    pct = lambda v: f"{100 * math.expm1(v):.1f} %"          # noqa: E731
+    found = f"the {pct(most)} found between two rightly labelled circuits ({basis})"
+    if given <= most < other:
+        return dict(state="ok", text="")
+    if other < given and given > most and 2 * abs(apart) > most:
+        return dict(state="swapped", text=f"ox is {a['ratio']:.3g} and fuel {b['ratio']:.3g} times the design, and the two fit better the other way round: "
+                    f"check that ox and fuel are not swapped. This check can be wrong. The designs differ by {pct(abs(apart))}, so with the right "
+                    "labels the same readings come from an injector whose circuits are that far off by themselves. If you know the labels are right, say how as the reason")
+    if given <= most:
+        return dict(state="not checked", text=f"swapped circuits: NOT CHECKED. The labels as given leave a difference of {pct(given)} and swapped ones {pct(other)}, "
+                    f"both within {found}. Check the labels at the stand")
+    why = f"the designs differ by only {pct(abs(apart))}, too little to tell a swap" if other < given else "swapped labels fit no better"
+    return dict(state="not checked", text=f"swapped circuits: NOT CHECKED. The two circuits are {pct(given)} apart, more than {found}, and {why}. Check the readings and the labels")
 
 
 def compare(out, points, oxidizer="LOX", fluid="WATER", source="cold-flow test"):
@@ -257,14 +279,17 @@ def compare(out, points, oxidizer="LOX", fluid="WATER", source="cold-flow test")
     shift = circuits["ox"]["ratio"] / circuits["fuel"]["ratio"] if len(circuits) == 2 and oxidizer != "N2O" else None
     flags.append("a cold-flow CdA is used for the propellant unchanged. Reynolds number, back pressure and cavitation of the hot flow are UNVALIDATED")
     refused = _refusals(circuits, oxidizer)
-    if _swap_unseen(circuits) and not any("swapped" in q for q in refused):
-        flags.append(f"swapped circuits: NOT CHECKED, a swap would look like the {100 * PAIR:g} % by which two rightly labelled circuits can differ. Check the labels at the stand")
+    swap = swap_check(circuits, *pair_limit(out))
+    if swap and swap["state"] == "swapped":
+        refused.append(swap["text"])
+    elif swap and swap["text"]:
+        flags.append(swap["text"])
     flags += [f"NOT USED IN THE DESIGN without your confirmation. {q}" for q in refused]
     good = {k: float(f"{r['cd']:.4g}") for k, r in circuits.items() if 1e-3 <= r["cd"] <= 1}
     external = dict(source=source, measured_fluid=fluid, **{k: dict(cd=v) for k, v in good.items()}) if good else None
     as_built = {f"cda_{k}": dict(value=float(f"{r['cda_mm2'] * 1e-6:.5g}"), kind="measured", fluid=fluid, T=round(r["T_mean"], 2),
                                  dp=round(r["dp_mean_bar"] * 1e5), source=source) for k, r in circuits.items()}
-    return dict(task="cold_flow_reduction", fluid=fluid, source=source, circuits=circuits, of_shift=shift, external=external, refused=refused, band=list(BAND), as_built=as_built, flags=flags)
+    return dict(task="cold_flow_reduction", fluid=fluid, source=source, circuits=circuits, of_shift=shift, external=external, refused=refused, swap=swap and swap["state"], band=list(BAND), as_built=as_built, flags=flags)
 
 
 def run(cfg, text, fluid="WATER", source="cold-flow test"):

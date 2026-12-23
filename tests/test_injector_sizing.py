@@ -133,8 +133,10 @@ def test_a_common_error_does_not_hide_or_invent_a_swap(res, both):
 
 def test_equal_circuits_say_that_a_swap_cannot_be_seen():
     c = lambda cda, d: dict(cda_mm2=cda, design_cda_mm2=d, ratio=cda / d, cd=0.2)                              # noqa: E731
-    assert cf._refusals(dict(ox=c(10.5, 10.0), fuel=c(9.8, 10.1)), "LOX") == []
-    assert cf._refusals(dict(ox=c(12.0, 10.0), fuel=c(10.0, 12.0)), "LOX")
+    assert cf.swap_check(dict(ox=c(10.5, 10.0), fuel=c(9.8, 10.1)))["state"] == "not checked"
+    assert cf.swap_check(dict(ox=c(12.0, 10.0), fuel=c(10.0, 10.0)))["state"] == "not checked"                 # equal designs, 20 % apart: neither order fits
+    assert cf.swap_check(dict(ox=c(12.0, 10.0), fuel=c(10.0, 12.0)))["state"] == "swapped"
+    assert cf.swap_check(dict(ox=c(12.0, 10.0))) is None
 
 
 # ---------- 270: a right reading refused as a swap, and the flag of lengthened inlets ----------
@@ -145,16 +147,56 @@ def _circuit(ratio, design):
 def test_designs_close_together_are_not_refused_as_a_swap():
     """The first case of the issue: designs 2.5 % apart, readings of 1.03 and 1.00."""
     c = dict(ox=_circuit(1.03, 10.0), fuel=_circuit(1.0, 10.25))
-    assert cf._refusals(c, "LOX") == [] and cf._swap_unseen(c)
-    assert not cf._swap_unseen(dict(ox=_circuit(1.0, 10.0), fuel=_circuit(1.0, 11.0)))
+    d = cf.swap_check(c)
+    assert d["state"] == "not checked" and "one coaxial swirl injector in two fires" in d["text"]
+    assert cf.swap_check(dict(ox=_circuit(1.0, 10.0), fuel=_circuit(1.0, 11.0))) == dict(state="ok", text="")
+
+
+def test_a_swap_never_passes_without_a_word():
+    """Every pair of designs up to 40 % apart and every injector within the limit: swapped labels are named or NOT CHECKED, right ones are never refused."""
+    seen = set()
+    for limit in (cf.PAIR_FRICTION, cf.PAIR_PLAIN):
+        for apart in (-0.4, -0.2, -0.09, -0.05, -0.01, 0.0, 0.01, 0.025, 0.05, 0.09, 0.15, 0.25, 0.4):
+            for part in (-0.999, -0.6, -0.3, 0.0, 0.3, 0.6, 0.999):
+                off, d = (1 + limit) ** part, (10.0, 10.0 * math.exp(apart))                  # design CdA, and ox over fuel of the real injector
+                right = dict(ox=_circuit(off, d[0]), fuel=_circuit(1.0, d[1]))
+                wrong = dict(ox=_circuit(d[1] / d[0], d[0]), fuel=_circuit(off * d[0] / d[1], d[1]))
+                r, w = (cf.swap_check(c, limit)["state"] for c in (right, wrong))
+                assert w != "ok" and r != "swapped", (limit, apart, part, r, w)
+                seen |= {r, w}
+    assert seen == {"ok", "swapped", "not checked"}
+
+
+def test_designs_5_percent_apart_with_an_injector_5_percent_off():
+    """Swapped labels: 1.05 x 1 / 1.05 on one circuit. It was accepted without a word."""
+    d = cf.swap_check(dict(ox=_circuit(1.05, 10.0), fuel=_circuit(1.05 / 1.05, 10.5)))
+    assert d["state"] == "not checked" and "Check the labels" in d["text"]
+
+
+def test_an_injector_sized_without_friction_has_the_wider_limit(res):
+    """The demo engine sized without friction. The published pair is 14.8 % apart against that size: right labels were refused and swapped ones passed."""
+    cfg = res.config.model_copy(update=dict(injector=type(res.config.injector).model_validate(dict(res.config.injector.model_dump(exclude_unset=True), resize_to_friction=False))))
+    out = design.size(analysis.analyze(cfg))
+    assert cf.pair_limit(design.size(res))[0] == cf.PAIR_FRICTION and cf.pair_limit(out)[0] == cf.PAIR_PLAIN
+    for swapped in (False, True):
+        d = cf.run(cfg, _pair(out, 1.147, 1.0, swapped=swapped))
+        assert d["swap"] == "not checked" and d["refused"] == [] and any("swapped circuits: NOT CHECKED" in f and "without friction" in f for f in d["flags"])
+    d = cf.run(cfg, _pair(out, 1.0, 1.0, swapped=True))
+    assert d["swap"] == "swapped" and len(d["refused"]) == 1
+
+
+def test_holes_say_that_no_pair_is_held():
+    limit, basis = cf.pair_limit(dict(elements=[dict(A_total_mm2=1.0), dict(A_total_mm2=1.0)], resized=[]))
+    assert limit == cf.PAIR_PLAIN and "Nothing is held for this kind" in basis
 
 
 def test_the_scored_fires_give_the_largest_difference_between_circuits():
     import csv
     rows = [r for r in csv.DictReader((ROOT / "data/validation/injector_swirl_e4_cda.csv").open(encoding="utf-8")) if r["scored"] == "True"]
-    q = {(r["fire"], r["circuit"]): 1 + float(r["resid_friction_pct"]) / 100 for r in rows}
-    pairs = [q[f, "IPA"] / q[f, "LOX"] - 1 for f in {r["fire"] for r in rows}]
-    assert len(pairs) == 2 and max(pairs) == pytest.approx(cf.PAIR, abs=0.002)
+    for held, column in ((cf.PAIR_FRICTION, "resid_friction_pct"), (cf.PAIR_PLAIN, "resid_inviscid_pct")):
+        q = {(r["fire"], r["circuit"]): 1 + float(r[column]) / 100 for r in rows}
+        pairs = [q[f, "IPA"] / q[f, "LOX"] - 1 for f in {r["fire"] for r in rows}]
+        assert len(pairs) == 2 and max(pairs) <= held == pytest.approx(max(pairs), abs=1e-5)
 
 
 def test_a_swap_refusal_says_that_it_can_be_wrong(res):

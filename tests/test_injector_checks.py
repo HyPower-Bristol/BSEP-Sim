@@ -41,7 +41,8 @@ def test_fuel_at_5_degrees():
         return
     rows = {(c, q): (h, s) for c, q, h, s in hc.cold_fuel_rows((278.15, 293.15))}
     flow, of = rows["20 C to 5 C", "change of fuel flow, %"], rows["20 C to 5 C", "change of O/F, %"]
-    assert flow == pytest.approx((0.742, 0.732), abs=0.005) and of == pytest.approx((-0.542, -0.533), abs=0.005)
+    assert (flow[0], of[0]) == pytest.approx((0.742, -0.542), abs=5e-4)                 # the hand values, from the measured density
+    assert flow[1] == pytest.approx(flow[0], abs=0.02) and of[1] == pytest.approx(of[0], abs=0.02)       # percent, as at 10 C
 
 
 def test_cold_fuel_matches_the_hand_calculation():
