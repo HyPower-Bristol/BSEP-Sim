@@ -6,12 +6,14 @@ Two sources and no others: measurement errors stated in the design file with the
 (optimise/stated.py). Each is carried through the analysis by running it at both ends. With neither, the result is that no uncertainty is
 known. Published ranges and the user's what-if steps are not errors of this engine and are left out.
 
-Standard uncertainties are combined as the root of the sum of squares (JCGM 100:2008 Eq 10, uncorrelated inputs, each term from the runs at
-x + u and x - u, clause 5.1.3 note 2). Limits of error and residual ranges have no stated distribution, so their changes are added as they are
+Standard uncertainties are combined as the root of the sum of squares (JCGM 100:2008 Eq 10, uncorrelated inputs). Each term is the larger of the
+changes at x + u and x - u. Clause 5.1.3 note 2 takes half their difference, which is the same on a straight line and close to nothing at an optimum. Limits of error and residual ranges have no stated distribution, so their changes are added as they are
 and give an interval. The two are never merged into one number."""
 from __future__ import annotations
 
 import math
+
+from bsep_sim.optimise.sensitivity import THROAT
 
 KINDS = ("measurement", "residual")
 # the heat-flux residual is carried to heat and to what follows from the wall temperature. On Isp, thrust or a pressure it would give a small number that hides the errors that matter there
@@ -67,11 +69,11 @@ def combine(r, also=()) -> dict:
                 failed.append(x["input_label"])
             elif max(abs(a - y0), abs(z - y0)) > 1e-9 * max(abs(y0), 1e-9):
                 rows.append(dict(input=x["input"], label=x["input_label"], kind=t["kind"], source=t["source"], note=t["note"], lo=t["lo"], hi=t["hi"], unit=t["unit"], y_lo=min(a, z), y_hi=max(a, z),
-                                 standard=None if t["standard"] is None else abs(z - a) / 2.0))
+                                 standard=None if t["standard"] is None else max(abs(a - y0), abs(z - y0)), one_side=(a - y0) * (z - y0) > 0))
         std = [q["standard"] for q in rows if q["standard"] is not None]
         lim = [q for q in rows if q["standard"] is None]
         d = dict(label=m["label"], unit=m["unit"], value=y0, terms=rows, failed=failed, standard=math.sqrt(sum(s * s for s in std)) if std and not failed else None,
-                 interval=[y0 + sum(q["y_lo"] - y0 for q in lim), y0 + sum(q["y_hi"] - y0 for q in lim)] if lim and not failed else None)
+                 interval=[y0 + sum(min(q["y_lo"] - y0, 0.0) for q in lim), y0 + sum(max(q["y_hi"] - y0, 0.0) for q in lim)] if lim and not failed else None)
         d["text"] = say(d, out, any(t["kind"] == "residual" for t in terms.values()) and o not in HEAT)
         outs[o] = d
     return dict(known=any(v["standard"] is not None or v["interval"] is not None for v in outs.values()), outputs=outs, missing=out, skipped=[dict(output=n, why=w) for n, w in r.skipped if n not in {q["input"] for q in out}])
@@ -89,7 +91,11 @@ def say(d, missing=(), no_heat=False) -> str:
         out.append(f"{d['interval'][0]:.5g} to {d['interval'][1]:.5g}{u} from the " + " and the ".join(n for k, n in (("measurement", "stated limits of error"), ("residual", "held residuals")) if k in kinds))
     if d["standard"] is not None:
         out.append(f"standard uncertainty {d['standard']:.3g}{u} from the stated standard uncertainties")
-    return " ".join(x for x in ("Known part: " + ", and ".join(out) + ".", NO_HEAT if no_heat else "", PART, named(missing)) if x)
+    bent = [q["label"].split(" (")[0] for q in d["terms"] if q["one_side"]]
+    side = f"Both ends of {' and of '.join(bent)} change the result in the same direction, so the model value is one end of what they give." if bent else ""
+    held = [q["label"].split(" (")[0] for q in d["terms"] if q["input"] in THROAT]
+    throat = f"The throat is held at its designed size for the error of {', '.join(held)}." if held else ""
+    return " ".join(x for x in ("Known part: " + ", and ".join(out) + ".", side, throat, NO_HEAT if no_heat else "", PART, named(missing)) if x)
 
 
 def uncertainty(cfg, outputs=None, ipa_table=False, workers=4, progress=None, stations=None):

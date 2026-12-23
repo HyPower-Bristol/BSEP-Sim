@@ -112,8 +112,8 @@ class StudyResult:
         f = Path(folder)
         spec = StudySpec.model_validate(yaml.safe_load((f / "spec.yaml").read_text(encoding="utf-8")))
         r = json.loads((f / "result.json").read_text(encoding="utf-8"))
-        rd = lambda n: pd.read_csv(f / n) if (f / n).stat().st_size > 2 else pd.DataFrame()  # noqa: E731
-        return cls(spec, pd.read_csv(f / "designs.csv", engine="python"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
+        rd = lambda n: pd.read_csv(f / n, dtype=TEXT) if (f / n).stat().st_size > 2 else pd.DataFrame()  # noqa: E731
+        return cls(spec, pd.read_csv(f / "designs.csv", engine="python", dtype=TEXT), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
 
 
 def _js(o):
@@ -135,10 +135,10 @@ def explain(c) -> list[str]:
     if not c:
         return []
     if c["state"] == "feasible":
-        return ["the starting design meets every limit"]
+        return [f"the starting design is inside every limit, but NOT CHECKED: {', '.join(c['unchecked'])} ({c['open']})" if c.get("unchecked") else "the starting design meets every limit"]
     out = []
     if c["state"] == "found":
-        out.append(f"feasible design closest to the starting one: id {c['id']}, " + ", ".join(f"{x['label']} {_g(x['start'])} to {_g(x['value'])}" for x in c["changes"]))
+        out.append(f"feasible design closest to the starting one: id {c['id']}, " + ", ".join(f"{x['label']} {_g(x['start'])} to {_g(x['value'])}" for x in c["changes"]) + (f". NOT CHECKED: {', '.join(c['unchecked'])} ({c['open']})" if c.get("unchecked") else ""))
     else:
         out.append("closest to feasible: " + (f"id {c['id']}, " + ", ".join(f"{x['label']} {x['value']:.5g}, needs {x['op']} {x['limit']:g}" for x in c["short"]) if c["id"] is not None else "every design failed"))
     for x in c["limits"]:
@@ -152,6 +152,7 @@ def _g(v):
 
 
 COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study", "basis")
+TEXT = {c: str for c in ("hash", "tag", "code", "study")}          # a hash such as 1234567e8901 is not a number
 BASIS = ("not_checked", "wall_2d")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
 
@@ -190,7 +191,7 @@ def read_designs(path):
     cut = next((i for i, r in enumerate(rows[1:], 2) if len(r) != len(rows[0])), None if text.endswith("\n") else len(rows))
     if cut:
         raise StoredDesigns(f"{path}: row {cut} is cut off")
-    d = pd.read_csv(io.StringIO(text), engine="python")          # reads floats exactly, which the default reader does not in older pandas
+    d = pd.read_csv(io.StringIO(text), engine="python", dtype=TEXT)          # reads floats exactly, which the default reader does not in older pandas
     for c in d.columns:
         if ("@" in c or c == "elapsed_s") and not pd.api.types.is_numeric_dtype(d[c]):
             raise StoredDesigns(f"{path}: column {c} holds text where a number belongs")
@@ -198,8 +199,8 @@ def read_designs(path):
 
 
 def study_id(spec, base):
-    """One hash over the study and its engine, so that the designs of another study are known."""
-    return hashlib.sha256(json.dumps([spec.model_dump(mode="json", exclude={"description", "base"}), base], sort_keys=True, default=str).encode()).hexdigest()[:12]
+    """One hash over the study, its engine and the content of the files they name, so that the designs of another study are known."""
+    return hashlib.sha256(json.dumps([spec.model_dump(mode="json", exclude={"description", "base"}), base, ev.files_of([base, *spec.cases.values()])], sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
 def keep_old(folder):
@@ -380,11 +381,12 @@ class Study:
         bad = lambda c, v: cost(c, v) > 1e-9 * max(1.0, abs(c.limit))
         out = dict(limits=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, n=len(rows), n_violated=sum(bad(c, r[col(c)]) for r in rows),
                                 best=min((r[col(c)] for r in rows), key=lambda v: cost(c, v), default=None)) for c in C], changes=[], short=[], id=None, distance=None)
+        rest = lambda r: dict(unchecked=self.problem.unchecked(self.cache[r["hash"]]), open=r["reason"]) if r["status"] == "not checked" else dict(unchecked=[], open="")  # noqa: E731
         if self.rows[0]["feasible"]:
-            return dict(out, state="feasible", id=0, distance=0.0)
+            return dict(out, state="feasible", id=0, distance=0.0, **rest(self.rows[0]))
         n = self.nearest_feasible()
         if n is not None:
-            return dict(out, state="found", id=n["id"], distance=self.distance(n),
+            return dict(out, state="found", id=n["id"], distance=self.distance(n), **rest(n),
                         changes=[dict(path=v.path, label=v.title, unit=v.unit, start=s[v.path], value=n[v.path]) for v in self.spec.variables if n[v.path] != s[v.path]])
         if rows:
             r = min(rows, key=lambda q: q["violation"])

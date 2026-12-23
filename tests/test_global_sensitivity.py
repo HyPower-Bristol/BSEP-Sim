@@ -86,6 +86,17 @@ def test_the_margin_of_the_demo_engine_by_hand():
     assert w["high"] - w["low"] == pytest.approx(1.0, abs=1e-3) and w["low"] == pytest.approx(r.base["pressure_margin_bar"] - 0.5, abs=1e-3) and w["at_low"] == {"delivery_pressure": 71.5}
 
 
+def test_the_thrust_follows_an_error_of_the_chamber_pressure():
+    """With the throat held, thrust goes with C_F p_c. Without it a new throat would keep the 3000 N."""
+    from bsep_sim.thermochem import cea
+    c = _demo(stated_errors=[dict(input="pc", plus_minus=1.0, kind="limit", source="transducer data sheet")])
+    o = c.operating
+    f = lambda pc: pc * cea.performance(pc, o.of, c.chamber.eps, o.ipa_dfh_source, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop).cf_amb       # noqa: E731
+    r = gs.analyse(c, "morris", n=2, inputs=["pc"], outputs=["thrust_N"], workers=1)
+    w = r.worst["thrust_N"]
+    assert r.base["thrust_N"] == pytest.approx(3000) and [w["low"], w["high"]] == pytest.approx([3000 * f(39e5) / f(40e5), 3000 * f(41e5) / f(40e5)], rel=1e-5)
+
+
 def test_a_failed_analysis_leaves_the_result_unchecked(monkeypatch):
     from bsep_sim.optimise import sensitivity as se
     real = se._job
@@ -105,6 +116,9 @@ def test_corner_cases_move_a_stated_error_with_the_design():
     k = next(n for n in cases if "of high" in n and "pc low" in n)
     assert cases[k] == {"of": ("times", 1.02), "pc": ("add", pytest.approx(-0.4e5))}
     e = gs.apply_case(d, cases[k])
+    from bsep_sim.engine.analysis import analyze
+    bare = lambda q: EngineConfig.model_validate({**q, "cooling": None, "losses": None, "structures": None, "transient": None, "injector": None})       # noqa: E731
+    assert e["chamber"]["thrust"] is None and e["chamber"]["r_t"] == pytest.approx(analyze(bare(d), run_regen=False).contour.r_t)          # the finished throat
     assert e["operating"]["of"] == pytest.approx(1.53) and e["operating"]["pc"] == pytest.approx(39.6e5) and d["operating"]["of"] == 1.5
 
 

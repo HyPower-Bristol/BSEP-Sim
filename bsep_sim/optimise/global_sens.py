@@ -148,8 +148,11 @@ def analyse(cfg, method="morris", n=None, inputs=None, outputs=None, ipa_table=T
         raise ValueError("give two or more paths")
     total, done, all_u, all_y, failed = (n * (k + 1) if method == "morris" else n * (k + 2)) + 2 ** k + 1, [0], [], [], []
 
+    # an error of the chamber pressure, O/F or c* efficiency does not make a new throat: it is held at the size of the design
+    start = se.held_throat(base) if any(s["range"].kind == "measurement" and s["inp"].name in se.THROAT for s in sel) else base
+
     def config(u):
-        d = base
+        d = start
         for s, x in zip(sel, lo + np.asarray(u) * (hi - lo)):
             d = se.perturb(d, s["inp"], float(x))
         return d
@@ -220,7 +223,7 @@ def _where(sel, x):
 
 def corner_cases(cfg, inputs=None):
     """-> ({case name: {input: (how, value)}}, inputs held) for a robust study: the design as it is, and every corner of the stated ranges. A stated error moves with the
-    design (added, or a factor for a percentage). A residual or a published range is a value of its own. Values are in config units."""
+    design (added, or a factor for a percentage), with the throat of the design held for an error of chamber pressure, O/F or c* efficiency. A residual or a published range is a value of its own. Values are in config units."""
     sel, held = spans(cfg, inputs)
     if not sel:
         raise ValueError("no input of this design has a stated range: " + ". ".join(f"{a}: {b}" for a, b in held))
@@ -241,7 +244,9 @@ def corner_cases(cfg, inputs=None):
 
 def apply_case(d, case):
     """The config dict `d` with one case of `corner_cases`."""
-    from bsep_sim.optimise.sensitivity import INPUTS, base_value, perturb
+    from bsep_sim.optimise.sensitivity import INPUTS, THROAT, base_value, held_throat, perturb
+    if any(n in THROAT and how != "set" for n, (how, _) in case.items()):
+        d = held_throat(d)
     for n, (how, v) in case.items():
         x, why = base_value(INPUTS[n], d)
         if x is None:

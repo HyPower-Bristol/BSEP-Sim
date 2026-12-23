@@ -61,7 +61,7 @@ bsep optimise configs/studies/demo_channels.yaml --stated-ranges
 
 Every design of the study is run as designed and at each corner of the ranges, and each goal and limit takes its worst value. In the study file, write `stated_ranges: true`, or a list of inputs. In the app, tick **Meet them over the stated ranges** under Limits.
 
-A stated error moves with the design: it is added to the value of each design, or is a percentage of it. A residual and a published range are values of their own.
+A stated error moves with the design: it is added to the value of each design, or is a percentage of it. For an error of chamber pressure, O/F or c\* efficiency the throat keeps the size of the design. A residual and a published range are values of their own.
 
 On the demo engine, two ranges make five cases, so a study takes five times as long. Only the corners are run. An extreme inside the ranges is missed, so check the chosen design with `bsep global-sensitivity`.
 
