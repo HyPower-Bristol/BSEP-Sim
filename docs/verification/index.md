@@ -101,7 +101,7 @@ These results have no measured data behind them. The software marks them UNVALID
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
-| Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
+| Pressure lost in a manifold | OpenFOAM | the CFD is 3.0 to 5.7 % above on one ring, outside its limit of 2 %, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
 | Gain of a ring with two ports | OpenFOAM | the spread falls by 1.5 points, against a mesh difference of 0.4. The ring of least volume misses its pressure limit | [Ring shape](manifold-optimisation.md) |
 
 [Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.

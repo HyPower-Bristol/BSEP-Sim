@@ -298,3 +298,17 @@ def test_the_gap_of_the_ring_is_the_sum_of_its_parts():
     for f in b.RUNS:
         p, gap = b.parts(json.loads((b.ROOT / f"data/verification/manifold_ring/cfd/{f}.json").read_text(encoding="utf-8")))
         assert sum(p.values()) == pytest.approx(gap, abs=20)                    # the stored numbers have six digits
+
+
+def test_the_square_ring_with_slip_walls_still_misses_its_limit():
+    """Port pressure over the 1-D model from the stored runs: 548.9 / 532.9 = 1.030, above the limit of 1.02. The meshes agree, and the parts add up to the gap."""
+    import importlib.util
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("ring_branch_study", root / "tools/ring_branch_study.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    r = {m: json.loads((root / f"data/verification/manifold_ring/cfd/square_ring_slip_{m}_time.json").read_text(encoding="utf-8")) for m in ("coarse", "medium")}
+    for d in r.values():
+        p, gap = tool.parts(d)
+        assert sum(p.values()) == pytest.approx(gap) and gap / (d["port_total"] - gap) == pytest.approx(0.030, abs=5e-4) and not d["not_checked"]
+    assert abs(r["medium"]["port_total"] / r["coarse"]["port_total"] - 1) < 0.003

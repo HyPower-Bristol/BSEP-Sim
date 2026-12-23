@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from bsep_sim.cfd import manifold_case as mc  # noqa: E402
 from bsep_sim.cfd import openfoam as of  # noqa: E402
 
-RUNS = ("square_ring_coarse", "square_ring_medium", "square_ring_fine", "square_ring_coarse_time", "square_ring_medium_time")
+RUNS = ("square_ring_coarse", "square_ring_medium", "square_ring_fine", "square_ring_coarse_time", "square_ring_medium_time", "square_ring_slip_coarse_time", "square_ring_slip_medium_time")
 STORE = ROOT / "data/verification/manifold_ring/branch_study.json"
 # cells across the short and the long side, along the open part and the porous one, and largest over smallest cell across. The first three are the
 # branch meshes of the coarse, medium and fine ring. The last two resolve the wall
@@ -108,10 +108,10 @@ def main():
     a = ap.parse_args()
     if a.run:
         run(a.run)
-    print(f"{'kPa':26s}{'port':>8s}{'entry':>8s}{'open':>8s}{'profile':>8s}{'porous':>8s}{'sum':>8s}{'gap':>8s}")
+    print(f"{'kPa':28s}{'port':>8s}{'entry':>8s}{'open':>8s}{'profile':>8s}{'porous':>8s}{'sum':>8s}{'gap':>8s}")
     for f in RUNS:
         p, gap = parts(json.loads((ROOT / f"data/verification/manifold_ring/cfd/{f}.json").read_text(encoding="utf-8")))
-        print(f"{f:26s}" + "".join(f"{v / 1e3:8.2f}" for v in (*p.values(), sum(p.values()), gap)))
+        print(f"{f:28s}" + "".join(f"{v / 1e3:8.2f}" for v in (*p.values(), sum(p.values()), gap)))
     h = thin_layer(mc.SQUARE_RING)
     print(f"\nporous part by hand with its wall layer ({h['displacement'] * 1e6:.0f} um thick): {h['drop'] / 1e3:.1f} kPa. Formula of the case: {h['formula'] / 1e3:.1f} kPa")
     if STORE.exists():
