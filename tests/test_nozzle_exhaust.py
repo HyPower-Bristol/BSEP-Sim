@@ -173,3 +173,16 @@ def test_the_missed_speed_limits_are_shown_where_the_loads_are(capsys):
     assert "exhaust-loads.md#small-engine" in fails
     row = next(r for r in (ROOT / "docs/status/features.csv").read_text(encoding="utf-8").splitlines() if r.startswith("D07,"))
     assert ",2,Partial," in row and "failed its check" in row
+
+
+def test_the_speed_before_the_checked_range_is_named():
+    """The line of the starting nozzle has its highest speed at 0.45 exit diameters, before the check starts at 1. The page gives it."""
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    d = json.loads((root / "data/verification/exhaust/demo_plume_medium_axis.json").read_text(encoding="utf-8"))
+    pairs = list(zip(d["speed_ratio"], d["x_over_d"]))
+    near, checked = max(p for p in pairs if p[1] < 1), max(p for p in pairs if p[1] >= 1)
+    assert (near[0], checked[0]) == (1.137, 1.075) and (round(near[1], 2), round(checked[1], 2)) == (0.45, 1.73)
+    page = (root / "docs/models/exhaust-loads.md").read_text(encoding="utf-8")
+    assert "1.14 times the exit speed at 0.45 exit diameters" in page and "1.08 at 1.73" in page
