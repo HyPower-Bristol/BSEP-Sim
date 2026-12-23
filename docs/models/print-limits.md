@@ -61,6 +61,42 @@ The rib, channel width, roof and closeout are therefore measured on that surface
 
 `roof_overhang_deg` shapes the roof from the sections. With a value of 45° at a helix of 60° the printed roof is 37°, so **Fit the channels** asks for more until the surface meets the limit.
 
+<a id="from-a-page"></a>
+## Call it from a page of the app
+
+The server task `print_fit` works on the inputs that are open in the app.
+
+```js
+const d = await engine.run('print_fit', { fit: true });   // {} only checks
+if (d.changes.length) engine.edit(Object.fromEntries(d.changes.map(c => [c.path, c.to])));   // one step of Undo
+```
+
+**What it needs.** A design with cooling, else the call throws an error with a message for the user. The limits come from the design (`limits`, `limits_profile`). The task takes no limits of its own, so a page writes them into the design first. A limit that is missing is not used in the fit.
+
+**What it returns**
+
+| Field | Content |
+|---|---|
+| `check` | the design as it is: `rows`, `open` and `ok` |
+| `check.rows[]` | `limit_name`, `name`, `label`, `value`, `limit`, `unit` (mm or deg), `x_mm`, `ok`, `source` |
+| `check.open` | names of the limits that the design does not hold. They are NOT CHECKED |
+| `after` | the same for the fitted channels. With `fit` only |
+| `changes[]` | `path`, `was`, `to` in the units of the design file (m, deg), `why` (the limit) and `text` for the user |
+| `ok` | `true`: every limit is held and met. `false`: one is still broken. `null`: nothing is broken, but something was not checked. Show `null` as not checked |
+| `note` | the reason when no roof or channel count fits, else `null` |
+
+When `ok` is `false`, `changes` can still hold the part that helped. Show the note beside it.
+
+**Time.** A check takes about 1 s, a fit up to about 20 s. The task gives no progress, so show that it runs. `engine.cancel('print_fit')` stops it.
+
+**Keep in mind.** The fit changes the geometry and looks at no temperature or pressure. After `engine.edit` the cooling march runs by itself, and its result says whether the wall and the pressures still hold. Compare `engine.s.v` before and after the call: when it changed, the answer belongs to an older design.
+
+**Values without a call.** After each full cooling march `engine.s.t2.print_3d` holds the rows of rib, channel, roof and closeout for the limits that are held. It is missing during the preview, which means not checked yet.
+
+**The finished card.** `C.printCard(engine.s.t1)` fills the elements `plForm`, `plOut`, `plFit` and `plTyp`, and its buttons work wherever these stand. Use it once on a page.
+
+**To optimise the channels**, use the task `optimise`. Every held print limit is added to the study by the server, so the page does not send them. `info.print_not_checked` names those that the design does not hold.
+
 ## Checks
 
 | Check | Reference | Result |
