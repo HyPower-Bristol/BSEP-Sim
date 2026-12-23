@@ -123,3 +123,4 @@ td.mc.na{background:#f1f2f4;color:#999}
 .natpage input.rvn{width:78px}.natpage .htools select{max-width:100%}
 .key2 i.rvhatch{background:repeating-linear-gradient(45deg,#fff,#fff 2px,#c9ccd2 2px,#c9ccd2 4px);border-color:var(--ink3)}
 .rvtwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 24px;padding-bottom:6px}
+.key2 i.rvdot{width:7px;height:7px;border-radius:50%;background:#1f2328;border-color:#1f2328}.st-warn svg{width:13px;height:13px;vertical-align:-2px}

@@ -56,3 +56,4 @@ table.q td.v b{overflow-wrap:anywhere}
 table.q td.v:has(input),table.q td.v:has(select){white-space:nowrap}
 .panelbox{min-width:0}
 @media (max-width:700px){.natpage .cbd{overflow-x:auto}.natpage{max-width:100%}}
+@media (max-width:480px){.ctx .sel.mod{min-width:0;max-width:150px;display:block;line-height:20px;overflow:hidden;text-overflow:ellipsis}.ctx label:first-child{font-size:0}.ctx label:first-child .sel{font-size:12px}}

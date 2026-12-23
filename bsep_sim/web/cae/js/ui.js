@@ -93,6 +93,12 @@ const CAE = window.CAE = {};
   /* a symbol in a label opens its own definition (docs/reference/symbols.md), the rest of the label opens the section of the quantity */
   const SYMS = [[sub('p', 'c'), 'pc'], [sub('p', 'e'), 'pe'], [sub('p', 'inj'), 'pinj'], [sub('p', 'sat'), 'psat'], [sub('I', 'sp'), 'isp'], [sub('T', 'c'), 'tc'], [sub('T', 'r'), 'tr'], [sub('A', 't'), 'throat'], [sub('D', 't'), 'throat'], [sub('A', 'o'), 'gain'],
     [sub('B', 'f'), 'gain'], [sub('p', '2'), 'pdown'], [sub('ρ', '1'), 'rho'], [sub('ρ', 'liquid'), 'rho'], ['O/F', 'of'], ['c*', 'cstar'], ['L*', 'lstar'], ['Δp', 'dp'], ['ṁ', 'mdot'], ['ε', 'eps'], ['γ', 'gamma']];
+  /* draws a part of the page again and gives the focus back to the same control: the one with the same id, else the same data, else the same place */
+  C.keepFocus = (host, draw_) => {
+    const a = document.activeElement, F = 'a[href],button,input,select,textarea,[tabindex]'; if (!a || a === host || !host.contains(a)) return draw_();
+    const mark = e => e.tagName + '|' + e.id + '|' + Object.entries(e.dataset).filter(([k]) => k !== 't').map(x => x.join('=')).join('&') + '|' + (e.parentElement ? e.parentElement.id : ''), m = mark(a), n = [...host.querySelectorAll(F)].indexOf(a), same = [...host.querySelectorAll(F)].filter(e => mark(e) === m).indexOf(a);
+    draw_(); const all = [...host.querySelectorAll(F)], to = all.filter(e => mark(e) === m)[same] || (all[n] && all[n].tagName === a.tagName ? all[n] : all.slice(0, n).reverse().find(e => e.tagName === a.tagName && !e.disabled) || null); if (to && !to.disabled) to.focus({ preventScroll: true }); else if (to || all[n]) { const e = all.slice(n).find(x => !x.disabled); if (e) e.focus({ preventScroll: true }); }
+  };
   C.symLink = html => { let s = String(html); if (/<\w+ /.test(s)) return s; SYMS.forEach(([t, id], n) => { s = s.replace(new RegExp('(^|[\\s(>])' + t.replace(/[*/]/g, '\\$&') + '(?=$|[\\s,.)<])'), (m, a) => a + '\u0001' + n + '\u0002'); });
     return s.replace(/\u0001(\d+)\u0002/g, (m, n) => '<span class="syl" data-wkgo="sym-' + SYMS[n][1] + '" title="' + H(WIKIMAP['sym-' + SYMS[n][1]][1]) + '">' + SYMS[n][0] + '</span>'); };
   const wk = (id, html) => (WIKIMAP[id] ? '<span class="wk" tabindex="0" role="link" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + '">' + C.symLink(html) + WIKIG + '</span>' : html);

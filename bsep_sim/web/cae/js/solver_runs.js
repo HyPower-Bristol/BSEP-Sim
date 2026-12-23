@@ -20,7 +20,7 @@
     frac: j => (j.end > 0 ? Math.max(0, Math.min(1, (j.time || 0) / j.end)) : 0),
     /* one line about the progress. A case that is not solving yet says which program works on it. */
     line: j => [j.state === 'running' && j.stage && !/Foam$/.test(j.stage) ? 'Making the mesh (' + j.stage + ')' : (j.end ? (j.dt && j.dt < 1 ? (+(j.time || 0).toPrecision(3)) + ' of ' + (+j.end.toPrecision(3)) + ' s of flow' : Math.round(j.time || 0).toLocaleString('en-GB') + ' of ' + Math.round(j.end).toLocaleString('en-GB') + ' iterations') : ''),
-      j.state === 'running' && j.seconds_left > 0 ? 'about ' + time(j.seconds_left) + ' left' : '', j.converged ? 'the solver met its residual limits' : ''].filter(Boolean).join(', '),
+      j.state === 'running' && j.seconds_left > 0 ? 'about ' + time(j.seconds_left) + ' left' : '', j.converged ? 'the solver met its residual limits' : j.state === 'finished' && !(j.dt < 1) && j.converged === false ? 'the solver did not meet its residual limits' : ''].filter(Boolean).join(', '),
     why: t => ({ 'stop request': 'Stopped by hand.', 'time limit': 'Stopped at the time limit.' }[t] || P.words(t) + '.'),
     missing: t => { const m = String(t).replace(/ in \S*[\\/]\S*?(?=[:,]|$)/, ''); return m[0].toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? '' : '.'); },      /* without the folder on this computer */
     /* the answer of the CFD beside the 1-D or exact one: [quantity, CFD, 1-D or exact, unit kind]. Pressures in Pa. */
@@ -32,9 +32,13 @@
       return out.filter(x => typeof x[1] === 'number');
     },
     /* the checks of a run: { label, value, limit, st } with st pass, fail, warn (NOT CHECKED) or idle (no limit is held) */
-    checks: r => Object.entries((r && r.checks) || {}).map(([k, c]) => ({ label: CHECK[k] || words(k), value: span(c.value), limit: c.limit == null ? '' : Array.isArray(c.limit) ? span(c.limit) : '\u2264 ' + g4(c.limit), st: { pass: 'pass', fail: 'fail', 'NOT CHECKED': 'warn' }[c.status] || 'idle', word: { pass: 'Within', fail: 'Outside', 'NOT CHECKED': 'NOT CHECKED' }[c.status] || 'No limit held' })),
+    checks: r => Object.entries((r && r.checks) || {}).map(([k, c]) => ({ label: CHECK[k] || words(k), value: span(c.value), limit: c.limit == null ? '' : Array.isArray(c.limit) ? span(c.limit) : '\u2264 ' + g4(c.limit), st: P.judge(c)[0], word: P.judge(c)[1] })),
+    /* a check counts as passed only with a limit, a number and the word pass. A status nobody knows is not checked. */
+    judge: c => (c.limit == null && c.status !== 'NOT CHECKED' ? ['idle', 'No limit held'] : [].concat(c.value).some(v => typeof v !== 'number' || !isFinite(v)) ? ['warn', 'NOT CHECKED'] : { pass: ['pass', 'Within'], fail: ['fail', 'Outside'] }[c.status] || ['warn', 'NOT CHECKED']),
     /* the verdict of the whole run, for the list and the head of the page. A run that cannot be judged never reads as good. */
-    verdict: r => { if (!r) return null; const c = P.checks(r); if (r.not_checked) return ['warn', 'NOT CHECKED: ' + r.not_checked]; if (!c.length) return ['idle', 'No limits are held for this case']; const bad = c.filter(x => x.st === 'fail').length, open_ = c.filter(x => x.st === 'warn').length; return bad ? ['fail', bad + ' of ' + c.length + ' checks outside'] : open_ ? ['warn', open_ + ' of ' + c.length + ' checks NOT CHECKED'] : ['pass', 'Checks within their limits']; },
+    verdict: r => { if (!r) return null; const c = P.checks(r); if (r.not_checked) return ['warn', 'NOT CHECKED: ' + r.not_checked]; if (!c.some(x => x.st !== 'idle')) return ['idle', 'No limits are held for this case']; const bad = c.filter(x => x.st === 'fail').length, open_ = c.filter(x => x.st === 'warn').length; return bad ? ['fail', bad + ' of ' + c.length + ' checks outside'] : open_ ? ['warn', open_ + ' of ' + c.length + ' checks NOT CHECKED'] : ['pass', 'Checks within their limits']; },
+    /* the state of a run in the list: a finished one shows the verdict of its results (j.verdict, from the server) */
+    listed: j => { const s = P.state(j), v = j.state === 'finished' && !j.solver_alone ? j.verdict : null; return !v ? s : v.error ? ['warn', 'Finished, no results'] : v.not_checked ? ['warn', 'Finished, NOT CHECKED'] : v.failed ? ['fail', 'Finished, ' + v.failed + ' of ' + v.total + ' checks outside'] : v.open ? ['warn', 'Finished, ' + v.open + ' of ' + v.total + ' NOT CHECKED'] : v.passed ? s : ['idle', 'Finished, no limits held']; },
     /* the watched quantities, one chart for each: a flow ratio and a pressure do not share an axis */
     groups: series => { const out = []; (series || []).forEach(x => { const u = x.unit && x.unit !== '-' ? x.unit : ''; let g = out.find(y => y.quantity === x.quantity && y.unit === u); if (!g) out.push(g = { quantity: x.quantity, unit: u, series: [] }); g.series.push(x); }); return out; },
     /* residuals on a log scale: powers of ten, a zero or a gap is left out */
@@ -54,7 +58,7 @@
   /* ---- the run on the screen ---- */
   const headHTML = () => {
     const j = S.job; if (!j) return '<div class="empty">' + (S.list && !S.list.length ? 'No run yet. Start one below.' : S.sel ? 'Reading the run' : 'Pick a run in the list.') + '</div>';
-    const st = P.state(j), v = j.state === 'finished' ? P.verdict(S.res) : null;
+    const st = P.state(j), v = j.state === 'finished' ? P.verdict(S.res) || (S.resErr ? ['warn', 'NOT CHECKED: no results'] : null) : null;
     return '<div class="rn-h"><b>' + H(title(j.name)) + '</b><span class="vd ' + st[0] + '">' + glyph(st[0]) + st[1] + '</span>' + (v ? '<span class="vd ' + v[0] + '">' + glyph(v[0]) + H(v[1]) + '</span>' : '')
       + '<span class="sp"></span>' + (j.can_stop ? '<button class="bt sm" data-rn="stop">Stop and keep</button>' : '') + (j.can_start ? '<button class="bt sm def" data-rn="start">' + (j.state === 'written' ? 'Start' : 'Resume') + '</button>' : '') + '<a class="bt sm" href="/api/cfd/jobs/' + encodeURIComponent(j.id) + '/case.zip" download>Input files</a></div>'
       + '<div class="rn-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(P.frac(j) * 100) + '"><i style="width:' + (P.frac(j) * 100).toFixed(1) + '%"></i></div>'
@@ -88,8 +92,8 @@
 
   /* ---- the list: CFD runs and the finite-element checks of the open design ---- */
   const listHTML = () => {
-    const cfd = (S.list || []).map(j => { const st = P.state(j); return '<tr class="pick' + (j.id === S.sel ? ' sel' : '') + '" data-rnj="' + H(j.id) + '" tabindex="0"><td class="sy">' + H(title(j.name)) + '</td><td>CFD' + (j.where === 'github' ? ', GitHub' : '') + '</td><td class="tm-st">' + glyph(st[0]) + '<span>' + st[1] + '</span></td><td>' + H(P.live(j.state) ? Math.round(P.frac(j) * 100) + ' %' + (j.seconds_left > 0 ? ', ' + P.time(j.seconds_left) + ' left' : '') : '') + '</td><td>' + H(when(j.created)) + '</td></tr>'; });
-    const fe = FE.filter(() => engine.cfg && (engine.cfg.cooling || []).length && engine.cfg.structures).map(f => { const t = Object.values(A.tk).find(x => x && x.name === f[0]), busy = t && t.busy, pr = engine.s.tprog[f[0]]; return '<tr><td class="sy">' + C.wk('three-fires', H(f[1])) + '</td><td>FEA</td><td class="tm-st">' + (busy ? GL.running + '<span>Running</span>' : t && t.err ? GL.fail + '<span>Failed</span>' : t && t.d ? GL.pass + '<span>Finished</span>' : GL.idle + '<span>Not run</span>') + '</td><td>' + (busy ? Math.round(((pr && pr.frac) || 0) * 100) + ' %' : f[2]) + '</td><td><button class="bt sm" data-rnfe="' + f[3] + ':' + f[4] + '">Open</button></td></tr>'; });
+    const cfd = (S.list || []).map(j => { const st = P.listed(j); return '<tr class="pick' + (j.id === S.sel ? ' sel' : '') + '" data-rnj="' + H(j.id) + '" tabindex="0"><td class="sy">' + H(title(j.name)) + '</td><td>CFD' + (j.where === 'github' ? ', GitHub' : '') + '</td><td class="tm-st">' + glyph(st[0]) + '<span>' + st[1] + '</span></td><td>' + H(P.live(j.state) ? Math.round(P.frac(j) * 100) + ' %' + (j.seconds_left > 0 ? ', ' + P.time(j.seconds_left) + ' left' : '') : '') + '</td><td>' + H(when(j.created)) + '</td></tr>'; });
+    const fe = FE.filter(() => engine.cfg && (engine.cfg.cooling || []).length && engine.cfg.structures).map(f => { const t = Object.values(A.tk).find(x => x && x.name === f[0]), busy = t && t.busy, old = t && !busy && !String(t.key).startsWith(engine.key()), pr = engine.s.tprog[f[0]]; return '<tr><td class="sy">' + C.wk('three-fires', H(f[1])) + '</td><td>FEA</td><td class="tm-st">' + (busy ? GL.running + '<span>Running</span>' : old ? GL.stale + '<span>Stale, the design has changed</span>' : t && t.err ? GL.fail + '<span>Failed</span>' : t && t.d ? GL.pass + '<span>Finished</span>' : GL.idle + '<span>Not run</span>') + '</td><td>' + (busy ? Math.round(((pr && pr.frac) || 0) * 100) + ' %' : f[2]) + '</td><td><button class="bt sm" data-rnfe="' + f[3] + ':' + f[4] + '">Open</button></td></tr>'; });
     return '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Run</th><th>Kind</th><th>State</th><th>Progress</th><th>Started</th></tr>' + (cfd.join('') || '<tr><td colspan="5" class="hint">No CFD run yet.</td></tr>') + fe.join('') + '</table></div>';
   };
 
@@ -109,7 +113,7 @@
   };
 
   /* ---- drawing: each part on its own, so that a field that is being typed in stays ---- */
-  const put = (id, html) => { const e = q('#' + id); if (!e || e._h === html || (e.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) return; e._h = html; e.innerHTML = html; };
+  const put = (id, html) => { const e = q('#' + id); if (!e || e._h === html || (e.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) return; e._h = html; C.keepFocus(e, () => { e.innerHTML = html; }); };
   const draw = () => {
     if (!on()) return; const nat = q('#nat'); if (!nat) return; if (!q('#rnHead')) {
       const card = (id, wk, t, sub, body) => '<div class="xyt" id="' + id + '">' + cap(wk, t, sub) + '<div class="cbd">' + body + '</div></div>';

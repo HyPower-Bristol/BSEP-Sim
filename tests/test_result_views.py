@@ -223,3 +223,20 @@ def test_pages_are_registered_with_their_wiki_sections():
     page = (ROOT / "docs" / "models" / "result-views.md").read_text(encoding="utf-8")
     for name, head in (("r:wallmap", "## Wall temperature map"), ("r:heatbal", "## Heat balance"), ("r:circuit", "## Cooling circuit"), ("r:map2", "## Map over two inputs")):
         assert name in src and head in page
+
+
+# --- found in review --------------------------------------------------------------------------------------------------------------------------
+def test_map_says_where_something_is_not_checked(cfg):
+    """O/F 1.2 at 40 bar: coolant below its correlation at 18 stations. O/F 1.3: also 18 K from the wall limit, which the one-dimensional value can miss."""
+    m = rv.two_variable_map(cfg, ("of", [1.2, 1.3]), ("pc", [40.0, 41.0]), "isp")
+    assert m["feasible"][0] == [True, True] and m["open"][0][0] == [rv.COOLANT_OPEN] and m["open"][0][1] == [rv.HOT_CLOSE, rv.COOLANT_OPEN]
+
+
+def test_a_bare_length_between_two_circuits_counts():
+    assert rv._bare(0.0, 1.0, [(0.0, 0.4), (0.6, 1.0)]) == pytest.approx(0.2) and rv._bare(0.0, 1.0, [(0.9, 0.2), (0.1, 0.5)]) == pytest.approx(0.2)
+    assert rv._bare(0.0, 1.0, [(0.0, 1.0), (0.2, 0.3)]) == 0.0
+
+
+def test_circuit_carries_the_range_of_its_correlation(res):
+    t = rv.circuit_table(res)
+    assert t["Re_low"] == 1e4 and sum(r["Re"] < t["Re_low"] for r in t["rows"]) == res.summary["coolant_not_checked_stations"]

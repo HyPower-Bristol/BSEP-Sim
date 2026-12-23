@@ -43,7 +43,7 @@
     if (k && k.emb && C.natPages && C.natPages[k.emb]) { C.gotoStage(st, null, k.emb, 'r:' + id, 'results'); return true; }
     C.gotoStage(st, null, null, 'r:' + id, 'results'); mark();
     if (k && k.coming) { C.log(k.label + ': model not built (Coming).', 'w'); return true; }
-    if (k) { setTimeout(() => scroll(id), 60); if (!here) follow(id); }
+    if (k) { setTimeout(() => scroll(id), 60); follow(id); }
     return true;
   };
   let due = 0; const later = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; mark(); }); };
