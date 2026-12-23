@@ -30,4 +30,7 @@ table.q td.v input.bad,.xyt .act .txt.bad{border-color:var(--crit);background:#f
 @container content (max-width: 480px){#fsLines table.mt td,#fsLines table.mt th,#fsTrap table.mt td,#fsTrap table.mt th{padding-left:3px;padding-right:3px}#fsLines table.mt .bt,#fsTrap table.mt .bt{padding:0 4px;min-width:0}}
 .fsin input,.mt td.n input.txt{height:20px;border:1px solid #8e8f94;padding:0 5px;background:#fff}
 .fsin input.bad,.mt td.n input.bad{border-color:var(--crit);background:#fff4f4}
+#content:has(#fsAdd) .needfeed{display:none}
 #fsTrap table.mt tr:has(+.fsrow) td{border-bottom:0}
+/* worked examples on the Results tab */
+.wex{padding:5px 0}.wex summary{cursor:pointer;display:flex;align-items:center;gap:7px}.wex summary .hint{padding:0}.wex p{margin:7px 0;max-width:760px}.wex[open]{padding-bottom:10px}.wex .dt{width:auto;min-width:420px;margin:4px 0 8px}

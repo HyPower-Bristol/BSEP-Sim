@@ -18,6 +18,7 @@ import numpy as np
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials.registry import NoData
+from bsep_sim.report.document import part_rows
 from bsep_sim.server import compute, inputs, prep
 from bsep_sim.textio import data_name, in_data, input_file, private_data
 
@@ -69,7 +70,7 @@ def wall2d(cfg, p, ctx):
     w2, _ = prep._tools()
     out, note = [], None
     for n, xmm in enumerate(xs):
-        ctx.progress(0.1 + 0.8 * n / len(xs), f"wall section at x = {xmm:g} mm")
+        ctx.progress(0.1 + 0.8 * n / len(xs), f"wall section at x = {float(xmm):.1f} mm")
         i = int(np.argmin(np.abs(st["x"] - float(xmm) * 1e-3)))
         x = float(st["x"][i])
         r = float(res.contour.radius(x))
@@ -89,7 +90,7 @@ def wall2d(cfg, p, ctx):
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
                         mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
                                   vm_MPa=None if stress is None else stress["vm"],
-                                  note="half cell about the channel centre line (x = 0), mirror for the full cell; hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
+                                  note="half cell about the channel centre line (x = 0), mirror for the full cell. Hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))
                         if prep.printed_differs(cfg.cooling[0]) else None))
@@ -119,7 +120,7 @@ def flow(cfg, p, ctx):
     quality = p.get("quality", "fast")
     if quality not in ("fast", "fine"):
         raise inputs.InputError([dict(path="quality", message="fast or fine")])
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
+    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
     ctx.progress(0.05, "gas-flow solve" + (" with plume" if plume else ""))
     field = prep.solve_flow(res, plume, quality, progress=lambda *a, **k: ctx.check())
     ctx.progress(0.9, "resampling")
@@ -172,12 +173,13 @@ def transient(cfg, p, ctx):
     run = an.transient(res, tc)
     r = run.result
     step = max(1, len(r.t) // 600)
-    out = dict(task="transient", summary=run.summary, flags=run.flags, t=r.t[::step], T_wg_max=r.T_wg.max(axis=1)[::step],
+    out = dict(task="transient", summary=run.summary, boiling_check=run.boiling_check, flags=run.flags, t=r.t[::step], T_wg_max=r.T_wg.max(axis=1)[::step],
                T_wc_max=r.T_wc.max(axis=1)[::step], T_b_out=r.T_b[:, -1][::step], p_in=r.p[:, 0][::step],
                Q_gas=r.Q_gas[::step], Q_coolant=r.Q_coolant[::step], pc_n=run.inputs["pc_n"][::step],
                mdot=run.inputs["mdot"][::step])
     from bsep_sim.server import figures
     out["frames"] = figures.transient_frames(run)
+    out["cases"] = figures.transient_cases(run)
     if run.soak is not None:                       # soak-back after the flow has stopped (transient.soak_time), both boiling bounds
         out["soak"] = {b: dict(t=v.t, T_wc_max=v.T_wc.max(axis=1), T_closeout_max=v.T_closeout.max(axis=1), T_b_max=v.T_b.max(axis=1),
                                liquid_fraction=v.liquid @ v.m0 / v.m0.sum(), summary=v.summary()) for b, v in run.soak.items()}
@@ -209,6 +211,7 @@ def stress(cfg, p, ctx):
     r.summary, r.flags, r.config = dict(res.summary), [], cfg
     ctx.progress(0.3, "structures screen")
     an._structures(r)
+    an._survival(r)
     keep = {k: v for k, v in r.summary.items() if k not in res.summary or res.summary[k] != v}
     rows = sorted(getattr(r, "structures", None) or [], key=lambda s: s.x)
     cols = {}
@@ -218,10 +221,12 @@ def stress(cfg, p, ctx):
                     shakedown_ratio=[s.shakedown_ratio for s in rows], melan_hot=[s.stress.melan_hot for s in rows],
                     life_cycles=[s.life_cycles for s in rows], eps_mismatch=[s.eps_mismatch for s in rows])
     st = cfg.structures
-    keep.update({k: r.summary[k] for k in ("structures_ok", "structures_extrapolated_props") if k in r.summary})
+    keep.update({k: r.summary[k] for k in ("structures_ok", "structures_extrapolated_props", "structures_beyond_data") if k in r.summary})
     if getattr(r, "structures_missing", None):
         keep["structures_missing"] = list(r.structures_missing)
-    return dict(task="stress", summary=keep, flags=r.flags, stations=cols,
+    from bsep_sim.structures import checks
+    pressure = [dict(check=q[0], value=q[1], limit=q[2], status=q[3]) for q in part_rows(r)[1:]]
+    return dict(task="stress", summary=keep, flags=[f for f in r.flags if not f.startswith("SURVIVAL")], pressure=pressure, stations=cols, fatigue=checks.fatigue_row(r),
                 conditions=dict(tensile=st.tensile_condition, modulus=st.modulus_condition, expansion=st.expansion_condition,
                                 required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
 
@@ -298,7 +303,7 @@ def envelope(cfg, p, ctx):
     n_pc, n_of = int(min(max(p.get("n_pc_nodes", 6), 2), 12)), int(min(max(p.get("n_of_nodes", 5), 2), 10))
     if not (0 < pc_lo < pc_hi and 0 < of_lo < of_hi):
         raise inputs.InputError([dict(path="pc_bar", message="lowest must be below highest, both positive")])
-    ctx.progress(0.05, f"freezing the design; {n_pc * n_of} fixed-hardware points (cached after the first run)")
+    ctx.progress(0.05, f"freezing the design. {n_pc * n_of} fixed-hardware points (cached after the first run)")
     h = _hardware(cfg, p)
     g = od.envelope_grid(h, od.grid_line(pc_lo * 1e5, pc_hi * 1e5, n_pc, o.pc), od.grid_line(of_lo, of_hi, n_of, o.of), workers=1, cache=True)
     ctx.progress(0.95, "applying the limits")
@@ -488,17 +493,29 @@ def _fire_series(f, ch, p_amb, window, n=360):
 
 def after_fire(cfg, p, ctx):
     """Load a measured fire (reduced CSV, one row of a reduced-tests CSV, or AEL HDF5; files under data/ only), compare it with the
-    prediction and infer what it says (engine.offdesign.compare_fire); with `next`, re-predict a planned fire with the inferred values."""
+    prediction and infer what it says (engine.offdesign.compare_fire); with `next`, re-predict a planned fire with the inferred values.
+    A text file of another logger comes with its channel `map` and may come with its steady `window` (data/daq.py)."""
     from bsep_sim.engine import offdesign as od
     rel = str(p.get("path") or "")
     f = input_file(rel, working_dir=False)
-    if not in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
+    mapped = None
+    if p.get("map"):
+        from bsep_sim.data import daq
+        mapped, read = _testdata_tasks._analyse(p)
+        if mapped.p_amb is None:
+            raise inputs.InputError([dict(path="p_amb", message="give the ambient pressure of the day: the predicted thrust depends on it")])
+    elif not in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose a .csv or .h5 file inside the data/ folder")])
-    p_amb = float(p.get("p_amb", 101325.0))
+    p_amb = 101325.0 if p.get("p_amb") is None else float(p["p_amb"])
     label = str(p.get("label") or f.stem)[:80]
     h = _hardware(cfg, p)
     ctx.progress(0.1, "reading the fire")
-    if f.suffix.lower() == ".csv":
+    if mapped is not None:
+        try:
+            m = daq.measured(mapped, read["window"], label)
+        except ValueError as e:
+            raise inputs.InputError([dict(path="window", message=str(e))]) from e
+    elif f.suffix.lower() == ".csv":
         m = od.load_measured_row(f, p["test_id"], p_amb, label=label) if p.get("test_id") else od.load_measured_csv(f, p_amb, label=label)
     else:
         ch = p.get("channels") or {}
@@ -508,6 +525,9 @@ def after_fire(cfg, p, ctx):
     ctx.progress(0.3, "comparing with the prediction and inferring")
     c = od.compare_fire(h, m, fire_label=label)
     out = dict(task="after_fire", hardware=h.name, **c.to_dict())
+    if mapped is not None:
+        lo, hi = max(read["window"][0] - 2.0, float(mapped.t[0])), min(read["window"][1] + 2.0, float(mapped.t[-1]))
+        out["trace"] = dict(series={k: dict(t=[t for t, x in zip(v["t"], v["v"]) if x is not None], v=[x for x in v["v"] if x is not None]) for k, v in daq.series(mapped, 180, lo, hi).items()}, window=read["window"], events=read["events"])
     if f.suffix.lower() in (".h5", ".hdf5"):
         out["trace"] = _fire_series(f, {str(k): str(v) for k, v in (p.get("channels") or {}).items()}, p_amb, getattr(m, "window", None))
     if p.get("next"):
@@ -517,7 +537,7 @@ def after_fire(cfg, p, ctx):
 
 
 def ael_channels(cfg, p, ctx):
-    """The channels of one AEL HDF5 file under data/ (id, recorded name, units), for the channel-mapping step of After the fire."""
+    """The channels of one AEL HDF5 file under data/ (id, recorded name, units, samples per second), for the channel-mapping step of After the fire."""
     from bsep_sim.data import ael
     rel = str(p.get("path") or "")
     f = input_file(rel, working_dir=False)
@@ -525,11 +545,11 @@ def ael_channels(cfg, p, ctx):
         raise inputs.InputError([dict(path="path", message="choose an .h5 file inside the data/ folder")])
     try:
         with ael.AELFile(f) as a:
-            ch = [a.info(c) for c in a.channel_ids]
+            ch = [dict(a.info(c), **a.timing(c)) for c in a.channel_ids]
             summary = str(a.meta.get("summary") or "")
     except Exception as e:      # noqa: BLE001
         raise inputs.InputError([dict(path="path", message=f"could not read this file as AEL data: {e}")])
-    return dict(task="ael_channels", path=rel, summary=summary, channels=[dict(id=c["id"], name=c["name"], units=c["units"]) for c in ch])
+    return dict(task="ael_channels", path=rel, summary=summary, channels=[{k: c[k] for k in ("id", "name", "units", "samples", "rate", "even")} for c in ch])
 
 
 def datafiles(cfg, p, ctx):
@@ -548,7 +568,7 @@ def datafiles(cfg, p, ctx):
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
         for fn in files:
-            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5")):
+            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")):
                 continue
             rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT)
             if q in rel.lower():
@@ -591,8 +611,8 @@ def cold_flow(cfg, p, ctx):
         raise inputs.InputError([dict(path="dp_bar", message="1 to 20 pressure drops between 0 and 400 bar")])
     T = float(p.get("T", 293.15))
     rows = od.cold_flow(h, fl[0], fl[1], T, [float(v) * 1e5 for v in dps])
-    return dict(task="cold_flow", hardware=h.name, fluids=fl, T=T, rows=rows, injector_cda=dict(fuel=h.effective_cda("fuel")[0], ox=h.effective_cda("ox")[0]),
-                note="Each circuit alone, discharging to ambient. A water CdA is carried to the propellant by the held factor (1.000 to 1.003); no hot-flow effects.")
+    return dict(task="cold_flow", jacket_dp_note=od.jacket_dp_text(h) or None, hardware=h.name, fluids=fl, T=T, rows=rows, injector_cda=dict(fuel=h.effective_cda("fuel")[0], ox=h.effective_cda("ox")[0]),
+                flags=h.old_n2o_area(), note="Each circuit alone, discharging to ambient. A water CdA is carried to the propellant by the held factor (1.000 to 1.003); no hot-flow effects.")
 
 
 def heat_spread(cfg, p, ctx):
@@ -712,7 +732,11 @@ def study_payload(r, name=None, mtime=None):
             configs[str(i)] = r.apply(i)
         except Exception as e:      # noqa: BLE001 - one bad design must not hide the rest
             configs[str(i)] = dict(error=str(e))
-    return dict(name=name or sp.name, description=sp.description, mtime=mtime, engine=_study_engine(r), guard_label=compute.MELT_GUARD_LABEL, info=info, best_id=None if best_id is None else int(best_id),
+    try:
+        not_checked = r.not_checked()
+    except ValueError as e:                             # the stored base no longer loads
+        not_checked = [f"NOT CHECKED: the base design of this study does not load, so what its pressure limits leave out is not known ({str(e).splitlines()[0]})"]
+    return dict(name=name or sp.name, description=sp.description, mtime=mtime, not_checked=not_checked, engine=_study_engine(r), guard_label=compute.MELT_GUARD_LABEL, info=info, best_id=None if best_id is None else int(best_id),
                 melted_ids=sorted(int(i) for i in melted), melting_K=None if not md else md[0],
                 variables=[dict(path=v.path, label=v.title, unit=v.unit, scale=v.scale, low=v.low, high=v.high, kind=v.kind) for v in sp.variables],
                 objectives=[dict(metric=o.metric, sense=o.sense, case=o.case, label=o.label or o.metric, col=f"obj:{o.metric}@{o.case}") for o in sp.objectives],
@@ -735,7 +759,7 @@ def optimise(cfg, p, ctx):
     spec.setdefault("name", "study")
     spec.setdefault("base", cfg.model_dump(mode="json"))
     if isinstance(spec.get("base"), str):
-        raise inputs.InputError([dict(path="spec.base", message="a file name is not accepted here; omit it to use the current config")])
+        raise inputs.InputError([dict(path="spec.base", message="a file name is not accepted here. Omit it to use the current config")])
     guard = compute.study_melt_guard(spec["base"], spec.get("constraints"))
     if guard:
         spec["constraints"] = list(spec.get("constraints") or []) + [guard]
@@ -811,13 +835,17 @@ def sweep(cfg, p, ctx):
 def report(cfg, p, ctx):
     """Design report (HTML + Markdown + data) into runs/<name>_report; returns the file names (served at /files/runs/...)."""
     from bsep_sim.report import build
-    from bsep_sim.report.document import write
+    from bsep_sim.report.document import fuller, write
     name = re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60]
     out = inputs.RUNS / f"{name}_report"
     d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), workers=1,
               progress=lambda s: (ctx.check(), ctx.progress(None, s)))
+    kept = fuller(out, d)
+    if kept:            # a shorter report does not write over a fuller one, made here or on the command line
+        note = f"The report in {out.relative_to(inputs.ROOT)} also has {' and '.join(kept)}, so it was kept and this one is beside it."
+        out = out.with_name(out.name + "_short")
     paths = write(d, out, formats=("html", "md", "pdf") if p.get("pdf") else ("html", "md"))
-    return dict(task="report", files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
+    return dict(task="report", note=note if kept else None, files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
                 seconds=d.timings.get("total_s"))
 
 
@@ -832,6 +860,18 @@ def verify(cfg, p, ctx):
     for r in rows:
         r.pop("details", None)
     return dict(task="verify", rows=rows)
+
+
+def fires(cfg, p, ctx):
+    """Prediction against every fire that is held (validation/fires.py). Does not depend on the design."""
+    from bsep_sim.validation import fires as fr
+    return dict(task="fires", **fr.result())
+
+
+def examples(cfg, p, ctx):
+    """Worked examples from books and reports, each with its printed answer and the program's own."""
+    from bsep_sim.validation import examples as ex
+    return dict(task="examples", rows=[dict(ex.to_dict(e), source_text=ex.source_text(e.source)) for e in ex.run_all()])
 
 
 def table_check(cfg, p, ctx):
@@ -868,7 +908,7 @@ def stability(cfg, p, ctx):
     from bsep_sim.thermochem import cea
     if cfg.feed is None:
         raise ValueError("no feed block in the config: the injector pressure drops (dP / Pc) set the chug gains")
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
+    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
     o, f, pf = cfg.operating, cfg.feed, res.perf
     nu = chug.dlncstar_dlnR(o.of, lambda of: cea.performance(o.pc, of, cfg.chamber.eps, o.ipa_dfh_source, frozen=o.frozen, fuel_T=o.fuel_T,
                                                           **o.prop).cstar)
@@ -894,7 +934,7 @@ def stability(cfg, p, ctx):
     c = acoustics.sound_speed_gamma(pf.gamma_chamber, pf.mw_chamber * 1e-3, pf.tc)
     D, L = 2 * float(res.contour.r[0]), float(-res.contour.x_injector)
     out["acoustics"] = dict(c=c, D_mm=D * 1e3, L_mm=L * 1e3, modes=acoustics.all_modes(c, D, L),
-                            note="gas at the ideal chamber temperature; the length is injector face to throat")
+                            note="gas at the ideal chamber temperature. The length is injector face to throat")
     out["flags"] = ["screening check: no dead time is held for LOX/IPA or for a swirl element (stability/chug.py)"]
     return out
 
@@ -948,7 +988,7 @@ def fixes(cfg, p, ctx):
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start, notes = pr.start(), []
+    start, notes, low = pr.start(), [], []
 
     def ev(over):
         ctx.check()
@@ -959,6 +999,7 @@ def fixes(cfg, p, ctx):
             return None
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
+        low.extend(rec["jacket_dp_low"][:1] if rec.get("jacket_dp_low") else [])
         m = rec["metrics"]
         return {k.split("@")[0]: x for k, x in m.items()}
 
@@ -1024,13 +1065,13 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
-                basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
+    return dict(task="fixes", wall_1d_note=(f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+                basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed. Nothing is extrapolated.")
 
 
 TASKS = dict(wall2d=wall2d, engine_section=engine_section, flow=flow, surface=surface, transient=transient, throttle=throttle,
              stress=stress, three_fires=three_fires, fire=fire, envelope=envelope, plan=plan, restrictor=restrictor, delivered=delivered, fixes=fixes, after_fire=after_fire, ael_channels=ael_channels, datafiles=datafiles, hardware_files=hardware_files, problem=problem, cold_flow=cold_flow, heat_spread=heat_spread, nozzle=nozzle, optimise=optimise, studies=studies, sweep=sweep, report=report,
-             handcalc=handcalc, verify=verify, table_check=table_check, injector=injector, stability=stability,
+             handcalc=handcalc, verify=verify, fires=fires, examples=examples, table_check=table_check, injector=injector, stability=stability,
              gallery=gallery)
 DESCRIPTIONS = {
     "wall2d": "2-D wall sections (temperature, stress) at chosen stations", "engine_section": "whole-engine temperature section grid",
@@ -1039,7 +1080,7 @@ DESCRIPTIONS = {
     "stress": "wall margin screen (yield, shakedown, life)", "three_fires": "three-fire survival check of the IN718 wall (limit load, creep, fatigue, ratchet, melting)",
     "envelope": "allowed (Pc, O/F) region of the fixed hardware", "plan": "test plan: predicted fires with sensor ranges and abort limits", "restrictor": "jacket outlet restrictor that keeps the fuel liquid in one fire", "fixes": "what would fix a failing quantity: one-input-at-a-time solves", "after_fire": "compare a measured fire with the prediction and infer", "ael_channels": "channels recorded in one AEL file, for mapping to this engine's instruments", "datafiles": "measured-fire files under data/", "hardware_files": "saved as-built hardware files", "nozzle": "nozzle extension, cut-back or swap on frozen hardware", "heat_spread": "peak wall under each published heat load and without the silica layer", "cold_flow": "predicted cold-flow table of the injectors and jacket", "problem": "solve for any input against any target (fixed, solve, range, target, limit)", "fire": "one fire on fixed hardware: performance, feed, wall and limit checks", "optimise": "optimiser study on the current design", "studies": "saved optimiser studies in runs/studies",
     "sweep": "standard sweeps (O/F, Pc, eps, altitude, L*, throat, burn)", "report": "design report files into runs/",
-    "handcalc": "hand calculation next to every simulation quantity", "verify": "verification registry",
+    "handcalc": "hand calculation next to every simulation quantity", "verify": "verification registry", "fires": "prediction against every fire that is held", "examples": "worked examples with printed answers",
     "table_check": "IPA property table against the direct model", "injector": "injector sizing and drawings at the design point, every element type",
     "stability": "chug gains, gain map and acoustic modes", "gallery": "CFD gallery with withdrawn tags"}
 
@@ -1049,6 +1090,7 @@ from bsep_sim.server import wiring as _wiring  # noqa: E402  (wiring round: sens
 from bsep_sim.injector import plain_orifice as _orifice  # noqa: E402  (orifice sizing)
 from bsep_sim.injector import cstar_link as _cstar_link  # noqa: E402  (c* efficiency beside the injector)
 from bsep_sim.injector import cold_flow as _cold_flow  # noqa: E402  (cold-flow test reduction)
+from bsep_sim.injector import start as _inj_start  # noqa: E402  (start values that pass the layout checks)
 TASKS.update(_wiring.TASKS)
 DESCRIPTIONS.update(_wiring.DESCRIPTIONS)
 TASKS.update(_orifice.TASKS)
@@ -1057,6 +1099,11 @@ TASKS.update(_cstar_link.TASKS)
 DESCRIPTIONS.update(_cstar_link.DESCRIPTIONS)
 TASKS.update(_cold_flow.TASKS)
 DESCRIPTIONS.update(_cold_flow.DESCRIPTIONS)
+TASKS.update(_inj_start.TASKS)
+DESCRIPTIONS.update(_inj_start.DESCRIPTIONS)
+from bsep_sim.heat import layer as _layer  # noqa: E402  (gas boundary layer along the wall)
+TASKS.update(_layer.TASKS)
+DESCRIPTIONS.update(_layer.DESCRIPTIONS)
 TASKS.update(_figures.FIG_TASKS)
 DESCRIPTIONS.update(_figures.FIG_DESCRIPTIONS)
 from bsep_sim.server import st_tasks as _st_tasks  # noqa: E402  (Structure stage of the CAE front end: survival checks, printed conditions, per-fire rows)
@@ -1082,15 +1129,26 @@ from bsep_sim.server import cad_tasks as _cad_tasks  # noqa: E402  (printable CA
 TASKS.update(_cad_tasks.TASKS); DESCRIPTIONS.update(_cad_tasks.DESCRIPTIONS)
 from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage: line budget, part sizes, tank blowdown)
 TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
+from bsep_sim.server import manifold_tasks as _manifold_tasks  # noqa: E402  (Feed stage: shape of the ring inlet manifold)
+TASKS.update(_manifold_tasks.TASKS); DESCRIPTIONS.update(_manifold_tasks.DESCRIPTIONS)
+from bsep_sim.server import outside_tasks as _outside_tasks  # noqa: E402  (outside CFD, FE and test results beside the prediction)
+TASKS.update(_outside_tasks.TASKS); DESCRIPTIONS.update(_outside_tasks.DESCRIPTIONS)
 from bsep_sim.server import igniter_tasks as _igniter_tasks  # noqa: E402  (Igniter stage: torch size, spark margin, start timing)
 TASKS.update(_igniter_tasks.TASKS); DESCRIPTIONS.update(_igniter_tasks.DESCRIPTIONS)
 from bsep_sim.server import stand_tasks as _stand_tasks  # noqa: E402  (test stand: records, limits, expected readings)
 TASKS.update(_stand_tasks.TASKS); DESCRIPTIONS.update(_stand_tasks.DESCRIPTIONS)
+from bsep_sim.server import nozzle_tasks as _nozzle_tasks  # noqa: E402  (shape of the bell inside a length)
+TASKS.update(_nozzle_tasks.TASKS); DESCRIPTIONS.update(_nozzle_tasks.DESCRIPTIONS)
+from bsep_sim.server import testdata_tasks as _testdata_tasks  # noqa: E402  (test data of any logger: channel map, steady window, export)
+TASKS.update(_testdata_tasks.TASKS); DESCRIPTIONS.update(_testdata_tasks.DESCRIPTIONS)
+
+from bsep_sim.server import result_view_tasks as _result_view_tasks  # noqa: E402  (wall map, heat balance, cooling circuit, map over two inputs)
+TASKS.update(_result_view_tasks.TASKS); DESCRIPTIONS.update(_result_view_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):
     if name not in TASKS:
-        raise inputs.InputError([dict(path="task", message=f"unknown task {name!r}; one of {sorted(TASKS)}")])
+        raise inputs.InputError([dict(path="task", message=f"unknown task {name!r}. One of {sorted(TASKS)}")])
     ctx = ctx or Ctx()
     t0 = time.perf_counter()
     out = TASKS[name](cfg, params or {}, ctx)

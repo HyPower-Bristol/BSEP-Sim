@@ -169,11 +169,11 @@ def size_row(name, value, limit, voxel, note="", digits=4):
     """Row for a smallest size measured on the mesh. A size under the limit fails at any voxel size. A size at or over it passes only where the limit is at least three voxels
     across: a coarser mesh cannot show that the size is there."""
     if value is None or not math.isfinite(value):
-        return row(name, None, limit, None, "could not be measured on this mesh; " + note)
+        return row(name, None, limit, None, "could not be measured on this mesh, " + note)
     if value < limit:
         return row(name, round(value, digits), limit, False, note)
     if voxel > limit / 3.0 + 1e-9:
-        return row(name, round(value, digits), limit, None, f"{voxel:g} mm voxels are too coarse to show a {limit:g} mm limit: build at {math.floor(limit / 3.0 * 100) / 100:g} mm or finer; " + note)
+        return row(name, round(value, digits), limit, None, f"{voxel:g} mm voxels are too coarse to show a {limit:g} mm limit: build at {math.floor(limit / 3.0 * 100) / 100:g} mm or finer, " + note)
     return row(name, round(value, digits), limit, True, note)
 
 
@@ -186,7 +186,7 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     specks = topo.get("specks", 0)
     bodies = topo.get("components") - specks if topo.get("components") is not None else None
     inner = topo.get("inner_shells")
-    sn = f"; {specks} zero-volume mesher speck(s) (under 0.01 mm3) ignored" if specks else ""
+    sn = f", {specks} zero-volume mesher speck(s) (under 0.01 mm3) ignored" if specks else ""
     add("one body", bodies, 1, bodies == 1, "separate bodies are listed in component_volumes_mm3" + sn)
     add("closed internal voids (trapped powder)", inner, 0, inner == 0, "shells with negative volume" + sn)
     zlo, zhi = z_range(report["stl"])
@@ -203,7 +203,7 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     else:
         coarse = voxel > OVERHANG_VOXEL + 1e-9
         add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), 0.0, False if oh["significant_mm2"] > 0 else None if coarse else True,
-            (f"{voxel:g} mm voxels are too coarse to show a 0.6 mm patch: build at {OVERHANG_VOXEL:g} mm or finer; " if coarse else "") + n_ + (f"; {oh_note}" if oh_note else ""))
+            (f"{voxel:g} mm voxels are too coarse to show a 0.6 mm patch: build at {OVERHANG_VOXEL:g} mm or finer, " if coarse else "") + n_ + (f", {oh_note}" if oh_note else ""))
     if not machined:
         oh["support"] = sp = support(oh_stl or report["stl"], oh)
         on = sum(q["on"] == "part" for q in sp["patches"])

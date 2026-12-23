@@ -212,7 +212,7 @@ def test_config_blocks():
     s = Structures(closeout_thickness=1e-3, meop_g=9e6, printed="lpbf_AB_Li2024",
                    flange=dict(seal_diameter=0.05, n_bolts=8, bolt_stress_area=5e-5, bolt_proof_strength=6e8, bolt_uts=8e8),
                    injector_plate=dict(radius=0.02, thickness=0.004))
-    assert s.flange.n_bolts == 8 and s.injector_plate.T is None and s.n_fires == 3
+    assert s.flange.n_bolts == 8 and s.injector_plate.T is None and s.n_fires is None and s.flange.gasket_load is None    # blanks stay blank
     with pytest.raises(Exception):
         Structures(printed="made_up")
 

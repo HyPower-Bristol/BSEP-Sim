@@ -205,6 +205,8 @@ def sheet(hw, setting, spec: Readings, pred=None):
         r, f = one(i, true[i.measures], liq.get(i.measures), pa, spec.err_baro)
         rows.append(r)
         flags += f
+    from bsep_sim.engine import supply
+    flags += [x for x in (supply.missing_flag(s, w) for s, w in (fd.get("not_included") or {}).items()) if x]
     best = {}                                             # the most exact instrument of each quantity carries it into the results
     for r in rows:
         if r["rel"] is not None and r["in_range"] and (r["measures"] not in best or r["rel"] < best[r["measures"]]):

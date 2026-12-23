@@ -21,6 +21,7 @@ import yaml
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
+from bsep_sim import ranks
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server.jsonio import clean, dumps
 from bsep_sim.server.workers import JobError, Pool, code_stamp
@@ -93,10 +94,11 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def lifespan(app):
         perf.install()
         st.pool.start(asyncio.get_running_loop())
-        if warm:
-            await asyncio.get_running_loop().run_in_executor(st.fast, _warm)
+        if warm:        # in the background: the first tier 1 request waits for it in the same thread, and a close during start-up does not
+            asyncio.get_running_loop().run_in_executor(st.fast, _warm).add_done_callback(lambda f: f.cancelled() or not f.exception() or print(f"warm-up failed: {f.exception()}", flush=True))
         yield
         st.pool.shutdown()
+        st.fast.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(title="BSEP-Sim live server", version="1", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.s = st
@@ -355,9 +357,17 @@ def create_app(workers=2, warm=True) -> FastAPI:
         cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task="surface", params=d.get("params") or {})))
 
+    @app.get("/api/ranks")
+    async def ranks_table():
+        return JSON(ranks.table())
+
     @app.get("/api/verify")
     async def verify():
         return JSON(await job("task", dict(config=_MINIMAL, task="verify", params={})))
+
+    @app.get("/api/examples")
+    async def examples():
+        return JSON(await job("task", dict(config=_MINIMAL, task="examples", params={})))
 
     @app.get("/api/verify/table")
     async def verify_table(n: int = 60):
@@ -392,7 +402,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
                                limits=t1["limits"], cooling=None if r2 is None else dict(summary=r2["summary"], limits=r2["limits"]), flags=t1["flags"] + ([] if r2 is None else r2["flags"]))
                 z.writestr("summary.json", dumps(summary))
                 z.writestr("README.txt", "BSEP-Sim data export. All values SI unless a column name says otherwise (x and r in mm, pressures in bar where the column says bar). "
-                           "design.yaml is the full engine file; summary.json holds the headline numbers, limits in force and flags; the CSV files are the contour, the channel "
+                           "design.yaml is the full engine file. The file summary.json holds the headline numbers, limits in force and flags. The CSV files are the contour, the channel "
                            "sections and the cooling-march stations.\n")
             return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}_data.zip"'})
         if fmt == "report":
@@ -411,6 +421,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return HTMLResponse((STATIC / "dev.html").read_text(encoding="utf-8"))
 
     @app.get("/")
+    async def root():
+        return RedirectResponse("/cae/", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/old")
     async def index():
         p = WEB / "index.html"
         return FileResponse(p, headers={"Cache-Control": "no-cache"}) if p.is_file() else HTMLResponse('<meta http-equiv="refresh" content="0;url=/dev">')
@@ -507,7 +521,7 @@ def _export_geometry(cfg, fmt, what):
             raise inputs.InputError([dict(path="what", message="no boundary layer worked out: the nozzle is separated at this point")])
         res.contour, what = displaced_contour(res.contour, res.boundary_layer), "contour"
     else:
-        res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
+        res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
     chs = [compute.an.build_channels(k, res.contour) for k in (cfg.cooling or [])]
     if fmt == "dxf":
         import numpy as np
@@ -586,7 +600,8 @@ class Session:
                         raise ValueError("expected an object")
                     inputs.check_size(m)
                 except (ValueError, inputs.InputError) as e:
-                    await self.send(self.v, "error", where="request", error=err_body("invalid_input", str(e))["error"])
+                    task = m.get("task") if isinstance(m, dict) and m.get("type") == "run" and isinstance(m.get("task"), str) else None        # so that the page does not wait for a task that was refused
+                    await self.send(self.v, "error", where=f"task:{task[:80]}" if task else "request", error=err_body("invalid_input", str(e))["error"])
                     continue
                 await self.handle(m)
         except WebSocketDisconnect:
@@ -630,7 +645,7 @@ class Session:
             self.tasks3[str(m.get("task"))] = task
             task.add_done_callback(lambda _t, k=str(m.get("task")): self.tasks3.get(k) is _t and self.tasks3.pop(k, None))
         else:
-            await self.send(v, "error", where="request", error=err_body("invalid_input", f"unknown message type {t!r}; use patch, run, cancel, ping")["error"])
+            await self.send(v, "error", where="request", error=err_body("invalid_input", f"unknown message type {t!r}. Use patch, run, cancel, ping")["error"])
 
     def spawn(self, coro):
         t = asyncio.create_task(coro)

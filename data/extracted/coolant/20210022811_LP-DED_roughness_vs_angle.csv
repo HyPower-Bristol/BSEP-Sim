@@ -1,0 +1,24 @@
+# Gradl, Cervone and Colonna, ASTM ICAM 2021, NTRS 20210022811, slide 16 'Sa, Angle Samples': mean surface roughness of 1 mm walls by laser powder directed energy deposition, tilted from the build direction.
+# method: figure-digitised from the bar tops (130 dpi), reading error about 0.05 um. 'Outer' is taken as the upper side (upskin): the conclusions say that the upskin is the rougher one.
+# face_angle: angle between the build direction and the direction the face looks in, 90 - tilt for the upper side and 90 + tilt for the lower one.
+tilt_deg,side,face_angle_deg,Sa_um
+0,upper,90,23.80
+0,lower,90,24.43
+5,upper,85,24.05
+5,lower,95,23.80
+10,upper,80,24.55
+10,lower,100,24.02
+15,upper,75,25.05
+15,lower,105,23.26
+20,upper,70,25.40
+20,lower,110,23.80
+25,upper,65,25.45
+25,lower,115,23.45
+30,upper,60,26.60
+30,lower,120,23.48
+35,upper,55,26.75
+35,lower,125,23.60
+40,upper,50,27.35
+40,lower,130,24.07
+45,upper,45,27.10
+45,lower,135,23.72

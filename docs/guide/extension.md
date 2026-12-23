@@ -16,7 +16,7 @@ This stage bolts a longer nozzle onto the finished engine. The chamber, throat, 
 1. Switch the stage on. It takes the chamber pressure and mixture ratio of the design.
 2. Say how far to extend: to an area ratio, an exit pressure or a length.
 3. Choose the contour, the wall material and its thickness, and how the wall is cooled.
-4. Press the run button and read the checks.
+4. Press **Evaluate** and read the checks.
 
 Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change the nozzle itself.
 
@@ -25,8 +25,8 @@ Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change th
 | Card | What to look for |
 |---|---|
 | Thrust and separation | the altitude above which the extension pays, and whether it flows full on the ground |
-| Wall temperature | the hottest wall against the limit of the material |
-| Structure and joint | strength, buckling, bolts and seal, each with a margin |
+| Wall temperature | the hottest wall against the limit of the material. For IN718 that is 1,255 K. Take care above 1,033 K, where its creep and fatigue data end |
+| Strength, buckling and joint | strength, buckling, bolts and seal, each with a margin |
 
 <figure markdown>
 ![The cards of the Nozzle extension stage after a run, with a failed temperature check](../img/app/extension.webp)
@@ -37,12 +37,15 @@ The demo engine with a cone to an area ratio of 12 loses 5.4 % of its thrust at 
 
 A radiation-cooled wall of bare C-103 on this extension reaches 1,897 K, and the strength data end at 1,366 K. The temperature check fails, and the strength and buckling checks read **NOT CHECKED**, because there are no data to check against.
 
+IN718 passes up to 1,255 K, but its creep and fatigue data end at 1,033 K. The stage gives no warning between the two.
+
 ## When a check reads NOT CHECKED
 
 | Reason | What to do |
 |---|---|
 | The wall is hotter than the held data | choose another material or cooling, or a shorter extension |
 | No flange is given | switch the bolted flange on and enter the bolts, the seal and the preload |
-| No emissivity | enter one. It is held for bare C-103 and carbon-carbon only |
+
+A radiation-cooled wall of any material other than bare C-103 or carbon-carbon needs an emissivity. The stage reads **Needs input** until you enter one.
 
 The factors on strength, buckling and joint start at 1. Enter the ones your rules ask for.

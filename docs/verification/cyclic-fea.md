@@ -42,7 +42,7 @@ The result is the plastic strain in each fire, the strain that remains, the resi
 | 0.8 | 0.202, 0.200 | 0.802, 0.800 |
 
 <figure markdown>
-![Limits found by the model on the Bree diagram](img/cyclic/bree.png)
+![Limits found by the model on the Bree diagram](../img/figures/bree.svg){.diagram}
 <figcaption>The points from the model on the exact lines of the Bree diagram.</figcaption>
 </figure>
 

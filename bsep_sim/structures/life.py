@@ -175,7 +175,7 @@ def ligament_life(*, ell, two_H, w, dp, Sy_max, Sy_min, E, alpha, dT_lig, nu, n,
     notes = []
     Sy = 0.5 * (abs(Sy_max) + abs(Sy_min))
     if d1 <= 0 and not always_plastic:
-        notes.append("mismatch strain below 2Sy/E: no hoop plastic cycling, no ratcheting; elastic fatigue only")
+        notes.append("mismatch strain below 2Sy/E: no hoop plastic cycling, no ratcheting. Elastic fatigue only")
         Nf = fatigue_curve.life(eps_f)
         return LigamentResult("elastic_shakedown", Nf, d1, d2, 0.0, 0.0, 0.0, n, two_H, math.inf, 0.0, Nf, Nf, notes)
     dp1 = d1 + d2

@@ -31,22 +31,43 @@ uncooled:
   material: OFHC_wrought        # or conductivity, cp and density of another material
   burn: 3.0
   emissivity: null              # outer surface, needed for radiation
-  T_limit: null                 # null = end of the material's conductivity data
+  T_limit: null                 # null = the limit of the material
 ```
 
 The app task is `uncooled_chamber`. A film-only chamber is the heat sink with a `film` block. The film credit is not supported by the held data ([film page](heat-film.md)).
+
+In the app: Cooling, card Chamber without a jacket. It runs the same engine with a plain wall and leaves the design as it is. The form starts from the design's `uncooled` block when there is one, so its first run gives the result of `bsep uncooled CONFIG`. An emptied emissivity or limit is run as empty. The line above the results says what the run used.
 
 ## Models
 
 | Concept | Model |
 |---|---|
-| Heat sink | Radial transient conduction at each station: 24 cylindrical finite volumes, k(T) and c_p(T), implicit in time. The full heat flux acts from t = 0. The outer surface is insulated, or radiates when an emissivity is given |
-| Radiation-cooled | Steady balance: heat flux on the bore = ε σ (T_o⁴ − T_amb⁴) on the outer surface, with the conduction drop through the wall |
+| Heat sink | Radial transient conduction at each station: 24 cylindrical finite volumes, with conductivity and heat capacity at the local temperature, implicit in time. The full heat flux acts from the first moment. The outer surface is insulated, or radiates when an emissivity is given |
+| Radiation-cooled | Steady balance of the heat flux on the bore with the radiation of the outer surface, Eq. (1), with the temperature drop through the wall |
 | Ablative | Char depth of silica-phenolic, [@huzel1967design] equation 4-36, with the constants of its sample calculation 4-6 |
 
-Char depth: a = c [2 k t/(R_r R_v C_p ρ) · ln(1 + R_r R_v C_p (T_aw − T_d)/L_p)]^½ (p_c/100 psia)^0.4.
+\[
+q = \varepsilon \, \sigma \left( T_o^4 - T_{amb}^4 \right) \tag{1}
+\]
 
-The constants are c = 1.05, R_r = 0.3, R_v = 0.41, C_p = 0.38 Btu/(lb °F), ρ = 0.061 lb/in³, k = 9.8×10⁻⁶ Btu/(in² s °F/in), L_p = 686 Btu/lb, T_d = 1460 °R. SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
+\[
+a = c \left[ \frac{2 k t}{R_r R_v C_p \rho} \ln \left( 1 + \frac{R_r R_v C_p (T_{aw} - T_d)}{L_p} \right) \right]^{1/2} \left( \frac{p_c}{100 \text{ psia}} \right)^{0.4} \tag{2}
+\]
+
+| Symbol | Meaning | Value for silica-phenolic |
+|---|---|---|
+| \(a\), \(t\) | char depth and time | result, input |
+| \(c\) | correction from fired chambers | 1.05 |
+| \(R_r\), \(R_v\) | share of resin in the wall, and of the resin that turns to gas | 0.3, 0.41 |
+| \(C_p\) | heat capacity of the gas from the resin | 0.38 Btu/(lb °F) |
+| \(\rho\), \(k\) | density of the wall and conductivity of the char | 0.061 lb/in³, 9.8 × 10⁻⁶ Btu/(in² s °F/in) |
+| \(L_p\), \(T_d\) | heat and temperature of decomposition | 686 Btu/lb, 1460 °R |
+| \(T_{aw}\), \(p_c\) | adiabatic wall temperature and chamber pressure | from the engine |
+| \(\varepsilon\), \(\sigma\) | emissivity of the outer surface, Stefan-Boltzmann constant | input, constant |
+
+SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
+
+The gas side must be Bartz. The integral model needs the wall temperatures of a cooling march and is refused.
 
 These are left out: conduction along the wall, start-up, thermal stress, oxidation, erosion of the throat (SP-125 gives 1.3 to 13 μm/s below 150 psia, listed as `unc_erosion_low` and `_high`), other ablative materials, throat inserts.
 
@@ -63,9 +84,21 @@ These are left out: conduction along the wall, start-up, thermal stress, oxidati
 
 At this pressure a copper heat sink carries a fire of one to two seconds, a radiation-cooled metal wall is out of reach, and an ablative wall needs a throat insert or film by SP-125's own account.
 
+## Limit
+
+The hottest wall temperature gets one of three verdicts, on the card and in the flags.
+
+| Hottest wall | Verdict |
+|---|---|
+| above the start of melting of the material, or above your `T_limit` | fails |
+| above the limit of the material | NOT CHECKED, whatever your limit is, because no data reach there |
+| below both | passes, with the margin to the lower of the two |
+
+The limit of the material is the lower of its hot-wall limit in the material library and the end of its conductivity data. For IN718 that is 1255 K, and it melts from 1533 K on. A limit of yours above it does not raise it, and the flag says so. A material without a limit and without yours reads NOT CHECKED.
+
 ## Summary keys
 
-`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit` when the bore reaches the limit, else `unc_limit_margin`, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
+`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit` when the bore reaches the lower of the two limits, `unc_limit_margin` only when the wall passes, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
 
 ## Checks
 

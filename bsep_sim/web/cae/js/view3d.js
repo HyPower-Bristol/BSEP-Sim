@@ -91,7 +91,7 @@
   const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang angle', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
-  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' ? v.toFixed(1) : String(Math.round(v)));
+  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' || f === 'press' ? v.toFixed(1) : String(Math.round(v)));
   const fmtv = (f, v) => fmtv0(f, C.dispV(f, v));
   const REGN = ['core', 'liner', 'coolant', 'shell'];
 
@@ -152,7 +152,8 @@
       gridIdx(p.fine, b0, NTH, strided(n, 1), strided(NTH + 1, 1)); gridIdx(p.coarse, b0, NTH, strided(n, 3), strided(NTH + 1, Math.max(1, Math.round(NTH / 48)))); return p;
     };
     rev('hot', 'liner', 'liner', 1, 0, 1, Array.from(g.r), 0);
-    rev('gas', 'gas', 'coolant', 0, 0, 5, Array.from(g.r, v => v - 0.15), 0);
+    { const p = rev('gas', 'gas', 'coolant', 0, 0, 5, Array.from(g.r, v => v - 0.15), 0), b0 = revolve(vb, [g.x1, g.x1], [g.r[n - 1] - 0.15, 0], [n - 1, n - 1], 0, 0, NTH);      // the exit plane closes the gas body
+      gridIdx(p.fine, b0, NTH, [0, 1], strided(NTH + 1, 1)); gridIdx(p.coarse, b0, NTH, [0, 1], strided(NTH + 1, Math.max(1, Math.round(NTH / 48)))); }
     if (g.nb > 0) rev('cli', 'closeout', 'shell', 3, 0, 4, Array.from(g.rtop), 0);
     rev('clo', 'closeout', 'shell', 3, 1, 4, Array.from(g.rout), 1);
     if (g.nb === 0) { parts.clo.group = 'closeout'; }
@@ -247,11 +248,11 @@
     if (!m || ['plain', 'assign', 'elements'].includes(f)) return null;
     const xs = g.x, NS = g.n, L = m.L, P = [null, null, null, null], mk = fn => { const a = new Float64Array(NS); for (let i = 0; i < NS; i++) a[i] = fn(xs[i]); return a; };
     const Lk = k => L ? (x => interp(L.x, L[k], x)) : null;
-    const own = { T_wg: 'T_wg', T_wc: 'T_wc', T_b: 'T_b', q: 'q_MW_m2', p: 'p_bar' };
-    if (own[f] || f === 'coolant_t') {
-      if (!L) return null; const k = f === 'coolant_t' ? 'T_b' : own[f], fn = Lk(k), a = mk(fn), fin = Array.from(a).filter(Number.isFinite);
-      const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' ? niceR(Math.floor(lo), Math.ceil(hi)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
-      const prof = f === 'coolant_t' ? [null, null, [a, a], null] : f === 'q' ? [null, [a, a], [a, a], null] : [null, [a, a], [a, a], [a, a]];
+    const own = { T_wg: 'T_wg', T_wc: 'T_wc', T_b: 'T_b', q: 'q_MW_m2', p: 'p_bar' }, cool = f === 'coolant_t' || f === 'press';      /* fields of the coolant alone, over the range of the jacket: the pressure falls by a few bar in it */
+    if (own[f] || cool) {
+      if (!L) return null; const k = f === 'coolant_t' ? 'T_b' : f === 'press' ? 'p_bar' : own[f], fn = Lk(k), a = mk(fn), fin = Array.from(a).filter(Number.isFinite);
+      const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' || f === 'press' ? niceR(Math.floor(lo), Math.ceil(hi)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
+      const prof = cool ? [null, null, [a, a], null] : f === 'q' ? [null, [a, a], [a, a], null] : [null, [a, a], [a, a], [a, a]];
       return { id: f, name: nameOf(f), unit: unitOf(f), lo: rg[0], hi: rg[1], P: prof };
     }
     if (f === 'wall_t' && L) {  /* through-wall: hot face to coolant side, coolant at bulk T */
@@ -429,10 +430,10 @@
   VP.drawList = function () {  // [{mesh, ib, n, base, id, alpha, group}]
     const L = [], s = this.st, coarse = performance.now() < this.lodUntil, wire = A.wire, a = wire ? 0.13 : 1;
     const fc = this.faultCh;
-    for (const nm in this.part) { const p = this.part[nm]; if (!partVisible(this, p)) continue; if (/^chh\d+$/.test(nm) && +nm.slice(3) !== fc) continue; const tr = (p.group === 'closeout' && (s.alpha < 0.98)) || p.group === 'gas' || (this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib')); let alpha = p.group === 'gas' ? (this.gasOnly ? 0.9 : 0.3) : p.group === 'closeout' ? s.alpha : 1; const ghost = this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib'); if (ghost) alpha = Math.min(alpha, 0.16);
-      L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group }); }
+    for (const nm in this.part) { const p = this.part[nm]; if (!partVisible(this, p)) continue; if (/^chh\d+$/.test(nm) && +nm.slice(3) !== fc) continue; const tr = (p.group === 'closeout' && (s.alpha < 0.98)) || (p.group === 'gas' && !this.gasOnly) || (this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib')); let alpha = p.group === 'gas' ? (this.gasOnly ? 1 : 0.3) : p.group === 'closeout' ? s.alpha : 1; const ghost = this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib'); if (ghost) alpha = Math.min(alpha, 0.16);
+      L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group, whole: p.group === 'gas' && this.gasOnly }); }      // a field of the gas is drawn on the whole gas body, inside the cut wall
     const mapk = { liner: 'liner', rib: 'liner', cl: 'shell', gas: 'coolant' }, SUBS = ['liner', 'rib', 'cl', 'gas'];
-    for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 0.95 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: k === 'gas' || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
+    for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
     return L;
   };
   VP.drawSet = function (P, list, m, pick) {
@@ -440,6 +441,7 @@
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
       if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
     }
@@ -496,9 +498,9 @@
   VP.updateCaption = function () {
     const o = this.opts, F = this.F, s = this.st, t = [];
     t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
-    t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + fmt(s.xc, 1) + ' mm' : ''].filter(Boolean).join(', '));
+    t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
-    const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => fmt(v.x, 1)).join(', ') + ' mm, depths ' + tcm[0].depths.join(', ') + ' mm');
+    const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => kd('Lmm', v.x * 1e-3, U.l === 'in' ? 2 : 1)).join(', ') + ' ' + ku('Lmm') + ', depths ' + tcm[0].depths.map(v => sig(KIND.Lmm.to(v * 1e-3), 3)).join(', ') + ' ' + ku('Lmm'));
     const txt = t.join('\n'); if (txt !== this._cap) { this._cap = txt; this.capEl.textContent = txt; }
   };
 
@@ -538,12 +540,12 @@
     const gl = this.gl, g = this.g; if (!gl || this.lost || !g || !this.mainMesh) return null; const dpr = this.canvas.width / this.size()[0], cx = Math.floor(px * dpr), cy = Math.floor(this.canvas.height - py * dpr - 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pk.fbo); gl.viewport(-cx, -cy, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const P = this.P.pick, m = this.matrices(); gl.useProgram(P.p); this.setUniforms(P, m); gl.uniform1f(P.u.uX0, g.x0); gl.uniform1f(P.u.uX1, g.x1);
-    const list = this.drawList().filter(d => d.id !== 5 && d.id !== 13 && d.id !== 17 && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
+    const list = this.drawList().filter(d => (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
     const o = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     if (!o[3]) return null; const x = g.x0 + (o[0] * 256 + o[1]) / 65535 * (g.x1 - g.x0), ang = ((o[2] / 255 - 0.5) * 360 + 360) % 360; return { x, ang, id: o[3], list };
   };
   VP.probeText = function (h) {
-    const g = this.g, F = this.F, ri = { core: 0, liner: 1, coolant: 2, shell: 3 }, ent = IDS[h.id] || ['', null, 0]; let txt = 'x ' + fmt(h.x, 1) + ' mm, angle ' + Math.round(h.ang) + '°  ' + ent[0];
+    const g = this.g, F = this.F, ri = { core: 0, liner: 1, coolant: 2, shell: 3 }, ent = IDS[h.id] || ['', null, 0]; let txt = 'x ' + C.mmT(h.x, 1) + ', angle ' + Math.round(h.ang) + '°  ' + ent[0];
     if (F && ent[1]) { const v = profAt(F, ri[ent[1]], g.sOf(h.x), ent[2]); if (Number.isFinite(v)) txt += '  ' + F.name + ' ' + fmtv(F.id, v) + ' ' + (F.unit || ''); }
     else if (this.fieldId === 'assign' && ent[1]) txt += '  ' + (ent[1] === 'coolant' ? ((engine.cfg.cooling || [])[0] || {}).coolant : engine.cfg.liner);
     return txt;
@@ -625,13 +627,13 @@
       + '<div class="v3r"><span>Closeout opacity</span><input type="range" min="0" max="100" step="1" data-v3r="alpha" value="' + Math.round(s.alpha * 100) + '"><b data-v3o="alpha">' + Math.round(s.alpha * 100) + ' %</b></div>'
       + '<div class="v3h">Cut</div>' + ck('axial', 'Axial plane')
       + '<div class="v3r"><span>Plane angle</span><input type="range" min="-180" max="180" step="1" data-v3r="ang" value="' + s.ang + '"><b data-v3o="ang">' + Math.round(s.ang) + '°</b></div>'
-      + ck('cross', 'Section at x') + '<div class="v3r"><span>x</span><input type="range" min="' + x0 + '" max="' + x1 + '" step="0.25" data-v3r="xc" value="' + s.xc + '"><b data-v3o="xc">' + fmt(s.xc, 1) + ' mm</b></div>'
+      + ck('cross', 'Section at x') + '<div class="v3r"><span>x</span><input type="range" min="' + x0 + '" max="' + x1 + '" step="0.25" data-v3r="xc" value="' + s.xc + '"><b data-v3o="xc">' + C.mmT(s.xc, 1) + '</b></div>'
       + '<div class="v3g"><button class="v3b" data-v3="throat">Throat</button><button class="v3b" data-v3="split"' + (g && g.split != null ? '' : ' disabled') + '>Split</button>' + ck('follow', 'Follow cursor') + '</div>'
       + '<div class="v3h">Display</div><div class="v3g">' + ck('flow', 'Coolant flow') + ck('turn', 'Turntable') + '</div>';
   };
   VP.syncPanel = function (light) {
     if (!this.st.panel) return; const s = this.st, set = (k, t) => { const e = q('[data-v3o="' + k + '"]', this.panel); if (e) e.textContent = t; };
-    set('alpha', Math.round(s.alpha * 100) + ' %'); set('ang', Math.round(s.ang) + '°'); set('xc', fmt(s.xc, 1) + ' mm'); if (light) return; this.buildPanel();
+    set('alpha', Math.round(s.alpha * 100) + ' %'); set('ang', Math.round(s.ang) + '°'); set('xc', C.mmT(s.xc, 1)); if (light) return; this.buildPanel();
   };
 
   /* ---- export ---- */

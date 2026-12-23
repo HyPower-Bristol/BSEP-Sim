@@ -25,7 +25,7 @@ RULES = {
 }
 KEPT = ("chamber.contraction", "chamber.l_star", "chamber.eps", "chamber.l_frac", "chamber.theta_*_deg, r*_over_rt, lambda_div (bell shape)",
         "cooling.n_channels, helix_deg, helix_points, split_outside, point positions (all in x / r_t)")
-HELD_ABSOLUTE = ("cooling.wall (liner thickness), cooling.ra and roughness, corner_fillet: set by printability and wall temperature; independent of engine size",
+HELD_ABSOLUTE = ("cooling.wall (liner thickness), cooling.ra and roughness, corner_fillet: set by printability and wall temperature. Independent of engine size",
                  "feed block (delivery pressures, line losses, stand flow limits) and injector element count: stand and hardware values")
 
 
@@ -48,7 +48,7 @@ class Resized:
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         d = json.loads(self.config.model_dump_json(exclude_none=True))
-        p.write_text(f"# resize-only preset of {self.rule.split(':')[0]}; shape ratios kept, channels scaled x {self.factor:.5g} (docs/models/sensitivity-presets.md)\n"
+        p.write_text(f"# resize-only preset of {self.rule.split(':')[0]}. Shape ratios kept, channels scaled x {self.factor:.5g} (docs/models/sensitivity-presets.md)\n"
                      + yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
         return p
 
@@ -68,7 +68,7 @@ def resize_only(cfg, thrust=None, pc=None, channel_rule="geometric", name=None) 
     if thrust is None and pc is None:
         raise ValueError("give a new thrust and/or a new Pc")
     if cfg.film is not None:
-        raise ValueError("resize_only is not available with a film block (film changes c* and Isp; edit the fields directly)")
+        raise ValueError("resize_only is not available with a film block (film changes c* and Isp, edit the fields directly)")
     old = Problem(cfg, {}).solve()["values"]
     q = {}
     if thrust is not None:
@@ -134,12 +134,12 @@ def reuse_injector(cfg, setting, into=None, fast=False):
         if len(keep) < 2:
             raise ValueError(f"{cfg.name} has no feed block, so no designed injector CdA to carry over")
         hw = freeze(into, cda_fuel=keep["fuel"], cda_ox=keep["ox"])
-        notes = [f"CdA fuel {keep['fuel'].value * 1e6:.3f} mm2 and ox {keep['ox'].value * 1e6:.3f} mm2 held from {cfg.name}; contour, jacket and limits from {into.name}"]
+        notes = [f"CdA fuel {keep['fuel'].value * 1e6:.3f} mm2 and ox {keep['ox'].value * 1e6:.3f} mm2 held from {cfg.name}. Contour, jacket and limits from {into.name}"]
     return predict_fire(hw, setting, fast=fast), hw, notes
 
 
 def add_cli(sub):
-    p = sub.add_parser("preset", help="design presets: resize only; reuse the injector (docs/models/sensitivity-presets.md)")
+    p = sub.add_parser("preset", help="design presets: resize only. Reuse the injector (docs/models/sensitivity-presets.md)")
     ps = p.add_subparsers(dest="preset", required=True, metavar="preset")
     r = ps.add_parser("resize", help="new thrust and/or Pc, shape ratios kept, channels scaled by a stated rule")
     r.add_argument("config")
@@ -175,10 +175,14 @@ def cli_main(a):
             print(f"written to {r.save(a.out)}")
         if a.run:
             from bsep_sim.engine.analysis import analyze
-            s = analyze(r.config).summary
+            from bsep_sim.engine.analysis import jacket_dp_notes
+            res = analyze(r.config)
+            s = res.summary
             for k in ("thrust_sl", "isp_sl_delivered", "mdot", "T_wg_max", "c0_IPA_T_out", "c0_IPA_dp", "fuel_p_margin", "min_sf_yield"):
                 if k in s:
                     print(f"  {k:20s} {s[k]:.6g}")
+            for f_ in jacket_dp_notes(res):
+                print(f"  {f_}")
         return 0
     into = io.load(a.into) if a.into else None
     from bsep_sim.engine.offdesign import _print_prediction, setting_from_args

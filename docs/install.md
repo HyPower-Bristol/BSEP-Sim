@@ -43,7 +43,7 @@ Run every command after the first from the `BSEP-Sim` folder.
     .venv/bin/pip install -e ".[ui,desktop,docs,dev]"
     ```
 
-4. Build the wiki that the app opens from its Help menu. This takes about 10 seconds.
+4. Build the wiki that the app opens from its Help menu. This takes 5 to 10 seconds.
 
     ```bash
     .venv/bin/mkdocs build
@@ -56,6 +56,9 @@ Run every command after the first from the `BSEP-Sim` folder.
     ```
 
     The summary of the demo engine should show a `T_wg_max` of 1163, the peak hot-wall temperature in K.
+
+    !!! note "The run ends with FAILED, and the installation works"
+        The last lines are `FAILED: Shakedown, thermal and pressure stress`, the checks that were not made or need a decision, and `The calculation finished`. The wall of the demo engine yields at every fire, and the program reports that as a failed check with [exit code 3](models/design-report.md#exit-codes). A crash looks different: it says `bsep run:` and the name of an error, or `Traceback`, and ends with code 1 or 2.
 
 Leave the folder where it is. The program reads its data and the wiki from there.
 
@@ -92,8 +95,18 @@ The commands below work as written once the environment is active: run `source .
 | `bsep app` | App window with BSEP-Sim/CAE |
 | `bsep app --page /` | App window with the older interface |
 | `bsep serve --port 8765` | Server only. Open http://localhost:8765/cae/ in a browser |
-| `bsep run CONFIG` | Command-line run of one design |
+| `bsep run CONFIG` | Command-line run of one design. Exit code 3 means that it was solved and a check failed ([exit codes](models/design-report.md#exit-codes)) |
 | `bsep --help` | All commands |
+
+## PDF output
+
+The report and the datasheet are drawn as PDF by matplotlib, which step 3 already installs. No browser, LaTeX or other program is needed, and there is nothing to set up.
+
+| Command | Output |
+|---|---|
+| `bsep report CONFIG --pdf` | `report.html`, `report.md` and `report.pdf` in the report folder |
+| `bsep report CONFIG --datasheet` | the report, and `datasheet.html` and `datasheet.pdf` on one page each |
+| `bsep datasheet CONFIG` | the datasheet alone |
 
 ## Wiki inside the app
 
@@ -110,4 +123,4 @@ The wiki pages are built with MkDocs into `site/`. After pulling new docs, build
 | Mac, Apple silicon (M2), Python 3.12 | Works: install, `bsep app`, the window and the server (2026-12-18) |
 | Windows 10/11 | Not checked yet: CoolProp, rocketcea and feos wheels, and the app window |
 | Mac, Intel | Not checked yet |
-| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see below |
+| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see [Linux](#linux) |

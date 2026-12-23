@@ -28,7 +28,7 @@ The demo torch burns 18 g/s of oxygen and IPA at 10 bar and has a 4.76 mm throat
 
 The second card compares the torch with the engine flow. The demo torch gives 27 kW and is 1.4 % of the engine flow. The card lists two published igniters that lit an engine, at 0.15 to 0.40 % and at 1.6 to 2.3 %. No published rule for the smallest torch was found.
 
-Enter the delay between the first propellant in the chamber and the flame under **Late ignition**. With 10 ms the demo engine collects 13.2 g, which could give up to 331 bar if it all burnt at once. A delay of 1.2 ms keeps that bound at the 40 bar of the chamber.
+Enter the delay between the first propellant in the chamber and the flame as **Delay to burning**. The demo torch starts with 10 ms, and the stage reads **Fail** for it. With 10 ms the demo engine collects 13.2 g, which could give up to 331 bar if it all burnt at once. A delay of 1.2 ms keeps that bound at the 40 bar of the chamber.
 
 ## Time the start
 
@@ -38,7 +38,7 @@ Enter the delay between the first propellant in the chamber and the flame under 
 bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example
 ```
 
-The [test sequence](../models/sequence.md) adds the purge and the chill-down of the LOx line.
+**Use these igniter times on the Feed page** copies the ignition time into the start run of the [Feed stage](feed.md). The [test sequence](../models/sequence.md) adds the purge and the chill-down of the LOx line.
 
 ## What the cooling calculation assumes
 

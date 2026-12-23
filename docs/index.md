@@ -18,7 +18,7 @@ It is free software from BristolSEDS Experimental Propulsion. It runs on your ow
 </div>
 <figure markdown>
 ![BSEP-Sim with the demo engine cut open in 3-D and coloured by wall temperature](img/app/home.webp)
-<figcaption>The demo engine on the Cooling stage, cut open and coloured by wall temperature. The peak is 1,164 K against a limit of 1,255 K.</figcaption>
+<figcaption>The demo engine on the Cooling stage, cut open and coloured by wall temperature. The peak is about 1,164 K against a limit of 1,255 K.</figcaption>
 </figure>
 </div>
 
@@ -63,9 +63,39 @@ Find the model behind a number, its equations and how it compares with measureme
 <a class="st-make" href="guide/make.md"><b>:stage-make: 9 Make</b>Print checks, contour and channels for CAD</a>
 <a class="st-vehicle" href="guide/vehicle.md"><b>:stage-vehicle: 10 Vehicle</b>Flight and apogee</a>
 <a class="st-extension" href="guide/extension.md"><b>:stage-extension: 11 Nozzle extension</b>Bolt-on extension, wall and joint</a>
+<a class="st-test" href="models/test-day.md"><b>:icon-lock: Test mode</b>Predict a fire, map the limits, plan the test</a>
 </div>
 
-[Test mode](models/test-day.md) uses the same models on a frozen copy of the engine, for an operating envelope, a test plan and a comparison with test data.
+[Test mode](models/test-day.md) uses the same models on a frozen copy of the engine, for an operating envelope, a test plan, a check against the [test stand](models/stand.md) and a comparison with test data.
+
+## A look inside
+
+<div class="shots" markdown>
+<figure markdown>
+![Mach number in the nozzle from the 2-D solver](img/figures/mach.svg){.diagram}
+<figcaption markdown>[2-D flow](models/fast-cfd.md) in the nozzle, solved in seconds</figcaption>
+</figure>
+<figure markdown>
+![Map of chamber pressure and mixture ratio with the cells that are over a limit](img/app/test-envelope.webp)
+<figcaption markdown>[Envelope](models/test-day.md#envelope) of the engine as built, with the limit in every cell</figcaption>
+</figure>
+<figure markdown>
+![Temperature and stress in a section of the cooled wall](img/app/cooling-cell.webp)
+<figcaption markdown>[Finite elements](models/heat-wall-section.md) in the cooled wall</figcaption>
+</figure>
+<figure markdown>
+![Every station of the engine on the Bree diagram](img/app/structure-bree.webp)
+<figcaption markdown>[Repeated fires](models/structures-chamber.md) on the Bree diagram</figcaption>
+</figure>
+<figure markdown>
+![Pressure waves in both lines and the chamber pressure at start](img/app/feed-start.webp)
+<figcaption markdown>[Start and stop](models/feed-transient.md) of the feed system</figcaption>
+</figure>
+<figure markdown>
+![The Vehicle stage after a flight](img/app/vehicle.webp)
+<figcaption markdown>[Flight](guide/vehicle.md) of a vehicle with the engine</figcaption>
+</figure>
+</div>
 
 ## How far to trust it
 
@@ -76,17 +106,17 @@ The most important result for a cooled engine is that the cooling model over-pre
 <a id="starting-example"></a>
 ## The demo engine
 
-The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`.
+The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`. The run ends with `FAILED: Shakedown, thermal and pressure stress`, a result of this engine: its wall yields at every fire.
 
 | Quantity | Value |
 |---|---|
 | Chamber pressure and mixture ratio | 40 bar, 1.2 |
-| Thrust at sea level | 2933 N delivered, 3000 N ideal |
+| Thrust at sea level | 2,933 N delivered, 3,000 N ideal |
 | Specific impulse at sea level | 226.0 s delivered, 248.5 s ideal |
 | Propellant flow | 0.602 kg/s IPA and 0.722 kg/s LOx |
 | Throat diameter and area ratio | 25.2 mm, 6 |
 | Cooling | 24 helical channels, IPA flowing from the exit to the injector |
-| Peak hot-wall temperature | 1163 K with an assumed 25 µm silica layer. UNVALIDATED |
+| Peak hot-wall temperature | 1,163 K with an assumed 25 µm silica layer. UNVALIDATED |
 | Coolant outlet temperature | 404 K |
 
 <a id="where-to-find-things"></a>

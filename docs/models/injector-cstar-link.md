@@ -25,7 +25,7 @@ The c\* efficiency of a design is an input, and the specific impulse follows it 
 | Mixing needed | the mixing efficiency \(E_m\) that would give your value if all the propellant evaporated |
 | Predicted | the [c\* model](injector-cstar-model.md), for LOx and IPA in coaxial swirl elements. It failed its test, and the error is shown beside it |
 
-\(E_m\) splits the gas into two streams, at \(O/F \times E_m\) and at \(O/F / E_m\). The efficiency is
+\(E_m\) splits the gas into two streams, at \(O/F \times E_m\) and at \(O/F / E_m\), as the ROCCID program does [@klem1990combustor]. The efficiency is
 
 \[
 \eta = \frac{x \, c^*(O/F \times E_m) + (1 - x) \, c^*(O/F / E_m)}{c^*(O/F)} \tag{1}
@@ -41,11 +41,11 @@ with the share \(x\) that keeps the mean mixture ratio. A mixing test on water m
 | `coax_swirl` | 0.70 to 0.73 | BSEP Engine 4, LOx and IPA, 14 to 20 bar, two fires with known feed faults |
 | `single_swirl` | 0.90 to 0.96, one at 0.984 | [@hulka2010performance], LOx and methane |
 | `shear_coax` | 0.941 to 0.971 | the same, one element with gaseous methane |
-| `like_doublet` | 0.934 to 0.957 | [@pavli1979design], LOx and RP-1, 41 bar |
-| `unlike_triplet` | 0.991 to 1.004 | the same |
+| `like_doublet` | 0.894 to 0.957 | [@pavli1979design], LOx with RP-1 and with natural gas, 41 bar. One value of 0.956 with methane is from [@hulka2010performance] |
+| `unlike_triplet` | 0.918 to 1.008 | [@schoenman1983combustion], LOx and ethanol, 14 to 27 bar, an energy release efficiency from thrust. [@pavli1979design], LOx and RP-1, 41 bar, 0.991 to 1.004 |
 | `pintle` | 0.83 to 0.95 | [@calvignac2003design], LOx and hydrogen, 13 bar |
 
-Other types have no published value here. Apart from Engine 4 none of these is for LOx and IPA.
+For `coax_swirl` the program also lists the `single_swirl` values, because that is the nearest type with published data. Other types have no published value here. Apart from Engine 4 none of these is for LOx and IPA.
 
 The demo engine is set to 0.93. That needs an \(E_m\) of at least 0.59 and lies within the values for swirl elements on methane. It is far above what Engine 4 reached.
 

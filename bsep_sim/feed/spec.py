@@ -107,6 +107,57 @@ class Venturi(_M):
 Part = Annotated[Union[Pipe, Fitting, Valve, Change, Loss, Filter, Orifice, Venturi], Field(discriminator="kind")]
 
 
+class PathLoss(_M):
+    """One loss between the delivery point and the chamber. Give one of `fitting` (a coefficient of the table), `K`, or `dp` measured
+    at `mdot_ref`. A coefficient refers to the velocity head in `bore`. A turn with a blank bore uses the head in the channels."""
+    fitting: Literal["entrance", "elbow_90", "elbow_90_medium", "elbow_90_long", "elbow_45", "tee", "exit"] | None = Field(
+        None, description="published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head")
+    K: float | None = Field(None, ge=0, le=1e4, description="loss coefficient from another source")
+    dp: float | None = Field(None, ge=0, description="measured total pressure drop at mdot_ref, Pa")
+    mdot_ref: float | None = Field(None, gt=0, description="flow dp was measured at, kg/s")
+    rho_ref: float | None = Field(None, gt=0, description="density of the test liquid, kg/m3 (None: the propellant)")
+    bore: float | None = Field(None, gt=0, description="bore the coefficient refers to, m (a passage of another shape: the round bore of the same area)")
+    paths: int = Field(1, ge=1, le=10_000, description="equal passages side by side that share the flow, for example 2 for the two arms of a ring")
+    source: str | None = Field(None, max_length=300, description="where K or dp comes from (needed with K and dp)")
+
+    @model_validator(mode="after")
+    def _one(self):
+        if sum(v is not None for v in (self.fitting, self.K, self.dp)) != 1:
+            raise ValueError("give one of fitting, K and dp")
+        if (self.dp is None) != (self.mdot_ref is None):
+            raise ValueError("dp and mdot_ref go together")
+        if self.rho_ref is not None and self.dp is None:
+            raise ValueError("rho_ref goes with dp")
+        if self.fitting is None and not (self.source or "").strip():
+            raise ValueError("K and dp need a source")
+        return self
+
+
+class LineNote(_M):
+    """What is not checked about a line loss of the pressure budget that came from the feed system. It holds for that value only."""
+    dp: float = Field(ge=0, description="the line loss it belongs to, Pa")
+    text: str = Field(min_length=1, max_length=600)
+
+
+class SupplyPath(_M):
+    """Losses between the delivery point and the chamber that the jacket march and the injector drop leave out
+    (docs/models/supply-losses.md). A blank one is listed as not included and the supply pressure reads NOT CHECKED."""
+    inlet_fitting: PathLoss | None = Field(None, description="fitting that brings the propellant into the engine, whole flow")
+    inlet_manifold: PathLoss | None = Field(None, description="jacket inlet ring, from the fitting to the channels. Leave blank with a cooling.manifold block")
+    turn_in: PathLoss | None = Field(None, description="turn and entry from the inlet ring into the channels")
+    pass_turn: PathLoss | None = Field(None, description="each turn between two passes of a jacket with more than one")
+    turn_out: PathLoss | None = Field(None, description="exit and turn out of the channels")
+    injector_manifold: PathLoss | None = Field(None, description="passage or dome from the jacket outlet, or from the inlet fitting, to the injector holes")
+
+    @model_validator(mode="after")
+    def _bores(self):
+        for k in ("inlet_fitting", "inlet_manifold", "injector_manifold"):
+            v = getattr(self, k)
+            if v is not None and v.dp is None and v.bore is None:
+                raise ValueError(f"{k} needs the bore its coefficient refers to")
+        return self
+
+
 class Tank(_M):
     volume: float = Field(gt=0, description="total tank volume, m3")
     liquid: float = Field(gt=0, description="liquid volume at the start, m3")
@@ -125,7 +176,7 @@ class Tank(_M):
 class Regulator(_M):
     dp_min: float = Field(0.0, ge=0, description="smallest inlet minus outlet pressure at which it still holds its set pressure, Pa")
     droop: float = Field(0.0, ge=0, description="fall of the outlet pressure below the set pressure while flowing, Pa")
-    cda: float | None = Field(None, gt=0, description="effective flow area (Cd A) fully open, m2; checked against the area needed")
+    cda: float | None = Field(None, gt=0, description="effective flow area (Cd A) fully open, m2. Checked against the area needed")
 
 
 class Side(_M):
@@ -134,10 +185,11 @@ class Side(_M):
     pressurisation: Literal["regulated", "blowdown"] = "regulated"
     regulator: Regulator = Field(default_factory=Regulator)
     gas_T: float = Field(293.15, gt=0, description="gas temperature in the tank at the start, K")
-    rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs; checked against the start and stop peaks")
+    rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs. Checked against the start and stop peaks")
     collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
     line_factor: float = Field(1.0, gt=0, le=20, description="measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out")
     line_factor_source: str = Field("", max_length=200, description="the fire or test the factor comes from")
+    line_factor_flow: tuple[float, float] | None = Field(None, description="lowest and highest flow the factor was measured at, kg/s")
 
 
 class Bottle(_M):
@@ -150,7 +202,7 @@ class SideEvent(_M):
     """Main valve of one side. Times in s from the start (or stop) command."""
     valve: int | None = Field(None, ge=0, description="index of the main valve in the line (None: the first ball, butterfly, gate or poppet valve)")
     open_at: float = Field(0.0, ge=0)
-    open_time: float = Field(0.05, ge=0, description="stroke time, shut to open; the effective area is linear in time")
+    open_time: float = Field(0.05, ge=0, description="stroke time, shut to open. The effective area is linear in time")
     close_at: float = Field(0.0, ge=0)
     close_time: float = Field(0.05, ge=0, description="stroke time, open to shut")
     volume: float | None = Field(None, ge=0, description="volume to fill after the listed pipes: jacket, manifold and dome, m3 (None: not counted, and the "

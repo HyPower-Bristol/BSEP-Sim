@@ -18,10 +18,10 @@
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
       { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
-      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() },
-      { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() },
+      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() }, { k: 'alp', lab: 'Cone half angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'moc', hide: () => isFile() || !isCone() },
+      { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'tnc', lab: 'Bell start angle, chart', solved: 'moc', perf: 'bell_theta_n_deg', unit: '°', dp: 1, wk: 'bell-angles', hide: () => !isChart() }, { k: 'tec', lab: 'Bell exit angle, chart', solved: 'moc', perf: 'bell_theta_e_deg', unit: '°', dp: 1, wk: 'bell-angles', hide: () => !isChart() },
-      { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() || isToc() }, { k: 'mte', lab: 'Exit wall angle', solved: 'moc', perf: 'moc_theta_exit_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isToc() }, { k: 'lf', lab: 'Bell length', path: 'chamber.l_frac', kind: '', wk: 'delivered', hide: () => isFile() },
+      { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() || isToc() }, { k: 'mte', lab: 'Exit wall angle', solved: 'moc', perf: 'moc_theta_exit_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isToc() }, { k: 'lf', lab: 'Bell length', path: 'chamber.l_frac', kind: '', wk: 'delivered', hide: () => isFile() || isCone() },
       { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour', hide: () => isFile() }],
     material: [
       { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' },
@@ -30,8 +30,8 @@
     cooling: [
       { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
       { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
-      { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, wk: 'silica' },
-      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
+      { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, ph: '0', wk: 'silica' },
+      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'rk', lab: 'Measured as', path: 'cooling.0.ra_kind', type: 'choice', opt: 1, noVar: 1, wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
       { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: 'Jacket pressure drop', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
     structure: [
       { k: 'fires', lab: 'Fires required', path: 'structures.required_cycles', kind: '', int: 1, opt: 1, wk: 'three-fires' }, { k: 'sf', lab: 'Yield safety factor', path: 'structures.required_sf_yield', kind: '', opt: 1, wk: 'stress' },
@@ -81,6 +81,7 @@
   const limitOf = r => { const t = engine.s.t1, l = t && t.limit_defs && t.limit_defs[r.limit]; return l || null; };
   const chamber = () => (engine.cfg || {}).chamber || {}, isToc = () => !chamber().contour_xr && chamber().divergent === 'toc', isTic = () => !chamber().contour_xr && (isToc() || chamber().divergent === 'tic');
   const isFile = () => !!chamber().contour_xr;
+  const isCone = () => chamber().divergent === 'cone';
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 
@@ -95,9 +96,9 @@
     const stt = C.rowState(r), ds = 'style="max-width:150px"';
     if (r.html) return r.html(r);
     if (r.text) return '<b>' + H(r.text()) + '</b>';
-    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit held</b>'; }
+    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
-    if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
+    if (r.solved) { const v = solvedOf(r), low = r.solved === 'fuel_p_margin' && v >= 0 && ((engine.s.t2 || {}).summary || {}).fuel_p_not_included; return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + (low ? ' not checked' : '') + '</u>'; }
     if (r.core) {
       const k = r.core, e = qEff(k), sp = e.spec || {}, v = coreVal(k), kk = CORE_K[k], u = kk ? ku(kk) + (r.basis ? '(' + r.basis + ')' : '') : '';
       if (e.state === 'fixed' || e.state === 'target') return '<input data-core="' + k + '" data-k="' + kk + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" value="' + (sp.value != null ? sig(kk ? KIND[kk].to(sp.value) : sp.value, 5) : (v != null ? sig(kk ? KIND[kk].to(v) : v, 5) : '')) + '"><u>' + u + '</u>';
@@ -124,7 +125,7 @@
     const rows = OPTS[stage] || []; if (!rows.length) return '';
     return '<table class="q" data-inp="' + stage + '">' + (title === '' ? '' : '<tr class="gh"><th colspan="3">' + (title || 'Inputs') + '</th></tr>') + rows.map((r, i) => C.rowHTML(r, i)).join('') + '</table>';
   };
-  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
+  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => { const p = C.unitPair(r[1], r[2]); return [r[0], p[0], p[1], r[3], r[4]]; }).map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
 
   /* ---- committing edits ---- */
   const debCore = debounce(el => {
@@ -158,7 +159,7 @@
   C.editRow = (stage, i, tab) => {
     const r = (OPTS[stage] || [])[i]; if (!r || r.head || r.html) return; let ti = tab || 0;
     if (r.prof) return C.profileDialog && C.profileDialog(r.prof);
-    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value; there is no input for it yet.', 'w'); return; }
+    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value. There is no input for it yet.', 'w'); return; }
     if ((r.limit || r.solved) && !(C.rowAllowed && C.rowAllowed(r))) { C.log('This quantity is worked out from the others (' + String(r.lab).replace(/<[^>]+>/g, '') + ')', 'w'); return; }
     const nm = String(r.lab).replace(/<[^>]+>/g, ''), cur = C.rowState(r), allowed = r.core ? CORE_STATES[r.core] : ((C.rowAllowed && C.rowAllowed(r)) || ['fixed']);
     const kk = r.core ? CORE_K[r.core] : kindOf(r), u = kk ? ku(kk) : unitTxt(r);
@@ -172,7 +173,8 @@
     const m = C.dialog('Edit ' + nm, draw(), [['OK', 'ok', 1], ['Cancel', 'cancel']], {
       on: (k, root) => {
         if (k !== 'ok') return;
-        const dv = q('#dv', root), picked = q('input[name=st]:checked', root);
+        const dv = q('#dv', root), picked = q('input[name=st]:checked', root), no = C.dialogError ? C.dialogError(r, root, kk) : '';
+        { const old = q('.dlgerr', root); if (old) old.remove(); if (no) { q('.dbody', root).insertAdjacentHTML('beforeend', '<div class="dlgerr" role="alert">' + H(no) + '</div>'); return false; } }
         if (r.core) {
           const vtxt = dv ? dv.value : ''; let spec = null; const st = picked ? picked.value : e.state, cv_ = num(vtxt), si = isNum(cv_) ? (kk ? KIND[kk].from(cv_) : cv_) : (sp.value != null ? sp.value : coreVal(r.core));
           const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);

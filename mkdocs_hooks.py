@@ -68,9 +68,12 @@ def _read_bib(path):
             while depth:
                 depth += {"{": 1, "}": -1}.get(text[i], 0)
                 i += 1
-            fields[f[1].lower()], pos = _plain(text[f.end():i - 1]), i
+            raw, pos = text[f.end():i - 1], i
+            fields[f[1].lower()] = _plain(raw)
+            if f[1].lower() == "author" and re.fullmatch(r"\{[^{}]*\}", raw.strip()):          # {{NASA}}: a body, in one piece
+                fields["body"] = [_plain(raw)]
         names = [n.strip() for n in fields.get("author", "").split(" and ") if n.strip()]
-        fields["surnames"] = [n.split(",")[0] if "," in n else n.split()[-1] for n in names]
+        fields["surnames"] = fields.pop("body", None) or [n.split(",")[0] if "," in n else n.split()[-1] for n in names]
         out[m[1]] = fields
     return out
 
@@ -271,6 +274,15 @@ def on_page_markdown(markdown, page, config, files):
     return _blank_line_before_lists(_outside_code(markdown, swap))
 
 
+def _breaks(cell):
+    """Places where a long name in a table cell may be broken, after _ / : , or =. A name of 14 to 24 letters is broken on a narrow
+    screen only. Copied text is not changed."""
+    cell = [re.sub(r"<code>[^<]*</code>", lambda c: c[0].replace("\\|", "|"), cell[0])]              # the bar is escaped in the source, for GitHub
+    out = re.sub(r'(<span class="arithmatex">.*?</span>|<[^>]*>|&#?\w+;)|[^\s<&]{14,}',
+                 lambda w: w[0] if w[1] else re.sub(r"(?<=[_/:,=])(?=[^_/:,=])|(?<=\w\.)(?=[a-z]{4})", "<wbr>" if len(w[0]) > 24 else '<wbr class="narrow">', w[0]), cell[0], flags=re.S)
+    return re.sub(r"<code>(?=[^<]* )(?=[^<]{45})", '<code class="long">', out)
+
+
 def on_page_content(content, page, config, files):
     src = page.file.src_uri
     moved = page.meta.get("moved") or {}
@@ -310,6 +322,7 @@ def on_page_content(content, page, config, files):
         alt = re.search(r'alt="([^"]*)"', tag)[1]
         return f'<span class="dia" role="img" aria-label="{alt}" tabindex="0">{svg}</span>' if "<a " not in svg else f'<span class="dia">{svg}</span>'
 
+    content = re.sub(r"<td.*?</td>", _breaks, content, flags=re.S)
     content = re.sub(r'<img [^>]*class="diagram"[^>]*>', diagram, content)
     return re.sub(r'(?<!">)(<img [^>]*src="([^"]*/?img/app/[^"]+)"[^>]*>)', r'<a class="full" href="\2" title="Open full size">\1</a>', content)
 

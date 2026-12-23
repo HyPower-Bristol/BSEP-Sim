@@ -115,7 +115,7 @@ class Stream:
         p, st = self.pc + dp, self.state(self.pc + dp)
         if self.n2o:
             from bsep_sim.injector import n2o
-            return float(n2o.flux(self.model, self.T, p, self.pc)), st["rho"]
+            return float(n2o.flux(self.model, self.T, p, self.pc, boil=True)), st["rho"]
         if st["kind"] == "gas":
             if st["kappa"] is None:
                 raise ValueError(f"no gas model is held for {self.name} at this state")
@@ -220,7 +220,7 @@ def _size_circuit(inj, e, key, stream, mdot, dp, n_el, inner_d, flags):
         ld = length / (_ext(x, key, "hole_diameter") or q["d_hole"])       # the correlation at the given hole's own l/d
         if abs(ld / old - 1) < 1e-6:
             break
-    flags += [f"{'LOx' if stream.name == 'LOX' else stream.name}: {f}" for f in (q if cd_meas is None else sized(cd_meas))["flags"]]
+    flags += [f"{'LOx' if stream.name == 'LOX' else stream.name}: {f}" for f in (q if cd_meas is None else sized(cd_meas))["flags"] if not f.startswith("NOT CHECKED")]
     cd, area = cd_meas or q["Cd"], q["area_total"] / n_el
     c = dict(shape=s, n=n, cd=cd, m=m, mu=st["mu"], kind=st["kind"], K=q["K"], dp_design=dp, length=None)
     given = False
@@ -583,7 +583,7 @@ def size(res, inj, root=None):
     swirls = [c[k]["row"] for k in KEYS if "row" in c[k]]
     flags += design.wall_flags(swirls, web)
     if x is None and inj.resize_to_friction:
-        flags += [f"{label[k]}: friction pressure drop not bracketed by a scale 0.7-1.6; not re-sized" for k in KEYS
+        flags += [f"{label[k]}: friction pressure drop not bracketed by a scale 0.7-1.6. Not re-sized" for k in KEYS
                   if not c[k].get("row", {}).get("resized", True)]
     from bsep_sim.injector import external
     flags += external.feed_flags([(label[k], c[k]["dp"] / 1e5, dp[k] / 1e5) for k in KEYS], pc)
@@ -594,6 +594,8 @@ def size(res, inj, root=None):
         fuel_margin_bar=margin, tolerance=_tolerance(c, lay.tolerance, o.of) if lay.tolerance is not None else None, flags=flags)
     if x is not None:
         out["source"] = x.source
+    from bsep_sim.injector import boiling
+    boiling.apply(out, res, as_gas=[k for k in KEYS if c[k]["kind"] == "gas"])
     out["_design"] = dict(circuits=c, holes=holes, points=points, element=el, order=order, swirl=swirl_jets,
                           residuals=residuals)          # metres, taken out again by geometry.report
     return out

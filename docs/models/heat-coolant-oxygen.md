@@ -45,9 +45,11 @@ Another report prints the first formula with a coefficient ten times larger and 
 <a id="near-critical-screening"></a>
 ### Near-critical screening
 
-[@hendricks1970survey] describes a region near the critical point where simple formulas fail and hot spots have been seen. The software warns about it for any coolant.
+[@hendricks1970survey] describes a region near the critical point where simple formulas fail and hot spots have been seen. `bsep run` warns when bulk oxygen is above 149 K, and when bulk IPA is above 495 K in a jacket that stays above the critical pressure. Other coolants get no warning.
 
-| Warning | Condition |
+The table gives the full conditions of the source. `bsep_sim/heat/screening.py` holds them for use from Python. For IPA the app draws \(T^*\) beside the wall and coolant temperatures.
+
+| Region of the source | Condition |
 |---|---|
 | Near-critical region | pressure from 0.8 to 3 times critical, and coolant between the boiling temperature at 0.8 \(p_{cr}\) and \(T^*\) |
 | Film straddles \(T^*\) | coolant colder and wall hotter than \(T^*\) |

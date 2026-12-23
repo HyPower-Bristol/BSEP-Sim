@@ -198,8 +198,8 @@ def conductivity_ethanol_cs(T, p, allow_extrapolation=False):
         raise ValueError("T and p must be > 0")
     outside = not (CS_VALIDATED_T[0] <= T <= CS_VALIDATED_T[1]) or abs(p - 101325.0) > 1e4
     if outside and not allow_extrapolation:
-        raise ValueError(f"T={T} K, p={p} Pa outside the held-out span {CS_VALIDATED_T} K at 0.1 MPa; "
-                         "pass allow_extrapolation=True")
+        raise ValueError(f"T={T} K, p={p} Pa outside the held-out span {CS_VALIDATED_T} K at 0.1 MPa. "
+                         "Pass allow_extrapolation=True")
     if _CS_SCALE is None:
         _CS_SCALE = CS_ANCHOR[2] / _eth_lambda(CS_ANCHOR[0], CS_ANCHOR[1])
     return _CS_SCALE * _eth_lambda(T, p)

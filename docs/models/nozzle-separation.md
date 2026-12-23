@@ -76,17 +76,24 @@ F = p_c A_t C_{F,i} + 0.55 \, (p_i + p_{0.95}) (A_{0.95} - A_i) - p_a (0.975 A_{
 
 ### Ceiling of one-sided separation
 
-`side_load_ceiling` takes the worst case the pressures allow. From the separation point to the exit, one half of the wall is at ambient pressure and the other half still has the attached flow, at the 1-D wall pressure p_w:
+`side_load_ceiling` takes the worst case the pressures allow. From the separation point to the exit, one half of the wall is at ambient pressure and the other half still has the attached flow, at the 1-D wall pressure \(p_w\):
 
-F = ∫ 2 r (p_a − p_w) dx, from x_sep to x_exit
+\[
+F_{ceiling} = \int_{x_{sep}}^{x_e} 2 r \, (p_a - p_w) \, dx \tag{5}
+\]
 
-The factor 2 r is the projected width of half the circumference. No constant is fitted. `start_ramp` gives both loads over the chamber pressures of a start.
+The factor \(2 r\) is the projected width of half the circumference. No constant is fitted. `start_ramp` gives both loads over the chamber pressures of a start.
 
-`bsep sideload CONFIG`, or **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. These are the largest values within the range. The ceiling still rises towards lower pressures, and below 2 times ambient the criterion does not hold, so the first moments of a start are NOT CHECKED. A chamber pressure below that is refused.
+Run `bsep sideload CONFIG`, or press **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. The side load keeps the γ of the design point. `bsep run` finds γ again at each pressure and puts full flow at 16.8 bar. Use the higher value. These are the largest values within the range. The ceiling still rises towards lower pressures, and below 2 times ambient the criterion does not hold, so the first moments of a start are NOT CHECKED. A chamber pressure below that is refused.
 
-Just before the nozzle flows full the screen is above the ceiling: Eq. 21 moves the separation point by a length that no longer fits inside the nozzle.
+<figure markdown>
+![Side load of the demo engine against chamber pressure](../img/app/nozzle-side.webp)
+<figcaption>The card on the Nozzle page for the demo engine. The ceiling falls to zero where the nozzle flows full.</figcaption>
+</figure>
 
-By hand, a 15° cone from a 10 mm to a 20 mm radius with p_w = 0 is 37.32 mm long, so F = p_a × 2 × 15 mm × 37.32 mm = 113.4 N at 101325 Pa. The test takes the wall pressure away and gets the same.
+Just before the nozzle flows full the screen of Eq. (4) is above the ceiling, because it moves the separation point by a length that no longer fits inside the nozzle.
+
+By hand, a 15° cone from a 10 mm to a 20 mm radius with no wall pressure is 37.32 mm long. At 101,325 Pa the force is 101,325 Pa × 2 × 15 mm × 37.32 mm = 113.4 N. The test takes the wall pressure away and gets the same.
 
 ## Assumptions and valid range
 
@@ -144,7 +151,7 @@ The published screen, Eq. (4), failed this comparison. Against three small nozzl
 
 Every held reading, at its own pressure ratio (`tools/validate_nozzle_sideload.py`, stored in `data/validation/nozzle_sideload_readings.csv`). The first two nozzles are from Stark 2010, the third is cone A-1 of [Lawrence](../sources/nozzle/19680006505.md).
 
-| Nozzle | Throat radius | p_c/p_a | Measured | Screen, Eq. 21 | Ceiling |
+| Nozzle | Throat radius | \(p_c/p_a\) | Measured | Screen, Eq. (4) | Ceiling, Eq. (5) |
 |---|---|---|---|---|---|
 | ideal contour, cold nitrogen | 10 mm | 5 | 25 N | 1.3 N | 821 N |
 | | | 26 | 40 N | 6.7 N | 603 N |

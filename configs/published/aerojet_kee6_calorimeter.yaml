@@ -1,0 +1,28 @@
+# Published test, not a design: water-cooled copper calorimeter nozzle of Aerojet, LOx/RP-1, OFO triplet injector.
+# May and Burkhardt, "Transpiration Cooled Throat for Hydrocarbon Rocket Engines", 1991, NTRS 19920008277. Comparison: docs/verification/copper-chamber-tests.md
+# From the report: throat radius 0.255 in and the wall radii of Table 8 (0.602 in at 0.653 in upstream, 0.572 in at 0.692 in downstream), Pc and O/F of test 112.
+# Not in the report, assumed: throat curvature 0.76 of the throat radius (parabola through the radii of Table 8 next to the throat), barrel radius and length, c* efficiency.
+# No cooling block: the water flow and the passage sizes of the tests are not given, so the coolant side cannot be run.
+schema_version: 1
+name: aerojet_kee6_calorimeter
+operating:
+  fuel: RP1
+  pc: 10.377e6
+  of: 3.2
+  eta_cstar: 1.0
+chamber:
+  r_t: 0.006477
+  eps: 5.40
+  contraction: 6.2
+  l_star: 1.0
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 0.2
+  r1_over_rt: 0.76
+  r2_over_rt: 0.76
+  divergent: cone
+  alpha_deg: 27.0
+feed:
+  dp_inj_over_pc_fuel: 0.2      # placeholder, the feed is not compared
+  dp_inj_over_pc_ox: 0.2        # placeholder
+  p_fuel_delivery: 14.0e6       # placeholder
+  p_ox_delivery: 14.0e6         # placeholder

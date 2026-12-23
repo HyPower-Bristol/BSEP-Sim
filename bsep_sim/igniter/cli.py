@@ -38,7 +38,7 @@ def load_stage(cfg, path=None, example=False):
 def design_point(cfg):
     """The engine at its design point without the cooling march, losses or structures."""
     from bsep_sim.engine.analysis import analyze
-    return analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    return analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
 
 
 def cli_main(a, cfg):

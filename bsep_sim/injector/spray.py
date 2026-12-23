@@ -68,7 +68,7 @@ def _swirl(out):
         "cone angle is the exit angle (Yoon and Ahn Eq 8); the wider free-surface angle used to size the element is "
         "listed beside it",
         "combined sheet angle: momentum balance of both sheets (Yoon and Ahn Eqs 13-14), which assumes they combine "
-        "completely outside the injector; UNVALIDATED",
+        "completely outside the injector. UNVALIDATED",
         "swirl velocities carry the swirl model's Cd over-prediction (docs/verification/injector-cfd.md)",
         "jet velocities and momentum ratios are not compared with measurements: UNVALIDATED"]
     for r, e, s in zip(rows, src, states):
@@ -96,7 +96,7 @@ def _orifice(out):
     if out["elements"][0]["circuit"].startswith("N2O"):
         flags.append("N2O velocity uses the inlet liquid density: flashing in the hole raises the true exit velocity, "
                      "so this value and the momentum ratio are low")
-    flags.append("jet velocity is the mean over the hole area; a contracted jet is faster than this")
+    flags.append("jet velocity is the mean over the hole area. A contracted jet is faster than this")
     flags.append("jet velocities and momentum ratios are not compared with measurements: UNVALIDATED")
     flags.append("no cone angle for plain round jets: their spread by break-up is not modelled")
     return dict(kind="orifice", circuits=rows, combined_half_angle_deg=None, flags=flags, **_pair(rows, rho))

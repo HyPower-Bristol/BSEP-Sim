@@ -52,12 +52,14 @@
   const shown = v => ROWS.filter(r => r.length > 1 && (!r[3] || r[3](v)));
   const missing = v => shown(v).filter(r => r[4] && r[4].need && r[4].need(v) && String(v[r[0]]).trim() === '').map(r => call(r[1], v));
 
+  /* lengths are kept in mm and an exit pressure in bar. The form shows the units on the screen. */
+  C.extLens = k => { const r = ROWS.find(x => x[0] === k), u = r && call(r[2], X.v); return /^(mm|bar\(abs\))$/.test(u || '') ? u : ''; };
   const formHTML = v => '<table class="q">' + ROWS.map(r => {
     if (r.length === 1) return '<tr class="gh"><th colspan="3">' + r[0] + '</th></tr>';
     const [k, lab, unit, when, o] = r; if (when && !when(v)) return '';
     const opts = Array.isArray(o) ? o : typeof o === 'function' ? o() : null, u = call(unit, v), kind = KU[u] ? u : null, blank = String(v[k]).trim() === '', bad = o && o.need && o.need(v) && blank;
     const cell = opts ? '<select data-ex="' + k + '">' + opts.map(p => '<option value="' + H(p[0]) + '"' + (p[0] === v[k] ? ' selected' : '') + '>' + H(p[1]) + '</option>').join('') + '</select>'
-      : '<input data-ex="' + k + '"' + (kind ? ' data-exk="' + kind + '"' : '') + ' value="' + (blank ? '' : H(kind ? sig(KIND[kind].to(v[k]), 5) : v[k])) + '" inputmode="decimal"' + (o && o.ph ? ' placeholder="' + call(o.ph, v) + '"' : '') + '><u>' + (kind ? KU[kind]() : u) + '</u>';
+      : '<input data-ex="' + k + '"' + (kind ? ' data-exk="' + kind + '"' : '') + ' value="' + (blank ? '' : H(kind ? sig(KIND[kind].to(v[k]), 5) : C.conv(u) && isNum(+v[k]) ? sig(C.conv(u).f(+v[k]), 5) : v[k])) + '" inputmode="decimal"' + (o && o.ph ? ' placeholder="' + call(o.ph, v) + '"' : '') + '><u>' + (kind ? KU[kind]() : C.conv(u) ? C.conv(u).u : u) + '</u>';
     const st = bad ? 'need' : 'fixed';
     return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk('nozzle-ext-structure', call(lab, v)) + '</td><td class="v">' + cell + '</td><td class="s s-' + st + '">' + CHIPG[st] + '<span>' + C.CHIPW[st] + '</span></td></tr>';
   }).join('') + '</table>';
@@ -141,9 +143,9 @@
       q('#exSec').innerHTML = sectionSVG(d, Math.max(q('#exSec').clientWidth, 260));
       q('#exChk').innerHTML = sr.checks && sr.checks.length ? checkTable(sr.checks) : '<div class="hint">' + H(sr.note || 'Not checked') + '</div>';
       const ld = sr.loads || {}, L = Object.keys(ld), j = sr.joint, cr = sr.critical;
-      q('#exJoint').innerHTML = (L.length ? '<div class="sub2">Loads at the joint</div><div class="hint" style="padding:0">The side moment uses the published side-load screen, which failed its comparison: up to 20 times below the loads measured on three small nozzles.</div>' + mx.table(['Case', 'Axial, N, + joint pressed closed', 'Side moment, N m', 'Outside over inside pressure, kPa'].concat(j ? ['Bolt load, N'] : []), L.map(k => [H(k), fmt(ld[k].axial_forward, 0), fmt(ld[k].moment, 2), fmt(ld[k].external_pressure / 1e3, 1)].concat(j ? [fmt(j.bolt_load[k], 0)] : []))) : '')
-        + (cr ? rTable('Critical loads at the hottest wall', [['External pressure', kd('P', cr.p, 1), ku('P'), 'nozzle-ext-structure'], ['Axial compression', fmt(cr.P / 1e3, 0), 'kN', 'nozzle-ext-structure'], ['Bending', fmt(cr.M, 0), 'N m', 'nozzle-ext-structure']]) : '');
-      if (isNum(cl.T_w_max)) { const Ti = ((mat(d.change) || {}).T_limit); C.chart(q('#exTw'), { h: 150, series: [{ n: 'Wall', c: '--s2', x: cl.x.map(v => v * 1e3), y: cl.T_w }], unit: KIND.T.u(), dec: 0, xlab: 'x from the throat, mm', limit: isNum(Ti) ? { y: Ti, label: 'Limit' } : null, right: 60, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' }); } else q('#exTw').innerHTML = '<div class="hint">' + H(cl.reason || 'Not solved') + '</div>';
+      q('#exJoint').innerHTML = (L.length ? '<div class="sub2">Loads at the joint</div><div class="hint" style="padding:0">The side moment uses the published side-load screen, which failed its comparison: up to 20 times below the loads measured on three small nozzles.</div>' + mx.table(['Case', 'Axial, ' + ku('F') + ', + joint pressed closed', 'Side moment, N m', 'Outside over inside pressure, kPa'].concat(j ? ['Bolt load, ' + ku('F')] : []), L.map(k => [H(k), kd('F', ld[k].axial_forward, 0), fmt(ld[k].moment, 2), fmt(ld[k].external_pressure / 1e3, 1)].concat(j ? [fmt(j.bolt_load[k], 0)] : []))) : '')
+        + (cr ? rTable('Critical loads at the hottest wall', [['External pressure', kd('P', cr.p, 1), ku('P'), 'nozzle-ext-structure'], ['Axial compression', kd('F', cr.P, 0), ku('F'), 'nozzle-ext-structure'], ['Bending', fmt(cr.M, 0), 'N m', 'nozzle-ext-structure']]) : '');
+      if (isNum(cl.T_w_max)) { const Ti = ((mat(d.change) || {}).T_limit); C.chart(q('#exTw'), { h: 150, series: [{ n: 'Wall', c: '--s2', x: cl.x.map(v => v * 1e3), y: cl.T_w }], unit: KIND.T.u(), dec: 0, xlab: 'x, mm from throat', limit: isNum(Ti) ? { y: Ti, label: 'Limit' } : null, right: 60, tipTitle: x => 'x ' + C.mmT(x, 1) }); } else q('#exTw').innerHTML = '<div class="hint">' + H(cl.reason || 'Not solved') + '</div>';
       const al = d.altitude, mk = (id, key, f, u) => { const ser = [['Existing', al.existing, '--s2'], ['Extended', al.extended, '--s1'], ['New nozzle', al['new nozzle (same area ratio)'], '--s3', '5 4']].filter(z => z[1]).map(([n, r, c, dash]) => { const w = r.filter(z => z.z != null); return { n, c, dash, x: w.map(z => z.z / 1e3), y: w.map(z => f(z[key])) }; }); C.chart(q(id), { h: 150, series: ser, unit: u, xlab: 'altitude, km', dec: 0, tipTitle: x => fmt(x, 1) + ' km', right: 90, xlo: 0 }); };
       mk('#exF', 'thrust', v => KIND.F.to(v), ku('F')); mk('#exI', 'isp', v => v, 's');
       q('#exSep').innerHTML = rTable('At ambient', [['Exit p / separation p, old and new', fmt(a.pe_over_psep, 2) + ', ' + fmt(b.pe_over_psep, 2), '', 'separation'], ['Flow separates', b.separated ? 'yes' : 'no', '', 'separation'], ['Better than the old nozzle above', s.crossover && isNum(s.crossover.z) ? fmt(s.crossover.z / 1e3, 1) : '-', 'km', 'nozzle-ext']]);
@@ -154,6 +156,7 @@
   /* ---- events ---- */
   const setOn = on => { const v = load(); v.on = on; save(); delete A.tk.ext; delete A.ran.extension; X.ran = null; C.log(on ? 'Nozzle extension added.' : 'Nozzle extension removed.'); C.computeState(); C.renderContent(); C.pageRefresh(true); };
   document.addEventListener('click', e => { if (e.target.closest('#exOn')) setOn(true); else if (e.target.closest('#exOff')) setOn(false); else if (e.target.closest('#exRun')) run(); else if (e.target.closest('#exGo')) C.gotoStage('extension'); });
+  C.unitForms.push(() => { if (ST.extension && ST.extension.form) ST.extension.form(); });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.ex; if (!k) return; const v = load(), s = el.value.trim();
     if (el.tagName === 'SELECT') {
@@ -161,7 +164,7 @@
       if (k === 'flange' && v.flange === 'yes' && v.sealD === '' && T1()) { const D = 1e3 * T1().geometry.d_e; v.sealD = fmt(D + 12, 0); v.boltD = fmt(D + 24, 0); v.outerD = fmt(D + 36, 0); }      // start sizes, clear of the bore
     } else {
       const n = num(s); if (s === '' ? !TEXT.has(k) : !isNum(n)) { el.classList.add('bad'); return; }
-      el.classList.remove('bad'); v[k] = s === '' ? '' : el.dataset.exk ? KIND[el.dataset.exk].from(n) : n;
+      el.classList.remove('bad'); v[k] = s === '' ? '' : el.dataset.exk ? KIND[el.dataset.exk].from(n) : C.conv(C.extLens(k)) ? n / C.conv(C.extLens(k)).f(1) : n;
     }
     save(); el.blur(); ST.extension.form(); C.noteChange();
   });

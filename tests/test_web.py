@@ -25,7 +25,7 @@ def _get(port, path):
 
 
 def test_index_and_every_file_it_names_are_served(server):
-    code, html = _get(server, "/")
+    code, html = _get(server, "/old")
     assert code == 200 and b"BSEP-Sim" in html
     for ref in re.findall(rb'(?:src|href)="(/web/[^"]+)"', html):
         c, body = _get(server, ref.decode())
@@ -95,14 +95,14 @@ def test_old_ui_is_not_imported_by_the_server():
 
 
 def test_limits_travel_with_the_design(server, d):
-    """A design's limits come from its own limits block or its limits_profile; a design with neither has the feed margin and the limits of its liner."""
+    """A design's limits come from its own limits block or its limits_profile; a design with neither has the two feed margins and the limits of its liner."""
     code, j = call(server, "POST", "/api/tier1", dict(config=d))
     assert {"T_wg_max", "liner_min", "channel_min"} <= set(j["limit_defs"])
     bare = {k: v for k, v in d.items() if k not in ("limits", "limits_profile")}
     code, j = call(server, "POST", "/api/tier1", dict(config=dict(bare, limits_profile="lpbf_in718")))
     assert {"T_wg_max", "rib_min", "roof_min"} <= set(j["limit_defs"])
     code, j = call(server, "POST", "/api/tier1", dict(config=bare))
-    assert set(j["limit_defs"]) == {"fuel_p_margin", "T_wg_melt", "T_wg_max"}      # melting and the end of the strength data belong to the liner, always compared
+    assert set(j["limit_defs"]) == {"fuel_p_margin", "ox_p_margin", "T_wg_melt", "T_wg_max"}      # melting and the end of the strength data belong to the liner, always compared
     assert j["limit_defs"]["T_wg_max"]["max"] == 1255.0 and "own limit" not in j["study_limits"]["limits"][0]["source"]
     mine = dict(bare, limits={"T_wg_max": {"max": 1500.0, "unit": "K", "label": "mine", "source": "test"}})
     code, j = call(server, "POST", "/api/tier1", dict(config=mine))
@@ -275,11 +275,11 @@ def test_a_study_is_never_feasible_above_melting():
     df = pd.DataFrame([dict(id=0, feasible=True, status="ok", reason="", **{"obj:T_wg_max_K@worst": 1623.0}),
                        dict(id=1, feasible=True, status="ok", reason="", **{"obj:T_wg_max_K@worst": 1100.0})])
     r = NS(spec=NS(base=None, objectives=[], variables=[], constraints=[], cases=[], description="", name="s"), designs=df, pareto=pd.DataFrame(), sensitivity=pd.DataFrame(),
-           verified=None, info=dict(n_ok=2, n_infeasible=0), base=dict(liner="IN718"), best_id=0, apply=lambda i: {})
+           verified=None, info=dict(n_ok=2, n_infeasible=0), base=dict(liner="IN718"), best_id=0, apply=lambda i: {}, not_checked=lambda: ["left out"])
     out = tier3.study_payload(r)
     byid = {x["id"]: x for x in out["designs"]}
     assert byid[0]["feasible"] is False and "above melting" in byid[0]["reason"] and byid[1]["feasible"] is True
-    assert out["info"]["n_ok"] == 1 and out["info"]["n_infeasible"] == 1 and out["best_id"] is None and out["melted_ids"] == [0]
+    assert out["info"]["n_ok"] == 1 and out["info"]["n_infeasible"] == 1 and out["best_id"] is None and out["melted_ids"] == [0] and out["not_checked"] == ["left out"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -558,7 +558,7 @@ def test_wiki_staleness_ignores_design_screenshots_and_review_notes(server, fake
 def test_optimiser_reasons_and_objective_names_are_plain():
     prog = _pure("p_opt.js", "reasonText") + "\nconst pretty = s => String(s).replace(/_/g, ' '), fmt = (v, d) => String(+v.toFixed(d));\nconsole.log(JSON.stringify([reasonText('pressure_margin_bar -4.7516 >= 0 violated'), reasonText('wall 1300 <= 1255 violated; rib 0.9 >= 1.1 violated'), reasonText(null)]));"
     o = _node(prog)
-    assert o[0] == "Pressure margin bar is -4.752; it must be at least 0"
+    assert o[0] == "Pressure margin bar is -4.752. It must be at least 0"
     assert "at most 1255" in o[1] and "at least 1.1" in o[1] and o[2] is None
     src = _js("p_opt.js")
     assert "not evaluated" in src and "@worst" in src and "id=\"opCancel2\"" in src and "so far" in src
@@ -647,7 +647,7 @@ def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
 # --- wiring round: materials, propellants, sensitivity, presets, datasheet, as-built files ------------------------------------
 def test_materials_endpoint_lists_every_liner_with_badges(server):
     code, j = call(server, "GET", "/api/materials")
-    assert code == 200 and len(j["materials"]) == 15
+    assert code == 200 and len(j["materials"]) == 20
     by = {m["name"]: m for m in j["materials"]}
     assert by["IN718"]["legacy"] and by["IN718"]["structural_complete"]
     g = by["GRCop42_LPBF_HIP"]

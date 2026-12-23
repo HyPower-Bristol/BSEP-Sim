@@ -26,6 +26,7 @@
   function fit(bar, keep) {
     if (!bar) return;
     if (bar.scrollWidth <= bar.clientWidth + 1) return;
+    if (typeof keep === 'function') keep = keep();
     const btn = document.createElement('button'), pop = document.createElement('div'); btn.type = 'button'; btn.className = 'ib ovfb'; btn.title = 'More'; btn.setAttribute('aria-label', 'More'); btn.textContent = '»'; pop.className = 'ovfp'; pop.hidden = true;
     bar.appendChild(btn); bar.appendChild(pop);
     const keeps = k => keep && (k.matches(keep) || k.querySelector(keep)), cand = [...bar.children].filter(k => k !== btn && k !== pop && !k.classList.contains('sp') && !keeps(k)), moved = [];
@@ -34,7 +35,7 @@
     btn.onclick = () => { if (!pop.hidden) { pop.hidden = true; return; } closeAll(); pop.hidden = false; const r = btn.getBoundingClientRect(), w = pop.offsetWidth; pop.style.top = (r.bottom + 2) + 'px'; pop.style.left = Math.max(4, Math.min(r.left, innerWidth - w - 4)) + 'px'; };
   }
   const wrap = (name, sel, keep) => { const o = C[name]; if (!o || o._fit) return; C[name] = function () { const r = o.apply(this, arguments); fit(q(sel), keep); return r; }; C[name]._fit = 1; };
-  wrap('renderToolbar', '#tb1'); wrap('renderCtx', '#ctx', '#nextbtn,#modeseg,#modsel'); wrap('renderHead', '#chead', '.ttl'); wrap('renderMenus', '#menubar', '.hq');
+  wrap('renderToolbar', '#tb1'); wrap('renderCtx', '#ctx', () => (innerWidth < 480 ? '#modeseg,#modsel' : '#nextbtn,#modeseg,#modsel')); wrap('renderHead', '#chead', '.ttl'); wrap('renderMenus', '#menubar', '.hq');
   let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { try { C.renderToolbar(); C.renderCtx(); C.renderHead(); C.renderMenus(); } catch (e) { console.error(e); } }, 140); });
 
   /* ---------- charts: narrow ones keep their plot area; labels that land on each other are moved apart ---------- */

@@ -355,13 +355,13 @@ def test_app_page_parses_and_links():
 
 def test_blank_and_ideal_inputs_are_listed():
     e = copy.deepcopy(EXAMPLE)
-    t = " ".join(S.not_checked(FeedSystem(**e)))
+    t = " ".join(S.not_checked(FeedSystem(**e), dict(fuel=(0.6, 0.6), ox=(0.72, 0.72))))
     assert "no regulator area" in t and "filter is taken as clean" in t and "bore goes" not in t
     e["bottle"] = None
     e["fuel"]["tank"].pop("unusable")
     e["fuel"]["regulator"] = {}
     e["fuel"]["line"].insert(2, dict(kind="pipe", d=0.010, length=0.1))
-    t = " ".join(S.not_checked(FeedSystem(**e)))
+    t = " ".join(S.not_checked(FeedSystem(**e), dict(fuel=(0.6, 0.6), ox=(0.72, 0.72))))
     for w in ("no pressurant bottle", "every drop", "dp_min 0", "no droop", "no bore change part"):
         assert w in t
 
@@ -388,3 +388,27 @@ def test_a_burn_without_a_bottle_says_so(demo):
     e = copy.deepcopy(EXAMPLE)
     e["bottle"] = None
     assert any("no pressurant bottle" in f for f in S.burn(demo[1], FeedSystem(**e), 1.0, 10).flags)
+
+
+def test_ipa_viscosity_of_the_line_against_published_measurements():
+    """Every point near 1 bar of Kerscher et al. 2024 (doi 10.1007/s10765-023-03294-z), 283 to 353 K. The model of the cooling march is within 8 % of them. The general method of Chung,
+    which the lines used before, is 38 % low at 283 K and 29 % low at 293 K."""
+    import csv
+    from bsep_sim.props import ipa_transport as tr
+    with open(ROOT / "data/extracted/props/ipa_transport_exp.csv", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(x for x in f if not x.startswith("#")) if r["property"] == "viscosity" and "Kerscher2024" in r["table"] and 280 < float(r["T_K"]) < 355]
+    assert len(rows) >= 14
+    miss = {float(r["T_K"]): L.liquid("IPA", float(r["T_K"]), 1.0e5).mu / float(r["value_SI"]) - 1 for r in rows}
+    assert max(abs(v) for v in miss.values()) < 0.08, miss
+    assert L.liquid("IPA", 293.15, 50e5).mu == pytest.approx(tr.viscosity_es(293.15, 50e5), rel=1e-12)            # one model for lines, injector and jacket
+    assert tr.viscosity(293.16, 1e5) / 2.41e-3 - 1 == pytest.approx(-0.29, abs=0.02)
+
+
+def test_ipa_pipe_friction_by_hand():
+    """0.6 kg/s of IPA at 293.15 K in a smooth-drawn 12 mm pipe 1 m long, with the measured 2.41 mPa s and 785.2 kg/m3: Re = 4 m / (pi d mu) = 26,415, Haaland friction factor for 2 um."""
+    d, m, rho, mu, e = 0.012, 0.6, 785.2, 2.41e-3, 2e-6
+    re = 4 * m / (math.pi * d * mu)
+    f = (-1.8 * math.log10((e / d / 3.7) ** 1.11 + 6.9 / re)) ** -2
+    want = f / d * (m / (math.pi * d * d / 4)) ** 2 / (2 * rho)
+    q = L.liquid("IPA", 293.15, 1.0e5)
+    assert re == pytest.approx(26415, rel=1e-3) and L.pipe_dp(m, d, 1.0, q.rho, q.mu, e) == pytest.approx(want, rel=0.025)

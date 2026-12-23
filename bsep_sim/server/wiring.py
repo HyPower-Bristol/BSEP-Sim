@@ -23,7 +23,7 @@ ROOM_ONLY_NOTE = ("Conductivity for this condition is held at room temperature o
                   "it is used at every wall temperature, so hot-wall results for this alloy are screening values.")
 ALSI_NOTE = ("AlSi10Mg: strength falls steeply with temperature (stress-relieved UTS 280 MPa at room temperature, 34 MPa at 450 C, "
              "Materials 2022) and no held table covers the wall temperatures of a regenerative jacket. Treat any result as a screen.")
-AL_OXYGEN = ("Aluminium alloys burn in gaseous oxygen. A LOx-wetted aluminium part is an ignition hazard; this app does not offer "
+AL_OXYGEN = ("Aluminium alloys burn in gaseous oxygen. A LOx-wetted aluminium part is an ignition hazard. This app does not offer "
              "titanium for the same reason.")
 
 
@@ -169,7 +169,7 @@ def datasheet(cfg, p, ctx):
         paths = ds.write(d, stem)
         files = {k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}
     return dict(task="datasheet", name=cfg.name, created=d.created, rows=[dict(group=r.group, quantity=r.quantity, value=r.value, status=r.status, limit=r.limit,
-                check=r.check, source=r.source) for r in d.rows], notes=ds.caveats(d), legend=ds.LEGEND, figures=svgs, files=files,
+                check=r.check, source=r.source, rank=r.rank, engine=r.engine) for r in d.rows], notes=ds.caveats(d), legend=ds.LEGEND, figures=svgs, files=files,
                 status_class=ds.STATUS_CLASS, check_class=ds.CHECK_CLASS)
 
 
@@ -285,7 +285,7 @@ def hardware_get(cfg, p, ctx):
         raise inputs.InputError([dict(path="name", message=f"no hardware file {name!r}")])
     h = hw.Hardware.load(f)
     return dict(task="hardware_get", name=name, hardware=h.name, as_built=json.loads(h.as_built.model_dump_json()), frozen_from=h.frozen_from, notes=h.notes,
-                throat_basis=h.throat_basis, r_t=h.r_t, has_contour=h.config.chamber.contour_xr is not None)
+                throat_basis=h.throat_basis, r_t=h.r_t, flags=h.old_n2o_area(), has_contour=h.config.chamber.contour_xr is not None)
 
 
 def _opt(v, scale=1.0):
@@ -332,7 +332,7 @@ def hardware_save(cfg, p, ctx):
         h = hw.Hardware.load(f).model_copy(update=dict(as_built=built))
     else:
         if f.is_file() and not p.get("overwrite"):
-            raise inputs.InputError([dict(path="name", message=f"a hardware file called {name} already exists; pick another name or update it")])
+            raise inputs.InputError([dict(path="name", message=f"a hardware file called {name} already exists. Pick another name or update it")])
         ctx.progress(0.1, "freezing the design as hardware (one analysis)")
         cs = p.get("contour")
         cpath = upload_path("contour", cs["file"]) if isinstance(cs, dict) and cs.get("file") else None
@@ -343,7 +343,7 @@ def hardware_save(cfg, p, ctx):
     ctx.progress(0.95, "writing the file")
     f.parent.mkdir(parents=True, exist_ok=True)
     h.save(f)
-    return dict(task="hardware_save", name="upload:" + name, path=str(f.relative_to(_data().parent)).replace("\\", "/"), throat_basis=h.throat_basis,
+    return dict(task="hardware_save", name="upload:" + name, path=str(f.relative_to(_data().parent)).replace("\\", "/"), throat_basis=h.throat_basis, flags=h.old_n2o_area(),
                 notes=[h.effective_cda("fuel")[1], h.effective_cda("ox")[1]], has_contour=h.config.chamber.contour_xr is not None)
 
 
@@ -358,7 +358,7 @@ def size_fit(cfg, p, ctx):
 def side_load(cfg, p, ctx):
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.nozzle import sideload
-    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)), run_regen=False)
+    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)), run_regen=False)
     try:
         return dict(task="side_load", **sideload.start_ramp(res.contour, cfg.operating.pc, cfg.operating.p_amb, res.perf.gamma_chamber))
     except ValueError as e:

@@ -26,7 +26,7 @@ MAX_STR = 2_000
 MAX_LIST = 2_000
 MAX_CIRCUITS = 4
 STATIONS = (20, 1000)
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}\Z")
 
 
 class InputError(ValueError):
@@ -196,8 +196,8 @@ def validate(d):
 
 
 def safe_name(name):
-    if not isinstance(name, str) or not NAME_RE.match(name) or name.endswith("."):
-        raise InputError([dict(path="name", message="names use letters, digits, '.', '_' and '-' (max 80), starting with a letter or digit")])
+    if not isinstance(name, str) or not NAME_RE.match(name) or name.endswith((".", " ")):
+        raise InputError([dict(path="name", message="names use letters, digits, spaces, '.', '_' and '-' (max 80), starting with a letter or digit")])
     return name
 
 

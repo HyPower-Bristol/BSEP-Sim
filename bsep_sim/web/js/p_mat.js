@@ -38,11 +38,11 @@ function linerCard() {
   if (m.oxygen_note) b.push(chip(m.aluminium ? 'warn' : 'info', 'O₂', m.oxygen_note, 'liner-oxygen'));
   if (m.k_room_only) b.push(chip('warn', sym('k') + ' at room T only', WIRE.mat.room_only_note, 'liner-registry'));
   if (s2 && s2.structures_ok === 0) b.push(chip('warn', IC.warn + ' structures not assessed', (s2.structures_missing || []).join(', '), 'liner-registry'));
-  if (s2 && s2.structures_extrapolated_props > 0) b.push(chip('warn', IC.warn + ' ' + s2.structures_extrapolated_props + ' extrapolated', 'Properties used above their held span; strength and modulus fall with T, so the result is NON-CONSERVATIVE', 'liner-extrap'));
+  if (s2 && s2.structures_extrapolated_props > 0) b.push(chip('warn', IC.warn + ' ' + s2.structures_extrapolated_props + ' extrapolated', 'Properties used above their held span. Strength and modulus fall with T, so the result is NON-CONSERVATIVE', 'liner-extrap'));
   return '<div class="card"><div class="ch"><h2 data-wk="liner-registry">Liner</h2><div class="chips"><button class="btn sm" id="matSpans">Property spans</button>' + '</div></div>'
     + field('liner') + '<div class="bdgs">' + b.join('') + '</div>'
     + (m.aluminium ? '<div class="alert warn block">' + ic('warn') + '<span data-wk="liner-oxygen">Aluminium burns in oxygen. Do not wet it with LOx.</span></div>' : '')
-    + (m.k_room_only || m.aluminium ? '<div class="hint">' + IC.info + ' ' + (m.aluminium ? 'Strength falls steeply with temperature; results are a screen.' : 'k is held at room temperature only.') + '</div>' : '') + '</div>'
+    + (m.k_room_only || m.aluminium ? '<div class="hint">' + IC.info + ' ' + (m.aluminium ? 'Strength falls steeply with temperature. Results are a screen.' : 'k is held at room temperature only.') + '</div>' : '') + '</div>'
 }
 function spansModal() {
   const m = matOf(engine.cfg.liner || 'IN718'); if (!m) return;

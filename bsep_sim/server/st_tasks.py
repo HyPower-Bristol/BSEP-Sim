@@ -40,20 +40,23 @@ def _screen(cfg, ctx):
     return r
 
 
-def _ms(t):
-    """(MS, x[, detail]) tuple of the buckling checks -> dict."""
-    d = dict(MS=float(t[0]), x_mm=float(t[1]) * 1e3)
+def _ms(t, beyond=()):
+    """(MS, x[, detail]) tuple of the buckling checks -> dict, with status PASS, FAIL or NOT CHECKED."""
+    from bsep_sim.structures.checks import status
+    d = dict(MS=float(t[0]), x_mm=float(t[1]) * 1e3, status=status(t[0] >= 0, beyond, value=float(t[0]))[0])
     if len(t) > 2 and isinstance(t[2], dict):
         d["detail"] = {k: (float(v) if isinstance(v, (int, float, np.floating)) else v) for k, v in t[2].items()}
     return d
 
 
-def _members(pb):
+def _members(pb, beyond):
+    from bsep_sim.structures.checks import status
     out = []
     for k, v in pb.items():
-        out.append(dict(member=k, proof=dict(MS=v["proof"]["MS"], x_mm=v["proof"]["x"] * 1e3, stress_MPa=v["proof"]["stress"] * 1e-6,
+        hot = beyond["header"] if k.endswith("_header") else beyond["burst"]
+        out.append(dict(member=k, proof=dict(MS=v["proof"]["MS"], status=status(v["proof"]["MS"] >= 0, beyond["proof"], value=v["proof"]["MS"])[0], x_mm=v["proof"]["x"] * 1e3, stress_MPa=v["proof"]["stress"] * 1e-6,
                                               allow_MPa=v["proof"]["allow"] * 1e-6, p_yield_bar=v["proof"].get("p_yield", float("nan")) * 1e-5),
-                        burst=dict(MS=v["burst"]["MS"], x_mm=v["burst"]["x"] * 1e3, stress_MPa=v["burst"]["stress"] * 1e-6,
+                        burst=dict(MS=v["burst"]["MS"], status=status(v["burst"]["MS"] >= 0, hot, value=v["burst"]["MS"])[0], x_mm=v["burst"]["x"] * 1e3, stress_MPa=v["burst"]["stress"] * 1e-6,
                                    allow_MPa=v["burst"]["allow"] * 1e-6)))
     return out
 
@@ -70,15 +73,17 @@ def shape(o, summary):
         standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], proof_factor=o["proof_factor"],
         burst_factor=o["burst_factor"], proof_bar=o["proof_pressure"] * 1e-5, burst_bar=o["burst_pressure"] * 1e-5,
         first_yield_bar=o["max_proof_pressure"] * 1e-5, min_MS_proof=o["min_MS_proof"], min_MS_burst=o["min_MS_burst"],
-        members=_members(o["proof_burst"]),
-        buckling={sc: dict(ligament=_ms(d["ligament_primary"]), ligament_RF=_ms(d["ligament_secondary_RF"]), ring_on_ties=_ms(d["ring_on_ties"]),
-                           unsupported_liner=_ms(d["unsupported_liner"])) for sc, d in b.items()},
+        members=_members(o["proof_burst"], o["beyond"]), beyond=o["beyond"],
+        buckling={sc: {n: _ms(d[k], o["beyond"]["buckling"]) for n, k in dict(ligament="ligament_primary", ligament_RF="ligament_secondary_RF", ring_on_ties="ring_on_ties",
+                                                                              unsupported_liner="unsupported_liner").items()} for sc, d in b.items()},
         throat_growth=dict(x_mm=g["x"] * 1e3, r_cold_mm=g["r_cold"] * 1e3, T_wg=g["T_wg"], eps_free=g["eps_free"], eps_ring=g["eps_ring"],
                            eps_exit_ring=g["eps_exit_ring"], ring=g["ring"], free=g["free"]),
         trapped={k: tr[k] for k in ("heating_to_reach", "beyond_eos", "T_cold", "p_cold", "capped", "worst") if k in tr},
-        creep=dict(n_fires=cr["n_fires"], burn_time=cr["burn_time"], worst=cr["worst"], T_max=cr["T_max"], above_data_K=cr["above_data_K"],
+        creep=dict(n_fires=cr["n_fires"], burn_time=cr["burn_time"], blank=cr["blank"], worst=cr["worst"], T_max=cr["T_max"], above_data_K=cr["above_data_K"],
                    x_mm=[r["x"] * 1e3 for r in srt], T=[r["T"] for r in srt], fraction_hotface=[r["fraction_hotface"] for r in srt],
-                   fraction_primary=[r["fraction_primary"] for r in srt]),
+                   fraction_primary=[r["fraction_primary"] for r in srt], liner_screen=cr["liner_screen"],
+                   fraction_liner=[r["liner"]["fraction"] for r in srt]),
+        checklist=o["checklist"], load_split=o["load_split"], sizing=o["sizing"],
         throat_station=dict(x_mm=st.x * 1e3, Twg=st.Twg, Twc=st.Twc, Tb=st.Tb, pc_bar=st.pc * 1e-5, pg_bar=st.pg * 1e-5, liner_mm=st.t * 1e3,
                             ligament_mm=st.l * 1e3, closeout_mm=st.t_co * 1e3),
         optional=o.get("optional") or {}, held_above_table=bool(o.get("props_held_above_table")),
@@ -97,9 +102,9 @@ def survival(cfg, p, ctx):
     sv = getattr(r, "survival", None)
     flags = [f for f in r.flags if f.startswith("SURVIVAL")]
     if sv is None:
-        why = flags[0] if flags else ("the structures screen has no result for this liner (outside the held tables or no data)"
-                                      if not r.summary.get("structures_ok") else "no MEOP: set structures.meop_g or a feed block")
-        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed)
+        from bsep_sim.structures.checks import not_run, why_none
+        why = why_none(r)
+        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why))
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
 
@@ -128,7 +133,9 @@ def survival_printed(cfg, p, ctx):
         k = sv.summary_keys(o)
         row.update(min_MS_proof=o["min_MS_proof"], min_MS_burst=o["min_MS_burst"], first_yield_bar=o["max_proof_pressure"] * 1e-5,
                    MS_buckle=min(k["surv_MS_buckle_startup"], k["surv_MS_buckle_shutdown"], k["surv_MS_buckle_steady"]),
-                   MS_ring=k["surv_MS_ring_on_ties_min"], creep_hotface=k["surv_creep_fraction_hotface"], creep_primary=k["surv_creep_fraction_primary"],
+                   MS_ring=k["surv_MS_ring_on_ties_min"], creep_hotface=o["creep"]["liner_screen"]["fraction"], creep_primary=k["surv_creep_fraction_primary"],
+                   checklist=[{k_: r_[k_] for k_ in ("name", "status", "why")} for r_ in o["checklist"]["rows"]],
+                   not_checked=o["checklist"]["not_checked"], outside=sorted({q for v in o["beyond"].values() for q in v}),
                    eps_ring=k["surv_throat_growth_ring"], pc_change=k["surv_pc_change_ring"], extrapolated=sorted((o.get("extrapolated_props") or {}).keys()))
         rows.append(row)
     return dict(task="survival_printed", rows=rows, coverage=pr.coverage(), current=cfg.structures.printed)
@@ -159,6 +166,29 @@ def three_fires_cycles(cfg, p, ctx):
     return out
 
 
-TASKS = dict(survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+def sector3d(cfg, p, ctx):
+    """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.decks asks for the
+    Abaqus or CalculiX input files as text."""
+    from bsep_sim.structures import sector3d as sec
+    _need(cfg)
+    x = p.get("x_mm")
+    if x is not None and not (isinstance(x, (int, float)) and abs(x) < 1e4):
+        raise ValueError("x_mm: a distance from the throat in mm")
+    ctx.progress(0.05, "cooling march")
+    res, _, _ = compute.analyse_cooled(cfg)
+    r = copy.copy(res)
+    r.config = cfg
+    ctx.progress(0.3, "3-D conduction and stress, about 10 s")
+    d = sec.solve(r, None if x is None else x * 1e-3)
+    ctx.check()
+    ctx.progress(0.8, "2-D cell for comparison")
+    out = dict(task="sector3d", **sec.shape(d, r))
+    if p.get("decks"):
+        kind = "C3D20R" if p["decks"] == "calculix" else "DC3D20"
+        out["decks"] = {k: v.replace("@HEAT@", kind) for k, v in sec.decks(d, r).items()}
+    return out
+
+
+TASKS = dict(sector3d=sector3d, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(sector3d="3-D sector of the cooled wall beside the 2-D cell, with Abaqus and CalculiX decks", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

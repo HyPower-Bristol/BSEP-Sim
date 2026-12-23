@@ -26,8 +26,13 @@ PA = 101325.0
 
 @pytest.fixture(scope="module")
 def hw():
+    """The demo engine with made-up losses for its fittings, manifolds and turns, so that its supply pressures count as checked."""
+    from bsep_sim.engine.config import EngineConfig
     from bsep_sim.engine.hardware import freeze
-    return freeze(io.load(DEMO))
+    d = io.load(DEMO).model_dump()
+    bore = dict(fitting="exit", bore=0.012)
+    d["feed"].update(path_fuel=dict(inlet_fitting=bore, inlet_manifold=bore, turn_in=dict(fitting="entrance"), turn_out=dict(fitting="exit"), injector_manifold=bore), path_ox=dict(inlet_fitting=bore, injector_manifold=bore))
+    return freeze(EngineConfig.model_validate(d))
 
 
 @pytest.fixture(scope="module")
@@ -208,7 +213,7 @@ def test_an_edited_limit_is_the_users_own(hw, fire, tmp_path, monkeypatch):
     kept = L.read(L.save(r))
     assert kept.changed == ["p_fuel_max"] and "p_fuel_max" not in kept.source
     js = (ROOT / "bsep_sim/web/cae/js/test_stand.js").read_text(encoding="utf-8")
-    assert "delete r.source[k]" in js and "', changed'" in js
+    assert "delete r.source[k]" in js and "', changed'" in js and "id: 'ss.' + k" in js and "st.src" not in js      # one source for each changed limit
 
 
 def test_csv_text_is_never_a_formula(tmp_path):
@@ -408,7 +413,13 @@ def test_small_amounts_are_for_the_authority_to_decide():
     assert "has to be set for this site by the site's safety authority" in f and "5 kg of oxygen is out of range of the storage table" in f and "Table 7-1 note e" in f
     assert r["people"]["need"] == pytest.approx(204.2, abs=0.1) and all(x["guide"] for x in o["rows"])
     near = H.distances("LOX", "IPA", site(ox_mass=5.0, fuel_mass=2.0, people=20.0, spill=None))
-    assert near["verdict"] == "not checked" and any("less than the 204 m shown as a guide" in x for x in near["flags"])
+    assert near["verdict"] == "not checked" and any(x.startswith("WARNING people") and "20 m is closer than the 204 m" in x for x in near["flags"])
+    one = H.distances("LOX", "IPA", site(ox_mass=5.0, fuel_mass=2.0, people=1.0, road=1.0, store=1.0, spill=None))
+    assert one["verdict"] == "not checked" and all(x["close"] and x["status"] == "not checked" for x in one["rows"]) and sum(x.startswith("WARNING") for x in one["flags"]) == 4
+    assert not any(x.startswith("WARNING") for x in o["flags"]) and [x["close"] for x in o["rows"]] == [False] * 4
+    blank = H.distances("LOX", "IPA", site(ox_mass=5.0, fuel_mass=None, spill=None))                 # the amount is not known, so nobody is named in the headline
+    heavy = H.distances("LOX", "IPA", site(ox_mass=200.0, fuel_mass=900.0, people=900.0, road=900.0, store=900.0))
+    assert blank["decides"] is None and heavy["decides"] is None and heavy["verdict"] == "not checked" and any("out of range of the storage table" in x for x in heavy["flags"])
     lb = H.LB
     for total, small in ((999.0, True), (1001.0, False)):                      # 10 % of 1000 lb is the 100 lb of the note
         o = H.distances("LOX", "IPA", site(ox_mass=0.7 * total * lb, fuel_mass=0.3 * total * lb, people=900.0, road=900.0, store=900.0))

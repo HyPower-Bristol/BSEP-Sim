@@ -54,13 +54,14 @@ Connect to `ws://127.0.0.1:8765/ws`. Messages are JSON text.
 | `states` | which quantities are fixed and which are worked out, see below |
 | `options` | `stations`, `preview`, `hand_checks`, `limits`, and `table: false` for exact fuel properties |
 
-The server keeps the last design of each connection. A new `patch` stops the calculation that is running.
+The server keeps the last design of each connection. A new `patch` stops the steps of the last one. Tasks started with `run` go on until they end or until you send `cancel`.
 
 | Answer | Meaning |
 |---|---|
 | `validation` | an input is wrong. `errors` gives the path and the reason |
 | `progress` | how far the running step is |
 | `tier1`, `tier2`, `hand`, `losses`, `task` | results |
+| `stale`, `cancelled`, `pong` | an older `v` was ignored, a `cancel` was done, the answer to `ping` |
 | `error` | the calculation could not finish. `code` is `invalid_input`, `states`, `model`, `not_available` or `server` |
 
 Show an answer only if its `v` is the last one you sent.
@@ -102,7 +103,7 @@ Send the same fields as in a `patch`, always with `config` or `preset`.
 | `POST /api/task/{name}` | run a task. `GET /api/tasks` lists them |
 | `POST /api/validate`, `/api/resolve` | check inputs, solve the states |
 | `POST /api/sweeps/{name}`, `/api/ranges` | vary inputs |
-| `POST /api/export/{csv,yaml,dxf,report}` | files |
+| `POST /api/export/{csv,yaml,dxf,zip,report}` | files |
 | `GET /api/schema` | every input with its unit, default and limits |
 | `GET /api/presets`, `/api/designs` | saved designs. `PUT /api/designs/{name}` saves one |
 | `GET /api/verify` | the [verification registry](../verification/registry.md) |
@@ -137,4 +138,4 @@ The limits on wall temperature and on printed sizes are settings, and no model p
 <a id="not-wired-yet"></a>
 <a id="the-wiki"></a>
 <a id="added-for-the-browser-app"></a>
-A request may hold up to 1 MB. States other than `fixed` and `limit` work only for the quantities named above.
+A request may hold up to 1 MB, and an upload up to 600 MB. States other than `fixed` and `limit` work only for the quantities named above.

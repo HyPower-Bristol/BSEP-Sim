@@ -146,8 +146,8 @@ RANGE = {
     "operating.eta_cstar": ("combustion", [0.9, 0.93, 0.96], "isp"), "operating.fuel": ("combustion", ["IPA", "ETHANOL"], "isp"),
     "operating.fuel_T": ("combustion", [283.0, 293.15, 303.0], "T_wg"),
     "chamber.eps": ("nozzle", [4.0, 6.0, 8.0], "isp"), "chamber.l_star": ("nozzle", [1.0, 1.1, 1.2], "length"), "chamber.contraction": ("nozzle", [5.0, 6.0, 7.0], "length"),
-    "operating.p_amb": ("nozzle", [8e4, 101325.0], "isp"), "chamber.divergent": ("nozzle", ["parabola", "tic"], "T_wg"), "chamber.theta_n_deg": ("nozzle", [22.0, 26.0], "T_wg"),
-    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"),
+    "operating.p_amb": ("nozzle", [8e4, 101325.0], "isp"), "operating.freeze_eps": ("nozzle", [1.5, 3.0], "isp"), "chamber.divergent": ("nozzle", ["parabola", "tic"], "T_wg"), "chamber.theta_n_deg": ("nozzle", [22.0, 26.0], "T_wg"),
+    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"), "chamber.alpha_deg": ("nozzle", [12.0, 18.0], "length"),
     "liner": ("material", ["IN718_wrought_Haynes", "AlSi10Mg_LPBF_asbuilt_0deg"], "T_wg"),
     "cooling.0.T_in": ("cooling", [283.0, 293.15, 303.0], "T_wg"), "cooling.0.n_channels": ("cooling", [20, 24, 28], "jacket_dp"), "cooling.0.helix_deg": ("cooling", [20.0, 30.0], "T_wg"),
     "cooling.0.wall.throat": ("cooling", [0.8e-3, 1.0e-3], "T_wg"), "deposit.thickness": ("cooling", [2e-5, 3e-5], "T_wg"), "cooling.0.ra": ("cooling", [8e-6, 1.2e-5], "jacket_dp"),
@@ -167,7 +167,8 @@ RANGE = {
     "orifice_injector.n_holes_ox": ("injector", [24, 30], "hole_ox"), "orifice_injector.n_holes_fuel": ("injector", [24, 30], "hole_fuel"), "orifice_injector.cd_ox": ("injector", [0.6, 0.66], "hole_ox"),
     "orifice_injector.cd_fuel": ("injector", [0.65, 0.7], "hole_fuel"), "orifice_injector.n2o_model": ("injector", ["nhne", "hem"], "hole_ox"),
 }
-ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0}}        # the print direction acts on a shaped roof
+ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0},        # the print direction acts on a shaped roof
+        "chamber.alpha_deg": {"chamber.divergent": "cone", "chamber.alpha_deg": 15.0}}
 RANGE["cooling.0.build"] = ("make", ["nozzle_up", "nozzle_down"], "rib_tip")
 # one other choice of these two cannot run on the demo engine: the row says why (N2O needs a tank temperature, a coolant other than the fuel its own supply)
 CHOICE_WITH_REASON = {"operating.oxidizer": ["LOX", "N2O"], "cooling.0.coolant": ["IPA", "WATER"]}
@@ -181,7 +182,7 @@ def rows_offering_range():
         text = f.read_text(encoding="utf-8")
         out |= {p for p, o in re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
         for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
-            if "asLimit" in row or "get:" in row:
+            if "asLimit" in row or "get:" in row or ("type: 'choice'" in row and "noVar" in row):
                 continue
             multi = re.search(r"multi: \['[\w.]+', '([\w.]+)'", row)
             out.add(multi.group(1) if multi else re.search(r"path: '([\w.]+)'", row).group(1))
@@ -190,6 +191,13 @@ def rows_offering_range():
 
 def test_every_input_offering_range_is_covered():
     assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
+
+
+def test_a_label_that_changes_no_result_offers_no_range():
+    """How the roughness was measured changes the flag and no number, so a study over it would show the same row three times."""
+    text = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
+    assert "r.type === 'choice') return C.choicesFor(r).length > 1 && !r.noVar ?" in text
+    assert re.search(r"path: 'cooling\.0\.ra_kind'[^{}]*noVar: 1", (CHIPS_JS.parent / "inputs.js").read_text(encoding="utf-8"))
 
 
 def demo(also=None, preset="demo_3kN_40bar"):

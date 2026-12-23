@@ -39,7 +39,7 @@ From temperature and pressure the density is found by searching all roots of the
 
 | Limit | Value |
 |---|---|
-| Temperature | 280 to 600 K |
+| Temperature | 280 to 600 K. The software also runs from 278.15 K, [with a flag](#cold-ipa) |
 | Pressure | up to 50 MPa |
 | Boiling point | up to 506.9 K |
 | Near the critical point | the authors advise against it. Heat capacity errors reach 32 % there |
@@ -56,7 +56,7 @@ s = ipa.state_Tp(350.0, 60e5)     # K, Pa. Gives rho, cp, h, w and more, per kg
 Ts = ipa.t_sat(20e5)              # K
 ```
 
-One full state takes about 13 ms. The cooling march can read from a table instead, which changes the wall temperature by about 0.1 K. `t_sat` is a fitted curve within 1 mK of the exact solution.
+One full state takes about 3 ms. The cooling march can read from a table instead, which changes the wall temperature by about 0.1 K. `t_sat` is a fitted curve within 1 mK of the exact solution.
 
 <a id="verification-implementation-against-the-papers-own-computed-tables"></a>
 ## Verification
@@ -68,6 +68,21 @@ One full state takes about 13 ms. The cooling march can read from a table instea
 | Relations between enthalpy, entropy and density | hold within 1 × 10⁻⁴ |
 
 The equation has a small dip in the heat capacity of thin vapour near 326 K. It is in the published equation and does not touch the liquid.
+
+<a id="cold-ipa"></a>
+### Below 280 K
+
+The software runs down to 278.15 K (5 °C), the lowest temperature with a measured liquid density held here, and refuses anything colder with a message. It uses the same equation, so there is no step at 280 K.
+
+| Property | Lowest measurement held | Software against it |
+|---|---|---|
+| Density | 278.15 K, 797.37 kg/m³ at 0.1 MPa ([@kerscher2024viscosity]) | 798.37 kg/m³, +0.13 % |
+| Viscosity | 273.15 K, 4.625 mPa s ([@kerscher2024viscosity]) | +7.9 % |
+| Heat capacity | 313.15 K ([2013 set](https://doi.org/10.1016/j.fluid.2013.08.007)) | none held below, UNVALIDATED |
+| Thermal conductivity | 293.18 K ([measured set](props-ipa-transport.md)) | none held below, UNVALIDATED |
+
+- A result with IPA between 278.15 and 280 K carries the flag "IPA below 280 K" with these figures, in `bsep run`, fire, plan, envelope and the app.
+- Colder fuel needs measured density, heat capacity, viscosity and conductivity from about 255 K. None is held here yet (#268).
 
 <a id="validation-comparison-with-experimental-data"></a>
 ## Validation

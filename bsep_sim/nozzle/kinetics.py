@@ -9,7 +9,7 @@ contour area. Unknowns u, T, p, Y_k from continuity, momentum, energy and specie
     dT/dx = -(u du/dx + sum h_k dY_k/dx)/cp,   dp/dx = -rho u du/dx,   dY_k/dx = w_k W_k/(rho u)
 (derived here from the four conservation relations and the ideal-gas law; checked by the limits in the tests).
 Rates and thermodynamics are GRI-Mech 3.0 as printed (Smith et al., 7/30/99), read from
-bsep_sim/tables/gri-mech30/: 15 reactions of the H/O/C subset by their exact printed lines (CHEMKIN
+bsep_sim/tables/gri-mech30/: 14 reactions of the H/O/C subset by their exact printed lines (CHEMKIN
 units cm3 mol s, cal/mol), third-body efficiencies as printed, O+CO(+M)<=>CO2(+M) with the printed LOW constants and no
 Troe fit (Lindemann), reverse rates from the equilibrium constants of the NASA-7 data (thermo30.dat).
 Start state: CEA equilibrium composition and temperature at A/A* = EPS_START on the supersonic side (equilibrium to just

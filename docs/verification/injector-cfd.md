@@ -2,7 +2,7 @@
 stage: injector
 facts:
   Compares: "The [swirl element model](../models/injector-swirl.md) with published water tests"
-  Result: Discharge coefficient 6 to 27 % too high with friction. Exit angle within 7.2°
+  Result: Discharge coefficient 6 to 27 % too high with friction. Exit angle within 7.2° at atmospheric pressure
   Not covered: Hot fire, film thickness and drop size. The CFD of an element is one coarse run
   Code: "`tools/compare_injector_cfd.py`, results in `data/verification/injector_cfd/`"
 moved:
@@ -46,7 +46,7 @@ Full angle, with the inner post level with the face.
 | Element 1, inner | 65.1° | 93.0° | 57.9° |
 | Element 1, outer | 126.2° | 144.3° | 121.4° |
 
-The authors give a spread of 2 to 10° between photographs. The exit formula was added to the software after these angles had been seen, so its agreement is no blind test. Kenny's element, which was not used to choose it, comes out 1.1° high.
+The authors give a spread of 2 to 10° between photographs. The exit formula was added to the software after these angles had been seen, so its agreement is no blind test. Kenny's element, which was not used to choose it, comes out 1.1° high at atmospheric pressure. The measured angle falls as the gas pressure rises and the formula does not, so the error grows to 16.5° at 48 bar.
 
 ## CFD of an element
 
