@@ -131,9 +131,7 @@ def test_studies_are_written_where_the_program_is_started(tmp_path):
     from bsep_sim.optimise import spec, study
     assert study.STUDIES == textio.WORK / "runs/studies" and spec.ROOT == textio.WORK
     pkg = tmp_path / "site/bsep_sim"
-    shutil.copytree(ROOT / "bsep_sim/optimise", pkg / "optimise", ignore=shutil.ignore_patterns("__pycache__"))
-    for f in ("textio.py", "__init__.py"):
-        shutil.copy(ROOT / "bsep_sim" / f, pkg / f)
+    shutil.copytree(ROOT / "bsep_sim", pkg, ignore=shutil.ignore_patterns("__pycache__", "web"))
     (tmp_path / "work").mkdir()
     code = ("import sys; sys.path.insert(0, sys.argv[1]); from bsep_sim.optimise.spec import ROOT; print(ROOT)")
     r = subprocess.run([sys.executable, "-c", code, str(tmp_path / "site")], cwd=tmp_path / "work", capture_output=True, text=True, encoding="utf-8")
