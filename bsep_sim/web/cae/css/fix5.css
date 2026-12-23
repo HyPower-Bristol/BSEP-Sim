@@ -96,3 +96,5 @@ body.resview #inpcol,body.resview #sec-inputs{display:none}body.resview #top{gri
 input.chv{width:78px;text-align:right}.kc.bad{border-color:var(--crit)}.kc.bad b{color:var(--crit)}.kc i{font-style:normal;font-size:11px;color:#666}.ched g[data-pt]:focus{outline:none}.ched g[data-pt]:focus .h{stroke-width:4}
 @media(max-width:760px){#brparts td:nth-child(2){display:none}#brparts td.brst span{display:none}.seg{flex-wrap:wrap}#mpSeg button{white-space:nowrap}td.src{min-width:220px}.tm-scroll td:first-child{min-width:96px}.tm-scroll .brst{min-width:130px}}
 .rngal{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;padding:8px}.rngal figure{margin:0;border:1px solid var(--line,#bbb)}.rngal img{display:block;width:100%}.rngal figcaption{display:flex;flex-direction:column;gap:3px;padding:6px 8px;font-size:12px}.rngal em{color:var(--st-need);font-style:normal}
+.tree .nt{flex:1 0 auto;max-width:calc(100% - 44px)}.tree .nm{flex:0 1 auto;min-width:0;max-width:110px}
+.nzgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:2px 14px;align-items:start}.nzgrid>div{min-width:0}

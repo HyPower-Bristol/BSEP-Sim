@@ -32,8 +32,30 @@ This stage draws the inside shape of the engine. The throat size comes from the 
 | Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, cone, or an [ideal contour from characteristics](../models/nozzle-moc.md) |
 | Bell start angle | `chamber.theta_n_deg` | 24° | Wall angle just after the throat |
 | Bell exit angle | `chamber.theta_e_deg` | 9° | Wall angle at the exit |
-| Bell length | `chamber.l_frac` | 0.85 | Fraction of the length of a 15° cone with the same area ratio |
+| Cone half-angle | `chamber.alpha_deg` | not used | Only for a cone. The app starts it at 15° |
+| Bell length, 15° cone is 1 | `chamber.l_frac` | 0.85 | Fraction of the length of a 15° cone with the same area ratio |
 | Convergent angle | `chamber.theta_conv_deg` | 35° | Slope of the wall between the chamber and the throat |
+| Chamber arc radius / throat radius | `chamber.r_cu_over_rt` | 1 | Rounds the corner where the cylinder meets the convergent part |
+| Upstream radius / throat radius | `chamber.r1_over_rt` | 1.5 | Wall radius just before the throat. It sets the [discharge coefficient](../models/nozzle-discharge.md) and moves the hot wall a little |
+| Downstream radius / throat radius | `chamber.r2_over_rt` | 0.8 | Wall radius just after the throat |
+| Boundary-layer loss, reaction-rate loss | `losses` | included | What the delivered specific impulse takes into account |
+
+### The pages of this stage
+
+Each branch of the model tree has its own inputs, picture and main action.
+
+| Branch | What it shows | Main action |
+|---|---|---|
+| Expansion | specific impulse over the area ratio, wall pressure against the ambient and the separation pressure, Mach number, side load at start | sets the area ratio with the highest value at this ambient pressure |
+| Chamber and contour | the whole wall with its dimensions, and a wall from a file | saves the contour as CSV |
+| Chamber, Throat | that piece with its dimensions, and its size, residence time, discharge coefficient or hot wall over one input | sets the value picked in the chart |
+| Bell | the wall from the throat to the exit, with other shapes drawn over it | compares a cone and three bells |
+| Size limits | the wall against the limits | works out what would fit |
+| Performance and losses | every loss from ideal to delivered | works the losses out again |
+| Altitude and throttle design | specific impulse and thrust over altitude, and this hardware at lower chamber pressures | runs the throttle points |
+| Flow field | the two-dimensional gas flow beside the one-dimensional values, the field inside the nozzle, and the exhaust on a deflector | runs the flow solver |
+| Sweeps | one input over a range against thrust coefficient, exit pressure, size and separation margin. You can add, copy and rename sweeps | new sweep |
+| Cut-back and swap | the cut or the new divergent part drawn on the wall, thrust and separation | works out the change |
 
 ### Choosing the area ratio
 
@@ -153,9 +175,9 @@ chamber:
   contraction: 6.0        # chamber area / throat area
   l_star: 1.1             # m
   theta_conv_deg: 35.0
-  r_cu_over_rt: 1.0       # throat radius of curvature upstream / throat radius
-  r1_over_rt: 1.5         # radius where the chamber meets the convergent
-  r2_over_rt: 0.8         # radius after the throat
+  r_cu_over_rt: 1.0       # radius where the chamber meets the convergent part / throat radius
+  r1_over_rt: 1.5         # wall radius before the throat / throat radius
+  r2_over_rt: 0.8         # wall radius after the throat / throat radius
   divergent: parabola     # parabola, cone or tic
   theta_n_deg: 24.0
   theta_e_deg: 9.0

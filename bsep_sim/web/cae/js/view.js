@@ -47,7 +47,7 @@
     m.wallAt = x => S ? interp(S.x, S.w, x) : m.wall0;
     m.hAt = x => S ? interp(S.x, S.h, x) : 0;
     const aeat = M => (1 / M) * Math.pow((2 / (gam + 1)) * (1 + (gam - 1) / 2 * M * M), (gam + 1) / (2 * (gam - 1)));
-    m.mach = x => { const ar = Math.pow(m.rAt(x) / rt, 2); if (ar <= 1.0000001) return 1; const sub_ = x < xt; let lo = sub_ ? 0.005 : 1, hi = sub_ ? 1 : 8; for (let i = 0; i < 44; i++) { const mm = (lo + hi) / 2, a = aeat(mm); if (sub_ ? a > ar : a < ar) lo = mm; else hi = mm; } return (lo + hi) / 2; };
+    m.mach = x => { const ar = Math.pow(m.rAt(x) / rt, 2); if (ar <= 1.0000001) return 1; const sub_ = x < xt; let lo = sub_ ? 0.005 : 1, hi = sub_ ? 1 : 40; for (let i = 0; i < 44; i++) { const mm = (lo + hi) / 2, a = aeat(mm); if (sub_ ? a > ar : a < ar) lo = mm; else hi = mm; } return (lo + hi) / 2; };
     m.tgas = x => { const M = m.mach(x); return Tc / (1 + (gam - 1) / 2 * M * M); };
     m.pwall = x => { const M = m.mach(x); return pc / Math.pow(1 + (gam - 1) / 2 * M * M, gam / (gam - 1)); };
     m.angle = x => { const d = (m.rAt(x + 0.5) - m.rAt(x - 0.5)) / 1; return Math.atan(Math.abs(d)) * 180 / Math.PI; };
@@ -147,7 +147,7 @@
       const L = (lines, col) => lines.map(l => '<path d="' + l.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="' + col + '" stroke-width=".7" opacity=".75"/>').join('');
       const pt = (p, lab, tip) => '<g data-wkgo="moc" style="cursor:pointer"><title>' + H(tip + '. Opens the wiki.') + '</title><circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.2" fill="#fff" stroke="#0e1117" stroke-width=".8"/><text x="' + (X(p[0]) + 6).toFixed(1) + '" y="' + (Y(p[1]) - 7).toFixed(1) + '" fill="#fff" font-size="11" font-family="Verdana,sans-serif" stroke="#0e1117" stroke-width="2.4" paint-order="stroke">' + lab + '</text></g>';
       const pm = engine.s.t1.perf || {};
-      g += '<g class="moc-net" pointer-events="none">' + L(net.arc, '#ffffff') + L(net.turning, '#ffe9a8') + (net.ae && net.ae.length ? '<path d="' + net.ae.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="#ffd25a" stroke-width="1.1" stroke-dasharray="5 3"/>' : '') + '</g>'  + '</g>';
+      g += '<g class="moc-net" pointer-events="none">' + L(net.arc, '#ffffff') + L(net.turning, '#ffe9a8') + (net.ae && net.ae.length ? '<path d="' + net.ae.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="#ffd25a" stroke-width="1.1" stroke-dasharray="5 3"/>' : '') + '</g>';
       netMarks = (net.T ? pt(net.T, 'T', 'End of the throat arc' + (isNum(pm.moc_theta_arc_deg) ? ', wall angle ' + fmt(pm.moc_theta_arc_deg, 2) + '°' : '')) : '')
         + (net.A ? net.kind === 'toc' ? pt(net.A, 'D', 'Start of the control surface D-E that fixes the greatest thrust') : pt(net.A, 'A', 'On the axis at the design Mach number' + (isNum(pm.moc_mach_design) ? ' ' + fmt(pm.moc_mach_design, 3) : '') + '. The A-E line leaves here at the Mach angle ' + fmt(net.mu_deg, 1) + '°') : '') ;
     }
@@ -157,10 +157,10 @@
   }
   const dims = (e, m, W) => {
     const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;
-    const rc = m.rAt(m.xmin), re = m.rAt(m.xmax);
+    const rc = m.rAt(m.xmin), re = m.rAt(m.xmax), dia = (v, dp) => C.mmT(v, dp).replace(/ \S+$/, '');
     const vd = (x, r, lab, side) => '<path d="M' + x + ',' + Y(r) + 'V' + Y(-r) + 'M' + (x - 4) + ',' + Y(r) + 'h8M' + (x - 4) + ',' + Y(-r) + 'h8" stroke="#fff" fill="none"/>' + t(x + (side < 0 ? -8 : 8), cy + 4, lab, side < 0 ? 'end' : 'start');
-    let o = vd(X(m.x0inj) - 16, rc, 'Ø' + fmt(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + fmt(2 * re, 1), 1);
-    o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + fmt(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
+    let o = vd(X(m.x0inj) - 16, rc, 'Ø' + dia(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + dia(2 * re, 1), 1);
+    o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + dia(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
     const by = Y(-m.rmax) + 18; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + C.mmT(m.xmax - m.xmin, 0));
   };
 
