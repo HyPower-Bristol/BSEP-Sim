@@ -111,14 +111,14 @@ After the fire the hot metal warms the fuel that is still in the jacket. The tab
 
 | Fuel kept flowing for | Jacket open to the air | Held at 20 bar | Held at 40 bar |
 |---|---:|---:|---:|
-| 0 s | 0.1 s | 1.5 s | 2.9 s |
-| 0.5 s | 1.2 s | 4.3 s | 5.8 s |
-| 1 s | 2.4 s | 6.6 s | 9.7 s |
-| 2 s | 4.4 s | none | none |
-| 3 s | 8.3 s | none | none |
+| 0 s | 0.1 s | 1.5 s | 2.8 s |
+| 0.5 s | 1.2 s | 4.1 s | 5.5 s |
+| 1 s | 2.3 s | 6.2 s | 8.7 s |
+| 2 s | 4.3 s | none | none |
+| 3 s | 7.7 s | none | none |
 | 4 s | none | none | none |
 
-"None" covers the 60 s that were calculated for this table with `transient.t_after: 60`. The default is 6 s, which is too short here. With 1 s of flow at 20 bar it stops 0.6 s before the coolant boils and shows no boiling. Set `t_after` to 30 s or more before you rely on a shutdown.
+"None" covers the 60 s that were calculated for this table with `transient.t_after: 60`. The default is 6 s, which is too short here. With 1 s of flow at 20 bar it stops 0.2 s before the coolant boils and shows no boiling. Set `t_after` to 30 s or more before you rely on a shutdown.
 
 Let the fuel run on after the LOx closes, or push it out with nitrogen.
 
