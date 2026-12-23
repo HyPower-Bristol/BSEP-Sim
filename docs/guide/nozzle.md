@@ -92,7 +92,7 @@ Open :app-bell: and press **Compare the shapes**. It draws a cone and three bell
 | Ideal contour, cut | 59.1 mm | 0.9855 | 227.8 s |
 | Optimum bell | 59.1 mm | 0.9861 | 227.9 s |
 
-Do not choose the parabola because its number is the highest. Its λ is read from a published chart, and that chart reads up to 0.004 high. The λ of the other two bells comes from a calculation of the flow. After that correction the three bells are equal within the accuracy of the model, and the cone is longer.
+Do not choose the parabola because its number is the highest. Its λ is read from a published chart, and that chart reads up to 0.004 high. The app shows this as ± 0.004, or ± 0.9 s. The λ of the other two bells comes from a calculation of the flow. After that correction the three bells are equal within the accuracy of the model, and the cone is longer.
 
 **Take the angles from Rao's chart** sets both angles of a parabola from a [published chart](../models/nozzle-moc.md#bell-angles). A wall drawn somewhere else goes in through **Contour from a file** on the :app-contour: page, as a [CSV or DXF drawing](../models/contour-import.md).
 
@@ -160,7 +160,7 @@ A bolt-on extension has [its own stage](extension.md), and [Nozzle extension and
 
 <figure markdown>
 ![Wall pressure and Mach number along the engine](../img/app/nozzle-charts.webp)
-<figcaption>Wall pressure and Mach number along the demo engine. The small plot shows the wall pressure near the exit, with the pressure outside and the one at which the flow separates.</figcaption>
+<figcaption>Wall pressure and Mach number along the demo engine. The upper plot shows the wall pressure near the exit, with the pressure outside and the one at which the flow separates.</figcaption>
 </figure>
 
 | Result | What to look for |

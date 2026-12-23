@@ -20,8 +20,8 @@ moved:
 This stage checks whether the cooled wall survives. It covers the stress while firing, the pressure tests before it, and what happens when hot fuel is trapped after it. Every number is UNVALIDATED for a printed IN718 chamber, because no test of one is held.
 
 <figure markdown>
-![The Structure stage with the wall coloured by von Mises stress and the checks at a glance](../img/app/structure.webp)
-<figcaption>The Structure stage with the demo engine. Two of the amber checks are about yield at the hot face, and the third is about fuel trapped in the jacket.</figcaption>
+![The 3-D page of the Structure stage with the liner and the ribs coloured by stress](../img/app/structure.webp)
+<figcaption>The 3-D page of this stage with the demo engine, cut open and coloured by stress. The outer wall is hidden, so the ribs can be seen. The stress is highest at the throat.</figcaption>
 </figure>
 
 | Branch | Use it to |
@@ -96,7 +96,7 @@ A wall that yields once may settle, or it may yield at every start and stop. :ap
 | Plastic cycling | yields back and forth at each fire, and cracks in the end |
 | Ratcheting | grows a little at each fire |
 
-The diagram leaves out the restraint by the cold outer wall, which is the largest part of the stress. It therefore shows only 13 of the 120 stations of the demo engine outside the elastic region, although all of them yield. Read the **Melan ratio** beside it, which includes the restraint. Above 1 the hot face yields again when it cools. The demo engine has 1.58. The [stress page](../models/structures-chamber.md#repeated-yielding) explains both.
+The diagram leaves out the restraint by the cold outer wall, which is the largest part of the stress. It therefore shows only 13 of the 120 stations of the demo engine outside the elastic region, although all of them yield. Read the **Melan ratio** on :app-wall_stress: as well, which includes the restraint. Above 1 the hot face yields again when it cools. The demo engine has 1.58. The [stress page](../models/structures-chamber.md#repeated-yielding) explains both.
 
 ## Allow for printed metal
 
