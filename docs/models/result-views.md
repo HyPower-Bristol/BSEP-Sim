@@ -1,5 +1,6 @@
 ---
-stage: results
+stage: cooling
+no_source: "the page describes four views of a finished result. The models behind them have their own pages"
 facts:
   Predicts: Nothing new. Four views of a finished result
   features: [W13, W20, W22, W23]
