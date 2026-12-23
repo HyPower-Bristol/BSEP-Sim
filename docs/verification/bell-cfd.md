@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "The bell that [`bsep nozzle`](../models/nozzle-optimise.md) gives the demo engine for a length of 290 mm with OpenFOAM, beside the starting nozzle"
-  Result: Planned. The limits below were written before the runs
+  Result: The bell gains 1.33 % of thrust in OpenFOAM, against 1.30 % from the 2-D nozzle flow. All 15 checks are inside their limits
   Not covered: UNVALIDATED. No measured thrust is involved, and the nozzle walls are without friction
   Command line: "`bsep cfd run DIR --case demo_bell_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_bell.py`, results in `data/verification/nozzle_optimise/`"
@@ -43,3 +43,40 @@ Thrust is the thrust at sea level over the mass flow of the same run. The second
 | Exit wall pressure of the chosen bell over the separation pressure | at least 1.26 |
 
 A run that did not finish or was not averaged long enough makes every check that uses it NOT CHECKED.
+
+## Results (2026-12-23)
+
+GitHub Actions run 51176942384. Records in `data/verification/nozzle_optimise/cfd/`, every check worked out again by `python tools/compare_bell.py`.
+
+| Check | Limit | Result | |
+|---|---|---|---|
+| Averaged long enough, four runs | 0.1 % | 0.001 to 0.009 % | pass |
+| Gain on the coarse and the medium mesh, against the change between the meshes | above 0.09 % | 1.36 and 1.33 % | pass |
+| Gain on the medium mesh against 1.30 % | within 0.2 points | +0.04 points | pass |
+| Thrust, coarse to medium, start and bell | 0.3 % | 0.09 and 0.06 % | pass |
+| Wall pressure against the 2-D nozzle flow, rms, start and bell | 0.5 % of chamber pressure | 0.46 and 0.35 % | pass |
+| The same, largest difference | 2 % of chamber pressure | 1.94 and 1.76 % | pass |
+| Wall pressure, coarse to medium, start and bell | 0.5 % of chamber pressure | 0.22 and 0.16 % | pass |
+| Exit wall pressure of the bell over the separation pressure | at least 1.26 | 3.35 | pass |
+
+| Medium mesh | Start | Chosen bell |
+|---|---:|---:|
+| Cells | 63,904 | 65,092 |
+| Mass flow, kg/s | 1.3294 | 1.3238 |
+| Thrust at sea level, N | 2965.7 | 2992.7 |
+| Thrust over mass flow, N s/kg | 2230.9 | 2260.6 |
+| First shock, exit diameters | 0.51 | 1.88 |
+
+The wall pressure of the starting nozzle passes narrowly. Its largest difference is 1.94 % against a limit of 2 %.
+
+The position of the first shock is not one of the checks. For the bell it had not settled, with 9 % between the third and the fourth quarter of the run.
+
+![Start: pressure and speed on the medium mesh](img/bell_cfd/start.png)
+
+![Chosen bell: pressure and speed on the medium mesh](img/bell_cfd/bell.png)
+
+## What this does not show
+
+- The nozzle walls are frictionless in every solver compared here. With friction the 2-D nozzle flow leaves 1.03 % of gain.
+- The three methods treat the exhaust as one perfect gas without reactions.
+- No measured thrust is involved.
