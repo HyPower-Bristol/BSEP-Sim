@@ -183,6 +183,7 @@ class TransientCircuit:
         L = np.zeros(n_stations)                                    # cell length: half segments either side
         L[:-1] += seg / 2
         L[1:] += seg / 2
+        self.after = np.append(seg / 2, 0.0) / L                    # part of the cell that lies past the station
         if channels.n_wall != channels.n:
             raise ValueError("interleaved legs (n_circ != n) are not supported by the transient model")
         self.n = channels.n
@@ -235,14 +236,12 @@ class TransientCircuit:
         return T >= self.props.tsat_at(p) - 0.5 if hasattr(self.props, "tsat_at") else False
 
     def _station_T(self, Tb, Tin, m):
-        """Coolant temperature at the stations. An unknown of `Tb` is what leaves its cell, half a cell past the station, so with flow the station lies midway between that and what
-        enters: at the inlet station it is the inlet itself, at the outlet station the last cell. Without flow a cell has one temperature: the weight falls to zero below STILL of the largest flow."""
+        """Coolant temperature at the stations. An unknown of `Tb` is what leaves its cell, half a cell past the station, so with flow the station lies between that and what
+        enters, by the lengths of the two halves: at the inlet station it is the inlet itself, at the outlet station the last cell. Without flow a cell has one temperature: the weight falls to zero below STILL of the largest flow."""
         w = min(m / (STILL * self.m_ref), 1.0)
         w = w * w * (3.0 - 2.0 * w)
         up = np.concatenate([[Tin], Tb[:-1]])
-        part = np.full(self.N, 0.5)
-        part[0], part[-1] = 1.0, 0.0
-        return Tb + w * part * (up - Tb)
+        return Tb + w * self.after * (up - Tb)
 
     def _pressures(self, Tb, t, m):
         """Pressure at the stations from the outlet back, with the mean gradient of the two ends of each segment."""

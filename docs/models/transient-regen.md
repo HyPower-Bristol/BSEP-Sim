@@ -60,16 +60,16 @@ The stations are closer together where the area of the gas passage or of the cha
 1 + r_{min} \left( \left| \frac{d \ln A_g}{dx} \right| + \left| \frac{d \ln A_c}{dx} \right| \right) \tag{4}
 \]
 
-with the gas area \(A_g\), the channel area \(A_c\) and the smallest radius \(r_{min}\). An unknown of the coolant is the temperature that leaves its cell, half a cell past the station. The heat transfer takes the temperature at the station, midway between what enters and what leaves. The pressure uses the mean of the friction at both ends of each interval.
+with the gas area \(A_g\), the channel area \(A_c\) and the smallest radius \(r_{min}\). An unknown of the coolant is the temperature that leaves its cell, half a cell past the station. The heat transfer takes the temperature at the station, between what enters and what leaves. The pressure uses the mean of the friction at both ends of each interval.
 
 Earlier versions used even stations, took the coolant leaving the cell as the one at the station and took the friction from the downstream end of each interval. The table shows how the demo engine changed.
 
 | Demo engine | 40 stations before | 160 before | 320 before | 40 now | 160 now |
 |---|---:|---:|---:|---:|---:|
-| Highest hot wall while starting, K | 1170.8 | 1173.1 | 1173.5 | 1173.5 | 1173.6 |
+| Highest hot wall while starting, K | 1170.8 | 1173.1 | 1173.5 | 1173.6 | 1173.6 |
 | Hottest coolant-side wall after the fire, K | 1047.1 | 1061.0 | 1063.2 | 1065.4 | 1065.4 |
 | Largest error of the coolant film coefficient | +5.4 % | +1.4 % | | -0.2 % | |
-| Time to 1255 K after 10 % of the coolant is lost, s | never | 0.55 | | 0.53 | |
+| Time to 1255 K after 10 % of the coolant is lost, s | never | 0.55 | | 0.52 | |
 
 The errors are at the stations, 4 s into the fire, against 160 stations of the present version. With half the coolant lost the wall reaches 1255 K in 0.07 s with any of these grids. The flag `TRANSIENT GRID` appears when the stations next to the throat are more than 0.6 throat radii apart.
 

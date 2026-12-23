@@ -50,11 +50,11 @@ These are left out: heat to the surroundings, conduction along the wall, heat to
 |---|---|---|
 | Saturation temperature | 355 K | 460 K |
 | Coolant left in the jacket | 17.5 g | 17.4 g |
-| Hottest coolant-side wall | 1047 K | 1047 K |
-| Hottest closeout | 598 to 614 K | 594 K |
-| First station dry, fast to slow | 1.7 to 31 s | 0.8 to 2.8 s |
-| Largest vapour flow, slow to fast | 1.6 to 29 g/s | 18 to 44 g/s |
-| Hottest metal at the end | 598 K | 594 K |
+| Hottest coolant-side wall | 1065 K | 1065 K |
+| Hottest closeout | 607 to 623 K | 603 K |
+| First station dry, fast to slow | 1.7 to 31 s | 0.8 to 2.9 s |
+| Largest vapour flow, slow to fast | 1.7 to 29 g/s | 18 to 44 g/s |
+| Hottest metal at the end | 607 K | 603 K |
 
 The closeout is near the coolant temperature while the engine fires and rises by about 200 K after cut-off. Anything bonded or sealed to the closeout sees that temperature. All of the coolant left in the jacket boils off in both cases. A higher hold pressure delays the start of boiling by less than half a second and makes it more violent, because the peak flux rises with vapour density.
 

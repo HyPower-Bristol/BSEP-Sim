@@ -113,9 +113,11 @@ def test_hc_continuous_across_blend_band():
 
 
 # --- stations ---------------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("n", [5, 9, 17])
-def test_coolant_temperature_at_the_stations_is_exact_for_an_even_flux(n):
+@pytest.mark.parametrize("n,even", [(5, True), (9, True), (17, True), (9, False)])
+def test_coolant_temperature_at_the_stations_is_exact_for_an_even_flux(n, even, monkeypatch):
     """T_b = T_in + Q' x / (m c_p). The coolant of a station used to be half a cell too warm, 1/(2 n) of the whole rise."""
+    if not even:
+        monkeypatch.setattr(tr, "stations", lambda con, ch, x0, x1, n: x0 + (x1 - x0) * np.linspace(0, 1, n) ** 1.7)
     ch = regen.Channels(n=2000, width=lambda x: 3e-3, height=lambda x: 2e-3, wall=lambda x: 1e-3)
     c = tr.TransientCircuit(FlatContour(), ch, const_props, lambda ctx: 2e4, lambda T: 20.0, lambda T: 500.0, 8000.0, t_closeout=1e-3, n_stations=n, n_liner=4)
     r = c.run(tr.Inputs(mdot=lambda t: 60.0, p_out=lambda t: 1e6, T_in=lambda t: 300.0, gas_q=lambda x, T, t: 1.2e7), (0, 10.0), c.initial(300.0), np.array([10.0]), rtol=1e-7, atol=1e-6)
