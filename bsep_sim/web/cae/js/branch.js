@@ -89,7 +89,7 @@
     '5.5/creep': V('nf bt pr', 'sec-creep', false, [['st-creep', 'Creep']], 'life'),
     '5.5/throat': V('ts', 'sec-throat', false, [['st-throat-growth', 'Throat growth']], 'wall_t'),
     '5.5/trapped': V('meop pf', 'sec-trap', false, [['st-trapped', 'Trapped liquid']], 'wall_t'),
-    '5.5/joints': V('meop', 'sec-joints', false, [['st-proof-burst', 'Proof and burst']], 'plain'),
+    '5.5/joints': V('', 'sec-joints', false, [['st-proof-burst', 'Proof and burst']], 'plain'),
     '5.6': V('', 'sec-3d sec-3dx', false, [['stress', 'Wall stress']], 'mises'),
     '6.1': V('n nho nhf cdo cdf n2m dpf dpo tp cone nio nif rbo rbf e_cdo e_cdf e_ldo e_ldf e_n2m e_mid e_ann e_inc e_fl e_sp e_cf e_no e_nf e_pd e_pw e_np e_ps e_bl e_pa e_sk e_cant e_ao e_out', 'sec-els sec-types', true, [['injector', 'Injector'], ['injector-types', 'Element types']], 'elements'),
     '6.1/*': V('n', 'sec-ring', false, [['injector-layout', 'Face layout'], ['injector-wall', 'Gas at the wall']], 'elements'),

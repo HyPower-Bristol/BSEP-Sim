@@ -93,6 +93,8 @@ const CAE = window.CAE = {};
   /* a symbol in a label opens its own definition (docs/reference/symbols.md), the rest of the label opens the section of the quantity */
   const SYMS = [[sub('p', 'c'), 'pc'], [sub('p', 'e'), 'pe'], [sub('p', 'inj'), 'pinj'], [sub('p', 'sat'), 'psat'], [sub('I', 'sp'), 'isp'], [sub('T', 'c'), 'tc'], [sub('T', 'r'), 'tr'], [sub('A', 't'), 'throat'], [sub('D', 't'), 'throat'], [sub('A', 'o'), 'gain'],
     [sub('B', 'f'), 'gain'], [sub('p', '2'), 'pdown'], [sub('ρ', '1'), 'rho'], [sub('ρ', 'liquid'), 'rho'], ['O/F', 'of'], ['c*', 'cstar'], ['L*', 'lstar'], ['Δp', 'dp'], ['ṁ', 'mdot'], ['ε', 'eps'], ['γ', 'gamma']];
+  /* the definition an input name opens: that of its symbol, when the name ends with one */
+  C.symOf = html => { const s = SYMS.find(x => String(html).endsWith(x[0])); return s && WIKIMAP['sym-' + s[1]] ? 'sym-' + s[1] : null; };
   /* what a branch does besides showing its cards. The stage files fill it: C.branch('1.1', { act: { label, run, busy, off }, key: () => text beside the name, st: () => [state, why] })
      act.busy() is true while the main action runs, act.off() gives the reason it cannot run now, or ''. */
   /* C.branchLine[parent] = id => the same object, for lines that come and go. C.brOf(id) reads both */

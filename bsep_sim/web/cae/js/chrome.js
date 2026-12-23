@@ -128,7 +128,7 @@
   /* a branch and, when it is open, its parts. pre is 'r:' under Results */
   C.branchRows = (k, s, pre, icon) => {
     const parts = ST.partsOf(k), has = parts.length > 0, inside = String(A.node || '').startsWith(pre + k.id + '/'), open = has && (A.open.has(pre + k.id) || (inside && !A.shut)), line = (x, d) => {
-      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : '';
+      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : x.wip ? 'in progress' : '';
       return row({ id: pre + x.id, t: ST.num(x.id) + '  ' + x.label, ico: icon(x), d, has: d === 2 && has, open, sel: A.node === pre + x.id, acc: A.node === pre + x.id ? s.accent : '', dim: x.coming || st === 'idle', meta, st: st === 'idle' ? null : st, u: st === 'stale', why });
     };
     return line(k, 2) + (open ? parts.map(x => line(x, 3)).join('') : '');
