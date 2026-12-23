@@ -37,6 +37,9 @@ def working_pressure(side):
     return side.tank.p - (side.regulator.droop if side.pressurisation == "regulated" else 0.0)
 
 
+GAS_SHARE = 0.2             # largest share of the gas volume in a tank that one step may add
+
+
 class GasSystem:
     """Tank gas of both sides and the shared bottle, stepped by the liquid volume that leaves each tank."""
 
@@ -50,6 +53,17 @@ class GasSystem:
         self.held = dict(fuel=True, ox=True)        # regulator still holds its set pressure
 
     def step(self, dV):
+        """The liquid gives up dV (m3 by side), in parts of at most GAS_SHARE of the gas volume in a tank. More work than that in one go can
+        leave the gas with less energy than any real state has."""
+        left = 1.0
+        while left > 0:
+            part = min([left] + [GAS_SHARE * self.tank[s].V / dV[s] for s in SIDES if dV[s] > 0])
+            if part <= 0:
+                raise ValueError("a tank holds no gas")
+            self._part({s: part * dV[s] for s in SIDES})
+            left -= part
+
+    def _part(self, dV):
         for s in SIDES:
             side, tk = getattr(self.fs, s), self.tank[s]
             if side.pressurisation == "blowdown":
@@ -369,7 +383,7 @@ def _march(eng, fs, liq, duration, steps):
     out = {k: [] for k in keys}
     left = {s: getattr(fs, s).tank.liquid for s in SIDES}
     stop = {s: getattr(fs, s).tank.liquid * getattr(fs, s).tank.unusable for s in SIDES}
-    dt, t, prev, why, held_until = duration / steps, 0.0, None, "burn time reached", None
+    dt, t, prev, why, held_until = None, 0.0, None, "burn time reached", None
     d = eng.hw.design
     Ae = eng.hw.throat_area * eng.hw.config.chamber.eps
     pa = eng.S.p_amb
@@ -399,6 +413,8 @@ def _march(eng, fs, liq, duration, steps):
             break
         mm = {s: m[s] + (0.5 * (m[s] - prev[s]) if prev else 0.0) for s in SIDES}      # second-order (Adams-Bashforth)
         prev = m
+        if dt is None:                                              # a burn time far past the end of the liquid must not make the steps long
+            dt = min([duration] + [(left[s] - stop[s]) * liq[s].rho / m[s] for s in SIDES]) / steps
         h = min(dt, duration - t)
         dry = {s: (left[s] - stop[s]) * liq[s].rho / mm[s] for s in SIDES}
         k = min(dry, key=dry.get)
