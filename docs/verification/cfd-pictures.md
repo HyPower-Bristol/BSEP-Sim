@@ -8,7 +8,9 @@ facts:
 ---
 # Pictures of the CFD runs
 
-The full results of a run on GitHub are deleted after seven days. These small pictures are kept. Each shows the pressure on the left and the speed on the right, for the finest mesh that was run. The coarser meshes are in the same folder.
+The full results of a run on GitHub are deleted after seven days. These small pictures are kept. Each shows the pressure on the left and the speed on the right, for the finest mesh of the plan of that comparison. The coarser meshes are in the same folder.
+
+Two runs on a finer mesh have no picture here. The Mach 1.5 jet was run once more with 64,845 cells, after its results were known. It was 4.6 % off, reads **NOT CHECKED** and is on [its page](plume-cfd.md). The square ring has a steady run with 1.44 million cells, whose flow did not settle. The pictures of the rings are from the runs in time.
 
 All runs use the demo engine, made-up rings or published air jets.
 
@@ -47,7 +49,7 @@ Demo ring on the left, square ring with slip walls on the right. The flow turns 
 
 ## Air jets with a measured shock
 
-The jets of NASA TR R-6, exit at the lower left, axis along the bottom. The pressure is absolute here, although the label says otherwise. Results are in [Nozzle and plume CFD](plume-cfd.md).
+The jets of NASA TR R-6, exit at the lower left, axis along the bottom. The pressure is absolute. Results are in [Nozzle and plume CFD](plume-cfd.md).
 
 ![Sonic jet: pressure and speed](img/cfd_runs/jet_sonic_medium.png)
 
