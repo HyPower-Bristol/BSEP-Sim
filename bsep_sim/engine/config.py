@@ -672,7 +672,8 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
-LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")          # of one entry of EngineConfig.limits
+LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material", "note")          # of one entry of EngineConfig.limits
+ALLOWANCE = "allowance"          # of limits.print_height: what is printed outside the gas path, m
 
 
 class EngineConfig(_M):
@@ -720,10 +721,11 @@ class EngineConfig(_M):
         out = {}
         for name, e in (v or {}).items():
             e = dict(e) if isinstance(e, dict) else e
-            odd = [k for k in e if k not in LIMIT_KEYS] if isinstance(e, dict) else []
+            known = LIMIT_KEYS + ((ALLOWANCE,) if name == "print_height" else ())
+            odd = [k for k in e if k not in known] if isinstance(e, dict) else []
             if odd:
-                raise ValueError(f"{name}: unknown key {', '.join(map(repr, odd))}, one of {', '.join(LIMIT_KEYS)}")
-            for k in ("min", "max") if isinstance(e, dict) else ():
+                raise ValueError(f"{name}: unknown key {', '.join(map(repr, odd))}, one of {', '.join(known)}")
+            for k in ("min", "max", ALLOWANCE) if isinstance(e, dict) else ():
                 x = e.get(k)
                 if x is None:
                     continue

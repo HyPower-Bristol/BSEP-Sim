@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import copy
 import difflib
+import json
 import re
 import sys
 from pathlib import Path
 
 import yaml
 
-from bsep_sim.textio import load_yaml, read_user_text
+from bsep_sim.textio import load_json, load_yaml, read_user_text
 
 CONFIG_VERSION = 2
 HARDWARE_VERSION = 2
@@ -39,17 +40,34 @@ def _config_0_to_1(d: dict) -> list[str]:
 
 def _config_1_to_2(d: dict) -> list[str]:
     """After release 0.1.0-alpha.1: new optional fields (injector types, face layout, feed system). No field was removed or renamed and no
-    default changed. One entry is read in another way: a hot-wall limit above the value held for the liner is no longer used."""
+    default changed. One entry is read in another way: a hot-wall limit above the value held for the liner is no longer used. A key of a `limits`
+    entry that nothing reads was accepted without a word and is refused now. It is kept as text in the `note` of the entry."""
     from types import SimpleNamespace
 
     from bsep_sim.engine.wall_limit import wall_limit
-    if not isinstance(d.get("limits"), dict) or not d.get("cooling"):
+    if not isinstance(d.get("limits"), dict):
         return []
+    out = _limit_notes(d["limits"])
+    if not d.get("cooling"):
+        return out
     try:
         w = wall_limit(SimpleNamespace(liner=d.get("liner") or "IN718", limits=d["limits"]))
-    except (ValueError, KeyError):          # an unknown liner: the schema refuses it with its own message
-        return []
-    return [f"limits.T_wg_max is kept in the file and read in another way: {w.note}"] if w.unused else []
+    except (ValueError, KeyError, TypeError, AttributeError):          # no liner of this program: the schema refuses it with its own message
+        return out
+    return out + ([f"limits.T_wg_max is kept in the file and read in another way: {w.note}"] if w.unused else [])
+
+
+def _limit_notes(limits: dict) -> list[str]:
+    from bsep_sim.engine.config import ALLOWANCE, LIMIT_KEYS
+    out = []
+    for name, e in limits.items():
+        odd = [k for k in e if k not in LIMIT_KEYS and (k, name) != (ALLOWANCE, "print_height")] if isinstance(e, dict) else []
+        if not odd:
+            continue
+        was = [str(e["note"])] if e.get("note") is not None else []
+        e["note"] = "; ".join(was + [f"{k}: {e.pop(k)}" for k in odd])
+        out.append(f"limits.{name}: nothing reads {', '.join(map(str, odd))}, kept in the note of the entry. Check that it is no misspelt key")
+    return out
 
 
 _CONFIG_STEPS = [_config_0_to_1, _config_1_to_2]
@@ -144,6 +162,20 @@ def _stamp_text(text: str, k: str, d: dict) -> str | None:
     return "".join(out) if done_top and done_nested else None
 
 
+def _plain(v):
+    """The data in one spelling: no order of keys, a NaN equal to itself, and 1 apart from 1.0 and True."""
+    if isinstance(v, dict):
+        return sorted((repr(k), _plain(x)) for k, x in v.items())
+    return [_plain(x) for x in v] if isinstance(v, list) else repr(v)
+
+
+def _same(text: str, d: dict, read) -> bool:
+    try:
+        return _plain(read(text)) == _plain(d)
+    except (yaml.YAMLError, ValueError):
+        return False
+
+
 def backup_name(p: Path) -> Path:
     """FILE.bak, or FILE.bak2, FILE.bak3 and so on when a backup of an earlier migration is there."""
     n, bak = 1, p.with_name(p.name + ".bak")
@@ -159,26 +191,30 @@ def migrate_file(path, write: bool = False) -> tuple[str, list[str], bool]:
     if not p.is_file():
         raise ValueError(f"{path}: no such file")
     text = read_user_text(p)
+    json_file = p.suffix.lower() == ".json"
+    read = load_json if json_file else load_yaml
     try:
-        data = load_yaml(text)
-    except yaml.YAMLError as e:
-        raise ValueError(f"{path}: not valid YAML: {e}") from e
+        data = read(text)
+    except (yaml.YAMLError, ValueError) as e:
+        raise ValueError(f"{path}: not valid {'JSON' if json_file else 'YAML'}: {e}") from e
     k = kind(data)
     if k is None:
         raise ValueError(f"{path}: not an engine config or as-built engine file")
     new, changes = upgrade(data)
     if not changes:
         return "", [], False
-    new_text = _stamp_text(text, k, new) if _only_stamps(changes) else None
-    if new_text is None:
-        new_text = yaml.safe_dump(new, sort_keys=False, default_flow_style=None, width=120)
-        if "#" in text:
+    new_text = _stamp_text(text, k, new) if _only_stamps(changes) and not json_file else None
+    if new_text is None or not _same(new_text, new, read):          # a layout that a stamp breaks: `---`, `%YAML`, flow style, an indented or quoted key
+        new_text = (json.dumps(new, indent=2, ensure_ascii=False) + "\n") if json_file else yaml.safe_dump(new, sort_keys=False, default_flow_style=None, width=120, allow_unicode=True)
+        if not _same(new_text, new, read):
+            raise ValueError(f"{path}: the file in the current version does not read back as the same design, so nothing was written")
+        if "#" in text and not json_file:
             changes = changes + ["file rewritten from the parsed data: its comments are not kept (the .bak has them)"]
     diff = "".join(difflib.unified_diff(text.splitlines(keepends=True), new_text.splitlines(keepends=True),
                                         f"{p.name} (old)", f"{p.name} (migrated)"))
     if write:
         bak = backup_name(p)
-        bak.write_text(text, encoding="utf-8")
+        bak.write_bytes(p.read_bytes())
         p.write_text(new_text, encoding="utf-8")
         changes = [*changes, f"the original is kept as {bak.name}"]
     return diff, changes, write

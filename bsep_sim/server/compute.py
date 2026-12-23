@@ -311,6 +311,15 @@ def merged_limits(opt, cfg=None):
     return lim
 
 
+def print_allowance(cfg, opt=None):
+    """What is printed outside the gas path, m: `allowance` of limits.print_height in the request, else in the design. merged_limits does not carry it."""
+    for lim in (opt, getattr(cfg, "limits", None)):
+        v = ((lim or {}).get("print_height") or {}).get("allowance") if isinstance(lim, dict) else None
+        if v is not None:
+            return float(v)
+    return 0.0
+
+
 # --- tier 1 ---------------------------------------------------------------------------------------------------------
 def _roof(ch, con, k, x, r, w, h, t, land):
     """Roof apex of one section, thinnest metal beside it, and the roof's shallowest angle from horizontal as printed (vertical build)."""
@@ -409,7 +418,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
         pr = _printability(k, xs, cols, lim, problems)
         if i == 0 and "print_height" in lim:
             # printed height = gas path plus what the design adds outside it (base plate, flange, stock), given with the limit
-            ph = float(con.x_exit - con.x_injector) + float(lim["print_height"].get("allowance", 0.0))
+            ph = float(con.x_exit - con.x_injector) + print_allowance(cfg, limits)
             pr["print_height_mm"] = ph * 1e3
             pr["checks"] += evaluate_limits({"print_height": ph}, {"print_height": lim["print_height"]})
             pr["within_limits"] = bool(pr["within_limits"] and all(c["ok"] for c in pr["checks"]))
