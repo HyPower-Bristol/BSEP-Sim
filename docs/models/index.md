@@ -62,6 +62,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Coolant in curved channels](heat-coolant-curvature.md) | effect of a bend on heat transfer and friction |
 | [Supercritical oxygen coolant](heat-coolant-oxygen.md) | coolant-side heat transfer for LOx |
 | [Boiling and critical heat flux](heat-boiling.md) | margin to burn-out below the critical pressure |
+| [Coolant that boils at the wall](heat-flow-boiling.md) | wall temperature and burn-out limit with bubbles at the wall, optional |
 | [Channel roughness by orientation](heat-roughness-orientation.md) | friction of a printed channel from the angle of each face |
 | [Start-up and shutdown](transient-regen.md) | wall and coolant temperature against time |
 | [Heat after shutdown](heat-soak-back.md) | metal temperature and boil-off once the coolant has stopped |

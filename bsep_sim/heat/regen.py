@@ -201,7 +201,8 @@ class StationResult:
     h_c: list = field(default_factory=list)
     eta: list = field(default_factory=list)
     velocity: list = field(default_factory=list)
-    psi_floor: list = field(default_factory=list)   # factor on h_c at the liner face of the channel (curvature)
+    psi_floor: list = field(default_factory=list)   # factor on h_c at the liner face of the channel (curvature, boiling)
+    boil: list = field(default_factory=list)        # share of psi_floor that comes from boiling, 1 without
     Re: list = field(default_factory=list)          # coolant, bulk properties, hydraulic diameter
     flags: list = field(default_factory=list)
 
@@ -229,19 +230,22 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
     re = G * dh / b.mu
     pr = b.cp * b.mu / b.k
     psi = channels.floor_factor(re, dh, x)
+    gain = getattr(coolant_h, "floor_gain", None)              # boiling at the floor of the channel (heat.flow_boiling)
 
     def balance(Twg):
         qg, fl = gas.q(x, Twg)
         Qp = qg * pg
         Twc = _wall_cold_side(Twg, Qp, r, t, n_wall, k_wall)
         if Twc <= b.T:
-            return dict(res=Qp, q=qg, Qp=Qp, Twc=Twc, hc=None, eta=None, flag=fl)
+            return dict(res=Qp, q=qg, Qp=Qp, Twc=Twc, hc=None, eta=None, flag=fl, psi=psi, boil=1.0)
         wst = coolant.state_Tp(Twc, p)
         ctx = dict(bulk=b, wall=wst, Re=re, Pr=pr, Dh=dh, l_from_inlet=max(s_from_inlet, 1e-9), x=x, p=p)
         hc = coolant_h(ctx)
         eta = fin_efficiency(hc, k_wall(Twc), land, h)
-        Qc = hc * (Twc - b.T) * (psi * floor + eta * sides) * channels.path_factor(x)
-        return dict(res=Qp - Qc, q=qg, Qp=Qp, Twc=Twc, hc=hc, eta=eta, flag=fl)
+        g = 1.0 if gain is None else gain(ctx)
+        f = psi if gain is None else psi * g
+        Qc = hc * (Twc - b.T) * (f * floor + eta * sides) * channels.path_factor(x)
+        return dict(res=Qp - Qc, q=qg, Qp=Qp, Twc=Twc, hc=hc, eta=eta, flag=fl, psi=f, boil=g)
 
     Twg = brentq(lambda T: balance(T)["res"], b.T, gas.t_drive(x) - 1e-9, xtol=1e-9, rtol=1e-13)
     out = balance(Twg)
@@ -253,7 +257,7 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
         out["eta"] = fin_efficiency(out["hc"], k_wall(out["Twc"]), land, h)
         out["flag"] = out["flag"] or ("gas-side driving temperature at or below the coolant bulk temperature: "
                                       "the model takes no heat flux here (hot wall at or below the coolant)")
-    out.update(Qch=m * out["Qp"], Twg=Twg, Tb=b.T, rho=b.rho, mu=b.mu, G=G, Dh=dh, area=area, pitch=pitch, Re=re, x=x, psi=psi)
+    out.update(Qch=m * out["Qp"], Twg=Twg, Tb=b.T, rho=b.rho, mu=b.mu, G=G, Dh=dh, area=area, pitch=pitch, Re=re, x=x)
     return out
 
 
@@ -341,7 +345,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
     for x, s_, p_, c in rows:
         res.x.append(x); res.s.append(s_); res.q.append(c["q"]); res.T_wg.append(c["Twg"]); res.T_wc.append(c["Twc"])
         res.T_b.append(c["Tb"]); res.p.append(p_); res.h_c.append(c["hc"]); res.eta.append(c["eta"])
-        res.velocity.append(c["G"] / c["rho"]); res.psi_floor.append(c["psi"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
+        res.velocity.append(c["G"] / c["rho"]); res.psi_floor.append(c["psi"]); res.boil.append(c["boil"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
     res.H_out = H
     res.H_in = st.h
     res.Qp = [r[3]["Qp"] for r in rows]

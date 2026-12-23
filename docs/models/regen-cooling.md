@@ -129,7 +129,7 @@ Several inputs leave their validated range in ordinary designs, and the run list
 - Above its critical pressure IPA passes through a region at about 495 K where [@hendricks1970survey] reports that Dittus and Boelter does not correlate.
 - No limit is held for coking or decomposition of IPA at the wall.
 
-Water and ethanol coolants use the same correlation. Wall superheat above saturation is flagged for them. Boiling and critical heat flux are not modelled for them. Water needs an explicit `mdot` and `p_in`.
+Water and ethanol coolants use the same correlation. Wall superheat above saturation is flagged for them. Boiling at the wall and the critical heat flux are left out unless you choose [`liu_winterton`](heat-flow-boiling.md). Water needs an explicit `mdot` and `p_in`.
 
 <a id="wall-material-in718"></a>
 ### Liner conductivity
@@ -167,7 +167,7 @@ One entry in the `cooling` list is one coolant circuit.
 | `p_in` | jacket inlet pressure. `null` solves it from the pressure the injector needs |
 | `T_in`, `flow_fraction` | inlet temperature and the share of the propellant in the jacket |
 | `ra` or `roughness` | measured Ra of a printed channel, or an equivalent sand-grain roughness |
-| `correlation` | `dittus_boelter` or `spencer_rousar` |
+| `correlation` | `dittus_boelter`, `spencer_rousar`, or `liu_winterton` for a coolant that [boils at the wall](heat-flow-boiling.md) |
 | `n_stations` | number of stations, 150 by default |
 
 The results are `T_wg_max`, `T_wc_max`, `q_max`, `Q_jacket` and the coolant outlet state in `summary.json`, and every station in `stations.csv`. The [cooling page of the user guide](../guide/cooling.md) explains what to do with them.

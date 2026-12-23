@@ -301,7 +301,9 @@ class Cooling(_M):
                                "meets the injector requirement Pc (1 + dp_inj/Pc) from `feed`")
     T_in: float = Field(gt=0, description="coolant inlet temperature, K")
     flow_fraction: float = Field(1.0, gt=0, le=1.0, description="fraction of that propellant's flow through the jacket")
-    correlation: Literal["dittus_boelter", "spencer_rousar"] = "dittus_boelter"
+    correlation: Literal["dittus_boelter", "spencer_rousar", "liu_winterton"] = Field("dittus_boelter", description="heat transfer to the coolant. liu_winterton adds boiling at the "
+                                                                                      "channel floor where the wall is above the boiling point, with the critical heat flux beside it "
+                                                                                      "(docs/models/heat-flow-boiling.md). UNVALIDATED for every coolant but water")
     curvature: Literal["none", "taylor"] = Field("none", description="path-curvature factor of a helical or contoured channel on the coolant h at "
                                                  "the liner face and on friction (Taylor 1968 and 1970 after Ito, bsep_sim.heat.curvature); UNVALIDATED for "
                                                  "liquid coolants")
@@ -320,6 +322,8 @@ class Cooling(_M):
             raise ValueError("split_outside needs layout 'single' and x1 < 0 < x2")
         if self.manifold is not None and self.layout != "single":
             raise ValueError("manifold is supported for layout 'single' only")
+        if self.correlation == "liu_winterton" and self.coolant not in ("IPA", "ETHANOL", "WATER"):
+            raise ValueError(f"correlation liu_winterton: no critical heat flux is held for {self.coolant}, so boiling is not taken into account")
         if self.coolant == "WATER" and (self.mdot is None or self.p_in is None):
             raise ValueError("WATER coolant needs mdot and p_in")
         if self.n_channels % self.n_legs:

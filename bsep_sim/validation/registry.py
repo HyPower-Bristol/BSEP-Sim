@@ -479,6 +479,23 @@ def copper_calorimeter(root):
             dict(clean_mean_pct=float(clean.mean()), sooted_mean_pct=float(soot.mean()), n=len(d)))
 
 
+def coolant_boiling(root):
+    """Boiling coolant side against water in a heated tube, with the limits written before the comparison."""
+    f = "data/validation/coolant_boiling_water.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[d["left_out"].isna() & (d["group"] == "boiling")]
+    e, s = (_col(d, c, f) - 1.0 for c in ("boiling_over_measured", "single_over_measured"))
+    rms = lambda v: float((v ** 2).mean() ** 0.5)          # noqa: E731
+    ok = rms(e) <= 0.25 and abs(e.mean()) <= 0.15 and rms(e) < rms(s)                     # docs/verification/coolant-boiling.md
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"heat transfer coefficient of NASA TN D-1583, water in a 7.9 mm tube, {len(d)} runs with boiling: {100 * e.mean():+.1f} % in the mean, {100 * rms(e):.1f} % root mean square, limits 15 and 25 %. "
+            f"Single-phase formula on the same runs {100 * s.mean():+.0f} %. Water only, 2.6 to 12.5 bar",
+            dict(mean_pct=float(100 * e.mean()), rms_pct=100 * rms(e), n=len(d)))
+
+
 REGISTRY = (
     Check("wall_fe_matlab", "Wall FE vs MATLAB PDE Toolbox", "cross-code", ("data/verification/wall_cell_bsep_vs_matlab.csv",
           "data/verification/wall_cell_matlab_pde.csv"), wall_fe_vs_matlab),
@@ -490,6 +507,8 @@ REGISTRY = (
           bartz_jpl),
     Check("printed_channel_friction", "Printed-channel friction vs measured water flow", "validation",
           ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
+    Check("coolant_boiling", "Boiling coolant side vs water in a heated tube", "validation",
+          ("data/validation/coolant_boiling_water.csv", "docs/verification/coolant-boiling.md"), coolant_boiling),
     Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
           ("data/validation/copper_calorimeter_residuals.csv", "docs/verification/copper-chamber-tests.md"), copper_calorimeter),
     Check("r2s26_steady", "R2S-26 steady blind regen coolant dT", "validation", ("data/validation/r2s26_*_blind.csv",),

@@ -32,7 +32,7 @@
     '4.7': V('', 'sec-trans', false, [['sens', 'Sensitivity']]),
     '4.8': V('o_rough o_rbasis o_rval o_rsk o_rfrom o_rto o_rsm', 'sec-rough', false, [['rough', 'Roughness']]),
     '4.9': V('o_coat o_ct o_ck o_cbt o_cbk o_cbl o_csl', 'sec-coat', false, [['tbc', 'Coating']]),
-    '4.10': V('o_sax o_sip o_sw2', 'sec-screens', ['#results'], [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']]),
+    '4.10': V('o_sax o_sip o_sw2 o_boil', 'sec-screens', ['#results'], [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section'], ['flow-boiling', 'Boiling coolant']]),
     '4.11': V('n', 'sec-fault', false, [['fault', 'Channel fault']]),
     '4.12': V('', 'sec-tc', false, [['tc-placement', 'Thermocouples']]),
     '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']]),

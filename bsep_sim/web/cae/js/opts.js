@@ -14,6 +14,7 @@
 
   /* ---- config access ---- */
   const cfg = () => engine.cfg || {}, rg = () => (cfg().gas_side || {}).roughness || null, ct = () => cfg().coating || null, sc = () => cfg().screens || {};
+  const boil = () => ((cfg().cooling || [])[0] || {}).correlation === 'liu_winterton', boilable = () => ['IPA', 'ETHANOL', 'WATER'].includes(((cfg().cooling || [])[0] || {}).coolant);
   const basis = () => { const g = rg(); return !g ? 'ks' : g.k_rms != null ? 'k_rms' : g.ra != null ? 'ra' : 'ks'; };
   const BL = { ks: 'sand-grain ks', k_rms: 'rms height', ra: 'Ra' };
   A.optMem = A.optMem || {};
@@ -48,6 +49,7 @@
   ];
   C.ROWS.cooling.push(...OP.rows);
   C.ROWS.cooling.push({ k: 'o_sw2', lab: '2-D wall section', wk: 'wall-section', vkey: 'screens.wall_section', html: () => onOff('scr.w2', !!sc().wall_section), stateFn: state(() => !!sc().wall_section) });
+  C.ROWS.cooling.push({ k: 'o_boil', lab: 'Boiling at the wall', wk: 'flow-boiling', vkey: 'cooling.correlation', hide: () => !boilable(), html: () => onOff('cool.boil', boil()), stateFn: state(boil) });
   /* the channel count is the count at the exit and throat; a split doubles it toward the injector, so the unit says so */
   const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > (cfg().cooling[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
 
@@ -59,11 +61,12 @@
     'scr.axial': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { axial_conduction: v === 'on' })),
     'scr.ipa': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { ipa_decomposition: v === 'on' }))
   };
+  sets['cool.boil'] = v => engine.edit('cooling.0.correlation', v === 'on' ? 'liu_winterton' : 'dittus_boelter');
   sets['scr.w2'] = v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { wall_section: v === 'on' }));
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-ropt]'); if (!s || !sets[s.dataset.ropt]) return; sets[s.dataset.ropt](s.value); C.log('Edited ' + s.getAttribute('aria-label').replace(/\./g, ' ') + ': ' + s.value); s.blur(); C.afterEdit(); });
 
   /* ---- result task ---- */
-  const anyOn = () => !!(rg() || ct() || sc().axial_conduction || sc().ipa_decomposition);
+  const anyOn = () => !!(rg() || ct() || sc().axial_conduction || sc().ipa_decomposition || boil());
   const optsTask = () => (anyOn() ? C.task('opts', 'opts_results', {}, { run: true, label: 'Options results', stage: 'cooling' }) : null);
   const badge = () => '<span class="unv" title="No test or CFD result supports this model yet">Unvalidated</span>';
   const ot = (head, rows) => '<table class="ot"><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? ' class="n"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</table>';
@@ -76,7 +79,7 @@
     const card = C.card;
     return card('sec-rough', 'rough', 'Hot-wall roughness', 'F = h rough / h smooth along the wall', '<div id="roughBody"></div>', badge())
       + card('sec-coat', 'tbc', 'Coating', 'thermal-barrier layer on the hot face', '<div id="coatBody"></div>', badge())
-      + card('sec-screens', 'screens', 'Screens', 'axial conduction at the throat, IPA decomposition', '<div id="scrBody"></div>', badge())
+      + card('sec-screens', 'screens', 'Screens', 'axial conduction at the throat, IPA decomposition, boiling at the wall', '<div id="scrBody"></div>', badge())
       + card('sec-fault', 'fault', 'Channel fault', 'one blocked, partly blocked or rougher channel', '<div id="faultForm"></div><div id="faultBody"></div>', badge());
   };
 
@@ -121,12 +124,13 @@
     const S = d ? d.summary : {};
     const sb = q('#scrBody'); if (sb) {
       let h = '';
-      if (!sc().axial_conduction && !sc().ipa_decomposition) h = '<div class="hint">Both off. Switch them on under Screens in the inputs.</div>';
+      if (!sc().axial_conduction && !sc().ipa_decomposition && !boil()) h = '<div class="hint">All off. Switch them on under Screens in the inputs.</div>';
       else if (!d) h = wait || '<div class="hint">Calculating</div>';
       else {
         if (sc().axial_conduction) h += '<div class="sub2">' + wk('axial', 'Axial conduction at the throat') + '</div>' + kv([['Peak, 1-D march', kd('T', S.axial_T_peak_1d, 0), ku('T'), 'axial', 'solve', ''], ['Peak, with conduction', kd('T', S.axial_T_peak_screen, 0), ku('T'), 'axial', 'solve', ''], ['Throat window drop', fmt(KIND.dT.to(S.axial_throat_peak_drop), 1), ku('dT'), 'axial', 'solve', ''], ['Global peak drop', fmt(KIND.dT.to(Math.abs(S.axial_peak_drop) < 0.05 ? 0 : S.axial_peak_drop), 1), ku('dT'), 'axial', 'solve', ''], ['Fin length, throat', fmt(S.axial_fin_length_throat * 1e3, 2), 'mm', 'axial', 'solve', '']]) + '<div id="axial-ch"></div>' + flags(d, /axial/i);
         if (sc().ipa_decomposition) h += '<div class="sub2">' + wk('ipa-decomp', 'IPA decomposition exposure') + '</div>' + (S.ipa_decomp_conv_bulk == null ? '<div class="hint">The coolant is not IPA, so there is no exposure number.</div>' : kv([['Conversion, bulk', OP.sci(S.ipa_decomp_conv_bulk), '', 'ipa-decomp', 'solve', ''], ['Conversion, wall film bound', OP.sci(S.ipa_decomp_conv_wall_film), '', 'ipa-decomp', 'solve', ''], ['Coolant wall, peak', fmt(S.ipa_decomp_T_wc_max, 0), 'K', 'ipa-decomp', 'solve', ''], ['Residence in the jacket', fmt(S.ipa_decomp_residence_s, 3), 's', 'ipa-decomp', 'solve', '']]) + '<div class="hint">An exposure number. No decomposition or coking wall limit is held, so it has no pass or fail.</div>' + flags(d, /ipa decomposition/i));
       }
+      if (d && boil()) { const m = S.boil_chf_margin_min; h += '<div class="sub2">' + wk('flow-boiling', 'Boiling at the wall') + '</div>' + (S.boil_stations ? kv([['Stations with boiling', fmt(S.boil_stations, 0), '', 'flow-boiling', 'solve', ''], ['Coefficient at the channel floor, up to', fmt(S.boil_gain_max, 2) + ' times', '', 'flow-boiling', 'solve', ''], ['Critical over actual heat flux, lowest', fmt(m, 2), m > 1.000001 ? '' : 'the wall dries out', 'flow-boiling', 'solve', m > 1.000001 ? '' : chip('fail', 'Fail')]]) : '') + flags(d, /^boiling circuit/i); }
       sb.innerHTML = h; if (d && d.axial && sc().axial_conduction) OP.drawAxial(q('#axial-ch'), d.axial);
     }
     OP.fault();

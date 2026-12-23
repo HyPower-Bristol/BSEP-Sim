@@ -123,7 +123,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].p_in` | Coolant inlet pressure, Pa. None = solved so the jacket outlet meets the injector requirement Pc (1 + dp_inj/Pc) from `feed` | Pa |  |
 | `cooling[].T_in` | Coolant inlet temperature | K | **Needed** |
 | `cooling[].flow_fraction` | Jacket share of the propellant flow. Fraction of that propellant's flow through the jacket |  | `1` |
-| `cooling[].correlation` | Heat transfer to the coolant: `dittus_boelter`, `spencer_rousar` |  | `dittus_boelter` |
+| `cooling[].correlation` | Heat transfer to the coolant: `dittus_boelter`, `spencer_rousar`, `liu_winterton` |  | `dittus_boelter` |
 | `cooling[].curvature` | Path-curvature factor of a helical or contoured channel on the coolant h at the liner face and on friction (Taylor 1968 and 1970 after Ito). UNVALIDATED for liquid coolants: `none`, `taylor` |  | `none` |
 | `cooling[].n_stations` | Number of stations in the march |  | `150` |
 | `cooling[].manifold.inlet_area` | Inlet header flow area, m2 |  | **Needed** |

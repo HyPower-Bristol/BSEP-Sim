@@ -580,6 +580,7 @@ def engine_checks(res) -> list[HandCheck]:
         out += _section(_n2o_feed, res)
     out += _section(_thermal_options, res)
     out += _section(_curved_and_supercritical, res)
+    out += _section(_boiling_station, res)
     out += _section(_uncooled, res)
     out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
@@ -1246,6 +1247,41 @@ def _thermal_options(res):
     return out
 
 
+def _boiling_station(res):
+    """Hand calc of the boiling heat flux at one station of a circuit with correlation liu_winterton (bsep_sim/heat/flow_boiling.py)."""
+    from bsep_sim.heat.flow_boiling import t_sat
+    out = []
+    for c in getattr(res, "circuits", None) or []:
+        k, st, cool = c["cfg"], c["legs"][0].arrays(), c["cool"]
+        if k.correlation != "liu_winterton" or not (st["boil"] > 1.0).any():
+            continue
+        i = int(np.argmax(st["boil"]))
+        x, Tb, Tw, p = (float(st[q][i]) for q in ("x", "T_b", "T_wc", "p"))
+        Ts, b, sec = t_sat(k.coolant, p), cool.state_Tp(Tb, p), section(k, res.contour, x)
+        pc, M = dict(IPA=(47.64e5, 60.10), ETHANOL=(62.7e5, 46.07), WATER=(220.6e5, 18.02))[k.coolant]
+        G = c["mdot"] / (k.n_channels * _branches(k, res.contour, x)) / sec["area"]
+        re, pr = G * sec["dh"] / b.mu, b.cp * b.mu / b.k
+        hl = nu_dittus_boelter(re, pr) * b.k / sec["dh"]
+        S = 1.0 / (1.0 + 0.055 * re ** 0.16)
+        q = hl * (Tw - Tb)
+        for _ in range(200):                              # the pool boiling coefficient holds the flux itself
+            hp = 55.0 * (p / pc) ** 0.12 * q ** (2.0 / 3.0) * (-math.log10(p / pc)) ** -0.55 / math.sqrt(M)
+            q = 0.5 * q + 0.5 * math.sqrt((hl * (Tw - Tb)) ** 2 + (S * hp * (Tw - Ts)) ** 2)
+        if k.coolant == "WATER":
+            chf, how = math.inf, "not used"
+        else:
+            chf, how = (0.1003 + 0.05264 * math.sqrt(G / b.rho / 0.3048 * (Ts - Tb) * 1.8)) * (1.17 - 8.56e-4 * p / 6894.757) * 1.63534e6, "Meyer"
+        psi = _bend_factors(res, k, x, re, sec["dh"])[0] if k.curvature != "none" else 1.0
+        out.append(_mk("Cooling", f"Heat flux at the channel floor with boiling, station x = {x * 1e3:.1f} mm",
+                       "q^2 = (hl (Tw - Tb))^2 + (S hp (Tw - Ts))^2, hp = 55 pr^0.12 q^(2/3) (-log pr)^-0.55 M^-0.5, S = 1/(1 + 0.055 Re^0.16), no more than the critical heat flux",
+                       {"Tw": _v(Tw, "K"), "Tb": _v(Tb, "K"), "Ts": _v(Ts, "K"), "Re": _v(re), "hl": _v(hl, "W/(m2 K)"), "S": _v(S), "hp": _v(hp, "W/(m2 K)"), "q before the limit": _v(q / 1e6, "MW/m2"),
+                        f"critical flux ({how})": _v(chf / 1e6, "MW/m2")},
+                       min(q, chf) / 1e6, float(st["h_c"][i] * st["psi_floor"][i] / psi * (Tw - Tb)) / 1e6, "MW/m2",
+                       "Within 2 %: the same equations with rounded constants, solved by repeated substitution.", (0.98, 1.02),
+                       "the critical flux of water is left out of the hand calculation" if k.coolant == "WATER" else ""))
+    return out
+
+
 def _curved_and_supercritical(res):
     """Hand calcs of the coolant curvature factor and of the buoyancy and acceleration groups (bsep_sim/heat/curvature.py)."""
     out = []
@@ -1265,7 +1301,7 @@ def _curved_and_supercritical(res):
             out.append(_mk("Cooling", f"Curvature factor on h at the channel's liner face, {tag} station (x = {x * 1e3:.1f} mm)",
                            "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05;  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
                            {"k_n": _v(kn, "1/m"), "Re": _v(re), "Dh": _v(sec["dh"] * 1e3, "mm"), "X": _v(re * (0.5 * sec["dh"] * kn) ** 2)},
-                           _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i]), "-",
+                           _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i] / st["boil"][i]), "-",
                            "Within 3 %: the arc radii come from the config here and from the wall profile in the code, and the power 0.05 shrinks "
                            "a 30 % curvature difference at an arc joint to 3 %.", (0.97, 1.03)))
     rows = getattr(res, "supercritical", None)

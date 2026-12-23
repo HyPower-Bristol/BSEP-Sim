@@ -17,8 +17,8 @@ import numpy as np
 
 from bsep_sim.server import compute, inputs
 
-KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_", "sc_", "face_")
-FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault", "coolant curvature", "supercritical regime", "injector face")
+KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_", "sc_", "face_", "boil_")
+FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault", "coolant curvature", "supercritical regime", "injector face", "boiling circuit")
 MAX_CASES = 6
 
 

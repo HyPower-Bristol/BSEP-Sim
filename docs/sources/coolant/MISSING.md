@@ -18,7 +18,9 @@ Not in data/literature/ntrs; cited by the extracted documents or named in the ta
 | Stiegemeier, Meyer, Taghavi AIAA 2002-3873 and Stiegemeier thesis | RP-1 Nu regression constants | Driscoll 20040076962 (constants not in that document) |
 | Beech and Ziebland, UK Min. Tech. report (kerosene supercritical) | kerosene Nu, St Pr^0.6 = 0.0034 | Hendricks 19710003560 Table IV |
 | Sterman 1964 (ethanol CHF) and Rousar 1966 thesis | Eq basis of ethanol CHF | Celata/ethanol paper 19980017166 |
-| Celata et al. 1994 | CHF validity | 19980017166 |
+| Celata et al. 1994 | CHF validity, data range of the modified Tong relation used for water | 19980017166 |
+| Liu and Winterton 1991, Int. J. Heat Mass Transfer 34 | data range of the flow boiling correlation | 19980058800 (equations printed there) |
+| Cooper 1984 | data range of the pool boiling part | 19980058800 (equation printed there) |
 | Ito 1959 (Trans ASME) | curvature [Re (r/R)^2]^+-0.05 | Taylor 19700016315, Meyer 19970012643 |
 | Perkins and Worsoe-Schmidt | wall-temperature correction | cited, not read |
 | Churchill 1977 (friction f) | smooth-wall f | 19910014989 (used, not defined) |

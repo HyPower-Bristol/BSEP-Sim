@@ -55,6 +55,7 @@ const WIKIMAP = {
   'moc': ['models/nozzle-moc/', 'Bell contour by the method of characteristics: method, hand checks, against the parabola.'],
   'liner': ['models/regen-cooling/#wall-material-in718', 'Wall material, liner and strength data.'],
   'channels': ['models/regen-cooling/', 'Channel shape, rib and roof limits for printing.'],
+  'flow-boiling': ['models/heat-flow-boiling/#equations', 'Heat transfer with boiling at the channel floor, and the critical heat flux that limits it.'],
   'cooling-layout': ['models/regen-cooling/', 'Cooling layouts compared.'],
   'perf': ['models/thermochem-cea/#method', 'Ideal performance from chemical equilibrium (CEA).'],
   'perf-valid': ['models/thermochem-cea/#verification', 'How the ideal performance was checked.'],
