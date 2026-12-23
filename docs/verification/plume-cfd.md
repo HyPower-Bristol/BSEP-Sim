@@ -62,7 +62,9 @@ GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/pl
 |---|---|---|---|---|---|---|
 | Mass flow, kg/s | 1.3322 | 1.3285 | 1.3192 | 1.3272 | +0.7 % (1 %) **pass** | −0.3 % **pass** |
 | Thrust in vacuum, N | 3271.6 | 3266.4 | 3245.7 | 3291 | +0.6 % (1 %) **pass** | −0.2 % **pass** |
-| First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** | −5.4 % (no limit set) |
+| First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** [with the smaller plume block](#larger-block) | −5.4 % (no limit set) |
+
+The first shock of the fast solver in this table was made with the smaller plume block, five exit diameters long, that the software no longer uses. With the [larger one](#larger-block) it is 0.49 at `fine`, and at `fast` the reading rule takes a later shock at 1.79. That second value would fail the limit of 10 %.
 
 All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample. The reading function now insists on both: a position from a run with a shock in only some samples, or with an average that still moves, reads NOT CHECKED. Every single run also shows its mesh check as NOT CHECKED, because one run is one mesh.
 
@@ -184,6 +186,7 @@ The exit pressure of a sea-level rocket nozzle is usually below twice the ambien
 
 `data/validation/plume_shock_residuals.csv` lists every point.
 
+<a id="larger-block"></a>
 ## Fast solver with a larger plume block
 
 ### Plan
@@ -287,7 +290,7 @@ A change counts as the cause when the normal shock appears, seen as flow below t
 
 ### Search for the cause: result
 
-**The turbulence model is the cause at Mach 2 and 2.5.** It makes the layer round the jet mix too fast. The normal shock then disappears and the shock closes to a point further downstream. GitHub Actions run 51216598710, 54 minutes of solver time in all.
+**The turbulence model is the cause at Mach 2.** It makes the layer round the jet mix too fast. The normal shock then disappears and the shock closes to a point further downstream. At Mach 2.5 the same change brings a normal shock as well, but that run did not settle, so the cause there is **NOT CHECKED**. GitHub Actions run 51216598710, 54 minutes of solver time in all.
 
 | Run at 30 cells across | First shock, l/d | Over measured | Normal shock, width over exit diameter |
 |---|---:|---:|---|

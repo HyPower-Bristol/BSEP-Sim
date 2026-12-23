@@ -367,21 +367,25 @@ def fast_coupled(root):
 
 
 def fast_plume(root):
-    """Stays PENDING whatever the numbers: two points at one Mach number, and the OpenFOAM reference fails its own limits on a measured jet."""
+    """First shock of 45 measured air jets against the limits written before the comparison (docs/verification/plume-cfd.md): 90 % of them within 10 %, none more than 20 % off."""
     base = "data/verification/plume/"
-    fs = [base + f for f in ("fast_solver_cone.csv", "demo_fast_solver.json", "demo_plume_medium.json", "jet_mach15_medium.json")]
+    fs = ["data/validation/plume_shock_residuals_large_block.csv", *(base + f for f in ("fast_solver_cone.csv", "demo_plume_medium.json", "jet_mach15_medium.json"))]
     r = _need(root, fs)
     if r:
         return r
-    c = read_csv(Path(root) / fs[0])
-    fast, demo, jet = (json.loads((Path(root) / f).read_text(encoding="utf-8")) for f in fs[1:])
-    lo, hi = 100 * (c.fast_low / c.measured - 1).min(), 100 * (c.fast_high / c.measured - 1).max()
-    fine = 100 * (c.fine / c.measured - 1)
-    of = 100 * (fast["fast"]["shock_over_d"] / demo["shock_over_d"] - 1)
+    d = read_csv(Path(root) / fs[0])
+    d = d[d.quality == "fine"]
+    ratio = pd.to_numeric(d.ratio, errors="coerce")
+    off = 100 * (ratio - 1)
+    met, worst = 100 * float((off.abs() <= 10).mean()), float(off.abs().max()) if ratio.notna().all() else float("inf")          # a jet without a shock is a miss
+    c = read_csv(Path(root) / fs[1])
+    jet = json.loads((Path(root) / fs[3]).read_text(encoding="utf-8"))
     ref = 100 * (jet["shock_over_d"] / jet["measured_over_d"] - 1)
-    return ("PENDING", f"INDICATIVE ONLY. First shock vs NASA TR R-6, exit Mach number 1.5 (n={len(c)}): fast {lo:+.0f} to {hi:+.0f} %, fine {fine.min():+.1f} to {fine.max():+.1f} %; "
-            f"demo plume vs OpenFOAM {of:+.0f} %, which is itself {ref:+.0f} % off a measured jet and fails its limit. The plume iteration does not settle",
-            dict(fast_pct=[float(lo), float(hi)], fine_pct=fine.tolist(), demo_vs_openfoam_pct=of, openfoam_vs_measured_pct=ref, n=len(c)))
+    ok = met >= 90 and worst <= 20
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"First shock vs {len(d)} air jets of NASA TR R-6 at exit Mach numbers {d.jet_mach.min():g} to {d.jet_mach.max():g}, fine mesh: {met:.0f} % within 10 % (limit 90 %), largest difference {worst:.0f} % (limit 20 %). "
+            f"OpenFOAM is itself {ref:+.0f} % off a measured jet at Mach 1.5 and fails its limit. Nozzle flow, thrust and wall pressure are not part of this",
+            dict(n=len(d), within_10_pct=met, largest_pct=worst, median_ratio=float(ratio.median()), openfoam_vs_measured_pct=ref, mach15_fine_pct=(100 * (c.fine / c.measured - 1)).tolist()))
 
 
 def _cfd_group(prefix):
@@ -612,8 +616,8 @@ REGISTRY = (
           ("data/verification/gas_wall/jpl_stations.csv", "data/verification/gas_wall/b1_tca_summary.csv"), fast_gas_wall),
     Check("fast_cht_sector", "Fast conjugate channel solver vs OpenFOAM", "cross-code", ("data/verification/cht_sector/scalars.csv",), fast_cht_sector),
     Check("fast_coupled", "Fast coupled gas, wall and coolant solve", "cross-code", ("data/verification/cht_sector/coupled_tca_history.csv",), fast_coupled),
-    Check("fast_plume", "Fast CFD, plume and shock diamonds (indicative)", "validation",
-          ("data/verification/plume/fast_solver_cone.csv", "docs/verification/plume-cfd.md"), fast_plume),
+    Check("fast_plume", "Fast CFD, first shock of a plume", "validation",
+          ("data/validation/plume_shock_residuals_large_block.csv", "data/verification/plume/fast_solver_cone.csv", "docs/verification/plume-cfd.md"), fast_plume),
     Check("nozzle_cfd_A", "Nozzle CFD case A (Cd, sonic line)", "cross-code", (CFD_DIR + "/A_*",), _cfd_group("A")),
     Check("nozzle_cfd_A2", "Nozzle CFD case A2 (JPL runs 275, 262)", "cross-code", (CFD_DIR + "/A2_*",), _cfd_group("A2")),
     Check("nozzle_cfd_B", "Nozzle CFD case B (performance, separation)", "cross-code", (CFD_DIR + "/B_*",), _cfd_group("B")),
