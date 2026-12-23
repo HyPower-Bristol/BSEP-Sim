@@ -1,0 +1,22 @@
+# tools/check_roughness_angle.py: composite curve (laser powder bed IN718) and measured Sa of walls by laser powder directed energy deposition, um
+tilt,side,face_angle,measured,curve,ratio
+0,upper,90,23.8,5.3,0.22269
+0,lower,90,24.43,5.3,0.21695
+5,upper,85,24.05,5.5,0.22869
+5,lower,95,23.8,6.8889,0.28945
+10,upper,80,24.55,5.7,0.23218
+10,lower,100,24.02,8.4778,0.35295
+15,upper,75,25.05,5.9,0.23553
+15,lower,105,23.26,10.067,0.43279
+20,upper,70,25.4,6.1,0.24016
+20,lower,110,23.8,11.656,0.48973
+25,upper,65,25.45,6.3,0.24754
+25,lower,115,23.45,13.244,0.5648
+30,upper,60,26.6,6.5,0.24436
+30,lower,120,23.48,14.833,0.63174
+35,upper,55,26.75,6.7,0.25047
+35,lower,125,23.6,16.422,0.69586
+40,upper,50,27.35,6.9,0.25229
+40,lower,130,24.07,18.011,0.74828
+45,upper,45,27.1,7.1,0.26199
+45,lower,135,23.72,19.6,0.82631

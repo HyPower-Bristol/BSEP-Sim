@@ -84,11 +84,32 @@ You get the pressure drop at the design flow, and the change of O/F if both circ
 A result is refused in these cases, because each one usually means a slip.
 
 - The CdA is below half or above twice the design. Pounds for kilograms gives 2.2, and psi for bar gives 3.8.
-- The two circuits may be swapped. An error that both share, such as a meter that reads 5 % low, cancels when one ratio is divided by the other. The quotient is 1 for the right labels and the square of the design ratio for swapped ones, and past the design ratio itself a swap is the closer explanation. When the two design CdA values are within 2 % of each other a swap cannot be seen, and the result reads **NOT CHECKED**.
+- The two circuits look swapped (see [below](#swapped-circuits)).
 - The discharge coefficient is above 1.
 - The propellant is nitrous oxide, which boils in the hole.
 
 If you are sure, give the reason with `--accept "reason"`. It is kept in the design.
+
+### Swapped circuits
+
+An error that both circuits share, such as a meter that reads 5 % low, cancels when one measured ratio is divided by the other. What is left is the difference between the two circuits. It is worked out for the labels as given and for swapped ones, and each is held against the largest difference that is known for two rightly labelled circuits.
+
+| Fits within the limit | Result |
+|---|---|
+| Only the labels as given | accepted |
+| Only swapped labels, or neither and swapped ones are closer | refused |
+| Both, or neither and the labels as given are closer | **NOT CHECKED**, check the labels at the stand |
+| Any, with designs less than half the limit apart, and the labels as given do not fit | **NOT CHECKED**, a swap would change too little |
+
+The limit depends on how the injector was sized:
+
+| Injector | Limit | Found in fires 3 and 4 |
+|---|---:|---|
+| Swirlers sized with friction | 8.1 % | 7.7 and 8.1 % |
+| Swirlers sized without friction | 14.8 % | 14.4 and 14.8 % |
+| Holes, annuli and slots | 14.8 % | nothing is held for them |
+
+These limits rest on one coaxial swirl injector in two fires (`data/validation/injector_swirl_e4_cda.csv`). The length of its inlets is assumed, because no drawing gives it. Another injector can differ by more, so a refusal can be wrong and an accepted result is no proof of the labels. On the demo engine the designs are 9 % apart, and right labels with readings of 1.10 and 1.00 times the design are refused.
 
 ## Verification
 

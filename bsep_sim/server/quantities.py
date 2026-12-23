@@ -85,7 +85,7 @@ def parse(cfg, quantities):
     quantities = quantities or {}
     bad = set(quantities) - set(CORE)
     if bad:
-        raise StateError(f"unknown quantity {sorted(bad)}; the core set is {sorted(CORE)}", sorted(bad))
+        raise StateError(f"unknown quantity {sorted(bad)}. The core set is {sorted(CORE)}", sorted(bad))
     imp = _implicit(cfg)
     out = {}
     for n, q in quantities.items():

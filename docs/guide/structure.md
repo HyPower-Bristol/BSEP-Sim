@@ -12,7 +12,7 @@ This stage checks whether the cooled wall survives. It covers the stress while f
 
 <figure markdown>
 ![The Structure stage with the wall coloured by von Mises stress and the checks at a glance](../img/app/structure.webp)
-<figcaption>The Structure stage with the demo engine. The two amber checks are about yield at the hot face.</figcaption>
+<figcaption>The Structure stage with the demo engine. Two of the amber checks are about yield at the hot face, and the third is about fuel trapped in the jacket.</figcaption>
 </figure>
 
 ## What loads the wall
@@ -57,7 +57,7 @@ MEOP is the maximum expected operating pressure. With the fuel valves shut the j
 | 80 bar(g) | 120 bar(g) | 200 bar(g) | 3.20 | 1.90 |
 | 100 bar(g) | 150 bar(g) | 250 bar(g) | 2.36 | 1.32 |
 
-A margin of 0 means the part just meets its limit. Pressure surges when a valve closes are not modelled, so add them to MEOP yourself.
+A margin of 0 means the part just meets its limit. MEOP does not include pressure surges. **Start and stop** on the [Feed stage](feed.md) gives the highest line pressure. Add the surge to MEOP yourself.
 
 ### Choosing the thicknesses
 
@@ -98,6 +98,10 @@ A yield factor below 1 is normal for a cooled chamber. The elastic stress at the
 ![Hot-face stress against yield strength along the engine, and the ratio of the two](../img/app/structure-stress.webp)
 <figcaption>Stress and yield strength at the hot face. The dip in the dashed line is the metal losing strength at the throat.</figcaption>
 </figure>
+
+### Repeated fires
+
+The **Bree diagram** shows for every station whether the wall stays elastic, settles after the first fires, yields back and forth, or grows with each fire. **Life against requirement** gives the number of fires to failure along the engine and compares it with **Fires required**. The [stress page](../models/structures-chamber.md) explains both.
 
 ### A closer look at one section
 
@@ -159,8 +163,8 @@ The **Three fires** card calls a study that is not part of the public release, s
 ## Command line
 
 ```bash
-bsep run configs/demo_3kN_40bar.yaml        # the checks are in summary.json and flags.txt
-bsep report configs/demo_3kN_40bar.yaml     # with charts and tables
+bsep run configs/demo_3kN_40bar.yaml        # the checks are in summary.json and flags.txt, exit code 3: the wall yields at every fire
+bsep report configs/demo_3kN_40bar.yaml     # with charts and tables, exit code 3: the coolant also boils after shutdown
 ```
 
 ```yaml

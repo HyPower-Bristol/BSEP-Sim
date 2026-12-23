@@ -25,6 +25,7 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T5 Cold flow | predict a water flow test |
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
+| T8 Stand | check a fire against the limits of a [test stand](stand.md), list the expected readings, plan a water run and get safe distances |
 
 <a id="frozen-copy-in-test-mode"></a>
 <a id="as-built-hardware-in-the-app"></a>
@@ -52,7 +53,7 @@ A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF.
 <a id="the-file-hardware"></a>
 ### The hardware file
 
-The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design.
+The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design. In Python, `freeze(config)` makes the record from a design. The CdA of each side is then the design flow over the mass flux of the injector sizing: that of a liquid, or the [two-phase flux](injector-n2o.md#one-area) for nitrous oxide.
 
 <a id="what-to-enter"></a>
 <a id="what-comes-out"></a>
@@ -98,6 +99,31 @@ If you set the chamber pressure and one flow or one delivery pressure, the mixtu
 
 The software returns the one nearest the design O/F and lists the others in a note. To choose another one, set the O/F itself or both flows.
 
+## Status of a fire
+
+A fire, a plan row and an envelope cell read one of these.
+
+| Status | Meaning |
+|---|---|
+| ok | Every held limit is met and the hot wall was checked |
+| caution | Every held limit is met and one is close |
+| unvalidated | Nothing is over a limit, and a check is open: no hot-wall strength limit is held for the liner, or a number that a limit needs is missing |
+| fail | A limit is passed |
+| infeasible | The models could not solve the point |
+
+An unvalidated envelope cell is not counted as allowed. The names of the open checks are printed under NOT CHECKED.
+
+<a id="hot-wall-limit"></a>
+**Hot-wall limit.** One rule serves the app, the report, the datasheet and the test-day tools (`bsep_sim/engine/wall_limit.py`).
+
+- The limit is the highest temperature the strength of the liner is held for. For IN718 that is 1255 K.
+- `limits.T_wg_max.max` in the design file replaces it when it is stricter.
+- When the design's number is looser, the value held for the material stays. The fire, the report, the datasheet and a flag say that the design's number was not used.
+- Some liners have no strength limit. Their wall reads NOT CHECKED, and it fails above the melting temperature or above the design's own number.
+- A limit that was measured on such a liner is used as its strength limit when the entry names the material in `material` or `source`: `T_wg_max: {max: 500, unit: K, material: AlSi10Mg_LPBF_asbuilt_0deg, source: ...}`.
+- An entry without a usable number leaves the wall NOT CHECKED.
+- Test data of your own that reach a higher temperature go into the materials registry (`bsep_sim/materials/registry.py`) with their source, and the limit follows from there.
+
 ## Envelope
 
 The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step. In the app the grid lines nearest to the design point are moved onto it, so the map shows the solved fire there.
@@ -122,7 +148,7 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
 !!! warning "Check each planned fire on its own"
     The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use.
 
-To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` works for `bsep fire` and has no effect on `bsep envelope`.
+To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` of `bsep fire` and `bsep envelope` does it for one run.
 
 ## Test plan
 
@@ -185,6 +211,8 @@ The fuel injector is sized for hot fuel from the jacket, which has a lower densi
 
 ## After the fire
 
+A file of a logger other than the AEL stands is read through a [channel map](test-data.md) on the Test data page. That page passes the fire on to this comparison.
+
 ```bash
 bsep compare-fire my_engine.hardware.yaml fire.csv --p-amb 1.013 --label "fire 1"
 bsep compare-fire my_engine.hardware.yaml fire.h5 --channels pc=PT1,p_jacket_in=PT4,T_jacket_in=TC1
@@ -199,7 +227,9 @@ The data can be a CSV of the time series, an HDF5 file with the channels named, 
 
 In the second comparison the chamber pressure and the coolant temperature rise match by definition, because they were used to find the values. Thrust, pressure drops and wall temperatures were not, so they are the check.
 
-A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures.
+A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures. The factor scales convection only. Gas radiation stays, so a very low rise has no factor and the note says so. It is searched between 0.001 and 50.
+
+The fuel CdA uses the fuel temperature measured at the jacket outlet. The thrust of an AEL file is tared over the half second before the flows start. A wall thermocouple is compared with the cold face of the liner at its position, if one is given.
 
 <a id="worked-example"></a>
 No worked example with measured data is given yet, because no fire record with its hardware file is public.
@@ -257,9 +287,9 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 - Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
-- Tank pressure falling through the burn
-- Fuel above 600 K, below 280 K, or outside 10 to 150 bar
-- Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
+- Tank pressure falling through the burn. The [feed model](feed-system.md#burn) calculates it
+- Fuel above 600 K, below 278.15 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-ipa) the result carries a flag
+- A delay for chug with LOx and IPA. The chug row uses the [stability screen](stability.md#what-it-says)
 
 ## References
 

@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "docs" / "tools"))
 import reference_tables  # noqa: E402
+import app_wording  # noqa: E402
 import wording  # noqa: E402
 
 
@@ -33,6 +34,21 @@ def test_every_option_and_field_is_explained():
 
 def test_wording():
     assert [f"{p.name}:{n}: {name}: {line}" for p in wording.pages() for n, name, line in wording.check(p)] == []
+
+
+def test_wording_of_the_program():
+    assert [f"{p.name}:{n}: {name}: {line}" for p in app_wording.files() for n, name, line in app_wording.check(p)] == []
+
+
+@pytest.mark.parametrize("suffix, text, name", [
+    (".py", 'x = f"the wall is {t} K; the limit is lower"', "semicolon"), (".py", 'x = ("a screen of the wall, "\n     "not the limit")', "X, not Y"),
+    (".js", "h += '<b>Note:</b> read the page first';", "bold in place of a heading"), (".html", '<p title="press here; then wait">Go</p>', "semicolon"),
+    (".py", '"""A docstring here; not shown."""\n# a comment here; not shown\nx = "a {type fixedValue; value 0;}"', None),
+    (".js", "// a comment here; not shown\nh = '<i style=\"color:red; width:1px\">two short words</i>';", None)])
+def test_the_program_wording_check_finds_each_fault(tmp_path, suffix, text, name):
+    f = tmp_path / ("file" + suffix)
+    f.write_text(text + "\n", encoding="utf-8")
+    assert [x[1] for x in app_wording.check(f)] == ([name] if name else [])
 
 
 @pytest.mark.parametrize("line, name", [("One thing; another.", "semicolon"), ("- **Note:** text", "bold in place of a heading"), ("It is fast \u2014 very.", "long dash"),

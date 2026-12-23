@@ -22,6 +22,7 @@ from scipy.sparse.linalg import spsolve
 # K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
 # engine and the largest one. Another design can differ by more
 ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
+ONE_D_HIGH = 13.0                       # K, the other way round on the LOX/RP-1 example, where the march is hotter
 ONE_D_NOTE = (f"one-dimensional value, can read low: 2-D conduction is {ONE_D_LOW_DEMO:.0f} K hotter at the hottest point of the demo engine and {ONE_D_LOW:.0f} K on the LOX/methane example, "
               f"the largest of the example designs and no bound for another design, so a margin under {ONE_D_LOW:.0f} K is not a clear pass")
 ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of this design"
@@ -154,8 +155,8 @@ def why_not(circuit):
     k, ch = circuit["cfg"], circuit["channels"]
     if k.layout != "single":
         return f"layout {k.layout}: neighbouring channels carry coolant at different temperatures"
-    g1, g2, _ = ch.roof_facets(0.0)
-    if ch.fillet or g1 or g2:
+    x = [float(v) for leg in circuit.get("legs", []) for v in leg.arrays()["x"]] or [0.0]
+    if ch.fillet or any(any(ch.roof_facets(v)[:2]) for v in x):          # a helix that varies can need a roof away from the throat
         return "channels with a roof angle or corner fillets, the section is rectangular"
     return None
 
@@ -193,5 +194,5 @@ def run(res, n=N_STATIONS):
                        wall2d_over_march_max_x_mm=float(A["x"][m] * 1e3), wall2d_heat_change=float(heat[0] / heat[1] - 1.0))
     res.flags.append(f"WALL SECTION: 2-D conduction gives a hot wall of {A['T_max'][p]:.0f} K at x = {A['x'][p] * 1e3:.0f} mm, against {A['T_march'][h]:.0f} K from the 1-D march. At the march's "
                      f"hottest point the difference is {d[h]:+.0f} K, and the largest one is {d[m]:+.0f} K at x = {A['x'][m] * 1e3:.0f} mm. The march, its heat and its limits are unchanged"
-                     + ("" if closeout else "; no closeout thickness is given, so the rib tip is taken as insulated, the hotter case"))
+                     + ("" if closeout else ". No closeout thickness is given, so the rib tip is taken as insulated, the hotter case"))
     return res.wall_section

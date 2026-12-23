@@ -176,8 +176,8 @@ def mass_report(res, *, materials=None, closeout=None, purge=None, extras=None, 
     st = cfg.structures
     if st is not None and st.injector_plate is not None:
         pl = st.injector_plate
-        pm = plate_material or mat["injector_plate"]
-        if "injector_plate" not in (materials or {}) and plate_material is None:
+        pm = plate_material or (None if "injector_plate" in (materials or {}) else pl.material) or mat["injector_plate"]
+        if "injector_plate" not in (materials or {}) and plate_material is None and pl.material is None:
             flags.append(f"injector plate: material not set, {pm} (the liner) assumed: pass materials={{'injector_plate': ...}}")
         _borrowed_flag(pm, "injector plate", flags)
         add("injector plate", math.pi * pl.radius ** 2 * pl.thickness, pm, "disc pi R^2 t (structures.injector_plate)")
@@ -227,7 +227,7 @@ def purge_estimate(volume_m3, mdot, p, T=293.15, n_volumes=1.0):
     q = mdot / rho
     return dict(mdot=mdot, p=p, T=T, n_volumes=n_volumes, rho_n2=rho, flow_m3_s=q, t_displace_s=volume_m3 / q,
                 t_sweep_s=n_volumes * volume_m3 / q, n2_fill_g=rho * volume_m3 * 1e3,
-                flags=["purge: ideal-piston displacement of one jacket volume at the stated N2 state: a lower bound; stand "
+                flags=["purge: ideal-piston displacement of one jacket volume at the stated N2 state: a lower bound. Stand "
                        "supply flow, line losses and the jacket pressure drop during the purge are not modelled"])
 
 
@@ -272,7 +272,7 @@ def hand_checks(res):
                "Within 0.3 %: the same table, summed section by section in closed form against a 1001-point trapezoid.",
                (0.997, 1.003)),
         H._mk(S, "Jacket (coolant) volume",
-               "V = sum n_phys (w h - (4 - pi) r_f^2 / cos(helix)) dx on the contour nodes; config width is circumferential",
+               "V = sum n_phys (w h - (4 - pi) r_f^2 / cos(helix)) dx on the contour nodes. Config width is circumferential",
                {"channels": str(k.n_channels), "fillet": H._v(f * 1e3, "mm")}, V_jack * 1e6, s["jacket_volume_mL"], "mL",
                "Within 0.5 %: same channel dimensions, trapezoid on the contour nodes instead of 1001 uniform points.",
                (0.995, 1.005)),
@@ -287,7 +287,7 @@ def hand_checks(res):
             {"rho0": "785.5 kg/m3", "kappa": "1.0e-9 1/Pa", "dp": H._v((c["p_in"] - 101325.0) * 1e-5, "bar"),
              "V": H._v(V_jack * 1e6, "mL")}, rho_h * V_jack * 1e3, s["trapped_coolant_cold_g"], "g",
             "Within 1.5 %: handbook density at 1 atm plus an order-of-magnitude compressibility (it is 0.8 % at 82 bar) against "
-            "the Scalabrin-Stringari EOS; the volume term repeats the jacket check.", (0.985, 1.015)))
+            "the Scalabrin-Stringari EOS. The volume term repeats the jacket check.", (0.985, 1.015)))
     return out
 
 

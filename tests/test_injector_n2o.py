@@ -31,7 +31,7 @@ def test_single_phase_above_vapour_pressure_is_spi_everywhere():
 
 
 def test_nhne_is_weighted_mean_between_hem_and_spi():
-    T1, p1, p2 = 288.15, 3.6e6, 3.0e6
+    T1, p1, p2 = 278.15, 3.6e6, 3.0e6                # vapour pressure 35.4 bar: liquid at the inlet, boiling in the hole
     s, h, n = inj.g_spi(T1, p1, p2), inj.g_hem(T1, p1, p2), inj.g_nhne(T1, p1, p2)
     k = inj.kappa(T1, p1, p2)
     assert k == pytest.approx(math.sqrt((p1 - p2) / (n2o.psat(T1) - p2)))
@@ -67,8 +67,8 @@ def test_waxman_2013_quoted_point_residuals_recorded():
 
 
 def test_size_round_trip():
-    s = inj.size(0.8, 288.15, 3.6e6, 3.0e6, 0.66, 24)
-    mdot = 0.66 * 24 * math.pi * s["d_hole"] ** 2 / 4 * inj.flux("nhne", 288.15, 3.6e6, 3.0e6)
+    s = inj.size(0.8, 278.15, 3.6e6, 3.0e6, 0.66, 24)
+    mdot = 0.66 * 24 * math.pi * s["d_hole"] ** 2 / 4 * inj.flux("nhne", 278.15, 3.6e6, 3.0e6)
     assert mdot == pytest.approx(0.8)
     with pytest.raises(ValueError):
         inj.flux("nhne", 288.15, 3.0e6, 3.6e6)
@@ -85,7 +85,8 @@ def test_orifice_sizing_end_to_end_and_handcalc_lines_up():
     out = design.size(res)
     eo = out["elements"][0]
     assert out["kind"] == "orifice" and set(out["n2o_models"]) >= {"spi", "hem", "nhne"}
-    assert out["n2o_state"]["p2_over_psat"] == pytest.approx(0.666, abs=0.01)
+    st = out["n2o_state"]                             # the 45 bar tank liquid has boiled down to the 36 bar ahead of the holes
+    assert st["boiled"] and st["p2_over_psat"] == pytest.approx(30 / 36) and st["p_sat"] == pytest.approx(45.04e5, rel=1e-3) and out["verdict"] == "not checked"
     assert eo["Cd"] * eo["A_total_mm2"] * 1e-6 * eo["G_kg_m2s"] == pytest.approx(res.mdot_ox, rel=1e-9)
     checks = hc._orifice(res)
     assert [c.status for c in checks] == ["lines up"] * len(checks)

@@ -14,7 +14,7 @@ A model can pass the first and fail the second. No constant in the software has 
 
 <figure markdown>
 ![Predicted divided by measured for every model with test data, grouped by stage](../img/figures/validation.svg){.diagram}
-<figcaption>Every comparison with measurements that the repository holds. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
+<figcaption markdown>Comparisons with measurements, grouped by stage. The [copper chamber](copper-chamber-tests.md), [printed channels](printed-channel-friction.md), [delivered thrust coefficient](performance-checks.md), [gas at the wall](../models/injector-wall-mixture.md) and [side loads](../models/nozzle-separation.md#side-loads) are not in the plot. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
 </figure>
 
 A model that agrees with its data sits on the line at 1. The scale is logarithmic, so twice too high and twice too low are the same distance from the line.
@@ -73,9 +73,11 @@ These are the differences on the engines and rigs that were tested. They are not
 |---|---|---|
 | [Fuel film cooling](../models/heat-film.md) | over-predicted the benefit with one injector and gave the wrong sign with another | do not take credit for a film |
 | [Predicted c\* efficiency](../models/injector-cstar-model.md) | gave 0.98 and 0.99 for fires that measured 0.70 and 0.73 | keep the efficiency as an input |
+| [Roughness by print angle](roughness-by-angle.md) | 0.22 to 0.83 times the roughness of walls by directed energy deposition. Failed | give your own values for that process |
 | [Bartz with a published soot layer](copper-chamber-tests.md) | gave 57 % less heat flux than a copper chamber with LOx and RP-1 measured | do not add a soot layer on top of Bartz for RP-1 |
 | [Friction of printed channels](printed-channel-friction.md) | 1.43 or 1.14 times the measured pressure drop as built, by the roughness value that is used. Open, read as a fail | keep a margin on the jacket pressure drop and say how the roughness was filtered |
 | [Nozzle side load, published screen](../models/nozzle-separation.md#side-loads) | up to 20 times below the loads measured on three small nozzles | read the ceiling beside it, which is a bound |
+| [Coolant coefficient of the march](registry.md#coolant-coefficient) | corrected CFD of a channel gives 1.81 to 2.06 times the coefficient at the throat, against a limit of 0.91 to 1.54. No measurement is involved | the march reads the wall hotter than this CFD does, so do not lower a margin because of it |
 | [LOx coolant correlations](../models/heat-coolant-oxygen.md) | three of them failed on oxygen data near the pressure of interest | treat LOx cooling as UNVALIDATED |
 
 ## Not validated
@@ -87,7 +89,7 @@ These results have no measured data behind them. The software marks them UNVALID
 - Life, proof and burst of a printed IN718 chamber.
 - Chug limits and high-frequency stability for LOx and IPA.
 - Injector elements other than the coaxial swirl element.
-- Side loads and thrust with a separated nozzle.
+- Thrust with a separated nozzle, and side loads of a small rocket engine. Three small test nozzles were compared and the published screen failed.
 - Decomposition and coking of IPA in the jacket.
 - Critical heat flux of IPA. The correlation was fitted to ethanol and has only been compared with the data it came from.
 
@@ -99,11 +101,16 @@ These results have no measured data behind them. The software marks them UNVALID
 | Hottest point of the wall | 2-D finite elements on a ring section | the march reads 28 K low on the demo engine and up to 80 K low on the examples | [Wall in two dimensions](wall-2d-conduction.md) |
 | Stress on the hot face at the throat | 2-D finite elements | the check reads 6 % low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
-| Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
+| Limits of repeated yielding | exact Bree diagram | growth within 1.8 %, yielding back and forth within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
-| Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
+| Pressure lost in a manifold | OpenFOAM | the CFD is 3.0 to 5.7 % above on one ring, outside its limit of 2 %, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
+| Gain of a ring with two ports | OpenFOAM | the spread falls by 1.5 points, against a mesh difference of 0.4. The ring of least volume misses its pressure limit | [Ring shape](manifold-optimisation.md) |
+| Thrust and mass flow of the demo nozzle | OpenFOAM | within 0.8 %, against a limit of 1 % | [Nozzle and plume CFD](plume-cfd.md) |
+| Gain of the bell chosen for a longer engine | OpenFOAM | 1.33 %, against 1.30 % from the 2-D nozzle flow | [Chosen bell](bell-cfd.md) |
+| First shock of a free air jet, OpenFOAM | measured in NASA TR R-6 | a sonic jet 1.3 % off. Jets at Mach 1.5, 2 and 2.5 are 9.9, 17 and 19 % off and **failed** the limit of 5 %. One at Mach 3 is 3.4 % off | [Nozzle and plume CFD](plume-cfd.md) |
+| First shock of 45 air jets, 2-D nozzle flow | measured in NASA TR R-6 | 80 % within 10 %, **failed** its limit of 90 % | [Nozzle and plume CFD](plume-cfd.md) |
 
-[Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
+[Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up and 5 differ for a stated reason.
 
 ## Removed results
 

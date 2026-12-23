@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = WORK / "runs" / "cfd"
 ID = re.compile(r"[a-z0-9_]+-\d{8}-\d{6}(-\d+)?")
 CAN_START = ("written", "stopped", "interrupted", "failed")
+START_LOCK = ".start.lock"  # in the folder of all runs: one window of the app at a time starts a job on this computer
+LAUNCH_S = 60.0             # seconds that a runner may take until it writes its own state
 
 
 class Busy(of.OpenFOAMError):
@@ -119,6 +121,8 @@ class Jobs:
                 job["state"] = "starting"
             elif proc.returncode and not job.get("error") and job["state"] != "interrupted":    # interrupted: it can be stopped or resumed
                 job.update(state="failed", error=of._tail(folder / "runner.log", 1500))
+        elif proc is None and job["state"] in CAN_START and 0 <= time.time() - job.get("launch", -LAUNCH_S) < LAUNCH_S:
+            job["state"] = "starting"                               # another window has just started it
         here = job.get("where", "local") == "local"
         alone = here and of.solver_alive(job)                       # the solver goes on without its runner
         return dict(job, id=jid, folder=str(folder), where=job.get("where", "local"), solver_alone=alone,
@@ -136,7 +140,9 @@ class Jobs:
         folder = self.folder(jid)
         if where == "github":
             return github.start(folder)
-        with self.lock:
+        with self.lock, of.claim(self.root, START_LOCK) as mine:       # the first for this window, the second for the others
+            if not mine:
+                raise Busy("another window of the app is starting a job. Try again in a moment")
             job = self.get(jid)
             if not job["can_start"]:
                 raise of.OpenFOAMError("the solver of this job is still going. Stop it, wait for it to end, then resume" if job["solver_alone"] else
@@ -153,7 +159,7 @@ class Jobs:
                 cmd += ["--time-limit", str(float(time_limit))]
             apart = dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS) if os.name == "nt" else \
                 dict(start_new_session=True)
-            of._save(folder, {k: v for k, v in of.status(folder).items() if k != "error"})
+            of._save(folder, dict({k: v for k, v in of.status(folder).items() if k != "error"}, launch=time.time()))
             with open(folder / "runner.log", "wb") as log:
                 self.procs[jid] = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **apart)
 

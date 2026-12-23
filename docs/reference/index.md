@@ -38,11 +38,17 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep orifice` | sizes plain holes for any liquid or gas |
 | `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
+| `bsep ring` | port count and header size of the jacket ring, checked with 3-D runs |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep materials` | property tables of liners and other metals, compared |
+| `bsep checks` | pressure-part checks, load split and wall thickness needed |
+| `bsep sector` | 3-D stress in one channel pitch, with Abaqus and CalculiX files |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |
+| `bsep layer` | gas boundary layer drawn on the wall |
 | `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep view` | wall map, heat balance, cooling circuit by station, or a map over two inputs |
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
@@ -54,6 +60,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
 | `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
 | `bsep size` | throat, exit and length against what can be made |
+| `bsep nozzle` | bell with the highest thrust at sea level inside a length |
 | `bsep exhaust` | exhaust on a deflector, and plume radiation |
 | `bsep sideload` | side load of the nozzle over a start |
 | `bsep flight` | flies a vehicle, with the thrust of an engine design if you give one |
@@ -65,15 +72,22 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
 | `bsep compare-fire` | compares a fire with its prediction |
+| `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep heatflux` | heat flux at the hot wall from thermocouples in the wall |
+| `bsep firefilter` | flows and c* efficiency through a burn, with the noise filtered out |
+| `bsep clip` | puts a camera clip on the clock of the test record |
 | `bsep stand` | test stands on record, and a planned fire against their limits |
 | `bsep readings` | instrument readings to expect, and the errors of the results |
 | `bsep water` | plan of a run with water in the jacket |
 | `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
+| `bsep examples` | worked examples from books, with the printed answer beside the program's own |
 | `bsep verify` | verification registry |
+| `bsep outside` | compares results of an outside CFD, FE or test program with the prediction |
+| `bsep fires` | every value measured in a held fire beside its prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
-| `bsep ui` | starts the older interface |
+| `bsep ui` | starts the oldest interface, which will be removed |
 
 [Design file](design-file.md) lists the fields that a design can have.

@@ -7,8 +7,8 @@ Coefficients", Jet Propulsion 27(1):49-51, 1957 (doi 10.2514/8.12572). Equation 
 
   Eq 7: h_g = [C / D*^0.2 (mu^0.2 cp / Pr^0.6)_0 (p_c g / c*)^0.8 (D*/r_c)^0.1] (A*/A)^0.9 sigma
   Eq 5: sigma = 1 / ( [0.5 (Tw/T0)(1 + (g-1)/2 M^2) + 0.5]^(0.8 - w/5) [1 + (g-1)/2 M^2]^(w/5) )
-  Eq 8: Pr = 4 g / (9 g - 5)                 (kinetic theory, when Pr data are unavailable)
-  Eq 9: mu = 46.6e-10 m^0.5 T^w lb/(in s), T in R, w = 0.60   (when mu data are unavailable)
+  Eq 8: Pr = 4 g / (9 g - 5)                 (kinetic theory, when Pr data are unavailable. Not in this module)
+  Eq 9: mu = 46.6e-10 m^0.5 T^w lb/(in s), T in R, w = 0.60   (when mu data are unavailable. Not in this module)
 
 C = 0.026 is the 1957 value (matched to the throat of Bartz 1955 case 2a). C = 0.0225 is Bartz's later value
 (NASA CR-62615 / Adv. Heat Transfer 2, 1965, simultaneous boundary-layer solution, "typically thick" inlet

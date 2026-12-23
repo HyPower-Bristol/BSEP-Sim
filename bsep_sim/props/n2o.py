@@ -3,9 +3,9 @@
 """Nitrous oxide properties for the injector and feed models: CoolProp NitrousOxide (Lemmon & Span 2006 EOS).
 
 CoolProp has no N2O conductivity model, so N2O is NOT a regen coolant here (heat-transfer properties are not available).
-Liquid states below the vapour pressure (self-pressurised feed: injector inlet pressure < p_sat(T_tank)) are metastable
-in the EOS; they are taken as the saturated liquid at the same temperature (the tank liquid; line flashing is
-isenthalpic, so the enthalpy is unchanged).
+No liquid exists below the vapour pressure. Where the feed takes N2O from the tank (T) to a lower pressure than that, part of it boils
+and cools the rest to the saturation temperature at that pressure. `liquid` then gives the liquid that is left, and says so: boiled, and
+the mass share of vapour from an isenthalpic flash.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ _st = CP.AbstractState("HEOS", FLUID)
 T_CRIT = _st.T_critical()
 P_CRIT = _st.p_critical()
 T_TRIPLE = _st.Ttriple()
+P_TRIPLE = CP.PropsSI("P", "T", T_TRIPLE, "Q", 0, FLUID)
 
 
 def psat(T):
@@ -36,13 +37,28 @@ class LiquidState:
     h: float
     s: float
     psat: float
-    saturated: bool          # True: p <= psat, state is the saturated liquid at T
+    saturated: bool          # the state is a saturated liquid: at T for p = psat(T), at the lower T_sat(p) when boiled
+    boiled: bool = False     # p is below the vapour pressure at the temperature asked for
+    T_feed: float | None = None   # that temperature
+    vapour: float = 0.0      # mass share boiled off on the way from saturated liquid at T_feed to p
+    vapour_volume: float = 0.0    # the same as a share of the volume
 
 
 def liquid(T, p):
-    """Liquid N2O at T, p (saturated liquid at T if p <= psat(T))."""
+    """Liquid N2O at T, p. Below psat(T): the liquid left after boiling down to p (`boiled`, at T_sat(p))."""
     ps = psat(T)
     st = CP.AbstractState("HEOS", FLUID)
+    if p < ps * (1 - 1e-5):
+        if p < P_TRIPLE:
+            raise ValueError(f"N2O at {T:.1f} K has a vapour pressure of {ps / 1e5:.1f} bar. At {p / 1e5:.3g} bar it freezes")
+        st.update(CP.QT_INPUTS, 0.0, T)
+        h0 = st.hmass()
+        st.update(CP.PQ_INPUTS, p, 1.0)
+        hv, rv = st.hmass(), st.rhomass()
+        st.update(CP.PQ_INPUTS, p, 0.0)
+        x = (h0 - st.hmass()) / (hv - st.hmass())
+        vol = x / rv / (x / rv + (1 - x) / st.rhomass())
+        return LiquidState(st.T(), p, st.rhomass(), st.hmass(), st.smass(), p, True, True, T, x, vol)
     if p <= ps * (1 + 1e-5):
         st.update(CP.QT_INPUTS, 0.0, T)
     else:

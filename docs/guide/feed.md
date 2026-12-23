@@ -60,11 +60,11 @@ The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
 | Pressure needed | the lowest delivery pressure that runs the engine at this point |
 | Flow | propellant flow, to compare with what the supply can give |
 
-**Stand limits** and **Tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore these two cards.
+**Stand limits** and **Stand tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore these two cards. In test mode, **T8 Stand** checks a fire against a stand that you enter yourself. See [Test stand](../models/stand.md).
 
 ## Lines, tanks and valves
 
-The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit.
+The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit. The stage then reads **Fail**, because the fuel line of the example has no relief valve. Enter one under **Shut-in liquid**, or remove that segment.
 
 <figure markdown>
 ![The Lines and valves card with the pressure lost in each part](../img/app/feed-lines.webp)
@@ -78,8 +78,11 @@ The first design needs only the pressures above. Once you have chosen pipes, val
 | Burn | How do chamber pressure, O/F and wall temperature drift as the tanks empty? |
 | Start and stop | How high do the pressure waves go when the valves move? |
 | Shut-in liquid | How much can a line that is closed at both ends warm up before it is over its limit? |
+| Jacket manifold | How small can the ring be that feeds the channels evenly? [Method](../models/manifold-shape.md) |
+| Test sequence | When do chill-down, purge, valves and igniter happen? [Method](../models/sequence.md) |
+| Calibrate from a fire | What do measured pressures say about the line loss and the orifice? [Method](../models/feed-calibration.md) |
 
-**Use in the pressure budget** copies the line losses into the inputs at the top of this stage. The parts you leave blank are listed as **NOT CHECKED**.
+**Use in the pressure budget** copies the line losses into the inputs at the top of this stage, and sets the delivery pressure to the pressure at the tank outlet. The parts you leave blank are listed as **NOT CHECKED**.
 
 ### Regulated tanks or blowdown
 
@@ -90,6 +93,8 @@ A regulator keeps the tank pressure constant from a separate bottle. A blowdown 
 | Chamber pressure at the end | 40.0 bar | 30.5 bar |
 | O/F at the end | 1.19 | 1.39 |
 | Peak hot wall at the end | 1,158 K | 1,276 K, over the limit |
+
+The blowdown tanks here hold 15 L, and the regulated tanks of the example 6 L. If you only switch the example to blowdown there is too little gas, and the chamber pressure falls to 14 bar.
 
 Blowdown needs fewer parts. The mixture moves towards LOx as the pressure falls, and the wall gets hotter although the chamber pressure is lower. Check a blowdown engine at the end of its burn.
 

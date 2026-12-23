@@ -67,7 +67,7 @@ def geom3d(cfg, p, ctx):
         contour_x_mm=sk(con.x), contour_r_mm=sk(con.r),
         manifold=None if man is None else dict(inlet_area_mm2=man.inlet_area * 1e6, outlet_area_mm2=man.outlet_area * 1e6,
                                               inlet_dh_mm=man.inlet_dh * 1e3, outlet_dh_mm=man.outlet_dh * 1e3, ports_in=man.ports_in, ports_out=man.ports_out),
-        note="phase_rad: channel angle at x, d(theta)/dx = tan(helix) sqrt(1 + r'^2) / r_centre; widths circumferential, floor/apex in the plane normal to the channel")
+        note="phase_rad: channel angle at x, d(theta)/dx = tan(helix) sqrt(1 + r'^2) / r_centre. Widths circumferential, floor/apex in the plane normal to the channel")
 
 
 TASKS = dict(geom3d=geom3d)

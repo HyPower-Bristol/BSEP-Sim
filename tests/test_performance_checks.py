@@ -75,6 +75,10 @@ def test_thrust_sweep_scales_with_the_throat_area():
     r = sweeps.sweep_throat(cfg(), thrust=[750.0, 3000.0, 6750.0]).rows
     assert [x["r_t_mm"] / r[1]["r_t_mm"] for x in r] == pytest.approx([0.5, 1.0, 1.5]) and [x["mdot"] / r[1]["mdot"] for x in r] == pytest.approx([0.25, 1.0, 2.25])
     assert r[1]["mdot_ox"] / r[1]["mdot_fuel"] == pytest.approx(1.2)
+    for x, F in zip(r, (750.0, 3000.0, 6750.0)):                        # the sizes themselves, from the perfect gas: A_t = F / (Pc Cf), mdot = Pc A_t / (eta c*)
+        cs, cf = perfect_gas(x["tc_K"], x["mw"], x["gamma"], x["eps"], 101325.0 / (x["pc_bar"] * 1e5))
+        at = F / (x["pc_bar"] * 1e5 * cf)
+        assert math.pi * (x["r_t_mm"] * 1e-3) ** 2 == pytest.approx(at, rel=0.02) and x["mdot"] == pytest.approx(x["pc_bar"] * 1e5 * at / (0.93 * cs), rel=0.03)
 
 
 def test_design_from_a_throat_radius():
@@ -109,30 +113,47 @@ def test_delivered_prediction_reproduces_the_file():
 GEO = [dict(contraction=4.0), dict(contraction=9.0), dict(l_star=0.8), dict(l_star=1.4), dict(theta_conv_deg=25.0)]
 
 
+def _geometry(g):
+    res = analysis.analyze(cfg(g))
+    circ, st = H._circuit(res), H._st(res)
+    i = int(np.argmax(st["T_wg"]))
+    b = H._station_balance(res, H._Gas(res), circ["cfg"], circ["cool"], st, i)
+    dp = H._segments(res, circ["cfg"], st)[0]
+    Q = H._heat_zones(res, H._Gas(res), st, 10)[0]
+    return SimpleNamespace(g=g, res=res, T=b["Twg"], T_sim=float(st["T_wg"][i]), dp=dp, dp_sim=circ["p_in"] - circ["p_out"], Q=Q, Q_sim=circ["Q"])
+
+
 @pytest.fixture(scope="module")
 def trade():
-    out = []
-    for g in [{}, *GEO]:
-        res = analysis.analyze(cfg(g))
-        circ, st = H._circuit(res), H._st(res)
-        i = int(np.argmax(st["T_wg"]))
-        b = H._station_balance(res, H._Gas(res), circ["cfg"], circ["cool"], st, i)
-        dp = H._segments(res, circ["cfg"], st)[0]
-        Q = H._heat_zones(res, H._Gas(res), st, 10)[0]
-        out.append(SimpleNamespace(g=g, res=res, T=b["Twg"], T_sim=float(st["T_wg"][i]), dp=dp, dp_sim=circ["p_in"] - circ["p_out"], Q=Q, Q_sim=circ["Q"]))
-    return out
+    return [_geometry(g) for g in [{}, *GEO]]
 
 
 def test_geometry_trade_changes_by_hand(trade):
-    """E13: wall temperature, heat load and pressure drop of five geometries by hand, and their changes from the base geometry."""
+    """E13: wall temperature, heat load and pressure drop of five geometries by hand, and their changes from the base geometry. The hand values use the
+    same published equations with their own arithmetic, so the bands are narrow enough to see 5 % on either heat transfer coefficient."""
     base = trade[0]
     for t in trade:
-        assert t.T == pytest.approx(t.T_sim, rel=0.02) and t.Q == pytest.approx(t.Q_sim, rel=0.05), t.g
+        assert t.T == pytest.approx(t.T_sim, rel=0.003) and t.Q == pytest.approx(t.Q_sim, rel=0.01) and t.dp == pytest.approx(t.dp_sim, rel=0.05), t.g
     for t in trade[1:]:
         dq, dq_sim = t.Q / base.Q - 1, t.Q_sim / base.Q_sim - 1
-        assert dq == pytest.approx(dq_sim, abs=0.03), t.g
+        assert dq == pytest.approx(dq_sim, abs=0.005), t.g
         r, r_sim = t.dp / base.dp, t.dp_sim / base.dp_sim
-        assert r == pytest.approx(r_sim, rel=0.12), (t.g, r, r_sim)
+        assert r == pytest.approx(r_sim, rel=0.03), (t.g, r, r_sim)
+
+
+@pytest.mark.parametrize("module, name, seen", [("bartz", "h_gas", ("T", "Q")), ("coolant", "dittus_boelter", ("T",))])
+@pytest.mark.parametrize("k", [0.95, 1.05])
+def test_geometry_trade_notices_5_percent_on_a_heat_transfer_coefficient(monkeypatch, trade, module, name, seen, k):
+    """E13: the bands above fail when the program's own coefficient is 5 % off."""
+    import importlib
+    import sys
+    f = getattr(importlib.import_module(f"bsep_sim.heat.{module}"), name)
+    for m in [m for n, m in sys.modules.items() if n.startswith("bsep_sim") and n != "bsep_sim.validation.handcalc"]:
+        for q in [q for q, v in vars(m).items() if v is f]:
+            monkeypatch.setattr(m, q, lambda *a, **kw: f(*a, **kw) * k)
+    t = _geometry({})
+    off = dict(T=abs(t.T / t.T_sim - 1) / 0.003, Q=abs(t.Q / t.Q_sim - 1) / 0.01)
+    assert all(off[s] > 1.5 for s in seen), off
 
 
 def test_geometry_trade_volumes(trade):
@@ -153,6 +174,15 @@ def test_hot_throat_growth():
     g = res.survival["throat_growth"]
     assert g["eps_free"] == pytest.approx(17.2e-6 * (g["T_wg"] - 298.15), rel=0.05)          # Haynes H-3055, 25 to 900 C
     assert 0.0 < g["eps_ring"] < g["eps_free"]
+    # the cooled ring: liner, rib and closeout share one strain, the mean of their free strains weighted by area. Mean expansion from 25 C printed by Haynes
+    i = int(np.argmin(np.abs(np.asarray(H._st(res)["x"]))))
+    Twg, Twc, Tb = (float(H._st(res)[k][i]) for k in ("T_wg", "T_wc", "T_b"))
+    free = lambda T: np.interp(T - 273.15, (100, 200, 300, 400, 500, 600, 700, 800, 900), (12.8, 13.5, 13.8, 14.1, 14.3, 14.8, 15.5, 16.3, 17.2)) * 1e-6 * (T - 298.15)          # noqa: E731
+    cos, r_t = math.cos(math.radians(30.0)), res.contour.r_t
+    pitch, width = 2 * math.pi * (r_t + 0.8e-3) / 24 * cos, 1.4e-3 * cos                                   # 24 channels, 1.4 x 1.4 mm, on a 30 degree helix over 0.8 mm of liner
+    area = np.array([0.8e-3 * pitch, 1.4e-3 * (pitch - width), 1.5e-3 * pitch])
+    strain = np.array([free((Twg + Twc) / 2), free((Twc + Tb) / 2), free(Tb)]) - free(293.15)
+    assert g["eps_ring"] == pytest.approx(float(area @ strain / area.sum()), rel=0.03)
     for tag, e in (("free", g["eps_free"]), ("ring", g["eps_ring"])):
         o = g[tag]
         assert o["dr"] == pytest.approx(e * res.contour.r_t) and o["dpc_frac"] == pytest.approx((1 + e) ** -2 - 1, rel=1e-6)

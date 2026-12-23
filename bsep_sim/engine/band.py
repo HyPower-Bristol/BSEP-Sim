@@ -113,7 +113,7 @@ def residual_band(cfg, base=None, scales=SCALES, workers=None, root=None) -> Ban
     if cfg.cooling is None:
         return Band(False, head, flags=["residual band: no cooling block"])
     if cfg.cooling[0].coolant not in FUEL_COOLANTS:
-        return Band(False, head, flags=[f"residual band: held residuals are for alcohol-cooled jackets; circuit 0 is "
+        return Band(False, head, flags=[f"residual band: held residuals are for alcohol-cooled jackets. Circuit 0 is "
                                         f"{cfg.cooling[0].coolant}"])
     if not resid:
         return Band(False, head, flags=[f"residual band: no held residuals ({head})"])
@@ -132,13 +132,13 @@ def residual_band(cfg, base=None, scales=SCALES, workers=None, root=None) -> Ban
             band.flags.append(f"residual band: grid point s = {p['scale']:g} failed ({p['error']})")
     if not ok or ok[-1]["scale"] != 1.0:
         band.applicable = False
-        band.flags.append("residual band: the model as built (s = 1) did not solve; no band")
+        band.flags.append("residual band: the model as built (s = 1) did not solve. No band")
         return band
     s = np.array([p["scale"] for p in ok])
     dT = np.array([p["dT_coolant"] for p in ok])
     frac = dT / dT[-1]
     if np.any(np.diff(frac) <= 0):
-        band.flags.append("residual band: coolant rise not monotonic in the gas-side scale; interpolation unreliable")
+        band.flags.append("residual band: coolant rise not monotonic in the gas-side scale. Interpolation unreliable")
     prof_wg = np.array([p["T_wg"] for p in ok])
     prof_wc = np.array([p["T_wc"] for p in ok])
     factors = []

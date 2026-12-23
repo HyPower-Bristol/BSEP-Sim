@@ -21,7 +21,7 @@
 #gbar{position:fixed;left:0;top:0;height:2px;width:0;background:var(--mod,#2a7ca8);z-index:250;opacity:0;pointer-events:none;transition:width .25s ease-out,opacity .25s ease}
 #gbar.on{opacity:1}
 #gbar.ind{width:30%!important;animation:gslide 1.1s ease-in-out infinite}
-@keyframes gslide{0%{margin-left:-30%}100%{margin-left:100%}}
+@keyframes gslide{0%{margin-left:-30%}100%{margin-left:70%}}      /* stays inside the window: past the edge it would widen the page */
 /* progress box inside a card */
 .pbx{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:7px 0;font-size:12px;color:var(--ink2,#444)}
 .pbx .pl{font-weight:600;color:var(--ink,#111)}
@@ -37,7 +37,9 @@
 .skel{background:linear-gradient(90deg,#e8eaee 25%,#f3f4f6 45%,#e8eaee 65%);background-size:300% 100%;animation:skshim 1.3s linear infinite}
 @keyframes skshim{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .skelw{padding:8px 0}
+.cardwait{padding:0 10px}
 .skelw .skl{font-size:12px;color:#6b7280;margin-bottom:8px}
+.skelw .skl svg.g{width:14px;height:14px;vertical-align:-2px}
 .skel.chart{height:150px;border-bottom:1px solid #c9ccd2;border-left:1px solid #c9ccd2}
 .skel.line{height:10px;margin:7px 0}
 .skel.line:nth-child(odd){width:92%}.skel.line:nth-child(even){width:78%}

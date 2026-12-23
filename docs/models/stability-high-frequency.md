@@ -85,6 +85,9 @@ The source gives them an uncertainty of up to 50 %. If you have your own, enter 
 | 1T, across the chamber | 10,372 Hz | 0.50 | may grow | decays |
 | 2T | 17,129 Hz | 0.50 | may grow | may grow |
 | 1R, in and out | 21,464 Hz | 0.51 | may grow | may grow |
+| 3T | 23,526 Hz | 0.51 | may grow | may grow |
+
+The speed of sound here is the CEA value times the c\* efficiency. The [chug screen](stability.md#acoustics) lists the modes with the CEA value alone, so its frequencies across the chamber are higher by 1 over the c\* efficiency.
 
 The demo injector has \(n = 0.50\) and \(\tau = 0.101\) ms.
 

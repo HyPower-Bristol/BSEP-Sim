@@ -88,6 +88,7 @@ class Channels:
     fillet: float = 0.0                   # m, radius of the four corners
     ra: float | None = None               # m, measured arithmetic roughness: ks/Dh = 18 Ra/Dh - 0.05 (Stimpson et al.
     #                                       2016 Eq 9, LPBF IN718 and CoCr channels, Ra/Dh 0.009-0.03); replaces roughness
+    ra_kind: str | None = None            # 'line', 'areal_filtered' or 'areal' roughness, None = not known: for the flag of a smooth channel only
     branch: Callable[[float], int] | None = None   # x -> number of equal branches each channel is split into there
     roof: Callable[[float], tuple] | None = None   # x -> (g1, g2) rad, roof facets that follow the wall slope; replaces gable_deg
     ra_faces: Callable[[float], list] | None = None  # x -> [(Ra_i m, perimeter weight_i, ...)]: Ra of each face by print orientation
@@ -322,7 +323,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
                         "boiling, two-phase flow is not modelled. Raise the jacket pressure above the critical pressure, "
                         "cool less of the wall, or raise the coolant flow.")
             raise RuntimeError(f"no steady solution past x = {xa:.4f} m: coolant at p = {p_a/1e5:.2f} bar, "
-                               f"T = {prev['Tb']:.1f} K, rho = {prev['rho']:.1f} kg/m3, u = {sw:.1f} m/s; the momentum "
+                               f"T = {prev['Tb']:.1f} K, rho = {prev['rho']:.1f} kg/m3, u = {sw:.1f} m/s. The momentum "
                                "balance has no root over a 2^-8 sub-step (pressure collapse / flow choking: the "
                                "channels cannot pass this flow with this heating)." + hint)
         xm, rm = 0.5 * (xa + xb), float(contour.radius(0.5 * (xa + xb)))
@@ -474,6 +475,7 @@ class IPACoolant(ModuleRefPickle):
 
     def state_Tp(self, T, p):
         ipa = self._ipa
+        ipa.check_cold(T)
         if not (ipa.T_MIN <= T <= ipa.T_MAX) or p > ipa.P_MAX:
             self.extrapolated_calls += 1
         r = self._rho(T, p)

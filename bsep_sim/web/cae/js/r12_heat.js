@@ -3,22 +3,27 @@
 "use strict";
 /* BSEP-Sim/CAE: heat-load basis selector on Cooling (beside Gas-side scale). Each option is a config patch applied with engine.edit, so the page reruns
    and Undo works. The roughness block is never touched. A basis other than the design is marked as a what-if until "Make this the design" is pressed. The same
-   four patches are used by the thermocouple bands (r8_tc.js) through C.heat.patches(). Names follow the Three fires menu (st_structure.js). */
-(function (C) {
-  const { q, H, A, GL, wk, wki } = C;
+   patches are used by the thermocouple bands (r8_tc.js) through C.heat.patches(). Names follow the Three fires menu (st_structure.js). */
+(function (root) {
+  const C = root.CAE || {};
   const JPL = 'data/gas_side/jpl_throat_sa_barrel_2026-12-17.csv', SCALE_23 = 0.247;
   /* heat tables carried to another chamber: shown beside the basis while the table is in use */
-  const TABLE_NOTES = [['tca_cfd_B', 'UNVALIDATED for combustion gas. SA CFD on the contraction 7 chamber, injector face to cylinder end, then the carried JPL measured throat rows; first 4 mm mesh-dependent.'], ['tca/', 'UNVALIDATED off the contraction 5 chamber (carried by position).']];
-  const H_ = A.hl = { base: null, patch: null, name: null };
-  const grab = cfg => { const g = cfg.gas_side || {}; return { scale: g.scale == null ? 1 : g.scale, table: g.ratio_table || null, model: g.model || 'bartz', deposit: cfg.deposit ? JSON.parse(JSON.stringify(cfg.deposit)) : null }; };
-  const design = () => { if (H_.base !== engine.base) { H_.base = engine.base; H_.patch = grab(engine.base || {}); H_.name = null; } return H_.patch; };
-  /* id, menu label, headline name, hover text, patch builder */
+  const TABLE_NOTES = [['tca_cfd_B', 'UNVALIDATED for combustion gas. SA CFD on the contraction 7 chamber, injector face to cylinder end, then the carried JPL measured throat rows. First 4 mm mesh-dependent.'], ['tca/', 'UNVALIDATED off the contraction 5 chamber (carried by position).']];
+  const grab = cfg => { const g = cfg.gas_side || {}; return { scale: g.scale == null ? 1 : g.scale, table: g.ratio_table || null, model: g.model || 'bartz', deposit: cfg.deposit && cfg.deposit.thickness ? JSON.parse(JSON.stringify(cfg.deposit)) : null }; };
+  /* id, menu label, headline name, hover text, patch builder. "No silica layer" takes the layer away and changes nothing else: it asks whether the wall
+     holds when the layer does not form. The measured-nozzle table is another gas side and says so. */
   const OPTS = [
-    { id: 'design', lab: 'As in this design', name: 'design heat load', tip: 'The design config as it is: clean-gas JPL table with the silica layer. Default.', p: d => d },
-    { id: 'nosilica', lab: 'No silica layer', name: 'no silica layer', tip: 'Clean-gas JPL table, silica layer removed (the hotter wall).', p: d => ({ scale: 1, table: d.table || JPL, model: 'bartz', deposit: null }) },
+    { id: 'design', lab: 'As in this design', name: 'design heat load', tip: 'The heat load and the silica layer of this design.', p: d => d },
+    { id: 'nosilica', lab: 'No silica layer', name: 'no silica layer', tip: 'The heat load of this design without the silica layer: the wall if the layer does not form.', when: d => !!d.deposit, p: d => ({ scale: d.scale, table: d.table, model: d.model, deposit: null }) },
+    { id: 'jpl', lab: 'Measured nozzle, no silica layer', name: 'measured nozzle table', tip: 'Heat flux over Bartz measured on a heated-air nozzle (JPL TR 32-415), scale 1, no silica layer. It lowers the heat at the throat, so it is not a test of the missing layer. Unvalidated for combustion gas.', p: d => ({ scale: 1, table: JPL, model: 'bartz', deposit: null }) },
     { id: 'less', lab: '2.3x less heat', name: '2.3x less heat', tip: 'Bartz scaled by 0.247, no table, no silica layer: the heat load the held R2S regen fires implied.', p: d => ({ scale: SCALE_23, table: null, model: 'bartz', deposit: null }) },
     { id: 'integral', lab: 'Integral boundary layer', name: 'integral boundary layer', tip: 'Integral boundary-layer march from the injector face (A1), no table. Unvalidated at the injector end.', p: d => ({ scale: d.scale, table: null, model: 'integral', deposit: d.deposit }) }];
-  const patches = () => { const d = design(); return OPTS.map(o => Object.assign({ id: o.id, lab: o.lab, name: o.name }, { patch: o.id === 'design' ? d : o.p(d) })); };
+  /* the choices of a design (grab(cfg)); a design without a layer has no choice that takes it away */
+  const patchesOf = d => OPTS.filter(o => !o.when || o.when(d)).map(o => ({ id: o.id, lab: o.lab, name: o.name, patch: o.p(d) }));
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { grab, patchesOf }; return; }
+  const { q, H, A, GL, wk, wki } = C, H_ = A.hl = { base: null, patch: null, name: null };
+  const design = () => { if (H_.base !== engine.base) { H_.base = engine.base; H_.patch = grab(engine.base || {}); H_.name = null; } return H_.patch; };
+  const patches = () => patchesOf(design());
   const same = (a, b) => Math.abs(a.scale - b.scale) < 1e-6 && a.table === b.table && a.model === b.model && !!a.deposit === !!b.deposit && (!a.deposit || a.deposit.thickness === b.deposit.thickness);
   const current = () => { const c = grab(engine.cfg || {}), p = patches().find(o => same(c, o.patch)); return p ? p.id : 'custom'; };
   const nameNow = () => { const id = current(); if (id === 'custom') return 'edited heat load'; if (id === 'design') return 'design heat load' + (H_.name ? ' (' + H_.name + ')' : ''); return OPTS.find(o => o.id === id).name + ', what-if'; };
@@ -49,11 +54,12 @@
 
   /* ---- headline in the stage pill: Pass, 12 K under 1,255 K (design heat load) ---- */
   C.heatHead = sg => {
+    if (C.cases && C.cases.transient()) return null;      // the pill then says what the case says, not the steady margin
     if (A.stage !== 'cooling' || !sg || !['pass', 'fail'].includes(sg.status)) return null;
     const t2 = engine.s.t2, L = C.limitK(); if (!t2 || !t2.summary) return null;
     const T = t2.summary.T_wg_max, nm = nameNow(); let txt;
     if (isFinite(T) && isFinite(L) && L) { const over = T > L; txt = (over || sg.status === 'fail' ? 'Fail' : 'Pass') + ', ' + kd('dT', Math.abs(T - L), 0) + ' ' + ku('dT') + (over ? ' over ' : ' under ') + kd('T', L, 0) + ' ' + ku('T') + (sg.status === 'fail' && !over && sg.why ? '; ' + sg.why : ''); }
-    else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + sg.why;
+    else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + String(sg.why).replace(/^FAIL: /, '');
     return txt + ' (' + nm + ')';
   };
   /* per-station roof table: the single roof angle rows would show a value the printed channels do not use */
@@ -66,4 +72,4 @@
     if (k !== 'gab') rows.splice(rows.indexOf(r) + 1, 0, Object.assign({}, roofRow));
   });
   C.heat = { patches, current, apply, nameNow };
-})(CAE);
+})(typeof window !== 'undefined' ? window : globalThis);

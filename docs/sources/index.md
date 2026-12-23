@@ -6,13 +6,15 @@ Which source supports which model is on the model pages ([Models](../models/prop
 
 ## By topic
 
-- [Coolant side and cooling](coolant/index.md): 27 notes
+- [Coolant side and cooling](coolant/index.md): 29 notes
 - [Flight and vehicle](flight/index.md): 9 notes
 - [Hot-gas heat transfer](hotgas/index.md): 27 notes
-- [Injectors](injector/index.md): 23 notes
+- [Injectors](injector/index.md): 24 notes
 - [Nozzles](nozzle/index.md): 29 notes
 - [Structures and materials](structures/index.md): 22 notes
 - [Thermochemistry](thermochem/index.md): 22 notes
+- [Short source notes](short-notes.md): 59 more sources, one line each
+- [Conflicts between sources](conflicts.md)
 
 ## All notes by folder
 
@@ -32,12 +34,14 @@ Verification reports and lists of missing papers come first in each folder.
 - [NTRS 19810021741 - Roback, Szetela, Spadaccini (UTRC), "Deposit Formation in Hydrocarbon Rocket Fuels", NASA CR-16540...](coolant/19810021741.md)
 - [NTRS 19840003251 - Michel (Aerojet Liquid Rocket Co.), "Combustion Performance and Heat Transfer Characterization of...](coolant/19840003251.md)
 - [NTRS 19840004157 - Giovanetti, Spadaccini, Szetela (UTRC), "Deposit Formation and Heat Transfer in Hydrocarbon Rocket...](coolant/19840004157.md)
+- [NTRS 19870004993 - Price and Masters, liquid oxygen cooling of high-pressure LOx/hydrocarbon thrust chambers](coolant/19870004993.md)
 - [NTRS 19890015076 - Armstrong, "Liquid Oxygen Cooling of Hydrocarbon Fueled Rocket Thrust Chambers"](coolant/19890015076.md)
 - [NTRS 19910014989 - Kacynski, Kazaroff, Jankovsky, "A Dual-Cooled Hydrogen-Oxygen Rocket Engine Heat Transfer Analysis"](coolant/19910014989.md)
 - [NTRS 19920016715 - Carlile & Quentmeyer, "An Experimental Investigation of High-Aspect-Ratio Cooling Passages"](coolant/19920016715.md)
 - [NTRS 19960035853 - Wadel & Meyer, "Validation of High Aspect Ratio Cooling in a 89 kN (20,000 lbf) Thrust Combustion...](coolant/19960035853.md)
 - [NTRS 19970012643 - Meyer, "The Effect of Cooling Passage Aspect Ratio on Curvature Heat Transfer Enhancement"](coolant/19970012643.md)
 - [NTRS 19970024873 - Wadel, "Comparison of High Aspect Ratio Cooling Channel Designs for a Rocket Combustion Chamber"](coolant/19970024873.md)
+- [NTRS 20250001477 - Gradl, directed energy deposition for heat exchangers, with flow tests of printed channels](coolant/20250001477.md)
 - [NTRS 19980017166 - Meyer, Linne, Rousar, "Forced Convection Boiling and Critical Heat Flux of Ethanol in Electrically...](coolant/19980017166.md)
 - [NTRS 20040076962 - Driscoll & Landrum, "Uncertainty Analysis on Heat Transfer Correlations for RP-1 Fuel in Copper Tu...](coolant/20040076962.md)
 - [NTRS 20050210090 - Locke & Landrum, "Uncertainty Analysis of Heat Transfer to Supercritical Hydrogen in Cooling Chann...](coolant/20050210090.md)
@@ -115,6 +119,7 @@ Verification reports and lists of missing papers come first in each folder.
 - [NTRS 20180005143, Hulka et al.: Performance, Stability and Compatibility of Oxygen/RP-1 Multi-Element ORSC Injectors...](injector/20180005143.md)
 - [Ahn & Lee 2019 and Yoon & Ahn 2018: bi-swirl coaxial cold-flow data](injector/ahn-yoon-bi-swirl.md)
 - [bazarov-yang1998 - Bazarov and Yang, "Liquid-Propellant Rocket Engine Injector Dynamics", J. Propulsion and Power 14(...](injector/bazarov-yang1998.md)
+- [NTRS 19750020175 - NASA SP-8113, combustion stabilization devices](injector/19750020175.md)
 
 ### Nozzles
 

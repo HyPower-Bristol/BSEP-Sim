@@ -62,7 +62,7 @@ def gable_deg(helix, overhang=45.0):
 
 @macro("helix", "Channel helix angle with its consequences", 1,
        {"angle": (REQUIRED, "Helix angle", "deg"), "min_rib": (REQUIRED, "Minimum rib at the throat (normal to the channel)", "m"),
-        "true_width": (None, "True (normal) channel width; default: the config's at the throat", "m"),
+        "true_width": (None, "True (normal) channel width. The default is the config's at the throat", "m"),
         "overhang_deg": (45.0, "Printable overhang limit for the roof gable", "deg"), "circuit": (0, "Cooling circuit", "")})
 def helix(d, p, ctx):
     k = _circuit(d, p)
@@ -171,7 +171,7 @@ def check_macros(fixed, var_paths):
             raise ValueError(f"macros: unknown macro '{name}'; available: {sorted(MACROS)}")
         bad = set(params) - set(MACROS[name].params)
         if bad:
-            raise ValueError(f"macros.{name}: unknown parameter(s) {sorted(bad)}; it has {sorted(MACROS[name].params)}")
+            raise ValueError(f"macros.{name}: unknown parameter(s) {sorted(bad)}. It has {sorted(MACROS[name].params)}")
     used = {*fixed, *(v[1:].partition(".")[0] for v in var_paths if v.startswith("@"))}
     for name in used:
         have = set(fixed.get(name, {})) | {v[1:].partition(".")[2] for v in var_paths if v.startswith(f"@{name}.")}

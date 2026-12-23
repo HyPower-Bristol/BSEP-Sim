@@ -82,15 +82,47 @@ The coolant coefficient \(h_c\) comes from the correlation chosen in the config.
 <a id="contour"></a>
 ### Contour
 
-The march runs on a contour made of a cylinder, a chamber arc, a convergent cone, two throat arcs and a divergent section, following [@huzel1971design], pp. 89 to 91. The divergent is one of three shapes.
+The march runs on a contour made of a cylinder, a chamber arc, a convergent cone, two throat arcs and a divergent section, following [@huzel1971design], pp. 89 to 91. The divergent is one of four shapes, or an [imported wall](contour-import.md).
 
 | `chamber.divergent` | Shape |
 |---|---|
 | `cone` | cone with the length of Eq. 4-7 in that book |
 | `parabola` | parabola through the end of the throat arc and the exit, with the wall angles `theta_n_deg` and `theta_e_deg` at its ends. Its length is `l_frac` times that of a 15° cone |
 | `tic` | [truncated ideal contour](nozzle-moc.md) by the method of characteristics |
+| `toc` | [optimum bell](nozzle-moc.md#optimum-bell) by the same method |
 
-The two parabola angles are inputs. Fig. 4-14 of the book gives them for area ratios of 5 and above, digitised to ±0.7° in `data/extracted/nozzle/`. The cylinder length is solved so that the chamber volume matches `l_star`.
+The two parabola angles are inputs. Leave both out and they are taken from [Rao's chart](nozzle-moc.md#bell-angles), for area ratios of 5 to 50. The cylinder length is solved so that the chamber volume matches `l_star`.
+
+<a id="smooth-channels"></a>
+### Channel roughness and the pressure drop
+
+Roughness Ra becomes friction through ks/D_h = 18 Ra/D_h − 0.05 (Stimpson et al. 2016, Eq. 9). Below Ra/D_h = 0.0028 this gives a perfectly smooth wall. Compared with water flow measured in 45 printed channels of 2.5 to 3 mm (P. R. Gradl, dissertation, TU Delft and NASA MSFC, 2025, [NTRS 20250001477](https://ntrs.nasa.gov/citations/20250001477), Tables 7.5 and 7.6, Fig 12.3), the pressure drop reads low or high depending on which roughness is entered:
+
+| Roughness entered (`cooling.ra_kind`) | Channels | Pressure drop, predicted over measured |
+|---|---|---|
+| Sa over the surface, no filter (`areal`) | 45 | from 0.96 to 2.62, medians 1.43 as built to 2.07 polished |
+| Sa over the surface, 0.8 mm filter (`areal_filtered`) | 45 | from 0.70 to 1.50, 1.14 in the median as built, 6 channels below 0.8 |
+| the same, Sa/D_h below 0.0044 | 25 | median 0.91, from 0.70 to 1.47 |
+| Ra along a line, 0.8 mm filter (`line`), Ra/D_h below 0.0044 | 26 | median 0.75, from 0.57 to 0.99 |
+| the same, above 0.0044 | 19 | median 1.01, from 0.77 to 1.19 |
+| none, a smooth wall | 45 | median 0.45, from 0.22 to 0.99, 0.26 in the median as built |
+
+- **Which one the model takes is open.** Stimpson fitted Eq. 9 to a roughness of the surface from an optical profilometer, with the waviness removed and no cut-off given. That lies between the two areal values, so the drop can read low or high: from 0.70 for the lowest channel with the filter to 2.07 in the median of the polished ones without it. Ra along a line is 1.5 to 4.2 times smaller than the unfiltered Sa on these channels, and with it the drop reads lower still.
+- **The flag.** A circuit with a station below Ra/D_h = 0.0044 gets the flag "JACKET PRESSURE DROP CAN READ LOW OR HIGH". The flag gives the pressure drop of the circuit, and what it would be at the median and at the lowest ratio of its kind of roughness. A kind that is not given takes the ratios of the line roughness, the lowest. A line roughness, or no roughness at all, reads "CAN READ LOW". An areal roughness without a filter gets no flag, because no channel was below 0.96. A sand-grain `roughness` in the config does not go through Eq. 9 and gets no flag.
+- **`as_built.roughness_kind`** says the same for a measured engine. The march does not depend on either.
+- **Where it goes.** The report, the datasheet, the cooling page, studies, sensitivity, throttle map, fire, plan, envelope, cold flow and feed budget. A measured jacket pressure drop in the as-built hardware file replaces the model's, and then the test-day results carry no flag.
+- **Spare pressure.** `fuel_jacket_dp_add_median` and `fuel_jacket_dp_add_max` (`ox_…` for a LOX jacket) hold the pressure that the median and the lowest ratio would add. A spare supply pressure smaller than the second is not a clear pass:
+
+| Where | A smaller spare pressure reads |
+|---|---|
+| Cooling page | Check |
+| `bsep fire`, plan, envelope | caution |
+| Study, optimiser | within the limits but NOT CHECKED |
+| Report | REVIEW |
+| Datasheet | NOT A CLEAR PASS |
+
+- **By hand**, LOX/methane example, no roughness set: 17.7 bar at the lowest ratio is 17.7/0.22 = 80.5 bar, 63 bar more. The spare fuel pressure is 6.3 bar. As-built channel AB-57 at 0.095 kg/s: Re = 39,000, Haaland gives f = 0.0219 for a smooth wall against 0.0857 measured on a size of 2.233 mm, so the ratio is 0.0219/2.433 × 2.233/0.0857 = 0.23.
+- **What the source does not cover.** The channels were built vertically by powder-fed deposition in NASA HR-1, and the flow was water at Reynolds numbers of 17 000 to 123 000. A machined channel is smooth, and the comparison says nothing about it. No constant of the model is changed. The [comparison](../verification/printed-channel-friction.md) has its own page.
 
 <a id="coolant-reynolds-number"></a>
 ### Coolant Reynolds number
@@ -106,7 +138,7 @@ The report measured the same form of the equation. It found that the data follow
 
 The result gives `coolant_Re_min`, `coolant_Re_min_x_mm`, `coolant_not_checked_stations` and `coolant_not_checked_at_hottest`. A fire, a plan or an envelope cell with such a station reads unvalidated. A study counts such a design as within the limits but NOT CHECKED, and the report and the datasheet have a row for it.
 
-It happens at the cold inlet of the jacket, because IPA at 293 K is 4.7 times as viscous as at 350 K. In the public designs with IPA, ethanol or RP-1 the lowest value is 2,600 to 5,300, over 13 to 28 % of the stations. The demo engine has 4,774. The hottest point of the wall is above 10,000 in all but one of them. Below 2,300 the flow is laminar, and the coefficient of the march can be several times too high. The [transient model](transient-regen.md) has the laminar and transition branches.
+It happens at the cold inlet of the jacket, because IPA at 293 K is 4.7 times as viscous as at 350 K. In the public designs with IPA, ethanol or RP-1 the lowest value is 2,600 to 5,300, over 13 to 28 % of the stations. The demo engine has about 4,800. The hottest point of the wall is above 10,000 in all but one of them. Below 2,300 the flow is laminar, and the coefficient of the march can be several times too high. The [transient model](transient-regen.md) has the laminar and transition branches.
 
 ## Assumptions and valid range
 
@@ -116,7 +148,7 @@ It happens at the cold inlet of the jacket, because IPA at 293 K is 4.7 times as
 | Radial conduction only | no heat spreads around or along the liner. [Axial conduction](heat-survival-screens.md) is available as a screen |
 | Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The hot face reads low where ribs are wide or the coolant coefficient is high. The [wall section](heat-wall-section.md) gives the 2-D value beside it |
 | Friction is fully developed | entrance effects are left out |
-| Channel curvature and the rib shadow do not change \(h_c\) | helical and throat curvature effects are left out |
+| Channel curvature and the rib shadow do not change \(h_c\) | this is the default. `curvature: taylor` adds a [factor for the bend](heat-coolant-curvature.md) |
 | The coolant stays single phase | the run stops with an error if the bulk coolant boils |
 
 The software reports a design it cannot solve. If the coolant reaches two-phase conditions the run stops. If the pressure collapses or the channel chokes, the error names the local pressure, temperature, density and speed.
@@ -150,6 +182,8 @@ The liner is chosen by material and condition, and conditions are never blended.
 | `GRCop42_LPBF_HIP` | printed and HIP, Chen 2023 | 298 to 973 |
 | `GRCop84_wrought` | Ellis 2000 | 296 to 1173 |
 | `OFHC_wrought` | NASA/TM-2005-213566, Fig. 10 | 200 to 775 |
+| `Haynes282_wrought_twostepaged` | wrought, solution annealed and aged in two steps, Haynes H-3173F | 293 to 1273 |
+| `Haynes230_wrought_solutionannealed` | wrought, solution annealed, Haynes H-3000 | 293 to 1273 |
 
 The default IN718 fit is \(k = 11.45 + 1.156 \times 10^{-2}\,T + 7.72 \times 10^{-6}\,T^2\) in W/(m K), with \(T\) in °C from 25 to 720 °C. The paper gives a repeatability of 0.8 % and reports that heat treatment alone moves \(k\) by up to 10 %. Printed IN718 is not covered by either IN718 table, so its conductivity is UNVALIDATED.
 

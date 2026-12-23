@@ -74,8 +74,9 @@ const engine = (() => {
     load(cfg, src) { E.cfg = normalise(cfg); E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = key(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
-      if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell; otherwise Isp has no shape loss and says so.') }
+      if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell. Otherwise Isp has no shape loss and says so.') }
       if ('operating.fuel' in ch) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.coolant'; if (k.coolant === E.cfg.operating.fuel && ch['operating.fuel'] !== k.coolant && !(p in ch)) { ch[p] = ch['operating.fuel']; log('info', 'The circuit is cooled by the fuel, so the coolant follows it.') } });
+      if ('deposit.thickness' in ch && !ch['deposit.thickness']) { delete ch['deposit.thickness']; ch.deposit = null }      // 0 or blank: no silica layer
       const ks = Object.keys(ch); if (!ks.length) return;
       if (!noUndo) pushUndo(ks.join('|'));
       for (const p of ks) setPath(E.cfg, p, clone(ch[p]));

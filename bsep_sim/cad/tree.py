@@ -65,7 +65,7 @@ NODES = [
     Node("flange", "engine", "Flange", "flange", 0.15, "chamber flange: disc, piston bore, bolt circle, outlet bore"),
     Node("injector_face", "injector", "Injector face plate", "injector_face", 0.1, "initial design: fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector output", machined=True),
     Node("injector_posts", "injector", "LOx post plate", "injector_posts", 0.1, "initial design: LOx posts, swirl stages and manifold, drawn from the injector output", machined=True),
-    Node("assembly", "engine", "Engine assembly", "assembly", 0.25, "all printed bodies carved together; height and fit checks"),
+    Node("assembly", "engine", "Engine assembly", "assembly", 0.25, "all printed bodies carved together. Height and fit checks"),
 ]
 BY_NAME = {n.name: n for n in NODES}
 
@@ -130,7 +130,7 @@ def wall_row(P, node):
     else:
         return None
     lim = P["limits"]["min_wall"]
-    return _checks.row("min wall mm (by construction)", round(float(v), 3), lim, bool(v >= lim - 1e-9), what + "; from the parameters, not measured on the mesh")
+    return _checks.row("min wall mm (by construction)", round(float(v), 3), lim, bool(v >= lim - 1e-9), what + ". From the parameters, not measured on the mesh")
 
 
 def _reach(P, node, voxel, window):
@@ -215,21 +215,21 @@ def size_rows(P, node, stl, voxel, window=None, ctx=None):
     rows = []
     for key, name in (("liner", "min liner mm (mesh)"), ("closeout", "min closeout mm (mesh)")):
         a = g[key] or {}
-        note = f"{span(key)}; shortest distance between the two surfaces, from all {a.get('n', 0)} mesh vertices on them" + (f"; thinnest at x_c {a['z'] - zc0:.1f} mm" if a else "")
+        note = f"{span(key)}. Shortest distance between the two surfaces, from all {a.get('n', 0)} mesh vertices on them" + (f". Thinnest at x_c {a['z'] - zc0:.1f} mm" if a else "")
         if key == "closeout" and w["ends"]:
-            note += "; the slots into the rings and the wedge over each are left out"
+            note += ". The slots into the rings and the wedge over each are left out"
         rows.append(_checks.size_row(name, a.get("min"), lim["min_wall"], voxel, note))
-    cuts = f"{span('channels')}; {s['heights']} cuts {s['step']:.3f} mm apart"
+    cuts = f"{span('channels')}. {s['heights']} cuts {s['step']:.3f} mm apart"
     rows.append(_checks.size_row("min rib mm (mesh)", s["rib"], lim["min_wall"], voxel, f"{cuts}, each followed round {len(_walls.DEPTHS)} circles between the floor and the roof of the channels"
-                                 + (f"; thinnest at x_c {s['rib_z'] - zc0:.1f} mm" if s["rib_z"] is not None else "")))
+                                 + (f". Thinnest at x_c {s['rib_z'] - zc0:.1f} mm" if s["rib_z"] is not None else "")))
     if s["nose"] is not None:
         rows.append(_checks.row("split nose rib mm (mesh)", round(s["nose"], 4), None, True, "informational: divider of the split, x_c " + ", ".join(f"{a - zc0:.1f} to {b - zc0:.1f}" for a, b, *_ in noses)
-                                + f" mm; it grows from a {noses[0][2]:g} mm rounded tip, so it is under the limit for its first stretch; left out of the rib row"))
+                                + f" mm. It grows from a {noses[0][2]:g} mm rounded tip, so it is under the limit for its first stretch. Left out of the rib row"))
     bad = _count_faults(w, s["count"], noses, voxel, zc0)
     rows.append(_checks.row("channels open at every height", not bad if s["count"] else None, True, (not bad) if s["count"] else None,
-                            (f"{bad[0][1]} channels at x_c {bad[0][0]:.1f} mm where {bad[0][2]} are drawn, wrong at {len(bad)} heights; " if bad else "as many as drawn at every height; ") + cuts))
+                            (f"{bad[0][1]} channels at x_c {bad[0][0]:.1f} mm where {bad[0][2]} are drawn, wrong at {len(bad)} heights, " if bad else "as many as drawn at every height, ") + cuts))
     rows.append(_checks.size_row("narrowest channel mm (mesh)", s["width"], lim["min_channel"], voxel, "largest ball that fits in each channel at each height, which is what loose powder has to pass"
-                                 + (f"; narrowest at x_c {s['width_z'] - zc0:.1f} mm" if s["width"] is not None else "") + f"; {cuts}"))
+                                 + (f". Narrowest at x_c {s['width_z'] - zc0:.1f} mm" if s["width"] is not None else "") + f", {cuts}"))
     s.pop("count")
     return rows, dict(g, sweep=s)
 
@@ -240,21 +240,21 @@ def cover_rows(P, stl):
     at = lambda v: "x_c " + ", ".join(f"{a:g} to {b:g}" for a, b in v) + " mm" if v else "none"
     note = "sections of the mesh every 0.5 mm from the injector face, followed round a circle a quarter of the channel depth outside the liner"
     return [_checks.row("hot wall with no ribs mm", round(q["no_rib_mm"], 1), 0.0, q["no_rib_mm"] == 0.0,
-                        f"{at(q['no_rib_at'])}; length where coolant runs on for a whole channel pitch ({q['pitch_deg']:.1f} deg) or more, widest {q['widest_void_deg']:.1f} deg; {note}"),
+                        f"{at(q['no_rib_at'])}. Length where coolant runs on for a whole channel pitch ({q['pitch_deg']:.1f} deg) or more, widest {q['widest_void_deg']:.1f} deg. {note}"),
             _checks.row("hot wall with no coolant mm", round(q["no_coolant_mm"], 1), 0.0, q["no_coolant_mm"] == 0.0,
-                        f"{at(q['no_coolant_at'])}; length where metal runs on for a whole channel pitch or more, widest {q['widest_metal_deg']:.1f} deg; the closed channel ends at the exit plane ({q['solid_end_mm']:.1f} mm) are allowed up to 2.5 mm; {note}")], q
+                        f"{at(q['no_coolant_at'])}. Length where metal runs on for a whole channel pitch or more, widest {q['widest_metal_deg']:.1f} deg. The closed channel ends at the exit plane ({q['solid_end_mm']:.1f} mm) are allowed up to 2.5 mm. {note}")], q
 
 
 def coolant_rows(P, stl):
     """Check rows for coolant that leaks through a wall and channels that do not connect the two rings, from flow.coolant_check on the whole chamber."""
     q = _flow.coolant_check(stl, P)
     note = f"void of the mesh followed on a {q['step']:g} mm grid with both port bores plugged, so a gap narrower than that can be missed"
-    where = f"; way out near x, y, z = {q['leak_at']} mm" if q["leak_at"] else ""
+    where = f". Way out near x, y, z = {q['leak_at']} mm" if q["leak_at"] else ""
     d = [P["parts"][k]["port"]["d"] for k in ("exit_ring", "head_ring")]
     return [_checks.row("coolant sealed from gas and outside", q["sealed"], True, q["sealed"], note + where),
             _checks.row("powder can leave (mm3 left behind)", q["stranded_mm3"], 0.0, bool(q["joined"] and q["stranded_mm3"] == 0.0),
-                        f"the way out of every channel is through the rings and their bores, {d[0]:.1f} mm and {d[1]:.1f} mm across; the two rings are " + ("" if q["joined"] else "not ")
-                        + "connected through the channels; volume of any space neither ring reaches, followed for all channels together and not one by one; " + note)], q
+                        f"the way out of every channel is through the rings and their bores, {d[0]:.1f} mm and {d[1]:.1f} mm across. The two rings are " + ("" if q["joined"] else "not ")
+                        + "connected through the channels. Volume of any space neither ring reaches, followed for all channels together, " + note)], q
 
 
 def _branches(w, x):
@@ -310,7 +310,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         for i, c in enumerate(out["checks"]):
             if c["name"].startswith("build height"):
                 v = round(c["value"] + add, 2)
-                out["checks"][i] = _checks.row(c["name"], v, c["limit"], v <= c["limit"], c["note"] + f"; plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock")
+                out["checks"][i] = _checks.row(c["name"], v, c["limit"], v <= c["limit"], c["note"] + f". Plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock")
     rows, sizes = size_rows(P, node, rep["stl"], voxel, window, ctx)
     out["checks"] += rows
     if sizes:

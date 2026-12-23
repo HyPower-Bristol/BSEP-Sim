@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Property curves of one liner condition for the material visualiser: GET /api/materials/{liner}/curves?n=60.
+"""Property curves of one liner condition for the material visualiser: GET /api/materials/{liner}/curves?n=60, and the material
+library (materials/library.py): GET /api/material-library, /compare?ids=a,b&prop=k and /liners?T=600.
 
 Each property is sampled on a uniform T grid inside its own held span, so no point is extrapolated (the registry holds the
 end value outside a span; those values are never returned). A single-value property returns its one temperature. Sources,
@@ -49,6 +50,26 @@ def extension_materials() -> list:
 
 
 def add_routes(app, JSON):
+    from bsep_sim.materials import library
+
+    def answer(f, *a):
+        try:
+            return JSON(f(*a))
+        except ValueError as e:
+            return JSON(dict(error=dict(code="not_found", message=str(e))), status_code=404)
+
+    @app.get("/api/material-library")
+    async def get_library():
+        return JSON(dict(entries=library.index(), units=library.UNITS, labels=library.LABELS, max_compare=library.MAX_COMPARE))
+
+    @app.get("/api/material-library/compare")
+    async def get_compare(ids: str, prop: str = "k"):
+        return answer(library.compare, [q for q in ids.split(",") if q], prop)
+
+    @app.get("/api/material-library/liners")
+    async def get_liners(T: float = 600.0):
+        return answer(library.cards, T)
+
     @app.get("/api/extension/materials")
     async def get_extension_materials():
         return JSON(dict(materials=extension_materials()))

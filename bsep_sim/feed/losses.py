@@ -3,7 +3,7 @@
 """Pressure loss of each part of a liquid line, and the inverse sizing relations (docs/models/feed-system.md).
 
 Loss coefficients K refer to the velocity head rho v^2 / 2 at the stated bore. Table: Huzel and Huang, NASA SP-125, Table 7-4,
-UNVALIDATED until the entries are read against the document a second time (docs/models/feed-system.md, Checks). Pipe friction: Colebrook (heat/regen.py), 64/Re below Re 2300. Sudden enlargement: Borda-Carnot.
+read against the document twice (docs/models/feed-system.md, Verification). Pipe friction: Colebrook (heat/regen.py), 64/Re below Re 2300. Sudden enlargement: Borda-Carnot.
 """
 from __future__ import annotations
 
@@ -40,12 +40,12 @@ def liquid(fluid: str, T: float, p: float) -> Liquid:
     """Density, viscosity and vapour pressure of a propellant at T, p (the models the engine analysis uses)."""
     f = fluid.upper()
     if f == "N2O":
-        raise ValueError("the feed system model is for liquids held below their boiling point; self-pressurised N2O flows as two phases "
+        raise ValueError("the feed system model is for liquids held below their boiling point. Self-pressurised N2O flows as two phases "
                          "and is not modelled here (docs/models/injector-n2o.md)")
     rho = density(f, T, p)
     if f == "IPA":
         from bsep_sim.props import ipa, ipa_transport
-        return Liquid(f, T, rho, float(ipa_transport.viscosity(T, p)), float(ipa.saturation(T)[0]))
+        return Liquid(f, T, rho, float(ipa_transport.viscosity_es(T, p, allow_extrapolation=True)), float(ipa.saturation(T)[0]))
     if f == "LOX":
         from bsep_sim.props import oxygen
         return Liquid(f, T, rho, oxygen.state_Tp(T, p).mu, oxygen.saturation_T(T)[0])

@@ -353,7 +353,7 @@ def cases():
         ("injector", "Flow area", "Engine 4 hot fires", M + "injector-swirl.md", 1 + ecda[ecda.scored].resid_friction_pct / 100, 0),
         ("injector", "Spray angle, free surface", "water, atmospheric", M + "injector-swirl.md", list(ang.angle_predicted_full_deg / ang.angle_measured_full_deg) + list((ken.angle_model / ken.angle_meas)[:1]), 1),
         ("injector", "Spray angle, exit", "water, atmospheric", M + "injector-swirl.md", list(ang.exit_angle_full_deg_added_20261212 / ang.angle_measured_full_deg) + list((ken.angle_exit_model / ken.angle_meas)[:1]), 0),
-        ("injector", "c* efficiency", "Engine 4 hot fires", M + "injector-cstar-model.md", cs.eta_pred / cs.eta_meas, 1),
+        ("injector", "c* efficiency", "Engine 4 hot fires", M + "injector-cstar-model.md", (cs.eta_pred / cs.eta_meas)[cs.scored], 1),
         ("injector", "Acoustic frequencies", "published test chambers", M + "stability.md", ac.f_pred / ac.f_meas, 0),
         ("vehicle", "Centre of pressure", "wind tunnel, sounding rocket", M + "flight.md", cp.pred_alpha0 / cp.data, 0),
         ("vehicle", "Axial force", "wind tunnel, sounding rocket", M + "flight.md", ca.pred_alpha0 / ca.data, 0),
@@ -415,7 +415,97 @@ def validation():
         print(f"| {':mark-fail: ' if bad else ''}{st[stage][1]} | [{what}]({rel}) | {data} | {cnt or ''} | {fmt(a)} | {fmt(m) if m is not None else ''} | {fmt(b)} |".replace("c* ", r"c\* "))
 
 
-FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "separation": separation, "discharge": discharge, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope, "mach": mach}
+def jpl_pressure():
+    d = pd.read_csv(ROOT / "data/verification/euler2d/jpl_wall_pressure.csv").sort_values("z_over_L")
+    z = d.z_over_L * 5.925 - 3.573                     # inches from the throat: nozzle length and throat station of the report
+    c = Chart("Wall pressure along the JPL nozzle, 283 measured taps and the solver", "Distance from the throat, inches", "Wall pressure over chamber pressure", (-3.6, 2.4), (0, 1), (-3, -2, -1, 0, 1, 2),
+              (0, 0.2, 0.4, 0.6, 0.8, 1), h=320)
+    g = d.groupby(z.round(3)).p_over_pt_cfd_same_z.mean()
+    c.series(g.index, g.values, "solver, at the taps", "s1", w=2)
+    c.s.line(c.sx(0), c.top, c.sx(0), c.bot, "ink3", 1, "3 4"), c.s.text(c.sx(0) + 6, c.top + 12, "throat", "ink2", 11.5)
+    for a, b in zip(z, d.p_over_pt_data):
+        c.s.circle(c.sx(a), c.sy(b), 2.6, "none", "s2", 1.1)
+    c.s.circle(c.w - 116, c.top + 60, 3, "none", "s2", 1.2), c.s.text(c.w - 107, c.top + 64, "measured, 9 runs", "ink", 11.5)
+    c.save("jpl-wall-pressure")
+
+
+def bree():
+    d = pd.read_csv(ROOT / "data/verification/cyclic_fea/v2b_bree.csv")
+    c = Chart("Limits of the Bree diagram, exact and from the finite-element model", "Constant load X, stress over yield strength", "Thermal stress range Y, over yield strength", (0, 1), (0, 8), (0, 0.2, 0.4, 0.6, 0.8, 1), (0, 2, 4, 6, 8), h=330, r=150)
+    xs = [0.125 + 0.0125 * i for i in range(71)]
+    c.series(xs, [1 / x if x <= 0.5 else 4 * (1 - x) for x in xs], "", "s2", w=2)
+    c.series([0, 1], [1, 0], "", "s1", w=2)
+    c.series([0, 0.5], [2, 2], "", "s3", w=2)
+    c.ends = []
+    for k, col in (("ratchet", "s2"), ("elastic", "s1"), ("reverse", "s3")):
+        for a, b in zip(d.X, d[f"Y_{k}_fe"]):
+            if b == b:
+                c.s.circle(c.sx(a), c.sy(b), 4, col, "surf", 1.4)
+    for x, y, t in ((0.62, 4.6, "grows with every cycle"), (0.07, 3.1, "yields back and forth"), (0.17, 1.28, "yields once, then elastic"), (0.05, 0.32, "stays elastic")):
+        c.s.text(c.sx(x), c.sy(y), t, "ink2", 11.5)
+    c.s.circle(c.w - 134, c.top + 8, 4, "ink3", "surf", 1.4), c.s.text(c.w - 124, c.top + 12, "model", "ink", 11.5)
+    c.s.line(c.w - 142, c.top + 27, c.w - 128, c.top + 27, "ink3", 2), c.s.text(c.w - 124, c.top + 31, "exact limit", "ink", 11.5)
+    c.save("bree")
+
+
+def bell_net():
+    """Characteristics of the cut ideal bell and the optimum bell at the size of the demo engine's nozzle."""
+    import numpy as np
+    from bsep_sim.geometry import moc, rao
+    g, r1, r2, eps, lf = 1.2115, 1.5, 0.8, 6.0, 0.85
+    x, r, _, M, th, _, lam = moc.tic(g, r2, eps, lf, r1)
+    key = rao.key(g, r1, r2, eps, lf)
+    b = rao.bell(*key)
+    w, k, x0 = 760, 138.0, 56
+    s, y0 = Svg(w, 812, "Characteristic nets of the cut ideal bell and of the optimum bell"), 372
+    t = np.linspace(0, 1, 800)
+    fine = lambda q: np.column_stack([np.interp(t, np.linspace(0, 1, len(q)), np.asarray(q)[:, i]) for i in (0, 1)])          # noqa: E731
+    for (kern, turn, mk), wx, wr, title, end in ((moc.net(g, r2, round(M, 6), R1=r1), x, r, f"Ideal bell, cut. Throat arc to {math.degrees(th):.1f}°, divergence efficiency {lam:.4f}", "A"),
+                                                 (rao.net(*key), b["x"], b["r"], f"Optimum bell. Throat arc to {math.degrees(b['theta_n']):.1f}°, divergence efficiency {b['lambda_div']:.4f}", "D")):
+        X, Y = (lambda q: x0 + q * k), (lambda q, y0=y0: y0 - q * k)
+        inside = lambda q: (q[:, 1] <= np.interp(q[:, 0], wx, wr) + 1e-6) & (q[:, 0] <= wx[-1])          # noqa: E731
+        s.text(2, Y(2.55), title, "ink", 12.5, weight=600)
+        for n in (0, 1, 2):
+            s.line(x0 - 4, Y(n), X(wx[-1]), Y(n), "grid"), s.text(x0 - 9, Y(n) + 4, f"{n}", "ink2", 11, "end")
+        for n in range(5):
+            s.line(X(n), Y(0), X(n), Y(0) + 4, "axis"), s.text(X(n), Y(0) + 17, f"{n}", "ink2", 11, "middle")
+        for lines, col in ((kern, "ink3"), (turn, "s1")):
+            for q in map(fine, lines):
+                q = q[inside(q)][::8]
+                if len(q) > 1:
+                    s.path("M" + "L".join(f"{X(a):.1f},{Y(c):.1f}" for a, c in q), stroke=col, w=0.8)
+        q = fine(mk["ae"])
+        q = q[inside(q)][::8]
+        s.path("M" + "L".join(f"{X(a):.1f},{Y(c):.1f}" for a, c in q), stroke="s2", w=2, dash="6 4")
+        s.path("M" + "L".join(f"{X(a):.1f},{Y(c):.1f}" for a, c in zip(wx[::4], wr[::4])) + f"L{X(wx[-1]):.1f},{Y(wr[-1]):.1f}", stroke="ink", w=2.2)
+        s.line(x0, Y(0), X(wx[-1]), Y(0), "ink2", 1, "9 3 2 3")
+        for p, lab in ((mk["T"], "T"), (mk["A"], end)):
+            s.circle(X(p[0]), Y(p[1]), 4.2, "surf", "ink", 1.4), s.text(X(p[0]) + 7, Y(p[1]) - 7, lab, "ink", 12.5, weight=600)
+        y0 += 396
+    s.text(x0 + 2 * k, 806, "Distance along the axis and from it, in throat radii", "ink2", 11.5, "middle")
+    save(s, "bell-net")
+
+
+def extension_study():
+    """Gain with altitude and margin against separation for extensions to 10, 15 and 25 (tools/plot_nozzle_extension.py works out the numbers)."""
+    import numpy as np
+    sys.path.insert(0, str(ROOT / "tools"))
+    import plot_nozzle_extension as px
+    alt, gain, pcs, margin = px.numbers()
+    c = Chart("Isp gain of an extension against altitude", "Altitude, km", "Gain over the nozzle as built, s", (0, 40), (-20, 25), (0, 10, 20, 30, 40), (-20, -10, 0, 10, 20), h=320)
+    c.level(0, "", "ink2")
+    for (e, y), col in zip(gain.items(), ("s1", "s2", "s3")):
+        c.series(alt / 1e3, y, f"area ratio {e:g}", col)
+    c.save("extension-gain")
+    c = Chart("Separation margin on the stand against chamber pressure", "Chamber pressure, bar", "Exit pressure over separation pressure, sea level", (15, 60), (0, 3), (20, 30, 40, 50, 60), (0, 1, 2, 3), h=320, r=165)
+    c.s.rect(c.m, c.sy(1), c.w - c.r - c.m, c.bot - c.sy(1), "crit", "none", 0, op=0.07), c.level(1, "", "crit"), c.s.text(c.w - c.r - 8, c.bot - 8, "the flow separates", "ink2", 11.5, "end")
+    for (e, y), col in zip(margin.items(), ("s5", "s1", "s2", "s3")):
+        k = np.isfinite(y)
+        c.series(np.asarray(pcs)[k], np.asarray(y)[k], f"area ratio {e:.0f}" + (", as built" if e < 7 else ""), col)
+    c.save("extension-separation")
+
+
+FIGS = {"jpl-wall-pressure": jpl_pressure, "bree": bree, "bell-net": bell_net, "extension-study": extension_study, "bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "separation": separation, "discharge": discharge, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope, "mach": mach}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGS:

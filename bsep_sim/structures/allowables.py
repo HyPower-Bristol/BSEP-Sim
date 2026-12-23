@@ -145,7 +145,7 @@ def youngs_modulus(T, condition="wrought_SM_T4", allow_extrapolation=False):
                        allow_extrapolation, "E " + condition)
     key = {"wrought_BAM": "IN_C", "lpbf_BAM_V": "IN_A_V", "lpbf_BAM_D": "IN_A_D", "lpbf_BAM_H": "IN_A_H"}.get(condition)
     if key is None:
-        raise ValueError(f"unknown modulus condition {condition!r}; choose from {MODULUS_CONDITIONS}")
+        raise ValueError(f"unknown modulus condition {condition!r}. Choose from {MODULUS_CONDITIONS}")
     xs, ys = _bam_means()[key]
     return _interp(T, xs, ys, allow_extrapolation, "E " + condition)
 
@@ -171,7 +171,7 @@ def mean_cte(T, allow_extrapolation=False, condition="wrought_SM_T5"):
     if condition == "wrought_Haynes":
         xs, ys = _haynes()["cte"]
         return _interp(T, xs, ys, allow_extrapolation, "alpha wrought_Haynes")
-    raise ValueError(f"unknown expansion condition {condition!r}; choose from {EXPANSION_CONDITIONS}")
+    raise ValueError(f"unknown expansion condition {condition!r}. Choose from {EXPANSION_CONDITIONS}")
 
 
 def thermal_strain(T, allow_extrapolation=False, condition="wrought_SM_T5"):
@@ -190,7 +190,7 @@ def thermal_strain(T, allow_extrapolation=False, condition="wrought_SM_T5"):
         xs, t_ref = [ROOM_BAND_K[0]] + list(_haynes()["cte"][0]), T_REF_HAY
         first = xs[1]
     else:
-        raise ValueError(f"unknown expansion condition {condition!r}; choose from {EXPANSION_CONDITIONS}")
+        raise ValueError(f"unknown expansion condition {condition!r}. Choose from {EXPANSION_CONDITIONS}")
     if not allow_extrapolation and not (xs[0] <= T <= xs[-1]):
         raise ValueError(f"thermal strain {condition}: T = {T:.1f} K outside the table span {xs[0]:.1f}-{xs[-1]:.1f} K")
     if abs(T - t_ref) < 1e-9:
@@ -220,7 +220,7 @@ def tensile(T, condition="wrought_SM_T19", allow_extrapolation=False):
         xs = [r[0] for r in tab]
         g = lambda i: _interp(T, xs, [r[i] for r in tab], allow_extrapolation, f"tensile {condition}")  # noqa: E731
         return dict(Su=g(1), Sy=g(2), elong_pct=g(3), RA_pct=None)
-    raise ValueError(f"unknown tensile condition {condition!r}; choose from {TENSILE_CONDITIONS}")
+    raise ValueError(f"unknown tensile condition {condition!r}. Choose from {TENSILE_CONDITIONS}")
 
 
 def yield_strength(T, condition="wrought_SM_T19", allow_extrapolation=False):

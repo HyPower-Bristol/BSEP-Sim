@@ -38,20 +38,24 @@
   };
   const cursorGlobal = (x, src) => {
     C.updateViewCursor(); const s = ST_[A.stage]; if (s && s.cursor && !A.emb) s.cursor();
-    const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + fmt(x, 1) + ' mm';
+    const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + C.mmT(x, 1);
   };
   C.renderContent = () => {
     const c = q('#content'), bd = q('#body'); if (!c || !bd) return; C.clearCharts(); C.onCursor(cursorGlobal); C.renderHead(); window.scrollTo(0, 0);
     { const ic = q('#inpcol'); if (ic) ic.innerHTML = ''; }      // the table of the stage before, which a stage without inputs left standing
-    if (A.emb) { bd.innerHTML = C.natFull(); C.mountTop(); C.natMount(); return; }
+    if (A.emb) { bd.innerHTML = C.natFull(); C.mountTop(); C.natMount(); C.natNote(); return; }
     bd.innerHTML = ST_[A.stage].html(); ST_[A.stage].update(); C.mountTop();
   };
+  /* forms with typed values are drawn once. When the unit switch has moved, each is drawn again with its values in the new units. */
+  let units = JSON.stringify(U);
   C.pageRefresh = force => {
+    if (units !== JSON.stringify(U)) { units = JSON.stringify(U); C.unitForms.forEach(f => { try { f(); } catch (e) { console.error(e); } }); if (A.emb && C.natMount) C.natMount(); }
     if (C._rq && !force) return; C._rq = 1; requestAnimationFrame(() => { C._rq = 0; refresh(force); });
   };
   const refresh = force => {
     if (!engine.cfg) return; C.buildModel(); C.computeState(); { const pg = q('#page'), late = ['cooling', 'structure', 'feed'].includes(A.stage) ? engine.stale2() : engine.stale1(); if (pg) pg.classList.toggle('stalep', !!(late && engine.s.t1 && !A.emb && A.mode === 'design')); } C.renderTitle(); C.renderCtx(); C.renderTree();
     if (!A.emb && A.mode === 'design' && q('#body') && q('#body').firstChild) { try { ST_[A.stage].update(); } catch (e) { console.error(e); } }
+    if (A.emb) C.natNote();
     if (A.mode === 'test' && C.TM) C.TM.update();
     clearTimeout(C._dv); C._dv = setTimeout(() => C.drawView(), force ? 0 : 90);
     if (A.cursor == null && engine.s.t2 && engine.s.t2.summary) C.setCursor(engine.s.t2.summary.T_wg_max_x_mm, 'init');
@@ -61,9 +65,9 @@
   C.noteChange = () => { C.pageRefresh(true); };
   C.afterTask = id => { C.pageRefresh(); const n = A.emb && C.natPages && C.natPages[A.emb.page]; if (n && n.after) n.after(id); };      // this file loads after studies.js and results.js
 
-  C.gotoStage = (id, sec, emb, node) => {
+  C.gotoStage = (id, sec, emb, node, tab) => {
     if (A.mode === 'test') { A.mode = 'design'; }
-    A.stage = id; A.emb = emb ? { page: emb } : null; A.node = node || id; A.tab = 'model'; A.collapsed = false; A.tool = null;
+    A.stage = id; A.emb = emb ? { page: emb } : null; A.node = node || id; A.tab = tab || 'model'; A.collapsed = false; A.tool = null;
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.pageRefresh(true); C.renderContent(); C.computeState(); C.renderCtx(); C.renderTree(); C.drawView(); C.setPrompt('');
     if (sec && !(C.branchShown && C.branchShown())) setTimeout(() => { const el = q('#' + sec); if (el) C.scrollToEl(el); }, 60);
     if (id === 'structure' && !A.emb) setTimeout(() => ST_.structure.update(), 30);
@@ -114,7 +118,7 @@
     try { await loadSchema(); } catch (e) { q('#body').innerHTML = '<div class="banner bad">The calculation server is not reachable: ' + H(e.message) + '</div>'; return; }
     try { A.materials = (await api('GET', '/api/materials')).materials; for (const m of A.materials) CHOICE_WORDS[m.name] = m.description; } catch (e) { C.log('Materials list: ' + e.message, 'w'); }
     engine.connect();
-    const h = location.hash, g = k => (new RegExp(k + '=([\\w.-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
+    const h = location.hash.replace(/%3A/gi, ':'), g = k => (new RegExp(k + '=([\\w.:-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
     const want = g('preset') ? ['preset', g('preset')] : g('design') ? ['design', g('design')] : last.length === 2 ? last : ['preset', 'demo_3kN_40bar'];
     let known = null; try { known = { preset: (await api('GET', '/api/presets')).presets.map(x => x.name), design: (await api('GET', '/api/designs')).designs.map(x => x.name) }; } catch (e) { }
     const listed = ([k, n]) => !known || (known[k] || []).includes(n);

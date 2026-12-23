@@ -1,0 +1,14 @@
+# source: Walter and Chiang, Creep of Uncoated and Cu-Cr Coated NARloy-Z, NASA/CR-208261 (NTRS 19980201213), Table 1 p. 7
+# 3.25 mm sheet, Cu-3.0Ag-0.5Zr, tests in laboratory air. Uncoated specimens fail earlier, by surface cracks that oxidation starts
+# transcription: table read from the page image. The 704 C, 3.4 MPa tests did not fail and are left out
+T_C,T_K,stress_MPa,coated,rupture_h
+482,755.15,62,0,74
+482,755.15,62,1,188
+538,811.15,41,0,73.2
+538,811.15,41,1,156
+593,866.15,28,0,31.8
+593,866.15,28,1,84.3
+649,922.15,17,0,24.5
+649,922.15,17,1,44.4
+704,977.15,6.9,0,337.5
+704,977.15,6.9,1,398

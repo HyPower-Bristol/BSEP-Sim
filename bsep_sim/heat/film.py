@@ -441,9 +441,9 @@ class FilmCooling:
             if xe > XE_MAX:
                 if not self.extrapolate_fig_b1:
                     raise FilmValidityError(
-                        f"X_e = {xe:.3g} outside Fig. B-1 (0, {XE_MAX:.0e}]; the liquid-film length correlation is "
+                        f"X_e = {xe:.3g} outside Fig. B-1 (0, {XE_MAX:.0e}], the liquid-film length correlation is "
                         "not published here. extrapolate_fig_b1=True holds A and a at their 20e4 values "
-                        "(UNVALIDATED; gives a longer film, i.e. optimistic)")
+                        "(UNVALIDATED, gives a longer film, i.e. optimistic)")
                 xe_c = XE_MAX
                 if "Fig. B-1 held at X_e = 20e4 (extrapolated)" not in self.flags:
                     self.flags.append("Fig. B-1 held at X_e = 20e4 (extrapolated)")

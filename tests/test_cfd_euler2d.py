@@ -98,7 +98,7 @@ def test_plume_block_present_and_nozzle_unchanged(jpl_fast):
     assert names[-1] == "plume" and "nozzle" in names
     assert all(np.isfinite(b["p"]).all() and (b["p"] > 0).all() for b in f.blocks)
     assert f.summary["mdot"] == pytest.approx(jpl_fast.summary["mdot"], rel=2e-3)
-    assert any(x.startswith("PLUME_ONE_GAMMA") for x in f.flags)
+    assert any(x.startswith("PLUME_ONE_GAMMA") for x in f.flags) and any(x.startswith("PLUME_SHOCKS_FAILED") for x in f.flags)
 
 
 @pytest.mark.slow

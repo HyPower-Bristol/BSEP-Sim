@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="Helvetica Neue,Arial,sans-serif"><title>Limits of the Bree diagram, exact and from the finite-element model</title>
+<path d="M54.0,290.0L610.0,290.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="294.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0</text>
+<path d="M54.0,224.0L610.0,224.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="228.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">2</text>
+<path d="M54.0,158.0L610.0,158.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="162.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">4</text>
+<path d="M54.0,92.0L610.0,92.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="96.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">6</text>
+<path d="M54.0,26.0L610.0,26.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="30.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">8</text>
+<path d="M54.0,290.0L610.0,290.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M54.0,290.0L54.0,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="54.0" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0</text>
+<path d="M165.2,290.0L165.2,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="165.2" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.2</text>
+<path d="M276.4,290.0L276.4,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="276.4" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.4</text>
+<path d="M387.6,290.0L387.6,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="387.6" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.6</text>
+<path d="M498.8,290.0L498.8,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="498.8" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.8</text>
+<path d="M610.0,290.0L610.0,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="610.0" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1</text>
+<text x="332.0" y="325.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Constant load X, stress over yield strength</text>
+<text x="2.0" y="12.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Thermal stress range Y, over yield strength</text>
+<path d="M123.5,26.0L130.4,50.0L137.4,70.0L144.4,86.9L151.3,101.4L158.2,114.0L165.2,125.0L172.2,134.7L179.1,143.3L186.0,151.1L193.0,158.0L200.0,164.3L206.9,170.0L213.8,175.2L220.8,180.0L227.8,184.4L234.7,188.5L241.7,192.2L248.6,195.7L255.6,199.0L262.5,202.0L269.5,204.8L276.4,207.5L283.4,210.0L290.3,212.4L297.2,214.6L304.2,216.7L311.2,218.6L318.1,220.5L325.1,222.3L332.0,224.0L338.9,225.7L345.9,227.3L352.9,229.0L359.8,230.6L366.8,232.2L373.7,233.9L380.7,235.5L387.6,237.2L394.6,238.8L401.5,240.5L408.5,242.2L415.4,243.8L422.3,245.5L429.3,247.1L436.2,248.8L443.2,250.4L450.2,252.0L457.1,253.7L464.1,255.3L471.0,257.0L478.0,258.7L484.9,260.3L491.9,262.0L498.8,263.6L505.8,265.2L512.7,266.9L519.7,268.5L526.6,270.2L533.5,271.9L540.5,273.5L547.5,275.2L554.4,276.8L561.4,278.5L568.3,280.1L575.2,281.8L582.2,283.4L589.1,285.1L596.1,286.7L603.1,288.4L610.0,290.0" style="fill:none;stroke:var(--s2,#f47230);stroke-width:2" stroke-linejoin="round"/>
+<circle cx="610.0" cy="290.0" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,257.0L610.0,290.0" style="fill:none;stroke:var(--s1,#257de0);stroke-width:2" stroke-linejoin="round"/>
+<circle cx="610.0" cy="290.0" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,224.0L332.0,224.0" style="fill:none;stroke:var(--s3,#00a884);stroke-width:2" stroke-linejoin="round"/>
+<circle cx="332.0" cy="224.0" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="165.2" cy="124.6" r="4" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="276.4" cy="207.4" r="4" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="387.6" cy="237.0" r="4" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="498.8" cy="263.5" r="4" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="165.2" cy="263.4" r="4" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="276.4" cy="270.0" r="4" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="387.6" cy="276.6" r="4" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="498.8" cy="283.3" r="4" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="165.2" cy="222.1" r="4" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<circle cx="276.4" cy="222.2" r="4" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<text x="398.7" y="138.2" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">grows with every cycle</text>
+<text x="92.9" y="187.7" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">yields back and forth</text>
+<text x="148.5" y="247.8" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">yields once, then elastic</text>
+<text x="81.8" y="279.4" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">stays elastic</text>
+<circle cx="626.0" cy="34.0" r="4" style="fill:var(--ink3,#5a5a5a);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<text x="636.0" y="38.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">model</text>
+<path d="M618.0,53.0L632.0,53.0" style="fill:none;stroke:var(--ink3,#5a5a5a);stroke-width:2"/>
+<text x="636.0" y="57.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">exact limit</text>
+</svg>

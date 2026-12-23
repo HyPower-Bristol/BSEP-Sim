@@ -62,7 +62,7 @@ At D-1 the equation is within −13 to +35 % for LOx and ethanol. Elsewhere it i
 
 #### Injector
 
-At matched pressure and mixture ratio in the same chamber (triplet run 158 against platelet runs 163 and 169), the platelet flux is 19 to 26 % lower from C-1 to D-3 and 34 to 52 % lower at C-2 and A-1.
+At matched pressure and mixture ratio in the same chamber (triplet run 158 against platelet runs 163 and 169), the platelet flux is 19 to 27 % lower from C-1 to D-3 and 34 to 52 % lower at C-2 and A-1.
 
 #### Flow regime
 
@@ -74,7 +74,7 @@ The throat acceleration parameter \(K\) is 3.0 × 10⁻⁶ to 5.7 × 10⁻⁶ fo
 | 163, 169 | 19.7 | 3.9 × 10⁻⁶ | +12 %, +17 % |
 | 168 | 26.0 | 3.0 × 10⁻⁶ | +1.5 % |
 
-The GOX runs below 10 bar are 29 to 70 % high at D-1. This agrees with the statement in the same reference that laminarisation lowers the Stanton number, and with an annotation in the report's own Fig. 15. The grouping by \(K\) was added after the first run had shown the trend with pressure. It uses the published threshold and adjusts nothing.
+The GOX runs at 10.2 bar and below are 29 to 70 % high at D-1. This agrees with the statement in the same reference that laminarisation lowers the Stanton number, and with an annotation in the report's own Fig. 15. The grouping by \(K\) was added after the first run had shown the trend with pressure. It uses the published threshold and adjusts nothing.
 
 #### Coverage
 

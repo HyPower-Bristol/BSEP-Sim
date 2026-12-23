@@ -338,30 +338,6 @@ def pictures():
     f = E.solve(con, p_amb=101325.0, plume=True, quality="fast", **GAS_TCA)
     crop = dict(xlim=(-0.06, 0.24), rmax=0.07)
     E.plot(f, "mach", IMG / "tca_mach.png", **crop)
-    summ, jf = jpl("fine")
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    rows = list(csv.DictReader(open(OUT / "jpl_wall_pressure.csv", encoding="utf-8")))
-    fig, (ax, bx) = plt.subplots(2, 1, figsize=(7, 5.2), dpi=200, sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1]))
-    x = (jf.wall["x"] - jf.blocks[0]["x"][0, 0]) / IN
-    ax.plot(x, jf.wall["p"] / 1e6, "k", lw=1.5, label="Euler solver (fine)")
-    for run, mk in zip(sorted({r["run"] for r in rows}), "osv^<>dpPXh*"):
-        sel = [r for r in rows if r["run"] == run]
-        z = [float(r["z_over_L"]) * 5.925 for r in sel]
-        ax.plot(z, [float(r["p_over_pt_data"]) for r in sel], mk, ms=3.5,
-                label=f"TR 32-415 run {run} ({float(sel[0]['p_t_psia']):.0f} psia)")
-        bx.plot(z, [float(r["residual_same_z"]) for r in sel], mk, ms=3.5)
-    ax.set_ylabel("wall pressure / stagnation pressure")
-    ax.legend(fontsize=6, frameon=False, ncol=2)
-    bx.axhline(0, color="k", lw=0.6)
-    bx.axvline(3.573, color="0.6", lw=0.6, ls=":")
-    bx.set_xlabel("axial station z [in] (throat at 3.573)")
-    bx.set_ylabel("solver minus data")
-    for a_ in (ax, bx):
-        a_.grid(alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(IMG / "jpl_wall_pressure.png")
 
 
 SECTIONS = {"freestream": freestream, "conical": conical, "taylor_maccoll": taylor_maccoll, "discharge": discharge_cases,
