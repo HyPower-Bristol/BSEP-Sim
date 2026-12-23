@@ -222,7 +222,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     Object.keys(was).forEach(k => setUnit(k, was[k]));
     /* the switch while a result page is open: the page is drawn again, and the control in use keeps the focus */
     CAE.setTab('model'); await CAE.setMode('design'); setUnit('p', 'bar'); setUnit('t', 'K'); setUnit('l', 'mm'); CAE.pageRefresh(true);
-    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; if (!/psi/.test(t) || /\bbar\b/.test(t)) note('UNIT the open page keeps bar'); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
+    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); for (let i = 0; i < 300 && !engine.ready2(); i++) await sleep(100); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; if (!/psi/.test(t) || /\bbar\b/.test(t)) note('UNIT the open page keeps bar: ' + (engine.ready2() ? 'ready ' : 'no march ') + t.slice(0, 120).replace(/\n/g, ' ') + ' | ' + ((/.{0,30}\bbar\b.{0,20}/.exec(t) || [])[0] || 'no psi')); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
     { const x = document.querySelector('#rv-x'); if (x) { x.focus(); x.selectedIndex = (x.selectedIndex + 1) % x.options.length; x.onchange(); await sleep(200); if (document.activeElement.id !== 'rv-x') note('FOCUS is lost when the map is drawn again'); } }
     return seen;
   };
