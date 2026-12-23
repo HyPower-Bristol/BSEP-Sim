@@ -105,7 +105,7 @@ def survival(cfg, p, ctx):
     if sv is None:
         from bsep_sim.structures.checks import not_run, why_none
         why = why_none(r)
-        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why))
+        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why, r))
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
 

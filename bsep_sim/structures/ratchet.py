@@ -108,20 +108,20 @@ LAWS = ("kin", "epp", "chab")
 
 
 def section(res, x=None, burn=None):
-    """The hottest cooled station of an analysed engine, or the one nearest to x: (index, x, channel width, land, wall, height, closeout, cyclic.FireBC)."""
+    """The hottest cooled station of an analysed engine, or the one nearest to x: (hot wall of the march, x, channel width, land, wall, height, closeout, cyclic.FireBC)."""
     from bsep_sim.engine.analysis import gas_static_pressure
     cfg, s = res.config, res.config.structures
     if s is None or s.closeout_thickness is None or not getattr(res, "circuits", None):
         raise ValueError("the ratchet run needs a cooling circuit and a structures block with closeout_thickness")
-    c = res.circuits[0]
-    a = c["legs"][0].arrays()
+    every = [(c, leg.arrays()) for c in res.circuits for leg in c["legs"]]          # the hottest of all circuits and legs, or the nearest to x, the hotter one where two stand there
+    c, a = max(every, key=lambda q: float(q[1]["T_wg"].max()) if x is None else (-round(float(np.abs(q[1]["x"] - x).min()), 9), float(q[1]["T_wg"][int(np.argmin(np.abs(q[1]["x"] - x)))])))
     i = int(np.argmax(a["T_wg"])) if x is None else int(np.argmin(np.abs(a["x"] - x)))
     xs = float(a["x"][i])
     w, h, t, _, land, _, _ = c["channels"].section(xs, float(res.contour.radius(xs)))
     T0, Tw = float(res.gas.t_drive(xs)), np.linspace(300.0, 1600.0, 9)
     bc = fire_history([res.gas.q(xs, float(T))[0] / (T0 - T) for T in Tw], T0, float(a["h_c"][i]), float(a["T_b"][i]), float(a["p"][i]), float(gas_static_pressure(res)(xs)),
                       burn or s.burn_time or SHOWN_BURN, T_wall=Tw, T_amb=s.T_start)
-    return i, xs, w, land, t, h, s.closeout_thickness, bc
+    return float(a["T_wg"][i]), xs, w, land, t, h, s.closeout_thickness, bc
 
 
 def assess(res, fires=3, burn=None, rate=1e-3, x=None):
@@ -130,8 +130,7 @@ def assess(res, fires=3, burn=None, rate=1e-3, x=None):
     if fires < 2:
         raise ValueError("give at least 2 fires: the first one is not a steady cycle")
     cfg, s = res.config, res.config.structures
-    i, xs, w, land, t, h, clo, bc = section(res, x, burn)
-    a = res.circuits[0]["legs"][0].arrays()
+    T_run, xs, w, land, t, h, clo, bc = section(res, x, burn)
     ours = cfg.liner.startswith("IN718")
     thermal, laws = cy.liner_thermal_props(cfg.liner), {}
     for n in LAWS if ours else LAWS[:2]:
@@ -143,7 +142,7 @@ def assess(res, fires=3, burn=None, rate=1e-3, x=None):
         "" if o["covered"] else f"the published constants are for {T_IN718:.0f} K and the wall goes from {o['T_min']:.0f} to {o['T_peak']:.0f} K, so the nonlinear law is an illustration here"
     if burn is None and s.burn_time is None:
         why = ". ".join([f"the length of a fire is not given (structures.burn_time). Shown for {SHOWN_BURN:g} s"] + ([why] if why else []))
-    return dict(status="NOT CHECKED" if why else "DONE", why=why, x=xs, T_wg=float(a["T_wg"][i]), wall=float(t), fires=fires, laws=laws)
+    return dict(status="NOT CHECKED" if why else "DONE", why=why, x=xs, T_wg=T_run, wall=float(t), fires=fires, laws=laws)
 
 
 def add_cli(sub):

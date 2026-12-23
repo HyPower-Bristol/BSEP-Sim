@@ -132,13 +132,12 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
     out = dict(depth=depth, aspect=aspect, n_fires=n, rows=[], K_Ic=K_IC)
     if not cfg.liner.startswith("IN718"):
         return dict(out, status=NOT, why=f"growth data are held for IN718 only, the liner is {cfg.liner}", worst=None)
-    Sc, st = al.yield_strength(s.T_start, s.tensile_condition, True), {}
+    Sc, st = al.yield_strength(s.T_start, s.tensile_condition, True), []
     cold = al.tensile(s.T_start, s.tensile_condition, True)
-    for c in res.circuits:
+    for c in res.circuits:                       # the order of res.structures. Two legs or circuits can stand at the same x, each with its own coolant
         for leg in c["legs"]:
-            st.update({round(float(x), 9): (float(b), float(c["channels"].section(float(x), float(res.contour.radius(float(x))))[2])) for x, b in zip(leg.x, leg.T_b)})
-    for r in res.structures:
-        Tb, t = st[round(float(r.x), 9)]
+            st += [(float(b), float(c["channels"].section(float(x), float(res.contour.radius(float(x))))[2])) for x, b in zip(leg.x, leg.T_b)]
+    for r, (Tb, t) in zip(res.structures, st, strict=True):
         e = lambda T: al.thermal_strain(T, True, s.expansion_condition)          # noqa: E731
         deps = abs(e(r.T_wg) - e(Tb))
         E, nu = al.youngs_modulus(0.5 * (r.T_wg + r.T_wc), s.modulus_condition, True), r.stress.nu
