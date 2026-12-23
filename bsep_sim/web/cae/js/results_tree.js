@@ -39,7 +39,7 @@
   const scroll = id => { const h = head(id); if (h) C.scrollToEl(h); return !!h; };
   C.openResult = id => {
     const st = ST.SID[id] ? id : (ST.TREE.find(g => g.kids.some(k => k.id === id)) || {}).stage; if (!st) return false;
-    const k = kidsOf(st).find(x => x.id === id), here = on() && A.stage === st;
+    const k = kidsOf(st).find(x => x.id === id);
     if (k && k.emb && C.natPages && C.natPages[k.emb]) { C.gotoStage(st, null, k.emb, 'r:' + id, 'results'); return true; }
     C.gotoStage(st, null, null, 'r:' + id, 'results'); mark();
     if (k && k.coming) { C.log(k.label + ': model not built (Coming).', 'w'); return true; }
