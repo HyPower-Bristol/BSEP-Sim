@@ -249,6 +249,7 @@ nav:
       - Commands: reference/commands.md
       - Design file: reference/design-file.md
       - Python interface: models/engine-api.md
+      - Code map: reference/code-map.md
       - Transient and manifold settings: models/engine-sequence-api.md
       - Calculation server: models/live-server.md
       - File versions: models/schema.md
