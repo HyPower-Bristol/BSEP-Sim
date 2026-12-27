@@ -2878,7 +2878,7 @@ def cli_main(a) -> int:
         print(f"written: {pl.to_csv(out.with_suffix('.csv'))}, {pl.to_html(out.with_suffix('.html'))}")
         if a.traces and any(t.get("ok") for t in pl.traces.values()):
             print(f"traces: {pl.traces_csv(out.with_name(out.stem + '_traces.csv'))}")
-        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated",))}
+        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated", "not checked"))}
         return verdict_code(*by.values(), a.strict)
     raise ValueError(f"unknown command {a.cmd}")
 

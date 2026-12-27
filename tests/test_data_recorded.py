@@ -122,7 +122,7 @@ def test_command_and_task(files, cfg, tmp_path, monkeypatch, capsys):
     m = tmp_path / "map.yaml"
     from bsep_sim.data.daq_cli import write_map
     write_map(m, D.ChannelMap(**X.MAP))
-    assert cli.main(["transient", str(DEMO), "--recorded", str(files["log"]), "--map", str(m), "--p-amb", "1.002", "-o", str(tmp_path / "o")]) == 0
+    assert cli.main(["transient", str(DEMO), "--recorded", str(files["log"]), "--map", str(m), "--p-amb", "1.002", "-o", str(tmp_path / "o")]) == 3                 # the coolant boils after the cut-off of that record
     out = capsys.readouterr().out
     assert "the profile is that of made_up_logger.csv" in out and "runs at 39.0 bar" in out
     assert cli.main(["transient", str(DEMO), "--recorded", str(files["log"])]) != 0

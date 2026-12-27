@@ -17,7 +17,8 @@
     text: t => {
       t = String(t == null ? '' : t).replace(TXT, (m, a, list, sp, u, at, all) => {
         const each = f => a + list.split(CUT).map((p, i) => (i % 2 ? p : f(p))).join('');
-        if (u !== 'K') { const c = o.conv(u === 'um' ? 'µm' : u); return c ? each(v => o.fmt(c.f(val(v)), c.dp(dps(v)))) + (sp || ' ') + c.u : m; }
+        if (u !== 'K') { const c = o.conv(u === 'um' ? 'µm' : u); const f = v => { const y = c.f(val(v)); let n = c.dp(dps(v)); while (y && n < 6 && Math.abs(y) < 0.5 * 10 ** -n) n++; return o.fmt(y, n); };      /* 1 mm is 0.04 in, not 0.0 in */
+          return c ? each(f) + (sp || ' ') + c.u : m; }
         if (!o.tc()) return m;
         const before = all.slice(0, at) + a, after = all.slice(at + m.length), lo = Math.min(...list.split(CUT).filter((p, i) => !(i % 2)).map(val));
         if (/^[-+\u2212]/.test(list) || DIFF.test(before) || lo < ZERO && AND.test(before) || DIFF2.test(after) || lo < ZERO && SMALL2.test(after) && !ABS.test(before)) return a + list + sp + o.uT();
