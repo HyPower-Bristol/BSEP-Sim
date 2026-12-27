@@ -4,6 +4,7 @@
 below, each with a plain-English label and unit. `available` says whether a base config can supply one."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 G0 = 9.80665
@@ -120,6 +121,20 @@ M = [
 ]
 METRICS = {m.name: m for m in M}
 SHAPE = {"n_channels", "rib_min_mm", "rib_tip_min_mm", "channel_min_mm", "liner_min_mm", "roof_min_deg", "closeout_mm"}       # of the channels alone: the march does not change them
+
+
+# a summary value that is a metric above, or rests on the same model: name -> (name the checks know it by, factor to its unit). A limit on either one gets the same checks
+SAME = [(re.compile(p), n, f) for p, n, f in (
+    ("T_wg_max", "T_wg_max_K", 1.0), ("T_wc_max", "T_wc_max_K", 1.0), ("wall2d_T_wg_max", "wall2d_T_wg_max", 1.0), ("q_max", "q_max_MW_m2", 1e-6), (r"Q_jacket|c\d+_.*_Q", "Q_jacket_kW", 1e-3),
+    (r"c\d+_.*_T_out", "T_coolant_out_K", 1.0), (r"c\d+_.*_dp", "jacket_dp_bar", 1e-5), ("u_max", "u_max_m_s", 1.0), ("fuel_p_margin", "pressure_margin_bar", 1e-5),
+    ("ox_p_margin", "ox_pressure_margin_bar", 1e-5), ("fuel_p_required", "fuel_p_required", 1e-5), ("ox_p_required", "ox_p_required", 1e-5), (r"min_sf_.*|surv_.*", "min_sf_yield", 1.0),
+    ("max_melan_hot", "max_melan_hot", 1.0), ("max_shakedown_ratio", "max_shakedown_ratio", 1.0), ("min_life", "life_fires", 1.0))]
+
+
+def same(name):
+    """-> (the name that the checks of a study know a metric by, the factor from its unit): `summary:fuel_p_margin`, in Pa, is `pressure_margin_bar`."""
+    k = name.removeprefix("summary:")
+    return next(((n, f) for p, n, f in SAME if p.fullmatch(k)), (name, 1.0)) if k != name else (name, 1.0)
 
 
 def get(name):

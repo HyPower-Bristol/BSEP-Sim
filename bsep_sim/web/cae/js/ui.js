@@ -73,8 +73,9 @@ const CAE = window.CAE = {};
   };
   /* a number that the server gives in `unit`, on the screen and back: u the unit shown, to and from for a value, d and di for a difference or an error */
   C.qty = unit => {
-    const c = C.conv(unit === 'um' ? 'µm' : unit), same = v => v; if (c) return { u: c.u, to: c.f, from: c.inv, d: c.f, di: c.inv };
-    if (unit === 'K') return { u: ku('T'), to: v => KIND.T.to(v), from: v => KIND.T.from(v), d: same, di: same };
+    const c = C.conv(unit === 'um' ? 'µm' : unit), same = v => v, val = f => v => (v == null ? null : f(v));      /* no value stays no value: null in a formula counts as 0 */
+    if (c) return { u: c.u, to: val(c.f), from: val(c.inv), d: val(c.f), di: val(c.inv) };
+    if (unit === 'K') return { u: ku('T'), to: val(KIND.T.to), from: val(KIND.T.from), d: same, di: same };
     return { u: unit === '-' ? '' : unit === 'um' ? 'µm' : unit || '', to: same, from: same, d: same, di: same };
   };
   const valueText = (v, dp, unit) => { const c = C.conv(unit); return c && isNum(v) ? fmt(c.f(v), c.dp(dp)) + ' ' + c.u : fmt(v, dp) + ' ' + unit; };

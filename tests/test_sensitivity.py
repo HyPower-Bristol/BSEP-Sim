@@ -162,7 +162,7 @@ def test_a_coarse_run_gives_the_same_slope_and_says_so(demo):
     a, b = sv.sensitivity(demo, **kw), sv.sensitivity(demo, stations=40, **kw)
     for x, y in zip(a.rows, b.rows):
         assert y["dydx"] == pytest.approx(x["dydx"], rel=0.04)
-    assert any("40 cooling stations" in n for n in b.notes) and not any("stations" in n for n in a.notes)
+    assert any("40 cooling stations" in n for n in b.notes) and not any("cooling stations" in n for n in a.notes)
 
 
 def test_the_report_and_the_page_show_the_what_if(demo):

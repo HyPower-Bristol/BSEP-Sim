@@ -414,6 +414,8 @@ def sensitivity_section(doc, d):
         return
     doc.p("A what-if, with no uncertainty stated: one input is moved at a time and the others are held. The derivatives come from a small step. "
           "The bars use only ranges with a source, listed below. An input without one is held.")
+    for n in r.notes:
+        doc.p(n)
     outs = [o for o in SENS_OUT if o in r.outputs]
     doc.table(["input", "value", "unit", *[f"d({r.outputs[o]['label'].split(',')[0].split(' (')[0]})/d(input), {r.outputs[o]['unit']} per unit" for o in outs]],
               [[i["label"].split(" (")[0], num(i["x0"]), i["unit"], *[num(next(x["dydx"] for x in r.rows if x["input"] == i["name"] and x["output"] == o), 3) for o in outs]] for i in r.inputs],

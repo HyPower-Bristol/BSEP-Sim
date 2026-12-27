@@ -147,7 +147,7 @@ def analyse(cfg, method="morris", n=None, inputs=None, outputs=None, ipa_table=T
         raise ValueError("the number of samples must be a power of two")
     if n < 2:
         raise ValueError("give two or more paths")
-    total, done, all_u, all_y, failed = (n * (k + 1) if method == "morris" else n * (k + 2)) + 2 ** k + 1, [0], [], [], []
+    total, done, all_u, all_y, failed, runs = (n * (k + 1) if method == "morris" else n * (k + 2)) + 2 ** k + 1, [0], [], [], [], []
 
     # an error of the chamber pressure, O/F or c* efficiency does not make a new throat: it is held at the size of the design
     start = se.held_throat(base) if any(s["range"].kind == "measurement" and s["inp"].name in se.THROAT for s in sel) else base
@@ -165,6 +165,7 @@ def analyse(cfg, method="morris", n=None, inputs=None, outputs=None, ipa_table=T
         Y = []
         for u, (v, why) in zip(U, pool.map(se._job, jobs, chunksize=2) if pool else map(se._job, jobs)):
             Y.append([math.nan] * len(outs) if v is None else [v[o] for o in outs])
+            runs.append(v)
             if v is None:
                 failed.append((_where(sel, lo + u * (hi - lo)), why))
             done[0] += 1
@@ -177,7 +178,7 @@ def analyse(cfg, method="morris", n=None, inputs=None, outputs=None, ipa_table=T
         b, why = se._job((base, regen, ipa_table, outs))
         if b is None:
             raise ValueError(f"the base design does not run: {why}")
-        notes += se.cautions(b, outs)
+        runs.append(b)
         done[0] += 1
         corners = np.array(list(itertools.product((0.0, 1.0), repeat=k)))
         yc = run(corners)
@@ -192,6 +193,7 @@ def analyse(cfg, method="morris", n=None, inputs=None, outputs=None, ipa_table=T
     finally:
         if pool:
             pool.shutdown(cancel_futures=True)
+    notes += se.cautions(runs, outs)
     U, Y = np.array(all_u), np.array(all_y, float)
     rows, worst = [], {}
     for j, o in enumerate(outs):

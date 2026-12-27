@@ -9,7 +9,7 @@
   const NUM = '\\d[\\d,]*(?:\\.\\d+)?', SEP = ' to | and | -> |\\/|-|\u2013', LIST = '[-+\u2212]?' + NUM + '(?:(?:' + SEP + ')' + NUM + ')*';      /* one number, or "10 to 20", "20-37", "3/4/5" before one unit */
   const TXT = new RegExp('(^|[\\s(=~<>|±])(' + LIST + ')(\\s?)(mm|µm|um|bar(?:\\((?:abs|g)\\))?|kg\\/s|N|K)(?![\\w²³/^(-])', 'g'), CUT = new RegExp('(?<=\\d)(' + SEP + ')(?=\\d)');
   const val = v => parseFloat(v.replace(/,/g, '').replace('\u2212', '-')), dps = v => (v.split('.')[1] || '').length, ZERO = 273.15;
-  const DIFF = /(\bby|\bd[Tt]\w*\|?|margin|\brise|\bgains?|offset|error|spread|residual)[ =:]*(of )?$/, DIFF2 = /^ (of heating|margin|per\b|rise|higher|lower|hotter|colder|short|to spare)/, SMALL2 = /^ (below|above|over|under)\b/;
+  const DIFF = /(\bby|\bd[Tt]\w*\|?|margin|\brise|\bgains?|offset|error|spread|residual)[ =:]*(of |about )?$/, DIFF2 = /^ (of heating|margin|per\b|rise|higher|lower|hotter|colder|short|to spare)/, SMALL2 = /^ (below|above|over|under)\b/;
   const AND = / (K|°C) (hotter|colder|higher|lower)\b[^.;:]* and $/;      /* the second of two differences: "28 K hotter here and 80 K there" */
   const ABS = /(\babove|\bbelow|\bat|\bnear|reaches|\bover|\bunder|exceeds|temperature|hot \(|\bT\w* ?=|\bTc \([^)]*\) =|=|~|<|>) ?$/;
   const make = o => ({

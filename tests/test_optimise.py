@@ -864,3 +864,88 @@ def test_a_life_inside_the_data_is_checked():
     m = {"isp_ideal_s@base": 230.0, "life_fires@base": 500.0}
     assert p.score(dict(status="ok", reason="", metrics=m))["status"] == "ok" and p.score(dict(status="ok", reason="", metrics={**m, "life_fires@base": 50.0}))["status"] == "infeasible"
     assert p.score(dict(status="ok", reason="", metrics=m, life="hot"))["status"] == "not checked"
+
+
+def _limited(metric, op, limit, value, params=None, **rec):
+    """The score of a design with one limit, and what is open in it."""
+    s = StudySpec(name="o", variables=[Variable(path="x", low=0, high=1)], objectives=[Objective(metric="cost")], constraints=[Constraint(metric=metric, op=op, limit=limit)], metric_params=params or {}, method=Method(name="lhs"))
+    p, r = Problem(s, evaluator=lambda v: {}), dict(status="ok", reason="", metrics={"cost@base": 0.0, f"{metric}@base": value}, **rec)
+    return p.score(r)["status"], p.unchecked(r)
+
+
+@pytest.mark.parametrize("metric, op, limit, value, params", [
+    ("jacket_dp_bar", "<=", 10.0, 9.0, None), ("pressure_margin_bar", ">=", 0.0, 1.0, None), ("summary:fuel_p_margin", ">=", 0.0, 1e5, None), ("summary:fuel_p_required", "<=", 60e5, 59e5, None),
+    ("summary:c0_IPA_dp", "<=", 10e5, 9e5, None), ("pressure_margin_stacked_bar", ">=", 0.0, 2.5, {"pressure_margin_stacked_bar": dict(dp_factor=1.3, manifold_bar=0.0, injector_cd_bar=0.0)})])
+def test_a_pressure_limit_met_by_less_than_the_drop_can_read_low_is_not_checked(metric, op, limit, value, params):
+    assert _limited(metric, op, limit, value, params, dp_add={"fuel": 2.0}) == ("not checked", [metric])
+    assert _limited(metric, op, limit, value, params) == ("ok", [])
+    far = limit + (value - limit) * 3                                  # further inside than the drop can read low
+    assert _limited(metric, op, limit, far, params, dp_add={"fuel": 2.0})[0] == "ok"
+
+
+@pytest.mark.parametrize("metric, limit, value", [("life_fires", 100.0, 500.0), ("min_sf_yield", 1.0, 2.0), ("summary:min_life", 100.0, 500.0), ("summary:min_sf_yield", 1.0, 2.0)])
+def test_a_wall_limit_under_a_soot_layer_is_not_checked(metric, limit, value):
+    assert _limited(metric, ">=", limit, value, soot="soot text") == ("not checked", [metric])
+
+
+def test_a_summary_wall_temperature_gets_the_checks_of_the_metric():
+    """1-D wall 10 K under the limit, and a life with no number."""
+    for m in ("T_wg_max_K", "summary:T_wg_max"):
+        assert _limited(m, "<=", 1200.0, 1190.0, wall_2d={"base": None}) == ("not checked", [m])
+        assert _limited(m, "<=", 1200.0, 1190.0, wall_2d={"base": 1195.0}) == ("ok", [])
+    assert _limited("summary:min_life", ">=", 100.0, math.nan, life="no data") == ("not checked", ["summary:min_life"])
+
+
+def test_every_summary_value_with_a_twin_equals_the_metric():
+    """The factors of `metrics.SAME` against the metrics themselves."""
+    from bsep_sim.engine import analysis, io
+    from bsep_sim.optimise import metrics as mt
+    res = analysis.analyze(io.load(ROOT / DEMO), ipa_table=True)
+    twins = {k: mt.same(f"summary:{k}") for k in res.summary if k.startswith(("T_w", "q_max", "Q_jacket", "u_max", "c0_", "fuel_p_margin", "ox_p_margin", "max_", "min_sf_yield"))}
+    seen = {n: res.summary[k] * f for k, (n, f) in twins.items() if n in mt.METRICS and k != "min_sf_yield_tube"}
+    assert len(seen) >= 11 and all(mt.compute([n], res, {})[n] == pytest.approx(v) for n, v in seen.items())
+
+
+@pytest.mark.parametrize("damage", ["", "nonsense", "[]"])
+def test_a_stored_design_without_the_ground_of_its_verdict_is_refused(tmp_path, damage):
+    from bsep_sim.optimise.study import StoredDesigns
+    s = spec("b", [Variable(path="x", low=-3, high=3), Variable(path="y", low=-3, high=4)], [Objective(metric="f")], name="lhs", samples=4)
+    run_study(s, tmp_path, workers=0, evaluator=P.quadratic)
+    rows = list(csv.reader((tmp_path / "designs.csv").open(newline="")))
+    rows[2][rows[0].index("basis")] = damage
+    with (tmp_path / "designs.csv").open("w", newline="") as f:
+        csv.writer(f).writerows(rows)
+    with pytest.raises(StoredDesigns, match="row 3"):
+        run_study(s, tmp_path, workers=0, evaluator=P.quadratic)
+
+
+def test_a_run_that_is_not_saved_refuses_designs_of_another_version_and_moves_nothing(tmp_path, monkeypatch):
+    from bsep_sim.optimise import study
+    a, b = (spec("n", [Variable(path="x", low=-3, high=3), Variable(path="y", low=-3, high=4)], [Objective(metric="f")], name="lhs", samples=n) for n in (4, 5))
+    run_study(a, tmp_path, workers=0, evaluator=P.quadratic)
+    before = (tmp_path / "designs.csv").read_bytes()
+    assert run_study(a, tmp_path, save=False, workers=0, evaluator=P.quadratic).designs["cached"].all()
+    run_study(b, tmp_path, save=False, workers=0, evaluator=P.quadratic)
+    assert not run_study(a, tmp_path, save=False, fresh=True, workers=0, evaluator=P.quadratic).designs["cached"].any()
+    monkeypatch.setattr(study, "results_version", lambda: "other")
+    with pytest.raises(study.StoredDesigns, match="another version"):
+        run_study(a, tmp_path, save=False, workers=0, evaluator=P.quadratic)
+    assert (tmp_path / "designs.csv").read_bytes() == before and not (tmp_path / "before_1").exists()
+
+
+def test_a_start_with_losses_left_out_does_not_meet_every_limit():
+    from bsep_sim.optimise.study import explain
+    c = dict(state="feasible", unchecked=[], open="")
+    assert explain(c) == ["the starting design meets every limit"] and "left out" in explain(c, ["NOT CHECKED: x"])[0]
+
+
+def test_a_caution_of_any_run_is_noted_once():
+    """Only a corner of the ranges leaves the range of the coolant correlation: the note says so, and nothing is said for a result that does not use the march."""
+    from bsep_sim.optimise.sensitivity import cautions
+    runs = lambda: [dict(_soot=[], _jacket_dp=[], _coolant=[]), dict(_soot=["soot"], _jacket_dp=["drop low"], _coolant=[(5, 40, 3000.0)]), dict(_soot=["soot"], _jacket_dp=[], _coolant=[(9, 40, 2000.0)]), None]  # noqa: E731
+    soot, cool = cautions(runs(), ["T_wg_max_K"])
+    assert soot == "soot. This holds for 2 of 3 runs." and "up to 9 of 40 stations" in cool and "down to 2000" in cool and "2 of 3 runs" in cool
+    assert len(cautions(runs(), ["jacket_dp_bar"])) == 2 and cautions(runs(), ["isp_ideal_s"]) == []
+    r = runs()
+    cautions(r, ["isp_ideal_s"])
+    assert all(q is None or not q for q in r)                          # the values are left as results alone

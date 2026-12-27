@@ -101,8 +101,8 @@ class StudyResult:
                          + ", ".join(h[0] for h in i["stated"]["held"]))
         if i.get("print_not_checked"):
             lines.append(f"print limits NOT CHECKED: the design holds none for {', '.join(i['print_not_checked'])}")
-        lines += explain(i.get("closest"))
-        lines += self.not_checked()
+        lines += explain(i.get("closest"), left := self.not_checked())
+        lines += left
         return "\n".join(lines)
 
     def save(self, folder=None):
@@ -146,12 +146,13 @@ def _plain(o):
     return o.item() if hasattr(o, "item") else o
 
 
-def explain(c) -> list[str]:
-    """The nearest feasible design and the limits that stop the others, in words."""
+def explain(c, left=()) -> list[str]:
+    """The nearest feasible design and the limits that stop the others, in words. left: what no design of the study includes (`StudyResult.not_checked`)."""
     if not c:
         return []
     if c["state"] == "feasible":
-        return [f"the starting design is inside every limit, but NOT CHECKED: {', '.join(c['unchecked'])} ({c['open']})" if c.get("unchecked") else "the starting design meets every limit"]
+        return [f"the starting design is inside every limit, but NOT CHECKED: {', '.join(c['unchecked'])} ({c['open']})" if c.get("unchecked")
+                else "the starting design is inside every limit, with losses left out that are listed below" if left else "the starting design meets every limit"]
     out = []
     if c["state"] == "found":
         out.append(f"feasible design closest to the starting one: id {c['id']}, " + ", ".join(f"{x['label']} {_g(x['start'])} to {_g(x['value'])}" for x in c["changes"]) + (f". NOT CHECKED: {', '.join(c['unchecked'])} ({c['open']})" if c.get("unchecked") else ""))
@@ -211,6 +212,13 @@ def read_designs(path):
     for c in d.columns:
         if ("@" in c or c == "elapsed_s") and not pd.api.types.is_numeric_dtype(d[c]):
             raise StoredDesigns(f"{path}: column {c} holds text where a number belongs")
+    for i, b in enumerate(d["basis"], 2):                     # without it a design that was not checked would come back as ok
+        try:
+            whole = isinstance(json.loads(b), dict)
+        except (TypeError, ValueError):
+            whole = False
+        if not whole:
+            raise StoredDesigns(f"{path}: row {i} does not say what its verdict rests on (column basis)")
     return d
 
 
@@ -231,11 +239,12 @@ def keep_old(folder):
     return to
 
 
-def stored_designs(folder, study, fresh=False, say=print):
+def stored_designs(folder, study, fresh=False, say=print, move=True):
     """The designs in a study folder that the study with this `study_id` may go on from, or None. Designs of another version of the code, and a file that cannot be
-    read, stop with a message. With `fresh`, and when the folder holds another study, its files are first moved to before_1, before_2, ..."""
+    read, stop with a message. With `fresh`, and when the folder holds another study, its files are first moved to before_1, before_2, ...,
+    unless `move` is off."""
     f = Path(folder)
-    if not (f / "designs.csv").is_file():
+    if not (f / "designs.csv").is_file() or fresh and not move:
         return None
     again = "Start again with --fresh (fresh=True), which keeps the old files in a before_ folder, or give another folder with -o."
     if fresh:
@@ -249,7 +258,8 @@ def stored_designs(folder, study, fresh=False, say=print):
     if was and was != [now]:
         raise StoredDesigns(f"{f / 'designs.csv'}: the designs were calculated with another version of the code ({', '.join(was)}, now {now}) and are not mixed with new ones. {again}")
     if set(d["study"].astype(str)) - {study}:
-        say(f"another study was in this folder. Its files are kept in {keep_old(f)}, and its designs are used where they fit")
+        if move:
+            say(f"another study was in this folder. Its files are kept in {keep_old(f)}, and its designs are used where they fit")
         d.attrs["other"] = True
     return d
 
@@ -295,7 +305,7 @@ class Study:
         for _, r in df.iterrows():
             if isinstance(r.get("hash"), str):
                 self.cache[r["hash"]] = dict(tag=str(r.get("tag", "")).replace(" (cached)", ""), status="failed" if r["status"] == "failed" and all(r[c] != r[c] for c in need) else "ok", scored=r["status"], reason=r["reason"] if isinstance(r["reason"], str) and r["status"] == "failed" else "", elapsed_s=r["elapsed_s"],
-                                             metrics={c: float(r[c]) for c in df.columns if "@" in c and not c.startswith(("obj:", "con:", "spread:")) and (r[c] == r[c] or c in need)}, **(json.loads(r["basis"]) if isinstance(r.get("basis"), str) else {}))
+                                             metrics={c: float(r[c]) for c in df.columns if "@" in c and not c.startswith(("obj:", "con:", "spread:")) and (r[c] == r[c] or c in need)}, **json.loads(r["basis"]))
 
     # -- evaluation ---------------------------------------------------------------------------------------------------
     def _cancelled(self):
@@ -346,7 +356,7 @@ class Study:
         rec = self.cache[k]
         if k not in self._warm_keys or rec["status"] == "failed":
             return
-        m, scored = rec["metrics"], ({x.metric for x in [*self.spec.objectives, *self.spec.constraints]} - ({ev.LIFE} if rec.get("life") else set())) if self._stored is not None and rec["scored"] != "failed" else set()
+        m, scored = rec["metrics"], ({x.metric for x in [*self.spec.objectives, *self.spec.constraints]} - {n for n in self.problem.needed if rec.get("life") and ev.of(n, (ev.LIFE,))}) if self._stored is not None and rec["scored"] != "failed" else set()
         gone = [f"{n}@{c}" for n in self.problem.needed for c in self.problem.cases if f"{n}@{c}" not in m or (n in scored and m[f"{n}@{c}"] != m[f"{n}@{c}"])]
         if gone:
             raise StoredDesigns(f"stored design {k} has no value for {', '.join(gone)}. Start again with --fresh, or give another folder with -o")
@@ -552,10 +562,7 @@ def run_study(spec, folder=None, save=True, fresh=False, **kw):
     spec = StudySpec.from_yaml(spec) if isinstance(spec, (str, Path)) else spec
     f = Path(folder) if folder else STUDIES / spec.name
     st = Study(spec, checkpoint=f / "designs.csv" if save else None, **kw)
-    if save:
-        st.use(stored_designs(f, st.id, fresh, say=lambda s: print(s, file=sys.stderr)))
-    elif not fresh and (f / "designs.csv").is_file():
-        st.use(read_designs(f / "designs.csv"))
+    st.use(stored_designs(f, st.id, fresh, say=lambda s: print(s, file=sys.stderr), move=save))
     r = st.run()
     if save:
         r.save(f)

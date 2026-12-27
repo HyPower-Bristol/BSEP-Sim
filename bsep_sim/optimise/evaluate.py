@@ -16,10 +16,23 @@ from bsep_sim.optimise.spec import StudySpec, check_variable_path, get_path, set
 
 BIG = 1e9
 LIFE = "life_fires"
-FEED_METRICS = {"pressure_margin_bar": "fuel", "ox_pressure_margin_bar": "ox"}
-PRESSURE_METRICS = (*FEED_METRICS, "pressure_margin_stacked_bar", "jacket_dp_bar")          # what a jacket drop that reads low goes into
-WALL_METRICS = ("T_wg_max_K", "T_wc_max_K", "T_coolant_out_K", "q_max_MW_m2", "Q_jacket_kW", "min_sf_yield", "max_melan_hot", "max_shakedown_ratio")          # what the gas-side heat flux goes into
+# what a jacket drop that reads low goes into: whose jacket ("" for any), and the side of a limit on which that matters
+PRESSURE_METRICS = {"pressure_margin_bar": ("fuel", ">="), "ox_pressure_margin_bar": ("ox", ">="), "pressure_margin_stacked_bar": ("fuel", ">="), "jacket_dp_bar": ("", "<="),
+                    "fuel_p_required": ("fuel", "<="), "ox_p_required": ("ox", "<=")}
+WALL_METRICS = ("T_wg_max_K", "T_wc_max_K", "T_coolant_out_K", "q_max_MW_m2", "Q_jacket_kW", "min_sf_yield", "max_melan_hot", "max_shakedown_ratio",
+                "wall2d_T_wg_max", LIFE)          # what the gas-side heat flux goes into
 CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
+
+
+def of(name, group):
+    """Whether a metric, or the summary value it is taken from, is one of a group."""
+    return mt.same(name)[0] in group
+
+
+def marched(name):
+    """Whether a metric rests on the cooling march, and so on the correlation of the coolant."""
+    n = mt.same(name)[0]
+    return n in WALL_METRICS or n in PRESSURE_METRICS or n in mt.METRICS and "cooling" in mt.get(n).needs and n not in mt.SHAPE
 
 
 def files_of(blocks):
@@ -132,18 +145,18 @@ class Problem:
                         rec["metrics"][f"{n}@{cname}"] = v
                     if "T_wg_max" in res.summary:
                         rec.setdefault("wall_2d", {})[cname] = res.summary.get("wall2d_T_wg_max")          # None: the wall value is one-dimensional
-                    if LIFE in self.needed and getattr(res, "life_not_assessed", ""):
+                    if any(of(n, (LIFE,)) for n in self.needed) and getattr(res, "life_not_assessed", ""):
                         rec["life"] = res.life_not_assessed
                     from bsep_sim.engine.analysis import jacket_dp_notes
-                    if jacket_dp_notes(res) and any(n in PRESSURE_METRICS for n in self.needed):
+                    if jacket_dp_notes(res) and any(of(n, PRESSURE_METRICS) for n in self.needed):
                         rec["jacket_dp_low"] = jacket_dp_notes(res)
-                        for p in ("fuel", "ox"):
+                        for p in ("fuel", "ox", "water"):
                             rec.setdefault("dp_add", {})[p] = max(rec.get("dp_add", {}).get(p, 0.0), res.summary.get(f"{p}_jacket_dp_add_max", 0.0) / 1e5)
                     from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
-                    if soot_layer(res.config) and any(n in WALL_METRICS for n in self.needed):
+                    if soot_layer(res.config) and any(of(n, WALL_METRICS) for n in self.needed):
                         rec["soot"] = SOOT_SHORT
                     low = res.summary.get("coolant_not_checked_stations")
-                    if low and any("cooling" in mt.get(n).needs and n not in mt.SHAPE for n in self.needed):
+                    if low and any(marched(n) for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
                                               f"{res.summary['coolant_Re_min']:.0f}")
         except CRASH as e:
@@ -155,7 +168,7 @@ class Problem:
     # -- scoring ----------------------------------------------------------------------------------------------------------
     def agg(self, metric, rule, higher_is_worse, m, limit=False):
         vals = {c: m[f"{metric}@{c}"] for c in self.cases}
-        if limit and metric == LIFE and any(v != v for v in vals.values()):
+        if limit and of(metric, (LIFE,)) and any(v != v for v in vals.values()):
             return math.nan                                # no life can be given. The limit is then not checked (see `score`)
         if any(v != v for v in vals.values()):
             raise mt.MetricError(f"{metric} is NaN" + (f" in case {[c for c, v in vals.items() if v != v][0]}" if len(vals) > 1 else ""))
@@ -165,8 +178,8 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but no data stand behind the life of the wall, the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
-        smaller than what the 1-D wall can read low. It keeps feasible True, which
+        not checked: every limit is met by the numbers, but no data stand behind the life of the wall, the coolant is below the Reynolds number range of its correlation, the wall rests on a soot layer, or the margin of the
+        hot wall or of a pressure is smaller than what the 1-D wall or the jacket drop can read low. It keeps feasible True, which
         steers the search, and is not counted as ok."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
@@ -184,7 +197,7 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
-        life = rec.get("life") if any(q.metric == LIFE for q in [*sp.constraints, *sp.objectives]) else None
+        life = rec.get("life") if any(of(q.metric, (LIFE,)) for q in [*sp.constraints, *sp.objectives]) else None
         open_ = "; ".join(v for v in (rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec, cons), None if bad else self._feed_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
@@ -193,15 +206,15 @@ class Problem:
         sp, cons = self.spec, [self.agg(c.metric, c.case, c.op == "<=", rec["metrics"], limit=True) for c in self.spec.constraints]
         why = []
         if rec.get("not_checked"):
-            why.append(lambda q: self.evaluator or ("cooling" in mt.get(q.metric).needs and q.metric not in mt.SHAPE))
+            why.append(lambda q: self.evaluator or marched(q.metric))
         if self._wall_open(rec, cons):
-            why.append(lambda q: q.metric == "T_wg_max_K")
+            why.append(lambda q: of(q.metric, ("T_wg_max_K",)))
         if rec.get("soot"):
-            why.append(lambda q: q.metric in WALL_METRICS)
+            why.append(lambda q: of(q.metric, WALL_METRICS))
         if self._feed_open(rec, cons):
-            why.append(lambda q: q.metric in FEED_METRICS)
+            why.append(lambda q: of(q.metric, PRESSURE_METRICS))
         if rec.get("life"):
-            why.append(lambda q: q.metric == LIFE)
+            why.append(lambda q: of(q.metric, (LIFE,)))
         hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
         return [c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]
 
@@ -210,7 +223,7 @@ class Problem:
         from bsep_sim.heat.wall_section import ONE_D_LOW
         two = rec.get("wall_2d") or {}
         for c, v in zip(self.spec.constraints, cons):
-            if c.metric != "T_wg_max_K" or c.op != "<=" or not two:
+            if not of(c.metric, ("T_wg_max_K",)) or c.op != "<=" or not two:
                 continue
             t = [x for x in two.values() if x is not None]
             if t and max(t) > c.limit:
@@ -220,11 +233,20 @@ class Problem:
         return None
 
     def _feed_open(self, rec, cons):
-        """Why a met limit on a spare supply pressure is not a clear pass: the jacket drop reads low, and the worst measured ratio would use the margin up."""
+        """Why a met limit on a pressure is not a clear pass: the jacket drop reads low, and the worst measured ratio would use the margin up."""
+        add = rec.get("dp_add") or {}
         for c, v in zip(self.spec.constraints, cons):
-            more = (rec.get("dp_add") or {}).get(FEED_METRICS.get(c.metric), 0.0)
-            if more and c.op == ">=" and v - c.limit < more:
-                return f"spare {'fuel' if FEED_METRICS[c.metric] == 'fuel' else 'oxidiser'} pressure {v - c.limit:.1f} bar above its limit, and the jacket drop can read {more:.1f} bar low"
+            name, f = mt.same(c.metric)
+            side, op = PRESSURE_METRICS.get(name, ("", ""))
+            if c.op != op or not add:
+                continue
+            more = add.get(side, 0.0) if side else max(add.values())
+            if name == "pressure_margin_stacked_bar":                    # the allowance is a factor on the drop, so it grows with it
+                more *= self.spec.metric_params[c.metric]["dp_factor"]
+            spare = f * abs(v - c.limit)
+            if spare < more:
+                what = "jacket pressure drop" if not side else f"{'spare' if op == '>=' else 'needed'} {'fuel' if side == 'fuel' else 'oxidiser'} pressure"
+                return f"{what} {spare:.1f} bar {'above' if op == '>=' else 'under'} its limit, and the jacket drop can read {more:.1f} bar low"
         return None
 
     def scalar(self, sc):

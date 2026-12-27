@@ -224,13 +224,28 @@ def _job(args):
         except Exception:  # noqa: BLE001
             vals[n] = float("nan")
     from bsep_sim.engine.analysis import SOOT_TEXT, jacket_dp_notes, soot_layer
-    return dict(vals, _jacket_dp=jacket_dp_notes(res) if regen else [], _soot=[SOOT_TEXT] if regen and soot_layer(res.config) else []), ""
+    low = res.summary.get("coolant_not_checked_stations") if regen else 0
+    return dict(vals, _jacket_dp=jacket_dp_notes(res) if regen else [], _soot=[SOOT_TEXT] if regen and soot_layer(res.config) else [],
+                _coolant=[(low, res.summary["coolant_stations"], res.summary["coolant_Re_min"])] if low else []), ""
 
 
-def cautions(b, outs):
-    """The notes that `_job` put beside the base values `b`, taken out of them: a soot layer, and a jacket drop that reads low when one of `outs` uses it."""
-    soot, low = b.pop("_soot", []), b.pop("_jacket_dp", [])
-    return soot + (low[:1] if any(o in ("jacket_dp_bar", "pressure_margin_bar") for o in outs) else [])
+def cautions(runs, outs):
+    """What the models say against the results `outs` of all these runs of `_job`, taken out of their values: a soot layer, a jacket drop that reads low, and a coolant below the
+    range of its correlation. Each once, with the number of runs."""
+    from bsep_sim.optimise.evaluate import PRESSURE_METRICS, WALL_METRICS, marched, of
+    runs = [r for r in runs if r]
+    soot, drop, cool = ([q for q in (r.pop(k, None) for r in runs) if q] for k in ("_soot", "_jacket_dp", "_coolant"))
+    part = lambda q: "" if len(q) == len(runs) else f" This holds for {len(q)} of {len(runs)} runs."          # noqa: E731
+    dot = lambda s: s if s.endswith(".") else s + "."          # noqa: E731
+    out = []
+    if soot and any(of(o, WALL_METRICS) for o in outs):
+        out.append(dot(soot[0][0]) + part(soot) if part(soot) else soot[0][0])
+    if drop and any(of(o, PRESSURE_METRICS) for o in outs):
+        out.append(dot(drop[0][0]) + part(drop) if part(drop) else drop[0][0])
+    if cool and any(marched(o) for o in outs):
+        n, of_, re = max(q[0][0] for q in cool), cool[0][0][1], min(q[0][2] for q in cool)
+        out.append(f"Coolant side NOT CHECKED at up to {n:.0f} of {of_:.0f} stations, Reynolds number down to {re:.0f}, so the results of the cooling march are not checked." + part(cool))
+    return out
 
 
 def _run(jobs, workers, progress=None):
@@ -384,7 +399,8 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
                     if t is not None:
                         more.append((j, t))
     more = sorted({(j, round(t, 9)) for j, t in more})
-    for (j, t), v in zip(more, _run([(perturb(spans[j][2], spans[j][0]["inp"], t / spans[j][0]["inp"].unit_scale), regen, ipa_table, outs) for j, t in more], workers) if more else []):
+    extra = _run([(perturb(spans[j][2], spans[j][0]["inp"], t / spans[j][0]["inp"].unit_scale), regen, ipa_table, outs) for j, t in more], workers) if more else []
+    for (j, t), v in zip(more, extra):
         seen[j].append((t, v))
     for (s, r, _), pts in zip(spans, seen):
         ins[sel.index(s)]["failed"] += [f"{'low end' if x == r.lo else 'high end' if x == r.hi else f'{x:.4g} inside'} of the range: {w}" for x, (_, w) in pts if w]
@@ -395,9 +411,9 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
                 whole = all(q == q for _, q in y)
                 lo, hi = (min(y, key=lambda q: q[1]), max(y, key=lambda q: q[1])) if whole else ((math.nan, math.nan),) * 2
                 x.update(r_lo=r.lo, r_hi=r.hi, ry_lo=y[0][1], ry_hi=y[1][1], ry_min=lo[1], ry_min_at=lo[0], ry_max=hi[1], ry_max_at=hi[0], r_kind=r.kind, r_source=r.source, r_swing=hi[1] - lo[1])
-    notes += cautions(b, outs)
+    notes += cautions([v for v, _ in [*results, *extra]], outs)
     if ipa_table:
-        notes.append("IPA property table used (`ipa_table`): the wall differs from the direct-property run by about 0.1 K. See docs/models/optimise.md.")
+        notes.append("IPA property table used. The wall differs by about 0.1 K from the direct properties.")
     if "pc" in [s["inp"].name for s in sel]:
         notes.append("Pc: the thrust target is held, so the throat is re-sized. Channel dimensions stay as built. The gas-side ratio table is carried by x/r_t and is "
                      "extrapolated away from the Pc it was run for. For fixed hardware at another Pc use `bsep throttle`.")
