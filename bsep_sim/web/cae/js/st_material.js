@@ -95,5 +95,8 @@
     else if (t.id === 'mlT') { const v = Number(t.value); M.T = t.value.trim() && Number.isFinite(v) ? Math.round(KIND.T.from(v)) : null; if (isNum(M.T) && !(M.T > 0 && M.T < 3000)) M.T = null; } else return;
     ST.material.fill();
   });
+  const shown_ = () => { const c = M.cmp.length && cache['/api/material-library/compare?ids=' + M.cmp.map(encodeURIComponent).join(',') + '&prop=' + encodeURIComponent(M.prop)]; return c && c.d; };
+  C.branch('3.3/tables', { about: () => 'The tables as read from their sources, beside the liners made from them', key: () => (M.cmp.length ? M.cmp.length + ' chosen' : ''), act: { get label() { return M.cmp.length ? 'Save as CSV' : 'Start with the liner of this design'; },
+    run: () => { const d = shown_(); if (!M.cmp.length) { addCmp('liner:' + (engine.cfg.liner || 'IN718')); ST.material.fill(); } else if (d) saveText(csvOf(['material', 'T_K', d.prop + (d.unit ? ', ' + d.unit : '')], d.series.flatMap(s => s.T.map((T, i) => [s.label, T, s.v[i]]))), 'materials_' + d.prop + '.csv'); }, off: () => (M.cmp.length && !shown_() ? 'Loading' : '') } });
   document.addEventListener('input', e => { if (e.target.id === 'mlFind') { M.find = e.target.value; ST.material.fill(); } });
 })(CAE);

@@ -103,6 +103,7 @@ const CAE = window.CAE = {};
   C.here = () => String(A.node || '').replace(/^r:/, '');      /* the branch on the screen, under Model or under Results */
   C.oxName = () => { const x = ((typeof engine !== 'undefined' && engine.cfg && engine.cfg.operating) || {}).oxidizer || 'LOX'; return { LOX: 'LOx' }[x] || x; };
   C.branchLine = {}; C.brOf = id => C.BR[id] || (C.branchLine[String(id).split('/')[0]] && /\//.test(id) ? C.branchLine[String(id).split('/')[0]](id) : null) || {};
+  C.progBox = (name, label) => '<div class="empty">' + (label || 'Calculating') + '</div>';          // until r10_load.js puts the real one in
   C.BR = {}; C.branch = (id, o) => Object.assign(C.BR[id] = C.BR[id] || {}, o);
 
   /* draws a part of the page again and gives the focus back to the same control: the one with the same id, else the same data, else the same place */

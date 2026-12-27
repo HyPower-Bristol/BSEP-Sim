@@ -254,7 +254,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
         const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || Object.values(el.dataset).join(' ') }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
         el.focus(); el.value = bad; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
         if (!el.classList.contains('bad') || !document.querySelector('#page .ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
-        el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
+        el.blur(); await sleep(15); const key = JSON.stringify(el.dataset), now = [...document.querySelectorAll(sel)].find(x => x === el || !el.isConnected && JSON.stringify(x.dataset) === key);      /* a card that arrives late moves the places */ if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
       }
       seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration|Test data/.test(name)) note('RANGE found no field');
     };
@@ -413,7 +413,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       for (let i = 0, ran = false; i < n0 && !moved; i++) {
         worked = ran; const f = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0)[i]; if (!f) break;
         const was = body(), v = parseFloat(f.value.replace(/,/g, '')), whole = Number.isInteger(v) && v > 1 && v < 500 && f.closest('tr[data-r="n"]'); f.focus(); f.value = String(whole ? v + 2 : +(v * 0.9).toPrecision(5)); ['input', 'change'].forEach(e => f.dispatchEvent(new Event(e, { bubbles: true }))); f.blur(); await quiet(); moved = (JSON.stringify(engine.cfg) !== base || !!f.closest('#body') || !document.contains(f)) && body() !== was; look(); await back(id);
-        const a = CAE.brOf(id).act; if (!moved && !ran && i === n0 - 1 && a && a.busy && !(a.off && a.off()) && !a.cancel) { ran = true; i = -1; a.run(); await quiet(); }      /* a result that is worked out on request */
+        const a = CAE.brOf(id).act; if (!moved && !ran && i === n0 - 1 && a && a.busy && !(a.off && a.off()) && (!a.cancel || id === '4.11')) { ran = true; i = -1; a.run(); await quiet(); }      /* a result that is worked out on request */
       }
       if (!moved) note('BRANCH none of its ' + n0 + ' inputs moves its results');
       /* the main action */

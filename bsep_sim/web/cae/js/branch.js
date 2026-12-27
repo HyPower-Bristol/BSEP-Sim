@@ -28,7 +28,7 @@
     '2.2/chamber': V('src ls contr tc rcu', 'sec-cham', ['#sdCham'], [['contour', 'Contour']], 'mach'),
     '2.2/throat': V('src dt r1 r2', 'sec-thr', ['#sdThr'], [['discharge', 'Discharge coefficient'], ['wall-temp', 'Wall temperature']], 'mach'),
     '2.2/bell': V('src div al tn te tnc tec mta mld mmd mte lf', 'sec-bell', ['#sdBell'], [['bell-angles', 'Bell angles'], ['moc', 'Characteristics']], 'mach'),
-    '2.2/fit': V('src eps lf', 'sec-bellfit', false, [['bell-length', 'Bell inside a length']], 'plain'),
+    '2.2/fit': V('', 'sec-bellfit', false, [['bell-length', 'Bell inside a length']], 'plain'),
     '2.2/size': V('', 'sec-size', false, [['size-limits', 'Size limits']], 'plain'),
     '2.3': V('eps div lf lbl lkin', 'sec-losses', ['#sdPerf'], [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss'], ['kinetics', 'Reaction rates']], 'mach'),
     '2.4': V('eps pam', 'sec-alt sec-throttle', false, [['throttle', 'Throttle'], ['separation', 'Separation']], 'wall_p'),

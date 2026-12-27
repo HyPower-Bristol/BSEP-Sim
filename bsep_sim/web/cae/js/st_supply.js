@@ -44,7 +44,7 @@
     T1().feed[s].parts.forEach(([key]) => { const o = A.supply[s + '.' + key]; if (o) o.from = sig_(saved(s)[key]); });
     const typing = f !== 'how'; setTimeout(() => { const a = document.activeElement, id = a && a.dataset && a.dataset.sup; M.draw(true); const el = typing && id && q('#supIn [data-sup="' + id + '"]'); if (el) el.focus(); }, 0);
   });
-  C.branch('7.1/loss', { about: () => 'Fittings, manifolds and turns between the delivery point and the chamber', st: () => { const n = ['fuel', 'ox'].map(C.supplyBudget).filter(Boolean).map(C.supplyLeft).filter(Boolean); return n.length ? ['warn', n[0]] : null; },
+  C.branch('7.1/loss', { act: { label: 'See the pressure budget', run: () => C.openNode('7.1') }, about: () => 'Fittings, manifolds and turns between the delivery point and the chamber', st: () => { const n = ['fuel', 'ox'].map(C.supplyBudget).filter(Boolean).map(C.supplyLeft).filter(Boolean); return n.length ? ['warn', n[0]] : null; },
     key: () => { const b = ['fuel', 'ox'].map(C.supplyBudget).filter(Boolean), n = b.reduce((a, x) => a + x.missing.length, 0); return !b.length ? '' : n ? n + ' not included' : 'all included'; } });
   document.addEventListener('click', e => { if (e.target.closest('[data-supgo]')) C.gotoStage('feed', 'sec-supply'); });
 })(CAE);
