@@ -38,6 +38,8 @@ The flow is shared so that every channel has the same pressure drop between perf
 | 50 % less flow | 51 % | 1,235 K |
 | Ra of 20 µm in that channel | 75 % | 1,193 K |
 
+The design checks hold the hottest wall of all cases against the hot-wall limit. The row reads NOT CHECKED when a case has no steady solution, or when the flow in the faulty channel is below the range of the coolant correlation.
+
 The other channels gain at most 2 % of flow. No heat passes to the neighbours in this check, so the real channel is cooler than shown. A channel that is fully closed has no cooling at all and is not covered.
 
 <a id="h19-axial-conduction-at-the-throat-screen"></a>

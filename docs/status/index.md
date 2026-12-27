@@ -28,13 +28,13 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
-| Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
+| Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **122** | **48** | **10** |
+| **All** | **3** | **86** | **123** | **47** | **10** |
 
 ## Learning and basic performance
 
@@ -229,11 +229,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | V02 | PDF report | 3 Works, unchecked |  | bsep report --pdf, drawn with matplotlib so nothing else is installed |
 | V03 | One-page datasheet (headline numbers, limits, status per number) | 3 Works, unchecked |  | bsep datasheet writes HTML and PDF |
 | V04 | Verification table: every check with status and doc page | 3 Works, unchecked |  | view only |
-| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | view only |
+| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | bsep diff and Compare designs under Results |
 | V06 | Figure export: SVG for slides, PNG, and the data as CSV | 3 Works, unchecked |  | view only |
 | V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 3 Works, unchecked |  | manifest.json of every written run, and the last section of the report |
 | V08 | Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags | 2 Partial |  | No per-number label on every value |
-| V09 | Safety case page assembled from results | 2 Partial |  | partly built |
+| V09 | Safety case page assembled from results | 3 Works, unchecked |  | bsep safety-case and a page under Results. It lists what failed and what is open, and gives no approval |
 | V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 4 Verified | test:tests/test_stand.py::test_distances_against_the_printed_tables | Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED |
 
 ## Vehicle and flight

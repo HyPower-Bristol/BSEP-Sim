@@ -22,7 +22,7 @@ In the app, open **Report** on the Results tab and press **Build the report**. F
 
 ```bash
 bsep report configs/demo_3kN_40bar.yaml            # full report, exit code 3: the coolant boils after shutdown
-bsep report configs/demo_3kN_40bar.yaml --quick    # without the heat-load band and the start-up
+bsep report configs/demo_3kN_40bar.yaml --quick    # without the heat-load band, the start-up and the sensitivity
 bsep report configs/demo_3kN_40bar.yaml --pdf      # also as PDF
 ```
 
@@ -41,9 +41,10 @@ The files go to `runs/NAME_report/`.
 | 7 | Feed budget | pressure needed and spare on each side |
 | 8 | Injector | element sizes, the effect of the known errors in flow, and the chug screen |
 | 9 | Transient | temperatures through start-up, firing and shutdown |
-| 10 | Verification status | how each model has been checked, with its wiki page |
-| 11 | All flags | every warning, most serious first |
-| 12 | Inputs and provenance | the full design, the software version and the time |
+| 10 | What-if sensitivity | how the main results move with each input, over [ranges that have a source](sensitivity-presets.md#stated-ranges), and the [known uncertainty](uncertainty.md) |
+| 11 | Verification status | how each model has been checked, with its wiki page |
+| 12 | All flags | every warning, most serious first |
+| 13 | Inputs and provenance | the full design, the software version and the time |
 
 Read the checks first and the flags second. A design with every check passed can still carry a warning that a model was used outside its data.
 
@@ -183,11 +184,13 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 | Reads NOT CHECKED | When |
 |---|---|
 | Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
-| Maximum expected pressure covers the supply, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
-| Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
+| Maximum expected pressure covers the supply | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`. A relief valve (`structures.relief_g`) is described but does not close the row, because its size is not worked out. Also when the feed block does not supply the coolant, as with a water jacket, or when the relief valve would open in firing |
+| Wall LCF life | the wall is above 1033 K, the metal is printed, no fatigue data are held for the liner, or neither `structures.required_cycles` nor `structures.n_fires` is given |
+| Circuits over the same wall | two circuits cover the same stretch. Nothing checks that both fit |
 | Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
-| Inlet and outlet manifold | `cooling.manifold` or `structures.header_wall` is not given |
-| Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed |
+| Inlet and outlet manifold at proof and burst | a circuit has no `cooling.manifold`, or `structures.header_wall` is blank |
+| Creep rupture of the hot face | the wall is outside the temperatures or stresses of the rupture tests held, the metal is printed, no number of fires is given, or `structures.burn_time` is blank |
+| Faulty channel | a case of `channel_fault` has no steady solution, or its flow is below the range of the coolant correlation |
 | Fuel and oxidiser feed pressure | the design has no feed block |
 
 - `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.

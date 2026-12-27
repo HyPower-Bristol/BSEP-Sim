@@ -375,8 +375,12 @@ def size_tanks(cfg: FlightConfig, ullage: float = 0.05, residual: float = 0.0) -
 def layout_flags(cfg: FlightConfig) -> list[str]:
     """Tanks or grain of any stage that overlap each other, stick out of their stage or are wider than the body around them."""
     b, out = cfg.body, []
-    # (front, aft, radius at each) of the body parts of each stage. The taper of the nose is not looked at
-    parts, x, r = [[(0.0, b.nose_length + b.body_length, b.radius, b.radius)]], b.nose_length + b.body_length, b.radius
+    # (front, aft, radius at each) of the body parts of each stage, the nose in short slices of its own profile
+    nz, z = _nose(b), np.linspace(0.0, b.nose_length, 201)
+    q = np.asarray(nz.radius(z), float)
+    parts, x, r = [[(float(z[i]), float(z[i + 1]), float(q[i]), float(q[i + 1])) for i in range(200)]], b.nose_length + b.body_length, b.radius
+    if b.body_length > 0:
+        parts[0].append((b.nose_length, x, r, r))
     for k, s in enumerate([b, *cfg.boosters]):
         if k:
             parts.append([])
@@ -398,7 +402,7 @@ def layout_flags(cfg: FlightConfig) -> list[str]:
                 out.append(f"{pre}the {n} reaches outside the {'stage' if k else 'body'}")
             room = [min(np.interp(np.clip([a, z], p, q), [p, q], [r0, r1])) for p, q, r0, r1 in parts[k] if min(z, q) - max(a, p) > 1e-9]
             if rad > min(room, default=b.radius if not k else parts[k][-1][3]) + 1e-9:
-                out.append(f"{pre}the {n} is wider than the body")
+                out.append(f"{pre}the {n} is wider than the {'nose around it' if not k and a < b.nose_length and rad <= b.radius + 1e-9 else 'body'}")
     return out
 
 

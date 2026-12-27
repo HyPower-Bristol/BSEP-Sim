@@ -32,7 +32,7 @@ Edit docs/status/modules.csv. One line per module, sorted by the first column:
           or a file reader. UNVALIDATED is not enough for a new module
   since   leave it empty
 """
-MAX_GAPS = 121
+MAX_GAPS = 118
 
 
 def modules():

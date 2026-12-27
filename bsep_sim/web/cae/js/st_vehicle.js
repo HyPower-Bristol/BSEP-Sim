@@ -124,7 +124,7 @@
     const d = t.d; if (!d) return; if (!d.best) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>No engine in these ranges flies within the limits.</span></div>'; return; }
     const n = d.now.error ? {} : d.now, f = (v, dp) => (v == null ? '-' : fmt(v, dp)), cur_ = v => getPath(O.cfg || engine.cfg, v.path) / v.scale, atEnd = v => Math.min(v.best - v.low, v.high - v.best) < 0.01 * (v.high - v.low);
     o.innerHTML = mx.table(['', 'This design', 'Best'], d.variables.map(v => [H(v.label) + (v.unit ? ', ' + H(v.unit) : ''), f(cur_(v), 2), f(v.best, 2) + (atEnd(v) ? ', end of range' : '')]).concat([['Apogee, m', f(n.apogee_m, 0), f(d.best.apogee_m, 0)], ['Burn time, s', f(n.flight_burn_s, 1), f(d.best.flight_burn_s, 1)], ['Lift-off mass, kg', f(n.liftoff_mass_kg, 1), f(d.best.liftoff_mass_kg, 1)], ['Speed off the rail, m/s', f(n.rail_exit_m_s, 1), f(d.best.rail_exit_m_s, 1)], ['Exit p over separation p on the pad', '-', f(d.best.pe_over_psep, 2)]]))
-      + (d.now.error ? '<div class="hint">This design: ' + H(d.now.error) + '</div>' : '') + '<div class="act"><button class="bt sm" id="vehUse">Use this engine</button><span class="hint">' + d.n + ' engines flown, 3-DOF, <span class="tag uv">UNVALIDATED</span></span></div>';
+      + (d.now.error ? '<div class="hint">This design: ' + H(d.now.error) + '</div>' : '') + (d.study.info.stopped_by ? '<div class="hint">Stopped by ' + H(d.study.info.stopped_by) + '. This is the best engine so far.</div>' : '') + '<div class="act"><button class="bt sm" id="vehUse">Use this engine</button><span class="hint">' + d.n + ' engines flown, 3-DOF, <span class="tag uv">UNVALIDATED</span></span></div>';
   };
 
   const refreshState = () => C.pageRefresh(true);

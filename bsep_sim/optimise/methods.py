@@ -69,6 +69,52 @@ def refine(st):
     (coordinate if (m.refine or "coordinate") == "coordinate" else nelder_mead)(st, u0, m.refine_evals)
 
 
+def closest(st):
+    """The feasible design nearest to the starting design: least distance in the unit cube of the float variables under the study's limits
+    (SLSQP, limits linearised by central steps), from the nearest feasible design found so far. Integers and choices keep that design's
+    values. Every design is recorded as usual, so the nearest feasible row of the table is the answer."""
+    from scipy.optimize import minimize
+    row, budget = st.nearest_feasible(), st.spec.method.closest_evals
+    if row is None or not st.spec.constraints or st.rows[0]["feasible"]:
+        return
+    st.tag = "closest"
+    V, t = st.spec.variables, st.u_start()
+    u0 = np.array([v.encode(row[v.path]) for v in V])
+    free = [i for i, v in enumerate(V) if v.kind == "float"]
+    if not free:
+        return
+    left, H = [budget], 2e-3
+
+    class Spent(Exception):
+        pass
+
+    def full(z):
+        u = u0.copy()
+        u[free] = np.clip(z, 0.0, 1.0)
+        return u
+
+    def limits(Z):
+        """Room under every limit, scaled by the limit. A crashed design counts as far outside."""
+        if left[0] < len(Z):
+            raise Spent
+        left[0] -= len(Z)
+        out = []
+        for i in st.eval_values([st.problem.values(full(z)) for z in Z]):
+            c = st._sc[i]["cons"]
+            out.append([((x - k.limit) if k.op == ">=" else (k.limit - x)) / max(abs(k.limit), 1.0) if x == x else -1.0 for x, k in zip(c, st.spec.constraints)])
+        return np.array(out)
+
+    def slope(z):
+        Z = [np.clip(z + s * H * e, 0.0, 1.0) for e in np.eye(len(z)) for s in (1, -1)]
+        G = limits(Z)
+        return np.array([(G[2 * i] - G[2 * i + 1]) / max(Z[2 * i][i] - Z[2 * i + 1][i], 1e-12) for i in range(len(z))]).T
+    try:
+        minimize(lambda z: float(np.sum((z - t[free]) ** 2)), u0[free], jac=lambda z: 2 * (z - t[free]), method="SLSQP", bounds=[(0.0, 1.0)] * len(free),
+                 constraints=dict(type="ineq", fun=lambda z: limits([z])[0] - 1e-7, jac=slope), options=dict(maxiter=50, ftol=1e-10))
+    except Spent:
+        pass
+
+
 # --- NSGA-II -----------------------------------------------------------------------------------------------------------
 
 def dominance(F, cv):

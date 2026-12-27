@@ -107,6 +107,7 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | Studies | Resize | scale the design to another thrust |
 | Results | Charts, Heatmaps, 3-D wall | look at every quantity along the engine. See [Figures](models/figures.md) |
 | Results | Compare designs | put two designs side by side, with every input that differs |
+| Results | What-if sensitivity | see which inputs matter for the design on screen, and the [known uncertainty](models/uncertainty.md) |
 | Results | Report, Datasheet | write the design up. See [Design report](models/design-report.md) |
 | Results | Safety case | collect what failed and what is still open for a review. It [gives no approval](models/safety-case.md) |
 | Studies | Saved studies | open a study that was run from the command line |

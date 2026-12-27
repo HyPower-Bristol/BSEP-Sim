@@ -47,7 +47,7 @@ Before it writes, the command reads the new text back and compares it with the d
 | 1 | 2 | New optional fields. No field was removed or renamed |
 | 1 | 2 | Four entries have no value of their own any more when they are left out: `structures.n_fires` (was 3), `structures.burn_time` (5 s), `structures.flange.gasket_load` (0) and `transient.t_after` (6 s). The checks on the first three then read NOT CHECKED, and the transient runs until the coolant cannot get hotter. The list of changes names each one |
 
-Version 1 is release 0.1.0-alpha.1. Some ranges became tighter after it, and a value outside is refused with its range: `injector.cone_ox_deg` 1 to 179, `injector.n_elements` up to 1000, `injector.n_inlets_ox` and `n_inlets_fuel` up to 60, `orifice_injector.cd_ox` and `cd_fuel` from 0.001, `orifice_injector.n_holes_ox` and `n_holes_fuel` up to 100,000. The times of the `transient` block have an upper end too (`ox_lead`, `pc_ramp`, `burn`, `shutdown_ramp`, `fuel_lag`, `t_after`): 3600 s.
+Version 1 is release 0.1.0-alpha.1. Some ranges became tighter after it, and a value outside is refused with its range: `chamber.r1_over_rt` above 0, `cooling.n_channels` at least 2, `injector.cone_ox_deg` 1 to 179, `injector.n_elements` up to 1000, `injector.n_inlets_ox` and `n_inlets_fuel` up to 60, `orifice_injector.cd_ox` and `cd_fuel` from 0.001, `orifice_injector.n_holes_ox` and `n_holes_fuel` up to 100,000. The times of the `transient` block have an upper end too (`ox_lead`, `pc_ramp`, `burn`, `shutdown_ramp`, `fuel_lag`, `t_after`): 3600 s.
 
 New fields need no update. A file without them gets the default.
 

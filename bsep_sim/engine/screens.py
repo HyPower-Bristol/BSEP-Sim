@@ -9,6 +9,7 @@ import math
 import numpy as np
 from scipy.optimize import brentq
 
+from bsep_sim.engine.wall_limit import wall_limit
 from bsep_sim.heat import axial, curvature, decomposition, manifold as mf, wall_section
 
 
@@ -139,6 +140,8 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
     conservative for its wall). Heat input of every channel is the 1-D march with the same gas side (no inter-channel
     conduction: upper bound on the starved channel). Returns rows (dicts), the first being the healthy reference."""
     from bsep_sim.engine.analysis import _march_circuit
+    if circuit >= len(res.circuits):
+        raise ValueError(f"channel_fault.circuit = {circuit}, and the design has {len(res.circuits)} cooling circuit(s), counted from 0")
     c = res.circuits[circuit]
     k = c["cfg"]
     if k.layout != "single":
@@ -154,6 +157,9 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
     healthy = _curve(res, k, c, factors, n_stations_curve)
     area = sec[5]
 
+    lim = wall_limit(res.config, tensile_table=True)
+    hold = lim.limit if lim.limit is not None else lim.ceiling
+
     def stats(ck):
         a = ck["legs"][0].arrays()
         i = int(np.argmax(a["T_wg"]))
@@ -162,9 +168,13 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
         except (RuntimeError, ValueError):
             up = None
         T_wall = float("nan") if up is None else float((a["T_wg"] + up).max())
+        j = None if hold is None else wall_section.judge(res, hold, circuits=[ck])
+        wall = None if j is None else dict(state=j.state, T=j.T_wall, note=j.text())
+        if j is not None and T_wall == T_wall:
+            T_wall = max(T_wall, j.T_wall)
         w = np.abs(a["x"]) <= 0.01
         return dict(T_wg_throat=float(a["T_wg"][w].max()) if w.any() else float("nan"), T_wg_max=float(a["T_wg"][i]), x_at_max=float(a["x"][i]), T_out=float(ck["T_out"]), dp=float(ck["p_in"] - ck["p_out"]),
-                    T_wc_max=float(a["T_wc"].max()), T_wall_max=T_wall)
+                    T_wc_max=float(a["T_wc"].max()), Re_min=float(a["Re"].min()), T_wall_max=T_wall, wall=wall)
 
     def split(fns):
         r = mf.distribute(n, m_tot, ring, ring, healthy, area, st.rho, 0.0, 0.0, dp_channels=fns)
@@ -174,7 +184,7 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
         try:
             return stats(_march_circuit(res, k.model_copy(update=dict(mdot=m * n)), res.gas, c["p_in"]))
         except (ValueError, RuntimeError) as e:
-            return dict(T_wg_throat=float("nan"), T_wg_max=float("nan"), x_at_max=float("nan"), T_out=float("nan"), dp=float("nan"), T_wc_max=float("nan"), T_wall_max=float("nan"), failure=str(e))
+            return dict(T_wg_throat=float("nan"), T_wg_max=float("nan"), x_at_max=float("nan"), T_out=float("nan"), dp=float("nan"), T_wc_max=float("nan"), Re_min=float("nan"), T_wall_max=float("nan"), wall=None, failure=str(e))
 
     ref = dict(case="healthy", m_faulty_over_nom=1.0, m_others_over_nom=1.0, **march(m_nom))
     rows = [dict(ref, faulty=ref, others=ref)]

@@ -33,7 +33,7 @@ Two kinds of load act together. They fail the wall in different ways, so they ha
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
-| Fires required | `structures.required_cycles` | not set | Turns the life result into a pass or fail |
+| Fires required | `structures.required_cycles` | not set | Turns the life result into a pass or fail. The larger of this and the fires of the creep screen counts |
 | Yield factor required | `structures.required_sf_yield` | not set | |
 | MEOP, gauge | `structures.meop_g` | 72 bar | Highest pressure the jacket can see. Blank uses the fuel delivery pressure |
 | Relief valve opens at, gauge | `structures.relief_g` | not set | Only needed when MEOP is below the supply pressure |
@@ -53,7 +53,7 @@ MEOP is the maximum expected operating pressure. With the fuel valves shut the j
 
 | MEOP | Proof test | Design burst | Proof margin | Burst margin |
 |---:|---:|---:|---:|---:|
-| 60 bar(g), below the supply | 90 bar(g) | 150 bar(g) | 4.60, not checked | 2.87, not checked |
+| 60 bar(g), below the supply | 90 bar(g) | 150 bar(g) | 4.60 | 2.87 |
 | 71 bar(g), left blank | 106 bar(g) | 177 bar(g) | 3.73 | 2.27 |
 | **72 bar(g)** | **108 bar(g)** | **180 bar(g)** | **3.67** | **2.22** |
 | 80 bar(g) | 120 bar(g) | 200 bar(g) | 3.20 | 1.90 |
@@ -61,10 +61,10 @@ MEOP is the maximum expected operating pressure. With the fuel valves shut the j
 
 The demo engine uses 72 bar(g), the full supply pressure of 72 bar. The supply is stated as an absolute pressure, so this value also holds where the air outside is thin. The part has strength to spare for it, and no relief valve has to be relied on.
 
-When MEOP is below the supply pressure, the proof, burst and buckling checks read **NOT CHECKED**. A margin that fails still reads FAIL. There are two ways out.
+When MEOP is below the supply pressure, the check **Maximum expected pressure covers the supply** reads **NOT CHECKED**, because a closed valve puts the whole supply on the jacket. The margins are then for the lower pressure only.
 
 - Raise MEOP to the supply pressure. The proof test pressure rises with it.
-- Fit a relief valve that opens below MEOP and above the pressure in firing, and enter its opening pressure. The checks then count, and a row of the design checks states that they rely on the valve. The valve has to pass the full flow of the supply, which is not worked out here.
+- Or fit a relief valve that opens below MEOP and above the pressure in firing, and enter its opening pressure. The check then says by how much the valve opens below MEOP. It still reads NOT CHECKED, since the valve has to pass the full flow of the supply and its size is not worked out here.
 
 A margin of 0 means the part just meets its limit. MEOP does not include pressure surges. **Start and stop** on the [Feed stage](feed.md) gives the highest line pressure. Add the surge to MEOP yourself.
 
@@ -72,12 +72,12 @@ A margin of 0 means the part just meets its limit. MEOP does not include pressur
 
 | Change | Peak hot wall, section | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **4.60** | **0.7 %** | **1.49 kg** |
-| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 4.57 | 1.1 % | 1.58 kg |
+| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **0.7 %** | **1.49 kg** |
+| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 1.1 % | 1.58 kg |
 | Liner 1.2 mm | 1,264 K, above the limit | not checked | not checked | not checked | not checked | 1.66 kg |
-| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 2.02 | 0.7 % | 1.20 kg |
-| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 6.41 | 0.7 % | 1.71 kg |
-| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 9.96 | 0.7 % | 2.14 kg |
+| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 0.7 % | 1.20 kg |
+| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 0.7 % | 1.71 kg |
+| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 0.7 % | 2.14 kg |
 
 A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.2 mm the hottest point passes 1,255 K, and the checks stop because no strength data are held above that. The cooling run alone gives 1,245 K there. All checks on this stage use the hottest point of the [wall section](../models/heat-wall-section.md#which-checks-use-the-hotter-wall).
 
@@ -127,11 +127,11 @@ The cooling march treats the liner as one-dimensional. **Wall FE** solves the sa
 
 | Condition | Proof margin | Burst margin |
 |---|---:|---:|
-| Wrought table | 4.60 | 2.87 |
-| Printed, hot isostatically pressed and heat treated | 4.60 | 2.87 |
-| Printed, solution treated and aged | 4.60 | 2.87 |
-| Printed, solution treated only | 1.76 | 1.53 |
-| Printed, as built | 2.09 | 1.73 |
+| Wrought table | 3.67 | 2.22 |
+| Printed, hot isostatically pressed and heat treated | 3.67 | 2.22 |
+| Printed, solution treated and aged | 3.67 | 2.22 |
+| Printed, solution treated only | 1.30 | 1.11 |
+| Printed, as built | 1.58 | 1.27 |
 
 A printed condition is never credited with more strength than the wrought table, which is why two rows equal the first. Printed bars stretched less before breaking, by up to 67 %, and this table does not show that.
 

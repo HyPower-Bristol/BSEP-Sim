@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nozzle tools outside their range: a load is never read low without a word, and a value that was not worked out says NOT CHECKED."""
 import csv
+import json
 import math
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -180,3 +184,23 @@ def test_a_size_limit_that_cannot_be_read_is_refused(lim):
 def test_other_limits_are_left_alone():
     lim = dict(T_wg_max=dict(max=1255.0, unit="K"), exit_diameter=None)
     assert demo(limits=lim).limits == lim
+
+
+# --- leftovers of the chart note ----------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_page_names_the_chart_only_when_the_value_is_the_charts():
+    js = (WEB / "stages.js").read_text(encoding="utf-8")
+    fn = re.search(r"C\.lamFromChart = .*?;", js).group()
+    cases = [dict(divergent="parabola"), dict(divergent="parabola", lambda_div=0.98), dict(divergent="toc"), dict(divergent="parabola", contour_xr=[1])]
+    out = subprocess.run(["node", "-e", f"const C={{}};{fn}console.log(JSON.stringify({json.dumps(cases)}.map(c=>C.lamFromChart(c,{{lambda_div:0.99}}))))"], capture_output=True, text=True, encoding="utf-8")
+    assert json.loads(out.stdout) == [True, False, False, False] and js.count("C.lamFromChart(engine.cfg.chamber, p)") == 1
+    assert "SP-125" not in _lam_flag(demo(dict(lambda_div=0.98)))
+
+
+def test_the_chart_note_covers_the_short_length_too():
+    rows = [r for r in csv.DictReader(x for x in (ROOT / "data/validation/wall_flow_euler.csv").read_text(encoding="utf-8").splitlines() if x[0] != "#") if r["length_fraction"] == "0.6"]
+    d = {float(r["area_ratio"]): float(r["lambda_sp125"]) - float(r["lambda_euler"]) for r in rows}
+    assert d[10.0] == pytest.approx(0.0, abs=5e-4) and d[20.0] == pytest.approx(-0.002, abs=5e-4)
+    assert "at 60 % length equal at area ratio 10 and 0.002 low at 20" in performance.SP125_NOTE
+    assert "at 60 % length equal at ε 10 and 0.002 low at ε 20" in (WEB / "stages.js").read_text(encoding="utf-8")

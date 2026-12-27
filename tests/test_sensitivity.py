@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One-at-a-time what-if sensitivity (bsep_sim/optimise/sensitivity.py) and its closed-form checks (validation/handcalc.sensitivity_checks)."""
+import csv
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,9 @@ import pytest
 from bsep_sim import cli
 from bsep_sim.engine import io
 from bsep_sim.engine.analysis import analyze
+from bsep_sim.engine.config import EngineConfig
 from bsep_sim.optimise import sensitivity as sv
+from bsep_sim.optimise.stated import stated_ranges
 from bsep_sim.report import figures as fg
 from bsep_sim.validation import handcalc as H
 
@@ -101,3 +104,83 @@ def test_cli_writes_the_csv(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "WHAT-IF SENSITIVITY" in text and "+-2 %" in text
     assert out.read_text(encoding="utf-8").splitlines()[0].startswith("input,") and (tmp_path / "tornado_isp_ideal_s.svg").exists()
+
+
+# --- ranges with a source (#51) ------------------------------------------------------------------------------------------------------------------------------
+
+ERR = dict(input="pc", plus_minus=1.0, percent=True, source="made-up data sheet")
+
+
+def _with(cfg, **kw):
+    return EngineConfig.model_validate({**cfg.model_dump(mode="json"), **kw})
+
+
+def test_the_heat_flux_range_is_the_one_in_the_file(demo):
+    """Lowest to highest nozzle station by a plain read of the rows. Leaving any out would drop those where Bartz read too low, the unsafe side."""
+    lines = [x for x in (ROOT / "data/validation/bartz_aerojet_ethanol_residuals.csv").read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
+    v = sorted(1 / (1 + float(r["dev_base"])) for r in csv.DictReader(lines) if r["region"] == "nozzle")
+    r = stated_ranges(demo)[0]["gas_scale"]
+    assert len(v) == 80 and (r.lo, r.hi) == pytest.approx((v[0], v[-1])) and r.kind == "residual"
+    assert (r.lo, r.hi) == pytest.approx((0.4723, 1.1474), abs=1e-4) and sum(x > 1 for x in v) == 5
+    assert "EXTRAPOLATED" in r.note and "gas radiation" in r.note and "CR-171714" in r.source and "lowest to highest of 80 nozzle stations, 5 of them above" in r.note
+    assert "59 barrel stations left out, since Bartz has no injector model: 21 of them are above the prediction, up to 1.32 times, 4 above the upper end used here" in r.note
+
+
+def test_a_design_off_the_basis_of_the_residuals_gets_no_range(demo):
+    for kw in (dict(gas_side=dict(scale=0.5)), dict(gas_side=dict(model="integral")), dict(gas_side_constant="bartz_1965")):
+        have, none = stated_ranges(_with(demo, **kw))
+        assert "gas_scale" not in have and "residuals are for" in none["gas_scale"], kw
+    rp1 = demo.model_copy(update=dict(operating=demo.operating.model_copy(update=dict(fuel="RP1"))))
+    assert stated_ranges(rp1)[1]["gas_scale"] == "the held heat-flux residuals are for alcohol fuel"
+
+
+def test_only_inputs_with_a_source_are_in_the_stated_tornado(demo):
+    from bsep_sim.thermochem import cea
+    r = sv.sensitivity(_with(demo, stated_errors=[ERR]), outputs=["isp_ideal_s"], inputs=["pc", "of", "eta_cstar"], workers=1, ranges=True)
+    rows = r.tornado("isp_ideal_s", True)
+    assert [x["input"] for x in rows] == ["pc"] and rows[0]["r_source"] == "made-up data sheet" and (rows[0]["r_lo"], rows[0]["r_hi"]) == pytest.approx((39.6, 40.4))
+    assert dict(r.held) == {"of": "no source states a range", "eta_cstar": "no source states a range"}
+    o = demo.operating
+    for pc, got in ((39.6e5, rows[0]["ry_lo"]), (40.4e5, rows[0]["ry_hi"])):
+        p = cea.performance(pc, o.of, demo.chamber.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop)
+        assert got == pytest.approx(o.eta_cstar * p.isp_amb, rel=1e-6)
+    none = sv.sensitivity(demo, outputs=["isp_ideal_s"], inputs=["pc", "of"], workers=1, ranges=True)
+    assert none.ranges == [] and none.tornado("isp_ideal_s", True) == [] and len(none.held) == 2
+    assert len(none.tornado("isp_ideal_s")) == 2                                        # the derivatives are still there
+
+
+@pytest.mark.parametrize("bad,msg", [(dict(source=""), "source"), (dict(plus_minus=0), "plus_minus"), (dict(input="warp"), "unknown input"), (dict(input="n_channels"), "count"), (dict(input="gas_scale"), "does not replace it")])
+def test_an_error_needs_a_source_and_a_known_input(demo, bad, msg):
+    with pytest.raises(ValueError, match=msg):
+        _with(demo, stated_errors=[{**ERR, **bad}])
+    with pytest.raises(ValueError, match="more than once"):
+        _with(demo, stated_errors=[ERR, ERR])
+
+
+def test_a_coarse_run_gives_the_same_slope_and_says_so(demo):
+    kw = dict(outputs=["T_wg_max_K"], inputs=["gas_scale", "of"], workers=1, ipa_table=True)
+    a, b = sv.sensitivity(demo, **kw), sv.sensitivity(demo, stations=40, **kw)
+    for x, y in zip(a.rows, b.rows):
+        assert y["dydx"] == pytest.approx(x["dydx"], rel=0.04)
+    assert any("40 cooling stations" in n for n in b.notes) and not any("stations" in n for n in a.notes)
+
+
+def test_the_report_and_the_page_show_the_what_if(demo):
+    from bsep_sim.report import collect, document
+    r = sv.sensitivity(demo, outputs=["T_wg_max_K", "isp_ideal_s"], inputs=["gas_scale", "of"], workers=1, ipa_table=True, ranges=True)
+    d = collect.ReportData(demo, analyze(demo, ipa_table=True))
+    assert "Not run for this report" in document.to_html(document.layout(d), d)
+    d.sens = r
+    html = document.to_html(document.layout(d), d)
+    assert "What-if sensitivity" in html and "with no uncertainty stated" in html and "CR-171714" in html and "Held: O/F mass ratio (no source states a range)" in html
+    assert "each input over its stated range" in html
+    js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    assert "'r:sens': pgSens" in js and "A what-if. No uncertainty is stated." in js
+
+
+def test_the_server_task_returns_the_stated_rows(demo):
+    from bsep_sim.server import inputs, tier3, wiring
+    d = wiring.sensitivity(demo, dict(inputs=["gas_scale", "pc"], outputs=["T_wg_max_K"], ranges=True, ipa_table=True, stations=40), tier3.Ctx())
+    assert d["stated"] == {"T_wg_max_K": ["gas_scale"]} and d["held"] == [("pc", "no source states a range")]
+    with pytest.raises(inputs.InputError):
+        wiring.sensitivity(demo, dict(inputs=["pc"], stations=3), tier3.Ctx())

@@ -15,10 +15,19 @@ from bsep_sim.optimise import metrics as mt
 from bsep_sim.optimise.spec import StudySpec, check_variable_path, get_path, set_path
 
 BIG = 1e9
+LIFE = "life_fires"
 FEED_METRICS = {"pressure_margin_bar": "fuel", "ox_pressure_margin_bar": "ox"}
 PRESSURE_METRICS = (*FEED_METRICS, "pressure_margin_stacked_bar", "jacket_dp_bar")          # what a jacket drop that reads low goes into
 WALL_METRICS = ("T_wg_max_K", "T_wc_max_K", "T_coolant_out_K", "q_max_MW_m2", "Q_jacket_kW", "min_sf_yield", "max_melan_hot", "max_shakedown_ratio")          # what the gas-side heat flux goes into
 CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
+
+
+def files_of(blocks):
+    """Name and checksum of every file that these config blocks point to: a design depends on what is in the file and not only on its name."""
+    from types import SimpleNamespace
+
+    from bsep_sim.engine.provenance import input_files
+    return [input_files(SimpleNamespace(**{k: SimpleNamespace(**((b or {}).get(k) or {})) for k in ("gas_side", "transient")})) for b in blocks]
 
 
 class Problem:
@@ -27,6 +36,7 @@ class Problem:
         self.base = None if evaluator else spec.base_dict()
         self.cases = {"base": {}} if evaluator or not spec.cases else spec.cases
         self.needed = list(dict.fromkeys([o.metric for o in spec.objectives] + [c.metric for c in spec.constraints] + list(spec.record)))
+        self.files = files_of([self.base, *self.cases.values()])
         self.check()
 
     def check(self):
@@ -89,7 +99,7 @@ class Problem:
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
-                          self.base, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits()], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits()], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
                          sort_keys=True, default=str)
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
@@ -114,9 +124,12 @@ class Problem:
                         rec["metrics"][f"{n}@{cname}"] = v
                     if "T_wg_max" in res.summary:
                         rec.setdefault("wall", {})[cname] = self._wall(res)
+                    if LIFE in self.needed and getattr(res, "life_not_assessed", ""):
+                        rec["life"] = res.life_not_assessed
                     from bsep_sim.engine.analysis import jacket_dp_notes
-                    if jacket_dp_notes(res) and any(n in PRESSURE_METRICS for n in self.needed):
-                        rec["jacket_dp_low"] = jacket_dp_notes(res)
+                    if any(n in PRESSURE_METRICS for n in self.needed):
+                        if jacket_dp_notes(res):
+                            rec["jacket_dp_low"] = jacket_dp_notes(res)
                         for p in ("fuel", "ox"):
                             rec.setdefault("dp_add", {})[p] = max(rec.get("dp_add", {}).get(p, 0.0), res.summary.get(f"{p}_jacket_dp_add_max", 0.0) / 1e5)
                     from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
@@ -126,6 +139,10 @@ class Problem:
                     if low and any("cooling" in mt.get(n).needs for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
                                               f"{res.summary['coolant_Re_min']:.0f}")
+                    from bsep_sim.report.document import stated_open
+                    found = stated_open(res.config, res)
+                    if found:
+                        rec.setdefault("checks", {}).update(found)
                     self._boiling(rec, res)
         except CRASH as e:
             txt = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'config'}: {x['msg']}" for x in e.errors()) if hasattr(e, "errors") else (str(e).splitlines() or [""])[0]
@@ -152,8 +169,8 @@ class Problem:
         return sorted({c.limit for c in self.spec.constraints if c.metric == "T_wg_max_K" and c.op == "<="})
 
     def _wall(self, res):
-        """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). An estimate
-        from some of the stations, for speed. A design is judged at every station near the limit when it is analysed on its own."""
+        """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). A few
+        stations are solved first, so a design above the limit is refused soon. Any other is solved at every station near the limit."""
         from bsep_sim.heat import wall_section
         s = (self.spec.base if isinstance(self.spec.base, dict) else self.base).get("structures") or {}          # a study may switch the block off, the closeout stays
         clo = wall_section.closeout_of(res.config) or float(s.get("closeout_thickness") or 0.0)
@@ -164,8 +181,10 @@ class Problem:
         return out
 
     # -- scoring ----------------------------------------------------------------------------------------------------------
-    def agg(self, metric, rule, higher_is_worse, m):
+    def agg(self, metric, rule, higher_is_worse, m, limit=False):
         vals = {c: m[f"{metric}@{c}"] for c in self.cases}
+        if limit and metric == LIFE and any(v != v for v in vals.values()):
+            return math.nan                                # no life can be given. The limit is then not checked (see `score`)
         if any(v != v for v in vals.values()):
             raise mt.MetricError(f"{metric} is NaN" + (f" in case {[c for c, v in vals.items() if v != v][0]}" if len(vals) > 1 else ""))
         if rule in ("worst", "best"):
@@ -174,17 +193,18 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation, or part of the hot wall comes too
-        close to its limit and could not be solved in 2-D. It keeps feasible True, which steers the search, and is not counted as ok. A hot wall that is above
-        its limit in the 2-D wall section only is infeasible, with that temperature as its violation. A critical heat flux with less
-        than its caution margin or outside its data is not checked, and a coolant that reaches it makes the design infeasible."""
+        not checked: every limit is met by the numbers, but a check of the design itself is open (report.document.STATED), no data stand behind the life of the
+        wall, the coolant is below the Reynolds number range of its correlation, or part of the hot wall comes too close to its limit and could not be solved in
+        2-D. It keeps feasible True, which steers the search, and is not counted as ok. A hot wall that is above its limit in the 2-D wall section only is
+        infeasible, with that temperature as its violation. A critical heat flux with less than its caution margin or outside its data is not checked, and a
+        coolant that reaches it makes the design infeasible."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
                         spread=[math.nan] * len(self.spec.objectives), violation=BIG, feasible=False)
         m, sp = rec["metrics"], self.spec
         try:
             objs = [self.agg(o.metric, o.case, o.sense == "min", m) for o in sp.objectives]
-            cons = [self.agg(c.metric, c.case, c.op == "<=", m) for c in sp.constraints]
+            cons = [self.agg(c.metric, c.case, c.op == "<=", m, limit=True) for c in sp.constraints]
         except mt.MetricError as e:
             return self.score(dict(status="failed", reason=f"MetricError: {e}"))
         spread = [max(m[f"{o.metric}@{c}"] for c in self.cases) - min(m[f"{o.metric}@{c}"] for c in self.cases) for o in sp.objectives]
@@ -195,15 +215,37 @@ class Problem:
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
             else:
-                T = max((w["T"] for w in self._walls(rec, c) if w["state"].startswith("above")), default=None)
-                if T is not None:
+                T = self.held(rec, c, v)
+                if T > v:
                     viol += (T - c.limit) / max(abs(c.limit), 1.0)
                     bad.append(f"the 2-D hot wall {T:.0f} K is above the limit {c.limit:g} K, the run alone gives {v:.0f} K")
         if rec.get("burnout"):
             viol += rec["burnout"][0]
             bad.append(rec["burnout"][1])
-        open_ = "; ".join(v for v in (rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec), None if bad else self._feed_open(rec, cons)) if v)
+        life = rec.get("life") if any(q.metric == LIFE for q in [*sp.constraints, *sp.objectives]) else None
+        open_ = "; ".join(v for v in (*(rec.get("checks") or {}).values(), rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec), None if bad else self._feed_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+
+    def unchecked(self, rec):
+        """The labels of the limits, or of the goals when no limit is one, and the open checks of the design itself, that a design with status `not checked` rests on."""
+        sp, cons = self.spec, [self.agg(c.metric, c.case, c.op == "<=", rec["metrics"], limit=True) for c in self.spec.constraints]
+        why = []
+        if rec.get("not_checked"):
+            why.append(lambda q: self.evaluator or "cooling" in mt.get(q.metric).needs)
+        if self._wall_open(rec):
+            why.append(lambda q: q.metric == "T_wg_max_K")
+        if rec.get("soot"):
+            why.append(lambda q: q.metric in WALL_METRICS)
+        if self._feed_open(rec, cons):
+            why.append(lambda q: q.metric in FEED_METRICS)
+        if rec.get("life"):
+            why.append(lambda q: q.metric == LIFE)
+        hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
+        return [*([c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]), *(rec.get("checks") or {})]
+
+    def held(self, rec, c, v):
+        """The value that constraint c is held to: v, the one of the run, or the temperature of the 2-D wall section where only that is above the limit."""
+        return max([v] + [w["T"] for w in self._walls(rec, c) if w["state"].startswith("above")])
 
     @staticmethod
     def _walls(rec, c):
@@ -228,9 +270,9 @@ class Problem:
     def scalar(self, sc):
         """Single-objective figure to minimise: weighted sum (max objectives negated); infeasible designs rank behind every feasible one by violation."""
         if sc["status"] == "failed":
-            return 2 * BIG
+            return 1e6 * BIG
         if not sc["feasible"]:
-            return BIG + sc["violation"]
+            return BIG * (1.0 + sc["violation"])          # in proportion, so a search does not take a group of infeasible designs for a converged one
         return sum(o.weight * (v if o.sense == "min" else -v) for o, v in zip(self.spec.objectives, sc["objs"]))
 
     def vector(self, sc):
@@ -244,6 +286,8 @@ def init_worker(problem):
     global _P
     _P = problem
     import os
+    import signal
+    signal.signal(signal.SIGINT, signal.SIG_IGN)         # Ctrl-C stops the study in the parent, which keeps what is done
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 

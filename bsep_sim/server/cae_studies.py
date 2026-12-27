@@ -50,11 +50,13 @@ def _coolant_note(rows):
 def _jacket_note(rows):
     """What the rows whose jacket pressure drop reads low have in common, or None."""
     low = [r for r in rows if r.get("jacket_dp_low")]
+    for r in rows:
+        m, a = r.get("pressure_margin_bar"), r.get("fuel_dp_add_max_bar")
+        if a is not None:
+            r["margin_close"] = bool(m is not None and 0 <= m < a)
+    n = sum(bool(r.get("margin_close")) for r in rows)
     if not low:
-        return None
-    for r in low:
-        m, a = r.get("pressure_margin_bar"), r["fuel_dp_add_max_bar"]
-        r["margin_close"] = bool(m is not None and a is not None and 0 <= m < a)
+        return None if not n else f"The jacket pressure drop can read low, and in {n} of {len(rows)} rows the worst of the printed channels with this roughness would use up the spare fuel pressure."
     n = sum(r["margin_close"] for r in low)
     return low[0]["jacket_dp_low"].split(". Circuit ")[0] + f". This holds for {len(low)} of {len(rows)} rows." + (
         f" In {n} of them the worst ratio would use up the spare fuel pressure." if n else "")
@@ -72,8 +74,8 @@ def _wall_note(rows, cfg):
     if not rows:
         return None
     n, over, open_ = (sum(bool(f(r)) for r in rows) for f in (lambda r: r["wall_solved"], lambda r: not r["wall_ok"] and r["T_wg_max_K"] < r["wall_T_K"], lambda r: r["wall_close"]))
-    return ((f"{an.SOOT_TEXT}. " if an.soot_layer(cfg) else "") + f"Hot wall: ESTIMATE. The run leaves out the heat that spreads sideways in the wall. Each row is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and with the 2-D wall "
-            f"section at some of the stations that come near the limit: {n} of {len(rows)} rows. Open a row as a design to solve all of them." + (f" {over} of them are above the limit in the section only." if over else "")
+    return ((f"{an.SOOT_TEXT}. " if an.soot_layer(cfg) else "") + f"Hot wall: the run leaves out the heat that spreads sideways in the wall. Each row is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and with the 2-D wall "
+            f"section at the stations that come near the limit: {n} of {len(rows)} rows. A row above the limit is refused at the first such stations, so its hottest temperature is an ESTIMATE." + (f" {over} of them are above the limit in the section only." if over else "")
             + (f" {open_} could not be solved in 2-D and are not a clear pass." if open_ else ""))
 
 

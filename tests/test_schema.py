@@ -217,7 +217,7 @@ def test_fields_since_the_release():
         assert gone == {k: v for k, (v, _) in migrate.BLANK_NOW.items()}, "defaults changed: add a migration step"
         ranges = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "enum")
         moved = {k.removeprefix("config.") for k in was if not skip(k) and any(was[k].get(r) != now[k].get(r) for r in ranges if r != "enum" or not set(was[k].get(r, [])) <= set(now[k].get(r, [])))}
-        assert moved == {"injector.cone_ox_deg", "injector.n_elements", "injector.n_inlets_ox", "injector.n_inlets_fuel", "orifice_injector.cd_ox",
+        assert moved == {"chamber.r1_over_rt", "cooling[].n_channels", "deposit.thickness", "injector.cone_ox_deg", "injector.n_elements", "injector.n_inlets_ox", "injector.n_inlets_fuel", "orifice_injector.cd_ox",
                          "orifice_injector.cd_fuel", "orifice_injector.n_holes_ox", "orifice_injector.n_holes_fuel",
                          *(f"transient.{k}" for k in ("ox_lead", "pc_ramp", "burn", "shutdown_ramp", "fuel_lag", "t_after"))}, "write a tighter range into docs/models/schema.md"
         if set(now) - set(was):
@@ -391,7 +391,7 @@ def test_a_liner_that_is_no_name_is_refused_in_words(tmp_path, liner):
 
 
 # ---------- the design's own limit on a result ----------
-@pytest.mark.parametrize("limits, name", [(dict(fuel_p_margin=dict(min=20e5)), "Fuel pressure to spare"), (dict(T_wg_melt=dict(max=1100.0)), "Peak hot-wall temperature (melting)")])
+@pytest.mark.parametrize("limits, name", [(dict(fuel_p_margin=dict(min=20e5)), "Fuel feed pressure"), (dict(T_wg_melt=dict(max=1100.0)), "Peak hot-wall temperature (melting)")])
 def test_a_designs_own_margin_or_melting_limit_fails_the_run_as_in_the_app(tmp_path, limits, name, capsys):
     from bsep_sim.engine.wall_limit import wall_limit
     from bsep_sim.report import document
@@ -416,5 +416,5 @@ def test_an_own_limit_without_a_result_or_a_number_is_not_checked():
     from types import SimpleNamespace
 
     from bsep_sim.report import document
-    cfg = SimpleNamespace(limits=dict(fuel_p_margin=dict(min=1e5), T_wg_melt=dict(note="ask the supplier")))
-    assert [r[3] for r in document.result_limit_rows(SimpleNamespace(config=cfg, summary={}))] == ["NOT CHECKED"] * 2
+    cfg = lambda **e: SimpleNamespace(config=SimpleNamespace(limits=dict(T_wg_melt=e)), summary={})
+    assert [document.result_limit_rows(cfg(**e))[0][3] for e in (dict(note="ask the supplier"), dict(max=1500.0))] == ["NOT CHECKED"] * 2

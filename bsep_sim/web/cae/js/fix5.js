@@ -11,6 +11,9 @@
   const nf = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/a');
   FIX.nf = nf;
 
+  /* what the datasheet page says when the design changed after its sheet was built: t is the task, marked old by C.task. Null while the sheet is of the design on screen */
+  FIX.oldSheet = t => (t && t.d && t.old ? 'This sheet is old. The inputs have changed since it was built at ' + t.d.created + '. It shows the design as it was then, and so do its PDF and HTML. Build it again.' : null);
+
   /* ---------------- plain wording: no exception text in the UI ---------------- */
   FIX.plain = msg => {
     let s = String(msg == null ? '' : msg).trim(); if (!s) return 'The calculation did not finish.';
@@ -121,11 +124,10 @@
     /* pressure parts: the check list decides. Every FAIL is named in one row, and it comes first so that it is never cut from the list */
     const sv = m.surv, ck = sv && sv.checklist;
     if (ck) {
-      const low = t => t.charAt(0).toLowerCase() + t.slice(1), bad = ck.rows.filter(r => r.status === 'FAIL'), open = ck.rows.filter(r => r.status === 'NOT CHECKED'), rests = ck.rows.filter(r => r.status === 'ASSUMED');
+      const low = t => t.charAt(0).toLowerCase() + t.slice(1), bad = ck.rows.filter(r => r.status === 'FAIL'), open = ck.rows.filter(r => r.status !== 'FAIL' && r.status !== 'PASS');
       if (bad.length) add('structure', 'fail', 'FAIL: ' + bad.map(r => low(r.name) + (typeof r.value === 'number' ? ' ' + nf(r.value, 2) : '') + (r.limit ? ' (' + r.limit + ')' : '')).join(', '));
       if (sv.assessed === false) add('structure', 'warn', 'Pressure parts NOT CHECKED: ' + sv.why);
       else if (open.length) add('structure', 'warn', open.length + ' pressure-part checks NOT CHECKED: ' + open.map(r => low(r.name)).join(', '));
-      rests.forEach(r => add('structure', 'warn', r.name + ' only with the relief valve: ' + r.why));
     } else if (sv && sv.assessed) {                       /* a result without a check list: its margins can fail, never pass */
       [['Proof', sv.min_MS_proof], ['Burst', sv.min_MS_burst]].forEach(r => { if (typeof r[1] === 'number' && r[1] < 0) add('structure', 'fail', r[0] + ' margin ' + nf(r[1], 2) + ' < 0'); });
       if (!out.structure) add('structure', 'warn', 'Pressure parts NOT CHECKED: no check list in the result');
