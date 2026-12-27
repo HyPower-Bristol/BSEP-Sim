@@ -377,6 +377,43 @@ bsep cad CONFIG [options]
 | `--params FILE` | Write the parameter JSON the generator reads and stop (needs no toolchain) |  |
 | `--json FILE` | Write every result as JSON |  |
 
+### bsep printcheck
+
+Print check of any STL file: closed mesh, height, overhang, thinnest wall, narrowest gap and trapped powder.
+
+```bash
+bsep printcheck STL [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `STL` | STL file, binary or text | |
+| `--build +x\|-x\|+y\|-y\|+z\|-z` | Build direction in the file, plate at the low end. Write a negative one as --build=-z | `+z` |
+| `--unit mm\|cm\|m\|inch` | Unit of the file, which an STL does not hold (default mm) |  |
+| `--wall MM` | Thinnest wall the printer makes (default 0.8) |  |
+| `--gap MM` | Narrowest gap that powder leaves (default 1) |  |
+| `--overhang DEG` | Lowest angle from horizontal without support (default 45) |  |
+| `--height MM` | Build height of the printer (default 300) |  |
+| `--json FILE` | Write the whole result |  |
+
+### bsep readstl
+
+Read the hot-wall contour and the cooling channels of a chamber back from its STL file.
+
+```bash
+bsep readstl STL [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `STL` | STL file of the chamber, liner or jacket | |
+| `--axis auto\|x\|y\|z` | Engine axis in the file (default: the longest side) |  |
+| `--injector auto\|low\|high` | End of the axis where the injector sits (default: where the bore changes least) |  |
+| `--unit mm\|cm\|m\|inch` | Unit of the file (default mm) |  |
+| `--step MM` | Distance between two cuts (default 1) |  |
+| `--compare CONFIG` | Design to put beside it |  |
+| `-o, --out FOLDER` | Write contour.csv, channels.csv and result.json |  |
+
 ### bsep extension
 
 Nozzle extension, cut-back or swap on fixed hardware: thrust and Isp against altitude, separation, side loads, joint conditions, mass. Or a family of nozzles over altitude and Pc.
@@ -454,6 +491,11 @@ bsep transient CONFIG [options]
 | `--stress` | Also the structures screen at each start-up snapshot |  |
 | `--soak S` | Also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops |  |
 | `--profile FILE.csv` | User-drawn profile: CSV with a header of t and any of pc, fuel, ox (fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept) |  |
+| `--recorded FILE` | Profile of a recorded fire: a stand file (.h5) with --channels, or any logger's file with --map |  |
+| `--channels pc=ID,fuel=ID,ox=ID` | With a stand file: the channel of each quantity |  |
+| `--map MAP.yaml` | With a logger's file: its channel map (bsep testdata --propose) |  |
+| `--p-amb P_AMB` | Ambient pressure on the day of the record, bar abs |  |
+| `--window START END` | Steady window of the record, s (default: found) |  |
 
 ### bsep shutdown
 
@@ -947,6 +989,31 @@ bsep coldflow CONFIG POINTS [options]
 | `--write-config WRITE_CONFIG` | Also write the config with the measured discharge coefficients to this YAML file |  |
 | `--accept REASON` | Use the coefficients although a check refuses them. The reason is recorded |  |
 
+### bsep live
+
+Follow the file of a running test and say which channel leaves its band around the prediction.
+
+```bash
+bsep live FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Text file that the logger is writing | |
+| `--map MAP.yaml` | Channel map (bsep testdata FILE --propose MAP.yaml) |  |
+| `--engine HARDWARE` | Hardware file or design of the engine on the stand |  |
+| `--pc PC` | Planned chamber pressure, bar abs |  |
+| `--of OF` | Planned mixture ratio |  |
+| `--burn BURN` | Planned burn time, s | `5` |
+| `--eta ETA` | C\* efficiency expected (default: that of the design) |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--band BAND` | Alarm level, per cent of the predicted value, for a temperature of its predicted rise | `10` |
+| `--every EVERY` | Time between two looks at the file, s | `0.5` |
+| `--wait WAIT` | Longest time to wait for the file and for ignition, s | `600` |
+| `--once` | Look once at what is in the file, and stop |  |
+| `--play-to NEW.csv` | Write FILE again into this new file at the pace of its clock, to rehearse. Watch the new file from a second window |  |
+| `--speed SPEED` | With --play-to: times faster than real | `1` |
+
 ### bsep compare-fire
 
 Compare a fire (AEL .h5, reduced CSV, or a tests-CSV row) with the prediction. Infer eta_c\*, CdA, heat factor.
@@ -978,7 +1045,8 @@ bsep testdata FILE [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `FILE` | Delimited text file, one row per sample. For an AEL .h5 file the channels are listed | |
+| `FILE` | Delimited text file or .xlsx workbook, one row per sample. For an AEL .h5 file the channels are listed | |
+| `--sheet SHEET` | Sheet of a workbook (default: the one of the map, or the first) |  |
 | `--map MAP.yaml` | Channel map. Without it the file is described and a map is proposed |  |
 | `--propose MAP.yaml` | Write the proposed map here, to be checked and completed |  |
 | `--p-amb P_AMB` | Ambient pressure of the day, bar abs (needed with gauge pressures) |  |
@@ -987,6 +1055,8 @@ bsep testdata FILE [options]
 | `--mark TIME:NAME` | Event marker, for example 3.2:valve open. May be repeated |  |
 | `--series` | Also write every sample in SI units |  |
 | `--compare HARDWARE` | Compare the window with the prediction for this engine file or config |  |
+| `--overlay` | With --compare: also write the predicted traces over the measured ones, overlay.csv and overlay.png (about 20 s) |  |
+| `--inferred` | With --overlay: predict with the c\* efficiency and heat load found from this fire |  |
 | `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
 
 ### bsep heatflux
@@ -1050,6 +1120,22 @@ bsep clip CLIP RECORD [options]
 | `--slow SLOW` | How many times slower than life the clip plays, for a slow-motion clip |  |
 | `--mark CLIP_S:NAME` | Clip time of the first frame that shows something new, and what it is. May be repeated |  |
 | `--write-map MAP.yaml` | Write the channel map with the marks as event markers |  |
+
+### bsep asbuilt
+
+Measurements of the finished part, from an inspection table to the as-built record of a hardware file.
+
+```bash
+bsep asbuilt HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file, or a design that is frozen for it | |
+| `--measured TABLE` | Inspection table, .csv or .xlsx: quantity, value, unit, and x for a place along the engine |  |
+| `--sheet SHEET` | Sheet of a workbook (default: the first) |  |
+| `--template TABLE.csv` | Write a table to fill in, with the design values beside it |  |
+| `-o, --out OUT` | Hardware file to write. An existing file is never overwritten |  |
 
 ### bsep stand
 

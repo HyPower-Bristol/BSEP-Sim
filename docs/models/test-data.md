@@ -1,7 +1,7 @@
 ---
 facts:
-  Gives: SI time series, the steady window, event times and reduced results from a text file of any data logger
-  features: [R04, R10, R11]
+  Gives: SI time series, the steady window, event times and reduced results from a text file or a workbook of any data logger
+  features: [R04, R10, R11, W28]
   Known error: The means of a made-up record come back to rounding. No file of a real logger other than the AEL stands is held
   Not covered: The errors of the instruments. They are not in a data file
   Used in: "Test data in Test mode, `bsep testdata`"
@@ -10,9 +10,9 @@ no_source: "the page describes a file format"
 ---
 # Test data from any logger
 
-A text file of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
+A text file or an Excel workbook of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
 
-Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
+Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/sheet.py` (workbooks), `data/overlay.py` (the prediction over the record), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
 
 ```bash
 bsep testdata fire.csv --propose map.yaml          # describe the file and propose a map, then check it
@@ -45,6 +45,7 @@ other:
 
 | | |
 |---|---|
+| Workbook | `sheet` names the sheet of an `.xlsx` file. Its rows are the lines, and `delimiter` and `decimal` are not used. A damaged or locked workbook is refused, and so is a table of more than 20 million cells |
 | Value | (raw × `scale` + `offset`) in `unit`, then to SI. `scale` and `offset` are for a channel logged in volts or counts |
 | Pressure units | bar, mbar, kPa, MPa, Pa, psi, each as (g) or (a). A pressure that does not say gauge or absolute is refused |
 | Gauge pressure | needs the ambient pressure of the day. None is assumed |
@@ -106,6 +107,29 @@ What a camera saw can be added as markers: see [camera clip](camera-clip.md).
 
 A position along the wall (`x`) in the map means a thermocouple on the cold face of the liner: After the fire compares it with that temperature. Leave it out for one inside the wall.
 
+<a id="overlay"></a>
+## Prediction over the record
+
+The same fire is predicted and drawn over the traces, dashed. In the app: the card Prediction over the record. On the command line:
+
+```bash
+bsep testdata fire.csv --map map.yaml --p-amb 1.002 --compare my_engine.hardware.yaml --overlay
+```
+
+This writes `overlay.csv` with measured and predicted side by side at every sample, and `overlay.png`.
+
+| Part | What it takes |
+|---|---|
+| Given to the prediction | the measured flows, temperatures and ambient pressure, and the burn time of the record |
+| Steady values | [fixed hardware](test-day.md), with the design's own c\* efficiency and heat load. As an option with those found from this fire, which then no longer test it |
+| Start-up and shutdown | the [transient](transient-regen.md) of the frozen jacket, with the usual times of the valves |
+| Clock | both are set together where the chamber pressure has made 10 % of its rise |
+| Delivery pressures | the steady value over the burn. Their course in time is not predicted |
+
+The table gives the miss of each mean and how far the predicted trace and a moving mean of the record are apart at most within the window. It also gives the time from 10 to 90 % of the pressure rise in both. The start-up is UNVALIDATED.
+
+`tests/test_data_overlay.py` writes a record from a predicted fire, starts it at another time and makes one channel 5 % too high. The clock, the 5 % and no other miss come back.
+
 <a id="export"></a>
 ## Export
 
@@ -122,6 +146,8 @@ That is enough to work the result out again: `channel_map_json` is the map that 
 Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#` and in column names that hold a comma, semicolon, tab or bar.
 
 ## Verification
+
+`tests/test_data_sheet.py` reads a workbook written by LibreOffice: numbers, the saved result of a formula, an empty row, dates through midnight and times of day. A sheet and the same table as text give the same series. A formula saved without a result stays blank and is reported. Old `.xls` files are refused.
 
 `tests/test_data_daq.py`, on a made-up file with known values:
 

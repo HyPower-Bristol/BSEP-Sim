@@ -26,6 +26,8 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
 | T8 Stand | check a fire against the limits of a [test stand](stand.md), list the expected readings, plan a water run and get safe distances |
+| T9 Test data | read the [file of any logger](test-data.md) |
+| T10 Live | [watch a running test](live-test.md) beside its prediction |
 
 <a id="frozen-copy-in-test-mode"></a>
 <a id="as-built-hardware-in-the-app"></a>
@@ -45,7 +47,7 @@ You can still change the settings of the stand, the fluid temperatures, the outs
 | Liner wall, channel width and height, Ra | the wall temperature and the jacket pressure drop |
 | Jacket pressure drop against flow | scales the predicted jacket pressure drop |
 
-A blank field keeps the design value.
+A blank field keeps the design value. An inspection table fills in all of them at once, with places along the engine: see [measurements of the finished part](as-built.md).
 
 <a id="contour-import"></a>
 A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF. The throat is taken as the smallest radius, and the area ratio, contraction and L\* are worked out from the points.
@@ -288,7 +290,7 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
 - Tank pressure falling through the burn. The [feed model](feed-system.md#burn) calculates it
-- Fuel above 600 K, below 278.15 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-ipa) the result carries a flag
+- Fuel above 600 K, below 255 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-fuel) the result carries a flag
 - A delay for chug with LOx and IPA. The chug row uses the [stability screen](stability.md#what-it-says)
 
 ## References

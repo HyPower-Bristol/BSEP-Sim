@@ -27,8 +27,8 @@ _BY_FEATURE = {
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S13": "st-joints", "S15": "st-trapped", "S16": "st-printed", "S17": "st-flaw", "S18": "st-pstrain", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
-    "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
-    "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
+    "C11": "stl-geometry", "C12": "stl-check", "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
+    "T16": "prefire-sheet", "T18": "live-test", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
     "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section fig-xs-strip", "H08": "manifold-shape manifold-spread",
     "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
     "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
@@ -46,7 +46,7 @@ _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar"
                "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped discharge "
                "curvature supercritical soak-back uncooled injector-face gas-products finite-area freeze-point sizing-rules head-end gas-layer "
                "plume-cfd coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start "
-               "bell-length test-data test-data-window test-data-results inverse-heat-flux inverse-resolution fire-filter camera-clip supply-losses fires "
+               "bell-length test-data test-data-window test-data-results test-data-overlay as-built-import ring-optimise inverse-heat-flux inverse-resolution fire-filter camera-clip supply-losses fires "
                "material-whatif injector-boiling flow-boiling sector-3d st-checklist fuel-pressure"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}

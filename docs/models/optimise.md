@@ -205,7 +205,7 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 - Structure is not part of the search in the app. The chosen design is checked afterwards.
 - The study board has no chug limit. In a study file the metric `chug_margin` can be a constraint. A value above 0 is stable for any delay.
 - The channel macros need one cooling circuit and a parabolic bell. The split macro needs a single-pass jacket.
-- The property table covers IPA from 278.15 to 600 K.
+- The property table covers IPA from 255 to 600 K.
 - Trade-offs contain many designs that are nearly the same.
 
 ## References

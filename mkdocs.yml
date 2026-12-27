@@ -145,12 +145,16 @@ nav:
           - Design report: models/design-report.md
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
+          - Print check of an STL file: models/stl-check.md
+          - Read a chamber from an STL file: models/stl-geometry.md
           - Run CFD with OpenFOAM: models/openfoam-runner.md
           - Outside CFD, FE and test results: models/outside-results.md
           - Views of a result: models/result-views.md
           - 3-D wall sector: models/structures-sector3d.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
+          - Measurements of the finished part: models/as-built.md
+          - Watch a running test: models/live-test.md
           - Test data from any logger: models/test-data.md
           - Heat flux from wall thermocouples: models/inverse-heat-flux.md
           - Camera clip on the clock of the record: models/camera-clip.md

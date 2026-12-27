@@ -18,11 +18,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
-| Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
+| Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
@@ -30,11 +30,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
-| Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
+| Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **116** | **53** | **11** |
+| **All** | **3** | **86** | **122** | **48** | **10** |
 
 ## Learning and basic performance
 
@@ -174,8 +174,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C08 | Metal volume and mass, coolant volume | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
 | C09 | 3-D engine view with channels | 3 Works, unchecked |  | view only |
 | C10 | Dimensioned drawing sheet (PDF) with key dimensions | 1 Not built |  | Only the injector has a dimensioned drawing, as SVG. No sheet of the chamber and no PDF |
-| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 2 Partial |  | Tool only |
-| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on the parts that bsep cad builds. The overhang angle agrees with known cones in a test |
+| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 3 Works, unchecked |  | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
+| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
 
 ## Test day (fixed hardware)
@@ -199,7 +199,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T15 | Ignition and start-up pressure spike, hard-start screen | 3 Works, unchecked |  | Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
 | T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 3 Works, unchecked |  | Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made |
-| T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
+| T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 3 Works, unchecked |  | The logger's file is followed in the app and by bsep live. Tried on made-up fires only, no logger of a stand has been followed |
 | T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 4 Verified | test:tests/test_stand.py::test_readings_by_hand<br>test:tests/test_stand.py::test_errors_against_random_draws | The errors of the instruments are the user's own |
 | T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked |  | Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence |
 
@@ -210,15 +210,15 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | R01 | Open AEL HDF5, list channels, units, sample rates | 3 Works, unchecked |  |  |
 | R02 | Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty | 4 Verified | test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs | synthetic data with known inputs |
 | R03 | Site ambient pressure from METAR | 4 Verified | test:tests/test_reduce.py::test_qnh_to_site_and_metar | ICAO standard atmosphere value |
-| R04 | Generic CSV or other-DAQ import with a channel map | 2 Partial |  | No generic DAQ CSV with a user channel map |
+| R04 | Generic CSV or other-DAQ import with a channel map | 3 Works, unchecked |  | Text files and xlsx through a channel map, in the app and bsep testdata. Tried on made-up files only |
 | R05 | Compare a reduced fire with the prediction and show residuals | 3 Works, unchecked |  |  |
 | R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked |  |  |
 | R07 | Measured CdA from a fire or cold flow | 3 Works, unchecked |  |  |
 | R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 3 Works, unchecked |  | Checked on made-up readings only. No fire measured on a real feed system is held |
 | R09 | Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs | 2 Partial |  | Roughness not inferred |
-| R10 | Plot time series with event markers, zoom, steady-window selection | 2 Partial |  | No event markers |
-| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 2 Partial |  | No export button in the app |
-| R12 | Thermal-camera clip timing and event markers | 2 Partial |  | Tool only |
+| R10 | Plot time series with event markers, zoom, steady-window selection | 3 Works, unchecked |  | Events, zoom and a window to drag, on the Test data page |
+| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 3 Works, unchecked |  | CSV and xlsx with the hash, the map and the code version. A test works the results out again from each |
+| R12 | Thermal-camera clip timing and event markers | 3 Works, unchecked |  | In the app and as bsep clip. No clip of a real fire has been compared |
 | R13 | Batch reduce a whole campaign | 3 Works, unchecked |  |  |
 
 ## Reports, review, sponsor
@@ -352,8 +352,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X06 | Version history of a design and diff of two versions | 2 Partial |  | Versions are listed under Studies and compared under Results. Only a used study result makes a version, and the list lasts until another design is opened |
 | X07 | Undo and redo of edits | 3 Works, unchecked |  |  |
 | X08 | Share: self-contained report HTML, zip of project, read-only link | 2 Partial |  | No read-only link |
-| X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | No STL, STEP, xlsx or RPA project |
-| X10 | Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report | 3 Works, unchecked |  | Abaqus decks come from tools. No STEP, xlsx or RPA input |
+| X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | STL and xlsx are read too. No STEP or RPA project |
+| X10 | Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report | 3 Works, unchecked |  | Abaqus decks come from tools. No STEP or RPA input |
 | X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | Parity not yet checked for every capability |
 | X12 | Docs: command lists in README and `docs/reference/commands.md` complete | 4 Verified | test:tests/test_cli_docs.py::test_the_command_lists_match_the_program | docs/reference/commands.md is written from the parser, and a test keeps it, the README and the reference index complete |
 | X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |

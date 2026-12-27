@@ -259,7 +259,7 @@
     { stage: 'injector', kids: [T('6.1', 'Elements', { emb: 'injector', input: ['injector.n_elements'] }), T('6.2', 'Spray, face and efficiency', { emb: 'injector' }), T('6.3', 'Stability', { emb: 'stab' }), T('6.4', 'Sweeps', { emb: 'sweep' })] },
     { stage: 'feed', kids: [T('7.1', 'Pressure budget', { emb: 'feed', input: ['feed.p_fuel_delivery'] }), T('7.2', 'Tanks and pressurant', { emb: 'fire' }), T('7.3', 'Lines, valves, regulators', { coming: true })] },
     { stage: 'igniter', kids: [T('8.1', 'Igniter', { sec: 'sec-ign' }), T('8.2', 'Against the engine', { sec: 'sec-igeng' }), T('8.3', 'Start sequence', { sec: 'sec-igstart' })] },
-    { stage: 'make', kids: [T('9.1', 'Printability', { sec: 'sec-print' }), T('9.2', 'Geometry', { sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }), T('9.4', 'Mass and volume', { sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { emb: 'cad' })] },
+    { stage: 'make', kids: [T('9.1', 'Printability', { sec: 'sec-print' }), T('9.2', 'Geometry', { sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }), T('9.4', 'Mass and volume', { sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { emb: 'cad' }), T('9.7', 'Check an STL', { sec: 'sec-stl' }), T('9.8', 'Read a chamber from an STL', { sec: 'sec-stlgeo' })] },
     { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' })] },
     { stage: 'extension', kids: [T('11.1', 'Extension', { sec: 'sec-extdef' }), T('11.2', 'Thrust and separation', { sec: 'sec-extperf' }), T('11.3', 'Wall temperature', { sec: 'sec-exttemp' }), T('11.4', 'Structure and joint', { sec: 'sec-extchecks' })] }
   ];
@@ -267,7 +267,7 @@
   /* Test mode (FINAL.md section 5): native pages in js/test_*.js */
   const TEST = [
     T('T0', 'As-built'), T('T1', 'Predict fire'), T('T2', 'Envelope'), T('T3', 'Test plan and red lines'),
-    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand'), T('T9', 'Test data')
+    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand'), T('T9', 'Test data'), T('T10', 'Live')
   ];
   const STUDIES = [
     T('ST.opt', 'Optimise', { emb: 'optimise' }), T('ST.sweep', 'Sweeps', { emb: 'sweep' }), T('ST.sens', 'What-if sensitivity', { emb: 'sens' }), T('ST.pre', 'Resize', { emb: 'st:resize' }),

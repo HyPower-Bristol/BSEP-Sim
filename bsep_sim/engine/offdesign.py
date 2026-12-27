@@ -79,18 +79,17 @@ def _table_row(args):
 
 
 class IPATableWide:
-    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 280-600 K and 10-150 bar, with one more row at 278.15 K, the end of the held data (the optimiser's IPATableCoolant
+    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 255-600 K and 10-150 bar (the optimiser's IPATableCoolant
     starts at 50 bar, above a test-day jacket at low Pc). Below the critical pressure only the liquid is tabulated:
     a bulk state at or above saturation raises 'two-phase' (the march reports it as infeasible: boiling is not
     modelled); wall states above saturation are clamped to the last liquid state (Dittus-Boelter does not use them).
     Within 5 K of saturation the grid is coarse. Built once from the direct model (about 1.5 minutes, serial) and
     cached in runs/cache; same model, bilinear."""
-    T = np.arange(280.0, 601.0, 5.0)
+    T = np.arange(255.0, 601.0, 5.0)
     P = np.arange(10.0, 151.0, 5.0) * 1e5
     _K = ("rho", "h", "cp", "mu", "k")
     _A = None
     _TSAT = None
-    _COLD = None                    # the row at ipa.T_COLD, kept apart so that nothing from 280 K up changes
 
     def __init__(self):
         if IPATableWide._A is None:
@@ -101,7 +100,7 @@ class IPATableWide:
 
     @classmethod
     def _load(cls):
-        f = CACHE_DIR / "ipa_table_wide_v2.npz"
+        f = CACHE_DIR / "ipa_table_wide_v3.npz"
         if f.exists():
             z = np.load(f)
             if z["T"].shape == cls.T.shape and z["P"].shape == cls.P.shape:
@@ -113,19 +112,6 @@ class IPATableWide:
         np.savez(f, A=A, T=cls.T, P=cls.P, tsat=tsat)
         cls._A, cls._TSAT = A, tsat
 
-    def _cold(self, p):
-        """Row of the table at the lowest temperature held (props/ipa.py T_COLD), at pressure p."""
-        from bsep_sim.props import ipa
-        if IPATableWide._COLD is None:
-            f = CACHE_DIR / "ipa_table_wide_cold_v1.npy"
-            if f.exists():
-                IPATableWide._COLD = np.load(f)
-            else:
-                IPATableWide._COLD = np.array([_table_row((float(q), np.array([ipa.T_COLD]), math.inf))[0] for q in self.P])
-                CACHE_DIR.mkdir(parents=True, exist_ok=True)
-                np.save(f, IPATableWide._COLD)
-        return np.array([np.interp(p, self.P, self._COLD[:, i]) for i in range(len(self._K))])
-
     def _iso(self, p):
         if not self.P[0] <= p <= self.P[-1]:
             raise ValueError(f"IPA table covers {self.P[0] / 1e5:g}-{self.P[-1] / 1e5:g} bar, got {p / 1e5:.1f} bar")
@@ -136,11 +122,10 @@ class IPATableWide:
 
     def _state(self, T, p, B):
         from bsep_sim.heat.regen import SimpleState
-        if T < self.T[0]:
-            from bsep_sim.props import ipa
-            ipa.check_cold(T)
-            b = (T - ipa.T_COLD) / (self.T[0] - ipa.T_COLD)
-            return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * self._cold(p) + b * B[0]))))
+        from bsep_sim.props import ipa
+        T = ipa.check_cold(T)
+        if T < ipa.T_MIN:
+            self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
         b = min((T - self.T[j]) / 5.0, 1.0)
         return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * B[j] + b * B[j + 1]))))
@@ -154,10 +139,8 @@ class IPATableWide:
         if h > B[-1, 1]:
             raise ValueError("two-phase: coolant enthalpy beyond the liquid range of the IPA table")
         T = float(np.interp(h, B[:, 1], self.T))
-        if h < B[0, 1]:
-            from bsep_sim.props import ipa
-            c = self._cold(p)[1]
-            T = ipa.T_COLD + (h - c) / (B[0, 1] - c) * (self.T[0] - ipa.T_COLD)
+        if h < B[0, 1] - 1.0:
+            raise ValueError(f"the coolant is colder than the property data held here, which start at {self.T[0]:g} K. Warm the fuel")
         if T >= ts - 0.3:
             raise ValueError(f"two-phase: bulk IPA reached saturation ({ts:.1f} K at {p / 1e5:.1f} bar)")
         return self._state(T, p, B)
@@ -1230,6 +1213,8 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
             pred.infeasible = (f"coolant: {msg}  [the jacket reaches saturation or cannot pass this flow at this "
                                "jacket pressure. Raise the jacket outlet pressure (outlet orifice / back-pressure) "
                                "or lower the heat load]")
+        elif "colder than the property data held" in msg:
+            pred.infeasible = msg
         elif S.p_fuel_delivery is not None or S.p_ox_delivery is not None:
             raise
         else:
@@ -1531,6 +1516,13 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
 
 # --- cold flow, tank blowdown ----------------------------------------------------------------------------------------
 
+def cold_fuel_text(hw: Hardware, T=None) -> str:
+    """ipa.COLD_NOTE with the fuel temperature of a fire (None: the default of FireSetting), or an empty text."""
+    from bsep_sim.props import ipa
+    T = FireSetting.model_fields["fuel_T"].default if T is None else T
+    return f"{ipa.COLD_NOTE}. The fuel here is at {T:.1f} K" if hw.config.operating.fuel == "IPA" and T < ipa.T_MIN else ""
+
+
 def jacket_dp_text(hw: Hardware) -> str:
     """Why the jacket pressure drop predicted for this hardware can read low (channels too smooth for the roughness model), or an empty text. A measured jacket drop in
     the hardware file replaces the model's, so nothing is said then."""
@@ -1798,6 +1790,7 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
     key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else [])
                                  + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else [])
+                                 + (["IPA below 280 K joined at 280 K"] if cold_fuel_text(hw, base.get("fuel_T")) else [])
                                  + (["two-phase N2O injector"] if hw.config.operating.oxidizer == "N2O" else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
@@ -2056,7 +2049,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     allowed = (status == "ok") | (status == "caution")
     return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []),
                        supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER") + _boiling_on_map(hw, g),
-                       [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", jacket_dp_text(hw)] if n])
+                       [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", cold_fuel_text(hw, (g.base or {}).get("fuel_T")), jacket_dp_text(hw)] if n])
 
 
 def _boiling_on_map(hw: Hardware, g) -> list:
@@ -2402,6 +2395,12 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         notes.insert(0, an.SOOT_TEXT + ".")
         for r in rows:
             r["soot_note"] = an.SOOT_SHORT
+    solved = [(f, r) for f, r in zip(fires, rows) if r["status"] != "infeasible"]
+    if cold := cold_fuel_text(hw, min((f.fuel_T for f, _ in solved), default=None)):
+        notes.insert(0, cold + ".")
+        for f, r in solved:
+            if x := cold_fuel_text(hw, f.fuel_T):
+                r["cold_fuel_note"] = x
     low = jacket_dp_text(hw)
     if low:
         notes.insert(0, low + ".")
@@ -2734,6 +2733,7 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     blind = predict_fire(hw, S0, startup=False)
     if not blind.ok:
         raise ValueError(f"blind prediction at the measured conditions is infeasible: {blind.infeasible}")
+    notes += [x] if (x := cold_fuel_text(hw, S0.fuel_T if blind.ok else None)) else []
     notes += [blind.feed["jacket_dp_note"]] if blind.feed.get("jacket_dp_note") else []
     eta, cs_ideal = eta_achieved(hw, m, S0.cd_throat)
     src = f"inferred from {fire_label}"
@@ -3024,7 +3024,7 @@ def cli_main(a) -> int:
         print(f"written: {pl.to_csv(out.with_suffix('.csv'))}, {pl.to_html(out.with_suffix('.html'))}")
         if a.traces and any(t.get("ok") for t in pl.traces.values()):
             print(f"traces: {pl.traces_csv(out.with_name(out.stem + '_traces.csv'))}")
-        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated",))}
+        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated", "not checked"))}
         return verdict_code(*by.values(), a.strict)
     raise ValueError(f"unknown command {a.cmd}")
 

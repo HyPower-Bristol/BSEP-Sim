@@ -568,7 +568,7 @@ def datafiles(cfg, p, ctx):
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
         for fn in files:
-            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")):
+            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")):
                 continue
             rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT)
             if q in rel.lower():
@@ -1142,6 +1142,8 @@ from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage
 TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
 from bsep_sim.server import manifold_tasks as _manifold_tasks  # noqa: E402  (Feed stage: shape of the ring inlet manifold)
 TASKS.update(_manifold_tasks.TASKS); DESCRIPTIONS.update(_manifold_tasks.DESCRIPTIONS)
+from bsep_sim.server import stl_tasks as _stl_tasks  # noqa: E402  (Make stage: an STL file of the user)
+TASKS.update(_stl_tasks.TASKS); DESCRIPTIONS.update(_stl_tasks.DESCRIPTIONS)
 from bsep_sim.server import outside_tasks as _outside_tasks  # noqa: E402  (outside CFD, FE and test results beside the prediction)
 TASKS.update(_outside_tasks.TASKS); DESCRIPTIONS.update(_outside_tasks.DESCRIPTIONS)
 from bsep_sim.server import igniter_tasks as _igniter_tasks  # noqa: E402  (Igniter stage: torch size, spark margin, start timing)

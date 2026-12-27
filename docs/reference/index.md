@@ -71,12 +71,16 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep vehicle` | reads an OpenRocket or RASAero file |
 | `bsep apogee` | searches mixture ratio, chamber pressure and area ratio for the highest apogee |
 | `bsep cad` | printable parts with their mesh checks |
+| `bsep printcheck` | checks any STL file for printing: overhang, walls, gaps and trapped powder |
+| `bsep readstl` | reads the contour and the channels of a chamber back from its STL file |
 | `bsep fire` | predicts a fire on fixed hardware |
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
+| `bsep live` | follows the file of a running test and names each channel that leaves its band |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep asbuilt` | puts an inspection table of the finished part into the hardware file |
 | `bsep heatflux` | heat flux at the hot wall from thermocouples in the wall |
 | `bsep firefilter` | flows and c* efficiency through a burn, with the noise filtered out |
 | `bsep clip` | puts a camera clip on the clock of the test record |

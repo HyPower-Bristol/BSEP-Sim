@@ -226,6 +226,15 @@ def test_the_records_hold_the_rings_of_their_cases():
         assert vars(mc.RingCase(**record(name)["ring"])) == pytest.approx(cases.build(name).meta["ring"], rel=1e-6)
 
 
+def test_card_on_the_feed_page():
+    from pathlib import Path
+    cae = Path(__file__).resolve().parents[1] / "bsep_sim/web/cae"
+    js = (cae / "js/st_ring.js").read_text(encoding="utf-8")
+    assert "'manifold_optimise'" in js and "'NOT CHECKED': 'need'" in js and "d.better && now && !bad" in js          # a failed check takes the button away
+    assert "st_ring.js" in (cae / "index.html").read_text(encoding="utf-8") and "sec-manifold sec-ring" in (cae / "js/branch.js").read_text(encoding="utf-8")
+    assert "C.ringCard.draw()" in (cae / "js/st_feed.js").read_text(encoding="utf-8")
+
+
 def test_one_run_given_as_both_meshes_is_not_checked():
     """The mesh difference of a run with itself is zero, so any gain would count as shown."""
     runs = lambda k: {m: record(f"demo_{k}_{m}_time") for m in ("coarse", "medium")}  # noqa: E731

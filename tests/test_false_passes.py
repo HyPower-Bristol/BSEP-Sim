@@ -589,6 +589,7 @@ def test_exit_code_of_fire_and_plan(tmp_path, capsys, hardware):
     plan = ["--pc", "40", "--of", "1.2", "--workers", "3", "-o", str(tmp_path / "p")]
     want = {r["status"] for r in od.plan_fires(hardware[1], [od.FireSetting(pc=40e5, of=1.2)], workers=3).fires}
     assert cli.main(["plan", held, *plan]) == (3 if want & {"fail", "infeasible"} else 0)
+    assert cli.main(["plan", held, *plan, "--strict"]) == (0 if want <= {"ok", "caution"} else 3)          # "not checked" is open too
 
 
 def test_exit_code_of_verify(monkeypatch, capsys):

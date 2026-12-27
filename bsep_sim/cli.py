@@ -30,6 +30,8 @@ functions as the UI and the Python API.
   hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
   water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
   readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
+  asbuilt    inspection table of the finished part to the as-built record of a hardware file (docs/models/as-built.md)
+  live       the file of a running test beside the prediction, and which channel leaves its band (docs/models/live-test.md)
   testdata   test data of any logger through a channel map: steady window, events, results with their source (docs/models/test-data.md)
   view       wall temperature map, heat balance, cooling circuit by station, map over two inputs (docs/models/result-views.md)
   throttle   fixed hardware at other chamber pressures
@@ -353,6 +355,11 @@ def parser():
     t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept)")
+    t.add_argument("--recorded", default=None, metavar="FILE", help="profile of a recorded fire: a stand file (.h5) with --channels, or any logger's file with --map")
+    t.add_argument("--channels", default=None, metavar="pc=ID,fuel=ID,ox=ID", help="with a stand file: the channel of each quantity")
+    t.add_argument("--map", default=None, metavar="MAP.yaml", help="with a logger's file: its channel map (bsep testdata --propose)")
+    t.add_argument("--p-amb", type=float, default=None, help="ambient pressure on the day of the record, bar abs")
+    t.add_argument("--window", type=float, nargs=2, default=None, metavar=("START", "END"), help="steady window of the record, s (default: found)")
     gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
     gs.add_argument("config")
     gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
@@ -451,10 +458,16 @@ def parser():
     _add_fires(sub)
     from bsep_sim.data.daq_cli import add_cli as _add_testdata
     _add_testdata(sub)
+    from bsep_sim.data.asbuilt_cli import add_cli as _add_asbuilt
+    _add_asbuilt(sub)
+    from bsep_sim.data.live_cli import add_cli as _add_live
+    _add_live(sub)
     from bsep_sim.data.inverse_cli import add_cli as _add_inverse
     _add_inverse(sub)
     from bsep_sim.data.camera_cli import add_cli as _add_clip
     _add_clip(sub)
+    from bsep_sim.cad.stl_cli import add_cli as _add_printcheck
+    _add_printcheck(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     from bsep_sim.structures.joints import add_cli as _add_joints
@@ -850,9 +863,15 @@ def _main(argv=None):
             return _stop(a.cmd, e)
     from bsep_sim.stand.cli import CMDS as _STAND
     from bsep_sim.data.inverse_cli import CMDS as _INVERSE
-    if a.cmd in _STAND or a.cmd in ("testdata", "clip") or a.cmd in _INVERSE:
+    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt", "live", "clip", "printcheck", "readstl") or a.cmd in _INVERSE:
         if a.cmd == "testdata":
             from bsep_sim.data.daq_cli import cli_main as _stand
+        elif a.cmd == "asbuilt":
+            from bsep_sim.data.asbuilt_cli import cli_main as _stand
+        elif a.cmd == "live":
+            from bsep_sim.data.live_cli import cli_main as _stand
+        elif a.cmd in ("printcheck", "readstl"):
+            from bsep_sim.cad.stl_cli import cli_main as _stand
         elif a.cmd == "clip":
             from bsep_sim.data.camera_cli import cli_main as _stand
         elif a.cmd in _INVERSE:
@@ -996,6 +1015,23 @@ def _dispatch(a, cfg):
             _pf.read_csv(a.profile)                                    # fail early with the reason
             keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
             tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
+        rec_note = []
+        if a.recorded:
+            from bsep_sim.data import daq, recorded
+            if a.profile:
+                raise ValueError("give --profile or --recorded")
+            amb = None if a.p_amb is None else a.p_amb * 1e5
+            if Path(a.recorded).suffix.lower() in (".h5", ".hdf5"):
+                rec = recorded.stand_file(a.recorded, dict(kv.split("=", 1) for kv in (a.channels or "").split(",") if "=" in kv), amb)
+            elif a.map:
+                from bsep_sim.data.daq_cli import read_map
+                rec = daq.load(a.recorded, read_map(a.map), amb)
+            else:
+                raise ValueError("a logger's file needs its channel map: --map MAP.yaml (bsep testdata FILE --propose MAP.yaml writes one)")
+            d = recorded.profile(rec, a.window)
+            keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
+            tcfg = Transient(**keep, profile="table", table=d["columns"])
+            rec_note = [recorded.note(rec, d, cfg)] + d["flags"]
         if a.soak is not None:
             tcfg = Transient(**{**tcfg.model_dump(), "soak_time": a.soak})
         run = transient(res, tcfg)
@@ -1003,7 +1039,7 @@ def _dispatch(a, cfg):
         _print_kv(run.summary)
         b = run.boiling_check
         print(f"\nboiling: {b['status']}. {b['text']}" + (f"\n  {b['hold']}" if b["hold"] else ""))
-        _flags(run.flags)
+        _flags(rec_note + run.flags)
         rows = None
         if a.stress:
             rows = startup_stress(res, run)
