@@ -196,7 +196,7 @@ def test_tasks_and_page(tmp_path, monkeypatch, expected):
             pass
     run = lambda n, p: json.loads(json.dumps(tier3.TASKS[n](io.load(DEMO), p, Ctx()), allow_nan=False))                      # noqa: E731
     ex = run("testdata_example", {})
-    p = dict(path=ex["path"], map=ex["map"], p_amb=ex["p_amb"], expected=dict(asdict(expected), trace={}))
+    p = dict(path=str(tmp_path / ex["path"]), map=ex["map"], p_amb=ex["p_amb"], expected=dict(asdict(expected), trace={}))
     assert [run("live_read", dict(p, until=u))["state"] for u in (1.0, 5.5)] == ["waiting for ignition", "steady"]
     d = run("live_read", p)
     assert d["phase"] == "ended" and d["rows_read"] == 5500 and len(d["t"]) <= 800 and set(d["series"]) == set(X.MAP["channels"])
