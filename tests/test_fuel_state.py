@@ -220,3 +220,16 @@ def test_the_nozzle_check_takes_the_fuel_temperature_of_the_design(name):
     assert not r.summary["nozzle_separated"] and r.summary["isp_sl_nozzle"] == pytest.approx(full, abs=0.03)
     assert analysis.exit_pressure(r) == pytest.approx(o.pc / cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(o.prop["fuel"], o.fuel_T, o.pc), o.ox_T, o.prop["ox_p"],
                                                                      o.prop["fuel"], o.prop["ox"])[0].get_PcOvPe(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps), rel=1e-9)
+
+
+def test_a_fire_above_the_fuel_pressure_of_the_design_is_solved():
+    """fuel_p of 48 bar in the design ended a fire at 50 bar in a validation error. A fire has its own pressure ahead of the injector."""
+    from bsep_sim.engine import offdesign as od
+    from bsep_sim.engine.hardware import freeze
+    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d["cooling"][0]["n_stations"] = 30
+    out = []
+    for p in (48e5, "injector"):
+        d["operating"]["fuel_p"] = p
+        out.append(od.predict_fire(freeze(EngineConfig.model_validate(d)), od.FireSetting(pc=50e5, of=1.2), fast=True))
+    assert out[0].ok and out[0].performance["thrust"] == pytest.approx(out[1].performance["thrust"], rel=1e-9)

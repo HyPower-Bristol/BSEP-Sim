@@ -174,6 +174,11 @@ class IPATableWide:
 
 # --- c* and efficiency ---------------------------------------------------------------------------------------------
 
+def fired(o):
+    """The operating block of a design as a fire uses it: a fuel pressure given in Pa belongs to the design point, and a fire has its own ahead of the injector."""
+    return o.model_copy(update=dict(fuel_p="injector")) if isinstance(o.fuel_p, float) else o
+
+
 class Cstar:
     """Ideal CEA c*(Pc, O/F) for the fixed hardware and propellant states; direct CEA calls (30 ms) with a cache, or a
     cubic spline on a grid after `build_map()` (gives the starting point where Pc or O/F is unknown; up to 2 % out near the
@@ -184,7 +189,7 @@ class Cstar:
         if ox_T is None and o.oxidizer == "N2O":                     # CEA has no default state for it: the one of the design
             ox_T, ox_p = o.ox_T, o.ox_p
         self.kw = dict(dfh_source=o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=p_amb, fuel_T=fuel_T,
-                       fuel=o.fuel_spec(fuel_T), ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
+                       fuel=fired(o).fuel_spec(fuel_T), ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
         self.eps = cfg.chamber.eps if not cfg.chamber.contour_xr else None
         self._cache = {}
         self._spl = None
@@ -918,7 +923,7 @@ class _Ctx:
         hw, S = self.hw, self.S
         d = self.cfg0.model_dump()
         o = d["operating"]
-        o.update(pc=pc, of=of, eta_cstar=min(self.eta_val(pc), 1.05), p_amb=S.p_amb, fuel_T=S.fuel_T)
+        o.update(pc=pc, of=of, eta_cstar=min(self.eta_val(pc), 1.05), p_amb=S.p_amb, fuel_T=S.fuel_T, fuel_p=fired(self.cfg0.operating).fuel_p)
         if S.ox_T is not None:
             o.update(ox_T=S.ox_T, ox_p=self.ox_p_cea)
         d["chamber"].update(thrust=None, r_t=hw.r_t)
@@ -1487,8 +1492,9 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     if S.cd_throat == 1.0:
         pred.flags.append("A_t Cd with Cd = 1: the c* efficiency absorbs the throat discharge coefficient (as the "
                           "reduction protocol does)")
-    pred.flags.append("CEA runs with the fuel at its supply temperature (the design analyses' convention, the "
-                      "jacket-outlet enthalpy is unused)")
+    T_design = hw.config.operating.fuel_T
+    pred.flags.append(f"CEA takes the fuel at its supply temperature of {S.fuel_T:.0f} K, so the heat that the jacket takes from the gas is not counted twice"
+                      + (f". The design takes it at {T_design:.0f} K, so c* differs between the two" if abs(T_design - S.fuel_T) > 5.0 else ""))
 
 
 # --- cold flow, tank blowdown ----------------------------------------------------------------------------------------
