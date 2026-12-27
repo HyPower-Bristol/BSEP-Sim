@@ -11,6 +11,9 @@
   const nf = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/a');
   FIX.nf = nf;
 
+  /* what the datasheet page says when the design changed after its sheet was built: t is the task, marked old by C.task. Null while the sheet is of the design on screen */
+  FIX.oldSheet = t => (t && t.d && t.old ? 'This sheet is old. The inputs have changed since it was built at ' + t.d.created + '. It shows the design as it was then, and so do its PDF and HTML. Build it again.' : null);
+
   /* ---------------- plain wording: no exception text in the UI ---------------- */
   FIX.plain = msg => {
     let s = String(msg == null ? '' : msg).trim(); if (!s) return 'The calculation did not finish.';
