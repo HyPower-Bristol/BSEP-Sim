@@ -36,7 +36,7 @@ bsep materials NARloyZ_wrought_STA OFHC_annealed cucrzr_wrought_coldworked44_ARI
 <a id="other-liners-in-a-design"></a>
 ## Other liners in a design
 
-Runs one cooling march of the design for each liner, with the same channels and firing, and then the yield screen of [the structures page](structures-chamber.md) with that liner's own properties.
+Runs one cooling march of the design for each liner, with the same channels and firing, and then the yield screen of [the structures page](structures-chamber.md) with that liner's own properties. In the app this is the page **This design in each** of the Material stage.
 
 - **Wall temperature** is set against the limit of that liner. A stricter limit typed in the design file goes before it.
 - **Stress screen** gives the lowest yield factor and the highest shakedown ratio. It says NOT CHECKED with the reason when a property is missing.

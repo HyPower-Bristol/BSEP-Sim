@@ -227,7 +227,7 @@ structures/rupture.py,test_structures_checks.py,creep.md,test:tests/test_structu
 structures/sector3d.py,test_structures_sector3d.py,structures-sector3d.md,test:tests/test_structures_sector3d.py::test_hoop_force_balances_the_gas_pressure,
 structures/station.py,test_structures_station.py,engine-api.md,,alpha
 structures/survival.py,test_structures_survival.py,structures-survival.md,test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values,alpha
-structures/three_fires.py,test_three_fires.py,cyclic-fea.md,test:tests/test_three_fires.py::test_fatigue_curve_passes_through_the_nasa_tests,alpha
+structures/three_fires.py,test_three_fires.py,structures-survival.md,test:tests/test_three_fires.py::test_fatigue_curve_passes_through_the_nasa_tests,
 thermochem/cea.py,test_thermochem_cea.py,thermochem-cea.md,test:tests/test_thermochem_cea.py::test_dlr_sart_lox_ipa_benchmark,alpha
 thermochem/expansion.py,test_thermochem_expansion.py,thermochem-expansion.md,test:tests/test_thermochem_expansion.py::test_species_data_against_gri_mech,
 thermochem/userprop.py,test_user_propellant.py,propellants.md,test:tests/test_user_propellant.py::test_thermo_record_against_rocketceas_methanol,

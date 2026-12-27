@@ -36,6 +36,6 @@ def test_report_from_an_installed_wheel(tmp_path):
     where = subprocess.run([sys.executable, "-c", "import bsep_sim, bsep_sim.ranks as r; print(bsep_sim.__file__, r.CSV, len(r.features()))"], capture_output=True, text=True, encoding="utf-8", env=env, cwd=tmp_path, check=True).stdout.split()
     assert where[0].startswith(str(site)) and where[1].startswith(str(site)) and int(where[2]) > 100
     r = subprocess.run([sys.executable, "-m", "bsep_sim.cli", "report", str(demo), "--quick", "-o", str(tmp_path / "out")], capture_output=True, text=True, encoding="utf-8", env=env, cwd=tmp_path)
-    assert r.returncode == 0, r.stderr[-800:]
+    assert r.returncode == 3, r.stderr[-800:]          # finished, and the demo engine fails its shakedown check
     html = next((tmp_path / "out").glob("*.html")).read_text(encoding="utf-8")
     assert "Verified" in html and len(html) > 20000

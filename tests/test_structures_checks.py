@@ -309,7 +309,7 @@ def test_report_and_datasheet_repeat_the_fatigue_verdict(scale, printed):
 
 def test_pages_read_the_fatigue_verdict_of_the_server():
     """No page compares a life with a requirement by itself."""
-    for f in ("cae/js/st_structure.js", "cae/js/stages3.js", "cae/js/results.js", "cae/js/fix5.js", "js/shell.js", "js/p_design.js"):
+    for f in ("cae/js/st_structure.js", "cae/js/br_structure.js", "cae/js/results.js", "cae/js/fix5.js", "js/shell.js", "js/p_design.js"):
         s = (ROOT / "bsep_sim/web" / f).read_text(encoding="utf-8")
         assert "fatigue" in s and "min_life >= " not in s and "min_life < " not in s, f
 
