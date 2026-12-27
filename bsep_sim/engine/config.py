@@ -105,7 +105,7 @@ class Operating(_M):
     def _ox_state(self):
         if self.fuel_p is not None and self.fuel_p != "injector" and not (math.isfinite(self.fuel_p) and self.fuel_p > 0):
             raise ValueError("fuel_p must be a pressure above 0, or injector for the pressure ahead of the injector")
-        if isinstance(self.fuel_p, float) and self.fuel_p < self.pc:
+        if isinstance(self.fuel_p, float) and self.fuel_p < self.pc * (1 - 1e-6):          # 30 bar typed in the app arrives as 2999999.9999999995 Pa
             raise ValueError(f"fuel_p {self.fuel_p:g} Pa ({self.fuel_p / 1e5:.3g} bar) is below the chamber pressure of {self.pc / 1e5:g} bar, so the fuel could not flow in. A design file gives it in Pa")
         if self.fuel_p is not None and self.fuel in ("RP1", "USER"):
             raise ValueError(f"fuel_p has no effect on {self.fuel}: its enthalpy depends on the temperature only")
