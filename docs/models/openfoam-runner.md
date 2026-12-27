@@ -21,7 +21,7 @@ moved:
 
 The models in this software are fast because they are simple. This page is for checking one of them with a full 3-D flow solution. The software writes the case, runs it, follows it and puts the result beside its own answer.
 
-OpenFOAM is a separate program and is optional. Everything else works without it. The app has no page for these runs yet, so use the command line.
+OpenFOAM is a separate program and is optional. Everything else works without it. In the app the runs are on the Results tab under **Solver runs**. They can be started, stopped, carried on and compared there. OpenFOAM itself is installed outside the app.
 
 ## Before you start
 

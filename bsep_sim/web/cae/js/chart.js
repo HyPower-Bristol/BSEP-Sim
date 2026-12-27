@@ -51,8 +51,10 @@
     });
     if (cfg.unit) { const long_ = String(cfg.unit).length * 6.2 > m.l - 8; svg.appendChild(el('text', { x: long_ ? 2 : m.l - 8, y: 11, 'text-anchor': long_ ? 'start' : 'end', class: 'unit', fill: ink2 }, cfg.unit)); }
     const xs1 = xc ? xc.f(1) : 1, xt = cfg.xticks || niceTicks(xlo * xs1, xhi * xs1, Math.max(3, Math.round((W - m.l - m.r) / 90))).map(t => t / xs1);
+    /* enough decimals that neighbouring ticks read differently */
+    const gap = xt.length > 1 ? Math.abs(xt[1] - xt[0]) * xs1 : 1, xd = Math.max(Math.abs(xhi - xlo) * xs1 < 10 ? 1 : 0, gap > 0 ? Math.min(4, [0, 1, 2, 3].find(d => Math.abs(gap * 10 ** d - Math.round(gap * 10 ** d)) < 1e-6 * 10 ** d + 1e-9) ?? 4) : 0);
     if (cfg.xlab) {
-      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t * xs1, Math.abs(xhi - xlo) * xs1 < 10 ? 1 : 0))); });
+      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t * xs1, xd))); });
       svg.appendChild(el('text', { x: m.l + (W - m.l - m.r) / 2, y: hh - 3, 'text-anchor': 'middle', class: 'unit', fill: ink2 }, cfg.xlab));
     }
     svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: hh - m.b, y2: hh - m.b, stroke: axis, 'shape-rendering': 'crispEdges' }));
