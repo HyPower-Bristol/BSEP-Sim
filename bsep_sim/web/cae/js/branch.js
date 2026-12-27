@@ -55,7 +55,7 @@
     '4.3/hx': V('n hx', 'sec-chx', false, [['channels', 'Channels']], 'coolant_t', 1),
     '4.3/split': V('n lay rib', 'sec-csp', false, [['channels', 'Channels']], 'coolant_t'),
     '4.3/roof': V('dir roof roofps gab fil', 'sec-crf', false, [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
-    '4.3/limits': V('lch lrib lli lroof', 'sec-plim', false, [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
+    '4.3/limits': V('lch lrib lli lroof', 'sec-plim', false, [['print-limits', 'Print limits'], ['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
     '4.13': V('n lim', 'sec-chopt', false, [['optimise', 'Optimiser'], ['channels', 'Channels']], 'wall_t'),
     '4.4': V('lay pas dirn pin ff dpj', 'sec-lay', false, [['cooling-layout', 'Jacket layout'], ['manifold-shape', 'Ring manifold']], 'press', 1),
     '4.2': V('ra sil sc hl lim', 'sec-gsb sec-gas', false, [['heat-load', 'Heat load'], ['gas-integral', 'Gas side']], 'q', 1),

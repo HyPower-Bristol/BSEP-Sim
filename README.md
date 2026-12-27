@@ -43,14 +43,14 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
-| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
+| Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **116** | **53** | **11** |
+| **All** | **3** | **87** | **119** | **51** | **9** |
 <!-- status:end -->
 
 ## Install
@@ -178,6 +178,9 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
+| `bsep global-sensitivity` | effect of every input with a stated range, moved together, and the worst case |
+| `bsep surrogate` | fast what-if from a surface fitted to the cooling march |
+| `bsep uncertainty` | the part of the uncertainty that has a source |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |
 | `bsep throttle` | the same hardware at other chamber pressures |
@@ -188,6 +191,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
 | `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
 | `bsep size` | throat, exit and length against what can be made |
+| `bsep print-limits` | cooling channels against what the printer can make, and channels that fit |
 | `bsep nozzle` | bell with the highest thrust at sea level inside a length |
 | `bsep exhaust` | exhaust on a deflector, and plume radiation |
 | `bsep sideload` | side load of the nozzle over a start |

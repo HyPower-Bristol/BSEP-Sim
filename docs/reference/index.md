@@ -57,6 +57,9 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
+| `bsep global-sensitivity` | effect of every input with a stated range, moved together, and the worst case |
+| `bsep surrogate` | fast what-if from a surface fitted to the cooling march |
+| `bsep uncertainty` | the part of the uncertainty that has a source |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |
 | `bsep throttle` | the same hardware at other chamber pressures |
@@ -66,6 +69,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
 | `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
 | `bsep size` | throat, exit and length against what can be made |
+| `bsep print-limits` | cooling channels against what the printer can make, and channels that fit |
 | `bsep nozzle` | bell with the highest thrust at sea level inside a length |
 | `bsep exhaust` | exhaust on a deflector, and plume radiation |
 | `bsep sideload` | side load of the nozzle over a start |

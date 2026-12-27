@@ -140,13 +140,13 @@ O03,Optimisation and studies,"Targets as equality constraints (thrust, Pc, margi
 O04,Optimisation and studies,Two- and three-objective Pareto front,4,Verified,test:tests/test_optimise.py::test_zdt1_pareto_front_and_hypervolume,ZDT1 benchmark
 O05,Optimisation and studies,"Discrete variables (channel count, element count, integer passes)",4,Verified,test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded,
 O06,Optimisation and studies,"Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life)",3,Works-unchecked,,
-O07,Optimisation and studies,Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction),3,Works-unchecked,,
-O08,Optimisation and studies,"Progress view, stop, resume, explain why infeasible, closest feasible point",2,Partial,,No resume of a cancelled run mid-way beyond reuse
+O07,Optimisation and studies,"Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source",3,Works-unchecked,test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit; test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner,Each worst case equals a separate analysis. Only the corners of the ranges are run
+O08,Optimisation and studies,"Progress view, stop, resume, explain why infeasible, closest feasible point",3,Works-unchecked,,A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem
 O09,Optimisation and studies,Parallel evaluation,3,Works-unchecked,,
 O10,Optimisation and studies,"Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s)",3,Works-unchecked,,
 O11,Optimisation and studies,Study runner: one-off study scripts as named studies producing CSV and plot,3,Works-unchecked,,
-O12,Optimisation and studies,Sensitivity: Sobol or Morris on stated input ranges (not uncertainty),2,Partial,,No Sobol or Morris
-O13,Optimisation and studies,Uncertainty propagation with made-up input distributions,1,Not-built,,Only from held residuals or stated measurement error
+O12,Optimisation and studies,Sensitivity: Sobol or Morris on stated input ranges (not uncertainty),4,Verified,test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices; test:tests/test_global_sensitivity.py::test_morris_on_functions_worked_by_hand,Ishigami function against its closed form. Inputs without a sourced range are held
+O13,Optimisation and studies,Known part of the uncertainty from stated measurement errors and held residuals,3,Works-unchecked,,Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions
 M01,Design modes (fixed / solved / range / target / limit),"State per quantity: Fixed / Solved / Range / Target / Limit, any combination",3,Works-unchecked,,
 M02,Design modes (fixed / solved / range / target / limit),"Preset: new design (thrust, Pc, O/F and eps fixed, size and flows solved)",3,Works-unchecked,,
 M03,Design modes (fixed / solved / range / target / limit),"Preset: resize only (keep the shape ratios, new thrust or Pc)",3,Works-unchecked,,bsep preset resize
@@ -257,7 +257,7 @@ E25,"Engine designer: sizing, contour, performance","High-frequency combustion i
 F08,Vehicle and flight,"Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass",4,Verified,test:tests/test_feed_system.py::test_sp125_bottle_example_5_2; test:tests/test_feed_system.py::test_sp125_venturi_and_valve_examples_7_1_and_7_2; test:tests/test_feed_system.py::test_regulator_area_against_ideal_choked_flow,"Lines, valves, venturi, bottle and regulator against printed examples and closed forms. No built system compared"
 D07,CFD and FEA,"Plume radiation, base heating and stand impingement (flame trench, deflector)",4,Verified,test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector; test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand,"UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling"
 V10,"Reports, review, sponsor","Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances",4,Verified,test:tests/test_stand.py::test_distances_against_the_printed_tables,Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED
-O14,Optimisation and studies,Surrogate or response-surface model for fast what-if on cooling results,1,Not-built,,
+O14,Optimisation and studies,Surrogate or response-surface model for fast what-if on cooling results,3,Works-unchecked,,Error at held-out points is stated with every answer. It is the error against the cooling march and not against a test
 X22,Cross-cutting,Scripting and automation API (RPA scripting equivalent),3,Works-unchecked,,
 X23,Cross-cutting,Click-test of every page and control with a recorded result,2,Partial,,No stored run
 X24,Cross-cutting,Every number links to its model page and source in the wiki,2,Partial,,Not per number

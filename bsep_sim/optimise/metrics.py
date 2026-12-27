@@ -4,6 +4,7 @@
 below, each with a plain-English label and unit. `available` says whether a base config can supply one."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 G0 = 9.80665
@@ -26,7 +27,7 @@ class Metric:
 
 class Ctx:
     def __init__(self, res, params):
-        self.res, self.params, self._sec = res, params, None
+        self.res, self.params, self._sec, self.closeout = res, params, {}, None
 
     def s(self, k):
         if k not in self.res.summary:
@@ -39,16 +40,14 @@ class Ctx:
             raise MetricError("no cooling circuit result")
         return float(self.res.summary[k])
 
-    def sections(self):
-        """(normal width, height, normal rib) at every marched station of every circuit."""
-        if self._sec is None:
-            self._sec = []
-            for c in self.res.circuits:
-                for leg in c["legs"]:
-                    for x in leg.arrays()["x"]:
-                        w, h, _, _, b = c["channels"].section(float(x), float(self.res.contour.radius(x)))[:5]
-                        self._sec.append((w, h, b))
-        return self._sec
+    def printed(self, k):
+        """Lowest value of a print quantity over the whole length of every circuit (engine.print_limits.measure). The 3-D surface is made only for the
+        quantities that need it, since it takes longer than a coarse march."""
+        solid = k in ("rib", "channel", "roof", "closeout")
+        if solid not in self._sec:
+            from bsep_sim.engine.print_limits import measured
+            self._sec[solid] = measured(self.res, solid, self.closeout)
+        return self._sec[solid][k][0]
 
 
 def _stacked(c):
@@ -100,9 +99,12 @@ M = [
     Metric("u_max_m_s", "Peak coolant velocity", "m/s", lambda c: c.s("u_max"), ("cooling",)),
     Metric("jacket_dp_bar", "Jacket pressure drop", "bar", lambda c: c.c0("_dp") / 1e5, ("cooling",)),
     Metric("n_channels", "Channels at the throat", "-", lambda c: float(c.res.config.cooling[0].n_channels), ("cooling",)),
-    Metric("rib_min_mm", "Minimum rib between channels (normal to the channel), over the marched stations", "mm", lambda c: 1e3 * min(s[2] for s in c.sections()), ("cooling",)),
-    Metric("channel_min_mm", "Smallest channel dimension (normal width or height), over the marched stations", "mm",
-           lambda c: 1e3 * min(min(s[0], s[1]) for s in c.sections()), ("cooling",)),
+    Metric("rib_min_mm", "Minimum rib between channels (normal to the channel)", "mm", lambda c: 1e3 * c.printed("rib"), ("cooling",)),
+    Metric("rib_tip_min_mm", "Minimum rib between the roof tips (normal to the channel)", "mm", lambda c: 1e3 * c.printed("rib_tip"), ("cooling",)),
+    Metric("channel_min_mm", "Smallest channel dimension (normal width or height)", "mm", lambda c: 1e3 * c.printed("channel"), ("cooling",)),
+    Metric("liner_min_mm", "Thinnest liner", "mm", lambda c: 1e3 * c.printed("liner"), ("cooling",)),
+    Metric("roof_min_deg", "Shallowest channel roof, from horizontal as printed", "deg", lambda c: c.printed("roof"), ("cooling",)),
+    Metric("closeout_mm", "Closeout thickness", "mm", lambda c: 1e3 * c.printed("closeout"), ("cooling",), ("closeout_mm",), "taken from the design by a study with print limits"),
     Metric("pressure_margin_bar", "Fuel delivery pressure to spare (model, no allowances)", "bar", lambda c: c.s("fuel_p_margin") / 1e5, ("cooling", "feed")),
     Metric("pressure_margin_stacked_bar", "Fuel delivery pressure to spare with the stacked-error allowance", "bar", _stacked, ("cooling", "feed"),
            ("dp_factor", "manifold_bar", "injector_cd_bar"), "margin - (dp_factor - 1) x jacket dP - manifold - injector Cd allowance"),
@@ -111,12 +113,28 @@ M = [
     Metric("min_sf_yield", "Minimum yield safety factor (wall screen)", "-", lambda c: c.s("min_sf_yield"), ("cooling", "structures")),
     Metric("max_melan_hot", "Peak hot-face Melan ratio (> 1 = cyclic plasticity)", "-", lambda c: c.s("max_melan_hot"), ("cooling", "structures")),
     Metric("max_shakedown_ratio", "Peak shakedown ratio", "-", lambda c: c.s("max_shakedown_ratio"), ("cooling", "structures")),
+    Metric("life_fires", "Wall life, fires (wall screen)", "-", lambda c: c.s("min_life"), ("cooling", "structures"), note="not a number where the screen gives no life"),
     Metric("apogee_m", "Apogee of the vehicle with this engine and full tanks (3-DOF)", "m", _flight("apogee_m"), (), ("flight",), "flight = a flight config"),
     Metric("flight_burn_s", "Burn time from the vehicle's tanks", "s", _flight("flight_burn_s"), (), ("flight",)),
     Metric("liftoff_mass_kg", "Lift-off mass of the vehicle", "kg", _flight("liftoff_mass_kg"), (), ("flight",)),
     Metric("rail_exit_m_s", "Speed leaving the launch rail", "m/s", _flight("rail_exit_m_s"), (), ("flight",)),
 ]
 METRICS = {m.name: m for m in M}
+SHAPE = {"n_channels", "rib_min_mm", "rib_tip_min_mm", "channel_min_mm", "liner_min_mm", "roof_min_deg", "closeout_mm"}       # of the channels alone: the march does not change them
+
+
+# a summary value that is a metric above, or rests on the same model: name -> (name the checks know it by, factor to its unit). A limit on either one gets the same checks
+SAME = [(re.compile(p), n, f) for p, n, f in (
+    ("T_wg_max", "T_wg_max_K", 1.0), ("T_wc_max", "T_wc_max_K", 1.0), ("wall2d_T_wg_max", "wall2d_T_wg_max", 1.0), ("q_max", "q_max_MW_m2", 1e-6), (r"Q_jacket|c\d+_.*_Q", "Q_jacket_kW", 1e-3),
+    (r"c\d+_.*_T_out", "T_coolant_out_K", 1.0), (r"c\d+_.*_dp", "jacket_dp_bar", 1e-5), ("u_max", "u_max_m_s", 1.0), ("fuel_p_margin", "pressure_margin_bar", 1e-5),
+    ("ox_p_margin", "ox_pressure_margin_bar", 1e-5), ("fuel_p_required", "fuel_p_required", 1e-5), ("ox_p_required", "ox_p_required", 1e-5), (r"min_sf_.*|surv_.*", "min_sf_yield", 1.0),
+    ("max_melan_hot", "max_melan_hot", 1.0), ("max_shakedown_ratio", "max_shakedown_ratio", 1.0), ("min_life", "life_fires", 1.0))]
+
+
+def same(name):
+    """-> (the name that the checks of a study know a metric by, the factor from its unit): `summary:fuel_p_margin`, in Pa, is `pressure_margin_bar`."""
+    k = name.removeprefix("summary:")
+    return next(((n, f) for p, n, f in SAME if p.fullmatch(k)), (name, 1.0)) if k != name else (name, 1.0)
 
 
 def get(name):
@@ -155,6 +173,8 @@ def list_metrics(base=None, params=None):
 
 def compute(names, res, params):
     c = Ctx(res, {})
+    if "closeout_mm" in params:
+        c.closeout = 1e-3 * params["closeout_mm"]["closeout_mm"]
     out = {}
     for n in names:
         m = get(n)

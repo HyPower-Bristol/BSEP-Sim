@@ -47,6 +47,7 @@ def test_a_difference_of_temperatures_keeps_its_number():
         "max |dT| 0.17 K": "max |dT| 0.17 °C",
         "dT = 300 K": "dT = 300 °C",
         "would heat it by 210 K or more": "would heat it by 210 °C or more",
+        "the wall differs by about 0.1 K": "the wall differs by about 0.1 °C",
         "a 300 K margin": "a 300 °C margin",
         "10 bar per K: 0.9 K of heating": "145 psi per °C: 0.9 °C of heating",
         "hot face +4.5 K": "hot face +4.5 °C",

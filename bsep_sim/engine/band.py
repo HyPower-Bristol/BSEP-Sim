@@ -81,6 +81,30 @@ def held_residuals(root=None):
     return {k: (v["min"], v["max"]) for k, v in det["per_team"].items()}, head
 
 
+def scale_for(cfg, ratio, tol=1e-3):
+    """Gas-side scale at which the coolant temperature rise of circuit 0 is 1 / ratio of that of the design as it is: the residual matched in
+    the quantity it was measured in, as in `residual_band`. Solved on this design with the IPA property table."""
+    from scipy.optimize import brentq
+    from bsep_sim.engine.analysis import analyze
+    if not ratio >= 1.0:
+        raise ValueError(f"over-prediction {ratio}: give 1 or more (predicted over measured coolant rise)")
+    if cfg.cooling is None:
+        raise ValueError("an over-prediction of the coolant rise needs a cooling block")
+    c = cfg.model_copy(update=dict(losses=None, structures=None))
+
+    def rise(s):
+        q = analyze(c, gas_scale=s, ipa_table=True).circuits[0]
+        return q["T_out"] - q["cfg"].T_in
+    full = rise(1.0)
+    return 1.0 if ratio == 1.0 else float(brentq(lambda s: rise(s) / full - 1.0 / ratio, 0.05, 1.0, xtol=tol, rtol=1e-6))
+
+
+def over_prediction_cases(cfg, ratios):
+    """Study cases for a robust optimisation: the gas side as it is, and one case for each over-prediction of the coolant rise."""
+    g = (cfg.gas_side.model_dump(mode="json") if cfg.gas_side is not None else dict(scale=1.0))
+    return {f"over_{k:g}x": dict(gas_side=dict(g, scale=g["scale"] * scale_for(cfg, k))) for k in sorted({1.0, *map(float, ratios)})}
+
+
 def _point(cfg_dict, s):
     from bsep_sim import quiet
     quiet.known()

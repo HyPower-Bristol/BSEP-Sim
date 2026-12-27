@@ -15,18 +15,46 @@ from bsep_sim.optimise import metrics as mt
 from bsep_sim.optimise.spec import StudySpec, check_variable_path, get_path, set_path
 
 BIG = 1e9
-FEED_METRICS = {"pressure_margin_bar": "fuel", "ox_pressure_margin_bar": "ox"}
-PRESSURE_METRICS = (*FEED_METRICS, "pressure_margin_stacked_bar", "jacket_dp_bar")          # what a jacket drop that reads low goes into
-WALL_METRICS = ("T_wg_max_K", "T_wc_max_K", "T_coolant_out_K", "q_max_MW_m2", "Q_jacket_kW", "min_sf_yield", "max_melan_hot", "max_shakedown_ratio")          # what the gas-side heat flux goes into
+LIFE = "life_fires"
+# what a jacket drop that reads low goes into: whose jacket ("" for any), and the side of a limit on which that matters
+PRESSURE_METRICS = {"pressure_margin_bar": ("fuel", ">="), "ox_pressure_margin_bar": ("ox", ">="), "pressure_margin_stacked_bar": ("fuel", ">="), "jacket_dp_bar": ("", "<="),
+                    "fuel_p_required": ("fuel", "<="), "ox_p_required": ("ox", "<=")}
+WALL_METRICS = ("T_wg_max_K", "T_wc_max_K", "T_coolant_out_K", "q_max_MW_m2", "Q_jacket_kW", "min_sf_yield", "max_melan_hot", "max_shakedown_ratio",
+                "wall2d_T_wg_max", LIFE)          # what the gas-side heat flux goes into
 CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
+
+
+def of(name, group):
+    """Whether a metric, or the summary value it is taken from, is one of a group."""
+    return mt.same(name)[0] in group
+
+
+def marched(name):
+    """Whether a metric rests on the cooling march, and so on the correlation of the coolant."""
+    n = mt.same(name)[0]
+    return n in WALL_METRICS or n in PRESSURE_METRICS or n in mt.METRICS and "cooling" in mt.get(n).needs and n not in mt.SHAPE
+
+
+def files_of(blocks):
+    """Name and checksum of every file that these config blocks point to: a design depends on what is in the file and not only on its name."""
+    from types import SimpleNamespace
+
+    from bsep_sim.engine.provenance import input_files
+    return [input_files(SimpleNamespace(**{k: SimpleNamespace(**((b or {}).get(k) or {})) for k in ("gas_side", "transient")})) for b in blocks]
 
 
 class Problem:
     def __init__(self, spec: StudySpec, evaluator=None):
         self.spec, self.evaluator = spec, evaluator
         self.base = None if evaluator else spec.base_dict()
-        self.cases = {"base": {}} if evaluator or not spec.cases else spec.cases
+        self.cases, self.corners, self.held = {"base": {}} if evaluator or not spec.cases else spec.cases, None, []
+        if spec.stated_ranges and not evaluator:
+            from bsep_sim.engine.config import EngineConfig
+            from bsep_sim.optimise.global_sens import corner_cases
+            self.corners, self.held = corner_cases(EngineConfig.model_validate(self.base), None if spec.stated_ranges is True else spec.stated_ranges)
+            self.cases = {k: {} for k in self.corners}
         self.needed = list(dict.fromkeys([o.metric for o in spec.objectives] + [c.metric for c in spec.constraints] + list(spec.record)))
+        self.files = files_of([self.base, *self.cases.values()])
         self.check()
 
     def check(self):
@@ -83,13 +111,17 @@ class Problem:
             else:
                 set_path(d, v.path, x)
         mc.apply_macros(d, self.spec.macros, macro_vals)
-        if case:
-            d.update(copy.deepcopy(self.cases[case]))
-        return d
+        return self.in_case(d, case) if case else d
+
+    def in_case(self, d, case):
+        if self.corners is not None:
+            from bsep_sim.optimise.global_sens import apply_case
+            return apply_case(d, self.corners[case])
+        return {**d, **copy.deepcopy(self.cases[case])}
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
-                          self.base, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits()], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits()], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
                          sort_keys=True, default=str)
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
@@ -106,25 +138,26 @@ class Problem:
                 d = self.design(values)
                 for k, v in (base_over or {}).items():
                     set_path(d, k, v)
-                for cname, blocks in self.cases.items():
-                    dc = {**d, **copy.deepcopy(blocks)}
-                    cfg = EngineConfig.model_validate(dc)
-                    res = analyze(cfg, ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table, judge_wall=False)
+                for cname in self.cases:
+                    dc = self.in_case(d, cname)
+                    res = analyze(EngineConfig.model_validate(dc), ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table, judge_wall=False)
                     for n, v in mt.compute(self.needed, res, self.spec.metric_params).items():
                         rec["metrics"][f"{n}@{cname}"] = v
                     if "T_wg_max" in res.summary:
                         rec.setdefault("wall", {})[cname] = self._wall(res)
+                    if any(of(n, (LIFE,)) for n in self.needed) and getattr(res, "life_not_assessed", ""):
+                        rec["life"] = res.life_not_assessed
                     from bsep_sim.engine.analysis import jacket_dp_notes
-                    if any(n in PRESSURE_METRICS for n in self.needed):
+                    if any(of(n, PRESSURE_METRICS) for n in self.needed):
                         if jacket_dp_notes(res):
                             rec["jacket_dp_low"] = jacket_dp_notes(res)
-                        for p in ("fuel", "ox"):
+                        for p in ("fuel", "ox", "water"):
                             rec.setdefault("dp_add", {})[p] = max(rec.get("dp_add", {}).get(p, 0.0), res.summary.get(f"{p}_jacket_dp_add_max", 0.0) / 1e5)
                     from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
-                    if soot_layer(res.config) and any(n in WALL_METRICS for n in self.needed):
+                    if soot_layer(res.config) and any(of(n, WALL_METRICS) for n in self.needed):
                         rec["soot"] = SOOT_SHORT
                     low = res.summary.get("coolant_not_checked_stations")
-                    if low and any("cooling" in mt.get(n).needs for n in self.needed):
+                    if low and any(marched(n) for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
                                               f"{res.summary['coolant_Re_min']:.0f}")
                     self._boiling(rec, res)
@@ -150,7 +183,7 @@ class Problem:
             rec["not_checked"] = "; ".join(v for v in (rec.get("not_checked"), b["text"]) if v)
 
     def _wall_limits(self):
-        return sorted({c.limit for c in self.spec.constraints if c.metric == "T_wg_max_K" and c.op == "<="})
+        return sorted({c.limit for c in self.spec.constraints if of(c.metric, ("T_wg_max_K",)) and c.op == "<="})
 
     def _wall(self, res):
         """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). An estimate
@@ -165,8 +198,10 @@ class Problem:
         return out
 
     # -- scoring ----------------------------------------------------------------------------------------------------------
-    def agg(self, metric, rule, higher_is_worse, m):
+    def agg(self, metric, rule, higher_is_worse, m, limit=False):
         vals = {c: m[f"{metric}@{c}"] for c in self.cases}
+        if limit and of(metric, (LIFE,)) and any(v != v for v in vals.values()):
+            return math.nan                                # no life can be given. The limit is then not checked (see `score`)
         if any(v != v for v in vals.values()):
             raise mt.MetricError(f"{metric} is NaN" + (f" in case {[c for c, v in vals.items() if v != v][0]}" if len(vals) > 1 else ""))
         if rule in ("worst", "best"):
@@ -175,8 +210,9 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation, or part of the hot wall comes too
-        close to its limit and could not be solved in 2-D. It keeps feasible True, which steers the search, and is not counted as ok. A hot wall that is above
+        not checked: every limit is met by the numbers, but no data stand behind the life of the wall, the coolant is below the Reynolds number range of its
+        correlation, the wall rests on a soot layer, part of the hot wall comes too close to its limit and could not be solved in 2-D, or the margin of a pressure
+        is smaller than what the jacket drop can read low. It keeps feasible True, which steers the search, and is not counted as ok. A hot wall that is above
         its limit in the 2-D wall section only is infeasible, with that temperature as its violation. A critical heat flux with less
         than its caution margin or outside its data is not checked, and a coolant that reaches it makes the design infeasible."""
         if rec["status"] == "failed":
@@ -185,7 +221,7 @@ class Problem:
         m, sp = rec["metrics"], self.spec
         try:
             objs = [self.agg(o.metric, o.case, o.sense == "min", m) for o in sp.objectives]
-            cons = [self.agg(c.metric, c.case, c.op == "<=", m) for c in sp.constraints]
+            cons = [self.agg(c.metric, c.case, c.op == "<=", m, limit=True) for c in sp.constraints]
         except mt.MetricError as e:
             return self.score(dict(status="failed", reason=f"MetricError: {e}"))
         spread = [max(m[f"{o.metric}@{c}"] for c in self.cases) - min(m[f"{o.metric}@{c}"] for c in self.cases) for o in sp.objectives]
@@ -203,13 +239,31 @@ class Problem:
         if rec.get("burnout"):
             viol += rec["burnout"][0]
             bad.append(rec["burnout"][1])
-        open_ = "; ".join(v for v in (rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec), None if bad else self._feed_open(rec, cons)) if v)
+        life = rec.get("life") if any(of(q.metric, (LIFE,)) for q in [*sp.constraints, *sp.objectives]) else None
+        open_ = "; ".join(v for v in (rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec), None if bad else self._feed_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+
+    def unchecked(self, rec):
+        """Labels of the limits, or of the goals when no limit is one, that a design with status `not checked` rests on."""
+        sp, cons = self.spec, [self.agg(c.metric, c.case, c.op == "<=", rec["metrics"], limit=True) for c in self.spec.constraints]
+        why = []
+        if rec.get("not_checked"):
+            why.append(lambda q: self.evaluator or marched(q.metric))
+        if self._wall_open(rec):
+            why.append(lambda q: of(q.metric, ("T_wg_max_K",)))
+        if rec.get("soot"):
+            why.append(lambda q: of(q.metric, WALL_METRICS))
+        if self._feed_open(rec, cons):
+            why.append(lambda q: of(q.metric, PRESSURE_METRICS))
+        if rec.get("life"):
+            why.append(lambda q: of(q.metric, (LIFE,)))
+        hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
+        return [c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]
 
     @staticmethod
     def _walls(rec, c):
         """Judgements of the hot wall that belong to constraint c, over its cases."""
-        if c.metric != "T_wg_max_K" or c.op != "<=":
+        if not of(c.metric, ("T_wg_max_K",)) or c.op != "<=":
             return []
         per = rec.get("wall") or {}
         return [w[f"{c.limit:g}"] for n, w in per.items() if (c.case not in per or n == c.case) and f"{c.limit:g}" in w]
@@ -219,19 +273,28 @@ class Problem:
         return next((w["note"] for c in self.spec.constraints for w in self._walls(rec, c) if w["state"] == "check"), None)
 
     def _feed_open(self, rec, cons):
-        """Why a met limit on a spare supply pressure is not a clear pass: the jacket drop reads low, and the worst measured ratio would use the margin up."""
+        """Why a met limit on a pressure is not a clear pass: the jacket drop reads low, and the worst measured ratio would use the margin up."""
+        add = rec.get("dp_add") or {}
         for c, v in zip(self.spec.constraints, cons):
-            more = (rec.get("dp_add") or {}).get(FEED_METRICS.get(c.metric), 0.0)
-            if c.op == ">=" and v - c.limit < more:
-                return f"spare {'fuel' if FEED_METRICS[c.metric] == 'fuel' else 'oxidiser'} pressure {v - c.limit:.1f} bar above its limit, and the jacket drop can read {more:.1f} bar low"
+            name, f = mt.same(c.metric)
+            side, op = PRESSURE_METRICS.get(name, ("", ""))
+            if c.op != op or not add:
+                continue
+            more = add.get(side, 0.0) if side else max(add.values())
+            if name == "pressure_margin_stacked_bar":                    # the allowance is a factor on the drop, so it grows with it
+                more *= self.spec.metric_params[c.metric]["dp_factor"]
+            spare = f * abs(v - c.limit)
+            if spare < more:
+                what = "jacket pressure drop" if not side else f"{'spare' if op == '>=' else 'needed'} {'fuel' if side == 'fuel' else 'oxidiser'} pressure"
+                return f"{what} {spare:.1f} bar {'above' if op == '>=' else 'under'} its limit, and the jacket drop can read {more:.1f} bar low"
         return None
 
     def scalar(self, sc):
         """Single-objective figure to minimise: weighted sum (max objectives negated); infeasible designs rank behind every feasible one by violation."""
         if sc["status"] == "failed":
-            return 2 * BIG
+            return 1e6 * BIG
         if not sc["feasible"]:
-            return BIG + sc["violation"]
+            return BIG * (1.0 + sc["violation"])          # in proportion, so a search does not take a group of infeasible designs for a converged one
         return sum(o.weight * (v if o.sense == "min" else -v) for o, v in zip(self.spec.objectives, sc["objs"]))
 
     def vector(self, sc):
@@ -245,6 +308,8 @@ def init_worker(problem):
     global _P
     _P = problem
     import os
+    import signal
+    signal.signal(signal.SIGINT, signal.SIG_IGN)         # Ctrl-C stops the study in the parent, which keeps what is done
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 

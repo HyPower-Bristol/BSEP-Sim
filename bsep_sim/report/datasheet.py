@@ -374,8 +374,8 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
     if cooled:
         cmin, rmin = metric("channel_min_mm"), metric("rib_min_mm")
         tmin = min(float(ci["channels"].wall(x)) for ci in res.circuits for lg in ci["legs"] for x in lg.arrays()["x"]) * 1e3
-        for lab, v, key, src in (("Smallest channel dimension", cmin, "channel_min", "config width and height"),
-                                 ("Minimum rib between channels", rmin, "rib_min", "pitch less width, all stations"),
+        for lab, v, key, src in (("Smallest channel dimension", cmin, "channel_min", "narrowest place of the 3-D channel"),
+                                 ("Minimum rib between channels", rmin, "rib_min", "lowest on the 3-D channel"),
                                  ("Liner thickness, minimum", tmin, "liner_min", "config cooling.wall")):
             L = prof.get(key) or {}
             lt, ck = _lim(v, lo=None if L.get("min") is None else L["min"] * 1e3, unit="mm")

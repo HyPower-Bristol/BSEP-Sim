@@ -2,9 +2,9 @@
 no_source: "the page describes tools that run the other models"
 facts:
   Gives: How much each input matters, a design scaled to another size, the performance of an existing injector on a new engine, and a one-page datasheet
-  features: [E20, M03, M06, V03]
+  features: [E20, L17, W36, M03, M06, V03]
   Command line: "`bsep sensitivity`, `bsep preset`, `bsep datasheet`"
-  Code: "`bsep_sim/optimise/sensitivity.py`, `bsep_sim/engine/presets.py`, `bsep_sim/report/datasheet.py`, `bsep_sim/optimise/metrics.py`"
+  Code: "`bsep_sim/optimise/sensitivity.py`, `bsep_sim/optimise/stated.py`, `bsep_sim/engine/presets.py`, `bsep_sim/report/datasheet.py`, `bsep_sim/optimise/metrics.py`"
 ---
 # Sensitivity, presets and datasheet
 
@@ -28,7 +28,7 @@ bsep sensitivity configs/demo_3kN_40bar.yaml --ipa-table
 bsep sensitivity configs/demo_3kN_40bar.yaml --inputs pc=2% of n_channels=1 --outputs T_wg_max_K jacket_dp_bar
 ```
 
-In the app, open **What-if sensitivity** on the Studies tab.
+In the app, open **What-if sensitivity** on the Results tab for the design on screen, or on the Studies tab to choose the inputs and the step.
 
 | Option | What it does |
 |---|---|
@@ -36,6 +36,7 @@ In the app, open **What-if sensitivity** on the Studies tab.
 | `--inputs` | which inputs, each with its own step if you give one |
 | `--outputs` | which results. The names are the metrics of the [optimiser](optimise.md) |
 | `--ipa-table` | reads the fuel properties from a table. It is about 20 times faster and moves the wall by about 0.1 K |
+| `--ranges` | also moves each input over the [range that a source gives](#stated-ranges) |
 | `--svg FOLDER` | draws one chart per result |
 
 Three things to know when reading it:
@@ -62,6 +63,37 @@ Three things to know when reading it:
 | | roughness | 7.1 bar | 7.7 bar | 0.84 % |
 | Spare fuel pressure, 15.1 bar | delivery pressure | 11.5 bar | 18.7 bar | 4.8 % |
 | | chamber pressure | 17.3 bar | 12.9 bar | −2.9 % |
+
+<a id="stated-ranges"></a>
+
+### Ranges that have a source
+
+The equal step above compares inputs, but no input moves by exactly 5 %. With `--ranges` each input that has a range with a source is also moved to the ends of that range, and a second tornado shows only those inputs. The others are held and listed with the reason. The derivatives still come from the small step. Three kinds of range are used and no others:
+
+| Kind | Inputs | Range | Source |
+|---|---|---|---|
+| Measurement | any input in `stated_errors` of the design file | value $\pm$ `plus_minus` | the `source` text of the entry, which is required |
+| Held residual | gas-side scale | measured over predicted heat flux, $1/(1 + d)$, lowest to highest of the 80 nozzle stations: 0.472 to 1.147 | `data/validation/bartz_aerojet_ethanol_residuals.csv`, NASA CR-171714 |
+| Published | channel roughness of a printed IN718 jacket | 5.3 to 33 um over all print angles | Stimpson et al. 2016, Raeymaekers and Berfield 2025 |
+
+```yaml
+stated_errors:
+- {input: coolant_T_in, plus_minus: 2.2, kind: limit, source: "thermocouple data sheet"}
+- {input: pc, plus_minus: 0.5, percent: true, kind: standard, source: "calibration certificate"}
+```
+
+`limit` means the value is inside the span, `standard` means one standard uncertainty. The `source` has to name where the number is written. Words such as `none`, `guess` or `unknown` are refused. The heat-flux residuals apply to oxygen with alcohol fuel and to Bartz 1957 as published. The tests burned ethanol, and a design with IPA carries a note that says so. A design with a ratio table, another scale or the integral model gets no range for the gas side. The tests ran at 6 to 26 bar, and a design outside that is marked EXTRAPOLATED. At 5 of the 80 stations, four of them just before the throat and one further up the convergent, the measured flux was above the prediction. That is the unsafe side for a wall temperature, so the whole range is used and no share of it is cut off. The barrel stations are left out for the reason given in the [comparison](heat-gas-side.md): Bartz has no injector model, and the flux at the face of the platelet injector is close to zero (ratio down to 0.01). The barrel also has high values, which are the unsafe side: at 21 of its 59 stations the measured flux was above the prediction, up to 1.32 times, and at four of them above the 1.147 used here. The range does not cover those. All rows are tests without film cooling. A stated error on the gas-side scale is refused: it is the multiplier of a model, and a measurement error does not replace the residual of that model.
+
+In the app: Results, What-if sensitivity. It runs again by itself when the design changes, with 40 cooling stations and the IPA property table (demo engine: 14 s). In the report: section What-if sensitivity, left out with `--quick` or `--no-sensitivity`.
+
+Demo engine (`demo_3kN_40bar`), peak hot wall 1163.5 K:
+
+| Input | Range | Peak hot wall, K | Jacket pressure drop, bar |
+|---|---|---|---|
+| Gas-side scale | 0.472 to 1.147 | 991 to 1192 | 7.20 to 7.41 |
+| Channel roughness | 5.3 to 33 um | 1163.5 to 1163.5 | 3.61 to 20.0 |
+
+Checks (`tests/test_sensitivity.py`): the residual range against a separate sort of the file, the ends of a stated chamber pressure against two direct CEA calls, and the wall slope of the 40-station run against the full run (within 4 %).
 
 <a id="hand-checks-validationhandcalcsensitivity_checks"></a>
 ### Check by hand

@@ -147,7 +147,7 @@
           const chf = Math.min(...[s.chf_margin_min, s.boil_chf_margin_min].filter(num));          // as bsep_sim.heat.boiling.burnout: critical over actual heat flux, limit 1, caution 1.2
           if (chf <= 1.000001) bad.push('Coolant dries out at the wall: critical over actual heat flux ' + chf.toFixed(2));
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
-          if (pr && pr.within_limits === false) bad.push('Print limit');
+          if ((pr && pr.within_limits === false) || (t2.print_3d || []).some(x => x.ok === false)) bad.push('Print limit');
           r = bad.length ? st('fail', bad.join('; ')) : null;
           if (!r) {
             const open = [];
@@ -202,8 +202,9 @@
         if (!cool) r = st('off', 'Not cooled', 'Not cooled');
         else if (!cool.n_channels) r = st('need', 'No channels');
         else if (!t1) r = st('idle', 'Not run');
-        else if (pr && pr.within_limits === false) r = st('fail', 'Print limit');
+        else if ((pr && pr.within_limits === false) || ((t2 && t2.print_3d) || []).some(x => x.ok === false)) r = st('fail', 'Print limit');
         else if (pr && !(pr.checks || []).length) r = st('warn', 'No print limits, so nothing was checked');
+        else if (pr && (!(t2 && t2.print_3d) || t2.print_3d.some(x => x.ok == null)) && (pr.checks || []).some(x => ['rib_min', 'channel_min', 'roof_min', 'closeout_min'].includes(x.name))) r = st('warn', 'The printed channel is not checked yet');
         else r = st('pass', 'Printable');
         break;
       }

@@ -223,7 +223,7 @@ def test_the_app_finds_the_flag_in_the_text_the_server_sends(smooth):
     sent = [plain(f) for f in smooth.flags] + [plain(an.SOOT_TEXT)]
     pages = [f for f in (ROOT / "bsep_sim/web").rglob("*.js") if "jacket pressure drop" in f.read_text(encoding="utf-8").lower()]
     found = [(f.name, rx, i) for f in pages for rx, i in re.findall(r"/(\^[^/\n]*jacket pressure drop[^/\n]*)/(i?)\.test", f.read_text(encoding="utf-8"), re.I)]
-    assert {n for n, *_ in found} >= {"stages2.js", "studies.js", "results.js", "p_project.js"}
+    assert {n for n, *_ in found} >= {"stages2.js", "results.js", "p_project.js"}          # studies.js shows every note
     for name, rx, i in found:
         assert any(re.search(rx, t, re.I if i else 0) for t in sent), name
     assert any(re.search("^(jacket pressure drop|soot layer)", t, re.I) for t in sent[-1:])

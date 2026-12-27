@@ -160,7 +160,7 @@ def test_tank_sizing_hand_numbers():
 
 def test_tank_in_the_nose_is_checked_against_its_taper():
     """Example nose, 0.6 m long, 76.2 mm radius. By hand 0.3 m from the tip: 57.4 mm for the tangent ogive, 38.1 mm for a cone."""
-    wide = ["the oxidiser tank is wider than the body"]
+    wide = ["the oxidiser tank is wider than the nose around it"]
     tank = lambda x_outlet=0.9, shape="tangent_ogive", **kw: fc.layout_flags(
         flight(body=dict(RAW["body"], nose_shape=shape), ox_tank=dict(RAW["ox_tank"], x_outlet=x_outlet, **kw)))
     assert tank(length=0.8, radius=0.07) == wide

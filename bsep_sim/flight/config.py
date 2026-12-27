@@ -400,7 +400,7 @@ def layout_flags(cfg: FlightConfig) -> list[str]:
             if not k and a < b.nose_length:     # every nose profile is narrowest at one end of any stretch of it
                 room += list(nose(np.clip([a, z], 0.0, b.nose_length)))
             if rad > min(room, default=b.radius if not k else parts[k][-1][3]) + 1e-9:
-                out.append(f"{pre}the {n} is wider than the body")
+                out.append(f"{pre}the {n} is wider than the {'nose around it' if not k and a < b.nose_length and rad <= b.radius + 1e-9 else 'body'}")
     return out
 
 
