@@ -516,7 +516,8 @@ def to_html(ds) -> str:
         ck = r.check.split(" ")[0]
         body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.engine)}</td><td class="r">{e(r.rank)}</td>'
                     f'<td>{e(r.limit)}<br><span class="st ck {CHECK_CLASS.get(ck, "info")}">{e(r.check) if r.check != "n/a" else ""}</span></td><td class="s">{e(r.source)}</td></tr>')
-    fit = 0.55 * min(1.0, 40 / (len(ds.rows) + len({r.group for r in ds.rows})))              # print scale: 40 table lines fill one A4 landscape page
+    lines = len(ds.rows) + len({r.group for r in ds.rows}) + sum(len(r.source) // 100 for r in ds.rows if r.group == "Verdict")          # the verdict lists its open checks over several lines
+    fit = 0.55 * min(1.0, 40 / lines)              # print scale: 40 table lines fill one A4 landscape page
     figs = "".join(f"<figure>{svgs[k]}</figure>" for k in ("contour", "section", "wall"))
     notes = "".join(f'<p class="note">{e(n)}</p>' for n in caveats(ds))
     return f"""<!DOCTYPE html>
