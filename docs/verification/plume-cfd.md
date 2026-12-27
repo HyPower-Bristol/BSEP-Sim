@@ -315,6 +315,29 @@ This does not mean that a jet is free of turbulence. At Mach 3 the run without t
 
 The plume cases keep the turbulence model and the failed verdicts stay. The flow inside the nozzle, the thrust and the wall pressure do not depend on this layer.
 
+## Nozzles other than the demo
+
+### Plan
+
+Written on 2026-12-27, before the runs. `bsep cfd run --engine FILE --kind nozzle_plume` takes any engine file, and so far only the demo nozzle has been run at full mesh. These three have other sizes, pressures, gases and contours.
+
+| Engine file | Chamber pressure | Throat radius | Contour |
+|---|---:|---:|---|
+| `configs/example_1kN_50bar.yaml` | 50 bar | 6.4 mm | parabola, area ratio 7 |
+| `configs/example_2kN_30bar_lox_methane.yaml` | 30 bar | 11.9 mm | parabola, area ratio 5 |
+| `configs/published/aerojet_kee6_calorimeter.yaml` | 104 bar | 6.5 mm | cone, area ratio 5.4 |
+
+Each is run with 30 and 44 cells across the exit radius. The limits are those of the demo nozzle, unchanged.
+
+| Check | Limit |
+|---|---|
+| Thrust averaged long enough, third against fourth quarter of the run | within 0.1 % |
+| Mass flow, 44 cells, against the 2-D nozzle flow | within 1 % |
+| Thrust in vacuum, 44 cells, against the 2-D nozzle flow | within 1 % |
+| Mass flow and thrust, 30 to 44 cells | below 1 % |
+
+This compares two calculations of the same frictionless flow. No measurement of these nozzles is in it, so a pass does not validate the thrust of a real engine.
+
 ## Is there thrust to gain by reshaping the demo nozzle?
 
 Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/plume/demo_nozzle_scan.csv` (2026-12-22). Change of thrust per mass flow against the start (24 and 9 deg, 85 % length, area ratio 6). Friction and the weight and heat load of a longer nozzle are left out, so a longer nozzle looks better here than it is.
