@@ -58,7 +58,7 @@
     if (A.stage !== 'cooling' || !sg || !['pass', 'fail'].includes(sg.status)) return null;
     const t2 = engine.s.t2, L = C.limitK(); if (!t2 || !t2.summary) return null;
     const T = t2.summary.T_wg_max, nm = nameNow(); let txt;
-    if (isFinite(T) && isFinite(L) && L) { const over = T > L; txt = (over || sg.status === 'fail' ? 'Fail' : 'Pass') + ', ' + kd('dT', Math.abs(T - L), 0) + ' ' + ku('dT') + (over ? ' over ' : ' under ') + kd('T', L, 0) + ' ' + ku('T') + (sg.status === 'fail' && !over && sg.why ? '; ' + sg.why : ''); }
+    if (isFinite(T) && isFinite(L) && L) { const over = T > L; txt = sg.status === 'fail' && !over && sg.why ? 'Fail: ' + sg.why : (over || sg.status === 'fail' ? 'Fail' : 'Pass') + ', ' + kd('dT', Math.abs(T - L), 0) + ' ' + ku('dT') + (over ? ' over ' : ' under ') + kd('T', L, 0) + ' ' + ku('T'); }
     else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + sg.why;
     return txt + ' (' + nm + ')';
   };
