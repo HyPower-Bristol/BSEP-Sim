@@ -153,6 +153,9 @@ def engine_inlet_required(res):
     f = res.config.feed
     if f is None:
         raise ValueError("the config has no feed block: the injector pressure drop is needed for a feed budget")
+    if res.config.cooling is None:          # no jacket: each side feeds its orifice and injector only
+        pc = res.config.operating.pc
+        return dict(fuel=pc * (1 + f.dp_inj_over_pc_fuel) + f.dp_orifice_fuel, ox=pc * (1 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox)
     if "fuel_p_required" not in res.summary:
         raise ValueError("the engine analysis holds no feed budget")
     return dict(fuel=res.summary["fuel_p_required"] - f.dp_lines_fuel, ox=res.summary["ox_p_required"] - f.dp_lines_ox)

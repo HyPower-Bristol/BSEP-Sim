@@ -198,7 +198,7 @@
   const mine = (id, r) => { const v = viewOf(id), p = C.FLAG_.place(r.text), stage = (ST.find(id) || {}).stage; if (!v) return false; if (r.key) return v.rows.some(k => { const x = (C.ROWS[stage] || []).find(y => y.k === k); return x && C.rowKeyOf(x) === r.key; }); if (!p) return false; if (p.rows.some(k => v.rows.includes(k))) return true; return !(/\//.test(id) && p.rows.length) && v.wiki.some(w => w[0] === p.wk); };
   /* reasons that belong to certain branches only. The page of the stage shows all of them */
   const ABOUT = [[/^Yield factor/, /^5\.2(\/(hot|util))?$/], [/^The wall screen/, /^5\.[2-4]/], [/^(Melan|Shakedown) ratio/, /^5\.2(\/bree)?$/], [/^Life /, /^5\.4(\/life)?$/], [/^(Proof|Burst) margin|^Pressure parts/, /^5\.(1|5|5\/proof)$/], [/^Buckling/, /^5\.5(\/buckling)?$/],
-    [/^Creep/, /^5\.(4\/life|5|5\/creep)$/], [/^Three fires/, /^5\.4(\/fires)?$/], [/^Chug/, /^6\.3(\/chug)?$/], [/^Overhang .*NOT CHECKED/, /^9\.1(\/over)?$/], [/^Print NOT CHECKED/, /^9\.1(\/|$)/], [/^(Rib|Channel|Liner)\b.*NOT CHECKED/, /^9\.1(\/walls)?$/],
+    [/^Creep/, /^5\.(4\/life|5|5\/creep)$/], [/^Three fires/, /^5\.4(\/fires)?$/], [/^Burnout margin/, /^4\.5(\/cool)?$/], [/^Chug/, /^6\.3(\/chug)?$/], [/^Overhang .*NOT CHECKED/, /^9\.1(\/over)?$/], [/^Print NOT CHECKED/, /^9\.1(\/|$)/], [/^(Rib|Channel|Liner)\b.*NOT CHECKED/, /^9\.1(\/walls)?$/],
     [/^Hot wall|^Spare (fuel|oxidiser) pressure/, /^(3\.|4\.([1-5]|7|13)(\/|$)|7\.1)/]];
   const about = C.aboutBranch = (id, r) => { const a = !r.key && ABOUT.find(x => x[0].test(r.text)); return a ? a[1].test(id) : mine(id, r); };
   C.FLAG_ = window.CAE_FLAG || { place: () => null };

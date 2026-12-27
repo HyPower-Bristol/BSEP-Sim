@@ -9,6 +9,7 @@
     [/^Hot wall .* melting/, [], /^Hot wall, peak/, 'wall-limit'],
     [/^Coolant side not checked/, [], /^Coolant Reynolds number/, 'coolant-range'],
     [/^Hot wall/, ['lim'], /^Hot wall, (peak|2-D)|^Hot wall (under|over) its limit/, 'wall-limit'],
+    [/^Burnout margin/, ['cool'], /^Burnout margin/, 'fig-coolant-margin'],
     [/^Spare fuel pressure/, ['sp', 'dpj'], /^Spare fuel pressure/, 'feed'],
     [/^(Start-up|Shutdown)\b.*hot wall/, ['lim'], null, 'wall-limit'],
     [/^(Start-up|Shutdown)\b/, ['cool'], null, 'transient'],

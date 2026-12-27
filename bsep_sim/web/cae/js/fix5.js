@@ -111,6 +111,8 @@
       const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
       if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
       if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
+      /* limit and caution of bsep_sim.heat.boiling: the wall dries out at 1, and the formula scatters by 20 % */
+      if (typeof s.chf_margin_min === 'number' && s.chf_margin_min < 1.2) { const dry = s.chf_margin_min <= 1.000001; add('cooling', dry ? 'fail' : 'warn', 'Burnout margin ' + nf(s.chf_margin_min, 2) + (dry ? ' < 1.00, the coolant dries out at the wall' : ' < 1.20, the scatter of its formula')); }
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
       if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) { const tx = 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0'; if ((t2.circuits || []).some(c => c.coolant === 'LOX')) add('cooling', 'fail', tx); add('feed', 'fail', tx); }
       /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
@@ -143,6 +145,8 @@
     const f = (flags || []).find(x => /no allowable data|no data for/.test(x)) || '', g = FIX.noData(flags);
     return /no reduction of area/.test(f) ? 'the strength table holds no reduction of area, which the fatigue life needs' : g ? 'the strength tables run from ' + FIX.T(g.lo) + ' to ' + FIX.T(g.hi) + ', and the wall is at ' + FIX.T(g.T) : 'the wall is outside the material tables';
   };
+  /* what a start size of a jacket does not keep, after its wall temperature. T prints a temperature */
+  FIX.jacketWhy = (d, T) => (d.limit_K && d.T_wg_max_K > d.limit_K ? ', over its limit of ' + T(d.limit_K) : '') + (d.burnout === 'FAIL' ? ', and the coolant dries out at the wall (' + d.burnout_text.replace(/:.*/, '') + ')' : '');
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
     if (!g) { g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = ([-\d.e+]+) m/i.exec(s); if (g) g[3] = String(+g[3] * 1000); }
@@ -355,7 +359,17 @@
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
   document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w');
     /* the reason stays under the field until something is typed in it or the design changes */
-    const k = el.closest('tr').dataset.r, why = (el.dataset.why || '').replace(/^[^:]*: /, ''), v = el.value; setTimeout(() => { C.refreshInputs(); const n = k && q('#content table.q[data-inp] tr[data-r="' + CSS.escape(k) + '"] input'); if (n && !n.closest('tr').nextElementSibling?.classList.contains('ferr')) { msgRow(n, '"' + v + '" was refused. ' + why.charAt(0).toUpperCase() + why.slice(1)); n.classList.remove('bad'); n.removeAttribute('aria-invalid'); } }, 0); } });
+    const k = el.closest('tr').dataset.r, why = (el.dataset.why || '').replace(/^[^:]*: /, ''); if (k) refused = { k, inp: el.closest('table.q').dataset.inp, key: engine.key(), text: '"' + el.value + '" was refused. ' + why.charAt(0).toUpperCase() + why.slice(1) }; setTimeout(C.refreshInputs, 0); } });
+  /* a result that comes in redraws the inputs, so the reason is put back after each redraw */
+  let refused = null;
+  const sayRefused = () => {
+    if (!refused) return; if (engine.key() !== refused.key) { refused = null; return; }
+    const n = q('#content table.q[data-inp="' + CSS.escape(refused.inp) + '"] tr[data-r="' + CSS.escape(refused.k) + '"] input'); if (!n || n === document.activeElement || n.closest('tr').nextElementSibling?.classList.contains('ferr')) return;
+    msgRow(n, refused.text); n.classList.remove('bad'); n.removeAttribute('aria-invalid');
+  };
+  document.addEventListener('input', e => { const tr = refused && e.target.closest && e.target.closest('#content table.q[data-inp] tr[data-r]'); if (tr && tr.dataset.r === refused.k) refused = null; }, true);
+  const ri0 = C.refreshInputs; C.refreshInputs = (...a) => { const r = ri0(...a); sayRefused(); return r; };
+  const fi0 = C.fillInspector; C.fillInspector = (...a) => { const r = fi0(...a); sayRefused(); return r; };
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {
@@ -440,7 +454,7 @@
             let note = '';
             if ((j.config.cooling || []).length) {
               q('#neErr', root).textContent = 'Checking the cooling jacket, about 10 s.'; const r = await fetch('/api/task/jacket_check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: j.config, states: {}, params: {} }) }), d = await r.json(); if (!root.isConnected) return; const T = v => kd('T', v, 0) + ' ' + ku('T');
-              if (!r.ok || !d.ok) { const bad = 'No start size of a jacket keeps its limits at O/F ' + fmt(of.v, 2) + (d.T_wg_max_K ? ': the coolest wall is ' + T(d.T_wg_max_K) + (d.limit_K ? ', over ' + T(d.limit_K) : '') : d.error ? ': ' + FIX.plain(d.error) : '');
+              if (!r.ok || !d.ok) { const bad = 'No start size of a jacket keeps its limits at O/F ' + fmt(of.v, 2) + (d.T_wg_max_K ? ': the coolest wall is ' + T(d.T_wg_max_K) + FIX.jacketWhy(d, T) : d.error ? ': ' + FIX.plain(d.error) : '');
                 if (d.of_ok) { q('#neOF', root).value = d.of_ok; q('#neErr', root).textContent = bad + '. At O/F ' + fmt(d.of_ok, 2) + ' one does, with a wall of ' + T(d.of_T_K) + '. That O/F is entered: press Create.'; } else { q('#neCool', root).value = '0'; q('#neErr', root).textContent = bad + ', nor at a lower O/F. Change the pressure or the thrust, or press Create for an engine without a jacket.'; } return; }
               if (d.patch) { Object.assign(j.config, d.patch); note = ' The jacket of the example did not hold, so its channels were sized for this throat: ' + d.patch.cooling[0].n_channels + ' channels, wall ' + T(d.T_wg_max_K) + '.'; }
             }

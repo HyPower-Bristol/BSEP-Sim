@@ -110,6 +110,19 @@ def _wall_screen(cfg, ctx):
     return dict(sf_yield=num(s.get("min_sf_yield")) if ok else None, life=num(s.get("min_life")) if ok else None, stress_note=None if ok else _screen_reason(r["flags"]), life_note=life)
 
 
+def _burnout(s):
+    """The critical heat flux check of a cooling run, as the columns of a result. Both are None when nothing boils."""
+    from bsep_sim.heat import boiling
+    b = boiling.burnout(s)
+    return dict(burnout=b and b["status"], burnout_text=b and b["text"])
+
+
+def _holds(s, limit):
+    """Whether a jacket keeps its limits: the hot wall, the spare fuel pressure, and a coolant that does not dry out at the wall."""
+    spare = s.get("fuel_p_margin")
+    return bool((limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0) and _burnout(s)["burnout"] != "FAIL")
+
+
 def jacket_start(cfg, p, ctx):
     """A cooling jacket to start from on an engine that has none: straight channels fed by the fuel, sized for this throat. A few depths and widths are
     tried and the coolest wall that keeps the limits is taken, or the coolest that has a solution. It is a first guess to work on."""
@@ -144,10 +157,10 @@ def jacket_start(cfg, p, ctx):
         except Exception as e:  # noqa: BLE001 - a size without a solution is left out
             why = why or str(e)[:200]
             continue
-        lims, spare = compute.merged_limits(None, c2), s.get("fuel_p_margin")
+        lims = compute.merged_limits(None, c2)
         limit, melt = ((lims.get(k) or {}).get("max") for k in ("T_wg_max", "T_wg_melt"))
         melt = melt or (compute.melting_data(c2.liner) or [None])[0]
-        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and s["T_wg_max"] > melt, T_wg_max_K=float(s["T_wg_max"]), ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0), limit_K=limit))
+        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and s["T_wg_max"] > melt, T_wg_max_K=float(s["T_wg_max"]), ok=_holds(s, limit), limit_K=limit, **_burnout(s)))
     if not tried:
         raise inputs.InputError([dict(path="cooling", message=f"no start size of a jacket has a solution on this engine: {why}")])
     best = min(tried, key=lambda t: (not t["ok"], t["T_wg_max_K"]))
@@ -165,7 +178,7 @@ def jacket_check(cfg, p, ctx):
         s, lims = compute.analyse_cooled(c2)[0].summary, compute.merged_limits(None, c2)
         limit, spare = (lims.get("T_wg_max") or {}).get("max"), s.get("fuel_p_margin")
         now = dict(T_wg_max_K=float(s["T_wg_max"]), limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5,
-                   ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0))
+                   ok=_holds(s, limit), **_burnout(s))
         if now["ok"]:
             return dict(task="jacket_check", patch=None, before=now, **now)
     except Exception as e:  # noqa: BLE001 - a jacket without a solution is replaced
