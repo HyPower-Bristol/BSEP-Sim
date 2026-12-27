@@ -170,7 +170,7 @@ The first row, **Design checks**, is the verdict of `bsep run` on the same desig
 
 Limits of the design on the throat, the exit, the length and the spare pressures (`limits.fuel_p_margin`, `limits.ox_p_margin`) stand in their rows. A least spare pressure counts in the check of `bsep run` too. It is 0 or more, and a file with a negative one is refused. A value outside its limit is printed bold and red. In the app a sheet says that it is old when the inputs have changed since.
 
-A wall less than 80 K under its limit reads **NOT A CLEAR PASS** while the [2-D wall section](heat-wall-section.md) is off. With it on, the 2-D value counts too. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
+Where the hot wall comes close to its limit it is [judged with the 2-D wall section](heat-wall-section.md#the-hot-wall-against-its-limit), and reads **NOT A CLEAR PASS** if that cannot be solved. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
 
 | This engine | Meaning |
 |---|---|

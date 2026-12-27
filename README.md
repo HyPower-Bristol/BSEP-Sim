@@ -45,12 +45,12 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
-| Structures and life | 0 | 5 | 4 | 7 | 1 |
+| Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **86** | **116** | **53** | **11** |
 <!-- status:end -->
 
 ## Install
@@ -162,6 +162,10 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
 | `bsep ring` | port count and header size of the jacket ring, checked with 3-D runs |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep joints` | bolts, flange thickness, joint opening and O-ring |
+| `bsep flaw` | growth of a flaw in the hot wall over the fires |
+| `bsep ratchet` | thinning of the hot wall from fire to fire |
+| `bsep printstrain` | distortion and residual stress of the printed wall |
 | `bsep materials` | property tables of liners and other metals, compared |
 | `bsep checks` | pressure-part checks, load split and wall thickness needed |
 | `bsep sector` | 3-D stress in one channel pitch, with Abaqus and CalculiX files |

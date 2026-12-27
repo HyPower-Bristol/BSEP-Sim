@@ -189,6 +189,7 @@ nav:
           - Regenerative cooling march: models/regen-cooling.md
           - Supercritical oxygen coolant: models/heat-coolant-oxygen.md
           - Boiling and critical heat flux: models/heat-boiling.md
+          - Coolant that boils at the wall: models/heat-flow-boiling.md
           - Channel roughness by orientation: models/heat-roughness-orientation.md
           - Coolant in curved channels: models/heat-coolant-curvature.md
           - Hot wall from a 2-D section: models/heat-wall-section.md
@@ -202,6 +203,10 @@ nav:
       - Structures and mass:
           - Chamber wall stress and life: models/structures-chamber.md
           - Proof, burst, buckling, creep: models/structures-survival.md
+          - Bolted joints and seals: models/structures-joints.md
+          - Flaws in the hot wall: models/structures-crack.md
+          - Ratcheting: models/structures-ratcheting.md
+          - Print distortion: models/structures-print-strain.md
           - Pressure-part checks and wall sizing: models/structures-checks.md
           - Creep rupture in short fires: models/creep.md
           - Material library and other liners: models/materials.md
@@ -244,6 +249,8 @@ nav:
           - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
           - Bartz against calorimeter data: verification/bartz-calorimeter.md
           - Published copper chambers: verification/copper-chamber-tests.md
+          - Copper chambers fired to failure: verification/copper-chamber-life.md
+          - Second opinions on three wall checks: verification/structures-checks.md
           - Roughness by print angle: verification/roughness-by-angle.md
           - Propellant pairs, a second solver: verification/equilibrium-second-opinion.md
           - Wall heat flux on heated air: verification/gas-wall-validation.md
@@ -253,6 +260,7 @@ nav:
           - Pictures of the CFD runs: verification/cfd-pictures.md
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
+          - Boiling water in a heated tube: verification/coolant-boiling.md
           - Printed channels: verification/printed-channel-friction.md
           - Heated ethanol tube: verification/ethanol-tube-check.md
           - Flow between channels: verification/manifold-distribution.md

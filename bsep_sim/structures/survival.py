@@ -185,15 +185,17 @@ def sections(res):
     pgf = analysis.gas_static_pressure(res)
     t_co = res.config.structures.closeout_thickness
     out = []
-    for c in res.circuits:
+    hot = {(i, j): T for i, j, T in analysis.hot_faces(res)}          # hottest metal of the hot face, None where the section cannot be solved
+    for ic, c in enumerate(res.circuits):
         meop = circuit_meop(res.config, c["cfg"].coolant)[0]
-        for leg in c["legs"]:
+        for il, leg in enumerate(c["legs"]):
             a = leg.arrays()
+            Th = a["T_wg"] if hot[ic, il] is None else hot[ic, il]
             for i in range(len(a["x"])):
                 x = float(a["x"][i])
                 r = float(res.contour.radius(x))
                 l, h, t, _, land, _, _ = c["channels"].section(x, r)
-                out.append(Sec(x, r, l, h, t, land, t_co, float(a["T_wg"][i]), float(a["T_wc"][i]), float(a["T_b"][i]),
+                out.append(Sec(x, r, l, h, t, land, t_co, float(Th[i]), float(a["T_wc"][i]), float(a["T_b"][i]),
                                float(a["p"][i]), float(pgf(x)), meop, c["cfg"].coolant))
     return out
 
@@ -618,7 +620,8 @@ def creep_screen(secs, P, s):
     known = [r for r in rows if r["liner"]["fraction"] is not None and math.isfinite(r["liner"]["fraction"])]
     top = max(known, key=lambda r: r["liner"]["fraction"]) if known else None
     open_ = [r for r in rows if r["liner"]["fraction"] is None or not r["liner"]["inside"]]
-    pick = top if top is not None and (top["liner"]["fraction"] >= 1 or not open_) else next((r for r in open_ if math.isnan(r["T"])), None) or max(open_, key=lambda r: r["T"])
+    # a station that uses up its life, the spread of the tests counted, is shown before one that is only open
+    pick = top if top is not None and (top["liner"]["fraction"] * (top["liner"]["spread"] if top["liner"]["inside"] else 1.0) >= 1 or not open_) else next((r for r in open_ if math.isnan(r["T"])), None) or max(open_, key=lambda r: r["T"])
     return dict(n_fires=n, burn_time=burn, blank=blank, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
                 above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0) if in718 else 0.0, rows=rows)
 

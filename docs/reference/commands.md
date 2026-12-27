@@ -229,6 +229,65 @@ bsep igniter CONFIG [options]
 | `--feed-example` | Use the made-up feed system of the demo engine for --start |  |
 | `-o, --out OUT` | Folder for igniter.json (default runs/&lt;name>_igniter) |  |
 
+### bsep joints
+
+Bolts, flange thickness, joint separation and O-ring of the chamber joints.
+
+```bash
+bsep joints CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with a structures.joints list | |
+| `-o, --out OUT` | Also write the checks as CSV |  |
+
+### bsep flaw
+
+Growth of a flaw in the hot wall over the fires, and the largest flaw that survives them.
+
+```bash
+bsep flaw CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures | |
+| `--depth DEPTH` | Depth of the flaw, mm (default structures.flaw.depth) |  |
+| `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
+| `--fires FIRES` | Fires to survive (default the larger of structures.n_fires and required_cycles) |  |
+
+### bsep printstrain
+
+Distortion and residual stress of the printed wall by the inherent-strain method.
+
+```bash
+bsep printstrain CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures.closeout_thickness | |
+| `--strain STRAIN` | Inherent strain in the plane of a layer, negative for shrinking, such as -0.003 (default structures.print_strain.strain) |  |
+| `--along ALONG` | Inherent strain along the print (default structures.print_strain.along, 0) |  |
+| `--tolerance TOLERANCE` | Largest movement of the bore that you accept, mm |  |
+| `--fires FIRES` | Also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s) |  |
+
+### bsep ratchet
+
+Thinning of the hot wall over several fires with three hardening laws.
+
+```bash
+bsep ratchet CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures.closeout_thickness | |
+| `--fires FIRES` | Number of fires | `3` |
+| `--burn BURN` | Length of each fire, s (default structures.burn_time) |  |
+| `--x X` | Station, mm from the throat (default the hottest) |  |
+
 ### bsep manifold
 
 Jacket ring manifold: the smallest tapered or constant ring that keeps the channel flows even.

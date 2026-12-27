@@ -783,7 +783,7 @@ def false_passes(cfg, res):
     if res.regen is not None and not {"Wall yield, steady", "Wall strength"} & set(status):
         bad.append("no row for the wall strength")
     if res.regen is not None:
-        T, w = s["T_wg_max"], wall_limit(cfg, tensile_table=True)
+        T, w = max(s["T_wg_max"], s.get("wall_judged_T_max", 0.0)), wall_limit(cfg, tensile_table=True)          # with the heat that spreads sideways
         bounds = [b for b in (w.limit, w.ceiling) if b is not None]
         need("Hot-wall temperature", None if not known(T) else False if any(T > b for b in bounds) else None if w.limit is None else True, f"{T} K, limits {bounds}")
         app = {x["name"]: x for x in compute.evaluate_limits(dict(s), compute.merged_limits(None, cfg))}
@@ -824,13 +824,12 @@ def test_no_single_input_gives_a_false_pass(path, group):
 
 # ---------- a pass out of a design that should not have one, with --strict ----------
 def sound(**change):
-    """The demo engine as a design with nothing to object to: fuel-rich, ten channels, no silica layer, and enough fuel pressure. Its wall is at 950 K,
-    below the end of the held fatigue data, and it states every requirement that a check needs."""
+    """The demo engine as a design with nothing to object to: fuel-rich, 14 channels (with ten the ribs are so wide that the 2-D wall section is above the limit), no silica layer, and enough fuel pressure."""
     from bsep_sim.engine import io as eio
     d = json.loads(eio.load(DEMO).model_dump_json())
-    d["operating"]["of"], d["deposit"] = 0.85, None
-    d["cooling"][0]["n_channels"] = 10
-    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=170e5)
+    d["operating"]["of"], d["deposit"] = 0.95, None
+    d["cooling"][0]["n_channels"] = 14
+    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=115e5)
     d["feed"]["p_fuel_delivery"] = 170e5
     for k, v in change.items():
         *pre, last = k.split("__")
@@ -931,7 +930,7 @@ def test_a_fire_of_a_partly_cooled_engine_is_not_a_pass():
 
 @pytest.mark.parametrize("change, row", [(dict(meop_g=20e5), MEOP), (dict(meop_g=60e5), MEOP), (dict(meop_g=115e5, proof_factor=0.5), FACTORS), (dict(meop_g=115e5), None)])
 def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(capsys, change, row):
-    """The jacket holds 112 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
+    """The jacket holds 81 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
     c = cool(**{f"structures__{k}": v for k, v in change.items()})
     _, rows = rows_of(c)
     assert {n for n in (MEOP, FACTORS) if rows[n][3] != "PASS"} == ({row} if row else set())
@@ -939,7 +938,7 @@ def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(capsys, change, r
         assert row in verdict(capsys, c)[2].split("Not run here")[0] and codes(c)[1] == verdict(capsys, c)[1] == 3
 
 
-@pytest.mark.parametrize("change, why, row", [(dict(operating__of=1.03), "is above 1033 K", "above the hottest fatigue test, 1033 K"),
+@pytest.mark.parametrize("change, why, row", [(dict(), "is above 1033 K", "above the hottest fatigue test, 1033 K"),
                                          (dict(structures__printed="lpbf_AB_Li2024"), "printed condition lpbf_AB_Li2024", "no fatigue data are held for printed")])
 def test_a_life_that_no_data_stand_behind_is_not_checked(capsys, change, why, row):
     c = sound(**change)
@@ -950,12 +949,12 @@ def test_a_life_that_no_data_stand_behind_is_not_checked(capsys, change, why, ro
 
 
 def test_a_life_inside_the_data_passes():
-    c = sound(operating__of=0.85)
+    c = sound(operating__of=0.8)
     res, rows = rows_of(c)
-    assert res.summary["T_wg_max"] < 1033 and res.life_not_assessed == "" and rows["Wall LCF life"][3] == "PASS"
+    assert res.summary["structures_T_hot_max"] < 1033 and res.life_not_assessed == "" and rows["Wall LCF life"][3] == "PASS"
 
 
-@pytest.mark.parametrize("change, word", [(dict(operating__of=1.03), "Hot-wall temperature (review)"), (dict(operating__of=1.1, deposit=dict(thickness=2.5e-5, conductivity=0.62)), "Hot-wall temperature (relies on layer)"),
+@pytest.mark.parametrize("change, word", [(dict(cooling__0__corner_fillet=1e-4), "Hot-wall temperature (review)"), (dict(operating__of=1.1, deposit=dict(thickness=2.5e-5, conductivity=0.62)), "Hot-wall temperature (relies on layer)"),
                                           (dict(structures__required_sf_yield=None), "Wall yield, steady (review)")])
 def test_rows_that_need_a_decision_are_printed_and_count(capsys, change, word):
     code, st, text = verdict(capsys, cool(**change))

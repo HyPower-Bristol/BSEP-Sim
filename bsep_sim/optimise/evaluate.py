@@ -99,7 +99,7 @@ class Problem:
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
-                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits()], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
                          sort_keys=True, default=str)
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
@@ -118,11 +118,12 @@ class Problem:
                     set_path(d, k, v)
                 for cname, blocks in self.cases.items():
                     dc = {**d, **copy.deepcopy(blocks)}
-                    res = analyze(EngineConfig.model_validate(dc), ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table)
+                    cfg = EngineConfig.model_validate(dc)
+                    res = analyze(cfg, ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table, judge_wall=False)
                     for n, v in mt.compute(self.needed, res, self.spec.metric_params).items():
                         rec["metrics"][f"{n}@{cname}"] = v
                     if "T_wg_max" in res.summary:
-                        rec.setdefault("wall_2d", {})[cname] = res.summary.get("wall2d_T_wg_max")          # None: the wall value is one-dimensional
+                        rec.setdefault("wall", {})[cname] = self._wall(res)
                     if LIFE in self.needed and getattr(res, "life_not_assessed", ""):
                         rec["life"] = res.life_not_assessed
                     from bsep_sim.engine.analysis import jacket_dp_notes
@@ -142,11 +143,42 @@ class Problem:
                     found = stated_open(res.config, res)
                     if found:
                         rec.setdefault("checks", {}).update(found)
+                    self._boiling(rec, res)
         except CRASH as e:
             txt = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'config'}: {x['msg']}" for x in e.errors()) if hasattr(e, "errors") else (str(e).splitlines() or [""])[0]
             rec.update(status="failed", reason=f"{type(e).__name__}: {txt[:300]}", metrics={})
         rec["elapsed_s"] = time.time() - t0
         return rec
+
+    @staticmethod
+    def _boiling(rec, res):
+        """The critical heat flux of one case: `burnout` holds how far a coolant is past it, `not_checked` what the boiling option could not check."""
+        from bsep_sim.heat import boiling
+        sm = res.summary
+        b = boiling.burnout(sm)
+        if b is None or b["status"] == "PASS":
+            return
+        if b["status"] == "FAIL":
+            share = sm.get("boil_dry_stations", 0.0) / max(sm.get("boil_total_stations", 0.0), 1.0)          # the option holds the ratio at 1, so the dry share tells how far off a design is
+            if max(1.0 - b["margin"], share, 1e-3) >= rec.get("burnout", (0.0, ""))[0]:
+                rec["burnout"] = [max(1.0 - b["margin"], share, 1e-3), b["text"]]
+        else:
+            rec["not_checked"] = "; ".join(v for v in (rec.get("not_checked"), b["text"]) if v)
+
+    def _wall_limits(self):
+        return sorted({c.limit for c in self.spec.constraints if c.metric == "T_wg_max_K" and c.op == "<="})
+
+    def _wall(self, res):
+        """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). An estimate
+        from some of the stations, for speed. A design is judged at every station near the limit when it is analysed on its own."""
+        from bsep_sim.heat import wall_section
+        s = (self.spec.base if isinstance(self.spec.base, dict) else self.base).get("structures") or {}          # a study may switch the block off, the closeout stays
+        clo = wall_section.closeout_of(res.config) or float(s.get("closeout_thickness") or 0.0)
+        out = {}
+        for lim in self._wall_limits():
+            j = wall_section.judge(res, lim, closeout=clo, n=12)
+            out[f"{lim:g}"] = dict(state=j.state, T=j.T_wall, note=j.text())
+        return out
 
     # -- scoring ----------------------------------------------------------------------------------------------------------
     def agg(self, metric, rule, higher_is_worse, m, limit=False):
@@ -161,9 +193,11 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but a check of the design itself is open (report.document.STATED), no data stand behind the life of the wall, the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
-        smaller than what the 1-D wall can read low. It keeps feasible True, which
-        steers the search, and is not counted as ok."""
+        not checked: every limit is met by the numbers, but a check of the design itself is open (report.document.STATED), no data stand behind the life of the
+        wall, the coolant is below the Reynolds number range of its correlation, or part of the hot wall comes too close to its limit and could not be solved in
+        2-D. It keeps feasible True, which steers the search, and is not counted as ok. A hot wall that is above its limit in the 2-D wall section only is
+        infeasible, with that temperature as its violation. A critical heat flux with less than its caution margin or outside its data is not checked, and a
+        coolant that reaches it makes the design infeasible."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
                         spread=[math.nan] * len(self.spec.objectives), violation=BIG, feasible=False)
@@ -180,8 +214,16 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
+            else:
+                T = self.held(rec, c, v)
+                if T > v:
+                    viol += (T - c.limit) / max(abs(c.limit), 1.0)
+                    bad.append(f"the 2-D hot wall {T:.0f} K is above the limit {c.limit:g} K, the run alone gives {v:.0f} K")
+        if rec.get("burnout"):
+            viol += rec["burnout"][0]
+            bad.append(rec["burnout"][1])
         life = rec.get("life") if any(q.metric == LIFE for q in [*sp.constraints, *sp.objectives]) else None
-        open_ = "; ".join(v for v in (*(rec.get("checks") or {}).values(), rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec, cons), None if bad else self._feed_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
+        open_ = "; ".join(v for v in (*(rec.get("checks") or {}).values(), rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec), None if bad else self._feed_open(rec, cons), life and f"wall life NOT CHECKED: {life}") if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
     def unchecked(self, rec):
@@ -190,7 +232,7 @@ class Problem:
         why = []
         if rec.get("not_checked"):
             why.append(lambda q: self.evaluator or "cooling" in mt.get(q.metric).needs)
-        if self._wall_open(rec, cons):
+        if self._wall_open(rec):
             why.append(lambda q: q.metric == "T_wg_max_K")
         if rec.get("soot"):
             why.append(lambda q: q.metric in WALL_METRICS)
@@ -201,19 +243,21 @@ class Problem:
         hit = lambda q: any(f(q) for f in why)                                                                     # noqa: E731
         return [*([c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]), *(rec.get("checks") or {})]
 
-    def _wall_open(self, rec, cons):
-        """Why a met hot-wall limit is not a clear pass: the 1-D value is closer to it than such a value can read low, or the 2-D value is above it."""
-        from bsep_sim.heat.wall_section import ONE_D_LOW
-        two = rec.get("wall_2d") or {}
-        for c, v in zip(self.spec.constraints, cons):
-            if c.metric != "T_wg_max_K" or c.op != "<=" or not two:
-                continue
-            t = [x for x in two.values() if x is not None]
-            if t and max(t) > c.limit:
-                return f"the 2-D hot wall {max(t):.0f} K is above the limit {c.limit:g} K"
-            if len(t) < len(two) and c.limit - v < ONE_D_LOW:
-                return f"hot wall {c.limit - v:.0f} K under its limit, and the one-dimensional value can read {ONE_D_LOW:.0f} K low"
-        return None
+    def held(self, rec, c, v):
+        """The value that constraint c is held to: v, the one of the run, or the temperature of the 2-D wall section where only that is above the limit."""
+        return max([v] + [w["T"] for w in self._walls(rec, c) if w["state"].startswith("above")])
+
+    @staticmethod
+    def _walls(rec, c):
+        """Judgements of the hot wall that belong to constraint c, over its cases."""
+        if c.metric != "T_wg_max_K" or c.op != "<=":
+            return []
+        per = rec.get("wall") or {}
+        return [w[f"{c.limit:g}"] for n, w in per.items() if (c.case not in per or n == c.case) and f"{c.limit:g}" in w]
+
+    def _wall_open(self, rec):
+        """Why a met hot-wall limit is not a clear pass: part of the wall comes too close to it and could not be solved in 2-D."""
+        return next((w["note"] for c in self.spec.constraints for w in self._walls(rec, c) if w["state"] == "check"), None)
 
     def _feed_open(self, rec, cons):
         """Why a met limit on a spare supply pressure is not a clear pass: the jacket drop reads low, and the worst measured ratio would use the margin up."""
