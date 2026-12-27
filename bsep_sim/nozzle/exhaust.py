@@ -181,7 +181,7 @@ def exit_gas(cfg, res) -> dict:
     from bsep_sim.thermochem import cea
     o = cfg.operating
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(o.prop or {})}
-    c, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
+    c, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(p["fuel"], o.fuel_T, o.pc), p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
     pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)          # the nozzle of a finite-area combustor runs from a lower pressure
     kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps, frozen=1 if o.frozen else 0)
     Te = c.get_Temperatures(**kw)[2] * 5 / 9 * o.eta_cstar ** 2

@@ -11,7 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
-from bsep_sim.textio import csv_cell, no_nan, read_user_text
+from bsep_sim.textio import csv_cell, dump_json, read_user_text
 
 
 class ConfigError(ValueError):
@@ -114,9 +114,9 @@ def write_run(res, out_dir) -> Path:
         same = _same_design(out, "manifest.json", res.manifest)
     clear(out, RUN_FILES + (TRANSIENT_FILES if same is False else ()))
     from bsep_sim.engine.provenance import registry_status
-    (out / "summary.json").write_text(json.dumps(no_nan(res.summary), indent=2), encoding="utf-8")
+    (out / "summary.json").write_text(dump_json(res.summary, indent=2), encoding="utf-8")
     (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")
-    (out / "manifest.json").write_text(json.dumps(dict(res.manifest, registry=registry_status()), indent=2), encoding="utf-8")
+    (out / "manifest.json").write_text(dump_json(dict(res.manifest, registry=registry_status()), indent=2), encoding="utf-8")
     con = res.contour
     with open(out / "contour.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
@@ -163,7 +163,7 @@ def write_transient(run, out_dir, manifest=None) -> Path:
             w = csv.writer(fh)
             w.writerow(list(soak))
             w.writerows(zip(*[v.tolist() for v in soak.values()]))
-    (out / "transient_summary.json").write_text(json.dumps(no_nan(run.summary), indent=2), encoding="utf-8")
-    (out / "transient_boiling.json").write_text(json.dumps(no_nan(run.boiling_check), indent=2), encoding="utf-8")
+    (out / "transient_summary.json").write_text(dump_json(run.summary, indent=2), encoding="utf-8")
+    (out / "transient_boiling.json").write_text(dump_json(run.boiling_check, indent=2), encoding="utf-8")
     (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

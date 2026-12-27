@@ -39,7 +39,7 @@ def chamber_mole_fractions(pc, of, dfh_source, fuel_T, prop):
     """(x_H2O, x_CO2) of the CEA equilibrium chamber composition (end of the cylinder, shifting)."""
     from bsep_sim.thermochem import cea
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(prop or {})}
-    c, _, _ = cea._obj(dfh_source, fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
+    c, _, _ = cea._obj(dfh_source, fuel_T, cea.fuel_pressure(p["fuel"], fuel_T, pc), p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
     sp = c.get_SpeciesMoleFractions(Pc=pc * cea.PSIA_PER_PA, MR=of, eps=4.0, frozen=0)[1]
     return float(sp.get("H2O", [0.0, 0.0])[1]), float(sp.get("*CO2", sp.get("CO2", [0.0, 0.0]))[1])
 

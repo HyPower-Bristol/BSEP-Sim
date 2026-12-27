@@ -20,7 +20,7 @@ _L = {
     "pc": ("Chamber pressure", "Pa", "bar", 1e-5), "of": ("O/F mass ratio", "", "", 1.0),
     "eta_cstar": ("c* efficiency", "", "", 1.0), "p_amb": ("Ambient pressure", "Pa", "bar", 1e-5),
     "fuel_T": ("Fuel injection temperature", "K", "K", 1.0), "ox_T": ("Oxidiser injection temperature", "K", "K", 1.0),
-    "ox_p": ("Oxidiser injection pressure", "Pa", "bar", 1e-5),
+    "ox_p": ("Oxidiser injection pressure", "Pa", "bar", 1e-5), "fuel_p": ("Pressure of the fuel enthalpy", "Pa", "bar", 1e-5),
     "thrust": ("Sea-level thrust", "N", "N", 1.0), "r_t": ("Throat radius", "m", "mm", 1e3),
     "eps": ("Nozzle area ratio", "", "", 1.0), "contraction": ("Contraction ratio", "", "", 1.0),
     "l_star": ("Characteristic length L*", "m", "m", 1.0), "theta_conv_deg": ("Convergent half-angle", "deg", "deg", 1.0),
@@ -63,7 +63,7 @@ GROUPS = {"operating": "Operating point", "chamber": "Chamber and nozzle", "cool
 # decimal point: a value outside is refused at the field with this range. The API takes any value inside the schema limits.
 RANGE = {
     "flow_fraction": (0.01, 1.0), "passes": (2, 6), "ox_lead": (0.0, 60.0), "pc_ramp": (1e-3, 60.0), "burn": (0.01, 3600.0), "shutdown_ramp": (1e-3, 60.0), "fuel_lag": (0.0, 60.0),
-    "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_water": (0.0, 0.5),
+    "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_p": (2e5, 1e8), "fuel_water": (0.0, 0.5),
     "thrust": (10.0, 1e6), "r_t": (5e-4, 0.25), "eps": (1.5, 500.0), "freeze_eps": (1.0, 500.0), "contraction": (1.2, 50.0), "l_star": (0.1, 10.0), "theta_conv_deg": (10.0, 80.0),
     "r_cu_over_rt": (0.0, 20.0), "r1_over_rt": (0.0, 20.0), "r2_over_rt": (0.0, 5.0), "alpha_deg": (5.0, 45.0), "theta_n_deg": (10.0, 60.0), "theta_e_deg": (0.5, 40.0), "l_frac": (0.5, 1.2),
     "moc_gamma": (1.05, 1.68), "lambda_div": (0.7, 1.0), "n_channels": (2, 2000), "chamber": (5e-5, 0.05), "throat": (5e-5, 0.05), "exit": (5e-5, 0.05), "helix_deg": (0.0, 80.0),
@@ -158,6 +158,9 @@ def _walk(model, path, group, out):
             e["range"] = _range(p, e["limits"])
         if kind == "literal":
             e["choices"] = list(get_args(t))
+        words = [w for a in get_args(t) if get_origin(a) is Literal for w in get_args(a)] if kind == "scalar" and float in get_args(t) else []
+        if words:                                          # a number, or one of these words
+            e.update(kind="number", words=words, range=_range(p, e["limits"]))
         out.append(e)
 
 

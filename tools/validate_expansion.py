@@ -32,7 +32,7 @@ def cea(path):
                 for eps in EPS:
                     r = dict(fuel=fuel, of=of, pc=pc, eps=eps)
                     for name, fz in (("shifting", False), ("frozen", True)):
-                        p = c.performance(pc, of, eps, "chao_rossini_1965" if "chao_rossini_1965" in c.IPA_DFH_LIQ else sorted(c.IPA_DFH_LIQ)[0], frozen=fz, fuel=fuel)
+                        p = c.performance(pc, of, eps, "chao_rossini_1965" if "chao_rossini_1965" in c.IPA_DFH_LIQ else sorted(c.IPA_DFH_LIQ)[0], frozen=fz, fuel=fuel, fuel_p=c.P_ATM)
                         r[name] = dict(isp_vac=p.isp_vac, cstar=p.cstar)
                     r.update(tc=p.tc, h_fuel=p.h_fuel_J_mol, h_ox=p.h_ox_J_mol)
                     rows.append(r)

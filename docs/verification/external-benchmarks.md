@@ -51,10 +51,10 @@ The printed nozzle of Fagherazzi would help most, because its channels are real 
 
 | Source | Hardware | Result |
 |---|---|---|
-| [Quentmeyer 1977](https://ntrs.nasa.gov/citations/19770024295) | 22 chambers with copper-alloy liners, hydrogen and oxygen at 41 bar, 54 MW/m² at the throat | cracked at the throat after 58 to 944 fires. One lasted 2,044 without a crack |
+| [Quentmeyer 1977](https://ntrs.nasa.gov/citations/19770024295) | 22 chambers with copper-alloy liners, hydrogen and oxygen at 41 bar, 54 MW/m² at the throat | cracked at the throat after 56 or 58 to 944 fires. One lasted 2,044 without a crack |
 | [Hannum and Price 1981](https://ntrs.nasa.gov/citations/19810011648) | five chambers with three alloys, 60 channels, 41 bar | cracked after 154 to 301 fires |
 
-The liner got thinner with every fire, bulged into the chamber and tore. The [thinning method](../models/structures-chamber.md#thinning) was compared with 14 of the first set, whose lives its authors knew. The lowest life of that set is hard to read in the scan. It is 58 here and 56 in the data of that comparison. The number of fires did not follow from strain tests on bars, so do not use these as a simple fatigue curve. The tables are in `data/verification/external_benchmarks/`. The [repeated-fire model](cyclic-fea.md) has not been run on them.
+The liner got thinner with every fire, bulged into the chamber and tore. The [thinning method](../models/structures-chamber.md#thinning) was compared with 14 of the first set, whose lives its authors knew. The last digit of the lowest life of that set, cylinder 42, cannot be read with certainty in the scan. It is 58 here and 56 in the data of that comparison, and neither has been preferred. The number of fires did not follow from strain tests on bars, so do not use these as a simple fatigue curve. The tables are in `data/verification/external_benchmarks/`. The [repeated-fire model](cyclic-fea.md) has not been run on them.
 
 ## Plume, manifold and injector
 

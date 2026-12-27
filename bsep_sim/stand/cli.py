@@ -3,8 +3,9 @@
 """Commands of the test stand: `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard` (docs/models/stand.md)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from bsep_sim.textio import dump_json
 
 BAR = 1e5
 CMDS = ("readings", "stand", "water", "hazard")
@@ -75,7 +76,7 @@ def _finish(out, name, data, flags):
     from bsep_sim.report.document import _json_default
     _flags(flags)
     out.mkdir(parents=True, exist_ok=True)
-    (out / name).write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
+    (out / name).write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 

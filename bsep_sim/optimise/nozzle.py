@@ -66,7 +66,7 @@ class _Rater:
 
         from bsep_sim.nozzle import performance
         o = self.o
-        f = lambda e: performance.pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop, **self.expansion) * o.p_amb - o.pc  # noqa: E731
+        f = lambda e: performance.pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop, **self.expansion, fuel_T=o.fuel_T) * o.p_amb - o.pc  # noqa: E731
         return EPS_HIGH if f(EPS_HIGH) <= 0 else EPS_LOW if f(EPS_LOW) >= 0 else float(brentq(f, EPS_LOW, EPS_HIGH, xtol=1e-3))
 
     def analyse(self, **chamber):
@@ -105,13 +105,13 @@ class _Rater:
         from bsep_sim.engine.analysis import G0
         o, con = self.o, res.contour
         eps = float((con.radius(con.x_exit) / con.r_t) ** 2)
-        ratio = performance.pc_over_pe(o.pc, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion)
+        ratio = performance.pc_over_pe(o.pc, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion, fuel_T=o.fuel_T)
         cf_div = performance.delivered_cf(res.perf.cf_vac, o.pc, o.pc / ratio, o.p_amb, eps, lam)
         drag = None
         if self.wall is not None:
             gam = sep.gamma_equivalent(ratio, eps)
             bl = losses.boundary_layer(con, res.mdot, self.mu, gam, self.wall)
-            drag = losses.bl_thrust_coefficient_loss(con, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop)["dcf_vac"]
+            drag = losses.bl_thrust_coefficient_loss(con, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)["dcf_vac"]
         cf = cf_div - (drag or 0.0)
         s = res.summary
         return dict(more, eps=eps, exit_diameter=2 * float(con.radius(con.x_exit)), total_length=float(con.x_exit - con.x_injector), lambda_div=float(lam), cf_inviscid=float(cf_div),

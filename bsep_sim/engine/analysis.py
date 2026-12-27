@@ -49,6 +49,7 @@ class EngineResult:
     gas: object | None = None
     rough_gas: object | None = None
     coating_gas: object | None = None
+    circuits: list = field(default_factory=list)          # analysed cooling circuits, empty without cooling or without its march
     summary: dict = field(default_factory=dict)
     flags: list = field(default_factory=list)
     manifest: dict = field(default_factory=dict)
@@ -174,8 +175,8 @@ def exit_pressure(res) -> float:
     pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
-        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, 298.15, o.prop).pc_over_pe
-    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop)
+        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, o.fuel_T, o.prop).pc_over_pe
+    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
 
 
 def moc_gamma(cfg: EngineConfig) -> float:
@@ -233,7 +234,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         from bsep_sim.heat import film as fm
         fr = cfg.film.fraction
         film_perf = fm.film_performance_penalty(o.pc, o.of / (1 - fr), fr, c.eps, basis="fuel", frozen=o.frozen,
-                                                p_amb=o.p_amb, dfh_source=o.ipa_dfh_source, fuel_T=o.fuel_T)
+                                                p_amb=o.p_amb, dfh_source=o.ipa_dfh_source, fuel_T=o.fuel_T, **o.prop)
         cstar = o.eta_cstar * film_perf.cstar
         isp_sl = o.eta_cstar * film_perf.isp_amb
     if c.thrust is not None:
@@ -330,7 +331,7 @@ def _losses(res):
             raise ValueError(NO_WALL_T)
         tr = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
         bl = losses.boundary_layer(res.contour, res.mdot, tr.mu, gam, tw)
-        d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop)
+        d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
         d_cf_bl = d["dcf_vac"]
         sm.update(bl_theta_exit_mm=bl.theta_exit * 1e3, bl_delta_star_exit_mm=bl.delta_star_exit * 1e3,
                   bl_delta_star_throat_mm=bl.delta_star_throat * 1e3, bl_cd_displacement=d["cd_displacement"],
@@ -373,7 +374,7 @@ def _nozzle(res):
         pn = o.pc / res.perf.pinj_over_pinf
         sl = performance.sea_level_performance(res.contour, pn, o.of, o.p_amb, criterion="schmucker",
                                                dfh_source=o.ipa_dfh_source, frozen=o.frozen, eta_cstar=o.eta_cstar,
-                                               prop=o.prop)
+                                               prop=o.prop, fuel_T=o.fuel_T)
         res.summary.update(nozzle_separated=float(sl.separated), psep_over_pa=sl.psep_over_pa,
                            isp_sl_nozzle=sl.isp + (o.eta_cstar * (res.perf.isp_vac - cea.performance(pn, o.of, cfg.chamber.eps, o.ipa_dfh_source, fuel_T=o.fuel_T,
                                                                                                       **o.prop).isp_vac) if o.freeze_eps is not None else 0.0))
@@ -465,9 +466,13 @@ def _nozzle(res):
     if cfg.film is not None:
         res.flags.append("nozzle separation and divergence Cf evaluated for uniform mixing at the overall O/F "
                          "(film stream not resolved)")
-    cd = discharge.cd_throat(cfg.chamber.r1_over_rt, res.perf.gamma_chamber)
-    res.summary["cd_inviscid"] = cd.cd
-    res.flags.append(f"throat Cd {cd.cd:.4f} inviscid, {cd.status}: {cd.note}")
+    if cfg.chamber.r1_over_rt < discharge.R_MIN:              # reported only: the throat size does not use it
+        res.flags.append(f"throat Cd NOT CHECKED: r1_over_rt {cfg.chamber.r1_over_rt:g} is below {discharge.R_MIN:g}, where the series for the discharge coefficient "
+                         "diverges. A sharp throat passes less flow than the ideal value used here")
+    else:
+        cd = discharge.cd_throat(cfg.chamber.r1_over_rt, res.perf.gamma_chamber)
+        res.summary["cd_inviscid"] = cd.cd
+        res.flags.append(f"throat Cd {cd.cd:.4f} inviscid, {cd.status}: {cd.note}")
 
 
 def _where(w, con):
@@ -872,6 +877,10 @@ def _regen(res: EngineResult):
             res.flags.append("gas_side.ratio_table is a ratio to Bartz and is applied here on the integral heat flux: the table already holds measured "
                              "JPL heat flux, so the two are not independent (UNVALIDATED combination)")
     else:
+        if cfg.chamber.r1_over_rt * bz.D_OVER_RC_MAX < 2.0:
+            raise ValueError(f"r1_over_rt {cfg.chamber.r1_over_rt:g} is sharper than the throats that the Bartz equation covers ({2.0 / bz.D_OVER_RC_MAX:.3f} or more), "
+                             "so the cooling cannot be worked out. Raise it, or set gas_side.model to integral. That is another model of the heat flow, whose wall "
+                             "reads about 140 K colder on the demo engine. The engine itself is no cooler")
         gas = regen.BartzGas(con, t0, pc_core.gamma_chamber, tr.cp, tr.mu, tr.pr, res.mdot,
                              r_curv=cfg.chamber.r1_over_rt * con.r_t, C=C, ratio=ratio)
     core_gas = gas

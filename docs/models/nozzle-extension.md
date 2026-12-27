@@ -185,6 +185,7 @@ Not included: thermal stress at the joint, conduction into the flange, creep, ox
 | Side load | a sideways force while the flow is separated. UNVALIDATED |
 | Joint | wall temperature on each side, pressure step, axial force and bending |
 | Wall temperature | against the limit of the material |
+| Creep and fatigue data | for IN718, whether the wall is colder than 1,033 K. The creep, rupture and fatigue data end there. A hotter wall reads **not checked**, although its strength is held up to 1,255 K |
 | Loss change | the change in divergence, boundary-layer and kinetic loss |
 
 For IN718 the limit is 1,255 K, where the strength data end. Creep and fatigue data end at 1,033 K already. The extension check gives no warning between the two, so read a wall above 1,033 K as **not checked** for creep and life.

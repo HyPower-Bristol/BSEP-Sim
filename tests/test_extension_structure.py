@@ -215,6 +215,21 @@ def test_extension_of_the_demo_engine_end_to_end(hw):
     assert cool["q"][0] == pytest.approx(5.670374419e-8 * 0.76 * (1 + cool["f_i"]) * cool["T_w"][0] ** 4, rel=1e-4)
 
 
+@pytest.mark.parametrize("burn, status", [(1.2, "pass"), (3.5, "unknown")])
+def test_in718_above_its_creep_data_is_not_checked(hw, burn, status):
+    """A 3 mm heat sink passes 1,033 K during the longer burn and stays under its strength limit of 1,255 K."""
+    ch = ex.NozzleChange(eps=7.0, cooling="heat_sink", material="IN718", thickness=3e-3, burn=burn)
+    d = ex.evaluate_extension(hw, ch, FireSetting(pc=40e5, of=1.2, eta_cstar=0.93), losses=False).to_dict()
+    T, row = d["cooling"]["T_w_max"], {c["id"]: c for c in d["structure"]["checks"]}
+    assert row["temperature"]["status"] == "pass" and T < 1255.0 and row["creep"]["status"] == status and row["creep"]["limit"] == 1033.0
+    said = [f for f in d["flags"] if f.startswith("CREEP AND FATIGUE NOT CHECKED")]
+    if status == "pass":
+        assert T < 1033.0 and not said and row["creep"]["margin"] == pytest.approx(1033.0 / T - 1.0)
+    else:
+        assert T > 1033.0 and said and f"{T - 1033.0:.0f} K hotter" in row["creep"]["note"] and d["structure"]["status"] == "unknown"
+        assert 0 < d["cooling"]["t_to_caution"] < burn and d["cooling"]["t_to_limit"] is None
+
+
 def test_command_line_options():
     s = ex.structure_from_strings("fs_buckling=1.4,exit_ring=yes", "n_bolts=12,bolt_circle_mm=86,bolt_stress_area_mm2=14.2,preload_stress_MPa=150")
     m = es.ExtensionStructure(fs_buckling=s["fs_buckling"], exit_ring=s["exit_ring"])
