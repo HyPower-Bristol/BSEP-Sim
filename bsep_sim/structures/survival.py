@@ -695,7 +695,7 @@ def flags(o):
              f"{o['max_proof_pressure'] / 1e5:.0f} bar(g); transient surge not modelled; UNVALIDATED for printed IN718")
     sup = o.get("supply")
     if sup and sup["status"] != "PASS":
-        f.append(f"SURVIVAL: {'NOT CHECKED against the supply pressure' if sup['status'] == 'NOT CHECKED' else 'relies on a relief valve'}: {sup['why']}")
+        f.append(f"SURVIVAL: NOT CHECKED against the supply pressure: {sup['why']}")
     if o["printed"] == pr.DEFAULT:
         f.append("SURVIVAL: material is the WROUGHT table (structures.printed = wrought); printed LPBF Sy, Su and elongation "
                  "differ (bsep_sim.structures.printed): no wrought allowable is a printed allowable")

@@ -875,7 +875,7 @@ def optimise(cfg, p, ctx):
         saved.unlink(missing_ok=True)
     r.info.update(stopped_by=stop.why, note=note)
     wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
-    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "the hot wall of each design is an ESTIMATE from some of its stations, open a design to solve all of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "a design that meets the limit is solved in 2-D at every station near it, and the hottest temperature of a refused design is an ESTIMATE from some of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):

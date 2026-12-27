@@ -1488,11 +1488,14 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
             pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
             if hw.limits.T_wc_limit is not None:
                 try:                                                       # the hottest wetted point of the section, which can be above the run's
-                    wet = [wall_section.wet_flux_ratio(res, c, i, leg, range(0, len(leg.x), max(1, len(leg.x) // 20)), closeout=hw.closeout_thickness or 0.0)
-                           for i, c in enumerate(res.circuits) for leg in c["legs"]]
-                    if all(w is not None for w in wet):
-                        legs = [leg.arrays() for c in res.circuits for leg in c["legs"]]
-                        q["T_wc_max"] = max([q["T_wc_max"]] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for w, a in zip(wet, legs) for k, r in w.items()])
+                    legs = [(i, c, leg, leg.arrays()) for i, c in enumerate(res.circuits) for leg in c["legs"]]
+                    for step in (20, None):                                # some of the stations first. Only all of them can show that the wall stays under the limit
+                        for i, c, leg, a in legs:
+                            at = range(0, len(leg.x), 1 if step is None else max(1, len(leg.x) // step))
+                            wet = wall_section.wet_flux_ratio(res, c, i, leg, at, closeout=hw.closeout_thickness or 0.0)
+                            q["T_wc_max"] = max([q["T_wc_max"]] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for k, r in (wet or {}).items()])
+                        if q["T_wc_max"] > hw.limits.T_wc_limit:
+                            break
                 except (RuntimeError, ValueError):
                     pass
             # T_wall_judged: what a map holds to the limit between fires. A fire that needed no section keeps march plus gap, which is on the safe side

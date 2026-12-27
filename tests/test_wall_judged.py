@@ -175,16 +175,32 @@ def test_the_demo_is_clear_and_the_section_decides_when_the_limit_comes_close(de
     assert over.state == "above in the section" and over.T_run < 1180 < over.T_wall and over.due > near.due
 
 
-def test_a_hot_spot_between_the_samples_is_not_skipped():
-    """16 channels at 22 bar whose width falls from 2.2 to 0.9 mm and back over 2 mm. Of the 120 stations that came too close 41 were solved, and the hottest was not one of them."""
+def narrow_spot():
+    """16 channels at 22 bar whose width falls from 2.2 to 0.9 mm and back over 2 mm: 1281 K at x = -10 mm, and cooler on both sides."""
     d = design(16, 22e5, 1.2).model_dump()
     w, n, rt = 2.2e-3, 0.9e-3, 18e-3
     d["cooling"][0].update(n_stations=120, width=dict(chamber=w, throat=w, exit=w, points=[[-12, w], [-11e-3 / rt, w], [-10e-3 / rt, n], [-9e-3 / rt, w], [8, w]]))
     d["feed"].update(p_fuel_delivery=1.5e7, p_ox_delivery=1.5e7)
-    r = analysis.analyze(EngineConfig.model_validate(d), judge_wall=False)
+    return EngineConfig.model_validate(d)
+
+
+def test_a_hot_spot_between_the_samples_is_not_skipped():
+    """A study solves 41 of the 120 stations that come too close first, and the hottest is not one of them. It passed this wall."""
+    r = analysis.analyze(narrow_spot(), judge_wall=False)
     few, all_ = ws.judge(r, 1270.0, n=40), ws.judge(r, 1270.0)
-    assert few.state == "clear" and few.coarse and "ESTIMATE" in few.text()
+    early = ws.judge(r, 1200.0, n=12)
+    assert early.state == "above in the section" and early.coarse and early.solved < early.due and "ESTIMATE" in early.text()
+    assert few.state == all_.state and not few.coarse and few.solved == 120 and few.T_section == all_.T_section          # none of the 41 is above the limit, so the others are solved as well
     assert all_.state == "above in the section" and all_.solved == all_.due == 120 and all_.T_section == pytest.approx(1281, abs=3) and -11 < all_.x_section_mm < -9
+
+
+def test_a_study_does_not_call_a_wall_with_a_narrow_hot_spot_ok():
+    from bsep_sim.optimise import StudySpec
+    from bsep_sim.optimise.evaluate import Problem
+    p = Problem(StudySpec.model_validate(dict(name="t", base=narrow_spot().model_dump(mode="json"), variables=[dict(path="operating.of", low=1.2, high=1.21)], verify=None,
+                                              objectives=[dict(metric="isp_ideal_s", sense="max")], constraints=[dict(metric="T_wg_max_K", op="<=", limit=1270.0)])))
+    sc = p.score(p.evaluate(p.start()))
+    assert sc["status"] == "infeasible" and "2-D hot wall 1281 K is above the limit 1270 K" in sc["reason"]
 
 
 def test_a_wall_the_estimate_reads_too_low_is_not_cleared_by_it():

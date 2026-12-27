@@ -491,7 +491,7 @@ def sensitivity_section(doc, d):
         doc.p("No input of this design has a stated range, so no bars are drawn.")
     for o in outs if r.ranges else []:
         if any(x["r_swing"] > 1e-3 * abs(r.base[o]) for x in r.tornado(o, True)):          # a chart of changes below 0.1 % shows nothing
-            doc.fig(f"tornado_{o}", fg.tornado(r, o, True), f"{r.outputs[o]['label']}: each input over its stated range, the others held. A what-if. No uncertainty is stated.")
+            doc.fig(f"tornado_{o}", fg.tornado(r, o, True), f"{r.outputs[o]['label']}: each input over its stated range, the others held. A what-if. No uncertainty is stated.", "sens-tornado")
     if r.ranges:
         doc.table(["input", "from", "to", "unit", "source"], [[x["label"].split(" (")[0], num(x["lo"]), num(x["hi"]), x["unit"], x["source"] + (f" ({x['note']})" if x["note"] else "")] for x in r.ranges],
                   num_cols=[1, 2], cls="small")

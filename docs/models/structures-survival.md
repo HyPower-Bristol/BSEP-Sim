@@ -65,7 +65,7 @@ q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^
 | Demo engine, margin of safety | Start | Steady | Shutdown |
 |---|---:|---:|---:|
 | Between ribs | 47 | 37 | 19 |
-| Ring held by the ribs | 9.2 | 11.2 | 8.2 |
+| Ring held by the ribs | 9.2 | 11.1 | 8.1 |
 | No ribs | −0.71 | −0.69 | −0.77 |
 
 The last row shows that the liner depends on its ribs being joined to the closeout. The spring term in Eq. (2) was derived for this software and has not been compared with a textbook. The factor of 0.75 is borrowed from cylinders.

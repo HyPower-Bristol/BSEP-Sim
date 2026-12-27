@@ -27,8 +27,8 @@ def two_circuits():
 OPEN = {"bare wall": (lambda: sound(cooling__0__x_from=-0.05), "Wall outside the cooling jacket", "151 mm of the wall"),
         "99 % flow loss": (lambda: sound(channel_fault=dict(flow_loss=[0.99])), "Faulty channel", "no steady solution"),
         "twice the fuel": (two_circuits, "Coolant flow", "the fuel flow of the engine"),
-        "MEOP below the supply": (lambda: sound(structures__meop_g=140e5), "MEOP against the supply pressure", "168.99 bar(g) of the fuel supply"),
-        "unsized relief valve": (lambda: sound(structures__meop_g=140e5, structures__relief_g=130e5), "Relief valve on the jacket", "needs a decision")}
+        "MEOP below the supply": (lambda: sound(structures__meop_g=140e5), "Maximum expected pressure covers the supply", "168.99 bar(g) of the fuel supply"),
+        "unsized relief valve": (lambda: sound(structures__meop_g=140e5, structures__relief_g=130e5), "Maximum expected pressure covers the supply", "Its area is not worked out here")}
 
 
 @pytest.mark.parametrize("case", OPEN)

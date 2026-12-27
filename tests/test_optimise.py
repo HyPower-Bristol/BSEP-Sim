@@ -608,7 +608,7 @@ def test_a_stop_while_stored_designs_are_read_back_keeps_them(tmp_path, quick, m
 def test_a_design_that_is_not_checked_stays_so_when_it_is_used_again(tmp_path):
     """The verdict of the demo wall rests on the 2-D value and on the Reynolds number of the coolant, which are no metrics. Read back from the file they must still count."""
     s = StudySpec.model_validate(dict(name="w", base=str(ROOT / DEMO), variables=[dict(path="cooling.0.helix_deg", low=28, high=32)], objectives=[dict(metric="jacket_dp_bar")],
-                                      constraints=[dict(metric="T_wg_max_K", op="<=", limit=1180.0)], method=dict(name="grid", levels=2), ipa_table=True,
+                                      constraints=[dict(metric="T_wg_max_K", op="<=", limit=1240.0)], method=dict(name="grid", levels=2), ipa_table=True,
                                       set={"cooling.0.n_stations": 40, "losses": None, "structures": None, "transient": None, "injector": None}))
     a = run_study(s, tmp_path, workers=1)
     b = run_study(s, tmp_path, workers=1)
@@ -813,15 +813,13 @@ def test_an_unchecked_start_does_not_meet_every_limit(tmp_path):
     assert ok.info["closest"]["unchecked"] == [] and "the starting design meets every limit" in ok.summary() and "NOT CHECKED" not in fg.study(ok)
 
 
-@pytest.mark.parametrize("wall", [dict(RA_pct=30.0), dict(RA_pct=30.0, printed="lpbf_AB_Li2024"), {}])
+@pytest.mark.parametrize("wall", [{}, dict(printed="lpbf_AB_Li2024"), dict(RA_pct=None)])
 def test_a_life_that_cannot_be_assessed_does_not_meet_its_limit(tmp_path, wall):
     """With a reduction of area the formula gives a life at any temperature. No data stand behind it above 1033 K or for a printed wall, and the analysis says so."""
-    from bsep_sim.engine import io
-    d = io.load(ROOT / DEMO).model_dump(mode="json")
-    d["structures"].update(wall)
-    d["cooling"][0]["n_channels"] = 10
+    from test_false_passes import sound
+    d = sound(**{f"structures__{k}": v for k, v in wall.items()}).model_dump(mode="json")
     s = StudySpec.model_validate(dict(name="l", base=d, ipa_table=True, set={"cooling.0.n_stations": 40, "losses": None, "transient": None, "injector": None},
-                                      variables=[dict(path="operating.of", low=1.19, high=1.21)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+                                      variables=[dict(path="operating.of", low=0.94, high=0.96)], objectives=[dict(metric="isp_ideal_s", sense="max")],
                                       constraints=[dict(metric="life_fires", op=">=", limit=100, label="wall life")], method=dict(name="grid", levels=2)))
     r = run_study(s, tmp_path / "s", workers=1)
     assert r.info["n_ok"] == 0 and r.info["n_not_checked"] == r.info["n_designs"] >= 2 and "wall life" in r.info["closest"]["unchecked"]

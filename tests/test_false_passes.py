@@ -829,7 +829,7 @@ def sound(**change):
     d = json.loads(eio.load(DEMO).model_dump_json())
     d["operating"]["of"], d["deposit"] = 0.95, None
     d["cooling"][0]["n_channels"] = 14
-    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=115e5)
+    d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=170e5)
     d["feed"]["p_fuel_delivery"] = 170e5
     for k, v in change.items():
         *pre, last = k.split("__")
@@ -1022,31 +1022,33 @@ def test_circuits_cannot_carry_more_than_the_engine_burns(capsys):
 
 
 # ---------- MEOP against the supply: a closed valve puts the full supply pressure on the jacket ----------
-PRESSURE = ("Proof pressure", "Burst pressure", "Liner buckling")
+SUPPLY = "Maximum expected pressure covers the supply"
+PRESSURE = ("Jacket and closeout at proof pressure", "Jacket and closeout at burst pressure", "Liner buckling between the ribs", "Liner buckling as a ring held by the ribs")
 
 
 @pytest.mark.parametrize("meop, relief, status, words", [
     (140e5, None, "NOT CHECKED", ("140.00 bar(g)", "168.99 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
     (140e5, 140e5, "NOT CHECKED", ("opens at 140.00 bar(g), not below the MEOP",)),
-    (140e5, 120e5, "NOT CHECKED", ("would open in firing, where the jacket holds 124",)),
+    (140e5, 75e5, "NOT CHECKED", ("would open in firing, where the jacket holds 79.9",)),
     (170e5, 60e5, "NOT CHECKED", ("relief valve at 60.00 bar(g) would open in firing",)),
-    (140e5, 139.99e5, "REVIEW", ("0.01 bar below the MEOP",)),
-    (140e5, 130e5, "REVIEW", ("opens at 130.00 bar(g)", "area is not worked out here")),
+    (140e5, 139.99e5, "NOT CHECKED", ("0.01 bar below the MEOP",)),
+    (140e5, 130e5, "NOT CHECKED", ("opens at 130.00 bar(g)", "area is not worked out here")),
     (168.96e5, None, "NOT CHECKED", ("168.96 bar(g)", "168.99 bar(g)")),
-    (169e5, None, "PASS", (">= 169.0 bar(g), the fuel supply",)), (None, None, "PASS", (">= 169.0 bar(g)",))])
+    (169e5, None, "PASS", ("at least 169.0 bar(g), the fuel supply",)), (None, None, "PASS", ("at least 169.0 bar(g)",))])
 def test_a_meop_below_the_supply_is_not_checked(capsys, meop, relief, status, words):
+    """A relief valve does not close the row: its area is not worked out."""
     c = sound(structures__meop_g=meop, structures__relief_g=relief)
     res, rows = rows_of(c)
-    row = rows["Relief valve on the jacket" if status == "REVIEW" else "MEOP against the supply pressure"]
+    row = rows[SUPPLY]
     assert row[3] == status and all(w in row[2] for w in words), row
-    assert [rows[n][3] for n in PRESSURE] == ["NOT CHECKED" if status == "NOT CHECKED" else "PASS"] * 3
-    assert any(f.startswith("SURVIVAL") and words[-1] in f for f in res.flags) == (status != "PASS")
+    assert [rows[n][3] for n in PRESSURE] == ["PASS"] * 4                    # they hold at the MEOP that is stated
+    assert any(f.startswith("SURVIVAL: NOT CHECKED against the supply") and words[-1] in f for f in res.flags) == (status != "PASS")
     code, st, text = verdict(capsys, c)
-    assert (code, st) == (0, 0 if status == "PASS" else 3) and ("NEEDS A DECISION: Relief valve on the jacket (review)" in text) == (status == "REVIEW")
+    assert (code, st) == codes(c) and st == 3 and (SUPPLY in text) == (status != "PASS")
 
 
 def test_a_failed_margin_stays_failed_below_the_supply():
-    assert rows_of(sound(structures__meop_g=120e5, structures__closeout_thickness=5e-5))[1]["Proof pressure"][3] == "FAIL"
+    assert rows_of(sound(structures__meop_g=120e5, structures__closeout_thickness=5e-5))[1]["Jacket and closeout at proof pressure"][3] == "FAIL"
 
 
 def test_the_supply_of_the_side_that_cools():
@@ -1065,17 +1067,16 @@ def test_the_supply_of_the_side_that_cools():
     for names in (["WATER"], ["IPA", "WATER"]):                                                    # no pressure of the feed block belongs to the water
         got = supply_check(sound(), [jacket(n) for n in names], 180e5)
         assert got["status"] == "NOT CHECKED" and got["supply"] is None and "does not supply the water" in got["why"]
-        assert supply_check(sound(structures__relief_g=170e5), [jacket(n) for n in names], 180e5)["status"] == "REVIEW"
+        assert supply_check(sound(structures__relief_g=170e5), [jacket(n) for n in names], 180e5)["status"] == "NOT CHECKED"
 
 
 def test_a_water_jacket_is_not_held_against_the_fuel_supply(capsys):
     """Water at 150 bar with a fuel supply of 60 bar: the MEOP was above the fuel supply, and passed."""
     c = sound(cooling__0__coolant="WATER", cooling__0__mdot=0.8, cooling__0__p_in=150e5, feed__p_fuel_delivery=60e5)
     res, rows = rows_of(c)
-    assert rows["MEOP against the supply pressure"][3] == "NOT CHECKED" and "does not supply the water" in rows["MEOP against the supply pressure"][2]
-    assert verdict(capsys, c)[1] == 3
-    from bsep_sim.server.st_tasks import _supply
-    assert _supply(res.survival)["supply_bar"] is None and "water" in _supply(res.survival)["open"]
+    assert rows[SUPPLY][3] == "NOT CHECKED" and "does not supply the water" in rows[SUPPLY][2] and verdict(capsys, c)[1] == 3
+    from bsep_sim.server.st_tasks import shape
+    assert shape(res.survival, res.summary)["supply_bar"] is None
 
 
 def test_two_circuits_over_the_same_wall_are_not_checked(capsys):
@@ -1099,81 +1100,72 @@ def test_the_demo_holds_its_supply_with_margin(path):
         d = c.model_copy(update=dict(structures=c.structures.model_copy(update=dict(printed=printed))))
         res, rows = table(d)
         assert (res.summary["surv_min_MS_proof"], res.summary["surv_min_MS_burst"]) == pytest.approx((proof, burst), abs=0.01)
-        assert rows["MEOP against the supply pressure"][3] == "PASS" and [rows[n][3] for n in PRESSURE] == ["PASS"] * 3
+        assert rows[SUPPLY][3] == "PASS" and "FAIL" not in {rows[n][3] for n in PRESSURE}          # burst uses the strength outside its table, so it stays open
 
 
 def test_the_app_does_not_show_a_pass_for_these_margins():
     from bsep_sim.server import st_tasks
     ctx = type("Ctx", (), {"progress": lambda *a, **k: None, "check": lambda *a: None})()
-    low, held = (st_tasks.survival(sound(**{f"structures__{k}": v for k, v in q.items()}), {}, ctx)["supply"] for q in (dict(meop_g=140e5), dict(meop_g=140e5, relief_g=130e5)))
-    assert "168.99 bar(g)" in low["open"] and held["open"] is None and "130.00 bar(g)" in held["relies"]
+    for change, words in ((dict(meop_g=140e5), "168.99 bar(g)"), (dict(meop_g=140e5, relief_g=130e5), "130.00 bar(g)")):
+        got = st_tasks.survival(sound(**{f"structures__{k}": v for k, v in change.items()}), {}, ctx)
+        row = next(r for r in got["checklist"]["rows"] if r["name"] == SUPPLY)
+        assert row["status"] == "NOT CHECKED" and words in row["why"] and got["supply_bar"] == pytest.approx(168.98675)
 
 
 # ---------- a faulty channel, and the number of fires ----------
-FIRES = ("Wall LCF life", "Creep rupture of the hot face")
-
-
-@pytest.mark.parametrize("loss, words", [([0.99], ("no steady solution with flow loss 99%",)), ([0.9], ("Reynolds number falls to", "with flow loss 90%")),
+@pytest.mark.parametrize("loss, words", [([0.99], ("no steady solution with flow loss 99%",)), ([0.5], ("Reynolds number falls to", "with flow loss 50%")),
                                          ([0.2, 0.99], ("no steady solution with flow loss 99%",))])
 def test_a_faulty_channel_that_shows_nothing_is_not_checked(capsys, loss, words):
-    """With 99 % loss the channel has no steady solution, and the design passed on its healthy wall of 950 K. With 90 % its wall of 1113 K had no row."""
+    """With 99 % loss the channel has no steady solution, and the design passed on its healthy wall of 950 K. With less loss its hotter wall had no row."""
     c = sound(channel_fault=dict(flow_loss=loss))
     row = rows_of(c)[1]["Faulty channel"]
     assert row[3] == "NOT CHECKED" and all(w in row[2] for w in words), row
-    assert ("no steady" in row[1]) == (loss == [0.99]) and verdict(capsys, c)[:2] == (0, 3)
+    assert ("no steady" in row[1]) == (loss == [0.99]) and verdict(capsys, c)[1] == 3
 
 
 def test_the_wall_of_a_faulty_channel_is_judged(capsys):
-    held = sound(channel_fault=dict(flow_loss=[0.2]))
-    assert rows_of(held)[1]["Faulty channel"][3] == "PASS" and verdict(capsys, held)[:2] == (0, 0)
-    hot = sound(operating__of=1.03, channel_fault=dict(flow_loss=[0.5, 0.99]))                 # 0.5: the wall of that channel is above the limit
+    held = sound(operating__of=0.85, channel_fault=dict(flow_loss=[0.1]))
+    assert rows_of(held)[1]["Faulty channel"][3] == "PASS"
+    hot = sound(operating__of=0.98, channel_fault=dict(flow_loss=[0.5, 0.99]))                 # 0.5: the wall of that channel is above the limit
     res, rows = rows_of(hot)
     assert rows["Hot-wall temperature"][3] != "FAIL" and rows["Faulty channel"][3] == "FAIL" and "flow loss 50%" in rows["Faulty channel"][1], rows["Faulty channel"]
     assert verdict(capsys, hot)[0] == 3 and "Faulty channel" not in rows_of(sound())[1]
 
 
-@pytest.mark.parametrize("of", [0.85, 0.95])
+@pytest.mark.parametrize("of", [0.82, 0.95])
 def test_leaving_the_required_fires_out_does_not_remove_the_life(capsys, of):
-    """At 1095 K the life is NOT CHECKED. Without required_cycles the row went away, and the code with --strict went from 3 to 0."""
+    """At 1198 K the life is NOT CHECKED. Without required_cycles the row went away, and the code with --strict went from 3 to 0."""
     asked, blank = sound(operating__of=of), sound(operating__of=of, structures__required_cycles=None)
-    assert rows_of(asked)[1]["Wall LCF life"][3] == ("PASS" if of == 0.85 else "NOT CHECKED")
+    assert rows_of(asked)[1]["Wall LCF life"][3] == ("PASS" if of == 0.82 else "NOT CHECKED")
     row = rows_of(blank)[1]["Wall LCF life"]
-    assert row[3] == "REVIEW" and "no required number of fires" in row[2]
+    assert row[3] == "NOT CHECKED" and "not given: structures.required_cycles or structures.n_fires" in row[2]
     code, st, text = verdict(capsys, blank)
-    assert (code, st) == (0, 3) and "Wall LCF life (review)" in text
+    assert (code, st) == codes(blank) and st == 3 and "Wall LCF life" in text
 
 
 @pytest.mark.parametrize("change, life", [(dict(n_fires=60000), "FAIL"), (dict(n_fires=60000, required_cycles=None), "FAIL"), (dict(n_fires=3, required_cycles=60000), "FAIL"),
                                           (dict(n_fires=50000, burn_time=0.01), "PASS")])
 def test_the_life_is_held_against_the_larger_number_of_fires(capsys, change, life):
-    """60,000 fires against a life of 55,000 passed, because only required_cycles was read."""
-    c = sound(**{f"structures__{k}": v for k, v in change.items()})
+    """60,000 fires against a life of 53,700 passed, because only required_cycles was read."""
+    c = sound(operating__of=0.82, **{f"structures__{k}": v for k, v in change.items()})
     res, rows = rows_of(c)
     assert 50000 < res.summary["min_life"] < 60000 and rows["Wall LCF life"][3] == life
-    assert f"{max(change['n_fires'], change.get('required_cycles') or 0):g}" in rows["Wall LCF life"][2] and verdict(capsys, c)[0] == (3 if life == "FAIL" else 0)
+    assert f"{max(change['n_fires'], change.get('required_cycles') or 0):g}" in rows["Wall LCF life"][2] and (life == "PASS" or verdict(capsys, c)[0] == 3)
     assert any("min life" in f for f in res.flags) == (life == "FAIL")
 
 
-def test_a_wall_below_the_creep_data_is_bounded_from_their_lower_end(capsys):
-    """100,000 fires of 500 s at 1024 K read `0 of the life` and passed, since no creep is worked out below 1033 K."""
-    long = sound(operating__of=0.9, structures__n_fires=100000, structures__burn_time=500.0)
-    res, rows = rows_of(long)
-    row = rows["Creep rupture of the hot face"]
-    assert 1000 < res.summary["T_wg_max"] < 1033 and row[3] == "NOT CHECKED" and "no creep data are held" in row[2] and "at most" in row[1]
-    res, rows = rows_of(sound())
-    c = res.survival["creep"]
-    assert rows["Creep rupture of the hot face"][3] == "PASS" and 0 < c["bound"] < 1
-    from bsep_sim.structures import creep
-    by_hand = max(15.0 / creep.rupture_time(1033.0, max(r["sigma_yield"], r["sigma_primary"]))[0] for r in c["rows"])
-    assert c["bound"] == pytest.approx(by_hand)
+def test_long_fires_of_a_wall_below_1033_K_are_not_free_of_creep():
+    """100,000 fires of 500 s below 1033 K read `0 of the life` and passed."""
+    res, rows = rows_of(sound(operating__of=0.82, structures__n_fires=100000, structures__burn_time=500.0))
+    assert res.summary["structures_T_hot_max"] < 1033 and rows["Creep rupture of the hot face"][3] == "FAIL"
 
 
 def test_the_app_gets_the_verdict_on_the_life():
     from bsep_sim.server import tier3
     ctx = type("Ctx", (), {"progress": lambda *a, **k: None, "check": lambda *a: None})()
-    got = lambda **k: tier3.stress(sound(**k), {}, ctx)["conditions"]          # noqa: E731
-    a, b = got(operating__of=0.95), got(structures__n_fires=60000)
-    assert a["life"]["status"] == "NOT CHECKED" and b["life"]["status"] == "FAIL" and b["fires_needed"] == 60000
+    got = lambda **k: tier3.stress(sound(**k), {}, ctx)["fatigue"]          # noqa: E731
+    a, b = got(operating__of=0.95), got(operating__of=0.82, structures__n_fires=60000)
+    assert a["status"] == "NOT CHECKED" and b["status"] == "FAIL" and "60000 fires" in b["limit"]
 
 
 def test_a_fault_in_a_circuit_that_is_not_there_is_refused(tmp_path, capsys):

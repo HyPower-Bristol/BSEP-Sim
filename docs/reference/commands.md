@@ -82,7 +82,7 @@ bsep report CONFIG [options]
 | `--format FORMAT` | Comma list of html, md, pdf (default html,md) |  |
 | `--pdf` | Also write report.pdf (A4, text and tables vector, figures 300 dpi) |  |
 | `--datasheet` | Also write the one-page datasheet, datasheet.html and datasheet.pdf |  |
-| `--quick` | Skip the residual band and the transient |  |
+| `--quick` | Skip the residual band, the transient and the what-if sensitivity |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
 | `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
