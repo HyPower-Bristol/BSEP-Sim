@@ -911,9 +911,9 @@ def test_a_stored_design_without_the_ground_of_its_verdict_is_refused(tmp_path, 
     from bsep_sim.optimise.study import StoredDesigns
     s = spec("b", [Variable(path="x", low=-3, high=3), Variable(path="y", low=-3, high=4)], [Objective(metric="f")], name="lhs", samples=4)
     run_study(s, tmp_path, workers=0, evaluator=P.quadratic)
-    rows = list(csv.reader((tmp_path / "designs.csv").open(newline="")))
+    rows = list(csv.reader((tmp_path / "designs.csv").open(newline="", encoding="utf-8")))
     rows[2][rows[0].index("basis")] = damage
-    with (tmp_path / "designs.csv").open("w", newline="") as f:
+    with (tmp_path / "designs.csv").open("w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
     with pytest.raises(StoredDesigns, match="row 3"):
         run_study(s, tmp_path, workers=0, evaluator=P.quadratic)
