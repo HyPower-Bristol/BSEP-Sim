@@ -228,10 +228,12 @@ def test_pages_are_registered_with_their_wiki_sections():
 
 # --- found in review --------------------------------------------------------------------------------------------------------------------------
 def test_map_says_where_something_is_not_checked(cfg):
-    """O/F 1.2 at 40 bar: coolant below its correlation at 18 stations. O/F 1.3: also 18 K from the wall limit, which the one-dimensional value can miss."""
+    """O/F 1.2 at 40 bar: coolant below its correlation at 18 stations. O/F 1.3: the run reads 18 K under the wall limit, and the 2-D section is above it."""
     m = rv.two_variable_map(cfg, ("of", [1.2, 1.3]), ("pc", [40.0, 41.0]), "isp")
     said = [[w for w in c if not w.startswith("NOT CHECKED: ")] for c in m["open"][0]]                  # the blank supply losses of the design come first
-    assert m["feasible"][0] == [True, True] and said == [[rv.COOLANT_OPEN], [rv.HOT_CLOSE, rv.COOLANT_OPEN]]
+    assert m["feasible"][0] == [True, False] and said == [[rv.COOLANT_OPEN], [rv.COOLANT_OPEN]]
+    wall = next(q for q in m["limits"] if q["name"] == "T_wg_max")
+    assert wall["margin"][0][0] > 0 > wall["margin"][0][1]
 
 
 def test_a_bare_length_between_two_circuits_counts():
