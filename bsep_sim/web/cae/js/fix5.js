@@ -142,6 +142,10 @@
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result: ' + FIX.noScreen(m.stress.flags));
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
+    const face = m.inj && m.inj.geometry; if (face && face.checks) {      // what cannot be built fails the stage, every check by name
+      const bad = face.checks.filter(c => c.ok === false); if (bad.length) add('injector', 'fail', 'Injector cannot be built: ' + bad.map(c => c.name + ' ' + nf(c.value, 2) + ' ' + (c.unit || '') + ', needs ' + nf(c.limit, 2)).join('. '));
+    }
+    if (m.injErr) add('injector', 'warn', 'Injector NOT CHECKED: ' + m.injErr);
     if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
     return out;
   };
@@ -186,7 +190,7 @@
   /* ---------------- reasons into the state function ---------------- */
   C.surv_ = () => (C.taskData ? C.taskData('st-surv') : null);
   C.tfRows_ = () => { try { const t = C.fresh && C.fresh('tf', { case: (C.stx && C.stx.tfCase) || 'asis' }), d = C.taskData('st-tfc'); return (t && t.d && t.d.rows) || (d && d.found && d.rows) || null; } catch (e) { return null; } };
-  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ refused: !!C.coolFail(), t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
+  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ refused: !!C.coolFail(), t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), inj: C.taskData('injector'), injErr: (C.fresh('injector') || {}).err, stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
   C.validWhy = () => {
     const v = engine.s.valid; if (!v || v.ok) return ''; const e = (v.errors || [])[0]; if (!e) return '';
     let nm = e.path || ''; try { nm = (typeof labelOf === 'function' && labelOf(e.path)) || e.path; } catch (x) { /* label unknown */ }
