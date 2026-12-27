@@ -18,6 +18,11 @@ The inputs are the `sequence` part of the [feed system](feed-system.md), next to
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --sequence
 ```
 
+<figure markdown>
+![Valves, flows and pressures of the test sequence against time](../img/app/feed-sequence.webp)
+<figcaption>The sequence of the made-up feed system, on the Feed page.</figcaption>
+</figure>
+
 <a id="order"></a>
 ## Order
 
@@ -35,6 +40,7 @@ Flagged as a failed check:
 - the igniter ready after the first propellant reaches the chamber, or off before the engine lights
 - the oxidiser valve shut after the fuel valve, or the fuel valve closing ahead of it
 - oxidiser still reaching the chamber after the last of the fuel
+- a planned chill time below the lower bound
 - a tank too empty for the burn, for the oxidiser after the chill
 - a purge before the start of fewer than 3 line volumes, which leaves more than 5 % of the air
 
@@ -73,7 +79,7 @@ The liquid used lies between two bounds: gas that leaves at the wall temperature
 
 Heat capacities: SS-304 from [@varghese1989investigation] (Figure 20 and its function `SSCP`), 6061-T6 from [@balakrishna1979synthesis] (equation 10). Densities are rounded handbook values, 7900 and 2700 kg/m³.
 
-LOx has no boiling point above 50.4 bar, so the line has to chill below that.
+LOx has no boiling point above 50.4 bar. A chill pressure above 47.9 bar, 0.95 of that, is refused.
 
 <a id="purge"></a>
 ## Purge

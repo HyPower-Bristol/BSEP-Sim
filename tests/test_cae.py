@@ -26,7 +26,7 @@ def test_cae_route_serves_index_and_every_file_it_names(server):
     for ref in refs:
         c, body = _get(server, ref.decode())
         assert c == 200 and body, ref
-    assert _get(server, "/")[0] == 200          # old app untouched
+    assert _get(server, "/") == (200, html)          # the address of the server opens this app (#43)
     assert _get(server, "/cae/../server/app.py")[0] in (404, 400)
     assert _get(server, "/cae/js/._x.js")[0] == 404
 
@@ -148,6 +148,11 @@ def test_state_function_rules():
     assert o["stages"]["cooling"][0] == "need"
     o = _state(dict(base, cfg=dict(DEMO, liner=None)))
     assert o["stages"]["material"][0] == "need"
+
+    # a design file that names no liner is computed with the default one, so its hot wall is judged
+    bare = {k: v for k, v in DEMO.items() if k != "liner"}
+    o = _state(dict(base, cfg=bare, t2=dict(summary=dict(T_wg_max=1300.0, fuel_p_margin=1e5))))
+    assert o["stages"]["cooling"][0] == "fail" and o["stages"]["material"][0] == "pass"
 
     # failures: hot wall over the limit, separation
     o = _state(dict(base, t2=dict(summary=dict(T_wg_max=1300.0, fuel_p_margin=1e5))))

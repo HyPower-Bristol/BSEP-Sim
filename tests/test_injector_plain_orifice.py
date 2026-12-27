@@ -94,7 +94,7 @@ def test_named_fluids_and_states():
 
 def test_n2o_uses_the_two_phase_model():
     o = po.size_orifice(40e5, 30e5, fluid="N2O", T=288.15, mdot=0.6, n=24, cd=0.66)
-    s = n2o.size(0.6, 288.15, 40e5, 30e5, 0.66, 24)
+    s = n2o.size(0.6, 288.15, 40e5, 30e5, 0.66, 24, boil=True)
     assert o["d_hole"] == pytest.approx(s["d_hole"])
     with pytest.raises(ValueError, match="give Cd for N2O"):
         po.size_orifice(40e5, 30e5, fluid="N2O", T=288.15, mdot=0.6, l_over_d=4)

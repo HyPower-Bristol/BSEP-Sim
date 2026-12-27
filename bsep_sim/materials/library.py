@@ -141,7 +141,7 @@ def index():
 def series(entry, prop):
     """[dict(label, T, v, source, note, borrowed)] of one property of an entry id, at the held points. Empty when it holds none."""
     if prop not in UNITS:
-        raise ValueError(f"unknown property {prop!r}; one of {', '.join(UNITS)}")
+        raise ValueError(f"unknown property {prop!r}. Choose from {', '.join(UNITS)}")
     kind, _, name = str(entry).partition(":")
     if kind == "liner":
         pr = rg.get(name).props.get(prop)

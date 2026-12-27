@@ -245,15 +245,15 @@ def checklist(o, res):
     rows.append(_judge("Collapse of the wall while firing, pressure stress", ls["worst_primary"], ls["worst_primary"] < 1, "below 1", "wall", by["wall"]))
     rows.append(_judge("Shakedown, thermal and pressure stress", ls["worst_range"], ls["worst_range"] <= 1, "at most 1", "wall", by["wall"],
                        why="" if ls["worst_range"] <= 1 else "the wall yields at every fire, so its life is set by fatigue"))
-    name, limit = "Ratcheting, Bree diagram", "outside the ratchet region"
+    name, limit = "Ratcheting, Bree diagram", "0 members in the ratchet region"
     members = lambda q: ", ".join(r["member"] for r in q)                                                    # noqa: E731
     if ls["ratchets"]:
-        rows.append(_row(name, FAIL, None, limit, members(ls["ratchets"]) + " in the ratchet region", "wall"))
+        rows.append(_row(name, FAIL, len(ls["ratchets"]), limit, members(ls["ratchets"]) + " in the ratchet region", "wall"))
     elif ls["ratchets_total"]:
         rows.append(_row(name, NOT, None, limit, members(ls["ratchets_total"]) + " in the ratchet region once the restraint of the closeout is added, which the diagram does not cover", "wall"))
     else:
         st, why = status(True, by["wall"], value=_worst([ls["worst_primary"], ls["worst_range"]]))
-        rows.append(_row(name, st, None, limit, why or "also with the restraint of the closeout added to the wall gradient", "wall"))
+        rows.append(_row(name, st, 0 if st == PASS else None, limit, why or "also with the restraint of the closeout added to the wall gradient", "wall"))
     rows += [creep_row(o["creep"]), fatigue_row(res)]
     f = o["joints"].get("flange")
     if f:
@@ -268,7 +268,7 @@ def checklist(o, res):
     elif ip["MS"] is None:
         rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why=ip["why"]))
     else:
-        rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"]))
+        rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"] if ip["MS"] >= 0 else ()))          # no material brings a negative margin back
     bare = uncooled(res)
     if bare:
         rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))

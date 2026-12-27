@@ -58,6 +58,14 @@ def heat_load_label(block, options):
 
 
 def wall_limits(res):
+    """[(label, K)] of _material_limits, led by the design's own limit when that is stricter (engine/wall_limit.py)."""
+    from bsep_sim.engine.wall_limit import wall_limit
+    out, w = _material_limits(res), wall_limit(res.config)
+    own = [(w.source, w.limit)] if w.limit is not None and w.source.startswith("the design's") and w.limit < out[0][1] else []
+    return own + out
+
+
+def _material_limits(res):
     """[(label, K)]: end of the strength data of the structures tensile table, then IN718 start of melting. For a
     non-IN718 liner the liner conductivity data end only."""
     if not res.config.liner.startswith("IN718"):

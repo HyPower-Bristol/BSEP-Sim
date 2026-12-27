@@ -4,7 +4,7 @@ facts:
   Predicts: The path of a rocket from the rail to the ground, its static margin, whether its fins may flutter, and the spread of these for uncertain inputs
   features: [F01, F02, F03, F04, F05, F06, F07]
   Known error: "Centre of pressure 3 % of the body length too far aft on average below Mach 0.8, and 7 % at most. Drag 17 % too low on average with fins"
-  Not covered: UNVALIDATED for the flight of a liquid-propellant rocket. No apogee has been compared
+  Not covered: UNVALIDATED for the flight of a liquid-propellant rocket. No apogee has been compared with a measured flight
   Used in: "[Vehicle stage](../guide/vehicle.md), `bsep flight`, `bsep vehicle`, `bsep apogee`, `bsep_sim.flight` from Python"
   Code: "`bsep_sim/flight/trajectory.py`, `bsep_sim/flight/engine_history.py`, `bsep_sim/flight/recovery.py`, `bsep_sim/flight/apogee.py`, tests in `tests/test_flight_*.py` and `tests/test_vehicle_import.py`"
 moved:
@@ -18,7 +18,7 @@ The flight model carries an engine and an airframe from the launch rail to apoge
 <a id="1-atmosphere-atmospherepy"></a>
 ## Atmosphere
 
-Temperature, pressure, density and speed of sound follow the U.S. Standard Atmosphere of 1976, from sea level to 86 km. Wind is steady, or a table against height.
+Temperature, pressure, density and speed of sound follow the U.S. Standard Atmosphere of 1976 [@coesa1976standard], from sea level to 86 km. Wind is steady, or a table against height.
 
 <a id="2-aerodynamics-aeropy"></a>
 ## Aerodynamics
@@ -34,8 +34,10 @@ C_{N\alpha} = \frac{2 (A_{aft} - A_{fore})}{A_{ref}}, \qquad x_{cp} = x_0 + \fra
 **Fins**, below the speed of sound:
 
 \[
-C_{N\alpha, fin} = \frac{2 \pi \, AR}{2 + \sqrt{4 + \left( AR \, \beta / \cos \Gamma_c \right)^2}}, \qquad K_T = 1 + \frac{r_t}{s + r_t} \tag{2}
+C_{N\alpha, fin} = \frac{2 \pi \, AR}{2 + \sqrt{4 + \left( AR \, \beta / \cos \Gamma_c \right)^2}} \, \frac{S_{fin}}{A_{ref}}, \qquad K_T = 1 + \frac{r_t}{s + r_t} \tag{2}
 \]
+
+This is for one fin. A set of \(N\) fins has \(N/2\) times as much, and less than that for more than four fins.
 
 Above it a strip theory is used, which needs the leading edge of the fin to lie ahead of the Mach cone.
 
@@ -47,7 +49,8 @@ Above it a strip theory is used, which needs the leading edge of the fin to lie 
 | \(A_{ref}, A_{fore}, A_{aft}\) | area of the body, and of the two ends of a part | m² |
 | \(x_{cp}, x_0\) | centre of pressure, front of the part | m |
 | \(l, V\) | length and volume of the part | m, m³ |
-| \(AR, \Gamma_c\) | aspect ratio of the fin, sweep at half chord | none, rad |
+| \(AR, \Gamma_c\) | aspect ratio \(2 s^2 / S_{fin}\), sweep at half chord | none, rad |
+| \(S_{fin}, A_{ref}\) | area of one fin, reference area of the body | m² |
 | \(\beta\) | \(\sqrt{1 - M^2}\) | none |
 | \(s, r_t\) | fin span, body radius at the fins | m |
 
@@ -71,10 +74,10 @@ On the rail the rocket moves along a line until it has covered the rail length. 
 Thin fins can start to flap at high speed and break. The screen of [@martin1958summary] compares the shape and stiffness of a fin with cases that did and did not flutter.
 
 \[
-X = \frac{39.3 \, AR^3}{(t/c)^3 (AR + 2)}, \qquad \left( \frac{V_f}{a} \right)^2 = \frac{G_E}{\dfrac{p}{p_0} \, \dfrac{\lambda + 1}{2} \, X} \tag{4}
+X = \frac{39.3 \, AR_p^3}{(t/c)^3 (AR_p + 2)}, \qquad \left( \frac{V_f}{a} \right)^2 = \frac{G_E}{\dfrac{p}{p_0} \, \dfrac{\lambda + 1}{2} \, X} \tag{4}
 \]
 
-\(X\) and the shear modulus \(G_E\) are in psi, \(t/c\) is the thickness over the chord and \(\lambda\) the tip over the root chord. The answer is below, inside or above the band in which flutter was seen. It gives no flutter speed and no margin.
+\(X\) and the shear modulus \(G_E\) are in psi, \(t/c\) is the thickness over the chord and \(\lambda\) the tip over the root chord. \(AR_p = s^2 / S_{fin}\) is the aspect ratio of one panel, half of the one in Eq. (2). The answer is below, inside or above the band in which flutter was seen. It gives no flutter speed and no margin.
 
 <a id="7-monte-carlo-dispersionpy"></a>
 ## Spread of results
@@ -94,7 +97,13 @@ X = \frac{39.3 \, AR^3}{(t/c)^3 (AR + 2)}, \qquad \left( \frac{V_f}{a} \right)^2
 | throttle plan | `--schedule plan.csv` | columns `t_s`, `pc_bar` and optionally `of`, straight lines between rows. A tank blow-down table can be given this way |
 | outside table | `--thrust table.csv` (no `--engine`) | columns `t_s`, `thrust_N`, `mdot_ox`, `mdot_fuel` and optionally `test_ambient_pa` |
 
-Thrust is quasi-steady. At each instant F_vac = k CF_vac(Pc, O/F) Pc A_t, with CF_vac from CEA on the fixed nozzle. k is the delivered over ideal vacuum thrust coefficient of the design point and is held. In flight the thrust is F_vac - p_a A_e, not below zero. In a throttle plan the flow is Pc A_t / c*, with c* scaled from the design point by CEA. In a start-up the flows are those of the profile, so oxidiser that leads the ignition leaves the tank without thrust.
+Thrust is quasi-steady. At each instant
+
+\[
+F_{vac} = k \, C_{F,vac}(p_c, O/F) \, p_c A_t, \qquad F = \max(F_{vac} - p_a A_e, \, 0) \tag{5}
+\]
+
+with \(C_{F,vac}\) from CEA on the fixed nozzle. \(k\) is the delivered over ideal vacuum thrust coefficient of the design point and is held. \(p_a\) is the pressure outside. In a throttle plan the flow is \(p_c A_t / c^*\), with \(c^*\) scaled from the design point by CEA. In a start-up the flows are those of the profile, so oxidiser that leads the ignition leaves the tank without thrust.
 
 The clock starts at the first propellant flow. The vehicle stays on the pad until the thrust exceeds its weight along the rail.
 
@@ -102,7 +111,7 @@ This is UNVALIDATED. No measured flight and no throttled thrust history is held.
 
 ## Tank sizing
 
-`--size-tanks 0.05` loads and sizes the two tanks for the burn: mass = the integral of the flow, volume = mass / density / (1 - ullage), length = volume / (pi r^2) for a flat-ended cylinder. Radii and outlet stations stay as given. Tanks that overlap, reach outside the body or are wider than it are named in the notes. Without sizing, a burn that needs more than a tank holds is refused.
+`--size-tanks 0.05` loads and sizes the two tanks for the burn: the mass is the integral of the flow, the volume adds the ullage to the liquid, and the length is that of a flat-ended cylinder. Radii and outlet stations stay as given. Tanks that overlap, reach outside the body or are wider than it are named in the notes. Without sizing, a burn that needs more than a tank holds is refused.
 
 ## Staging and recovery
 

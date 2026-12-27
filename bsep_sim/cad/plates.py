@@ -380,15 +380,15 @@ def rows(d, kind, stl, voxel, mate=None, open_=()):
     face = kind == "injector_face"
     q, side = d["fuel" if face else "ox"], "fuel" if face else "LOx"
     S, out, inset, bevel = Solid(V), [], max(0.3, 3 * voxel), BEVEL * voxel
-    coarse = f"{voxel:g} mm voxels are too coarse to show this: build at {VOXEL:g} mm or finer; " if voxel > VOXEL + 1e-9 else ""
+    coarse = f"{voxel:g} mm voxels are too coarse to show this: build at {VOXEL:g} mm or finer, " if voxel > VOXEL + 1e-9 else ""
 
     def size(label, want, got, what, check=True, tol=TOL):
         """`got` holds (diameter, name of the place). The one farthest from the drawing is shown."""
         v, where = max(got, key=lambda g: abs(g[0] - want))
         bad = sum(abs(g[0] - want) > (voxel if coarse else tol) for g in got)              # a coarse mesh is itself out by more than the tolerance
-        note = (f"{bad} of {len(got)} are wrong, the worst at {where}; " if bad else f"all {len(got)} measured, the farthest from the drawing at {where}; " if len(got) > 1 else "")
+        note = (f"{bad} of {len(got)} are wrong, the worst at {where}, " if bad else f"all {len(got)} measured, the farthest from the drawing at {where}, " if len(got) > 1 else "")
         ok = False if bad else None if coarse or not check else True
-        out.append(checks.row(label + " mm (mesh)", round(v, 3), round(want, 3), ok, f"{coarse if ok is None else ''}{note}{what}; passes within {tol:g} mm of the drawing"))
+        out.append(checks.row(label + " mm (mesh)", round(v, 3), round(want, 3), ok, f"{coarse if ok is None else ''}{note}{what}. Passes within {tol:g} mm of the drawing"))
 
     reach = q["R_b"] + 1.0                                    # round an element, all that its checks look at
     def upright(x, y, lo, hi, R, w, through):
@@ -427,7 +427,7 @@ def rows(d, kind, stl, voxel, mate=None, open_=()):
 
     def count(label, z, metal=False):
         found, drawn, places = openings(V, d, kind, z, metal)
-        out.append(checks.row(label, found, drawn, not places and found == drawn, ("do not match the drawing at (x, y) " + ", ".join(f"({x:g}, {y:g})" for x, y in places[:4]) + " mm; " if places else "each where it is drawn; ")
+        out.append(checks.row(label, found, drawn, not places and found == drawn, ("do not match the drawing at (x, y) " + ", ".join(f"({x:g}, {y:g})" for x, y in places[:4]) + " mm, " if places else "each where it is drawn, ")
                               + f"cut at {z:.2f} mm above the injector face"))
     if face:
         z = min([inset, 0.5 * q["n1"]] + [0.5 * g["depth"] for g in d["grooves"]])
@@ -442,17 +442,17 @@ def rows(d, kind, stl, voxel, mate=None, open_=()):
         count("openings in the back of the post plate", d["top"] - roof)
 
     v, where, share, most = surface(V, d, kind)
-    rough = "" if bevel <= 0.75 * OFF + 1e-9 else f"{voxel:g} mm voxels cut up to {bevel:.2g} mm off a sharp edge: build at {0.75 * OFF / BEVEL:.3g} mm or finer; "
+    rough = "" if bevel <= 0.75 * OFF + 1e-9 else f"{voxel:g} mm voxels cut up to {bevel:.2g} mm off a sharp edge: build at {0.75 * OFF / BEVEL:.3g} mm or finer, "
     out.append(checks.row("surface farthest from the drawing mm", round(v, 3), OFF, False if v > (voxel if rough else OFF) else None if rough else True,
-                          f"{rough}at (x, y, z) {where} mm; {100 * share:.2g} % of the surface is more than {OFF:g} mm away and 99.9 % is within {most:.3f} mm; surface cut into pieces of {PIECE:g} mm or less"))
+                          f"{rough}at (x, y, z) {where} mm. {100 * share:.2g} % of the surface is more than {OFF:g} mm away and 99.9 % is within {most:.3f} mm. Surface cut into pieces of {PIECE:g} mm or less"))
     g = Grid(d)
     M, band = g.metal(V), max(0.15, voxel)
     v, where, what = g.differences(M, kind, band)
-    out.append(checks.row("shape different from the drawing mm3", round(v, 2), 0.0, v == 0.0, (f"{what}, deepest at (x, y, z) {where} mm; " if where else "")
+    out.append(checks.row("shape different from the drawing mm3", round(v, 2), 0.0, v == 0.0, (f"{what}, deepest at (x, y, z) {where} mm, " if where else "")
                           + f"cells of {g.step:.2g} mm, counted where they lie more than {band:g} mm from the drawn surface"))
     D, T = g.drawn, d["T"]
     rest = np.minimum(d["R"] - D.r, D.ports)                                # the space round the plates and the port passages
-    limit = f"void followed on a {g.step:.2g} mm grid, so a narrower hole can be missed; the seals themselves are not checked: "
+    limit = f"void followed on a {g.step:.2g} mm grid, so a narrower hole can be missed. The seals themselves are not checked: "
 
     def apart(label, M, spaces, taken, top=np.inf):
         hit, empty = g.joined(M, spaces, top)
@@ -484,6 +484,6 @@ def rows(d, kind, stl, voxel, mate=None, open_=()):
         size("annulus width", want, got, "fuel nozzle bore less the outside of the post, on one axis, half the difference of the diameters")
     if torn:
         out = [checks.row(c["name"], None, c["limit"], None, f"the mesh of the {' and the '.join(torn)} is not closed, so it has no inside to measure") for c in out]
-    out += [checks.row(c["name"] + " mm", c["value"], c["limit"], c["ok"], "from the drawing, not the mesh") for c in d["room"]]
+    out += [checks.row(c["name"] + " mm", c["value"], c["limit"], c["ok"], "measured on the drawing") for c in d["room"]]
     out.append(checks.row("not drawn", len(d["not_drawn"]), None, True, "; ".join(d["not_drawn"])))
     return out

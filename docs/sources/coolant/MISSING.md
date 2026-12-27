@@ -1,5 +1,7 @@
 # Missing primary sources (coolant domain)
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: NASA TN D-4332 (`taylor1968correlation`), NASA TR R-267 (`taylor1967correlation`), NASA TN D-7207 (`schacht1973coolant`).
+
 Not in data/literature/ntrs; cited by the extracted documents or named in the task. Equations from these appear only second-hand (page-exact citation of the secondary is in the per-source md).
 
 | Primary | Needed for | Cited by |

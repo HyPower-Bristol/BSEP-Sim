@@ -17,6 +17,9 @@ def run(res, sc):
         ipa_decomposition(res)
     if sc.axial_conduction:
         axial_conduction(res)
+    if sc.head_end:
+        from bsep_sim.heat import head_end
+        head_end.run(res)
     if sc.supercritical_regime:
         curvature.regime(res)
     if sc.wall_section:
@@ -51,7 +54,7 @@ def ipa_decomposition(res):
                      f"/ 976-1000 K and 0.01-100 Torr / 12.5 atm, jacket at up to {tmax:.0f} K wall): bulk conversion "
                      f"{max(out['bulk'].values()):.2e}, upper bound with the whole stream at the wall temperature "
                      f"{max(out['wall_film'].values()):.2e} (residence {res.decomp_residence:.3f} s). NO coking or decomposition wall limit is held: "
-                     "this is exposure, not a verdict; no catalytic IN718 effect")
+                     "this is an exposure only, without a verdict. No catalytic IN718 effect")
 
 
 # --- H19 ------------------------------------------------------------------------------------------------------

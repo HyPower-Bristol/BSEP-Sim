@@ -27,6 +27,9 @@
     if (!host) return;
     if (cfg.unit && cfg.unit === KIND.T.u() && cfg.unit !== 'K') cfg = convT(cfg, KIND.T.to, cfg.unit);
     else if (cfg.unit && /^bar(\((abs|g)\))?$/.test(cfg.unit) && KIND.P.u() !== 'bar') cfg = convT(cfg, v => KIND.P.to(v * 1e5), KIND.P.u() + cfg.unit.slice(3));
+    else { const cu = C.conv(cfg.unit); if (cu) cfg = convT(cfg, cu.f, cu.u); }
+    /* x in mm or kg/s: the series stay as they are (the shared cursor is in mm), the ticks and the label are in the unit on the screen */
+    const xu = /(^|[\s,])(mm|kg\/s)(?=$|[\s,)])/.exec(cfg.xlab || ''), xc = xu && C.conv(xu[2]); if (xc) cfg = Object.assign({}, cfg, { xlab: cfg.xlab.replace(xu[2], xc.u) });
     const W = host.clientWidth; if (W < 80) return;
     const hh = cfg.h || 150, m = { l: cfg.ml || 54, r: cfg.right === undefined ? 112 : cfg.right, t: 20, b: cfg.xlab ? 34 : 8 };
     host.innerHTML = ''; host.classList.add('chart');
@@ -47,15 +50,16 @@
       svg.appendChild(el('text', { x: m.l - 8, y: sy(t) + 4, 'text-anchor': 'end', class: 'tick', fill: ink2 }, cfg.yfmt ? cfg.yfmt(t) : fmt(t, cfg.dec == null ? (Math.abs(t) >= 100 ? 0 : (yt[1] - yt[0] < 1 ? 2 : 1)) : cfg.dec)));
     });
     if (cfg.unit) { const long_ = String(cfg.unit).length * 6.2 > m.l - 8; svg.appendChild(el('text', { x: long_ ? 2 : m.l - 8, y: 11, 'text-anchor': long_ ? 'start' : 'end', class: 'unit', fill: ink2 }, cfg.unit)); }
-    const xt = cfg.xticks || niceTicks(xlo, xhi, Math.max(3, Math.round((W - m.l - m.r) / 90)));
+    const xs1 = xc ? xc.f(1) : 1, xt = cfg.xticks || niceTicks(xlo * xs1, xhi * xs1, Math.max(3, Math.round((W - m.l - m.r) / 90))).map(t => t / xs1);
     if (cfg.xlab) {
-      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t, Math.abs(xhi - xlo) < 10 ? 1 : 0))); });
+      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t * xs1, Math.abs(xhi - xlo) * xs1 < 10 ? 1 : 0))); });
       svg.appendChild(el('text', { x: m.l + (W - m.l - m.r) / 2, y: hh - 3, 'text-anchor': 'middle', class: 'unit', fill: ink2 }, cfg.xlab));
     }
     svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: hh - m.b, y2: hh - m.b, stroke: axis, 'shape-rendering': 'crispEdges' }));
     if (cfg.shade) { const s = cfg.shade, x0 = sx(Math.max(xlo, s.x0 == null ? xlo : s.x0)), x1 = sx(Math.min(xhi, s.x1 == null ? xhi : s.x1)); svg.appendChild(el('rect', { x: x0, y: sy(s.y1 == null ? yhi : s.y1), width: Math.max(0, x1 - x0), height: Math.abs(sy(s.y0 == null ? ylo : s.y0) - sy(s.y1 == null ? yhi : s.y1)), fill: cv(s.c || '--crit'), opacity: s.op || 0.08 })); }
     if (cfg.limit && isFinite(cfg.limit.y)) { const y = sy(cfg.limit.y); svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: cv('--crit'), 'stroke-width': 1.25, 'stroke-dasharray': '5 4' })); svg.appendChild(el('text', { x: W - m.r - 6, y: y - 6, 'text-anchor': 'end', class: 'lab', fill: ink2 }, cfg.limit.label || 'Limit')); }
     if (cfg.vline && cfg.vline.x != null) { const x = sx(cfg.vline.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv('--crit'), 'stroke-width': 1.25, 'stroke-dasharray': '5 4' })); svg.appendChild(el('text', { x: x + 6, y: hh - m.b - 8, class: 'lab', fill: ink2 }, cfg.vline.label || '')); }
+    (cfg.vlines || []).forEach((l, i) => { const x = sx(l.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv(l.c || '--ink2'), 'stroke-width': 1.1, 'stroke-dasharray': '3 3' })); if (l.label) svg.appendChild(el('text', { x: x + (x > W - m.r - 90 ? -4 : 4), y: m.t + 10 + 13 * (i % 3), 'text-anchor': x > W - m.r - 90 ? 'end' : 'start', class: 'lab', fill: ink2 }, l.label)); });
     const labPos = (x, t) => { const w = String(t == null ? '' : t).length * 6.4 / 2 + 2; return x - w < m.l + 2 ? { x: m.l + 4, 'text-anchor': 'start' } : x + w > W - m.r ? { x: W - m.r - 2, 'text-anchor': 'end' } : { x, 'text-anchor': 'middle' }; };
     const ends = [];
     cfg.series.forEach(s => {
@@ -79,13 +83,20 @@
       cl.setAttribute('display', ''); cl.setAttribute('x1', sx(x)); cl.setAttribute('x2', sx(x)); const rows = [];
       cfg.series.forEach((s, j) => { const y = at(s, x); if (y == null) dots[j].setAttribute('display', 'none'); else { dots[j].setAttribute('display', ''); dots[j].setAttribute('cx', sx(x)); dots[j].setAttribute('cy', sy(y)); rows.push([s, y]); } });
       if (show) {
-        tip.innerHTML = '<div class="th">' + (cfg.tipTitle ? cfg.tipTitle(x) : fmt(x, 2)) + '</div>' + rows.map(r => '<div class="tr2"><i style="background:' + cv(r[0].c) + '"></i><span>' + r[0].n + '</span><b>' + fmt(r[1], cfg.dec == null ? (Math.abs(r[1]) >= 100 ? 0 : 1) : cfg.dec) + '</b><u>' + (cfg.unit || '') + '</u></div>').join('');
+        tip.innerHTML = '<div class="th">' + H(cfg.tipTitle ? cfg.tipTitle(x) : fmt(x, 2)) + '</div>' + rows.map(r => '<div class="tr2"><i style="background:' + cv(r[0].c) + '"></i><span>' + H(r[0].n) + '</span><b>' + fmt(r[1], cfg.dec == null ? (Math.abs(r[1]) >= 100 ? 0 : 1) : cfg.dec) + '</b><u>' + H(cfg.unit || '') + '</u></div>').join('');
         tip.classList.add('on'); const w = tip.offsetWidth, px = sx(x); tip.style.left = (px + 14 + w > W - 4 ? px - 14 - w : px + 14) + 'px'; tip.style.top = '8px';
       } else tip.classList.remove('on');
     };
     const xOf = e => { const r = svg.getBoundingClientRect(); return xlo + ((e.clientX - r.left) * W / (r.width || W) - m.l) / (W - m.l - m.r) * (xhi - xlo); };
     hit.addEventListener('mousemove', e => { const x = Math.max(xlo, Math.min(xhi, xOf(e))); if (cfg.sync) C.setCursor(x, host); else upd(x, host, true); });
     hit.addEventListener('mouseleave', () => { if (cfg.sync) C.setCursor(C.A.cursor, null); else upd(null); });
+    if (cfg.onspan) {                                       // drag across the chart: onspan(from, to)
+      let x0 = null; const box = el('rect', { y: m.t, height: hh - m.t - m.b, fill: cv('--s1'), opacity: 0.15, display: 'none', 'pointer-events': 'none' }), lim = e => Math.max(xlo, Math.min(xhi, xOf(e))); svg.appendChild(box); hit.style.touchAction = 'pan-y';
+      hit.addEventListener('pointerdown', e => { x0 = lim(e); hit.setPointerCapture(e.pointerId); });
+      hit.addEventListener('pointermove', e => { if (x0 == null) return; const a = Math.min(x0, lim(e)), b = Math.max(x0, lim(e)); box.setAttribute('display', ''); box.setAttribute('x', sx(a)); box.setAttribute('width', sx(b) - sx(a)); });
+      hit.addEventListener('pointerup', e => { if (x0 == null) return; const a = Math.min(x0, lim(e)), b = Math.max(x0, lim(e)); x0 = null; box.setAttribute('display', 'none'); if (sx(b) - sx(a) > 6) cfg.onspan(a, b); });
+      hit.addEventListener('pointercancel', () => { x0 = null; box.setAttribute('display', 'none'); });
+    }
     hit.addEventListener('click', e => { if (cfg.onclick) cfg.onclick(Math.max(xlo, Math.min(xhi, xOf(e)))); });
     if (cfg.sync) { const f = (x, src) => { if (!host.isConnected) return; upd(x, src, src === host); }; cursorListeners.push(f); f(C.A.cursor, null); }
     else if (cfg.rest != null) upd(cfg.rest, null, false);
@@ -94,6 +105,6 @@
 
   /* small bar list (utilisation, margins): rows [{n, v, max, c, text}] */
   C.bars = (host, rows) => {
-    host.innerHTML = rows.map(r => '<div style="display:flex;align-items:center;gap:8px;height:20px"><span style="width:190px;flex:none;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + H(String(r.n).replace(/<[^>]+>/g, '')) + '">' + r.n + '</span><span style="flex:1;height:8px;background:#e3e5e9;position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:' + Math.max(0, Math.min(100, r.v / r.max * 100)) + '%;background:' + cv(r.c || '--s1') + '"></i></span><b style="width:70px;text-align:right;font-weight:600">' + r.text + '</b></div>').join('');
+    host.innerHTML = rows.map(r => '<div style="display:flex;align-items:center;gap:8px;height:20px"><span style="width:190px;flex:none;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + H(r.n) + '">' + H(r.n) + '</span><span style="flex:1;height:8px;background:#e3e5e9;position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:' + Math.max(0, Math.min(100, r.v / r.max * 100)) + '%;background:' + cv(r.c || '--s1') + '"></i></span><b style="width:70px;text-align:right;font-weight:600">' + H(r.text) + '</b></div>').join('');
   };
 })(CAE);

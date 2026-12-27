@@ -49,6 +49,7 @@ Difference to the march, K:
 | 2 kN LOX/RP-1 | -13 | +111 | injector end |
 | 2 kN N2O/ethanol | +15 | +114 | injector end |
 | 2 kN N2O/IPA | +3 | +102 | injector end |
+| `e4_like`, no closeout thickness | +38 | +66 | injector end |
 
 The gap at the hottest point is large where the coolant coefficient is high (methane, 49 kW/m²K). Under wide ribs in the chamber it is 100 to 235 K, at places that stay cooler than the throat in these designs.
 
@@ -135,6 +136,11 @@ The margin of the march is 132 K, so a fixed 80 K let it pass. It fails now.
 The structural checks put the hottest point in place of the whole hot face. That is on the safe side: at the injector end the elastic stress reads 41 % above finite elements, at the throat 4 % below the flat section.
 
 ### The wall cell of the app
+
+<figure markdown>
+![Temperature and stress in the section at the hottest station](../img/app/cooling-cell.webp)
+<figcaption>The section at the hottest station of the demo engine, half a channel and half a rib to each side.</figcaption>
+</figure>
 
 The cell at the hottest station (temperature and stress, thermocouple readings) is this ring section, solved with scikit-fem and drawn unrolled. It was flat before.
 

@@ -30,9 +30,9 @@ I_{sp} = \frac{c^* C_F}{g_0}, \qquad C_F = \lambda \, C_{F,vac} - \frac{p_a}{p_c
 
 ### Divergence
 
-\(\lambda\) is the share of the momentum that points along the axis. It is \((1 + \cos \alpha)/2\) for a cone of half angle \(\alpha\). For a parabolic bell it is read from Fig. 4-12 of [@huzel1971design], and for a [truncated ideal contour](nozzle-moc.md) it follows from the calculated wall pressure. A `chamber.lambda_div` in the design replaces all of these. The chart does not reach short bells, and a value from the [2-D flow solver](fast-cfd.md) is the usual replacement there.
+\(\lambda\) is the share of the momentum that points along the axis. It is \((1 + \cos \alpha)/2\) for a cone of half angle \(\alpha\). For the [optimum bell](nozzle-moc.md#optimum-bell) and for an [imported wall](contour-import.md) it comes from the characteristics. For a parabolic bell it is read from Fig. 4-12 of [@huzel1971design], and for a [truncated ideal contour](nozzle-moc.md) it follows from the calculated wall pressure. A `chamber.lambda_div` in the design replaces all of these. The chart does not reach short bells, and a value from the [2-D flow solver](fast-cfd.md) is the usual replacement there.
 
-The chart can be half a percent off. For the demo bell, at 85 % of the length of a cone, it gives 0.990 and the 2-D flow solver 0.985. The lower value would take off another 1.3 s. At full length the chart gives 0.9915 and the solver 0.993.
+The chart can be half a percent off. For the demo bell, at 85 % of the length of a cone, it gives 0.990 and the 2-D flow solver 0.986. The lower value would take off about 1 s. At full length the chart gives 0.9915 and the solver 0.994 to 0.996 at area ratios of 8 and 15.
 
 <a id="boundary-layer"></a>
 ### Boundary layer

@@ -1,4 +1,8 @@
 # Missing primary sources (nozzle domain)
+
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: NASA TM X-64843 (`schmucker1973procedure`).
+
+Obtained since and noted: [Cuffel, Back and Massier 1969](cuffel-back-massier1969.md), [Stark 2010](stark2010.md).
 Not in `data/literature/ntrs/`; needed to verify claims or supply data:
 - Rao, G.V.R., "Exhaust Nozzle Contour for Optimum Thrust", Jet Propulsion 28(6):377-382, 1958: **held: data/external/library/rao1958/** (docs/sources/nozzle/rao1958.md; variational method only, no 80 percent bell or divergence-efficiency charts). Rao, ARS J 30:561, 1960 (bell contours): still missing.
 - Hall, I.M., "Transonic flow in two-dimensional and axially-symmetric nozzles", QJMAM 15(4):487-508, 1962: **held: data/external/library/hall1962/** (docs/sources/nozzle/hall1962.md; Eq 92 = JPL form, sonic line (gamma+1)/32 confirmed).

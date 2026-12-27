@@ -33,7 +33,9 @@ def _metrics(res):
     s = res.summary
     from bsep_sim.heat import boiling
     b = boiling.burnout(s)
-    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")), burnout=None if b is None else b["status"], burnout_text=None if b is None else b["text"])
+    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")),
+               fuel_dp_add_max_bar=None if s.get("fuel_jacket_dp_add_max") is None else s["fuel_jacket_dp_add_max"] / 1e5, jacket_dp_low=(an.jacket_dp_notes(res) or [None])[0],
+               burnout=None if b is None else b["status"], burnout_text=None if b is None else b["text"])
     return out
 
 
@@ -45,19 +47,32 @@ def _coolant_note(rows):
                                  "coolant correlation, so meeting the wall limit there is not a pass." + more)
 
 
+def _jacket_note(rows):
+    """What the rows whose jacket pressure drop reads low have in common, or None."""
+    low = [r for r in rows if r.get("jacket_dp_low")]
+    if not low:
+        return None
+    for r in low:
+        m, a = r.get("pressure_margin_bar"), r["fuel_dp_add_max_bar"]
+        r["margin_close"] = bool(m is not None and a is not None and 0 <= m < a)
+    n = sum(r["margin_close"] for r in low)
+    return low[0]["jacket_dp_low"].split(". Circuit ")[0] + f". This holds for {len(low)} of {len(rows)} rows." + (
+        f" In {n} of them the worst ratio would use up the spare fuel pressure." if n else "")
+
+
 def _judge(res, cfg, limit):
     """Columns of one row for its hot wall against `limit`, with the heat that spreads sideways: the hottest known, whether it holds and whether that is open."""
     j = compute.judge_wall(res, cfg, limit, n=12)
     return dict(wall_T_K=None, wall_ok=None, wall_close=False) if j is None else dict(wall_T_K=j.T_wall, wall_ok=j.ok, wall_close=j.open, wall_solved=j.solved, wall_note=j.text())
 
 
-def _wall_note(rows):
+def _wall_note(rows, cfg):
     from bsep_sim.heat.wall_section import ONE_D_LOW
     rows = [r for r in rows if r.get("wall_ok") is not None]
     if not rows:
         return None
     n, over, open_ = (sum(bool(f(r)) for r in rows) for f in (lambda r: r["wall_solved"], lambda r: not r["wall_ok"] and r["T_wg_max_K"] < r["wall_T_K"], lambda r: r["wall_close"]))
-    return (f"Hot wall: ESTIMATE. The run leaves out the heat that spreads sideways in the wall. Each row is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and with the 2-D wall "
+    return ((f"{an.SOOT_TEXT}. " if an.soot_layer(cfg) else "") + f"Hot wall: ESTIMATE. The run leaves out the heat that spreads sideways in the wall. Each row is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and with the 2-D wall "
             f"section at some of the stations that come near the limit: {n} of {len(rows)} rows. Open a row as a design to solve all of them." + (f" {over} of them are above the limit in the section only." if over else "")
             + (f" {open_} could not be solved in 2-D and are not a clear pass." if open_ else ""))
 
@@ -107,6 +122,7 @@ def _stress(cfg, res):
 def st_materials(cfg, p, ctx):
     if cfg.cooling is None:
         raise inputs.InputError([dict(path="cooling", message="a liner comparison needs a cooling circuit")])
+    from bsep_sim.engine import supply
     names = p.get("liners")
     if not isinstance(names, list) or not 1 <= len(names) <= 40 or not all(isinstance(x, str) for x in names):
         raise inputs.InputError([dict(path="liners", message="1 to 40 liner names")])
@@ -130,7 +146,7 @@ def st_materials(cfg, p, ctx):
         m = _metrics(res)
         tw = m["T_wg_max_K"]
         row.update(m, strength_limit_K=se[0] if se else None, strength_basis=se[1] if se else None, melt_K=md[0] if md else None, melt_basis=md[1] if md else None,
-                   fuel_margin_ok=None if m["pressure_margin_bar"] is None else m["pressure_margin_bar"] >= 0, note=note,
+                   fuel_margin_ok=None if m["pressure_margin_bar"] is None else m["pressure_margin_bar"] >= 0, fuel_not_included=supply.missing(c2, "fuel"), note=note,
                    limit_K=(lim.get("T_wg_max") or {}).get("max"))
         row.update(_judge(res, c2, row["limit_K"]))
         if row["limit_K"] is None and md is not None:
@@ -146,8 +162,8 @@ def st_materials(cfg, p, ctx):
         row.update(_stress(c2, res))
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
-                coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows),
-                basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material. "
+                coolant_note=_coolant_note(rows), jacket_dp_note=_jacket_note(rows), wall_1d_note=_wall_note(rows, cfg),
+                basis="Each row is a full cooling march of this design with only the liner material changed. Limits come from the registry entry of that material. "
                       "The yield screen adds the stress of the closeout restraint and the wall gradient at the hot face.")
 
 
@@ -178,8 +194,8 @@ def st_opmap(cfg, p, ctx):
             continue
         pts.append(dict(pt, **_metrics(res), **_judge(res, c2, (lim.get("T_wg_max") or {}).get("max"))))
     return dict(task="st_opmap", points=pts, limit_K=(lim.get("T_wg_max") or {}).get("max"), limit_source=(lim.get("T_wg_max") or {}).get("source"),
-                coolant_note=_coolant_note(pts), wall_1d_note=_wall_note(pts),
-                basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
+                coolant_note=_coolant_note(pts), jacket_dp_note=_jacket_note(pts), wall_1d_note=_wall_note(pts, cfg),
+                basis="Each point is a full cooling march at that chamber pressure and O/F. The throat is sized again to keep the thrust, and the channels stay as they are.")
 
 
 # what a Range lists on each stage: key, label, unit kind of the app ("" = no unit), decimals (None = the kind's own)
@@ -326,8 +342,9 @@ def _missing(cfg, stage):
 
 
 def _screen_reason(flags):
-    """The engine's own words for a wall screen that could not run."""
-    text = next((f for f in flags if f.upper().startswith("STRUCTURES")), "the wall is outside the material tables")
+    """The engine's own words for a wall screen that could not run. Other STRUCTURES flags, such as the source of the material properties, can come before it."""
+    text = next((f for f in flags if f.startswith("STRUCTURES: no allowable data") or f.startswith("STRUCTURES: no data for") and "structures not assessed" in f),
+                "the wall is outside the material tables")
     text = re.sub(r"station x = [-\d.]+ mm: ", "", text.split(":", 1)[-1])      # the station moves with the design, the reason does not
     return "The wall screen did not run: " + text.strip().rstrip(".") + "."
 
