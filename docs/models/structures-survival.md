@@ -13,9 +13,16 @@ facts:
 These checks ask whether the chamber survives its pressure test, its fires and what happens after them. The [stress page](structures-chamber.md) covers yield and fatigue. Pressures here are gauge.
 
 <a id="1-s10-proof-and-burst"></a>
+<figure markdown>
+![Proof and burst margins, buckling, creep, throat growth and trapped liquid of the demo engine](../img/app/structure-survival.webp)
+<figcaption>The Survival checks card of the demo engine.</figcaption>
+</figure>
+
 ## Proof and burst
 
-The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the fuel delivery pressure with the engine side closed.
+The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the delivery pressure of the propellant in the circuit, with the engine side closed.
+
+The result of every check as PASS, FAIL or NOT CHECKED, the split into primary and secondary stress and the wall thickness needed are on [their own page](structures-checks.md).
 
 | | Factor on MEOP | At | Compared with |
 |---|---:|---|---|
@@ -39,7 +46,7 @@ The margin of safety is the allowed stress over the stress, less 1. Thermal stre
 
 The coolant pushes the liner inwards, and a thin ring under outside pressure can fold. Three cases are checked, at the start (cold wall, full coolant pressure, no gas), in steady firing, and at shutdown (hot wall, full coolant pressure, no gas).
 
-**Between two ribs**, as a clamped strip,
+**Between two ribs**, as a clamped strip [@timoshenko1961theory],
 
 \[
 \sigma_E = \frac{\pi^2 E t^2}{3 (1 - \nu^2) \, l^2} \tag{1}
@@ -47,7 +54,7 @@ The coolant pushes the liner inwards, and a thin ring under outside pressure can
 
 with Johnson's curve above half the yield strength.
 
-**As a ring held by the ribs.** The ribs and closeout act as springs of stiffness \(k\).
+**As a ring held by the ribs.** The ribs and closeout act as springs of stiffness \(k\), added to the ring of [@timoshenko1961theory].
 
 \[
 q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^2 - 1} \right], \qquad \frac{1}{k} = \frac{(l+w) h}{E w} + \frac{r_o^2}{E t_{co}} \tag{2}
@@ -92,7 +99,7 @@ Hot metal under load stretches slowly and breaks in the end. The share of life u
 D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 \]
 
-\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718].
+\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718]. A Larson-Miller relation from other tests stands beside it, other liners use their own tests, and the shorter life counts: see [creep rupture](creep.md).
 
 | Temperature | Stress | Time to rupture |
 |---:|---:|---:|
@@ -151,7 +158,7 @@ Heat, seal compression and domes are not part of either.
 | \(t, t_{co}\) | liner and closeout thickness | m |
 | \(r_o, R\) | outer radius of the closeout, mean radius of the liner | m |
 | \(\phi, A\) | wet share of the circumference, section of closeout and ribs per length | none, m |
-| \(E, \nu, I\) | modulus, Poisson's ratio, second moment \(t^3/12\) per length | Pa, none, m³ |
+| \(E, \nu, I\) | modulus, Poisson's ratio, second moment \(t^3 / (12 (1 - \nu^2))\) per length | Pa, none, m³ |
 | \(S_u\) | tensile strength at the temperature of the part | Pa |
 | \(n\) | number of waves around the ring | none |
 | \(a\) | radius of the plate | m |

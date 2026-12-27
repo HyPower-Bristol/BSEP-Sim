@@ -24,11 +24,18 @@
   };
   /* what the Range table says when results are missing: the reason of each row, once, with the values it holds for */
   P.rangeNotes = rows => { const by = new Map(); rows.forEach(x => (x.notes || []).forEach(n => by.set(n, (by.get(n) || []).concat([x.x])))); return [...by].map(([text, at]) => ({ text, all: at.length === rows.length, at })); };
+  /* the pressure parts (proof, burst, buckling, creep) count only once their check has run for the inputs on the screen: before that, and after an edit,
+     the Structure stage says so and does not go back to the wall screen alone */
+  P.pressureParts = (stress, surv, held) => {
+    if (!stress || !stress.summary || (held || []).some(r => /^Pressure parts NOT CHECKED/.test(r.text))) return null;
+    if (!surv) return { st: 'warn', text: 'Pressure parts NOT CHECKED: no result of the survival checks yet' };
+    return surv.assessed === false ? { st: 'warn', text: 'Pressure parts NOT CHECKED: ' + (surv.why || 'the survival checks gave no result') } : null;
+  };
   if (typeof module !== 'undefined' && module.exports) { module.exports = P; return; }
 
   const C = root.CAE, { q, H, A, wk, cap, SY } = C;
   const strip = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '');
-  const measured = (key, r) => P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
+  const measured = (key, r) => key === 'limit:T_wg_max' && C.cases && C.cases.transient() ? C.cases.peak() : P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
 
   /* every chip of one stage, with the value now (SI) */
   C.chipsOf = stage => Object.keys(A.vars || {}).map(key => {
@@ -114,6 +121,8 @@
   const rs = C.reasons; C.reasons = () => {
     const out = rs ? rs() : {}, mine = C.chipFails();
     for (const s in mine) out[s] = (out[s] || []).concat(mine[s]);
+    if (C.cases && C.cases.reasons().length) out.cooling = C.cases.reasons().concat(out.cooling || []);      // the case on the screen first
+    const pp = C.coolFail() ? null : P.pressureParts(C.stress_(), C.surv_(), out.structure); if (pp) out.structure = [pp].concat(out.structure || []);      // first, so that it is never cut from the list
     return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

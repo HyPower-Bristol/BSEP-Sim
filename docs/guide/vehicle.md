@@ -18,11 +18,11 @@ This stage flies a rocket with the engine you designed. It is optional and start
 ## Fly a design
 
 1. Press **Switch the vehicle on**. The stage loads an example vehicle with made-up masses.
-2. Under **Engine and tanks**, set **Thrust** to **Design point held**. Thrust, flow, mixture ratio and exit area then come from the other stages, and the tanks are sized for the burn. **Start and shutdown** and **Throttled** follow the engine through a changing burn.
+2. Under **Engine and tanks**, set **Thrust** to **Design point held**. Thrust, flow, mixture ratio and exit area then come from the other stages. Tick **Size the tanks for this burn** as well, or the tanks keep the size in the vehicle table. **Start and shutdown** and **Throttled** follow the engine through a changing burn.
 3. Change the airframe to yours.
-4. Press **Fly**. The answer takes about five seconds.
+4. Press **Fly**. The answer takes about 15 seconds.
 
-The Inputs card at the top right of this stage repeats the inputs of the Combustion stage. The vehicle's own inputs are in the card below it.
+The inputs of the vehicle are in the column on the right. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
 ## The vehicle
 
@@ -33,8 +33,8 @@ The Inputs card at the top right of this stage repeats the inputs of the Combust
 
 | Group | Inputs | Notes |
 |---|---|---|
-| Body | nose shape and length, radius, body length | One diameter from nose to tail |
-| Fins | number, root and tip chord, span, sweep, thickness | One set |
+| Body | nose shape and length, radius, body length | One diameter in the table. A design file or a vehicle file can add body sections of another diameter |
+| Fins | number, root and tip chord, span, sweep, thickness | One set in the table. A file can hold more |
 | Dry masses | mass, centre of gravity and inertias of each | The example has one for structure, avionics and recovery, and one for the engine |
 | Tanks | outlet position, length, radius, density | The propellant mass follows from flow and burn time. Check that it fits |
 | Engine | thrust at sea level, flow, O/F, burn time, exit area | |

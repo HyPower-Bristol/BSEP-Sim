@@ -740,7 +740,7 @@ def test_cli_extension_and_fire_envelope_flags(capsys, tmp_path):
     assert rc == 0 and "SEPARATED at eps" in txt and "SEA LEVEL" in txt and out.exists()
     rc = cli.main(["fire", hwf, "--pc", "40", "--of", "1.2", "--eta", "0.93", "--fast", "--extend", "eps=25,emissivity=0.85"])
     txt = capsys.readouterr().out
-    assert rc == 0 and "SEPARATED" in txt and "nozzle separation" in txt
+    assert rc == cli.EXIT_FAILED and "SEPARATED" in txt and "FAILED: nozzle separation" in txt
     with pytest.raises(ValueError, match="key=value"):
         ex.change_from_args(SimpleNamespace(extend="eps", cut=None, swap=None))
     assert isinstance(ex.change_from_args(SimpleNamespace(extend=None, cut="eps=6", swap=None)), ex.NozzleChange)

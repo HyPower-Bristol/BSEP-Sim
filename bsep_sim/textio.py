@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+from numbers import Real
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,9 +61,15 @@ def in_data(path) -> bool:
     return _inside(path)[0] is not None
 
 
+def is_nan(v) -> bool:
+    return isinstance(v, Real) and v != v
+
+
 def csv_cell(v):
     """A cell for a CSV file. Text that a spreadsheet would run as a formula (it starts with =, +, -, @, tab or return) gets an
-    apostrophe in front. Numbers, also those held as text, stay as they are."""
+    apostrophe in front. Numbers, also those held as text, stay as they are. A value that does not exist (NaN) is an empty cell."""
+    if is_nan(v):
+        return ""
     if not isinstance(v, str) or v[:1] not in ("=", "+", "-", "@", "\t", "\r"):
         return v
     try:
@@ -94,3 +101,12 @@ def input_file(path, working_dir=True) -> Path:
         if (WORK / p).exists():
             return WORK / p
     return ROOT / p
+
+
+def no_nan(o):
+    """The same data with None, null in JSON, for every value that does not exist. NaN is not JSON."""
+    if isinstance(o, dict):
+        return {k: no_nan(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [no_nan(v) for v in o]
+    return None if is_nan(o) else o

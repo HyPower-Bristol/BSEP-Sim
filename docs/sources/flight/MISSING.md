@@ -1,5 +1,7 @@
 # flight: missing primaries and gaps (Phase 0b)
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: NASA TM X-55523 (`barrowman1966fin`), NACA TR-1328 (`a1957second`), NACA TN 2335 (`diederich1951plan`), NASA TR R-100 (`stoney1961collection`), NASA CR-149989 (`plumendsimulation`).
+
 Status codes: 403/401 = server refused automated fetch (not circumvented; browser headers were not spoofed), PAYWALL = publisher paywall, NOTFOUND = no open copy located.
 
 | Item | Why it matters | Status / what was tried |

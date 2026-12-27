@@ -1,0 +1,11 @@
+# source: Ellis, Aerospace Structural Materials Handbook Supplement GRCop-84 (NTRS 20020070630), Sect. 3.4 p. 10, tests in vacuum
+# printed as t = exp(a - b ln(stress)) with t in h and stress in MPa. With exp and ln the lives are of order 1e-9 h, against 1 to 500 h in Figs. 3.4.5 and 3.4.6.
+# Read with base 10, t = 10^(a - b log10(stress)), they reproduce the lines of both figures (24 h at 80 MPa and 773 K as-HIPed, 1.5 h at 148 MPa extruded). Base 10 is used
+# stress range: ends of the plotted regression lines, read from the figures to about 3 %. The source says the equations hold only over the stresses tested
+condition,T_K,a,b,stress_min_MPa,stress_max_MPa
+extruded,773.15,18.47,8.431,72,148
+extruded,923.15,15.21,8.302,37,63
+extruded,1073.15,7.947,5.193,17.5,27.5
+asHIPed,773.15,21.34,10.49,80,100
+asHIPed,923.15,12.61,7.390,38,52
+asHIPed,1073.15,5.945,4.224,15.8,23.5

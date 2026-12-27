@@ -80,7 +80,7 @@ figAdd({
       A_lab = 't = ' + fmt(tt, 2) + ' s, Pc ' + fmt(lerpArr(ts, pc, tt) * 100, 0) + ' % of design'
     };
     let A_lab = ''; animInit('su', { dur: Math.min(30, Math.max(8, tmax)), draw, label: () => A_lab, rec: recOf(() => body) });
-    return { sub: 'Wall temperatures from the transient solver along x; the section view is at the station on the chart (click the top chart to move it). Liner drawn as a straight line between its two faces.' }
+    return { sub: 'Wall temperatures from the transient solver along x. The section view is at the station on the chart (click the top chart to move it). Liner drawn as a straight line between its two faces.' }
   },
   onStation() { if (AN.su && $('fgan-su1')) animSet('su', AN.su.u) }
 });
@@ -145,7 +145,7 @@ figAdd({
       lab = 'Ambient ' + fmt(kBar(pa), pa >= .1 ? 2 : 3) + ' ' + upr() + (u > .999 ? ' (near vacuum)' : u < .001 ? ' (sea level)' : '')
     };
     animInit('sep', { dur: 10, draw, label: () => lab, rec: recOf(() => body) });
-    return { sub: '1-D isentropic wall pressure at the chamber gamma; the separation point is where it falls to 0.4 x ambient (Summerfield). Early bound. The 2-D flow solver is on Heatmaps.' }
+    return { sub: '1-D isentropic wall pressure at the chamber gamma. The separation point is where it falls to 0.4 x ambient (Summerfield). Early bound. The 2-D flow solver is on Heatmaps.' }
   }
 });
 

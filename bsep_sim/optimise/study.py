@@ -62,6 +62,19 @@ class StudyResult:
         vals = {p: (design[p].item() if hasattr(design[p], "item") else design[p]) for p in self.variable_names}
         return self._prob().design(vals, case)
 
+    def not_checked(self):
+        """What the pressure limits and objectives of this study leave out: losses the base design has no input for (engine/supply.py)."""
+        base = self._prob().base
+        used = " ".join([o.metric for o in self.spec.objectives] + [c.metric for c in self.spec.constraints] + list(self.spec.record))
+        if base is None or not base.get("feed"):
+            return []
+        from bsep_sim.engine import supply
+        from bsep_sim.engine.config import EngineConfig
+        cfg = EngineConfig.model_validate(base)
+        return [f for side, words in (("fuel", ("fuel_p_", "pressure_margin_bar", "pressure_margin_stacked_bar")), ("ox", ("ox_p_", "ox_pressure_margin_bar")))
+                if any(w in used.replace("ox_pressure_margin_bar", "" if side == "fuel" else "ox_pressure_margin_bar") for w in words)
+                for f in [supply.missing_flag(side, supply.missing(cfg, side))] if f]
+
     def summary(self):
         i, b = self.info, self.best
         lines = [f"study {self.spec.name}: {i.get('status')}, {i.get('n_designs')} designs ({i.get('n_ok')} ok, {i.get('n_not_checked', 0)} within the limits but NOT CHECKED, {i.get('n_infeasible')} infeasible, {i.get('n_failed')} failed), "
@@ -73,8 +86,11 @@ class StudyResult:
                 lines.append(f"  {b['reason']}")
         else:
             lines.append("no feasible design found")
+        if i.get("jacket_dp_note"):
+            lines.append(i["jacket_dp_note"])
         if len(self.pareto):
             lines.append(f"Pareto set: {len(self.pareto)} designs")
+        lines += self.not_checked()
         return "\n".join(lines)
 
     def save(self, folder=None):
@@ -182,6 +198,8 @@ class Study:
         row = dict(id=len(self.rows), hash=k, tag=rec.get("tag") or tag, cached=bool(rec.get("tag")) and rec.get("tag") != tag or k in self._warm_keys, status=sc["status"], reason=sc["reason"] or rec["reason"], feasible=sc["feasible"], violation=sc["violation"],
                    scalar=self.problem.scalar(sc), elapsed_s=rec["elapsed_s"])
         row.update({p: v[p] for p in self.vn})
+        if rec.get("jacket_dp_low"):
+            row["jacket_dp_note"] = rec["jacket_dp_low"][0].split(". Circuit ")[0]
         row.update(rec["metrics"])
         row.update({f"obj:{x.metric}@{x.case}": y for x, y in zip(o, sc["objs"])})
         row.update({f"spread:{x.metric}": y for x, y in zip(o, sc["spread"])})
@@ -300,6 +318,9 @@ class Study:
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
         res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_not_checked=n("not checked"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
                         elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, method=sp.method.name, seed=sp.method.seed)
+        low = [r["jacket_dp_note"] for r in rows if r.get("jacket_dp_note")]
+        if low:
+            res.info["jacket_dp_note"] = f"{low[0]}. This holds for {len(low)} of {len(rows)} designs."
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)
         return res

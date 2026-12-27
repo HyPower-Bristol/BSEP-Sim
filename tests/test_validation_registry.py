@@ -15,7 +15,7 @@ def write(root, rel, text):
 @pytest.mark.needs_data
 def test_real_registry_runs_and_statuses_are_valid():
     rows = rg.run_all()
-    assert len({r["id"] for r in rows}) == len(rows) == len(rg.REGISTRY)
+    assert len({r["id"] for r in rows}) == len(rows) == len(rg.REGISTRY) + len(rg.outside_rows())
     assert all(r["status"] in rg.STATUSES and r["kind"] in rg.KINDS for r in rows)
     by = {r["id"]: r for r in rows}
     assert by["abaqus"]["status"] == "CROSS-CHECKED"
@@ -88,9 +88,9 @@ def test_manifold_cfd_ignores_predictions_only(tmp_path):
 
 
 def test_main_writes_csv_and_md(tmp_path, capsys):
-    assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 0
+    assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 3          # injector_cstar reads FAILED
     assert "abaqus" in capsys.readouterr().out
-    assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY]
+    assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY] + [r["id"] for r in rg.outside_rows()]
     assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("| id |")
 
 
@@ -122,3 +122,56 @@ def test_report_line_does_not_pass_with_an_open_entry(status, want):
     from bsep_sim.report import document
     assert document.registry_summary([{"status": "VERIFIED"}, {"status": status}])[2] == want
     assert set(document.REG_CLASS) == set(rg.STATUSES) and document.REG_CLASS["FAILED"] == "bad"
+
+
+def entry(name, root=rg.ROOT):
+    return next(c for c in rg.REGISTRY if c.id == name).compute(root)
+
+
+def test_fast_solver_rows_hold_their_residuals():
+    """Residuals of the fast in-app solvers against the archived runs and measurements, as recorded. A changed record shows here."""
+    s, _, d = entry("fast_nozzle")
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 283 and d["rms"] == pytest.approx(0.0077, abs=1e-4) and d["vs_openfoam_pct"]["thrust_vac"] == pytest.approx(2.0, abs=0.1)
+    s, _, d = entry("fast_gas_wall")
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 700 and d["mae_pct"] == pytest.approx(19.0, abs=0.1)
+    assert d["vs_rans_pct"]["barrel SA"] == pytest.approx(-25.3, abs=0.1) and d["vs_rans_pct"]["barrel SST"] == pytest.approx(-33.1, abs=0.1)
+    s, _, d = entry("fast_cht_sector")
+    assert s == "CROSS-CHECKED" and max(map(abs, d["d_T_wg_max_K"])) == pytest.approx(33.8, abs=0.1) and max(map(abs, d["d_Q_hot_pct"])) < 1
+
+
+def test_plume_and_coupled_solve_do_not_pass():
+    """By hand from the list of jets: 36 of 45 within 10 % is 80 %, and the worst ratio of 3.85 is 285 % off."""
+    s, h, d = entry("fast_plume")
+    assert s == "FAILED" and d["n"] == 45 and d["within_10_pct"] == pytest.approx(80) and d["largest_pct"] == pytest.approx(285, abs=0.5) and "45 air jets" in h
+    assert d["openfoam_vs_measured_pct"] == pytest.approx(9.9, abs=0.1)
+    s, h, _ = entry("fast_coupled")
+    assert s == "PENDING" and "no reference" in h
+
+
+def test_fast_gas_wall_averages(tmp_path):
+    write(tmp_path, "data/verification/gas_wall/jpl_stations.csv", "region,diff_euler\nthroat,0.3\nthroat,0.1\ndivergent,-0.2\ndivergent,\n")
+    write(tmp_path, "data/verification/gas_wall/b1_tca_summary.csv", "band,edge,reference,mean_diff\n"
+          + "".join(f"{b},{e},{m},{v}\n" for e, v in (("1-D edge", 9), ("euler fast", -0.2)) for b in ("barrel", "all faces") for m in ("SA", "SST")))
+    d = entry("fast_gas_wall", tmp_path)[2]
+    assert d["n"] == 3 and d["mean_pct"] == pytest.approx(20 / 3) and d["mae_pct"] == pytest.approx(20) and d["mean_pct_by_region"] == pytest.approx({"divergent": -20, "throat": 20})
+    assert set(d["vs_rans_pct"].values()) == {-20.0}
+
+
+def test_corrected_cfd_rows_hold_their_residuals():
+    """The corrected channel and gas-side runs, values of docs/verification/external-benchmark-checks.md sections 8, 13 and 18."""
+    s, h, d = entry("coolant_cht")
+    b = next(r for r in d["runs"] if r["case"] == "tca_b_r2_silica30")
+    assert s == "FAILED" and "the CFD gives 1.81 to 2.06 times the march" in h and "outside for 3 of 3 runs" in h and "same basis: 1.29 to 1.49" in h
+    assert [r["h_wetted_cfd_over_march"] for r in d["runs"]] == pytest.approx([39191.5 / 19032, 44024.1 / 23812, 39791.4 / 22035], rel=1e-3)
+    assert b["dT_wg_max_K"] == pytest.approx(34.8, abs=0.1) and b["dp_pct"] == pytest.approx(-2.0, abs=0.1)
+    assert all(r["balance_pct"] < 1.0 for r in d["runs"])
+    s, _, d = entry("gas_side_cfd")
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 63 and d["barrel_over_bartz"] == pytest.approx({"SA": 0.84, "SST": 0.94}, abs=0.005)
+    assert abs(d["median_pct"]["SA"]["throat"]) < abs(d["median_pct"]["SST"]["throat"])
+
+
+def test_corrected_cfd_rows_are_pending_when_one_run_is_missing(tmp_path):
+    for _, _, _, f in rg.CHT_RUNS[1:]:
+        write(tmp_path, "data/verification/" + f, "quantity,value\n")
+    s, h, d = entry("coolant_cht", tmp_path)
+    assert s == "PENDING" and any("coolant_cht_tca_a/results" in f for f in d["missing"])

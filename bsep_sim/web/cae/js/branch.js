@@ -14,15 +14,20 @@
     '1.3': V('fuel ox pc of', 'sec-gas', true, [['perf', 'Gas properties']]),
     '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
     '1.5': V('pc of', 'sec-window', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']]),
+    '1.6': V('fuel ox pc of', 'sec-products', false, [['gas-products', 'Combustion products']]),
     '2.1': V('eps pe pam', 'sec-mach sec-wallp sec-side', true, [['perf', 'Expansion'], ['separation', 'Separation'], ['side-load', 'Side load']]),
-    '2.2': V('eps ls contr div tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits']]),
+    '2.2': V('eps ls contr div alp tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size sec-bell', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits'], ['bell-length', 'Bell inside a length']]),
     '2.3': V('eps div', 'sec-losses', true, [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss']]),
     '2.4': V('eps pam', 'sec-alt', false, [['perf', 'Performance'], ['separation', 'Separation']]),
     '2.5': V('eps div', 'sec-flow sec-exhaust', false, [['cfd-gas', 'Flow field'], ['exhaust-loads', 'Exhaust on the stand']]),
     '2.6': V('eps', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
     '2.7': V('eps', 'sec-ext', false, [['nozzle-ext', 'Extension and swap']]),
-    '3.1': V('liner shell', 'sec-library sec-assign', true, [['liner-registry', 'Liner library']]),
+    '2.8': V('eps contr fa fze', 'sec-expand', false, [['finite-area', 'Finite-area chamber'], ['freeze-point', 'Freeze point']]),
+    '2.9': V('eps ls contr', 'sec-rules', false, [['sizing-rules', 'Sizing checks']]),
+    '3.1': V('liner shell', 'sec-library sec-preview sec-assign', true, [['liner-registry', 'Liner library']]),
     '3.2': V('liner tc mc ec ra lim shell', 'sec-assign', true, [['liner', 'Liner'], ['allowables', 'Strength data']]),
+    '3.3': V('', 'sec-compare', false, [['material-compare', 'Comparing materials']]),
+    '3.4': V('liner shell', 'sec-whatif', false, [['material-whatif', 'Other liners']]),
     '4.1': V('cool tin', 'sec-press sec-margin', ['#sec-jacket'], [['coolant-props', 'Coolant']]),
     '4.2': V('ra sil sc hl lim', 'sec-flux sec-gas', ['#sec-jacket + *'], [['heat-load', 'Heat load'], ['gas-integral', 'Gas side']]),
     '4.3': V('n hx wth wch wex hth hch hex hprof wprof rib roof roofps wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']]),
@@ -35,12 +40,16 @@
     '4.10': V('o_sax o_sip o_sw2', 'sec-screens', ['#results'], [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']]),
     '4.11': V('n', 'sec-fault', false, [['fault', 'Channel fault']]),
     '4.12': V('', 'sec-tc', false, [['tc-placement', 'Thermocouples']]),
+    '4.13': V('', 'sec-soak', false, [['soak-back', 'Soak-back']]),
+    '4.14': V('', 'sec-uncooled', false, [['uncooled', 'Chamber without a jacket']]),
+    '4.15': V('o_she', 'sec-headend', false, [['head-end', 'Wall near the injector']]),
+    '4.16': V('', 'sec-layer', false, [['gas-layer', 'Boundary layer']]),
     '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']]),
     '5.2': V('sf co ts pr cond', 'sec-stress sec-util sec-bree sec-printed', true, [['stress', 'Wall stress']]),
     '5.3': V('co ts cond', 'sec-fe sec-window', false, [['stress', 'Wall stress']]),
     '5.4': V('fires nf bt pr cond', 'sec-fires sec-life', true, [['three-fires', 'Three fires'], ['life', 'Life']]),
     '5.5': V('meop pf bf co', 'sec-checks', true, [['allowables', 'Strength data']]),
-    '5.6': V('', 'sec-3d', false, [['stress', 'Wall stress']]),
+    '5.6': V('', 'sec-3d', false, [['sector-3d', '3-D sector']]),
     '6.1': V('n dpf dpo tp cone nio nif rbo rbf', 'sec-els sec-cold sec-coldred', true, [['injector', 'Injector']]),
     '6.2': V('n tp cone', 'sec-spray', true, [['injector', 'Injector']]),
     '6.3': V('dpf dpo', 'sec-stab sec-hf sec-trade', true, [['stability', 'Stability']]),
@@ -50,7 +59,8 @@
     '6.7': V('n rec pw plt pld', 'sec-face', false, [['injector-layout', 'Face layout']]),
     '6.8': V('n dpf dpo', 'sec-cstar', false, [['injector-cstar', 'c* efficiency']]),
     '6.9': V('n', 'sec-wallgas', false, [['injector-wall', 'Gas at the wall']]),
-    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', true, [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']]),
+    '6.10': V('f_on f_t f_g f_l', 'sec-fplate', false, [['injector-face', 'Face plate']]),
+    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-supply sec-stand', true, [['feed', 'Pressure budget'], ['supply-losses', 'Fittings and manifolds'], ['stand-limits', 'Stand limits']]),
     '7.2': V('pf po mf mo', 'sec-tanks', true, [['feed', 'Tanks']]),
     '7.3': V('lf lo of oo', 'sec-lines', true, [['feed', 'Feed']]),
     '7.4': V('', 'sec-gas', false, [['feed-gas', 'Tanks and gas']]),
@@ -88,6 +98,7 @@
     if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '{display:none}');
     if (v.side === false) out.push(R + '{display:none}'); else if (Array.isArray(v.side)) out.push(R + '>*' + not(v.side, x => x) + '{display:none}');
     if (v.side === false || !v.secs.length) out.push('#body>.xy{grid-template-columns:minmax(0,1fr)}');
+    out.push('#content:has(#fsAdd) .act.needfeed{display:flex}');
     return out.join('\n');
   };
   /* the line over the page: where this is, the way back, the wiki pages of the topic */
@@ -114,6 +125,7 @@
   };
   const sync = () => { if (from || !window.__caeBooted) return; const a = address(); if (a === location.hash) return; history[location.hash ? 'pushState' : 'replaceState'](null, '', a); };
   C.openNode = async id => {
+    if (/^r:/.test(id)) { if (A.mode === 'test') await C.setMode('design'); return C.openResult(id.slice(2)); }
     const test = /^T\d/.test(id), n = test || C.nodeOf(id); if (!n) return false;
     if (test) { if (A.mode !== 'test') await C.setMode('test'); if (A.frozen) C.selectNode(id); return true; }
     if (A.mode === 'test') await C.setMode('design');

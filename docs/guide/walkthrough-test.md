@@ -50,6 +50,7 @@ The verdict is **No limit exceeded, but a check is open**. The table of limit ch
 |---|---|
 | Close | the hot wall, 91 K below 1,255 K |
 | Not checked | the coolant side at the cold inlet, where the flow is below the range of its formula |
+| Not checked | the two delivery pressures, because the losses of the fittings and manifolds are blank in the demo design |
 | UNVALIDATED | chug. The gain sum is 2.5, and the only delay that was measured belongs to ethanol and another injector |
 | No limit held | the coolant-side wall and the coolant outlet, where decomposition of IPA is the concern |
 
@@ -71,6 +72,8 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
 | Critical heat flux margin | not needed | 0.63, below 1 |
 | Verdict | a check is open | **fail** |
 
+A fire that fails a limit ends the command with [exit code 3](../models/design-report.md#exit-codes).
+
 The lower pressure is worse. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux is higher than the wall can pass into a boiling liquid without burning out.
 
 Raising the pressure in the jacket fixes this without raising the chamber pressure. **Jacket restrictor** adds an orifice at the jacket outlet, at the cost of more delivery pressure. The low-pressure fires of a real campaign should be checked this way before anyone plans to start gently.
@@ -78,6 +81,11 @@ Raising the pressure in the jacket fixes this without raising the chamber pressu
 ## 4. Map the envelope
 
 Open **T2 Envelope** and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each cell is marked as allowed, close to a limit, not shown to be safe or over a limit, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
+
+<figure markdown>
+![Map of chamber pressure and mixture ratio, coloured by the result of each cell](../img/app/test-envelope.webp)
+<figcaption>The map of the demo engine. The circle is the fire of step 2.</figcaption>
+</figure>
 
 The map fills in between the fires it has solved, and it takes the worse of two neighbours where one of them can boil. The design point itself is always one of the solved fires. On the first map it reads **Not shown to be safe**, as in step 2, and the cells just below 40 bar read **Over a limit**, because the next fire solved below it is at 32 bar and fails. No cell is marked as allowed, since chug is not shown to be stable anywhere. Predict every fire you plan on its own, as in step 2.
 
@@ -121,6 +129,12 @@ bsep compare-fire HARDWARE fire.csv --p-amb 1.013
 You get two comparisons. The first is blind. It uses the measured flows and the assumptions made before the fire, and it shows how good the prediction was. The second works out the c\* efficiency and a heat-load factor from the fire and uses them to predict the rest.
 
 Take the values from the second comparison to the next fire through **T7 Calibration**. They are labelled with the fire they came from and are never written into a model.
+
+## The other two steps
+
+**T5 Cold flow** takes the readings of a water test and gives the C<sub>d</sub>A of each side of the injector and the friction of the jacket. Do it before the first fire and put the results in T0.
+
+**T8 Stand** holds the limits and the instruments of your stand. It checks the predicted fire against them, gives the reading to expect on each instrument, and works out the water run for the jacket and the safe distances. See [Test stand](../models/stand.md).
 
 ## Where to go next
 

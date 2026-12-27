@@ -319,14 +319,14 @@ def predict(*, of, mdot_ox, mdot_fuel, ox: Liquid, fuel: Liquid, film_ox, film_f
     v = vaporise(ox, fuel, d_ox, d_fu, u0_ox, u0_fuel, mdot_ox, mdot_fuel, gas, A_c, L_eff, sigma_g)
     ev, mr_vap = eta_vap(of, v.f_ox, v.f_fuel, cstar_of)
     em = eta_mix(of, Em, cstar_of)
-    flags = [FAILS, "drop size: Lefebvre pressure-swirl correlation applied to each circuit; no liquid-liquid sheet interaction "
+    flags = [FAILS, "drop size: Lefebvre pressure-swirl correlation applied to each circuit. No liquid-liquid sheet interaction "
              "(UNVALIDATED for an ox-centred coaxial element)",
              f"vaporisation: Priem's five-group log-normal spray, standard deviation {sigma_g:g} (NACA TN 3883), drop heating "
              "lumped into the vaporisation enthalpy",
              f"E_m = {Em:g} is an input (no held correlation for liquid/liquid swirl coax)"]
     for lq in (ox, fuel):
         if lq.supercritical:
-            flags.append(f"{lq.name}: chamber pressure above p_crit; latent heat taken at {P_CAP:g} p_crit "
+            flags.append(f"{lq.name}: chamber pressure above p_crit. Latent heat taken at {P_CAP:g} p_crit "
                          f"(T_s {lq.T_s:.0f} K), which slows the vaporisation relative to the real fluid (bound)")
     return CstarPrediction(ev * em, ev, em, Em, v.f_ox, v.f_fuel, mr_vap, d_ox, d_fu, r_ox, r_fu, L_eff, L_star,
                            n_elements, gas.rho, v.u_gas_end, v.length_for(0.95),
@@ -429,7 +429,7 @@ def predict_engine(res, n_elements=None, l_star=None, Em=EM_COLD_FLOW, inj=None,
     p.eta_input = o.eta_cstar
     p.flags += notes
     if res.config.film is not None:
-        p.flags.append("film flow is excluded from the vaporising spray; film performance penalty is not in this value")
+        p.flags.append("film flow is excluded from the vaporising spray. Film performance penalty is not in this value")
     return p
 
 

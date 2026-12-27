@@ -168,6 +168,17 @@ def candidate_interval(t, pc_mm, flow_mms):
     return cand
 
 
+def no_flow(cand, mo_mm, mf_mm):
+    """Samples at which both flows are below FLOW_START_FRACTION of what they reach in the candidate interval (protocol s4a)."""
+    return (mo_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mo_mm, np.nan))) & (mf_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mf_mm, np.nan)))
+
+
+def preflow(t, cand, lo):
+    """(start, end) of the TARE_S before the flows start, or None when the record starts later (protocol s4a)."""
+    before = np.nonzero(lo[:int(np.argmax(cand))])[0]
+    return (float(t[before[-1]] - TARE_S), float(t[before[-1]])) if len(before) else None
+
+
 def longest_steady(t, signals_mm, cand, band, t_min_start=None):
     """On a 10 ms grid: for every start inside `cand` (and at or after t_min_start), extend while every
     signal's moving mean stays within +-band of that signal's running mean from the start; return the
@@ -312,7 +323,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
             if k.startswith(("p_manifold", "p_inj")) and isinstance(v, dict) and v.get("id") in f.channel_ids:
                 manifolds[f"{k} ({v['id']})"] = get(v["id"])[1]
     if any(len(x) != len(t) or np.max(np.abs(x - t)) > 1e-9 for x in times):
-        out["flags"].append("timebase: channels not on one time vector; no reduction (protocol s8.6)")
+        out["flags"].append("timebase: channels not on one time vector. No reduction (protocol s8.6)")
         return out
     dt = float(np.median(np.diff(t)))
     if np.max(np.abs(np.diff(t) - dt)) > 1e-3 * dt:
@@ -343,17 +354,14 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
 
     # Pre-flow and post-flow intervals (protocol s4a), independent of the thrust channel.
     mo_mm, mf_mm = moving_mean(t, mo, MOVING_MEAN_S), moving_mean(t, mf, MOVING_MEAN_S)
-    c0 = int(np.argmax(cand))
     c1 = len(cand) - int(np.argmax(cand[::-1])) - 1
-    lo = (mo_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mo_mm, np.nan))) & \
-         (mf_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mf_mm, np.nan)))
-    before = np.nonzero(lo[:c0])[0]
+    lo = no_flow(cand, mo_mm, mf_mm)
+    quiet = preflow(t, cand, lo)
     after = np.nonzero(lo[c1:])[0]
     pre = post = None
-    if len(before):
-        te = t[before[-1]]
-        pre = (t > te - TARE_S) & (t <= te)
-        out["preflow_window_s"] = (float(te - TARE_S), float(te))
+    if quiet is not None:
+        pre = (t > quiet[0]) & (t <= quiet[1])
+        out["preflow_window_s"] = quiet
     if len(after):
         ts = t[c1 + after[0]] + POST_DELAY_S
         post = (t >= ts) & (t < ts + TARE_S)
@@ -375,7 +383,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
         out["thrust_axis_check_N"] = {"thrust": float(dF), **{k: float(v) for k, v in d_side.items()}}
         worst = max(d_side, key=d_side.get)
         if d_side[worst] >= dF:
-            out["flags"].append(f"thrust axis ambiguous: {worst} changes {d_side[worst]:.0f} N vs thrust channel {dF:.0f} N; thrust not reduced")
+            out["flags"].append(f"thrust axis ambiguous: {worst} changes {d_side[worst]:.0f} N vs thrust channel {dF:.0f} N. Thrust not reduced")
             F = None
 
     # Pc consistency (protocol s2): a tap reading at or above an injector manifold pressure is not forward flow.
@@ -470,7 +478,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
             qq.u_other["ambient_rounding"] = abs(qq.mean) * rel
             qq.unknown.append("site elevation (ambient reduction)")
         if k in ("cstar_tap", "cf_tap", "cf_vac_tap"):
-            qq.unknown.append(f"throat area ({throat_basis}; no stated measurement uncertainty)")
+            qq.unknown.append(f"throat area ({throat_basis}, no stated measurement uncertainty)")
         if k in ("isp_vac_s", "cf_vac_tap"):
             qq.unknown.append(f"exit area (as-designed, from {ae_src})")
         if k in ("thrust_N", "isp_s", "isp_vac_s", "cf_tap", "cf_vac_tap"):
@@ -483,5 +491,5 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
     out["validation_use"] = {"isp_s": "allowed", "of": "allowed", "mdot": "allowed", "pc_abs_pa": "allowed (tap-referenced)",
                              "cstar_tap": "allowed" if measured_At else "tabulate only (At not measured)",
                              "cf_tap": "allowed" if measured_At else "tabulate only (At not measured)",
-                             "partial_uncertainty": "lower bound only; no 'within measurement uncertainty' statements"}
+                             "partial_uncertainty": "lower bound only. No 'within measurement uncertainty' statements"}
     return out

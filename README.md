@@ -13,7 +13,7 @@ This is an alpha release. Interfaces and results can change between releases, an
 The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. New users should start with the
 [design walkthrough](https://hypower-bristol.github.io/BSEP-Sim/guide/walkthrough/), which goes from a fresh install to a
 finished design report. The wiki also has a user guide, one page per model with its equations, sources and validation, and
-the feature status. Its source is [docs/index.md](docs/index.md), and the same pages open inside the app from the Wiki button and from any number on screen.
+the feature status. Its source is [docs/index.md](docs/index.md), and the same pages open inside the app from the Help menu and from any number on screen.
 
 ![The app at the cooling stage: the demo engine's jacket in 3-D, coloured by hot-wall temperature](docs/img/readme/app_cooling_3d.png)
 
@@ -36,13 +36,13 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
-| Cooling and thermal | 1 | 7 | 12 | 4 | 0 |
+| Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
-| Injector and stability | 1 | 9 | 4 | 0 | 0 |
-| Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
+| Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
+| Injector and stability | 1 | 9 | 3 | 1 | 0 |
+| Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
@@ -50,7 +50,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **76** | **126** | **50** | **13** |
+| **All** | **3** | **85** | **116** | **52** | **12** |
 <!-- status:end -->
 
 ## Install
@@ -82,7 +82,7 @@ pip install -e ".[ui,desktop,docs,dev]"
 mkdocs build
 ```
 
-The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`),
+The last line builds the wiki that the app opens from its Help menu (about 5 s). The install is editable (`-e`),
 so changes you make in the clone take effect at once.
 
 This installs the latest version on `main`. To install a release, clone its tag. The releases are listed on the
@@ -118,6 +118,10 @@ The second command writes `runs/demo_3kN_40bar_report/`, which holds:
 - `report.html`, one self-contained page to open in a browser
 - `report.md` with `figures/*.svg`
 - `data/`, every CSV and JSON behind the numbers (stations, transient, start-up stress, injector, verification)
+
+The report ends with a line `FAILED:` that names two checks, and exit code 3. This is a result of the demo engine, the
+program works and the report is complete: the hot wall yields at every fire (shakedown), and after shutdown it boils the coolant left in
+the jacket, which the model does not cover. With `--quick` only the shakedown check fails.
 
 It takes about half a minute. `--quick` skips the transient and the residual band. The residual band needs held test
 data from other teams' fires, which is not published, so in this repository the report lists it as not evaluated.
@@ -156,11 +160,17 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep orifice` | sizes plain holes for any liquid or gas |
 | `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
+| `bsep ring` | port count and header size of the jacket ring, checked with 3-D runs |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep materials` | property tables of liners and other metals, compared |
+| `bsep checks` | pressure-part checks, load split and wall thickness needed |
+| `bsep sector` | 3-D stress in one channel pitch, with Abaqus and CalculiX files |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |
+| `bsep layer` | gas boundary layer drawn on the wall |
 | `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep view` | wall map, heat balance, cooling circuit by station, or a map over two inputs |
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
@@ -173,6 +183,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
 | `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
 | `bsep size` | throat, exit and length against what can be made |
+| `bsep nozzle` | bell with the highest thrust at sea level inside a length |
 | `bsep exhaust` | exhaust on a deflector, and plume radiation |
 | `bsep sideload` | side load of the nozzle over a start |
 | `bsep flight` | flies a vehicle, with the thrust of an engine design if you give one |
@@ -184,27 +195,36 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
 | `bsep compare-fire` | compares a fire with its prediction |
+| `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep heatflux` | heat flux at the hot wall from thermocouples in the wall |
+| `bsep firefilter` | flows and c* efficiency through a burn, with the noise filtered out |
+| `bsep clip` | puts a camera clip on the clock of the test record |
 | `bsep stand` | test stands on record, and a planned fire against their limits |
 | `bsep readings` | instrument readings to expect, and the errors of the results |
 | `bsep water` | plan of a run with water in the jacket |
 | `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
+| `bsep examples` | worked examples from books, with the printed answer beside the program's own |
 | `bsep verify` | verification registry |
+| `bsep outside` | compares results of an outside CFD, FE or test program with the prediction |
+| `bsep fires` | every value measured in a held fire beside its prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
-| `bsep ui` | starts the older interface |
+| `bsep ui` | starts the oldest interface, which will be removed |
 
 Most commands take a design file, as in `bsep run configs/demo_3kN_40bar.yaml`. [docs/reference/commands.md](docs/reference/commands.md) lists the options of each one.
 
 A config error (a misspelt key, a missing required key or a bad value) prints one line per problem and exits with
 code 2. A model that cannot solve (a jacket that cannot pass the flow, for example) prints its own message and exits
-with code 1. Add `--debug` for the traceback.
+with code 1. `run`, `report`, `datasheet`, `transient`, `fire`, `plan` and `verify` exit with code 3 when the case was
+solved and a check failed. Checks that could not run or need a decision are listed and keep code 0, or give 3 with `--strict`
+([exit codes](docs/models/design-report.md#exit-codes)). Add `--debug` for the traceback.
 
 ## Writing a config
 
 Start from `configs/demo_3kN_40bar.yaml` or `configs/example_1kN_50bar.yaml`. The 1 kN example has a comment on every
-block. Units are SI throughout: Pa, K, m, N, kg/s.
+block. Its hot wall is above its limit, so `bsep run` and `bsep report` end with exit code 3 for it. Units are SI throughout: Pa, K, m, N, kg/s.
 
 | Block | Needed for |
 |---|---|
@@ -213,7 +233,7 @@ block. Units are SI throughout: Pa, K, m, N, kg/s.
 | `feed` | Feed-pressure budget, and the solved jacket inlet pressure when `p_in: null`. |
 | `structures` | Wall yield, shakedown and LCF screen, steady and at start-up. |
 | `transient` | Start-up and shutdown profile. Without it the report uses the schema-default ramp and says so. |
-| `injector` | Swirl element sizing (LOx/IPA). |
+| `injector` | Sizing of the injector elements, face layout and stability screens. The default is a coaxial swirl element for LOx with IPA or ethanol. |
 | `film` | Fuel film cooling. Unvalidated. |
 
 [docs/reference/design-file.md](docs/reference/design-file.md) lists every field. The UI forms are generated from the same schema. `configs/flight_example.yaml` holds a
