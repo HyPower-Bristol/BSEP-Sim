@@ -46,6 +46,7 @@ def expect(hw, setting) -> Expected:
     """hw: engine.hardware.Hardware. setting: engine.offdesign.FireSetting of the planned fire."""
     from bsep_sim.data.overlay import TRACE
     from bsep_sim.engine import offdesign as od
+    from bsep_sim.engine.analysis import COLD_IPA
     p = od.predict_fire(hw, setting, fast=True, suggest_backpressure=False)
     if not p.ok:
         raise ValueError(f"the planned fire cannot be predicted: {p.infeasible}")
@@ -56,7 +57,7 @@ def expect(hw, setting) -> Expected:
     q = setting.sequence
     settle = dict.fromkeys(v, q.pc_ramp + SETTLE)
     scale = dict(v)
-    flags = [f for f in p.flags if f.startswith("NOT CHECKED")]
+    flags = [f for f in p.flags if f.startswith(("NOT CHECKED", COLD_IPA))]
     tr, trace = od.fire_trace(hw, setting, p), {}
     if tr["ok"]:
         t = np.asarray(tr["t"], float)

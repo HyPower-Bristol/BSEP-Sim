@@ -17,6 +17,8 @@ bsep printcheck part.stl
 bsep printcheck part.stl --build=-z --wall 0.5 --gap 0.8 --json result.json
 ```
 
+The command ends with 0 when every check passes, with 3 when one fails, and with 1 when none fails and one could not be made.
+
 In the app it is the card **Check an STL** on the Make page.
 
 ## Checks

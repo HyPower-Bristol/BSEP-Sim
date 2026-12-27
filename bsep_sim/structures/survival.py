@@ -417,7 +417,7 @@ def trapped_pressure(T0, p0, T2, compliance=0.0):
     from bsep_sim.props import ipa
     rho0 = ipa.state_Tp(T0, p0).rho / ipa.M
     lo, hi = p0, 50e6
-    f = lambda p: ipa.pressure(T2, rho0 * (1.0 - compliance * (p - p0))) - p      # noqa: E731
+    f = lambda p: ipa.liquid_pressure(T2, rho0 * (1.0 - compliance * (p - p0))) - p      # noqa: E731
     if f(hi) > 0:
         return hi
     for _ in range(80):

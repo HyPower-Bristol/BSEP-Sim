@@ -149,7 +149,7 @@ class IPATable:
 
     def __call__(self, T, p):
         boil = T >= self.tsat_at(p) - 0.5
-        if not (self.p[0] <= p <= self.p[-1] and self.T[0] <= T <= self.T[-1]):
+        if not (self.p[0] <= p <= self.p[-1] and self.T[0] - 1e-6 <= T <= self.T[-1]):
             # integrator trial states can leave the table; clamp, and count it so run() can flag recorded states
             self.clamped += 1
             p = min(max(p, self.p[0]), self.p[-1])

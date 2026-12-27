@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""`bsep printcheck`: print check of any STL file (docs/models/stl-check.md). Exit code 0 when every check passes, 1 when one fails or could not be made.
+"""`bsep printcheck`: print check of any STL file (docs/models/stl-check.md). Exit code 0 when every check passes, 3 when one fails, 1 when none fails and one could not be made.
 `bsep readstl`: contour and channels of a chamber from its STL file (docs/models/stl-geometry.md)."""
 from __future__ import annotations
 
@@ -72,4 +72,4 @@ def cli_main(a):
         print(f"  {f}")
     if a.json:
         Path(a.json).write_text(json.dumps(r, indent=1, default=float) + "\n", encoding="utf-8")
-    return 0 if r["ok"] else 1
+    return 0 if r["ok"] else 3 if any(c["state"] == "fail" for c in r["checks"]) else 1

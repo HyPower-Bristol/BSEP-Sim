@@ -104,3 +104,63 @@ def test_a_fire_on_a_cold_day():
 def test_the_hand_check_of_an_unsolved_fire_is_not_a_pass():
     js = (ROOT / "bsep_sim/web/cae/js/test_fire.js").read_text(encoding="utf-8")
     assert "const has = isNum(r[1]) && isNum(r[2]) && r[2] !== 0" in js and "!has ? GL.need + '<span>Not checked</span>'" in js
+
+
+LIMIT = -18.15 + 273.15                             # K, 254.99999999999997 in floating point
+
+
+def test_shut_in_and_not_warmed_keeps_its_pressure():
+    """The density below 280 K is joined, so the pressure has to come from the same model."""
+    from bsep_sim.feed import relief, trapped
+    from bsep_sim.structures import survival as sv
+    f = relief.fluid("IPA")
+    for T in (LIMIT, 255.0, 265.0, 279.99, 280.0, 293.15):
+        assert ipa.liquid_pressure(T, ipa.density(T, 60e5)) == pytest.approx(60e5, rel=1e-6)
+        assert trapped.pressure(f, T, 60e5, T) == pytest.approx(60e5, rel=1e-5) and sv.trapped_pressure(T, 60e5, T) == pytest.approx(60e5, rel=1e-5)
+    for T in (255.0, 279.7):                         # first-order rise from the density alone, also across 280 K
+        a, b, c = ipa.density(T, 60e5), ipa.density(T + 0.5, 60e5), ipa.density(T, 70e5)
+        assert sv.trapped_pressure(T, 60e5, T + 0.5) - 60e5 == pytest.approx((a - b) / (c - a) * 10e5, rel=0.03)
+
+
+@pytest.mark.parametrize("T", [LIMIT, 265.0])
+def test_a_cold_shut_in_segment(T):
+    from bsep_sim.feed import trapped
+    from bsep_sim.feed.spec import Trapped
+    seg = lambda T_env: Trapped(name="line", side="fuel", volume=1e-4, p=60e5, limit=90e5, T_env=T_env, relief=80e5, heat=10.0)                       # noqa: E731
+    o, warm = trapped.assess(seg(300.0), "IPA", T), trapped.assess(seg(320.0), "IPA", 293.15)
+    assert 60e5 + o["rate"] * o["rise_limit"] == pytest.approx(90e5, rel=0.03)
+    assert any(ipa.COLD_NOTE in x for x in o["flags"]) and not any(ipa.COLD_NOTE in x for x in warm["flags"])
+
+
+def test_the_lowest_temperature_written_in_degC():
+    from bsep_sim.engine import hardware, offdesign as od
+    from bsep_sim.heat import regen
+    assert LIMIT < 255.0
+    want = ipa.state_Tp(255.0, 60e5)
+    assert ipa.state_Tp(LIMIT, 60e5) == want == ipa.state_Tp(LIMIT, 60e5, allow_extrapolation=True) and hardware.density("IPA", LIMIT, 60e5) == want.rho
+    assert tr.liquid_viscosity(LIMIT, 60e5) == tr.liquid_viscosity(255.0, 60e5) and tr.liquid_conductivity(LIMIT, 60e5) == tr.liquid_conductivity(255.0, 60e5)
+    for c in (regen.IPACoolant(), regen.IPATableCoolant(), od.IPATableWide()):
+        s = c.state_Tp(LIMIT, 60e5)
+        assert s.rho == pytest.approx(want.rho, rel=1e-6) and s.h == pytest.approx(want.h, abs=1.0) and ipa.COLD_NOTE in c.flags
+        assert c.state_ph(60e5, s.h).T == pytest.approx(255.0, abs=1e-6)
+
+
+def test_the_cold_note_reaches_every_page_of_a_test_day(tmp_path, monkeypatch):
+    from bsep_sim.data import live
+    from bsep_sim.engine import offdesign as od
+    hw = od.load_hardware(DEMO)
+    has = lambda xs: any(x.startswith(ipa.COLD_NOTE) for x in xs)                                                       # noqa: E731
+    fires = [od.FireSetting(label=n, pc=40e5, of=1.2, burn=5.0, fuel_T=T) for n, T in (("warm", 293.15), ("cold", 265.0), ("too cold", 250.0))]
+    assert has(live.expect(hw, fires[1]).flags) and not has(live.expect(hw, fires[0]).flags)
+    plan, warm = od.plan_fires(hw, fires, {"as published": 1.0}, workers=1), od.plan_fires(hw, fires[:1], {"as published": 1.0}, workers=1)
+    assert has(plan.notes) and not has(warm.notes) and [("cold_fuel_note" in r) for r in plan.rows()] == [False, True, False]
+    assert ipa.COLD_NOTE in plan.to_html(tmp_path / "p.html").read_text(encoding="utf-8") and ipa.COLD_NOTE in plan.to_csv(tmp_path / "p.csv").read_text(encoding="utf-8")
+    # the map says it, and one solved before the cold model changed is not taken from the cache
+    keys = []
+    monkeypatch.setattr(od, "hashlib_sha", lambda s: keys.append(s) or "x")
+    monkeypatch.setattr(od, "CACHE_DIR", tmp_path)
+    grid = lambda T: od.envelope_grid(hw, [38e5, 40e5], [1.1, 1.2], dict(fuel_T=T), workers=1)                          # noqa: E731
+    g = grid(265.0)
+    assert has(od.envelope_map(g, hw, n_pc=3, n_of=3).notes)
+    grid(293.15)
+    assert [k for k in keys if "joined at 280 K" in k] == keys[:1] and len(keys) == 2

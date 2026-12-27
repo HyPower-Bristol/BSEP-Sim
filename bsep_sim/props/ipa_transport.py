@@ -115,6 +115,7 @@ def _mu_cold(T):
 
 def liquid_viscosity(T, p):
     """Viscosity (Pa s) of the liquid for every use in the software: `viscosity_es`, and from 255 to 280 K its value at 280 K with the change of the handbook equation."""
+    T = ipa.snap_cold(T)
     if ipa.T_COLD <= T < ipa.T_MIN:
         return viscosity_es(ipa.T_MIN, p, allow_extrapolation=True) * _mu_cold(T) / _mu_cold(ipa.T_MIN)
     return viscosity_es(T, p, allow_extrapolation=True)
@@ -122,6 +123,7 @@ def liquid_viscosity(T, p):
 
 def liquid_conductivity(T, p):
     """Thermal conductivity (W/(m K)) of the liquid for every use in the software: `conductivity_ethanol_cs`, joined to the handbook equation below 280 K in the same way."""
+    T = ipa.snap_cold(T)
     if ipa.T_COLD <= T < ipa.T_MIN:
         a, b = _K_COLD
         return conductivity_ethanol_cs(ipa.T_MIN, p, allow_extrapolation=True) * (a + b * T) / (a + b * ipa.T_MIN)

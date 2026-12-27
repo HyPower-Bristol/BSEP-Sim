@@ -20,6 +20,8 @@ bsep live now.csv --map map.yaml --engine my_engine.hardware.yaml --pc 40 --of 1
 bsep live earlier.csv --map map.yaml --play-to now.csv
 ```
 
+The command ends with 0 when no compared channel left its band, with 3 when one did or another deviation is listed, and with 1 when a channel could not be compared, for example because there was no ignition. A quantity that the map does not name is not compared.
+
 The second line writes an earlier file again at its own pace, to rehearse with two windows. In the app the page is Live in Test mode. It has a made-up fire to rehearse with. The logger has to write into `data/uploads`, and the [channel map](test-data.md) is made beforehand from an earlier file of the same logger.
 
 ## What is compared

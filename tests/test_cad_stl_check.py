@@ -139,7 +139,7 @@ def test_command_and_task(tmp_path, capsys, monkeypatch):
     from bsep_sim.server import inputs, tier3, wiring
     f, out = save(tmp_path, trimesh.creation.annulus(10, 12, 20, sections=64)), tmp_path / "r.json"
     assert cli.main(["printcheck", str(f), "--json", str(out)]) == 0 and json.loads(out.read_text(encoding="utf-8"))["ok"] is True
-    assert cli.main(["printcheck", str(f), "--build=-x"]) == 1 and "FAIL" in capsys.readouterr().out
+    assert cli.main(["printcheck", str(f), "--build=-x"]) == 3 and "FAIL" in capsys.readouterr().out
     monkeypatch.setattr(inputs, "ROOT", tmp_path)
     monkeypatch.setattr(inputs, "DATA", tmp_path / "data")
     (tmp_path / "data").mkdir()

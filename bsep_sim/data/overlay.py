@@ -44,6 +44,7 @@ def predict(rec: daq.Record, res, hw, inferred=False, sequence=None) -> Overlay:
     prediction. sequence: planned times of the start and stop (engine.offdesign.Sequence), the usual ones when None."""
     from bsep_sim.data import reduce as rd
     from bsep_sim.engine import offdesign as od
+    from bsep_sim.engine.analysis import COLD_IPA
     m = daq.measured(rec, res["window"])
     ev = {e["name"].split(",")[0]: e["t"] for e in res["events"] if e["found"]}
     if "Ignition" not in ev:
@@ -98,7 +99,7 @@ def predict(rec: daq.Record, res, hw, inferred=False, sequence=None) -> Overlay:
         miss = daq._mm(rec, q)[calm] - np.interp(rec.t[calm], t, series[q])
         rows.append(dict(key=q, label=daq.QUANTITIES[q][0], unit=daq.SI[daq.QUANTITIES[q][1]], measured=mean, predicted=float(steady[q]), miss=float(steady[q] / mean - 1.0), worst=float(miss[np.nanargmax(np.abs(miss))]), given=q in GIVEN))
     hi = {e["name"]: e["t"] for e in res["events"]}.get("90 % of the pressure rise")
-    flags += [f for f in p.flags if f.startswith("NOT CHECKED")]
+    flags += [f for f in p.flags if f.startswith(("NOT CHECKED", COLD_IPA))]
     flags.append("The predicted start-up is UNVALIDATED: it follows the planned times of the valves and a constant thrust coefficient")
     return Overlay(t, series, rows, shift, dict(measured=None if hi is None else hi - on, predicted=rp), label, flags)
 

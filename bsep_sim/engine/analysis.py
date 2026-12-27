@@ -517,7 +517,7 @@ def performance_sweep(cfg: EngineConfig, of=None, pc=None, eps=None) -> list[dic
 def _ipa_table_class():
     """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 255-600 K, 10-150 bar, liquid only
     below the critical pressure). It reproduces heat.regen.IPATableCoolant node for node over that class's 50-150 bar,
-    285-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
+    255-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
     code share one table. heat.regen.IPATableCoolant is kept only for the live server's own comparison."""
     from bsep_sim.engine.offdesign import IPATableWide
     return IPATableWide

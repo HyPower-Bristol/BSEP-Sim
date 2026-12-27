@@ -177,7 +177,11 @@ def test_command(tmp_path, capsys):
     assert cli.main(b) == 0
     out = capsys.readouterr().out
     assert "no part of the safety" in out and "\nended\n" in out and "NOT CHECKED" in out
-    assert cli.main(b + ["--band", "2"]) == 1 and "oxidiser flow above its band" in capsys.readouterr().out
+    assert cli.main(b + ["--band", "2"]) == 3 and "oxidiser flow above its band" in capsys.readouterr().out
+    head = src.read_text(encoding="utf-8").splitlines(keepends=True)
+    early = tmp_path / "early.csv"
+    early.write_text("".join(head[:1400]), encoding="utf-8")                                                                 # stops after the tare and before ignition, so nothing was compared
+    assert cli.main(["live", str(early)] + b[2:]) == 1 and "waiting for ignition" in capsys.readouterr().out
     assert cli.main(a + ["--play-to", str(tmp_path / "again.csv"), "--speed", "1000"]) == 0 and (tmp_path / "again.csv").read_bytes().split() == src.read_bytes().split()
     assert cli.main(a + ["--play-to", str(tmp_path / "again.csv")]) != 0                                                    # never written over
 

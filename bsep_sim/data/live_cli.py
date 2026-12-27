@@ -86,4 +86,4 @@ def cli_main(a):
     if f.bad:
         e.flags.append(f"{f.bad} rows had no time, or one that is not later than the row before, and are left out")
     _flags(e.flags)
-    return 0 if not r["events"] and r["state"] != "no data" else 1
+    return 3 if r["events"] else 0 if r["state"] in ("steady", "ended") else 1

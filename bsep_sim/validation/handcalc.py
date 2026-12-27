@@ -1475,7 +1475,8 @@ def _survival(res):
         from bsep_sim.props import ipa
         T0, p0 = t_["T_cold"], t_["p_cold"]
         d = 0.5
-        rho_T = (ipa.density(T0 + d, p0) - ipa.density(T0 - d, p0)) / (2 * d)
+        lo = max(T0 - d, ipa.T_COLD)
+        rho_T = (ipa.density(T0 + d, p0) - ipa.density(lo, p0)) / (T0 + d - lo)
         rho_p = (ipa.density(T0, p0 * 1.01) - ipa.density(T0, p0 * 0.99)) / (0.02 * p0)
         dpdT = -rho_T / rho_p
         p_t = res.config.operating.p_amb + sv["meop"]

@@ -122,7 +122,7 @@ class IPATableWide:
     def _state(self, T, p, B):
         from bsep_sim.heat.regen import SimpleState
         from bsep_sim.props import ipa
-        ipa.check_cold(T)
+        T = ipa.check_cold(T)
         if T < ipa.T_MIN:
             self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
@@ -1399,6 +1399,13 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
 
 # --- cold flow, tank blowdown ----------------------------------------------------------------------------------------
 
+def cold_fuel_text(hw: Hardware, T=None) -> str:
+    """ipa.COLD_NOTE with the fuel temperature of a fire (None: the default of FireSetting), or an empty text."""
+    from bsep_sim.props import ipa
+    T = FireSetting.model_fields["fuel_T"].default if T is None else T
+    return f"{ipa.COLD_NOTE}. The fuel here is at {T:.1f} K" if hw.config.operating.fuel == "IPA" and T < ipa.T_MIN else ""
+
+
 def jacket_dp_text(hw: Hardware) -> str:
     """Why the jacket pressure drop predicted for this hardware can read low (channels too smooth for the roughness model), or an empty text. A measured jacket drop in
     the hardware file replaces the model's, so nothing is said then."""
@@ -1664,6 +1671,7 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
     key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else [])
                                  + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else [])
+                                 + (["IPA below 280 K joined at 280 K"] if cold_fuel_text(hw, base.get("fuel_T")) else [])
                                  + (["two-phase N2O injector"] if hw.config.operating.oxidizer == "N2O" else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
@@ -1911,7 +1919,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     allowed = (status == "ok") | (status == "caution")
     return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []),
                        supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER") + _boiling_on_map(hw, g),
-                       [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", jacket_dp_text(hw)] if n])
+                       [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", cold_fuel_text(hw, (g.base or {}).get("fuel_T")), jacket_dp_text(hw)] if n])
 
 
 def _boiling_on_map(hw: Hardware, g) -> list:
@@ -2257,6 +2265,12 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         notes.insert(0, an.SOOT_TEXT + ".")
         for r in rows:
             r["soot_note"] = an.SOOT_SHORT
+    solved = [(f, r) for f, r in zip(fires, rows) if r["status"] != "infeasible"]
+    if cold := cold_fuel_text(hw, min((f.fuel_T for f, _ in solved), default=None)):
+        notes.insert(0, cold + ".")
+        for f, r in solved:
+            if x := cold_fuel_text(hw, f.fuel_T):
+                r["cold_fuel_note"] = x
     low = jacket_dp_text(hw)
     if low:
         notes.insert(0, low + ".")
@@ -2589,6 +2603,7 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     blind = predict_fire(hw, S0, startup=False)
     if not blind.ok:
         raise ValueError(f"blind prediction at the measured conditions is infeasible: {blind.infeasible}")
+    notes += [x] if (x := cold_fuel_text(hw, S0.fuel_T if blind.ok else None)) else []
     notes += [blind.feed["jacket_dp_note"]] if blind.feed.get("jacket_dp_note") else []
     eta, cs_ideal = eta_achieved(hw, m, S0.cd_throat)
     src = f"inferred from {fire_label}"

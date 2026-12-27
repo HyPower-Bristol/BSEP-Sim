@@ -479,7 +479,7 @@ class IPACoolant(ModuleRefPickle):
 
     def state_Tp(self, T, p):
         ipa = self._ipa
-        ipa.check_cold(T)
+        T = ipa.check_cold(T)
         if T > ipa.T_MAX or p > ipa.P_MAX:
             self.extrapolated_calls += 1
         if ipa.T_COLD <= T < ipa.T_MIN:
@@ -511,9 +511,10 @@ class IPACoolant(ModuleRefPickle):
             hi = ts - 0.01
             if g(hi) < 0.0:
                 raise ValueError(f"two-phase: IPA enthalpy is beyond saturated liquid at {p / 1e5:.2f} bar (T_sat {ts:.1f} K)")
-        if g(ipa.T_COLD) > 0.0:
+        low = g(ipa.T_COLD)
+        if low > 1.0:                                    # J/kg, less than 0.001 K
             raise ValueError(f"the coolant is colder than the property data held here, which start at {ipa.T_COLD:g} K. Warm the fuel")
-        T = brentq(g, ipa.T_COLD, hi, xtol=1e-9)
+        T = brentq(g, ipa.T_COLD, hi, xtol=1e-9) if low < 0.0 else ipa.T_COLD
         return self.state_Tp(T, p)
 
 
@@ -544,7 +545,7 @@ class IPATableCoolant(ModuleRefPickle):
 
     def _state(self, T, p, B):
         from bsep_sim.props import ipa
-        ipa.check_cold(T)
+        T = ipa.check_cold(T)
         if T < ipa.T_MIN:
             self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
