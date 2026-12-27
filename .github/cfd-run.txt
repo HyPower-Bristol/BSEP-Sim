@@ -1,7 +1,2 @@
-# nozzles other than the demo, docs/verification/plume-cfd.md
-example_1kN_50bar-44
-example_2kN_30bar_lox_methane-44
-aerojet_kee6_calorimeter-44
-example_1kN_50bar-30
-example_2kN_30bar_lox_methane-30
-aerojet_kee6_calorimeter-30
+# extra finer mesh of the cone, chosen after its 30-cell result was known, docs/verification/plume-cfd.md
+aerojet_kee6_calorimeter-64
