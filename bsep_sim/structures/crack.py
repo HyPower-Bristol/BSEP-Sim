@@ -126,6 +126,8 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
         raise ValueError("aspect is the depth over half the surface length, above 0 and up to 1")
     f = s.flaw
     depth = depth if depth is not None else f.depth if f else None
+    if depth is not None and not depth > 0.0:
+        raise ValueError("the depth of the flaw must be above 0")
     aspect = f.aspect if f and aspect == 1.0 else aspect
     need = n_fires or fires_needed(s)
     n = need or SHOWN_FIRES

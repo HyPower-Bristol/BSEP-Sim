@@ -1497,7 +1497,8 @@ def _joints(res):
     S, d, L = "Joints", j["d"], j["grip"]
     F = 10.0 * (j["pressure"] / 1e5) * math.pi / 4.0 * (100.0 * c.seal_diameter) ** 2 / j["n"]
     ring = (c.outer_diameter - c.bore) / 2.0
-    M = j["clamp_load"] / (2.0 * math.pi) * (c.bolt_circle - c.seal_diameter) / 2.0          # moment turned about the ring's centre line: hoop bending of a thin ring
+    # moment turned about the ring's centre line: hoop bending of a thin ring. The end load has its arm to the bore, the rest of the bolt load to the seal
+    M = (j["end_load_proof"] * (c.bolt_circle - c.bore) + (j["clamp_load"] - j["end_load_proof"]) * (c.bolt_circle - c.seal_diameter)) / (4.0 * math.pi)
     r_in, r_out = c.bore / 2.0, c.outer_diameter / 2.0
     s = 6.0 * M / (j["thickness"] ** 2 * r_in * math.log(r_out / r_in))
     n, k = 400, math.tan(math.radians(30.0))
@@ -1508,8 +1509,9 @@ def _joints(res):
                 F, j["load_per_bolt"], "N", "The same force from other units.", (0.999, 1.001)),
             _mk(S, f"{j['name']}: share of the load on the bolt, under the head", "400 slices of two 30 degree cones as springs in series, beside the bolt", {"grip": _v(L * 1e3, "mm"), "bolt": j["bolt"]}, phi, j["phi_bolt"], "-",
                 "Within 1 %: the closed form is the same integral.", (0.99, 1.01)),
-            _mk(S, f"{j['name']}: hoop stress of the flange ring at the bore", "ring turned as a rigid section: sigma = 6 M/(h^2 r_i ln(r_o/r_i)), M = bolt load x arm/(2 pi)",
-                {"bolt load in all": _v(j["clamp_load"] / 1e3, "kN"), "arm": _v((c.bolt_circle - c.seal_diameter) * 500.0, "mm"), "thickness": _v(j["thickness"] * 1e3, "mm"), "ring width": _v(ring * 1e3, "mm")}, s / 1e6, j["ring_stress"] / 1e6, "MPa",
+            _mk(S, f"{j['name']}: hoop stress of the flange ring at the bore", "ring turned as a rigid section: sigma = 6 M/(h^2 r_i ln(r_o/r_i)), M = (end load x arm to the bore + rest of the bolt load x arm to the seal)/(2 pi)",
+                {"bolt load in all": _v(j["clamp_load"] / 1e3, "kN"), "end load at proof": _v(j["end_load_proof"] / 1e3, "kN"), "arm to the bore": _v((c.bolt_circle - c.bore) * 500.0, "mm"),
+                 "arm to the seal": _v((c.bolt_circle - c.seal_diameter) * 500.0, "mm"), "thickness": _v(j["thickness"] * 1e3, "mm"), "ring width": _v(ring * 1e3, "mm")}, s / 1e6, j["ring_stress"] / 1e6, "MPa",
                 "Within 15 %: the rigid section leaves out the radial bending that the plate solution has.", (0.85, 1.15))]
 
 

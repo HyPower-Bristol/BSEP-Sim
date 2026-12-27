@@ -148,6 +148,16 @@ def test_demo_engine(res):
         C.assess(res, 1e-4, aspect=1.5)
 
 
+def test_a_flaw_block_without_a_depth_is_in_the_checklist(res):
+    from bsep_sim.structures import checks
+    s = res.config.structures.model_copy(update=dict(flaw=EngineConfig.model_validate(design(flaw={})).structures.flaw))
+    r = SimpleNamespace(**{**vars(res), "config": res.config.model_copy(update=dict(structures=s))})
+    row = next(q for q in checks.own_rows(r) if q["name"] == "Flaw in the hot wall")
+    assert row["status"] == "NOT CHECKED" and "no flaw depth" in row["why"]
+    with pytest.raises(ValueError, match="above 0"):
+        C.assess(res, 0.0)
+
+
 def test_the_demo_wall_is_hotter_than_the_growth_data():
     d = design(flaw=dict(depth=5e-5))
     d["operating"]["of"] = 1.2

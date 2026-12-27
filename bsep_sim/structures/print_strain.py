@@ -280,6 +280,8 @@ def assess(res, strain=None, along=None, tolerance=None, layers=160):
         why.append("no tolerance is given (structures.print_strain.tolerance)")
     if top > Sy:
         why.append(f"the elastic stress reaches {top / 1e6:.0f} MPa, above the {'as-built ' if as_built(res.config.liner) else ''}yield strength of {Sy / 1e6:.0f} MPa, so the wall yields there and the method leaves that out")
+    if tolerance is not None and abs(out["move_max"]) <= tolerance < abs(out["move_max"]) + o["error"]:
+        why.append(f"the numerical error of {1e3 * o['error']:.3f} mm reaches over the tolerance")
     over = given and tolerance is not None and abs(out["move_max"]) > tolerance
     # yielding spreads the movement, it does not remove it: a wall over the tolerance fails, one below it is judged only while the wall stays elastic
     return dict(out, status=FAIL if over else NOT if why else PASS, why=". ".join(([f"the bore moves {1e3 * abs(out['move_max']):.3f} mm at x = {1e3 * out['x_max']:.0f} mm, more than the {1e3 * tolerance:.3f} mm allowed"] if over else []) + why))

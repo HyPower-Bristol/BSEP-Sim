@@ -27,6 +27,8 @@ TABLE = ((0.086, 56, 0.00370, 204, 146, 256, 63, 45, 78), (0.112, 40, 0.00604, 3
 BASE = dict(label="injector to chamber", bore=0.062, seal_diameter=0.070, bolt_circle=0.090, outer_diameter=0.108, thickness=0.012, bolt="M8", n_bolts=12, bolt_yield=640e6, bolt_uts=800e6, gasket_load=0.0,
             o_ring=dict(section=2.62e-3, groove_depth=2.0e-3, groove_width=3.6e-3, T_max=470.0), T_flange=400.0, T_bolt=380.0)
 
+THICK = dict(BASE, thickness=0.013)          # the flange that holds on the demo engine, 12 mm is 3 % short
+
 
 def joint(**k):
     return Joint.model_validate({**BASE, **k})
@@ -85,7 +87,7 @@ def test_ring_stress_against_a_numerical_plate(ri, ro, r1, r2):
     f = -end(0.0, W) / end(1.0, 0.0)
     hoop = 6.0 / h ** 2 * abs(f / ri * (1.0 - nu ** 2))                          # M_t = f/r + nu f' and f' = -nu f/r at the bore
     assert J.ring_stress(W, 2 * r2, 2 * r1, 2 * ri, 2 * ro, h) == pytest.approx(hoop, rel=1e-6)
-    assert J.ring_stress(W, 2 * r2, 2 * r1, 2 * ri, 2 * ro, J.ring_thickness(W, 2 * r2, 2 * r1, 2 * ri, 2 * ro, 3e8)) == pytest.approx(3e8)
+    assert J.flange_stress(W, 0.4 * W, 2 * r2, 2 * r1, 2 * ri, 2 * ro, J.ring_thickness(W, 0.4 * W, 2 * r2, 2 * r1, 2 * ri, 2 * ro, 3e8)) == pytest.approx(3e8)
 
 
 def test_ring_stress_with_loads_at_the_edges_gives_the_loose_flange_constants():
@@ -145,6 +147,16 @@ def test_one_joint_by_hand():
     assert row(r, "separation")["margin"] == pytest.approx(lo / (1.4 * (1 - 0.5 * 0.1617) * 1924.2) - 1, rel=5e-3)
 
 
+def test_the_end_load_bends_the_flange_from_the_bore():
+    """The end load comes through the wall at the bore, 14 mm from the bolts, and not at the seal, 10 mm from them."""
+    r = run(joint())
+    W, F = r["clamp_load"], 1.5 * r["end_load"]
+    at = lambda q, d: J.ring_stress(q, 0.090, d, 0.062, 0.108, 0.012)          # noqa: E731
+    assert r["ring_stress"] == pytest.approx(at(F, 0.062) + at(W - F, 0.070)) and r["ring_stress"] > at(W, 0.070)
+    parted = run(joint(n_bolts=4, preload_fraction=0.10), p=300e5)
+    assert parted["ring_stress"] == pytest.approx(at(parted["clamp_load"], 0.062))          # nothing is left at the seal
+
+
 def test_separation_fails_and_the_bolt_then_carries_all():
     r = run(joint(n_bolts=4, preload_fraction=0.10))
     assert row(r, "separation")["status"] == "FAIL"
@@ -172,7 +184,7 @@ def test_what_is_not_given_is_not_a_pass():
     assert row(run(joint(), dstrain=None), "temperature")["status"] == "NOT CHECKED"
     assert row(run(joint(o_ring=None)), "seal")["status"] == "NOT CHECKED"
     assert row(run(joint(o_ring=dict(BASE["o_ring"], T_max=None))), "seal_T")["status"] == "NOT CHECKED"
-    assert J.status(run(joint())["rows"]) == "PASS"
+    assert J.status(run(joint(thickness=0.013))["rows"]) == "PASS"
 
 
 @pytest.mark.parametrize("depth,width,squeeze,fill", [(2.0e-3, 3.6e-3, "PASS", "PASS"), (2.5e-3, 3.6e-3, "FAIL", "PASS"), (1.6e-3, 3.6e-3, "FAIL", "PASS"), (2.0e-3, 2.6e-3, "PASS", "FAIL"), (3.0e-3, 3.6e-3, "FAIL", "PASS")])
@@ -207,7 +219,7 @@ def test_joint_input_checks():
 @pytest.fixture(scope="module")
 def design():
     d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
-    d["structures"]["joints"] = [BASE, {k: v for k, v in BASE.items() if k not in ("thickness", "bolt", "n_bolts")} | dict(label="chamber to nozzle")]
+    d["structures"]["joints"] = [THICK, {k: v for k, v in THICK.items() if k not in ("thickness", "bolt", "n_bolts")} | dict(label="chamber to nozzle")]
     d["cooling"][0]["n_stations"] = 40
     d.update(losses=None, transient=None)
     return d
@@ -246,7 +258,7 @@ def test_a_given_maximum_below_the_feed_does_not_count(design):
 def one(design, joint=None, **s):
     """The first joint of the design with changes to the joint and to the structures block."""
     top = {k: s.pop(k) for k in ("liner", "feed") if k in s}
-    d = {**design, **top, "structures": dict(design["structures"], joints=[dict(BASE, **(joint or {}))], **s)}
+    d = {**design, **top, "structures": dict(design["structures"], joints=[dict(THICK, **(joint or {}))], **s)}
     return analysis.analyze(EngineConfig.model_validate(d), run_regen=False)
 
 

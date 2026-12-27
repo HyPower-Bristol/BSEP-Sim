@@ -88,14 +88,14 @@ bsep flaw configs/demo_3kN_40bar.yaml --depth 0.05
 
 Without a number of fires the result is shown for 3 and reads NOT CHECKED. Without a depth the command gives only the largest flaw that survives, and the check reads NOT CHECKED. No flaw size is assumed. Use the smallest one that your inspection cannot miss.
 
-The demo engine, 3 fires:
+At its own mixture ratio of 1.2 every station of the demo engine has metal above 922 K once the heat that spreads sideways in the wall is counted, so the command gives no flaw size. The same engine at a mixture ratio of 1.0, 3 fires:
 
 | Result | Whole cycle | Tensile part only |
 |---|---:|---:|
-| Largest flaw that survives, at the stations below 922 K | 0.40 mm of 0.80 mm | 0.56 mm |
-| Fires that a flaw of 0.05 mm lasts there | 22 | 84 |
+| Largest flaw that survives, at the stations below 922 K | 0.36 mm of 0.80 mm | 0.52 mm |
+| Fires that a flaw of 0.05 mm lasts there | 17 | 56 |
 
-76 of 120 stations are hotter than 922 K, among them the throat. The check of the engine therefore reads NOT CHECKED.
+22 of 120 stations are still hotter than 922 K, so the check reads NOT CHECKED there too.
 
 ## Verification
 

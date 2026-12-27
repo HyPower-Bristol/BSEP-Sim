@@ -52,19 +52,19 @@ where 1.4 is the value of the report for pressure joints. A difference in temper
 \Delta P = \frac{K_b K_j}{K_b + K_j} L \, (\varepsilon_{flange} - \varepsilon_{bolt}) \tag{6}
 \]
 
-and each check takes it only where it hurts. The flange is a flat ring that the bolts pull down outside the seal. Thin-plate theory gives the hoop stress at its bore. Between the seal and the bolts each metre of circle carries the shear \(W / (2 \pi r)\), so the slope \(\varphi\) of the ring follows
+and each check takes it only where it hurts. The flange is a flat ring that the bolts pull down. Two loads hold against them. The end load of the pressure at proof comes through the chamber wall at the bore. The rest of the bolt load presses on the other part at the seal. Thin-plate theory gives the hoop stress at the bore for each, and the two are added. Between the holding load and the bolts each metre of circle carries the shear \(W / (2 \pi r)\), so the slope \(\varphi\) of the ring follows
 
 \[
 \varphi'' + \frac{\varphi'}{r} - \frac{\varphi}{r^2} = - \frac{W}{2 \pi r D}, \qquad M_r = D \left( \varphi' + \nu \frac{\varphi}{r} \right) \tag{7}
 \]
 
-and elsewhere the same with no load. With \(M_r = 0\) at the bore \(r_i\) and the rim \(r_o\), and \(\varphi\) and \(M_r\) continuous at the seal \(r_1\) and the bolts \(r_2\), the stress at the bore is
+and elsewhere the same with no load. With \(M_r = 0\) at the bore \(r_i\) and the rim \(r_o\), and \(\varphi\) and \(M_r\) continuous at the holding load \(r_1\) and the bolts \(r_2\), the stress at the bore is
 
 \[
 \sigma = \frac{3 W}{2 \pi h^2} \, \frac{2 (1 + \nu) \, r_o^2 \ln (r_2 / r_1) + (1 - \nu) (r_2^2 - r_1^2)}{r_o^2 - r_i^2} \tag{8}
 \]
 
-with \(W\) the load of all bolts and \(h\) the thickness.
+with \(h\) the thickness. \(W\) is the end load with \(r_1 = r_i\), and the load of all bolts less the end load with \(r_1\) at the seal.
 
 | Symbol | Meaning | Unit |
 |---|---|---|
@@ -86,6 +86,7 @@ with \(W\) the load of all bolts and \(h\) the thickness.
 | End load of a closed vessel | too high for a joint in front of an open nozzle |
 | The report takes \(\alpha\) = 45°, which makes the plates too stiff | the bolts use 30°, "the popular value" of [@nasa2025preloaded], page 20, which quotes 21.8 to 36° from tests. Separation and heat use 45°, the unsafe side for them |
 | Metric threads take the stress area of inch threads, 0.9743 pitches off the diameter | about 1 to 2 % too small, the safe side |
+| The whole end load pulls at the bore | the longest arm it can have, the safe side. The stiffness of the chamber wall behind the ring is left out, also the safe side |
 | The flange ring is loaded evenly round the circle | few bolts far apart let it bow between them, and that is not calculated. NASA advises many bolts ([@nasa1976couplings]) |
 | Bolt head 1.5 times the bolt diameter | heads must fit round the circle, and between the seal and the rim |
 | Bolt strength is your input | it is used at the temperature you had in mind when you gave it |
@@ -106,7 +107,7 @@ structures:
     seal_diameter: 0.070
     bolt_circle: 0.090
     outer_diameter: 0.108
-    thickness: 0.012
+    thickness: 0.013
     bolt: M8
     n_bolts: 12
     bolt_yield: 640.0e+6
@@ -127,10 +128,10 @@ The joint above on the demo engine, with a made-up flange, at 71 bar gauge, the 
 
 | Check | Margin |
 |---|---:|
-| Bolt, yield at proof pressure | +0.08 |
-| Bolt, ultimate at burst pressure | +0.33 |
-| Joint stays closed | +2.67 |
-| Flange ring, yield at proof pressure | +0.04 |
+| Bolt, yield at proof pressure | +0.05 |
+| Bolt, ultimate at burst pressure | +0.29 |
+| Joint stays closed | +2.65 |
+| Flange ring, yield at proof pressure | +0.14 |
 
 ## Verification
 

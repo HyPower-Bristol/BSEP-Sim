@@ -13,7 +13,8 @@ Joint model of NASA TM-106943 (Chambers 1995), with its equation numbers:
   temperature   preload change K_b K_j/(K_b + K_j) L (e_flange - e_bolt) (Eq 10, with the thermal strains of both)
 The pressure load is p pi/4 D_seal^2, the end load of a closed vessel. It is an upper value for a joint in front of an open nozzle.
 Factors on the pressure: proof 1.5 against yield, burst 2.5 against ultimate (NASA JSC 65828, as in survival.py).
-Flange ring: flat free ring under the bolt load at the bolt circle and its reaction at the seal, exact plate solution (`ring_stress`, derived on the page).
+Flange ring: flat free ring under the bolt load at the bolt circle. The end load pulls on it at the bore, where the wall is, and the rest of the bolt load presses at the seal.
+Exact plate solution for each (`ring_stress`, derived on the page).
 O-ring: squeeze 8 to 32 % (NASA SP-8119, section 2.5.1.1.1), groove fill below 100 % because rubber does not compress.
 
 Not modelled: prying and rotation of the flange, shear, bending and fatigue of the bolts, uneven heating, leak rate, creep. UNVALIDATED: no joint test is held."""
@@ -65,9 +66,14 @@ def ring_stress(W, d_bc, d_reaction, d_in, d_out, h, nu=0.3):
     return 3.0 * W / (2.0 * math.pi * h * h) * (2.0 * (1.0 + nu) * b * b * math.log(r2 / r1) + (1.0 - nu) * (r2 * r2 - r1 * r1)) / (b * b - a * a)
 
 
-def ring_thickness(W, d_bc, d_reaction, d_in, d_out, allow):
-    """Thickness at which `ring_stress` equals `allow`."""
-    return math.sqrt(ring_stress(W, d_bc, d_reaction, d_in, d_out, 1.0) / allow)
+def flange_stress(W, end, d_bc, d_seal, d_in, d_out, h):
+    """`ring_stress` for the bolt load W with the end load taken at the bore, the longest arm it can have, and W - end at the seal."""
+    return ring_stress(end, d_bc, d_in, d_in, d_out, h) + ring_stress(W - end, d_bc, d_seal, d_in, d_out, h)
+
+
+def ring_thickness(W, end, d_bc, d_seal, d_in, d_out, allow):
+    """Thickness at which `flange_stress` equals `allow`."""
+    return math.sqrt(flange_stress(W, end, d_bc, d_seal, d_in, d_out, 1.0) / allow)
 
 
 def _row(id, label, status, margin=None, value=None, limit=None, unit="", why=""):
@@ -121,13 +127,13 @@ def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, 
     if hot:
         rows[-1].update(status=NOT, why=hot)
     W = n * max(hi + proof * q * F, proof * F)
-    s = ring_stress(W, j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, min(t1, j.mate_thickness or t1))
+    s = flange_stress(W, n * proof * F, j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, min(t1, j.mate_thickness or t1))
     rows.append(_ms("flange", "Flange ring, yield at proof pressure", Sy, s, "Pa") if Sy else _row("flange", "Flange ring, yield at proof pressure", NOT, value=s, unit="Pa", why="no yield strength is held for the flange at its temperature"))
     rows.append(_ms("spacing", "Bolt heads fit round the circle", math.pi * j.bolt_circle, n * HEAD * d, "m"))
     edge = min(j.outer_diameter - j.bolt_circle, j.bolt_circle - j.seal_diameter)
     rows.append(_ms("edge", "Bolt heads fit between seal and rim", edge, HEAD * d, "m"))
     return dict(rows=rows + o_ring(j), bolt=bolt, n=n, d=d, area=A, thickness=t1, grip=L, phi=phi, phi_bolt=phi_bolt, kb=kb, kj=kj, preload_min=lo, preload_max=hi, preload_cold=cold, load_per_bolt=F, end_load=F * n,
-                clamp_load=W, ring_stress=s, need=need)
+                clamp_load=W, end_load_proof=n * proof * F, ring_stress=s, need=need)
 
 
 def _warm(registry, name, T, T0):
@@ -170,7 +176,7 @@ def size(j, **kw):
             t = j.thickness or 2.0 * d
             for _ in range(30):                                  # the grip changes the stiffness, the stiffness the bolt load, the load the thickness
                 r = check(j, n=n, bolt=bolt, t=t, **kw)
-                t_new = max(ring_thickness(r["clamp_load"], j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, kw["Sy"]), 1e-4)
+                t_new = max(ring_thickness(r["clamp_load"], r["end_load_proof"], j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, kw["Sy"]), 1e-4)
                 done, t = abs(t_new - t) < 1e-7, t_new
                 if done:
                     break

@@ -29,12 +29,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
-| Structures and life | 0 | 6 | 4 | 7 | 1 |
+| Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **116** | **52** | **12** |
+| **All** | **3** | **86** | **116** | **53** | **11** |
 
 ## Learning and basic performance
 
@@ -153,11 +153,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | S10 | Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor | 4 Verified | test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values |  |
 | S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |
 | S12 | Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature) | 2 Partial |  | Held rupture data stop at 1173 K and 150 MPa, wrought |
-| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial |  | The demo config has no flange geometry (not set) |
+| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial | test:tests/test_structures_joints.py::test_preload_and_area_against_the_printed_tables<br>test:tests/test_structures_joints.py::test_ring_stress_against_a_numerical_plate | UNVALIDATED. Rotation of the flange, bending and fatigue of the bolts and the leak rate are not calculated. The demo config has no joint |
 | S14 | Injector face-plate and propellant dome stress under feed pressure | 2 Partial |  | The demo config has no plate geometry (not set) |
 | S15 | Trapped-liquid pressure rise and relief after valve closure | 4 Verified | test:tests/test_feed_transient.py::test_relief_flow_from_a_mass_and_energy_balance<br>test:tests/test_feed_transient.py::test_flashing_flux_against_the_coolprop_flash<br>handcalc:docs/verification/hand-calcs.md#Survival | No test of a shut-in line compared |
 | S16 | Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity | 3 Works, unchecked |  |  |
-| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 1 Not built |  |  |
+| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 2 Partial | test:tests/test_structures_crack.py::test_life_against_the_closed_form | The growth data are of wrought IN718 and end at 922 K, so a printed or hotter wall reads NOT CHECKED. Pores that join up are not covered |
 | S18 | Print distortion and residual stress of the chamber wall (inherent strain) | 4 Verified | test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory<br>test:tests/test_structures_print_strain.py::test_hand_calculation | UNVALIDATED for a printed part. The strain is an input from a coupon, without it the check reads NOT CHECKED |
 
 ## CAD and manufacturing

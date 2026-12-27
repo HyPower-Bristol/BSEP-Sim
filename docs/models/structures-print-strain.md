@@ -57,7 +57,7 @@ which is −0.23 % for IN718 as printed. That is a size to start from. The real 
 | One strain for the whole part | thin ribs and thick flanges cool differently |
 | No support structures, no flange, no plate bending | the lowest few millimetres are not reliable |
 | Smeared ribs, no helix | the roofs of the channels do not show |
-| The movement uses layers of up to 1.6 mm, at two heights, carried on to zero | the difference is printed as the numerical error |
+| The movement uses layers of up to 1.6 mm, at two heights, carried on to zero | the difference is printed as the numerical error. A movement that is under the tolerance by less than this error reads NOT CHECKED |
 | The stress uses layers of 0.04 mm at the station and thicker ones further away | within 4 % of a run with thin layers everywhere |
 | No heat treatment | a stress relief takes most of the stress away, and this model does not say how much |
 

@@ -104,6 +104,9 @@ def test_verdicts(res, monkeypatch):
     o = P.assess(res, layers=60)
     assert o["status"] == "NOT CHECKED" and "estimate" in o["why"] and "tolerance" in o["why"] and o["move_throat"] < 0 and o["area_change"] == pytest.approx(2 * o["move_throat"] / o["r_throat"], rel=0.01)
     assert P.assess(res, EPS, tolerance=1e-3, layers=60)["status"] == "PASS" and P.assess(res, EPS, tolerance=2e-5, layers=60)["status"] == "FAIL"
+    s = P.assess(res, EPS, tolerance=1e-3, layers=60)
+    near = P.assess(res, EPS, tolerance=abs(s["move_max"]) + 0.5 * s["numerical_error"], layers=60)
+    assert near["status"] == "NOT CHECKED" and "numerical error" in near["why"]
     assert P.assess(res, tolerance=1e-3, layers=60)["status"] == "NOT CHECKED" and P.assess(res, tolerance=2e-5, layers=60)["status"] == "NOT CHECKED"          # an estimate decides nothing
     monkeypatch.setattr(P, "stress_at", lambda *a, **k: {f: np.array([0.0, 9e8, 0.0, 0.0]) for f in P.FACES})
     o = P.assess(res, EPS, tolerance=1e-3, layers=60)

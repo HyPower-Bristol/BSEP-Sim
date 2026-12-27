@@ -287,7 +287,7 @@ def own_rows(res):
         bad, gone = ([r["label"].lower() for r in j["rows"] if r["status"] == k] for k in (FAIL, NOT))
         known = [r["margin"] for r in j["rows"] if r["status"] != NOT and r["margin"] is not None]
         rows.append(_row(f"Joint, {j['name']}", j["status"], min(known) if known and j["status"] != NOT else None, "every margin at least 0", ", ".join(bad or gone), "joints"))
-    if s.flaw is not None and s.flaw.depth is not None:
+    if s.flaw is not None:
         name, limit = "Flaw in the hot wall", "survives the fires"
         if not getattr(res, "structures", None):
             rows.append(_row(name, NOT, None, limit, "the wall stress screen has no result", "life"))
