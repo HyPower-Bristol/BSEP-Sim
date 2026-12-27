@@ -513,6 +513,8 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
             return CdAValue(value=float(given), kind="designed", source="given")
         if f is None:
             return None
+        if rho is None:
+            raise ValueError(f"no injector flow area for the {side} side: the jacket carries {c0['cfg'].coolant}, not the fuel. Give the area")
         dp = dp_ratio * o.pc
         if side == "ox" and o.oxidizer == "N2O":
             from bsep_sim.injector import n2o

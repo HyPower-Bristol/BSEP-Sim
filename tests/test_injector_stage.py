@@ -47,7 +47,7 @@ def test_the_demo_inlets_cut_into_the_post_and_that_fails(demo):
     bad, good = _sized(demo), _sized(demo, rbar_in_fuel=1.1)
     row = _rows(demo, bad)[NAME]
     assert row[3] == "FAIL" and "fuel inlets clear of the LOx post -0.103 mm" in row[1] and _rows(demo, good)[NAME][3] == "PASS"
-    assert _reasons(inj=bad) == [dict(st="fail", text="Injector cannot be built: fuel inlets clear of the LOx post -0.10 mm, needs 0.00")]
+    assert _reasons(inj=bad) == [dict(st="fail", text="Injector cannot be built: fuel inlets clear of the LOx post -0.10 mm, needs 0.00 mm")]
     assert _reasons(inj=good) == []
 
 
@@ -68,3 +68,13 @@ def test_the_sizing_runs_without_opening_the_page():
     s = (JS / "r10_load.js").read_text(encoding="utf-8")
     assert "C.task('injector', 'injector', {}, { run: true" in s[s.index("engine.on('tier2'"):]
     assert "inj: C.taskData('injector')" in (JS / "fix5.js").read_text(encoding="utf-8")
+
+
+def test_a_lox_jacket_gives_a_reason_for_the_missing_fuel_area(demo, monkeypatch):
+    """The jacket outlet is the fuel's state at the injector only when the fuel is the coolant. It ended in a TypeError."""
+    from bsep_sim.engine import hardware
+    _, res = demo
+    c = res.circuits[0]
+    monkeypatch.setattr(res, "circuits", [dict(c, cfg=c["cfg"].model_copy(update=dict(coolant="LOX")), T_out=120.0)])
+    with pytest.raises(ValueError, match="the jacket carries LOX"):
+        hardware.freeze(res)
