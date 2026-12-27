@@ -226,10 +226,33 @@ def chf_row(res):
 SHOWN = {"m": (1e3, "mm")}
 
 
+DECIDE = ("REVIEW", "RELIES ON LAYER", "RELIES ON RESIDUAL")          # a value close to its limit, without a rule, or held up by an assumption
+
+
+def sort_checks(rows) -> dict:
+    """The rows of `checks` by what they ask for: failed, open, decide (needs a person), left_out (by --no-regen) and not_run (parts a command never runs).
+    The registry is about the program and has its own command, so its decisions do not count here."""
+    left = [r for r in rows if r[3] == "NOT RUN" and r[4] in ("Cooling", "Structures")]
+    return dict(failed=[r for r in rows if r[3] == "FAIL"], open=[r for r in rows if r[3] in ("NOT CHECKED", "NO DATA")],
+                decide=[r for r in rows if r[3] in DECIDE and r[4] != "Verification"], left_out=left, not_run=[r for r in rows if r[3] == "NOT RUN" and r not in left])
+
+
+def least_margin(cfg, prop):
+    """(least spare supply pressure in Pa, where it comes from): limits.fuel_p_margin or ox_p_margin of the design, else 0."""
+    own = design_limits(cfg).get(f"{prop}_p_margin")
+    need = own.get("min") if isinstance(own, dict) else None
+    return (0.0, "") if need is None else (max(0.0, float(need)), own.get("source") or "the design file")          # a pass below 0 is no spare pressure
+
+
+def is_short(margin, need, supply) -> bool:
+    """Whether a spare pressure is below what is asked for. A difference of 1e-9 of the supply pressure is round-off, as in evaluate_limits."""
+    return margin < need - 1e-9 * max(1.0, supply)
+
+
 def design_limit_rows(cfg):
     """One row for every other limit of the design, from its file or its named profile (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
     from bsep_sim.server import compute
-    own = {k: v for k, v in design_limits(cfg).items() if k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    own = {k: v for k, v in design_limits(cfg).items() if k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin", "ox_p_margin")}
     if not own:
         return []
     t, got = compute.tier1(cfg), {}
@@ -274,9 +297,9 @@ def checks(d):
             st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
         add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, from {ONE_D_HIGH:.0f} K high to {ONE_D_LOW:.0f} K low at the hottest point of the example designs, no bound for another design" if two is None else f", 2-D section {num(two)} K"),
             wall_criterion(w, top), st, "Cooling")
-        from bsep_sim.engine.analysis import SOOT_TEXT, soot_layer
+        from bsep_sim.engine.analysis import soot_layer, soot_text
         if soot_layer(cfg):
-            add("Soot layer on LOX/RP-1", f"q max {num(sm['q_max'] / 1e6)} MW/m2, T_wg max {num(sm['T_wg_max'])} K", SOOT_TEXT, "REVIEW", "Cooling")
+            add(f"Soot layer on {cfg.operating.oxidizer}/RP-1", f"q max {num(sm['q_max'] / 1e6)} MW/m2, T_wg max {num(sm['T_wg_max'])} K", soot_text(cfg), "REVIEW", "Cooling")
         if "coolant_Re_min" in sm:
             from bsep_sim.report.datasheet import coolant_range
             v, crit, why = coolant_range(res)
@@ -332,15 +355,18 @@ def checks(d):
     if cfg.feed is None:
         add("Fuel and oxidiser feed pressure", "-", "the design has no feed block, so nothing compares the pressure it needs with the supply", "NOT CHECKED", "Feed")
     else:
+        from bsep_sim.engine import supply
         from bsep_sim.engine.analysis import jacket_dp_short
+        why = {p: (supply.missing_flag(p, supply.missing(cfg, p)) or "").removeprefix("NOT CHECKED: ") for p in ("fuel", "ox")}
         low = {p: jacket_dp_short(sm, p) for p in ("fuel", "ox")}
         for prop in ("fuel", "ox"):
             m, name = sm.get(f"{prop}_p_margin"), f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure"
             if m is None:
                 add(name, "-", "it needs the pressure drop of the jacket, and the cooling march was left out", "NOT CHECKED", "Feed")
             else:
-                add(name, f"margin {num(m / 1e5, 3)} bar", ">= 0 at the delivery limit (feed block)" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
-                    "FAIL" if m < 0 else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
+                need, whose = least_margin(cfg, prop)
+                add(name, f"margin {num(m / 1e5, 3)} bar", f">= {num(need / 1e5, 3) if whose else '0'}{' bar' if whose else ''} at the delivery limit (feed block{', ' + whose if whose else ''})" + (f": {why[prop]}" if why[prop] else "") + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
+                    "FAIL" if is_short(m, need, cfg.feed.p_fuel_delivery if prop == "fuel" else cfg.feed.p_ox_delivery) else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m - need < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:

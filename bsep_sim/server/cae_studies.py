@@ -45,11 +45,13 @@ def _coolant_note(rows):
 def _jacket_note(rows):
     """What the rows whose jacket pressure drop reads low have in common, or None."""
     low = [r for r in rows if r.get("jacket_dp_low")]
+    for r in rows:
+        m, a = r.get("pressure_margin_bar"), r.get("fuel_dp_add_max_bar")
+        if a is not None:
+            r["margin_close"] = bool(m is not None and 0 <= m < a)
+    n = sum(bool(r.get("margin_close")) for r in rows)
     if not low:
-        return None
-    for r in low:
-        m, a = r.get("pressure_margin_bar"), r["fuel_dp_add_max_bar"]
-        r["margin_close"] = bool(m is not None and a is not None and 0 <= m < a)
+        return None if not n else f"The jacket pressure drop can read low, and in {n} of {len(rows)} rows the worst of the printed channels with this roughness would use up the spare fuel pressure."
     n = sum(r["margin_close"] for r in low)
     return low[0]["jacket_dp_low"].split(". Circuit ")[0] + f". This holds for {len(low)} of {len(rows)} rows." + (
         f" In {n} of them the worst ratio would use up the spare fuel pressure." if n else "")

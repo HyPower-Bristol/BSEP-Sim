@@ -126,8 +126,9 @@ class Problem:
                     if LIFE in self.needed and getattr(res, "life_not_assessed", ""):
                         rec["life"] = res.life_not_assessed
                     from bsep_sim.engine.analysis import jacket_dp_notes
-                    if jacket_dp_notes(res) and any(n in PRESSURE_METRICS for n in self.needed):
-                        rec["jacket_dp_low"] = jacket_dp_notes(res)
+                    if any(n in PRESSURE_METRICS for n in self.needed):
+                        if jacket_dp_notes(res):
+                            rec["jacket_dp_low"] = jacket_dp_notes(res)
                         for p in ("fuel", "ox"):
                             rec.setdefault("dp_add", {})[p] = max(rec.get("dp_add", {}).get(p, 0.0), res.summary.get(f"{p}_jacket_dp_add_max", 0.0) / 1e5)
                     from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
