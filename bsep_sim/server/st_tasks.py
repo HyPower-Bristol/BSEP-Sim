@@ -87,7 +87,7 @@ def shape(o, summary):
         checklist=o["checklist"], load_split=o["load_split"], sizing=o["sizing"],
         throat_station=dict(x_mm=st.x * 1e3, Twg=st.Twg, Twc=st.Twc, Tb=st.Tb, pc_bar=st.pc * 1e-5, pg_bar=st.pg * 1e-5, liner_mm=st.t * 1e3,
                             ligament_mm=st.l * 1e3, closeout_mm=st.t_co * 1e3),
-        optional=o.get("optional") or {}, held_above_table=bool(o.get("props_held_above_table")),
+        optional=o.get("optional") or {}, joints=o["joints"], held_above_table=bool(o.get("props_held_above_table")),
         extrapolated=o.get("extrapolated_props") or {},
         summary={k: v for k, v in summary.items() if k.startswith("surv_")})
     return out

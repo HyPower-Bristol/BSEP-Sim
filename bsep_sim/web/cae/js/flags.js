@@ -35,6 +35,7 @@
     [/^Three fires/, ['fires'], /^Three fires/, 'three-fires'],
     [/^The wall screen/, [], /^Yield factor/, 'stress'],
     [/^Chug gain sum/, ['dpf', 'dpo'], /^Gain sum$|^Unconditionally stable$/, 'stability'],
+    [/^Injector cannot be built: [^.]*inlets/, ['rbo', 'rbf'], /^Can be built$/, 'injector-layout'],
     [/^Injector (cannot be built|NOT CHECKED)/, ['n'], /^Can be built$/, 'injector-layout'],
     [/^Throat Cd/, ['dt'], /^Throat Ø/, 'discharge']
   ];

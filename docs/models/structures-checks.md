@@ -29,7 +29,7 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 | Low-cycle fatigue | an unprinted IN718 liner whose data have a reduction of area, a wall below 1033 K, the hottest fatigue test, and `required_cycles` or `n_fires` set. The larger of the two counts |
 | Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring). A preload above the proof strength fails |
 | Flange stays closed at proof pressure | the same with `preload_stress` |
-| Injector plate at proof pressure | `structures.injector_plate` with its temperature `T` and `material` |
+| Injector plate and propellant dome at proof and burst pressure | `structures.injector_plate` and `structures.injector_dome`, each with its temperature `T` and `material` ([face plate and dome](injector-plate.md)) |
 | Wall outside the cooling jacket | listed as NOT CHECKED when part of the contour has no jacket |
 | Pressure surge when a valve closes | never here: add the surge to `structures.meop_g` |
 

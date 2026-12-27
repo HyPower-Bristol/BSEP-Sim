@@ -432,7 +432,7 @@ def layout(d) -> Doc:
     topics = {"Performance": "separation", "Cooling": "wall-temp", "Residual band": "wall-temp", "Structures": "stress", "Feed": "feed", "Transient": "transient",
               "Injector": "injector", "Verification": "registry", "Design limits": "limit-defs"}
     doc.table(["check", "result", "criterion", "status", "section"], rows, status_col=3,
-              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else "injector-boiling" if r[0].startswith("Boiling at the injector") else "feed" if r[0].startswith("Fuel margin") else topics[r[4]] for r in rows])
+              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else "injector-boiling" if r[0].startswith("Boiling at the injector") else "injector-layout" if r[0] == "Injector face can be built" else "feed" if r[0].startswith("Fuel margin") else topics[r[4]] for r in rows])
 
     doc.h("Performance", "performance")
     perf_t = ["limit-defs"] * 3 + (["delivered"] * 2 if "isp_sl_delivered" in sm else []) + ["perf"] * 2

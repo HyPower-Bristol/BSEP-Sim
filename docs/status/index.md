@@ -29,12 +29,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
-| Structures and life | 0 | 5 | 4 | 7 | 1 |
+| Structures and life | 0 | 6 | 4 | 6 | 1 |
 | Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **86** | **116** | **51** | **12** |
 
 ## Learning and basic performance
 
@@ -154,7 +154,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |
 | S12 | Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature) | 2 Partial |  | Held rupture data stop at 1173 K and 150 MPa, wrought |
 | S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial |  | The demo config has no flange geometry (not set) |
-| S14 | Injector face-plate and propellant dome stress under feed pressure | 2 Partial |  | The demo config has no plate geometry (not set) |
+| S14 | Injector face-plate and propellant dome stress under feed pressure | 4 Verified | test:tests/test_injector_plate.py::test_demo_plate_by_hand<br>test:tests/test_injector_plate.py::test_hemisphere_against_the_exact_thick_sphere | Hand calculation and CalculiX agree. UNVALIDATED: no strain or burst test of a built plate or dome. Heat and holes' local stress left out |
 | S15 | Trapped-liquid pressure rise and relief after valve closure | 4 Verified | test:tests/test_feed_transient.py::test_relief_flow_from_a_mass_and_energy_balance<br>test:tests/test_feed_transient.py::test_flashing_flux_against_the_coolprop_flash<br>handcalc:docs/verification/hand-calcs.md#Survival | No test of a shut-in line compared |
 | S16 | Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity | 3 Works, unchecked |  |  |
 | S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 1 Not built |  |  |

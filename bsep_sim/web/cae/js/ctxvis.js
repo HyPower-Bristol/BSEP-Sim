@@ -142,7 +142,7 @@
 
   /* ---- injector elements ---- */
   V.register({
-    id: 'injector', title: 'Injector element', keys: /^injector:/,
+    id: 'injector', title: 'Injector element', keys: /^injector:(?!structures\.)/,
     draw(host) {
       const iv = C.injViz, d = iv && iv.data(); if (!d) return wait(host); const svg = iv.elementSVG(d, svgW(host));
       host.innerHTML = svg || '<div class="hint" style="padding:8px 0">Orifice injector: ' + (d.elements || []).map(e => H(e.circuit) + ' ' + e.n_holes + ' holes, ' + C.mmT(e.d_hole_mm, 2)).join('; ') + '.</div>';

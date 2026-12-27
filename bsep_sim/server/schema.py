@@ -29,6 +29,7 @@ _L = {
     "theta_n_deg": ("Bell initial angle", "deg", "deg", 1.0), "theta_e_deg": ("Bell exit angle", "deg", "deg", 1.0),
     "l_frac": ("Bell length fraction", "", "", 1.0),
     "n_channels": ("Number of channels", "", "", 1.0), "width": ("Channel width", "m", "mm", 1e3),
+    **{f"{k}.{n}": (lab, "m", "mm", 1e3) for k in ("injector_plate", "injector_dome") for n, lab in dict(radius="Radius", thickness="Thickness", height="Inner height").items()},
     "height": ("Channel height", "m", "mm", 1e3), "wall": ("Hot-wall (liner) thickness", "m", "mm", 1e3),
     "chamber": ("at chamber", "m", "mm", 1e3), "throat": ("at throat", "m", "mm", 1e3), "exit": ("at exit", "m", "mm", 1e3),
     "points": ("Profile points [x / r_t, value]", "", "", 1.0),
@@ -78,7 +79,8 @@ RANGE = {
     "recess": (0.0, 0.05), "post_wall": (5e-5, 0.01), "tolerance": (1e-6, 1e-3), "min_hole": (5e-5, 0.01), "mixing_efficiency": (0.1, 1.0), "plate_outer_diameter": (5e-3, 1.0), "plate_thickness": (1e-3, 0.3),
     "high_frequency.n": (0.05, 10.0), "tau": (1e-6, 0.05), "area_fraction": (0.005, 0.6), "cavity.depth": (1e-3, 1.0), "sound_speed": (100.0, 2500.0), "blades": (1, 12), "baffle.length": (1e-3, 0.5),
     "n_elements": (1, 1000), "cone_ox_deg": (10.0, 179.0), "n_inlets_ox": (1, 50), "n_inlets_fuel": (1, 50), "rbar_in_ox": (0.05, 20.0), "rbar_in_fuel": (0.05, 20.0), "t_post": (5e-5, 0.01),
-    "injector_plate.thickness": None, "n_holes_ox": (1, 5000), "n_holes_fuel": (1, 5000), "cd_ox": (0.05, 1.0), "cd_fuel": (0.05, 1.0),
+    "injector_plate.radius": (3e-3, 1.0), "injector_plate.thickness": (1e-4, 0.3), "injector_plate.T": (20.0, 1500.0), "ligament_efficiency": (0.02, 1.0),
+    "injector_dome.radius": (3e-3, 1.0), "injector_dome.thickness": (1e-4, 0.3), "injector_dome.height": (1e-3, 1.0), "injector_dome.T": (20.0, 1500.0), "n_holes_ox": (1, 5000), "n_holes_fuel": (1, 5000), "cd_ox": (0.05, 1.0), "cd_fuel": (0.05, 1.0),
 }
 
 
@@ -143,7 +145,7 @@ def _walk(model, path, group, out):
         p = f"{path}.{name}" if path else name
         kind, t = _inner(f.annotation)
         g = group or GROUPS.get(name, name)
-        label, unit, dunit, fac = _L.get(name, (name.replace("_", " ").capitalize(), "", "", 1.0))
+        label, unit, dunit, fac = _L.get(".".join(p.split(".")[-2:])) or _L.get(name, (name.replace("_", " ").capitalize(), "", "", 1.0))
         optional = get_origin(f.annotation) in (typing.Union, types.UnionType) and type(None) in get_args(f.annotation)
         if kind in ("model", "list_model"):
             out.append(dict(path=p + ("[]" if kind == "list_model" else ""), group=g, kind="block", label=GROUPS.get(name, label),

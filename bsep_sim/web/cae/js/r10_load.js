@@ -92,6 +92,7 @@
           if (!(engine.cfg.cooling || []).length) return;
           C.task('stress', 'stress', {}, { run: true, label: 'Structural wall screen', stage: 'structure', done: () => { A.ran.structure = { sig: C.sigs() }; } });
           if (engine.cfg.injector || engine.cfg.orifice_injector) { C.task('stab', 'stability', {}, { run: true, label: 'Chug screen', stage: 'injector' }); C.task('injector', 'injector', {}, { run: true, label: 'Injector sizing', stage: 'injector' }); }
+          const s = engine.cfg.structures || {}; if (s.injector_plate || s.injector_dome) C.task('injplate', 'injector_plate', {}, { run: true, label: 'Face plate and dome', stage: 'injector' });
         } catch (e) { /* the pages start the same tasks when opened */ }
       }, 400);
     });

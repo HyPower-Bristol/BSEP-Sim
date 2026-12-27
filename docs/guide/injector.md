@@ -110,6 +110,12 @@ The same card shows how much the flow changes when a dimension is off by 0.01 mm
 
 **Face layout** places the elements and measures the metal between them, to the chamber wall, and to the igniter and seals if you give them. A layout that cannot be built says which input to change. The [layout page](../models/injector-layout.md) lists every check. The inlets are made long enough to leave the smallest web round each swirl chamber.
 
+An injector that cannot be built fails the Injector stage and the design report. The demo engine does, until the inlet radius ratio is changed as [shown below](#the-fuel-inlets-cut-into-the-lox-post).
+
+### Will the face plate hold?
+
+The full feed pressure acts on the plate and the dome in a leak test, or when the flame goes out with the valves open. **Plate and dome stress** compares the stress at proof and burst pressure with the strength, and gives the thickness needed. Add the part first. Its start values are a place to begin, so put in your own. A part without a temperature or a material reads **NOT CHECKED**. See [Face plate and dome](../models/injector-plate.md).
+
 ### Gas at the wall
 
 If the outer elements get more fuel, the gas beside the wall is colder. **Gas at the wall** estimates how much the wall gains. On the demo engine, 1.2 times the fuel in the outer five elements lowers the peak from 1,163 to 1,133 K. The estimate has been far off in one published test, so do not count on it. See [Gas at the wall](../models/injector-wall-mixture.md).
