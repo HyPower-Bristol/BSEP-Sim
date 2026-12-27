@@ -436,7 +436,7 @@ const node = () => { const n = { style: { setProperty() {} }, classList: { add()
 global.window = global; global.document = { createElement: node };
 global.KIND = { T: { u: () => 'K', to: v => v }, P: { u: () => 'bar', to: v => v } }; global.fmt = v => String(v); global.niceTicks = (a, b) => [a, b];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-global.CAE = { el: (n, a, t) => Object.assign(node(), { tag: n, text: t }), cv: x => x, interp: (x, y, v) => y[0], H: esc, A: {} };
+global.CAE = { el: (n, a, t) => Object.assign(node(), { tag: n, text: t }), cv: x => x, interp: (x, y, v) => y[0], H: esc, A: {}, conv: () => null };
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const bad = '<img src=x onerror=alert(1)>', host = node();
 CAE.chart(host, { series: [{ n: bad, c: '--a', x: [0, 1], y: [1, 2] }], unit: bad, xlo: 0, xhi: 1, tipTitle: () => bad });

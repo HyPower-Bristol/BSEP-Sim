@@ -24,6 +24,7 @@ import io
 import json
 import math
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import yaml
@@ -48,6 +49,7 @@ def density(fluid: str, T: float, p: float) -> float:
     f = fluid.upper()
     if f == "IPA":
         from bsep_sim.props import ipa
+        ipa.check_cold(T)
         return float(ipa.state_Tp(T, p, allow_extrapolation=True).rho)
     if f in ("LOX", "O2", "OXYGEN"):
         from bsep_sim.props import oxygen
@@ -120,14 +122,15 @@ class AsBuilt(_M):
     channel_height: ChannelValue = Field(None, description="measured channel height (radial depth), m, as channel_width")
     wall_thickness: ChannelValue = Field(None, description="measured hot-wall (liner) thickness between gas and channel, m, "
                                          "as channel_width")
-    roughness_ra: ChannelValue = Field(None, description="measured channel-surface Ra, m (not um), as channel_width; the "
+    roughness_ra: ChannelValue = Field(None, description="measured channel-surface Ra, m (not um), as channel_width. The "
                                        "march takes one Ra, so a per-station list is averaged (flagged)")
+    roughness_kind: Literal["line", "areal_filtered", "areal"] | None = Field(None, description="what roughness_ra was measured as, see cooling.ra_kind. None = not known")
     channel_circuit: int = Field(0, ge=0, description="which cooling circuit the channel measurements belong to")
     channel_source: str = ""
     cda_fuel: CdAValue | None = None
     cda_ox: CdAValue | None = None
     cda_water_to_propellant: float = Field(1.0, gt=0, description="F: propellant CdA = F x water CdA (held model, "
-                                           "1.000-1.003; no hot-flow test of it)")
+                                           "1.000-1.003, no hot-flow test of it)")
     jacket_dp: list[JacketDpPoint] = Field(default_factory=list, description="measured jacket dp against flow")
     notes: str = ""
 
@@ -177,13 +180,15 @@ class Limits(_M):
     T_wg_caution: float | None = Field(None, gt=0, description="K, hot-wall: above this the result leaves the held "
                                        "material data (UNVALIDATED beyond)")
     T_wg_limit: float | None = Field(None, gt=0, description="K, hot-wall hard limit")
+    T_wg_ceiling: float | None = Field(None, gt=0, description="K, hot-wall bound of a liner without a strength limit (melting, or the "
+                                       "design's own number): above it fails, below it reads NOT CHECKED")
     T_wc_limit: float | None = Field(None, gt=0, description="K, coolant-side wall (coking / boiling limit)")
     T_coolant_out_limit: float | None = Field(None, gt=0, description="K, coolant bulk outlet")
     pc_max: float | None = Field(None, gt=0, description="Pa, rated chamber pressure")
     chf_margin_min: float = Field(1.0, gt=0, description="minimum CHF / coolant heat flux (Meyer 1998)")
     chf_margin_caution: float = Field(1.2, gt=0, description="Meyer 1998 in-sample scatter +-20 %")
     separation_margin: float = Field(1.2, gt=0, description="pe / p_sep: SP-8120 sec 3.1.2.1.3 margin rule (20 %)")
-    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset; 0 = none)")
+    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset, 0 = none)")
     source: dict[str, str] = Field(default_factory=dict)
 
 
@@ -311,7 +316,7 @@ class Hardware(_M):
         if ab.roughness_ra is not None:
             v = ab.roughness_ra
             ra = float(np.mean([y for _, y in v])) if isinstance(v, list) else float(v)
-            k["ra"] = ra
+            k["ra"], k["ra_kind"] = ra, ab.roughness_kind
             notes.append(f"as-built Ra {ra * 1e6:.2f} um" + (" (mean of the per-station list: the march takes one Ra)" if isinstance(v, list) else "") + src)
         return EngineConfig.model_validate(d), notes
 
@@ -327,7 +332,7 @@ class Hardware(_M):
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("# BSEP-Sim as-built engine file (bsep_sim.engine.hardware). Edit the as_built block after\n"
-                     "# measuring; the frozen design block is the record of what was built.\n"
+                     "# measuring. The frozen design block is the record of what was built.\n"
                      + yaml.safe_dump(self.model_dump(mode="json"), sort_keys=False, default_flow_style=None,
                                       width=120), encoding="utf-8")
         return p
@@ -364,7 +369,7 @@ def _check_contour(a: np.ndarray, path) -> np.ndarray:
         raise ValueError(f"{path}: r must be > 0")
     i = int(np.argmin(a[:, 1]))
     if i in (0, len(a) - 1):
-        raise ValueError(f"{path}: minimum radius at an end point; the contour must run injector to exit through a throat")
+        raise ValueError(f"{path}: minimum radius at an end point. The contour must run injector to exit through a throat")
     if a[0, 1] < a[i, 1] * 1.05 or a[-1, 1] < a[i, 1] * 1.05:
         raise ValueError(f"{path}: chamber and exit radii must exceed the throat radius")
     return a
@@ -527,7 +532,7 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
         if f is not None:
             st = Stand(name="from the config feed block", p_fuel_max=f.p_fuel_delivery, p_ox_max=f.p_ox_delivery,
                        mdot_fuel_max=f.mdot_fuel_max, mdot_ox_max=f.mdot_ox_max,
-                       source={"p_fuel_max": "config feed.p_fuel_delivery (design delivery pressure; stand confirmation "
+                       source={"p_fuel_max": "config feed.p_fuel_delivery (design delivery pressure, stand confirmation "
                                              "may be pending)",
                                "p_ox_max": "config feed.p_ox_delivery",
                                "mdot_fuel_max": "config feed.mdot_fuel_max", "mdot_ox_max": "config feed.mdot_ox_max",
@@ -555,15 +560,17 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
                     k_lines_fuel=k_lf, k_lines_ox=k_lo, orifice_cda_fuel=orif_f, orifice_cda_ox=orif_o,
                     silica_thickness=sil, silica_conductivity=cfg.deposit.conductivity if cfg.deposit else 0.62,
                     closeout_thickness=co_t, stand=st, limits=lim, as_built=as_built or AsBuilt(), notes=notes,
-                    frozen_from=(f"{cfg.name}; design point Pc {o.pc / 1e5:g} bar, O/F {o.of:g}"
-                                 + ("; imported contour" if contour_csv else "")))
+                    frozen_from=(f"{cfg.name}. Design point Pc {o.pc / 1e5:g} bar, O/F {o.of:g}"
+                                 + (". Imported contour" if contour_csv else "")))
 
 
 def default_limits(cfg: EngineConfig) -> Limits:
     """Limits for a liner, each with its source. IN718: 1033 K is the top of every held IN718 creep, rupture and LCF
     dataset (docs/sources/structures/in718-failure-data-2026-12-16.md sec 6); 1255 K is the end of the held IN718
     tensile data. Other liners: the end of the held conductivity data is the
-    caution; no hard limit is held."""
+    caution and the limit is the one of the materials registry, where it holds one. The design's own hot-wall limit replaces the hard
+    limit when it is stricter (engine/wall_limit.py)."""
+    from bsep_sim.engine.wall_limit import wall_limit
     from bsep_sim.materials import liner as lm
     src = {}
     if cfg.liner.startswith("IN718"):
@@ -580,10 +587,20 @@ def default_limits(cfg: EngineConfig) -> Limits:
             if caut == hi else f"{caut:.0f} K: the limit below ({cfg.liner} conductivity data run to {hi:.0f} K)"
         src["T_wg_limit"] = f"{hard:.0f} K: {m.T_wg_limit_basis} (bsep_sim.materials.registry)" if hard is not None \
             else f"no hard limit held for this liner: UNVALIDATED ({m.T_wg_limit_basis})"
+    w, ceiling = wall_limit(cfg), None
+    if w.limit is not None and w.limit != hard:
+        hard, src["T_wg_limit"] = w.limit, f"{w.limit:.0f} K: {w.source}; {w.note}" if w.note else f"{w.limit:.0f} K: {w.source}"
+        if caut > hard:
+            caut, src["T_wg_caution"] = hard, f"{hard:.0f} K: the design's own limit"
+    elif w.unused:
+        hard = w.limit
+        src["T_wg_limit"] = f"{src['T_wg_limit']}; {w.note}" if hard is not None else w.note
+    if hard is None and w.ceiling is not None:
+        ceiling, src["T_wg_ceiling"] = w.ceiling, f"{w.ceiling:.0f} K: {w.ceiling_source}"
     src["T_coolant_out_limit"] = "no source held (IPA coking/decomposition limit UNVALIDATED)"
     src["T_wc_limit"] = "no source held (IPA coking/decomposition limit UNVALIDATED)"
     src["pc_max"] = f"design chamber pressure of the frozen hardware, {cfg.operating.pc / 1e5:g} bar (rated = designed)"
     src["chf_margin_min"] = "Meyer 1998 CHF correlation: margin < 1 = burnout (bsep_sim.heat.boiling)"
     src["chf_margin_caution"] = "Meyer 1998 in-sample scatter +-20 % (bsep_sim.heat.boiling)"
     src["separation_margin"] = "NASA SP-8120 sec 3.1.2.1.3: exit wall pressure at least 20 % above the separation pressure"
-    return Limits(T_wg_caution=caut, T_wg_limit=hard, pc_max=cfg.operating.pc, source=src)
+    return Limits(T_wg_caution=caut, T_wg_limit=hard, T_wg_ceiling=ceiling, pc_max=cfg.operating.pc, source=src)

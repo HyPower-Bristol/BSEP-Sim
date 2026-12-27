@@ -19,8 +19,8 @@ def test_figures_exist_and_the_page_quotes_the_model():
     from bsep_sim.engine.hardware import freeze
     from bsep_sim.nozzle import extension as ex
     page = (ROOT / "docs/models/nozzle-extension.md").read_text(encoding="utf-8")
-    for f in ("isp_gain.png", "separation_margin.png"):
-        assert (fig.OUT / f).is_file() and f"img/nozzle_extension/{f}" in page
+    for f in ("extension-gain.svg", "extension-separation.svg"):
+        assert (ROOT / "docs/img/figures" / f).is_file() and f"img/figures/{f}" in page
     n = fig.nozzles(freeze(io.load(ROOT / "configs/demo_3kN_40bar.yaml")), 40.0)
     base = n[min(n)]
     assert [ex.crossover(base, n[e])["z"] / 1e3 for e in fig.EPS] == pytest.approx([4.0, 6.2, 8.8], abs=0.06)

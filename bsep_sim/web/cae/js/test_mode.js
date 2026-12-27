@@ -91,7 +91,7 @@
   document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.tm && el.tagName === 'SELECT') commit(el); });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.tm) e.target.blur(); });
   /* read-only table; chip is Locked unless given */
-  TM.ro = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.filter(Boolean).map(r => { const st = r[4] || 'locked', ch = CHIPS[st] || CHIPS.solve; return '<tr><td class="sy">' + (r[3] ? wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (r[2] || '') + '</u></td><td class="s s-' + st + (st === 'locked' ? ' tm-lk' : '') + '">' + ch[0] + '<span>' + ch[1] + '</span></td></tr>'; }).join('') + '</table>';
+  TM.ro = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.filter(Boolean).map(r => [r[0], ...C.unitPair(r[1], r[2]), r[3], r[4]]).map(r => { const st = r[4] || 'locked', ch = CHIPS[st] || CHIPS.solve; return '<tr><td class="sy">' + (r[3] ? wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (r[2] || '') + '</u></td><td class="s s-' + st + (st === 'locked' ? ' tm-lk' : '') + '">' + ch[0] + '<span>' + ch[1] + '</span></td></tr>'; }).join('') + '</table>';
 
   /* ---------------- page pieces ---------------- */
   TM.card = (id, wkid, title, subt, body, right) => '<div class="xyt" id="' + id + '">' + cap(wkid, title, subt, right) + '<div class="cbd">' + body + '</div></div>';
@@ -116,7 +116,7 @@
   C.freeze = () => { if (TM.freezing) return TM.freezing; TM.freezing = freeze0().finally(() => { TM.freezing = null; }); return TM.freezing; };
   const freeze0 = async () => {
     if (A.mode === 'test') { C.log('Test mode already works on a frozen copy.', 'w'); return null; }
-    let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate; the unresolved copy was frozen (' + e.message + ').', 'w'); }
+    let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate. The unresolved copy was frozen (' + e.message + ').', 'w'); }
     try {
       const r = await api('POST', '/api/cae/frozen', { config: cfg, states: {}, name: cfg.name || 'engine', source: (engine.s.src && engine.s.src.name) || '', as_built: {} });
       A.frozen = toFrozen(r, cfg, {}); await TM.refreshList();
@@ -169,7 +169,7 @@
   };
 
   /* ---------------- render ---------------- */
-  const cursorFn = x => { C.updateViewCursor(); const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + fmt(x, 1) + ' mm'; };
+  const cursorFn = x => { C.updateViewCursor(); const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + C.mmT(x, 1); };
   const rc0 = C.renderContent;
   C.renderContent = () => {
     if (A.mode !== 'test') { rc0(); TM.afterDesign(); return; }
@@ -230,16 +230,16 @@
       const L = q('#frzList'); if (L) L.innerHTML = '<div class="tm-scroll"><table class="q tm-list"><tr class="gh"><th>Design</th><th>Frozen</th><th>SHA-256</th><th></th></tr>' + (TM.list.length ? TM.list.map(s => '<tr' + (A.frozen && A.frozen.file === s.file ? ' class="tm-cur"' : '') + '><td class="sy">' + H(s.name || s.file) + (s.damaged ? ' (damaged file)' : '') + '</td><td>' + H(fmtWhen(s.created)) + '</td><td class="tm-mono">' + H(String(s.sha256 || '').slice(0, 16)) + '</td><td class="v">' + (A.frozen && A.frozen.file === s.file ? '<b>Open</b>' : s.damaged ? '' : '<button class="bt sm" data-tmopen="' + H(s.file) + '">Open</button>') + '</td></tr>').join('') : '<tr><td colspan="4" class="hint">No frozen copy yet.</td></tr>') + '</table></div>';
       if (!A.frozen) return;
       const dv = designVals(), ab = AB(), g = (k, f) => (isNum(dv[k]) ? f(dv[k]) : '-'), gv = (k, d) => (Array.isArray(ab[k]) ? d(Math.min(...ab[k].map(p => p[1]))) + ' to ' + d(Math.max(...ab[k].map(p => p[1]))) : isNum(ab[k]) ? d(ab[k]) : '');
-      const mm = v => fmt(v * 1e3, 3), row = (lab, k, des, asb) => '<tr><td class="sy">' + wk('after-fire', lab) + '</td><td class="v"><b>' + des + '</b></td><td class="v"><b>' + asb + '</b></td><td class="v tm-dev">' + devCell(dv[k], ab[k]) + '</td></tr>';
+      const mm = v => kd('Lmm', v, 3), um = v => kd('Lum', v, 2), row = (lab, k, des, asb) => '<tr><td class="sy">' + wk('after-fire', lab) + '</td><td class="v"><b>' + des + '</b></td><td class="v"><b>' + asb + '</b></td><td class="v tm-dev">' + devCell(dv[k], ab[k]) + '</td></tr>';
       const T = q('#abTbl'); if (T) T.innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th style="text-align:right">Design</th><th style="text-align:right">As built</th><th style="text-align:right">Deviation</th></tr>'
-        + row('Throat diameter, mm', 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, mm', 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width round the engine, mm', 'channel_width', g('channel_width', mm), gv('channel_width', mm))
-        + row('Channel height, mm', 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, µm', 'roughness_ra', g('roughness_ra', v => fmt(v * 1e6, 2)), gv('roughness_ra', v => fmt(v * 1e6, 2)))
+        + row('Throat diameter, ' + ku('Lmm'), 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, ' + ku('Lmm'), 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width round the engine, ' + ku('Lmm'), 'channel_width', g('channel_width', mm), gv('channel_width', mm))
+        + row('Channel height, ' + ku('Lmm'), 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, ' + ku('Lum'), 'roughness_ra', g('roughness_ra', um), gv('roughness_ra', um))
         + row('Fuel CdA, mm²', 'cda_fuel', g('cda_fuel', v => fmt(v * 1e6, 3)), gv('cda_fuel', v => fmt(v * 1e6, 3))) + row('LOx CdA, mm²', 'cda_ox', g('cda_ox', v => fmt(v * 1e6, 3)), gv('cda_ox', v => fmt(v * 1e6, 3)))
         + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row('LOx tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
         + '<div class="hint">Design CdA appears after Predict fire has run. ' + (A.frozen.hw ? 'Predictions use the saved hardware file ' + H(A.frozen.hw) + '.' : 'No hardware file saved yet: predictions use the frozen design values.') + (A.frozen.as_built_updated ? ' Recorded ' + H(fmtWhen(A.frozen.as_built_updated)) + '.' : '') + '</div>';
       this.fromFile();
       const cm = TM.ct; const ch = q('#abCh'), ct = q('#abCT');
-      if (cm && ch) { ch.innerHTML = '<div id="abCchart"></div>'; ct.innerHTML = TM.ro('Read from the file', [['Throat radius', fmt(cm.r_t * 1e3, 3), 'mm', 'contour-import', 'solve'], ['Area ratio', fmt(cm.eps, 3), '', 'contour-import', 'solve'], ['Contraction', fmt(cm.contraction, 3), '', 'contour-import', 'solve'], ['L*', fmt(cm.l_star, 3), 'm', 'contour-import', 'solve']]) + '<div class="hint">' + H(cm.note || '') + '</div><div class="act"><button class="bt sm" id="abUseC">' + (TM.useContour ? 'Using this contour in the record' : 'Use this contour in the record') + '</button></div>'; C.chart(q('#abCchart'), { h: 130, series: [{ n: 'Contour', c: '--s1', x: cm.x_mm, y: cm.r_mm }], unit: 'mm', xlab: 'x, mm', dec: 1, right: 20, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' }); }
+      if (cm && ch) { ch.innerHTML = '<div id="abCchart"></div>'; ct.innerHTML = TM.ro('Read from the file', [['Throat radius', fmt(cm.r_t * 1e3, 3), 'mm', 'contour-import', 'solve'], ['Area ratio', fmt(cm.eps, 3), '', 'contour-import', 'solve'], ['Contraction', fmt(cm.contraction, 3), '', 'contour-import', 'solve'], ['L*', fmt(cm.l_star, 3), 'm', 'contour-import', 'solve']]) + '<div class="hint">' + H(cm.note || '') + '</div><div class="act"><button class="bt sm" id="abUseC">' + (TM.useContour ? 'Using this contour in the record' : 'Use this contour in the record') + '</button></div>'; C.chart(q('#abCchart'), { h: 130, series: [{ n: 'Contour', c: '--s1', x: cm.x_mm, y: cm.r_mm }], unit: 'mm', xlab: 'x, mm', dec: 1, right: 20, tipTitle: x => 'x ' + C.mmT(x, 1) }); }
     }
   };
   document.addEventListener('click', async e => {
@@ -276,13 +276,14 @@
       const r = await api('PUT', '/api/cae/frozen/' + encodeURIComponent(f.file) + '/as_built', { as_built: ab, hardware: d.name });
       f.hw = d.name; f.as_built_updated = r.as_built_updated; TM.abDirty = false; Object.keys(A.tk).forEach(k => { if (/^t\d/.test(k)) delete A.tk[k]; });
       await TM.refreshList(); if (m) m.textContent = 'Recorded. ' + (d.notes || []).filter(Boolean).join(' '); const b = q('#abSave'); if (b) b.classList.remove('def');
-      C.log('As-built record written; predictions now use the hardware file ' + d.name + '.', 'k'); C.pageRefresh(true);
+      C.log('As-built record written. Predictions now use the hardware file ' + d.name + '.', 'k'); C.pageRefresh(true);
     } catch (er) { C.jobEnd(job, 'Aborted', er.message); if (m) m.textContent = ''; C.log('Record as built: ' + er.message, 'e'); }
   };
 
   /* ---------------- Design mode: Calibration inbox ---------------- */
   const CALSTAGE = { eta_cstar: 'combustion', heat_factor: 'cooling', cda_fuel: 'injector', cda_ox: 'injector' };
   const CALROW = { eta_cstar: ['combustion', 'eta'], heat_factor: ['cooling', 'sc'] };
+  C.unitForms.push(() => { const n = A.mode === 'test' && TM.nodes[A.node]; if (n && n.fillIn) n.fillIn(); });
   TM.refreshInbox = async () => { try { TM.inbox = (await api('GET', '/api/cae/calibration')).items; } catch (e) { TM.inbox = []; } };
   TM.afterDesign = () => {
     const c = q('#content'); if (!c || A.mode !== 'design') return;
@@ -295,7 +296,7 @@
     const cur = it => (it.kind === 'eta_cstar' ? (engine.cfg.operating || {}).eta_cstar : it.kind === 'heat_factor' ? ((engine.cfg.gas_side || {}).scale == null ? 1 : engine.cfg.gas_side.scale) : null);
     const rows = mine.map(it => { const b = cur(it), after = it.kind === 'heat_factor' && isNum(b) ? b * it.value : it.value, disp = it.kind.startsWith('cda') ? fmt(it.value * 1e6, 3) + ' mm²' : fmt(after, 4);
       return '<tr data-cal="' + it.id + '"><td class="sy">' + H(it.label) + '</td><td class="v"><b>' + (isNum(b) ? fmt(b, 4) + ' to ' : '') + disp + '</b></td><td class="tm-src">' + H(it.source) + '<br><span>' + H(it.uncertainty) + (it.residual ? '; ' + H(it.residual) : '') + '</span></td><td class="v"><button class="bt sm def" data-calb="accept">Accept</button> <button class="bt sm" data-calb="reject">Reject</button></td></tr>'; }).join('');
-    const d = document.createElement('div'); d.id = 'calInbox'; d.className = 'xyt tm-inbox'; d.innerHTML = cap('calibration-inbox', 'Calibration inbox', 'from Test mode; nothing changes here until Accept') + '<div class="cbd"><table class="q"><tr class="gh"><th>Item</th><th style="text-align:right">Value</th><th>Source file, uncertainty, held-out residual</th><th></th></tr>' + rows + '</table></div>';
+    const d = document.createElement('div'); d.id = 'calInbox'; d.className = 'xyt tm-inbox'; d.innerHTML = cap('calibration-inbox', 'Calibration inbox', 'from Test mode. Nothing changes here until Accept') + '<div class="cbd"><table class="q"><tr class="gh"><th>Item</th><th style="text-align:right">Value</th><th>Source file, uncertainty, held-out residual</th><th></th></tr>' + rows + '</table></div>';
     q('#body').insertBefore(d, q('#body').firstChild);
   };
   document.addEventListener('click', async e => {

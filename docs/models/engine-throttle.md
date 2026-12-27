@@ -26,7 +26,7 @@ In the app it is on the [Nozzle stage](../guide/nozzle.md), under **Altitude and
 
 | Chamber pressure | Thrust | Flow | Delivered Isp | Exit over separation pressure | Peak hot wall | Coolant outlet | Spare fuel pressure |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| **40 bar** | **2,933 N** | **1.323 kg/s** | **226.0 s** | **2.72** | **1,164 K** | **404 K** | **15.1 bar** |
+| **40 bar** | **2,933 N** | **1.323 kg/s** | **226.0 s** | **2.72** | **1,163 K** | **404 K** | **15.1 bar** |
 | 35 bar | 2,528 N | 1.158 kg/s | 222.6 s | 2.33 | 1,154 K | 410 K | 23.7 bar |
 | 30 bar | 2,123 N | 0.993 kg/s | 218.1 s | 1.96 | 1,142 K | 416 K | 31.8 bar |
 | 25 bar | 1,717 N | 0.827 kg/s | 211.7 s | 1.59 | 1,128 K | 424 K | 39.4 bar |
@@ -63,7 +63,7 @@ The cooling march is then run again at the new flows, with the jacket inlet pres
 
 - The c\* efficiency is held at its input value. A real injector mixes less well at a lower flow.
 - Starting the engine at a low chamber pressure
-- Chug at the lower pressure, which `bsep injector` screens at one point at a time
+- Chug at the lower pressure. `bsep fire` and `bsep envelope` screen it at each pressure
 - A jacket that needs a set inlet pressure. The map needs `cooling.p_in` to be blank and a `feed` block
 
 [Test mode](test-day.md) predicts a single fire in more detail and checks every limit.

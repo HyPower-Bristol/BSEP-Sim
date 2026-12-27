@@ -41,6 +41,9 @@ Each stage has a mark. A mark compares a result with a limit. It does not say ho
 | :mark-warn: | something to read before you go on |
 | :mark-fail: | outside a limit |
 
+!!! note "A failed check is a result"
+    The demo engine opens with a red cross on **5 Structure**. Its wall yields at every fire, and step 6 explains it. On the command line the same check ends `bsep run` and `bsep report` with a line that begins with `FAILED:` and with [exit code 3](../models/design-report.md#exit-codes). The calculation has finished by then, and its files are complete.
+
 ## 3. Combustion
 
 The first stage sets what the engine burns and how hard it runs.
@@ -74,7 +77,7 @@ Press **Next**. The nozzle stage draws the contour and plots Mach number, wall p
 
 The throat is 25.21 mm across and the area ratio is 6. The exit pressure is 0.90 bar, a little below the air outside. It is 2.72 times the pressure at which the flow would leave the wall, so the nozzle runs full.
 
-Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, the limit held for the new material applies. A material without one reads **NOT CHECKED** until you enter a limit.
+Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, the limit held for the new material applies, unless the design has a stricter one of its own. A material without one reads **not checked** until the design file gives a limit that names this material. [Material](material.md) shows how.
 
 !!! note "Not checked"
     Separation in engines this small. The rule comes from larger nozzles.
@@ -104,7 +107,7 @@ The result at the throat rests on one assumption. The design counts on a 25 µm 
 bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 ```
 
-The list of limits then has `FAIL hot wall temperature: 1373 K`. The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
+The list of limits then has `FAIL hot wall temperature: 1373 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
 
 !!! note "Not checked"
     No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under **2-D wall section**.
@@ -120,9 +123,9 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 | Stage | Demo engine | What it means |
 |---|---|---|
-| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber. How many fires it then survives is not known, because Life reads **Not assessed** on this engine |
+| :stage-structure: Structure | fail, shakedown 1.59 against at most 1 | The hot face yields in every fire. That is normal for a cooled chamber, and it means that the number of fires is limited. How many it survives is not known, because Life reads **Not assessed** on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
-| :stage-feed: Feed | pass | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side |
+| :stage-feed: Feed | not checked | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side, before the losses of the fittings and manifolds. They are blank in the demo design, so the true margin is smaller |
 | :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
 
 !!! note "Not checked"
@@ -145,7 +148,7 @@ The fuel stops while the wall is still hot. What is left in the jacket boils 0.1
 
 ## 8. Change one input and read what fails
 
-Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
+Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** gets a red cross beside the one on **5 Structure**. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
@@ -175,7 +178,7 @@ The full report comes from the command line. It takes about half a minute.
 bsep report configs/demo_3kN_40bar.yaml
 ```
 
-Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its own figures, so you can send it to someone as it is.
+Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its own figures, so you can send it to someone as it is. The command ends with exit code 3, solved with failed checks: the wall yields at every fire, and the fuel left in the jacket boils after shutdown.
 
 <figure markdown>
 ![The first page of the report with the design checks table](../img/app/report.webp)
@@ -198,7 +201,7 @@ The first table is the part to discuss at a design review.
 | INFO | a remark, with nothing to decide |
 | FAIL | outside the limit |
 
-The demo report has one FAIL, the boiling coolant from step 7, and one NOT CHECKED, the coolant side from step 5.
+The demo report has two FAIL rows, the shakedown from step 6 and the boiling coolant from step 7. The rows that read NOT CHECKED include the coolant side from step 5, the life from step 6 and the two feed pressures. Each gives its reason.
 
 <figure markdown>
 ![Rows of the report, with a FAIL for coolant bulk boiling from 5.10 seconds](../img/app/report-shutdown.webp)
@@ -209,22 +212,11 @@ The section on the residual band says that it was not evaluated. It needs test d
 
 ## 10. Repair the failure in your own design
 
-A real design would not end with a FAIL. The coolant can be kept from boiling by letting the fuel flow on after the fire and by holding pressure in the jacket. Make a design of your own, compare some shutdowns and put the best one in.
+A real design would not end with a FAIL that nobody has decided on. The shakedown row stays with any liner that yields at every fire, and someone has to decide how many fires are enough and show them by test. The boiling can be repaired. The coolant can be kept from boiling by letting the fuel flow on after the fire and by holding pressure in the jacket. Make a design of your own, compare some shutdowns and put the best one in.
 
 1. Copy the file `configs/demo_3kN_40bar.yaml` to `configs/my_engine.yaml` and open the copy in a text editor.
 2. Change the name in it to `name: my_engine`, so that the results get their own folder.
-3. Add one line to the `transient` block, with the same indent as the others.
-
-    ```yaml
-    transient:
-      profile: ramp
-      burn: 5.0
-      t_after: 30.0        # calculate 30 s after the fire
-    ```
-
-    Without it the calculation stops 6 s after the fire. The hot metal can take longer than that to boil the coolant, and a run that stops too early shows no boiling.
-
-4. Compare shutdowns. This tries three times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The six cases take a few minutes.
+3. Compare shutdowns. This tries three times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The six cases take a few minutes.
 
     ```bash
     bsep shutdown configs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
@@ -238,21 +230,21 @@ A real design would not end with a FAIL. The coolant can be kept from boiling by
 
     Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 23 K to spare. A run of 60 s gives the same highest temperature.
 
-5. Put that case into the design, with two more lines in the `transient` block.
+4. Put that case into the design, with two more lines in the `transient` block and the same indent as the others.
 
     ```yaml
       fuel_lag: 2.0        # the fuel flows on for 2 s
       p_hold: 20.0e5       # the jacket outlet is held at 20 bar, in Pa
     ```
 
-6. Check the file and build its report.
+5. Check the file and build its report.
 
     ```bash
     bsep check configs/my_engine.yaml
     bsep report configs/my_engine.yaml
     ```
 
-A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS for the 30 s that were calculated, and the table has no FAIL left. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
+A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, because the calculation goes on until the coolant cannot get hotter, and the shakedown is the only FAIL left. `bsep report` therefore still ends with exit code 3. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
 
 !!! warning "This engine still cannot be made"
     The table in the report has no row for the face layout of the injector. Step 6 showed that the fuel inlets cut into the LOx post, so this injector cannot be built. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them. Always look at the Injector stage as well as the report.

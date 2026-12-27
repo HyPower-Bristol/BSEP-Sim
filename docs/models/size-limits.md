@@ -31,7 +31,7 @@ Values in the file are in metres, or give `unit: mm`, `cm` or `in` beside the va
 
 ## What would fit
 
-- **Thrust.** At a fixed chamber pressure and area ratio, throat and exit area grow in proportion to thrust. The limits give a range: F (d_limit / d)².
+- **Thrust.** At a fixed chamber pressure and area ratio, throat and exit area grow in proportion to thrust. The limits give a range: \(F \, (d_{limit} / d)^2\).
 - **Area ratio.** The largest area ratio at this thrust that keeps both the exit diameter and the length inside.
 - **Chamber pressure.** The highest pressure at this thrust that keeps the throat large enough.
 

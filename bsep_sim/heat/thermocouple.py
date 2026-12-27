@@ -183,14 +183,14 @@ def forward(res, x_mm, depth_mm, angle_deg=None, gas_scale=1.0, model="auto", cl
     else:
         Twg1, Twc1, q1, land = _k1d(res, sd, gas_scale)
         res_ = dict(reading_K=depth_profile_1d(res, sd, Twg1, q1, d, land, Twc1), T_wg_K=Twg1, q_W_m2=q1, model="1d")
-        flags.append("1-D radial conduction: no spreading into the rib, so the angle makes no difference; rib readings are the "
+        flags.append("1-D radial conduction: no spreading into the rib, so the angle makes no difference. Rib readings are the "
                      "fin-centreline temperature and the closeout the fin-tip temperature")
     res_.update(x_mm=sd["x"] * 1e3, depth_mm=depth_mm, component=comp, s_mm=s * 1e3, half_pitch_mm=0.5 * sd["pitch_n"] * 1e3,
                 gas_scale=gas_scale, march_T_wg_K=sd["T_wg"], march_T_wc_K=sd["T_wc"], march_q_W_m2=sd["q"], T_b_K=sd["Tb"],
                 h_c=sd["hc"], liner_mm=sd["t"] * 1e3, channel_height_mm=sd["h"] * 1e3, closeout_mm=(sd["closeout"] or CLOSEOUT_DEFAULT) * 1e3,
                 flags=flags)
     if gas_scale != 1.0:
-        res_["flags"].append(f"gas side scaled by {gas_scale:g} on h_g (an inversion scenario, not a design value)")
+        res_["flags"].append(f"gas side scaled by {gas_scale:g} on h_g (a scenario of the inversion. Do not use it as a design value)")
     return res_
 
 
@@ -201,7 +201,7 @@ def infer_pair(res, x_mm, d1_mm, T1, d2_mm, T2):
     d1, d2 = d1_mm * 1e-3, d2_mm * 1e-3
     if not 0.0 <= d1 < d2 <= sd["t"] + 1e-12:
         raise ValueError(f"thermocouple pair: needs 0 <= d1 < d2 <= liner thickness {sd['t'] * 1e3:.3f} mm (1-D inference is for "
-                         "the liner; the rib and closeout need the forward model)")
+                         "the liner, the rib and closeout need the forward model)")
     if not T1 > T2:
         raise ValueError("thermocouple pair: the reading nearer the hot face must be the hotter (T1 > T2)")
     k = res.liner.conductivity
@@ -215,7 +215,7 @@ def infer_pair(res, x_mm, d1_mm, T1, d2_mm, T2):
     target = q * r0 * math.log((r0 + d1) / r0)
     Twg = T1 if d1 == 0.0 else brentq(lambda T: phi(T1, T) - target, T1, T1 + 3000.0)
     return dict(T_wg_K=Twg, q_W_m2=q, x_mm=sd["x"] * 1e3, flags=["1-D radial steady conduction under the TC pair, k(T) of the "
-                "liner; heat spreading into ribs and any depth error are not in it: on the demo engine spreading makes q 7 % low under a rib and 3 % high under a channel"])
+                "liner. Heat spreading into ribs and any depth error are not in it: on the demo engine spreading makes q 7 % low under a rib and 3 % high under a channel"])
 
 
 def infer_single(res, x_mm, depth_mm, reading_K, angle_deg=None, model="auto", scales=(0.25, 0.5, 0.75, 1.0, 1.25, 1.5)):
@@ -224,7 +224,7 @@ def infer_single(res, x_mm, depth_mm, reading_K, angle_deg=None, model="auto", s
     rows = [forward(res, x_mm, depth_mm, angle_deg, f, model) for f in scales]
     R = np.array([r["reading_K"] for r in rows])
     if not np.all(np.diff(R) > 0):
-        raise ValueError("thermocouple: the reading is not monotone in the gas scale here; cannot invert")
+        raise ValueError("thermocouple: the reading is not monotone in the gas scale here. Cannot invert")
     if not R[0] <= reading_K <= R[-1]:
         raise ValueError(f"thermocouple: reading {reading_K:.1f} K is outside the {R[0]:.1f}-{R[-1]:.1f} K the forward model gives "
                          f"for gas scales {scales[0]:g}-{scales[-1]:g}")
@@ -276,7 +276,7 @@ def response(run, x_mm, depth_mm, tau, component="liner"):
         g = run.circuit.g[j]
         if depth_mm * 1e-3 > g["t"] + 1e-12:
             raise ValueError(f"thermocouple response: depth {depth_mm} mm is beyond the liner ({g['t'] * 1e3:.3f} mm): the transient "
-                             "does not resolve the rib; use component='closeout' for the closeout node")
+                             "does not resolve the rib. Use component='closeout' for the closeout node")
         dn = g["t"] * np.arange(run.circuit.nl + 1) / run.circuit.nl
         Tl = np.array([np.interp(depth_mm * 1e-3, dn, row) for row in r.T_nodes[:, j, :]])
         where = f"liner at {depth_mm:g} mm (linear between the {run.circuit.nl + 1} nodes)"
@@ -289,5 +289,5 @@ def response(run, x_mm, depth_mm, tau, component="liner"):
                 max_lag_error_K=float(np.max(np.abs(Tl - Tj))),
                 t90_local_s=float(r.t[hit_l[0]]) if len(hit_l) else float("nan"),
                 t90_junction_s=float(r.t[hit_j[0]]) if len(hit_j) else float("nan"),
-                flags=["1-D radial liner nodes of the transient: no rib spreading, hole disturbance or contact resistance; "
-                       "tau is the caller's input"])
+                flags=["1-D radial liner nodes of the transient: no rib spreading, hole disturbance or contact resistance. "
+                       "Tau is the caller's input"])

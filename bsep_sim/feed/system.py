@@ -246,7 +246,8 @@ def size(res, fs: FeedSystem, burn=5.0):
                 if side.regulator.cda is not None and side.regulator.cda < a:
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
-    flags += supply.missing_flags(cfg, lines=False) + not_checked(fs, {s: (mdot[s], mdot[s]) for s in SIDES})
+    from bsep_sim.engine.analysis import jacket_dp_notes
+    flags += jacket_dp_notes(res) + supply.missing_flags(cfg, lines=False) + not_checked(fs, {s: (mdot[s], mdot[s]) for s in SIDES})
     for s in SIDES:
         if getattr(fs, s).line_factor != 1.0:
             flags.append(f"{s}: the line losses are multiplied by {getattr(fs, s).line_factor:.3g}, from {getattr(fs, s).line_factor_source or 'an entered value'}")
@@ -485,7 +486,7 @@ def _collect(eng, fs, liq, run, start, end, duration):
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
     from bsep_sim.engine import supply
-    flags += list(dict.fromkeys(eng.ctx.flags)) + supply.missing_flags(eng.hw.config, lines=False) + not_checked(fs, {s: (float(np.min(run[f"mdot_{s}"])), float(np.max(run[f"mdot_{s}"]))) for s in SIDES})
+    flags += [n for n in [eng.od.jacket_dp_text(eng.hw)] if n] + list(dict.fromkeys(eng.ctx.flags)) + supply.missing_flags(eng.hw.config, lines=False) + not_checked(fs, {s: (float(np.min(run[f"mdot_{s}"])), float(np.max(run[f"mdot_{s}"]))) for s in SIDES})
     flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn, see the start run")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}

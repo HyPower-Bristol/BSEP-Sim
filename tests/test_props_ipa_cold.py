@@ -72,14 +72,14 @@ def test_vapour_pressure_of_the_equation_carried_on():
 def test_colder_than_held_says_what_to_do():
     from bsep_sim.heat import regen
     for f in (lambda: ipa.state_Tp(250.0, 1e5), lambda: ipa.density(250.0, 1e5), lambda: ipa.saturation(250.0)):
-        with pytest.raises(ValueError, match=r"held from 255 K \(-18 °C\).*Warm the fuel"):
+        with pytest.raises(ValueError, match=r"start at 255 K \(-18.15 degC\).*Warm the fuel"):
             f()
     c = regen.IPACoolant()
     assert ipa.COLD_NOTE not in c.flags
     s = c.state_Tp(260.0, 60e5)
     assert ipa.COLD_NOTE in c.flags and c.extrapolated_calls == 0
     assert c.state_ph(60e5, s.h).T == pytest.approx(260.0, abs=1e-6) and s.rho == pytest.approx(ipa.state_Tp(260.0, 60e5).rho, rel=1e-9)
-    with pytest.raises(ValueError, match="colder than that"):
+    with pytest.raises(ValueError, match="the coolant is colder than the property data"):
         c.state_ph(60e5, ipa.state_Tp(255.0, 60e5).h - 5e3)
 
 

@@ -124,7 +124,7 @@ def trash_design(name):
 def restore_design(token):
     """Put a trashed design back under its own name, refusing if that name is now taken."""
     import re
-    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*?)(?:\.(\d{10,}))?\.yaml", str(token or ""))
+    m = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._ -]*?)(?:\.(\d{10,}))?\.yaml", str(token or ""))
     if not m:
         raise InputError([dict(path="token", message="not a trash entry")])
     src = (_trash_dir() / token).resolve()
@@ -132,7 +132,7 @@ def restore_design(token):
         raise InputError([dict(path="token", message="that design is not in the trash")])
     dst = safe_child(DESIGNS, m.group(1))
     if dst.exists():
-        raise InputError([dict(path="name", message=f"design {m.group(1)!r} exists; rename it first")])
+        raise InputError([dict(path="name", message=f"design {m.group(1)!r} exists. Rename it first")])
     src.rename(dst)
     return dict(name=m.group(1), restored=True)
 

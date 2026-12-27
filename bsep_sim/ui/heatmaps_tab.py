@@ -14,7 +14,7 @@ from bsep_sim.ui import wallcell
 from bsep_sim.ui.theme import NOTE
 from bsep_sim.ui.common import Status, hand_check_panel, kpi, plot, run_task, short_error
 
-INVISCID_NOTE = ("Inviscid solver: it gives the gas core and the shock diamonds; wall heat flux and boundary layers are outside it.")
+INVISCID_NOTE = ("Inviscid solver: it gives the gas core and the shock diamonds. Wall heat flux and boundary layers are outside it.")
 NEED_RUN = "Run the Engine tab first (Analyse); the pictures here are made from its last result."
 NEED_COOLING = "This run has no cooling result: add a cooling circuit on the Engine tab and analyse again."
 
@@ -191,11 +191,11 @@ def engine_panel(st, redraw):
         status.ok("")
         with box:
             plot(fig, name="engine_temperature", layout=False)
-            note = ("Gas core is the 1-D isentropic static temperature on the throat-area-ratio line; the liner is a "
-                    "linear profile between the 1-D march's hot-face and coolant-face temperatures; the channel is at the "
+            note = ("Gas core is the 1-D isentropic static temperature on the throat-area-ratio line. The liner is a "
+                    "linear profile between the 1-D march's hot-face and coolant-face temperatures. The channel is at the "
                     "coolant bulk temperature (ribs not drawn). The closeout is grey because the steady march has no closeout "
                     "temperature (see the Wall section tab for the 2-D field)"
-                    + (f"; its {g['closeout_mm']:.1f} mm thickness is the Wall-section assumption and is absent from the config."
+                    + (f". Its {g['closeout_mm']:.1f} mm thickness is the Wall-section assumption and is absent from the config."
                        if g["closeout_assumed"] else "."))
             ui.label(note).classes("text-xs text-gray-600")
             ui.label("Grey: closeout. Light grey: wall outside the cooled span.").classes("text-xs text-gray-600")
@@ -283,7 +283,7 @@ def wall_panel(st, redraw):
                 cols = cols[:2]
                 ui.label(d.get("stress_note") or "Stress not solved for this liner.").classes("text-sm")
             ui.table(columns=cols, rows=rows).props("dense").classes("w-full max-w-[900px]")
-            notes = ["Planar half pitch cut normal to the channel, mirrored and repeated; liner curvature is not represented.",
+            notes = ["Planar half pitch cut normal to the channel, mirrored and repeated. Liner curvature is not represented.",
                      "Closeout "
                      + (f"{d['closeout'] * 1e3:.1f} mm is assumed (structures.closeout_thickness not set)." if d["closeout_assumed"]
                         else f"{d['closeout'] * 1e3:.1f} mm from the config.")

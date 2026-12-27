@@ -404,6 +404,27 @@ def _gas_hand_ok(res):
     return cfg.film is None and cfg.coating is None and (cfg.gas_side is None or cfg.gas_side.model == "bartz")
 
 
+def _why_no_gas_hand(res):
+    """Why the hand calculation does not cover the hot gas side of a cooled engine, or '' when it does."""
+    cfg = res.config
+    if cfg.film is not None:
+        return "a gas film is not in the hand calculation"
+    if cfg.coating is not None:
+        return "a coating is not in the hand calculation"
+    if cfg.gas_side is not None and cfg.gas_side.model != "bartz":
+        return f"the {cfg.gas_side.model} gas side is not in the hand calculation"
+    return ""
+
+
+def _why_no_circuit(res):
+    """Why the first cooling circuit is not covered, or '' when it is or when the engine has none."""
+    c = getattr(res, "circuits", None)
+    if not c or _circuit(res) is not None:
+        return ""
+    k = c[0]["cfg"]
+    return f"the hand calculation covers one leg, not {k.n_legs}" if k.n_legs != 1 else f"the {k.correlation} correlation is not in the hand calculation"
+
+
 def _gas_is_plain(res):
     """True when the hot-gas heat flux is plain Bartz x scale, the only gas side the hand calc reproduces."""
     cfg = res.config
@@ -555,6 +576,9 @@ def engine_checks(res) -> list[HandCheck]:
     """Hand calcs for an EngineResult (bsep_sim.engine.analysis.analyze)."""
     cfg = res.config
     out: list[HandCheck] = []
+    why = _why_no_circuit(res) or (_why_no_gas_hand(res) if getattr(res, "circuits", None) else "")
+    groups = ["Hot gas side", "Cooling"] + (["Structures"] if cfg.structures is not None else []) + (["Feed"] if cfg.feed is not None else [])
+    res.handcalc_skipped = [f"{g}: {why}" for g in groups] if why else []
     out += _section(_performance, res)
     out += _section(_geometry, res)
     out += _section(_nozzle, res)
@@ -584,6 +608,7 @@ def engine_checks(res) -> list[HandCheck]:
     out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
     out += _section(_injector_face, res)
+    out += _section(_head_end, res)
     return out
 
 
@@ -615,7 +640,7 @@ def _performance(res):
     from bsep_sim.engine.analysis import exit_pressure
     pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
-    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.prop["fuel"], o.prop["ox"])
+    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.prop["ox_p"], o.prop["fuel"], o.prop["ox"])
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
@@ -643,8 +668,8 @@ def _performance(res):
             {"Pc": shared["Pc"], "throat radius (sizing result)": _v(res.contour.r_t * 1e3, "mm"),
              "eta_c* (input)": _v(eta), "c* (hand, above)": _v(cs, "m/s")},
             o.pc * At / (eta * cs), res.mdot, "kg/s",
-            "Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c* together; "
-            "the error is the c* error above.", (0.97, 1.03),
+            "Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c* together. "
+            "The error is the c* error above.", (0.97, 1.03),
             why="inherited from the c* difference"),
         _mk(S, "Sea-level thrust coefficient (isentropic)",
             "Cf = sqrt(2g^2/(g-1) (2/(g+1))^((g+1)/(g-1)) [1-(pe/pc)^((g-1)/g)]) + (pe-pa)/pc eps,  pe/pc from M_e",
@@ -654,7 +679,7 @@ def _performance(res):
             "Within 3 %: constant-gamma isentropic Cf against CEA's shifting expansion (a few percent is the textbook "
             "scatter between frozen/constant-gamma and equilibrium).", (0.97, 1.03),
             why="constant chamber gamma against shifting-equilibrium expansion"),
-        _mk(S, "Thrust", "F = Cf Pc At  (hand Cf; eta_c* enters only through mdot)",
+        _mk(S, "Thrust", "F = Cf Pc At  (hand Cf, eta_c* enters only through mdot)",
             {"Cf (hand)": _v(cf_sl), "Pc": shared["Pc"], "At": _v(At * 1e6, "mm2")},
             cf_sl * o.pc * At, res.thrust, "N",
             "Within 3 %: same Cf error as above.", (0.97, 1.03), why="inherited from the Cf difference"),
@@ -666,14 +691,14 @@ def _performance(res):
             {"gamma": shared["gamma (CEA chamber)"], "area ratio": shared["area ratio"], "M_e": _v(M_e),
              "Pc": shared["Pc"]},
             pe_pc * o.pc, pe_sim, "Pa",
-            "Within 6 %: expansion at the chamber gamma against CEA's p_c/p_e; the exponent of the pressure ratio "
+            "Within 6 %: expansion at the chamber gamma against CEA's p_c/p_e. The exponent of the pressure ratio "
             "is sensitive to gamma (6 % in pe for 0.02 in gamma at this area ratio).", (0.94, 1.06),
-            why=f"constant chamber gamma {g:.4f}; the constant gamma that reproduces CEA's pe is {g_eff:.4f} (the expansion cools and recombines, raising the effective gamma)"),
+            why=f"constant chamber gamma {g:.4f}. The constant gamma that reproduces CEA's pe is {g_eff:.4f} (the expansion cools and recombines, raising the effective gamma)"),
         _mk(S, "Nozzle exit Mach number", "A/A* = (1/M) [2/(g+1) (1 + (g-1)/2 M^2)]^((g+1)/(2(g-1))), solved for M",
             {"gamma": shared["gamma (CEA chamber)"], "area ratio": shared["area ratio"]},
             M_e, M_sim, "-",
             "Within 2 %: same gamma sensitivity, weaker than pressure.", (0.98, 1.02),
-            why=f"constant chamber gamma; at the effective gamma {g_eff:.4f} the hand Mach is {mach_from_eps(ch.eps, g_eff, True):.3f}"),
+            why=f"constant chamber gamma. At the effective gamma {g_eff:.4f} the hand Mach is {mach_from_eps(ch.eps, g_eff, True):.3f}"),
     ]
     return chk + fac
 
@@ -684,7 +709,7 @@ def _frozen_part(res):
     o, ch, perf = res.config.operating, res.config.chamber, res.perf
     pn = o.pc / perf.pinj_over_pinf
     f = expansion.frozen_from(pn, o.of, o.freeze_eps, ch.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
-    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, *(o.prop[k] for k in ("fuel", "ox")))[0]
+    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.prop["ox_p"], *(o.prop[k] for k in ("fuel", "ox")))[0]
     kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=max(o.freeze_eps, 1.01))
     cp = float((c.get_Throat_Transport if o.freeze_eps == 1.0 else c.get_Exit_Transport)(**kw, frozen=1)[0]) * 4186.8      # CEA frozen cp at the freeze point
     mw = float((c.get_Throat_MolWt_gamma if o.freeze_eps == 1.0 else c.get_exit_MolWt_gamma)(**kw)[0])
@@ -699,7 +724,7 @@ def _frozen_part(res):
     T_e = T0 / (1 + 0.5 * (g - 1) * M_e ** 2)
     u_e = M_e * math.sqrt(g * R * T_e)
     p_e = p_f * (T_e / f.T_f) ** (g / (g - 1))
-    return [_mk("Performance", f"Vacuum specific impulse with the composition held from area ratio {o.freeze_eps:g}", "u_e and p_e of a constant-gamma gas from the freeze point;  Isp = u_e/g0 + p_e eps c*/(pc g0)",
+    return [_mk("Performance", f"Vacuum specific impulse with the composition held from area ratio {o.freeze_eps:g}", "u_e and p_e of a constant-gamma gas from the freeze point,  Isp = u_e/g0 + p_e eps c*/(pc g0)",
                 {"T at the freeze point": _v(f.T_f, "K"), "frozen gamma there (CEA)": _v(g), "M_f": _v(M_f), "M_e": _v(M_e), "T_e": _v(T_e, "K")},
                 u_e / G0 + p_e * ch.eps / G / G0, float(perf.isp_vac), "s", "Within 1.5 %: the heat capacity of the frozen gas is held at its value at the freeze point.", (0.985, 1.015))]
 
@@ -723,7 +748,7 @@ def _geometry(res):
             {"throat radius": _v(rt * 1e3, "mm"), "area ratio": _v(ch.eps)},
             re_ * 1e3, float(con.r[-1]) * 1e3, "mm", "Exact to 0.5 %: pure geometry.", (0.995, 1.005)),
         _mk(S, "Injector face to throat length from L*",
-            "V_c = L* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv",
+            "V_c = L* At,  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle),  length = L_cyl + L_conv",
             {"L*": _v(ch.l_star, "m"), "At": _v(At * 1e6, "mm2"), "r_c": _v(rc * 1e3, "mm"),
              "convergent half angle": _v(ch.theta_conv_deg, "deg")},
             L_cyl + L_conv, -con.x_injector, "m",
@@ -772,15 +797,15 @@ def _moc(res):
                    "lambda = (1 + cos theta_e)/2, the cone formula at the exit lip angle theta_e (from the contour's last points)",
                    {"exit wall angle": _v(math.degrees(th_e), "deg")},
                    0.5 * (1.0 + math.cos(th_e)), lam, "-",
-                   "Within 0.5 %: the cone formula has the direction loss at the lip angle only; the MOC also has the uneven exit Mach "
+                   "Within 0.5 %: the cone formula has the direction loss at the lip angle only. The MOC also has the uneven exit Mach "
                    "of a cut contour, and its own grid error is about 0.1 %.", (0.995, 1.005)))
     a = math.sqrt((g + 1) / (g - 1))
     nu = math.degrees(a * math.atan(math.sqrt((M_D ** 2 - 1) / a ** 2)) - math.atan(math.sqrt(M_D ** 2 - 1)))
     out.append(_mk(S, "Wall angle at the end of the throat arc (upper bound)",
-                   "theta_max <= nu(M_D)/2, the planar minimum-length nozzle; an axisymmetric nozzle turns less, and a throat arc less again",
+                   "theta_max <= nu(M_D)/2, the planar minimum-length nozzle. An axisymmetric nozzle turns less, and a throat arc less again",
                    {"Prandtl-Meyer angle at M_D": _v(nu, "deg")},
                    nu / 2.0, th_T, "deg",
-                   "A bound, not a match: hand/sim must be at least 1 (the sim inside the planar bound) and under 2.5.", (1.0, 2.5)))
+                   "This is a bound. Hand/sim must be at least 1 (the sim inside the planar bound) and under 2.5.", (1.0, 2.5)))
     return out
 
 
@@ -796,7 +821,7 @@ def _nozzle(res):
         out.append(_mk(S, "Flow-separation pressure", "Summerfield: p_sep = 0.4 p_a",
                        {"ambient pressure": _v(o.p_amb / 1e3, "kPa")}, 0.4 * o.p_amb, psep_sim, "Pa",
                        "Within 25 %: the criteria differ by this much between sources (Summerfield is a single "
-                       "number from cones; the sim uses Schmucker (1.88 M - 1)^-0.64, held-out scatter 23-26 %).",
+                       "number from cones, the sim uses Schmucker (1.88 M - 1)^-0.64, held-out scatter 23-26 %).",
                        (0.75, 1.25), why="a different empirical criterion (constant 0.4 against Schmucker's Mach-dependent value)"))
         out.append(_mk(S, "Exit pressure over separation pressure (attached if above 1)",
                        "pe / (0.4 p_a), pe from the area ratio (hand)",
@@ -809,7 +834,7 @@ def _nozzle(res):
     out.append(_mk(S, "Throat discharge coefficient", "Cd = 1 - (g+1) / (96 (1+R)^2),  R = throat curvature radius / r_t (Kliegel-Levine toroidal series, leading term)",
                    {"gamma": _v(g), "R = r1/r_t": _v(R)}, cd1, res.summary["cd_inviscid"], "-",
                    "Within 0.3 % for R of 1.5 or more: the leading term of the toroidal series against the sim's three-term "
-                   "series; the neglected terms are 0.2 % at R = 1.5, 0.4 % at R = 1 and 0.6 % at R = 0.7.", (0.997, 1.003),
+                   "series. The neglected terms are 0.2 % at R = 1.5, 0.4 % at R = 1 and 0.6 % at R = 0.7.", (0.997, 1.003),
                    why=("R below 1.5: the second and third terms of the toroidal series are above 0.3 % and the hand calc keeps only the first" if R < 1.5 else "")))
     return out
 
@@ -829,7 +854,7 @@ def _stability(res):
     out = [
         _mk(S, "First tangential mode (1T)", "f = 1.8412 c / (pi D)", inp, 1.8412 * c / (math.pi * D),
             acoustics.f_transverse(c_sim, D, "1T"), "Hz",
-            "Within 0.5 %: rigid-wall cylinder; the 1.8412 root of J1' is tabulated.", (0.995, 1.005)),
+            "Within 0.5 %: rigid-wall cylinder. The 1.8412 root of J1' is tabulated.", (0.995, 1.005)),
         _mk(S, "First longitudinal mode (1L)", "f = c / (2 L)", inp, c / (2.0 * L), acoustics.f_longitudinal(c_sim, L),
             "Hz", "Within 0.5 %: closed-closed tube of the stated length.", (0.995, 1.005)),
     ]
@@ -844,7 +869,7 @@ def _stability(res):
                        "with injector flow exponents 1/2 and the c* slope terms cancelling: A_o + B_f = (1/2)[R/(R+1)/x_o + 1/(R+1)/x_f] (Wenzel-Szuch)",
                        {"dP_inj/Pc, ox": _v(x_o), "dP_inj/Pc, fuel": _v(x_f), "O/F": _v(o.of)},
                        hand, abs(gn.A_o) + abs(gn.B_f), "-",
-                       "Within 5 %: the c* slope terms cancel exactly only in the sum of signed gains; equal when both "
+                       "Within 5 %: the c* slope terms cancel exactly only in the sum of signed gains. Equal when both "
                        "gains are positive.", (0.95, 1.05),
                        why="a gain changes sign (c* slope term larger than its share), so |A|+|B| exceeds A+B"))
     return out
@@ -868,7 +893,7 @@ def _hot_gas(res, gas, st):
         if gas.rad is not None:
             extra["radiation q (Kirchberger)"] = _v(gas.q_rad(x) / 1e6, "MW/m2")
         out.append(_mk(S, f"Gas-side heat flux at the {tag} station (x = {x * 1e3:.1f} mm)",
-                       "h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma x ratio;  q = h (T0 - Ts)"
+                       "h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma x ratio,  q = h (T0 - Ts)"
                        + (", Ts from h (T0 - Ts) = (Ts - Twg) t/k" if gas.R_dep else "") + (" + q_rad" if gas.rad is not None else ""),
                        {"D (throat diameter)": _v(gas.D * 1e3, "mm"), f"r_c (throat curvature, {gas.Rc / gas.rt:g} r_t)": _v(gas.Rc * 1e3, "mm"),
                         "mu0, cp0, Pr0 (CEA frozen chamber)": f"{gas.mu:.4g} Pa s, {gas.cp:.5g} J/(kg K), {gas.pr:.4f}",
@@ -876,7 +901,7 @@ def _hot_gas(res, gas, st):
                         "T0 = Tc eta_c*^2": _v(gas.T0, "K"), "wall T (sim station)": _v(Twg, "K"),
                         "C (Bartz constant x gas-side scale)": _v(gas.C), **extra},
                        gas.q(x, Twg) / 1e6, q_sim / 1e6, "MW/m2",
-                       "Within 3 %: the same equation implemented separately; differences can only come from an "
+                       "Within 3 %: the same equation implemented separately. Differences can only come from an "
                        "implementation or input mismatch.", (0.97, 1.03)))
     return out
 
@@ -908,7 +933,7 @@ def _cooling(res, gas, st, circ):
                    Q_sim / (circ["mdot"] * cp_m), dT_sim, "K",
                    "Within 15 %: cp of IPA changes strongly up to the near-critical outlet, so one cp at the mean "
                    "temperature is only a rough average.", (0.85, 1.15),
-                   why=f"cp varies strongly with temperature; the enthalpy-based value dh/dT = {(h_out - h_in) / dT_sim:.0f} J/(kg K) "
+                   why=f"cp varies strongly with temperature. The enthalpy-based value dh/dT = {(h_out - h_in) / dT_sim:.0f} J/(kg K) "
                        f"gives dT = {Q_sim / (circ['mdot'] * (h_out - h_in) / dT_sim):.1f} K"))
     # stations: throat and hottest
     i_t = _station_idx(st, 0.0)
@@ -922,13 +947,13 @@ def _cooling(res, gas, st, circ):
         sec, bs = b["sec"], b["b"]
         lab = f"{tag} station (x = {b['x'] * 1e3:.1f} mm)"
         if tag == "throat" or i != i_t:
-            out.append(_mk(S, f"Dittus-Boelter coolant h at the {lab}", "Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu",
+            out.append(_mk(S, f"Dittus-Boelter coolant h at the {lab}", "Nu = 0.023 Re^0.8 Pr^0.4,  h = Nu k / Dh,  Re = (mdot/n)/(A) Dh/mu",
                            {"Dh": _v(sec["dh"] * 1e3, "mm"), "channel section": f"{sec['w_n'] * 1e3:.3g} x {sec['h'] * 1e3:.3g} mm, helix {k.helix_deg:g} deg",
                             "bulk T, p (sim station)": f"{b['Tb']:.1f} K, {b['p'] / 1e5:.1f} bar",
                             "rho, mu, k, cp (IPA at that T, p)": f"{bs.rho:.0f}, {bs.mu:.3g}, {bs.k:.4f}, {bs.cp:.0f}",
                             "Re, Pr": f"{b['re']:.0f}, {b['pr']:.2f}"},
                            b["hc"], float(st["h_c"][i]), "W/(m2 K)",
-                           "Within 5 %: same correlation; differences come from the hydraulic diameter and area "
+                           "Within 5 %: same correlation. Differences come from the hydraulic diameter and area "
                            "(fillets and gable) and the property state.", (0.95, 1.05),
                            why="channel hydraulic diameter differs (teardrop gable and fillet perimeter vs hand formula)"))
         for qty, key, unit, band, bs_txt in (("hot-wall temperature", "Twg", "K", (0.96, 1.04), "wall temperatures"),
@@ -937,13 +962,13 @@ def _cooling(res, gas, st, circ):
             simv = {"Twg": st["T_wg"][i], "Twc": st["T_wc"][i], "q": st["q"][i] / 1e6}[key]
             hv = b[key] / (1e6 if key == "q" else 1.0)
             out.append(_mk(S, f"{qty.capitalize()} from three series resistances, {lab}",
-                           "q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL"
-                           + ("; gas side with deposit and radiation as above, solved for Twg by bisection" if (gas.R_dep or gas.rad is not None) else ""),
+                           "q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g)),  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL"
+                           + (". Gas side with deposit and radiation as above, solved for Twg by bisection" if (gas.R_dep or gas.rad is not None) else ""),
                            {"T0": _v(gas.T0, "K"), "bulk T": _v(b["Tb"], "K"), "hg (Bartz at Twg)": _v(b["hg"], "W/(m2 K)"),
                             "t, k (liner at mean T)": f"{sec['t'] * 1e3:.2f} mm, {b['k']:.1f} W/(m K)",
                             "hc (Dittus-Boelter, above)": _v(b["hc"], "W/(m2 K)"), "fin eta": _v(b["eta"], digits=3)},
                            hv, float(simv), unit,
-                           f"Within {int((band[1] - 1) * 100)} %: same equations in plane-wall form; the sim uses the cylindrical "
+                           f"Within {int((band[1] - 1) * 100)} %: same equations in plane-wall form. The sim uses the cylindrical "
                            "wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h.", band,
                            why="plane wall in place of the cylindrical wall, and the teardrop channel perimeter"))
     # liner conductivity actually used against the sim's own flag
@@ -967,7 +992,7 @@ def _cooling(res, gas, st, circ):
     out.append(_mk(S, f"Jacket pressure drop ({len(srows)} segments)",
                    "dp = sum [ L (g_a + 4 g_mid + g_b)/6 + G (u_out - u_in) ],  g = f G^2/(2 rho Dh),  L = arc length / cos(helix), f from Haaland "
                    "(rough: von Karman limit)",
-                   {"segments (x_a -> x_b mm: path L mm, mid-segment Dh mm, Re, f)": "; ".join(
+                   {"segments (x_a -> x_b mm: path L mm, mid-segment Dh mm, Re, f)": ", then ".join(
                        f"{r['xa'] * 1e3:.0f}->{r['xb'] * 1e3:.0f}: {r['L'] * 1e3:.0f}, {r['dh'] * 1e3:.2f}, {r['re']:.0f}, {r['f']:.4f}" for r in srows),
                     "helix angle": _v(math.degrees(_helix(k, res.contour, 0.0)), "deg"),
                     "roughness": ("Ra by print orientation (face angles by vectors) -> ks = 18 Ra - 0.05 Dh" if k.roughness_orientation else
@@ -1015,13 +1040,13 @@ def _structures(res, gas, st, circ):
              "q": _v(q / 1e6, "MW/m2"), "t": _v(sec["t"] * 1e3, "mm"), "k at mean wall T": _v(k_wall, "W/(m K)"),
              "dT = q t/k": _v(dT_hand, "K")},
             E * al * dT_hand / (2.0 * (1.0 - nu)) / 1e6, ws.sigma_thermal / 1e6, "MPa",
-            "Within 10 %: the sim uses dT = Twg - Twc from the cylindrical wall march; the hand dT uses a plane wall.",
+            "Within 10 %: the sim uses dT = Twg - Twc from the cylindrical wall march. The hand dT uses a plane wall.",
             (0.9, 1.1), why="plane-wall dT against the cylindrical wall"),
         _mk(S, f"Channel-span pressure bending (clamped strip), {lab}", "sigma = 6 M / t^2,  M = dp l^2 / 12 at the rib root  ->  dp l^2 / (2 t^2)",
             {"dp = coolant p - isentropic gas static p": _v(dp / 1e5, "bar"), "span l (channel width, normal)": _v(sec["w_n"] * 1e3, "mm"),
              "t": _v(sec["t"] * 1e3, "mm")},
             abs(dp) * sec["w_n"] ** 2 / (2.0 * sec["t"] ** 2) / 1e6, ws.sigma_bend_root / 1e6, "MPa",
-            "Within 3 %: same clamped-beam result; only the gas static pressure differs.", (0.97, 1.03)),
+            "Within 3 %: same clamped-beam result. Only the gas static pressure differs.", (0.97, 1.03)),
         _mk(S, f"Hoop stress (thin tube form), {lab}", "sigma = dp r / t",
             {"dp": _v(dp / 1e5, "bar"), "r (hot-wall radius)": _v(sec["r"] * 1e3, "mm"), "t": _v(sec["t"] * 1e3, "mm")},
             abs(dp) * sec["r"] / sec["t"] / 1e6, abs(ws.sigma_hoop_tube) / 1e6, "MPa",
@@ -1037,11 +1062,11 @@ def _structures(res, gas, st, circ):
         e_l, e_r, e_c = ts(Tm), ts(0.5 * (Twc + To)), ts(To)
         e0 = (A_l * e_l + A_r * e_r + A_c * e_c) / (A_l + A_r + A_c)
         out.append(_mk(S, f"Closeout-restraint membrane stress in the liner, {lab}",
-                       "liner, ribs and closeout share one mean strain: e0 = sum A e / sum A;  sigma = E/(1-nu) (e0 - e_liner)",
+                       "liner, ribs and closeout share one mean strain: e0 = sum A e / sum A,  sigma = E/(1-nu) (e0 - e_liner)",
                        {"areas liner / rib / closeout": f"{A_l * 1e6:.2f} / {A_r * 1e6:.2f} / {A_c * 1e6:.2f} mm2",
                         "mean thermal strain liner / rib / closeout (expansion table, from T_start)": f"{e_l:.4g} / {e_r:.4g} / {e_c:.4g}"},
                        E / (1.0 - nu) * (e0 - e_l) / 1e6, ws.sigma_mismatch / 1e6, "MPa",
-                       "Within 5 %: same compatibility argument; this is the term that was left out of the plain gradient formula.",
+                       "Within 5 %: same compatibility argument. This is the term that was left out of the plain gradient formula.",
                        (0.95, 1.05)))
     return out
 
@@ -1171,14 +1196,14 @@ def _thermal_options(res):
         if rg.smooth_below != "none" and ksp < {"nikuradse_5": 5.0, "boldman_20": 20.0}[rg.smooth_below]:
             hand = 1.0
         out.append(_mk(S, "Rough-wall factor on the gas-side coefficient at the throat",
-                       "F = (f_rough/f_smooth)^n, n = 0.68 Pr^0.215, f ratio <= 4; f by Haaland at Re_D = 4 mdot/(pi D mu0), ks/D; "
-                       "factor 1 below the smooth criterion",
+                       "F = (f_rough/f_smooth)^n, n = 0.68 Pr^0.215, f ratio <= 4. f by Haaland at Re_D = 4 mdot/(pi D mu0), ks/D. "
+                       "Factor 1 below the smooth criterion",
                        {"mdot": _v(res.mdot, "kg/s"), "D = 2 r_t": _v(d * 1e3, "mm"), "mu0, Pr0": f"{rg.mu0:.4g} Pa s, {rg.pr0:.3f}",
                         "ks": _v(rg.ks_at(x) * 1e6, "um"), "Re_D": _v(re_d), "f_smooth, f_rough (Haaland)": f"{f_s:.4f}, {f_r:.4f}",
                         "ks+ (free stream)": _v(ksp)},
                        hand, rg.factor(x)[0], "-",
-                       "Within 2 %: Haaland against Colebrook differs by under 1.5 % in f, which the exponent 0.63 shrinks; "
-                       "the same equation set, so it checks the implementation only.", (0.98, 1.02)))
+                       "Within 2 %: Haaland against Colebrook differs by under 1.5 % in f, which the exponent 0.63 shrinks. "
+                       "The same equation set, so it checks the implementation only.", (0.98, 1.02)))
     ax = getattr(res, "axial", None)
     if ax is not None:
         o = np.argsort(res.regen.arrays()["x"])
@@ -1206,7 +1231,7 @@ def _thermal_options(res):
                        hand, sim, "K",
                        "Hand over sim between 1 and 2: the local formula (d'' neglected) over-states the reduction against the boundary-value "
                        "solution, and h_g = q/(T0 - Twg) omits the Bartz wall-temperature slope, so lam^2 is larger.", (1.0, 2.0),
-                       why=("with a TBC layer the gas sees the coating surface, not the metal: the Bartz slope term the hand value omits "
+                       why=("with a TBC layer the gas sees the surface of the coating, so the Bartz slope term the hand value omits "
                             "nearly vanishes, so h_g = q/(T0 - Twg) is no longer an under-estimate and only the boundary-value reduction remains"
                             if getattr(res.config, "coating", None) is not None else "")))
     dc = getattr(res, "decomposition", None)
@@ -1228,7 +1253,7 @@ def _thermal_options(res):
                        "X = 1 - exp(-sum k(T_mean) L/u) over 8 equal station blocks, k = 10^(14.0 - 57700/(2.303 R T)), R = 1.9872 cal/(mol K)",
                        {"T_wc max": _v(float(Tw.max()), "K"), "blocks": "8"}, 1.0 - math.exp(-tot), dc["wall_film"]["trenwith_H2_acetone"], "-",
                        "Hand/sim between 0.2 and 1.05: k(T) is exponential, so k at a block-mean T is below the mean of k (Jensen), and eight blocks "
-                       "smooth a sharp wall-temperature peak; the hand value cannot exceed the integral by more than rounding.", (0.2, 1.05)))
+                       "smooth a sharp wall-temperature peak. The hand value cannot exceed the integral by more than rounding.", (0.2, 1.05)))
     cg = getattr(res.config, "coating", None)
     if cg is not None and "tbc_T_surface_max" in res.summary:
         st = _st(res)
@@ -1263,7 +1288,7 @@ def _curved_and_supercritical(res):
             re = mdot / (k.n_channels * _branches(k, res.contour, x)) / sec["area"] * sec["dh"] / b.mu
             kn = _bend(res, k, x)
             out.append(_mk("Cooling", f"Curvature factor on h at the channel's liner face, {tag} station (x = {x * 1e3:.1f} mm)",
-                           "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05;  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
+                           "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05,  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
                            {"k_n": _v(kn, "1/m"), "Re": _v(re), "Dh": _v(sec["dh"] * 1e3, "mm"), "X": _v(re * (0.5 * sec["dh"] * kn) ** 2)},
                            _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i]), "-",
                            "Within 3 %: the arc radii come from the config here and from the wall profile in the code, and the power 0.05 shrinks "
@@ -1305,6 +1330,30 @@ def _curved_and_supercritical(res):
                        "Within 15 %: expansion by heat uptake at constant pressure against the velocity gradient of the march, which also holds "
                        "the pressure effect on density.", (0.85, 1.15)))
     return out
+
+
+def _head_end(res):
+    """Wall flux near the injector: Bartz by hand at three stations times the printed ratios, through the silica layer and with the radiation, Simpson's rule
+    over the length."""
+    d = getattr(res, "head_end", None)
+    if d is None:
+        return []
+    if not _gas_hand_ok(res):
+        raise ValueError("the hand calculation of the head-end wall has no film, coating or integral gas side")
+    g, x, T = _Gas(res), d["x"], _st(res)
+    x0, L = float(x[0]), float(x[-1] - x[0])
+    # printed for the triplet injector: 0.93, 1.06, 1.03, 1.03 measured over Bartz at 0.5, 2, 4 and 6 in from the injector of a 3.40 in chamber
+    v, fs, h = [], [], g.h
+    for xx in (x0, x0 + 0.5 * L, x0 + L):
+        inch = (xx - res.contour.x_injector) / (2.0 * float(res.contour.radius(x0))) * 3.40
+        f = float(np.interp(inch, (0.5, 2.0, 4.0, 6.0), (0.93, 1.06, 1.03, 1.03)))
+        g.h = lambda x_, t_, f=f: f * h(x_, t_)
+        fs.append(f)
+        v.append(g.q(xx, _interp_st(T, "T_wg", xx)))
+    return [_mk("Hot gas side", "Mean wall flux near the injector, triplet-injector data (middle value)",
+                "measured/Bartz of CR-171714 x Bartz h at three stations, h(Ts)(T0 - Ts) = (Ts - Twg) k/d through a silica layer, plus gas radiation, Simpson's rule",
+                {"length": _v(L * 1e3, "mm"), "flux at the start": _v(v[0] / 1e6, "MW/m2"), "ratios": ", ".join(f"{f:.2f}" for f in fs)}, (v[0] + 4 * v[1] + v[2]) / 6e6, res.summary["head_triplet_q_mid"] / 1e6, "MW/m2",
+                "Within 4 %: three stations for a curve with a kink at the first measured station.", (0.96, 1.04))]
 
 
 def _injector_face(res):
@@ -1414,7 +1463,7 @@ def _survival(res):
         out.append(_mk(S, "Throat free thermal strain (hot face at T_wg)", "eps = alpha_mean (T - 25 C), alpha_mean = 17.2e-6 /K printed for 25-900 C",
                        {"T_wg at the throat": _v(g_["T_wg"], "K"), "alpha_mean 25-900 C (Haynes H-3055D p.3)": "17.2e-6 /K"},
                        17.2e-6 * (g_["T_wg"] - 298.15), g_["eps_free"], "-",
-                       "Within 5 %: the code uses the table's mean CTE at T_wg (extrapolated above 1173 K) from the start temperature; the hand value is one printed constant.",
+                       "Within 5 %: the code uses the table's mean CTE at T_wg (extrapolated above 1173 K) from the start temperature. The hand value is one printed constant.",
                        (0.95, 1.05),
                        why=("T_wg above the 1173 K end of the CTE table: the code extrapolates the mean CTE, the hand value holds the 25-900 C constant"
                             if g_["T_wg"] > 1173.15 else
@@ -1433,7 +1482,7 @@ def _survival(res):
         out.append(_mk(S, "Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station)", "dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0)",
                        {"T0, p0": f"{T0:.1f} K, {p0 / 1e5:.1f} bar abs", "beta/kappa_T": _v(dpdT / 1e5, "bar/K"), "target": _v(p_t / 1e5, "bar abs")},
                        (p_t - p0) / dpdT, t_["heating_to_reach"]["MEOP"], "K",
-                       "Within 3 %: a 0.6 K step is linear in p; the identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
+                       "Within 3 %: a 0.6 K step is linear in p. The identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
     # 6. rupture time at the printed Chen 900 C point
     from bsep_sim.structures import creep as cr
     out.append(_mk(S, "Rupture time at 900 C, 75 MPa (printed test)", "Chen, Dong, Yao 2021: wrought IN718 ruptured at 8.3 h",
@@ -1508,7 +1557,7 @@ def _feed(res, gas, st, circ):
         _mk(S, "Fuel delivery margin", "margin = delivery - required",
             {"delivery": _v(f.p_fuel_delivery / 1e5, "bar"), "required (hand)": _v(req_f / 1e5, "bar")},
             (f.p_fuel_delivery - req_f) / 1e5, res.summary["fuel_p_margin"] / 1e5, "bar",
-            "Within 30 %: a difference of two numbers 10x larger; the jacket drop error maps straight into it.", (0.7, 1.3),
+            "Within 30 %: a difference of two numbers 10x larger. The jacket drop error maps straight into it.", (0.7, 1.3),
             why="the margin is a small difference of large pressures, so the jacket-drop error is amplified"),
         _mk(S, "Oxidiser feed pressure required", "p = Pc (1 + dP_inj/Pc) + orifice + fittings and manifold + lines",
             {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_ox), "fittings and manifold": words_o + " bar" if path_o else words_o},
@@ -1538,9 +1587,9 @@ def _injector(res):
     mu = phi * math.sqrt(phi / (2.0 - phi))
     m_hand = mu * math.pi * Rn * Rn * math.sqrt(2.0 * fl["rho_ox"] * fl["dp_ox"])
     out.append(_mk(S, "LOx swirl element discharge coefficient (inviscid)",
-                   "A = R_in R_n / (n r_in^2);  solve A^2 phi^3 = 2 (1 - phi)^2;  Cd = phi sqrt(phi / (2 - phi))  (Abramovich)",
+                   "A = R_in R_n / (n r_in^2),  solve A^2 phi^3 = 2 (1 - phi)^2,  Cd = phi sqrt(phi / (2 - phi))  (Abramovich)",
                    {"R_n, R_in, r_in, n": f"{Rn * 1e3:.3f}, {Rin * 1e3:.3f}, {rin * 1e3:.3f} mm, {n}", "A": _v(A), "phi": _v(phi)},
-                   mu, e0["Cd_inviscid"], "-", "Within 0.5 %: the theory is closed-form; only the root solve is shared.", (0.995, 1.005)))
+                   mu, e0["Cd_inviscid"], "-", "Within 0.5 %: the theory is closed-form. Only the root solve is shared.", (0.995, 1.005)))
     out.append(_mk(S, "LOx element mass flow at the design pressure drop", "mdot = Cd pi R_n^2 sqrt(2 rho dP)",
                    {"Cd (hand, above)": _v(mu), "R_n": _v(Rn * 1e3, "mm"), "rho (O2 at 90.2 K, Pc + dP)": _v(fl["rho_ox"], "kg/m3"),
                     "dP": _v(fl["dp_ox"] / 1e5, "bar")},
@@ -1557,7 +1606,7 @@ def _injector(res):
                         "rho": _v(rho, "kg/m3")},
                        dp_h / 1e5, e["dp_friction_bar"], "bar",
                        "Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, which differs from the dP that passes the flow.",
-                       (0.97, 1.03), why="CdA is read at the design dP while the sim's friction dP is where it passes the flow; Cd(Re) differs between them"))
+                       (0.97, 1.03), why="CdA is read at the design dP while the sim's friction dP is where it passes the flow. Cd(Re) differs between them"))
     return out
 
 
@@ -1676,14 +1725,14 @@ def _orifice(res):
         gm = {"nhne": g, "spi": g_spi, "hem": g_hem}[oi.n2o_model]
         a_tot = eo["n_holes"] * math.pi * (eo["d_hole_mm"] * 1e-3) ** 2 / 4.0
         out.append(_mk(S, f"N2O mass flow through the sized holes ({oi.n2o_model.upper()})",
-                       "mdot = Cd n pi d^2/4 G; " + form,
+                       "mdot = Cd n pi d^2/4 G. " + form,
                        {"Cd": _v(oi.cd_ox), "n, d": f"{eo['n_holes']}, {eo['d_hole_mm']:.4g} mm", "rho1 (sat. liquid, shared)": _v(rho1, "kg/m3"),
                         "p1, p2": f"{p1 / 1e5:.2f}, {p2 / 1e5:.2f} bar", "p_v (hand correlation)": _v(pv / 1e5, "bar")},
                        oi.cd_ox * a_tot * gm, res.mdot_ox, "kg/s",
                        "Within 1 %: HEM re-derived from saturation properties and the lever rule on a 400-point grid (the "
                        "sim uses an isentropic two-phase flash and a bounded optimiser); the vapour pressure enters through kappa and "
                        "differs by 0.15 %.", (0.99, 1.01),
-                       why="the correlation vapour pressure shifts kappa; the effect on a weighted flux is second order"))
+                       why="the correlation vapour pressure shifts kappa. The effect on a weighted flux is second order"))
     elif d["boiling"]["ox"]["state"] == "gas":
         out.append(_gas_holes(S, "Oxidiser", "Oxygen", eo, fl["T_ox"], o.pc + fl["dp_ox"], o.pc, oi.cd_ox, res.mdot_ox))
     else:
@@ -1762,11 +1811,15 @@ def transient_checks(res, run) -> list[HandCheck]:
     """Hand calcs for a transient run (analysis.transient) against its steady engine result."""
     from bsep_sim.materials import liner as lm
     circ = _circuit(res)
+    why = _why_no_circuit(res) or _why_no_gas_hand(res) or ("" if circ is not None and _gas_is_plain(res) else "the gas side is not plain Bartz with a scale")
+    if circ is None or not _gas_is_plain(res):
+        res.handcalc_skipped = getattr(res, "handcalc_skipped", []) + [f"Transient: {why}"]
     if circ is None:
         return []
-    if not _gas_is_plain(res):
-        return _soak_rows(res, run, circ["cfg"])       # after cut-off the gas side plays no part
     k, cool = circ["cfg"], circ["cool"]
+    soak = [c for c in [_soak_check(res, run, k)] if c]          # after cut-off: it does not use the gas side
+    if not _gas_is_plain(res):
+        return soak + _soak_rows(res, run, k)
     st = _st(res)
     gas = _Gas(res)
     i = _station_idx(st, 0.0)
@@ -1793,14 +1846,14 @@ def transient_checks(res, run) -> list[HandCheck]:
     S = "Transient"
     s = run.summary
     out = [_mk(S, "Time for the throat hot wall to reach 95 % of steady",
-               "lumped wall: tau = rho c t / (hg + hc_eff);  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05)",
+               "lumped wall: tau = rho c t / (hg + hc_eff),  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05)",
                {"rho (IN718)": _v(rho_w, "kg/m3"), "c at mean wall T": _v(cp_w, "J/(kg K)"), "t": _v(sec["t"] * 1e3, "mm"),
                 "hg": _v(b["hg"], "W/(m2 K)"), "hc_eff (fin and perimeter, per hot-wall area)": _v(hc_eff, "W/(m2 K)"),
                 "tau (lumped)": _v(tau * 1e3, "ms"), "Biot number": _v(Bi, digits=3),
                 "diffusion time t^2/alpha": _v(t_diff * 1e3, "ms"),
                 "Pc ramp: 0.1 -> 0.95 Pc_nom (from the run)": f"{t_on:.3f} -> {t_full:.3f} s"},
                t95, s["t_Twg95_s"], "s",
-               "Within 50 %: a single lag for a wall with Bi of order 1 and a coolant side that also warms; the 95 % time is set mostly by the Pc ramp.",
+               "Within 50 %: a single lag for a wall with Bi of order 1 and a coolant side that also warms. The 95 % time is set mostly by the Pc ramp.",
                (0.67, 1.5), why="Bi is of order 1, so a lumped wall is only a rough guide to the diffusion-limited response"),
            ]
     np.hypot(np.diff(st["x"][:1 + len(res.regen.x) - 1]), np.diff(np.asarray(res.contour.radius(st["x"][:len(res.regen.x)]))))
@@ -1818,7 +1871,7 @@ def transient_checks(res, run) -> list[HandCheck]:
                    {"path length": _v(Lpath * 1e3, "mm"), "mean section area": _v(area_m * 1e6, "mm2"),
                     "rho at mean bulk T and p": _v(rho_m, "kg/m3"), "mdot per channel": _v(m_ch * 1e3, "g/s")},
                    rho_m * area_m * Lpath / m_ch, t_res_sim, "s",
-                   "Within 10 %: the sim integrates ds/u station by station; the hand value uses one mean density and area.",
+                   "Within 10 %: the sim integrates ds/u station by station. The hand value uses one mean density and area.",
                    (0.9, 1.1), why="density falls by 20-30 % along the jacket and the section area changes strongly, so a single mean is only approximate"))
     out += _soak_rows(res, run, k)
     Tcl_hand = (b["Twg"] + b["Twc"]) / 2.0 - b["Tb"]
@@ -1828,7 +1881,51 @@ def transient_checks(res, run) -> list[HandCheck]:
                    Tcl_hand, s["closeout_mismatch_steady_K"], "K",
                    "Within 10 %: the closeout node sits above the bulk temperature because the rib heats it.", (0.9, 1.1),
                    why="the closeout and rib sit above the coolant bulk temperature, so the real mismatch is smaller"))
-    return out
+    return out + soak
+
+
+def _soak_check(res, run, k):
+    """Heat that leaves the liner and rib of one station after the flow has stopped, against the rise of the coolant there. By hand: metal and coolant volumes of the
+    section, mean properties, no solver. Station: the hottest coolant after the stop. Window: from the stop to the coolant's peak or its first boiling."""
+    from bsep_sim.materials import liner as lm
+    from bsep_sim.props import ipa
+    r, t = run.result, np.asarray(run.result.t)
+    m = np.asarray(run.inputs["mdot"])
+    on = np.nonzero(m > 0.0)[0]
+    tc, st = res.config.transient, res.config.structures
+    t_co = (tc.closeout_thickness if tc else None) or (st.closeout_thickness if st else None)
+    if k.coolant != "IPA" or t_co is None or not len(on) or on[-1] + 3 >= len(t):
+        return None
+    i1 = int(on[-1]) + 2
+    boil = r.boiling[i1:].any(axis=0)
+    last = [i1 + int(np.argmax(r.boiling[i1:, j])) - 1 if boil[j] else i1 + int(np.argmax(r.T_b[i1:, j])) for j in range(len(r.x))]
+    j = int(np.argmax([r.T_b[last[j], j] - r.T_b[i1, j] for j in range(len(r.x))]))
+    i2 = last[j]
+    if i2 <= i1 or r.T_b[i2, j] - r.T_b[i1, j] < 5.0:
+        return None
+    x = float(r.x[j])
+    s = section(k, res.contour, x)
+    n = k.n_channels * _branches(k, res.contour, x)
+    cp, rho_w = lm.thermal_mass(res.config.liner)
+    a_l = math.pi * ((s["r"] + s["t"]) ** 2 - s["r"] ** 2) / n
+    r1 = s["r"] + s["t"]
+    a_rib = math.pi * ((r1 + s["h"]) ** 2 - r1 ** 2) / n - s["w_n"] * s["h"] * s["pf"]
+    a_co = math.pi * ((r1 + s["h"] + t_co) ** 2 - (r1 + s["h"]) ** 2) / n
+    T = lambda q, i: float(getattr(r, q)[i, j])          # noqa: E731
+    lin = lambda i: 0.5 * (T("T_wg", i) + T("T_wc", i))          # noqa: E731
+    c = lambda a, b: cp(0.5 * (a + b)) * (a - b)          # noqa: E731
+    q_l, q_r = rho_w * a_l * c(lin(i1), lin(i2)), rho_w * 0.5 * a_rib * c(T("T_wc", i1), T("T_wc", i2))
+    q_c = rho_w * (a_co + 0.5 * a_rib) * c(T("T_closeout", i2), T("T_closeout", i1))
+    liq = ipa.state_Tp(0.5 * (T("T_b", i1) + T("T_b", i2)), T("p", i1), phase="liquid")
+    area = s["area"] * s["pf"]
+    dT = (q_l + q_r - q_c) / (liq.rho * liq.cp * area)
+    return _mk("Transient", "Rise of the coolant left in the jacket after the flow has stopped, one station",
+               "heat given up by the liner and half the rib, less what the closeout and the other half take, over rho c A of the coolant",
+               {"station x": _v(x * 1e3, "mm"), "from, to": f"{t[i1]:.2f} s, {t[i2]:.2f} s", "liner, half rib, closeout and half rib": f"{a_l * 1e6:.3g}, {0.5 * a_rib * 1e6:.3g}, {(a_co + 0.5 * a_rib) * 1e6:.3g} mm2",
+                "coolant section": _v(area * 1e6, "mm2"), "liner mean T, before and after": f"{lin(i1):.0f}, {lin(i2):.0f} K", "closeout T, before and after": f"{T('T_closeout', i1):.0f}, {T('T_closeout', i2):.0f} K",
+                "heat from the liner, from the rib, into the closeout": f"{q_l:.0f}, {q_r:.0f}, {q_c:.0f} J/m", "coolant rho, c at the mean T": f"{liq.rho:.0f} kg/m3, {liq.cp:.0f} J/(kg K)"},
+               dT, T("T_b", i2) - T("T_b", i1), "K",
+               "Within 10 %: the hand value uses one mean heat capacity for each part.", (0.9, 1.1), why="the coolant's heat capacity changes strongly over this rise, so one mean value is only approximate")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -1867,21 +1964,21 @@ def flight_checks(cfg, flown=None) -> list[HandCheck]:
     a_rail = e.thrust_sl / m0 - G0 * math.sin(el)
     out = [
         _mk(S, "Burnout speed (ideal rocket equation less gravity loss)",
-            "dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn;  Isp = F/(mdot g0)",
+            "dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn,  Isp = F/(mdot g0)",
             {"thrust": _v(e.thrust_sl, "N"), "mdot": _v(e.mdot, "kg/s"), "Isp (hand)": _v(isp, "s"), "lift-off mass": _v(m0, "kg"),
              "propellant": _v(mp, "kg"), "burn time": _v(e.burn_time, "s"), "elevation": _v(la.elevation_deg, "deg")},
             dv_grav, v_bo, "m/s",
             "Within 15 % above the sim: drag and the thrust-vs-altitude gain are left out, so the hand value is somewhat high.",
             (0.95, 1.15), why=f"drag over the burn is not in the hand formula: with a drag coefficient of 0.3-0.6 (an assumption for a slender body, separate from the sim's value), mean q about half of the sim's max q, the loss is {dv_drag[0]:.0f}-{dv_drag[1]:.0f} m/s, giving {dv_grav - dv_drag[1]:.0f}-{dv_grav - dv_drag[0]:.0f} m/s against the sim's {v_bo:.0f}"),
-        _mk(S, "Apogee (drag-free upper bound)", "h = h_bo + v_vert^2 / (2 g);  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn",
+        _mk(S, "Apogee (drag-free upper bound)", "h = h_bo + v_vert^2 / (2 g),  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn",
             {"burnout speed (hand)": _v(dv_grav, "m/s"), "elevation": _v(la.elevation_deg, "deg")},
             h_ap_bound, float(tr.apogee), "m",
-            "Between 1 and 1.6 of the sim: a drag-free flight must go higher than a flight with drag; drag removes 10-40 % for a slender vehicle.",
+            "Between 1 and 1.6 of the sim: a drag-free flight must go higher than a flight with drag. Drag removes 10-40 % for a slender vehicle.",
             (1.0, 1.6), why=f"a bound need not be tight when drag is large: at burnout the drag deceleration is {decel_g[0]:.1f}-{decel_g[1]:.1f} g for Cd 0.3-0.6 (assumed), against 1 g gravity, so the coast climbs far less than a drag-free coast. For reference the drag-free coast from the sim's own burnout state would reach {float(np.interp(e.burn_time, t, alt)) + (v_bo * math.sin(el)) ** 2 / (2 * G0):.0f} m"),
         _mk(S, "Rail exit speed", "v = sqrt(2 a L),  a = F/m0 - g sin(elev)",
             {"thrust": _v(e.thrust_sl, "N"), "lift-off mass": _v(m0, "kg"), "rail length": _v(la.rail_length, "m")},
             math.sqrt(2.0 * a_rail * la.rail_length), float(summ["rail_exit_speed"]), "m/s",
-            "Within 5 %: constant acceleration over a short rail; drag and friction are small at these speeds.", (0.95, 1.05),
+            "Within 5 %: constant acceleration over a short rail. Drag and friction are small at these speeds.", (0.95, 1.05),
             why="mass loss and drag over the rail") if "rail_exit_speed" in summ else None,
     ]
     out = [c for c in out if c is not None]
@@ -1889,7 +1986,7 @@ def flight_checks(cfg, flown=None) -> list[HandCheck]:
     out.append(_mk(S, "Dynamic pressure at burnout (sanity check of the max q)", "q = rho v^2 / 2 at burnout (speed and altitude from the hand estimate, standard atmosphere density)",
                    {"speed": _v(dv_grav, "m/s"), "altitude (hand)": _v(h_bo, "m"), "rho (standard atmosphere)": _v(atm.density(la.site_altitude + h_bo), "kg/m3")},
                    0.5 * atm.density(la.site_altitude + h_bo) * dv_grav ** 2 / 1e3, float(summ["max_q_pa"]) / 1e3, "kPa",
-                   "Within a factor 1.5: max q is at or just before burnout for a fast, short burn; the hand uses hand speed and altitude.",
+                   "Within a factor 1.5: max q is at or just before burnout for a fast, short burn. The hand uses hand speed and altitude.",
                    (0.67, 1.5), why="max q occurs away from burnout, or the hand burnout speed and altitude are off"))
     return out
 
@@ -1930,13 +2027,14 @@ def flow_field_checks(field, res) -> list[HandCheck]:
             "Within 1 % of the 1-D value times Cd: choked ideal flow, the solver resolves the sonic-line curvature, which is the Cd effect (below 0.5 % at R = 4).",
             (0.99, 1.01 / 0.995)),
         _mk(S, "Throat discharge coefficient", "Cd = 1 - (g+1)/(96 R^2),  R = throat curvature radius / r_t", {**inp, "R": _v(Rr)},
-            cd_h, sm["cd"], "-", "Within 0.3 %: leading term of the Hall series.", (0.997, 1.003)),
+            cd_h, sm["cd"], "-", "Within 0.3 %: leading term of the Hall series.", (0.997, 1.003),
+            why="the leading term in R is too coarse at R = 1.5. The form in 1 + R of the Nozzle section is inside the band"),
         _mk(S, "Vacuum thrust", "F = Cf_vac p0 At,  Cf from the isentropic relation (Sutton 3-30)", {**inp, "M_e": _v(M_e)},
             cf_v * p0 * At * cd_h, sm["thrust_vac"], "N",
-            "Within 2 %: a 2-D nozzle loses a little to flow divergence at the exit (cos-lambda effect, about 1 % for a 10 deg exit angle) and the hand has none; the Cd factor is in.",
+            "Within 2 %: a 2-D nozzle loses a little to flow divergence at the exit (cos-lambda effect, about 1 % for a 10 deg exit angle) and the hand has none. The Cd factor is in.",
             (0.98, 1.03), why="exit-plane divergence loss of the contoured nozzle (about 1 % for a 10 deg exit half angle)"),
         _mk(S, "Ambient thrust", "F = (Cf_vac - pa/p0 eps) p0 At", {**inp, "M_e": _v(M_e)},
-            (cf_a * p0 * At) * cd_h, sm["thrust_amb"], "N", "Within 2 %: same as vacuum; ambient pressure term is exact.", (0.98, 1.03),
+            (cf_a * p0 * At) * cd_h, sm["thrust_amb"], "N", "Within 2 %: same as vacuum. Ambient pressure term is exact.", (0.98, 1.03),
             why="exit-plane divergence loss"),
         _mk(S, "Mean exit pressure", "pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1))", {**inp, "M_e": _v(M_e)}, pe, sm["p_exit_mean"], "Pa",
             "Within 5 %: the 2-D solution is non-uniform across the exit plane (wall pressure differs from axis).", (0.95, 1.05),
@@ -1962,8 +2060,8 @@ def flow_field_checks(field, res) -> list[HandCheck]:
             out.append(_mk(S, "First shock-cell length of the plume (spacing of the first two axis-pressure minima)",
                            "Prandtl-Pack: L = 1.306 D_j sqrt(M_j^2 - 1),  M_j, D_j of the fully expanded jet",
                            {"M_j (p0/pa)": _v(Mj), "D_j": _v(Dj * 1e3, "mm")}, L_hand * 1e3, L_sim * 1e3, "mm",
-                           "Within 25 %: the formula is for a nearly pressure-matched jet; this nozzle exits at about 0.85 of ambient, and the cell length on the axis depends on the strength of the first disc.",
-                           (0.75, 1.25), why="a jet that is not pressure-matched at the exit, and the axis pressure minima mark the shock-reflection points; the cell ends lie elsewhere"))
+                           "Within 25 %: the formula is for a nearly pressure-matched jet. This nozzle exits at about 0.85 of ambient, and the cell length on the axis depends on the strength of the first disc.",
+                           (0.75, 1.25), why="a jet that is not pressure-matched at the exit, and the axis pressure minima mark the shock-reflection points. The cell ends lie elsewhere"))
     return out
 
 
@@ -1999,7 +2097,7 @@ def sensitivity_checks(sens, cfg, res=None) -> list[HandCheck]:
         out.append(_mk(S, "d Isp / d (O/F), sea-level ideal Isp, from two CEA points", "(Isp(R(1+h)) - Isp(R(1-h))) / (2 h R),  Isp = eta c* Cf_amb / g0, h = 1 %",
                        {"Pc": _v(o.pc / 1e5, "bar"), "O/F": _v(o.of), "eps": _v(c.eps), "eta_c*": _v(o.eta_cstar), "sensitivity step": r["step"]},
                        (isp(o.of * (1 + h)) - isp(o.of * (1 - h))) / (2 * h * o.of), r["dydx"], "s per unit O/F",
-                       "Within 3 %: the same CEA, a 1 % step against the table's central step; they differ by the third derivative over the step.", (0.97, 1.03)))
+                       "Within 3 %: the same CEA, a 1 % step against the table's central step. They differ by the third derivative over the step.", (0.97, 1.03)))
     r = row("pc", "isp_ideal_s")
     if r is not None and r["elasticity"] == r["elasticity"]:
         p = perf(o.pc, o.of)
@@ -2030,7 +2128,7 @@ def sensitivity_checks(sens, cfg, res=None) -> list[HandCheck]:
                            "which fails near the pseudo-critical peak of IPA (the outlet is within a few kelvin of its critical temperature).", (0.8, 1.05),
                            why=f"cp is not constant: a warmer inlet adds cp(Tin) dTin of enthalpy, which cp(Tout) turns into temperature at the outlet, where IPA is near its critical point. "
                                f"With the enthalpy balance dTout/dTin = [cp_in - (h_out - h_in)/(T0 - Tb_mean)] / cp_out (cp_in {a.cp:.0f}, cp_out {b.cp:.0f} J/(kg K)) the hand value is {alt:.3f}, "
-                               f"ratio {alt / r['dydx']:.3f}: the sim lies between the two hand values; the rest of the gap (one mean pressure, the heat flux response through h_c) is not resolved by hand"))
+                               f"ratio {alt / r['dydx']:.3f}: the sim lies between the two hand values. The rest of the gap (one mean pressure, the heat flux response through h_c) is not resolved by hand"))
         r = row("gas_scale", "T_wg_max_K")
         c1 = _circuit(res)
         if r is not None and r["dydx"] == r["dydx"] and c1 is not None and _gas_is_plain(res):
@@ -2039,11 +2137,11 @@ def sensitivity_checks(sens, cfg, res=None) -> list[HandCheck]:
             i = int(np.argmax(st["T_wg"]))
             d = (r["x_hi"] - r["x0"]) / r["x0"]
             Tw = lambda f: _station_balance(res, _ScaledGas(gas, f), c1["cfg"], c1["cool"], st, i)["Twg"]  # noqa: E731
-            out.append(_mk(S, "d T_wg(max) / d (gas-side scale), at the hottest station", "three series resistances (gas film, wall, coolant fin) at that station with the coolant bulk state held; film coefficient x (1 +- d)",
+            out.append(_mk(S, "d T_wg(max) / d (gas-side scale), at the hottest station", "three series resistances (gas film, wall, coolant fin) at that station with the coolant bulk state held. Film coefficient x (1 +- d)",
                            {"station x": _v(float(st["x"][i]) * 1e3, "mm"), "bulk T (sim)": _v(float(st["T_b"][i]), "K"), "d": _v(d)},
                            (Tw(1 + d) - Tw(1 - d)) / (2 * d * r["x0"]), r["dydx"], "K per unit scale",
-                           "Between 0.75 and 1.02 of the sim: the hand network holds the coolant bulk temperature at the station, while the sim also heats the coolant more upstream, which raises the wall further; "
-                           "so the hand value should not exceed the sim.", (0.75, 1.02),
+                           "Between 0.75 and 1.02 of the sim: the hand network holds the coolant bulk temperature at the station, while the sim also heats the coolant more upstream, which raises the wall further. "
+                           "So the hand value should not exceed the sim.", (0.75, 1.02),
                            why="the expectation above had the wrong sign. The bulk state is not held in the sim: a larger heat load warms the coolant by a fraction of a kelvin at this station, which lowers its "
                                "viscosity and raises the Dittus-Boelter h_c (about 2 % per 10 % of scale on the 1 kN example), and that more than offsets the extra wall rise. The plane-wall "
                                "form is not the cause: with the cylindrical wall the hand base wall temperature matches the sim exactly and the derivative moves by 0.5 %"))
@@ -2125,7 +2223,7 @@ def manifold_cfd_checks(folder=None) -> list[HandCheck]:
         out.append(_mk(S, f"Stub inlet total to exit total (porous zone + wall friction), {mesh} mesh",
                        "dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm",
                        {**inp, "porous": _v(c["porous"] / 1e5, "bar"), "friction": _v(c["friction"] / 1e5, "bar")}, bare / 1e5, cfd, "bar",
-                       "Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar.", (0.97, 1.03),
+                       "Within 3 %: the porous coefficient was sized to 4.19 bar. Wall friction adds about 0.25 bar.", (0.97, 1.03),
                        why="two terms are missing. The flow separates at the sharp stub entry and mixes out downstream of the inlet plane "
                            f"(K = 0.5, {K_ENTRY * q / 1e5:.2f} bar), and the porous loss goes with u^3 averaged over the section "
                            f"(profile factor {alpha:.3f} from the exit head, {(alpha - 1) * c['porous'] / 1e5:.2f} bar). With both: "

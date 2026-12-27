@@ -220,7 +220,8 @@ def test_report_datasheet_and_cli(tmp_path, capsys, blank, full):
     from bsep_sim.report import datasheet
     for res, word in ((blank, "NOT CHECKED"), (full, "inside by")):
         check, more = datasheet._supply(res, "fuel", "inside by 1 bar")
-        assert check.startswith(word) and ("not included" in more) is (res is blank)
+        assert check.startswith(word) and ("not included" in more.lower()) is (res is blank)
+    assert "5 losses" in datasheet._supply(blank, "fuel", "inside")[1]
     assert datasheet._supply(blank, "fuel", "OUTSIDE by 1 bar")[0].startswith("OUTSIDE")
     d = yaml.safe_load(DEMO.read_text(encoding="utf-8"))
     d.update(structures=None, losses=None, transient=None)

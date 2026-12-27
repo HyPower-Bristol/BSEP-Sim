@@ -84,3 +84,24 @@ def test_any_start_up_error_reaches_the_splash_screen(monkeypatch):
     monkeypatch.setattr(desktop, "_wait", broken)
     desktop.run(port=1)
     assert calls[-1].startswith("fail(") and "KeyError" in calls[-1]
+
+
+def test_a_computer_without_a_window_toolkit_is_told_what_is_missing(monkeypatch, capsys):
+    """Linux without GTK or Qt ended in a traceback (issue 298)."""
+    class WebViewException(Exception):
+        pass
+
+    def start(func):
+        raise WebViewException("You must have either QT or GTK with Python extensions installed in order to use pywebview.")
+
+    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace(settings={}, create_window=lambda *a, **k: None, start=start))
+    monkeypatch.setattr(desktop.subprocess, "Popen", lambda *a, **k: None)
+    monkeypatch.setattr(desktop, "_stop", lambda proc: None)
+    assert desktop.run(port=1) == 1
+    said = capsys.readouterr().err
+    assert "GTK" in said and "bsep serve" in said and "Traceback" not in said
+    monkeypatch.setitem(sys.modules, "webview", None)      # the package itself is missing
+    assert desktop.run(port=1) == 1 and "pip install pywebview" in capsys.readouterr().err
+    monkeypatch.setattr(desktop, "_run", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        desktop.run(port=1)

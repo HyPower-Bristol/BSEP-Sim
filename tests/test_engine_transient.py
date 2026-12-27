@@ -144,7 +144,8 @@ def test_cli_transient_writes_files(tmp_path):
     p = tmp_path / "c.yaml"
     p.write_text(yaml.safe_dump(d), encoding="utf-8")
     out = tmp_path / "run"
-    assert cli.main(["transient", str(p), "-o", str(out)]) == 0
+    assert cli.main(["transient", str(p), "-o", str(out)]) == 3         # the coolant left in the jacket boils after shutdown
+    assert float(json.loads((out / "transient_summary.json").read_text(encoding="utf-8"))["bulk_boiling_t_s"]) > 1.0
     head = (out / "transient.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
     assert head[:11] == ["t", "T_wg_max", "T_wc_max", "T_closeout_min", "T_closeout_max", "T_b_out", "p_in", "Q_gas",
                          "Q_coolant", "superheat", "bulk_boiling"]

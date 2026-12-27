@@ -25,7 +25,7 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T5 Cold flow | predict a water flow test |
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
-| T8 Stand | [limits, expected readings and distances](stand.md) |
+| T8 Stand | check a fire against the limits of a [test stand](stand.md), list the expected readings, plan a water run and get safe distances |
 | T9 Test data | read the [file of any logger](test-data.md) |
 | T10 Live | [watch a running test](live-test.md) beside its prediction |
 
@@ -101,6 +101,31 @@ If you set the chamber pressure and one flow or one delivery pressure, the mixtu
 
 The software returns the one nearest the design O/F and lists the others in a note. To choose another one, set the O/F itself or both flows.
 
+## Status of a fire
+
+A fire, a plan row and an envelope cell read one of these.
+
+| Status | Meaning |
+|---|---|
+| ok | Every held limit is met and the hot wall was checked |
+| caution | Every held limit is met and one is close |
+| unvalidated | Nothing is over a limit, and a check is open: no hot-wall strength limit is held for the liner, or a number that a limit needs is missing |
+| fail | A limit is passed |
+| infeasible | The models could not solve the point |
+
+An unvalidated envelope cell is not counted as allowed. The names of the open checks are printed under NOT CHECKED.
+
+<a id="hot-wall-limit"></a>
+**Hot-wall limit.** One rule serves the app, the report, the datasheet and the test-day tools (`bsep_sim/engine/wall_limit.py`).
+
+- The limit is the highest temperature the strength of the liner is held for. For IN718 that is 1255 K.
+- `limits.T_wg_max.max` in the design file replaces it when it is stricter.
+- When the design's number is looser, the value held for the material stays. The fire, the report, the datasheet and a flag say that the design's number was not used.
+- Some liners have no strength limit. Their wall reads NOT CHECKED, and it fails above the melting temperature or above the design's own number.
+- A limit that was measured on such a liner is used as its strength limit when the entry names the material in `material` or `source`: `T_wg_max: {max: 500, unit: K, material: AlSi10Mg_LPBF_asbuilt_0deg, source: ...}`.
+- An entry without a usable number leaves the wall NOT CHECKED.
+- Test data of your own that reach a higher temperature go into the materials registry (`bsep_sim/materials/registry.py`) with their source, and the limit follows from there.
+
 ## Envelope
 
 The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step. In the app the grid lines nearest to the design point are moved onto it, so the map shows the solved fire there.
@@ -125,7 +150,7 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
 !!! warning "Check each planned fire on its own"
     The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use.
 
-To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` works for `bsep fire` and has no effect on `bsep envelope`.
+To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` of `bsep fire` and `bsep envelope` does it for one run.
 
 ## Test plan
 
@@ -264,9 +289,9 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 - Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
-- Tank pressure falling through the burn
-- Fuel above 600 K, below 255 K, or outside 10 to 150 bar
-- Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
+- Tank pressure falling through the burn. The [feed model](feed-system.md#burn) calculates it
+- Fuel above 600 K, below 255 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-fuel) the result carries a flag
+- A delay for chug with LOx and IPA. The chug row uses the [stability screen](stability.md#what-it-says)
 
 ## References
 

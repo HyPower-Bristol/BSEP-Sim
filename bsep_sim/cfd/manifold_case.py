@@ -169,9 +169,9 @@ def _count(length, size):
     return max(2, round(length / size))
 
 
-def block_mesh(c, cell):
+def block_mesh(c, cell, slip=False):
     """blockMeshDict text and the cell count. `cell` is the target size in the header, m. Stub cells are 0.6 of it across
-    and stretch along the stub."""
+    and stretch along the stub. slip: the sides of the porous blocks are a patch of their own, `slip`, and no wall."""
     seg = _stations(c)
     ns = len(seg)
     ri, ro = c.r_c - c.side / 2, c.r_c + c.side / 2
@@ -211,7 +211,7 @@ def block_mesh(c, cell):
 
     blocks, edges, cells = [], [], 0
     outlets = {j: [] for j in range(c.n)}
-    inlet = []
+    inlet, sides = [], []
 
     def hexa(v, n, zone=""):
         nonlocal cells
@@ -244,6 +244,8 @@ def block_mesh(c, cell):
                 lo = [rv(1, i, m), rv(2, i, m), rv(2, i + 1, m), rv(1, i + 1, m)]
                 hi = [rv(1, i, m + 1), rv(2, i, m + 1), rv(2, i + 1, m + 1), rv(1, i + 1, m + 1)]
                 hexa(lo + hi, (n_r[1], n_t, nz), zone)
+                if zone and slip:
+                    sides += [[lo[q], lo[(q + 1) % 4], hi[(q + 1) % 4], hi[q]] for q in range(4)]
             outlets[s["stub"]].append(hi)
         if s["port"] is not None:
             p = s["port"]
@@ -257,7 +259,7 @@ def block_mesh(c, cell):
     text = of.foam_header("blockMeshDict") + "scale 1;\nvertices\n(\n" + "\n".join(
         f"  ({x:.9g} {y:.9g} {zz:.9g})" for x, y, zz in verts) + "\n);\nblocks\n(\n" + "\n".join(blocks) + "\n);\nedges\n(\n" + \
         "\n".join(edges) + "\n);\ndefaultPatch { name walls; type wall; }\nboundary\n(\n" + "\n".join(
-        [patch("inlet", inlet)] + [patch(f"outlet{j}", f) for j, f in outlets.items()]) + "\n);\n"
+        [patch("inlet", inlet)] + ([patch("slip", sides)] if sides else []) + [patch(f"outlet{j}", f) for j, f in outlets.items()]) + "\n);\n"
     return text, cells
 
 
@@ -301,9 +303,19 @@ def _functions(c, cell):
     return "functions\n{\n" + "\n".join(out) + "\n}\n"
 
 
-def build(c, cell, iterations=3000, name="ring", write_interval=500):
-    """The OpenFOAM case (openfoam.Case) for ring `c` at header cell size `cell` (m), steady simpleFoam."""
-    mesh, cells = block_mesh(c, cell)
+def slip_block(c):
+    """Forchheimer coefficient, 1/m, of a porous block with slip walls that takes the porous drop and the wall friction of its length together. With
+    no-slip walls the resistance flattens the velocity, and the thin layer left on the wall adds a drop that no ring mesh resolves
+    (docs/verification/manifold-cfd-results.md). With slip walls the flow is even and the drop is 0.5 rho f u^2 L exactly."""
+    m0 = c.mdot / c.n
+    u = m0 / (c.rho * c.a_stub)
+    return (c.porous_dp(m0) + c.friction_dp(m0) * (1 - c.L_open / c.L)) / (0.5 * c.rho * u * u * (c.L - c.L_open))
+
+
+def build(c, cell, iterations=3000, name="ring", write_interval=500, slip=False):
+    """The OpenFOAM case (openfoam.Case) for ring `c` at header cell size `cell` (m), steady simpleFoam. slip: see slip_block()."""
+    mesh, cells = block_mesh(c, cell, slip)
+    f = slip_block(c) if slip else c.f_porous
     nu = c.mu / c.rho
     u_in = c.mdot / (c.rho * c.ports * c.side ** 2)
     k = 1.5 * (0.05 * u_in) ** 2
@@ -347,7 +359,7 @@ relaxationFactors { equations { U 0.8; ".*" 0.7; } fields { p 1.0; } }
   explicitPorositySourceCoeffs
   {{
     selectionMode cellZone; cellZone porous; type DarcyForchheimer;
-    d (0 0 0); f ({c.f_porous:.9g} {c.f_porous:.9g} {c.f_porous:.9g});
+    d (0 0 0); f ({f:.9g} {f:.9g} {f:.9g});
     coordinateSystem {{ origin (0 0 0); e1 (1 0 0); e2 (0 1 0); }}
   }}
 }}
@@ -371,14 +383,17 @@ relaxationFactors { equations { U 0.8; ".*" 0.7; } fields { p 1.0; } }
     }
     stages = [of.Stage(["blockMesh"]), of.Stage(["checkMesh"]), of.Stage(["decomposePar"]),
               of.Stage(["simpleFoam"], parallel=True, solver=True)]
-    return of.Case(name, files, stages, cells, float(iterations), 1.0, meta=dict(kind="manifold_ring", cell=cell, ring=asdict(c)))
+    if slip:
+        for f, bc in {"0/U": "type slip;", "0/p": "type zeroGradient;", "0/k": "type zeroGradient;", "0/omega": "type zeroGradient;", "0/nut": "type calculated; value uniform 0;"}.items():
+            files[f] = files[f].replace("boundaryField\n{\n", f"boundaryField\n{{\n  slip {{ {bc} }}\n")
+    return of.Case(name, files, stages, cells, float(iterations), 1.0, meta=dict(kind="manifold_ring", cell=cell, ring=asdict(c), **({"block": "slip"} if slip else {})))
 
 
 WRITE, SWING = 10, 200      # steps between two history samples, and iterations over which a steady flow has to stand still
 START, HALF = 2, 4          # ring filling times left out at the start, and in each half of the average
 
 
-def build_time(c, cell, courant=1.5):
+def build_time(c, cell, courant=1.5, slip=False):
     """Time-resolved version of the same ring (pimpleFoam, second order in time) for a flow that does not settle in the steady
     solver. Same mesh, turbulence model, space schemes and boundaries, started from rest. The step moves the port flow
     `courant` header cells, or the stub flow when there are several ports and it is the faster. The run lasts START + 2 x HALF filling times of the ring (ring volume over volume flow)."""
@@ -388,7 +403,7 @@ def build_time(c, cell, courant=1.5):
         speed = max(speed, c.mdot / c.n / (c.rho * c.a_stub))
     dt = float(f"{courant * cell / speed:.2g}")
     steps = math.ceil((START + 2 * HALF) * fill / dt / 10) * 10
-    case = build(c, cell, name="ring_time")
+    case = build(c, cell, name="ring_time", slip=slip)
     ctl = case.files["system/controlDict"]
     for old, new in (("application simpleFoam;", "application pimpleFoam;"), ("endTime 3000;", f"endTime {steps * dt:.9g};"),
                      ("deltaT 1;", f"deltaT {dt:.9g};"), ("writePrecision 8;", "writePrecision 8;\ntimePrecision 9;")):
@@ -447,7 +462,7 @@ def read(folder, window=None):
     node = np.array([0.5 * (avg(f"node{j}a", 1) + avg(f"node{j}b", 1)) for j in range(c.n)])
     port = (avg("port", 1), avg("port", 2))
     res = dict(
-        name=job["name"], ring=dict(job["meta"]["ring"]), cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
+        name=job["name"], ring=dict(job["meta"]["ring"]), **({"block": job["meta"]["block"]} if "block" in job["meta"] else {}), cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
         state=job["state"], solver_converged=job.get("converged", False), residuals=job["residuals"],
         flow_over_mean=[float(v) for v in flow / mean], sum_over_total=float(flow.sum() / c.mdot),
         min_over_mean=float(flow.min() / mean), max_over_mean=float(flow.max() / mean),

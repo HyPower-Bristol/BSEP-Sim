@@ -49,6 +49,7 @@ Outside these limits a request stops with an error unless `allow_extrapolation=T
 For cooling this means that density can be trusted, and heat capacity can be trusted up to 403 K. Above that no independent data exist. A jacket whose fuel comes within 10 K of 508 K at close to 47 bar needs care.
 
 <a id="cold-fuel"></a>
+<a id="cold-ipa"></a>
 ### Cold fuel
 
 A tank outdoors in winter is below 280 K, where the equation of state ends. From 255 to 280 K the liquid follows the equations of [@greenperry2008handbook], which hold from 185 K. They give the change with temperature. The value at 280 K stays that of the main model, so nothing steps there.
@@ -76,7 +77,7 @@ The coefficients were taken from the tables in the open library `chemicals`. The
 | Change of density, viscosity and conductivity to 280 K, [@vdi2010atlas] | within 0.3, 2 and 0.5 % |
 | Boiling pressure of the equation of state carried on, against a published equation from 250 K | within 4 % |
 
-Below 273 K no measurement is held, so results there are UNVALIDATED. The viscosity comes out too high, which makes friction and wall temperature too high. The speed of sound and \(c_v\) are the equation of state carried on. Every result that uses this range names it. Below 255 K the software stops and says what to do.
+Below 273 K no measurement is held, so results there are UNVALIDATED. The viscosity comes out too high, which makes friction and wall temperature too high. The speed of sound and \(c_v\) are the equation of state carried on. Every result that uses this range carries the flag "IPA below 280 K". Below 255 K the software stops and says what to do.
 
 ## Use in the software
 
@@ -86,7 +87,7 @@ s = ipa.state_Tp(350.0, 60e5)     # K, Pa. Gives rho, cp, h, w and more, per kg
 Ts = ipa.t_sat(20e5)              # K
 ```
 
-One full state takes about 13 ms. The cooling march can read from a table instead, which changes the wall temperature by about 0.1 K. `t_sat` is a fitted curve within 1 mK of the exact solution.
+One full state takes about 3 ms. The cooling march can read from a table instead, which changes the wall temperature by about 0.1 K. `t_sat` is a fitted curve within 1 mK of the exact solution.
 
 <a id="verification-implementation-against-the-papers-own-computed-tables"></a>
 ## Verification

@@ -67,10 +67,10 @@ orifice_injector:
   n_holes_fuel: 20
   cd_ox: 0.66
   cd_fuel: 0.7
-  n2o_model: NHNE        # or SPI, HEM
+  n2o_model: nhne        # or spi, hem
 ```
 
-`bsep injector` prints all three models beside each other and warns when they are far apart. Fuel and LOx always use Eq. (1).
+`bsep injector` prints all three models beside each other and always gives the spread between them. Fuel and LOx always use Eq. (1).
 
 A tank of nitrous oxide pushes itself out at its vapour pressure, 45 bar at 15 °C. `n2o_p_sat_margin` is that pressure less what the engine needs. A negative value means that you need another gas to push, or a warmer tank. The tank cools as it empties, which lowers the pressure and is not modelled.
 
@@ -124,7 +124,7 @@ Nitrous oxide is not offered as a coolant, because no conductivity data are held
 
 ## Verification
 
-`bsep handcalc configs/example_2kN_30bar_n2o_ipa.yaml` works out Eq. (1) and the feed margin by hand and compares them.
+`bsep handcalc configs/example_2kN_30bar_n2o_ipa.yaml` works out the nitrous oxide flow of Eq. (3), the fuel flow of Eq. (1), the vapour pressure and the feed margins by hand and compares them.
 
 `tests/test_injector_boiling.py` checks the boiling states at 1.1, 1.0 and 0.8 times the vapour pressure at 293.15 K, with the vapour share of Eq. (4) worked by hand from the saturation enthalpies. It also works out the flux of Eq. (3) from the saturation tables alone, as the largest of 4000 outlet pressures. The frozen area agrees within 0.2 %.
 

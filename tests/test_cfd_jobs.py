@@ -2,16 +2,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """CFD jobs: the `bsep cfd` command, the /api/cfd routes, GitHub runs, histories and field pictures. No OpenFOAM and no
 network: a stand-in program plays the solver and a stand-in function plays GitHub."""
+import gzip
 import io
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tarfile
 import threading
 import time
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -552,3 +555,368 @@ def test_job_ids_are_unique_and_checked(tmp_path, monkeypatch):
     assert a != b and cj.ID.fullmatch(a) and cj.ID.fullmatch(b)
     with pytest.raises(cj.NotFound):
         jobs.folder("../" + a)
+
+
+def together(fn, n=6):
+    """What n calls at the same moment give back: results and errors."""
+    gate, out = threading.Barrier(n), []
+
+    def one():
+        gate.wait()
+        try:
+            out.append(fn())
+        except of.OpenFOAMError as e:
+            out.append(e)
+    ts = [threading.Thread(target=one) for _ in range(n)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    return out
+
+
+def test_two_requests_at_once_start_one_run_and_fetch_once(tmp_path, monkeypatch):
+    gh, seen = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)), []
+
+    def slow(*args):
+        time.sleep(0.05)
+        seen.append(next(a for a in args if a.startswith("repos/")).split("/")[-1])
+        return gh(*args)
+    monkeypatch.setattr(github, "_api", slow)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    got = together(lambda: github.start(d))
+    assert seen.count("dispatches") == 1 and sum(isinstance(g, dict) for g in got) == 1 and all("sent to GitHub" in str(g) for g in got if not isinstance(g, dict))
+    gh.run.update(status="completed", conclusion="success")
+    got = together(lambda: github.sync(d, force=True))
+    assert seen.count("zip") == 1 and {g["state"] for g in got} <= {"queued", "finished"} and of.status(d)["state"] == "finished"
+    assert github.sync(d, force=True)["state"] == "finished" and seen.count("zip") == 1
+
+
+def test_a_refused_start_can_be_tried_again(tmp_path, monkeypatch):
+    def refuse(*args):
+        assert of.status(d)["state"] == "queued" and "tag" in of.status(d)      # written down before GitHub is asked
+        raise of.OpenFOAMError("no")
+    monkeypatch.setattr(github, "_api", refuse)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="no"):
+        github.start(d)
+    assert of.status(d)["state"] == "written" and "where" not in of.status(d)
+
+
+def test_the_claim_of_an_ended_program_is_lifted(tmp_path):
+    code = f"from bsep_sim.cfd import github\nimport os\nc = github._claim({str(tmp_path)!r})\nprint(c.__enter__(), flush=True)\nos._exit(1)"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", cwd=Path(__file__).resolve().parents[1])
+    assert r.stdout.strip() == "True"
+    with github._claim(tmp_path) as mine, github._claim(tmp_path) as other:
+        assert mine and not other
+
+
+def test_results_of_another_case_leave_the_folder_alone(tmp_path, monkeypatch):
+    monkeypatch.setattr(github, "_api", GitHub(result_zip(tmp_path / "r", name="duct_fine", state="finished")))
+    with pytest.raises(of.OpenFOAMError, match="are for duct_fine"):
+        github.fetch(tmp_path / "c", 77, "duct_coarse")
+    assert [p.name for p in (tmp_path / "c").iterdir()] == [".github.lock"]
+
+
+def test_actions_of_the_cfd_workflow_are_pinned_to_a_commit():
+    text = (Path(__file__).resolve().parents[1] / ".github/workflows/cfd.yml").read_text(encoding="utf-8")
+    uses = re.findall(r"uses: (\S+)", text)
+    assert len(uses) == 6 and all(re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", u) for u in uses)
+
+
+def test_a_fetch_that_failed_can_be_tried_again(tmp_path, monkeypatch, capsys):
+    """A wrong run number first, then the right one into the same folder."""
+    from bsep_sim.cfd.__main__ import main
+    good = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4))
+
+    def none(*args):
+        return json.dumps(dict(artifacts=[])).encode()
+    d = tmp_path / "c"
+    monkeypatch.setattr(github, "_api", none)
+    assert main(["fetch", str(d), "76", "duct_coarse"]) != 0 and "no results" in "".join(capsys.readouterr())
+    monkeypatch.setattr(github, "_api", good)
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 0 and of.status(d)["state"] == "finished"
+    assert main(["fetch", str(d), "77", "duct_coarse"]) != 0 and "is not empty" in "".join(capsys.readouterr())
+
+
+class Killed(BaseException):
+    pass
+
+
+@pytest.mark.parametrize("sent", [False, True])
+def test_a_start_cut_off_by_a_kill_is_not_stuck(tmp_path, monkeypatch, sent):
+    """The program ends while it asks GitHub. If the request got through, the run is found by its tag. If not, the job can be started again."""
+    gh = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4))
+
+    def cut(*args):
+        if any(a.endswith("/dispatches") for a in args):
+            if sent:
+                gh(*args)
+            raise Killed
+        return gh(*args) if sent else json.dumps(dict(workflow_runs=[])).encode()
+    monkeypatch.setattr(github, "_api", cut)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    with pytest.raises(Killed):
+        github.start(d)
+    assert of.status(d)["state"] == "queued"
+    if sent:
+        assert github.sync(d, force=True)["run_id"] == 77
+        return
+    assert github.sync(d, force=True)["state"] == "queued"                  # a run can take a moment to be listed
+    with pytest.raises(of.OpenFOAMError, match="try again"):
+        github.cancel(d)
+    now = time.time()
+    monkeypatch.setattr(github.time, "time", lambda: now + github.LISTED_S + 1)
+    github.cancel(d)
+    j = of.status(d)
+    assert j["state"] == "written" and "where" not in j and "tag" not in j and "did not reach GitHub" in j["note"]
+    monkeypatch.setattr(github, "_api", gh)
+    assert github.start(d)["state"] == "queued" and "note" not in of.status(d) and github.sync(d, force=True)["run_id"] == 77
+
+
+def test_a_run_that_github_never_lists_ends_as_failed(tmp_path, monkeypatch):
+    monkeypatch.setattr(github, "_api", lambda *a: b"" if any(x.endswith("/dispatches") for x in a) else json.dumps(dict(workflow_runs=[])).encode())
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    github.start(d)
+    now = time.time()
+    monkeypatch.setattr(github.time, "time", lambda: now + 5 * github.LISTED_S)
+    assert github.sync(d, force=True)["state"] == "queued"
+    monkeypatch.setattr(github.time, "time", lambda: now + 11 * github.LISTED_S)
+    j = github.sync(d, force=True)
+    assert j["state"] == "failed" and "never listed" in j["error"]
+
+
+def damaged(blob, how):
+    """The results with the inner archive cut short, with one byte changed, or with a last member that points out of the folder."""
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        tar = z.read("history.tar.gz")
+    if how == "cut":
+        tar = tar[:-40]
+    elif how == "changed":
+        i = len(tar) // 2
+        tar = tar[:i] + bytes([tar[i] ^ 0xFF]) + tar[i + 1:]
+    else:
+        raw, out = gzip.decompress(tar), io.BytesIO()
+        with tarfile.open(fileobj=io.BytesIO(raw), encoding="utf-8") as a, tarfile.open(fileobj=out, mode="w:gz", encoding="utf-8") as b:
+            for m in a.getmembers():
+                b.addfile(m, a.extractfile(m) if m.isfile() else None)
+            m = tarfile.TarInfo("../../out.txt")
+            m.size = 1
+            b.addfile(m, io.BytesIO(b"x"))
+        tar = out.getvalue()
+    new = io.BytesIO()
+    with zipfile.ZipFile(new, "w") as f:
+        f.writestr("history.tar.gz", tar)
+    return new.getvalue()
+
+
+@pytest.mark.parametrize("how", ["cut", "changed", "outside"])
+def test_a_damaged_archive_leaves_nothing_and_can_be_fetched_again(tmp_path, monkeypatch, capsys, how):
+    from bsep_sim.cfd.__main__ import main
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    d = tmp_path / "c"
+    monkeypatch.setattr(github, "_api", GitHub(damaged(blob, how)))
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 1 and "could not be unpacked" in "".join(capsys.readouterr())
+    assert [p.name for p in d.iterdir()] == [github.LOCK] and not (tmp_path / "out.txt").exists() and not (tmp_path.parent / "out.txt").exists()
+    monkeypatch.setattr(github, "_api", GitHub(blob))
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 0 and of.history(d, "p1") and sorted(p.name for p in d.iterdir()) == [github.LOCK, "job.json", "postProcessing"]
+
+
+def test_no_changed_byte_in_the_results_is_taken_as_good(tmp_path, monkeypatch):
+    """Each byte of the inner archive changed in turn. Bytes 4 to 9 are the time and the system in the gzip header: they carry no results. Every other one is
+    refused, the checksum at the end included."""
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        tar = z.read("history.tar.gz")
+    taken = []
+    for i in range(len(tar)):
+        new = io.BytesIO()
+        with zipfile.ZipFile(new, "w") as f:
+            f.writestr("history.tar.gz", tar[:i] + bytes([tar[i] ^ 0xFF]) + tar[i + 1:])
+        monkeypatch.setattr(github, "_api", GitHub(new.getvalue()))
+        try:
+            github.fetch(tmp_path / f"c{i}", "77", "duct_coarse")
+            taken.append(i)
+        except of.OpenFOAMError as e:
+            assert "could not be unpacked" in str(e)
+    assert set(taken) <= set(range(4, 10))
+
+
+def test_a_fetch_cut_off_by_a_kill_can_be_tried_again(tmp_path, monkeypatch):
+    """The program ends while it unpacks. What it left is cleared by the next fetch."""
+    from bsep_sim.cfd.__main__ import main
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    monkeypatch.setattr(github, "_api", GitHub(blob))
+    d = tmp_path / "c"
+    (d / github.PART / "postProcessing").mkdir(parents=True)
+    (d / github.PART / "postProcessing" / "half").write_text("1", encoding="utf-8")
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 0
+    assert sorted(p.name for p in d.iterdir()) == [github.LOCK, "job.json", "postProcessing"] and not (d / "postProcessing/half").exists()
+
+
+def test_a_damaged_archive_ends_a_job_of_the_app_as_failed(tmp_path, monkeypatch):
+    gh = GitHub(damaged(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4), "cut"))
+    monkeypatch.setattr(github, "_api", gh)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    before = sorted(p.name for p in d.iterdir())
+    github.start(d)
+    gh.run.update(status="completed", conclusion="success")
+    j = github.sync(d, force=True)
+    assert j["state"] == "failed" and "could not be unpacked" in j["error"] and sorted(p.name for p in d.iterdir() if p.name != github.LOCK) == before
+
+
+def test_a_job_queued_by_the_older_code_does_not_stay_queued(tmp_path, monkeypatch):
+    """It holds no time of the request. The wait counts from the first look, and a run that shows up is still taken."""
+    monkeypatch.setattr(github, "_api", lambda *a: json.dumps(dict(workflow_runs=[])).encode())
+    now = time.time()
+    clock = [now]
+    monkeypatch.setattr(github.time, "time", lambda: clock[0])
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    old = dict(of.status(d), where="github", state="queued", tag="job-old", checked=0.0)
+    of._save(d, old)
+    assert github.sync(d, force=True)["state"] == "queued"
+    clock[0] = now + 5 * github.LISTED_S
+    assert github.sync(d, force=True)["state"] == "queued"
+    clock[0] = now + 11 * github.LISTED_S
+    j = github.sync(d, force=True)
+    assert j["state"] == "failed" and "never listed" in j["error"]
+    of._save(d, old)
+    gh = GitHub(b"")
+    gh.run = dict(id=77, html_url="u", display_title="cfd duct_coarse job-old", status="queued", conclusion=None)
+    monkeypatch.setattr(github, "_api", gh)
+    assert github.sync(d, force=True)["run_id"] == 77
+
+
+WINDOW = """
+import sys, time
+from bsep_sim.cfd import jobs, openfoam as of
+j = jobs.Jobs(sys.argv[1])
+of.check_machine = lambda *a, **k: {}
+print("ready", flush=True)
+sys.stdin.readline()
+try:
+    j.start(sys.argv[2], nprocs=1)
+    print("started", flush=True)
+    j.procs[sys.argv[2]].wait()
+except of.OpenFOAMError as e:
+    print("refused", e, flush=True)
+"""
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_three_windows_of_the_app_start_one_run(tmp_path, monkeypatch, same):
+    """Each window has its own server. Pressed at the same moment, for one job or for three, one run starts and the others are told why theirs does not."""
+    f = tmp_path / "fake.py"
+    f.write_text(FAKE, encoding="utf-8")
+    monkeypatch.setenv(of.ENV, f'"{sys.executable}" "{f}"'.replace("\\", "/"))
+    root = tmp_path / "jobs"
+    ids = [f"duct_coarse-20260101-00000{i}" for i in range(3)]
+    for i in ids:
+        of.write_case(cases.build("duct_coarse"), root / i)
+    ps = [subprocess.Popen([sys.executable, "-c", WINDOW, str(root), ids[0] if same else i], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                           cwd=Path(__file__).resolve().parents[1]) for i in ids]
+    try:
+        assert all(p.stdout.readline().strip() == "ready" for p in ps)
+        for p in ps:
+            p.stdin.write("go\n")
+            p.stdin.flush()
+        said = [p.stdout.readline().strip() for p in ps]
+        assert sum(s == "started" for s in said) == 1 and all("another window" in s or "is running on this computer" in s or "cannot be started" in s for s in said if s != "started"), said
+        assert sum((root / i / "runner.log").exists() for i in ids) == 1
+        for _ in range(300):
+            if any(of.status(root / i)["state"] == "running" for i in ids):
+                break
+            time.sleep(0.1)
+        [of.stop(root / i) for i in ids if of.status(root / i)["state"] == "running"]
+    finally:
+        for p in ps:
+            p.communicate(timeout=60)
+
+
+def test_a_second_runner_of_a_folder_is_refused(tmp_path):
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    with of.claim(d, of.RUN_LOCK) as mine, pytest.raises(of.OpenFOAMError, match="already running"):
+        assert mine
+        of.run(d)
+
+
+def test_a_launch_that_never_wrote_its_state_is_not_stuck(tmp_path):
+    """The mark of a window that is starting a job counts for a minute. After that the job can be started again."""
+    jid = "duct_coarse-20260101-000000"
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / jid)
+    of._save(d, dict(of.status(d), launch=time.time()))
+    j = cj.Jobs(tmp_path).get(jid)
+    assert j["state"] == "starting" and not j["can_start"]
+    of._save(d, dict(of.status(d), launch=time.time() - cj.LAUNCH_S - 1))
+    j = cj.Jobs(tmp_path).get(jid)
+    assert j["state"] == "written" and j["can_start"]
+
+
+@pytest.mark.parametrize("taken", [True, False])
+def test_a_github_start_whose_answer_is_lost_stays_queued(tmp_path, monkeypatch, taken):
+    """GitHub took the start and the answer came too late, or it never arrived. The job waits for its tag, and only a run that is not there after two minutes frees it."""
+    gh, now = GitHub(b""), [1e9]
+
+    def late(*args):
+        if any(a.endswith("/dispatches") for a in args):
+            if taken:
+                gh(*args)
+            now[0] += 300
+            raise github.NoAnswer("GitHub did not answer in time")
+        return gh(*args) if taken else json.dumps(dict(workflow_runs=[])).encode()
+    monkeypatch.setattr(github, "_api", late)
+    monkeypatch.setattr(github.time, "time", lambda: now[0])
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    j = github.start(d)
+    assert j["state"] == "queued" and j["where"] == "github" and "looked for" in j["note"]
+    with pytest.raises(of.OpenFOAMError):
+        github.start(d)                                     # no second run
+    j = github.sync(d, force=True)
+    assert j["state"] == "queued" and (j.get("run_id") == 77 and "note" not in j if taken else "run_id" not in j)
+    if not taken:
+        now[0] += github.LISTED_S + 1
+        assert github.sync(d, force=True)["state"] == "written"
+
+
+@pytest.mark.parametrize("said, lost", [(b"gh: Server Error (HTTP 502)", True), (b'Post "https://api.github.com/x": read: connection reset by peer', True), (b'Post "https://x": EOF', True),
+                                        (b"gh: Not Found (HTTP 404)", False), (b"gh: Must have admin rights (HTTP 403)", False), (b"error connecting to api.github.com", False),
+                                        (b"To get started with GitHub CLI, please run:  gh auth login", False)])
+def test_a_refusal_is_told_from_a_lost_answer(monkeypatch, said, lost):
+    class R:
+        returncode, stdout, stderr = 1, b"", said
+    monkeypatch.setattr(github.shutil, "which", lambda n: "gh")
+    monkeypatch.setattr(github.subprocess, "run", lambda *a, **k: R)
+    with pytest.raises(of.OpenFOAMError) as e:
+        github._api("x")
+    assert isinstance(e.value, github.NoAnswer) == lost
+
+
+def test_a_changed_byte_of_the_outer_zip_ends_in_a_plain_refusal(tmp_path, monkeypatch):
+    """Four of them ask for a way of packing that Python does not have. A change that is not seen, as in the date of a file, leaves the results as they are."""
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    good = {p.relative_to(tmp_path / "r").as_posix(): p.read_bytes() for p in (tmp_path / "r/postProcessing").rglob("*") if p.is_file()}
+    for i in range(len(blob)):
+        monkeypatch.setattr(github, "_api", GitHub(blob[:i] + bytes([blob[i] ^ 0xFF]) + blob[i + 1:]))
+        d = tmp_path / f"c{i}"
+        try:
+            github.fetch(d, "77", "duct_coarse")
+        except of.OpenFOAMError:
+            continue
+        assert {p.relative_to(d).as_posix(): p.read_bytes() for p in (d / "postProcessing").rglob("*") if p.is_file()} == good, i
+
+
+def test_a_stop_during_the_swap_of_the_job_file_is_not_lost(tmp_path, monkeypatch):
+    """Windows refuses to open job.json at the moment the runner swaps it. The request waits for that and goes through. A file that stays closed is still an error."""
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    real, left = Path.read_text, [3]
+
+    def read(self, *a, **k):
+        if self.name == "job.json" and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "Permission denied")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", read)
+    monkeypatch.setattr(of.time, "sleep", lambda s: None)
+    of.stop(d)
+    assert (d / "STOP").exists() and left[0] == 0
+    left[0] = 10**6
+    with pytest.raises(PermissionError):
+        of.status(d)

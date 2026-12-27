@@ -127,8 +127,8 @@ def _wall_arc(G, p1, R2):
         m = math.tan(tp)
         f = lambda x: rw(x) - (p1[1] + m * (x - p1[0]))
         if f(xcap) > 0:
-            raise ValueError("MOC kernel: the throat arc passes 60 deg before reaching the design Mach number; "
-                             "increase r2_over_rt or lower the area ratio")
+            raise ValueError("MOC kernel: the throat arc passes 60 deg before reaching the design Mach number. "
+                             "Increase r2_over_rt or lower the area ratio")
         x3 = brentq(f, max(p1[0], 0.0), xcap, xtol=1e-12)
         th = math.asin(x3 / R2)
         p3 = G.pt(x3, rw(x3), th, th - ((p1[2] - p1[3]) - Qp * (x3 - p1[0])))
@@ -227,7 +227,7 @@ def _turning(G, TA, M_D, J=80, cap=None, cd=None):
             return np.array(wx), np.array(wr), np.array(wt), np.array(wn)
         wx.append(hit[0]), wr.append(hit[1]), wt.append(hit[2]), wn.append(hit[4])
         prev = cur
-    raise ValueError("MOC turning region: A-E too short to reach the exit; report this case")
+    raise ValueError("MOC turning region: A-E too short to reach the exit. Report this case")
 
 
 def ideal(g, R2, M_D, n=48, K=96, J=160, R1=None):

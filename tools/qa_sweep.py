@@ -979,7 +979,7 @@ def run_paths(workers):
             dt = time.time() - t0
         tb = "Traceback" in se or "Traceback" in so
         nan = ("nan" in (so.lower().replace("nanosecond", "")) and "nan" in so.lower().split()) or " nan " in so.lower() or "\tnan" in so.lower()
-        verdict = "ok" if rc == 0 and not tb else ("CRASH" if tb or rc not in (0, 1, 2) else "clean exit %d" % rc)
+        verdict = "ok" if rc == 0 and not tb else ("CRASH" if tb or rc not in (0, 1, 2, 3) else "clean exit %d" % rc)
         rec = dict(engine=eng, cmd=cmd, args=" ".join(args), rc=rc, seconds=round(dt, 1), verdict=verdict, nan_in_output=bool(nan),
                    stderr_tail=se.strip().splitlines()[-3:] if se.strip() else [], stdout_tail=so.strip().splitlines()[-2:])
         (OUT / "paths" / f"{eng}__{cmd}__{abs(hash(' '.join(args))) % 10000}.log").write_text(json.dumps(rec, indent=1) + "\n--- stdout\n" + so[-4000:] + "\n--- stderr\n" + se[-4000:], encoding="utf-8")

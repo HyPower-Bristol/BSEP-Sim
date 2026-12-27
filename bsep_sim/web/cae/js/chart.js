@@ -27,6 +27,9 @@
     if (!host) return;
     if (cfg.unit && cfg.unit === KIND.T.u() && cfg.unit !== 'K') cfg = convT(cfg, KIND.T.to, cfg.unit);
     else if (cfg.unit && /^bar(\((abs|g)\))?$/.test(cfg.unit) && KIND.P.u() !== 'bar') cfg = convT(cfg, v => KIND.P.to(v * 1e5), KIND.P.u() + cfg.unit.slice(3));
+    else { const cu = C.conv(cfg.unit); if (cu) cfg = convT(cfg, cu.f, cu.u); }
+    /* x in mm or kg/s: the series stay as they are (the shared cursor is in mm), the ticks and the label are in the unit on the screen */
+    const xu = /(^|[\s,])(mm|kg\/s)(?=$|[\s,)])/.exec(cfg.xlab || ''), xc = xu && C.conv(xu[2]); if (xc) cfg = Object.assign({}, cfg, { xlab: cfg.xlab.replace(xu[2], xc.u) });
     const W = host.clientWidth; if (W < 80) return;
     const hh = cfg.h || 150, m = { l: cfg.ml || 54, r: cfg.right === undefined ? 112 : cfg.right, t: 20, b: cfg.xlab ? 34 : 8 };
     host.innerHTML = ''; host.classList.add('chart');
@@ -47,9 +50,9 @@
       svg.appendChild(el('text', { x: m.l - 8, y: sy(t) + 4, 'text-anchor': 'end', class: 'tick', fill: ink2 }, cfg.yfmt ? cfg.yfmt(t) : fmt(t, cfg.dec == null ? (Math.abs(t) >= 100 ? 0 : (yt[1] - yt[0] < 1 ? 2 : 1)) : cfg.dec)));
     });
     if (cfg.unit) { const long_ = String(cfg.unit).length * 6.2 > m.l - 8; svg.appendChild(el('text', { x: long_ ? 2 : m.l - 8, y: 11, 'text-anchor': long_ ? 'start' : 'end', class: 'unit', fill: ink2 }, cfg.unit)); }
-    const xt = cfg.xticks || niceTicks(xlo, xhi, Math.max(3, Math.round((W - m.l - m.r) / 90)));
+    const xs1 = xc ? xc.f(1) : 1, xt = cfg.xticks || niceTicks(xlo * xs1, xhi * xs1, Math.max(3, Math.round((W - m.l - m.r) / 90))).map(t => t / xs1);
     if (cfg.xlab) {
-      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t, Math.abs(xhi - xlo) < 10 ? 1 : 0))); });
+      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t * xs1, Math.abs(xhi - xlo) * xs1 < 10 ? 1 : 0))); });
       svg.appendChild(el('text', { x: m.l + (W - m.l - m.r) / 2, y: hh - 3, 'text-anchor': 'middle', class: 'unit', fill: ink2 }, cfg.xlab));
     }
     svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: hh - m.b, y2: hh - m.b, stroke: axis, 'shape-rendering': 'crispEdges' }));

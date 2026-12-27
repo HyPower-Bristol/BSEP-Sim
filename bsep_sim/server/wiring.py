@@ -24,7 +24,7 @@ ROOM_ONLY_NOTE = ("Conductivity for this condition is held at room temperature o
                   "it is used at every wall temperature, so hot-wall results for this alloy are screening values.")
 ALSI_NOTE = ("AlSi10Mg: strength falls steeply with temperature (stress-relieved UTS 280 MPa at room temperature, 34 MPa at 450 C, "
              "Materials 2022) and no held table covers the wall temperatures of a regenerative jacket. Treat any result as a screen.")
-AL_OXYGEN = ("Aluminium alloys burn in gaseous oxygen. A LOx-wetted aluminium part is an ignition hazard; this app does not offer "
+AL_OXYGEN = ("Aluminium alloys burn in gaseous oxygen. A LOx-wetted aluminium part is an ignition hazard. This app does not offer "
              "titanium for the same reason.")
 
 
@@ -170,7 +170,7 @@ def datasheet(cfg, p, ctx):
         paths = ds.write(d, stem)
         files = {k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}
     return dict(task="datasheet", name=cfg.name, created=d.created, rows=[dict(group=r.group, quantity=r.quantity, value=r.value, status=r.status, limit=r.limit,
-                check=r.check, source=r.source) for r in d.rows], notes=ds.caveats(d), legend=ds.LEGEND, figures=svgs, files=files,
+                check=r.check, source=r.source, rank=r.rank, engine=r.engine) for r in d.rows], notes=ds.caveats(d), legend=ds.LEGEND, figures=svgs, files=files,
                 status_class=ds.STATUS_CLASS, check_class=ds.CHECK_CLASS)
 
 
@@ -333,7 +333,7 @@ def hardware_save(cfg, p, ctx):
         h = hw.Hardware.load(f).model_copy(update=dict(as_built=built))
     else:
         if f.is_file() and not p.get("overwrite"):
-            raise inputs.InputError([dict(path="name", message=f"a hardware file called {name} already exists; pick another name or update it")])
+            raise inputs.InputError([dict(path="name", message=f"a hardware file called {name} already exists. Pick another name or update it")])
         ctx.progress(0.1, "freezing the design as hardware (one analysis)")
         cs = p.get("contour")
         cpath = upload_path("contour", cs["file"]) if isinstance(cs, dict) and cs.get("file") else None
@@ -359,7 +359,7 @@ def size_fit(cfg, p, ctx):
 def side_load(cfg, p, ctx):
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.nozzle import sideload
-    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)), run_regen=False)
+    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)), run_regen=False)
     try:
         return dict(task="side_load", **sideload.start_ramp(res.contour, cfg.operating.pc, cfg.operating.p_amb, res.perf.gamma_chamber))
     except ValueError as e:

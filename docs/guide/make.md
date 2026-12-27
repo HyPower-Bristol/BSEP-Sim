@@ -24,7 +24,7 @@ A channel is a hole inside the part, and the metal over it is built on nothing. 
 <figcaption>The helix angle sets how steep the roof is where the wall is straight.</figcaption>
 </figure>
 
-The limit used here is 35° from horizontal, a typical value for a laser powder bed. Ask your printer for theirs.
+A typical limit for a laser powder bed is 35° from horizontal. The **Overhang by area** chart uses it. The print check needs `limits.roof_min` in the design file. The demo engine has none, so its roof angle is drawn and not checked. Ask your printer for their value.
 
 ## Inputs
 
@@ -58,7 +58,7 @@ The shape of the channel changes the cooling as well as the printing. These were
 
 | Check | What to look for |
 |---|---|
-| Roof angle | above the limit everywhere, or shaped with a gable |
+| Roof angle | above your printer's limit everywhere, or shaped with a gable |
 | Rib between channels | thick enough to print. The narrowest place is the throat |
 | Channel width and height | the smaller of the two, measured across the flow |
 | Liner thickness | above the limit |
@@ -90,11 +90,12 @@ The same card gives the volume of the jacket and the fuel held in it, 18 g on th
 | Channels CSV | width, height, liner, rib, pitch and helix angle at each station |
 | Stations CSV | temperature, pressure and stress at each station |
 | Contour DXF | contour and jacket lines for CAD, in mm |
-| STL files | the gas volume, the liner and the coolant channels as closed surfaces, in mm |
+| Contour DXF, boundary-layer allowance | the wall moved outwards by the [boundary layer](../models/nozzle-moc.md#boundary-layer-allowance) |
+| Build the datasheet | the engine on one page, as PDF and HTML |
 | Data zip | the contour and tables together |
 | Design YAML | the config, to open again or share |
 
-There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+STL files of the gas volume, the liner and the channels come from **CAD parts**, card **Design surfaces**, or from `bsep export`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
 
 ### Printable parts
 

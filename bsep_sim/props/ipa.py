@@ -31,7 +31,7 @@ TC, PC, RHOC = 508.3, 4.764e6, 271.0   # K, Pa, kg/m3 (Table 1): PR basic-equati
 OMEGA = 0.667714        # Table 1
 T_MIN, T_MAX, P_MAX = 280.0, 600.0, 50e6
 T_COLD = 255.0                         # K, the liquid between here and T_MIN is joined on from handbook equations
-COLD_NOTE = "2-propanol below 280 K follows handbook equations joined to the main property model at 280 K. UNVALIDATED below 273 K"
+COLD_NOTE = "IPA below 280 K follows handbook equations joined to the main property model at 280 K. UNVALIDATED below 273 K"
 # Perry, 8th ed.: Table 2-32 (density, kmol/m3, 185.26 to 508.3 K) and Table 2-153 (heat capacity, J/(kmol K), 185.26 to 355.3 K)
 _RHO_COLD = (1.1799, 0.2644, 508.3, 0.24653)
 _CP_COLD = (471710.0, -4172.1, 14.745, -0.0144)
@@ -202,11 +202,17 @@ def _d2(fun, T, rho, v1, v2):
     return (_d1(fun, T, rho + d, v1) - _d1(fun, T, rho - d, v1)) / (2 * d)
 
 
+def check_cold(T):
+    """Refuse IPA colder than the held property data, in plain words."""
+    if T < T_COLD - 1e-6:
+        raise ValueError(f"IPA at {T:.2f} K ({T - 273.15:.1f} degC) is colder than the property data held here, which start at {T_COLD:g} K ({T_COLD - 273.15:g} degC). "
+                         "Warm the fuel to that temperature or more. No result is given below it")
+
+
 def _check(T, p=None, allow=False):
     if allow:
         return
-    if T < T_COLD:
-        raise ValueError(f"2-propanol is held from {T_COLD:g} K ({T_COLD - 273.15:.0f} °C), and {T:.1f} K was asked for. Warm the fuel, or enter the temperature it has at the engine")
+    check_cold(T)
     if not T <= T_MAX or (p is not None and p > P_MAX):
         raise ValueError(f"IPA EOS outside validity 255-600 K, <=50 MPa (T={T}, p={p}); "
                          "Scalabrin and Stringari 2009 s6.2")
@@ -364,7 +370,7 @@ def saturation(T, allow_extrapolation=False, _start=None):
     _check(T, None, allow_extrapolation)
     if T >= 507.0 and not allow_extrapolation:
         raise ValueError("saturation not computed within 1.5 K of the EOS critical point "
-                         "(508.52 K; EOS not recommended there, paper s6.2)")
+                         "(508.52 K, EOS not recommended there, paper s6.2)")
 
     def ar(r):
         return alpha_r(T, r)

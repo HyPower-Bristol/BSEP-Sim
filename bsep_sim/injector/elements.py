@@ -583,7 +583,7 @@ def size(res, inj, root=None):
     swirls = [c[k]["row"] for k in KEYS if "row" in c[k]]
     flags += design.wall_flags(swirls, web)
     if x is None and inj.resize_to_friction:
-        flags += [f"{label[k]}: friction pressure drop not bracketed by a scale 0.7-1.6; not re-sized" for k in KEYS
+        flags += [f"{label[k]}: friction pressure drop not bracketed by a scale 0.7-1.6. Not re-sized" for k in KEYS
                   if not c[k].get("row", {}).get("resized", True)]
     from bsep_sim.injector import external
     flags += external.feed_flags([(label[k], c[k]["dp"] / 1e5, dp[k] / 1e5) for k in KEYS], pc)

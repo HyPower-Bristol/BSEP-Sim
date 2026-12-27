@@ -101,7 +101,7 @@ def assess_stations(res, channels, contour, p_gas, *, T_start=al.T_REF, closeout
                                           eps_mm, shake, None, float("nan"), "not assessed (no RA)", False))
                 continue
             if ra is None:
-                raise ValueError(f"tensile condition {tensile_condition!r} has no reduction of area; pass RA_pct "
+                raise ValueError(f"tensile condition {tensile_condition!r} has no reduction of area. Pass RA_pct "
                                  "(universal slopes needs it)")
             curve = lf.MUSCurve(ten_i["Su"], E, ra)
             n_h = lf.strain_hardening_exponent(ten_i["Su"], Sy_max)
