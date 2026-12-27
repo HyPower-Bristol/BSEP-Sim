@@ -11,7 +11,15 @@ The channel is built as a surface from the same section the sim uses (heat.regen
 tools/print_coupons.py throat_section does (point = wall + depth x normal + n x b, b = -sin(beta) m + cos(beta) e_phi, angle from the
 cumulative helix), and everything is measured on that surface: no assumption about the local slope or a single angle.
 
-  check = print_check(cfg)   ->  dict: min_overhang_deg, area under the limit, liner / rib / closeout minima, folds, ok, violations
+Where the wall is curved along the axis, a length of it at depth s is (1 - s x curvature) as long as on the hot face, so a helical channel lies at another angle
+there. `angle_rule` says whether the channel is drawn with that angle, and has the names and the default of the CAD generator (cad/params.py):
+  at_depth   the width holds square to the channel at every depth
+  gas_wall   the angle comes from the length along the hot face alone, so the channel is drawn narrower at the throat than its width
+
+  check = print_check(cfg)   ->  dict: min_overhang_deg, area under the limit, liner / rib / closeout / width minima, folds, ok, violations
+
+The width is the shortest distance from one side wall to the other at the same depth, averaged over the depth, so a straight section reads the width of the design.
+A narrow channel leaves a thick rib, so read the rib beside the width.
 
 Build is nozzle up: the build direction is +x (the injector face on the plate). Overhang angle is from horizontal, 0 = a flat roof,
 90 = a wall: the angle between a down-facing surface and the build plate. Down-facing means the metal-outward normal has a negative
@@ -25,7 +33,8 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
-LIMITS = dict(overhang_deg=45.0, overhang_tol_deg=0.5, liner_mm=0.8, rib_mm=0.8, closeout_mm=0.8)
+LIMITS = dict(overhang_deg=45.0, overhang_tol_deg=0.5, liner_mm=0.8, rib_mm=0.8, closeout_mm=0.8, width_mm=1.0)        # width: smallest passage that loose powder leaves, as min_channel in cad/params.py
+ANGLE_RULES = ("at_depth", "gas_wall")
 
 
 def outline(pts, corners, rad, nseg=10, narc=7):
@@ -78,12 +87,36 @@ def section_polygon(w, h, g1, g2, f, apex, shape):
     return P((apex / 2, z), (w, z), (w, h), (apex / 2, h), (-apex / 2, f * h))
 
 
+def side_walls(w, a, f, shape, g1, g2, u):
+    """n of the roof-side and of the plain wall of section_polygon at the share u of the channel height, corners not rounded."""
+    if shape == "parallelogram":
+        lean = -np.where(g1 > 0, 1.0, np.where(g2 > 0, -1.0, 1.0)) * a * u
+        return lean, w + lean
+    up, down = u / np.maximum(f, 1e-9), (1.0 - u) / np.maximum(1.0 - f, 1e-9)
+    return a / 2 - a * np.minimum(up, down), w
+
+
+def _curvature(con, xs, half=1.0, dx=0.1):
+    """Curvature of the contour [1/mm] at xs [mm], positive on the throat arc. The contour is a table joined by straight lines, so it is averaged over `half` mm
+    each way, as the CAD generator does."""
+    x = np.arange(max(xs[0] - 2 * half, con.x_injector * 1e3), min(xs[-1] + 2 * half, con.x_exit * 1e3) + 1e-9, dx)
+    if len(x) < 3:
+        return np.zeros_like(xs)
+    rp = np.gradient(np.array([float(con.radius(v * 1e-3)) for v in x]) * 1e3, x)
+    k = np.concatenate([[0.0], np.cumsum(np.gradient(rp, x) / (1.0 + rp ** 2) ** 1.5)])
+    n, i = int(round(half / dx)), np.arange(len(x))
+    a, b = np.maximum(i - n, 0), np.minimum(i + n, len(x) - 1) + 1
+    return np.interp(xs, x, (k[b] - k[a]) / (b - a))
+
+
 class ChannelSurface:
     """The channel set of one circuit on its contour, x0..x1 [m], as vertex grids P[j, i] (x sample j, outline vertex i) for one channel,
     in (X, Y, Z = x) mm, with the contour, outer-envelope and metadata for the measurements. One segment of constant channel count."""
 
-    def __init__(self, res, k, x0, x1, dx_mm=0.1, nseg=10, narc=7, pad_mm=6.0, frame="wall", coarse_mm=0.5, fine_window=(-8.0, 8.0)):
+    def __init__(self, res, k, x0, x1, dx_mm=0.1, nseg=10, narc=7, pad_mm=6.0, frame="wall", coarse_mm=0.5, fine_window=(-8.0, 8.0), angle_rule="at_depth"):
         from bsep_sim.engine.analysis import build_channels
+        if angle_rule not in ANGLE_RULES:
+            raise ValueError(f"angle_rule '{angle_rule}': {' or '.join(ANGLE_RULES)}")
         con = res.contour
         ch = build_channels(k, con)
         self.cfg, self.con, self.ch, self.k = res.config, con, ch, k
@@ -112,24 +145,37 @@ class ChannelSurface:
         corners = (1, 2) if shape == "parallelogram" else (0, 1, 2, 3)
         ND = outline(poly, corners, (k.corner_fillet or 0.0) * 1e3, nseg, narc)      # (N, M, 2)
         n_, d_ = ND[:, :, 0] - 0.5 * (poly[:, 0, 0] + poly[:, 1, 0])[:, None], ND[:, :, 1]     # channel centred on the middle of its liner floor
-        off = t[:, None] + d_
+        mid = 0.5 * (poly[:, 0, 0] + poly[:, 1, 0])
         sb, cb = np.sin(hx)[:, None], np.cos(hx)[:, None]
         rmid = r + t * nr                                           # constant pitch: one twist rate for all depths, helix held at the liner's coolant face
         phic = np.cumsum(np.concatenate([[0.0], 0.5 * (np.tan(hx[1:]) / rmid[1:] + np.tan(hx[:-1]) / rmid[:-1]) * 0.5 * (q[1:] + q[:-1]) * np.diff(xs)]))[:, None]
-        if frame == "tangent":                                      # rigid section swept along the wall's tangent plane (tools/print_coupons.py)
-            rad = r[:, None] + off * nr[:, None] - n_ * sb * mr[:, None]
-            ax = xs[:, None] + off * nx[:, None] - n_ * sb * mx[:, None]
-            phi = phic + n_ * cb / rad
-        elif frame == "wall":                                       # warped onto the wall: depth along the normal, section normal to the channel at every depth
-            rad = r[:, None] + off * nr[:, None]                    # the floor follows the wall, so the liner stays t at the channel edges
-            ax = xs[:, None] + off * nx[:, None]
-            tl = np.tan(hx)[:, None] * rad / (r + t * nr)[:, None]  # local helix: tan grows with radius (constant pitch)
-            phi = phic + n_ * np.sqrt(1.0 + tl ** 2) / rad          # circumferential extent of a normal width n is n / cos(beta_local)
-        else:
+        if frame not in ("wall", "tangent"):
             raise ValueError("frame must be 'wall' or 'tangent'")
-        self.frame = frame
+        kap = _curvature(con, xs) if frame == "wall" and angle_rule == "at_depth" else np.zeros_like(xs)
+
+        def place(n, d):
+            """(radius, height, angle) of the points n across and d above the liner's coolant face, (N, any) each."""
+            off = t[:, None] + d
+            if frame == "tangent":                                  # rigid section swept along the wall's tangent plane (tools/print_coupons.py)
+                rad = r[:, None] + off * nr[:, None] - n * sb * mr[:, None]
+                return rad, xs[:, None] + off * nx[:, None] - n * sb * mx[:, None], phic + n * cb / rad
+            # warped onto the wall: depth along the normal, so the floor follows the wall and the liner stays t at the channel edges
+            rad = r[:, None] + off * nr[:, None]
+            # local helix: tan grows with radius (constant pitch) and with the curvature. Held above 0.1 where the offset is about to fold, which channel_folds reports
+            tl = np.tan(hx)[:, None] * rad / rmid[:, None] / np.maximum(1.0 - off * kap[:, None], 0.1)
+            return rad, xs[:, None] + off * nx[:, None], phic + n * np.sqrt(1.0 + tl ** 2) / rad      # circumferential extent of a normal width n is n / cos(beta_local)
+
+        rad, ax, phi = place(n_, d_)
+        self.frame, self.angle_rule = frame, angle_rule
         self.rad, self.ax, self.phi = rad, ax, phi
         self.P = np.stack([rad * np.cos(phi), rad * np.sin(phi), ax], -1)
+        u = (np.arange(20) + 0.5) / 20                              # the two side walls at 20 depths, (N, 20, 3) each
+        sides = side_walls(w[:, None], apex[:, None], f[:, None], shape, g1[:, None], g2[:, None], u[None, :])
+        self.sides = []
+        for n in sides:
+            rs, zs, ph = place(np.broadcast_to(n, (len(xs), len(u))) - mid[:, None], h[:, None] * u[None, :])
+            self.sides.append(np.stack([rs * np.cos(ph), rs * np.sin(ph), zs], -1))
+        self.w = w
         self.n_, self.d_ = n_, d_
         self.r, self.t, self.h, self.hx = r, t, h, hx
         self.clo = self.cfg.structures.closeout_thickness * 1e3 if self.cfg.structures else 1.0
@@ -148,6 +194,26 @@ def _tri_normals(P):
     n1 = np.cross(b - a, c - a)
     n2 = np.cross(c - a, d - a)
     return np.concatenate([n1, n2]).reshape(-1, 3) / 2.0           # |n| / 2 = triangle area
+
+
+def _across(A, B):
+    """Shortest distance from each point of A (N, 3) to the line through the points B (M, 3), nan where that is past an end of the line."""
+    e = B[1:] - B[:-1]
+    t = np.einsum("nmk,mk->nm", A[:, None] - B[None, :-1], e) / (e ** 2).sum(1)
+    d = np.linalg.norm(A[:, None] - B[None, :-1] - np.clip(t, 0.0, 1.0)[..., None] * e, axis=2)
+    i = d.argmin(1)
+    past = ((i == 0) & (t[:, 0] < 0)) | ((i == len(e) - 1) & (t[:, -1] > 1))
+    return np.where(past, np.nan, d[np.arange(len(A)), i])
+
+
+def widths(S, keep):
+    """Width of the channel at the stations `keep` (bool), square to the channel: wall to wall at each depth, averaged over the depth. Each side wall is
+    measured to the other and the narrower counts. nan where the other wall opposite lies outside the stations."""
+    A, B = (side[keep] for side in S.sides)
+    if len(A) < 2:
+        return np.full(len(A), np.nan)
+    both = [np.stack([_across(p[:, j], q[:, j]) for j in range(p.shape[1])], 1).mean(1) for p, q in ((A, B), (B, A))]
+    return np.fmin(*both)
 
 
 def measure(S, limits=None, region=None):
@@ -212,6 +278,13 @@ def measure(S, limits=None, region=None):
     Qr = np.column_stack([Q[:, 0] * c - Q[:, 1] * s, Q[:, 0] * s + Q[:, 1] * c, Q[:, 2]])
     dr, _ = cKDTree(Q).query(Qr)
     out["rib_min_mm"] = float(dr.min())
+    # width, beside the rib: a channel drawn too narrow leaves a thick rib
+    wd, xw, ws = widths(S, sel_pts), S.xs[sel_pts], S.w[sel_pts]
+    out.update(width_min_mm=None, width_min_x_mm=None, width_set_mm=None, width_short_pct=None, width_short_x_mm=None)
+    if np.isfinite(wd).any():
+        i, j = int(np.nanargmin(wd)), int(np.nanargmin(wd / ws))
+        out.update(width_min_mm=float(wd[i]), width_min_x_mm=float(xw[i]), width_set_mm=float(ws[i]),
+                   width_short_pct=float(100.0 * (1.0 - wd[j] / ws[j])), width_short_x_mm=float(xw[j]))
     out["channels"] = int(S.n_chan)
     out["profile_x_mm"], out["profile_deg"] = 0.5 * (S.xs[:-1] + S.xs[1:]), angj
     return out
@@ -244,9 +317,11 @@ def segments(ch, x_lo, x_hi, margin_mm=1.5, step_mm=0.5):
     return out
 
 
-def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_mm=0.1, frame="wall", coarse_mm=0.5):
+def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_mm=0.1, frame="wall", coarse_mm=0.5, angle_rule="at_depth"):
     """Print check of one cooling circuit, injector face to exit (or x_from..x_to, m), as a plain dict. Accepts an EngineConfig or an
-    EngineResult from analyze(cfg, run_regen=False)."""
+    EngineResult from analyze(cfg, run_regen=False). `angle_rule` is the one the part is drawn with (see the top of this file).
+    width_min_mm is the narrowest width, at width_min_x_mm, where the design asks for width_set_mm. width_short_pct is the largest share by which the drawn width is
+    under the design's, at width_short_x_mm."""
     from bsep_sim.engine.analysis import analyze, build_channels
     from bsep_sim.engine.config import EngineConfig
     L = {**LIMITS, **(limits or {})}
@@ -258,7 +333,7 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
     hi = con.x_exit if x_to is None else x_to
     segs = []
     for a, b, n in segments(ch, lo, hi):
-        S = ChannelSurface(res, k, a, b, dx_mm=dx_mm, frame=frame, coarse_mm=coarse_mm)
+        S = ChannelSurface(res, k, a, b, dx_mm=dx_mm, frame=frame, coarse_mm=coarse_mm, angle_rule=angle_rule)
         m = measure(S, L, (a * 1e3, b * 1e3))
         m.update(x0_mm=a * 1e3, x1_mm=b * 1e3)
         segs.append(m)
@@ -275,6 +350,12 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
                segments=segs)
     sw = min(segs, key=lambda s: s["min_overhang_deg"])
     out["min_overhang_x_mm"] = sw["min_overhang_x_mm"]
+    read = [s for s in segs if s["width_min_mm"] is not None]
+    if read:
+        out.update({k_: min(read, key=lambda s: s["width_min_mm"])[k_] for k_ in ("width_min_mm", "width_min_x_mm", "width_set_mm")})
+        out.update({k_: max(read, key=lambda s: s["width_short_pct"])[k_] for k_ in ("width_short_pct", "width_short_x_mm")})
+    else:
+        out.update(width_min_mm=None, width_min_x_mm=None, width_set_mm=None, width_short_pct=None, width_short_x_mm=None)
     v = []
     if out["min_overhang_deg"] < L["overhang_deg"] - L["overhang_tol_deg"]:
         v.append(f"down-facing surface {out['min_overhang_deg']:.1f} deg from horizontal at x = {out['min_overhang_x_mm']:.1f} mm "
@@ -283,6 +364,10 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
         v.append(f"liner {out['liner_min_mm']:.3f} mm < {L['liner_mm']} mm")
     if out["rib_min_mm"] < L["rib_mm"] - 3e-3:
         v.append(f"rib {out['rib_min_mm']:.3f} mm < {L['rib_mm']} mm")
+    if out["width_min_mm"] is not None and out["width_min_mm"] < L["width_mm"] - 3e-3:
+        v.append(f"channel width {out['width_min_mm']:.3f} mm < {L['width_mm']} mm at x = {out['width_min_x_mm']:.1f} mm, where the design asks for {out['width_set_mm']:.3f} mm")
+    if len(read) < len(segs):
+        v.append("channel width not measured from " + ", ".join(f"{s['x0_mm']:.1f} to {s['x1_mm']:.1f}" for s in segs if s["width_min_mm"] is None) + " mm: too short")
     if out["closeout_min_mm"] < L["closeout_mm"] - 3e-3:
         v.append(f"closeout {out['closeout_min_mm']:.3f} mm < {L['closeout_mm']} mm")
     if out["channel_folds"]:

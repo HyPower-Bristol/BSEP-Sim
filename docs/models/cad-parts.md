@@ -81,6 +81,17 @@ The design must have one cooling circuit with a `single` layout that runs from t
 
 With `liner` the demo engine has 39.5 mm of hot wall without ribs behind it. With `outer` it has none. The flange thickness, bolt size and other dimensions that a design does not carry are in `DEFAULTS` in `bsep_sim/cad/params.py`, and `--set` changes them.
 
+### Helical channels at the throat
+
+At the throat the wall curves along the axis, so a length of it inside the jacket is shorter than on the hot face. A helical channel lies at another angle there, and `angle_rule` says whether the drawing follows it.
+
+| `angle_rule` | Width of a helical channel |
+|---|---|
+| `at_depth`, the default | the width of the design, square to the channel at every depth |
+| `gas_wall` | narrower than the design where the wall curves. For a design whose widths were already raised to allow for it |
+
+With `gas_wall` the demo engine loses up to 5 % of the width behind the throat, and 16 channels at 60° lose up to 13 %. The print check in `geometry/printcheck.py` has the same two rules. It reports the narrowest width beside the thinnest rib, with a limit of 1.0 mm. The curvature is averaged over 1 mm each way, so where two arcs meet the width can still be off, by 2 % on the demo engine and 5 % at 60°.
+
 ## Checks
 
 | Check | Limit |

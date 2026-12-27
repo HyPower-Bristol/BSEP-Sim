@@ -62,7 +62,7 @@ The search covers area ratios from 1.6 to 60. When the answer lies at an end of 
 
 In the app, **Use this bell** asks first when a check of the bell has failed, and names the check.
 
-Every result also carries the print check of the cooling channels on the chosen wall. It measures the real channel in 3-D and compares overhang, rib, liner and closeout with the limits of the software.
+Every result also carries the print check of the cooling channels on the chosen wall. It measures the real channel in 3-D and compares overhang, rib, channel width, liner and closeout with the limits of the software.
 
 ## Assumptions and valid range
 
