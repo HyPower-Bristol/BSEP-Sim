@@ -225,10 +225,10 @@ A real design would not end with a FAIL that nobody has decided on. The shakedow
     | Fuel kept flowing for | Outlet open to the air | Outlet held at 20 bar |
     |---:|---|---|
     | 0 s | boils at 5.1 s | boils at 6.5 s |
-    | 1 s | boils at 7.4 s | boils at 11.6 s |
-    | 2 s | boils at 9.4 s | no boiling, coolant up to 437 K |
+    | 1 s | boils at 7.3 s | boils at 11.2 s |
+    | 2 s | boils at 9.3 s | no boiling, coolant up to 446 K |
 
-    Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 23 K to spare. A run of 60 s gives the same highest temperature.
+    Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 15 K to spare. A run of 60 s gives the same highest temperature.
 
 4. Put that case into the design, with two more lines in the `transient` block and the same indent as the others.
 
