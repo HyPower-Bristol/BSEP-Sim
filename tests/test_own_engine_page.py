@@ -87,6 +87,8 @@ def test_the_finished_file(steps):
     assert (round(exit_pressure(seven) / 1e5, 2), round(exit_pressure(five) / 1e5, 2)) == (0.54, 0.86)
     assert round(s["T_wg_max"]) == 1191 and round(s["T_wg_max"] - seven.summary["T_wg_max"]) == 14 and s["structures_ok"]
     assert s["coolant_not_checked_stations"] == 7 and s["coolant_stations"] == 60 and not s["coolant_not_checked_at_hottest"]
+    fails = [f for f in five.flags if "FAIL" in f]
+    assert len(fails) == 1 and "shakedown, thermal and pressure stress 1.58 (at most 1)" in fails[0] and "1.58 against a limit of 1" in PAGE
     assert not steps[0][4][0].summary["structures_ok"]                       # the strength data that New engine picks end below the wall temperature
     import yaml
     block = yaml.safe_load(re.search(r"```yaml\n(.*?)```", PAGE, re.S)[1])          # the lines of the page are the ones that were run

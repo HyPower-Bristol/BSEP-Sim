@@ -98,10 +98,10 @@ injector:
 
 | Line | Why |
 |---|---|
-| `limits_profile` | typical limits for a printed IN718 chamber. Without them :app-make: passes without having checked a single dimension |
+| `limits_profile` | typical limits for a printed IN718 chamber. Without them :app-make: has a warning, because there is nothing to check the dimensions against |
 | `losses` | works out the boundary-layer and reaction losses of the nozzle, for the delivered specific impulse |
 | `eps` | the area ratio, which was 7. The gas left at 0.54 bar, well below the air outside. At 5 it leaves at 0.86 bar, and the delivered specific impulse rises from 210.2 to 214.1 s. The wall gets 14 K hotter |
-| `structures` | strength data up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires |
+| `structures` | strength data up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires. The red cross stays, now for the shakedown ratio of step 7 |
 | `rbar_in_fuel` | as created, the fuel inlets cut 0.17 mm into the LOx post. This [moves them clear](injector.md#the-fuel-inlets-cut-into-the-lox-post) |
 
 Check the file, then build the report.
@@ -113,7 +113,7 @@ bsep report designs/my_engine.yaml
 
 ## 6. Repair the shutdown
 
-The report has one FAIL. The coolant boils 0.1 s after the fire ends, because the fuel stops while the wall is hot. Add the time after the fire to the `transient` block with `t_after: 30.0`, and compare some shutdowns.
+The report has two FAIL rows, so the command ends with [exit code 3](../models/design-report.md#exit-codes). One is the shakedown, which step 7 explains. The other can be repaired. The coolant boils 0.1 s after the fire ends, because the fuel stops while the wall is hot. Add the time after the fire to the `transient` block with `t_after: 30.0`, and compare some shutdowns.
 
 ```bash
 bsep shutdown designs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
@@ -125,11 +125,13 @@ bsep shutdown designs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
 | 1 s | boils at 6.3 s | no boiling |
 | 2 s | no boiling | no boiling |
 
-The fire ends at 4 s. Two seconds of fuel are enough here without holding any pressure. Put `fuel_lag: 2.0` in the `transient` block and build the report again. The FAIL is gone.
+The fire ends at 4 s. Two seconds of fuel are enough here without holding any pressure. Put `fuel_lag: 2.0` in the `transient` block and build the report again. The FAIL for boiling is gone.
 
 ## 7. What is still open
 
-The report has no FAIL left. The design is a first draft, and these points need an answer before anyone makes it.
+The shakedown is the only FAIL left, at 1.58 against a limit of 1. No change on this page removes it, because the hot face of this liner yields in every fire. Its life is then set by fatigue, and someone has to decide how many fires are enough and show them by test. `bsep report` still ends with exit code 3.
+
+The design is a first draft, and these points need an answer before anyone makes it.
 
 | Open point | What to do |
 |---|---|
