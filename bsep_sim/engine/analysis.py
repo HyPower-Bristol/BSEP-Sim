@@ -1744,6 +1744,7 @@ def _boiling_check(res, tc, circ, r, t_cut, p_out0, t_quiet):
 def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
     """Whether the bulk coolant boils in a transient, with the window that was run. status and after_cutoff: PASS only when the coolant left in the jacket cannot get
     hotter any more (heat/transient.py is_settled), FAIL when it reaches saturation, else NOT CHECKED with the temperature, the rate and the margin at the end."""
+    from bsep_sim.props import ipa
     t_end = float(r.t[-1])
     out = dict(status="NOT CHECKED", before_cutoff="PASS", after_cutoff="NOT CHECKED", t_cutoff_s=t_cut, t_end_s=t_end, after_cutoff_s=None if t_cut is None else t_end - t_cut,
                t_after_typed_s=tc.t_after, longest_s=T_AFTER_MAX, settled=bool(r.settled), t_boil_s=None, x_mm=None, T_K=None, T_boil_K=None, rate_K_s=None, margin_K=None, T_most_K=None,
@@ -1776,7 +1777,9 @@ def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
         i, j = np.unravel_index(int(np.argmax(np.where((r.t > t_cut + DT_OUT)[:, None], r.T_b, 0.0))), r.T_b.shape)
         ts = float(circ.props.tsat_at(r.p[i, j]))
         out.update(status="PASS", after_cutoff="PASS", x_mm=float(r.x[j] * 1e3), T_K=float(r.T_b[i, j]), T_boil_K=ts if math.isfinite(ts) else None, margin_K=ts - float(r.T_b[i, j]) if math.isfinite(ts) else None,
-                   text=f"No boiling. {window}, when the coolant cannot get hotter. Its highest temperature after cut-off is {r.T_b[i, j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm")
+                   text=f"No boiling. {window}, when the coolant cannot get hotter. Its highest temperature after cut-off is {r.T_b[i, j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm"
+                   + (f". The pressure is above the critical {ipa.PC / 1e5:.1f} bar, where IPA does not boil, but its properties change fast near {ipa.TC:.0f} K (UNVALIDATED within about 10 K of it)"
+                      if r.p[i, j] >= ipa.PC and r.T_b[i, j] > ipa.TC - 10.0 else ""))
         return out
     look = getattr(circ, "end", None)
     if look is None:

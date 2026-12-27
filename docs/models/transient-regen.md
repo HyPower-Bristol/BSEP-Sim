@@ -119,6 +119,8 @@ The coolant left in the jacket heats for longer than the wall takes to cool. A r
 
 `TransientRun.boiling_check` holds the result. The server returns it under the same name, `bsep transient` prints it, `bsep shutdown` has it as a column and the report shows it in the check table.
 
+**Near the critical pressure.** IPA boils up to its [critical point](props-ipa.md) at 47.6 bar and 508 K. A held pressure up to there is judged against the boiling line. Above it there is no boiling, but the properties change fast near 508 K, and the result says so. Within about 10 K of the critical point they are UNVALIDATED.
+
 **The held pressure is an assumption.** `p_hold` is a floor on the pressure at the jacket outlet, and the result says so. It needs hardware that is not modelled. A relief valve alone does not do it. The outlet runs above the held pressure during the fire, and afterwards the jacket drains through the injector.
 
 ## Verification
