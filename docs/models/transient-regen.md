@@ -129,7 +129,7 @@ After the fire the hot metal warms the fuel that is still in the jacket. The tab
 | 3 s | 7.7 s | none | none |
 | 4 s | none | none | none |
 
-"None" means that the coolant peaked below its boiling point. The run goes on until that is certain, as described [below](#shutdown-window). A run that stops 6 s after the fire ends 0.6 s before the coolant boils in the case with 1 s of flow at 20 bar.
+"None" means that the coolant peaked below its boiling point. The run goes on until that is certain, as described [below](#shutdown-window). A run that stops 6 s after the fire ends 0.2 s before the coolant boils in the case with 1 s of flow at 20 bar.
 
 Let the fuel run on after the LOx closes, or push it out with nitrogen.
 
@@ -165,11 +165,11 @@ The coolant left in the jacket heats for longer than the wall takes to cool. A r
 | Heat into the coolant against heat from the gas | 1 part in 10,000 |
 | Steps of 0.01 s to the end against the longer steps used after the first 6 s, at 20 bar with 1 or 2 s of flow | coolant within 0.02 K, wall within 0.005 K, same time of boiling |
 | Bound on the coolant temperature, two stations with 500 J/K of metal at 600 K and 2,000 J/K of coolant at 300 K, by hand | 360 K each without flow, 360 and 408 K with flow, same |
-| Heat left in the wall against the rise of the coolant at one station, by hand | hand over software 0.96 to 0.99 |
+| Heat left in the wall against the rise of the coolant at one station, by hand | hand over software 0.96 |
 
-The hand calculation takes the station at x = 59 mm with 1 s of flow at 20 bar, from 6.20 s to 11.55 s. Per metre and channel the liner gives 1,207 J and half the rib 1,121 J, and the closeout takes 437 J. The coolant, 4.80 mm² at 701 kg/m³ and 3,596 J/(kg K), rises by 156 K. The software gives 163 K. `bsep handcalc --transient` prints this check for any run.
+The hand calculation takes the station at x = 46 mm with 1 s of flow at 20 bar, from 6.20 s to 15.15 s. Per metre and channel the liner gives 1,306 J and half the rib 1,151 J, and the closeout with the other half of the rib takes 763 J. The coolant, 4.31 mm² at 701 kg/m³ and 3,597 J/(kg K), rises by 156 K. The software gives 163 K. `bsep handcalc --transient` prints this check for any run.
 
-Natural convection in the standing coolant would raise the heat transfer. With 2, 5 and 20 times the coefficient after the flow has stopped, at 20 bar with 2 s of flow, the highest temperature is 436.8, 436.2 and 433.4 K against 437.0 K, because the closeout takes the heat faster too.
+Natural convection in the standing coolant would raise the heat transfer. With 2, 5 and 20 times the coefficient after the flow has stopped, at 20 bar with 2 s of flow, the highest temperature is 445.6, 445.0 and 442.1 K against 445.8 K, because the closeout takes the heat faster too.
 
 ## Validation
 

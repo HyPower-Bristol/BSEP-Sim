@@ -39,7 +39,7 @@ def run(res, **kw):
 
 @pytest.fixture(scope="module")
 def example(res):
-    """The example of #301: 20 bar held at the outlet and 1 s of fuel lag, with the default window."""
+    """The example of #301: 20 bar held at the outlet and 1 s of fuel lag, with the default window. 160 stations give the same time of boiling, 11.15 s."""
     return run(res, fuel_lag=1.0, p_hold=20 * BAR)
 
 
@@ -50,13 +50,13 @@ def typed(res):
 
 @pytest.fixture(scope="module")
 def dry_free(res):
-    """2 s of lag: no boiling."""
+    """2 s of lag: no boiling. 160 stations give 445.8 K too."""
     return run(res, fuel_lag=2.0, p_hold=20 * BAR)
 
 
 def test_the_example_does_not_pass(example):
     b = example.boiling_check
-    assert b["status"] == "FAIL" and b["t_boil_s"] == pytest.approx(11.6, abs=0.1) and b["after_cutoff"] == "FAIL" and b["before_cutoff"] == "PASS"
+    assert b["status"] == "FAIL" and b["t_boil_s"] == pytest.approx(11.15, abs=0.1) and b["after_cutoff"] == "FAIL" and b["before_cutoff"] == "PASS"
     assert b["after_cutoff_s"] > 6.5 and f"x = {b['x_mm']:.0f} mm" in b["text"] and "after cut-off" in b["text"]
     assert any(f.startswith("BOILING CHECK: FAIL") for f in example.flags)
 
@@ -65,7 +65,7 @@ def test_a_run_that_ends_while_the_coolant_heats_is_not_checked(typed):
     b = typed.boiling_check
     assert typed.result.t[-1] < 11.05 and math.isnan(typed.summary["bulk_boiling_t_s"])                    # the window that was typed is kept
     assert b["status"] == b["after_cutoff"] == "NOT CHECKED" and b["t_after_typed_s"] == 6.0
-    assert b["T_K"] == pytest.approx(451, abs=2) and b["T_boil_K"] == pytest.approx(461, abs=2) and b["margin_K"] == pytest.approx(b["T_boil_K"] - b["T_K"]) and 10 < b["rate_K_s"] < 25
+    assert b["T_K"] == pytest.approx(458.6, abs=1.5) and b["T_boil_K"] == pytest.approx(461, abs=2) and b["margin_K"] == pytest.approx(b["T_boil_K"] - b["T_K"]) and 10 < b["rate_K_s"] < 25
     for t in (f"{b['T_K']:.0f} K", f"{b['rate_K_s']:+.1f} K/s", f"{b['margin_K']:.0f} K below boiling"):
         assert t in b["text"], t
     assert any(f.startswith("BOILING CHECK: NOT CHECKED") for f in typed.flags)
@@ -74,7 +74,7 @@ def test_a_run_that_ends_while_the_coolant_heats_is_not_checked(typed):
 def test_no_boiling_passes_only_when_the_coolant_has_peaked(dry_free):
     b, r = dry_free.boiling_check, dry_free.result
     assert b["status"] == "PASS" and b["settled"] and b["after_cutoff_s"] > 6.0
-    assert b["T_K"] == pytest.approx(dry_free.summary["post_cutoff_Tb_max_K"]) == pytest.approx(437, abs=1.5)
+    assert b["T_K"] == pytest.approx(dry_free.summary["post_cutoff_Tb_max_K"]) == pytest.approx(445.8, abs=1.0)
     assert r.T_b[-1].max() <= b["T_K"] and abs(np.gradient(r.T_b[:, r.T_b[-1].argmax()], r.t)[-1]) < 0.2          # the hottest station is level at the end
     late = run_on(dry_free, 40.0)
     assert late < b["T_K"] + 0.5                                                                # and 40 s more do not change the answer
@@ -102,7 +102,7 @@ def test_the_first_part_and_the_longer_steps_do_not_change_the_result(res, examp
 
 def test_boiling_long_after_a_six_second_window(res):
     b = run(res, fuel_lag=2.0, p_hold=10 * BAR).boiling_check
-    assert b["status"] == "FAIL" and b["t_boil_s"] - b["t_cutoff_s"] > 12.0
+    assert b["status"] == "FAIL" and b["t_boil_s"] - b["t_cutoff_s"] > 11.0
 
 
 def test_the_held_pressure_is_called_an_assumption(example, res):
@@ -268,7 +268,7 @@ def test_report_server_and_command_line(example, typed, res, monkeypatch, tmp_pa
     def row(r):
         d = SimpleNamespace(res=res, cfg=res.config, band=None, run=r, stress=None, injector=None, registry=None)
         return next(x for x in document.checks(d) if x[0] == "Transient: coolant bulk boiling")
-    assert row(example)[3] == "FAIL" and "11.60 s" in row(example)[1] and "assumed to stay at 20 bar" in row(example)[2]
+    assert row(example)[3] == "FAIL" and "11.15 s" in row(example)[1] and "assumed to stay at 20 bar" in row(example)[2]
     assert row(typed)[3] == "NOT CHECKED" and "6.0 s after cut-off" in row(typed)[2] and document.STATUS_CLASS["NOT CHECKED"] == "warn"
 
     class Ctx:

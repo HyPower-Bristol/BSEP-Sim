@@ -178,11 +178,11 @@ def test_time_to_the_limit_after_a_coolant_fault_with_the_default_stations(demo)
 
 @pytest.mark.slow
 def test_start_and_cut_off_with_the_default_stations(demo):
-    """Values that 160 stations give: peak hot wall 1173.9 K, coolant side after cut-off 1065.3 K. 40 even stations gave 1170.8 and 1047.1 K."""
+    """Values that 160 stations give: peak hot wall 1173.6 K, coolant side after cut-off 1065.4 K. 40 even stations gave 1170.8 and 1047.1 K."""
     from bsep_sim.engine import analysis
     run = analysis.transient(demo, demo.config.transient)
     assert demo.config.transient.n_stations == 40
-    assert run.summary["Twg_peak_K"] == pytest.approx(1173.9, abs=1.5) and run.summary["post_cutoff_Twc_max_K"] == pytest.approx(1065.3, abs=1.5)
+    assert run.summary["Twg_peak_K"] == pytest.approx(1173.6, abs=1.5) and run.summary["post_cutoff_Twc_max_K"] == pytest.approx(1065.4, abs=1.5)
     coarse = analysis.transient(demo, demo.config.transient.model_copy(update=dict(n_stations=12, burn=0.6, t_after=0.1)))
     assert any(f.startswith("TRANSIENT GRID") for f in coarse.flags)
 
