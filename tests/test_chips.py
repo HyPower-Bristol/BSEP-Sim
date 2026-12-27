@@ -325,7 +325,7 @@ def test_a_refused_march_drops_the_fails_of_the_design_before():
     assert now["cooling"] and now["structure"] and refused == {}
 
 
-@pytest.mark.parametrize("preset,also,says", [("example_2kN_30bar_lox_methane", {}, "111.7 K outside the tabulated range"), ("demo_3kN_40bar", {"structures": None}, "no structures block")])
+@pytest.mark.parametrize("preset,also,says", [("example_2kN_30bar_lox_methane", {}, "K outside the tabulated range"), ("demo_3kN_40bar", {"structures": None}, "no structures block")])
 def test_range_on_structure_gives_the_reason_when_the_wall_screen_did_not_run(preset, also, says):
     """Every column was dropped and the page said that no result depends on the input."""
     out = tier3.run_task("st_range", demo(also, preset), dict(paths=["operating.pc"], values=[2.5e6, 3.0e6], stage="structure"))

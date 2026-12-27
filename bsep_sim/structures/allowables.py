@@ -83,13 +83,21 @@ MODULUS_CONDITIONS = ("wrought_SM_T4", "wrought_BAM", "lpbf_BAM_V", "lpbf_BAM_D"
 ROOM_BAND_K = (283.15, 311.15)
 
 
+class OutsideTable(ValueError):
+    """A temperature outside a property table. beyond: how far, in K."""
+
+    def __init__(self, text, T, lo, hi):
+        super().__init__(text)
+        self.beyond = max(lo - T, T - hi)
+
+
 def _interp(T, xs, ys, allow_extrapolation, what):
     xs = np.asarray(xs, float)
     ys = np.asarray(ys, float)
     if ROOM_BAND_K[0] <= xs[0] <= ROOM_BAND_K[1] and ROOM_BAND_K[0] <= T < xs[0]:
         return float(ys[0])
     if not allow_extrapolation and not (xs[0] - 1e-9 <= T <= xs[-1] + 1e-9):
-        raise ValueError(f"{what}: T = {T:.1f} K outside the tabulated range {xs[0]:.1f}-{xs[-1]:.1f} K")
+        raise OutsideTable(f"{what}: T = {T:.1f} K outside the tabulated range {xs[0]:.1f}-{xs[-1]:.1f} K", T, xs[0], xs[-1])
     if T < xs[0]:
         return float(ys[0] + (T - xs[0]) * (ys[1] - ys[0]) / (xs[1] - xs[0]))
     if T > xs[-1]:
@@ -192,7 +200,7 @@ def thermal_strain(T, allow_extrapolation=False, condition="wrought_SM_T5"):
     else:
         raise ValueError(f"unknown expansion condition {condition!r}; choose from {EXPANSION_CONDITIONS}")
     if not allow_extrapolation and not (xs[0] <= T <= xs[-1]):
-        raise ValueError(f"thermal strain {condition}: T = {T:.1f} K outside the table span {xs[0]:.1f}-{xs[-1]:.1f} K")
+        raise OutsideTable(f"thermal strain {condition}: T = {T:.1f} K outside the table span {xs[0]:.1f}-{xs[-1]:.1f} K", T, xs[0], xs[-1])
     if abs(T - t_ref) < 1e-9:
         return 0.0
     if T < first and (condition == "wrought_Haynes" or T > xs[0]):
