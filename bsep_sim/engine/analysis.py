@@ -1530,17 +1530,16 @@ def _table_profiles(tc, res):
     return pf.resolve(cols, res.config.operating.pc, res.mdot_fuel, res.mdot_ox)
 
 
-def _gas_model(res, tt, prof):
-    """h_g = h_g,ss (Pc_n c*_ss / c*(O/F))^0.8, T0 = Tc(O/F) eta_c*^2 (CEA at the design Pc), as the transient study scripts.
-    The Bartz scaling at fixed geometry is the standard Pc^0.8 / c*-mass-flux scaling of Bartz Eq 7 (UNVALIDATED for
-    transients)."""
-    o, gas = res.config.operating, res.gas
+def _gas_film(res, tt, prof):
+    """film(t) -> (factor on the steady h_g, T0), and of_at(t). h_g = h_g,ss (Pc_n c*_ss / c*(O/F))^0.8, T0 = Tc(O/F) eta_c*^2 (CEA at the
+    design Pc), as the transient study scripts. The Bartz scaling at fixed geometry is the standard Pc^0.8 / c*-mass-flux scaling of
+    Bartz Eq 7 (UNVALIDATED for transients)."""
+    o = res.config.operating
     ofs = np.unique(np.append(np.linspace(0.6, 4.0, 35), o.of))
     perf = [cea.performance(o.pc, of, res.config.chamber.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb,
                             fuel_T=o.fuel_T, **o.prop) for of in ofs]
     tc_t, cs_t = np.array([p.tc for p in perf]), np.array([p.cstar for p in perf])
     cs_ss = float(np.interp(o.of, ofs, cs_t))
-    t0_ss = gas.t0
     eta = o.eta_cstar
     pc, mf, mo = prof["pc"], prof["fuel"], prof["ox"]
 
@@ -1550,21 +1549,37 @@ def _gas_model(res, tt, prof):
     def of_at(t):
         return o.of * max(at(t, mo), 1e-3) / max(at(t, mf), 1e-3)
 
-    def q(x, Twg, t):
-        pn = at(t, pc)
-        if pn <= GAS_ON[0]:
-            return 0.0
-        s = min((pn - GAS_ON[0]) / (GAS_ON[1] - GAS_ON[0]), 1.0)
-        s = s * s * (3.0 - 2.0 * s)
+    def film(t):
         of = min(max(of_at(t), ofs[0]), ofs[-1])
         T0 = float(np.interp(of, ofs, tc_t)) * eta ** 2
-        if Twg >= T0:
+        pn = at(t, pc)
+        if pn <= GAS_ON[0]:
+            return 0.0, T0
+        s = min((pn - GAS_ON[0]) / (GAS_ON[1] - GAS_ON[0]), 1.0)
+        return s * s * (3.0 - 2.0 * s) * (pn * cs_ss / float(np.interp(of, ofs, cs_t))) ** 0.8, T0
+
+    return film, of_at
+
+
+def _gas_model(res, tt, prof):
+    gas = res.gas
+    film, of_at = _gas_film(res, tt, prof)
+
+    def q(x, Twg, t):
+        k, T0 = film(t)
+        if k == 0.0 or Twg >= T0:
             return 0.0
-        Tr = min(max(Twg, 250.0), t0_ss - 1.0)
-        h_ss = gas.q(x, Tr)[0] / (t0_ss - Tr)
-        return s * h_ss * (pn * cs_ss / float(np.interp(of, ofs, cs_t))) ** 0.8 * (T0 - Twg)
+        Tr = min(max(Twg, 250.0), gas.t0 - 1.0)
+        return k * gas.q(x, Tr)[0] / (gas.t0 - Tr) * (T0 - Twg)
 
     return q, of_at
+
+
+def _profiles(tc, res):
+    """(times, fractions of nominal, notes) of the start and stop that the transient block asks for."""
+    if tc.profile == "table":
+        return _table_profiles(tc, res)
+    return (*(_ramp_profiles(tc) if tc.profile == "ramp" else _ael_profiles(tc)), [])
 
 
 def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
@@ -1597,13 +1612,9 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     if p_out0 <= o.pc:
         raise ValueError(f"transient: steady jacket outlet pressure {p_out0:.4g} Pa is not above Pc {o.pc:.4g} Pa")
     dp_inj = p_out0 - o.pc
-    table_notes = []
-    if tc.profile == "table":
-        tt, prof, table_notes = _table_profiles(tc, res)
-        if float(np.max(prof["pc"])) < 0.9:
-            raise ValueError(f"transient: Pc stays below 90 % of nominal in the table (peak {float(np.max(prof['pc'])):.3g})")
-    else:
-        tt, prof = _ramp_profiles(tc) if tc.profile == "ramp" else _ael_profiles(tc)
+    tt, prof, table_notes = _profiles(tc, res)
+    if tc.profile == "table" and float(np.max(prof["pc"])) < 0.9:
+        raise ValueError(f"transient: Pc stays below 90 % of nominal in the table (peak {float(np.max(prof['pc'])):.3g})")
     q, of_at = _gas_model(res, tt, prof)
     t_cut_prof = float(tt[np.nonzero(prof["pc"] > 0.5)[0][-1]])
     cuts = bool(prof["pc"][-1] <= GAS_ON[0])                     # the profile ends with the gas heat off

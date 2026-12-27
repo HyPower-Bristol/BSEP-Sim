@@ -158,7 +158,9 @@ Fuel shut into the jacket after cut-off is heated by the hot metal and cannot ex
 
 ### Three-fire check
 
-The **Three fires** card calls a study that is not part of the public release, so it reports that the check is not available. The theory is in [repeated-fire plastic analysis](../verification/cyclic-fea.md).
+The page **Three fires** takes a section of the wall through three starts, burns and stops with plastic strain, at the throat and at the hottest station. It gives a verdict on limit load, creep, fatigue, ratcheting and melting. A run takes 2 to 3 minutes. The liner has to be IN718 and the coolant IPA in a single pass, and the page says which of these is missing. The demo engine survives. It uses about 4 % of its fatigue life and 38 % of its ductility.
+
+The result is unvalidated. The start and stop are assumed shapes unless you give a table. The method is in [repeated-fire plastic analysis](../verification/cyclic-fea.md#three-fire-check).
 
 ## Command line
 

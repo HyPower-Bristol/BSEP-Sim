@@ -94,11 +94,12 @@ def test_cad_parts_of_the_tree_are_those_that_can_be_built():
     assert {(p["name"], p["group"], p["label"], p["voxel_mm"], p["how"] == "Machined") for p in got} == {(n.name, n.group, n.label, n.voxel, n.machined) for n in tree.NODES}
 
 
-def test_three_fire_page_knows_whether_this_copy_can_run_it():
+def test_three_fire_page_knows_whether_the_design_can_run_it():
     from bsep_sim.server import tier3
     d = tier3.run_task("three_fires_cycles", cfg(), {"case": "asis"})
-    assert d["available"] is (ROOT / "tools" / "three_fires.py").is_file()
-    assert "NOT CHECKED: this copy of BSEP-Sim cannot run three fires" in SRC["st_structure.js"]
+    assert d["why"] is None
+    assert "GRCop84_wrought" in tier3.run_task("three_fires_cycles", cfg().model_copy(update={"liner": "GRCop84_wrought"}), {})["why"]
+    assert "H(C.unitText(C.STR.noFires()))" in SRC["st_structure.js"]
 
 
 def test_missing_print_limits_are_not_a_pass():
