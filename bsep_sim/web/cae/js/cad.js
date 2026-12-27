@@ -125,11 +125,11 @@
     + 'vec3 n=normalize(vN),c=uCol;if(uOv>0.5&&n.z<-0.02&&vP.z>uBed){float t=clamp((90.0-degrees(acos(clamp(-n.z,-1.0,1.0))))/45.0,0.0,1.0);c=t<0.5?mix(vec3(0.20,0.42,0.78),vec3(0.95,0.80,0.25),t*2.0):mix(vec3(0.95,0.80,0.25),vec3(0.80,0.12,0.10),t*2.0-1.0);}if(dot(n,uEye)<0.0)n=-n;vec3 k=normalize(uEye+0.55*uUp-0.5*uRight);float d=max(dot(n,k),0.0),s=pow(max(dot(n,normalize(k+uEye)),0.0),40.0);gl_FragColor=vec4(c*(0.34+0.72*d)+0.14*s,1.0);}';
   const hexRGB = h => { const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255) : null; };
   class Mesh {
-    constructor(host) {
+    constructor(host, name, prog) {
       const G = C.view3d.gl; this.G = G; this.host = host; this.cam = { yaw: -0.7, pitch: 0.32, z: 1, px: 0, py: 0 };
-      host.innerHTML = '<canvas class="cad-cv" tabindex="0" aria-label="Built part in 3-D. Drag to turn, shift and drag to move, scroll to zoom."></canvas><div class="cad-mk"></div><div class="cad-msg"></div>';
+      host.innerHTML = '<canvas class="cad-cv" tabindex="0" aria-label="' + (name || 'Built part') + ' in 3-D. Drag to turn, shift and drag to move, scroll to zoom."></canvas><div class="cad-mk"></div><div class="cad-msg"></div>';
       this.cv = q('canvas', host); this.mk = q('.cad-mk', host); this.gl = G.makeGL(this.cv); if (!this.gl) { this.say('WebGL is not available in this browser, so the 3-D view cannot start.'); return; }
-      this.P = G.program(this.gl, VS, FS, ['aP', 'aN']); let last = null; const c = this.cv, cm = this.cam;
+      this.P = G.program(this.gl, ...(prog || [VS, FS, ['aP', 'aN']])); let last = null; const c = this.cv, cm = this.cam;
       c.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY, e.shiftKey || e.button === 1 || e.button === 2]; c.setPointerCapture(e.pointerId); });
       c.addEventListener('pointermove', e => { if (!last) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; last[0] = e.clientX; last[1] = e.clientY; if (last[2]) { const k = 2 * this.half() / c.clientHeight; cm.px -= dx * k; cm.py += dy * k; } else { cm.yaw -= dx * 0.008; cm.pitch = Math.max(-1.55, Math.min(1.55, cm.pitch + dy * 0.008)); } this.draw(); });
       ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, () => { last = null; })); c.addEventListener('contextmenu', e => e.preventDefault());
@@ -141,6 +141,7 @@
     half() { return (this.R || 1) * 1.05 / this.cam.z; }
     fit() { Object.assign(this.cam, { z: 1, px: 0, py: 0 }); this.draw(); }
     look(n) { const v = { iso: [-0.7, 0.32], side: [-Math.PI / 2, 0], top: [-Math.PI / 2, 1.55], below: [-Math.PI / 2, -1.55] }[n]; [this.cam.yaw, this.cam.pitch] = v; this.fit(); }
+    end() { this.free(); if (this.ro) this.ro.disconnect(); const x = this.gl && this.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
     free() { const gl = this.gl; if (gl && this.b) { Object.values(this.b).forEach(x => this.G.delBuf(gl, x)); this.b = null; } this.url = null; }
     async load(url, res) {
       if (!this.gl || this.url === url) { this.res = res; return this.draw(); } this.free(); this.url = url; this.res = res; this.draw(); if (!url) return this.say(res ? 'No viewport mesh was written for this build' : why() || 'Not built'); this.say('Loading the mesh');
@@ -152,21 +153,27 @@
         this.nt = nt; this.lo = lo; this.hi = hi; this.c = lo.map((v, i) => (v + hi[i]) / 2); this.R = Math.hypot(...lo.map((v, i) => hi[i] - v)) / 2; this.say(''); this.fit();
       } catch (e) { if (this.url === url) { this.url = null; this.say(e.message); } }
     }
-    draw() {
-      const gl = this.gl; if (!gl || !this.cv.isConnected) return; const W = this.host.clientWidth, Hh = this.host.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1); if (!W || !Hh) return;
+    /* clears the canvas and gives the camera, or null with nothing to draw */
+    begin() {
+      const gl = this.gl; if (!gl || !this.cv.isConnected) return null; const W = this.host.clientWidth, Hh = this.host.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1); if (!W || !Hh) return null;
       if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(Hh * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(Hh * dpr); }
-      gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.mk.innerHTML = ''; if (!this.b) return;
+      gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.mk.innerHTML = ''; if (!this.b) return null;
       const { yaw, pitch, px, py } = this.cam, cp = Math.cos(pitch), eye = [cp * Math.cos(yaw), cp * Math.sin(yaw), Math.sin(pitch)], right = [-Math.sin(yaw), Math.cos(yaw), 0], up = [eye[1] * right[2] - eye[2] * right[1], eye[2] * right[0] - eye[0] * right[2], eye[0] * right[1] - eye[1] * right[0]];
       const t = this.c.map((v, i) => v + right[i] * px + up[i] * py), D = 4 * this.R, h = this.half(), M = this.G.mul(this.G.ortho(h * W / Hh, h, 0.01 * this.R, 8 * this.R), this.G.lookAt(t.map((v, i) => v + eye[i] * D), t, up)), u = this.P.u;
-      gl.useProgram(this.P.p); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.uniformMatrix4fv(u.uMVP, false, M); gl.uniform3fv(u.uCol, hexRGB(cv('--mat')) || [0.7, 0.73, 0.78]); gl.uniform3fv(u.uCut, hexRGB(cv('--a-make')) || [0.75, 0.42, 0.2]);
-      gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uRight, right); const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut ? 1 : 0); gl.uniform1f(u.uZ, z); gl.uniform1f(u.uOv, S.over ? 1 : 0); gl.uniform1f(u.uBed, this.lo[2] + 0.3);
+      gl.useProgram(this.P.p); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.uniformMatrix4fv(u.uMVP, false, M); gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uRight, right);
+      return { gl, M, u, W, Hh };
+    }
+    draw() {
+      const v3 = this.begin(); if (!v3) return; const { gl, M, u, W, Hh } = v3; gl.uniform3fv(u.uCol, hexRGB(cv('--mat')) || [0.7, 0.73, 0.78]); gl.uniform3fv(u.uCut, hexRGB(cv('--a-make')) || [0.75, 0.42, 0.2]);
+      const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut ? 1 : 0); gl.uniform1f(u.uZ, z); gl.uniform1f(u.uOv, S.over ? 1 : 0); gl.uniform1f(u.uBed, this.lo[2] + 0.3);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.b.p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, this.b.n); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.SHORT, true, 0, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.b.i); gl.drawElements(gl.TRIANGLES, this.nt * 3, gl.UNSIGNED_INT, 0);
       if (S.marks) ((this.res && this.res.overhang && this.res.overhang.patches) || []).forEach(p => { const v = p.at_xyz; if ((S.cut && v[0] * ax[0] + v[1] * ax[1] > 0.5) || v[2] > z) return; const e = document.createElement('i'), X = M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], Y = M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13]; e.style.left = (X + 1) * W / 2 + 'px'; e.style.top = (1 - Y) * Hh / 2 + 'px'; e.title = 'Overhang patch, ' + fmt(p.area_mm2, 1) + ' mm² at ' + fmt(90 - p.min_angle_deg, 0) + '° from vertical'; this.mk.appendChild(e); });
     }
   }
+  C.CadMesh = Mesh;                                                 // the 3-D sector (sector_view.js) builds on it
   const show = () => {
-    const h = q('#cadView'); if (!h) return; if (!S.view || S.view.host !== h) { if (S.view) { S.view.free(); if (S.view.ro) S.view.ro.disconnect(); const x = S.view.gl && S.view.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } S.view = new Mesh(h); }
+    const h = q('#cadView'); if (!h) return; if (!S.view || S.view.host !== h) { if (S.view) S.view.end(); S.view = new Mesh(h); }
     const r = S.res[S.sel]; S.view.load(r && r.urls ? r.urls.preview : null, r);
     const o = q('#cadZo'), v = S.view; if (o) o.textContent = S.zc >= 1 || !v.b ? 'Off' : C.mmT(v.lo[2] + S.zc * (v.hi[2] - v.lo[2]), 1); const ao = q('#cadAo'); if (ao) ao.textContent = S.ang + '°';
   };

@@ -215,8 +215,8 @@ def print_strain(cfg, p, ctx):
 
 
 def sector3d(cfg, p, ctx):
-    """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.decks asks for the
-    Abaqus or CalculiX input files as text."""
+    """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.fine takes the finer
+    mesh, params.decks asks for the Abaqus or CalculiX input files as text."""
     from bsep_sim.structures import sector3d as sec
     _need(cfg)
     x = p.get("x_mm")
@@ -226,11 +226,12 @@ def sector3d(cfg, p, ctx):
     res, _, _ = compute.analyse_cooled(cfg)
     r = copy.copy(res)
     r.config = cfg
-    ctx.progress(0.3, "3-D conduction and stress, about 10 s")
-    d = sec.solve(r, None if x is None else x * 1e-3)
+    fine = bool(p.get("fine"))
+    ctx.progress(0.3, "3-D conduction and stress, about " + ("50 s" if fine else "10 s"))
+    d = sec.solve(r, None if x is None else x * 1e-3, **(sec.FINE if fine else {}))
     ctx.check()
     ctx.progress(0.8, "2-D cell for comparison")
-    out = dict(task="sector3d", **sec.shape(d, r))
+    out = dict(task="sector3d", fine=fine, surface=sec.surface(d, r), **sec.shape(d, r))
     if p.get("decks"):
         kind = "C3D20R" if p["decks"] == "calculix" else "DC3D20"
         out["decks"] = {k: v.replace("@HEAT@", kind) for k, v in sec.decks(d, r).items()}

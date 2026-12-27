@@ -29,12 +29,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
-| Structures and life | 0 | 6 | 4 | 8 | 0 |
+| Structures and life | 0 | 6 | 5 | 7 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **116** | **53** | **11** |
+| **All** | **3** | **86** | **117** | **52** | **11** |
 
 ## Learning and basic performance
 
@@ -148,7 +148,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial |  | Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Inconel 625 and stainless steel are not in the library. No fatigue or creep data for any of them |
 | S06 | Outer shell, closeout, flange and bolt sizing, burst and proof pressure | 2 Partial |  | Outer shell sizing |
 | S07 | Material browser (property curves with source and valid range) | 3 Works, unchecked |  | Library on the Material stage, with the span and source of each property |
-| S08 | Export to Abaqus decks and 3-D sector inputs | 2 Partial |  | Tools only. The decks were run in Abaqus, see the registry checks abaqus and abaqus_3d |
+| S08 | 3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks | 3 Works, unchecked |  | bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d |
 | S09 | Primary versus secondary load split (burst vs thermal-strain) | 2 Partial |  | No formal primary-versus-secondary table |
 | S10 | Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor | 4 Verified | test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values |  |
 | S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |

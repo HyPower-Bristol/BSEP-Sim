@@ -73,7 +73,7 @@ S04,Structures and life,"Three-fire cyclic elastic-plastic wall cell (limit load
 S05,Structures and life,"Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables",2,Partial,,"Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Inconel 625 and stainless steel are not in the library. No fatigue or creep data for any of them"
 S06,Structures and life,"Outer shell, closeout, flange and bolt sizing, burst and proof pressure",2,Partial,,Outer shell sizing
 S07,Structures and life,Material browser (property curves with source and valid range),3,Works-unchecked,,"Library on the Material stage, with the span and source of each property"
-S08,Structures and life,Export to Abaqus decks and 3-D sector inputs,2,Partial,,"Tools only. The decks were run in Abaqus, see the registry checks abaqus and abaqus_3d"
+S08,Structures and life,"3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks",3,Works-unchecked,,"bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d"
 S09,Structures and life,Primary versus secondary load split (burst vs thermal-strain),2,Partial,,No formal primary-versus-secondary table
 C01,CAD and manufacturing,Contour CSV and DXF,3,Works-unchecked,,
 C02,CAD and manufacturing,Channel path CSV and DXF layers,3,Works-unchecked,,

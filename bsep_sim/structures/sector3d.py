@@ -531,6 +531,36 @@ def against_2d(d, res):
     return dict(rows=rows, why="")
 
 
+def surface(d, res):
+    """The outside of the sector for a picture: quads of node numbers (corners in order round each), node positions [mm] along the engine, across the
+    pitch and up towards the gas (the hot face over the channel is 0), and at each node T [K], vm, hoop and axial [MPa] and use, von Mises over yield (None outside the strength data)."""
+    s, st = d["sector"], d["stress"]
+    f = s.mesh.facets[:, s.mesh.boundary_facets()]
+    nodes, quads = np.unique(f, return_inverse=True)
+    quads = quads.reshape(f.shape)
+    grid = s.index[:, nodes][:, quads]                                   # (3, 4, quads)
+    mid = grid.mean(axis=1, keepdims=True)
+    up = grid > mid
+    flat = np.argmin(np.ptp(grid, axis=1), axis=0)                       # the axis a quad does not span
+    a, b = np.where(flat == 0, 1, 0), np.where(flat == 2, 1, 2)
+    k = np.arange(quads.shape[1])
+    ua, ub = up[a, :, k].T, up[b, :, k].T
+    quads = np.take_along_axis(quads, np.argsort(np.where(ub, 3 - ua, ua), axis=0, kind="stable"), axis=0)
+    x, y, z = s.mesh.p[:, nodes]
+    face = np.nonzero((s.index[1] == 0) & (s.index[2] == s.grid[2] // 2))[0]
+    face = face[np.argsort(s.index[0, face])][len(face) // 2]            # over the middle of the channel
+    t0, r0 = math.atan2(s.mesh.p[2, face], s.mesh.p[1, face]), math.hypot(s.mesh.p[1, face], s.mesh.p[2, face])
+    pos = np.stack([x - d["x"], -(-math.sin(t0) * y + math.cos(t0) * z), r0 - (math.cos(t0) * y + math.sin(t0) * z)]) * 1e3
+    P, vm, use = _properties(res)[0], st["vm"][nodes], []
+    P.take()
+    for q, v in zip(nodes, vm):
+        sy = P.Sy(float(d["T_vertex"][q]))
+        use.append(None if P.take() else float(v / sy))
+    r_ = lambda v, n: np.round(np.asarray(v, float), n).tolist()                                             # noqa: E731
+    return dict(quads=quads.T.tolist(), p=r_(pos.T, 4), T=r_(d["T_vertex"][nodes], 2), vm=r_(vm / 1e6, 2), hoop=r_(st["tt"][nodes] / 1e6, 2), axial=r_(st["xx"][nodes] / 1e6, 2),
+                use=[None if v is None else round(v, 4) for v in use])
+
+
 def shape(d, res):
     """The result as plain numbers for the server, the command line and the page."""
     flags = ["3-D sector: elastic, UNVALIDATED for a chamber. Where the stress is above yield the real wall yields, and the number is only a measure of the strain"]
