@@ -256,6 +256,55 @@ def test_the_drawn_limit_is_the_limit_that_is_checked():
     assert D.quench_curve("H2", 0.05) is None and D.quench_curve("IPA", 0.005) is None
 
 
+def page_states(engine, dev, **block):
+    """State, main action and the edits it makes for each Igniter page, from the page code itself with a calculated result."""
+    src = (ROOT / "bsep_sim/web/cae/js/st_igniter.js").read_text(encoding="utf-8")
+    sort = src[src.index("  const small = "):src.index("  const CARDS = ")]
+    pages = src[src.index("  const base = "):src.index("  C.branch('8.3', ")]
+    st = IgniterStage(**{**EXAMPLE, "device": dev, **block})
+    o = json.dumps(dict(cfg=dict(igniter=st.model_dump(mode="json")), d=M.assess(engine, st)), default=float)
+    js = f"""const IN = {o}, edits = {{}}, B = {{}}, A = {{ verdicts: {{}}, tk: {{}} }}, D = 'igniter.device.', KINDS = {{}}, ig = {{ draw() {{}} }}, first = {{}}, csv = () => 0;
+      const fmt = v => String(v), kd = (k, v) => fmt(v * 1e3), ku = () => 'mm', ms = fmt, pc1 = fmt, isNum = Number.isFinite, has = () => true, res = () => IN.d, engine = {{ cfg: IN.cfg, edit: (k, v) => {{ edits[k] = v; }} }};
+      const C = {{ runState: () => () => ['pass', ''], actOr: (h, f, a) => a, branch: (id, x) => {{ B[id] = x; }}, noteChange() {{}}, log() {{}}, selectNode() {{}} }};
+      {sort}{pages}
+      const out = {{}}; for (const id in B) {{ const a = B[id].act; for (const k in edits) delete edits[k]; const off = a.off ? a.off() : ''; if (!off) a.run(); out[id] = {{ st: B[id].st ? B[id].st() : null, off, edits: {{ ...edits }} }}; }}
+      console.log(JSON.stringify(out));"""
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+
+
+def test_page_states_and_actions(engine):
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    dev = EXAMPLE["device"]
+    word = lambda p: {k: v["st"] and v["st"][0] for k, v in p.items()}                       # noqa: E731
+    demo = page_states(engine, dev)
+    assert word(demo) == {"8.1": "warn", "8.1/size": "pass", "8.1/spark": "warn", "8.1/time": "pass", "8.2": None, "8.2/heat": "warn", "8.2/late": "pass"}
+    assert demo["8.1/spark"]["off"] and demo["8.2/late"]["edits"] == {}
+    narrow = page_states(engine, {**dev, "d_chamber": 0.002})                                  # the spark fails and the throat is wider than the bore
+    assert [narrow["8.1/" + k]["st"][0] for k in ("size", "spark", "time")] == ["fail", "fail", "warn"]
+    bore = narrow["8.1/spark"]["edits"]["igniter.device.d_chamber"]
+    after = M.torch(Torch(**{**dev, "d_chamber": bore}))
+    assert after[0]["spark"]["margin"] >= D.QUENCH_SCATTER and not any(f.startswith(("TORCH", "SPARK")) for f in after[2]) and bore == pytest.approx(0.0048)
+    lean = {**dev, "mdot": 0.006, "d_chamber": 0.003}                                          # here the margin sets the bore
+    b2 = page_states(engine, lean)["8.1/spark"]["edits"]["igniter.device.d_chamber"]
+    t2 = M.torch(Torch(**{**lean, "d_chamber": b2}))[0]
+    assert t2["spark"]["margin"] == pytest.approx(D.QUENCH_SCATTER, rel=0.03) and b2 > t2["throat"]["d"]
+    late = page_states(engine, dev, delay=0.01)
+    assert late["8.2/late"]["st"][0] == "fail" and not late["8.2/late"]["edits"] and not late["8.2"]["edits"]      # no action writes over the delay
+    m = page_states(engine, {**dev, "mdot": 0.001})["8.2/heat"]["edits"]["igniter.device.mdot"]
+    assert m / (float(engine.mdot_fuel) + float(engine.mdot_ox)) == pytest.approx(D.LIT[1]["flow"][0] / D.LIT[1]["engine"], rel=1e-3)
+    charge = word(page_states(engine, dict(kind="hypergolic", energy=1e4, duration=0.5, mass=0.05, delay=0.02, source="made up")))
+    assert charge["8.1/size"] is charge["8.1/spark"] is charge["8.1/time"] is None and charge["8.1"] == "pass" and charge["8.2/heat"] == "warn"
+
+
+def test_ethanol_outside_the_spark_tests_and_no_cooling_fuel():
+    eth = {**EXAMPLE["device"], "fuel": "ETHANOL", "d_chamber": 0.0076}
+    said = lambda **k: any("outside its tests" in f for f in M.torch(Torch(**{**eth, **k}))[2])     # noqa: E731
+    assert not said() and said(d_chamber=0.02) and said(spark_energy=0.02, of_core=5.0)
+    for of in (1.2, 2.0):                                                                      # rounding made the cooling flow slightly negative
+        assert M.torch(Torch(**{**EXAMPLE["device"], "of": of, "of_core": of}))[0]["d_orifice"]["coolant"] < 1e-6
+
+
 def test_every_warning_stands_on_its_page(engine):
     """The pages of the Igniter stage sort the flags of the calculation. A failed check marks the page it belongs to, also after the app has put its first word in small letters."""
     if not shutil.which("node"):
@@ -265,7 +314,7 @@ def test_every_warning_stands_on_its_page(engine):
     want = {"SPARK:": "spark", "The spark margin": "spark", "NOT CHECKED spark": "spark", "The spark limit": "spark", "TIMING:": "time", "NOT CHECKED: no volume": "time", "TORCH:": "size", "The oxygen orifice": "size",
             "Torch flow is": "heat", "NOT CHECKED: no autoignition": "heat", "NOT CHECKED: no charge mass": "heat", "NOT CHECKED: no ignition delay": "late", "HARD START:": "late", "NOT CHECKED: the torch wall": "own",
             "NOT CHECKED: the igniter energy": "own", "NOT CHECKED: the time from command": "own",
-            "Whether the igniter lights": "own", "The torch runs at": "own", "c* efficiency": "size"}
+            "Whether the igniter lights": "heat", "The torch runs at": "own", "c* efficiency": "size"}
     cases = [dict(d_chamber=0.0012), dict(mdot=0.001, pc=3e5), dict(spark_energy=1e-3), dict(fuel_open=0.2, off=0.21, fill_ox=None), dict(pc=19e5), dict(eta_cstar=0.9)]
     flags = [f for c in cases for f in M.assess(engine, stage(**c))["flags"]]
     flags += M.assess(engine, IgniterStage(device=EXAMPLE["device"]))["flags"] + M.assess(engine, IgniterStage(device=EXAMPLE["device"], delay=0.01))["flags"]

@@ -22,7 +22,7 @@ def _split(t: Torch):
     mf = t.mdot / (1.0 + t.of)
     mo = t.mdot - mf
     core = mo / t.of_core
-    return dict(ox=mo, core=core, coolant=mf - core, fuel=mf)
+    return dict(ox=mo, core=core, coolant=max(mf - core, 0.0), fuel=mf)
 
 
 def cold_flow(t: Torch, area, cda_ox, cda_core, p_amb):
@@ -85,6 +85,8 @@ def torch(t: Torch, p_amb=101325.0):
             flags.append(f"SPARK: pressure x diameter {pd / D.LBF_IN:.2f} lbf/in is below the {lim / D.LBF_IN:.2f} lbf/in ignition limit at core O/F {cold['of_core']:.1f}")
         elif pd < D.QUENCH_SCATTER * lim:
             flags.append(f"The spark margin is small: within {D.QUENCH_SCATTER:g} times the ignition limit, where some tests of the source did not light")
+        elif t.fuel == "ETHANOL" and not (t.spark_energy >= D.SCATTER_ENERGY * (1 - 1e-9) and D.QUENCH_BORE[0] * 0.999 <= t.d_chamber <= D.QUENCH_BORE[1] * 1.001):
+            flags.append(f"The spark margin is outside its tests: the {D.QUENCH_SCATTER:g} rests on {D.SCATTER_ENERGY * 1e3:.0f} mJ sparks in {D.QUENCH_BORE[0] * 1e3:.1f} and {D.QUENCH_BORE[1] * 1e3:.1f} mm chambers")
         if not same:
             flags.append(f"The spark limit is UNVALIDATED for {t.fuel}. Its source: {src}")
     # heat and time
