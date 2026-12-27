@@ -19,6 +19,7 @@ BLOCKED = [(r"^operating\.(eta_cstar|ipa_dfh_source|frozen)$", "an efficiency or
            (r"^gas_side_constant$", "a model constant (use `cases`)"), (r"^liner$", "a material data condition"),
            (r"^cooling\.\d+\.(correlation|roughness)$", "a model choice"),
            (r"^cooling\.\d+\.manifold\.(K_in|K_out|gammas|roughness)$", "a model constant"),
+           (r"^feed\.path_(fuel|ox)(\.|$)", "a loss coefficient with its source"),
            (r"^feed\.(p_fuel_delivery|p_ox_delivery|mdot_fuel_max|mdot_ox_max)$", "a stand limit (use a constraint)")]
 
 
@@ -35,7 +36,7 @@ class Variable(_M):
     label: str | None = None
     unit: str = ""
     scale: float = Field(1.0, description="config value = value x scale (so a spec can say bar for a Pa field)")
-    start: float | None = Field(None, description="starting point for refine and DE seeding; default: the config's value, else the middle")
+    start: float | None = Field(None, description="starting point for refine and DE seeding. The default is the config's value, else the middle")
     levels: int | None = Field(None, ge=2, description="grid levels for this variable")
 
     @model_validator(mode="after")
@@ -123,7 +124,7 @@ class Method(_M):
     @model_validator(mode="after")
     def _check(self):
         if self.name not in METHODS:
-            raise ValueError(f"method {self.name!r} unknown; choose from {METHODS}")
+            raise ValueError(f"method {self.name!r} unknown. Choose from {METHODS}")
         if self.refine not in (None, "coordinate", "nelder_mead"):
             raise ValueError("refine must be coordinate or nelder_mead")
         return self
@@ -162,7 +163,7 @@ class StudySpec(_M):
         for n, c in self.cases.items():
             bad = set(c) - set(CASE_KEYS)
             if bad:
-                raise ValueError(f"case {n}: only {CASE_KEYS} may differ between cases; found {sorted(bad)}")
+                raise ValueError(f"case {n}: only {CASE_KEYS} may differ between cases. Found {sorted(bad)}")
         for r in self.reference:
             if r not in paths:
                 raise ValueError(f"reference: {r} is not a study variable")
@@ -176,7 +177,7 @@ class StudySpec(_M):
         try:
             d = yaml.safe_load(p.read_text(encoding="utf-8"))
         except yaml.YAMLError as e:
-            raise ValueError(f"{path}: not valid YAML ({str(e).splitlines()[0] if str(e) else e}; quote text that contains a colon)") from None
+            raise ValueError(f"{path}: not valid YAML ({str(e).splitlines()[0] if str(e) else e}, quote text that contains a colon)") from None
         if not isinstance(d, dict):
             raise ValueError(f"{path}: not a study spec (expected a mapping)")
         if isinstance(d.get("base"), str):

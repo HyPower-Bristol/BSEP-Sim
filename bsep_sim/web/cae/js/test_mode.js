@@ -22,9 +22,10 @@
     { id: 'T5', label: 'Cold flow', kids: [['T5.1', 'Predicted flow', 'sec-cfp'], ['T5.2', 'Measured', 'sec-cfm']] },
     { id: 'T6', label: 'After the fire', kids: [['T6.1', 'File', 'sec-file'], ['T6.2', 'Verdict', 'sec-verdict'], ['T6.3', 'Traces', 'sec-traces']] },
     { id: 'T7', label: 'Calibration', kids: [['T7.1', 'Inferred items', 'sec-items'], ['T7.2', 'Before and after', 'sec-ba']] },
-    { id: 'T8', label: 'Stand', kids: [['T8.1', 'Limits', 'sec-stlim'], ['T8.2', 'Expected readings', 'sec-stread'], ['T8.3', 'Water in the jacket', 'sec-stwater'], ['T8.4', 'Safe distances', 'sec-sthaz']] }
+    { id: 'T8', label: 'Stand', kids: [['T8.1', 'Limits', 'sec-stlim'], ['T8.2', 'Expected readings', 'sec-stread'], ['T8.3', 'Water in the jacket', 'sec-stwater'], ['T8.4', 'Safe distances', 'sec-sthaz']] },
+    { id: 'T9', label: 'Test data', kids: [['T9.1', 'File and channel map', 'sec-tdfile'], ['T9.2', 'Traces', 'sec-tdtrace'], ['T9.3', 'Results', 'sec-tdres']] }
   ];
-  const ICON = { T0: 'part', T1: 'flame', T2: 'xy', T3: 'list', T4: 'print', T5: 'drop', T6: 'chart', T7: 'check', T8: 'load' };
+  const ICON = { T0: 'part', T1: 'flame', T2: 'xy', T3: 'list', T4: 'print', T5: 'drop', T6: 'chart', T7: 'check', T8: 'load', T9: 'chart' };
   const taskOf = id => { const t = A.tk[id]; return t && t.d ? t.d : null; };
   TM.taskOf = taskOf;
   const nodeStatus = id => {
@@ -32,12 +33,13 @@
     const hasAb = A.frozen.as_built && Object.keys(A.frozen.as_built).length;
     switch (id) {
       case 'T0': return hasAb ? 'pass' : 'idle';
-      case 'T1': { const d = taskOf('t1fire'); return !d ? 'idle' : d.status === 'ok' ? 'pass' : d.status === 'caution' || d.status === 'unvalidated' ? 'warn' : 'fail'; }
+      case 'T1': { const d = taskOf('t1fire'); return !d ? 'idle' : d.status === 'ok' ? 'pass' : d.status === 'caution' || d.status === 'unvalidated' || d.status === 'not checked' ? 'warn' : 'fail'; }
       case 'T2': { const d = taskOf('t2env'); return d ? 'pass' : 'idle'; }
       case 'T3': return taskOf('t3plan') ? 'pass' : 'idle';
       case 'T4': return TM.sheetStale && TM.sheetStale() ? 'stale' : 'idle';
       case 'T5': return taskOf('t5cold') ? 'pass' : 'idle';
       case 'T6': { const d = taskOf('t6after'); if (!d) return 'idle'; return TM.verdict(d).ok ? 'pass' : 'warn'; }
+      case 'T9': { const d = taskOf('t9read'); return !d ? 'idle' : !d.window ? 'need' : d.flags.some(f => /^not checked/i.test(f)) ? 'warn' : 'pass'; }
       case 'T7': return taskOf('t6after') ? (Object.values(TM.cal).some(c => c.status === 'accepted') ? 'pass' : 'idle') : 'idle';
     }
     return null;
@@ -103,7 +105,7 @@
   TM.hw = () => (A.frozen && A.frozen.hw ? { hardware: A.frozen.hw } : {});
   TM.run = (id, name, params, label) => C.task(id, name, Object.assign({}, TM.hw(), params), { run: true, label: label || name, stage: A.stage });
   TM.get = (id, params) => { const t = A.tk[id]; if (!t) return null; const k = engine.key() + JSON.stringify(Object.assign({}, TM.hw(), params || {})); return t.key === k ? t : Object.assign({}, t, { old: true }); };
-  TM.status = s => { const m = { ok: ['pass', 'Within every limit'], caution: ['warn', 'Close to a limit'], unvalidated: ['warn', 'No limit exceeded, but a check is open'], fail: ['fail', 'Over a limit'], infeasible: ['fail', 'Cannot be solved'] }[s] || ['idle', s || '']; return m; };
+  TM.status = s => { const m = { ok: ['pass', 'Within every limit'], caution: ['warn', 'Close to a limit'], 'not checked': ['need', 'Not fully checked, see the checks'], unvalidated: ['warn', 'No limit exceeded, but a check is open'], fail: ['fail', 'Over a limit'], infeasible: ['fail', 'Cannot be solved'] }[s] || ['idle', s || '']; return m; };
   TM.dl = (name, text) => saveText(text, name);
 
   /* ---------------- frozen copies ---------------- */
@@ -116,7 +118,7 @@
   const freeze0 = async () => {
     if (A.mode === 'test') { C.log('Test mode already works on a frozen copy.', 'w'); return null; }
     if (C.freezeOff()) { C.log('Not frozen: ' + C.freezeOff() + '.', 'e'); return null; }
-    let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate; the unresolved copy was frozen (' + e.message + ').', 'w'); }
+    let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate. The unresolved copy was frozen (' + e.message + ').', 'w'); }
     try {
       const r = await api('POST', '/api/cae/frozen', { config: cfg, states: {}, name: cfg.name || 'engine', source: (engine.s.src && engine.s.src.name) || '', as_built: {} });
       A.frozen = toFrozen(r, cfg, {}); await TM.refreshList();
@@ -261,7 +263,7 @@
       const r = await api('PUT', '/api/cae/frozen/' + encodeURIComponent(f.file) + '/as_built', { as_built: ab, hardware: d.name });
       f.hw = d.name; f.as_built_updated = r.as_built_updated; TM.abDirty = false; Object.keys(A.tk).forEach(k => { if (/^t\d/.test(k)) delete A.tk[k]; });
       await TM.refreshList(); if (m) m.textContent = 'Recorded. ' + (d.notes || []).filter(Boolean).join(' '); const b = q('#abSave'); if (b) b.classList.remove('def');
-      C.log('As-built record written; predictions now use the hardware file ' + d.name + '.', 'k'); C.pageRefresh(true);
+      C.log('As-built record written. Predictions now use the hardware file ' + d.name + '.', 'k'); C.pageRefresh(true);
     } catch (er) { C.jobEnd(job, 'Aborted', er.message); if (m) m.textContent = ''; C.log('Record as built: ' + er.message, 'e'); }
   };
 
@@ -282,7 +284,7 @@
     const cur = it => (it.kind === 'eta_cstar' ? (engine.cfg.operating || {}).eta_cstar : it.kind === 'heat_factor' ? ((engine.cfg.gas_side || {}).scale == null ? 1 : engine.cfg.gas_side.scale) : null);
     const rows = mine.map(it => { const b = cur(it), after = it.kind === 'heat_factor' && isNum(b) ? b * it.value : it.value, disp = it.kind.startsWith('cda') ? fmt(it.value * 1e6, 3) + ' mm²' : fmt(after, 4);
       return '<tr data-cal="' + it.id + '"><td class="sy">' + H(it.label) + '</td><td class="v"><b>' + (isNum(b) ? fmt(b, 4) + ' to ' : '') + disp + '</b></td><td class="tm-src">' + H(it.source) + '<br><span>' + H(it.uncertainty) + (it.residual ? '; ' + H(it.residual) : '') + '</span></td><td class="v"><button class="bt sm def" data-calb="accept">Accept</button> <button class="bt sm" data-calb="reject">Reject</button></td></tr>'; }).join('');
-    const d = document.createElement('div'); d.id = 'calInbox'; d.className = 'xyt tm-inbox'; d.innerHTML = cap('calibration-inbox', 'Calibration inbox', 'from Test mode; nothing changes here until Accept') + '<div class="cbd"><table class="q"><tr class="gh"><th>Item</th><th style="text-align:right">Value</th><th>Source file, uncertainty, held-out residual</th><th></th></tr>' + rows + '</table></div>';
+    const d = document.createElement('div'); d.id = 'calInbox'; d.className = 'xyt tm-inbox'; d.innerHTML = cap('calibration-inbox', 'Calibration inbox', 'from Test mode. Nothing changes here until Accept') + '<div class="cbd"><table class="q"><tr class="gh"><th>Item</th><th style="text-align:right">Value</th><th>Source file, uncertainty, held-out residual</th><th></th></tr>' + rows + '</table></div>';
     q('#body').insertBefore(d, q('#body').firstChild);
   };
   document.addEventListener('click', async e => {

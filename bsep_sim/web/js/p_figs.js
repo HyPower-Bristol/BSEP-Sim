@@ -177,7 +177,7 @@ figAdd({
     });
     body.innerHTML = '<div class="chart" id="fg-xs-strip"></div>'; figCustom('fg-xs-strip', W, H, svg, () => ({ head: ['x_mm', 'width_mm', 'height_mm', 'liner_mm', 'pitch_mm', 'roof_deg', 'T_hot_wall_K', 'T_coolant_wall_K', 'T_coolant_K'], rows }));
     $('fg-xs-strip').querySelectorAll('g').forEach((g, k) => { g.style.cursor = 'pointer'; g.onclick = () => setStation(s.x_mm[ix[k]]) });
-    return { sub: 'Channel shape from the section table (two channels and the rib between), temperatures from the march; the 2-D field is on Heatmaps.' }
+    return { sub: 'Channel shape from the section table (two channels and the rib between), temperatures from the march. The 2-D field is on Heatmaps.' }
   }
 });
 
@@ -220,14 +220,14 @@ figAdd({
       chartCore('fg-cool-sweep-1', base({ series: [{ x: xs, y: yD, cls: 'k2', w: 'thick', label: 'Jacket drop' }], marks: xs.map((x, i) => ({ x, y: yD[i], cls: 'k2' })).concat(cur ? [{ x: cx, y: kBar(cur.dp_bar), cls: 'k5', sel: 1 }] : []), lo: rD[0], hi: rD[1], ylab: 'Jacket drop, ' + upr(), xlab: xl, mb: 52, yfmt: (v, dp) => fmt(v, dp === undefined ? 1 : dp), tip: x => '<b>' + xl + ' ' + xf(x) + '</b>' + tipRow('k2', 'Jacket drop', fmt(lerpArr(xs, yD, x), 1) + ' ' + upr()) }))
     } else if (view === 'along') {
       const ser = ok.map((p, i) => ({ x: p.x_mm.map(figXc), y: nz(p.T_wg_x).map(kT), cls: figQ(i, ok.length), w: Math.abs(swX(d.var, p.v) - cx) < 1e-6 * Math.max(1, Math.abs(cx)) ? 'thick' : '', label: xf(xs[i]) + ' ' + un, endLabel: 1, endOut: 1, name: xf(xs[i]) + (un ? ' ' + un : '') })), r = figRange(ser, .06);
-      body.innerHTML = '<div class="chart" id="fg-cool-sweep"></div>' + '<div class="chips figleg"><span class="cap">' + esc(d.label) + ' (light to dark, low to high; thick = this design):</span>' + ser.map(s => '<span class="chipb leg"><span class="swl ' + s.cls + '"></span>' + s.name + '</span>').join('') + '</div>' + note;
+      body.innerHTML = '<div class="chart" id="fg-cool-sweep"></div>' + '<div class="chips figleg"><span class="cap">' + esc(d.label) + ' (light to dark, low to high, thick = this design):</span>' + ser.map(s => '<span class="chipb leg"><span class="swl ' + s.cls + '"></span>' + s.name + '</span>').join('') + '</div>' + note;
       chartCore('fg-cool-sweep', figBase(G, { aspect: .34, maxH: 320, series: ser, lo: Math.floor(r[0] / 50) * 50, hi: r[1], ylab: 'Hot-wall temperature, ' + ut(), yfmt: v => fmt(v, 0), mr: 84, limits: lims.map(l => figLim(kT(l.max), (l.name === 'T_wg_melt' ? 'Melting ' : 'Strength data end ') + LS(l.max), l.name === 'T_wg_melt')), tip: figTip(G, ser, ut(), 0), csv: () => ({ head: [xl, 'x, ' + ul(), 'hot_wall_K'], rows: ok.flatMap((p, i) => p.x_mm.map((x, j) => [xs[i], x, p.T_wg_x[j]])) }) }))
     } else {
       const px = ok.map(p => kBar(p.dp_bar)), py = ok.map(p => kT(p.T_wg_max)), r = figRange([{ y: py }], .12), rx = figRange([{ y: px }], .12);
       body.innerHTML = '<div class="chart" id="fg-cool-sweep"></div>' + note;
       chartCore('fg-cool-sweep', { aspect: .4, minH: 240, maxH: 330, xlo: rx[0], xhi: rx[1], lo: r[0], hi: r[1], series: [{ x: px, y: py, cls: 'k3', label: '', nodot: 1 }], marks: ok.map((p, i) => ({ x: px[i], y: py[i], cls: Math.abs(swX(d.var, p.v) - cx) < 1e-6 * Math.max(1, Math.abs(cx)) ? 'k5' : 'k1', sel: Math.abs(swX(d.var, p.v) - cx) < 1e-6 * Math.max(1, Math.abs(cx)), label: xf(xs[i]) + (un ? ' ' + un : ''), dx: 8 })), xlab: 'Jacket drop, ' + upr(), ylab: 'Peak hot wall, ' + ut(), xfmt: (v, dp) => fmt(v, dp === undefined ? 1 : dp), yfmt: v => fmt(v, 0), limits: lims.map(l => figLim(kT(l.max), (l.name === 'T_wg_melt' ? 'Melting ' : 'Strength data end ') + LS(l.max), l.name === 'T_wg_melt')), csv, tip: x => '<b>' + fmt(x, 1) + ' ' + upr() + '</b>' })
     }
-    return { sub: d.label + ' varied alone; every point is a full march of this design. What-if on the model; no uncertainty band.' }
+    return { sub: d.label + ' varied alone. Every point is a full march of this design. What-if on the model. No uncertainty band.' }
   }
 });
 SEG.fgsv = v => { FIG.sw.view = v; const P = PAGES[S.page]; P && P.redraw && P.redraw(); syncSegs() };
@@ -284,7 +284,7 @@ figAdd({
       { ser: [{ x, y: cum, cls: 'k4', w: 'thick', name: 'Heat absorbed by the coolant so far' }], ylab: 'Heat absorbed, kW', unit: 'kW', dp: 0, lo: 0, hi: Math.max(...cum.filter(isNum)) * 1.08, yfmt: v => fmt(v, 0) }];
     panels.legend = figLegHTML(panels[0].ser.concat(panels[1].ser)); figPanels(body, 'fg-heat-split', G, panels, 'hs');
     const maxQ = Math.max(...cum.filter(isNum));
-    return { sub: (d.radiation ? 'Radiation is on. ' : 'Radiation is off: the radiative curve is zero. ') + 'Coolant heat at the outlet end ' + fmt(maxQ, 0) + ' kW; the jacket heat is ' + fmt(d.Q_total_kW, 0) + ' kW (' + fmt((maxQ / d.Q_total_kW - 1) * 100, 1) + ' % apart).' }
+    return { sub: (d.radiation ? 'Radiation is on. ' : 'Radiation is off: the radiative curve is zero. ') + 'Coolant heat at the outlet end ' + fmt(maxQ, 0) + ' kW. The jacket heat is ' + fmt(d.Q_total_kW, 0) + ' kW (' + fmt((maxQ / d.Q_total_kW - 1) * 100, 1) + ' % apart).' }
   }
 });
 figAdd({
@@ -312,7 +312,7 @@ figAdd({
     chartCore('fg-coolant-props', { aspect: .36, minH: 220, maxH: 320, xlo: xT[0], xhi: xT[xT.length - 1], lo: q === 'mu' || q === 'k' || q === 'rho' ? Math.min(0, r[0]) : 0, hi: r[1], series: [{ x: xT, y, cls: 'k3', w: 'thick', label: PPQ[q][0] }], vlines: vl,
       extra: c => '<rect class="band-ok" x="' + c.X(kT(lo)) + '" y="' + c.mt + '" width="' + Math.max(2, c.X(kT(hi)) - c.X(kT(lo))) + '" height="' + (c.end - c.mt) + '"/><rect class="band-warn" x="' + c.X(kT(wlo)) + '" y="' + c.mt + '" width="' + Math.max(2, c.X(kT(whi)) - c.X(kT(wlo))) + '" height="' + (c.end - c.mt) + '"/>',
       xlab: 'Temperature, ' + ut(), ylab: PPQ[q][0] + ', ' + PPQ[q][1], xfmt: v => fmt(v, 0), yfmt: (v, dp) => fmt(v, dp === undefined ? PPQ[q][2] : Math.max(dp, PPQ[q][2])), tip: xx => '<b>' + fmt(xx, 0) + ' ' + ut() + '</b>' + tipRow('k3', PPQ[q][0], fmt(lerpArr(xT, y, xx), PPQ[q][2]) + ' ' + PPQ[q][1]), csv: () => ({ head: ['T, ' + ut(), 'cp_J_kgK', 'rho_kg_m3', 'k_W_mK', 'mu_Pa_s'], rows: pr.T.map((T_, i) => [kT(T_), pr.cp[i], pr.rho[i], pr.k[i], pr.mu[i]]) }) });
-    return { sub: 'At the mean jacket pressure ' + fmt(kBar(pr.p_bar), 0) + ' ' + upr() + '. Shaded: the bulk coolant and the wall-side range met along the jacket; lines mark where the property data stop being checked.' }
+    return { sub: 'At the mean jacket pressure ' + fmt(kBar(pr.p_bar), 0) + ' ' + upr() + '. Shaded: the bulk coolant and the wall-side range met along the jacket. Lines mark where the property data stop being checked.' }
   }
 });
 SEG.fpq = v => { FIG.pp.q = v; const P = PAGES[S.page]; P && P.redraw && P.redraw(); syncSegs() };
@@ -348,7 +348,7 @@ figAdd({
     if (st.sigma_mis.some(v => isNum(v) && v !== 0)) ser.push({ x, y: nz(st.sigma_mis).map(Math.abs), cls: 'k5', dash: 'd3', name: 'Closeout mismatch (size)' });
     body.innerHTML = '<div class="chart" id="fg-stress-allow"></div>' + figLegHTML(ser); const r = figRange(ser, .06);
     chartCore('fg-stress-allow', figBase(G, { aspect: .36, maxH: 340, series: ser.map(s => ({ x: s.x, y: s.y, cls: s.cls, dash: s.dash, w: s.w, label: s.name })), lo: 0, hi: r[1], ylab: 'Stress, MPa', yfmt: v => fmt(v, 0), vlines: [{ x: 0, label: 'Throat', cls: 'kn' }], tip: figTip(G, ser, 'MPa', 0), csv: () => ({ head: ['x_mm', 'T_hot_wall_K', 'von_Mises_hot_MPa', 'yield_MPa', 'thermal_MPa', 'pressure_hoop_MPa', 'closeout_mismatch_MPa'], rows: st.x_mm.map((v, i) => [v, st.T_wg[i], st.vm_hot[i], st.sy_hot[i], st.sigma_th[i], st.sigma_p[i], st.sigma_mis[i]]) }) }));
-    return { sub: 'Elastic screen at the hot face. Where the stress lies above the yield line the hot face yields every fire; yield is the held value at the local temperature.' }
+    return { sub: 'Elastic screen at the hot face. Where the stress lies above the yield line the hot face yields every fire. Yield is the held value at the local temperature.' }
   }
 });
 const BREEB = { elastic: x => 1 - x, shake: x => x <= .5 ? 2 : null, ratchet: x => x <= .5 ? 1 / x : 4 * (1 - x) };
@@ -368,7 +368,7 @@ figAdd({
     svg += '<text x="' + (W - mr) + '" y="' + (H - 6) + '" text-anchor="end">Pressure stress / yield, X</text><text x="6" y="10">Thermal stress / yield, Y</text>';
     figCustom('fg-bree', W, H, svg, () => ({ head: ['x_mm', 'T_hot_wall_K', 'X_pressure_over_yield', 'Y_thermal_over_yield'], rows: pts.map(p => [p.xm, p.T, p.X, p.Y]) }));
     const inN = pts.filter(p => p.Y > BREEB.elastic(p.X)).length;
-    return { sub: inN + ' of ' + n + ' stations are outside the elastic region. ' + 'Boundaries: Bree 1967, as coded in the three-fire tool; the closeout mismatch is not in X or Y.' }
+    return { sub: inN + ' of ' + n + ' stations are outside the elastic region. ' + 'Boundaries: Bree 1967, as coded in the three-fire tool. The closeout mismatch is not in X or Y.' }
   }
 });
 figAdd({
@@ -379,7 +379,7 @@ figAdd({
     const x = st.x_mm.map(figXc), y = st.life.map(v => v == null ? NaN : Math.log10(Math.max(v, 1))), ser = [{ x, y, cls: 'k1', w: 'thick', name: 'Estimated life' }], req = d.required_cycles, tops = Math.ceil(Math.max(...y.filter(isNum), req ? Math.log10(req) : 0) + .3);
     body.innerHTML = '<div class="chart" id="fg-fatigue"></div>' + figLegHTML(ser);
     chartCore('fg-fatigue', figBase(G, { aspect: .34, maxH: 320, series: ser.map(s => ({ x: s.x, y: s.y, cls: s.cls, w: s.w, label: s.name })), lo: 0, hi: tops, ylab: 'Fires to failure', yfmt: v => fmt(Math.pow(10, v), 0), limits: req ? [figLim(Math.log10(req), 'Required ' + fmt(req, 0) + ' fires', false)] : [], bands: req ? [{ y0: -1, y1: Math.log10(req), cls: 'band-bad' }] : [], vlines: [{ x: 0, label: 'Throat', cls: 'kn' }], tip: xx => '<b>x = ' + fmt(xx, 1) + ' ' + ul() + '</b>' + tipRow('k1', 'Estimated life', fmt(Math.pow(10, lerpArr(x, y, xx)), 0) + ' fires'), csv: () => ({ head: ['x_mm', 'life_fires', 'strain_range_mismatch'], rows: st.x_mm.map((v, i) => [v, st.life[i], st.eps_mismatch[i]]) }) }));
-    return { sub: 'Universal-slopes life of the rib ligament; outside 61 to 168,000 fires the number is an extrapolation.' }
+    return { sub: 'Universal-slopes life of the rib ligament. Outside 61 to 168,000 fires the number is an extrapolation.' }
   }
 });
 FIG.win = { };

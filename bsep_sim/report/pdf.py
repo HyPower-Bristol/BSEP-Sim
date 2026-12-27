@@ -165,7 +165,7 @@ class Pages:
             self.rule(self.y, INK, 0.7)
         header()
         for r in rows:
-            cl = [m.wrap(cell(v), w[i] - 2 * pad, size) for i, v in enumerate(r)]
+            cl = [m.wrap(cell(v), w[i] - 2 * pad, size, wt(i)) for i, v in enumerate(r)]
             h = max(len(x) for x in cl) * lh + 2 * pad
             if self.y + h > self.bottom:
                 self.new()

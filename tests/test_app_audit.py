@@ -46,7 +46,10 @@ def test_feed_fails_when_either_propellant_is_short(patch, says):
 
 @needs_node
 def test_feed_passes_with_enough_of_both():
-    assert badge(cfg(), "feed")[0] == "pass"
+    loss = dict(K=0.5, bore=0.02, source="made-up")
+    path = dict(inlet_fitting=loss, inlet_manifold=loss, turn_in=dict(K=0.5, source="made-up"), turn_out=dict(fitting="exit"), injector_manifold=loss)
+    assert badge(cfg({"feed.path_fuel": path, "feed.path_ox": {k: loss for k in ("inlet_fitting", "injector_manifold")}}), "feed")[0] == "pass"
+    assert badge(cfg(), "feed")[0] == "warn"                                                   # with blank losses it is not checked
 
 
 def test_the_oxidiser_margin_is_a_limit_of_every_design():
@@ -56,9 +59,9 @@ def test_the_oxidiser_margin_is_a_limit_of_every_design():
 
 
 @pytest.mark.parametrize("bad,says", [
-    ({"T_wg_max": {"maximum": 300}}, "maximum is not read"), ({"print_height": {}}, "needs a maximum"), ({"print_height": {"max": None}}, "needs a maximum"), ({"T_wg_max": {"min": 300}}, "needs a maximum"),
-    ({"T_wg": {"max": 900}}, "did you mean T_wg_max?"), ({"T_wg_max": 900}, "write it as"), ({"rib_min": {"unit": "m"}}, "needs a minimum"), ({"T_wg_max": {"max": "900"}}, "expected a number"),
-    ({"T_wg_max": {"max": float("nan")}}, "expected a number"), ({"wall": {"max": 1}}, "no such limit"), ({"l_star": {}}, "needs a minimum or a maximum")])
+    ({"T_wg_max": {"maximum": 300}}, "unknown key 'maximum'"), ({"print_height": {}}, "needs a maximum"), ({"print_height": {"max": None}}, "needs a maximum"), ({"T_wg_max": {"min": 300}}, "needs a maximum"),
+    ({"T_wg": {"max": 900}}, "did you mean T_wg_max?"), ({"T_wg_max": 900}, "is no limit. Give the number"), ({"rib_min": {"unit": "m"}}, "needs a minimum"), ({"T_wg_max": {"max": "hot"}}, "is not a number"),
+    ({"T_wg_max": {"max": float("nan")}}, "is not a number"), ({"wall": {"max": 1}}, "no such limit"), ({"l_star": {}}, "needs a minimum or a maximum")])
 def test_a_limit_that_nothing_would_check_is_refused(bad, says):
     d = inputs.normalise(store.get_preset("demo_3kN_40bar"))
     d["limits"] = bad

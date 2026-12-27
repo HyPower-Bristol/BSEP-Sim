@@ -76,7 +76,7 @@
   ST.combustion = {
     html: () => skeleton(
       chartCard('sec-sweeps', 'sweep', SY.isp + ', O/F sweep', 'sea level, c* efficiency ' + (engine.cfg.operating.eta_cstar || ''), 'ch-isp', '<span id="isp-leg"></span>')
-      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied; wall limit shaded',
+      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied. Wall limit shaded',
         '<div class="act"><button class="bt sm def" id="winrun">Run the jacket curves</button><button class="bt sm" id="winapply" disabled>Apply best point</button><span id="winmsg" class="hint"></span></div><div id="ch-win-w"></div><div id="ch-win-c"></div><div id="ch-win-s"></div>')
       + C.CB.html() + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
       inspector() + '<div class="panelbox" id="sec-prop"><div id="results"></div></div>'),
@@ -100,7 +100,7 @@
       let shade = null, vline = null;
       if (w && w.pts.length) { const f = w.pts.filter(x => x.ok); const first = w.pts.find(x => !x.ok && x.wall); if (w.limitOf != null) { vline = { x: w.limitOf, label: 'Wall limit, this jacket' }; shade = { x0: w.limitOf, c: '--crit', op: 0.07 }; } if (w.best) marks.push({ x: w.best.of, y: w.best.isp, label: 'Best feasible', fill: '--ink', dy: 16 }); if (w.opt) marks.push({ x: w.opt.of, y: w.opt.isp, label: 'I_sp optimum', dy: -10 }); }
       C.chart(host, { h: 168, series: ser.concat(idl), xlo: Math.min(...ser.flatMap(s => s.x)), xhi: Math.max(...ser.flatMap(s => s.x)), unit: 's', xlab: 'O/F', dec: 0, marks, vline, shade, sync: false, tipTitle: x => 'O/F ' + fmt(x, 2) });
-      q('#isp-leg').innerHTML = 'solid: with c* efficiency; dashed: ideal';
+      q('#isp-leg').innerHTML = 'solid: with c* efficiency. Dashed: ideal';
     },
     win() {
       const w = A.win && A.win.key === tkey() ? A.win : null, msg = q('#winmsg'), ap = q('#winapply'), rn = q('#winrun'); if (!rn) return; if (!(A.win && A.win.busy)) delete C.extProg.win;
@@ -163,6 +163,7 @@
     html: () => skeleton(
       C.NZB.exp()
       + card('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient and the separation pressure', '<div id="ch-wallx"></div><div id="ch-wallp"></div>')
+      + C.bellCard.html()
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
       + card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
@@ -184,7 +185,7 @@
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
-      C.sizeCard(g); C.contourFileRow(); C.sideCard(); C.exhaustCard();
+      C.sizeCard(g); C.bellCard.draw(); C.contourFileRow(); C.sideCard(); C.exhaustCard();
       const xr = [m.xmin, m.xmax], gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
       const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, right: 130, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: !!q('#ch-alt').offsetParent, label: 'Altitude sweep', stage: 'nozzle' });

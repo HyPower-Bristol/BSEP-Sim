@@ -100,7 +100,7 @@ def test_pressure_picture_runs_over_the_jacket_alone():
 def test_feed_branches_stand_in_working_order(data):
     feed = next(g for g in data["tree"] if g["stage"] == "feed")["kids"]
     assert [k["id"] for k in feed] == ["7.1", "7.2", "7.3", "7.4", "7.8", "7.5", "7.6", "7.9", "7.7", "7.10"]
-    assert [[x["id"].split("/")[1] for x in k["kids"]] for k in feed[:3]] == [["fuel", "ox"]] * 3
+    assert [[x["id"].split("/")[1] for x in k["kids"]] for k in feed[:3]] == [["fuel", "ox", "loss"], ["fuel", "ox"], ["fuel", "ox"]]
     acts = "\n".join(SRC.values())
     for g in data["tree"]:
         if g["stage"] in ("injector", "feed", "igniter", "vehicle", "extension"):

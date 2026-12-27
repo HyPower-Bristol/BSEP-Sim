@@ -100,11 +100,13 @@ The [discharge coefficient](nozzle-discharge.md) agrees with a series solution f
 | All | 283 | −0.30 % | 0.77 % | 2.8 % |
 
 <figure markdown>
-![Wall pressure from the solver and the measured taps along the nozzle](img/fast_cfd/jpl_wall_pressure.png)
-<figcaption>Wall pressure along the test nozzle.</figcaption>
+![Wall pressure from the solver and the measured taps along the nozzle](../img/figures/jpl-wall-pressure.svg){.diagram}
+<figcaption>Wall pressure along the test nozzle. All nine runs are drawn on one scale.</figcaption>
 </figure>
 
 The measured discharge coefficient of that nozzle is 0.987, and the solver gives 0.996. The boundary layer makes up the difference.
+
+The first shock of the plume **failed** its check. Of 45 measured air jets at Mach 2 to 3, 80 % are within 10 %, where 90 % were asked for. The others are off by up to 43 %, and in one a later shock was taken for the first. Two jets at Mach 1.5 are within 4 %. Use the plume to see the pattern, and take no distance from it. The nozzle flow and the thrust do not depend on the plume. See [Nozzle and plume CFD](../verification/plume-cfd.md).
 
 ## References
 

@@ -168,3 +168,16 @@ def test_a_target_the_cfd_gap_would_break_is_not_checked():
     s = tight["shape"]
     loose = F.design(res, ManifoldShape(target=0.04, side_port=s["side_port"], side_end=s["side_end"], ports=1))
     assert not any("met in this model only" in f or f.startswith("MANIFOLD") for f in loose["flags"])
+
+
+def test_a_missed_pressure_limit_stays_in_sight():
+    """The shares shown by the card are those of the stored 3-D runs, and the square ring reads FAILED."""
+    folder = ROOT / "data/verification/manifold_ring/cfd"
+    want = {}
+    for ring, name in (("Square test ring", "square_ring_slip_medium_time"), ("Ring of the demo engine", "demo_ring_medium_time")):
+        want[ring] = min(json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))["checks"]["port_total_over_1d"]["value"])
+    got = {r["ring"]: r for r in M.PRESSURE_3D}
+    assert set(got) == set(want) and all(r["over"] == pytest.approx(want[k], abs=5e-4) for k, r in got.items())
+    assert {k: r["status"] for k, r in got.items()} == {"Square test ring": "FAILED", "Ring of the demo engine": "pass"} and all((r["over"] > r["limit"]) == (r["status"] == "FAILED") for r in got.values())
+    js = (ROOT / "bsep_sim/web/cae/js/st_manifold.js").read_text(encoding="utf-8")
+    assert "this.against(d.pressure_3d" in js and "'Failed'" in js

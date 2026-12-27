@@ -25,7 +25,11 @@
         C.chart(q('#ch-mfs'), { series: [{ n: 'Side', c: '--s2', x: s.angle, y: s.side.map(v => KIND.Lmm.to(v)) }], xlab: 'angle, deg', xlo: 0, xhi: 360, unit: ku('Lmm'), dec: 1, zero: true, h: 170, tipTitle: v => fmt(v, 0) + ' deg' });
       }
       o.innerHTML = (d.shape ? '<div class="hint">' + d.shape.cases.map((c, j) => 'γ ' + c.gamma + (j ? ' green' : ' blue')).slice(0, 2).join(', ') + '. γ: share of the ring speed the channel flow keeps</div>' + this.ring(d, own) : '') + (d.options.length ? '<div class="sub2">Smallest ring for ' + pct(d.target) + '</div>' + mx.table(['Ports', 'Tapered<br>' + ku('Lmm'), 'mL', 'Constant<br>' + ku('Lmm'), 'mL'], d.options.map(x => [x.ports, x.side_port == null ? '-' : mm(x.side_port) + ' to ' + mm(x.side_end), ml(x.volume), mm(x.constant_side), ml(x.constant_volume)])) : '')
-        + (d.checks.length ? mx.table(['Check', 'Model', 'Check value', 'Ratio'], d.checks.map(c => ['<span title="' + H(c.method) + '">' + H(c.quantity) + '</span>', fmt(100 * c.sim, 2) + ' %', fmt(100 * c.hand, 2) + ' %', fmt(c.ratio, 3)])) : '') + mx.flags(d.flags);
+        + (d.checks.length ? mx.table(['Check', 'Model', 'Check value', 'Ratio'], d.checks.map(c => ['<span title="' + H(c.method) + '">' + H(c.quantity) + '</span>', fmt(100 * c.sim, 2) + ' %', fmt(100 * c.hand, 2) + ' %', fmt(c.ratio, 3)])) : '') + this.against(d.pressure_3d || []) + mx.flags(d.flags);
+    },
+    against(rows) {                                                        // the 1-D model beside 3-D flow, a missed limit stays in sight
+      return rows.length ? '<div class="sub2">Port pressure of the model against 3-D flow</div>' + mx.table(['Ring', '3-D above<br>model', 'Limit', 'Result'], rows.map(r => ['<span>' + H(r.ring) + '<div class="hint">' + H(r.why) + '</div></span>', '+' + pct(r.over), pct(r.limit),
+        '<span class="tm-st">' + C.GL[r.status === 'pass' ? 'pass' : 'fail'] + ' ' + (r.status === 'pass' ? 'Pass' : 'Failed') + '</span>'])) : '';
     },
     ring(d, own) {
       const s = d.shape;

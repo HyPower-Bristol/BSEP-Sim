@@ -19,7 +19,7 @@
     '1.3': V('fuel ox pc of', 'sec-gas', false, [['perf', 'Gas properties']], 'gas_t'),
     '1.3/x': V('pc of', 'sec-gasx', false, [['perf', 'Gas properties']], 'gas_t'),
     '1.3/of': V('fuel ox pc', 'sec-gasof', false, [['perf', 'Gas properties']], 'gas_t'),
-    '1.3/mix': V('fuel ox pc of', 'sec-gasmix', false, [['perf', 'Gas properties']], 'gas_t'),
+    '1.3/mix': V('fuel ox pc of', 'sec-products', false, [['gas-products', 'Combustion products']], 'gas_t'),
     '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']], 'gas_t'),
     '1.4/*': V('pc of eta', 'sec-swp', false, [['sweep', 'Sweeps']], 'gas_t'),
     '1.5': V('pc of', 'sec-window', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'gas_t'),
@@ -28,6 +28,7 @@
     '2.2/chamber': V('src ls contr tc rcu', 'sec-cham', ['#sdCham'], [['contour', 'Contour']], 'mach'),
     '2.2/throat': V('src dt r1 r2', 'sec-thr', ['#sdThr'], [['discharge', 'Discharge coefficient'], ['wall-temp', 'Wall temperature']], 'mach'),
     '2.2/bell': V('src div al tn te tnc tec mta mld mmd mte lf', 'sec-bell', ['#sdBell'], [['bell-angles', 'Bell angles'], ['moc', 'Characteristics']], 'mach'),
+    '2.2/fit': V('src eps lf', 'sec-bellfit', false, [['bell-length', 'Bell inside a length']], 'plain'),
     '2.2/size': V('', 'sec-size', false, [['size-limits', 'Size limits']], 'plain'),
     '2.3': V('eps div lf lbl lkin', 'sec-losses', ['#sdPerf'], [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss'], ['kinetics', 'Reaction rates']], 'mach'),
     '2.4': V('eps pam', 'sec-alt sec-throttle', false, [['throttle', 'Throttle'], ['separation', 'Separation']], 'wall_p'),
@@ -37,12 +38,15 @@
     '2.6': V('eps ls', 'sec-sweeps', false, [['sweep', 'Sweeps']], 'mach'),
     '2.6/*': V('eps ls contr lf', 'sec-nzswp', false, [['sweep', 'Sweeps']], 'mach'),
     '2.7': V('eps', 'sec-ext', false, [['nozzle-ext', 'Cut-back'], ['nozzle-swap', 'Swap']], 'plain'),
-    '3.1': V('liner', 'sec-library', false, [['liner-registry', 'Liner library']], 'assign'),
+    '2.8': V('eps contr fa fze', 'sec-expand', false, [['finite-area', 'Finite-area chamber'], ['freeze-point', 'Freeze point']], 'mach'),
+    '2.9': V('eps ls contr', 'sec-rules', false, [['sizing-rules', 'Sizing checks']], 'plain'),
+    '3.1': V('liner', 'sec-library sec-preview', false, [['material-library', 'Material library'], ['liner-registry', 'Liners']], 'assign'),
     '3.1/*': V('liner', 'sec-matone', false, [['liner-registry', 'Liner library'], ['allowables', 'Strength data']], 'assign'),
     '3.2': V('liner tc mc ec ra lim shell', 'sec-assign sec-matsel', true, [['liner', 'Liner'], ['allowables', 'Strength data']], 'assign', 1),
     '3.3': V('liner lim', '', false, [['study-materials', 'Materials in this design']], 'assign'),
     '3.3/props': V('liner', 'sec-matprops', false, [['liner-registry', 'Liner library']], 'assign'),
-    '3.3/design': V('liner lim', 'sec-matcmp', false, [['study-materials', 'Materials in this design']], 'wall_t'),
+    '3.3/tables': V('', 'sec-compare', false, [['material-compare', 'Comparing materials']], 'assign'),
+    '3.3/design': V('liner lim', 'sec-matcmp', false, [['study-materials', 'Materials in this design'], ['material-whatif', 'Other liners']], 'wall_t'),
     '3.3/best': V('liner', 'sec-matbest', false, [['study-materials', 'Materials in this design'], ['optimise', 'Optimiser']], 'wall_t'),
     '4.1': V('cool tin pin ff', 'sec-ccmp', false, [['coolant-props', 'Coolant']], 'coolant_t', 1),
     '4.3': V('n hx wth wch wex hth hch hex wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']], 'coolant_t', 1),
@@ -63,12 +67,16 @@
     '4.6': V('tld trp tbn tsd tfl lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
     '4.6/up': V('tld trp lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
     '4.6/down': V('tbn tsd tfl lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
+    '4.6/soak': V('', 'sec-soak', false, [['soak-back', 'Soak-back']], 'wall_t'),
     '4.7': V('lim', '', false, [['sens', 'Sensitivity'], ['sweep', 'Sweeps']], 'wall_t'),
     '4.7/sweep': V('lim', 'sec-csw', false, [['sweep', 'Sweeps']], 'wall_t'),
     '4.7/sens': V('lim', 'sec-sens', false, [['sens', 'Sensitivity']], 'wall_t'),
     '4.8': V('o_rough o_rbasis o_rval o_rsk o_rfrom o_rto o_rsm', 'sec-rough', false, [['rough', 'Roughness']], 'q'),
     '4.9': V('o_coat o_ct o_ck o_cbt o_cbk o_cbl o_csl', 'sec-coat', false, [['tbc', 'Coating']], 'wall_t'),
-    '4.10': V('o_sax o_sip o_sw2', 'sec-screens', false, [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']], 'wall_t'),
+    '4.14': V('', 'sec-uncooled', false, [['uncooled', 'Chamber without a jacket']], 'plain'),
+    '4.15': V('o_she', 'sec-headend', false, [['head-end', 'Wall near the injector']], 'q'),
+    '4.16': V('', 'sec-layer', false, [['gas-layer', 'Boundary layer']], 'q'),
+    '4.10': V('o_sax o_sip o_scv o_ssc o_sw2', 'sec-screens', false, [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['curvature', 'Channel curvature'], ['supercritical', 'Supercritical regime'], ['wall-section', '2-D wall section']], 'wall_t'),
     '4.11': V('n ra', 'sec-fault', false, [['fault', 'Channel fault']], 'wall_t'),
     '4.12': V('wl', 'sec-tc', false, [['tc-placement', 'Thermocouples']], 'wall_t'),
     '5.1': V('meop pf bf nf bt ts', 'sec-loads sec-loadp', false, [['st-proof-burst', 'Proof and burst'], ['limit-defs', 'Limits']], 'mises', 1),
@@ -79,11 +87,14 @@
     '5.2/printed': V('pr', 'sec-printed', false, [['st-printed', 'Printed condition']], 'util'),
     '5.3': V('co ts cond', 'sec-fe4', false, [['stress', 'Wall stress'], ['wall-temp', 'Wall temperature']], 'wall_t'),
     '5.3/cell': V('co ts cond', 'sec-fe', false, [['fig-xs-strip', 'Wall section'], ['wall-temp', 'Wall temperature']], 'wall_t'),
+    '5.3/sector': V('co ts cond', 'sec-sector', false, [['sector-3d', '3-D sector']], 'mises'),
     '5.3/window': V('co ts cond', 'sec-window', false, [['fig-thick-window', 'Thickness window']], 'mises'),
     '5.4': V('fires nf bt', 'sec-lifesum', false, [['life', 'Life'], ['three-fires', 'Three fires']], 'life', 1),
     '5.4/fires': V('fires', 'sec-fires sec-tf1 sec-tf2', false, [['three-fires', 'Three fires']], 'util'),
     '5.4/life': V('fires nf bt cond', 'sec-life', false, [['life', 'Life'], ['st-creep', 'Creep']], 'life'),
     '5.5': V('meop pf bf co pr', 'sec-margins', false, [['st-proof-burst', 'Proof and burst'], ['allowables', 'Strength data']], 'mises', 1),
+    '5.5/list': V('meop pf bf nf bt co pr', 'sec-stlist', false, [['st-checklist', 'Checks']], 'mises'),
+    '5.5/split': V('meop pf co ts', 'sec-split', false, [['st-checklist', 'Load split']], 'mises'),
     '5.5/proof': V('meop pf bf co pr', 'sec-checks', false, [['st-proof-burst', 'Proof and burst']], 'mises'),
     '5.5/buckling': V('meop co', 'sec-buck', false, [['st-buckling', 'Buckling']], 'mises'),
     '5.5/creep': V('nf bt pr', 'sec-creep', false, [['st-creep', 'Creep']], 'life'),
@@ -102,6 +113,8 @@
     '6.3': V('dpf dpo', 'sec-modes', false, [['acoustics', 'Chamber modes'], ['stability', 'Stability']], 'elements'),
     '6.3/chug': V('dpf dpo', 'sec-stab sec-trade', false, [['stability', 'Stability']], 'elements'),
     '6.3/hf': V('hfn hft hfca hfcd hfch hfbn hfbl', 'sec-hf', false, [['high-frequency', 'High frequency']], 'elements'),
+    '6.11': V('f_on f_t f_g f_l', 'sec-fplate', false, [['injector-face', 'Face plate']], 'elements'),
+    '6.12': V('dpf dpo', 'sec-boil', false, [['injector-boiling', 'Boiling at the injector']], 'elements'),
     '6.10': V('', 'sec-cda', false, [['cold-flow', 'Cold flow']], 'elements'),
     '6.10/water': V('', 'sec-cold', false, [['cold-flow', 'Cold flow']], 'elements'),
     '6.10/test': V('', 'sec-coldred', false, [['cold-flow-reduction', 'Reducing a test']], 'elements'),
@@ -109,6 +122,7 @@
     '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', ['.panelbox:has(>#results)'], [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']], 'press', 1),
     '7.1/fuel': V('pf lf of mf sp', 'sec-budfuel', false, [['feed', 'Pressure budget']], 'press', 1),
     '7.1/ox': V('po lo oo mo', 'sec-budox sec-n2o', false, [['feed', 'Pressure budget'], ['n2o-feed', 'N2O tank pressure']], 'press', 1),
+    '7.1/loss': V('', 'sec-supply', false, [['supply-losses', 'Fittings and manifolds']], 'press'),
     '7.2': V('', 'sec-tanks', false, [['feed', 'Tanks'], ['stand-limits', 'Stand limits']], 'press'),
     '7.2/fuel': V('', 'sec-tankfuel', false, [['feed', 'Tanks']], 'press'),
     '7.2/ox': V('', 'sec-tankox', false, [['feed', 'Tanks']], 'press'),
@@ -154,7 +168,7 @@
   };
   const css = document.createElement('style'); css.id = 'branchcss'; document.head.appendChild(css);
   const DRY = V('', 'sec-cstart', false, [['cooling-layout', 'Jacket layout'], ['channels', 'Channels']], 'plain');      /* every Cooling page of an engine without a jacket */
-  const WET = /^(4\.|5\.[1-5]|9\.(1|4|6)(\/|$)|9\.2\/section$)/;      /* pages that work on the jacket: without one they show the way to it */
+  const WET = /^(4\.(?!14$)|5\.[1-5]|9\.(1|4|6)(\/|$)|9\.2\/section$)/;      /* pages that work on the jacket: without one they show the way to it */
   const BARE = V('', 'sec-ststart', false, [['stress', 'Wall stress'], ['st-proof-burst', 'Proof and burst']], 'plain'), bare = id => /^5\.[1-5]/.test(id) && !(C.coolNone && C.coolNone()) && !(engine.cfg || {}).structures;      /* a cooled design without a structures block */
   const viewOf = C.branchView = id => (bare(id) ? BARE : null) || (WET.test(id) && C.coolNone && C.coolNone() ? DRY : null) || VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
   const kid = () => { const n = C.here(); if (A.mode !== 'design' || A.emb || n === A.stage) return null; const f = ST.find(n); return f && f.stage === A.stage && viewOf(n) ? Object.assign({ f, res: /^r:/.test(A.node) }, f.p || f.k) : null; };
@@ -208,15 +222,15 @@
     const all = [own].concat(ST.partsOf(f.k).map(x => { const [st, w] = one(x.id, ST.find(x.id)); return [st, w && st !== 'pass' ? x.label + ': ' + w : w]; })), bad = WORST.map(w => all.find(x => x[0] === w)).find(Boolean); return bad || all.find(x => x[0] === 'pass') || own;
   };
   /* why a branch has no result for the design as it is now, or ''. What a page still holds is then of the design before, so it gives no pass and no value */
-  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.|5\.|7\.1(\/|$))/, GEOM = /^4\.(3\/|13$|7$)/;
+  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.(?!14$)|5\.|7\.1(\/|$))/, GEOM = /^4\.(3\/|13$|7$)/;
   C.noResult = id => { if (!NEEDS.test(id) || C.coolNone() && !/^[45]\./.test(id)) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
   /* one gate for a refused design: a page that rests on the cooling run shows no card at all, only why and its inputs. The pages that hold the shape of the channels stay */
-  const GATE = /^(3\.2$|3\.3\/(design|best)|4\.|5\.[1-5]|6\.(?!5$)|7\.|8\.[23]|9\.(1|4|5|6)|11\.)/, GSTAGE = ['cooling', 'structure', 'feed', 'make'];
+  const GATE = /^(3\.2$|3\.3\/(design|best)|4\.(?!14$)|5\.[1-5]|6\.(?!5$)|7\.|8\.[23]|9\.(1|4|5|6)|11\.)/, GSTAGE = ['cooling', 'structure', 'feed', 'make'];
   C.gated = id => { if (C.coolNone() || GEOM.test(id) || !(GATE.test(id) || GSTAGE.includes(id))) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
   const SHUT = '\n#body>.xy>.lcol>*,#body>.xy>.side>*{display:none!important}';
   const cssOf = (k, v) => rules(A.stage, v) + (C.gated(k.id) ? SHUT : '');
   /* pages that work a result out on request do not carry the verdict of the steady run */
-  const ASKED = /^(3\.3|4\.13$|4\.6|4\.7)/;
+  const ASKED = /^(3\.3|4\.1[34]$|4\.6|4\.7)/;
   const one = (id, f) => {
     const g = f.g, v = viewOf(id), o = C.brOf(id), sg = g && C.state && C.state.stages[g.stage]; if (!sg) return [null, ''];
     if (sg.status === 'off' || sg.status === 'idle' && ST.SID[g.stage].optional) return ['idle', 'Off'];

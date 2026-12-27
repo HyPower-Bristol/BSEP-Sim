@@ -4,7 +4,7 @@ Theory pages define their own symbols beside the equations. This page collects t
 
 ## Quantities
 
-| Symbol | Meaning | Unit in files | Name in results |
+| Symbol | Meaning | Unit in files | Name in files |
 |---|---|---|---|
 | <a id="sym-pc"></a>\(p_c\) | chamber pressure at the injector end | Pa | `pc` |
 | <a id="sym-pe"></a>\(p_e\) | static pressure at the nozzle exit | Pa | `pe` |
@@ -18,10 +18,10 @@ Theory pages define their own symbols beside the equations. This page collects t
 | <a id="sym-tr"></a>\(T_r\) | temperature of a fluid over its critical temperature | none | `n2o_T_reduced` |
 | \(\eta_{c^*}\) | c\* efficiency, delivered over ideal | none | `eta_cstar` |
 | <a id="sym-isp"></a>\(I_{sp}\) | specific impulse | s | `isp_sl`, `isp_sl_delivered` |
-| \(C_F\) | thrust coefficient | none | |
+| \(C_F\) | thrust coefficient | none | `cf_amb`, `cf_sl_delivered` |
 | <a id="sym-eps"></a>\(\varepsilon\) | nozzle exit area over throat area | none | `eps` |
-| <a id="sym-lstar"></a>\(L^*\) | chamber volume over throat area | m | `l_star` |
-| <a id="sym-throat"></a>\(D_t\), \(A_t\) | throat diameter and area | m, m² | |
+| <a id="sym-lstar"></a>\(L^*\) | chamber volume over throat area | m | `l_star`, `l_star_m` |
+| <a id="sym-throat"></a>\(D_t\), \(A_t\) | throat diameter and area | mm, m² | `d_t_mm` for the diameter |
 | <a id="sym-mdot"></a>\(\dot m\) | mass flow | kg/s | `mdot_fuel`, `mdot_ox` |
 | \(q\) | heat flux into the wall | W/m² | `q`, `q_max` |
 | \(h_g\), \(h_c\) | gas-side and coolant-side heat transfer coefficient | W/(m² K) | `h_c` |
@@ -35,7 +35,7 @@ Theory pages define their own symbols beside the equations. This page collects t
 | \(R_a\) | average surface roughness | m | `ra` |
 | \(x\) | distance from the throat, positive towards the exit | m | `x` |
 
-Config and result files use SI units. The app shows bar and millimetres by default, and **Tools** changes that. Pressures are absolute in the app and in files unless marked bar(g).
+Design files use SI units. A result name that ends in a unit, such as `d_t_mm`, is in that unit. The app shows bar and millimetres by default, and **Tools** changes that. Pressures are absolute in the app and in files unless marked bar(g).
 
 ## Abbreviations
 

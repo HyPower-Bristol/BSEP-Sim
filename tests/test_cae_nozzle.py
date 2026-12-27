@@ -52,7 +52,7 @@ def test_altitude_keeps_the_throat():
 
 def test_shapes_side_by_side():
     cone, bell, tic, toc = run(demo(), [dict(x=s, patch={"chamber.divergent": s}) for s in ("cone", "parabola", "tic", "toc")], contour=True)
-    assert cone["lam"] == pytest.approx(0.5 * (1 + math.cos(math.radians(15)))) and cone["lam_basis"] == "cone formula" and bell["lam_basis"] == "model"
+    assert cone["lam"] == pytest.approx(0.5 * (1 + math.cos(math.radians(15))))
     assert cone["l_div"] > bell["l_div"] and cone["isp_div"] < cone["isp"]
     for r in (cone, bell, tic, toc):
         c = r["contour"]

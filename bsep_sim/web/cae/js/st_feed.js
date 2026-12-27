@@ -21,21 +21,24 @@
       const x = m.l + i * bw + bw * 0.14, w = bw * 0.72, y0 = Y(Math.max(it.lo, it.hi)), y1 = Y(Math.min(it.lo, it.hi));
       s += '<rect x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(1.5, y1 - y0).toFixed(1) + '" fill="' + cv(it.c) + '"' + (it.neg ? ' fill-opacity=".85"' : '') + '/>';
       s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y0 - 5).toFixed(1) + '" text-anchor="middle" class="lab strong" fill="' + ink + '">' + it.t + '</text>';
-      s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (Hh - 18) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">' + (bw < 58 ? ({ Delivery: 'Deliv.', Orifice: 'Orif.', Injector: 'Inj.', Jacket: 'Jkt.' }[it.n] || it.n) : it.n) + '</text>';
+      s += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (Hh - 18) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">' + (bw < 58 ? ({ Delivery: 'Deliv.', Orifice: 'Orif.', Injector: 'Inj.', Jacket: 'Jkt.', Fittings: 'Fit.', 'Fittings*': 'Fit.*' }[it.n] || it.n) : it.n) + '</text>';
       if (i < n - 1 && it.lvl != null) s += '<line x1="' + (x + w).toFixed(1) + '" x2="' + (x + bw * 1.14).toFixed(1) + '" y1="' + Y(it.lvl).toFixed(1) + '" y2="' + Y(it.lvl).toFixed(1) + '" stroke="' + axis + '" stroke-dasharray="3 3"/>';
     });
     host.innerHTML = ''; host.classList.add('chart'); host.insertAdjacentHTML('beforeend', '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="display:block">' + s + '</svg>');
   }
   const bar = v => KIND.P.to(v);
-  function budgetItems(x, jdp, pc, name) {
+  /* b: the budget of the server for this side (engine/supply.py). Without it, while the jacket is still being worked out, the parts known from the inputs */
+  function budgetItems(x, jdp, pc, b) {
     const lines = [['Delivery', x.delivery, '--s1', 'tot'], ['Lines', x.lines, '--axis', 'drop']];
+    let path = 0;
+    if (b) { const at = ks => b.rows.filter(r => r.included && ks.includes(r.key)).reduce((n, r) => n + r.dp, 0); path = b.rows.filter(r => r.included && !['pc', 'injector', 'orifice', 'jacket', 'lines'].includes(r.key)).reduce((n, r) => n + r.dp, 0); lines.push([b.missing.length ? 'Fittings*' : 'Fittings', path, '--s6', 'drop']); jdp = b.rows.some(r => r.key === 'jacket') ? at(['jacket']) : null; }
     if (jdp != null) lines.push(['Jacket', jdp, '--s2', 'drop']);
     lines.push(['Orifice', x.orifice, '--s4', 'drop'], ['Injector', x.injector_dp, '--s5', 'drop']);
     const items = []; let lvl = 0;
     lines.forEach(l => { if (l[3] === 'tot') { lvl = l[1]; items.push({ n: l[0], lo: 0, hi: bar(l[1]), c: l[2], t: fmt(bar(l[1]), bar(l[1]) >= 100 ? 0 : 1), lvl: bar(lvl) }); } else { const hi = lvl; lvl -= l[1]; items.push({ n: l[0], lo: bar(lvl), hi: bar(hi), c: l[2], t: Math.abs(bar(l[1])) < 0.05 ? '0' : '-' + fmt(bar(l[1]), 1), lvl: bar(lvl) }); } });
-    const spare = lvl - pc; items.push({ n: jdp != null ? 'Spare' : 'Left', lo: bar(Math.min(pc, lvl)), hi: bar(Math.max(pc, lvl)), c: spare < 0 ? '--crit' : '--s3', t: (spare >= 0 ? '+' : '-') + fmt(Math.abs(bar(spare)), 1), neg: spare < 0, lvl: null });
+    const spare = lvl - pc; items.push({ n: jdp != null || b ? 'Spare' : 'Left', lo: bar(Math.min(pc, lvl)), hi: bar(Math.max(pc, lvl)), c: spare < 0 ? '--crit' : '--s3', t: (spare >= 0 ? '+' : '-') + fmt(Math.abs(bar(spare)), 1), neg: spare < 0, lvl: null });
     items.push({ n: 'pc', lo: 0, hi: bar(pc), c: '--s7', t: fmt(bar(pc), 0) });
-    return { items, spare, sum: [x.delivery, x.lines].concat(jdp != null ? [jdp] : [], [x.orifice, x.injector_dp, pc]) };
+    return { items, spare, path, left: C.supplyLeft(b), sum: lines.map(l => l[1]).concat([pc]) };
   }
   const handCalc = (b, jdp) => 'Hand calc, ' + ku('P') + ': ' + fmt(bar(b.sum[0]), 2) + b.sum.slice(1).map(v => ' - ' + fmt(bar(v), 2)).join('') + ' = ' + (b.spare >= 0 ? '' : '') + fmt(bar(b.spare), 2) + (b.spare < 0 ? ' (short)' : ' spare');
 
@@ -137,7 +140,7 @@
         + '<td class="n">' + (n && n[i].v != null ? fmt(n[i].v, 1) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].dp, 2) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].p_out, 1) : '-') + '</td><td class="n"><button class="bt sm" data-fdel="' + s + ':' + i + '" aria-label="Remove">✕</button></td></tr>').join('');
       return '<table class="q mt"><tr class="gh"><th>Part</th><th class="n">m/s</th><th class="n">' + SY.dp + ' ' + ku('P') + '</th><th class="n">p after<br>' + ku('P') + '(abs)</th><th></th></tr>' + rows + '</table><div class="act"><select data-fnew="' + s + '"><option value="">Add a part</option>'
         + Object.keys(NEWP).map(k => '<option value="' + k + '">' + KNAME[k].replace(/<[^>]+>/g, '') + '</option>').join('') + '</select></div>'
-        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P'), 'feed-line', d.margin < 0 ? 'fail' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
+        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P') + (d.margin >= 0 && (d.not_included.length || d.doubts.length) ? ' not checked' : ''), 'feed-line', d.margin < 0 || d.not_included.length || d.doubts.length ? 'fail' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
           .concat(d.venturis.length ? [['Venturi flow', fmt(d.venturis[0].flow, 4), 'kg/s', 'feed-venturi'], ['Throat for the design flow', kd('Lmm', d.venturis[0].throat_for_design, 3), ku('Lmm'), 'feed-venturi'], ['Venturi outlet / inlet p', fmt(d.venturis[0].ratio, 2), 'limit ' + fmt(d.venturis[0].recovery, 2), 'feed-venturi', d.venturis[0].ratio > d.venturis[0].recovery ? 'fail' : 'solve']] : []))
           + '<div class="act"><button class="bt sm mainact" data-fuse="' + s + '">Use in the pressure budget</button></div>' : '');
     },
@@ -228,12 +231,12 @@
     if (t.dataset.fp) { const v = parseF(t); if (v === undefined) { t.classList.add('bad'); return; } t.classList.remove('bad'); t.blur();
       /* a value typed over a calibrated one no longer comes from the fire, so its source goes */
       const src = /line_factor$/.test(t.dataset.fp) ? t.dataset.fp + '_source' : /^feed_system\.(fuel|ox)\.line\.\d+\.cda$/.test(t.dataset.fp) ? t.dataset.fp.replace(/cda$/, 'source') : '';
-      engine.edit(src && at(src) ? { [t.dataset.fp]: v, [src]: '' } : { [t.dataset.fp]: v }); C.noteChange(); sys.draw(); }
+      engine.edit(Object.assign({ [t.dataset.fp]: v }, src && at(src) ? { [src]: '' } : {}, /line_factor$/.test(t.dataset.fp) && at(t.dataset.fp + '_flow') ? { [t.dataset.fp + '_flow']: null } : {})); C.noteChange(); sys.draw(); }
     if (t.dataset.fnew && t.value) { const p = 'feed_system.' + t.dataset.fnew + '.line'; engine.edit(p, at(p).concat([Object.assign({}, NEWP[t.value])])); C.noteChange(); sys.draw(); }
   });
   const addSystem = async () => { try { const d = await engine.run('feed_example', {}); engine.edit('feed_system', d.system); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } };
   /* the line loss and the tank pressure of the feed system become the delivery and the line drop of the budget */
-  const useLines = l => { const d = (C.taskData('feed-sys') || {}).sides, ch = {}; if (!d) return; l.forEach(s => { ch['feed.dp_lines_' + s] = Math.max(0, d[s].dp_line); ch['feed.p_' + s + '_delivery'] = d[s].p_tank + d[s].head; }); engine.edit(ch); C.noteChange(); C.log('The pressure budget now uses the ' + (l.length > 1 ? 'lines' : mx.prop()[l[0] + 'Name'] + ' line') + ' of the feed system.', 'k'); };
+  const useLines = l => { const d = (C.taskData('feed-sys') || {}).sides, ch = {}; if (!d) return; l.forEach(s => { const dp = ch['feed.dp_lines_' + s] = Math.max(0, d[s].dp_line); ch['feed.dp_lines_note_' + s] = (d[s].doubts || []).length ? { dp, text: d[s].doubts.join('. ') } : null; ch['feed.p_' + s + '_delivery'] = d[s].p_tank + d[s].head; }); engine.edit(ch); C.noteChange(); C.log('The pressure budget now uses the ' + (l.length > 1 ? 'lines' : mx.prop()[l[0] + 'Name'] + ' line') + ' of the feed system.', 'k'); };
   const runBurn = () => { C.task('feed-burn', 'feed_burn', { burn_s: burnS() }, { run: true, label: 'Burn, ' + burnS() + ' s', stage: 'feed' }); sys.draw(); };
   document.addEventListener('click', e => {
     const x = e.target.closest('[data-fdel]'), u = e.target.closest('[data-fuse]');
@@ -244,11 +247,11 @@
     if (e.target.closest('#fsRun')) runBurn();
   });
 
-  const LV = () => ['Delivery', 'Lines', 'Orifice', 'Jacket', 'Injector', 'Chamber'], LVS = ['Deliv.', 'Lines', 'Orif.', 'Jkt.', 'Inj.', 'pc'];
+  const LV = () => ['Delivery', 'Lines', 'Fittings', 'Orifice', 'Jacket', 'Injector', 'Chamber'], LVS = ['Deliv.', 'Lines', 'Fit.', 'Orif.', 'Jkt.', 'Inj.', 'pc'];
   /* the budget of both sides in Pa. jdp: jacket drop, null while the cooling march runs */
   const budget = () => {
     const t = T1_(), t2 = T2_(), f = t && t.feed; if (!f || !f.fuel || C.coolFail()) return null;      /* a refused design has no jacket drop, so it has no spare pressure either */ const pc = t.perf.pc, none = !!(C.coolNone && C.coolNone()), cool = ((engine.cfg.cooling || [])[0] || {}).coolant, side = none ? '' : cool === (engine.cfg.operating.oxidizer || 'LOX') ? 'ox' : cool === 'WATER' ? '' : 'fuel', jdp = none || !side ? 0 : !C.coolFail() && t2 && t2.summary && isNum(t2.summary.jacket_dp) ? t2.summary.jacket_dp : null;
-    return { t, f, pc, jdp, none: none || !side, side, fuel: budgetItems(f.fuel, side === 'fuel' ? jdp : null, pc), ox: budgetItems(f.ox, side === 'ox' ? jdp : null, pc) };      /* the jacket stands on the side that feeds it. Water has a supply of its own */
+    return { t, f, pc, jdp, none: none || !side, side, fuel: budgetItems(f.fuel, side === 'fuel' ? jdp : null, pc, C.supplyBudget('fuel')), ox: budgetItems(f.ox, side === 'ox' ? jdp : null, pc, C.supplyBudget('ox')) };      /* the jacket stands on the side that feeds it. Water has a supply of its own */
   };
   const signed = v => (v < 0 ? '-' : '+') + kd('P', Math.abs(v), 1) + ' ' + ku('P');
 
@@ -259,7 +262,7 @@
         card('sec-budget', 'feed', 'Pressure budget', 'pressure after each part, absolute', '<div id="ch-bud"></div>')
         + card('sec-budfuel', 'feed', 'Fuel side', 'delivery down to the spare, absolute pressure', '<div id="wfFuel"></div><div class="hint" id="wfFuelH"></div><div id="bdFuel"></div>')
         + card('sec-budox', 'feed', side.ox + ' side', 'delivery down to the spare, absolute pressure', '<div id="wfOx"></div><div class="hint" id="wfOxH"></div><div id="bdOx"></div>')
-        + (ox === 'N2O' ? card('sec-n2o', 'n2o-feed', 'N2O at the tank', 'self-pressurised: the tank pressure is the vapour pressure', '<div id="ch-n2o"></div><div id="n2oTbl"></div>') : '')
+        + (C.supplyCard ? C.supplyCard.html() : '') + (ox === 'N2O' ? card('sec-n2o', 'n2o-feed', 'N2O at the tank', 'self-pressurised: the tank pressure is the vapour pressure', '<div id="ch-n2o"></div><div id="n2oTbl"></div>') : '')
         + card('sec-stand', 'feed', 'Stand limits', 'AEL J1, ICD AEDN-1904 issue 2', '<div id="ch-stand"></div><div id="standTbl"></div>')
         + card('sec-tanks', 'feed', 'Stand tanks', 'stand tank against the fire you want', '<div class="act">' + burnBox('Fire time') + '<span class="hint" id="tankMsg"></span></div><div id="tankTbl"></div>')
         + SIDES.map(s => card('sec-tank' + s, 'feed', side[s] + ' tank', 'used over the fire, against what the stand tank holds', '<div class="act">' + burnBox('Fire time') + '</div><div id="ch-tank' + s + '"></div><div id="tkTbl' + s + '"></div>')).join('')
@@ -274,21 +277,21 @@
         q('#ch-stand').innerHTML = mx.startBox('With the feed pressures', ['Pressure needed against the delivery line of the stand', 'Margin to each stand limit']); q('#ch-bud').innerHTML = box(['Pressure after the lines, the jacket and the injector of both sides', 'Spare pressure of each side', 'Limits of the test stand']); q('#wfFuel').innerHTML = box(['Fuel delivery, line, jacket and injector drop', 'Spare fuel pressure']); q('#wfOx').innerHTML = box(['Oxidiser delivery, line and injector drop', 'Spare oxidiser pressure']);
         ['#wfFuelH', '#wfOxH', '#bdFuel', '#bdOx', '#results', '#standTbl'].forEach(i => { q(i).innerHTML = ''; }); q('#tankTbl').innerHTML = box(['Longest fire on the stand tanks', 'Propellant for the fire time']); SIDES.forEach(s => { q('#tkTbl' + s).innerHTML = box(['Propellant used over the fire', 'Longest fire on this tank']); q('#ch-tank' + s).innerHTML = ''; });
       } else {
-        const bf = b.fuel, bo = b.ox, f = b.f, calc = !b.none && b.jdp == null, jw = C.coolFail() ? 'The jacket has no result, so its drop is left out. ' : 'Jacket drop is still being calculated. ';
+        const bf = b.fuel, bo = b.ox, f = b.f, calc = !b.none && b.jdp == null, more = x => (x.left ? '. * ' + x.left : ''), jw = C.coolFail() ? 'The jacket has no result, so its drop is left out. ' : 'Jacket drop is still being calculated. ';
         if (q('#ch-bud .startbox')) ['#tankTbl', '#tkTblfuel', '#tkTblox', '#wfFuel', '#wfOx'].forEach(i => { q(i).innerHTML = ''; });
         if (shown('sec-budget')) this.levels(b);
         if (shown('sec-budfuel')) waterfall(q('#wfFuel'), bf.items, { unit: ku('P') + '(abs)' }); if (shown('sec-budox')) waterfall(q('#wfOx'), bo.items, { unit: ku('P') + '(abs)' });
-        q('#wfFuelH').textContent = (calc && b.side === 'fuel' ? jw : '') + handCalc(bf); q('#wfOxH').textContent = (calc && b.side === 'ox' ? jw : '') + handCalc(bo);
-        const flowRow = x => ['Flow', fmt(x.mdot, 4), 'kg/s', 'feed'], tbl = (h, x, y) => rTable(h, [['Delivery', kd('P', x.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Pressure needed', kd('P', x.delivery - y.spare, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', y.spare, 2), ku('P'), 'feed', y.spare < 0 ? 'fail' : 'solve'], ['Injector ' + SY.dp + ' / ' + SY.pc, fmt(x.injector_dp / b.pc, 3), '', 'injector'], flowRow(x), ['Stand flow limit', x.mdot_max != null ? fmt(x.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
+        q('#wfFuelH').textContent = (calc && b.side === 'fuel' ? jw : '') + handCalc(bf) + more(bf); q('#wfOxH').textContent = (calc && b.side === 'ox' ? jw : '') + handCalc(bo) + more(bo);
+        const flowRow = x => ['Flow', fmt(x.mdot, 4), 'kg/s', 'feed'], tbl = (h, x, y) => rTable(h, [['Delivery', kd('P', x.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Pressure needed', kd('P', x.delivery - y.spare, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', y.spare, 2), ku('P') + (y.spare >= 0 && y.left ? ' not checked' : ''), 'feed', y.spare < 0 ? 'fail' : y.left ? 'need' : 'solve'], ['Injector ' + SY.dp + ' / ' + SY.pc, fmt(x.injector_dp / b.pc, 3), '', 'injector'], flowRow(x), ['Stand flow limit', x.mdot_max != null ? fmt(x.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
         q('#bdFuel').innerHTML = tbl('', f.fuel, bf); q('#bdOx').innerHTML = tbl('', f.ox, bo); q('#results').innerHTML = tbl('Fuel side', f.fuel, bf) + tbl(ox.oxName + ' side', f.ox, bo);
         if (ox.ox === 'N2O') this.n2o(t, f); if (shown('sec-stand')) this.stand(t, f, bf); this.tanks(t);
       }
-      sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
+      if (C.supplyCard) C.supplyCard.draw(); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
     },
     /* both sides from the tank to the chamber. The last step down, from the injector to the chamber, is the injector drop and the spare */
     levels(b) {
-      const run = (x, j) => [x.delivery, x.delivery - x.lines, x.delivery - x.lines - x.orifice, x.delivery - x.lines - x.orifice - j, x.delivery - x.lines - x.orifice - j - x.injector_dp, b.pc].map(v => KIND.P.to(v)), n = LV(), w = q('#ch-bud').clientWidth, sh = v => (w < 520 ? LVS : n)[Math.round(v)] || '';
-      C.chart(q('#ch-bud'), { h: 200, series: [{ n: 'Fuel', c: '--s1', x: [0, 1, 2, 3, 4, 5], y: run(b.f.fuel, b.side === 'fuel' ? b.jdp || 0 : 0), w: 2 }, { n: mx.prop().oxName, c: '--s3', x: [0, 1, 2, 3, 4, 5], y: run(b.f.ox, b.side === 'ox' ? b.jdp || 0 : 0), w: 2, dash: '6 4' }], xlo: 0, xhi: 5, xticks: [0, 1, 2, 3, 4, 5], xfmt: sh, xlab: 'pressure after', unit: ku('P') + '(abs)', dec: 1, zero: true, right: 56, marks: [{ x: 4.5, y: KIND.P.to(b.pc + b.fuel.spare / 2), label: 'spare ' + signed(b.fuel.spare), dy: 16, fill: '--s1' }], tipTitle: v => 'After: ' + n[Math.round(v)] });
+      const run = (x, j, path) => { let p = x.delivery; return [p].concat([x.lines, path, x.orifice, j, x.injector_dp].map(d => (p -= d)), b.pc).map(v => KIND.P.to(v)); }, n = LV(), w = q('#ch-bud').clientWidth, sh = v => (w < 520 ? LVS : n)[Math.round(v)] || '';
+      C.chart(q('#ch-bud'), { h: 200, series: [{ n: 'Fuel', c: '--s1', x: [0, 1, 2, 3, 4, 5, 6], y: run(b.f.fuel, b.side === 'fuel' ? b.jdp || 0 : 0, b.fuel.path), w: 2 }, { n: mx.prop().oxName, c: '--s3', x: [0, 1, 2, 3, 4, 5, 6], y: run(b.f.ox, b.side === 'ox' ? b.jdp || 0 : 0, b.ox.path), w: 2, dash: '6 4' }], xlo: 0, xhi: 6, xticks: [0, 1, 2, 3, 4, 5, 6], xfmt: sh, xlab: 'pressure after', unit: ku('P') + '(abs)', dec: 1, zero: true, right: 56, marks: [{ x: 5.5, y: KIND.P.to(b.pc + b.fuel.spare / 2), label: 'spare ' + signed(b.fuel.spare), dy: 16, fill: '--s1' }], tipTitle: v => 'After: ' + n[Math.round(v)] });
     },
     n2o(t, f) {
       const p = t.propellant, h = q('#n2oTbl'); if (!h || !p || p.n2o_p_sat == null) return; const mg = p.n2o_p_sat_margin;
@@ -306,9 +309,9 @@
         C.chart(host, { h: 160, series: [{ n: 'J1 limit', c: '--s1', x: xs, y: ys }], xlo: 0, xhi: J1.m0, unit: ku('P') + '(g)', xlab: 'IPA flow, kg/s', dec: 0, marks: [{ x: mf, y: KIND.P.to(need - 101325), label: 'Needed', dy: 18 }, { x: mf, y: KIND.P.to(f.fuel.delivery - 101325), label: 'Set', dy: -9 }], tipTitle: x => C.flowT(x, 2), right: 24 });
       } else host.innerHTML = '<div class="hint">The J1 delivery line is held for IPA. This fuel has no stand curve.</div>';
       if (!d) { tbl.innerHTML = mx.note(r, 'about 15 s'); return; }
-      const fd = d.feed, st = d.propellant || {};
-      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P'), 'feed', fd.p_fuel_margin < 0 ? 'fail' : 'solve'],
-        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P'), 'feed', fd.p_ox_margin < 0 ? 'fail' : 'solve']])
+      const fd = d.feed, st = d.propellant || {}, left = s => (((fd.not_included || {})[s] || []).length ? ' not checked' : '');
+      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P') + left('fuel'), 'feed', fd.p_fuel_margin < 0 || left('fuel') ? 'fail' : 'solve'],
+        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P') + left('ox'), 'feed', fd.p_ox_margin < 0 || left('ox') ? 'fail' : 'solve']])
         + mx.flags([].concat((d.checks || []).filter(c => /pressure|flow|stand|burn/i.test(c.name) && c.status !== 'ok').map(c => c.name + ': ' + c.status)));
     },
     /* what the fire takes from the stand tanks: { fuel, ox } in kg, with the longest fire on each */

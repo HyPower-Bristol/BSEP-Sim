@@ -33,7 +33,7 @@ _L = {
     "chamber": ("at chamber", "m", "mm", 1e3), "throat": ("at throat", "m", "mm", 1e3), "exit": ("at exit", "m", "mm", 1e3),
     "points": ("Profile points [x / r_t, value]", "", "", 1.0),
     "helix_deg": ("Channel angle to the axis", "deg", "deg", 1.0), "helix_points": ("Channel angle profile [x / r_t, deg]", "", "", 1.0),
-    "roughness": ("Roughness (sand-grain)", "m", "um", 1e6), "ra": ("Measured roughness Ra", "m", "um", 1e6),
+    "roughness": ("Roughness (sand-grain)", "m", "um", 1e6), "ra": ("Measured roughness Ra", "m", "um", 1e6), "ra_kind": ("That roughness was measured as", "", "", 1.0),
     "roof_gable_deg": ("Printed roof gable angle", "deg", "deg", 1.0), "roof_overhang_deg": ("Shallowest channel roof allowed, from horizontal", "deg", "deg", 1.0),
     "build": ("Print direction", "", "", 1.0), "corner_fillet": ("Channel corner radius", "m", "mm", 1e3),
     "p_in": ("Coolant inlet pressure", "Pa", "bar", 1e-5), "T_in": ("Coolant inlet temperature", "K", "K", 1.0),
@@ -64,7 +64,7 @@ GROUPS = {"operating": "Operating point", "chamber": "Chamber and nozzle", "cool
 RANGE = {
     "flow_fraction": (0.01, 1.0), "passes": (2, 6), "ox_lead": (0.0, 60.0), "pc_ramp": (1e-3, 60.0), "burn": (0.01, 3600.0), "shutdown_ramp": (1e-3, 60.0), "fuel_lag": (0.0, 60.0),
     "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_water": (0.0, 0.5),
-    "thrust": (10.0, 1e6), "r_t": (5e-4, 0.25), "eps": (1.5, 500.0), "contraction": (1.2, 50.0), "l_star": (0.1, 10.0), "theta_conv_deg": (10.0, 80.0),
+    "thrust": (10.0, 1e6), "r_t": (5e-4, 0.25), "eps": (1.5, 500.0), "freeze_eps": (1.0, 500.0), "contraction": (1.2, 50.0), "l_star": (0.1, 10.0), "theta_conv_deg": (10.0, 80.0),
     "r_cu_over_rt": (0.0, 20.0), "r1_over_rt": (0.0, 20.0), "r2_over_rt": (0.0, 5.0), "alpha_deg": (5.0, 45.0), "theta_n_deg": (10.0, 60.0), "theta_e_deg": (0.5, 40.0), "l_frac": (0.5, 1.2),
     "moc_gamma": (1.05, 1.68), "lambda_div": (0.7, 1.0), "n_channels": (2, 2000), "chamber": (5e-5, 0.05), "throat": (5e-5, 0.05), "exit": (5e-5, 0.05), "helix_deg": (0.0, 80.0),
     "roughness": (0.0, 1e-3), "ra": (0.0, 5e-5), "roof_gable_deg": (0.0, 60.0), "roof_overhang_deg": (10.0, 80.0), "corner_fillet": (0.0, 5e-3), "T_in": (50.0, 700.0), "p_in": (1e4, 1e8), "n_stations": (20, 5000),

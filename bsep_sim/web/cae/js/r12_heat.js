@@ -8,7 +8,7 @@
   const C = root.CAE || {};
   const JPL = 'data/gas_side/jpl_throat_sa_barrel_2026-12-17.csv', SCALE_23 = 0.247;
   /* heat tables carried to another chamber: shown beside the basis while the table is in use */
-  const TABLE_NOTES = [['tca_cfd_B', 'UNVALIDATED for combustion gas. SA CFD on the contraction 7 chamber, injector face to cylinder end, then the carried JPL measured throat rows; first 4 mm mesh-dependent.'], ['tca/', 'UNVALIDATED off the contraction 5 chamber (carried by position).']];
+  const TABLE_NOTES = [['tca_cfd_B', 'UNVALIDATED for combustion gas. SA CFD on the contraction 7 chamber, injector face to cylinder end, then the carried JPL measured throat rows. First 4 mm mesh-dependent.'], ['tca/', 'UNVALIDATED off the contraction 5 chamber (carried by position).']];
   const grab = cfg => { const g = cfg.gas_side || {}; return { scale: g.scale == null ? 1 : g.scale, table: g.ratio_table || null, model: g.model || 'bartz', deposit: cfg.deposit && cfg.deposit.thickness ? JSON.parse(JSON.stringify(cfg.deposit)) : null }; };
   /* id, menu label, headline name, hover text, patch builder. "No silica layer" takes the layer away and changes nothing else: it asks whether the wall
      holds when the layer does not form. The measured-nozzle table is another gas side and says so. */
@@ -59,7 +59,7 @@
     const t2 = engine.s.t2, L = C.limitK(); if (!t2 || !t2.summary) return null;
     const T = t2.summary.T_wg_max, nm = nameNow(); let txt;
     if (isFinite(T) && isFinite(L) && L) { const over = T > L; txt = sg.status === 'fail' && !over && sg.why ? 'Fail: ' + sg.why : (over || sg.status === 'fail' ? 'Fail' : 'Pass') + ', ' + kd('dT', Math.abs(T - L), 0) + ' ' + ku('dT') + (over ? ' over ' : ' under ') + kd('T', L, 0) + ' ' + ku('T'); }
-    else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + sg.why;
+    else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + String(sg.why).replace(/^FAIL: /, '');
     return txt + ' (' + nm + ')';
   };
   /* per-station roof table: the single roof angle rows would show a value the printed channels do not use */

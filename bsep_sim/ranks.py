@@ -39,13 +39,16 @@ _BY_FEATURE = {
     "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
 _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
-           "rough-orient-sources "
+           "rough-orient-sources material-library material-compare worked-examples "
            "sym-pc sym-pe sym-pinj sym-psat sym-of sym-mdot sym-cstar sym-isp sym-eps sym-tc sym-tr sym-gamma sym-dp sym-throat sym-lstar sym-gain sym-pdown sym-rho")          # definitions of symbols
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
 _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar",      # registry status FAILED: it does no better than a fixed value
             3: "high-frequency injector-wall rough rough-smooth gas-integral gas-integral-valid gas-integral-result gas-wall gas-wall-model gas-wall-valid gas-wall-validation gas-wall-hand gas-wall-limits "
                "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped discharge "
-               "coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start"}
+               "curvature supercritical soak-back uncooled injector-face gas-products finite-area freeze-point sizing-rules head-end gas-layer "
+               "plume-cfd coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start "
+               "bell-length test-data test-data-window test-data-results inverse-heat-flux inverse-resolution fire-filter camera-clip supply-losses fires "
+               "material-whatif injector-boiling sector-3d st-checklist"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}
 
@@ -96,6 +99,9 @@ KEY = [(k, t) for t, ks in {
 }.items() for k in ks.split()]
 
 
+NOT_SHOWN = "not shown"
+
+
 @lru_cache(maxsize=1)
 def features() -> dict:
     """{id: {rank, name, feature, evidence, notes}} from docs/status/features.csv, empty when the file is not beside the code."""
@@ -136,8 +142,10 @@ def of_key(key):
 
 
 def text(topic):
-    """The words of the report column, for example "4 Verified"."""
+    """The words of the report column, for example "4 Verified". "not shown" when the table of the ranks is not in this installation."""
     r = of_topic(topic)
+    if r is None and topic in TOPIC and not features():
+        return NOT_SHOWN
     if r is None:
         raise KeyError(f"no validation rank for the topic {topic!r}: add it to bsep_sim/ranks.py")
     return "input" if r["rank"] == INPUT else f"{r['rank']} {r['name']}"

@@ -223,6 +223,7 @@ def igniter(b, url):
     b.js("document.querySelector('#igAdd').click()")
     b.wait(SETTLED + " && /Throat/.test(document.querySelector('#igOut').innerText)")
     b.size(1440, 3000, 2)
+    b.wait("!/unvalidated/.test(document.querySelector('#igOut').textContent)")          # the app turns the word into a badge a moment later
     time.sleep(1.5)
     b.shot(OUT / "igniter.webp", "#sec-ign,#sec-igeng")
 
@@ -330,7 +331,84 @@ def plan(b, url):
     b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
-GROUPS = dict(home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
+def press(b, sel, done, timeout=180, wait=1.5):
+    """Click a button and wait until the condition `done` holds."""
+    b.js(f"document.querySelector({json.dumps(sel)}).click()")
+    time.sleep(0.6)
+    b.wait(f"({done}) && {SETTLED}", timeout)
+    time.sleep(wait)
+
+
+def theory(b, url):
+    """One card each for the theory pages: the cards that need a button are run on the demo engine first."""
+    open_demo(b, url)
+    has = lambda sel, text: f"/{text}/.test((document.querySelector({json.dumps(sel)})||{{}}).innerText||'')"          # noqa: E731
+    b.size(1440, 6000, 2)
+    stage(b, "nozzle")
+    press(b, "#sdRun", "!!document.querySelector('#ch-side svg')")
+    b.shot(OUT / "nozzle-side.webp", "#sec-side")
+    press(b, "#xhRun", has("#xhOut", "Heat flux"))
+    b.shot(OUT / "nozzle-exhaust.webp", "#sec-exhaust")
+    b.size(1440, 9000, 2)
+    stage(b, "cooling")
+    b.js("[...document.querySelectorAll('#sec-tc button')].find(e=>e.textContent.trim()==='Predict readings').click()")
+    b.wait(f"document.querySelectorAll('#sec-tc table tr').length>14 && {SETTLED}", 240)
+    time.sleep(2)
+    b.shot(OUT / "cooling-tc.webp", "#sec-tc", height=474)
+    b.shot(OUT / "cooling-cell.webp", "#sec-fe")
+    stage(b, "structure")
+    checked(b)
+    b.shot(OUT / "structure-bree.webp", "#sec-bree")
+    b.shot(OUT / "structure-survival.webp", "#sec-checks")
+    stage(b, "injector")
+    b.js("[...document.querySelectorAll('#sec-orifice button')].find(e=>e.textContent.trim()==='Size').click()")
+    b.wait(has("#oriOut", "[0-9]") + " && " + SETTLED)
+    time.sleep(1)
+    b.shot(OUT / "injector-orifice.webp", "#sec-orifice")
+    stage(b, "feed")
+    b.js("document.querySelector('#fsAdd').click()")
+    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
+    b.wait(SETTLED)
+    press(b, "#sqRun", "!document.querySelector('#sqCh').hidden")
+    b.shot(OUT / "feed-sequence.webp", "#sec-sequence", height=671)
+    press(b, "#mfAdd", "!document.querySelector('#mfCh').hidden")
+    b.shot(OUT / "feed-manifold.webp", "#sec-manifold")
+    press(b, "#fcEx", "!document.querySelector('#fcRun').disabled")
+    press(b, "#fcRun", has("#fcOut", "[0-9]"))
+    b.shot(OUT / "feed-calibration.webp", "#sec-feedcal")
+    b.js("CAE.setTab('results')")
+    b.js("CAE.openNode('R.6e')")
+    b.wait("document.querySelectorAll('.wex').length>10", 120)
+    b.js("document.querySelector('#ex-impinging').open=true")
+    b.size(1440, 2400, 2)
+    time.sleep(1)
+    b.shot(OUT / "worked-examples.webp", card(b, ".wex"), height=812)
+
+
+def stand(b, url):
+    """Test mode: the map of what the engine may do, and the made-up demo stand."""
+    open_demo(b, url)
+    b.js("CAE.freeze().then(()=>1)")
+    b.js("CAE.setMode('test')")
+    b.size(1440, 5000, 2)
+    b.js("CAE.TM.select('T1')")
+    time.sleep(0.8)
+    press(b, "#t1Run", "/\\d/.test(document.querySelector('#t1Checks').innerText)")
+    b.js("CAE.TM.select('T2')")
+    time.sleep(0.8)
+    press(b, "#t2Run", "!!document.querySelector('#t2Map svg')", 400)
+    b.shot(OUT / "test-envelope.webp", "#sec-map")
+    b.js("CAE.TM.select('T8')")
+    b.wait("!!document.querySelector('#t8In select')")
+    b.js("""(()=>{const s=[...document.querySelectorAll('#t8In select')].find(x=>/Demo/.test(x.textContent));s.value=[...s.options].find(o=>/Demo/.test(o.text)).value;
+            s.dispatchEvent(new Event('change',{bubbles:true}))})()""")
+    time.sleep(1)
+    press(b, "#t8Run", "/Thrust/.test(document.querySelector('#t8Lim').innerText)")
+    b.shot(OUT / "test-stand.webp", "#sec-stlim,#sec-stread")
+    print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
+
+
+GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
 
 
 def main():

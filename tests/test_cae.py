@@ -149,6 +149,11 @@ def test_state_function_rules():
     o = _state(dict(base, cfg=dict(DEMO, liner=None)))
     assert o["stages"]["material"][0] == "need"
 
+    # a design file that names no liner is computed with the default one, so its hot wall is judged
+    bare = {k: v for k, v in DEMO.items() if k != "liner"}
+    o = _state(dict(base, cfg=bare, t2=dict(summary=dict(T_wg_max=1300.0, fuel_p_margin=1e5))))
+    assert o["stages"]["cooling"][0] == "fail" and o["stages"]["material"][0] == "pass"
+
     # failures: hot wall over the limit, separation
     o = _state(dict(base, t2=dict(summary=dict(T_wg_max=1300.0, fuel_p_margin=1e5))))
     assert o["stages"]["cooling"][0] == "fail"

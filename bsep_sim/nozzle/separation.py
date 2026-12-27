@@ -112,19 +112,19 @@ class Criterion:
 
 CRITERIA = {
     "summerfield": Criterion("summerfield", "const", summerfield, (2.84, 3.36), None, True, "cone 15 deg",
-                             "TM-77396 Eq 7; range Stark Tab 5.1 (gamma 1.25 row)"),
+                             "TM-77396 Eq 7. Range Stark Tab 5.1 (gamma 1.25 row)"),
     "schilling": Criterion("schilling", "pcpa", schilling, None, None, False, "short bell",
-                           "TM-77396 Eq 9; Stark Tab 5.1; no range stated"),
+                           "TM-77396 Eq 9. Stark Tab 5.1. No range stated"),
     "kalt_badal": Criterion("kalt_badal", "pcpa", kalt_badal, None, (5.0, 230.0), True, "cone",
-                            "Kalt-Badal 1965 Eq 2; range = Fig 1 data span (5-230), no limit printed"),
+                            "Kalt-Badal 1965 Eq 2. Range = Fig 1 data span (5-230), no limit printed"),
     "schmucker": Criterion("schmucker", "mach", schmucker, (1.0, 5.0), None, True, "any (cone-dominated data)",
-                           "TM-77396 Eq 11; M_i not above 5, Fig 25 axis 1-5"),
+                           "TM-77396 Eq 11. M_i not above 5, Fig 25 axis 1-5"),
     "stark": Criterion("stark", "mach", stark_turbulent, (2.4, math.inf), None, True, "bell, cone <= 10 deg",
-                       "Stark 2010 Gl 5.1; Ma_sep above about 2.4"),
+                       "Stark 2010 Gl 5.1. Ma_sep above about 2.4"),
     "stark_relaminarised": Criterion("stark_relaminarised", "mach", stark_relaminarised, (1.0, 2.4), None, True,
-                                     "cold-gas TIC", "Stark 2010 Gl 5.4; below about 2.4, cold gas only"),
+                                     "cold-gas TIC", "Stark 2010 Gl 5.4. Below about 2.4, cold gas only"),
     "morrisette": Criterion("morrisette", "mach", morrisette_contoured, (2.4, 4.5), None, True, "contoured",
-                            "Morrisette-Goldberg 1978 Eq 10; M_s 2.4-4.5"),
+                            "Morrisette-Goldberg 1978 Eq 10. M_s 2.4-4.5"),
 }
 
 
@@ -296,11 +296,11 @@ def lawrence_reshotko_tucker(mach, gamma, b=0.762):
 
 
 PLATEAU = {
-    "zukoski": (lambda m, g: zukoski(m), (1.4, 6.0), "Stark Tab 5.1; range Ostlund 2004 Eq 22 via survey (secondary)"),
-    "frey": (frey, (2.5, 4.5), "Stark Tab 5.1; shock angle fit range 2.5-4.5 (survey, Ostlund Eq 24)"),
-    "arens_spiegler": (arens_spiegler, None, "Stark Tab 5.1; no range stated"),
+    "zukoski": (lambda m, g: zukoski(m), (1.4, 6.0), "Stark Tab 5.1. Range Ostlund 2004 Eq 22 via survey (secondary)"),
+    "frey": (frey, (2.5, 4.5), "Stark Tab 5.1. Shock angle fit range 2.5-4.5 (survey, Ostlund Eq 24)"),
+    "arens_spiegler": (arens_spiegler, None, "Stark Tab 5.1. No range stated"),
     "reshotko_tucker_eq24": (lambda m, g: lawrence_reshotko_tucker(m, g, 0.762), None,
-                             "Lawrence Eq 24 corrected, B = 0.762; no range stated"),
+                             "Lawrence Eq 24 corrected, B = 0.762. No range stated"),
     "lawrence_b08": (lambda m, g: lawrence_reshotko_tucker(m, g, 0.8), None,
                      "Lawrence Eq 24 corrected, B = 0.8 (his own choice from this data: not held out)"),
 }

@@ -3,7 +3,7 @@
 """Ring manifold CFD (bsep_sim/cfd, OpenFOAM v2606) against the 1-D network, from the records in data/verification/manifold_ring.
 
 Reads the predictions made before the runs and the CFD records in cfd/, works out every check again from the plane averages
-and prints the tables of docs/verification/manifold-cfd-results.md. The limits are those written there before the runs.
+and prints the tables of docs/verification/manifold-cfd-results.md and manifold-optimisation.md. The limits are those written there before the runs.
 
     python tools/compare_manifold_ring.py
 """
@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "data/verification/manifold_ring"
 ORDER = ("square_ring_coarse", "square_ring_medium", "square_ring_fine", "square_ring_coarse_time", "square_ring_medium_time",
-         "demo_ring_coarse", "demo_ring_medium", "demo_ring_coarse_time", "demo_ring_medium_time")
+         "demo_ring_coarse", "demo_ring_medium", "demo_ring_coarse_time", "demo_ring_medium_time",
+         "demo_even_coarse_time", "demo_even_medium_time", "demo_small_coarse_time", "demo_small_medium_time")
 PORT_TOTAL = dict(square=0.02, demo=0.05)
 MESH = dict(port_total=0.02, min_over_mean=0.003)
 
@@ -23,7 +24,7 @@ def load(name):
 
 
 def prediction(name):
-    return load(f"{name.split('_')[0]}_ring_prediction.json")
+    return load(f"{'_'.join(name.split('_')[:2])}_prediction.json")
 
 
 def compare(name):
@@ -54,7 +55,9 @@ def compare(name):
 
 def judgeable(r):
     """A finished or converged run that filled the judged window and holds only finite numbers."""
-    numbers = [v for k, x in r.items() if k != "checks" for v in (x if isinstance(x, list) else [x]) if not isinstance(v, (str, bool, dict))]
+    numbers = [v for k, x in r.items() if k not in ("checks", "not_checked") for v in (x if isinstance(x, list) else [x]) if not isinstance(v, (str, bool, dict))]
+    if r.get("not_checked"):
+        return False
     return (r["state"] == "finished" or r["solver_converged"]) and r["iterations"] >= 200 and all(v is not None and math.isfinite(v) for v in numbers)
 
 
@@ -74,7 +77,8 @@ def main():
             print(f"  {k:22s} {v:20s} {'NOT CHECKED' if ok is None else 'inside' if ok else 'OUTSIDE'}")
     print()
     for a, b in (("square_ring_medium", "square_ring_fine"), ("square_ring_coarse_time", "square_ring_medium_time"),
-                 ("demo_ring_coarse", "demo_ring_medium"), ("demo_ring_coarse_time", "demo_ring_medium_time")):
+                 ("demo_ring_coarse", "demo_ring_medium"), ("demo_ring_coarse_time", "demo_ring_medium_time"),
+                 ("demo_even_coarse_time", "demo_even_medium_time"), ("demo_small_coarse_time", "demo_small_medium_time")):
         if a in have and b in have:
             print(f"{a} to {b}: " + ", ".join(f"{k} {v:+.4f} {'inside' if ok else 'OUTSIDE'}" for k, (v, ok) in mesh_change(a, b).items()))
 

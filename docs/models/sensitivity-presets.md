@@ -42,7 +42,7 @@ Three things to know when reading it:
 
 - **The step is your choice.** The bars show what a change of that size does. They do not say how uncertain the input is.
 - **The thrust is held.** A step in chamber pressure changes the throat size while the channels stay as they are. To run one finished engine at another pressure, use the [throttle map](engine-throttle.md).
-- **A failed step is reported.** On the demo engine the colder coolant inlet falls below the 280 K where the fuel data start, so that input is judged from one side only.
+- **A failed step is reported.** An input with one failed step is judged from the other side only. Fuel colder than 278.15 K is such a step, because the fuel data start there.
 
 ### Results for the demo engine
 
@@ -132,18 +132,24 @@ bsep datasheet configs/demo_3kN_40bar.yaml
 <figcaption>The datasheet of the demo engine, one landscape A4 page.</figcaption>
 </figure>
 
-It holds performance, dimensions, wall temperatures, spare pressure, structural margins and print checks. Every row has a status and a source.
+It holds performance, dimensions, wall temperatures, spare pressure, structural margins and print checks. Every row has a status for this engine, the evidence for the model and a source.
 
 A wall less than 80 K under its limit reads **NOT A CLEAR PASS** while the [2-D wall section](heat-wall-section.md) is off. With it on, the 2-D value counts too. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
 
-| Status | Meaning |
+| This engine | Meaning |
 |---|---|
 | input | set in the design, or geometry that follows from it |
 | cross-checked | a hand calculation of this number agrees |
 | validated | compared with a test of this engine |
-| UNVALIDATED | everything else, including every wall temperature |
+| not compared with a test | everything else, including every wall temperature. This is the status UNVALIDATED |
 
 If the design has a silica layer, the wall temperature is also given without it.
+
+The column **Evidence for the model (1 to 5)** holds the [validation rank](../status/index.md) of the model behind the number, with the id of its row, read from `docs/status/features.csv` each time a sheet is built. A value set in the design file has a dash. It says nothing about this engine and is never drawn in a pass colour. The heat flux has 5 because its model has been compared with measurements, and the heat flux of this engine still reads "not compared with a test". A result also has a dash when the comparison of its model was made on something else. The hot-wall temperature and the jacket pressure drop are such results: the cooling march was compared by heat flux and by the temperature rise of the coolant. The reason is in the source column.
+
+When the design gives the throat, as a radius or with an imported contour, the throat is the input and the thrust is the calculated value.
+
+`bsep report CONFIG --datasheet` writes the same two files into the report folder without a second analysis of the design. The HTML sheet prints on one page as well.
 
 <a id="report-pdf"></a>
 <a id="report-pdf-bsep-report-config-pdf"></a>

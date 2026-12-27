@@ -121,21 +121,27 @@
         if (!w || only) add('cooling', 'warn', 'Hot wall NOT CHECKED: no strength limit is set or held for this liner' + (only ? ', only its melting point' : '')); else if (s.T_wg_max > w.limit && !(s.T_wg_max > tmelt)) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(w.limit) + ', ' + w.source);
       }
     }
+    /* pressure parts: the check list decides. Every FAIL is named in one row, and it comes first so that it is never cut from the list */
+    const sv = m.surv, ck = sv && sv.checklist;
+    if (ck) {
+      const low = t => t.charAt(0).toLowerCase() + t.slice(1), bad = ck.rows.filter(r => r.status === 'FAIL'), open = ck.rows.filter(r => r.status !== 'FAIL' && r.status !== 'PASS');
+      if (bad.length) add('structure', 'fail', bad.map((r, i) => (i ? low(r.name) : r.name) + (typeof r.value === 'number' ? ' ' + nf(r.value, 2) : '') + (r.limit ? ' (' + r.limit + ')' : '')).join(', '));
+      if (sv.assessed === false) add('structure', 'warn', 'Pressure parts NOT CHECKED: ' + sv.why);
+      else if (open.length) add('structure', 'warn', open.length + ' pressure-part checks NOT CHECKED: ' + open.map(r => low(r.name)).join(', '));
+    } else if (sv && sv.assessed) {                       /* a result without a check list: its margins can fail, never pass */
+      [['Proof', sv.min_MS_proof], ['Burst', sv.min_MS_burst]].forEach(r => { if (typeof r[1] === 'number' && r[1] < 0) add('structure', 'fail', r[0] + ' margin ' + nf(r[1], 2) + ' < 0'); });
+      if (!out.structure) add('structure', 'warn', 'Pressure parts NOT CHECKED: no check list in the result');
+    } else if (m.stress && m.stress.summary) add('structure', 'warn', 'Pressure parts NOT CHECKED: no result of the survival checks yet');
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
       const req = cond.required_sf_yield; if (typeof sd.min_sf_yield === 'number') { if (req && sd.min_sf_yield < req) add('structure', 'fail', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < ' + nf(req, 2) + ' required'); else if (sd.min_sf_yield < 1) add('structure', 'warn', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < 1.00, the hot face yields each fire'); }
       if (typeof sd.max_melan_hot === 'number' && sd.max_melan_hot > 1) add('structure', 'warn', 'Melan ratio ' + nf(sd.max_melan_hot, 2) + ' > 1.00 at the hot face');
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
-      const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
+      const ft = m.stress.fatigue; if (ft && ft.status === 'FAIL' && !(ck && ck.rows.some(r => r.name === ft.name))) add('structure', 'fail', 'Life ' + nf(ft.value, 0) + ' fires (' + ft.limit + ')');
+      if (sd.structures_beyond_data) add('structure', 'warn', 'Wall screen NOT CHECKED: a property is used beyond its data');
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result: ' + FIX.noScreen(m.stress.flags));
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
-    const sv = m.surv; if (sv && sv.assessed) {
-      if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
-      if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
-      try { const b = sv.buckling, ms = ['startup', 'steady', 'shutdown'].map(k => Math.min(b[k].ligament.MS, b[k].ring_on_ties.MS)), mn = Math.min(...ms); if (mn < 0) add('structure', 'fail', 'Buckling margin ' + nf(mn, 2) + ' < 0'); } catch (e) { /* no buckling block */ }
-      try { const cr = sv.creep.worst.fraction_hotface; if (cr >= 1) add('structure', 'fail', 'Creep life used ' + nf(cr * 100, 0) + ' % > 100 %'); else if (cr > 0.1) add('structure', 'warn', 'Creep life used ' + nf(cr * 100, 0) + ' % of the life'); } catch (e) { /* no creep block */ }
-    }
     if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
     return out;
   };
@@ -421,7 +427,7 @@
   C.profileDialog = field => {
     const cl = (engine.cfg.cooling || [])[0]; if (!cl) return; const st = cl[field], nmF = field === 'height' ? 'Channel height' : 'Channel width';
     let pts = st.points ? st.points.map(a => a.slice()) : [[-10, st.chamber], [0, st.throat], [5, st.exit]];
-    const body = () => '<div class="profdlg" style="padding:10px 14px"><table><tr><th style="text-align:left">x / throat radius</th><th class="r" style="text-align:right">' + nmF + ', ' + ku('Lmm') + '</th><th></th></tr>' + pts.map((p, i) => '<tr><td><input data-px="' + i + '" value="' + sig(p[0], 4) + '"></td><td class="r"><input data-pv="' + i + '" value="' + sig(KIND.Lmm.to(p[1]), 4) + '"></td><td><button class="bt sm" data-prm="' + i + '"' + (pts.length <= 2 ? ' disabled' : '') + '>Remove</button></td></tr>').join('') + '</table><div class="note" style="margin-top:8px">x is 0 at the throat and positive downstream; values between points are linear, constant beyond the ends. ' + (st.points ? '' : 'Saving makes this a profile and the chamber, throat and exit rows then edit its end and throat plateaus.') + '</div><div class="ferrl" id="pfErr" role="alert" style="color:var(--st-need);min-height:16px;margin-top:4px"></div><div style="margin-top:4px"><button class="bt sm" id="pAdd">Add a point</button>' + (st.points ? ' <button class="bt sm" id="pOff">Use chamber, throat and exit instead</button>' : '') + '</div></div>';
+    const body = () => '<div class="profdlg" style="padding:10px 14px"><table><tr><th style="text-align:left">x / throat radius</th><th class="r" style="text-align:right">' + nmF + ', ' + ku('Lmm') + '</th><th></th></tr>' + pts.map((p, i) => '<tr><td><input data-px="' + i + '" value="' + sig(p[0], 4) + '"></td><td class="r"><input data-pv="' + i + '" value="' + sig(KIND.Lmm.to(p[1]), 4) + '"></td><td><button class="bt sm" data-prm="' + i + '"' + (pts.length <= 2 ? ' disabled' : '') + '>Remove</button></td></tr>').join('') + '</table><div class="note" style="margin-top:8px">x is 0 at the throat and positive downstream. Values between points are linear, constant beyond the ends. ' + (st.points ? '' : 'Saving makes this a profile and the chamber, throat and exit rows then edit its end and throat plateaus.') + '</div><div class="ferrl" id="pfErr" role="alert" style="color:var(--st-need);min-height:16px;margin-top:4px"></div><div style="margin-top:4px"><button class="bt sm" id="pAdd">Add a point</button>' + (st.points ? ' <button class="bt sm" id="pOff">Use chamber, throat and exit instead</button>' : '') + '</div></div>';
     const draw = m => { const h = q('.profdlg', m); h.outerHTML = body(); wire(m); };
     const read = m => { const out = []; for (let i = 0; i < pts.length; i++) { const x = FIX.checkNumber(q('[data-px="' + i + '"]', m).value), v = FIX.checkNumber(q('[data-pv="' + i + '"]', m).value, { positive: true }); if (!x.ok) return { err: 'Row ' + (i + 1) + ', x: ' + x.msg }; if (!v.ok) return { err: 'Row ' + (i + 1) + ', value: ' + v.msg }; out.push([x.v, KIND.Lmm.from(v.v)]); } for (let i = 1; i < out.length; i++) if (!(out[i][0] > out[i - 1][0])) return { err: 'x must increase from row to row.' }; return { pts: out }; };
     const wire = m => {
@@ -440,7 +446,7 @@
     const body = '<div class="ne" style="padding:12px 14px"><div class="f"><label>Name</label><input type="text" id="neName" value="new_engine" style="text-align:left"></div><div class="f"><label>Propellants</label><select id="nePair">' + PAIRS.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select></div>'
       + '<div class="f"><label>Thrust</label><input type="text" id="neF" value="' + sig(KIND.F.to(2000), 4) + '" inputmode="decimal"><u>' + ku('F') + '</u></div><div class="f"><label>Chamber pressure</label><input type="text" id="nePc" value="' + sig(KIND.P.to(30e5), 4) + '" inputmode="decimal"><u>' + ku('P') + '(abs)</u></div><div class="f"><label>O/F</label><input type="text" id="neOF" value="1.5" inputmode="decimal"><u></u></div>'
       + '<div class="f"><label>Cooling jacket</label><select id="neCool"><option value="1">Yes, fuel-cooled channels</option><option value="0">No, not cooled</option></select></div><div class="em" id="neErr" role="alert"></div>'
-      + '<div class="note">Starts from the shipped example with this propellant pair and re-sizes it to the thrust and pressure, shape ratios kept. ' + (dirty ? 'The open model has unsaved edits; they are lost.' : '') + '</div></div>';
+      + '<div class="note">Starts from the shipped example with this propellant pair and re-sizes it to the thrust and pressure, shape ratios kept. ' + (dirty ? 'The open model has unsaved edits. They are lost.' : '') + '</div></div>';
     const m = C.dialog('New engine', body, [['Create', 'ok', 1], ['Cancel', 'cancel']], {
       w: 500, on: (k, root) => {
         if (k !== 'ok') return; const err = t => { q('#neErr', root).textContent = t; return false; };

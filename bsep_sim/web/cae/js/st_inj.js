@@ -65,6 +65,7 @@
       R('rec', 'Post recess', 'injector.layout.recess', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }), R('pw', p.oxName + ' post tip wall', 'injector.layout.post_wall', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-layout' }), R('tol', 'Machining tolerance ±', 'injector.layout.tolerance', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }),
       R('emx', 'Element mixing efficiency', 'injector.layout.mixing_efficiency', { dp: 3, opt: 1, wk: 'injector-wall' }), R('plt', 'Plate thickness', 'injector.layout.plate_thickness', { kind: 'Lmm', dp: 2, opt: 1, noVar: 1, wk: 'injector-layout' }), R('pld', 'Plate outer diameter', 'injector.layout.plate_outer_diameter', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' })]);
     else want = dp;
+    want = want.concat(C.faceRows || []);          // injector face rows (r13_models.js)
     const sig_ = a => a.map(r => r.k + r.path + r.lab + (r.noVar || '')).join('|');
     if (kd_ !== 'orifice' && kd_ !== 'none' && kd_ !== 'blend') { const hf = (engine.cfg.injector || {}).high_frequency || {}, F = (k, lab, path, o) => R('hf' + k, lab, 'injector.high_frequency.' + path, Object.assign({ wk: 'high-frequency' }, o));
       const alone = other => (typeOf() === 'pintle' && hf[other] == null ? { noVar: 1 } : {});      /* no response is held for a pintle: one of the two on its own moves nothing */
@@ -106,6 +107,19 @@
     return { injector: b, orifice_injector: null };
   }
   C.injTypeBlock = typeBlock;
+  /* the server moves the start values of a type until its layout checks pass (injector/start.py). The answer is dropped if the block was edited meanwhile */
+  const blockNow = () => JSON.stringify(engine.cfg.injector);
+  function fitStart() {
+    const held = blockNow(), type = typeOf(); A.injFit = null; if (!type || type === 'orifice') return; delete A.tk.injstart;
+    C.task('injstart', 'injector_start', {}, { run: true, label: 'Injector start values', done: d => {
+      if (blockNow() !== held) return;
+      if (d.changes.length) { const b = JSON.parse(held); d.changes.forEach(c => { (c.input === 'n_elements' || c.input === 'rbar_in_fuel' ? b : (b.element = b.element || {}))[c.input] = c.new; }); engine.edit({ injector: b }); C.noteChange(); }
+      A.injFit = Object.assign({ held: blockNow() }, d); paintFit(); } });
+  }
+  const fitText = () => { const f = A.injFit; if (!f || !engine.cfg || f.held !== blockNow()) return '';
+    const l = f.changes.map(c => c.name + ' ' + (c.old == null ? '' : 'from ' + c.old + ' ') + 'to ' + c.new).join(', ');
+    return l ? '<div class="note">Start values changed so that the elements fit: ' + H(l) + '.</div>' : f.failed.length ? '<div class="note warn">No start values were found that fit. ' + f.failed.map(c => H(c.name[0].toUpperCase() + c.name.slice(1) + (c.fix ? ': ' + c.fix : ' fails'))).join('. ') + '.</div>' : ''; };
+  const paintFit = () => qa('.injFit').forEach(e => { e.innerHTML = fitText(); });
   /* inputs of a type that still hold the start value the type list gave them, by comparison with a fresh start block */
   const START = { cd_ox: 'C<sub>d</sub> oxidiser', cd_fuel: 'C<sub>d</sub> fuel', pintle_diameter: 'pintle diameter', n_ports: 'ports', blockage: 'slot blockage', n_holes_ox: 'oxidiser holes', n_holes_fuel: 'fuel holes', cone_fuel_deg: 'fuel cone angle', post_wall: 'post wall' };
   const startsLeft = () => {
@@ -114,7 +128,7 @@
   };
   C.injStartsLeft = startsLeft;
   const startNote = () => { const l = startsLeft(); return l.length ? '<div class="note warn" id="injStarts">Start values, not design values: ' + l.map(k => START[k]).join(', ') + '. Replace them with your own.</div>' : ''; };
-  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + startNote(); };
+  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + '<div class="injFit">' + fitText() + '</div>' + startNote(); };
 
   /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
   const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];
@@ -258,21 +272,22 @@
         + c(el_, 'sec-face', 'injector-layout', 'Face layout', 'element positions, clearances and what cannot be built', '<div id="injFaceDraw"></div><div id="injFace"></div>', EL, ['Position of each element on the face', 'Clearances between elements, bore, seals and ports', 'What cannot be built, and why'])
         + c(el_, 'sec-wallgas', 'injector-wall', 'Gas at the wall', 'mixture ratio of the outer ring and what it does to the wall', '<div id="wgBars"></div><div id="injWallGas"></div>', EL, ['O/F of each ring', 'Gas temperature beside the wall', 'Hot-wall temperature with that gas'])
         + c(has, 'sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="csBars"></div><div id="injCstar"></div>', ANY, ['c* efficiency reported for injectors of this kind', 'Prediction against the input'])
+        + c(has, 'sec-boil', 'injector-boiling', 'Boiling at the injector', 'vapour pressure against the pressures ahead of the holes and in the chamber, absolute', '<div id="injBoil"></div>', ANY, ['Vapour pressure of each propellant at its temperature', 'Whether it is liquid, boils in the holes or enters as a gas'])
         + (engine.cfg.feed ? card('sec-modes', 'acoustics', 'Chamber modes', 'acoustic frequencies of the hot chamber', '<div id="mdBars"></div><div id="mdTbl"></div>') : mx.startCard('sec-modes', 'acoustics', 'Chamber modes', '', 'With the injector pressure drops in the design this page shows', ['Acoustic modes of the chamber', 'Chug screen', 'High-frequency screen'], FEEDB))
-        + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
+        + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>. Below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
         + c(el_, 'sec-hf', 'high-frequency', 'High-frequency screen, unvalidated', 'a mode grows when this injector lies above its curve', '<div id="ch-hf"></div><div class="act"><button class="bt sm mainact" id="hfCav">Acoustic cavities</button><button class="bt sm" id="hfBaf">Baffle</button></div><div id="injHf"></div>', EL, ['Combustion response against the curve of each chamber mode', 'Damping of acoustic cavities', 'Rules for a baffle'])
         + c(has, 'sec-cda', 'cold-flow', 'Flow area of each circuit', 'C<sub>d</sub>A of the design, and what a cold flow measured', '<div id="cdaTbl"></div>', ANY, ['Flow area of each circuit', 'Measured against design area'])
         + c(has, 'sec-cold', 'cold-flow', 'Cold flow', 'water through each circuit, predicted for the stand test', '<div class="act"><button class="bt sm def mainact" id="coldRun">Run the cold flow</button><button class="bt sm" id="injToCold">Open Cold flow in Test mode</button></div><div id="ch-cold"></div><div class="hint" id="coldNote"></div>', ANY, ['Water flow of each circuit against pressure drop', 'Flow through jacket and injector together'])
         + c(has, 'sec-coldred', 'cold-flow-reduction', 'Cold-flow test', 'measured against design CdA, with the zero reading and the line loss taken off', coldForm(), ANY, ['Measured C<sub>d</sub>A from the test points', 'Scatter and zero offset'])
-        + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop; independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>'),
+        + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop. Independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>'),
         '<div id="injBanner"></div>' + inspector() + '<div class="panelbox"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:4px 0"></div></div>');
     },
     update() {
       if (this.shown !== typeOf() + kindOfInj() + !!engine.cfg.feed && q('#injTbl')) { C.renderContent(); return; }                 // the cards depend on the element type
       syncRows(); q('#banner').innerHTML = C.banner(); C.fillInspector('injector'); const oi = q('#oriIn'); if (oi && !oi.firstChild) oi.innerHTML = oriForm(); oriOut(); const t1 = T1_(); if (!t1) return; const k = kindOfInj(), p = mx.prop(), tb = q('#injTypeBox'); if (tb && k !== 'blend') { const h = typeSelect(); if (tb.dataset.h !== h) { tb.innerHTML = h; tb.dataset.h = h; } }
       if (t1.feed && t1.feed.fuel) { this.chug(t1, k); if (C.cardShown('sec-trade')) this.trade(t1); } else { const box = l => mx.startBox('With the injector pressure drops in the design this page shows', l, FEEDB); q('#ch-chug').innerHTML = box(['Gain sum of the feed-coupled oscillation', 'Least pressure drop that is stable whatever the delays']); q('#ch-trade').innerHTML = box(['Fuel pressure the stand must give for each injector pressure drop', 'Highest pressure drop the delivery allows']); }
-      if (k === 'blend') { q('#injTbl').innerHTML = '<div class="hint">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
+      if (k === 'blend') { q('#injTbl').innerHTML = '<div class="empty">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
       if (k === 'none') { q('#injTbl').innerHTML = mx.startBox('Without an injector block nothing is sized. With one this stage shows', ['Size of each passage at the design point', 'Spray, face layout and stability', 'Cold-flow prediction and test'], '<button class="bt sm def mainact" id="addSwirl">Add a swirl injector</button><button class="bt sm" id="addOri">Add an orifice injector</button>'); return; }
       const r = mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector'), d = r.d;
       if (!d) { q('#injTbl').innerHTML = mx.note(r); } else if ((d.kind === 'orifice') !== (k === 'orifice') || (d.kind || 'coax_swirl') !== (typeOf() || 'coax_swirl')) { q('#injTbl').innerHTML = '<div class="empty">Calculating the injector</div>'; } else { this.fill(d, k, p, r.busy); this.ring(d); this.areas(d); }
@@ -309,6 +324,11 @@
     },
     fill(d, k, p, busy) {
       const fl = d.fluids, f1 = T1_().feed;
+      if (d.boiling && q('#injBoil')) {
+        const W = { liquid: ['pass', 'Liquid all the way'], 'boils in the holes': [null, 'Boils in the holes'], 'boils before the holes': [null, 'Has boiled before the holes'], gas: [null, 'Enters as a gas'], 'not known': [null, 'No vapour pressure held'] };
+        q('#injBoil').innerHTML = '<div style="overflow-x:auto">' + mx.table(['', C.sub('p', 'sat') + ' ' + ku('P'), 'Ahead of the holes', 'Chamber', 'State'], [['ox', p.oxName], ['fuel', p.fuelName]].map(([s, n]) => { const b = d.boiling[s], w = W[b.state]; return [n + ', ' + kd('T', b.T, 0) + ' ' + ku('T'), b.p_vap == null ? '-' : kd('P', b.p_vap, 1), kd('P', b.p_in, 1), kd('P', b.pc, 1), '<span class="st-pill">' + GL[b.ok ? 'pass' : 'need'] + w[1] + (b.ok ? '' : ', not checked') + '</span>']; })) + '</div>'
+          + (d.verdict === 'not checked' ? '<div class="hint">' + H(C.unitText(CAE_FIX.plain(d.why))) + '</div>' : '');
+      }
       if (k === 'orifice') {
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Holes', 'Hole ' + mx.umm(), 'Area mm²', 'C<sub>d</sub>', 'G kg/(m² s)', SY.dp + ' ' + ku('P'), SY.md + ' g/s'], d.elements.map(e => [H(e.circuit), e.n_holes, mx.mm(e.d_hole_mm, 3), fmt(e.A_total_mm2, 2), fmt(e.Cd, 2), fmt(e.G_kg_m2s, 0), kd('P', e.dp_design_bar * 1e5, 2), fmt(e.mdot * 1e3, 1)]));
         if (d.n2o_models && q('#n2oMod')) { const o = d.n2o_models, st = d.n2o_state || {}, mmax = Math.max(...['spi', 'hem', 'nhne'].map(m => o[m].G));
@@ -432,7 +452,7 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'cfFluid') { A.cfFluid = e.target.value; return; }
     if (e.target.id === 'cfFile') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) { q('#cfMsg').textContent = 'The file is over 200 kB.'; return; } f.text().then(t => { q('#cfText').value = A.cfText = t; q('#cfSource').value = A.cfSource = f.name; }); return; }
-    if (e.target.id === 'injType') { useType(e.target.value); return; }
+    if (e.target.id === 'injType') { useType(e.target.value); fitStart(); return; }
     const id = e.target.id; if (id !== 'oriFluid' && id !== 'oriSolve' && id !== 'oriCdm') return;
     const s = oriVal(); for (const i of qa('[data-ori]')) { const f = OF.find(x => x[0] === i.dataset.ori), v = Number(i.value); if (Number.isFinite(v)) s.v[f[0]] = f[2] ? KIND[f[2]].from(v) : v; }
     s[{ oriFluid: 'fluid', oriSolve: 'solve', oriCdm: 'cdm' }[id]] = e.target.value; delete A.tk.orifice; q('#oriIn').innerHTML = oriForm(); oriOut();
@@ -469,6 +489,9 @@
   const stab = () => C.taskData('stab'), stableDp = () => { const g = (stab() || {}).gain_map || []; for (let i = 1; i < g.length; i++) if (g[i - 1].gain_sum > 1 && g[i].gain_sum <= 1) { const a = g[i - 1], b = g[i]; return Math.ceil((a.dp_over_pc + (a.gain_sum - 1) / (a.gain_sum - b.gain_sum) * (b.dp_over_pc - a.dp_over_pc)) * 200 + 1e-6) / 200; } return null; };
   const setStable = { get label() { return engine.cfg.feed ? 'Set the least stable Δp' : 'Add the feed pressures'; }, run: () => { if (!engine.cfg.feed) { C.addFeedPressures(); return; } const v = stableDp(); engine.edit({ 'feed.dp_inj_over_pc_fuel': v, 'feed.dp_inj_over_pc_ox': v }); C.noteChange(); C.log('Injector pressure drop ' + fmt(v, 3) + ' of the chamber pressure on both sides, the least with a gain sum below 1 (one undoable edit). The feed must give the pressure.', 'k'); }, off: () => (!engine.cfg.feed ? '' : !stab() ? 'Calculating' : stab().unconditionally_stable ? 'The gain sum is below 1' : stableDp() == null ? 'No pressure drop in the map is enough' : '') };
   const hfd = () => (injData() || {}).high_frequency, W_ = { grows: 'fail', 'may grow': 'warn' };
+  const boil = () => { const d = injData(); return d && d.boiling; }, boilBad = b => ['fuel', 'ox'].filter(s => !b[s].ok);
+  C.branch('6.12', { act: { label: 'Save as CSV', run: () => { const b = boil(); saveText(csvOf(['circuit', 'T_K', 'p_vapour_Pa', 'p_ahead_Pa', 'pc_Pa', 'state'], ['fuel', 'ox'].map(s => [s, b[s].T, b[s].p_vap, b[s].p_in, b[s].pc, b[s].state])), nm('boiling')); }, off: () => any_() || wait_() || (boil() ? '' : 'No result for this injector') },
+    key: () => { const b = boil(); return !b ? '' : boilBad(b).length ? 'not checked' : ['fuel', 'ox'].every(s => b[s].state === 'liquid') ? 'liquid' : 'covered'; }, st: () => { const b = boil(); if (!b) return null; const n = boilBad(b); return n.length ? ['warn', C.unitText(String(b[n[0]].text || 'Not checked').replace(/^NOT CHECKED: /, ''))] : ['pass', 'The flow model covers both propellants as they arrive']; } });
   C.branch('6.3', { act: setStable, key: () => { const s = stab(); return s ? 'gain ' + fmt(s.gain_sum, 2) : ''; } });
   C.branch('6.3/chug', { act: setStable, about: () => 'Feed-coupled oscillation: gain sum against the injector pressure drop', key: () => { const s = stab(); return s ? 'gain ' + fmt(s.gain_sum, 2) : ''; }, st: () => { const s = stab(); return s ? (s.unconditionally_stable ? ['pass', 'Unconditionally stable'] : ['warn', 'Gain sum above 1']) : null; } });
   C.branch('6.3/hf', { act: { get label() { return ((engine.cfg.injector || {}).high_frequency || {}).cavity ? 'Remove acoustic cavities' : 'Add acoustic cavities'; }, run: () => hfToggle('cavity'), off: () => elOnly() || wait_() }, about: () => 'Combustion response against the acoustic modes', key: () => { const h = hfd(); return h && h.modes.length ? h.modes.length + ' modes' : ''; },

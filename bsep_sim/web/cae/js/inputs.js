@@ -33,7 +33,7 @@
       { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
       { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
       { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, ph: '0', wk: 'silica' },
-      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
+      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'rk', lab: 'Measured as', path: 'cooling.0.ra_kind', type: 'choice', opt: 1, noVar: 1, wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
       { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: 'Jacket pressure drop', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
     structure: [
       { k: 'fires', lab: 'Fires required', path: 'structures.required_cycles', kind: '', int: 1, opt: 1, wk: 'three-fires' }, { k: 'sf', lab: 'Yield safety factor', path: 'structures.required_sf_yield', kind: '', opt: 1, wk: 'stress' },
@@ -108,7 +108,7 @@
     if (r.text) return '<b>' + H(r.text()) + '</b>';
     if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; const fl = !!(KIND[kindOf(r)] || {}).flip; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? (fl ? 'up to ' : 'at least ') : l.max != null && l.min == null ? (fl ? 'at least ' : 'up to ') : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
-    if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
+    if (r.solved) { const v = solvedOf(r), low = r.solved === 'fuel_p_margin' && v >= 0 && ((engine.s.t2 || {}).summary || {}).fuel_p_not_included; return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + (low ? ' not checked' : '') + '</u>'; }
     if (r.core) {
       const k = r.core, e = qEff(k), sp = e.spec || {}, v = coreVal(k), kk = CORE_K[k], u = kk ? ku(kk) + (r.basis ? '(' + r.basis + ')' : '') : '';
       if (e.state === 'fixed' || e.state === 'target') return '<input data-core="' + k + '" data-k="' + kk + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" value="' + (sp.value != null ? sig(kk ? KIND[kk].to(sp.value) : sp.value, 5) : (v != null ? sig(kk ? KIND[kk].to(v) : v, 5) : '')) + '"><u>' + u + '</u>';
@@ -173,7 +173,7 @@
   C.editRow = (stage, i, tab) => {
     const r = (OPTS[stage] || [])[i]; if (!r || r.head || r.html) return; let ti = tab || 0;
     if (r.prof) return C.profileDialog && C.profileDialog(r.prof);
-    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value; there is no input for it yet.', 'w'); return; }
+    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value. There is no input for it yet.', 'w'); return; }
     if ((r.limit || r.solved) && !(C.rowAllowed && C.rowAllowed(r))) { C.log('This quantity is worked out from the others (' + String(r.lab).replace(/<[^>]+>/g, '') + ')', 'w'); return; }
     const nm = String(r.lab).replace(/<[^>]+>/g, ''), cur = C.rowState(r), allowed = r.core ? CORE_STATES[r.core] : ((C.rowAllowed && C.rowAllowed(r)) || ['fixed']);
     const kk = r.core ? CORE_K[r.core] : kindOf(r), u = kk ? ku(kk) : unitTxt(r);

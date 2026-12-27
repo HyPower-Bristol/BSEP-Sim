@@ -40,3 +40,7 @@ table.q td.v input.bad,.xyt .act .txt.bad{border-color:var(--crit);background:#f
 .side>.panelbox:has(>#results:empty),.side>.panelbox:has(>#flags:empty){display:none}
 table.q td.s-fail{color:var(--crit);font-weight:600}
 @container content (max-width: 480px){#brparts td:nth-child(2){display:none}}
+/* worked examples on the Results tab */
+.wex{padding:5px 0}.wex summary{cursor:pointer;display:flex;align-items:center;gap:7px}.wex summary .hint{padding:0}.wex p{margin:7px 0;max-width:760px}.wex[open]{padding-bottom:10px}.wex .dt{width:auto;min-width:420px;margin:4px 0 8px}
+/* a text column right after a number column */
+table.q th[style*="right"]+th:not([style*="right"]):not(.n),table.q td.n+td:not(.n),table.q td[style*="right"]+td:not([style*="right"]):not(.n){padding-left:10px}

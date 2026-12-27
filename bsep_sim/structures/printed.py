@@ -55,7 +55,7 @@ def measured(cond):
         T = np.array(sorted(acc))
         return dict(T=T, Sy=np.array([acc[t]["YS"] for t in T]) * 1e6, Su=np.array([acc[t]["UTS"] for t in T]) * 1e6,
                     elong=np.array([acc[t]["elongation"] for t in T]))
-    raise ValueError(f"unknown printed condition {cond!r}; choose from {CONDITIONS}")
+    raise ValueError(f"unknown printed condition {cond!r}. Choose from {CONDITIONS}")
 
 
 TOL_K = 20.0      # a measured LPBF temperature this far above the end of the wrought table is compared with the table's end value

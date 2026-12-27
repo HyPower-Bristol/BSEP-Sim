@@ -23,7 +23,12 @@
     return r.perf ? of(t1 && t1.perf, r.perf) : input(r);
   };
   /* what the Range table says when results are missing: the reason of each row, once, with the values it holds for */
-  P.rangeNotes = rows => { const by = new Map(); rows.forEach(x => (x.notes || []).forEach(n => by.set(n, (by.get(n) || []).concat([x.x])))); return [...by].map(([text, at]) => ({ text, all: at.length === rows.length, at })); };
+  /* the same reason at another temperature is one line, with the lowest and the highest of them */
+  P.rangeNotes = rows => {
+    const by = new Map(), T = /T = (\d+(?:\.\d+)?) K/;
+    rows.forEach(x => (x.notes || []).forEach(n => { const k = n.replace(T, 'T'), g = by.get(k) || { text: n, at: [], T: [] }, m = T.exec(n); g.at.push(x.x); if (m) g.T.push(m[1]); by.set(k, g); }));
+    return [...by.values()].map(g => { const t = g.T.sort((a, b) => a - b), lo = t[0], hi = t[t.length - 1]; return { text: lo === hi ? g.text : g.text.replace(T, 'T = ' + lo + ' to ' + hi + ' K'), all: g.at.length === rows.length, at: g.at }; });
+  };
   /* the pressure parts (proof, burst, buckling, creep) count only once their check has run for the inputs on the screen: before that, and after an edit,
      the Structure stage says so and does not go back to the wall screen alone */
   P.pressureParts = (stress, surv, held) => {

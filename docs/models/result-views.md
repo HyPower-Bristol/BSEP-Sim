@@ -8,6 +8,7 @@ facts:
   Not covered: No measured wall map or heat balance is held. The models behind the views keep their own limits
   Command line: "`bsep view CONFIG wall-map`, `heat-balance`, `circuit`, `map`"
   Code: "`bsep_sim/engine/result_views.py`, `bsep_sim/server/result_view_tasks.py`, tests in `tests/test_result_views.py`"
+no_source: "the page describes four views of a finished result"
 ---
 # Views of a result
 

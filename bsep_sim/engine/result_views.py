@@ -285,9 +285,10 @@ def two_variable_map(cfg, x, y, output, limits=None, progress=None, cancelled=la
             m = margins.setdefault(r["name"], dict(name=r["name"], label=r["label"], margin=[[None] * len(xv) for _ in yv]))["margin"]
             v = _margin(r)
             m[j][i] = v if m[j][i] is None else min(m[j][i], v)
-        ok[j][i] = all(r["ok"] for r in rows)
+        ok[j][i] = all(r["ok"] is not False for r in rows)              # a limit that is not checked closes no point and is named in open
+        open_[j][i] = [r["not_checked"] for r in rows if r.get("not_checked")]
         if t2:
-            open_[j][i] = ([HOT_CLOSE] if any(r.get("close") for r in t2["limits"]) else []) + ([COOLANT_OPEN] if t2["summary"].get("coolant_not_checked_stations") else [])
+            open_[j][i] += ([HOT_CLOSE] if any(r.get("close") for r in t2["limits"]) else []) + ([COOLANT_OPEN] if t2["summary"].get("coolant_not_checked_stations") else [])
     pick = lambda name: dict(name=name, **have[name])          # noqa: E731
     return dict(x=dict(pick(xn), values=xv), y=dict(pick(yn), values=yv), output=dict(name=output, label=OUTPUTS[output][0], unit=OUTPUTS[output][1]), z=z, limits=list(margins.values()), feasible=ok, open=open_,
                 failed=failed)

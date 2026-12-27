@@ -71,6 +71,8 @@ sub,sup{font-size:.72em;line-height:0;position:relative;vertical-align:baseline}
 .bt.sm{min-width:0;padding:0 10px}.bt:disabled{opacity:.5;cursor:default}
 .g.ok{color:var(--st-ok)}.g.warn{color:var(--st-warn)}.g.stale{color:var(--st-stale)}.g.idle{color:var(--st-idle)}.g.need{color:var(--st-need)}.g.fail{color:var(--st-fail)}.g.running{color:var(--st-run)}.g.coming{color:var(--st-idle)}.g.off{color:var(--st-idle)}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* a status mark outside a sized container is as large as the text beside it */
+:where(svg.g){width:14px;height:14px;vertical-align:-2px}
 .g.running svg,svg.g.running,.spin{animation:spin 1s linear infinite;transform-origin:50% 50%}
 /* body: dock, toolbox, centre */
 .body{flex:1;display:flex;min-height:0}

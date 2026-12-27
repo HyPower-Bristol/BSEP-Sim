@@ -25,10 +25,12 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Delivered Isp losses](nozzle-losses.md) | specific impulse lost to divergence, the boundary layer and finite reaction rates |
 | [Throat discharge coefficient](nozzle-discharge.md) | real mass flow through the throat against the one-dimensional value |
 | [Bell contours](nozzle-moc.md) | shape of the optimum bell and of a cut ideal bell, and the angles of a parabola |
+| [Bell inside a length](nozzle-optimise.md) | area ratio and length for the highest thrust at sea level inside a length |
 | [Flow separation and side loads](nozzle-separation.md) | where the flow leaves the wall at sea level, and the force it makes |
 | [2-D nozzle flow (Euler)](fast-cfd.md) | wall pressure, thrust and flow field without viscosity |
 | [Streamlines and the sonic line](flow-lines.md) | where the gas goes, and where it reaches the speed of sound |
 | [Exhaust on the stand](exhaust-loads.md) | force and heat on a deflector, and plume radiation |
+| [Nozzle extension and swap](nozzle-extension.md) | thrust, separation, joint and mass of a longer, shorter or other nozzle |
 
 ## Propellants and properties
 
@@ -46,6 +48,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Gas-side convection (Bartz)](heat-gas-side.md) | heat flux from the gas to the wall. The default |
 | [Integral boundary layer](heat-gas-integral.md) | the same, with the history of the boundary layer from the injector |
 | [Laminar flow in the convergent](heat-laminarisation.md) | how far a strong acceleration lowers the heat flux |
+| [Boundary layer on the wall](heat-layer.md) | thickness of the gas layer along the wall, drawn to scale |
 | [Euler-edge wall heat flux](fast-gas-wall.md) | the same, with the pressure from the 2-D flow |
 | [Gas radiation](heat-radiation.md) | radiation from water vapour and carbon dioxide |
 | [Hot-wall roughness](heat-roughness.md) | extra heat into a rough wall |
@@ -87,6 +90,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Start, stop and shut-in liquid](feed-transient.md) | pressure waves in the lines, hard starts, and liquid shut between valves |
 | [Test sequence](sequence.md) | order and times of purge, chill-down, start and stop |
 | [Jacket manifold shape](manifold-shape.md) | smallest ring that keeps the channel flows even |
+| [Ports and header size of the ring](manifold-optimise.md) | port count and header size for even flow, both rings together, checked with 3-D runs |
 | [Igniter](igniter.md) | size of a torch, margin at the spark, and timing |
 | [Feed calibration from a fire](feed-calibration.md) | line loss and orifice area from measured fires |
 | [Test stand](stand.md) | a fire against the limits of a stand, instrument readings and safe distances |

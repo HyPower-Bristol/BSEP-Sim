@@ -126,7 +126,7 @@ _IGNORED = ("TEXT", "MTEXT", "POINT", "DIMENSION", "VIEWPORT", "HATCH", "LEADER"
 def _dxf_pairs(path):
     raw = Path(path).read_bytes()
     if raw[:22].startswith(b"AutoCAD Binary DXF"):
-        raise ValueError(f"{path}: binary DXF is not supported; save as ASCII DXF (R12 or later)")
+        raise ValueError(f"{path}: binary DXF is not supported. Save as ASCII DXF (R12 or later)")
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -241,7 +241,7 @@ def _spline_points(d, what):
     wts = [float(v) for c, v in d if c == 41]
     if len(xs) >= deg + 1 and len(knots) == len(xs) + deg + 1:
         if wts and (len(wts) != len(xs) or max(wts) - min(wts) > 1e-9):
-            raise ValueError(f"{what}: rational SPLINE (non-uniform weights) is not supported; export it as a non-rational "
+            raise ValueError(f"{what}: rational SPLINE (non-uniform weights) is not supported. Export it as a non-rational "
                              "spline or as a polyline")
         t = np.linspace(knots[deg], knots[-deg - 1], 400)
         c = np.column_stack([xs, ys])
@@ -271,7 +271,7 @@ def read_dxf_contour(path, *, layer: str | None = None, unit: str = "auto", axis
         scale = 1e-3
     if unit == "auto":
         if scale is None:
-            raise ValueError(f"{path}: the DXF header has no usable $INSUNITS; give unit='m', 'mm' or 'in'")
+            raise ValueError(f"{path}: the DXF header has no usable $INSUNITS. Give unit='m', 'mm' or 'in'")
     else:
         scale = {"m": 1.0, "mm": 1e-3, "in": 0.0254}.get(unit)
         if scale is None:
@@ -284,7 +284,7 @@ def read_dxf_contour(path, *, layer: str | None = None, unit: str = "auto", axis
         layer = "CONTOUR" if "CONTOUR" in layers else None
     use = [(t, d, v) for t, d, v in ents if layer is None or _layer(d) == layer]
     if not use:
-        raise ValueError(f"{path}: no entities on layer {layer!r}; layers present: {layers}")
+        raise ValueError(f"{path}: no entities on layer {layer!r}. Layers present: {layers}")
     bad = sorted({t for t, d, _ in use if t not in _SUPPORTED and t not in _IGNORED and t != "SEQEND"})
     if bad:
         raise ValueError(f"{path}: unsupported entity type(s) {bad} on the contour layer (supported: {', '.join(_SUPPORTED)}); "
@@ -350,7 +350,7 @@ def read_dxf_contour(path, *, layer: str | None = None, unit: str = "auto", axis
     if chain[0, 0] > chain[-1, 0]:
         chain = chain[::-1]
     if np.hypot(*(chain[0] - chain[-1])) <= tol:
-        raise ValueError(f"{path}: the outline is closed; give the hot-wall profile as an open curve from the injector face to the exit")
+        raise ValueError(f"{path}: the outline is closed. Give the hot-wall profile as an open curve from the injector face to the exit")
     dx = np.diff(chain[:, 0])
     if np.any(dx <= 1e-12 * ext):
         raise ValueError(f"{path}: the profile is not single-valued in x (a vertical or backward run inside the contour)")

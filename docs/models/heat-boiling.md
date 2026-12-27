@@ -51,7 +51,7 @@ Outside these limits the function stops with an error unless `allow_extrapolatio
 
 ## Use in the software
 
-`bsep run` adds the smallest margin along the jacket, and a warning if it is below 1. The demo engine at 40 bar runs above the critical pressure, so no margin is given. At 35 bar the margin is 0.63, and [test mode](test-day.md#envelope) fails that setting.
+`bsep run` lists the smallest margin along the jacket as `chf_margin_min`, whatever its value. It says when the correlation is used outside its data. Between 46.3 bar and the critical pressure the margin is not worked out, because the equation of state is not reliable there, and the run says so. The demo engine at 40 bar runs above the critical pressure, so no margin is given. At 35 bar the margin is 0.63, and [test mode](test-day.md#envelope) fails that setting.
 
 Above the critical pressure a different change can make the coolant worse at taking heat. The [near-critical screen](heat-coolant-oxygen.md#near-critical-screening) covers it.
 

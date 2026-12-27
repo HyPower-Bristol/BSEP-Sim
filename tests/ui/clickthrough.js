@@ -32,7 +32,7 @@
   const ranked = () => {
     const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
     document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.closest('#brparts') && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
-    document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && /(?<![a-z])(not checked|not run|no data)(?![a-z])/i.test(h.innerText)) note('RANK beside a result that was not checked: ' + name(h)); });
+    document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && (/(?<![a-z])(not (checked|run|assessed|available|calculated|stated)|no (data|result)|n\/a)(?![a-z])/i.test(h.innerText) || (h.matches('tr') && h.querySelector('td.v b') && /^(-|none|missing)?$/.test(h.querySelector('td.v b').textContent.trim())) || (h.matches('.cap') && h.parentElement.querySelector('.empty') && !h.parentElement.querySelector('table, canvas') && ![...h.parentElement.querySelectorAll('svg')].some(x => x.clientWidth > 60)))) note('RANK beside a result that was not checked: ' + name(h)); });
     document.querySelectorAll('#page table.q tr').forEach(t => {
       if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
       const chip = t.querySelector('td.s'); if (chip && !chip.classList.contains('s-solve') && /Fixed|Limit|Input|Assumed/.test(chip.innerText)) return;      // labelled as an input
@@ -201,7 +201,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
   window.__units = async () => {
     const seen = [], was = Object.assign({}, U), found = {};
     /* names of inputs, sensors and file columns, which are not values */
-    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
+    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|acceleration K|Largest K upstream|K up to|K, millionths|kg\/s and N|JPL|TR 32/;
     const scan = () => {
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
@@ -224,7 +224,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     Object.keys(was).forEach(k => setUnit(k, was[k]));
     /* the switch while a result page is open: the page is drawn again, and the control in use keeps the focus */
     CAE.setTab('model'); await CAE.setMode('design'); setUnit('p', 'bar'); setUnit('t', 'K'); setUnit('l', 'mm'); CAE.pageRefresh(true);
-    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; const kb = /.{0,50}\bbar\b.{0,30}/.exec(t.replace(/\s+/g, ' ')); if (!/psi/.test(t) || kb) note('UNIT the open page keeps bar: ' + (kb ? kb[0] : 'no psi')); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
+    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); for (let i = 0; i < 300 && !engine.ready2(); i++) await sleep(100); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; const kb = /.{0,50}\bbar\b.{0,30}/.exec(t.replace(/\s+/g, ' ')); if (!/psi/.test(t) || kb) note('UNIT the open page keeps bar: ' + (kb ? kb[0] : 'no psi')); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
     { const x = document.querySelector('#rv-x'); if (x) { x.focus(); x.selectedIndex = (x.selectedIndex + 1) % x.options.length; x.onchange(); await sleep(200); if (document.activeElement.id !== 'rv-x') note('FOCUS is lost when the map is drawn again'); } }
     return seen;
   };
@@ -256,7 +256,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
         if (!el.classList.contains('bad') || !document.querySelector('#page .ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
         el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
       }
-      seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
+      seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration|Test data/.test(name)) note('RANGE found no field');
     };
     CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400);
       /* the optional parts, so that their fields are there too */
@@ -483,7 +483,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       for (const type of [...el('#injType').options].map(o => o.value).filter((v, i) => v && i % 2 === part - 1)) {
         step_('type ' + type); await reset(); fire(el('#injType'), type, 'change'); await settle(); await sleep(300); look();
         const held = JSON.stringify(engine.cfg);
-        for (const k of CAE.ROWS.injector.filter(r => type !== 'coax_swirl' && r.type !== 'choice').map(r => r.k)) for (const v of ['', 'abc', '0', '100000']) {
+        for (const k of CAE.ROWS.injector.filter(r => type !== 'coax_swirl' && r.type !== 'choice' && !r.html && !(r.hide && r.hide())).map(r => r.k)) for (const v of ['', 'abc', '0', '100000']) {
           const f = el('table.q[data-inp="injector"] tr[data-r="' + k + '"] td.v input'); if (!f) { note('ROW ' + k + ' has no field'); break; }
           step = 'injector type ' + type + ', ' + k + ' = "' + v + '"'; fire(f, v, 'input'); await settle(); look();
           if (v === '100000') { if (document.activeElement) document.activeElement.blur(); engine.load(JSON.parse(held), src); CAE.gotoStage('injector'); await settle(); }

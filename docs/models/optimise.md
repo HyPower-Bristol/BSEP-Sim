@@ -60,7 +60,7 @@ An input takes part when its state is **Range**. **Limit** keeps a result inside
 | Solve to a target | the value of one input that gives a result | about a minute |
 
 <a id="study-materials"></a>
-**Compare materials** measures every liner against the hot-wall limit of the design. Check each one against its own limit in the [material library](../guide/material.md#the-library). Each row also has the lowest yield factor of the wall screen and the life. A material without the data for them reads **not checked**.
+**Compare materials** measures every liner against its own hot-wall limit from the [material library](../guide/material.md#the-library). A stricter limit that you typed for a liner is used for that liner. Each row also has the lowest yield factor of the wall screen and the life. A material without the data for them reads **not checked**.
 
 <a id="study-coolants"></a>
 **Compare coolants** runs the same channels with each coolant. A propellant keeps its own flow. Water gets the flow and the inlet pressure of the present coolant and needs a supply of its own. A fuel cools the jacket only when it is the fuel that is burnt.
@@ -154,6 +154,7 @@ bsep sweep configs/demo_3kN_40bar.yaml --kind altitude
 
 | Kind | What varies | What it finds |
 |---|---|---|
+| `grid`, the default | mixture ratio, chamber pressure and area ratio together | a table |
 | `of` | mixture ratio, at one or more pressures | the ratio of highest c\* and Isp |
 | `pc` | chamber pressure | performance and throat size |
 | `eps` | area ratio | the best area ratio at sea level |
@@ -215,9 +216,9 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 ## Limits
 
 - Structure is not part of the search in the app. The chosen design is checked afterwards.
-- [Chug](../guide/injector.md#stability) is recorded and does not steer the search.
+- The study board has no chug limit. In a study file the metric `chug_margin` can be a constraint. A value above 0 is stable for any delay.
 - The channel macros need one cooling circuit and a parabolic bell. The split macro needs a single-pass jacket.
-- The property table covers IPA from 280 to 600 K.
+- The property table covers IPA from 278.15 to 600 K.
 - Trade-offs contain many designs that are nearly the same.
 
 ## References

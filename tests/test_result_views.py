@@ -150,6 +150,7 @@ def test_map_points_are_the_results_of_the_design_itself(cfg):
     wall = next(r for r in m["limits"] if r["name"] == "T_wg_max")["margin"][1][1]
     assert wall == pytest.approx(1 - t2["summary"]["T_wg_max"] / 1255.0, rel=1e-6)
     assert m["feasible"][0][0] is True and m["feasible"][1][1] is False
+    assert any("fuel supply pressure" in x for x in m["open"][0][0])                             # the blank supply losses of the design
 
 
 def test_map_leaves_a_point_without_a_solution_empty_and_says_why(cfg):
@@ -229,7 +230,8 @@ def test_pages_are_registered_with_their_wiki_sections():
 def test_map_says_where_something_is_not_checked(cfg):
     """O/F 1.2 at 40 bar: coolant below its correlation at 18 stations. O/F 1.3: also 18 K from the wall limit, which the one-dimensional value can miss."""
     m = rv.two_variable_map(cfg, ("of", [1.2, 1.3]), ("pc", [40.0, 41.0]), "isp")
-    assert m["feasible"][0] == [True, True] and m["open"][0][0] == [rv.COOLANT_OPEN] and m["open"][0][1] == [rv.HOT_CLOSE, rv.COOLANT_OPEN]
+    said = [[w for w in c if not w.startswith("NOT CHECKED: ")] for c in m["open"][0]]                  # the blank supply losses of the design come first
+    assert m["feasible"][0] == [True, True] and said == [[rv.COOLANT_OPEN], [rv.HOT_CLOSE, rv.COOLANT_OPEN]]
 
 
 def test_a_bare_length_between_two_circuits_counts():
