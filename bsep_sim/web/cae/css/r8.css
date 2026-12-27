@@ -9,7 +9,7 @@ table.q.ms-x input[data-xf=name]{width:100%;min-width:120px}table.q.ms-x input[d
 .tcp .tc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
 @media (max-width:1100px){.tcp .tc-grid{grid-template-columns:minmax(0,1fr)}}
 .tcp input[data-tcf=depths]{width:150px}.tcp .tc-on{display:inline-flex;align-items:center;gap:5px;color:var(--ink2)}
-.tc-k{display:inline-block;margin-right:6px;padding:0 4px;border:1px solid #9aa0aa;color:var(--ink2);font-size:10px;font-style:normal;background:#ffd23f33}
+.tc-k{display:inline-block;margin-right:6px;padding:0 4px;border:1px solid #9aa0aa;color:var(--ink2);font-size:11px;font-style:normal;background:#ffd23f33}
 .tc-sec{overflow:hidden}
 .pfbar{padding:2px 6px}.pfp{padding:4px 2px}.pf-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 4px 4px}
 .pf-head>span:first-child{font-weight:600;color:var(--ink2)}.pf-note{padding:0}

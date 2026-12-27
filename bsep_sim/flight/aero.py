@@ -140,7 +140,7 @@ def make_nose(x0: float, length: float, base_radius: float, shape: str = "tangen
         rho_t = (R ** 2 + L ** 2) / (2 * R)                       # [N13 A.2]
         f = lambda xl: np.sqrt(np.maximum(rho_t ** 2 - (L - np.asarray(xl, float)) ** 2, 0.0)) + R - rho_t   # A.5, kappa = 1
     elif shape == "secant_ogive":
-        raise NotImplementedError("secant ogive: the transcribed [N13 A.4-A.5] text is not unambiguous; not implemented")
+        raise NotImplementedError("secant ogive: the transcribed [N13 A.4-A.5] text is not unambiguous. Not implemented")
     elif shape == "ellipsoid":
         f = lambda xl: R * np.sqrt(np.maximum(1.0 - (1.0 - np.asarray(xl, float) / L) ** 2, 0.0))  # A.6
     elif shape == "table":

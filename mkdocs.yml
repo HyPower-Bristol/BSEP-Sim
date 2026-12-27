@@ -146,8 +146,15 @@ nav:
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
           - Run CFD with OpenFOAM: models/openfoam-runner.md
+          - Outside CFD, FE and test results: models/outside-results.md
+          - Views of a result: models/result-views.md
+          - 3-D wall sector: models/structures-sector3d.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
+          - Test data from any logger: models/test-data.md
+          - Heat flux from wall thermocouples: models/inverse-heat-flux.md
+          - Camera clip on the clock of the record: models/camera-clip.md
+          - Test stand: models/stand.md
           - Reduce a cold-flow test: models/injector-cold-flow.md
   - Theory:
       - models/index.md
@@ -159,6 +166,7 @@ nav:
           - Streamlines and the sonic line: models/flow-lines.md
           - Exhaust on the stand: models/exhaust-loads.md
           - Bell contours: models/nozzle-moc.md
+          - Bell inside a length: models/nozzle-optimise.md
           - Flow separation and side loads: models/nozzle-separation.md
           - 2-D nozzle flow (Euler): models/fast-cfd.md
       - Propellants and properties:
@@ -174,6 +182,7 @@ nav:
           - Hot-wall roughness: models/heat-roughness.md
           - Fuel film cooling: models/heat-film.md
           - Laminar flow in the convergent: models/heat-laminarisation.md
+          - Boundary layer on the wall: models/heat-layer.md
           - Injector face: models/heat-injector-face.md
       - Cooling jacket:
           - Regenerative cooling march: models/regen-cooling.md
@@ -192,6 +201,9 @@ nav:
       - Structures and mass:
           - Chamber wall stress and life: models/structures-chamber.md
           - Proof, burst, buckling, creep: models/structures-survival.md
+          - Pressure-part checks and wall sizing: models/structures-checks.md
+          - Creep rupture in short fires: models/creep.md
+          - Material library and other liners: models/materials.md
           - Mass, volumes and purge: models/mass-volumes.md
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md
@@ -211,9 +223,10 @@ nav:
           - Lines, tanks and burn: models/feed-system.md
           - Start, stop and shut-in liquid: models/feed-transient.md
           - Test sequence: models/sequence.md
+          - Fittings, manifolds and turns: models/supply-losses.md
           - Feed calibration from a fire: models/feed-calibration.md
-          - Test stand: models/stand.md
           - Jacket manifold shape: models/manifold-shape.md
+          - Ports and header size of the ring: models/manifold-optimise.md
           - Igniter: models/igniter.md
       - Vehicle:
           - Flight and vehicle: models/flight.md
@@ -221,19 +234,29 @@ nav:
   - Validation:
       - verification/index.md
       - Verification registry: verification/registry.md
+      - Worked examples: models/worked-examples.md
       - Hand calculations: verification/hand-calcs.md
+      - "Held fires: prediction against measurement": verification/fires.md
       - Performance features: verification/performance-checks.md
+      - Data features: verification/data-checks.md
       - Performance and gas side:
           - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
           - Bartz against calorimeter data: verification/bartz-calorimeter.md
           - Published copper chambers: verification/copper-chamber-tests.md
+          - Roughness by print angle: verification/roughness-by-angle.md
+          - Propellant pairs, a second solver: verification/equilibrium-second-opinion.md
           - Wall heat flux on heated air: verification/gas-wall-validation.md
           - CFD of a cooled nozzle: verification/gas-side-cfd.md
+          - Nozzle and plume CFD: verification/plume-cfd.md
+          - Chosen bell in OpenFOAM: verification/bell-cfd.md
+          - Pictures of the CFD runs: verification/cfd-pictures.md
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
           - Printed channels: verification/printed-channel-friction.md
+          - Heated ethanol tube: verification/ethanol-tube-check.md
           - Flow between channels: verification/manifold-distribution.md
           - Manifold CFD: verification/manifold-cfd-results.md
+          - Ring shape checked with 3-D flow: verification/manifold-optimisation.md
       - Structures:
           - Wall in two dimensions: verification/wall-2d-conduction.md
           - Repeated fires with plastic strain: verification/cyclic-fea.md
@@ -258,6 +281,7 @@ nav:
       - Writing wiki pages: reference/writing-pages.md
       - Source notes:
           - sources/index.md
+          - Short source notes: sources/short-notes.md
           - Conflicts between sources: sources/conflicts.md
           - Coolant side: sources/coolant/index.md
           - Flight and vehicle: sources/flight/index.md

@@ -5,6 +5,7 @@ function that owns it (analysis.analyze / transient / startup_stress, engine.ban
 from __future__ import annotations
 
 import time
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
@@ -25,6 +26,29 @@ class ReportData:
     registry: list = field(default_factory=list)
     registry_note: str = ""
     timings: dict = field(default_factory=dict)
+
+
+class _Here:
+    """Stands in for the process pool where there can be none: a worker of the app is a daemon process and may not start others. The jobs
+    then run one after the other in the worker itself, so a report adds no process and a cancel leaves none behind."""
+
+    class _Done:
+        def __init__(self, value):
+            self.value = value
+
+        def result(self):
+            return self.value
+
+    def submit(self, f, *a):
+        return self._Done(f(*a))
+
+    def shutdown(self):
+        pass
+
+
+def _pool():
+    """Two processes for the transient and its threshold run, or none inside a daemon."""
+    return _Here() if multiprocessing.current_process().daemon else ProcessPoolExecutor(max_workers=2)
 
 
 def _transient_job(res, tc):
@@ -66,7 +90,7 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
 
     fut, pool, th_fut = None, None, None
     if not transient:
-        d.transient_note = "skipped (--no-transient)"
+        d.transient_note = "Start-up and shutdown were not calculated for this report"
     elif cfg.cooling is None:
         d.transient_note = "not run: no cooling block"
     else:
@@ -79,9 +103,9 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
                             "chamber")
         if tc is None:
             tc = Transient()
-        pool = ProcessPoolExecutor(max_workers=2)
+        say("transient: start-up, firing, shutdown")
+        pool = _pool()
         fut = pool.submit(_transient_job, res, tc)
-        say("transient: start-up, firing, shutdown (background)")
 
     if not band:
         d.band_note = "not run for this report"

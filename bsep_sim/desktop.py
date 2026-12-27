@@ -74,7 +74,33 @@ def _stop(proc):
         pass
 
 
+NO_WINDOW = ("bsep app cannot open a window: {why}\n{fix}\n"
+             "Without a window, run  bsep serve  and open http://127.0.0.1:8765/cae/ in a browser.")
+FIX_LINUX = "On Linux the window needs GTK (packages python3-gi and gir1.2-webkit2-4.1) or Qt (pip install \"pywebview[qt]\")."
+
+
+def _no_window(e):
+    """The message for a computer that cannot show the window, None for any other error."""
+    name = (getattr(e, "name", None) or "").split(".")[0]
+    if isinstance(e, ModuleNotFoundError) and name in ("webview", "gi", "qtpy", "PyQt5", "PyQt6", "PySide6"):
+        return NO_WINDOW.format(why=f"the Python package {name} is not installed.", fix="Install it with  pip install pywebview" if name == "webview" else FIX_LINUX)
+    if type(e).__name__ == "WebViewException":
+        return NO_WINDOW.format(why=str(e).strip().rstrip(".") + ".", fix=FIX_LINUX)
+    return None
+
+
 def run(page="/cae/", workers=2, port=None):
+    try:
+        return _run(page, workers, port)
+    except Exception as e:      # noqa: BLE001 - only a missing window toolkit is answered here
+        text = _no_window(e)
+        if text is None:
+            raise
+        print(text, file=sys.stderr)
+        return 1
+
+
+def _run(page, workers, port):
     import webview
 
     port = port or _free_port()

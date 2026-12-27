@@ -1,5 +1,9 @@
 # Missing primaries - hotgas (Phase 0b)
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: JPL TR 32-728 (`back1965prediction`), NASA CR-135052 (`rousar1977combustion`), NASA CR-120926 (`ewen1972hydrogen`), NASA CR-120895 (`hydrogenoxygen1973hydrogen`), NASA CR-121235 (`rousar1973hydrogen`), NASA CR-159790 (`cook1979advanced`), Aerojet 2427-1FR (`hernandez1987carbona`), NASA TM X-1748 (`vonglahn1969correlation`), NASA TN D-5887 (`boldman1970heat`).
+
+Obtained since and noted: [NASA CR-171714 with its tables](19840003250.md), [NASA CR-135339](../coolant/19780009399.md).
+
 Primary list requested by the brief:
 - Bartz, D. R., "A Simple Equation for Rapid Estimation of Rocket Nozzle Convective Heat Transfer Coefficients", Jet Propulsion 27(1), 1957, pp. 49-51. **held: data/external/library/bartz1957/** (extracted: docs/sources/hotgas/bartz1957.md; constant 0.026, sigma exponents 0.8-omega/5 and omega/5 confirmed from the primary).
 - Bartz, D. R., Trans. ASME 77(8), 1955, pp. 1235-1245: **held: data/external/library/bartz1955/** (docs/sources/hotgas/bartz1955.md; (D*/r_c)^0.1 follows from the nozzle-similarity relation Eq 44, p1240-1241). Still missing from it: Bartz JPL Progress Report 20-234 (1954) and Tucker NACA TN 2337 (shape parameters), Saunders and Calder, Engineering 174 (1952).

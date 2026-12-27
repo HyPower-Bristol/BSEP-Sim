@@ -3,11 +3,11 @@ facts:
   Gives: What each chart and animation in the app shows, and where its numbers come from
   features: [W02, W03, W04, W24, W33]
   In the app: Charts, Heatmaps and 3-D wall on the Results tab, and the cards of each stage
-  Code: "`bsep_sim/web/js/p_figs.js`, `bsep_sim/web/js/p_anim.js`, `bsep_sim/server/figures.py`"
+  Code: "`bsep_sim/web/cae/js/results.js`, `bsep_sim/web/cae/js/view3d.js`, `bsep_sim/server/figures.py`. The older app uses `bsep_sim/web/js/p_figs.js` and `bsep_sim/web/js/p_anim.js`"
 ---
 # Figures and animations
 
-Every chart in the app plots numbers that the models have already produced, or repeats the cooling march with one input changed. No chart has a model of its own. Point at a chart to read a value. **CSV** saves the numbers behind it.
+Every chart in the app plots numbers that the models have already produced, or repeats the cooling march with one input changed. No chart has a model of its own. Point at a chart to read a value. **CSV** on the cause-and-effect chart and on the station table saves the values at every station.
 
 <figure markdown>
 ![Four charts along the engine for wall and coolant temperature, heat flux, coolant pressure and speed](../img/app/charts.webp)
@@ -54,12 +54,12 @@ Where the wall is above that line and the coolant below it, the strip is shaded,
 <a id="fig-heat-cases"></a>
 ### Hot wall under every heat-load basis
 
-The hot-wall temperature for each heat-load basis in the app, on one chart with the limits. The heat load is the least certain part of a design. Look at the spread before trusting a margin.
+The hot-wall temperature for each heat-load basis in the app, on one chart with the limits. The heat load is the least certain part of a design. Look at the spread before trusting a margin. This chart is in the older app only, at `bsep app --page /`.
 
 <a id="fig-cool-sweep"></a>
 ### Cooling sweep: which input buys margin
 
-The peak wall and the jacket pressure drop against one cooling input. Each point is a full cooling march. Points that cannot be solved are counted, with the reason for the first one.
+The peak wall and the jacket pressure drop against one cooling input. Each point is a full cooling march. Points that cannot be solved are counted, with the reason for the first one. This chart is in the older app only, at `bsep app --page /`.
 
 <a id="fig-gas-side"></a>
 ### Gas side along the engine
@@ -154,7 +154,7 @@ Dots that move along the channels in the direction of the flow, coloured by cool
 <a id="fig-anim-separation"></a>
 ### Does the nozzle flow separate?
 
-The wall pressure of the nozzle as the outside pressure falls from sea level to near vacuum, and the point where the flow would come off the wall. It uses the simple rule of 0.4 times the outside pressure, which gives an early warning. The [separation page](nozzle-separation.md#criteria) has better ones.
+The wall pressure of the nozzle as the outside pressure falls from sea level to near vacuum, and the point where the flow would come off the wall. It uses the simple rule of 0.4 times the outside pressure, which gives an early warning. The [separation page](nozzle-separation.md#criteria) has better ones. This animation is in the older app only, at `bsep app --page /`.
 
 <a id="fig-anim-playback"></a>
 ### After the fire: playback
@@ -164,7 +164,7 @@ The measured traces of a fire with the prediction dashed over them. See [After t
 <a id="fig-anim-export"></a>
 ### Saving an animation as video
 
-**Save video** records what is on screen as a WebM file.
+The record button of the 3-D view saves what is on screen as a WebM file.
 
 ## References
 

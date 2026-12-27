@@ -274,7 +274,7 @@ def engine_tab(shared):
                 for p, nm in (("fuel", "Fuel"), ("ox", "Oxidiser")):
                     if f"{p}_p_margin" in s:
                         m = s[f"{p}_p_margin"] / 1e5
-                        kpi(f"{nm} feed pressure margin", f"{m:.1f}", "bar", "negative" if m < 0 else None)
+                        kpi(f"{nm} feed pressure margin", f"{m:.1f}", "bar" + (", NOT CHECKED" if m >= 0 and s.get(f"{p}_p_not_included") else ""), "negative" if m < 0 else None)
                 if "min_sf_yield" in s:
                     kpi("Lowest yield safety factor", f"{s['min_sf_yield']:.2f}", "")
                 if s.get("structures_ok") == 0.0:
@@ -408,7 +408,7 @@ TRANSIENT_INPUTS = ("ox_lead", "pc_ramp", "burn", "shutdown_ramp", "fuel_lag", "
 TRANSIENT_LABELS = {"ox_lead": "Oxidiser lead before chamber-pressure rise (s)", "pc_ramp": "Pressure rise time (s)",
                     "burn": "Time the pressure starts to fall (s)", "shutdown_ramp": "Shutdown ramp (s)",
                     "fuel_lag": "Coolant flow held after shutdown (s)", "p_hold": "Jacket outlet pressure floor (Pa abs)",
-                    "t_after": "Time simulated after cut-off (s)", "n_stations": "Stations along the engine"}
+                    "t_after": "Time simulated after cut-off (s), empty: until the coolant cannot get hotter", "n_stations": "Stations along the engine"}
 TRANSIENT_KEYS = ("t_Twg95_s", "Twg_peak_K", "Twg_steady_K", "Twg_overshoot_K", "t_Tout95_s", "Tout_steady_K",
                   "closeout_mismatch_peak_K", "closeout_mismatch_steady_K", "superheat_time_s", "bulk_boiling_t_s",
                   "post_cutoff_Twc_max_K", "post_cutoff_Tb_max_K")
@@ -592,7 +592,7 @@ def doc_page(row):
 
 def verification_tab():
     ui.label("Every cross-check, with its status read from the data and test files (bsep verify). Headlines are "
-             "residuals as the data give them; no uncertainties are stated.").classes("text-sm text-gray-600")
+             "residuals as the data give them. No uncertainties are stated.").classes("text-sm text-gray-600")
     refresh = ui.button("Refresh", icon="refresh")
     status = Status()
     cols = [{"name": c, "label": l, "field": c, "align": "left",
@@ -715,7 +715,7 @@ def sweep_tab(shared):
                     state["rows"].append(dict(x=float(x), summary={}, flags=[f"FAILED: {short_error(ex)}"]))
                 prog.value = (i + 1) / len(xs)
                 draw()
-            status.ok("done" if all(r["summary"] for r in state["rows"]) else "done; failed points are listed below")
+            status.ok("done" if all(r["summary"] for r in state["rows"]) else "done. Failed points are listed below")
         except Exception as ex:
             status.error(short_error(ex))
         finally:
@@ -884,8 +884,8 @@ def build():
                          ("Verification", verification_tab)):
             with ui.tab_panel(t[name]):
                 fn()
-    ui.label("Every number traces to a cited model page (mkdocs wiki). Flags: red = constraint violated or no data; "
-             "amber = UNVALIDATED / extrapolated / not modelled.").classes("text-xs text-gray-500 mt-4")
+    ui.label("Every number traces to a cited model page (mkdocs wiki). Flags: red = constraint violated or no data. "
+             "Amber = UNVALIDATED / extrapolated / not modelled.").classes("text-xs text-gray-500 mt-4")
 
 
 def run(port=8080):

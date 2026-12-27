@@ -436,6 +436,10 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
         flags.append("NOT CHECKED stop: the liquid left between the main valves and the chamber is not followed here, so which side ends last is not known. The test sequence works it out for purged lines")
     if of_out and what == "start":
         flags.append("O/F passes outside 0.7 to 3.6 with flow in the chamber: c* is held at the limit")
+    flags += [n for n in [eng.od.jacket_dp_text(eng.hw)] if n]
     flags.append("tank pressures are held, and gas trapped ahead of the liquid, chill-down and vaporising LOx are not modelled")
+    from bsep_sim.engine import supply
+    flags += supply.missing_flags(eng.hw.config, lines=False)
+    flags += [f"NOT CHECKED {s}: {d}" for s in S.SIDES for d in S.factor_doubts(getattr(fs, s), m0[s])]
     flags.append("start and stop pressures are UNVALIDATED against a measured transient")
     return Transient(t, ser, out, checks, flags)

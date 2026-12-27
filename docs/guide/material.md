@@ -51,8 +51,8 @@ The proof and burst margins fall with copper because the closeout is copper too.
 
 The roughness has a large effect on the jacket pressure drop. On the demo engine it is 3.3 bar at 5 µm, 7.4 bar at 10 µm and 12.9 bar at 20 µm. The wall temperature does not change, because the coolant correlation has no roughness term.
 
-!!! warning "The hot-wall limit does not follow the material"
-    A design keeps its own hot-wall limit when you change the liner. The demo engine stays at 1,255 K, so with CuCrZr at 900 K the app shows a pass, although the limit held for that alloy is 673 K. The liner comparison under Studies uses the same number for every row. After changing the liner, set **Hot-wall limit** to the T<sub>wg</sub> limit in the library.
+!!! note "The hot-wall limit follows the material"
+    When you change the liner, the app uses the limit held for the new material. The demo engine with CuCrZr fails, 227 K over 673 K. A limit in the design file still applies if it is stricter, so the demo engine with Haynes 230 stays at 1,255 K. GRCop-42 and the other materials marked **no source** have no limit, and the hot wall reads **not checked**. To give one, add `limits.T_wg_max` with `max` and `material` to the design file. `material` is the alloy that the limit was measured on, for example `GRCop42`.
 
 ## The library
 
@@ -67,14 +67,16 @@ The roughness has a large effect on the jacket pressure drop. On the demo engine
 | no data | Nothing is held. The checks that need it do not run, and nothing is filled in from another alloy |
 | no source | No hot-wall limit is held, so the app shows none |
 
-GRCop-42, OFHC copper, the printed CuCrZr conditions and AlSi10Mg have no strength data. The cooling march runs with them, and the Structure stage reports that it could not assess the wall. AlSi10Mg also has no heat capacity, so the start-up calculation does not run.
+GRCop-42, OFHC copper, the printed CuCrZr conditions and AlSi10Mg do not have a complete set of strength data. Some have values at room temperature only. The cooling march runs with them, and the Structure stage reports that it could not assess the wall. AlSi10Mg also has no heat capacity, so the start-up calculation does not run.
 
 Where a property is missing for one condition and taken from another of the same alloy, the run says so in its warnings.
+
+The [nozzle extension](extension.md) has its own list of wall materials.
 
 ## How far to trust the data
 
 - Most tables are for wrought material. A printed part can be weaker. For IN718 the [Structure stage](structure.md#printed-material) applies measured ratios for four printed conditions.
-- The hot-wall limit is the temperature where the strength data end. It is a limit on what is known, and the real part may fail below it.
+- For the nickel alloys the hot-wall limit is the temperature where the strength data end. For GRCop-84 it is the temperature where the source puts the yield strength at 100 MPa. For CuCrZr it is where the stiffness data end. Each one is a limit on what is known, and the real part may fail below it.
 - IN718 has no creep or fatigue data above 1,033 K. The app marks this as **Caution** in the results list.
 - LOx next to a hot metal is a separate hazard. IN718 rods burned in oxygen gas from 2.8 MPa in published tests. The software makes no check for ignition.
 

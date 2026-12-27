@@ -65,6 +65,11 @@ This term is usually the largest. It is left out if no closeout thickness is giv
 | Shakedown ratio | the same for the mean strain of the liner. Above 1 it takes plastic strain on each fire |
 | Bree diagram | whether the wall stays elastic, settles, cycles or grows [@bree1967elastic] |
 
+<figure markdown>
+![Every station of the demo engine on the Bree diagram, with the throat ringed](../img/app/structure-bree.webp)
+<figcaption>The Bree diagram of the demo engine. Near the throat the wall yields back and forth.</figcaption>
+</figure>
+
 <a id="life"></a>
 <a id="3-life-screening-lifepy"></a>
 <a id="31-universal-slopes-fatigue-only"></a>
@@ -87,7 +92,7 @@ If the strain stays inside the elastic range, only fatigue counts.
 <a id="2-in718-properties-allowablespy"></a>
 ## Material data for IN718
 
-Each table belongs to one named condition, and conditions are never mixed. Outside its temperatures a table stops with an error.
+Each table belongs to one named condition, and conditions are never mixed. Outside its temperatures the stress screen gives no result and says so. The [proof and burst checks](structures-survival.md) keep the value at the end of the table and mark it. Liners from the material library are extrapolated and marked.
 
 | Property | Condition in the config | Source | Range |
 |---|---|---|---|
@@ -146,7 +151,7 @@ structures:
 
 [@nachtigall1974strain] tested wrought IN718 under controlled strain. These data were kept apart, and the constants are the published ones.
 
-| Temperature | Tests | Predicted over measured life | Range |
+| Temperature | Tests | Predicted over measured life, geometric mean | Range |
 |---|---:|---:|---|
 | 300 K | 12 | 0.95 | 0.5 to 2.2 |
 | 78 K | 5 | 0.50 | 0.3 to 0.65 |

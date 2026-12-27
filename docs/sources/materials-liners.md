@@ -26,6 +26,20 @@ Room temperature is taken as 293.15 K (or 294.26 K where the source prints 70 F)
 - Poisson ratio (updated 2026-12-17): held for extruded GRCop-84 (0.402, measured, Lerch 2017: one temperature, high against the 0.34 of pure Cu), wrought Haynes 282 and 230 (vendor tables vs T) and CuCrZr (0.34, a secondary model input, no measurement). MISSING for GRCop-42, OFHC and every AlSi10Mg condition (Van Cauwenbergh Table A1 is in the paper's appendix, not in the held PDF; the Europe PMC copy of Sci Rep 11:6423 is not full text; lead only).
 - Mean vs instantaneous CTE: stated per row. Chen 2023 gives both (mean referenced to 293 K); Yang gives a single mean RT-350 C value; Ellis & Keller (GRCop-84 wrought) give total thermal expansion (%) from which both follow.
 
+## Added 2026-12-22: annealed OFHC copper, NARloy-Z, GRCop-84 handbook equations
+
+| Condition (file) | Held | Source |
+|---|---|---|
+| OFHC annealed (`copper_ofhc_annealed_EspositoZabora1975`) | k, density, expansion, E, yield, UTS 294 to 807 K, nu and elongation at room temperature | NASA CR-134806 (NTRS 19750021165) pp. 19 to 22 |
+| NARloy-Z solution treated and aged (`narloyz_wrought_STA_EspositoZabora1975`) | the same and specific heat | same, pp. 12 to 15 |
+| GRCop-84 extruded and as-HIPed (`grcop84_extruded_asHIPed_tensile_Ellis2002`) | yield, UTS, elongation, evaluated at 293 to 1073 K | Aerospace Structural Materials Handbook Supplement GRCop-84 (NTRS 20020070630) Sect. 3.3.1 |
+
+- The CR-134806 curves were read from the page pixels with the printed grid lines as the scale. At room temperature they agree with the report's own table: OFHC yield 52.6 against 53 MPa, NARloy-Z yield 193.3 against 192 MPa, modulus 127.3 against 127 GPa.
+- **Misprints in CR-134806:** the OFHC modulus axis prints 113.0 GN/m2 beside 16e6 psi, which is 110.3. The table prints an OFHC tensile strength of 202 MN/m2 beside 32 ksi, which is 220.6. The psi and ksi values agree with the rest and are used. The OFHC specific heat figure reads 421 J/(kg K) at room temperature against 385 in the table, so it is not used.
+- **Correction of 2026-12-22:** the UTS of extruded GRCop-42 had been read from Gradl 2019 Fig. 7 as if its axis started at -300 C. It starts at -400 C. The old values fell below the yield strength at 673 and 873 K. Both curves were read again. The GRCop-84 curves of the same figures, read the same way, agree with the handbook equations within 1 MPa. No model used the old values.
+- The GRCop-84 yield and tensile regressions for extruded bar cross near 860 K (100.2 against 96.2 MPa at 873 K), within their standard errors of 11 and 22 MPa. No liner uses the extruded set.
+- NARloy-Z has no melting temperature in this source. No 316L set is held: NTRS has its conductivity and creep-fatigue behaviour, and no strength table was found on a site that could be reached.
+
 ## 1. AlSi10Mg, LPBF
 
 | Condition (file) | k | E | alpha | YS / UTS / El | density | melting | notes |
@@ -118,6 +132,11 @@ compilation, `proxy` = other material used as a stated stand-in, `B` = borrowed 
 | `CuCrZr_LPBF_asbuilt_RT` / `_solution_aged_RT` / `_direct_aged_RT` | 298 | 295 proxy B | 298-973 proxy B | - | 298 sec | - | 298 (AB, DAT) | 298 | 298 (ST, DAT) | 1348 | - |
 | `CuCrZr_wrought_SAA` | 293-623 sec | 295 | 298-973 proxy B | 293-673 ev | 298 sec B | 293-1073 ev B | 293-973 ev | 293-973 ev | 293-623 sec | 1348 (single value) | 673 (data end) |
 | `IN718_wrought_Haynes` / `IN718` | 298-1273 / 298-993 | 298 | 298-1400 | 294-1366 | 294-1366 | 373-1173 | 294-1255 | 294-1255 | 294-1255 | 1533 | 1255 (caution 1033) |
+| `OFHC_annealed` | 294-807 eye | 294-807 eye | 298-973 B | 294-755 eye | 294 | 294-807 eye | 294-807 eye | 294-807 eye | 294 | 1356 | 755 |
+| `NARloyZ_wrought_STA` | 294-807 eye | 294-807 eye | 294-807 eye | 294-807 eye | 294 | 294-807 eye | 294-807 eye | 294-807 eye | 294 | - | 807 |
+| `GRCop42_wrought_extruded` | 298-973 B | 293 B | 298-973 B | 293-1073 B | 293 B | 293-1173 B | 294-1063 eye | 298-1063 eye | 294 | 1313 calc | 973 |
+| `GRCop84_HIP_powder` | 298-973 B | 300 B | 298-973 B | 293-1073 B | 293 B | 299-1173 B | 293-1073 ev | 293-1073 ev | 293-1073 ev | 1353 calc | 973 |
+| `AlSi10Mg_LPBF_stressrelief350C` | 223-773 B | 223-773 B | - | 293-523 | - | 293-623 B | 293-723 | 293-723 | 293-723 | - | 523 |
 
 Full structural sets (E, nu, strain, yield, UTS all held): `GRCop84_wrought` (nu one RT value; yield and UTS secondary, 3 temperatures), `CuCrZr_wrought_SAA`
 (with two borrowings, below), `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed` (both wrought vendor data, not LPBF), and IN718.

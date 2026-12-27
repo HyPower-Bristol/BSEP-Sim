@@ -30,7 +30,8 @@ def data():
 def test_every_branch_has_a_page(data):
     ids = {k["id"] for g in data["tree"] for k in g["kids"]}
     more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
-    assert {"2.7", "6.5", "6.6", "6.7"} <= more
+    more |= set(re.findall(r"kid\('\w+', '(\d+\.\d+)'", "\n".join(SRC.values())))          # added by the function `kid` of r13_models.js
+    assert {"2.7", "6.5", "6.6", "6.7", "4.13", "6.10"} <= more
     ids |= more
     assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
 
@@ -42,6 +43,28 @@ def test_pages_name_cards_and_wiki_pages_that_exist(data):
         assert v["wiki"] and all(w in wiki for w, _ in v["wiki"]), node
         for sec in v["secs"]:
             assert f"'{sec}'" in everything.replace(SRC["branch.js"], "") or f'"{sec}"' in everything, (node, sec)
+
+
+def test_every_branch_heads_a_section_of_the_results(data):
+    """Results tab (issue #18): each branch of the model tree has its own heading, or shares one where two branches read the same card."""
+    js = (f"const {{heads}} = require({json.dumps(str(JS / 'results_tree.js'))}), d = {json.dumps(data)};"
+          "console.log(JSON.stringify(d.tree.map(g => heads(g.kids, d.view).map(([k, s]) => [k.id, s]))))")
+    got = [x for g in json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) for x in g]
+    ids = {k["id"] for g in data["tree"] for k in g["kids"]} - {"9.6"}      # 9.6 opens its own page
+    assert {k for k, _ in got} == ids and all(s for _, s in got)
+    shared = [s for s in {s for _, s in got} if s != "results" and sum(x == s for _, x in got) > 3]
+    assert shared == []
+
+
+def test_results_pages_show_the_field_of_their_stage():
+    """Every Results page showed the Mach contour (issue #40). The viewport follows the stage of the page: wall temperature for the wall pages,
+    Mach for the gas pages, von Mises for Structure."""
+    shows = dict(re.findall(r"'(r:\w+)': '(\w+)'", re.search(r"const SHOWS = \{(.*?)\}", SRC["results.js"])[1]))
+    assert shows["r:charts"] == shows["r:heat"] == shows["r:wall3d"] == shows["r:station"] == "cooling" and shows["r:cfd"] == "nozzle"
+    first = dict(re.findall(r"^    (\w+): \[\['(\w+)'", SRC["view.js"], re.M))
+    assert (first["cooling"], first["structure"], first["nozzle"], first["feed"]) == ("wall_t", "mises", "mach", "press")
+    assert "if (n.stage &&" in SRC["studies.js"] and "A.stage = n.stage" in SRC["studies.js"]
+
 
 
 def test_a_branch_page_opens_at_the_top():
@@ -59,5 +82,7 @@ def test_feed_branches_say_what_they_need():
         assert host in empty[empty.index("[g,"):empty.index("].forEach")], host
     assert "x.innerHTML = C.needFeed()" in empty
     assert "#fsAdd, [data-fsadd]" in feed
+    assert 'class="act needfeed"' in feed and "#content:has(#fsAdd) .needfeed{display:none}" in (WEB / "cae/css/st_more.css").read_text(encoding="utf-8")     # one button on the whole page
+    assert "#content:has(#fsAdd) .act.needfeed{display:flex}" in SRC["branch.js"]                                                                       # and one on a branch
     for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
         assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name

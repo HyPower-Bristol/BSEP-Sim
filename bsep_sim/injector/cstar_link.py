@@ -65,7 +65,7 @@ def _model(res, inj, T_fuel, root):
     if o.oxidizer != "LOX" or o.fuel != "IPA":
         return None, "the model holds for LOx and IPA only"
     if inj.external is not None:
-        return None, "the model uses the sized element, not an external one"
+        return None, "the model needs the sized element, and this injector is an external one"
     if T_fuel >= T_CRIT_IPA:
         return None, f"IPA enters at {T_fuel:.0f} K, above its critical temperature, so it has no surface tension to break up"
     from bsep_sim.injector import cstar_model as cm

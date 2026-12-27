@@ -71,15 +71,12 @@ def test_an_engine_without_cooling_gets_a_datasheet_and_a_plain_answer_for_the_r
     assert "this design has no cooling circuit" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], "pip install trimesh shapely"), ("webview", ["app"], "bsep serve"), ("nicegui", ["ui"], "pip install nicegui")])
+@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], "pip install trimesh shapely"), ("nicegui", ["ui"], "pip install nicegui")])
 def test_a_package_that_the_wheel_does_not_bring_is_named(monkeypatch, capsys, package, args, says):
     """pip installs the wheel without the packages of the optional groups. These commands ended in a traceback."""
     for m in [m for m in sys.modules if m.split(".")[0] == package or m.startswith(("bsep_sim.cad", "bsep_sim.ui.app"))]:
         monkeypatch.delitem(sys.modules, m)
     monkeypatch.setitem(sys.modules, package, None)
-    if package == "webview":
-        import bsep_sim.desktop as d
-        monkeypatch.setattr(d, "free_port", lambda *a: 1, raising=False)
     assert cli.main(args) == 1
     err = capsys.readouterr().err
     assert f"without the package {package}" in err and says in err
@@ -122,7 +119,7 @@ def test_a_thermocouple_outside_the_engine_is_refused():
 def test_handcalc_keeps_the_steady_checks_when_the_transient_has_no_model(capsys):
     assert cli.main(["handcalc", METHANE, "--transient"]) == 0
     out = capsys.readouterr().out
-    assert "start and stop NOT CHECKED: transient: IPA coolant only" in out and "lines up" in out
+    assert "NOT CHECKED: start and stop: transient: IPA coolant only" in out and "lines up" in out
 
 
 def test_studies_are_written_where_the_program_is_started(tmp_path):
@@ -131,9 +128,7 @@ def test_studies_are_written_where_the_program_is_started(tmp_path):
     from bsep_sim.optimise import spec, study
     assert study.STUDIES == textio.WORK / "runs/studies" and spec.ROOT == textio.WORK
     pkg = tmp_path / "site/bsep_sim"
-    shutil.copytree(ROOT / "bsep_sim/optimise", pkg / "optimise", ignore=shutil.ignore_patterns("__pycache__"))
-    for f in ("textio.py", "__init__.py"):
-        shutil.copy(ROOT / "bsep_sim" / f, pkg / f)
+    shutil.copytree(ROOT / "bsep_sim", pkg, ignore=shutil.ignore_patterns("__pycache__", "web"))
     (tmp_path / "work").mkdir()
     code = ("import sys; sys.path.insert(0, sys.argv[1]); from bsep_sim.optimise.spec import ROOT; print(ROOT)")
     r = subprocess.run([sys.executable, "-c", code, str(tmp_path / "site")], cwd=tmp_path / "work", capture_output=True, text=True, encoding="utf-8")
@@ -166,7 +161,7 @@ def test_apogee_says_that_the_wall_was_left_out(tmp_path, monkeypatch, capsys):
 
 def test_lox_temperature_without_a_pressure_runs():
     """`bsep check` accepted it, and `bsep run` ended in a TypeError."""
-    a, b, c = (analysis.analyze(config(operating__ox_T=T, operating__ox_p=p), run_regen=False) for T, p in ((90.17, None), (90.17, 40e5), (None, None)))
+    a, b, c = (analysis.analyze(config(operating__ox_T=T, operating__ox_p=p), run_regen=False) for T, p in ((90.17, None), (90.17, 48e5), (None, None)))
     assert a.cstar == b.cstar and a.cstar == pytest.approx(c.cstar, rel=2e-3)
 
 
@@ -204,7 +199,7 @@ def test_the_coolant_state_of_a_fire_is_checked_for_every_fuel():
     hw = freeze(config(str(ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml")))
     p = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
     c, row = p.coolant, next(k for k in p.checks if k.name == "coolant bulk margin to saturation")
-    assert p.ok and c["state"].startswith("subcritical pressure, liquid; bulk ") and "inf" not in c["state"]
+    assert p.ok and c["state"].startswith("subcritical pressure, liquid. Bulk ") and "inf" not in c["state"]
     assert 0 < row.value <= CP.PropsSI("T", "P", c["p_out"], "Q", 0, "Ethanol") - c["T_out"] + 1.0
     m = od.predict_fire(freeze(config(METHANE)), od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
     assert m.coolant["T_out"] > m.coolant["T_crit"] and m.coolant["state"].startswith("gas at the outlet")

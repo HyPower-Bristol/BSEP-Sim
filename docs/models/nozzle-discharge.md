@@ -74,7 +74,7 @@ A printed throat is rough and may be out of round. The real flow area comes from
 
 ## Verification
 
-Equation (2) agrees with the symbolic derivation in 15 tabulated cases, for all five printed forms, to 2 × 10⁻⁶. The leading coefficients of Eq. (3) are 2.727 at γ = 1.4 and 3.062 at γ = 5/3, as in the published table. The [2-D flow solver](fast-cfd.md#verification) gives the same curvature part within 7 × 10⁻⁵ for \(R\) of 1, 2 and 4.
+Equation (2) agrees with the symbolic derivation in 15 tabulated cases, for all five forms, three printed and two derived, to 2 × 10⁻⁶. The leading coefficients of Eq. (3) are 2.727 at γ = 1.4 and 3.062 at γ = 5/3, as in the published table. The [2-D flow solver](fast-cfd.md#verification) gives the same curvature part within 7 × 10⁻⁵ for \(R\) of 1, 2 and 4.
 
 ## Validation
 
