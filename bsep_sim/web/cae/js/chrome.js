@@ -28,7 +28,7 @@
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
 
   const sa = (t, f, k) => ({ t, f, k });
-  const PROP = r => ['fuel', 'ox', 'fT'].includes(r.k);
+  const PROP = r => ['fuel', 'ox', 'fT', 'fp', 'fpv'].includes(r.k);
   const editItems = (stage, only) => (C.ROWS[stage] || []).map((r, i) => [r, i]).filter(([r]) => !r.head && !r.html && (!only || only(r))).map(([r, i]) => sa('Edit ' + String(r.lab).replace(/<[^>]+>/g, '') + '...', () => C.editRow(stage, i, 0)));
   const exp = (f, w, lab) => sa(lab, async () => { try { await download('/api/export/' + f, Object.assign(engine.body(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + f); C.log('Exported ' + lab, 'k'); } catch (e) { C.log(e.message, 'e'); } });
   const goSec = (id, sec) => sa(sec.label, () => C.gotoStage(id, sec.id));
@@ -121,7 +121,7 @@
   /* ---------------- dock ---------------- */
   const META = {
     '1.1': () => ((engine.cfg.operating || {}).oxidizer || 'LOx') + ' / ' + ((engine.cfg.operating || {}).fuel || 'IPA'), '1.2': () => T1() ? kd('P', T1().perf.pc, 0) + ' ' + ku('P') + ', ' + fmt(T1().perf.of, 2) : '', '1.3': () => T1() ? 'T_c ' + kd('T', T1().perf.tc, 0) + ' ' + ku('T') : '', '2.1': () => T1() ? 'ε ' + fmt(T1().perf.eps, 1) : '', '2.2': () => T1() ? fmt(T1().geometry.length * 1e3, 0) + ' mm' : '', '3.2': () => (engine.cfg.liner || '').replace(/_.*/, ''),
-    '4.1': () => ((engine.cfg.cooling || [])[0] || {}).coolant || '', '4.3': () => { const s = T1() && T1().circuits[0] && T1().circuits[0].sections; if (!s) return ''; const lo = Math.min(...s.n_channels), hi = Math.max(...s.n_channels); return lo === hi ? String(lo) : lo + ' to ' + hi; }, '4.5': () => T2() ? kd('T', T2().summary.T_wg_max, 0) + ' ' + ku('T') : '', '5.2': () => C.stress_() ? 'SF ' + fmt(C.stress_().summary.min_sf_yield, 2) : '', '6.1': () => String((engine.cfg.injector || {}).n_elements || ''), '7.1': () => T1() ? kd('P', T1().feed.fuel.delivery, 0) + ' ' + ku('P') : '', '9.1': () => T1() && T1().circuits[0] ? fmt(T1().circuits[0].printability.min_roof_deg, 0) + '°' : ''
+    '4.1': () => ((engine.cfg.cooling || [])[0] || {}).coolant || '', '4.3': () => { const s = T1() && T1().circuits[0] && T1().circuits[0].sections; if (!s) return ''; const lo = Math.min(...s.n_channels), hi = Math.max(...s.n_channels); return lo === hi ? String(lo) : lo + ' to ' + hi; }, '4.5': () => T2() ? kd('T', T2().summary.T_wg_max, 0) + ' ' + ku('T') : '', '5.2': () => C.stress_() ? 'SF ' + fmt(C.stress_().summary.min_sf_yield, 2) : '', '6.1': () => String((engine.cfg.injector || {}).n_elements || ''), '7.1': () => T1() && T1().feed ? kd('P', T1().feed.fuel.delivery, 0) + ' ' + ku('P') : '', '9.1': () => T1() && T1().circuits[0] ? fmt(T1().circuits[0].printability.min_roof_deg, 0) + '°' : ''
   };
   C.stress_ = () => { const t = A.tk.stress; return t && t.d ? t.d : null; };
   const nodeSt = (node, stage, S) => {

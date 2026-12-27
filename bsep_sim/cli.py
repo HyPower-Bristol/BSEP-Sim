@@ -65,7 +65,7 @@ import json
 import sys
 from pathlib import Path
 
-from bsep_sim.textio import is_nan, no_nan
+from bsep_sim.textio import dump_json, is_nan
 
 EXIT_CONFIG, EXIT_MODEL, EXIT_FAILED = 2, 1, 3          # docs/models/design-report.md#exit-codes
 STRICT = "exit 3 also when a check is open (NOT CHECKED or NO DATA)"
@@ -124,7 +124,7 @@ def _table(rows, keys=None, fmt=".4g"):
     if not rows:
         return
     keys = keys or [k for k in rows[0] if not isinstance(rows[0][k], (list, dict))]
-    cells = [[("n/a" if is_nan(r.get(k)) else format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
+    cells = [["n/a" if is_nan(r.get(k)) else format(r[k], fmt) if isinstance(r.get(k), float) else "-" if k in r and r[k] is None else str(r.get(k, "")) for k in keys] for r in rows]
     w = [max(len(k), *(len(c[i]) for c in cells)) for i, k in enumerate(keys)]
     print("  ".join(k.ljust(w[i]) for i, k in enumerate(keys)))
     for c in cells:
@@ -285,7 +285,7 @@ def _sweep_kind(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, [dict(x, optimum=",".join(x.get("optimum", []))) for x in r.rows])
     if a.json:
-        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(dump_json(r.to_dict(), indent=1, default=float), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -353,7 +353,7 @@ def _sensitivity(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, r.rows)
     if a.json:
-        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(dump_json(r.to_dict(), indent=1, default=float), encoding="utf-8")
     if a.svg:
         from bsep_sim.report import figures as fg
         Path(a.svg).mkdir(parents=True, exist_ok=True)
@@ -792,7 +792,10 @@ def _handcalc(a):
         if a.transient:
             from bsep_sim.engine.analysis import transient
             from bsep_sim.engine.config import Transient
-            checks += hc.transient_checks(res, transient(res, cfg.transient or Transient(closeout_thickness=1e-3)))
+            try:
+                checks += hc.transient_checks(res, transient(res, cfg.transient or Transient(closeout_thickness=1e-3)))
+            except ValueError as e:                 # the steady checks stay
+                res.handcalc_skipped = [*res.handcalc_skipped, f"start and stop: {e}"]
             skipped = res.handcalc_skipped
     if a.cfd:
         checks += hc._load_cfd_module().cfd_checks()
@@ -812,7 +815,34 @@ def _handcalc(a):
     return 0
 
 
+def _stop(cmd, e) -> int:
+    """Say why a command stopped and return its exit code: 2 for a file or an option that is not valid, 1 when the model cannot solve the case."""
+    from pydantic import ValidationError
+
+    from bsep_sim.engine.io import ConfigError, format_validation_error
+    if isinstance(e, (ConfigError, ValidationError)):
+        print(f"bsep {cmd}: " + (str(e) if isinstance(e, ConfigError) else f"not valid\n{format_validation_error(e)}"), file=sys.stderr)
+        return EXIT_CONFIG
+    print(f"bsep {cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+    return EXIT_MODEL
+
+
+OPTIONAL = {**dict.fromkeys(("trimesh", "shapely", "rtree", "manifold3d"), ("the printable parts", "trimesh shapely rtree manifold3d")),
+            **dict.fromkeys(("nicegui", "plotly"), ("the older interface", "nicegui plotly"))}
+
+
 def main(argv=None):
+    try:
+        return _main(argv)
+    except ModuleNotFoundError as e:                # a package of the optional groups in pyproject.toml
+        what, packages = OPTIONAL.get((e.name or "").split(".")[0], (None, None))
+        if what is None:
+            raise
+        print(f"bsep: {what} cannot start without the package {e.name}, which is not installed. Install it with: pip install {packages}", file=sys.stderr)
+        return EXIT_MODEL
+
+
+def _main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["verify"]:
         return _verify(argv[1:])
@@ -837,8 +867,7 @@ def main(argv=None):
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep handcalc: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     if a.cmd == "schema":
         from bsep_sim.engine.config import EngineConfig
         print(json.dumps(EngineConfig.model_json_schema(), indent=2))
@@ -864,8 +893,7 @@ def main(argv=None):
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     from bsep_sim.stand.cli import CMDS as _STAND
     from bsep_sim.data.inverse_cli import CMDS as _INVERSE
     if a.cmd in _STAND or a.cmd in ("testdata", "clip") or a.cmd in _INVERSE:
@@ -882,8 +910,7 @@ def main(argv=None):
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     if a.cmd == "fires":
         from bsep_sim.validation.fires import cli_main as _fires
         return _fires(a)
@@ -898,8 +925,7 @@ def main(argv=None):
         except (ValueError, RuntimeError, OSError, ConfigError) as e:
             if a.debug:
                 raise
-            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":
@@ -910,8 +936,7 @@ def main(argv=None):
         except (ValueError, RuntimeError, _io.ConfigError) as e:
             if a.debug:
                 raise
-            print(f"bsep preset: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     if a.cmd == "orifice":
         from bsep_sim.injector.plain_orifice import run_cli
         try:
@@ -919,8 +944,7 @@ def main(argv=None):
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     if a.cmd in ("coldflow", "materials", "checks", "sector"):
         from importlib import import_module
         where = dict(coldflow="injector.cold_flow", materials="materials.library", checks="structures.checks", sector="structures.sector3d")
@@ -929,8 +953,7 @@ def main(argv=None):
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-            return EXIT_MODEL
+            return _stop(a.cmd, e)
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
         serve(port=a.port, workers=a.workers)
@@ -956,8 +979,7 @@ def main(argv=None):
     except (ValueError, RuntimeError) as e:
         if a.debug:
             raise
-        print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
-        return EXIT_MODEL
+        return _stop(a.cmd, e)
 
 
 RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ())}     # end of the default name, folders inside
@@ -1157,7 +1179,7 @@ def _dispatch(a, cfg):
             out = Path(a.out or f"runs/{cfg.name}_injector.json")
             out.parent.mkdir(parents=True, exist_ok=True)
             from bsep_sim.report.document import _json_default
-            out.write_text(json.dumps(d, indent=1, default=_json_default), encoding="utf-8")
+            out.write_text(dump_json(d, indent=1, default=_json_default), encoding="utf-8")
             print(f"\nwritten to {out}")
             _injector_svg(a.svg, {d["n_elements"]: d})
             return 0
@@ -1207,7 +1229,7 @@ def _dispatch(a, cfg):
         out = Path(a.out or f"runs/{cfg.name}_injector.json")
         out.parent.mkdir(parents=True, exist_ok=True)
         from bsep_sim.report.document import _json_default
-        out.write_text(json.dumps({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default), encoding="utf-8")
+        out.write_text(dump_json({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default), encoding="utf-8")
         print(f"\nwritten to {out}")
         _injector_svg(a.svg, out_all)
     elif a.cmd == "throttle":
@@ -1225,6 +1247,9 @@ def _dispatch(a, cfg):
         out.parent.mkdir(parents=True, exist_ok=True)
         _write_csv(out, rows)
         print(f"\nwritten to {out}")
+        if all(r.get("error") for r in rows):
+            print("bsep throttle: none of these pressures could be solved", file=sys.stderr)
+            return EXIT_MODEL
     elif a.cmd == "contour":
         from bsep_sim.engine.hardware import import_contour
         new = import_contour(cfg, a.file, a.unit)
@@ -1295,6 +1320,8 @@ def _dispatch(a, cfg):
         res = _analyze(cfg, run_regen=a.displacement)
         out = Path(a.out or f"runs/{cfg.name}_export")
         out.mkdir(parents=True, exist_ok=True)
+        for f in (*out.glob("channels_c[0-9].csv"), *(out / f"{n}.stl" for n in ("gas", "liner", "channels"))):          # of an earlier export
+            f.unlink(missing_ok=True)
         if a.displacement:
             from bsep_sim.nozzle.losses import displaced_contour
             if getattr(res, "boundary_layer", None) is None:

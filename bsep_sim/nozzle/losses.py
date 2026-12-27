@@ -112,7 +112,7 @@ def displaced_contour(contour, bl):
     return Contour(x=x, r=out, r_t=float(out.min()), x_injector=contour.x_injector, x_exit=contour.x_exit, segments=contour.segments)
 
 
-def bl_thrust_coefficient_loss(contour, bl, pc, of, gamma, dfh_source, frozen, prop):
+def bl_thrust_coefficient_loss(contour, bl, pc, of, gamma, dfh_source, frozen, prop, fuel_T=298.15):
     """Specific-impulse-basis thrust coefficient decrement from Powell A-1 (module docstring), per unit real mass flow:
     CF_real = CF_vac(eps') - 2 pi r_e cos(a_e) (rho_e u_e^2 theta_e - p_e delta*_e) / (p_c A_t'),  A_t' = pi (r_t - delta*_t)^2,
     Delta CF = CF_vac(eps) - CF_real, so Isp_vac,real = Isp_vac,inv (1 - Delta CF / CF_vac(eps)) at the same c*.
@@ -125,8 +125,8 @@ def bl_thrust_coefficient_loss(contour, bl, pc, of, gamma, dfh_source, frozen, p
     rt_p = rt - bl.delta_star_throat
     re_p = re_ - bl.delta_star_exit / ca
     eps_p = (re_p / rt_p) ** 2
-    cf_inv = cea.performance(pc, of, eps, dfh_source, frozen=frozen, **prop).cf_vac
-    cf_p = cea.performance(pc, of, eps_p, dfh_source, frozen=frozen, **prop).cf_vac
+    cf_inv = cea.performance(pc, of, eps, dfh_source, frozen=frozen, fuel_T=fuel_T, **prop).cf_vac
+    cf_p = cea.performance(pc, of, eps_p, dfh_source, frozen=frozen, fuel_T=fuel_T, **prop).cf_vac
     me = bartz.mach_from_area_ratio(eps, gamma, supersonic=True)
     f = 1.0 + 0.5 * (gamma - 1.0) * me * me
     pe = pc * f ** (-gamma / (gamma - 1.0))

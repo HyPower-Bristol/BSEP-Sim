@@ -26,6 +26,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.p_amb` | Ambient pressure, Pa | Pa | `101325` |
 | `operating.ipa_dfh_source` | Source of the enthalpy of formation of IPA: `chao_rossini_1965`, `snelson_skinner_1961`, `parks_1950` |  | `chao_rossini_1965` |
 | `operating.fuel_T` | Fuel injection temperature, K (after the jacket if fuel-cooled) | K | `293.15` |
+| `operating.fuel_p` | Pressure at which the enthalpy of the fuel is taken, Pa, or injector for the pressure ahead of the injector. None = 1 atm, except methane above 111.7 K, where it is the pressure ahead of the injector as long as that changes its state | Pa |  |
 | `operating.fuel` | USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties from an n-dodecane surrogate (UNVALIDATED): `IPA`, `ETHANOL`, `METHANE`, `RP1`, `USER` |  | `IPA` |
 | `operating.fuel_water` | Water mass fraction of the fuel stream (IPA or ETHANOL blends): performance, sizing and feed only. Cooling unavailable |  | `0` |
 | `operating.user_fuel.name` | Name of the propellant |  | **Needed** |
@@ -48,7 +49,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.user_oxidizer.density` | Liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes) |  |  |
 | `operating.oxidizer` | USER: the block user_oxidizer. N2O: self-pressurised, injected as saturated liquid at ox_T: `LOX`, `N2O`, `USER` |  | `LOX` |
 | `operating.ox_T` | Oxidiser injection temperature, K. None = CEA LOx at 90.17 K. Required for N2O (tank temperature, below 309.5 K) | K |  |
-| `operating.ox_p` | Oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) = saturated liquid at ox_T (enthalpy of the CEA card) | Pa |  |
+| `operating.ox_p` | Oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) = saturated liquid at ox_T (enthalpy of the CEA card). LOX with ox_T: None = 1.2 times the chamber pressure | Pa |  |
 | `operating.frozen` | CEA nozzle expansion: False = shifting equilibrium |  | no |
 | `operating.freeze_eps` | Freeze point: equilibrium to this area ratio, composition held from there on (1 = throat, None = no freeze point, not with frozen) |  |  |
 | `operating.finite_area` | Finite-area combustor: the gas is heated while it moves, so the nozzle runs from a lower stagnation pressure than the injector end (CEA, at the contraction ratio of the chamber) |  | no |

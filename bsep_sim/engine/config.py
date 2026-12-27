@@ -11,7 +11,7 @@ import math
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
 from bsep_sim.feed.spec import FeedSystem, LineNote, ManifoldShape, SupplyPath
@@ -83,6 +83,8 @@ class Operating(_M):
     p_amb: float = Field(101325.0, gt=0, description="ambient pressure, Pa")
     ipa_dfh_source: Literal["chao_rossini_1965", "snelson_skinner_1961", "parks_1950"] = "chao_rossini_1965"
     fuel_T: float = Field(293.15, gt=0, description="fuel injection temperature, K (after the jacket if fuel-cooled)")
+    fuel_p: float | Literal["injector"] | None = Field(None, description="pressure at which the enthalpy of the fuel is taken, Pa, or injector for the pressure ahead "
+                                                       "of the injector. None = 1 atm, except methane above 111.7 K, where it is the pressure ahead of the injector as long as that changes its state")
     fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1", "USER"] = Field("IPA", description="USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties "
                                                               "from an n-dodecane surrogate (UNVALIDATED)")
     fuel_water: float = Field(0.0, ge=0, lt=0.5, description="water mass fraction of the fuel stream (IPA or ETHANOL "
@@ -93,7 +95,7 @@ class Operating(_M):
     ox_T: float | None = Field(None, gt=0, description="oxidiser injection temperature, K. None = CEA LOx at 90.17 K. "
                                                        "Required for N2O (tank temperature, below 309.5 K)")
     ox_p: float | None = Field(None, gt=0, description="oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) "
-                               "= saturated liquid at ox_T (enthalpy of the CEA card)")
+                               "= saturated liquid at ox_T (enthalpy of the CEA card). LOX with ox_T: None = 1.2 times the chamber pressure")
     frozen: bool = Field(False, description="CEA nozzle expansion: False = shifting equilibrium")
     freeze_eps: float | None = Field(None, ge=1, description="freeze point: equilibrium to this area ratio, composition held from there on "
                                      "(1 = throat, None = no freeze point, not with frozen)")
@@ -102,6 +104,12 @@ class Operating(_M):
 
     @model_validator(mode="after")
     def _ox_state(self):
+        if self.fuel_p is not None and self.fuel_p != "injector" and not (math.isfinite(self.fuel_p) and self.fuel_p > 0):
+            raise ValueError("fuel_p must be a pressure above 0, or injector for the pressure ahead of the injector")
+        if isinstance(self.fuel_p, float) and self.fuel_p < self.pc * (1 - 1e-6):          # 30 bar typed in the app arrives as 2999999.9999999995 Pa
+            raise ValueError(f"fuel_p {self.fuel_p:g} Pa ({self.fuel_p / 1e5:.3g} bar) is below the chamber pressure of {self.pc / 1e5:g} bar, so the fuel could not flow in. A design file gives it in Pa")
+        if self.fuel_p is not None and self.fuel in ("RP1", "USER"):
+            raise ValueError(f"fuel_p has no effect on {self.fuel}: its enthalpy depends on the temperature only")
         if self.oxidizer == "N2O":
             if self.ox_T is None:
                 raise ValueError("oxidizer N2O needs ox_T (tank temperature)")
@@ -116,12 +124,23 @@ class Operating(_M):
             raise ValueError("choose frozen (at the chamber) or freeze_eps, not both")
         return self
 
+    _inj_over_pc: float = PrivateAttr(1.0)                 # pressure ahead of the injector over the chamber pressure, set by EngineConfig from the feed block
+
+    def fuel_spec(self, T=None):
+        """The fuel as thermochem.cea reads it, at temperature T (default fuel_T): name, water and the pressure of its enthalpy."""
+        from bsep_sim.thermochem import cea
+        if self.user_fuel:
+            return self.user_fuel.spec
+        p, T = self.fuel_p, self.fuel_T if T is None else T
+        if p == "injector" or p is None and self.fuel == "METHANE" and cea.methane_needs_pressure(T, self.pc * self._inj_over_pc):
+            p = f"x{self._inj_over_pc:g}"
+        return cea.fuel_spec(self.fuel, self.fuel_water, p)
+
     @property
     def prop(self):
-        from bsep_sim.thermochem.cea import fuel_spec
-        return dict(fuel=self.user_fuel.spec if self.user_fuel else fuel_spec(self.fuel, self.fuel_water),
-                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T,
-                    ox_p=1.2 * self.pc if self.ox_p is None and self.ox_T is not None and self.oxidizer == "LOX" else self.ox_p)
+        ox_p = 1.2 * self.pc if self.ox_p is None and self.ox_T is not None and self.oxidizer == "LOX" else self.ox_p
+        return dict(fuel=self.fuel_spec(),
+                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T, ox_p=ox_p)
 
 
 class Chamber(_M):
@@ -172,7 +191,7 @@ class Chamber(_M):
             raise ValueError(f"{self.divergent} needs l_frac and r2_over_rt > 0")
         if (self.divergent == "toc" or (self.divergent == "tic" and self.moc_start == "transonic")) and self.r1_over_rt < 0.6:
             raise ValueError(f"{self.divergent} needs r1_over_rt of 0.6 or more: the transonic throat solution does not hold for a sharper throat"
-                             + (" (moc_start: uniform goes without it)" if self.divergent == "tic" else ""))
+                             + (". moc_start: uniform goes without it. A cooled engine then needs gas_side.model: integral" if self.divergent == "tic" else ""))
         if self.contour_xr is not None:
             xs = [p[0] for p in self.contour_xr]
             if any(not (math.isfinite(x) and math.isfinite(r)) for x, r in self.contour_xr):
@@ -786,6 +805,12 @@ class EngineConfig(_M):
         "bartz_1957", description="Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615); "
                                   "published alternatives, neither tuned (docs/models/heat-gas-side.md)")
 
+    @property
+    def fuel_supply_T(self) -> float:
+        """Temperature at which the fuel reaches the engine, K: the inlet of the jacket that it cools, else its injection temperature."""
+        k = next((k for k in self.cooling or [] if k.coolant == self.operating.fuel), None)
+        return float(k.T_in if k is not None else self.operating.fuel_T)
+
     @field_validator("limits")
     @classmethod
     def _limit_numbers(cls, v):
@@ -841,6 +866,12 @@ class EngineConfig(_M):
         n = [e.input for e in self.stated_errors or []]
         if len(set(n)) != len(n):
             raise ValueError("stated_errors: " + ", ".join(sorted({x for x in n if n.count(x) > 1})) + " is listed more than once")
+        return self
+
+    @model_validator(mode="after")
+    def _injector_inlet(self):
+        self.operating = self.operating.model_copy()          # another engine may be built from the same object
+        self.operating._inj_over_pc = 1.0 + self.feed.dp_inj_over_pc_fuel if self.feed is not None else 1.0
         return self
 
     @model_validator(mode="after")

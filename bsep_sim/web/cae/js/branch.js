@@ -9,7 +9,7 @@
   const { q, H, A } = C, ST = C.STATE;
   const V = (rows, secs, side, wiki) => ({ rows: rows ? rows.split(' ') : [], secs: secs ? secs.split(' ') : [], side, wiki });
   const VIEW = C.BRANCH_VIEW = {
-    '1.1': V('fuel ox fT', 'sec-gas', true, [['perf', 'Performance'], ['coolant-props', 'Fluid properties']]),
+    '1.1': V('fuel ox fT fp fpv', 'sec-gas', true, [['perf', 'Performance'], ['coolant-props', 'Fluid properties']]),
     '1.2': V('thrust pc of eta dt md', '', true, [['perf', 'Performance'], ['delivered', 'Delivered values']]),
     '1.3': V('fuel ox pc of', 'sec-gas', true, [['perf', 'Gas properties']]),
     '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']]),

@@ -23,6 +23,7 @@ from bsep_sim.engine.provenance import results_version
 from bsep_sim.optimise import evaluate as ev
 from bsep_sim.optimise import methods as me
 from bsep_sim.optimise.spec import ROOT, StudySpec
+from bsep_sim.textio import dump_json
 
 STUDIES = ROOT / "runs" / "studies"
 CORES = 4
@@ -109,7 +110,7 @@ class StudyResult:
         self.designs.to_csv(f / "designs.csv", index=False)
         self.pareto.to_csv(f / "pareto.csv", index=False)
         self.sensitivity.to_csv(f / "sensitivity.csv", index=False)
-        (f / "result.json").write_text(json.dumps(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js), encoding="utf-8")
+        (f / "result.json").write_text(dump_json(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js), encoding="utf-8")
         from bsep_sim.report import figures as fg
         svg = fg.study(self)
         if svg:

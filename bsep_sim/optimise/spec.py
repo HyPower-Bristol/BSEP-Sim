@@ -10,7 +10,9 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ROOT = Path(__file__).resolve().parents[2]
+from bsep_sim.textio import WORK
+
+ROOT = WORK              # where a study's base config and results are looked for
 SENSES, OPS = ("min", "max"), (">=", "<=")
 CASE_KEYS = ("gas_side", "deposit", "gas_side_constant")
 METHODS = ("grid", "lhs", "de", "refine", "nsga2")

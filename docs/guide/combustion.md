@@ -26,6 +26,7 @@ This stage sets the operating point. Everything else in the design follows from 
 | Fuel | `operating.fuel` | IPA | IPA, ethanol, methane or RP-1. The app warns where cooling with the fuel is unvalidated |
 | Oxidiser | `operating.oxidizer` | LOx | LOx or nitrous oxide. Nitrous oxide needs its tank temperature |
 | Fuel inlet T | `operating.fuel_T` | 293.15 K | Temperature of the fuel used for its enthalpy |
+| Fuel enthalpy taken at | `operating.fuel_p` | 1 atm or automatic | The [pressure of the fuel enthalpy](../models/thermochem-cea.md#fuel-pressure). It matters for hot fuel and for methane. Own pressure adds a row for the value, which has to be above the chamber pressure |
 
 ### Choosing the c\* efficiency
 

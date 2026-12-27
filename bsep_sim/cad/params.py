@@ -22,7 +22,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import yaml
 from shapely.geometry import Polygon, box
 
 from bsep_sim.cad import injector as _injector
@@ -103,13 +102,15 @@ def _envelope(zs, ax, rad):
 
 
 def load_config(cfg):
+    from bsep_sim.engine import io
     from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.textio import WORK
     if isinstance(cfg, EngineConfig):
         return cfg, "<object>"
     p = Path(cfg)
     if not p.is_absolute():
-        p = ROOT / p
-    return EngineConfig.model_validate(yaml.safe_load(p.read_text(encoding="utf-8"))), str(p)
+        p = WORK / p
+    return io.load(p), str(p)
 
 
 def shape_split(w_mm, pitch18_mm, L=10.0, b0=0.9, rn=0.25):

@@ -47,7 +47,7 @@ _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar"
                "curvature supercritical soak-back uncooled injector-face gas-products finite-area freeze-point sizing-rules head-end gas-layer "
                "plume-cfd coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start "
                "bell-length test-data test-data-window test-data-results inverse-heat-flux inverse-resolution fire-filter camera-clip supply-losses fires "
-               "material-whatif injector-boiling sector-3d st-checklist"}
+               "material-whatif injector-boiling sector-3d st-checklist fuel-pressure"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}
 

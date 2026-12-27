@@ -199,7 +199,7 @@ def cea_state(pc, of, eps, dfh_source="chao_rossini_1965", fuel_T=293.15, prop=N
     supersonic station at area ratio eps; mole fractions renormalised over the 8 species."""
     from bsep_sim.thermochem import cea
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(prop or {})}
-    c, _, _ = cea._obj(dfh_source, fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
+    c, _, _ = cea._obj(dfh_source, fuel_T, cea.fuel_pressure(p["fuel"], fuel_T, pc), p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
     pcp = pc * cea.PSIA_PER_PA
     sp = c.get_SpeciesMoleFractions(Pc=pcp, MR=of, eps=eps, frozen=0)[1]
     T = c.get_Temperatures(Pc=pcp, MR=of, eps=eps, frozen=0)

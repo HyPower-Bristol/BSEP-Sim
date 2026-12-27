@@ -63,6 +63,9 @@ def station(res, x_mm):
     if res.regen is None or getattr(res, "gas", None) is None:
         raise ValueError("thermocouple: needs the cooling march (add a cooling circuit and analyse first)")
     st = res.regen.arrays()
+    lo, hi = float(st["x"].min()), float(st["x"].max())
+    if not lo - 1e-3 <= x_mm * 1e-3 <= hi + 1e-3:
+        raise ValueError(f"thermocouple: x = {x_mm:g} mm is outside the cooled length ({lo * 1e3:.1f} to {hi * 1e3:.1f} mm from the throat)")
     i = int(np.argmin(np.abs(st["x"] - x_mm * 1e-3)))
     x = float(st["x"][i])
     r = float(res.contour.radius(x))
