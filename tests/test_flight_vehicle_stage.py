@@ -158,6 +158,17 @@ def test_tank_sizing_hand_numbers():
     assert 2 * (s.ox_tank.x_outlet - col.x_cg) == pytest.approx(0.95 * s.ox_tank.length, rel=1e-9)
 
 
+def test_tank_in_the_nose_is_checked_against_its_taper():
+    """Example nose, 0.6 m long, 76.2 mm radius. By hand 0.3 m from the tip: 57.4 mm for the tangent ogive, 38.1 mm for a cone."""
+    wide = ["the oxidiser tank is wider than the body"]
+    tank = lambda x_outlet=0.9, shape="tangent_ogive", **kw: fc.layout_flags(
+        flight(body=dict(RAW["body"], nose_shape=shape), ox_tank=dict(RAW["ox_tank"], x_outlet=x_outlet, **kw)))
+    assert tank(length=0.8, radius=0.07) == wide
+    assert tank(length=0.6, radius=0.057) == [] and tank(length=0.6, radius=0.058) == wide
+    assert tank(length=0.6, radius=0.038, shape="cone") == [] and tank(length=0.6, radius=0.039, shape="cone") == wide
+    assert tank(x_outlet=1.2, length=0.6, radius=0.0762) == []      # starts where the nose ends
+
+
 def test_overfilled_and_short_tanks_are_refused():
     with pytest.raises(ValueError, match="tank holds"):
         fc.build(flight(ox_tank=dict(RAW["ox_tank"], mass=5.0)))
