@@ -55,6 +55,9 @@ All paths are inside `bsep_sim/`.
 | `configs/` | example designs |
 | `tests/` | tests, with the stored results of the regression check in `tests/baselines/` |
 | `tools/` | validation scripts and the regression check |
+| `data/` | measured and published data behind the validation, and the results of outside programs |
+| `abaqus/` | input files for the Abaqus checks |
+| `channel_maps/` | which sensor each recorded channel of the team's own fires holds |
 | `docs/tools/` | scripts that write pages and figures of this manual |
 
 Run the tests with the command the checks use.
