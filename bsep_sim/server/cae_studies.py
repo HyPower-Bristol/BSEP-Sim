@@ -191,10 +191,16 @@ def _burnout(s):
     return dict(burnout=b and b["status"], burnout_text=b and b["text"])
 
 
-def _holds(s, limit):
-    """Whether a jacket keeps its limits: the hot wall, the spare fuel pressure, and a coolant that does not dry out at the wall."""
+def _wall_T(res, cfg, limit):
+    """Hottest wall known, with the heat that spreads sideways where a limit is held to judge it against."""
+    j = compute.judge_wall(res, cfg, limit, n=12)
+    return float(res.summary["T_wg_max"]) if j is None else float(j.T_wall)
+
+
+def _holds(s, T, limit):
+    """Whether a jacket keeps its limits: its hottest wall T, the spare fuel pressure, and a coolant that does not dry out at the wall."""
     spare = s.get("fuel_p_margin")
-    return bool((limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0) and _burnout(s)["burnout"] != "FAIL")
+    return bool((limit is None or T <= limit) and (spare is None or spare >= 0) and _burnout(s)["burnout"] != "FAIL")
 
 
 def jacket_start(cfg, p, ctx):
@@ -227,14 +233,15 @@ def jacket_start(cfg, p, ctx):
             why = why or err
             continue
         try:
-            s = compute.analyse_cooled(c2)[0].summary
+            res = compute.analyse_cooled(c2)[0]
         except Exception as e:  # noqa: BLE001 - a size without a solution is left out
             why = why or str(e)[:200]
             continue
         lims = compute.merged_limits(None, c2)
         limit, melt = ((lims.get(k) or {}).get("max") for k in ("T_wg_max", "T_wg_melt"))
         melt = melt or (compute.melting_data(c2.liner) or [None])[0]
-        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and s["T_wg_max"] > melt, T_wg_max_K=float(s["T_wg_max"]), ok=_holds(s, limit), limit_K=limit, **_burnout(s)))
+        s, T = res.summary, _wall_T(res, c2, limit)
+        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and T > melt, T_wg_max_K=T, ok=_holds(s, T, limit), limit_K=limit, **_burnout(s)))
     if not tried:
         raise inputs.InputError([dict(path="cooling", message=f"no start size of a jacket has a solution on this engine: {why}")])
     best = min(tried, key=lambda t: (not t["ok"], t["T_wg_max_K"]))
@@ -249,10 +256,11 @@ def jacket_check(cfg, p, ctx):
     now, why = None, ""
     try:
         c2 = cfg.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in cfg.cooling]))
-        s, lims = compute.analyse_cooled(c2)[0].summary, compute.merged_limits(None, c2)
-        limit, spare = (lims.get("T_wg_max") or {}).get("max"), s.get("fuel_p_margin")
-        now = dict(T_wg_max_K=float(s["T_wg_max"]), limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5,
-                   ok=_holds(s, limit), **_burnout(s))
+        res, lims = compute.analyse_cooled(c2)[0], compute.merged_limits(None, c2)
+        limit, spare = (lims.get("T_wg_max") or {}).get("max"), res.summary.get("fuel_p_margin")
+        s, T = res.summary, _wall_T(res, c2, limit)
+        now = dict(T_wg_max_K=T, limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5,
+                   ok=_holds(s, T, limit), **_burnout(s))
         if now["ok"]:
             return dict(task="jacket_check", patch=None, before=now, **now)
     except Exception as e:  # noqa: BLE001 - a jacket without a solution is replaced
@@ -305,7 +313,8 @@ def st_variants(cfg, p, ctx):
             continue
         if c2.screens is not None and c2.screens.wall_section:          # the server solves the section after the march
             row["wall2d_T_wg_max"] = compute.tier2(c2)["summary"].get("wall2d_T_wg_max")
-        rows.append(dict(row, **_metrics(res), limit_K=(compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"),
+        limit = (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max")
+        rows.append(dict(row, **_metrics(res), limit_K=limit, **_judge(res, c2, limit),
                          **{k: float(res.summary[k]) for k in _SCREENS if res.summary.get(k) is not None}))
     return dict(task="st_variants", rows=rows)
 
@@ -354,9 +363,10 @@ def _pair_at(cfg, patch, ox):
     except Exception as e:  # noqa: BLE001 - a point the jacket cannot work at is shown as such
         return dict(out, error=str(e)[:240])
     s, limit = res.summary, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max")
+    T = _wall_T(res, c2, limit)
     spare = s.get("ox_p_margin" if c2.cooling[0].coolant == ox else "fuel_p_margin")
-    return dict(out, T_wg_max_K=float(s["T_wg_max"]), spare_bar=None if spare is None else float(spare) / 1e5, limit_K=limit,
-                ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0))
+    return dict(out, T_wg_max_K=T, spare_bar=None if spare is None else float(spare) / 1e5, limit_K=limit,
+                ok=(limit is None or T <= limit) and (spare is None or spare >= 0))
 
 
 def st_pairs(cfg, p, ctx):
@@ -425,12 +435,13 @@ def st_coolants(cfg, p, ctx):
             rows.append(dict(row, error=str(e)[:200]))
             continue
         row.update(_metrics(res), limit_K=(compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"))
+        row.update(_judge(res, c2, row["limit_K"]))
         if nm == o.oxidizer:          # the spare pressure of the side that feeds the jacket
             row["pressure_margin_bar"] = None if res.summary.get("ox_p_margin") is None else float(res.summary["ox_p_margin"]) / 1e5
         elif not prop:
             row["pressure_margin_bar"] = None
         rows.append(row)
-    return dict(task="st_coolants", rows=rows, current=now, mdot=mdot, p_in=p_in, coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K"), cfg),
+    return dict(task="st_coolants", rows=rows, current=now, mdot=mdot, p_in=p_in, coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, cfg),
                 not_held=[f for f in cea.OXIDIZERS if f not in COOLANT_T])
 
 
