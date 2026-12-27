@@ -16,10 +16,10 @@ The software is built around LOx and IPA, and most of its checks were made with 
 |---|---|---|---|---|
 | LOx and IPA | yes | IPA | swirl or orifice | yes |
 | LOx and ethanol | yes | ethanol | swirl or orifice | yes |
-| N₂O and IPA or ethanol | yes | the fuel only | orifice, [boiling flow](injector-n2o.md) | yes, with N₂O pushing itself |
-| LOx and methane | yes | methane, UNVALIDATED | orifice | yes |
-| LOx and RP-1 | yes | n-dodecane in its place, UNVALIDATED | orifice | yes |
-| IPA or ethanol with up to 50 % water | yes | refused | refused | without a jacket |
+| N₂O and IPA or ethanol | yes | the fuel only | orifice, with [boiling flow](injector-n2o.md), or an [element type](injector-types.md) other than coaxial swirl | yes, with N₂O pushing itself |
+| LOx and methane | yes | methane, UNVALIDATED | orifice or an element type other than coaxial swirl | yes |
+| LOx and RP-1 | yes | n-dodecane in its place, UNVALIDATED | orifice or an element type other than coaxial swirl | yes |
+| IPA or ethanol with less than 50 % water | yes | refused | refused | pressure budget only, without a jacket |
 
 ```yaml
 operating:
@@ -43,7 +43,7 @@ H(T) = \Delta_f H^\circ + \int_{298.15}^{T} c_p \, dT + \left( H_{real} - H_{ide
 |---|---|
 | Ethanol | [@schroeder2014ethanol] |
 | N₂O | [@lemmon2006short] |
-| Methane | CoolProp. Above its critical temperature at 1 atm, which is within 0.4 % at 40 bar |
+| Methane | CoolProp. At 1 atm, which is within 0.4 % of the value at 40 bar above the critical temperature. A temperature between 111.7 K and the critical 190.6 K is refused, because methane is a gas there at 1 atm |
 | RP-1 | n-dodecane, and the result is marked |
 
 Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of formation and \(c_p\) the heat capacity.
@@ -51,7 +51,7 @@ Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of 
 <a id="water-blends-fuel_water"></a>
 ## Fuel with water
 
-Water lowers the flame temperature and makes the wall easier to cool. CEA gets the fuel and the water as two liquids, each with its own enthalpy. The small heat of mixing is left out.
+Water lowers the highest flame temperature: at its best mixture ratio for c\*, IPA burns at 3341 K dry and at 3146 K with 30 % water. At a fixed mixture ratio on the fuel-rich side the opposite happens. The water takes the place of fuel that was left over, and at O/F 1.2 the gas goes from 2550 to 2934 K. Change the mixture ratio with the water if you want a cooler wall. CEA gets the fuel and the water as two liquids, each with its own enthalpy. The small heat of mixing is left out.
 
 Cooling and injector sizing are refused for blends. Both need the density and viscosity of the mixture, and no measured table is held. An estimate from the pure liquids would be wrong, because the viscosity of ethanol and water peaks between the two.
 
@@ -90,6 +90,7 @@ Available: performance, sizing, sweeps, feed budget, orifice injector (with a de
 
 | Check | Result |
 |---|---|
+| All six pairs and ten blends against a second equilibrium solver with other thermodynamic data ([comparison](../verification/equilibrium-second-opinion.md)) | c\* within 0.04 %, temperature within 0.12 % |
 | IPA typed in by hand against the built-in card, 298 K and 350 K | c\*, Isp, Tc within 10⁻⁵ |
 | `CH3OH(L)` against RocketCEA's own LOX/Methanol | Within 0.1 % |
 | 90 % peroxide from two components against RocketCEA's own 90_H2O2/RP1 | Within 0.3 % |
@@ -114,7 +115,7 @@ Every pair runs at the same Pc, area ratio and ambient pressure, each at its own
 
 These are ideal values at the best O/F for Isp. An engine cooled by its fuel usually runs richer. RP-1 density is that of n-dodecane at 1.2 Pc, and N₂O is the liquid at 288 K. Water blends have no density model and show none.
 
-The best O/F is checked against a scan in steps of 0.05, and c\* against √(R Tc)/Γ from the same row, within 3 %.
+The best O/F is checked against a scan in steps of 0.05, and c\* against \(\sqrt{R T_c} / \Gamma\) from the same row, within 3 %.
 
 ## Verification
 
@@ -123,7 +124,7 @@ The best O/F is checked against a scan in steps of 0.05, and c\* against √(R T
 
 ## Validation
 
-None for pairs other than LOx and IPA.
+No ideal performance is compared with a measurement for any pair. For LOx and ethanol the [thrust coefficient](nozzle-losses.md#validation) and the [gas-side heat flux](heat-gas-side.md#validation) are compared with tests. Nothing is held for the other pairs.
 
 ## References
 

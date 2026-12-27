@@ -49,6 +49,8 @@ def cli_main(a, cfg):
     if o["checks"]:
         print("\nchecks:")
         _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])
+    print("\nport pressure of the 1-D model against 3-D CFD:")
+    _table([dict(ring=r["ring"], cfd_over_model_pct=100 * r["over"], limit_pct=100 * r["limit"], result=r["status"], reason=r["why"]) for r in o["pressure_3d"]])
     _flags(o["flags"])
     (out / "manifold.json").write_text(json.dumps(dict(spec=spec.model_dump(mode="json"), result=o), indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")

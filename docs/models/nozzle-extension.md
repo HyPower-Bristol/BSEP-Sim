@@ -40,7 +40,7 @@ bsep extension configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --swap eps=6,diverge
 | Wall | `material=` one of `IN718`, `CuCrZr`, `C103`, `Ti6Al4V`, `Graphite_ATJS` and `CarbonCarbon`, and `thickness_mm=` |
 | Structural checks | `--checks fs_strength=1.25,fs_buckling=1.5,exit_ring=yes` and `--joint n_bolts=12,bolt_circle_mm=85,...` |
 
-Emissivity is held for bare C-103 (0.28 to 0.40) and uncoated carbon-carbon (0.76), and is used when you leave it out. For the other materials you have to give it. Published values are 0.70 for C-103 with a silicide coating and 0.85 for a coated wall [@gross1980combustion].
+Emissivity is held for bare C-103 (0.28 to 0.40) and uncoated carbon-carbon (0.76), and is used when you leave it out. For the other materials you have to give it. Published values are 0.70 for C-103 with a silicide coating ([wall materials](../sources/materials-extension.md)) and 0.85 for a coated wall [@gross1980combustion].
 
 The sources of the wall materials, their temperature spans and their gaps are in [Nozzle extension wall materials](../sources/materials-extension.md). CuCrZr uses a flagged stand-in for its heat capacity. Steel and L-605 are not offered.
 
@@ -71,6 +71,8 @@ A new bell of the same area ratio is shorter, 100 mm in place of 140 mm at ε 12
 | Heat sink, 1.5 mm IN718 | 1,739 K after 5 s. It passes 1,255 K after 1.9 s |
 | Jacket continued over an extension to ε 8 | 957 K |
 
+For IN718 there are two temperatures to watch. Its strength data end at 1,255 K, which is the limit. Its creep and fatigue data end at 1,033 K, and a wall above that needs caution. The temperature check uses the limit only, so read the wall temperature against both.
+
 An uncooled extension of this engine needs a refractory metal or a composite, or a much shorter burn. The Biot number of a heat sink is reported. Above 0.1 its hot face is hotter than the one temperature of the model.
 
 <a id="worked-example-b-swaps-on-the-same-chamber-60-bar-of-15"></a>
@@ -89,19 +91,25 @@ An uncooled extension of this engine needs a refractory metal or a composite, or
 
 ## Extensions to area ratios of 10, 15 and 25
 
-The public demo engine (`configs/demo_3kN_40bar.yaml`, 40 bar, area ratio 6) with a tangent-cone extension to area ratio 10, 15 and 25. Both figures hold the divergence loss and leave out the boundary-layer and kinetic losses. `python tools/plot_nozzle_extension.py` draws them and prints the numbers.
+The public demo engine (`configs/demo_3kN_40bar.yaml`, 40 bar, area ratio 6) with a tangent-cone extension to area ratio 10, 15 and 25. Both figures hold the divergence loss and leave out the boundary-layer and kinetic losses. `python tools/plot_nozzle_extension.py` prints the numbers.
 
-![Isp gain of an extension against altitude](img/nozzle_extension/isp_gain.png)
+<figure markdown>
+![Isp gain of an extension against altitude](../img/figures/extension-gain.svg){.diagram}
+<figcaption>Gain in specific impulse over the nozzle as built, at 40 bar.</figcaption>
+</figure>
 
 At sea level every extension costs Isp: 6, 14 and 19 s. It pays above 4.0, 6.2 and 8.8 km. At 40 km the gain is 9.5, 15.9 and 22.9 s. Below the bend in the curves for 15 and 25 the flow in the extension has separated, and the thrust there is the Kalt-Badal estimate (**UNVALIDATED**).
 
-![Separation margin on the stand against chamber pressure](img/nozzle_extension/separation_margin.png)
+<figure markdown>
+![Separation margin on the stand against chamber pressure](../img/figures/extension-separation.svg){.diagram}
+<figcaption>Exit wall pressure over the Schmucker separation pressure, at sea level.</figcaption>
+</figure>
 
-Exit wall pressure over the Schmucker separation pressure, at sea level. Below 1 the nozzle separates. The existing nozzle flows full above 16.8 bar. The extensions need 30.8, 49.4 and about 89 bar, so at 40 bar only the one to area ratio 10 can be fired on the stand without separation. The line of the existing nozzle ends where its exit pressure reaches ambient, above which it cannot separate.
+Below 1 the nozzle separates. The existing nozzle flows full above 16.8 bar. The extensions need 30.8, 49.4 and about 89 bar, so at 40 bar only the one to area ratio 10 can be fired on the stand without separation. The line of the existing nozzle ends where its exit pressure reaches ambient, above which it cannot separate.
 
 ## Structural checks
 
-These run when a wall thickness is given. Each check has a margin, limit / (factor x value) - 1, and reads Pass, Fail or NOT CHECKED. NOT CHECKED means that an input is missing, a load could not be worked out, or the wall is outside the held material data. With no flange given, the joint itself reads NOT CHECKED. The factors on strength, buckling and joint are inputs and default to 1. No standard's factor is assumed.
+These run when a wall thickness is given. Each check has a margin, which is the limit over the value and its factor, less 1. It reads Pass, Fail or NOT CHECKED. NOT CHECKED means that an input is missing, a load could not be worked out, or the wall is outside the held material data. With no flange given, the joint itself reads NOT CHECKED. The factors on strength, buckling and joint are inputs and default to 1. No standard's factor is assumed.
 
 The checks are UNVALIDATED. No buckling, flange or seal test of an extension is held. The formulas are checked by hand and against independent derivations.
 
@@ -119,25 +127,35 @@ Gas pressure on a diverging wall pushes the extension forward, onto the engine. 
 
 ### Wall
 
-Hoop stress (p_w - p_a) r / (t cos a). Meridional stress (-F +- 2 M / r) / (2 pi r t cos a), with F and M the force and moment aft of the station. Metals use von Mises against yield at the wall temperature. Graphite and carbon-carbon use the largest tension and compression against their ultimate strengths.
+\[
+\sigma_h = \frac{(p_w - p_a) \, r}{t \cos\alpha}, \qquad \sigma_m = \frac{-F \pm 2M/r}{2 \pi r t \cos\alpha} \tag{5}
+\]
+
+\(\sigma_h\) is the hoop stress and \(\sigma_m\) the stress along the wall. \(t\) is the thickness, \(\alpha\) the half angle of the wall, and \(F\) and \(M\) are the force and moment aft of the station. Metals use von Mises against yield at the wall temperature. Graphite and carbon-carbon use the largest tension and compression against their ultimate strengths.
 
 ### Buckling
 
-NASA SP-8019 for a truncated cone of half-angle a, thickness t and radii r1 and r2:
+NASA SP-8019 [@seide1968cones] for a truncated cone of half angle \(\alpha\), thickness \(t\) and radii \(r_1\) and \(r_2\):
 
-| Load | Critical value | Factor |
+| Load | Critical value | Source and range |
 |---|---|---|
-| axial | 0.33 x 2 pi E t^2 cos^2 a / sqrt(3 (1 - nu^2)) | eqs 1 and 2, 10 to 75 degrees |
-| bending | 0.41 x pi r1 E t^2 cos^2 a / sqrt(3 (1 - nu^2)) | eqs 5 and 6, 10 to 60 degrees |
-| external pressure | 0.75 x 0.92 E / ((L / rho)(rho / t)^2.5) | eqs 7 and 8, L the slant length, rho the mean radius of curvature |
+| axial | \(0.33 \, \dfrac{2 \pi E t^2 \cos^2\alpha}{\sqrt{3 (1 - \nu^2)}}\) | Eqs. 1 and 2, 10 to 75° |
+| bending | \(0.41 \, \dfrac{\pi r_1 E t^2 \cos^2\alpha}{\sqrt{3 (1 - \nu^2)}}\) | Eqs. 5 and 6, 10 to 60° |
+| external pressure | \(0.75 \, \dfrac{0.92 \, E}{(L/\rho) (\rho/t)^{2.5}}\) | Eqs. 7 and 8, \(L\) the slant length, \(\rho\) the mean radius of curvature |
 
-The check adds the three load ratios. SP-8019 gives this straight line for axial load with bending (eq 17) and for axial load with pressure (eq 19). Using it for all three together is an extension made here. Below 10 degrees the axial and bending factors are those of the equivalent cylinder (SP-8007 eqs 45 and 47, with data for r/t up to 1500).
+The check adds the three load ratios. SP-8019 gives this straight line for axial load with bending (Eq. 17) and for axial load with pressure (Eq. 19). Using it for all three together is an extension made here. Below 10° the axial and bending factors are those of the equivalent cylinder (SP-8007 [@nasa1968buckling] Eqs. 45 and 47, with data for r/t up to 1500).
 
-The pressure formula needs both ends held round. Tick the exit ring only when a stiffening ring is fitted. Without it the oval collapse of a long tube is used (SP-8007 eq 19), which is a lower bound for any length. The modulus is taken at the hottest station. Plasticity is not included, so read this check with the wall strength.
+The pressure formula needs both ends held round. Tick the exit ring only when a stiffening ring is fitted. Without it the oval collapse of a long tube is used (SP-8007 Eq. 19), which is a lower bound for any length. The modulus is taken at the hottest station. Plasticity is not included, so read this check with the wall strength.
 
 ### Flange
 
-Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
+The bolt load \(P_b\) is that of a rigid flange with \(n\) bolts on the circle \(D\). \(F\) includes the wall pressure acting on the face inside the seal. The preload stress changes with temperature by \(\Delta\sigma_b\), for a rigid joint with free thermal strains \(\epsilon\).
+
+\[
+P_b = \frac{F}{n} + \frac{4 M}{n D}, \qquad \Delta\sigma_b = E_b \left( \epsilon_{flange} - \epsilon_{bolt} \right), \qquad \sigma_{ring} = \frac{Y M_r}{h^2 B} \tag{6}
+\]
+
+The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress \(\sigma_{ring}\) of a loose ring flange of thickness \(h\) and bore \(B\). \(M_r\) is the total bolt load times half the distance between the bolt circle and the diameter of the reaction, with the factor \(Y\) of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
 
 ### Seal
 
@@ -145,12 +163,12 @@ The seal temperature against the limit you give. The seating load is part of the
 
 | Quantity | Independent check | Test (`tests/test_extension_structure.py`) |
 |---|---|---|
-| cone buckling | hand values for a 20 degree cone | `test_cone_buckling_hand_calculation` |
-| small angle | the classical cylinder load 2 pi E t^2 / sqrt(3 (1 - nu^2)) | `test_shallow_cone_uses_the_equivalent_cylinder` |
-| no exit ring | long tube, E / (4 (1 - nu^2)) (t/r)^3 | `test_buckling_without_a_ring_is_the_long_tube_value` |
-| force and its direction | p pi (r2^2 - r1^2) | `test_wall_force_sign_and_balance_on_a_cone` |
-| flange factor Y | annular plate theory, both edges free, within 0.2 percent at K = 1.2, 1.5 and 2 | `test_flange_factor_from_plate_theory` |
-| bolt load | sum over the bolts, M y / sum(y^2) | `test_bolt_tension_matches_the_bolt_by_bolt_sum` |
+| cone buckling | hand values for a 20° cone | `test_cone_buckling_hand_calculation` |
+| small angle | the classical cylinder load \(2 \pi E t^2 / \sqrt{3 (1 - \nu^2)}\) | `test_shallow_cone_uses_the_equivalent_cylinder` |
+| no exit ring | long tube, \(E (t/r)^3 / (4 (1 - \nu^2))\) | `test_buckling_without_a_ring_is_the_long_tube_value` |
+| force and its direction | \(p \, \pi (r_2^2 - r_1^2)\) | `test_wall_force_sign_and_balance_on_a_cone` |
+| flange factor Y | annular plate theory, both edges free, within 0.2 % at K = 1.2, 1.5 and 2 | `test_flange_factor_from_plate_theory` |
+| bolt load | sum over the bolts, \(M y / \sum y^2\) | `test_bolt_tension_matches_the_bolt_by_bolt_sum` |
 | preload change | strains of the two tables by hand | `test_joint_thermal_preload_and_separation` |
 | whole chain | vacuum joint force equals the thrust-coefficient integral, wall heat balance closes | `test_extension_of_the_demo_engine_end_to_end` |
 
@@ -168,6 +186,8 @@ Not included: thermal stress at the joint, conduction into the flange, creep, ox
 | Joint | wall temperature on each side, pressure step, axial force and bending |
 | Wall temperature | against the limit of the material |
 | Loss change | the change in divergence, boundary-layer and kinetic loss |
+
+For IN718 the limit is 1,255 K, where the strength data end. Creep and fatigue data end at 1,033 K already. The extension check gives no warning between the two, so read a wall above 1,033 K as **not checked** for creep and life.
 
 `--euler` also solves the 2-D flow in both nozzles, which takes about 20 s, and compares the two answers.
 

@@ -18,7 +18,7 @@ def grid(st):
     vals = [v.levels_list(sp.method.levels) for v in sp.variables]
     n = int(np.prod([len(x) for x in vals]))
     if n > sp.method.max_evals:
-        raise ValueError(f"grid has {n} designs, more than method.max_evals {sp.method.max_evals}; lower the levels or raise max_evals")
+        raise ValueError(f"grid has {n} designs, more than method.max_evals {sp.method.max_evals}. Lower the levels or raise max_evals")
     st.eval_values([dict(zip([v.path for v in sp.variables], c)) for c in itertools.product(*vals)], "grid")
 
 

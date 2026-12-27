@@ -71,7 +71,7 @@
   ST.combustion = {
     html: () => skeleton(
       chartCard('sec-sweeps', 'sweep', SY.isp + ', O/F sweep', 'sea level, c* efficiency ' + (engine.cfg.operating.eta_cstar || ''), 'ch-isp', '<span id="isp-leg"></span>')
-      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied; wall limit shaded',
+      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied. Wall limit shaded',
         '<div class="act"><button class="bt sm def" id="winrun">Run the jacket curves</button><button class="bt sm" id="winapply" disabled>Apply best point</button><span id="winmsg" class="hint"></span></div><div id="ch-win-w"></div><div id="ch-win-c"></div><div id="ch-win-s"></div>')
       + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
       inspector() + '<div class="panelbox" id="sec-prop"><div id="results"></div></div>'),
@@ -95,7 +95,7 @@
       let shade = null, vline = null;
       if (w && w.pts.length) { const f = w.pts.filter(x => x.ok); const first = w.pts.find(x => !x.ok && x.wall); if (w.limitOf != null) { vline = { x: w.limitOf, label: 'Wall limit, this jacket' }; shade = { x0: w.limitOf, c: '--crit', op: 0.07 }; } if (w.best) marks.push({ x: w.best.of, y: w.best.isp, label: 'Best feasible', fill: '--ink', dy: 16 }); if (w.opt) marks.push({ x: w.opt.of, y: w.opt.isp, label: 'I_sp optimum', dy: -10 }); }
       C.chart(host, { h: 168, series: ser.concat(idl), xlo: 0.9, xhi: 2.4, unit: 's', xlab: 'O/F', dec: 0, marks, vline, shade, sync: false, tipTitle: x => 'O/F ' + fmt(x, 2), xticks: [1, 1.25, 1.5, 1.75, 2, 2.25] });
-      q('#isp-leg').innerHTML = 'solid: with c* efficiency; dashed: ideal';
+      q('#isp-leg').innerHTML = 'solid: with c* efficiency. Dashed: ideal';
     },
     win() {
       const w = A.win && A.win.key === tkey() ? A.win : null, msg = q('#winmsg'), ap = q('#winapply'), rn = q('#winrun'); if (!rn) return; if (!(A.win && A.win.busy)) delete C.extProg.win;
@@ -153,6 +153,7 @@
     html: () => skeleton(
       card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
       + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
+      + C.bellCard.html()
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
@@ -172,11 +173,11 @@
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
-      C.sizeCard(g); C.contourFileRow(); C.sideCard(); C.exhaustCard();
+      C.sizeCard(g); C.bellCard.draw(); C.contourFileRow(); C.sideCard(); C.exhaustCard();
       const xr = [m.xmin, m.xmax];
-      C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
-      const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
-      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
+      C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + C.mmT(x, 1) });
+      const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
+      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
       this.swc('#ch-alt', ta, 1e-3, ['alt'], 'isp_amb_eff', 'altitude, km');
       this.swc('#ch-eps', te, 1, ['eps'], 'isp_amb_eff', 'area ratio ε');
@@ -202,6 +203,7 @@
   };
   const XH = [['distance', 'Exit to plate, along the jet', 'Lm', '0.5'], ['angle_deg', 'Angle between jet and plate', '', '30', '°'], ['target', 'Surface seeing the plume, from the axis', 'Lm', ''],
     ['thickness', 'Plate thickness', 'Lmm', ''], ['k', 'Plate conductivity', '', '', 'W/(m K)'], ['rho', 'Plate density', '', '', 'kg/m³'], ['cp', 'Plate specific heat', '', '', 'J/(kg K)'], ['T_limit', 'Highest plate temperature', 'T', '']];
+  C.exhaustKind = k => { const x = XH.find(s => s[0] === k); return x ? x[2] : null; };
   C.exhaustCard = () => {
     const f = q('#xhForm'), o = q('#xhOut'), t = A.exh, V = A.xhV = A.xhV || { distance: 0.5, angle_deg: 30, shape: 'plate' }; if (!f) return;
     if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt">' + '<tr><td class="sy">Deflector</td><td class="n"><select data-xh="shape">' + [['plate', 'Flat plate'], ['bucket', 'Plate and curve, one way'], ['wedge', 'Wedge, two ways']].map(s => '<option value="' + s[0] + '"' + (V.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></td><td></td></tr>'

@@ -8,10 +8,10 @@ Performance and sizing features that ran without a check by another route are ch
 |---|---|---|
 | Pc sweep | c\*, Cf, throat area and flow of a perfect gas from Tc, M and γ at 15 to 60 bar | c\* within 1 %, Cf within 2 %, area 2 %, flow 3 % |
 | Altitude sweep, altitude performance of an engine | F = F_vac − p_a A_e with the printed pressures of the US Standard Atmosphere 1976, 0 to 32 km | Pressure within 0.2 %, thrust and Isp within 0.1 %. Flow and throat stay fixed |
-| Thrust or throat sweep | Flow goes with thrust, throat radius with its square root | Exact |
+| Thrust or throat sweep | Flow goes with thrust, throat radius with its square root. Throat area and flow at each thrust from a perfect gas | Scaling exact, area within 2 %, flow within 3 % |
 | Design from a throat radius | The radius of the 3 kN design returns 3 kN, and 1.1 times the radius returns 1.21 times the thrust | Exact |
 | Delivered thrust coefficient: divergence, boundary layer, kinetics | Measured LOx/ethanol tests, below | 1.000 to 1.010 of measured |
-| Geometry trade: contraction, L\*, convergent angle | Wall temperature, heat load and pressure drop by hand for five geometries, and their change from the base | Wall temperature within 2 %, heat within 5 %, change in heat within 3 points, change in pressure drop within 12 % |
+| Geometry trade: contraction, L\*, convergent angle | Wall temperature, heat load and pressure drop by hand for five geometries, and their change from the base | Wall temperature within 0.3 %, heat within 1 %, pressure drop within 5 %, change in heat within 0.5 points, change in pressure drop within 3 %. An error of 5 % put into either heat transfer coefficient is noticed. The hand values use the same published equations, so this checks the working and does not show how well those equations fit an engine |
 | Hot throat growth | Mean expansion printed by Haynes, Pc from the area at fixed flow, thrust from the perfect-gas Cf | Strain within 5 %, Pc exact, thrust change within 0.15 points |
 | Hand calculation beside every number | Two examples without a jacket: every row has formula, inputs, expected agreement and a finite ratio | None left unexplained |
 | Unit switch of the app | Exact definitions of inch, pound and standard gravity, there and back | Within 10⁻⁷ |

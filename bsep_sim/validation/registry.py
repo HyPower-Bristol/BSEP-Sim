@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import json
 import math
 import re
 from dataclasses import dataclass
@@ -24,6 +25,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from bsep_sim.validation.cells import csv_cell, markdown_cell, one_line
 from bsep_sim.textio import private_data
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,7 +66,10 @@ def _col(df, name, path):
 # 2026-12-22 rounded up, or by a reason given there. They catch a result that has changed. They are no accuracy requirement for a design.
 LIMITS = dict(cell_dT_K=1.0, cell_dMises_pct=1.0, slab_K=0.5, mesh_K=1.0, plate_pct=0.5, thermochem_pct=0.1, rpa_bartz_pct=40.0, steady_dT_K=15.0,
               flow_split_pct=2.0, sector_dT_K=5.0, sector_dMises_pct=20.0, sector_mesh_pct=2.0, factor=5.0, cd_pct=70.0, angle_deg=40.0,
-              series_pct=0.5, closure_pct=0.01, uniform=1e-4, symmetry=1e-6)
+              series_pct=0.5, closure_pct=0.01, uniform=1e-4, symmetry=1e-6,
+              gas_cfd_pct=40.0, barrel_pct=20.0, tap_rms=0.01, euler_pct=5.0, gas_wall_pct=30.0, gas_wall_rans_pct=40.0,
+              sector_wall_K=35.0, sector_heat_pct=1.0, sector_dp_pct=10.0, sector_floor_K=55.0,
+              second_cstar_pct=0.5, second_T_pct=1.0)
 UNITS = dict(K="K", pct="%", deg="deg")
 
 
@@ -88,7 +93,7 @@ def judge(status, head, details, values, wrong=(), blanks=()):
     over = [f"{k.rsplit('_', 1)[0].replace('_', ' ')} {v:.4g} is above {LIMITS[k]:g} {UNITS.get(k.rsplit('_', 1)[-1], '')}".rstrip()
             for k, v in values.items() if abs(v) > LIMITS[k]]
     bad = over + [w for w in wrong if w]
-    return ("FAILED" if bad else status), head + ("; FAILED: " + "; ".join(bad) if bad else ""), dict(details, limits={k: LIMITS[k] for k in values})
+    return ("FAILED" if bad else status), head + (". FAILED: " + "; ".join(bad) if bad else ""), dict(details, limits={k: LIMITS[k] for k in values})
 
 
 def _numbers(col):
@@ -170,7 +175,7 @@ def wall_fe_solver(root):
                plate_fe_MPa=plate[1], plate_exact_MPa=plate[2], source=f,
                locking_tests="none: numbers are from tools/verify_wall2d.py and tools/verify_wall_fea.py runs recorded in the doc")
     pl = [float(plate[i].replace("\u2212", "-").replace(",", "")) for i in (1, 2)]
-    return judge("VERIFIED", f"slab {slab[1]} vs exact {slab[2]} K; mesh 24/48/96 {m[0]}/{m[1]}/{m[2]} K; plate {plate[1]} vs "
+    return judge("VERIFIED", f"slab {slab[1]} vs exact {slab[2]} K. Mesh 24/48/96 {m[0]}/{m[1]}/{m[2]} K. Plate {plate[1]} vs "
                  f"{plate[2]} MPa (doc-cited, no test locks them)", det,
                  dict(slab_K=float(slab[1]) - float(slab[2]), mesh_K=m[2] - m[1], plate_pct=100 * (pl[0] / pl[1] - 1)))
 
@@ -189,7 +194,7 @@ def rpa_crosscheck(root):
     b = d[d.quantity.str.startswith(("h_g_", "q_"))].dropna(subset=["diff"])
     # the file holds the percentage to three digits and the two values to four or more
     wrong = _follows(d, "rpa_over_bsep_minus_1_pct", ("rpa", "bsep"), lambda c: 100 * (c["rpa"] / c["bsep"] - 1), 0.1)
-    return judge("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %; Bartz h and q differ by "
+    return judge("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %. Bartz h and q differ by "
                  f"up to {b['diff'].abs().max():.1f} % (RPA vs BSEP), so only the thermochemistry agrees",
                  dict(thermochem_max_abs_pct=float(t["diff"].abs().max()), thermochem=dict(zip(t.quantity, t["diff"])),
                       bartz_max_abs_pct=float(b["diff"].abs().max()), bartz=dict(zip(b.quantity, b["diff"]))),
@@ -213,7 +218,7 @@ def bartz_jpl(root):
     grid = {rg: {n: float(g[(g.p_t_psia >= lo) & (g.p_t_psia < hi)].ratio.median()) for n, lo, hi in P_BANDS}
             for rg, g in d.groupby("region")}
     head = ("median q_pred/q_meas by region " + ", ".join(f"{k} {v:.2f}" for k, v in reg["median"].items())
-            + "; by p_t (psia) " + ", ".join(f"{k} {v:.2f}" for k, v in band.items()) + f" (n={len(d)})")
+            + ". By p_t (psia) " + ", ".join(f"{k} {v:.2f}" for k, v in band.items()) + f" (n={len(d)})")
     return judge("VALIDATED-WITH-RESIDUAL", head,
                  dict(median_by_region=reg["median"].to_dict(), n_by_region=reg["size"].to_dict(),
                       median_by_band=band.to_dict(), n_by_band=nb, median_region_x_band=grid, n=len(d)),
@@ -267,7 +272,7 @@ def ipsa_transient(root):
     by = d.groupby("t0_mode").ratio.agg(["min", "max"])
     head = (f"pred/meas T-rise ratio {ratio.min():.2f}-{ratio.max():.2f} (n={len(d)}); " +
             ", ".join(f"{k} {v['min']:.2f}-{v['max']:.2f}" for k, v in by.iterrows()) +
-            f"; t90 pred/meas {(d.pred_t90 / d.meas_t90).min():.2f}-{(d.pred_t90 / d.meas_t90).max():.2f}")
+            f", t90 pred/meas {(d.pred_t90 / d.meas_t90).min():.2f}-{(d.pred_t90 / d.meas_t90).max():.2f}")
     return "VALIDATED-WITH-RESIDUAL", head, dict(ratio_min=float(ratio.min()), ratio_max=float(ratio.max()), n=len(d),
                                                  by_t0_mode={k: dict(v) for k, v in by.to_dict("index").items()})
 
@@ -358,7 +363,7 @@ def manifold_cfd(root):
     head = (f"{m} mesh: min/mean CFD {q.loc['min_over_mean', 'cfd']:.4f} vs BSEP {q.loc['min_over_mean', 'bsep_gamma0']:.4f}"
             f"/{q.loc['min_over_mean', 'bsep_gamma1']:.4f} (gamma 0/1)")
     if "fine" not in meshes:
-        return "PENDING", head + "; fine mesh not yet returned, mesh change unknown", {"meshes": meshes}
+        return "PENDING", head + ". Fine mesh not yet returned, mesh change unknown", {"meshes": meshes}
     tail = ""
     det = {"meshes": meshes}
     if "dp_total_port_to_outlet_Pa" in q.index:
@@ -374,50 +379,164 @@ def manifold_cfd(root):
         word = "EXPLAINED: the stub-loss hand checks" if ok else "NOT EXPLAINED: the stub-loss hand checks"
         det.update(stub_explained=ok, stub_ratio_bare=[c.ratio for c in bare], stub_ratio_full=[c.ratio for c in full], dp_vs_blind_pct=[r0, r1],
                    dp_vs_exit_head_added_pct=fix)
-        tail = (f"; pressure: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs the blind BSEP run, which left out "
+        tail = (f". Pressure: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs the blind BSEP run, which left out "
                 f"the exit head (K_out 0 where a static-pressure outlet needs 1), {min(fix):+.1f} to {max(fix):+.1f} % with it. "
                 f"{word} (hand/CFD {', '.join(f'{c.ratio:.3f}' for c in bare)}) left out the "
-                "sharp-entry loss downstream of the inlet plane and the velocity-profile factor; with both, "
+                "sharp-entry loss downstream of the inlet plane and the velocity-profile factor. With both, "
                 f"{', '.join(f'{c.ratio:.3f}' for c in full)}. The CFD did not meet its convergence criterion")
     r = q.loc["min_over_mean"]
-    return judge("CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det,
+    return judge("CROSS-CHECKED", head + f" (flow split){tail}. Meshes {', '.join(meshes)}", det,
                  dict(flow_split_pct=max(abs(100 * (r[f"bsep_gamma{g}"] / r["cfd"] - 1)) for g in (0, 1))),
                  blanks=[_blanks(q.loc[["min_over_mean", "max_over_mean", "dp_total_port_to_outlet_Pa"]] if "dp_total_port_to_outlet_Pa" in q.index else q.loc[["min_over_mean"]],
                                  f, ("cfd", "bsep_gamma0", "bsep_gamma1"))])
 
 
+CHT_H_BAND = (0.91, 1.54)       # CFD over correlation at the throat, written before the runs (external-benchmark-checks.md section 6, used in 12 and 18)
+CHT_RUNS = (("tca_split_2p3x", "fine", "a", "coolant_cht_tca_a/results/scalars_tca_split_fine.csv"),
+            ("tca_b_r2_silica30", "fine", "b", "coolant_cht_tca_b/run_P2_fine/data/coolant_cht_scalars_tca_b_r2_silica30_fine.csv"),
+            ("tca_split_jpl_silica30", "coarse", "a", "coolant_cht_tca_a/results/scalars_tca_split_jpl_silica30_coarse.csv"))
+
+
 def coolant_cht(root):
-    f = Path(root) / "data/verification/coolant_cht_comparison_scalars.csv"
-    if not f.is_file():
-        return "PENDING", "no comparison in data/verification/coolant_cht_comparison_scalars.csv", \
-            {"missing": ["data/verification/coolant_cht_comparison_scalars.csv"]}
-    c = read_csv(f)
-    have = sorted(set(zip(c.case, c.mesh)))
-    parts = []
-    for case, label in (("resid2p3", "2.3x"), ("asbuilt", "as built")):
-        sub = c[(c.case == case) & (c.mesh == "fine")].set_index("quantity")
-        if sub.empty:
-            return "PENDING", f"{label} fine-mesh CFD not yet in the comparison; have {have}", {"cases": have}
-        r = sub.loc["throat_h_c_floor_basis_W_m2K"]
-        parts.append(f"{label} fine: throat h_c (floor basis) CFD/BSEP {r.cfd / r.bsep:.2f}, "
-                     f"peak T_wg {sub.loc['T_wg_peak_K', 'cfd']:.0f} vs {sub.loc['T_wg_peak_K', 'bsep']:.0f} K")
-    return "PENDING", ("withdrawn 2026-12-16, corrected runs queued: the CFD created heat at the coolant wall (p/rho term in the tabulated fluid) and ran "
-                       "a turbulent Prandtl number of 1.0 (0.85 applies). Withdrawn numbers: " + "; ".join(parts)), {"cases": have}
+    """1-D cooling march, frozen before the runs, against the corrected channel CHT with the same imposed gas side."""
+    base = "data/verification/"
+    pred = {c: f"{base}coolant_cht_tca_{c}/bsep_predictions_FROZEN.csv" for c in "ab"}
+    r = _need(root, [base + f for *_, f in CHT_RUNS] + list(pred.values()))
+    if r:
+        return r
+    rows = []
+    for case, mesh, c, f in CHT_RUNS:
+        s = read_csv(Path(root) / (base + f)).drop_duplicates("quantity").set_index("quantity").value.astype(float)
+        m = read_csv(Path(root) / pred[c])
+        m = m[_col(m, "case", pred[c]) == case]
+        if m.empty:
+            raise ValueError(f"{pred[c]}: no rows for {case}")
+        t = m.iloc[int(m.x.abs().argmin())]
+        rows.append(dict(case=case, mesh=mesh, dT_wg_max_K=float(m.T_wg.max() - s["T_wg_max_K"]),
+                         dp_pct=float(100 * (abs(m.p.iloc[0] - m.p.iloc[-1]) / s["dp_window_Pa"] - 1)),
+                         rise_pct=float(100 * ((m.T_b.max() - m.T_b.min()) / (s["T_out_massavg_K"] - s["T_in_massavg_K"]) - 1)),
+                         # Dittus-Boelter gives the mean over the wetted wall. The floor value also holds the ribs: hot-face heat flux over floor minus bulk temperature
+                         h_wetted_cfd_over_march=float(s["throat_h_c_W_m2K"] / t.h_c), h_floor_cfd_over_march=float(s["throat_h_c_floor_basis_W_m2K"] / (t.q / (t.T_wc - t.T_b))),
+                         balance_pct=float(100 * max(abs(s["energy_balance_residual"]), abs(s["wall_balance_residual"])))))
+    d = pd.DataFrame(rows)
+    lo, hi = CHT_H_BAND
+    out = [r["case"] for r in rows if not lo <= r["h_wetted_cfd_over_march"] <= hi]
+    span = lambda c: f"{d[c].min():.2f} to {d[c].max():.2f}"  # noqa: E731
+    head = (f"throat coolant coefficient over the wetted wall, the quantity of Dittus-Boelter: the CFD gives {span('h_wetted_cfd_over_march')} times the march, limit {lo} to {hi}, "
+            + (f"outside for {len(out)} of {len(rows)} runs. " if out else "inside. ")
+            + f"With the ribs, on the channel floor, both on the same basis: {span('h_floor_cfd_over_march')}. ")
+    return ("FAILED" if out else "CROSS-CHECKED", head + f"1-D march, frozen before the runs, vs corrected channel CHT ({', '.join(d.case + ' ' + d.mesh)}): peak hot wall {d.dT_wg_max_K.min():+.0f} to {d.dT_wg_max_K.max():+.0f} K, "
+            f"pressure drop {d.dp_pct.min():+.0f} to {d.dp_pct.max():+.0f} %, coolant temperature rise {d.rise_pct.min():+.1f} to {d.rise_pct.max():+.1f} %. "
+            "Gas side imposed, IPA properties outside their data at the wall, no measurement. "
+            "The runs before 2026-12-16 stay withdrawn", dict(runs=rows, h_c_outside=out))
 
 
 def gas_side_cfd(root):
-    d = Path(root) / "data/verification/gas_side_2d"
-    if not (d / "comparison.csv").is_file() or not (d / "march_with_cfd_hg.csv").is_file():
-        return "PENDING", "no comparison in data/verification/gas_side_2d/ (tools/compare_gas_side.py)", {"missing": ["comparison.csv"]}
-    c, m = read_csv(d / "comparison.csv"), read_csv(d / "march_with_cfd_hg.csv").set_index("case")
-    t, b = c[c.x_mm.between(-3, 0)], c[c.x_mm.between(-200, -40)]
-    s, a = m.loc["CFD gas side, SST"], m.loc["CFD gas side, SA"]
-    return "PENDING", (
-        "withdrawn 2026-12-16, rerun queued: turbulent Prandtl number was 1.0 (0.85 applies; heat transfer too low) and the gas constant was wrong. "
-        f"Withdrawn numbers: 2-D RANS, burnt gas, no combustion: h/Bartz throat {t.SST_over_bartz.mean():.2f} (SST), {t.SA_over_bartz.mean():.2f} (SA), "
-        f"barrel {b.SST_over_bartz.mean():.2f}, {b.SA_over_bartz.mean():.2f}; march on it: peak T_wg {s.T_wg_max_K:.0f} / {a.T_wg_max_K:.0f} K, "
-        f"coolant rise only {s.bartz_dT_over_this:.2f}x below Bartz (R2S fires 1.3-3.1x); model vs model, flow-corrected for a spec error"), \
-        {"cases": ["SST", "SA"]}
+    """Gas-side RANS against measured heat flux in the three hold-out runs of the JPL nozzle, and its ratio to Bartz in the TC-A barrel."""
+    fs = ["data/verification/external_benchmarks/a2_cfd_vs_measured_q.csv", "data/verification/external_benchmarks/tca_b1_barrel_ratio.csv"]
+    r = _need(root, fs)
+    if r:
+        return r
+    q, b = (read_csv(Path(root) / f) for f in fs)
+    res = 100 * (_col(q, "cfd_over_meas", fs[0]) - 1)
+    med = res.groupby([q.model, q.region]).median()
+    n = q.groupby("model").size()
+    band = b[b.x_mm.between(-230, -80)]
+    if band.empty and _numbers(b.x_mm).notna().any():
+        return "FAILED", f"{Path(fs[1]).name} holds no station of the barrel, x from -230 to -80 mm", {}
+    bartz = dict(SA=float(_col(band, "ratio_SA_T0", fs[1]).mean()), SST=float(_col(band, "ratio_SST_T0", fs[1]).mean()))
+    part = "; ".join(f"{m} " + ", ".join(f"{g} {med[m, g]:+.0f} %" for g in ("convergent", "throat", "divergent")) for m in ("SA", "SST"))
+    return judge("VALIDATED-WITH-RESIDUAL", f"RANS vs JPL TR 32-415 heat flux, heated air, hold-out runs {', '.join(str(k) for k in sorted(q.run.unique()))}, coarse mesh, median by region: {part} "
+            f"(n={n['SA']} each). Burnt gas has no measurement: TC-A barrel h/Bartz 1957 {bartz['SA']:.2f} (SA), {bartz['SST']:.2f} (SST). The runs before 2026-12-16 stay withdrawn",
+            dict(median_pct={m: {g: float(med[m, g]) for g in ("convergent", "throat", "divergent")} for m in ("SA", "SST")}, n=int(n["SA"]), barrel_over_bartz=bartz),
+            dict(gas_cfd_pct=med.abs().max(skipna=False), barrel_pct=100 * max(abs(v - 1) for v in bartz.values())), (),
+            [_blanks(q, fs[0], ("cfd_over_meas",)), _blanks(band, fs[1], ("ratio_SA_T0", "ratio_SST_T0"))])
+
+
+def fast_nozzle(root):
+    fs = ["data/verification/euler2d/jpl_wall_pressure.csv", "data/verification/euler2d/tca_vs_openfoam.csv"]
+    r = _need(root, fs)
+    if r:
+        return r
+    d, o = (read_csv(Path(root) / f) for f in fs)
+    v = _col(d, "residual_same_z", fs[0]).dropna()
+    rel = 100 * _col(o.set_index("quantity"), "fine_over_of_mean_minus_1", fs[1])
+    rms = float((v ** 2).mean() ** 0.5)
+    return judge("VALIDATED-WITH-RESIDUAL", f"wall p/p_t vs JPL TR 32-415 taps, fine: rms {rms:.4f}, mean {v.mean():+.4f}, max {v.abs().max():.4f} (n={len(v)}); "
+            f"vs OpenFOAM: mass flow {rel['mdot']:+.1f} %, vacuum thrust {rel['thrust_vac']:+.1f} %, mean exit pressure {rel['p_exit_mean']:+.1f} % (no boundary layer in the fast solver)",
+            dict(rms=rms, mean=float(v.mean()), max=float(v.abs().max()), n=len(v), vs_openfoam_pct=rel.to_dict()),
+            dict(tap_rms=rms, euler_pct=rel.abs().max(skipna=False)),
+            [_follows(d, "residual_same_z", ("p_over_pt_cfd_same_z", "p_over_pt_data"), lambda c: c["p_over_pt_cfd_same_z"] - c["p_over_pt_data"], 1e-6)])
+
+
+def fast_gas_wall(root):
+    fs = ["data/verification/gas_wall/jpl_stations.csv", "data/verification/gas_wall/b1_tca_summary.csv"]
+    r = _need(root, fs)
+    if r:
+        return r
+    d, b = (read_csv(Path(root) / f) for f in fs)
+    v = 100 * _col(d, "diff_euler", fs[0]).dropna()
+    region = v.groupby(d.region).mean()
+    b = b[b.edge == "euler fast"].set_index(["band", "reference"])
+    middle = 100 * b.median_diff[["barrel", "all faces"]].abs().max(skipna=False) if "median_diff" in b else 0.0
+    b = b.mean_diff
+    rans = {f"{band} {m}": float(100 * b[band, m]) for band in ("barrel", "all faces") for m in ("SA", "SST")}
+    return judge("VALIDATED-WITH-RESIDUAL", f"q_pred/q_meas - 1 vs JPL TR 32-415, heated air: mean {v.mean():+.0f} %, mean absolute {v.abs().mean():.0f} % (n={len(v)}), "
+            + ", ".join(f"{k} {x:+.0f} %" for k, x in region.items())
+            + f". Burnt gas has no measurement: vs archived RANS (SA / SST) barrel {rans['barrel SA']:+.0f} / {rans['barrel SST']:+.0f} %, "
+              f"all faces {rans['all faces SA']:+.0f} / {rans['all faces SST']:+.0f} %",
+            dict(mean_pct=float(v.mean()), mae_pct=float(v.abs().mean()), n=len(v), mean_pct_by_region=region.to_dict(), vs_rans_pct=rans),
+            dict(gas_wall_pct=region.abs().max(skipna=False), gas_wall_rans_pct=max(middle, *map(abs, rans.values()))),
+            [_follows(d, "diff_euler", ("q_euler", "q_meas"), lambda c: c["q_euler"] / c["q_meas"] - 1, 2e-5)])
+
+
+def fast_cht_sector(root):
+    f = "data/verification/cht_sector/scalars.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    dT = _col(d, "d_T_wg_max", f)
+    q = 100 * (_col(d, "Q_hot_code", f) / _col(d, "Q_hot_cfd", f) - 1)
+    dp, fl = _col(d, "d_dp_pct", f), _col(d, "d_T_floor_max", f)
+    return judge("CROSS-CHECKED", f"vs archived channel CHT ({len(d)} runs, same inputs, turbulent Prandtl number 0.85): peak hot wall {dT.min():+.0f} to {dT.max():+.0f} K, "
+            f"hot-face heat {q.min():+.1f} to {q.max():+.1f} %, pressure drop {dp.min():+.1f} to {dp.max():+.1f} %. "
+            f"Highest channel floor {fl.min():+.0f} to {fl.max():+.0f} K is the weak part. No measurement",
+            dict(d_T_wg_max_K=dT.tolist(), d_Q_hot_pct=q.tolist(), d_dp_pct=dp.tolist(), d_T_floor_max_K=fl.tolist(), cases=(d.case + " " + d.mesh).tolist()),
+            dict(sector_wall_K=dT.abs().max(skipna=False), sector_heat_pct=q.abs().max(skipna=False), sector_dp_pct=dp.abs().max(skipna=False), sector_floor_K=fl.abs().max(skipna=False)))
+
+
+def fast_coupled(root):
+    f = "data/verification/cht_sector/coupled_tca_history.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    left = float(_col(d, "max_change_K", f).iloc[-1])
+    return ("PENDING", f"no reference: no archived run solves the gas, the wall and the coolant together. The iteration closes to {left:.1f} K. "
+            "Its two parts are fast_gas_wall and fast_cht_sector", dict(last_change_K=left, passes=len(d)))
+
+
+def fast_plume(root):
+    """First shock of 45 measured air jets against the limits written before the comparison (docs/verification/plume-cfd.md): 90 % of them within 10 %, none more than 20 % off."""
+    base = "data/verification/plume/"
+    fs = ["data/validation/plume_shock_residuals_large_block.csv", *(base + f for f in ("fast_solver_cone.csv", "demo_plume_medium.json", "jet_mach15_medium.json"))]
+    r = _need(root, fs)
+    if r:
+        return r
+    d = read_csv(Path(root) / fs[0])
+    d = d[d.quality == "fine"]
+    ratio = pd.to_numeric(d.ratio, errors="coerce")
+    off = 100 * (ratio - 1)
+    met, worst = 100 * float((off.abs() <= 10).mean()), float(off.abs().max()) if ratio.notna().all() else float("inf")          # a jet without a shock is a miss
+    c = read_csv(Path(root) / fs[1])
+    jet = json.loads((Path(root) / fs[3]).read_text(encoding="utf-8"))
+    ref = 100 * (jet["shock_over_d"] / jet["measured_over_d"] - 1)
+    ok = met >= 90 and worst <= 20
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"First shock vs {len(d)} air jets of NASA TR R-6 at exit Mach numbers {d.jet_mach.min():g} to {d.jet_mach.max():g}, fine mesh: {met:.0f} % within 10 % (limit 90 %), largest difference {worst:.0f} % (limit 20 %). "
+            f"OpenFOAM is itself {ref:+.0f} % off a measured jet at Mach 1.5 and fails its limit. Nozzle flow, thrust and wall pressure are not part of this",
+            dict(n=len(d), within_10_pct=met, largest_pct=worst, median_ratio=float(ratio.median()), openfoam_vs_measured_pct=ref, mach15_fine_pct=(100 * (c.fine / c.measured - 1)).tolist()))
 
 
 def _cfd_group(prefix):
@@ -434,7 +553,7 @@ def _cfd_group(prefix):
             parts.append(f"|CFD {lab}| median {v.median():.2f} %, max {v.max():.2f} % (n={len(v)})" if len(v)
                          else f"no {lab} rows")
         status = "CROSS-CHECKED" if len(have) == len(cases) else "PENDING"
-        return status, f"{len(have)}/{len(cases)} cases; " + "; ".join(parts), dict(cases=have, missing=sorted(set(cases) - set(have)))
+        return status, f"{len(have)}/{len(cases)} cases. " + "; ".join(parts), dict(cases=have, missing=sorted(set(cases) - set(have)))
     return fn
 
 
@@ -554,8 +673,8 @@ def swirl_angle(root):
              _follows(k.to_frame().T, "angle_resid_deg", ("angle_model", "angle_meas"), off("angle_model", "angle_meas"), 1e-3)]
     return judge("VALIDATED-WITH-RESIDUAL",
             f"full cone angle, free-surface formula: Ahn & Lee {a.residual_deg.min():+.0f} to {a.residual_deg.max():+.0f} deg, "
-            f"Kenny {k.angle_resid_deg:+.1f}; exit angle (Yoon & Ahn Eq 8): Ahn & Lee {a[ex[0]].min():+.1f} to "
-            f"{a[ex[0]].max():+.1f}, Kenny {k.angle_exit_resid_deg:+.1f} (chosen after Ahn & Lee seen; not blind)",
+            f"Kenny {k.angle_resid_deg:+.1f}. Exit angle (Yoon & Ahn Eq 8): Ahn & Lee {a[ex[0]].min():+.1f} to "
+            f"{a[ex[0]].max():+.1f}, Kenny {k.angle_exit_resid_deg:+.1f} (chosen after Ahn & Lee seen, not blind)",
             dict(ahn_free=a.residual_deg.tolist(), ahn_exit=a[ex[0]].tolist(), kenny_free=float(k.angle_resid_deg),
                  kenny_exit=float(k.angle_exit_resid_deg)),
             dict(angle_deg=max(a.residual_deg.abs().max(), abs(float(k.angle_resid_deg)), key=lambda v: math.inf if v != v else v)), wrong,
@@ -579,15 +698,15 @@ def injector_cstar(root):
     base = 100.0 * (ETA_ASSUMED - _col(d, "eta_meas", f))
     failed = res.abs().mean() >= base.abs().mean()
     head = (f"held engine E4, n={len(d)} scored fires: predicted {d.eta_pred.min():.3f} to {d.eta_pred.max():.3f}, measured "
-            f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points; a fixed "
+            f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points. A fixed "
             f"{ETA_ASSUMED:g} misses by {base.abs().mean():.1f}")
     if not all(np.isfinite(_numbers(d[c])).all() for c in ("resid_points", "eta_meas", "eta_pred")):
         return "PENDING", f"a scored fire in {f} holds no number", {"n": len(d)}
     wrong = _follows(d, "resid_points", ("eta_pred", "eta_meas"), lambda c: 100 * (c["eta_pred"] - c["eta_meas"]), 1e-3)
     if wrong or not d[["eta_pred", "eta_meas"]].stack().between(0, 1.2).all():
-        return "FAILED", head + "; FAILED: " + (wrong or "a c* efficiency is outside 0 to 1.2"), {"n": len(d)}
+        return "FAILED", head + ". FAILED: " + (wrong or "a c* efficiency is outside 0 to 1.2"), {"n": len(d)}
     return ("FAILED" if failed else "VALIDATED-WITH-RESIDUAL",
-            head + ("; the model adds no information, not for design use" if failed else ""),
+            head + (". The model adds no information, not for design use" if failed else ""),
             dict(residual_points=res.tolist(), fixed_value_residual_points=base.tolist(), n=len(d)))
 
 
@@ -617,6 +736,22 @@ class Check:
         return status, head, det
 
 
+def ethanol_tube(root):
+    """Dittus-Boelter as the cooling march uses it against the measured coefficient of a heated ethanol tube."""
+    f = "data/validation/ethanol_tube_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[_col(d, "scored", f) == 1]
+    q = _col(d, "march", f) / _col(d, "measured", f)
+    dT = d.T_wall - d.T_bulk
+    return ("VALIDATED-WITH-RESIDUAL" if abs(q.median() - 1) <= 0.25 else "FAILED",        # limit of the plan (docs/verification/ethanol-tube-check.md)
+            f"coolant coefficient of the march over measured, supercritical ethanol in a 0.1 mm tube: median {q.median():.2f}, {q.min():.2f} to {q.max():.2f} (n={len(d)}), limit 0.75 to 1.25. "
+            f"The wall is {dT.min():.0f} to {dT.max():.0f} K hotter than the coolant, more than Dittus-Boelter is meant for, as in the march. Too low a coefficient gives too hot a wall",
+            dict(median=float(q.median()), min=float(q.min()), max=float(q.max()), n=len(d)))
+
+
 def printed_channel_friction(root):
     """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. The roughness of Eq 9 had its waviness removed with an unstated
     cut-off, so it lies between Sa filtered and unfiltered. It passes only when both are inside the limit."""
@@ -632,7 +767,7 @@ def printed_channel_friction(root):
     return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
             f"{'' if ok else 'an open question, read as a fail: '}predicted/measured pressure drop of {len(built)} as-built printed channels, median {med['Sa_primary']:.2f} with Sa unfiltered and {med['Sa_filtered']:.2f} with Sa filtered at 0.8 mm, limit 0.80 to 1.20. "
             f"The Ra of Eq 9 lies between them: waviness was removed, the cut-off is not given. With the filtered one {len(low)} of {len(d)} channels read below 0.8, down to {low.min():.2f}, the unsafe side for feed pressure. "
-            f"Line Ra, not the kind of Eq 9: {med['Ra_line']:.2f}. Laser powder DED channels, water", dict(median=med, n=len(built), below_limit=len(low)))
+            f"Line Ra, which Eq 9 does not use: {med['Ra_line']:.2f}. Laser powder DED channels, water", dict(median=med, n=len(built), below_limit=len(low)))
 
 
 def copper_calorimeter(root):
@@ -651,6 +786,47 @@ def copper_calorimeter(root):
             dict(clean_mean_pct=float(clean.mean()), sooted_mean_pct=float(soot.mean()), n=len(d)))
 
 
+def aerojet_nozzle(root):
+    """Bartz against the throat heat flux of the Aerojet LOx/RP-1 calorimeter nozzle, clean wall. The limit on the mean was written before the first run."""
+    f = "data/validation/aerojet_nozzle_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    e = 100 * (_col(d, "predicted", f) / _col(d, "measured", f) - 1)
+    ok = -13 <= e.mean() <= 35                                      # docs/verification/copper-chamber-tests.md
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"throat heat flux of a 13 mm nozzle at 67 to 105 bar, LOx/RP-1, {len(d)} tests, clean wall: {e.mean():+.0f} % in the mean, {e.min():+.0f} to {e.max():+.0f} %, limit -13 to +35 % on the mean. "
+            "Low is the unsafe side. The c* efficiency is not given, and 0.95 in place of 1 would put the mean outside", dict(mean_pct=float(e.mean()), n=len(d)))
+
+
+def roughness_by_angle(root):
+    """Roughness curves by print angle against walls by directed energy deposition. Factor of 1.5 and the same rougher side, written before the values were read."""
+    f = "data/validation/roughness_by_angle.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    q = _col(read_csv(Path(root) / f), "ratio", f)
+    ok = q.min() >= 1 / 1.5 and q.max() <= 1.5                      # docs/verification/roughness-by-angle.md
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"roughness curves for powder bed IN718 over measured roughness of walls by laser powder directed energy deposition: {q.min():.2f} to {q.max():.2f} over {len(q)} faces, limit 0.67 to 1.5. "
+            "They must not be used for that process. Nothing follows for powder bed IN718, which stays UNVALIDATED", dict(low=float(q.min()), high=float(q.max()), n=len(q)))
+
+
+def equilibrium(root):
+    """CEA against a second equilibrium solver with the thermodynamic data of GRI-Mech 3.0: six propellant pairs and ten blends with water."""
+    fs = [f"data/verification/equilibrium_{n}.csv" for n in ("pairs", "water")]
+    r = _need(root, fs)
+    if r:
+        return r
+    a, b = (read_csv(Path(root) / f) for f in fs)
+    c, t = (100 * max(d[k].abs().max() for d in (a, b)) for k in ("cstar_error", "T_error"))
+    raw = [_follows(d, k + "_error", (k, k + "_second"), lambda q, k=k: q[k] / q[k + "_second"] - 1, 2e-6) for d in (a, b) for k in ("cstar", "T")]
+    return judge("CROSS-CHECKED" if a.inside.all() and b.inside.all() else "FAILED", f"{len(a)} propellant pairs and {len(b)} blends with water: c* within {c:.2f} %, limit 0.5 %, temperature within {t:.2f} %, limit 1 %",
+            dict(cstar_pct=float(c), T_pct=float(t)), dict(second_cstar_pct=c, second_T_pct=t), raw,
+            [_blanks(d, f, ("cstar", "cstar_second", "cstar_error", "T", "T_second", "T_error")) for d, f in zip((a, b), fs)])
+
+
 REGISTRY = (
     Check("wall_fe_matlab", "Wall FE vs MATLAB PDE Toolbox", "cross-code", ("data/verification/wall_cell_bsep_vs_matlab.csv",
           "data/verification/wall_cell_matlab_pde.csv"), wall_fe_vs_matlab),
@@ -660,10 +836,18 @@ REGISTRY = (
           rpa_crosscheck),
     Check("bartz_jpl", "Bartz vs JPL TR 32-415 heated-air nozzle", "validation", ("data/validation/bartz_bmg_TR32-415.csv",),
           bartz_jpl),
+    Check("ethanol_tube", "Coolant coefficient vs heated ethanol tube (Lopata)", "validation",
+          ("data/validation/ethanol_tube_residuals.csv", "docs/verification/ethanol-tube-check.md"), ethanol_tube),
     Check("printed_channel_friction", "Printed-channel friction vs measured water flow", "validation",
           ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
     Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
           ("data/validation/copper_calorimeter_residuals.csv", "docs/verification/copper-chamber-tests.md"), copper_calorimeter),
+    Check("aerojet_nozzle", "Bartz vs Aerojet LOx/RP-1 calorimeter nozzle, 13 mm throat", "validation",
+          ("data/validation/aerojet_nozzle_residuals.csv", "docs/verification/copper-chamber-tests.md"), aerojet_nozzle),
+    Check("roughness_by_angle", "Roughness by print angle vs printed walls of another process", "validation",
+          ("data/validation/roughness_by_angle.csv", "docs/verification/roughness-by-angle.md"), roughness_by_angle),
+    Check("equilibrium", "Propellant pairs and fuel with water vs a second equilibrium solver", "cross-code",
+          ("data/verification/equilibrium_pairs.csv", "docs/verification/equilibrium-second-opinion.md"), equilibrium),
     Check("r2s26_steady", "R2S-26 steady blind regen coolant dT", "validation", ("data/validation/r2s26_*_blind.csv",),
           r2s26_steady),
     Check("ipsa_transient", "IPSA transient blind (wall rise)", "validation", ("data/validation/r2s26_ipsa_transient.csv",),
@@ -674,10 +858,18 @@ REGISTRY = (
           ("data/verification/tca_transient_steady_check.csv",), tca_steady_limit),
     Check("manifold_tests", "Manifold network model", "verification", ("tests/test_manifold.py",), manifold_tests),
     Check("manifold_cfd", "Manifold OpenFOAM CFD", "cross-code", ("data/verification/manifold_cfd/",), manifold_cfd),
-    Check("coolant_cht", "TC-A coolant conjugate CFD (one channel)", "cross-code",
-          ("data/verification/coolant_cht_comparison_scalars.csv",), coolant_cht),
-    Check("gas_side_cfd", "TC-A gas-side 2-D CFD vs Bartz", "cross-code",
-          ("data/verification/gas_side_2d/comparison.csv",), gas_side_cfd),
+    Check("coolant_cht", "1-D cooling march vs channel conjugate CFD (TC-A)", "cross-code",
+          ("data/verification/coolant_cht_tca_a/", "data/verification/coolant_cht_tca_b/"), coolant_cht),
+    Check("gas_side_cfd", "Gas-side 2-D CFD vs JPL measured heat flux", "validation",
+          ("data/verification/external_benchmarks/a2_cfd_vs_measured_q.csv", "data/verification/external_benchmarks/tca_b1_barrel_ratio.csv"), gas_side_cfd),
+    Check("fast_nozzle", "Fast CFD, nozzle flow vs JPL wall pressures and OpenFOAM", "validation",
+          ("data/verification/euler2d/jpl_wall_pressure.csv", "data/verification/euler2d/tca_vs_openfoam.csv"), fast_nozzle),
+    Check("fast_gas_wall", "Fast gas-side heat flux vs JPL heated air and RANS", "validation",
+          ("data/verification/gas_wall/jpl_stations.csv", "data/verification/gas_wall/b1_tca_summary.csv"), fast_gas_wall),
+    Check("fast_cht_sector", "Fast conjugate channel solver vs OpenFOAM", "cross-code", ("data/verification/cht_sector/scalars.csv",), fast_cht_sector),
+    Check("fast_coupled", "Fast coupled gas, wall and coolant solve", "cross-code", ("data/verification/cht_sector/coupled_tca_history.csv",), fast_coupled),
+    Check("fast_plume", "Fast CFD, first shock of a plume", "validation",
+          ("data/validation/plume_shock_residuals_large_block.csv", "data/verification/plume/fast_solver_cone.csv", "docs/verification/plume-cfd.md"), fast_plume),
     Check("nozzle_cfd_A", "Nozzle CFD case A (Cd, sonic line)", "cross-code", (CFD_DIR + "/A_*",), _cfd_group("A")),
     Check("nozzle_cfd_A2", "Nozzle CFD case A2 (JPL runs 275, 262)", "cross-code", (CFD_DIR + "/A2_*",), _cfd_group("A2")),
     Check("nozzle_cfd_B", "Nozzle CFD case B (performance, separation)", "cross-code", (CFD_DIR + "/B_*",), _cfd_group("B")),
@@ -700,8 +892,27 @@ REGISTRY = (
 )
 
 
+# wiki page of each check, under docs/
+PAGES = {"wall_fe_matlab": "docs/verification/wall-2d-conduction.md", "wall_fe_solver": "docs/verification/wall-2d-conduction.md",
+         "rpa": "docs/verification/tca-rpa-crosscheck.md", "bartz_jpl": "docs/models/heat-gas-side.md",
+         "r2s26_steady": "docs/models/design-report.md", "ipsa_transient": "docs/verification/registry.md",
+         "transient_model": "docs/models/transient-regen.md", "tca_steady_limit": "docs/models/transient-regen.md",
+         "manifold_tests": "docs/verification/manifold-distribution.md", "manifold_cfd": "docs/verification/manifold-cfd-results.md",
+         "coolant_cht": "docs/verification/coolant-cht.md", "gas_side_cfd": "docs/verification/gas-side-cfd.md",
+         "nozzle_cfd_A": "docs/verification/nozzle-cfd.md", "nozzle_cfd_A2": "docs/verification/nozzle-cfd.md",
+         "nozzle_cfd_B": "docs/verification/nozzle-cfd.md", "abaqus": "docs/verification/abaqus-wall-cell.md",
+         "abaqus_3d": "docs/verification/abaqus-3d-sector.md", "aerojet_bartz": "docs/models/heat-gas-side.md",
+         "swirl_cd": "docs/verification/injector-cfd.md", "swirl_angle": "docs/verification/injector-cfd.md",
+         "injector_cstar": "docs/models/injector-cstar-model.md", "injector_cfd": "docs/verification/injector-cfd.md",
+         "printed_channel_friction": "docs/verification/printed-channel-friction.md", "copper_calorimeter": "docs/verification/copper-chamber-tests.md",
+         "ethanol_tube": "docs/verification/ethanol-tube-check.md",
+         "fast_cht_sector": "docs/models/fast-cht-sector.md", "fast_coupled": "docs/models/fast-coupled.md", "fast_gas_wall": "docs/verification/gas-wall-validation.md",
+         "fast_nozzle": "docs/models/fast-cfd.md", "fast_plume": "docs/verification/plume-cfd.md", "aerojet_nozzle": "docs/verification/copper-chamber-tests.md",
+         "roughness_by_angle": "docs/verification/roughness-by-angle.md", "equilibrium": "docs/verification/equilibrium-second-opinion.md"}
+
+
 def run_all(root=ROOT):
-    """List of dicts: id, title, kind, status, headline, sources, details. A check that stops on its data reads FAILED with the reason, and
+    """List of dicts: id, title, kind, status, headline, sources, doc, details. A check that stops on its data reads FAILED with the reason, and
     the other checks still run."""
     out = []
     for c in REGISTRY:
@@ -709,7 +920,18 @@ def run_all(root=ROOT):
             s, h, d = c.compute(root)
         except Exception as e:  # noqa: BLE001  the row says what stopped it
             s, h, d = "FAILED", f"the check stopped: {type(e).__name__}: {e}", {"error": type(e).__name__}
-        out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), details=d))
+        out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), doc=PAGES[c.id], details=d))
+    return out + outside_rows(root)
+
+
+def outside_rows(root=ROOT):
+    """One row per comparison kept by `bsep outside --record`."""
+    from bsep_sim.validation import outside
+    out = []
+    for p in sorted((Path(root) / outside.RECORDS).glob("*.json")):
+        s, h, d = outside.registry_row(p)
+        out.append(dict(id=f"outside_{one_line(p.stem, 60)}", title=f"Outside result: {one_line(d.get('kind', 'not readable'), 40)}, {one_line(p.stem, 60)}", kind="validation" if d.get("measured") else "cross-code", status=s, headline=h,
+                        sources=f"{outside.RECORDS}/{p.name}", doc="docs/verification/outside-results.md", details=d))
     return out
 
 
@@ -722,8 +944,8 @@ def no_files(root=ROOT) -> bool:
 
 
 def to_markdown(rows):
-    lines = ["| id | title | kind | status | headline |", "|---|---|---|---|---|"]
-    lines += [f"| {r['id']} | {r['title']} | {r['kind']} | {r['status']} | {r['headline'].replace('|', '/')} |" for r in rows]
+    lines = ["| id | title | kind | status | headline | page |", "|---|---|---|---|---|---|"]
+    lines += ["| " + " | ".join(markdown_cell(r[k]) for k in ("id", "title", "kind", "status", "headline", "doc")) + " |" for r in rows]
     return "\n".join(lines) + "\n"
 
 
@@ -744,7 +966,7 @@ def main(argv=None) -> int:
     if no_files():
         print("\n" + NO_FILES)
     if a.csv:
-        pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
+        pd.DataFrame([{k: csv_cell(v) for k, v in r.items() if k != "details"} for r in rows]).to_csv(a.csv, index=False)
     if a.md:
         a.md.write_text(to_markdown(rows), encoding="utf-8")
     from bsep_sim.cli import verdict_code

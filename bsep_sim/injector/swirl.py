@@ -214,7 +214,7 @@ def _guard_back_pressure(p_back, allow_extrapolation, notes):
         raise ValueError(f"back pressure {p_back/1e6:.2f} MPa above the only data held (4.83 MPa, Kenny et al. 2008, "
                          "water/N2, one geometry); pass allow_extrapolation=True to proceed unvalidated")
     notes.append("no ambient-pressure dependence in the model (cold flow: Cd +3.7 %, angle -15 deg, film +15 % over "
-                 "0.1-4.83 MPa)" + ("; EXTRAPOLATED beyond 4.83 MPa" if p_back > KENNY_P_MAX else ""))
+                 "0.1-4.83 MPa)" + (", EXTRAPOLATED beyond 4.83 MPa" if p_back > KENNY_P_MAX else ""))
 
 
 def analyze(geom: SwirlGeometry, rho, dP, mu_visc=None, model="inviscid", p_back=None, allow_extrapolation=False,

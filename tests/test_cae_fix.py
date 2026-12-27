@@ -139,3 +139,19 @@ let got;const C={chart:(h,o)=>{got=o}};const ta={d:{axes:[{key:'alt'}],rows:[{al
     r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:600]
     assert json.loads(r.stdout) == [[0, 40], 20, "altitude, km"]
+
+
+def test_a_refused_design_is_noted_on_an_open_result_page():
+    """The page was drawn before the refusal, so the note may not wait for a redraw. tests/ui (Refused) opens every result page."""
+    code = f"""globalThis.window = undefined; const F = require({json.dumps(str(ROOT / "bsep_sim/web/cae/js/fix5.js"))});
+console.log(JSON.stringify([{{t1: 1, t2: 1}}, {{blocked: 1, invalid: 'Contraction ratio: Input should be greater than 1', t1: 0, t2: 0}}, {{error: 'too hot', t1: 0, t2: 0}},
+  {{error: 'too hot', t1: 1, t2: 0}}, {{error: null, t1: 0, t2: 0}}].map(F.refusal)));"""
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[:600]
+    none, invalid, refused, cooling, running = json.loads(r.stdout)
+    assert none == running == "" and "Contraction ratio" in invalid and refused.startswith("The design cannot be worked out") and cooling.startswith("The cooling march has no result")
+    assert all("last good design" in t for t in (invalid, refused, cooling))
+    main = (ROOT / "bsep_sim/web/cae/js/main.js").read_text(encoding="utf-8")
+    refresh = main[main.index("const refresh = "):main.index("C.noteChange")]
+    assert "if (A.emb) C.natNote();" in refresh and "C.natMount(); C.natNote();" in main
+    assert "engine.on('validation', () => C.pageRefresh())" in main and re.search(r"engine\.on\('servererror'.*C\.pageRefresh\(true\)", main)

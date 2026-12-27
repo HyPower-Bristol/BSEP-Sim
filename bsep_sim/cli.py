@@ -5,13 +5,14 @@ functions as the UI and the Python API.
 
   check      validate a config and say what it will compute
   run        steady analysis -> run folder
-  report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
+  report     full design report (HTML + Markdown + data; --pdf adds a PDF, --datasheet the one-page sheet) -> report folder
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
   uncertainty  known part of the uncertainty: stated measurement errors and held residuals only (docs/models/uncertainty.md)
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
+  layer      gas boundary layer drawn on the wall, and where the flow accelerates strongly (docs/models/heat-layer.md)
   gas        combustion products at chamber, throat and exit, chamber Mach number, freeze point (docs/models/thermochem-expansion.md)
   mass       dry mass, metal and jacket volumes, trapped coolant, fill and purge time (docs/models/mass-volumes.md)
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
@@ -19,12 +20,15 @@ functions as the UI and the Python API.
   injector   swirl injector sizing at the design point
   feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
   manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
+  ring       port count and header size of the jacket ring, with a check against 3-D runs (docs/models/manifold-optimise.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   orifice    plain orifice sizing for any fluid (no config)
   stand      test stands on record, and a planned fire against their limits (docs/models/stand.md)
   hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
   water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
   readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
+  testdata   test data of any logger through a channel map: steady window, events, results with their source (docs/models/test-data.md)
+  view       wall temperature map, heat balance, cooling circuit by station, map over two inputs (docs/models/result-views.md)
   throttle   fixed hardware at other chamber pressures
   propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
@@ -35,13 +39,19 @@ functions as the UI and the Python API.
   envelope   fixed hardware: allowed region over Pc (or flow) and O/F
   compare-fire  a measured fire against the prediction; inferred values
   extension  nozzle extension, cut-back or swap on fixed hardware (docs/models/nozzle-extension.md); fire and envelope take --extend/--cut/--swap
+  nozzle     bell with the highest thrust at sea level inside a length (docs/models/nozzle-optimise.md)
   plan       test plan CSV + printable HTML
   flight     fly a vehicle to apogee and down, from constant thrust, an engine design, a throttle schedule or a thrust table
   vehicle    read an OpenRocket or RASAero file into a flight config
   apogee     O/F, Pc and area ratio for the highest apogee of a vehicle
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
+  examples   worked examples from books and reports, with the printed answer beside the program's own
   verify     verification registry
+  heatflux   heat flux at the hot wall from thermocouples in it; firefilter: flows and c* efficiency through a burn (docs/models/inverse-heat-flux.md)
+  clip       a camera clip on the clock of the test record: shared events, markers with their error (docs/models/camera-clip.md)
+  fires      prediction against every fire that is held (docs/verification/fires.md)
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
+  outside    results of an outside CFD, FE or test program beside the prediction (docs/models/outside-results.md)
   schema     config JSON schema
   ui         browser UI
   serve      live calculation server for the new front end (bsep_sim.server; docs/models/live-server.md)
@@ -55,6 +65,8 @@ import json
 import sys
 from pathlib import Path
 
+from bsep_sim.textio import is_nan, no_nan
+
 EXIT_CONFIG, EXIT_MODEL, EXIT_FAILED = 2, 1, 3          # docs/models/design-report.md#exit-codes
 STRICT = "exit 3 also when a check is open (NOT CHECKED or NO DATA)"
 STRICT_TABLE = STRICT + " or needs a decision"
@@ -66,6 +78,10 @@ def verdict_code(failed, open_, strict=False, decide=(), left_out=()) -> int:
     rows = [(k, v) for k, v in (("FAILED", failed), ("NOT CHECKED", open_), ("NEEDS A DECISION", decide), ("LEFT OUT WITH --no-regen", left_out)) if v]
     if rows:
         print("\n" + "\n".join(f"{k}: " + "; ".join(v) for k, v in rows))
+    if failed:
+        print("The calculation finished. Exit code 3 says that a check named after FAILED is outside its limit.")
+    elif strict and rows:
+        print("The calculation finished. Exit code 3 says that a check named above has no pass yet, which --strict counts.")
     return EXIT_FAILED if failed or (strict and rows) else 0
 
 
@@ -100,7 +116,7 @@ def _verify(rest):
 
 def _print_kv(d, w=28):
     for k, v in d.items():
-        print(f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
+        print(f"{k:{w}s} n/a" if is_nan(v) else f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
 
 
 def _table(rows, keys=None, fmt=".4g"):
@@ -108,7 +124,7 @@ def _table(rows, keys=None, fmt=".4g"):
     if not rows:
         return
     keys = keys or [k for k in rows[0] if not isinstance(rows[0][k], (list, dict))]
-    cells = [[(format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
+    cells = [[("n/a" if is_nan(r.get(k)) else format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
     w = [max(len(k), *(len(c[i]) for c in cells)) for i, k in enumerate(keys)]
     print("  ".join(k.ljust(w[i]) for i, k in enumerate(keys)))
     for c in cells:
@@ -269,7 +285,7 @@ def _sweep_kind(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, [dict(x, optimum=",".join(x.get("optimum", []))) for x in r.rows])
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -304,7 +320,7 @@ def _sensitivity(a, cfg):
     from bsep_sim.optimise.sensitivity import sensitivity
     r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers, ranges=a.ranges,
                     progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True))
-    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs) + 2 * len(r.ranges or [])} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
+    print(f"{r.label}\n\ndesign {r.config_name}. Tier: {r.tier}. {1 + 2 * len(r.inputs) + 2 * len(r.ranges or [])} analyses in {r.seconds:.0f} s" + (", IPA property table" if r.ipa_table else "") + "\n")
     _table([dict(input=i["name"], unit=i["unit"], base=i["x0"], step=i["step"], low=i["x_lo"], high=i["x_hi"]) for i in r.inputs], fmt=".5g")
     for i in r.inputs:
         for w in i["failed"]:
@@ -337,7 +353,7 @@ def _sensitivity(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, r.rows)
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
     if a.svg:
         from bsep_sim.report import figures as fg
         Path(a.svg).mkdir(parents=True, exist_ok=True)
@@ -356,7 +372,7 @@ def parser():
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
     c = sub.add_parser("check", help="validate a config and list what it will compute")
     c.add_argument("config")
-    r = sub.add_parser("run", help="steady analysis; writes a run folder")
+    r = sub.add_parser("run", help="steady analysis. Writes a run folder")
     r.add_argument("config")
     r.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>)")
     r.add_argument("--no-regen", action="store_true")
@@ -365,7 +381,8 @@ def parser():
     p.add_argument("config")
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
     p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
-    p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
+    p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4, text and tables vector, figures 300 dpi)")
+    p.add_argument("--datasheet", action="store_true", help="also write the one-page datasheet, datasheet.html and datasheet.pdf")
     p.add_argument("--quick", action="store_true", help="skip the residual band, the transient and the what-if sensitivity")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
@@ -380,7 +397,7 @@ def parser():
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
     t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
-                   "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+                   "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept)")
     gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
     gs.add_argument("config")
     gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
@@ -401,7 +418,7 @@ def parser():
     tk.add_argument("--x", type=float, required=True, metavar="MM", help="axial position from the throat, mm (nearest march station)")
     tk.add_argument("--depth", type=float, nargs="+", required=True, metavar="MM", help="depth(s) from the hot wall, mm")
     tk.add_argument("--angle", type=float, default=None, metavar="DEG", help="circumferential angle from a channel centreline "
-                    "(0 = under a channel, half the channel pitch = rib centre; default rib centre)")
+                    "(0 = under a channel, half the channel pitch = rib centre, default rib centre)")
     tk.add_argument("--model", choices=("auto", "2d", "1d"), default="auto")
     tk.add_argument("--gas-scale", type=float, default=1.0, help="multiplier on the gas-side heat transfer (scenario)")
     tk.add_argument("--reading", type=float, default=None, metavar="K", help="infer T_wg and q from this reading at the first --depth")
@@ -409,8 +426,10 @@ def parser():
                     help="infer T_wg and q from two liner readings")
     tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
     tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
+    from bsep_sim.heat.layer import add_cli as _add_layer
+    _add_layer(sub)
     un = sub.add_parser("uncooled", help="the chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall (docs/models/heat-uncooled.md)")
-    un.add_argument("config", help="its cooling block is left out; its uncooled block is used when there is one")
+    un.add_argument("config", help="its cooling block is left out. Its uncooled block is used when there is one")
     un.add_argument("--concept", choices=["heat_sink", "radiation", "ablative"], default=None)
     un.add_argument("--thickness", type=float, default=None, metavar="MM", help="one wall thickness")
     un.add_argument("--material", default=None, help="liner condition name (default the config's liner)")
@@ -437,11 +456,19 @@ def parser():
                                                         "prediction")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
+    from bsep_sim.optimise.ring_cli import add_cli as _add_ring
+    _add_ring(sub)
+    from bsep_sim.structures.sector3d import add_cli as _add_sector
+    _add_sector(sub)
+    from bsep_sim.structures.checks import add_cli as _add_checks
+    _add_checks(sub)
+    from bsep_sim.materials.library import add_cli as _add_materials
+    _add_materials(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
-    d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
+    d.add_argument("-o", "--out", default=None, help="output path or stem. Writes .pdf and .html (default runs/<name>_datasheet.pdf)")
     d.add_argument("--strict", action="store_true", help=STRICT_TABLE)
     se = sub.add_parser("sensitivity", help="one-at-a-time what-if sensitivity of the design: dOutput/dInput and tornado data (no uncertainty stated)")
     se.add_argument("config")
@@ -450,7 +477,7 @@ def parser():
     se.add_argument("--inputs", nargs="+", default=None, help="inputs, or name=step (default all that the config has): " + ", ".join(_SENS_INPUTS))
     se.add_argument("--outputs", nargs="+", default=None, help="metric names (default: ideal and delivered Isp, delivered thrust, peak hot wall, coolant out T, jacket dp, fuel pressure margin, min yield SF)")
     se.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
-    se.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster; wall differs by about 0.1 K)")
+    se.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster, wall differs by about 0.1 K)")
     se.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sensitivity.csv)")
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
@@ -462,6 +489,8 @@ def parser():
     un.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
     un.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster)")
     un.add_argument("--json", default=None, help="write the result as JSON")
+    from bsep_sim.engine.result_views import add_cli as _add_view
+    _add_view(sub)
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
@@ -470,6 +499,14 @@ def parser():
     _add_manifold(sub)
     from bsep_sim.stand.cli import add_cli as _add_stand
     _add_stand(sub)
+    from bsep_sim.validation.fires import add_cli as _add_fires
+    _add_fires(sub)
+    from bsep_sim.data.daq_cli import add_cli as _add_testdata
+    _add_testdata(sub)
+    from bsep_sim.data.inverse_cli import add_cli as _add_inverse
+    _add_inverse(sub)
+    from bsep_sim.data.camera_cli import add_cli as _add_clip
+    _add_clip(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -489,6 +526,8 @@ def parser():
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
     from bsep_sim.cad.cli import add_cli as _add_cad
     _add_cad(sub)
+    from bsep_sim.optimise.nozzle_cli import add_cli as _add_nozzle
+    _add_nozzle(sub)
     pp = sub.add_parser("propellants", help="propellant pairs side by side at their best O/F: Isp, c*, Tc, densities")
     pp.add_argument("config", nargs="?", default=None, help="take Pc, area ratio, ambient pressure and a user-defined propellant from this config")
     pp.add_argument("--pairs", nargs="+", default=None, metavar="OX/FUEL", help="for example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs)")
@@ -531,7 +570,7 @@ def parser():
                     help="grid = O/F x Pc x eps table; others = standard sweeps (docs/models/optimise.md); nested = up to 4 of the value flags")
     for f, h in (("of", "mixture ratio(s)"), ("pc", "bar"), ("eps", "area ratio(s)"), ("alt", "altitude(s), m"), ("lstar", "L*, m"),
                  ("thrust", "thrust target(s), N"), ("rt", "throat radius, mm"), ("tank-l", "fuel tank volume(s), L (burn)"), ("ox-tank-l", "oxidiser tank volume(s), L (burn)")):
-        sw.add_argument(f"--{f}", nargs="+", default=None, help=h + "; values or lo:hi:n")
+        sw.add_argument(f"--{f}", nargs="+", default=None, help=h + ". Values or lo:hi:n")
     sw.add_argument("--frozen", choices=["shifting", "frozen", "both"], default=None, help="expansion for of/nested sweeps (of: both)")
     sw.add_argument("--usable", type=float, default=1.0, help="burn: usable fraction of tank volume")
     sw.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sweep.csv)")
@@ -551,7 +590,11 @@ def parser():
     _add_testday(sub)
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
-    sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
+    ex = sub.add_parser("examples", help="worked examples from books and reports, with the printed answer beside the program's own")
+    ex.add_argument("id", nargs="?", help="one example, in full. Left out, all are listed")
+    ex.add_argument("--csv", help="write every answer to this file")
+    sub.add_parser("verify", help="verification registry. Further arguments go to it (--csv, --md)")
+    sub.add_parser("outside", help="results of an outside CFD, FE or test program beside the prediction")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
     mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
@@ -564,7 +607,7 @@ def parser():
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--workers", type=int, default=2, help="worker processes for the cooling march and tier 3 (default 2)")
     dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
-    dk.add_argument("--page", default="/cae/", help="page to open, / for the older app (default /cae/)")
+    dk.add_argument("--page", default="/cae/", help="page to open, /old for the older app (default /cae/)")
     dk.add_argument("--workers", type=int, default=2)
     return ap
 
@@ -642,8 +685,8 @@ def _tc(a, cfg):
         r = T.forward(res, a.x, d, a.angle, a.gas_scale, a.model)
         flags += [f for f in r.pop("flags") if f not in flags]
         rows.append(r)
-    print(f"station x = {rows[0]['x_mm']:.3f} mm, {rows[0]['model']} model; liner {rows[0]['liner_mm']:.2f} mm, channel layer "
-          f"{rows[0]['channel_height_mm']:.2f} mm, closeout {rows[0]['closeout_mm']:.2f} mm; march T_wg {rows[0]['march_T_wg_K']:.1f} K, "
+    print(f"station x = {rows[0]['x_mm']:.3f} mm, {rows[0]['model']} model. Liner {rows[0]['liner_mm']:.2f} mm, channel layer "
+          f"{rows[0]['channel_height_mm']:.2f} mm, closeout {rows[0]['closeout_mm']:.2f} mm. March T_wg {rows[0]['march_T_wg_K']:.1f} K, "
           f"q {rows[0]['march_q_W_m2'] / 1e6:.3f} MW/m2, T_b {rows[0]['T_b_K']:.1f} K")
     _table(rows, ["depth_mm", "component", "s_mm", "reading_K", "reading_1d_K", "T_wg_K", "q_W_m2"])
     if a.reading is not None:
@@ -773,6 +816,12 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["verify"]:
         return _verify(argv[1:])
+    if argv[:1] == ["outside"]:
+        from bsep_sim.validation.outside_cli import main as _outside
+        return _outside(argv[1:])
+    if argv[:1] == ["examples"]:
+        from bsep_sim.validation.examples import main as _examples
+        return _examples(argv[1:])
     if argv[:1] == ["cfd"]:
         from bsep_sim.cfd.__main__ import main as _cfd
         return _cfd(argv[1:])
@@ -818,8 +867,16 @@ def main(argv=None):
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     from bsep_sim.stand.cli import CMDS as _STAND
-    if a.cmd in _STAND:
-        from bsep_sim.stand.cli import cli_main as _stand
+    from bsep_sim.data.inverse_cli import CMDS as _INVERSE
+    if a.cmd in _STAND or a.cmd in ("testdata", "clip") or a.cmd in _INVERSE:
+        if a.cmd == "testdata":
+            from bsep_sim.data.daq_cli import cli_main as _stand
+        elif a.cmd == "clip":
+            from bsep_sim.data.camera_cli import cli_main as _stand
+        elif a.cmd in _INVERSE:
+            from bsep_sim.data.inverse_cli import cli_main as _stand
+        else:
+            from bsep_sim.stand.cli import cli_main as _stand
         try:
             return _stand(a)
         except (ValueError, RuntimeError) as e:
@@ -827,6 +884,9 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "fires":
+        from bsep_sim.validation.fires import cli_main as _fires
+        return _fires(a)
     if a.cmd == "cad":
         from bsep_sim.cad.cli import cli_main as _cad
         return _cad(a)
@@ -861,14 +921,15 @@ def main(argv=None):
                 raise
             print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
-    if a.cmd == "coldflow":
-        from bsep_sim.injector.cold_flow import run_cli
+    if a.cmd in ("coldflow", "materials", "checks", "sector"):
+        from importlib import import_module
+        where = dict(coldflow="injector.cold_flow", materials="materials.library", checks="structures.checks", sector="structures.sector3d")
         try:
-            return run_cli(a)
+            return import_module("bsep_sim." + where[a.cmd]).run_cli(a)
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
-            print(f"bsep coldflow: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
@@ -910,6 +971,8 @@ def _dispatch(a, cfg):
         res = _analyze(cfg, run_regen=not a.no_regen)
         out = io.write_run(res, a.out or f"runs/{cfg.name}")
         _print_kv(res.summary, 20)
+        from bsep_sim.engine import supply
+        print("\n" + "\n".join(supply.table(res)) if getattr(res, "feed_budget", None) else "")
         _flags(res.flags)
         print(f"\nwritten to {out}")
         from bsep_sim.report.collect import ReportData
@@ -927,6 +990,10 @@ def _dispatch(a, cfg):
                   transient=not (a.quick or a.no_transient), sensitivity=not (a.quick or a.no_sensitivity), workers=a.workers,
                   progress=lambda s: print(f"  {s}", flush=True))
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
+        if a.datasheet:
+            from bsep_sim.report import datasheet as _ds
+            sheet = _ds.write(_ds.build(cfg, res=d.res, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True)), Path(paths["dir"]) / "datasheet.pdf")
+            print(f"\ndatasheet: {sheet['html']}\n           {sheet['pdf']}")
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
         return table_code(d, a.strict)
@@ -947,7 +1014,7 @@ def _dispatch(a, cfg):
         from bsep_sim.engine.analysis import startup_stress, transient
         from bsep_sim.engine.config import Transient
         if cfg.transient is None:
-            print("bsep transient: no transient block; using the schema-default ramp profile", file=sys.stderr)
+            print("bsep transient: no transient block. Using the schema-default ramp profile", file=sys.stderr)
         res = _analyze(cfg)
         tcfg = cfg.transient or Transient()
         if a.profile:
@@ -960,6 +1027,8 @@ def _dispatch(a, cfg):
         run = transient(res, tcfg)
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient", res.manifest)
         _print_kv(run.summary)
+        b = run.boiling_check
+        print(f"\nboiling: {b['status']}. {b['text']}" + (f"\n  {b['hold']}" if b["hold"] else ""))
         _flags(run.flags)
         rows = None
         if a.stress:
@@ -969,8 +1038,8 @@ def _dispatch(a, cfg):
             print(f"\nstart-up stress: {len(rows)} snapshots, {len(ok)} inside the material tables")
             if ok:
                 w = min(ok, key=lambda r: r["min_sf_yield"])
-                print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm; "
-                      f"max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
+                print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm. "
+                      f"Max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
         print(f"\nwritten to {out}")
         from bsep_sim.report.collect import ReportData
         return table_code(ReportData(cfg, res, run=run, stress=rows), a.strict, where="Transient")
@@ -986,6 +1055,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "manifold":
         from bsep_sim.feed.manifold_cli import cli_main as _manifold
         return _manifold(a, cfg)
+    elif a.cmd == "nozzle":
+        from bsep_sim.optimise.nozzle_cli import cli_main as _nozzle
+        return _nozzle(a, cfg)
     elif a.cmd == "igniter":
         from bsep_sim.igniter.cli import cli_main as _igniter
         return _igniter(a, cfg)
@@ -1002,6 +1074,12 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), rows)
             print(f"written to {a.out}")
+    elif a.cmd == "view":
+        from bsep_sim.engine.result_views import cli_main as _view
+        return _view(a, cfg)
+    elif a.cmd == "layer":
+        from bsep_sim.heat.layer import run_cli as _layer
+        return _layer(a, cfg)
     elif a.cmd == "uncooled":
         from bsep_sim.engine.analysis import analyze
         from bsep_sim.heat import uncooled as unc
@@ -1012,6 +1090,9 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), unc.profile(res))
             print(f"written to {a.out}")
+    elif a.cmd == "ring":
+        from bsep_sim.optimise.ring_cli import cli_main as _ring
+        return _ring(a, cfg)
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)
@@ -1049,8 +1130,8 @@ def _dispatch(a, cfg):
     elif a.cmd == "injector":
         from bsep_sim.injector import design
         if cfg.injector is None and cfg.orifice_injector is None:
-            raise ValueError("no injector block in the config (injector: n_elements and t_post; or orifice_injector: "
-                             "hole counts and Cd; see `bsep schema`)")
+            raise ValueError("no injector block in the config (injector: n_elements and t_post, or orifice_injector: "
+                             "hole counts and Cd, see `bsep schema`)")
         res = _analyze(cfg)
         cstar = None
         if a.cstar:

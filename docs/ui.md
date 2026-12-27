@@ -11,7 +11,7 @@ bsep app
 
 This opens the app in its own window. Closing the window stops everything.
 
-To use a browser, start the server and open `http://127.0.0.1:8765/cae/`.
+To use a browser, start the server and open `http://127.0.0.1:8765/`.
 
 ```bash
 bsep serve
@@ -109,7 +109,10 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | Results | Compare designs | put two designs side by side |
 | Results | What-if sensitivity | see which inputs matter for the design on screen, and the [known uncertainty](models/uncertainty.md) |
 | Results | Report, Datasheet | write the design up. See [Design report](models/design-report.md) |
+| Studies | Saved studies | open a study that was run from the command line |
+| Results | CFD cross-checks | see results of other programs beside this one |
 | Results | Hand checks, Verification | see how the numbers were checked |
+| Results | Worked examples | see problems from books with the printed answer beside the answer of the program. See [Worked examples](models/worked-examples.md) |
 | Results | Warnings, Station data | read every warning, and the numbers at each station |
 
 ## Test mode
@@ -124,7 +127,7 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | File, Open | lists the examples and your saved designs |
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
-| File, Export data zip | downloads every table |
+| File, Export data zip | downloads the design, the contour, channel and station tables, and the summary |
 
 The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, and mm and inches.
 
@@ -134,7 +137,7 @@ A pass or a fail needs a limit to compare with. Limits are saved with the design
 
 - The demo engine has limits for the hot wall, the liner thickness and the smallest channel.
 - A design can name the set `lpbf_in718`, which holds typical limits for a printed IN718 chamber.
-- A design with neither is checked only for spare feed pressure. Everything else reads **No limit set**, and the stage can pass without having been checked.
+- A design with neither is still checked for spare feed pressure and, if it is cooled, against the hot-wall limit and the melting point held for its liner. The print dimensions have no limit then, and the Make stage can pass without having checked them.
 
 A design's own hot-wall limit counts when it is stricter than the value held for the liner. A looser one is not used, and the source of the limit says so ([hot-wall limit](models/test-day.md#hot-wall-limit)).
 
@@ -145,7 +148,7 @@ An elastic stress above yield is shown as a caution. The hot face of a cooled ch
 <a id="wiki"></a>
 ## This wiki in the app
 
-The Help menu opens the wiki beside the engine. **Wiki: this stage** goes to the page for the stage you are on.
+The Help menu opens the wiki beside the engine. **Wiki: this stage** opens the main theory page of the stage you are on.
 
 The wiki has to be built once, and again after an update.
 
@@ -158,7 +161,7 @@ If it has not been built, or a page has changed since, the panel says so and sho
 <a id="the-older-interface"></a>
 ## The older app
 
-An earlier version of the app is still at `http://127.0.0.1:8765/`, and `bsep app --page /` opens it in the window. It has one page per model. `bsep ui` starts an even older one, which will be removed.
+An earlier version of the app is still at `http://127.0.0.1:8765/old`, and `bsep app --page /old` opens it in the window. It has one page per model. `bsep ui` starts an even older one, which will be removed.
 
 <a id="where-the-code-is"></a>
 ## For developers

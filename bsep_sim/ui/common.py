@@ -186,7 +186,7 @@ def hand_check_panel(kind, *args, checks=None, message=None):
 </q-tr>
 <q-tr v-show="props.expand" :props="props">
   <q-td colspan="100%"><div class="text-xs" style="white-space: normal">
-    <div><b>Inputs:</b> {{ props.row.inputs }}</div>
-    <div v-if="props.row.expected"><b>Expected:</b> {{ props.row.expected }}</div>
-    <div><b>Note:</b> {{ props.row.note }}</div></div></q-td>
+    <div><b>Inputs</b> {{ props.row.inputs }}</div>
+    <div v-if="props.row.expected"><b>Expected</b> {{ props.row.expected }}</div>
+    <div><b>Note</b> {{ props.row.note }}</div></div></q-td>
 </q-tr>''')

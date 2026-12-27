@@ -81,14 +81,14 @@ def _materials():
                               "proxy, UNVALIDATED", T_caution=None, T_limit=None,
                        T_source="no temperature limit is held for CuCrZr: UNVALIDATED"),
         **{n: dict(material=m, rho=float(m.prop("rho").v[0]), cp=m.prop("cp").at, T_caution=None, T_limit=m.T_wg_limit,
-                   source=f"density: {m.prop('rho').source}; c_p: {m.prop('cp').source} (docs/sources/materials-extension.md)",
+                   source=f"density: {m.prop('rho').source}. c_p: {m.prop('cp').source} (docs/sources/materials-extension.md)",
                    T_source=m.T_wg_limit_basis) for n, m in held.items()},
     }
 
 
 EMISSIVITY_PRESETS = {
     "coating_typical_0.85": (0.85, "Gross, NASA CR-160874 p15 (PDF p23) and Hart, NASA CR-167714 p108: 'typical 0.85' for the "
-                                   "coated Cb-alloy nozzle extension; no IN718 measurement"),
+                                   "coated Cb-alloy nozzle extension. No IN718 measurement"),
     "C103_silicide_0.70": (0.70, "Materion C-103 application note: silicide-coated C-103, 0.70 at 1073 K (0.82 at 1473 K)"),
     "ZrC_0.86": (0.86, "NASA SP-8124 (1977) PDF p39: 'Zr C with an emissivity of 0.86' considered as an emissivity coating"),
 }
@@ -103,13 +103,13 @@ class NozzleChange(_M):
     kind: Literal["extend", "cut"] = "extend"
     eps: float | None = Field(None, gt=1, description="target exit area ratio")
     pe: float | None = Field(None, gt=0, description="target exit pressure, Pa, at the operating point (Pc, O/F of the fire)")
-    length: float | None = Field(None, gt=0, description="extend: added length m; cut: divergent length from the throat m")
+    length: float | None = Field(None, gt=0, description="extend: added length m. Cut: divergent length from the throat m")
     shape: Literal["conical", "parabola", "bell"] = "conical"
-    alpha_deg: float | None = Field(None, gt=0, lt=60, description="conical: half-angle; None = tangent to the exit angle")
+    alpha_deg: float | None = Field(None, gt=0, lt=60, description="conical: half-angle. None = tangent to the exit angle")
     theta_e_deg: float | None = Field(None, gt=0, lt=60, description="bell: new exit wall angle (below the joint angle)")
     length_fraction: float = Field(0.5, gt=0, lt=1, description="bell: where the length sits between the tangent cone "
                                    "(shortest, 0) and a cone at the new exit angle (longest, 1); a geometric parameter")
-    fit_from: float | None = Field(None, description="parabola: x (m) where the continued parabola starts; None = the "
+    fit_from: float | None = Field(None, description="parabola: x (m) where the continued parabola starts. None = the "
                                    "existing parabola's start, or half the divergent length for an imported contour")
     cooling: Literal["radiation", "heat_sink", "regen"] = "radiation"
     material: str = "IN718"
@@ -117,8 +117,8 @@ class NozzleChange(_M):
     emissivity: float | None = Field(None, gt=0, le=1.0, description="outer and inner total emissivity, radiation cooling (None = the held table "
                                     "of the material, C103 and CarbonCarbon only)")
     view_factor_fi: float = Field(0.0, ge=0, description="f_i of the balance: internal view factor to the end planes (no "
-                                  "value held; 0 = outer surface radiation only)")
-    T_sink: float = Field(0.0, ge=0, description="K, radiation sink temperature (0 = deep space as in the source; 300 for a "
+                                  "value held, 0 = outer surface radiation only)")
+    T_sink: float = Field(0.0, ge=0, description="K, radiation sink temperature (0 = deep space as in the source, 300 for a "
                           "ground stand)")
     burn: float | None = Field(None, gt=0, description="s, burn time for the heat-sink transient")
     T_initial: float = Field(293.15, gt=0, description="K, wall temperature at ignition")
@@ -143,7 +143,7 @@ class NozzleChange(_M):
             if n != 1:
                 raise ValueError("cut: give exactly one of eps, pe, length")
         if self.material not in _materials():
-            raise ValueError(f"material {self.material!r} is not held with a source; held: {sorted(_materials())}")
+            raise ValueError(f"material {self.material!r} is not held with a source. Held: {sorted(_materials())}")
         return self
 
 
@@ -151,18 +151,18 @@ class NozzleSwap(_M):
     """A different divergent part, and optionally a different throat, on the same chamber and injector. The chamber
     cylinder (injector face to the break) is frozen; everything downstream of it is new. Parametric (Huzel & Huang
     SP-125 contour, bsep_sim.geometry.contour) or a contour file (CSV x, r, or DXF)."""
-    r_t: float | None = Field(None, gt=0, description="new throat radius, m; None = the frozen throat (divergent part only)")
+    r_t: float | None = Field(None, gt=0, description="new throat radius, m. None = the frozen throat (divergent part only)")
     eps: float | None = Field(None, gt=1)
     divergent: Literal["cone", "parabola"] = "parabola"
     alpha_deg: float | None = None
     theta_n_deg: float | None = None
     theta_e_deg: float | None = None
     l_frac: float | None = None
-    theta_conv_deg: float | None = Field(None, description="convergent half-angle; None = the frozen chamber's")
+    theta_conv_deg: float | None = Field(None, description="convergent half-angle. None = the frozen chamber's")
     r1_over_rt: float | None = None
     r2_over_rt: float | None = None
     r_cu_over_rt: float | None = None
-    contour_file: str | None = Field(None, description="CSV (x, r) or DXF of the divergent part from its throat; its throat "
+    contour_file: str | None = Field(None, description="CSV (x, r) or DXF of the divergent part from its throat. Its throat "
                                      "radius must equal the new throat radius")
     contour_unit: Literal["m", "mm"] = "mm"
     label: str = ""
@@ -414,7 +414,7 @@ def extend_geometry(contour, ch: NozzleChange, eps_target: float | None, n: int 
         th_end = math.atan(float(sl[-1]))
         L = float(xs[-1] - xe)
         flags.append(f"continued parabola: wall angle falls from {math.degrees(th_e):.2f} to {math.degrees(th_end):.2f} deg over "
-                     f"{1e3 * L:.0f} mm; the highest area ratio this wall can reach is {(r_max / rt) ** 2:.1f} "
+                     f"{1e3 * L:.0f} mm. The highest area ratio this wall can reach is {(r_max / rt) ** 2:.1f} "
                      f"(slope zero after {1e3 * (px[-1] - xe):.0f} mm)")
         return _finish_geo(c2, xe, th_e, math.atan(float(sl[0])), th_end, eps_old, L, "parabola", flags, info)
     # bell
@@ -488,7 +488,7 @@ def cut_geometry(contour, ch: NozzleChange, eps_target: float | None) -> Geometr
     g = Geometry(c2, xc, th_old, th_new, th_new, eps_old, (rc / rt) ** 2, x[-1] - xc, "cut", [], {})
     g.flags.append(f"CUT-BACK: the wall is cut where it is still {math.degrees(th_new):.2f} deg (exit angle was "
                    f"{math.degrees(th_old):.2f} deg): the exit is no longer the end of the designed bell and the divergence "
-                   "loss rises; the regen jacket is cut with it (coolant inlet manifold moves to the new exit)")
+                   "loss rises. The regen jacket is cut with it (coolant inlet manifold moves to the new exit)")
     return g
 
 
@@ -499,7 +499,7 @@ def lambda_for(lam_base: float, th_base: float, th_new: float) -> tuple[float, s
     a difference from the repo's node for the existing nozzle. An estimate; the Euler solver is the resolved check."""
     lam = min(lam_base + 0.5 * (math.cos(th_new) - math.cos(th_base)), 1.0)
     return lam, (f"lambda {lam:.4f} = {lam_base:.4f} + [cos({math.degrees(th_new):.2f} deg) - cos({math.degrees(th_base):.2f} "
-                 "deg)]/2: SP-125 Eq 4-8 (p90) applied to the change of exit wall angle; ESTIMATE (no measurement)")
+                 "deg)]/2: SP-125 Eq 4-8 (p90) applied to the change of exit wall angle. ESTIMATE (no measurement)")
 
 
 # --- thermal: gas side on the extension ----------------------------------------------------------------------------------
@@ -526,7 +526,7 @@ class ExtGas:
             if cfg.gas_side.ratio_table:
                 label, *ratio = an.gas_side_ratio(cfg.gas_side.ratio_table)
                 xr_end = float(ratio[0][-1])
-                self.flags.append(f"gas side on the extension: ratio table '{label}' ends at x/r_t {xr_end:.1f}; its end value is "
+                self.flags.append(f"gas side on the extension: ratio table '{label}' ends at x/r_t {xr_end:.1f}. Its end value is "
                                   "held beyond (UNVALIDATED extrapolation)")
         self.bg = regen.BartzGas(contour, self.t0, gas.gamma_ch, tr.cp, tr.mu, tr.pr, op.mdot,
                                  r_curv=hw.config.chamber.r1_over_rt * contour.r_t, C=C, ratio=ratio)
@@ -777,7 +777,7 @@ def hardware_with_contour(hw, contour, *, lam: float | None, note: str = ""):
         ab = ab.model_copy(update=dict(throat_diameter=None, throat_source=""))
     return hw.model_copy(update=dict(config=cfg2, r_t=rt_new if new_throat else hw.r_t, as_built=ab,
                                      name=f"{hw.name} [{note}]" if note else hw.name,
-                                     frozen_from=hw.frozen_from + (f"; nozzle: {note}" if note else "")))
+                                     frozen_from=hw.frozen_from + (f". Nozzle: {note}" if note else "")))
 
 
 def rao_angles(eps, l_frac):
@@ -814,7 +814,7 @@ def swap_contour(hw, sw: NozzleSwap):
                              f"{1e3 * old.r[0]:.2f} mm: it is not for this chamber")
         return con
     if cfg.chamber.contour_xr:
-        raise ValueError("a parametric swap needs a parametric chamber; for an imported hardware give contour_file")
+        raise ValueError("a parametric swap needs a parametric chamber. For an imported hardware give contour_file")
     c = cfg.chamber
     rt = sw.r_t or hw.r_t
     old = build_contour(cfg, hw.r_t)
@@ -880,13 +880,13 @@ def _ext_cooling(hw, op, gas, extgas: ExtGas, geo: Geometry, ch: NozzleChange, f
                      "conduction into the cooled nozzle would lower it)")
         if ch.T_sink == 0.0:
             flags.append("radiation sink at 0 K (deep space, as in the source balance): on a ground stand the sink is ambient and "
-                         "natural convection helps; the 0 K balance is the higher-temperature one")
+                         "natural convection helps. The 0 K balance is the higher-temperature one")
         if held is not None:
             flags.append(f"emissivity from the held table: {held.condition} ({held.source.replace("; ", ", ")})"
                          + ("" if len(held.T) == 1 or held.inside(max(T)) else ", end value used beyond the table"))
         elif ch.emissivity not in {v[0] for v in EMISSIVITY_PRESETS.values()}:
             flags.append(f"emissivity {ch.emissivity:g} is the caller's input"
-                         + ("; no emissivity of oxidised IN718 is held in the repo" if ch.material == "IN718" else ""))
+                         + (". No emissivity of oxidised IN718 is held in the repo" if ch.material == "IN718" else ""))
         else:
             flags.append("emissivity is the source's 'typical' coating value (no measurement of this wall)")
     elif ch.cooling == "heat_sink":
@@ -922,7 +922,7 @@ def _ext_cooling(hw, op, gas, extgas: ExtGas, geo: Geometry, ch: NozzleChange, f
                      + ("" if Bi <= 0.1 else ". Above 0.1: the gas-side face is hotter than this mean wall temperature"))
         cp = mat["material"].props.get("cp")
         if cp is not None and Tm > cp.span[1] + 1.0:
-            flags.append(f"c_p of {ch.material} is held to {cp.span[1]:.0f} K; its end value is used above")
+            flags.append(f"c_p of {ch.material} is held to {cp.span[1]:.0f} K. Its end value is used above")
     out["material"] = ch.material
     out["material_source"] = mat["source"]
     return out
@@ -950,11 +950,12 @@ def _regen_continuation(hw, op, pred, setting, geo, lam_n, lam_note, flags):
     flags.append("regen-cooled extension: the jacket is continued over the new wall (a new section: coolant enters at the new exit, "
                  "channel dimensions held at their old exit values, as many channels as the old exit, so the lands widen with "
                  "the radius). The whole-jacket result below replaces the existing engine's")
+    flags.extend(f for f in ([p2.feed["jacket_dp_note"]] if p2.feed.get("jacket_dp_note") else []) if f not in flags)
     return dict(mode="regen", solved=True, x=xe.tolist(), T_w=Tw.tolist(), q=q.tolist(), T_w_max=float(Tw.max()), q_max=float(q.max()),
                 coolant_whole_jacket=p2.coolant, thermal_whole_jacket=p2.thermal, coolant_existing=base_c,
                 dT_out_K=(p2.coolant["T_out"] - base_c.get("T_out", float("nan"))) if base_c else None,
                 dp_jacket_bar_change=((p2.coolant["dp_total"] - base_c["dp_total"]) / 1e5) if base_c else None,
-                limit_status=p2.status, basis="heat march (bsep_sim.heat.regen) on the extended contour; UNVALIDATED")
+                limit_status=p2.status, basis="heat march (bsep_sim.heat.regen) on the extended contour. UNVALIDATED")
 
 
 def _tw_over_t0(op, geo: Geometry, cool: dict | None, t0):
@@ -1058,7 +1059,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
         lam_b = pred.nozzle.get("lambda_div")
     if lam_b is None:
         lam_b = 0.5 * (1.0 + math.cos(th_base))
-        flags.append(f"existing nozzle: no Fig 4-12 divergence value for this contour; lambda = (1 + cos {math.degrees(th_base):.2f} deg)/2 "
+        flags.append(f"existing nozzle: no Fig 4-12 divergence value for this contour. Lambda = (1 + cos {math.degrees(th_base):.2f} deg)/2 "
                      "(SP-125 Eq 4-8, an estimate)")
     lam_n, lam_note = lambda_for(lam_b, th_base, geo.theta_end if change.kind == "extend" else geo.theta_end)
     extgas = ExtGas(hw, op, geo.contour, gas)
@@ -1231,13 +1232,13 @@ def _joint(hw, op, gas, extgas, geo, cool, change, base, new, p_amb, sl_n, flags
     step = turning_pressure_ratio(M, gas.gamma_ch, dth) if abs(dth) > 1e-6 else 1.0
     j = dict(x=xj, eps=eps_j, p_wall_1d=p_j, p_wall_over_pc=p_j / op.pc, mach_1d=M, T_static_gas=Ts, T_aw=Taw,
              turning_deg=math.degrees(dth), pressure_step_prediction=step,
-             pressure_step_basis="Prandtl-Meyer isentropic turning through the wall-angle difference (textbook; checked against the Euler solver)")
+             pressure_step_basis="Prandtl-Meyer isentropic turning through the wall-angle difference (textbook, checked against the Euler solver)")
     if op.x_tw is not None:
         j.update(T_wall_engine_side=float(np.interp(xj, op.x_tw, op.T_wg)), q_engine_side=float(np.interp(xj, op.x_tw, op.q)))
     if cool and "T_w" in cool:
         j.update(T_wall_extension=cool["T_w"][0], q_extension=cool["q"][0], T_wall_extension_max=cool["T_w_max"],
                  temperature_note="extension wall at the joint is the steady/transient value of the cooling model with no axial "
-                                  "conduction; the engine-side wall is the regen march")
+                                  "conduction. The engine-side wall is the regen march")
     j["p_wall_1d_extension_exit"] = _p_wall_1d(geo.eps_new, op.pc, g_eq)
     return j
 
@@ -1268,7 +1269,7 @@ def _mass_loads(hw, op, geo, change, cool, joint, new, sl_d, p_amb, flags):
     if p_in < p_amb:
         flags.append(f"EXTERNAL PRESSURE on the joint shell at this ambient pressure: wall pressure {p_in / 1e5:.3f} bar is below ambient "
                      f"{p_amb / 1e5:.3f} bar (over-expanded exit), so the thin shell is in hoop compression"
-                     + ("" if change.thickness is not None else "; buckling is not assessed without a wall thickness"))
+                     + ("" if change.thickness is not None else ". Buckling is not assessed without a wall thickness"))
     if change.thickness is not None:
         out["hoop_stress"] = (p_in - p_amb) * r_j / change.thickness
         T = (cool or {}).get("T_w", [None])[0] if cool else None
@@ -1277,7 +1278,7 @@ def _mass_loads(hw, op, geo, change, cool, joint, new, sl_d, p_amb, flags):
             out["hoop_yield_at_joint_wall_T"] = sy
             out["hoop_utilisation"] = None if sy is None else out["hoop_stress"] / sy
             out["yield_note"] = note
-        out["hoop_basis"] = "thin shell sigma = (p_w - p_a) r / t at the joint; no flange stiffness, no thermal stress"
+        out["hoop_basis"] = "thin shell sigma = (p_w - p_a) r / t at the joint. No flange stiffness, no thermal stress"
     ssl = sl_d.get("extended") or sl_d.get("cut-back") or {}
     if "x_sep" in ssl and ssl.get("steady_N") is not None and ssl["x_sep"] > xj:
         arm = ssl["x_sep"] - xj
@@ -1285,7 +1286,7 @@ def _mass_loads(hw, op, geo, change, cool, joint, new, sl_d, p_amb, flags):
         out.update(side_load_N=ssl["steady_N"], bending_arm=arm, bending_moment=M_b)
         if change.thickness is not None:
             out["bending_stress"] = M_b / (math.pi * r_j ** 2 * change.thickness)
-        out["bending_basis"] = "steady Eq (21) side load (K_g = 1) acting at the separation point on the extension, moment at the joint; thin ring section pi r^2 t; UNVALIDATED"
+        out["bending_basis"] = "steady Eq (21) side load (K_g = 1) acting at the separation point on the extension, moment at the joint. Thin ring section pi r^2 t. UNVALIDATED"
     else:
         out["bending_note"] = "no side load inside the extension at this point (flows full, or separation upstream of the joint)"
     pk = ssl.get("start_peak_N")
@@ -1327,15 +1328,15 @@ def _flow_flags(geo, op, gas, joint):
     if geo.shape == "cut":
         return out
     if d < -0.5:
-        out.append(f"RE-COMPRESSION RISK: the new wall turns {abs(d):.1f} deg toward the axis at the joint: compression waves; the "
+        out.append(f"RE-COMPRESSION RISK: the new wall turns {abs(d):.1f} deg toward the axis at the joint: compression waves. The "
                    f"isentropic estimate raises the wall pressure by x{joint['pressure_step_prediction']:.2f} at the joint and a real "
                    "concave turn steepens into a shock (not modelled) that thickens the boundary layer and can separate it")
     elif d > 0.5:
-        out.append(f"CONVEX KINK at the joint: the wall turns {d:.1f} deg away from the axis; expansion fan, wall pressure falls by "
+        out.append(f"CONVEX KINK at the joint: the wall turns {d:.1f} deg away from the axis. Expansion fan, wall pressure falls by "
                    f"x{joint['pressure_step_prediction']:.2f} at the joint (isentropic estimate): local over-expansion at the lip")
     if geo.theta_end < geo.theta_start - math.radians(0.5):
         out.append(f"the wall angle keeps falling along the extension ({math.degrees(geo.theta_start):.1f} to {math.degrees(geo.theta_end):.1f} deg): "
-                   "continued turning toward the axis; the flow leaving an existing bell differs from the uniform flow a bell designed from the throat "
+                   "continued turning toward the axis. The flow leaving an existing bell differs from the uniform flow a bell designed from the throat "
                    "expects, so the compression waves stay uncancelled by the upstream contour (SP-8120 sec 2.1.2.1.4, p19)")
     if th_e < 8.0:
         out.append(f"the existing exit angle is shallow ({th_e:.1f} deg): a tangent extension adds area slowly "
@@ -1453,9 +1454,9 @@ def swap_nozzle(hw, sw: NozzleSwap, setting, *, fast: bool = False, altitudes=DE
               "stand limits and as-built jacket measurements"] + ([] if new_throat else ["throat"])
     changed = ["divergent contour"] + (["throat radius (measured throat diameter dropped), convergent section"] if new_throat else [])
     if new_throat:
-        flags.append("NEW THROAT: the convergent section and throat are a new part; the jacket channels are copied by axial position "
+        flags.append("NEW THROAT: the convergent section and throat are a new part. The jacket channels are copied by axial position "
                      "(UNVALIDATED assumption: a swapped throat insert would be machined with its own channels)")
-        flags.append("the stored throat discharge / measured throat diameter belong to the old throat; c* efficiency is carried over unchanged")
+        flags.append("the stored throat discharge / measured throat diameter belong to the old throat. c* efficiency is carried over unchanged")
     out = dict(label=label, frozen=frozen, changed=changed, flags=flags, lam=lam, lam_note=note, contour_xr=np.column_stack([con.x, con.r]).tolist(),
                existing=pred0.to_dict() if pred0.ok else dict(ok=False, infeasible=pred0.infeasible),
                swapped=pred1.to_dict() if pred1.ok else dict(ok=False, infeasible=pred1.infeasible), hardware=hw2)
@@ -1558,7 +1559,7 @@ def family(hw, options: dict, pcs, of: float, eta: float, altitudes=DEFAULT_ALT,
                 separated={pc: {n: [bool(r["separated"]) for r in grid[pc]["rows"][n]] for n in names} for pc in pcs},
                 best_isp=best_isp, best_thrust=best_f, trajectory=traj_out,
                 notes={pc: grid[pc]["notes"] for pc in pcs}, models={pc: grid[pc]["models"] for pc in pcs},
-                flags=["each option at fixed Pc and O/F; mass flow follows the throat; boundary-layer and kinetics losses "
+                flags=["each option at fixed Pc and O/F. Mass flow follows the throat. Boundary-layer and kinetics losses "
                        + ("included" if losses else "NOT included (losses=False): comparison is divergence-corrected only")])
 
 
@@ -1784,36 +1785,36 @@ def print_extension(r: ExtensionResult):
           f"{'added' if kind == 'extend' else 'removed'} length {1e3 * g['added_length']:.1f} mm "
           f"(nozzle {1e3 * g['length_old']:.1f} -> {1e3 * g['length_total']:.1f} mm), exit angle {g['theta_joint_deg']:.2f} -> {g['theta_end_deg']:.2f} deg")
     o = r.operating
-    print(f"  operating point: Pc {o['pc'] / 1e5:.1f} bar, O/F {o['of']:.3f}, mdot {o['mdot']:.4f} kg/s (frozen engine; same throat)")
+    print(f"  operating point: Pc {o['pc'] / 1e5:.1f} bar, O/F {o['of']:.3f}, mdot {o['mdot']:.4f} kg/s (frozen engine, same throat)")
     nm = "extended" if kind == "extend" else "cut-back"
-    print(f"  SEA LEVEL: thrust {s['thrust_existing']:.0f} -> {s['thrust_new']:.0f} N ({s['penalty_pct']:+.1f} %), Isp {s['isp_existing']:.1f} -> {s['isp_new']:.1f} s; "
-          f"vacuum gain {s['vacuum_gain_pct']:+.1f} %")
+    print(f"  SEA LEVEL: thrust {s['thrust_existing']:.0f} -> {s['thrust_new']:.0f} N ({s['penalty_pct']:+.1f} %), Isp {s['isp_existing']:.1f} -> {s['isp_new']:.1f} s. "
+          f"Vacuum gain {s['vacuum_gain_pct']:+.1f} %")
     c = s["crossover"]
     print("  crossover: " + (f"extension gives more Isp above {c['z'] / 1e3:.1f} km (equal thrust at {s['crossover']['p_amb_equal_thrust'] / 1e3:.1f} kPa)"
                              if c["z"] is not None else c["note"]))
     for n, d in r.separation.items():
         print(f"  separation, {n}: pe {d['pe'] / 1e5:.3f} bar ({d['pe_over_pa']:.2f} pa), pe/p_sep {_f(d['pe_over_psep'], 2) if d['pe_over_psep'] is not None else 'n/a (pe above pa)'} -> "
-              f"{'SEPARATED at eps ' + _f(d['eps_sep']) if d['separated'] else 'full flow'}; lowest Pc that flows full at sea level "
+              f"{'SEPARATED at eps ' + _f(d['eps_sep']) if d['separated'] else 'full flow'}. Lowest Pc that flows full at sea level "
               f"{_f(None if d['pc_min_full_flow'] is None else d['pc_min_full_flow'] / 1e5)} bar")
     for n, d in r.side_load.items():
-        print(f"  side load, {n}: steady {_f(d.get('steady_N'), 1)} N; start-up peak {_f(d.get('start_peak_N'), 1)} N (UNVALIDATED, published screen)")
+        print(f"  side load, {n}: steady {_f(d.get('steady_N'), 1)} N. Start-up peak {_f(d.get('start_peak_N'), 1)} N (UNVALIDATED, published screen)")
     print("  side load: " + SCREEN_NOTE)
     if kind == "cut":
-        print(f"  cut plane at x {1e3 * j['x']:.1f} mm: p_w {j['p_wall_1d'] / 1e5:.3f} bar, Mach {j['mach_1d']:.2f}; the jacket is cut with the wall "
+        print(f"  cut plane at x {1e3 * j['x']:.1f} mm: p_w {j['p_wall_1d'] / 1e5:.3f} bar, Mach {j['mach_1d']:.2f}. The jacket is cut with the wall "
               "(coolant inlet moves to the new exit): run `fire --cut` for the coolant and wall result")
     else:
-        print(f"  joint at x {1e3 * j['x']:.1f} mm: p_w {j['p_wall_1d'] / 1e5:.3f} bar, Mach {j['mach_1d']:.2f}, gas T static {j['T_static_gas']:.0f} K, T_aw {j['T_aw']:.0f} K; "
-              f"engine-side wall {_f(j.get('T_wall_engine_side'), 0)} K at {_f(None if j.get('q_engine_side') is None else j['q_engine_side'] / 1e6, 2)} MW/m2; "
-              f"extension wall {_f(j.get('T_wall_extension'), 0)} K at {_f(None if j.get('q_extension') is None else j['q_extension'] / 1e6, 2)} MW/m2; "
-              f"turning {j['turning_deg']:+.1f} deg, wall-pressure step x{j['pressure_step_prediction']:.2f}")
+        print(f"  joint at x {1e3 * j['x']:.1f} mm: p_w {j['p_wall_1d'] / 1e5:.3f} bar, Mach {j['mach_1d']:.2f}, gas T static {j['T_static_gas']:.0f} K, T_aw {j['T_aw']:.0f} K. "
+              f"Engine-side wall {_f(j.get('T_wall_engine_side'), 0)} K at {_f(None if j.get('q_engine_side') is None else j['q_engine_side'] / 1e6, 2)} MW/m2. "
+              f"Extension wall {_f(j.get('T_wall_extension'), 0)} K at {_f(None if j.get('q_extension') is None else j['q_extension'] / 1e6, 2)} MW/m2. "
+              f"Turning {j['turning_deg']:+.1f} deg, wall-pressure step x{j['pressure_step_prediction']:.2f}")
     if r.cooling and "T_w_max" in r.cooling:
         c = r.cooling
         print(f"  cooling {c['mode']}: wall max {c['T_w_max']:.0f} K, heat flux max {c['q_max'] / 1e6:.2f} MW/m2"
-              + (f"; hits the temperature limit after {c['t_to_limit']:.2f} s" if c.get("t_to_limit") else ""))
+              + (f". Hits the temperature limit after {c['t_to_limit']:.2f} s" if c.get("t_to_limit") else ""))
     m, l = r.mass, r.loads
     if kind == "extend":
-        print(f"  mass {_f(m.get('mass_kg'), 3)} kg (shell {m['wall_area_m2'] * 1e4:.0f} cm2 x {_f(None if m['thickness'] is None else m['thickness'] * 1e3, 2)} mm {m['material']}); "
-            f"joint axial force {l['axial_force_vacuum']:.0f} N (vacuum), {l['axial_force_sea_level']:.0f} N (sea level; + forward, joint in compression); "
+        print(f"  mass {_f(m.get('mass_kg'), 3)} kg (shell {m['wall_area_m2'] * 1e4:.0f} cm2 x {_f(None if m['thickness'] is None else m['thickness'] * 1e3, 2)} mm {m['material']}). "
+            f"joint axial force {l['axial_force_vacuum']:.0f} N (vacuum), {l['axial_force_sea_level']:.0f} N (sea level; + forward, joint in compression). "
             f"bending {_f(l.get('bending_moment'), 2)} N m")
         if r.structure.get("checks"):
             print("  structure (margin 0 is the limit, UNVALIDATED):")
@@ -1830,14 +1831,14 @@ def print_extension(r: ExtensionResult):
     if r.new_nozzle and "eps" in r.new_nozzle:
         n = r.new_nozzle
         pn = r.performance.get("new nozzle (same area ratio)")
-        print(f"  full new nozzle, same eps: length {1e3 * n['length']:.0f} mm; sea-level Isp {pn['isp_sea_level']:.1f} s vs extended "
-              f"{r.performance[nm]['isp_sea_level']:.1f} s; vacuum Isp {pn['isp_vacuum']:.1f} vs {r.performance[nm]['isp_vacuum']:.1f} s")
+        print(f"  full new nozzle, same eps: length {1e3 * n['length']:.0f} mm. Sea-level Isp {pn['isp_sea_level']:.1f} s vs extended "
+              f"{r.performance[nm]['isp_sea_level']:.1f} s. Vacuum Isp {pn['isp_vacuum']:.1f} vs {r.performance[nm]['isp_vacuum']:.1f} s")
     if r.euler:
         e = r.euler
-        print(f"  Euler 2-D check (vacuum Isp gain): Euler {e['isp_vac_euler']['gain_pct']:+.2f} %, model {e['isp_vac_model_cea']['gain_pct']:+.2f} %, ideal 1-D {e['isp_vac_1d_perfect_ideal']['gain_pct']:+.2f} %; "
-              f"joint wall-pressure ratio Euler {e['joint']['wall_pressure_ratio_euler']:.3f} vs 1-D x Prandtl-Meyer {e['joint']['wall_pressure_ratio_1d_times_pm']:.3f}")
+        print(f"  Euler 2-D check (vacuum Isp gain): Euler {e['isp_vac_euler']['gain_pct']:+.2f} %, model {e['isp_vac_model_cea']['gain_pct']:+.2f} %, ideal 1-D {e['isp_vac_1d_perfect_ideal']['gain_pct']:+.2f} %. "
+              f"Joint wall-pressure ratio Euler {e['joint']['wall_pressure_ratio_euler']:.3f} vs 1-D x Prandtl-Meyer {e['joint']['wall_pressure_ratio_1d_times_pm']:.3f}")
     if r.throttle:
-        print("  throttling at this ambient pressure (pe/p_sep; S = separated, side load N):")
+        print("  throttling at this ambient pressure (pe/p_sep, S = separated, side load N):")
         for row in r.throttle:
             a, b = row["existing"], row["extended"]
             fm = lambda d: f"{_f(d.get('pe_over_psep'), 2):>5s}{'S' if d.get('separated') else ' '}{'' if d.get('side_load_N') is None else f' {d['side_load_N']:.0f} N'}"
@@ -1905,7 +1906,7 @@ def cli_main(a, hw) -> int:
             if traj is not None:
                 print("  burn-averaged Isp along the flight trajectory: " + ", ".join(
                     f"{n} {v['mean_isp']:.1f} s" for n, v in fam["trajectory"][pc].items() if not n.startswith("_")) +
-                    f"; best at every instant {fam['trajectory'][pc]['_best_at_each_instant']['mean_isp']:.1f} s")
+                    f". Best at every instant {fam['trajectory'][pc]['_best_at_each_instant']['mean_isp']:.1f} s")
         for f in fam["flags"]:
             print("  -", f)
         if a.json:
@@ -1919,14 +1920,14 @@ def cli_main(a, hw) -> int:
         raise ValueError("give --extend, --cut or --swap (or --option with --pcs for a family)")
     if isinstance(ch, NozzleSwap):
         r = swap_nozzle(hw, ch, S, altitudes=alt)
-        print(f"swap {r['label']}: frozen: {'; '.join(r['frozen'])}; changed: {'; '.join(r['changed'])}")
+        print(f"swap {r['label']}: frozen: {'; '.join(r['frozen'])}. Changed: {'; '.join(r['changed'])}")
         if "delta" in r:
             d = r["delta"]
-            print(f"  basis: {r['basis']}; change at the same settings: thrust {d['thrust']:+.0f} N, Isp {d['isp_sl']:+.2f} s, Pc {d['pc_bar']:+.2f} bar, mdot {d['mdot_total']:+.4f} kg/s, "
+            print(f"  basis: {r['basis']}. Change at the same settings: thrust {d['thrust']:+.0f} N, Isp {d['isp_sl']:+.2f} s, Pc {d['pc_bar']:+.2f} bar, mdot {d['mdot_total']:+.4f} kg/s, "
                   f"fuel delivery {_f(d['p_fuel_gauge_bar'], 2)} bar, LOx delivery {_f(d['p_ox_gauge_bar'], 2)} bar")
             sw = r["swapped"]
             print(f"  swapped nozzle: status {sw['status']}, separation pe/p_sep {_f(sw['nozzle'].get('pe_over_psep'), 2)}, "
-                  f"{'SEPARATED' if sw['nozzle']['separated'] else 'full flow'}; lambda {r['lam']:.4f}")
+                  f"{'SEPARATED' if sw['nozzle']['separated'] else 'full flow'}. Lambda {r['lam']:.4f}")
             print("  altitude (km: thrust N / Isp s): " + "; ".join(f"{'vac' if row['z'] is None else row['z'] / 1e3:>4}: {row['thrust']:.0f}/{row['isp']:.1f}" for row in r["altitude"]))
         for f in r["flags"]:
             print("  -", f)

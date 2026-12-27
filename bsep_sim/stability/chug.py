@@ -223,7 +223,7 @@ def lag_match(oxidizer, fuel, fuel_water, injector_type):
     mine = f"{oxidizer}/{fuel}" + (f" with {fuel_water:.0%} water" if fuel_water else "")
     kind = str(injector_type).replace("_", " ") if injector_type else "injector of no stated type"
     lag = f"{MATTHEWS['propellant']}, {MATTHEWS['injector']} ({MATTHEWS['source']})"
-    return ok, f"lag measured on {lag}" + ("" if ok else f"; this engine: {mine}, {kind}")
+    return ok, f"lag measured on {lag}" + ("" if ok else f". This engine: {mine}, {kind}")
 
 
 def total_lag_matthews(pc, allow_extrapolation=False):

@@ -82,7 +82,7 @@ If the design has no limit for something, the check says so and gives no verdict
 
 `--pdf` writes `report.pdf` with the same content on A4 pages. Its text can be searched and copied, and its figures are images.
 
-`bsep datasheet` gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
+`bsep datasheet`, or `--datasheet` on the report, gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
 
 ## Residual band
 

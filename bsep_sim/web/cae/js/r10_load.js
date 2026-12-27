@@ -51,7 +51,7 @@
     o = o || {}; const p = prog(name) || {}, f = isN(p.frac) && p.frac > 0 ? Math.min(1, p.frac) : null; if (!T0[name]) T0[name] = (p && p.t0) || Date.now();
     return '<div class="pbx" data-ptask="' + name + '" role="progressbar" aria-label="' + H(label || 'Calculating') + '" aria-valuemin="0" aria-valuemax="100"' + (f != null ? ' aria-valuenow="' + Math.round(f * 100) + '"' : '') + '>'
       + '<span class="pl">' + H(label || 'Calculating') + '</span><span class="pb' + (f == null ? ' ind' : '') + '"><i style="width:' + (f == null ? '' : (f * 100).toFixed(1) + '%') + '"></i></span><span class="pc">' + (f == null ? '' : Math.round(f * 100) + ' %') + '</span><span class="el"></span><span class="eta"></span>'
-      + (o.cancel === false ? '' : '<button class="bt sm" data-pcancel="' + name + '">Cancel</button>') + '<span class="pm">' + H(p.msg && p.msg !== 'queued' ? p.msg : '') + '</span></div>';
+      + (o.cancel === false ? '' : '<button class="bt sm" data-pcancel="' + name + '">Cancel</button>') + '<span class="pm">' + H(p.msg && p.msg !== 'queued' ? C.unitText(p.msg) : '') + '</span></div>';
   };
   const upd = () => {
     qa('.pbx[data-ptask]').forEach(b => {
@@ -60,7 +60,7 @@
       bar.classList.toggle('ind', f == null); b.querySelector('.pb i').style.width = f == null ? '' : (f * 100).toFixed(1) + '%';
       b.querySelector('.pc').textContent = f == null ? '' : Math.round(f * 100) + ' %'; b.querySelector('.el').textContent = fmtT(el);
       b.querySelector('.eta').textContent = f != null && f > 0.05 && f < 0.995 && el > 3 ? 'about ' + fmtT(el * (1 - f) / f) + ' left' : '';
-      const pm = b.querySelector('.pm'); const m = p.msg && p.msg !== 'queued' ? p.msg : (p.msg === 'queued' ? 'Queued' : ''); if (pm.textContent !== m) pm.textContent = m;
+      const pm = b.querySelector('.pm'); const m = p.msg && p.msg !== 'queued' ? C.unitText(p.msg) : (p.msg === 'queued' ? 'Queued' : ''); if (pm.textContent !== m) pm.textContent = m;
       if (f != null) b.setAttribute('aria-valuenow', Math.round(f * 100));
     });
   };
@@ -100,6 +100,23 @@
   /* ---------------- skeletons ---------------- */
   C.skel = kind => kind === 'lines' ? '<div>' + '<div class="skel line"></div>'.repeat(5) + '</div>' : '<div class="skel chart"></div>';
   C.waitBox = (what, kind) => '<div class="skelw"><div class="skl">' + what + '</div>' + C.skel(kind || 'chart') + '</div>';
+
+  /* ---------------- cards that wait for a result ---------------- */
+  /* A card with only its title says what it waits for: the cooling march, a job in the queue, or a run. The note goes when the content comes. */
+  const has = e => e.offsetParent && (e.innerText.trim() || e.querySelector('svg,canvas,input,select,button'));
+  C.waitNotes = () => qa('#body [id^="sec-"]').forEach(c => {
+    if (!c.offsetParent || !c.querySelector(':scope > .cap')) return; const parts = [...c.children].filter(e => !e.classList.contains('cap')), note = parts.find(e => e.classList.contains('cardwait')), full = parts.some(e => e !== note && has(e));
+    if (full) { if (note) note.remove(); return; }
+    const bad = C.coolFail() && !engine.s.t2, busy = !engine.s.t2 && !C.coolNone() || Object.values(A.tk).some(t => t.busy), text = bad ? C.coolWait('') : busy ? 'Calculating' : 'No result yet'; if (note) { if (note.dataset.t !== text) { note.dataset.t = text; note.innerHTML = bad || !busy ? '<div class="empty">' + text + '</div>' : C.waitBox(text); } return; }
+    const d = document.createElement('div'); d.className = 'cardwait'; d.dataset.t = text; d.innerHTML = bad || !busy ? '<div class="empty">' + text + '</div>' : C.waitBox(text); c.appendChild(d);
+  });
+  /* a field without a label of its own takes the name of its row, or of the text beside it, for screen readers */
+  C.nameControls = () => qa('input,select,textarea').forEach(e => {
+    if (e.type === 'hidden' || e.getAttribute('aria-label') || e.title || (e.labels && [...e.labels].some(l => l.textContent.trim()))) return;
+    const row = e.closest('tr'), cell = row && [...row.cells].find(c => !c.contains(e) && c.textContent.trim()), by = cell || (e.closest('.f') || {}).firstElementChild || e.previousElementSibling, t = by && by !== e ? by.textContent.trim().replace(/\s+/g, ' ').slice(0, 80) : e.placeholder; if (t) e.setAttribute('aria-label', t);
+  });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-wkgo][tabindex],[role=link][tabindex]') && !/^(A|BUTTON)$/.test(e.target.tagName)) { e.preventDefault(); e.target.click(); } });
+  { let t = 0, fr = 0; const later = () => { if (!fr) fr = requestAnimationFrame(() => { fr = 0; C.nameControls(); }); clearTimeout(t); t = setTimeout(() => { try { C.waitNotes(); } catch (e) { /* the page is being replaced */ } }, 120); }, on = () => { const b = q('#content'); if (b) new MutationObserver(later).observe(b, { childList: true, subtree: true }); later(); }; document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', on) : on(); }
 
   /* ---------------- motion ---------------- */
   const anim = (el, cls) => { if (!el || RM()) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 1000); };

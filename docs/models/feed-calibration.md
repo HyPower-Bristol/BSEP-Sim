@@ -21,6 +21,11 @@ bsep feed engine.yaml --fire-csv fire.csv --p-amb 1.01 --tank-fuel 57.0 --tank-o
 
 The second form takes flow, delivery pressure and temperature from a reduced fire ([test day](test-day.md)). A reduced fire does not hold the tank pressures, so they are given. The command writes `feed_system_calibrated.yaml`.
 
+<figure markdown>
+![Three made-up fires with the loss factor and orifice area found from them](../img/app/feed-calibration.webp)
+<figcaption>The card on the Feed page with its three made-up fires.</figcaption>
+</figure>
+
 ## Readings
 
 For each line: the flow, the gas pressure in the tank and the static pressure at the engine inlet, all over the same steady window and absolute. Optional: the pressures on both sides of the orifice, the liquid temperature, the liquid height, and the stated errors of the flow and the pressures.
@@ -35,7 +40,7 @@ For each line: the flow, the gas pressure in the tank and the static pressure at
 The factor acts on pipes, fittings, valves and filters. Height, orifices and venturis are left out. It is used in the budget, the burn, the start and stop runs and the sequence. The coefficients themselves are not changed.
 
 - A factor above 20 or below 0 is refused and nothing is calibrated from it. One beyond 2 or below 1/2 reads NOT CHECKED: a wrong reading, a missing part or a wrong bore is more likely than a loss coefficient so far off. The limit of 2 is a convention of this code.
-- The source kept with the factor names the fires and their range of flow. A design flow more than 10 % outside that range reads NOT CHECKED.
+- The factor keeps its fires and their range of flow (`line_factor_source`, `line_factor_flow`). Wherever it is used, a flow more than 10 % outside that range reads NOT CHECKED. So does a factor beyond 2 or below 1/2, or one with no flow on record. "Use in the pressure budget" takes this along with the line loss, so the [supply pressure](supply-losses.md) of the design, its fires and its envelope read NOT CHECKED too. Typing another line loss over it removes the note.
 - With several fires the factor and the area are the plain means.
 - Without orifice pressures the entered area is kept, and any error in it is counted as line loss. The page says so.
 - The pressure behind the orifice is read after it has settled, so the drop is the lasting one.

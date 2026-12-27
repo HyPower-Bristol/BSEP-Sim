@@ -68,7 +68,7 @@ class Material:
         if material is not None:
             from bsep_sim.materials import registry
             if bracket != "hold":
-                raise ValueError("bracket 'pess' is defined for IN718 only; other materials hold the end values")
+                raise ValueError("bracket 'pess' is defined for IN718 only. Other materials hold the end values")
             mat = registry.structural(material)
             if mat is None:
                 raise ValueError(f"{material!r} is not a registry liner condition (IN718 uses the Haynes tables)")
