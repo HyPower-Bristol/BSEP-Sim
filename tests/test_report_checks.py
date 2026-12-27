@@ -91,11 +91,11 @@ def test_the_comparison_marks_what_failed_and_what_is_open(tmp_path, capsys):
     ex = ROOT / "configs/example_1kN_50bar.yaml"
     assert cli.main(["diff", str(DEMO), str(ex), "-o", str(tmp_path)]) == 0
     out, md = capsys.readouterr().out, (tmp_path / "design_diff.md").read_text(encoding="utf-8")
-    assert re.search(r"A, demo_3kN_40bar: 0 failed, \d+ not checked, [1-9]\d* need a decision, [1-9]\d* rest on an assumption", out)
+    assert re.search(r"A, demo_3kN_40bar: 1 failed, \d+ not checked, [1-9]\d* need a decision, [1-9]\d* rest on an assumption", out)
     assert "B, example_1kN_50bar: 1 failed" in out and re.search(r"FAILED\s+Hot-wall temperature\s+T_wg max 1791 K", out)
     part = md[md.index("Checks that failed, are open or need a decision"):md.index("Inputs that differ")]
     a, b = part.split("B, example_1kN_50bar")
-    assert "| Coolant side |" in a and "NOT CHECKED" in a and "FAILED" not in a and re.search(r"\| Hot-wall temperature \| T_wg max 1791 K.*FAILED", b)
+    assert "| Coolant side |" in a and "NOT CHECKED" in a and a.count("FAILED") == 1 and "| Shakedown, thermal and pressure stress |" in a and re.search(r"\| Hot-wall temperature \| T_wg max 1791 K.*FAILED", b)
     js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     assert "openHTML(ok) : '') + diffHTML()" in js and "'Failed', l.label" in js
 
@@ -140,23 +140,27 @@ def test_a_ceramic_coating_is_an_assumption_like_the_silica_layer(demo):
     assert rows["Coating"]["state"] == sc.ASSUMED and rows["Coating"]["subject"] == sc.SUBJECTS[0][0]
 
 
-@pytest.mark.parametrize("change", [dict(meop_g=30e5), dict(proof_factor=0.01), dict(proof_factor=0.9), dict(meop_g=20e5, proof_factor=3.0)])
-def test_a_test_pressure_that_shows_nothing_is_not_a_pass(demo, change):
+MEOP, FACTORS, PROOF = "Maximum expected pressure covers the running jacket", "Proof and burst factors", "Jacket and closeout at proof pressure"
+
+
+@pytest.mark.parametrize("change, row", [(dict(meop_g=30e5), MEOP), (dict(proof_factor=0.01), FACTORS), (dict(proof_factor=0.9), FACTORS), (dict(meop_g=20e5, proof_factor=3.0), MEOP)])
+def test_a_test_pressure_that_shows_nothing_is_not_a_pass(demo, change, row):
     """The jacket runs at 54 bar(g). A proof test under the MEOP shows nothing either."""
     c = _with(demo, structures={**json.loads(demo.model_dump_json())["structures"], **change})
     rows = {x[0]: x for x in document.checks(collect.ReportData(c, _solved(c)))}
-    assert rows["Proof pressure"][3] == "NOT CHECKED", rows["Proof pressure"]
-    assert "below" in rows["Proof pressure"][2]
-    assert {x[0]: x for x in document.checks(collect.ReportData(demo, _solved(demo)))}["Proof pressure"][3] == "PASS"
+    assert rows[row][3] == "FAIL", rows[row]
+    assert rows[PROOF][3] == ("NOT CHECKED" if "meop_g" in change else "PASS")
+    good = {x[0]: x for x in document.checks(collect.ReportData(demo, _solved(demo)))}
+    assert {good[k][3] for k in (MEOP, FACTORS, PROOF)} == {"PASS"}
 
 
-def test_the_boiling_row_says_how_long_the_shutdown_was_followed(demo):
+def test_a_shutdown_that_was_not_followed_long_enough_is_not_a_pass(demo):
     """With t_after 0.02 s and 20 bar held the row read "none", although the coolant boils later."""
     from bsep_sim.engine import analysis
     c = _with(demo, transient=dict(profile="ramp", burn=2.0, t_after=0.02, p_hold=20e5, n_stations=12))
     r = _solved(c)
     row = {x[0]: x for x in document.checks(collect.ReportData(c, r, run=analysis.transient(r, c.transient)))}["Transient: coolant bulk boiling"]
-    assert row[1].startswith("none up to 0.0") and row[1].endswith("s after the shutdown")
+    assert row[3] == "NOT CHECKED" and row[1] == "not decided" and "0.02 s" in row[2], row
 
 
 def test_each_plot_has_a_picture_and_its_numbers(written, demo):

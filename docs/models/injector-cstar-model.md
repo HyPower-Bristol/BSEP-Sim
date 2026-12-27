@@ -5,7 +5,7 @@ facts:
   features: [I12]
   Known error: Fails. It predicted 0.98 and 0.99 for the fired Engine 4 injector, which reached 0.70 and 0.73
   Not covered: UNVALIDATED for every injector. Keep the c* efficiency as an input
-  Used in: "`bsep injector` prints it beside the input value. Nothing else uses it"
+  Used in: "`bsep injector` with `--cstar` and the c* card of the Injector stage show it beside the input value. No other result uses it"
   Code: "`bsep_sim/injector/cstar_model.py`, tests in `tests/test_injector_cstar_model.py`"
 ---
 # Predicted c\* efficiency
@@ -64,7 +64,7 @@ The share evaporated by the end of the chamber gives the mixture ratio of the ga
 
 ## Use in the software
 
-`bsep injector` prints the prediction under the element table, with a warning that the model failed its test. The efficiency used everywhere else is `operating.eta_cstar`, which you set. [Reported values](injector-swirl.md#reported-c-efficiencies) for good swirl elements run from 0.90 to 0.96.
+`bsep injector --cstar` prints the prediction after the injector results, with a warning that the model failed its test. The efficiency used everywhere else is `operating.eta_cstar`, which you set. [Reported values](injector-swirl.md#reported-c-efficiencies) for good swirl elements run from 0.90 to 0.96.
 
 <a id="hand-check"></a>
 ## Verification

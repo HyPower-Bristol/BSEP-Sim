@@ -63,7 +63,7 @@ LABELS = {
     "operating.fuel": "Fuel", "operating.oxidizer": "Oxidiser", "operating.ox_T": "Oxidiser temperature (K)", "operating.fuel_water": "Water in the fuel (mass fraction)",
     "orifice_injector.n_holes_ox": "Oxidiser holes", "orifice_injector.n_holes_fuel": "Fuel holes", "orifice_injector.cd_ox": "Oxidiser discharge coefficient",
     "orifice_injector.cd_fuel": "Fuel discharge coefficient", "orifice_injector.n2o_model": "N2O flow model", "orifice_injector": "Orifice injector",
-    "operating.ox_p": "Oxidiser pressure (Pa)", "operating.frozen": "Frozen nozzle flow",
+    "operating.ox_p": "Oxidiser pressure (Pa)", "operating.fuel_p": "Pressure of the fuel enthalpy (Pa, or injector)", "operating.frozen": "Frozen nozzle flow",
     "chamber": "Chamber and nozzle", "chamber.thrust": "Sea-level thrust target (N)",
     "chamber.r_t": "Throat radius (m)", "chamber.eps": "Nozzle area ratio", "chamber.contraction": "Contraction ratio",
     "chamber.l_star": "Characteristic length L* (m)", "chamber.theta_conv_deg": "Convergent half-angle (deg)",
@@ -76,7 +76,7 @@ LABELS = {
     "cooling.x_from": "Jacket starts at", "cooling.x_to": "Jacket ends at", "cooling.width": "Channel width (m)",
     "cooling.height": "Channel height (m)", "cooling.wall": "Hot-wall (liner) thickness (m)",
     "cooling.helix_deg": "Spiral angle to the axis (deg)", "cooling.roughness": "Wall roughness, equivalent sand grain (m)",
-    "cooling.ra": "Measured print roughness Ra (m)", "cooling.roof_gable_deg": "Teardrop roof angle (deg)",
+    "cooling.ra": "Measured print roughness Ra (m)", "cooling.ra_kind": "That roughness was measured as", "cooling.roof_gable_deg": "Teardrop roof angle (deg)",
     "cooling.corner_fillet": "Channel corner radius (m)", "cooling.direction": "Flow direction",
     "cooling.p_in": "Coolant inlet pressure (Pa)", "cooling.T_in": "Coolant inlet temperature (K)",
     "cooling.flow_fraction": "Fraction of propellant flow cooling", "cooling.correlation": "Heat-transfer correlation",
@@ -253,7 +253,7 @@ class SchemaForm:
             except ValueError as ex:
                 self._set(p, e.value)           # invalid text stays in the config so the run reports it
                 err.text = str(ex)
-        w = ui.textarea(label, value=format_points(value), placeholder="x_over_rt, value  (one per line; empty = none)",
+        w = ui.textarea(label, value=format_points(value), placeholder="x_over_rt, value  (one per line, empty = none)",
                         on_change=change).props("dense autogrow outlined").classes("w-full text-xs")
         w.tooltip(f"{path[-1]}: {sch.get('description', '') or 'table of [x / throat radius, value] pairs, linear between'}")
 

@@ -2,7 +2,7 @@
 stage: make
 no_source: "the page describes files that the software writes"
 facts:
-  Gives: The inside contour and the cooling channels of a design, as tables and a drawing for CAD
+  Gives: The inside contour and the cooling channels of a design, as tables, a drawing and STL files
   features: [C01, C02, C04]
   Command line: "`bsep export`"
   Known error: None. The files hold the geometry of the model and are VERIFIED by reading them back
@@ -26,6 +26,10 @@ bsep export configs/demo_3kN_40bar.yaml -o my_folder
 | `r_mm` | mm | inside radius |
 | `area_ratio` | | local area over throat area |
 | `segment` | | part of the contour, such as cylinder or throat arc |
+
+### `gas.stl`, `liner.stl` and `channels.stl`
+
+Closed bodies of the hot gas, the liner and the coolant, in mm. [Printable CAD parts](cad-parts.md#stl-of-the-design-surfaces) describes them. `--no-stl` leaves them out. `--displacement` moves the wall outwards by the displacement thickness of the [boundary layer](nozzle-moc.md#boundary-layer-allowance).
 
 ### `channels_c0.csv`
 

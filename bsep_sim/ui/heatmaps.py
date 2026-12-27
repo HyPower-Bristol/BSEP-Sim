@@ -165,7 +165,7 @@ def section_figure(g):
                              hovertemplate="x %{x:.0f} mm, y %{y:.1f} mm<br>%{z:.0f} K<extra></extra>"))
     k = g["exaggerate"]
     fig.update_layout(title=("True scale" if k == 1 else f"Wall layers drawn {k:g} times thicker than true")
-                      + f"; gas core: {g['gas_core']}", plot_bgcolor="white", font=th.MAP_FONT,
+                      + f". Gas core: {g['gas_core']}", plot_bgcolor="white", font=th.MAP_FONT,
                       height=420, margin=th.MAP_MARGIN, hovermode="closest",
                       xaxis=dict(title="x from the throat (mm)", constrain="domain", showgrid=False),
                       yaxis=dict(title="radius (mm)", scaleanchor="x", scaleratio=1, showgrid=False))

@@ -3,9 +3,10 @@
 """bsep cad: the printable parts from the command line. Exit code 0 when every check passes, 1 when one fails, 2 when the config or the toolchain stops the build."""
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
+
+from bsep_sim.textio import dump_json
 
 
 def add_cli(sub):
@@ -85,5 +86,5 @@ def cli_main(a):
         print(f"bsep cad: {e}", file=sys.stderr)
         return 2
     if a.json:
-        Path(a.json).write_text(json.dumps(rows, indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(dump_json(rows, indent=1, default=float), encoding="utf-8")
     return 0 if all(r["ok"] for r in rows) else 1

@@ -11,31 +11,31 @@
 <text x="200.9" y="83.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−50</text>
 <path d="M262.0,72.0h52.5v14.0h-52.5Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
 <text x="318.5" y="83.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+46</text>
-<text x="134.0" y="107.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">heat-load scale</text>
-<path d="M249.5,97.0h12.5v14.0h-12.5Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="245.5" y="108.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−11</text>
-<path d="M262.0,97.0h11.8v14.0h-11.8Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="277.8" y="108.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+10</text>
-<text x="134.0" y="132.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">liner thickness</text>
-<path d="M251.4,122.0h10.6v14.0h-10.6Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="247.4" y="133.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−9</text>
-<path d="M262.0,122.0h10.3v14.0h-10.3Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="276.3" y="133.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+9</text>
-<text x="134.0" y="157.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">chamber pressure</text>
-<path d="M252.9,147.0h9.1v14.0h-9.1Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="248.9" y="158.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−8</text>
-<path d="M262.0,147.0h9.8v14.0h-9.8Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="275.8" y="158.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+9</text>
-<text x="134.0" y="182.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">channel height</text>
-<path d="M255.1,172.0h6.9v14.0h-6.9Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="251.1" y="183.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−6</text>
-<path d="M262.0,172.0h6.6v14.0h-6.6Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="272.6" y="183.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+6</text>
-<text x="134.0" y="207.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">channel width</text>
-<path d="M256.3,197.0h5.7v14.0h-5.7Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="252.3" y="208.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−5</text>
-<path d="M262.0,197.0h5.6v14.0h-5.6Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
-<text x="271.6" y="208.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+5</text>
+<text x="134.0" y="107.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">coolant inlet</text>
+<path d="M262.0,97.0h29.7v14.0h-29.7Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="295.7" y="108.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+26</text>
+<path d="M239.8,97.0h22.2v14.0h-22.2Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="235.8" y="108.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−19</text>
+<text x="134.0" y="132.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">heat-load scale</text>
+<path d="M249.5,122.0h12.5v14.0h-12.5Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="245.5" y="133.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−11</text>
+<path d="M262.0,122.0h11.8v14.0h-11.8Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="277.8" y="133.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+10</text>
+<text x="134.0" y="157.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">liner thickness</text>
+<path d="M251.4,147.0h10.6v14.0h-10.6Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="247.4" y="158.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−9</text>
+<path d="M262.0,147.0h10.3v14.0h-10.3Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="276.3" y="158.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+9</text>
+<text x="134.0" y="182.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">chamber pressure</text>
+<path d="M252.9,172.0h9.1v14.0h-9.1Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="248.9" y="183.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−8</text>
+<path d="M262.0,172.0h9.8v14.0h-9.8Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="275.8" y="183.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+9</text>
+<text x="134.0" y="207.0" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">channel height</text>
+<path d="M255.1,197.0h6.9v14.0h-6.9Z" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="251.1" y="208.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">−6</text>
+<path d="M262.0,197.0h6.6v14.0h-6.6Z" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:0.5"/>
+<text x="272.6" y="208.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">+6</text>
 <path d="M262.0,40.0L262.0,219.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
 <text x="434.0" y="14.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Jacket pressure drop, bar</text>
 <text x="692.0" y="34.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">7.4</text>

@@ -47,7 +47,7 @@ def predict(pc, of, fuel_T, ox_T, r_e=RE):
     from bsep_sim.nozzle import performance
     res = analysis.analyze(config(pc, of, fuel_T, ox_T, r_e), run_regen=False)
     s, o, eps = res.summary, res.config.operating, res.config.chamber.eps
-    pe = pc / performance.cea_pc_over_pe(pc, of, eps, o.ipa_dfh_source, o.frozen, o.prop)
+    pe = pc / performance.cea_pc_over_pe(pc, of, eps, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
     lam = s["lambda_div"]
     ideal = float(res.perf.cf_vac)
     div = lam * (ideal - pe / pc * eps) + pe / pc * eps

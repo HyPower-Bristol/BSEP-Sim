@@ -4,6 +4,8 @@
 Scalabrin and Stringari, J. Phys. Chem. Ref. Data 38, 127-170 (2009), doi:10.1063/1.3112608.
 
 Stated validity: 280-600 K, p <= 50 MPa (paper s6.2); not recommended near the critical point.
+The liquid from 255 to 280 K follows the handbook equations of Perry's Chemical Engineers' Handbook, 8th ed. (2008), Tables 2-32 and 2-153, scaled to
+meet the equation of state at 280 K (`_state_cold`, docs/models/props-ipa.md). Vapour pressure there is that of the equation of state.
 Equation numbers below refer to that paper. Outside the validity range every public function
 raises unless allow_extrapolation=True, and then the result is flagged by the caller.
 
@@ -28,6 +30,11 @@ M = 60.096e-3           # kg/mol, Table 1
 TC, PC, RHOC = 508.3, 4.764e6, 271.0   # K, Pa, kg/m3 (Table 1): PR basic-equation inputs
 OMEGA = 0.667714        # Table 1
 T_MIN, T_MAX, P_MAX = 280.0, 600.0, 50e6
+T_COLD = 255.0                         # K, the liquid between here and T_MIN is joined on from handbook equations
+COLD_NOTE = "IPA below 280 K follows handbook equations joined to the main property model at 280 K. UNVALIDATED below 273 K"
+# Perry, 8th ed.: Table 2-32 (density, kmol/m3, 185.26 to 508.3 K) and Table 2-153 (heat capacity, J/(kmol K), 185.26 to 355.3 K)
+_RHO_COLD = (1.1799, 0.2644, 508.3, 0.24653)
+_CP_COLD = (471710.0, -4172.1, 14.745, -0.0144)
 
 # Peng-Robinson basic equation, Eqs. (19)-(23), (26)
 _C1, _C2, _C3 = 0.37464, 1.54226, -0.26992
@@ -195,12 +202,28 @@ def _d2(fun, T, rho, v1, v2):
     return (_d1(fun, T, rho + d, v1) - _d1(fun, T, rho - d, v1)) / (2 * d)
 
 
+def snap_cold(T):
+    """T, or T_COLD for a temperature that is below it by rounding only (-18.15 degC + 273.15 is 254.99999999999997 K)."""
+    return T_COLD if T_COLD - 1e-6 <= T < T_COLD else T
+
+
+def check_cold(T):
+    """T, with rounding below the limit taken off. Refuse IPA colder than the held property data, in plain words."""
+    T = snap_cold(T)
+    if T < T_COLD:
+        raise ValueError(f"IPA at {T:.2f} K ({T - 273.15:.1f} degC) is colder than the property data held here, which start at {T_COLD:g} K ({T_COLD - 273.15:g} degC). "
+                         "Warm the fuel to that temperature or more. No result is given below it")
+    return T
+
+
 def _check(T, p=None, allow=False):
     if allow:
-        return
-    if not (T_MIN <= T <= T_MAX) or (p is not None and p > P_MAX):
-        raise ValueError(f"IPA EOS outside validity 280-600 K, <=50 MPa (T={T}, p={p}); "
+        return snap_cold(T)
+    T = check_cold(T)
+    if not T <= T_MAX or (p is not None and p > P_MAX):
+        raise ValueError(f"IPA EOS outside validity 255-600 K, <=50 MPa (T={T}, p={p}); "
                          "Scalabrin and Stringari 2009 s6.2")
+    return T
 
 
 def pressure(T, rho):
@@ -225,7 +248,38 @@ def dp_drho(T, rho, ar_d=None):
 def density(T, p, phase=None, allow_extrapolation=False):
     """Molar density [mol/m3] at T [K], p [Pa]. With several mechanically stable roots the one of
     lowest Gibbs energy is returned unless phase='liquid' or 'vapour' is given."""
-    _check(T, p, allow_extrapolation)
+    T = _check(T, p, allow_extrapolation)
+    if _cold_liquid(T, p, phase):
+        return density(T_MIN, p, "liquid", allow_extrapolation) * _rho_cold(T) / _rho_cold(T_MIN)
+    return _density_eos(T, p, phase)
+
+
+def liquid_pressure(T, rho):
+    """p [Pa] of the liquid at T [K], molar density rho [mol/m3]: the inverse of `density`, below T_MIN too, where `pressure` alone would leave the joined density."""
+    T = snap_cold(T)
+    return pressure(T_MIN, rho * _rho_cold(T_MIN) / _rho_cold(T)) if T_COLD <= T < T_MIN else pressure(T, rho)
+
+
+def _cold_liquid(T, p, phase):
+    return T_COLD <= T < T_MIN and phase not in ("vapour", "vapor") and (phase == "liquid" or p >= psat_ancillary(T))
+
+
+def _rho_cold(T):
+    c1, c2, c3, c4 = _RHO_COLD
+    return c1 / c2 ** (1.0 + (1.0 - T / c3) ** c4)
+
+
+def _cp_cold(T, over_T=False, integral=False):
+    """Handbook heat capacity, J/(kmol K). integral: its antiderivative, or with over_T that of cp/T."""
+    a, b, c, d = _CP_COLD
+    if not integral:
+        return a + b * T + c * T * T + d * T ** 3
+    if over_T:
+        return a * math.log(T) + b * T + c * T * T / 2 + d * T ** 3 / 3
+    return a * T + b * T * T / 2 + c * T ** 3 / 3 + d * T ** 4 / 4
+
+
+def _density_eos(T, p, phase=None):
     grid = np.concatenate([np.geomspace(1e-3, 3000.0, 200), np.linspace(3000.0, 16500.0, 400)[1:]])
     with np.errstate(invalid="ignore", divide="ignore"):
         f = pressure(T, grid) - p          # whole grid in one vectorised evaluation
@@ -284,7 +338,21 @@ def state_Trho(T, rho_mol):
 
 
 def state_Tp(T, p, phase=None, allow_extrapolation=False):
+    T = _check(T, p, allow_extrapolation)
+    if _cold_liquid(T, p, phase):
+        return _state_cold(T, p, state_Tp(T_MIN, p, "liquid", allow_extrapolation))
     return state_Trho(T, density(T, p, phase, allow_extrapolation))
+
+
+def _state_cold(T, p, j):
+    """Liquid below T_MIN. j: the equation of state at (T_MIN, p). The handbook equations give the change with temperature and j the level, so nothing steps at T_MIN.
+    cv and the speed of sound are the equation of state carried on."""
+    e = state_Trho(T, _density_eos(T, p, "liquid"))
+    f = j.cp / _cp_cold(T_MIN)
+    rho = j.rho * _rho_cold(T) / _rho_cold(T_MIN)
+    h = j.h - f * (_cp_cold(T_MIN, integral=True) - _cp_cold(T, integral=True))
+    s = j.s - f * (_cp_cold(T_MIN, True, True) - _cp_cold(T, True, True))
+    return State(T, p, rho, h - p / rho, h, s, e.cv, f * _cp_cold(T), e.w)
 
 
 # Ancillary vapour pressure, Eq. (47), Table 11 (used only to start the saturation solve)
@@ -313,10 +381,10 @@ def rhosat_ancillary(T):
 def saturation(T, allow_extrapolation=False, _start=None):
     """(psat [Pa], rho_liq [mol/m3], rho_vap [mol/m3]): equal pressure and Gibbs energy, solved by
     Newton in (ln rho_l, ln rho_v) from the ancillary densities."""
-    _check(T, None, allow_extrapolation)
+    T = _check(T, None, allow_extrapolation)
     if T >= 507.0 and not allow_extrapolation:
         raise ValueError("saturation not computed within 1.5 K of the EOS critical point "
-                         "(508.52 K; EOS not recommended there, paper s6.2)")
+                         "(508.52 K, EOS not recommended there, paper s6.2)")
 
     def ar(r):
         return alpha_r(T, r)

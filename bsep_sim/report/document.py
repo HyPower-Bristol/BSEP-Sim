@@ -6,6 +6,7 @@ only judgements made here are comparisons against limits the config or a model s
 from __future__ import annotations
 
 import csv
+import re
 import html
 import json
 import math
@@ -15,10 +16,12 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from bsep_sim import ranks
 from bsep_sim.engine.analysis import delivered_losses
 from bsep_sim.engine.wall_limit import bare_text, bare_wall, design_limits, wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
+from bsep_sim.textio import dump_json
 
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info", "CHANGED": "warn"}
@@ -32,10 +35,10 @@ def severity(flag):
     if f.startswith("SURVIVAL: NEGATIVE"):
         return "bad"
     if flag.startswith(("FEED", "STRUCTURES", "NOZZLE", "BULK BOILING", "CHUG", "MANIFOLD", "GAS SIDE SCALED")) \
-            or "SATURATED" in f or "NO ALLOWABLE" in f:
+            or "SATURATED" in f or "NO ALLOWABLE" in f or re.search(r"\bFAIL\b", flag) or (flag.startswith("HOT WALL") and "above the limit" in flag):
         return "bad"
     if "UNVALIDATED" in f or "EXTRAPOLAT" in f or "NOT MODELLED" in f or "NOT COMPUTED" in f or "SUPERHEAT" in f \
-            or "OUTSIDE" in f or "NOT ASSESSED" in f or "NOT APPLICABLE" in f or "NOT EVALUATED" in f or "NOT APPLIED" in f or "NOT USED" in f:
+            or "OUTSIDE" in f or "NOT ASSESSED" in f or "NOT APPLICABLE" in f or "NOT EVALUATED" in f or "NOT APPLIED" in f or "NOT USED" in f or "NOT CHECKED" in f or "NO CLEAR PASS" in f:
         return "warn"
     return "info"
 
@@ -77,12 +80,18 @@ class Doc:
     def p(self, text):
         self.blocks.append(("p", text))
 
-    def table(self, cols, rows, status_col=None, cls=None, num_cols=None):
+    def table(self, cols, rows, status_col=None, cls=None, num_cols=None, topic=None):
+        """topic: the wiki topic of every row, or one per row. It adds the validation rank of the results as the last column, a dash in a row that says it was not checked."""
+        if topic is not None:
+            tt = [topic] * len(rows) if isinstance(topic, str) else topic
+            if len(tt) != len(rows):
+                raise ValueError("one topic per row")
+            cols, rows = [*cols, "rank"], [[*r, "-" if ranks.unchecked(r) else ranks.text(t)] for r, t in zip(rows, tt)]
         self.blocks.append(("table", cols, rows, status_col, cls, num_cols))
 
-    def fig(self, name, svg, caption):
+    def fig(self, name, svg, caption, topic):
         if svg:
-            self.blocks.append(("fig", name, svg, caption))
+            self.blocks.append(("fig", name, svg, f"{caption} Rank: {ranks.text(topic)}."))
 
     def flags(self, flags):
         if flags:
@@ -114,7 +123,7 @@ def threshold_text(b):
 
 def layer_basis(cfg):
     """Where the silica layer comes from. The config holds a thickness and a conductivity and has no field for a test."""
-    return (f"config input (deposit block, k {cfg.deposit.conductivity:g} W/(m K)) with no test of this engine behind it; the hot-wall "
+    return (f"config input (deposit block, k {cfg.deposit.conductivity:g} W/(m K)) with no test of this engine behind it. The hot-wall "
             "result above depends on it, and the bare wall is not in this report")
 
 
@@ -132,7 +141,7 @@ def heat_load_basis(cfg):
             parts.append("rough-wall factor")
         if g.radiation:
             parts.append("gas radiation added")
-    return ", ".join(parts) + "; the config holds no heat load measured on this engine"
+    return ", ".join(parts) + ". The config holds no heat load measured on this engine"
 
 
 def wall_criterion(w, T):
@@ -140,86 +149,52 @@ def wall_criterion(w, T):
     if w.limit is None:
         if w.judge(T) == "FAIL":
             return f"below {w.ceiling:.0f} K ({w.ceiling_source})"
-        return (f"{w.note}" if w.unused else f"no strength limit is held for {w.liner}") + (f"; under {w.ceiling:.0f} K ({w.ceiling_source})" if w.ceiling is not None else "")
+        return (f"{w.note}" if w.unused else f"no strength limit is held for {w.liner}") + (f", under {w.ceiling:.0f} K ({w.ceiling_source})" if w.ceiling is not None else "")
     what = f"{w.source} ({w.limit:.0f} K)" if w.source.startswith("the ") else f"the end of the strength data ({w.limit:.0f} K)" if "end of" in w.source \
         else f"{w.limit:.0f} K ({w.source})"
-    text = f"below {what}; life is a separate check"
+    text = f"below {what}. Life is a separate check"
     if w.ceiling is not None and T > w.ceiling:
         text += f". The wall is also above {w.ceiling:.0f} K ({w.ceiling_source})"
     return text + (f". {w.note[0].upper()}{w.note[1:]}" if w.unused else "")
 
 
-def survival_rows(res, cfg):
-    """Rows for the proof, burst and buckling margins of structures/survival.py, or one NOT CHECKED row with the reason."""
-    where, sv = "Structures", getattr(res, "survival", None)
-    if sv is None:
-        s = cfg.structures
-        why = next((f.split("not assessed", 1)[1].strip(" ()") for f in res.flags if f.startswith("SURVIVAL: not assessed")), None) or (
-            "needs structures.closeout_thickness" if s.closeout_thickness is None else
-            "the wall screen has no result for this design" if not res.summary.get("structures_ok") else "needs structures.meop_g or a feed block")
-        return [["Proof, burst and buckling", "-", why, "NOT CHECKED", where]]
-    held = "; strength data held at the end of their table" if sv.get("props_held_above_table") else ""
-    sup = sv.get("supply")
-    shut = sup is not None and sup["status"] == "NOT CHECKED"          # a closed valve can put more on the jacket than these margins are for
-    out, inside = [], sv["inside"]
-
-    def add(name, ms, member, criterion, hot, p, test=None):
-        low = f"; {p / 1e5:.0f} bar(g) is below the {inside / 1e5:.0f} bar(g) that the jacket holds in steady firing ({sv['meop_basis']})" if p < inside else ""
-        low += "; the MEOP is below the supply pressure" if shut else ""
-        low += f"; the test pressure is below the MEOP of {sv['meop'] / 1e5:.0f} bar(g), so the test shows nothing" if test is not None and test < sv["meop"] else ""
-        st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if (hot and held) or low else "PASS"
-        out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else "") + low, st, where])
-
-    for name, key, p, at in (("Proof pressure", "proof", sv["proof_pressure"], "room temperature"), ("Burst pressure", "burst", sv["burst_pressure"], "operating temperature")):
-        gov = min(sv["proof_burst"], key=lambda k: sv["proof_burst"][k][key]["MS"])
-        add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst", min(p, sv["meop"]), test=p)
-    ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
-    add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True, sv["meop"])
-    if sup is not None:
-        out.append(["MEOP against the supply pressure", f"{sv['meop'] / 1e5:.1f} bar(g)", sup["why"] or f">= {sup['supply'] / 1e5:.1f} bar(g), the {sup['side']} supply with a valve closed behind the jacket", sup["status"], where])
-    s, extra = cfg.structures, sv.get("optional") or {}
-    at = f">= 0 at {sv['meop'] / 1e5:.0f} bar(g)"
-    if "injector_plate" in extra:
-        add("Injector plate at MEOP", extra["injector_plate"]["MS_yield"], "yield at the clamped edge", at + ", flat plate without holes", False, sv["meop"])
-    if "flange" in extra:
-        ms = {k: v for k, v in extra["flange"].items() if k in ("MS_proof", "MS_uts", "separation_margin") and v is not None}
-        low = min(ms, key=ms.get)
-        add("Flange at MEOP", ms[low], {"MS_proof": "bolt proof strength", "MS_uts": "bolt tensile strength", "separation_margin": "joint opens"}[low], at, False, sv["meop"])
-    if s.header_wall is not None and any(c.manifold is None for c in cfg.cooling):
-        out.append(["Header wall", f"{s.header_wall * 1e3:g} mm", "structures.header_wall needs cooling.manifold on every circuit", "NOT CHECKED", where])
-    c = sv["creep"]
-    w, spent = c["worst"], max(r["fraction_primary"] for r in c["rows"])
-    st = "FAIL" if spent > 1 else "NOT CHECKED" if c["above_data_K"] > 0 or s.printed != "wrought" else "REVIEW" if w["fraction_hotface"] > 1 else "PASS"
-    out.append(["Creep rupture of the hot face", f"{num(spent, 3)} of the life under pressure load, {num(w['fraction_hotface'], 3)} with the hot face at yield",
-                f"below 1 after {c['n_fires']} fires of {c['burn_time']:g} s" + ("; above the hottest rupture test held" if c["above_data_K"] > 0 else "") + ("; no creep data are held for printed metal" if s.printed != "wrought" else ""), st, where])
+def part_rows(res):
+    """Rows of the fatigue verdict and of every pressure-part check (structures/checks.py). Where the checks could not run it is one NOT CHECKED row with the reason."""
+    from bsep_sim.structures import checks as parts
+    lcf, out = parts.fatigue_row(res), []
+    for r in [dict(lcf, name="Wall LCF life")] + [r for r in parts.of(res)["rows"] if r["name"] not in (parts.FATIGUE, "Wall outside the cooling jacket")]:
+        v = "-" if r["value"] is None else num(r["value"], 3) + (" cycles" if r["name"] == "Wall LCF life" else "")
+        out.append([r["name"], v, ". ".join(q for q in (r["limit"], r["why"]) if q) or "-", r["status"], "Structures"])
     return out
 
 
 def _open(note):
     """Status of a check with no result: NOT RUN when the user left it out, NOT CHECKED when it could not run."""
-    return "NOT CHECKED" if note and not note.startswith("skipped") else "NOT RUN"
+    from bsep_sim.report.collect import LEFT_OUT
+    return "NOT CHECKED" if note not in ("", LEFT_OUT) else "NOT RUN"
 
 
 def chf_row(res):
     """The burnout row of a cooled engine. Without a margin it says why: no model for the coolant, or nothing boils."""
-    sm, flags = res.summary, res.flags
-    name, crit = "Coolant CHF margin", "> 1 (Meyer 1998, +/-20 % in-sample scatter)"
-    row = lambda v, c, st: [name, v, c, st, "Cooling"]                                                       # noqa: E731
-    m = sm.get("chf_margin_min")
+    from bsep_sim.heat import boiling
+    sm, flags, b = res.summary, res.flags, boiling.burnout(res.summary)
+    crit = f"> {boiling.LIMIT:g}, and {boiling.CAUTION:g} for the +/-20 % in-sample scatter of Meyer 1998"
+    row = lambda v, c, st: ["Coolant CHF margin", v, c, st, "Cooling"]                                       # noqa: E731
+    v = "-" if b is None else b["text"] if b["margin"] is None or b["status"] != "PASS" else num(b["margin"], 3)
     if any(f.startswith("bulk IPA saturated") for f in flags):
-        return row(num(m, 3), "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
-    if m is not None and not m > 1:
-        return row(num(m, 3), crit, "FAIL")
-    none = [k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA"]
+        return row(v, "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
+    if b is not None and b["status"] == "FAIL":
+        return row(v, crit, "FAIL")
+    none = {k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA" and getattr(k["cfg"], "correlation", "") != "liu_winterton"}          # the boiling option brings its own limit
     if none:
-        return row(num(m, 3), f"boiling and burnout are not modelled for {', '.join(sorted(set(none)))}", "NOT CHECKED")
+        return row(v, f"boiling and burnout are not modelled for {', '.join(sorted(none))}", "NOT CHECKED")
     if any("boiling screen not computed" in f for f in flags):
-        return row(num(m, 3), "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
-    if m is None:
+        return row(v, "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
+    if b is None:
         return row("-", "no boiling: the coolant is above its critical pressure or the wall is below saturation", "INFO")
-    if any("Meyer extrapolated" in f for f in flags):
-        return row(num(m, 3), crit + ", used outside its data", "REVIEW")
-    return row(num(m, 3), crit, "PASS")
+    if b["status"] == "PASS" and any("Meyer extrapolated" in f for f in flags):
+        return row(v, crit + ", used outside its data", "REVIEW")
+    return row(v, crit, b["status"])
 
 
 SHOWN = {"m": (1e3, "mm")}
@@ -265,14 +240,21 @@ def checks(d):
         lo, hi = res.liner.T_range
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
             f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
-        from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
-        w, (two, one_d) = wall_limit(cfg, tensile_table=True), section_value(res)
+        from bsep_sim.heat.wall_section import judge
+        w = wall_limit(cfg, tensile_table=True)
+        hold = w.limit if w.limit is not None else w.ceiling
+        j = None if hold is None else judge(res, hold)
+        two = max((t for t in (None if j is None else j.T_section, sm.get("wall2d_T_wg_max")) if t is not None), default=None)
         top = max(sm["T_wg_max"], two or 0.0)
         st = w.judge(top)
         if st == "PASS":
-            st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
-        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (" under the jacket, the wall outside it has no result" if bare_wall(cfg, res.contour) else "") + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
+            st = "REVIEW" if j.open else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
+        side = "" if j is None or two is not None else f". With the heat that spreads sideways it stays under {num(j.reach)} K" if not j.open and j.ok else f", NOT CHECKED in 2-D: {j.why}" if j.open else ""
+        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (" under the jacket, the wall outside it has no result" if bare_wall(cfg, res.contour) else "") + (f", one-dimensional{side}" if two is None else f", 2-D section {num(two)} K" + (f", solved at {j.solved} stations" if j is not None and j.solved else "") + (f", part of the wall NOT CHECKED in 2-D: {j.why}" if j is not None and j.open else "")),
             wall_criterion(w, top), st, "Cooling")
+        from bsep_sim.engine.analysis import SOOT_TEXT, soot_layer
+        if soot_layer(cfg):
+            add("Soot layer on LOX/RP-1", f"q max {num(sm['q_max'] / 1e6)} MW/m2, T_wg max {num(sm['T_wg_max'])} K", SOOT_TEXT, "REVIEW", "Cooling")
         if "coolant_Re_min" in sm:
             from bsep_sim.report.datasheet import coolant_range
             v, crit, why = coolant_range(res)
@@ -280,7 +262,7 @@ def checks(d):
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         if cfg.coating is not None:
-            add("Coating", f"{cfg.coating.thickness * 1e6:.0f} um", "given in the design; no model of the coating cracking or coming off", "ASSUMED", "Cooling")
+            add("Coating", f"{cfg.coating.thickness * 1e6:.0f} um", "given in the design. No model of the coating cracking or coming off", "ASSUMED", "Cooling")
             for nm, key, lim in (("bond line", "tbc_T_bond_max", cfg.coating.bond_T_limit), ("surface", "tbc_T_surface_max", cfg.coating.surface_T_limit)):
                 if lim is not None:
                     add(f"Coating {nm} temperature", f"{num(sm[key])} K", f"<= {lim:g} K (coating block of the design)", "PASS" if sm[key] <= lim else "FAIL", "Cooling")
@@ -297,7 +279,7 @@ def checks(d):
     else:
         w = wall_limit(cfg)
         why, st = ("the cooling march was left out", "NOT RUN") if cfg.cooling is not None else ("no wall temperature is worked out for a design without cooling", "NOT CHECKED")
-        add("Hot-wall temperature", "-", why + (f"; the limit is {w.limit:.0f} K ({w.source})" if w.limit is not None else ""), st, "Cooling")
+        add("Hot-wall temperature", "-", why + (f". The limit is {w.limit:.0f} K ({w.source})" if w.limit is not None else ""), st, "Cooling")
     bare = bare_wall(cfg, res.contour)
     if bare:
         add("Wall outside the cooling jacket", bare_text(bare), "a cooling circuit over the whole wall: temperature, strength and life have no result where there is none", "NOT CHECKED", "Cooling")
@@ -312,27 +294,26 @@ def checks(d):
                 st, crit = ("PASS" if sf >= s.required_sf_yield else "FAIL"), f">= {s.required_sf_yield:g} (config)"
             else:
                 st, crit = ("REVIEW" if sf < 1 else "INFO"), "no required SF set (structures.required_sf_yield)"
+            if st == "PASS" and sm.get("structures_beyond_data"):
+                st, crit = "NO DATA", crit + ", with properties used outside their data"
             add("Wall yield, steady", f"min SF {num(sf, 3)}", crit, st, "Structures")
-            life = sm.get("min_life", float("nan"))
-            if s.required_cycles is not None:
-                why = getattr(res, "life_not_assessed", "")
-                add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)" + (f"; {why}" if why else ""),
-                    "NO DATA" if life != life else "FAIL" if life < s.required_cycles else "NOT CHECKED" if why else "PASS", "Structures")
         else:
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
-    if cfg.structures is not None and res.regen is not None:
-        rows.extend(survival_rows(res, cfg))
+        rows.extend(part_rows(res))
     rows.extend(design_limit_rows(cfg))
     if cfg.feed is None:
         add("Fuel and oxidiser feed pressure", "-", "the design has no feed block, so nothing compares the pressure it needs with the supply", "NOT CHECKED", "Feed")
     else:
+        from bsep_sim.engine.analysis import jacket_dp_short
+        low = {p: jacket_dp_short(sm, p) for p in ("fuel", "ox")}
         for prop in ("fuel", "ox"):
             m, name = sm.get(f"{prop}_p_margin"), f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure"
             if m is None:
                 add(name, "-", "it needs the pressure drop of the jacket, and the cooling march was left out", "NOT CHECKED", "Feed")
             else:
-                add(name, f"margin {num(m / 1e5, 3)} bar", ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+                add(name, f"margin {num(m / 1e5, 3)} bar", ">= 0 at the delivery limit (feed block)" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
+                    "FAIL" if m < 0 else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:
@@ -355,13 +336,10 @@ def checks(d):
             add("Cooling relies on the model's over-prediction", nd["note"], held,
                 "PASS" if "no residual needed" in nd["note"] else "NO DATA", "Residual band")
     if d.run is not None:
-        s = d.run.summary
-        boil = s["bulk_boiling_t_s"]
-        firing = np.asarray(d.run.inputs["pc_n"]) > 0.5
-        after = float(d.run.result.t[-1] - d.run.result.t[np.nonzero(firing)[0][-1]]) if firing.any() else 0.0          # s of shutdown that were followed
-        add("Transient: coolant bulk boiling", f"none up to {num(after, 2)} s after the shutdown" if boil != boil else f"from t = {boil:.2f} s",
-            "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
-        add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
+        s, b = d.run.summary, d.run.boiling_check
+        add("Transient: coolant bulk boiling", f"from t = {b['t_boil_s']:.2f} s" if b["status"] == "FAIL" else "none" if b["status"] == "PASS" else "not decided",
+            f"no bulk boiling until the coolant left in the jacket cannot get hotter. {b['text']}" + (f". Note that {b['hold']}" if b["hold"] else ""), b["status"], "Transient")
+        add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "total time with the wall above boiling (onset of nucleate boiling), reported",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
     note = lambda part: getattr(d, part + "_note", "")                                                       # noqa: E731
     left = note("transient")
@@ -374,7 +352,7 @@ def checks(d):
         ok = [r for r in d.stress if r["status"] == "ok"]
         out = len(d.stress) - len(ok)
         v = f"min SF {num(min(r['min_sf_yield'] for r in ok), 3)}" if ok else "-"
-        add("Start-up wall yield", v + (f"; {out}/{len(d.stress)} times outside tables" if out else ""),
+        add("Start-up wall yield", v + (f", {out}/{len(d.stress)} times outside tables" if out else ""),
             "tables cover every snapshot", "NO DATA" if out else ("REVIEW" if ok and min(
                 r["min_sf_yield"] for r in ok) < 1 else "INFO"), "Transient")
     if d.injector is None and cfg.injector is not None:
@@ -383,12 +361,15 @@ def checks(d):
         for r in d.injector["residuals"]:
             if "fuel_margin_bar" in r and r["residual"].startswith("Ahn & Lee max"):
                 add("Fuel margin if the printed swirler Cd is low", f"{num(r['fuel_margin_bar'], 3)} bar",
-                    f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "PASS" if r["fuel_margin_bar"] >= 0
-                    else "FAIL", "Injector")
+                    f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "FAIL" if r["fuel_margin_bar"] < 0
+                    else "NOT CHECKED" if sm.get("fuel_p_not_included") else "PASS", "Injector")
         if d.injector.get("source") and d.injector.get("fuel_margin_bar") is not None:
             v = d.injector["fuel_margin_bar"]
-            add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "PASS" if v >= 0 else "FAIL",
+            add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "FAIL" if v < 0 else "NOT CHECKED" if sm.get("fuel_p_not_included") else "PASS",
                 "Injector")
+        for b in (d.injector.get("boiling") or {}).values():
+            add(f"Boiling at the injector, {b['fluid']}", "-" if b["p_vap"] is None else f"vapour pressure {num(b['p_vap'] / 1e5, 3)} bar", f"below the chamber pressure, {num(b['pc'] / 1e5, 3)} bar",
+                "PASS" if b["state"] == "liquid" else "INFO" if b["ok"] else "NOT CHECKED", "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "< 1, stable for every delay",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
@@ -419,13 +400,13 @@ def _other_injector(doc, inj):
     doc.table(["circuit", "passage", "area mm²", "Cd", "dP bar", "flow kg/s", "velocity m/s", "momentum rate N per element", "full cone deg"],
               [[r["circuit"], r["passage"], num(r["A_total_mm2"], 4), num(r["Cd"], 3), num(r["dp_bar"], 4), num(r["mdot"], 4),
                 num(j["velocity"], 4), num(j["momentum_rate_N"], 4), num(j["full_cone_deg"], 3)] for r, j in zip(inj["elements"], inj["jets"]["circuits"])],
-              num_cols=list(range(2, 9)))
+              num_cols=list(range(2, 9)), topic="injector-types")
     bad = [c for c in inj["geometry"]["checks"] if not c["ok"]]
     doc.p("Face layout: " + ("the checks held pass." if not bad else "cannot be built: " + "; ".join(
         f"{c['name']} {c['value']:.2f} against {c['limit']:.2f} {c['unit']}" for c in bad) + "."))
-    doc.fig("injector", drawing.sheet(inj["geometry"]), "Element section and injector face, drawn from the geometry block.")
+    doc.fig("injector", drawing.sheet(inj["geometry"]), "Element section and injector face, drawn from the geometry block.", "injector-types")
     ch = inj["chug"]
-    doc.p(f"Chug (Wenzel-Szuch): gain sum {ch['gain_sum']:.3f}; unconditionally stable: "
+    doc.p(f"Chug (Wenzel-Szuch): gain sum {ch['gain_sum']:.3f}. Unconditionally stable: "
           f"{'yes' if ch['unconditionally_stable'] else 'no'}.")
     doc.flags(inj["flags"])
 
@@ -436,15 +417,24 @@ def layout(d) -> Doc:
     doc = Doc()
 
     doc.h("Design checks", "checks")
-    doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
+    doc.p("The rank column gives how well each result has been checked: "
+          + ", ".join(f"{r} {n[0].lower() + n[1:]}" for r, n in sorted(ranks.NAMES.items(), reverse=True) if r > 1)
+          + ". Input marks a value that was entered or taken from a source. A dash marks a result that was not checked, with the reason in its row."
+          + ("" if ranks.features() else f" The table of the ranks is not in this installation, so results read {ranks.NOT_SHOWN}."))
+    doc.p("Each row compares a result with a limit stated by the config or by the model that produced it. The "
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
           "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms or the coating stays on. "
           "NOT CHECKED means that nothing shows whether the limit is met, and the criterion says why. NOT RUN marks a part left out of this report. "
           "ASSUMED marks an input taken from the config or a model with no measurement on this engine behind it.")
-    doc.table(["check", "result", "criterion", "status", "section"], checks(d), status_col=3)
+    rows = checks(d)
+    topics = {"Performance": "separation", "Cooling": "wall-temp", "Residual band": "wall-temp", "Structures": "stress", "Feed": "feed", "Transient": "transient",
+              "Injector": "injector", "Verification": "registry", "Design limits": "limit-defs"}
+    doc.table(["check", "result", "criterion", "status", "section"], rows, status_col=3,
+              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else "injector-boiling" if r[0].startswith("Boiling at the injector") else "feed" if r[0].startswith("Fuel margin") else topics[r[4]] for r in rows])
 
     doc.h("Performance", "performance")
+    perf_t = ["limit-defs"] * 3 + (["delivered"] * 2 if "isp_sl_delivered" in sm else []) + ["perf"] * 2
     perf = [["chamber pressure Pc", num(o.pc / 1e5), "bar"], ["O/F", num(o.of), "-"],
             ["c* efficiency (input)", num(o.eta_cstar), "-"], *([["thrust, sea level, delivered", num(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N"],
                [f"Isp, sea level, delivered ({delivered_losses(sm)})", num(sm["isp_sl_delivered"]), "s"]] if "isp_sl_delivered" in sm else []),
@@ -456,15 +446,17 @@ def layout(d) -> Doc:
                       ("pe_over_psep", "p_e / p_sep (Schmucker)", "-"), ("cd_inviscid", "throat Cd (inviscid)", "-")):
         if k in sm:
             perf.append([lab, num(sm[k]), u])
-    doc.table(["quantity", "value", "unit"], perf, num_cols=[1], cls="kv")
+            perf_t.append(ranks.topic_of_key(k))
+    doc.table(["quantity", "value", "unit"], perf, num_cols=[1], cls="kv", topic=perf_t)
 
     doc.h("Geometry", "geometry")
-    doc.fig("contour", fg.contour(res), "Chamber and nozzle contour (axisymmetric, x = 0 at the throat).")
+    doc.fig("contour", fg.contour(res), "Chamber and nozzle contour (axisymmetric, x = 0 at the throat).", "contour")
     geo = [["throat radius", num(sm["r_t_mm"]), "mm"], ["chamber radius", num(sm["r_c_mm"]), "mm"],
            ["exit radius", num(sm["r_e_mm"]), "mm"], ["injector face to exit", num(sm["length_mm"]), "mm"],
            ["L*", num(sm["l_star_m"]), "m"], ["expansion ratio", num(c.eps), "-"],
            ["contraction ratio", num(c.contraction), "-"], ["divergent", c.divergent, ""]]
-    doc.table(["quantity", "value", "unit"], geo, num_cols=[1], cls="kv")
+    doc.table(["quantity", "value", "unit"], geo, num_cols=[1], cls="kv",
+              topic=["contour"] * 5 + ["limit-defs"] * 3)
 
     doc.h("Cooling", "cooling")
     if res.regen is None:
@@ -477,38 +469,42 @@ def layout(d) -> Doc:
                          num(ci["p_in"] / 1e5), num(ci["p_out"] / 1e5), num((ci["p_in"] - ci["p_out"]) / 1e5, 3),
                          num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
-                   "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
+                   "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)), topic="wall-temp")
+        doc.flags([x for x in res.flags if x.startswith("JACKET PRESSURE DROP")])
         lim = wall_limit(cfg, tensile_table=True).limit
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
                 "Wall and coolant temperatures along the wall (model as built). The shaded band is the hot-wall "
                 "temperature at the held R2S 2026 residuals (section 5): what the model implies if it over-predicts "
-                "this engine as it did engines that fired.")
-        doc.fig("flux_pressure", fg.flux_pressure(res), "Gas-side heat flux and coolant pressure along the wall.")
+                "this engine as it did engines that fired.", "wall-temp")
+        doc.fig("flux_pressure", fg.flux_pressure(res), "Gas-side heat flux and coolant pressure along the wall.", "heat-load")
         kk = [["q max", num(sm["q_max"] / 1e6), "MW/m²"], ["T_wg max", num(sm["T_wg_max"]), "K"],
               ["T_wc max", num(sm["T_wc_max"]), "K"], ["heat into the jacket", num(sm["Q_jacket"] / 1e3), "kW"],
               ["coolant velocity max", num(sm["u_max"]), "m/s"], ["Bartz driving T0", num(sm["T0_gas"]), "K"]]
+        kk_t = ["wall-temp"] * len(kk)
         for k, lab, u, f in (("manifold_min_over_mean", "manifold channel flow min/mean", "-", 1),
                              ("manifold_dp_entry_exit_bar", "manifold entry/exit dp", "bar", 1),
-                             ("chf_margin_min", "CHF margin min", "-", 1)):
+                             ("chf_margin_min", "CHF margin min", "-", 1), ("boil_chf_margin_min", "CHF margin min, boiling floor", "-", 1),
+                             ("boil_not_checked_stations", "stations with boiling not checked", "-", 1)):
             if k in sm:
                 kk.append([lab, num(sm[k] * f), u])
-        doc.table(["quantity", "value", "unit"], kk, num_cols=[1], cls="kv")
+                kk_t.append(ranks.topic_of_key(k))
+        doc.table(["quantity", "value", "unit"], kk, num_cols=[1], cls="kv", topic=kk_t)
 
     doc.h("Residual band", "band")
     b = d.band
     if b is None or not b.applicable:
         doc.p("Not evaluated: " + (d.band_note or "no band") + ".")
     else:
-        doc.p("The regen march has been run blind on engines that fired at R2S 2026; it over-predicted their coolant "
+        doc.p("The regen march has been run blind on engines that fired at R2S 2026. It over-predicted their coolant "
               "temperature rise on every fire with a measurement (registry entry r2s26_steady: " + html.escape(b.source)
               + "). Here the gas side is scaled until this engine's predicted coolant rise falls by each held "
-              "residual, and the wall is read at that scale. This shows what the held data imply; it applies "
+              "residual, and the wall is read at that scale. This shows what the held data imply. It applies "
               "no correction. An engine that needs it to survive has no support from the unmodified model.")
         rows = [[r["residual"], num(r["pred_over_meas"], 3), num(r.get("scale"), 3), num(r.get("dT_coolant")),
                  num(r.get("T_wg_max")), num(r.get("T_wc_max")), num(r.get("min_sf_yield"), 3),
                  r.get("structures", r.get("note", ""))] for r in b.rows]
         doc.table(["held residual", "pred/meas", "gas scale", "coolant rise K", "T_wg max K", "T_wc max K",
-                   "min yield SF", "structures"], rows, num_cols=[1, 2, 3, 4, 5, 6])
+                   "min yield SF", "structures"], rows, num_cols=[1, 2, 3, 4, 5, 6], topic="wall-temp")
         th = threshold_text(b)
         if th is not None:
             t0 = b.threshold
@@ -521,7 +517,7 @@ def layout(d) -> Doc:
                 tr = ts["transient"]
                 msg += (f" The start-up overshoot is the firing peak minus steady T_wg of a transient run at the "
                         f"steady-threshold scale s = {tr['scale']:.3f} ({tr['Twg_peak_K']:.0f} K peak, "
-                        f"{tr['Twg_steady_K']:.0f} K steady; profile: {ts['profile']}).")
+                        f"{tr['Twg_steady_K']:.0f} K steady, profile: {ts['profile']}).")
             doc.p(msg)
         elif b.needed:
             nd = b.needed
@@ -529,7 +525,7 @@ def layout(d) -> Doc:
                                 f"(gas scale {nd['scale_from']:g}-{nd['scale_to']:g})."
                                 if "pred_over_meas_from" in nd else "."))
         doc.fig("band", fg.band_curve(b), "Hot-wall temperature against the coolant-rise over-prediction it would "
-                                          "take, with the ranges held per team.")
+                                          "take, with the ranges held per team.", "wall-temp")
         doc.flags(b.flags)
 
     doc.h("Structures", "structures")
@@ -538,16 +534,17 @@ def layout(d) -> Doc:
     else:
         s = cfg.structures
         doc.p(f"Station screen (structures/station.py) on every leg: tensile {s.tensile_condition}, modulus "
-              f"{s.modulus_condition}, expansion {s.expansion_condition}; cycle from a uniform {s.T_start:.1f} K "
+              f"{s.modulus_condition}, expansion {s.expansion_condition}. Cycle from a uniform {s.T_start:.1f} K "
               "start to steady firing. UNVALIDATED for this chamber.")
         if sm.get("structures_ok") == 1.0:
+            from bsep_sim.structures import checks as parts
             rows = [[lab, num(sm.get(k), 3), u] for k, lab, u in (
                 ("min_sf_yield", "min yield SF (hot face)", "-"), ("min_sf_yield_tube", "min yield SF (tube)", "-"),
                 ("min_sf_rib", "min rib SF", "-"), ("max_melan_hot", "hot-face Melan ratio max", "-"),
-                ("max_shakedown_ratio", "shakedown ratio max", "-"), ("min_life", "LCF life min", "cycles"))
+                ("max_shakedown_ratio", "shakedown ratio max", "-"), ("min_life", "LCF life min, " + parts.fatigue_row(res)["status"], "cycles"))
                 if k in sm]
-            doc.table(["quantity", "value", "unit"], rows, num_cols=[1], cls="kv")
-            doc.fig("structures", fg.structures(res), "Yield safety factor and shakedown ratio along the wall.")
+            doc.table(["quantity", "value", "unit"], rows, num_cols=[1], cls="kv", topic=["life" if r[0].startswith("LCF") else "stress" for r in rows])
+            doc.fig("structures", fg.structures(res), "Yield safety factor and shakedown ratio along the wall.", "stress")
         else:
             doc.p("The wall temperature is outside the material tables, so there is no margin to report "
                   "(see the STRUCTURES flag below). Section 5 shows the residual it would take to bring it inside.")
@@ -564,13 +561,17 @@ def layout(d) -> Doc:
             key = "fuel" if prop == "fuel" else "ox"
             if f"{key}_p_required" in sm:
                 rows.append([prop, num(deliv / 1e5), num(dpi), num(sm[f"{key}_p_required"] / 1e5),
-                             num(sm[f"{key}_p_margin"] / 1e5, 3)])
-        doc.p("Required interface pressure: the jacket inlet if cooled (with any manifold entry/exit loss), else "
-              "Pc (1 + dP_inj/Pc), plus the engine line losses entered in the feed block. The margin is what is left "
-              "for unlisted line and valve losses.")
-        doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
-                  num_cols=[1, 2, 3, 4])
-        doc.flags([x for x in res.flags if x.startswith("FEED")])
+                             num(sm[f"{key}_p_margin"] / 1e5, 3),
+                             "SHORT" if sm[f"{key}_p_margin"] < 0 else "NOT CHECKED" if sm.get(f"{key}_p_not_included") else "in reach"])
+        doc.p("Required interface pressure: chamber, injector, jacket and the losses entered in the feed block. A loss with no "
+              "input is listed as not included. The real pressure is then higher, and the margin reads NOT CHECKED.")
+        doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar", "state"], rows,
+                  num_cols=[1, 2, 3, 4], topic="feed")
+        for key, b in (getattr(res, "feed_budget", None) or {}).items():
+            doc.table([f"{'fuel' if key == 'fuel' else 'oxidiser'} pressure budget", "bar", "from"],
+                      [[r["label"], num(r["dp"] / 1e5, 3) if r["included"] else "-", r["note"] or r["source"]] for r in b["rows"]]
+                      + [["Supply pressure needed", num(b["p_required"] / 1e5, 4), {"not checked": "NOT CHECKED", "short": "SHORT"}.get(b["state"], "")]], num_cols=[1], topic="supply-losses")
+        doc.flags([x for x in res.flags if x.startswith(("FEED", "JACKET PRESSURE DROP"))])
 
     doc.h("Injector", "injector")
     if d.injector is None:
@@ -593,45 +594,52 @@ def layout(d) -> Doc:
             doc.p(f"A finished injector is used in place of the sized one. Source: {inj['source']}. Every injector result "
                   "below, the sized table excepted, is for the finished injector.")
         doc.h3("Sized (inviscid)")
-        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)))
+        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)), topic="injector-friction")
         if inj.get("source"):
             doc.h3("Finished injector")
             doc.table(cols[:6] + ["Cd", "dP bar", "full cone deg", "film mm", "Cd measured", "cone measured"],
                       [er(r) + ["yes" if r["cd_measured"] else "no", "yes" if "measured_cone_deg" in r else "no"]
-                       for r in inj["resized"]], num_cols=list(range(1, 10)))
+                       for r in inj["resized"]], num_cols=list(range(1, 10)), topic="injector-friction")
         elif inj["resized"]:
             doc.h3("Re-sized so the friction model gives the design dP")
             doc.table(cols + ["scale"], [er(r) + [num(r["scale"], 4)] for r in inj["resized"]],
-                      num_cols=list(range(1, 11)))
+                      num_cols=list(range(1, 11)), topic="injector-friction")
         if inj["residuals"]:
             doc.h3("If the printed swirlers' Cd is below the model by a held residual")
             doc.table(["held residual", "Cd over-predicted by %", "dP LOx bar", "dP fuel bar", "fuel feed margin bar"],
                       [[r["residual"], num(r["cd_over_pct"], 3), num(r["dp_ox_bar"], 4), num(r["dp_fuel_bar"], 4),
-                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4])
+                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4], topic="injector-friction")
         ch = inj["chug"]
         doc.p(f"Chug (Wenzel-Szuch): d ln c*/d ln O/F = {ch['nu_dlncstar_dlnOF']:.3f}, gains A_o {ch['A_o']:.3f}, "
-              f"B_f {ch['B_f']:.3f}; unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}.")
+              f"B_f {ch['B_f']:.3f}. Unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}. Rank: {ranks.text('stability')}.")
         doc.flags(inj["flags"])
 
     doc.h("Transient: start-up and shutdown", "transient")
     if d.run is None:
         doc.p("Not run: " + d.transient_note.removeprefix("not run: ") + ".")
     else:
+        from bsep_sim.engine.analysis import T_AFTER_MIN as an_min
         doc.p("Circuit 0 from the cold wall through start-up, firing and shutdown (analysis.transient). Profile: "
               + d.transient_note + ".")
         doc.fig("transient", fg.transient(d.run), "Normalised chamber pressure and coolant flow (top); wall, "
-                                                   "closeout and coolant outlet temperatures (bottom).")
+                                                   "closeout and coolant outlet temperatures (bottom).", "transient")
         s = d.run.summary
         lab = {"t_Twg95_s": ("hot wall reaches 95 % of steady", "s"), "Twg_peak_K": ("T_wg peak", "K"),
                "Twg_steady_K": ("T_wg steady (march)", "K"), "Twg_overshoot_K": ("T_wg overshoot", "K"),
                "t_Tout95_s": ("coolant outlet reaches 95 % of steady", "s"), "Tout_steady_K": ("T_out steady", "K"),
                "closeout_mismatch_peak_K": ("liner-closeout mismatch peak", "K"),
                "closeout_mismatch_steady_K": ("liner-closeout mismatch steady", "K"),
-               "superheat_time_s": ("wall superheat time", "s"), "bulk_boiling_t_s": ("bulk boiling from", "s"),
+               "superheat_time_s": ("total time with the wall above boiling", "s"), "bulk_boiling_t_s": ("bulk boiling from", "s"),
                "post_cutoff_Twc_max_K": ("T_wc max after cut-off", "K"),
                "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
         doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
-                                                  for k, v in s.items()], num_cols=[1], cls="kv")
+                                                  for k, v in s.items()], num_cols=[1], cls="kv",
+                  topic=[ranks.topic_of_key(k) or "transient" for k in s])
+        b = d.run.boiling_check
+        if b["after_cutoff_s"] is not None:
+            doc.p(f"Window: the run ends {b['after_cutoff_s']:.1f} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
+                  f". It goes on until the coolant left in the jacket cannot get hotter or has boiled, at least {an_min:.0f} s and at most {b['longest_s']:.0f} s.")
+                  + f" Boiling: {b['status']}. {b['text']}." + (f" Note that {b['hold']}." if b["hold"] else ""))
         doc.flags(d.run.flags)
         doc.h3("Start-up stress")
         if d.stress is None:
@@ -642,11 +650,11 @@ def layout(d) -> Doc:
                   f"({len(d.stress)} snapshots, {len(ok)} inside the material tables), using the transient's own "
                   "closeout temperature. Full table: startup_stress.csv.")
             doc.fig("startup_stress", fg.startup_stress(d.stress), "Minimum yield SF and hot-face Melan ratio "
-                                                                   "through start-up (snapshots inside the tables).")
+                                                                   "through start-up (snapshots inside the tables).", "stress")
             if ok:
                 w = min(ok, key=lambda r: r["min_sf_yield"])
                 doc.p(f"Lowest yield SF inside the tables: {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, "
-                      f"x = {w['x_min_sf_mm']:.1f} mm; max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}.")
+                      f"x = {w['x_min_sf_mm']:.1f} mm. Max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}. Rank: {ranks.text('stress')}.")
             if len(ok) < len(d.stress):
                 first = next(r for r in d.stress if r["status"] != "ok")
                 doc.p(f"From t = {first['t']:.2f} s the wall is outside the material tables "
@@ -657,7 +665,7 @@ def layout(d) -> Doc:
         doc.p(d.registry_note or "Registry not run.")
     else:
         doc.p("Every model cross-check and validation held, read from its data files at report time "
-              "(bsep verify). Residuals are reported as the data give them; none sets an uncertainty here.")
+              "(bsep verify). Residuals are reported as the data give them. None sets an uncertainty here.")
         doc.table(["id", "title", "kind", "status", "headline", "page"],
                   [[r["id"], r["title"], r["kind"], r["status"], r["headline"], r["doc"]] for r in d.registry], status_col=3,
                   cls="small")
@@ -669,7 +677,7 @@ def layout(d) -> Doc:
 
     doc.h("Inputs and provenance", "inputs")
     m = res.manifest
-    doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
+    doc.p(f"Config: {d.config_path or 'the design open in the app'}. Python {m['python']}. Revision {m['git']}. Analysed "
           f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
     code, dat = m["code"], m["data"]
     doc.table(["item", "value"], [
@@ -771,7 +779,7 @@ def to_html(doc, d, title="design report", footer=FOOTER, meta=None) -> str:
 <title>{name}: BSEP-Sim {title}</title><style>{CSS}</style></head>
 <body><main>
 <header><div class="kicker">BSEP-Sim {title}</div><h1>{name}</h1>
-<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "(in memory)"))}</div>
+<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "the design open in the app"))}</div>
 </header>
 {''.join(out[:lead])}<nav>{''.join(toc)}</nav>
 {''.join(out[lead:])}
@@ -789,7 +797,7 @@ def to_markdown(doc, d, title="design report", meta=None) -> str:
     out = [f"# {d.cfg.name}: BSEP-Sim {title}", "",
            (f"{meta}. " if meta else f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, liner {d.cfg.liner}. ") +
            f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
-           f"`{d.config_path or '(in memory)'}`.", ""]
+           f"`{d.config_path or 'the design open in the app'}`.", ""]
     for b in doc.blocks:
         k = b[0]
         if k == "h2":
@@ -842,13 +850,20 @@ DATA_FILES = ("band_grid.csv", "band.csv", "startup_stress.csv", "injector.json"
 FIGURES = ("injector", "contour", "wall_temperatures", "flux_pressure", "band", "structures", "transient", "startup_stress")
 
 
+def fuller(out_dir, d):
+    """The parts (start-up and shutdown, residual band) that a report already in out_dir holds and this one does not."""
+    fig = Path(out_dir) / "figures"
+    return [name for name, file, mine in (("start-up and shutdown", "transient.svg", d.run), ("the residual band", "band.svg", d.band if d.band is not None and d.band.applicable else None))
+            if mine is None and (fig / file).is_file()]
+
+
 def write(d, out_dir, formats=("html", "md")) -> dict:
     """Write the report and its data files (formats: html, md, pdf). Returns {kind: path}."""
     from bsep_sim.engine import io
     out = Path(out_dir)
     (out / "figures").mkdir(parents=True, exist_ok=True)
     data = out / "data"
-    io.clear(out, ("report.html", "report.md", "report.pdf", "config.yaml"))          # a report in this folder from an earlier run
+    io.clear(out, ("report.html", "report.md", "report.pdf", "datasheet.html", "datasheet.pdf", "config.yaml"))          # a report in this folder from an earlier run
     io.clear(out / "figures", [f"{n}.{x}" for n in FIGURES for x in ("svg", "png", "csv")])
     io.clear(data, DATA_FILES + io.TRANSIENT_FILES)
     io.write_run(d.res, data)
@@ -860,7 +875,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     if d.stress:
         _csv(data / "startup_stress.csv", d.stress)
     if d.injector is not None:
-        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default), encoding="utf-8")
+        (data / "injector.json").write_text(dump_json(d.injector, indent=2, default=_json_default), encoding="utf-8")
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
     (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")

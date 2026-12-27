@@ -180,10 +180,10 @@ def strength_margin(mat, T, hoop, m1, m2, fs):
 
 
 def assess(mat, s: ExtensionStructure, *, contour, xs, T_w, t, p_wall, p_amb, x_sep=None, psep_over_pa=None, side_steady=0.0, side_peak=0.0,
-           x_side_peak=None, gaps=None) -> dict:
+           x_side_peak=None, gaps=None, T_caution=None) -> dict:
     """All checks of one extension. mat: a materials Material; xs from the joint to the exit; T_w and p_wall (full flow) at xs;
     x_sep: separation point at p_amb (None = flows full); side loads in N acting at x_sep and x_side_peak. gaps: {case: reason} for a case whose
-    loads could not be worked out. Its rows read unknown."""
+    loads could not be worked out. Its rows read unknown. T_caution: temperature at which the held creep and fatigue data end, K."""
     from bsep_sim.materials import registry
     xs, T_w, p_wall = (np.asarray(v, float) for v in (xs, T_w, p_wall))
     r1, r2, L = float(contour.radius(xs[0])), float(contour.radius(xs[-1])), float(xs[-1] - xs[0])
@@ -200,6 +200,10 @@ def assess(mat, s: ExtensionStructure, *, contour, xs, T_w, t, p_wall, p_amb, x_
     lim = mat.T_wg_limit
     checks.append(_row("temperature", "Wall temperature", "hottest", Tmax, lim, None if lim is None else lim / Tmax - 1.0, "K",
                        source=mat.T_wg_limit_basis))
+    if T_caution is not None:
+        over = Tmax - T_caution
+        checks.append(_row("creep", "Creep and fatigue data", "hottest", Tmax, T_caution, None if over > 0 else T_caution / Tmax - 1.0, "K",
+                           f"The held creep, rupture and fatigue data end at {T_caution:.0f} K and the wall is {over:.0f} K hotter, so its life is not known", "end of the held data"))
     E, whyE = _held(mat.E, Tmax)
     # Poisson's ratio at its nearest held temperature; 0 when none is held, which gives the lowest buckling loads
     nu = float(mat.prop("nu").at(Tmax)) if mat.has("nu") else 0.0
@@ -240,7 +244,9 @@ def assess(mat, s: ExtensionStructure, *, contour, xs, T_w, t, p_wall, p_amb, x_
 
 def _flange_row(rows, mat, s, j, n, A, P, preload, Tf, d_in, worst):
     W = n * (preload * A + P)
-    sf = flange_ring_stress(W, j.bolt_circle, j.seal_diameter, d_in, j.outer_diameter, j.thickness)
+    # the outside load comes through the wall at the bore, the longest arm it can have, and the preload presses at the seal
+    sf = (flange_ring_stress(n * P, j.bolt_circle, d_in, d_in, j.outer_diameter, j.thickness)
+          + flange_ring_stress(n * preload * A, j.bolt_circle, j.seal_diameter, d_in, j.outer_diameter, j.thickness))
     ms, v, a, w = strength_margin(mat, Tf, sf, 0.0, 0.0, s.fs_strength)
     rows.append(_row("flange", "Flange ring", worst, v, a, ms, "Pa", w, "loose ring flange, ASME VIII-1 Appendix 2 factor Y"))
     return W, sf

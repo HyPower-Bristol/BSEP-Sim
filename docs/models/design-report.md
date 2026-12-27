@@ -82,7 +82,7 @@ If the design has no limit for something, the check says so and gives no verdict
 
 `--pdf` writes `report.pdf` with the same content on A4 pages. Its text can be searched and copied, and its figures are images.
 
-`bsep datasheet` gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
+`bsep datasheet`, or `--datasheet` on the report, gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
 
 <a id="design-diff"></a>
 ## Compare two designs
@@ -157,7 +157,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output. [`bsep live`](live-test.md) and [`bsep printcheck`](stl-check.md) also give 3 for a failure, and their pages say when they give 1.
 
 | Code | Meaning |
 |---|---|
@@ -183,11 +183,10 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 | Reads NOT CHECKED | When |
 |---|---|
 | Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
-| Proof, burst or buckling | the stated `meop_g`, or the test pressure from it, is below the pressure in the jacket in steady firing |
-| MEOP against the supply pressure, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
+| Maximum expected pressure covers the supply, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
 | Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
 | Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
-| Header wall | `structures.header_wall` is given for a circuit without a manifold |
+| Inlet and outlet manifold | `cooling.manifold` or `structures.header_wall` is not given |
 | Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed |
 | Fuel and oxidiser feed pressure | the design has no feed block |
 

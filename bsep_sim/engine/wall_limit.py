@@ -92,7 +92,7 @@ def wall_limit(cfg, tensile_table=False) -> WallLimit:
             limit, src, note = own, own_src, f"the design's {own:g} K is stricter than the {held:g} K held for {cfg.liner}"
         elif own > held:
             owner = _owner(entry)
-            note, unused = f"the design file's {own:g} K " + (f"belongs to {owner}, not to {cfg.liner}" if owner and owner != _family(cfg.liner) else
+            note, unused = f"the design file's {own:g} K " + (f"belongs to {owner} and this liner is {cfg.liner}" if owner and owner != _family(cfg.liner) else
                                                               f"is above the {held:g} K held for {cfg.liner}") + " and was not used", True
             note += "" if "belongs" in note else ". Test data that reach higher go into the materials registry, with their source"
     elif own is not None:
@@ -102,7 +102,7 @@ def wall_limit(cfg, tensile_table=False) -> WallLimit:
             if ceiling is None or own < ceiling:
                 ceiling, c_src = own, own_src
             owner = _owner(entry)
-            note = f"the design file's {own:g} K " + (f"belongs to {owner}, not to {cfg.liner}" if owner else
+            note = f"the design file's {own:g} K " + (f"belongs to {owner} and this liner is {cfg.liner}" if owner else
                                                       f"names no material, add `material` to it if it was measured on {cfg.liner}")
     return WallLimit(cfg.liner, limit, src, ceiling, c_src, note, unused)
 

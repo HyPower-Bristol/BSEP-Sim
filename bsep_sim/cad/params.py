@@ -22,8 +22,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import yaml
-from shapely.geometry import Polygon, box
 
 from bsep_sim.cad import injector as _injector
 
@@ -103,13 +101,15 @@ def _envelope(zs, ax, rad):
 
 
 def load_config(cfg):
+    from bsep_sim.engine import io
     from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.textio import WORK
     if isinstance(cfg, EngineConfig):
         return cfg, "<object>"
     p = Path(cfg)
     if not p.is_absolute():
-        p = ROOT / p
-    return EngineConfig.model_validate(yaml.safe_load(p.read_text(encoding="utf-8"))), str(p)
+        p = WORK / p
+    return io.load(p), str(p)
 
 
 def shape_split(w_mm, pitch18_mm, L=10.0, b0=0.9, rn=0.25):
@@ -167,6 +167,7 @@ def _ring_polygon(rl_fn, z_ref, za, H, u1, U, T=T_DEG):
     """Ring cavity in (r, z): flat floor to u = u1 from its inner face, flank rising outward at T, roof descending outward at T from the
     inner face at the top, vertical outer side at U. u from rl_fn(z_ref), the inner face: the liner's coolant face, or the closeout's outer surface for a ring
     outside the jacket. Clipped by the true inner face."""
+    from shapely.geometry import Polygon
     tn = math.tan(math.radians(T))
     r0 = rl_fn(z_ref)
     zb = za + H
@@ -185,6 +186,7 @@ def _with_skirt(shell, tab, p, zsup=None):
     """Adds a 45 deg skirt under the lowest outer point of the shell so the ledge between the shell and the jacket wall prints without a flat underside.
     The skirt runs from the outermost-lowest point (support point in the direction (1, -1)) down and inward until it is inside the jacket's outer wall,
     or down to zsup (the flange top) if that comes first."""
+    from shapely.geometry import Polygon
     if hasattr(shell, "geoms"):
         shell = max(shell.geoms, key=lambda g: g.area)
     co = np.array(shell.exterior.coords)
@@ -207,6 +209,7 @@ def ring(tab, z_lo, z_hi, area_req, p, side):
     """Cavity polygon of a ring at the end of the channels. `side` 'head' (injector end, floor at z_lo) or 'exit' (top, roof at z_hi).
     ring_style 'liner' opens the cavity on the liner, which removes the ribs there; 'outer' keeps it outside the closeout.
     Returns dict(cavity, shell, area, H, U, za, zb) with polygons as (r, z) vertex lists, z_c coordinates."""
+    from shapely.geometry import box
     outer = p["ring_style"] == "outer"
     face = tab["ro"] if outer else tab["rl"]
     rl_fn = lambda z: float(np.interp(z, tab["z"], face))
@@ -277,6 +280,7 @@ def _cyl(a, b, r, r1=None, **kw):
 
 
 def _centroid(poly_xy):
+    from shapely.geometry import Polygon
     pg = Polygon(poly_xy)
     return pg.centroid.x, pg.centroid.y
 

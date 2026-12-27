@@ -208,7 +208,7 @@ class _Sim:
             if alpha > self.alpha_max and speed > ALPHA_GUARD_MIN_SPEED and not (t > self.eng.burn_end and q_dyn < self.coast_guard_q):
                 raise ValidityError(
                     f"t={t:.3f}s: angle of attack {math.degrees(alpha):.1f} deg exceeds alpha_max "
-                    f"{math.degrees(self.alpha_max):.1f} deg (Barrowman small-alpha model; reverse flow if > 90)")
+                    f"{math.degrees(self.alpha_max):.1f} deg (Barrowman small-alpha model, reverse flow if > 90)")
             re = rho * speed * self.L / mu
             powered = self.eng.active(t) and self.eng.thrust_at(t) > 0
             ca = self._ca(mach, re, powered)

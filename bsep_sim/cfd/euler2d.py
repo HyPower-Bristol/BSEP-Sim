@@ -27,7 +27,10 @@ SUMMERFIELD = 0.4                # Summerfield (1951): wall p / p_amb at separat
 LEVELS = {"fast": (14, 28), "fine": (14, 28, 56)}   # radial cells at each sequencing level
 AR_MAX = 2.0                     # largest cell aspect ratio dx/dr; 3 and above went unstable in tests with the full chamber
 CHAMBER_RADII = 3.0              # constant-area chamber kept upstream of the first wall curvature, in radii
-PLUME_LENGTH, PLUME_RADIUS, PLUME_NEXT = 10.0, 5.0, 24    # in exit radii; radial cells beyond the jet
+PLUME_LENGTH, PLUME_RADIUS, PLUME_NEXT = 20.0, 10.0, 24   # in exit radii (a block half this size pushes the shocks upstream, docs/verification/plume-cfd.md), radial cells beyond the jet
+# docs/verification/plume-cfd.md, counted again by tests/test_cfd_plume.py
+PLUME_SHOCKS = ("PLUME_SHOCKS_FAILED: shock positions in the plume are not good to 10 %. Of 45 measured air jets at Mach 2 to 3, 36 are within 10 % (90 % asked). "
+                "The others are off by up to 43 %, and in one a later shock was taken for the first")
 SHOCK_DP = 1.0                   # first-order where the pressure changes by more than this between neighbours
 SHEAR_DV, SHEAR_ZETA = 0.15, 0.3   # shear sensor: velocity jump / a, and (dp/p)/(gamma dv/a) below this
 LIM_EPS = 1e-5                   # van Albada epsilon relative to the reference state (stagnation density, a0, p0)
@@ -566,6 +569,7 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
         flags.append(f"SEPARATION_LIKELY: exit wall p/p_amb = {pw_e / p_amb:.2f} < {SUMMERFIELD} (Summerfield); "
                      "this inviscid solution keeps the flow attached")
     if plume:
+        flags.append(PLUME_SHOCKS)
         flags.append("PLUME_ONE_GAMMA: ambient treated as the exhaust gas (same gamma, R) at 300 K")
     nz_ok = res_final[0] < TOL_FINAL or (state == "stalled" and res_final[0] < 1e-4 and drift < 1e-4)
     pl_ok = (not plume) or res_final[1] < TOL_PLUME
@@ -682,7 +686,7 @@ def plot(field, quantity, path, title=None, dpi=220, xlim=None, rmax=None):
     ax.set_ylabel("r [mm]")
     s = field.summary
     ax.set_title(title or f"{label.split(' [')[0]}: mdot {s['mdot']:.4g} kg/s, F_vac {s['thrust_vac']:.5g} N, "
-                 f"Isp_vac {s['isp_vac']:.1f} s; white/black line: M = 1", fontsize=9)
+                 f"Isp_vac {s['isp_vac']:.1f} s. white/black line: M = 1", fontsize=9)
     cb = fig.colorbar(im, ax=ax, orientation="horizontal", pad=0.18, fraction=0.06, aspect=45)
     cb.set_label(label)
     fig.savefig(path, bbox_inches="tight")

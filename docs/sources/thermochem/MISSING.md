@@ -1,5 +1,7 @@
 # Missing primaries, thermochemistry and performance-loss domain
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: NACA TN 3985 (`priem1957propellant`), NACA TN 4098 (`priem1957propellanta`), NASA TM-100785 (`gordon1988finite`), NASA TN D-473 (`zeleznik1960analytical`), NASA TN D-6586 (`bittker1972general`), NACA RM E55C22 (`heidmann1955injection`), NASA TM-79319 (`pavli1979design`), NASA CR-191058 (`pieper1993lox`).
+
 Items needed but not in the library or not retrievable. IPA/LOx thermochemistry primaries are listed separately in `MISSING_ipa_lox.md` (Snelson and Skinner 1961, Chao and Rossini 1965, Parks et al. 1950, Majer and Svoboda 1985, Ambrose et al. 1978, Gude and Teja 1995, Scalabrin and Stringari 2009, ATcT site 403, Wiberg et al.).
 
 | Reference | Why it matters | Status |

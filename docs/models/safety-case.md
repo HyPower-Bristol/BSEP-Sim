@@ -36,7 +36,7 @@ Nothing is drawn in a pass colour, on the page, in the PDF or in the app.
 
 ## What is added
 
-- The report leaves some checks out when an input is missing. Here they are rows that read NOT CHECKED. They are the residual band without held residuals, wall life without the data or without `structures.required_cycles`, the flow limits without `feed.mdot_fuel_max` and `feed.mdot_ox_max`, and each subject for which the design has no check at all.
+- The report leaves some checks out when an input is missing. Here they are rows that read NOT CHECKED. They are the residual band without held residuals, the flow limits without `feed.mdot_fuel_max` and `feed.mdot_ox_max`, and each subject for which the design has no check at all.
 - Eleven subjects without a check in the software are listed every time, for example ignition, joints and leaks, the part as made, and the people on site. The list is the program's own and is not complete. A hazard review has to add to it.
 - Entries of the [verification registry](../verification/registry.md) that are failed, pending or blocked, and hand calculations that do not line up or were left out, are listed. Their number is in the first line.
 - Every warning and note of the analysis is listed, the most serious first. Notes are included because some ask for hardware: a jacket closed at both ends needs relief after a few kelvin of heating, and the liner depends on its ribs and closeout.
@@ -58,8 +58,8 @@ The rows are compared with the written report by a separate path: for each examp
 
 | Demo engine, full run | Rows |
 |---|---|
-| Failed | 1 (bulk boiling in the transient) |
-| Not checked | 5 (Reynolds number of the coolant, residual band, wall life, two flow limits), and 11 subjects without a check |
+| Failed | 2 (bulk boiling in the transient, and a hot wall that yields at every fire) |
+| Not checked | 16 (Reynolds number of the coolant, residual band, 8 pressure-part checks without their inputs or data, 3 pressure margins, two flow limits and the surge of a closing valve), and 11 subjects without a check |
 | Need a decision, or rest on an assumption | 5 and 3 |
 
 ## Limits

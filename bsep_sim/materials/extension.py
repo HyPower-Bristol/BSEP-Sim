@@ -39,7 +39,7 @@ def _c103():
                              note="silicide coated: 0.70 at 1073 K, 0.82 at 1473 K")}
     return ExtensionMaterial("C103", "niobium alloy C-103 (Nb-10Hf-1Ti), recrystallised sheet, bare", p, T_melt=2623.0,
                              T_melt_kind="melting point (Materion)", T_wg_limit=p["yield"].span[1],
-                             T_wg_limit_basis="end of the held strength data; an oxidation coating is needed in service and is not checked")
+                             T_wg_limit_basis="end of the held strength data. An oxidation coating is needed in service and is not checked")
 
 
 def _ti64():
@@ -97,7 +97,7 @@ _CACHE = {}
 
 def get(name: str) -> ExtensionMaterial:
     if name not in _BUILD:
-        raise ValueError(f"unknown extension material {name!r}; one of {NAMES}")
+        raise ValueError(f"unknown extension material {name!r}. One of {NAMES}")
     if name not in _CACHE:
         _CACHE[name] = _BUILD[name]()
     return _CACHE[name]

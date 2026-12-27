@@ -172,17 +172,19 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
     pf, po = F["p_fuel_supply_required"], F["p_ox_supply_required"]
     rows, flags = [], []
 
-    def add(what, key, value, limit, unit, floor=False):
-        st = "not checked" if value is None or limit is None else "ok" if (value >= limit if floor else value <= limit) else "fail"
+    left = F.get("not_included") or {}
+
+    def add(what, key, value, limit, unit, floor=False, low=False):
+        st = "not checked" if value is None or limit is None else "fail" if not (value >= limit if floor else value <= limit) else "not checked" if low else "ok"
         src = rec.source.get(key, "") if limit is not None else ""
         if st == "ok" and not src:                          # a limit nobody can trace is no pass
             st = "not checked"
         rows.append(dict(name=what, key=key, value=value, limit=limit, unit=unit, kind="min" if floor else "max", status=st, source=src))
-    add("Fuel delivery pressure", "p_fuel_max", pf, L.p_fuel_max, "Pa")
-    add("Oxidiser delivery pressure", "p_ox_max", po, L.p_ox_max, "Pa")
+    add("Fuel delivery pressure", "p_fuel_max", pf, L.p_fuel_max, "Pa", low=bool(left.get("fuel")))
+    add("Oxidiser delivery pressure", "p_ox_max", po, L.p_ox_max, "Pa", low=bool(left.get("ox")))
     for s, name, need, m, c in (("fuel", "Fuel", pf, P["mdot_fuel"], L.fuel_curve), ("ox", "Oxidiser", po, P["mdot_ox"], L.ox_curve)):
         if c is not None:                                  # a stand without a curve on record is caught by the note below
-            add(f"{name} delivery pressure at this flow", f"{s}_curve", need, max(c.at(m), 0.0) + p_amb, "Pa")
+            add(f"{name} delivery pressure at this flow", f"{s}_curve", need, max(c.at(m), 0.0) + p_amb, "Pa", low=bool(left.get(s)))
         elif getattr(L, f"p_{s}_max") is not None:
             flags.append(f"NOT CHECKED {s}: the stand's pressure is on record at no flow only. What is left at {m:.3f} kg/s is not known")
     add("Fuel flow", "mdot_fuel_max", P["mdot_fuel"], L.mdot_fuel_max, "kg/s")
@@ -197,6 +199,8 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
             flags.append(f"NOT CHECKED {s}: no loss to {'chill-down, ' if s == 'ox' else ''}start and stop is on record, so the run time is too long")
         elif V is not None and not rec.source.get(f"{s}_start_stop"):
             flags.append(f"NOT CHECKED {s}: the {lost:g} kg lost to start and stop has no source on record")
+    from bsep_sim.engine import supply
+    flags += [x for x in (supply.missing_flag(s, w) for s, w in left.items()) if x]
     if burn is None:
         flags.append("NOT CHECKED: no burn time is entered, so the tanks are not compared with it")
     gap = [r["name"].lower() for r in rows if (r["value"] if r["key"].endswith("_tank") else r["limit"]) is None]
@@ -235,8 +239,9 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
 
 def check_fire(hw, setting, rec: StandRecord, burn=None, pred=None):
     """check() with the prediction and the tank densities worked out here."""
-    from bsep_sim.engine.offdesign import density, predict_fire
+    from bsep_sim.engine.offdesign import density, predict_fire, settled
     o = hw.config.operating
+    setting = settled(hw, setting)
     p = pred or predict_fire(hw, setting)
     rho = (density(o.fuel, setting.fuel_T, 1e6), density(o.oxidizer, setting.ox_T or o.ox_T or (90.17 if o.oxidizer == "LOX" else 293.15), 1e6 if o.oxidizer == "LOX" else 6e6))
     return check(rec, p, setting.p_amb, burn, (o.fuel, o.oxidizer), rho)

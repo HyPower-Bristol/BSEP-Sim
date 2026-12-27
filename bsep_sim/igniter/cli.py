@@ -3,8 +3,9 @@
 """`bsep igniter`: torch size, spark margin, heat share and start timing (docs/models/igniter.md)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from bsep_sim.textio import dump_json
 
 
 def add_cli(sub):
@@ -38,7 +39,7 @@ def load_stage(cfg, path=None, example=False):
 def design_point(cfg):
     """The engine at its design point without the cooling march, losses or structures."""
     from bsep_sim.engine.analysis import analyze
-    return analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    return analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
 
 
 def cli_main(a, cfg):
@@ -82,6 +83,6 @@ def cli_main(a, cfg):
     _flags(list(dict.fromkeys(flags)))
     out = Path(a.out or f"runs/{cfg.name}_igniter")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "igniter.json").write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
+    (out / "igniter.json").write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0

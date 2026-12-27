@@ -50,7 +50,7 @@ class Layout(_M):
     min_post_wall: float | None = Field(None, gt=0, description="thinnest LOx post wall the process can make, m")
     mixing_efficiency: float | None = Field(None, gt=0, le=1, description="mixing efficiency E_m of one element, from a "
                                                                          "cold-flow mixing test")
-    rings: list[Ring] | None = Field(None, min_length=1, max_length=200, description="element positions; chosen automatically if absent")
+    rings: list[Ring] | None = Field(None, min_length=1, max_length=200, description="element positions. Chosen automatically if absent")
     plate_outer_diameter: float | None = Field(None, gt=0, description="injector plate outer diameter, m")
     plate_thickness: float | None = Field(None, gt=0, description="injector plate thickness, m")
     seals: list[Seal] | None = Field(None, max_length=50)
@@ -213,7 +213,7 @@ def _result(lay, rings, pts, r_body, r_chamber_mm, port_xy, t_plate, d_plate, se
         ("seal grooves", lay.seals), ("plate outer diameter", lay.plate_outer_diameter), ("plate thickness", t_plate))
         if v is None]
     notes = [f"smallest web {web:.2f} mm " + ("(input)" if "min_web" in lay.model_fields_set else "(assumed)"),
-             "positions chosen automatically for the largest smallest gap; give layout.rings to fix them" if not lay.rings
+             "positions chosen automatically for the largest smallest gap. Give layout.rings to fix them" if not lay.rings
              else "positions from layout.rings",
              "no seal between the two propellants and no seal material compatibility with LOx is checked"]
     return dict(elements=[dict(id=i + 1, x_mm=x, y_mm=y) for i, (x, y) in enumerate(pts)],

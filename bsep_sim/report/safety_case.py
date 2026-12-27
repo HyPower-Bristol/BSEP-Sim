@@ -23,24 +23,24 @@ STATEMENT = ("This page gives no approval to build, pressurise or fire anything.
 
 # subject -> the start of the names of its checks in the design-checks table, and what it means when the design has none of them
 SUBJECTS = (
-    ("The hot wall melts or burns through", ("Hot-wall", "Wall outside the cooling jacket", "Coating", "Coolant flow", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
-    ("The chamber bursts, collapses or cracks", ("Wall ", "Proof", "Burst", "Liner buckling", "MEOP", "Injector plate", "Flange", "Header wall", "Creep", "Start-up wall yield"), "the design has no structures block"),
+    ("The hot wall melts or burns through", ("Hot-wall", "Soot layer", "Wall outside the cooling jacket", "Coating", "Coolant flow", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
+    ("The chamber bursts, collapses or cracks", ("Start-up wall yield",), "the design has no structures block"),                  # and the rows of the section Structures
     ("The combustion oscillates", ("Chug",), "the injector was not sized, so there is no chugging check"),
     ("The nozzle flow separates", ("Nozzle flow",), "there is no nozzle result"),
-    ("The feed system does not hold the design point", ("Fuel ", "Oxidiser ", "Injector"), "the design has no feed block"),
+    ("The feed system does not hold the design point", ("Fuel ", "Oxidiser ", "Injector", "Boiling at the injector"), "the design has no feed block"),
     ("The part is outside a limit of its design file", (), "the design file states no limits for the part"),       # the rows of the section Design limits
     ("The program itself is wrong", ("Verification registry", "Hand calculations"), "the registry was not read"),
 )
 # what the design-checks table has no row for, always listed
 OUTSIDE = (
-    ("Ignition, hard start and flame-out", "the igniter page sizes a torch, and a hard start or a flame-out is not modelled"),
+    ("Ignition, hard start and flame-out", "the igniter page sizes a torch and the Feed page screens for a hard start, which are not part of the design checks. A flame-out is not modelled"),
     ("High-frequency combustion oscillation", "the screen of the Injector page is not part of the design checks"),
     ("Nozzle side loads and vibration", "bsep sideload gives the side load of a start, which is not part of the design checks"),
     ("A wall without a cooling jacket", "the design checks read the wall over the cooling channels, and bsep uncooled, which heats a bare wall, is not part of them"),
-    ("Joints, seals, bolts, welds and leaks", "the design checks cover the cooled wall alone"),
+    ("Joints, seals, bolts, welds and leaks", "the design checks hold the bolted joints that the design file describes. Seals, welds and leaks have no check"),
     ("Tanks, lines, valves, regulators and relief devices", "the design checks hold only the pressure left at the engine inlet"),
     ("Oxidiser compatibility and cleanliness", "there is no model of ignition of materials or contamination"),
-    ("The part as made: porosity, cracks, trapped powder, real dimensions", "the checks use the drawing and published material data"),
+    ("The part as made: porosity, cracks, trapped powder, real dimensions", "the checks use the drawing and published material data. Only a flaw entered in structures.flaw has a check"),
     ("Valve sequence, purge, abort and loss of control", "the start-up and shutdown profiles are inputs, and a fault in them is not modelled"),
     ("Blast, fragments, noise, fire and gases that harm people", "bsep hazard gives distances, which are not part of the design checks and need the site's own authority"),
     ("Procedures, training and the people on site", "a program cannot check this"),
@@ -81,8 +81,8 @@ class SafetyCase:
 
 
 def subject(check, section=""):
-    if section == "Design limits":
-        return SUBJECTS[5][0]
+    if section in ("Structures", "Design limits"):
+        return SUBJECTS[1 if section == "Structures" else 5][0]
     return next((s for s, names, _ in SUBJECTS if check.startswith(names)), "Other")
 
 
@@ -115,10 +115,6 @@ def gaps(d, rows):
     if cfg.cooling is not None:
         b = d.band
         miss("Cooling relies", "Cooling relies on the model's over-prediction", d.band_note or ("; ".join(b.flags) if b is not None else "") or "the residual band was not run", "Residual band")
-    if cfg.structures is not None and res.regen is not None and res.summary.get("structures_ok") == 1.0:
-        life = res.summary.get("min_life", float("nan"))
-        note = next((f.split(": ", 1)[-1] for f in res.flags if "life not assessed" in f), "the wall screen gives no life")
-        miss("Wall LCF life", "Wall LCF life", f"the screen gives {life:.3g} cycles, and structures.required_cycles states no number to compare with" if life == life else note, "Structures")
     if cfg.feed is not None:
         for start, key in (("Fuel flow limit", "mdot_fuel_max"), ("Oxidiser flow limit", "mdot_ox_max")):
             miss(start, start, f"feed.{key} is not given", "Feed")

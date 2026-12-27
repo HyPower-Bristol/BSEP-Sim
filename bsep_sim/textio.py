@@ -3,7 +3,10 @@
 """Find and read the files that users and configs name."""
 from __future__ import annotations
 
+import json
+import math
 import os
+from numbers import Real
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +15,18 @@ CHECKOUT = (ROOT / "pyproject.toml").is_file()                             # Fal
 WORK = ROOT if CHECKOUT else Path.cwd()     # holds runs/, designs/ and data/: the clone, or the folder a wheel is started in
 EXAMPLES = ROOT / "configs" if CHECKOUT else ROOT / "bsep_sim/examples"     # the example engines (setup.py copies them into the wheel)
 GAS_SIDE = "data/gas_side/"                 # how configs name the heat-load tables in TABLES / "gas_side"
+
+
+def dump_json(o, **kw) -> str:
+    """json.dumps with null for a number that is not finite. `NaN` is no JSON, and most programs refuse a file that holds it."""
+    def plain(v):
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [plain(x) for x in v]
+        return None if isinstance(v, float) and not math.isfinite(v) else v
+    default = kw.pop("default", None)
+    return json.dumps(plain(o), default=None if default is None else lambda v: plain(default(v)), allow_nan=False, **kw)
 
 
 def read_user_text(path) -> str:
@@ -60,9 +75,15 @@ def in_data(path) -> bool:
     return _inside(path)[0] is not None
 
 
+def is_nan(v) -> bool:
+    return isinstance(v, Real) and v != v
+
+
 def csv_cell(v):
     """A cell for a CSV file. Text that a spreadsheet would run as a formula (it starts with =, +, -, @, tab or return) gets an
-    apostrophe in front. Numbers, also those held as text, stay as they are."""
+    apostrophe in front. Numbers, also those held as text, stay as they are. A value that does not exist (NaN) is an empty cell."""
+    if is_nan(v):
+        return ""
     if not isinstance(v, str) or v[:1] not in ("=", "+", "-", "@", "\t", "\r"):
         return v
     try:
@@ -94,3 +115,12 @@ def input_file(path, working_dir=True) -> Path:
         if (WORK / p).exists():
             return WORK / p
     return ROOT / p
+
+
+def no_nan(o):
+    """The same data with None, null in JSON, for every value that does not exist. NaN is not JSON."""
+    if isinstance(o, dict):
+        return {k: no_nan(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [no_nan(v) for v in o]
+    return None if is_nan(o) else o

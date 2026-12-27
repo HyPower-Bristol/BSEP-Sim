@@ -46,10 +46,10 @@ def test_every_check_of_the_written_report_is_on_the_written_page(name, tmp_path
     d = collect.build(io.load(ROOT / f"configs/{name}.yaml"), band=False, transient=False)
     document.write(d, tmp_path / "r", formats=("md",))
     sc.write(sc.from_report(d), tmp_path / "s", formats=("md",))
-    report = [c for h, c in _tables((tmp_path / "r/report.md").read_text(encoding="utf-8")) if h == ("check", "result", "criterion", "status", "section")]
+    report = [c for h, c in _tables((tmp_path / "r/report.md").read_text(encoding="utf-8")) if h[:5] == ("check", "result", "criterion", "status", "section")]
     page = [c for h, c in _tables((tmp_path / "s/safety_case.md").read_text(encoding="utf-8")) if h[:2] == ("subject", "check")]
     assert len(report) >= 5
-    for check, result, criterion, status, section in report:
+    for check, result, criterion, status, section, *_ in report:
         got = [c for c in page if c[1] == check and c[2] == criterion and c[3] == result]
         assert len(got) == 1 and got[0][5] == f"{status} ({section})", check
         assert got[0][4] == {"FAIL": "FAILED", "PASS": "INSIDE LIMIT IN THE MODEL", "NOT CHECKED": "NOT CHECKED", "NOT RUN": "NOT CHECKED", "NO DATA": "NOT CHECKED", "REVIEW": "REVIEW",
@@ -97,7 +97,7 @@ def test_a_status_the_page_does_not_know_is_not_checked(demo, monkeypatch):
 def test_a_check_that_the_report_leaves_out_gets_a_row(demo):
     names = {r[0] for r in document.checks(demo)}
     rows = {r["check"]: r for r in sc.from_report(demo).rows}
-    for n, why in (("Cooling relies on the model's over-prediction", "not run"), ("Wall LCF life", "no reduction of area"), ("Fuel flow limit", "feed.mdot_fuel_max is not given")):
+    for n, why in (("Cooling relies on the model's over-prediction", "not run"), ("Fuel flow limit", "feed.mdot_fuel_max is not given")):
         assert n not in names and rows[n]["state"] == sc.OPEN and why in rows[n]["criterion"]
     bare = sc.build(io.load(ROOT / "configs/example_2kN_30bar_n2o_ethanol90.yaml"), quick=True)
     got = {r["check"] for r in bare.of(sc.OPEN)}
@@ -128,7 +128,7 @@ def test_failed_and_pending_checks_of_the_program_are_named(demo):
 
 
 def test_command_and_exit_codes(tmp_path, capsys):
-    assert cli.main(["safety-case", str(DEMO), "--quick", "-o", str(tmp_path / "a")]) == 0
+    assert cli.main(["safety-case", str(DEMO), "--quick", "-o", str(tmp_path / "a")]) == 3                        # its wall yields at every fire
     out = capsys.readouterr().out
     assert "gives no approval" in out and "Not checked (" in out and "No check in the program" in out and {p.name for p in (tmp_path / "a").iterdir()} == {"safety_case.html", "safety_case.md", "safety_case.pdf"}
     assert cli.main(["safety-case", str(DEMO), "--quick", "--strict", "-o", str(tmp_path / "a")]) == 3

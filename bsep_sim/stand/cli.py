@@ -3,8 +3,9 @@
 """Commands of the test stand: `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard` (docs/models/stand.md)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from bsep_sim.textio import dump_json
 
 BAR = 1e5
 CMDS = ("readings", "stand", "water", "hazard")
@@ -75,7 +76,7 @@ def _finish(out, name, data, flags):
     from bsep_sim.report.document import _json_default
     _flags(flags)
     out.mkdir(parents=True, exist_ok=True)
-    (out / name).write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
+    (out / name).write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -196,7 +197,7 @@ def _hazard(a):
         print(f"{o['total']:g} kg of propellant counts as {o['equivalent']:.1f} kg of explosive ({100 * o['factor']:g} %)")
         print(f"distance for blast alone {o['blast']:.0f} m" + (f", for fragments {o['fragment']:.0f} m" if o["fragment"] else "") + "\n")
     print(f"{o['verdict'].upper()}" + (f": the standard gives no distance for so little propellant, {o['decides']} has to decide" if o["decides"] and o["verdict"] != "fail" else "") + "\n")
-    _table([dict(what=r["name"], needed_m=r["need"], entered_m=r["have"], state=r["status"], note="guide only" if r["guide"] else "") for r in o["rows"]])
+    _table([dict(what=r["name"], needed_m=r["need"], entered_m=r["have"], state=r["status"], note="WARNING: closer than the table" if r["close"] else "guide only" if r["guide"] else "") for r in o["rows"]])
     if o["spill"]:
         q = o["spill"]
         print(f"\n{q['mass']:g} kg of oxygen gives {q['gas']:.1f} m3 of gas, enough to bring {q['mixed']:.0f} m3 of air to 23.5 % oxygen (a half ball of {q['radius']:.1f} m)")
