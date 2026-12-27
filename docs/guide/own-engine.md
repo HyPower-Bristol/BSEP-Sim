@@ -121,21 +121,21 @@ bsep shutdown designs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
 
 | Fuel kept flowing for | Outlet open to the air | Outlet held at 20 bar |
 |---:|---|---|
-| 0 s | boils at 4.1 s | boils at 4.8 s |
-| 1 s | boils at 6.3 s | no boiling |
+| 0 s | boils at 4.1 s | boils at 4.9 s |
+| 1 s | boils at 6.2 s | no boiling |
 | 2 s | no boiling | no boiling |
 
 The fire ends at 4 s. Two seconds of fuel are enough here without holding any pressure. Put `fuel_lag: 2.0` in the `transient` block and build the report again. The FAIL for boiling is gone.
 
 ## 7. What is still open
 
-The shakedown is the only FAIL left, at 1.58 against a limit of 1. No change on this page removes it, because the hot face of this liner yields in every fire. Its life is then set by fatigue, and someone has to decide how many fires are enough and show them by test. `bsep report` still ends with exit code 3.
+The shakedown is the only FAIL left, at 1.75 against a limit of 1. No change on this page removes it, because the hot face of this liner yields in every fire. Its life is then set by fatigue, and someone has to decide how many fires are enough and show them by test. `bsep report` still ends with exit code 3.
 
 The design is a first draft, and these points need an answer before anyone makes it.
 
 | Open point | What to do |
 |---|---|
-| The hot wall is at 1,191 K, 64 K below the limit | run the [2-D wall section](../models/heat-wall-section.md) and look for more margin |
+| The hot wall is at 1,191 K, and 1,228 K in the [2-D wall section](../models/heat-wall-section.md), 27 K below the limit | look for more margin |
 | The coolant formula is outside its range at 7 of 60 stations | the hottest point is not one of them. [Cooling](cooling.md) explains the range |
 | The hot face yields in every fire, and its life is not known | see [Structure](structure.md) |
 | The wall is hotter than the held conductivity data, which end at 993 K | the last value is used above that. No better data are held |

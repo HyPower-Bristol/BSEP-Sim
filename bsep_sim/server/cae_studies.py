@@ -341,7 +341,7 @@ def pair_patch(cfg, fuel, ox):
 
 
 # shares of the best O/F tried in turn, until the jacket keeps the wall under its limit
-_OF_STEPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42)
+_OF_STEPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35)
 
 
 def _pair_at(cfg, patch, ox):
