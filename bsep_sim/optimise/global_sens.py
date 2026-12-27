@@ -59,7 +59,7 @@ def spans(cfg, inputs=None):
     if inputs:
         bad = [n for n in inputs if n not in INPUTS]
         if bad:
-            raise ValueError(f"unknown input {bad[0]!r}; choose from {', '.join(INPUTS)}")
+            raise ValueError(f"unknown input {bad[0]!r}. Choose from {', '.join(INPUTS)}")
         lost = [n for n in inputs if n not in have]
         if lost:
             raise ValueError(f"{lost[0]} has no stated range: {none.get(lost[0], 'this design does not have it')}")
@@ -177,6 +177,7 @@ def analyse(cfg, method="morris", n=None, inputs=None, outputs=None, ipa_table=T
         b, why = se._job((base, regen, ipa_table, outs))
         if b is None:
             raise ValueError(f"the base design does not run: {why}")
+        notes += se.cautions(b, outs)
         done[0] += 1
         corners = np.array(list(itertools.product((0.0, 1.0), repeat=k)))
         yc = run(corners)

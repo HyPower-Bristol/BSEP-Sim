@@ -178,7 +178,7 @@ def test_the_page_result_carries_the_3d_check():
     assert "print_3d" not in compute.tier2(c, dict(print_3d=False))
     r = wiring.print_fit(c, dict(fit=True), None)
     assert r["ok"] is None and any("roof_overhang_deg" in x["text"] for x in r["changes"])
-    v = [f for f in compute.tier1(_demo(**PROFILE).model_copy(update=dict(structures=None, transient=None)))["flags"] if "NOT CHECKED" in f]
+    v = [f for f in compute.tier1(_demo(**PROFILE).model_copy(update=dict(structures=None, transient=None)))["flags"] if "print limit NOT CHECKED" in f]
     assert len(v) == 1 and "closeout" in v[0]
 
 

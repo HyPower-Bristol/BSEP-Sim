@@ -5,7 +5,7 @@ facts:
   features: [H04]
   Known error: Fails. It gave 0.8 times the measured flux ratio with one injector and 0.55 with the other, so it credits the film with too much
   Not covered: UNVALIDATED for IPA. The liquid film formula is outside its data for IPA at 30 bar and above
-  Used in: "Python only, `FilmCooledGas`. The app does not use it"
+  Used in: "Config `film`, off by default. `bsep run`, `bsep uncooled`"
   Code: "`bsep_sim/heat/film.py`, tests in `tests/test_heat_film.py`"
 moved:
   equations: [model-all-equations-from-nasa-sp-8124-ewen-and-evensen-1977-ntrs-19780013268-ewen1977liquid-checked-against-page-renders]
@@ -76,7 +76,7 @@ c^* = \sum_i w_i c^*_i, \qquad I_{sp,vac} = \sum_i w_i I_{sp,vac,i}(p_e) \tag{8}
 | \(\psi_L\) | the same for the vapour of a liquid film, 0.025 to 0.06 | none |
 | \(H\) | enthalpy. \(H_o\) is the stagnation value and \(H_{c,sv}\) that of saturated vapour | J/kg |
 | \(T_{if}\), \(p_v\) | temperature and vapour pressure at the surface of the liquid | K, Pa |
-| \(\sigma\), \(\delta\) | surface tension, and a factor for the injection holes of 1.0 to 1.6 | N/m, none |
+| \(\sigma\), \(\delta\) | surface tension, and a factor for the injection holes. 1.0 to 1.6 for holes along the wall, down to 0.4 for swirl | N/m, none |
 | \(St\), \(MW\) | Stanton number, molar mass | none, kg/mol |
 | \(w_i\) | share of the total flow in each stream | none |
 
@@ -88,7 +88,7 @@ c^* = \sum_i w_i c^*_i, \qquad I_{sp,vac} = \sum_i w_i I_{sp,vac,i}(p_e) \tag{8}
 |---|---|
 | The film does not burn | in one test it burned at the wall and raised the heat flux |
 | The core is evenly mixed | a real injector leaves oxygen-rich streaks at the wall |
-| \(\psi_m\), \(\psi_L\) and \(\delta\) as published | values outside the published ranges are refused |
+| \(\psi_m\), \(\psi_L\) and \(\delta\) as published | \(\psi_L\) and \(\delta\) outside the published ranges are refused. \(\psi_m\) at injection is accepted from 1 to 4. A value under 3 is below the published range and gives the film too much credit |
 | \(X_e\) up to 2 × 10⁵ | IPA gives 4 × 10⁵ at 30 bar and 2.5 × 10⁶ at 50 bar, so the length of a liquid IPA film cannot be predicted |
 | Vapour pressure below the critical pressure | near 70 bar and above no liquid IPA film can exist. Use `state="gas"` there |
 | Surface tension of IPA from a handbook value | not checked against a primary source |
@@ -96,7 +96,7 @@ c^* = \sum_i w_i c^*_i, \qquad I_{sp,vac} = \sum_i w_i I_{sp,vac,i}(p_e) \tag{8}
 <a id="integration"></a>
 ## Use in the software
 
-The model wraps the gas side of the cooling march from Python. It is not connected to the app or the config.
+The config block `film` switches the model on for the cooling march, the performance and the chamber without a jacket. The fuel must be IPA. Every result with a film is flagged UNVALIDATED. From Python the class can be used directly.
 
 ```python
 from bsep_sim.heat.film import FilmCooledGas
@@ -122,7 +122,7 @@ The code reproduces the closed forms and the limits of the source in 21 tests. T
 <a id="validation-cr-171714-held-out-no-tuning"></a>
 ## Validation
 
-[@michel1983combustion] fired LOx and ethanol in a water-cooled chamber with a ring of 36 film holes. The test is the heat flux with the film divided by the flux without it, so the error of the base model cancels. All constants were the published ones.
+[@schoenman1983combustion] fired LOx and ethanol in a water-cooled chamber with a ring of 36 film holes. The test is the heat flux with the film divided by the flux without it, so the error of the base model cancels. All constants were the published ones.
 
 | Injector | Points | Measured ratio | Predicted ratio | Mean error, low and high mixing constant |
 |---|---:|---|---|---|

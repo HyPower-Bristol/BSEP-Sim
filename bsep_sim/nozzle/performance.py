@@ -113,8 +113,8 @@ def sea_level_performance(contour, pc, of, p_amb, criterion="schmucker", dfh_sou
     return SeaLevelPerformance(
         criterion, s.separated, eps_e, s.eps_sep, s.x_sep, s.psep_over_pa, gamma, cstar, cf, cf, cf * cstar / G0,
         cf_full * cstar / G0, perf.isp_amb * eta_cstar, perf.amb_mode, case,
-        "ideal 1-D; separated-flow thrust UNVALIDATED (Kalt-Badal, conical-nozzle data only)"
-        if s.separated else "ideal 1-D full flow; separation margin from the criterion (UNVALIDATED for LOx/IPA)")
+        "ideal 1-D. Separated-flow thrust UNVALIDATED (Kalt-Badal, conical-nozzle data only)"
+        if s.separated else "ideal 1-D full flow. Separation margin from the criterion (UNVALIDATED for LOx/IPA)")
 
 
 # --- divergence (thrust) efficiency of Rao parabolic bells: SP-125 Fig 4-12 nodes only -----------------------------
@@ -137,10 +137,10 @@ def divergence_efficiency_sp125(l_frac, eps):
     if lf == 60:
         e = [p[0] for p in _FIG412_LF60]
         if not e[0] <= eps <= e[-1]:
-            raise ValueError(f"Fig 4-12 Lf 60 % curves span eps 10-40; eps = {eps:.2f}")
+            raise ValueError(f"Fig 4-12 Lf 60 % curves span eps 10-40. Here eps = {eps:.2f}")
         import numpy as _np
         return float(_np.interp(eps, e, [p[1] for p in _FIG412_LF60]))
-    raise ValueError(f"Fig 4-12 has digitised nodes only at Lf 60, 85, 100 %; got {lf:.1f} %")
+    raise ValueError(f"Fig 4-12 has digitised nodes only at Lf 60, 85, 100 %. Got {lf:.1f} %")
 
 
 def delivered_cf(cf_vac, pc, pe, p_amb, eps, lam):

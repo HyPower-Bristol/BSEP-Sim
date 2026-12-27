@@ -139,6 +139,45 @@ def test_the_flow_range_of_the_factor_is_said(res, fs, liq):
     assert any(x.startswith("NOT CHECKED fuel: the factor comes from 0.06 kg/s and is used at 0.602 kg/s") for x in o["flags"])
 
 
+def test_the_doubts_travel_with_the_factor(res, fs, liq):
+    """A factor from one low-flow fire, used in the feed system, the burn, the start and the supply pressure of the design."""
+    from bsep_sim.engine import hardware, supply
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.feed import transient
+    low = made(fs, liq, "low", 0.1, ("fuel",))
+    low = low.model_copy(update=dict(fuel=low.fuel.model_copy(update=dict(p_engine=low.fuel.p_engine - 6e3))))
+    new = FeedSystem(**run(res, fs, low)["system"]).model_copy(update=dict(fires=[]))
+    f = new.fuel.line_factor
+    assert f > 2 and new.fuel.line_factor_flow == pytest.approx((0.06, 0.06))
+    is_size, is_flow = (lambda x: x.startswith("NOT CHECKED fuel") and f"factor is {f:.3g}" in x), (lambda x: x.startswith("NOT CHECKED fuel") and "comes from 0.06 kg/s and is used at 0.6" in x)      # noqa: E731
+    o = S.size(res, new)
+    assert any(map(is_size, o["flags"])) and any(map(is_flow, o["flags"])) and len(o["sides"]["fuel"]["doubts"]) == 2 and o["sides"]["ox"]["doubts"] == []
+    mild = new.model_copy(update=dict(fuel=new.fuel.model_copy(update=dict(line_factor=1.3))))                     # a factor that looks right is no pass either
+    g = S.size(res, mild)["flags"]
+    assert any("factor of 1.3 comes from 0.06 kg/s" in x for x in g) and not any(map(is_size, g))
+    typed = new.model_copy(update=dict(fuel=new.fuel.model_copy(update=dict(line_factor=1.3, line_factor_flow=None))))
+    assert any("was measured at is not entered" in x for x in S.size(res, typed)["flags"]) and S.factor_doubts(fs.fuel, 0.6) == [] and S.factor_doubts(mild.fuel, 0.062) == []
+    hw = hardware.freeze(res.config)
+    assert any("factor of 1.3 comes from 0.06 kg/s" in x for x in S.burn(hw, mild, 0.5, 10).flags)
+    assert any("factor of 1.3 comes from 0.06 kg/s" in x for x in transient.run(hw, mild, "start").flags)
+    # taken over into the supply pressure of the design
+    d = res.config.model_dump()
+    loss = o["sides"]["fuel"]["dp_line"]
+    bore = dict(fitting="exit", bore=0.012)
+    d["feed"].update(dp_lines_fuel=loss, dp_lines_note_fuel=dict(dp=loss, text=". ".join(o["sides"]["fuel"]["doubts"])), path_fuel=dict(inlet_fitting=bore, inlet_manifold=bore, turn_in=dict(fitting="entrance"), turn_out=dict(fitting="exit"), injector_manifold=bore),
+                     path_ox=dict(inlet_fitting=bore, injector_manifold=bore))
+    c = EngineConfig.model_validate(d)
+    (flag,) = supply.missing_flags(c)
+    assert flag.startswith("NOT CHECKED: the fuel supply pressure rests on a line loss that is not checked") and "comes from 0.06 kg/s" in flag
+    from bsep_sim.engine import analysis, offdesign as od
+    b = analysis.analyze(c).feed_budget["fuel"]
+    assert b["state"] == "not checked" and next(r for r in b["rows"] if r["key"] == "lines")["note"].startswith("not checked: ")
+    p = od.predict_fire(hardware.freeze(c), od.FireSetting(pc=40e5, of=1.2), fast=True, suggest_backpressure=False)
+    assert p.status == "not checked" and len(p.feed["not_included"]["fuel"]) == 1 and p.feed["not_included"]["ox"] == []
+    d["feed"]["dp_lines_fuel"] = 1.0e5                                                                              # typed over: the note belongs to the old value
+    assert supply.missing_flags(EngineConfig.model_validate(d)) == []
+
+
 def test_a_venturi_line_is_not_calibrated(res, fs, liq):
     from bsep_sim.feed.spec import Venturi
     line = list(fs.fuel.line) + [Venturi(d_throat=4e-3, cd=0.95)]

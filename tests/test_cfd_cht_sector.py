@@ -3,7 +3,6 @@
 """bsep_sim.cfd.cht_sector: geometry, closure checks, the CFD-pack case, cancel, the engine adapter and the server task (docs/models/fast-cht-sector.md)."""
 import math
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -49,9 +48,17 @@ def pack_result():
     if not (PACK / "send/cases.csv").exists():
         pytest.skip("CFD pack not present")
     import validate_cht_sector as v
-    cpu = time.process_time()
-    r = cs.solve(v.pack_case("tca_split_2p3x"), "fast")
-    r.cpu_seconds = time.process_time() - cpu
+    work, cg = [], cs.cg
+
+    def counted(A, b, **kw):
+        n = [0]
+        out = cg(A, b, callback=lambda _x: n.__setitem__(0, n[0] + 1), **kw)
+        work.append(n[0] * A.nnz)
+        return out
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(cs, "cg", counted)
+        r = cs.solve(v.pack_case("tca_split_2p3x"), "fast")
+    r.cg_work = work
     return r
 
 
@@ -62,9 +69,9 @@ def test_pack_closure(pack_result):
     assert abs(s["enthalpy_check"]) < 1e-9                   # coolant enthalpy rise equals that heat
     assert 0.98 < s["wetted_check"] < 1.04                   # weighted face area against the section perimeter
     assert s["section_area_mm2"] == pytest.approx(2.2252, abs=2e-3)   # mid-window section area (mesh: 2.2258 mm2 at the throat)
-    # the "fast" setting stays fast: the work it does, and its own processor time (the clock also counts waiting for a busy machine)
+    # the "fast" setting stays fast: the work it does, which is the same on every machine. Seconds, also of the processor, grow on a busy one
     assert s["cells"] < 200_000 and s["outer_iterations"] <= 15
-    assert pack_result.cpu_seconds < 60
+    assert 0 < sum(pack_result.cg_work) < 7e9                 # iterations times matrix entries of all the heat solves: 4.6e9 in 11 solves
 
 
 def test_pack_hand_checks(pack_result):

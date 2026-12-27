@@ -5,22 +5,22 @@
 .v3root:active{cursor:grabbing}
 .v3root .v3c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .v3root .v3tri{position:absolute;left:10px;bottom:6px;width:60px;height:60px;pointer-events:none;z-index:2}
-.v3root .v3cap{position:absolute;left:76px;bottom:8px;color:#fff;font-size:10.5px;line-height:1.35;white-space:pre;pointer-events:none;z-index:2}
+.v3root .v3cap{position:absolute;left:76px;bottom:8px;color:#fff;font-size:11px;line-height:1.35;white-space:pre;pointer-events:none;z-index:2}
 .v3root .v3leg{position:absolute;left:14px;top:10px;background:#fff;border:1px solid #444;padding:6px 9px 7px;font-size:11px;color:#000;z-index:3;cursor:default}
 .v3root .v3leg .lt{margin-bottom:2px;font-size:11.5px}
 .v3root .v3leg .lr{display:flex;align-items:center;height:10px;line-height:10px}
 .v3root .v3leg .lr i{width:15px;height:10px;margin-right:8px;flex:none}
-.v3root .v3leg .lr span{font-size:10px;min-width:54px;text-align:right}
-.v3root .v3leg .lu{margin-top:3px;color:#444;font-size:10px}
+.v3root .v3leg .lr span{font-size:11px;min-width:54px;text-align:right}
+.v3root .v3leg .lu{margin-top:3px;color:#444;font-size:11px}
 .v3root .v3leg .pgrad{height:8px;margin-top:3px;border:1px solid #666}
-.v3root .v3leg .prow{display:flex;justify-content:space-between;font-size:10px;color:#222}
+.v3root .v3leg .prow{display:flex;justify-content:space-between;font-size:11px;color:#222}
 .v3root .v3bar{position:absolute;right:8px;top:8px;display:flex;gap:3px;align-items:center;z-index:5;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 200px)}
-.v3root .v3b{font:10.5px var(--vfont);color:#111;background:linear-gradient(#f4f5f7,#d9dce2);border:1px solid #4a505c;border-radius:2px;padding:2px 7px;min-height:20px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
+.v3root .v3b{font:11px var(--vfont);color:#111;background:linear-gradient(#f4f5f7,#d9dce2);border:1px solid #4a505c;border-radius:2px;padding:2px 7px;min-height:20px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
 .v3root .v3b:hover{background:linear-gradient(#fff,#e6e9ee)}
 .v3root .v3b.on{background:#27456f;color:#fff;border-color:#0f2442}
 .v3root .v3b:disabled{opacity:.45;cursor:default}
 .v3root .v3s{width:6px}
-.v3root .v3t{font-size:10px;min-width:0}
+.v3root .v3t{font-size:11px;min-width:0}
 .v3root .v3panel{position:absolute;right:8px;top:36px;width:236px;max-height:calc(100% - 46px);overflow:auto;background:#fff;border:1px solid #444;padding:6px 9px 8px;z-index:6;color:#111;font-size:11px;cursor:default}
 .v3root .v3h{font-weight:600;margin:6px 0 3px;color:#222;border-bottom:1px solid #d5d8de;padding-bottom:1px}
 .v3root .v3h:first-child{margin-top:0}
@@ -28,7 +28,7 @@
 .v3root .v3l{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .v3root .v3r{display:grid;grid-template-columns:70px 1fr 48px;align-items:center;gap:4px;margin:3px 0}
 .v3root .v3r input{width:100%;min-width:0}
-.v3root .v3r b{font-weight:400;text-align:right;font-size:10.5px}
+.v3root .v3r b{font-weight:400;text-align:right;font-size:11px}
 .v3root .v3sel{width:100%;font:11px var(--vfont);padding:1px 2px}
 .v3root .probe{position:absolute;pointer-events:none;background:#fffbe0;border:1px solid #777;padding:3px 7px;font-size:11.5px;z-index:7;white-space:nowrap;color:#111}
 .v3root .v3msg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:4;max-width:80%;pointer-events:none}

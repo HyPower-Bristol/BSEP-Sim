@@ -19,6 +19,10 @@ from scipy.optimize import brentq, minimize_scalar
 
 from bsep_sim.heat import manifold as mf
 
+# Port pressure in 3-D CFD over that of the 1-D model with the ring speed kept, finest settled runs, and the limits written before them (docs/verification/manifold-cfd-results.md)
+PRESSURE_3D = (dict(ring="Square test ring", over=0.030, limit=0.02, status="FAILED", why="The model leaves out the lost speed of the port jet and the uneven flow in a short branch"),
+               dict(ring="Ring of the demo engine", over=0.026, limit=0.05, status="pass", why="The same two losses, on longer branches"))
+
 
 @dataclass(frozen=True)
 class Shape:
@@ -344,7 +348,7 @@ def design(res, spec):
                   side_end=r["shape"].side_end if r["shape"] else None, constant_volume=r["constant"].volume() if r["constant"] else None,
                   constant_side=r["constant"].side_port if r["constant"] else None, spread_at_max=r["spread_at_max"]) for r in rows]
     return dict(ring=spec.ring, circuit=dict(n=c.n, mdot=c.mdot, dp=c.dp_ch, exponent=c.exponent, r_wall=c.r_wall, rho=c.rho), target=spec.target, shape=chosen, options=table,
-                checks=checks, flags=flags)
+                checks=checks, flags=flags, pressure_3d=[dict(r) for r in PRESSURE_3D])
 
 
 def write_csv(path, d):

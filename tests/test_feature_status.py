@@ -22,6 +22,7 @@ def test_ids_unique_and_ranks_valid():
     assert D.id.is_unique
     assert set(D["rank"]) <= set(NAMES)
     assert (D.rank_name == D["rank"].map(NAMES)).all()
+    assert not [r.id for r in D.itertuples() if ";" in f"{r.feature}{'' if pd.isna(r.notes) else r.notes}"]              # wording: see docs/reference/writing-pages.md
 
 
 @pytest.mark.parametrize("row", [r for r in D.itertuples() if r.rank >= 4], ids=lambda r: r.id)

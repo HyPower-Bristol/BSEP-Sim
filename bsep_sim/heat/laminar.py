@@ -11,8 +11,10 @@ The three constants follow from two exact solutions of the boundary-layer equati
     C2   (C3 - 1)/2, which leaves the equation free of dimensions
 tests/test_review_round2.py solves both flows (Falkner-Skan momentum and energy equations) and derives the constants.
 
-Acceleration parameter K = (mu/(rho u^2)) du/dx at free-stream conditions. NASA SP-8124 gives K = 3.3e-6 as the value above which a turbulent
-layer tends to laminar flow.
+Acceleration parameter of NASA SP-8124, equation 4 (printed page 53), at free-stream conditions, with s along the contour and r the local radius:
+    K = mu/(rho u) [ (1/u) du/ds + 0.4 (1/r) dr/ds ]
+SP-8124 gives K >= 3.3e-6 over a certain distance upstream as the criterion for a turbulent layer to turn laminar. The radius term is negative in a convergent. `acceleration_simple`
+leaves it out and takes the axial distance. It is the form for a flat wall, and is kept to show what the comparison gave with it.
 """
 from __future__ import annotations
 
@@ -31,8 +33,15 @@ def stanton_laminar(x, r, G, mu):
         return C1 * np.sqrt(mu) * r * G ** C2 / np.sqrt(I)
 
 
-def acceleration_parameter(x, u, rho, mu):
-    """K along x."""
+def acceleration_parameter(x, r, u, rho, mu):
+    """K of SP-8124 equation 4 along the wall. x axial, r radius."""
+    x, r, u, rho, mu = (np.asarray(v, float) for v in (x, r, u, rho, mu))
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(r)))])
+    return mu / (rho * u) * (np.gradient(u, s) / u + 0.4 * np.gradient(r, s) / r)
+
+
+def acceleration_simple(x, u, rho, mu):
+    """(mu/(rho u^2)) du/dx along x."""
     x, u, rho, mu = (np.asarray(v, float) for v in (x, u, rho, mu))
     return mu / (rho * u ** 2) * np.gradient(u, x)
 

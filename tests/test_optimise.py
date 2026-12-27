@@ -644,6 +644,26 @@ def test_a_metric_that_is_not_a_number_survives_a_resume(tmp_path, quick, goal):
     assert r.info["status"] == "done" and r.designs["cached"].sum() == n and r.designs[cols].equals(whole[cols])
 
 
+def test_a_caution_of_the_models_survives_a_resume(tmp_path, monkeypatch):
+    """A soot layer and a jacket drop that reads low leave a design not checked. A stored design keeps both, and the limits that rest on them are named."""
+    from bsep_sim.optimise import study
+    s = spec("caution", [Variable(path="x", low=0, high=1, start=0.5)], [Objective(metric="cost")], [Constraint(metric="T_wg_max_K", op="<=", limit=1300.0), Constraint(metric="pressure_margin_bar", op=">=", limit=0.0)],
+             name="grid", levels=3)
+    old = Problem.evaluate
+    monkeypatch.setattr(Problem, "evaluate", lambda self, v, *a, **k: dict(old(self, v, *a, **k), soot="soot text", dp_add={"fuel": 2.0}, jacket_dp_low=["jacket drop reads low"]))
+    f = lambda v: dict(cost=v["x"], T_wg_max_K=900.0, pressure_margin_bar=1.0)          # noqa: E731
+    whole = Study(s, evaluator=f, workers=0, checkpoint=tmp_path / "d.csv").run()
+    assert set(whole.designs["status"]) == {"not checked"} and "soot text" in whole.designs["reason"][0] and "2.0 bar low" in whole.designs["reason"][0]
+    assert set(study.BASIS) >= {"soot", "dp_add", "jacket_dp_low"}
+    monkeypatch.setattr(Problem, "evaluate", None)          # nothing runs again
+    again = Study(s, evaluator=f, workers=0, warm=read_designs(tmp_path / "d.csv")).run()
+    assert list(again.designs["status"]) == list(whole.designs["status"]) and list(again.designs["reason"]) == list(whole.designs["reason"])
+    assert again.info["jacket_dp_note"] == whole.info["jacket_dp_note"]
+    rec = dict(status="ok", metrics={"cost@base": 0.0, "T_wg_max_K@base": 900.0, "pressure_margin_bar@base": 1.0})
+    p = Problem(s, evaluator=f)
+    assert p.unchecked(dict(rec, soot="x")) == ["T_wg_max_K"] and p.unchecked(dict(rec, dp_add={"fuel": 2.0})) == ["pressure_margin_bar"] and p.unchecked(rec) == ["cost"][:0]
+
+
 def _demo_study(**kw):
     return dict(variables=[dict(path="cooling.0.helix_deg", low=20, high=35)], objectives=[dict(metric="T_wg_max_K")], record=["life_fires"], method=dict(name="lhs", samples=3, seed=1), ipa_table=True,
                 set={"cooling.0.n_stations": 20, "losses": None, "transient": None, "injector": None}, **kw)

@@ -19,8 +19,9 @@ import numpy as np
 
 OUTPUTS = ("T_wg_max_K", "T_coolant_out_K", "jacket_dp_bar", "pressure_margin_bar", "q_max_MW_m2", "isp_ideal_s")
 RANGE = "summary:coolant_not_checked_stations"
+DP_LOW = "summary:fuel_jacket_dp_add_max"          # Pa, there only when the channel is too smooth for the roughness model
 MAX_INPUTS = 5
-KIND = "bsep surrogate 2"
+KIND = "bsep surrogate 3"
 LABEL = "These values are read from a fitted surface. The error is the largest one seen at points that were kept out of the fit, and a new point can be further off. It is the error against the cooling march. The error of the march itself is not in it."
 
 
@@ -53,7 +54,7 @@ def _selected(ranges, base):
     out = []
     for n, (lo, hi) in ranges.items():
         if n not in INPUTS:
-            raise ValueError(f"unknown input {n!r}; choose from {', '.join(INPUTS)}")
+            raise ValueError(f"unknown input {n!r}. Choose from {', '.join(INPUTS)}")
         x, why = base_value(INPUTS[n], base)
         if x is None:
             raise ValueError(f"{n}: {why}")
@@ -102,11 +103,11 @@ def build(cfg, ranges, n=None, holdout=40, outputs=None, stations=None, ipa_tabl
         for i, v in zip(sel, x):
             d = se.perturb(d, i, float(v) / i.unit_scale)
         return d
-    jobs, Y, why = [(config(x), True, ipa_table, [*outs, RANGE]) for x in X], [], []
+    jobs, Y, why = [(config(x), True, ipa_table, [*outs, DP_LOW, RANGE]) for x in X], [], []
     pool = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
     try:
         for v, w in (pool.map(se._job, jobs, chunksize=2) if pool else map(se._job, jobs)):
-            Y.append([math.nan] * (len(outs) + 1) if v is None else [v[o] for o in [*outs, RANGE]])
+            Y.append([math.nan] * (len(outs) + 2) if v is None else [v[o] for o in [*outs, DP_LOW, RANGE]])
             why.append(w)
             if progress:
                 progress(len(Y), len(jobs))
@@ -114,7 +115,7 @@ def build(cfg, ranges, n=None, holdout=40, outputs=None, stations=None, ipa_tabl
         if pool:
             pool.shutdown(cancel_futures=True)
     Y = np.array(Y, float)
-    good = np.isfinite(Y[:, :-1]).all(1)
+    good = np.isfinite(Y[:, :-2]).all(1)
     state = np.where(~good, "failed", np.where(np.nan_to_num(Y[:, -1]) > 0, "not checked", "ok"))
     fit, held = good & ~test, good & test
     if fit.sum() < 2 * (k + 1) or held.sum() < 3:
@@ -122,13 +123,23 @@ def build(cfg, ranges, n=None, holdout=40, outputs=None, stations=None, ipa_tabl
     code, design = _key(whole)
     s = dict(kind=KIND, config=c.name, code=code, design=design, stations=base["cooling"][0]["n_stations"], design_stations=whole["cooling"][0]["n_stations"], ipa_table=ipa_table, seed=seed,
              inputs=[dict(name=i.name, label=i.label, unit=i.unit, integer=i.integer, lo=float(a), hi=float(b), x0=float(se.base_value(i, base)[0] * i.unit_scale)) for i, a, b in zip(sel, lo, hi)],
-             outputs=meta, x=X.tolist(), y=[[None if v != v else float(v) for v in r] for r in Y[:, :-1]], held_out=test.tolist(), state=state.tolist(), why=[w for w in why if w][:5],
+             outputs=meta, x=X.tolist(), y=[[None if v != v else float(v) for v in r] for r in Y[:, :-2]], held_out=test.tolist(), state=state.tolist(), why=[w for w in why if w][:5],
              notes=notes, skipped=[list(q) for q in skipped], label=LABEL)
+    s["open"], s["dp_low_bar"] = _open(c), float(np.nan_to_num(Y[good][:, -2]).max()) / 1e5
     P = _predict(s, X[held])
-    E = P - Y[held][:, :-1]
+    E = P - Y[held][:, :-2]
     s["error"] = {o: dict(largest=float(np.abs(E[:, j]).max()), rms=float(np.sqrt((E[:, j] ** 2).mean())), mean=float(E[:, j].mean()), spread=float(np.ptp(Y[good][:, j]))) for j, o in enumerate(outs)}
     s["n_fitted"], s["n_held_out"], s["n_failed"], s["seconds"] = int(fit.sum()), int(held.sum()), int((~good).sum()), time.time() - t0
     return s
+
+
+def _open(cfg) -> dict:
+    """{output: why a met limit on it is not a pass, at every point of the surface}: a soot layer, and feed losses that the design gives no value for."""
+    from bsep_sim.engine import supply
+    from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
+    out = {"T_wg_max_K": SOOT_SHORT} if soot_layer(cfg) else {}
+    lost = supply.missing_flag("fuel", supply.missing(cfg, "fuel")) if cfg.feed else ""
+    return {**out, "pressure_margin_bar": lost} if lost else out
 
 
 def _unit(s, X):
@@ -142,8 +153,9 @@ def _predict(s, X):
     return RBFInterpolator(_unit(s, [s["x"][i] for i in use]), np.array([s["y"][i] for i in use], float), kernel="cubic", degree=1)(_unit(s, X))
 
 
-def word(output, value, error, wall_limit=None, checked=True):
-    """How a value stands to its limit, with the rule of the studies for the hot wall: a one-dimensional value that is close under the limit is not a pass. "" without a limit."""
+def word(output, value, error, wall_limit=None, checked=True, why="", dp_low=0.0):
+    """How a value stands to its limit, with the rules of the studies: a one-dimensional hot wall that is close under the limit is not a pass, nor is a spare pressure that a jacket
+    drop reading `dp_low` bar low would use up, nor a value with an open point `why`. "" without a limit."""
     from bsep_sim.heat.wall_section import ONE_D_LOW
     wall = output == "T_wg_max_K"
     if not (wall and wall_limit is not None or output == "pressure_margin_bar"):
@@ -155,6 +167,10 @@ def word(output, value, error, wall_limit=None, checked=True):
         return "Too close to the limit to tell"
     if not checked:
         return "Not checked"
+    if why:
+        return f"Not checked: {why}"
+    if not wall and m - error < dp_low:
+        return f"Not checked: the jacket drop can read {dp_low:.1f} bar low"
     if wall and m - error < ONE_D_LOW:
         return f"Not checked: {m:.0f} K under the limit, and the one-dimensional value can read {ONE_D_LOW:.0f} K low"
     return f"Under {wall_limit:.0f} K" if wall else "Above zero"
@@ -164,7 +180,7 @@ def ask(s, at, wall_limit=None) -> dict:
     """at: {input: value} (an input left out stays at the design's value). -> dict(at, values {output: dict(value, error, label, unit, word)}, checked, why). ValueError outside the box."""
     bad = [n for n in at if n not in {i["name"] for i in s["inputs"]}]
     if bad:
-        raise ValueError(f"{bad[0]} is not an input of this surface; it has {', '.join(i['name'] for i in s['inputs'])}")
+        raise ValueError(f"{bad[0]} is not an input of this surface. It has {', '.join(i['name'] for i in s['inputs'])}")
     x = []
     for i in s["inputs"]:
         v = float(at.get(i["name"], i["x0"]))
@@ -178,7 +194,7 @@ def ask(s, at, wall_limit=None) -> dict:
     near = [s["state"][i] for i in np.argsort(d, kind="stable")[:len(x) + 1]]
     why = "the march failed at a point beside this one" if "failed" in near else "the coolant side of a point beside this one is outside the range of its correlation" if "not checked" in near else ""
     return dict(at=dict(zip((i["name"] for i in s["inputs"]), x)), checked=not why, why=why, label=s["label"],
-                values={o: dict(value=float(v), error=s["error"][o]["largest"], label=m["label"], unit=m["unit"], word=word(o, float(v), s["error"][o]["largest"], wall_limit, not why)) for (o, m), v in zip(s["outputs"].items(), y)})
+                values={o: dict(value=float(v), error=s["error"][o]["largest"], label=m["label"], unit=m["unit"], word=word(o, float(v), s["error"][o]["largest"], wall_limit, not why, s["open"].get(o, ""), s["dp_low_bar"])) for (o, m), v in zip(s["outputs"].items(), y)})
 
 
 def save(s, path):

@@ -1,0 +1,37 @@
+{
+ "jet_mach20_coarse": {
+  "subsonic_from": null,
+  "width": 0.0,
+  "width_most": 0.0
+ },
+ "jet_mach20_inlet": {
+  "subsonic_from": null,
+  "width": 0.0,
+  "width_most": 0.0
+ },
+ "jet_mach20_domain": {
+  "subsonic_from": null,
+  "width": 0.0,
+  "width_most": 0.0
+ },
+ "jet_mach20_minmod": {
+  "subsonic_from": null,
+  "width": 0.0,
+  "width_most": 0.0
+ },
+ "jet_mach20_laminar": {
+  "subsonic_from": 2.85,
+  "width": 0.5,
+  "width_most": 0.633
+ },
+ "jet_mach25_laminar": {
+  "subsonic_from": 4.383,
+  "width": 0.633,
+  "width_most": 0.833
+ },
+ "jet_mach30_laminar": {
+  "subsonic_from": null,
+  "width": 0.0,
+  "width_most": 0.0
+ }
+}
