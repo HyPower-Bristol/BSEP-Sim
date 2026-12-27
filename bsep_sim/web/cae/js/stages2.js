@@ -55,7 +55,7 @@
   const judgedRows = t2 => {
     const j = judged(t2); if (!j || j.state === 'above') return [];
     if (!j.due) return [['Hot wall with sideways heat, at most', kd('T', j.reach, 0), ku('T'), 'wall-section']];
-    return (j.solved ? [['Hottest in the 2-D section', kd('T', j.T_section, 0), ku('T') + ' at x ' + fmt(j.x_section_mm, 0) + ' mm', 'wall-section']] : []).concat([['Stations judged in 2-D', j.solved + ' of ' + j.due, 'x ' + fmt(j.x_from_mm, 0) + ' to ' + fmt(j.x_to_mm, 0) + ' mm', 'wall-section']]);
+    return (j.solved ? [['Hottest in the 2-D section', kd('T', j.T_section, 0), ku('T') + ' at x ' + C.mmT(j.x_section_mm, 0), 'wall-section']] : []).concat([['Stations judged in 2-D', j.solved + ' of ' + j.due, 'x ' + C.mmT(j.x_from_mm, 0) + ' to ' + C.mmT(j.x_to_mm, 0), 'wall-section']]);
   };
   ST.cooling = {
     html: () => skeleton(

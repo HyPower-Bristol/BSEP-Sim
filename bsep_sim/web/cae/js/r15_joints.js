@@ -14,7 +14,7 @@
     const t = C.task('st-joints', 'joints', {}, { run: true, label: 'Bolted joints', stage: 'structure' }), d = t && t.d;
     if (!d) { host.innerHTML = t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t); return; }
     host.innerHTML = d.joints.map(j => '<div class="sub2">' + H(j.name) + ' ' + chip(j.status) + '</div>' + (j.pressure == null ? '' : '<div class="hint">' + kd('P', j.pressure, 1) + ' ' + ku('P') + ' gauge, ' + H(j.basis) + (j.phi == null ? '' : '. ' + j.n + ' x ' + H(j.bolt) + ', preload ' + fmt(j.preload_min / 1e3, 1) + ' to ' + fmt(j.preload_max / 1e3, 1) + ' kN a bolt') + '.</div>')
-      + table(['Check', 'Margin', ''], j.rows.map(r => [H(r.label) + (r.why ? '<div class="hint">' + H(r.why) + '</div>' : ''), r.margin == null ? '' : (r.margin >= 0 ? '+' : '') + fmt(r.margin, 2), chip(r.status)]))
+      + table(['Check', 'Margin', ''], j.rows.map(r => [H(r.label) + (r.why ? '<div class="hint">' + H(C.unitText(r.why)) + '</div>' : ''), r.margin == null ? '' : (r.margin >= 0 ? '+' : '') + fmt(r.margin, 2), chip(r.status)]))
       + (j.sizes.some(s => s.n) ? table([(j.sizes_open || []).length ? 'Smallest for bolts and flange' : 'Smallest that passes', 'Bolts', 'Flange, ' + ku('Lmm')], j.sizes.filter(s => s.n).map(s => [H(s.bolt), String(s.n), kd('Lmm', s.thickness, 1)])) + ((j.sizes_open || []).length ? '<div class="hint">Still open for these sizes: ' + H(j.sizes_open.join(', ').toLowerCase()) + '.</div>' : '') : j.sizes.length ? '<div class="hint">No bolt size passes with these diameters.</div>' : '')).join('');
   };
   const flaw = () => {
