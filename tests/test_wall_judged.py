@@ -296,3 +296,20 @@ def test_boiling_and_wide_ribs_together():
     a = (w, b, t, h, 1.5e-3, R, st["h_c"][j], st["T_b"][j], st["T_wg"][j], st["T_wc"][j], st["q"][j], 20.0, 18.0, st["psi_floor"][j])
     assert float(ws.strip_gap(*a, lid=1.0)) < float(ws.strip_gap(*a))                                     # dividing the closeout by the boiling factor made it hotter
     assert st["gap"][j] >= ws.solved(r, circ, 0, x, st, 1.5e-3)["T_max"] - st["T_wg"][j]
+
+
+def test_a_kept_section_belongs_to_a_circuit_that_is_still_there(monkeypatch):
+    """Sections are kept by the id of their circuit. A circuit that is gone would leave its id to the next one, with the wrong temperatures."""
+    import gc
+    import weakref
+
+    class Circuit(dict):
+        pass
+    res = type("R", (), {})()
+    monkeypatch.setattr(ws, "station", lambda *a, **k: dict.fromkeys(("T", "T_max", "T_channel", "T_rib", "T_mean", "q_mean", "T_wet"), 1.0))
+    c = Circuit()
+    ref = weakref.ref(c)
+    ws.solved(res, c, 0, 0.0, None, None)
+    del c
+    gc.collect()
+    assert ref() is not None

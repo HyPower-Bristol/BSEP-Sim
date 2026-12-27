@@ -185,6 +185,17 @@ def test_a_cool_wall_can_pass_and_other_liners_are_not_checked(res):
     assert C.assess(cu, 0.05e-3)["status"] == "NOT CHECKED" and "IN718 only" in C.assess(cu, 0.05e-3)["why"]
 
 
+def test_a_flaw_that_leaves_the_data_is_not_said_to_be_through_the_wall(res, monkeypatch):
+    cool = [SimpleNamespace(x=r.x, T_wg=780.0, T_wc=700.0, stress=r.stress) for r in res.structures]
+    fake = SimpleNamespace(config=res.config, structures=cool, circuits=res.circuits, contour=res.contour)
+    o = C.assess(fake, 0.2e-3, n_fires=5000)
+    assert o["status"] == "FAIL" and "grows through 0.8 of the wall in" in o["why"]
+    cycle = C.cycle
+    monkeypatch.setattr(C, "cycle", lambda deps, *a: cycle(0.02, *a))          # 2 % strain
+    o = C.assess(fake, 0.4e-3)
+    assert o["status"] == "FAIL" and "leaves the growth data after 0 fires" in o["why"] and "grows through" not in o["why"]
+
+
 def test_command_line_hand_calculation_and_card(res, tmp_path, capsys):
     from bsep_sim.server import st_tasks
     from bsep_sim.validation import handcalc

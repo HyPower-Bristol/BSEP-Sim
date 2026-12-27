@@ -143,7 +143,7 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
         e = lambda T: al.thermal_strain(T, True, s.expansion_condition)          # noqa: E731
         deps = abs(e(r.T_wg) - e(Tb))
         E, nu = al.youngs_modulus(0.5 * (r.T_wg + r.T_wc), s.modulus_condition, True), r.stress.nu
-        row = dict(x=float(r.x), T_wg=float(r.T_wg), t=t, strain=deps)
+        row = dict(x=float(r.x), T_wg=float(r.T_wg), T_wc=float(r.T_wc), t=t, strain=deps)
         if r.T_wg <= T_END:
             hot = al.tensile(r.T_wg, s.tensile_condition, True)
             Sh = hot["Sy"]
@@ -179,7 +179,9 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
             out["beyond"] = b["beyond"]
             why.append(f"{100 * b['beyond']:.0f} % of the crack depths at x = {1e3 * b['x']:.0f} mm are outside the growth data, on a line carried on")
         if q["fires"] < n:
-            bad.append(f"a flaw {1e3 * depth:.3g} mm deep grows through 0.8 of the wall in {q['fires']:.0f} fires at x = {1e3 * q['x']:.0f} mm, {n} are needed")
+            # the count stops where the driving force is above the data, which is before the end of the wall
+            left = depth < A_END * q["t"] and held(driving(A_END * q["t"], aspect, q["t"], q["stress"], q["plastic"], al.youngs_modulus(0.5 * (q["T_wg"] + q["T_wc"]), s.modulus_condition, True), q["exponent"]), q["T_wg"]) > 0
+            bad.append(f"a flaw {1e3 * depth:.3g} mm deep {'leaves the growth data after' if left else 'grows through 0.8 of the wall in'} {q['fires']:.0f} fires at x = {1e3 * q['x']:.0f} mm, {n} are needed")
     if out["K_end"] > K_IC:
         bad.append(f"the wall can break before it leaks: {out['K_end'] / 1e6:.0f} against {K_IC / 1e6:.0f} MPa m^0.5")
     return dict(out, status=FAIL if bad else NOT if why else PASS, why=". ".join(bad + why))

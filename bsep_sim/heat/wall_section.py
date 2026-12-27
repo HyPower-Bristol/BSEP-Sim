@@ -235,6 +235,7 @@ def _march(res, circuit, leg, closeout):
 def solved(res, circuit, i, x, st, closeout):
     """The section at one station, kept on the result so that a second limit does not solve it again."""
     kept = res.__dict__.setdefault("_wall_solved", {})
+    kept[("circuit", id(circuit))] = circuit          # held, so that a later circuit cannot get the id of one that is gone
     key = (id(circuit), float(x), closeout)
     if key not in kept:
         near = kept.get(("last", id(circuit), closeout))
