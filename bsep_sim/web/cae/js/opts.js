@@ -14,6 +14,7 @@
 
   /* ---- config access ---- */
   const cfg = () => engine.cfg || {}, rg = () => (cfg().gas_side || {}).roughness || null, ct = () => cfg().coating || null, sc = () => cfg().screens || {};
+  const boil = () => ((cfg().cooling || [])[0] || {}).correlation === 'liu_winterton', boilable = () => ['IPA', 'ETHANOL', 'WATER'].includes(((cfg().cooling || [])[0] || {}).coolant);
   const cool0 = () => (cfg().cooling || [])[0] || null, curved = () => (cool0() || {}).curvature === 'taylor';
   const basis = () => { const g = rg(); return !g ? 'ks' : g.k_rms != null ? 'k_rms' : g.ra != null ? 'ra' : 'ks'; };
   const BL = { ks: 'sand-grain ks', k_rms: 'rms height', ra: 'Ra' };
@@ -51,6 +52,7 @@
   ];
   C.ROWS.cooling.push(...OP.rows);
   C.ROWS.cooling.push({ k: 'o_sw2', lab: '2-D wall section', wk: 'wall-section', vkey: 'screens.wall_section', html: () => onOff('scr.w2', !!sc().wall_section), stateFn: state(() => !!sc().wall_section) });
+  C.ROWS.cooling.push({ k: 'o_boil', lab: 'Boiling at the wall', wk: 'flow-boiling', vkey: 'cooling.correlation', hide: () => !boilable(), html: () => onOff('cool.boil', boil()), stateFn: state(boil) });
   /* the channel count is the count at the exit and throat; a split doubles it toward the injector, so the unit says so */
   const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > ((cfg().cooling || [])[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
 
@@ -64,11 +66,12 @@
     'scr.curv': v => engine.edit('cooling.0.curvature', v === 'on' ? 'taylor' : 'none'),
     'scr.sc': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { supercritical_regime: v === 'on' }))
   };
+  sets['cool.boil'] = v => engine.edit('cooling.0.correlation', v === 'on' ? 'liu_winterton' : 'dittus_boelter');
   sets['scr.w2'] = v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { wall_section: v === 'on' }));
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-ropt]'); if (!s || !sets[s.dataset.ropt]) return; sets[s.dataset.ropt](s.value); C.log('Edited ' + s.getAttribute('aria-label').replace(/\./g, ' ') + ': ' + s.value); s.blur(); C.afterEdit(); });
 
   /* ---- result task ---- */
-  const scrOn = () => !!(sc().axial_conduction || sc().ipa_decomposition || sc().supercritical_regime || curved());
+  const scrOn = () => !!(sc().axial_conduction || sc().ipa_decomposition || sc().supercritical_regime || curved() || boil());
   const anyOn = () => !!(rg() || ct() || scrOn());
   const optsTask = () => (anyOn() ? C.task('opts', 'opts_results', {}, { run: true, label: 'Options results', stage: 'cooling' }) : null);
   const badge = () => '<span class="unv" title="No test or CFD result supports this model yet">Unvalidated</span>';
@@ -83,7 +86,7 @@
     const card = C.card;
     return card('sec-rough', 'rough', 'Hot-wall roughness', 'F = h rough / h smooth along the wall', '<div id="cmpRough"></div><div id="roughBody"></div>', badge())
       + card('sec-coat', 'tbc', 'Coating', 'thermal-barrier layer on the hot face', '<div id="cmpCoat"></div><div id="coatBody"></div>', badge())
-      + card('sec-screens', 'screens', 'Screens', 'axial conduction, IPA decomposition, channel curvature, supercritical regime', '<div id="cmpScr"></div><div id="scrBody"></div>', badge())
+      + card('sec-screens', 'screens', 'Screens', 'axial conduction, IPA decomposition, channel curvature, supercritical regime, boiling at the wall', '<div id="cmpScr"></div><div id="scrBody"></div>', badge())
       + card('sec-fault', 'fault', 'Channel fault', 'one blocked, partly blocked or rougher channel', '<div id="faultForm"></div><div id="faultBody"></div>', badge());
   };
 
@@ -136,6 +139,7 @@
         if (curved()) h += '<div class="sub2">' + wk('curvature', 'Channel curvature') + '</div>' + kv([['Factor on h, lowest', fmt(S.c0_curv_h_factor_min, 2), '', 'curvature', 'solve', ''], ['Factor on h, highest', fmt(S.c0_curv_h_factor_max, 2), '', 'curvature', 'solve', ''], ['Factor on friction, highest', fmt(S.c0_curv_f_factor_max, 2), '', 'curvature', 'solve', ''], ['Stations where it acts', fmt(100 * S.c0_curv_active_fraction, 0), '%', 'curvature', 'solve', '']]) + '<div class="hint">In the march: the wall temperature and pressure above include it.</div>' + flags(d, /coolant curvature/i);
         if (sc().supercritical_regime) h += '<div class="sub2">' + wk('supercritical', 'Supercritical regime') + '</div>' + (S.sc_buoyancy_max == null ? '' : kv([['Buoyancy group, peak', OP.sci(S.sc_buoyancy_max), '', 'supercritical', 'solve', ''], ['Limit', '1 e-5', '', 'supercritical', 'idle'], ['Acceleration parameter, peak', OP.sci(S.sc_K_max), '', 'supercritical', 'solve', ''], ['From heating alone', OP.sci(S.sc_K_heating_max), '', 'supercritical', 'solve', '']])) + flags(d, /supercritical regime/i);
       }
+      if (d && boil()) { const m = S.boil_chf_margin_min; h += '<div class="sub2">' + wk('flow-boiling', 'Boiling at the wall') + '</div>' + (S.boil_stations ? kv([['Stations with boiling', fmt(S.boil_stations, 0), '', 'flow-boiling', 'solve', ''], ['Coefficient at the channel floor, up to', fmt(S.boil_gain_max, 2) + ' times', '', 'flow-boiling', 'solve', ''], ['Critical over actual heat flux, lowest', fmt(m, 2), m > 1.000001 ? (m < 1.2 ? 'less than 1.2, no clear pass' : '') : 'the wall dries out', 'flow-boiling', 'solve', m > 1.000001 ? '' : chip('fail', 'Fail')]]) : '') + flags(d, /^boiling circuit/i); }
       sb.innerHTML = h; if (d && d.axial && sc().axial_conduction) OP.drawAxial(q('#axial-ch'), d.axial);
     }
     OP.fault();
@@ -179,11 +183,11 @@
     if (d) {
       const stale = t.key !== (engine.key() + JSON.stringify(A.faultP || {})); const lim = d.limit_K;
       h += (stale ? '<div class="hint">Out of date: the design changed since this run. Run it again.</div>' : '') + ot(['Case', 'Flow, faulty / nominal', 'Faulty peak, ' + ku('T'), 'Others peak, ' + ku('T'), 'Faulty minus others, ' + ku('dT'), 'Coolant out, ' + ku('T')], d.cases.map(c => {
-        const s = OP.faultStats(c); if (c.case === 'healthy') return ['Healthy', '1.00', kd('T', c.faulty.T_wg_max, 0), kd('T', c.others.T_wg_max, 0), '0', kd('T', c.faulty.T_out, 0)];
+        const s = OP.faultStats(c); if (c.case === 'healthy') return ['Healthy', '1.00', kd('T', s.f, 0), kd('T', s.o, 0), '0', kd('T', c.faulty.T_out, 0)];
         return s ? [H(c.case), fmt(c.m_faulty_over_nom, 2), kd('T', s.f, 0) + (lim != null && s.f > lim ? ' ' + GL.fail : ''), kd('T', s.o, 0), fmt(KIND.dT.to(s.d), 0), kd('T', c.faulty.T_out, 0)] : [H(c.case), fmt(c.m_faulty_over_nom, 2), '<span title="' + H(c.failure || '') + '">no steady solution</span>', '', '', ''];
       }));
       const bad = d.cases.filter(c => c.failure); if (bad.length) h += '<div class="hint">' + H(bad.map(c => c.case + ': ' + c.failure).join('. ')) + '</div>';
-      h += '<div id="fault-ch"></div><div class="hint">' + H(d.basis) + '</div>';
+      h += '<div id="fault-ch"></div><div class="hint">' + H(d.basis) + ' ' + (d.cases.some(c => !c.failure && c.faulty.T_wall_max == null) ? 'The peaks leave out the heat that spreads sideways in the wall: not checked for this layout.' : 'The peaks count the heat that spreads sideways in the wall, the curves do not.') + '</div>';
     } else if (!(t && t.busy)) h += '<div class="hint">Not run. Runs a march at each flow and Ra, takes a few seconds to a few minutes.</div>';
     host.innerHTML = h; if (d) OP.drawFault(q('#fault-ch'), d);
   };

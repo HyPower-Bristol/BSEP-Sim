@@ -155,7 +155,7 @@ The bolt load \(P_b\) is that of a rigid flange with \(n\) bolts on the circle \
 P_b = \frac{F}{n} + \frac{4 M}{n D}, \qquad \Delta\sigma_b = E_b \left( \epsilon_{flange} - \epsilon_{bolt} \right), \qquad \sigma_{ring} = \frac{Y M_r}{h^2 B} \tag{6}
 \]
 
-The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress \(\sigma_{ring}\) of a loose ring flange of thickness \(h\) and bore \(B\). \(M_r\) is the total bolt load times half the distance between the bolt circle and the diameter of the reaction, with the factor \(Y\) of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
+The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress \(\sigma_{ring}\) of a loose ring flange of thickness \(h\) and bore \(B\). \(M_r\) is the moment of two loads about the bolt circle, with the factor \(Y\) of ASME VIII-1 Appendix 2. The outside load \(n P_b\) pulls at the bore, half of \(D - B\) from the bolts, and the preload presses at the seal, half of \(D\) less the seal diameter from them. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
 
 ### Seal
 

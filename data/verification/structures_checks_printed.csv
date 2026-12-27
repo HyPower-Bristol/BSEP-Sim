@@ -1,0 +1,5 @@
+# tools/check_structures.py, plan and limits in docs/verification/structures-checks.md
+tests,n,yield_test_MPa,yield_low_MPa,yield_high_MPa,yield_program_MPa,yield_ratio,uts_test_MPa,uts_low_MPa,uts_high_MPa,uts_program_MPa,uts_ratio,inside
+"Marshall, 2 machines, 20 bars",20,1152.1,1145.9,1158.3,1155.75,1.00317,1383.45,1376.2,1390.7,1380.19,0.997642,True
+"Glenn, as fabricated surface",16,1087.31,999,1180,1155.75,1.06294,1306.88,1233,1383,1380.19,1.0561,True
+"Glenn, ground surface",17,1138.88,1039,1236,1155.75,1.01481,1364.18,1276,1439,1380.19,1.01174,True
