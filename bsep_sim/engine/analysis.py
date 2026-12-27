@@ -175,8 +175,8 @@ def exit_pressure(res) -> float:
     pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
-        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, 298.15, o.prop).pc_over_pe
-    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop)
+        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, o.fuel_T, o.prop).pc_over_pe
+    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
 
 
 def moc_gamma(cfg: EngineConfig) -> float:
@@ -331,7 +331,7 @@ def _losses(res):
             raise ValueError(NO_WALL_T)
         tr = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
         bl = losses.boundary_layer(res.contour, res.mdot, tr.mu, gam, tw)
-        d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop)
+        d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
         d_cf_bl = d["dcf_vac"]
         sm.update(bl_theta_exit_mm=bl.theta_exit * 1e3, bl_delta_star_exit_mm=bl.delta_star_exit * 1e3,
                   bl_delta_star_throat_mm=bl.delta_star_throat * 1e3, bl_cd_displacement=d["cd_displacement"],
@@ -374,7 +374,7 @@ def _nozzle(res):
         pn = o.pc / res.perf.pinj_over_pinf
         sl = performance.sea_level_performance(res.contour, pn, o.of, o.p_amb, criterion="schmucker",
                                                dfh_source=o.ipa_dfh_source, frozen=o.frozen, eta_cstar=o.eta_cstar,
-                                               prop=o.prop)
+                                               prop=o.prop, fuel_T=o.fuel_T)
         res.summary.update(nozzle_separated=float(sl.separated), psep_over_pa=sl.psep_over_pa,
                            isp_sl_nozzle=sl.isp + (o.eta_cstar * (res.perf.isp_vac - cea.performance(pn, o.of, cfg.chamber.eps, o.ipa_dfh_source, fuel_T=o.fuel_T,
                                                                                                       **o.prop).isp_vac) if o.freeze_eps is not None else 0.0))

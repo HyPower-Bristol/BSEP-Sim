@@ -117,7 +117,7 @@ def _perf_options(pid, pc, of, eps, frozen, pa, dfh, fuel_T, prop, finite_area_c
     from bsep_sim.thermochem import cea
     ex = dict(finite_area_cr=finite_area_cr, freeze_eps=freeze_eps)
     return (cea.performance(pc, of, eps, dfh, frozen=frozen, p_amb_pa=pa, fuel_T=fuel_T, **ex, **dict(prop)),
-            pc / performance.pc_over_pe(pc, of, eps, dfh, frozen, dict(prop), **ex))
+            pc / performance.pc_over_pe(pc, of, eps, dfh, frozen, dict(prop), **ex, fuel_T=fuel_T))
 
 
 def _cea(cfg, pc, of, eps, frozen, pa):
@@ -204,7 +204,7 @@ def _separation(cfg, pc, of, eps, frozen, pa, mdot, eta, pe):
         p = _cea(cfg, pc, of, eps, frozen, o.p_amb)[0]
         con = _contour(cfg, math.sqrt(mdot * p.cstar * eta / pc / math.pi), cfg.chamber.l_star, eps)
         pn = pc / getattr(p, "pinj_over_pinf", 1.0)
-        sl = performance.sea_level_performance(con, pn, of, pa, dfh_source=o.ipa_dfh_source, frozen=frozen, eta_cstar=eta, prop=o.prop)
+        sl = performance.sea_level_performance(con, pn, of, pa, dfh_source=o.ipa_dfh_source, frozen=frozen, eta_cstar=eta, prop=o.prop, fuel_T=o.fuel_T)
     except ValueError:
         return dict(separated=float("nan"), pe_over_psep=float("nan"), isp_sep_s=float("nan"), thrust_sep_N=float("nan"))
     isp = sl.isp

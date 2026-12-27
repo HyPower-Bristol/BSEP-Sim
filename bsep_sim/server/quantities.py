@@ -64,7 +64,7 @@ def _chain(o, pc, of, eps, r_t):
 
 def _pe(o, pc, of, eps):
     from bsep_sim.nozzle import performance
-    return pc / performance.pc_over_pe(pc, of, eps, o["ipa_dfh_source"], o["frozen"], o["prop"], **o["expansion"])
+    return pc / performance.pc_over_pe(pc, of, eps, o["ipa_dfh_source"], o["frozen"], o["prop"], **o["expansion"], fuel_T=o["fuel_T"])
 
 
 def _opts(cfg):

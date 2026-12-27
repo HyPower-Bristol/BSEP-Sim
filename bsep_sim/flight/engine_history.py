@@ -115,7 +115,7 @@ class QuasiSteady:
         """Lowest Pc that flows full at p_amb (Schmucker, 1-D wall pressure), or None."""
         from bsep_sim.nozzle import performance, separation, sideload
         o = self.o
-        g = separation.gamma_equivalent(performance.pc_over_pe(o.pc, o.of, self.eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion), self.eps)
+        g = separation.gamma_equivalent(performance.pc_over_pe(o.pc, o.of, self.eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion, fuel_T=o.fuel_T), self.eps)
         try:
             r = sideload.full_flow_pc_over_pa(self.res.contour, g)
         except ValueError:

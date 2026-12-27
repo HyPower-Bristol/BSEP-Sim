@@ -209,3 +209,14 @@ def test_a_throat_under_0p6_runs_with_the_uniform_start_as_the_message_says():
     assert r.summary["isp_sl_delivered"] > 0 and r.contour.r.min() == pytest.approx(r.contour.r_t, rel=1e-4)
     with pytest.raises(ValueError, match="sharper than the throats that the Bartz equation covers.*140 K colder on the demo engine. The engine itself is no cooler"):
         analysis.analyze(_tic(0.5))
+
+
+@pytest.mark.parametrize("name", ["example_2kN_30bar_lox_rp1", "example_2kN_30bar_lox_methane", "demo_3kN_40bar"])
+def test_the_nozzle_check_takes_the_fuel_temperature_of_the_design(name):
+    """It took every fuel at 298.15 K. The RP-1 example, whose fuel leaves the jacket at 580 K, read 2.9 s too low for a nozzle that flows full."""
+    cfg = io.load(ROOT / f"configs/{name}.yaml")
+    r = analysis.analyze(cfg, run_regen=False)
+    o, full = cfg.operating, r.perf.cstar * (r.perf.cf_vac - cfg.operating.p_amb * cfg.chamber.eps / cfg.operating.pc) * cfg.operating.eta_cstar / 9.80665
+    assert not r.summary["nozzle_separated"] and r.summary["isp_sl_nozzle"] == pytest.approx(full, abs=0.03)
+    assert analysis.exit_pressure(r) == pytest.approx(o.pc / cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(o.prop["fuel"], o.fuel_T, o.pc), o.ox_T, o.prop["ox_p"],
+                                                                     o.prop["fuel"], o.prop["ox"])[0].get_PcOvPe(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps), rel=1e-9)

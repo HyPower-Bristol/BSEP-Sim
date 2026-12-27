@@ -204,7 +204,7 @@ class OpPoint:
     expansion: dict = field(default_factory=dict)      # finite_area_cr and freeze_eps of the engine (nozzle/performance.py, expansion_of)
 
     def pc_over_pe(self, eps, pc=None):
-        return perf_mod.pc_over_pe(pc or self.pc, self.of, eps, self.dfh, self.frozen, self.prop, **self.expansion)
+        return perf_mod.pc_over_pe(pc or self.pc, self.of, eps, self.dfh, self.frozen, self.prop, **self.expansion, fuel_T=self.fuel_T)
 
     @classmethod
     def from_prediction(cls, hw, pred):
@@ -611,7 +611,7 @@ class NozzleModel:
         try:
             tr = g._cea.chamber_transport(op.pc, op.of, self.eps, op.dfh, frozen=True, fuel_T=op.fuel_T, **op.prop)
             bl = losses.boundary_layer(self.contour, op.mdot, tr.mu, self.gamma, tw)
-            d = losses.bl_thrust_coefficient_loss(self.contour, bl, op.pc, op.of, self.gamma, op.dfh, op.frozen, op.prop)
+            d = losses.bl_thrust_coefficient_loss(self.contour, bl, op.pc, op.of, self.gamma, op.dfh, op.frozen, op.prop, op.fuel_T)
             self.d_cf_bl = d["dcf_vac"]
             self.notes.append(f"boundary layer {d['dcf_vac'] / d['cf_vac_inv']:.2%} of vacuum CF (Bartz 1955 / Powell A-1)")
         except (ValueError, RuntimeError) as e:
