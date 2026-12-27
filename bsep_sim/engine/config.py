@@ -781,6 +781,8 @@ class EngineConfig(_M):
                     n = math.nan
                 if not math.isfinite(n):
                     raise ValueError(f"{name}.{k} = {x!r} is not a number")
+                if n < 0 and k == "min" and name in ("fuel_p_margin", "ox_p_margin"):
+                    raise ValueError(f"{name}.min = {x!r} Pa is below 0: an engine with a negative spare pressure is short of supply. Give 0 or more")
                 e[k] = n if isinstance(x, str) else x
             out[name] = e
         return None if v is None else out
