@@ -180,7 +180,7 @@ def two_stations(T_b, flow):
     """Two stations, each 1 kg/m of metal at 600 K, c 500, beside 1 L/m of coolant with rho c 2 MJ/(m3 K)."""
     g = dict(Vn=np.array([1e-3]), V_out=0.0, area=1e-3, pf=1.0)
     c = SimpleNamespace(N=2, nw=2, nl=0, g=[g, g], rho_w=1000.0, cp=lambda T: 500.0, _heat=None, inp=SimpleNamespace(mdot=lambda t: flow, T_in=lambda t: 300.0),
-                        _pressures=lambda Tb, t, m: np.full(2, 1e6), _rhs=lambda t, y: np.zeros(6), props=lambda T, p: dict(rho=1000.0, cp=2000.0))
+                        _pressures=lambda Tb, t, m: np.full(2, 1e6), _station_T=lambda Tb, Tin, m: np.array(Tb), _rhs=lambda t, y: np.zeros(6), props=lambda T, p: dict(rho=1000.0, cp=2000.0))
     c.props = type("P", (), dict(T=np.linspace(280.0, 700.0, 85), __call__=lambda s, T, p: dict(rho=1000.0, cp=2000.0), tsat_at=lambda s, p: 460.0))()
     return tr.TransientCircuit.outlook(c, 0.0, np.array([600.0, 300.0, 600.0, 300.0, *T_b]))
 

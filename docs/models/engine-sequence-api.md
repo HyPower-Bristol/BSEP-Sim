@@ -36,7 +36,7 @@ transient:
 | `p_hold` | 1 atm | lowest pressure at the jacket outlet. The calculation does not say what holds it |
 | `t_after` | not set | time calculated after the end of the fire. Not set, the run goes on [until the coolant cannot get hotter](transient-regen.md#shutdown-window), from 6 to 60 s. Above 60 s it is cut to 60 s |
 | `closeout_thickness` | from `structures` | needed, because the closeout stores heat |
-| `n_stations`, `n_liner` | 40, 5 | stations along the engine and rings through the liner |
+| `n_stations`, `n_liner` | 40, 5 | stations along the engine, [closer together near the throat](transient-regen.md#stations), and rings through the liner |
 | `re_turb` | 10,000 | Reynolds number above which the flow is fully turbulent |
 
 Time zero is when the chamber pressure starts to rise.
