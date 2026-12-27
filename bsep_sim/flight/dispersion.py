@@ -109,7 +109,7 @@ def landing_ellipse(x: np.ndarray, y: np.ndarray, k: float = 1.0) -> dict:
     w, v = np.linalg.eigh(cov)
     order = np.argsort(w)[::-1]
     w, v = w[order], v[:, order]
-    return {"center": mean, "cov": cov, "semi_axes": k * np.sqrt(w), "major_axis_angle_rad": math.atan2(v[1, 0], v[0, 0]),
+    return {"center": mean, "cov": cov, "semi_axes": k * np.sqrt(np.maximum(w, 0.0)), "major_axis_angle_rad": math.atan2(v[1, 0], v[0, 0]),
             "k_sigma": k, "n": int(ok.sum())}
 
 
@@ -147,8 +147,6 @@ def monte_carlo(model: Callable[[Mapping[str, float]], Mapping[str, float]],
         if res is not None:
             for k, v in res.items():
                 outs.setdefault(k, np.full(n, np.nan))[i] = float(v)
-    for k in outs:
-        pass
     return DispersionResult(draws, outs, failures, n, seed, sampling)
 
 
@@ -162,3 +160,54 @@ def trajectory_summary(traj) -> dict:
     out["downrange_east_m"] = float(traj.pos[i, 0])
     out["downrange_north_m"] = float(traj.pos[i, 1])
     return out
+
+
+# inputs of a vehicle flight that can be varied: name, unit of the standard deviation
+VARIED = {"wind_east": ("Wind, east", "m/s"), "wind_north": ("Wind, north", "m/s"), "elevation": ("Rail elevation", "deg"), "azimuth": ("Rail azimuth", "deg"),
+          "dry_mass": ("Dry mass", "%"), "thrust": ("Thrust", "%")}
+
+
+def varied(cfg, d: Mapping[str, float]):
+    """Copy of a FlightConfig with the changes d (keys of VARIED): m/s, degrees, or percent on every stage. The thrust in vacuum is scaled and the
+    flow is held, so the specific impulse changes with it. A rail turned past the vertical leans the other way."""
+    from bsep_sim.flight.config import FlightConfig
+    c = cfg.model_dump()
+    la, km, kt = c["launch"], 1 + d.get("dry_mass", 0.0) / 100, 1 + d.get("thrust", 0.0) / 100
+    la["wind_east"] += d.get("wind_east", 0.0)
+    la["wind_north"] += d.get("wind_north", 0.0)
+    la["elevation_deg"] += d.get("elevation", 0.0)
+    la["azimuth_deg"] += d.get("azimuth", 0.0)
+    if la["elevation_deg"] > 90:
+        la["elevation_deg"], la["azimuth_deg"] = 180 - la["elevation_deg"], la["azimuth_deg"] + 180
+    for s in [c, *c["boosters"]]:
+        for m in s["dry"]:
+            for k in ("mass", "i_axial", "i_transverse"):
+                m[k] *= km
+        e = s["engine"]
+        if e["history"]:
+            h, back = e["history"], e["history"]["test_ambient_pa"] * e["exit_area"]
+            h["thrust"] = [(f + back) * kt - back if f > 0 else f for f in h["thrust"]]
+        else:
+            back = e["test_ambient_pa"] * e["exit_area"]
+            e["thrust_sl"] = (e["thrust_sl"] + back) * kt - back
+    return FlightConfig.model_validate(c)
+
+
+def flight_spread(cfg, sd: Mapping[str, float], n: int = 50, seed: int = 1, tick: Callable[[int], None] = lambda i: None) -> DispersionResult:
+    """Fly cfg n times with normal, independent errors of the standard deviations sd (keys and units of VARIED) around its own values. Latin
+    hypercube sampling. tick(i) is called before flight i."""
+    from bsep_sim.flight.config import simulate_flight
+    bad = [k for k in sd if k not in VARIED]
+    if bad:
+        raise ValueError(f"cannot vary {', '.join(bad)}: use {', '.join(VARIED)}")
+    done = iter(range(n))
+
+    def run(d):
+        tick(next(done))
+        f = simulate_flight(varied(cfg, d), rtol=1e-6)
+        if f.descent is None:
+            raise ValueError("the descent was not worked out")
+        keys = ("apogee_m", "max_mach", "max_q_pa", "rail_exit_speed", "static_margin_min", "landing_speed", "landing_distance_m")
+        return {k: f.summary[k] for k in keys if k in f.summary} | {"landing_east_m": f.descent.landing["east"], "landing_north_m": f.descent.landing["north"]}
+
+    return monte_carlo(run, {k: Normal(0.0, v) for k, v in sd.items()}, n, seed, "lhs", catch=(ValueError, ArithmeticError, RuntimeError))

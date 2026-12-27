@@ -462,6 +462,8 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     tr = tj.simulate(ph[-1].rocket, launch, wind, stop="apogee", resume=tr, **kw)
     legs.append((ph[-1], tr))
     dgs = [tj.diagnostics(r, wind) for _, r in legs]
+    for (p, r), d in zip(legs, dgs):
+        d["margin"] = _margins(p, r.t, d["mach"])
     cut = [slice(None if i == len(legs) - 1 else None, None if i == len(legs) - 1 else -1) for i in range(len(legs))]
     cat = lambda f: np.concatenate([np.asarray(f(i))[cut[i]] for i in range(len(legs))])
     dg = {k: cat(lambda i: dgs[i][k]) for k in dgs[0] if all(k in d for d in dgs)}
@@ -471,6 +473,7 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     vi = full.vel_inertial() if cfg.mode == "6dof" else full.vel_b
     speed = np.linalg.norm(vi, axis=1)
     acc = np.linalg.norm(np.gradient(vi, full.t, axis=0), axis=1) if len(full.t) > 2 else np.zeros(len(full.t))
+    dg["acceleration"] = acc
     mach, q = dg["mach"], dg["q"]
     out = dict(apogee_m=full.apogee, t_apogee=float(full.t[-1]), max_mach=float(mach.max()), max_q_pa=float(q.max()),
                max_acceleration=float(acc.max()), liftoff_mass=float(ph[0].rocket.mass.properties(0.0)[0]),
@@ -486,8 +489,8 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
             if t is not None and full.t[0] <= t <= full.t[-1]:
                 z, v = at(t)
                 events.append(dict(name=name, t=float(t), altitude=z, speed=v))
-        for t in np.linspace(r.t[0], min(p.t_burnout, r.t[-1]), 9) if p.t_burnout > r.t[0] else []:
-            margins.append(tj.static_margin(p.rocket, float(t), max(0.05, float(np.interp(t, r.t, dgs[i]["mach"])))))
+        if p.t_burnout > r.t[0]:
+            margins += [float(m) for m in dgs[i]["margin"][r.t <= p.t_burnout + 1e-9]]
     if margins:
         margins.append(out["static_margin_0"])          # lift-off is part of the way to burnout
         out.update(static_margin_min=float(min(margins)), static_margin_max=float(max(margins)))
@@ -563,6 +566,19 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     rows += [dict(name="Fin flutter screen" + nm, value=None, min=None, max=None, unit="", note=x,
                   status="pass" if x.startswith("below") else "not_checked" if x.startswith(("outside", "no ")) else "fail") for nm, x in flutter]
     return Flown(full, dg, out, flags, events, rows, down, dropped)
+
+
+def _margins(p, t, mach):
+    """Static margin in calibres at every time of one leg. nan after burnout where the aerodynamic model does not hold."""
+    from bsep_sim.flight import trajectory as tj
+    out = np.full(len(t), np.nan)
+    for i, (ti, m) in enumerate(zip(t, mach)):
+        try:
+            out[i] = tj.static_margin(p.rocket, float(ti), max(0.05, float(m)))
+        except ValueError:
+            if ti <= p.t_burnout:
+                raise
+    return out
 
 
 def _vz_end(tr):

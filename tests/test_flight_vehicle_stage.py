@@ -424,3 +424,60 @@ def test_the_vehicle_and_extension_pages_say_why_there_is_no_result():
     assert "if (A.stage !== 'vehicle' || A.mode === 'test'" in v and "The vehicle is switched off" in v and "'after a flight'" in v          # never the engine on these pages
     assert "NOT CHECKED: an extension is worked out on a chamber with a cooling jacket" in x and "status: 'warn', why: dry()" in x
     assert "e.source.replace" in x and "Held with a source: " in x
+
+
+def test_margin_and_acceleration_against_time():
+    """The curves of the flight page: the margin at lift-off and its smallest value to burnout are those of the summary, and the acceleration on the
+    straight climb without air is T/m - g."""
+    f = fc.simulate_flight(flight(launch=dict(elevation_deg=90.0, rail_length=0.0)), aero_forces=False, gravity="constant")
+    t, a, m = f.trajectory.t, f.diagnostics["acceleration"], f.diagnostics["margin"]
+    i = int(np.argmin(np.abs(t - 0.5 * f.trajectory.rocket.mass.engine.burn_end)))
+    assert a[i] == pytest.approx((RAW["engine"]["thrust_sl"] + 101325.0 * RAW["engine"]["exit_area"]) / f.diagnostics["mass"][i] - G0, rel=2e-3)
+    up = m[t <= f.trajectory.rocket.mass.engine.burn_end + 1e-9]
+    assert len(a) == len(m) == len(t) and f.summary["static_margin_min"] == pytest.approx(min(up.min(), f.summary["static_margin_0"]))
+
+
+def test_varied_inputs_by_hand():
+    from bsep_sim.flight import dispersion as dp
+    c = two_stage()
+    v = dp.varied(c, dict(wind_east=2.0, dry_mass=10.0, thrust=5.0, elevation=91.0 - c.launch.elevation_deg, azimuth=3.0))
+    assert v.launch.wind_east == c.launch.wind_east + 2 and v.launch.elevation_deg == pytest.approx(89.0) and v.launch.azimuth_deg == pytest.approx(c.launch.azimuth_deg + 183.0)
+    for a, b in ((c, v), (c.boosters[0], v.boosters[0])):
+        vac_ = lambda e: e.thrust_sl + e.test_ambient_pa * e.exit_area
+        assert b.dry[0].mass == pytest.approx(1.1 * a.dry[0].mass) and vac_(b.engine) == pytest.approx(1.05 * vac_(a.engine)) and b.engine.mdot == a.engine.mdot
+    assert dp.varied(c, {}) == c
+
+
+def test_spread_of_the_landing_point_follows_single_flights():
+    """The landing points against the wind that was drawn have the slope of two flights at 1 m/s from the north and from the south."""
+    from bsep_sim.flight import dispersion as dp
+    c = fc.FlightConfig.model_validate(dict(RAW, mode="3dof", recovery=[dict(name="main", diameter=4.0, cd=0.8)]))
+    north = [fc.simulate_flight(c.model_copy(update=dict(launch=c.launch.model_copy(update=dict(wind_north=w)))), rtol=1e-6).descent.landing["north"] for w in (-1.0, 1.0)]
+    r = dp.flight_spread(c, dict(wind_north=1.0), n=10)
+    slope = np.polyfit(r.inputs["wind_north"], r.outputs["landing_north_m"], 1)[0]
+    assert r.n_ok == 10 and slope == pytest.approx((north[1] - north[0]) / 2, rel=0.05)
+    assert r.stats("landing_east_m")["std"] < 0.05 * r.stats("landing_north_m")["std"]
+    with pytest.raises(ValueError):
+        dp.flight_spread(c, dict(drag=1.0), n=10)
+
+
+def test_the_spread_task_and_a_saved_vehicle():
+    import base64
+    from types import SimpleNamespace as NS
+
+    from bsep_sim.server import inputs, st_vehicle as sv
+    msgs, ctx = [], NS(progress=lambda f, m="": msgs.append(m), check=lambda: None, own_progress=lambda: None)
+    p = dict(flight=dict(RAW, mode="3dof"), n=10)
+    r = sv.flight_spread(None, dict(p, sd=dict(thrust=3.0)), ctx)
+    s = r["stats"]["apogee_m"]
+    assert r["ok"] == 10 and s["p5"] < s["p50"] < s["p95"] and len(r["east"]) == 10 and r["ellipse"]["a"] >= r["ellipse"]["b"] >= 0 and msgs[-1] == "flight 10 of 10"
+    for bad in (dict(), dict(sd={}), dict(sd=dict(thrust=0)), dict(sd=dict(thrust=float("nan"))), dict(sd=dict(cd=1.0)), dict(sd=dict(thrust=1.0), n=3), dict(sd=dict(thrust=1.0), n=True)):
+        with pytest.raises(inputs.InputError):
+            sv.flight_spread(None, dict(p, **bad), ctx)
+    c = fc.FlightConfig.model_validate(RAW).model_dump(mode="json")
+    send = lambda name, text: sv.import_vehicle(dict(name=name, data=base64.b64encode(text.encode()).decode(), flight=RAW))
+    assert send("Mine & yours.JSON", json.dumps(dict(c, name="Mine & yours")))["config"] == dict(c, name="Mine & yours")
+    assert send("a.yaml", yaml.safe_dump(RAW))["config"] == c
+    for text in ("a: &x [1]\nbody: *x", "[1, 2", "just words", json.dumps(dict(c, body={}))):
+        with pytest.raises(inputs.InputError):
+            send("a.yaml", text)

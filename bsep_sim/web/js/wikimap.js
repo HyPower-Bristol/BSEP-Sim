@@ -129,6 +129,7 @@ const WIKIMAP = {
   'flight-tanks': ['models/flight/#tank-sizing', 'Tank mass, volume and length for the burn, with ullage.'],
   'flight-stages': ['models/flight/#staging-and-recovery', 'Lower stages, parachutes and the limits you set.'],
   'flight-apogee': ['models/flight/#engine-for-the-highest-apogee', 'O/F, chamber pressure and area ratio that fly highest with the same tanks.'],
+  'flight-spread': ['models/flight/#7-monte-carlo-dispersionpy', 'Many flights with uncertain inputs: the range of the results and the landing points.'],
   'vehicle-import': ['models/vehicle-import/', 'What is read from OpenRocket and RASAero files, and what is left out.'],
   'report': ['models/design-report/', 'The design report.'],
   'worked-examples': ['models/worked-examples/', 'Worked examples with the answers their sources print.'],

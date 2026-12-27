@@ -3,18 +3,19 @@
 "use strict";
 /* BSEP-Sim/CAE: stage 10 Vehicle, native, optional and off by default. The vehicle starts as the flight example file (illustrative numbers) edited in an input table, or
    comes from an OpenRocket or RASAero file. Its engine is the table's constant thrust or the current design: held, with its start and shutdown, or throttled. Fly runs the
-   'flight' task, Find runs 'flight_apogee' (server/st_vehicle.py). The switch is kept in localStorage and read by the state function. */
+   'flight' task, Find runs 'flight_apogee', the spread runs 'flight_spread' (server/st_vehicle.py). The switch and the vehicle are kept in localStorage. */
 (function (C) {
   const { q, qa, H, SY, GL, CHIPG, A, wk, cv, rTable, card, skeleton, emptyMsg } = C, ST = C.STAGE, SS = C.STATE, mx = C.mx;
   const LAB = { nose_shape: 'Nose shape', nose_parameter: 'Nose shape parameter', nose_length: 'Nose length', radius: 'Body radius', body_length: 'Body length', roughness: 'Surface roughness', n: 'Fins', root_chord: 'Root chord', tip_chord: 'Tip chord', semispan: 'Fin span', sweep_x: 'Sweep', thickness: 'Fin thickness', profile: 'Fin edges', root_te_from_tail: 'Root trailing edge from the tail', shear_modulus_psi: 'Fin shear modulus', mass: 'Mass', x_cg: 'Centre of gravity from the nose', i_axial: 'Axial inertia', i_transverse: 'Transverse inertia', x_outlet: 'Outlet from the nose', length: 'Length', radius_: 'Radius', density: 'Propellant density', thrust_sl: 'Thrust, sea level', mdot: 'Flow', of: 'O/F', burn_time: 'Burn time', exit_area: 'Nozzle exit area', nozzle_station: 'Nozzle exit from the nose', test_ambient_pa: 'Ambient p of the thrust test', elevation_deg: 'Elevation', azimuth_deg: 'Azimuth', rail_length: 'Rail length', site_altitude: 'Site altitude', wind_east: 'Wind, east', wind_north: 'Wind, north',
     separation_delay: 'Burnout to separation', ignition_delay: 'Separation to next ignition', diameter: 'Diameter', cd: 'Drag coefficient', event: 'Opens at', altitude: 'Opening altitude', delay: 'Delay', opening_factor: 'Opening load factor' };
   const UN = { nose_length: 'm', radius: 'm', body_length: 'm', roughness: 'm', root_chord: 'm', tip_chord: 'm', semispan: 'm', sweep_x: 'm', thickness: 'm', root_te_from_tail: 'm', shear_modulus_psi: 'psi', mass: 'kg', x_cg: 'm', i_axial: 'kg m²', i_transverse: 'kg m²', x_outlet: 'm', length: 'm', density: 'kg/m³', thrust_sl: 'N', mdot: 'kg/s', burn_time: 's', exit_area: 'm²', nozzle_station: 'm', test_ambient_pa: 'Pa', elevation_deg: '°', azimuth_deg: '°', rail_length: 'm', site_altitude: 'm', wind_east: 'm/s', wind_north: 'm/s', separation_delay: 's', ignition_delay: 's', diameter: 'm', altitude: 'm', delay: 's' };
   const GRP = { body: 'Body', sections: 'Body section', fins: 'Fins', more_fins: 'More fins', dry: 'Dry masses', ox_tank: 'Oxidiser tank', fuel_tank: 'Fuel tank', grain: 'Solid propellant', engine: 'Engine', launch: 'Launch', recovery: 'Parachute', boosters: 'Lower stage' };
-  const SEL = { mode: ['Model', ['6dof', '3dof']], nose_shape: ['Nose shape', ['cone', 'tangent_ogive', 'ellipsoid', 'haack', 'power', 'parabolic']], profile: ['Fin edges', ['rectangular', 'rounded', 'airfoil']], event: ['Opens at', ['apogee', 'altitude', 'separation']] };
+  const SEL = { mode: ['Model', ['6dof', '3dof']], nose_shape: ['Nose shape', ['cone', 'tangent_ogive', 'ellipsoid', 'haack', 'power', 'parabolic']], profile: ['Fin edges', ['rectangular', 'rounded', 'airfoil']], event: ['Opens at', ['apogee', 'altitude', 'separation']], allow_transonic: ['Mach 0.8 to 1.2', ['false', 'true'], { false: 'stop there', true: 'straight line, marked' }] };
   const WKG = { recovery: 'flight-stages', boosters: 'flight-stages', ox_tank: 'flight-tanks', fuel_tank: 'flight-tanks' };
   const LIM = [['min_rail_exit_speed', 'Speed off the rail, least', 'm/s'], ['min_static_margin', 'Static margin, least', 'cal'], ['max_static_margin', 'Static margin, most', 'cal'], ['max_acceleration', 'Acceleration, most', 'm/s²'], ['min_first_descent_rate', 'First descent rate, least', 'm/s'], ['max_first_descent_rate', 'First descent rate, most', 'm/s'], ['max_landing_speed', 'Landing speed, most', 'm/s'], ['max_landing_distance', 'Landing distance, most', 'm']];
   const SRC = [['table', 'Constant, from the table'], ['steady', 'Design point held'], ['transient', 'Start and shutdown'], ['schedule', 'Throttled']];
   const E = A.flEng = { mode: 'table', burn: 8, rows: '0, 0\n0.3, 40\n5, 40\n6, 25\n8, 25\n8.2, 0', size: false, ullage: 5 };
+  const S = A.flSpr = { sd: {}, n: 50, ran: null }, SPR = [['wind_east', 'Wind, east', 'm/s'], ['wind_north', 'Wind, north', 'm/s'], ['elevation', 'Elevation', '°'], ['azimuth', 'Azimuth', '°'], ['dry_mass', 'Dry mass', '%'], ['thrust', 'Thrust, flow held', '%']];
   const O = A.flOpt = { of: null, pc: null, eps: null, s: '' };
 
   A.vehicleOn = (() => { try { return localStorage.getItem('bsepCaeVehicleOn') === '1'; } catch (e) { return false; } })();
@@ -46,19 +47,20 @@
   const ENG = ['thrust_sl', 'mdot', 'of', 'burn_time', 'exit_area', 'test_ambient_pa'];
   const rowsFor = (o, path, out, grp) => {
     for (const [k, v] of Object.entries(o)) {
-      const p = path ? path + '.' + k : k; if (k === 'checks' || k === 'history' || k === 'drag' || k === 'shear_modulus_psi') continue;
+      const p = path ? path + '.' + k : k; if (k === 'checks' || k === 'history' || k === 'drag' || k === 'shear_modulus_psi' || k === 'nose_parameter') continue;
       if (Array.isArray(v)) { if (v.length && typeof v[0] !== 'object') continue; v.forEach((it, i) => { out.push({ hd: (GRP[k] || k) + (v.length > 1 ? ' ' + (i + 1) : '') + (it.name ? ', ' + String(it.name).replace(/_/g, ' ') : ''), rm: ['recovery', 'boosters', 'more_fins'].includes(k) || (k === 'dry' && v.length > 1) ? p + '.' + i : null }); rowsFor(it, p + '.' + i, out, k); }); }
       else if (v && typeof v === 'object') { out.push({ hd: GRP[k] || k }); rowsFor(v, p, out, k); }
       else if (typeof v === 'number') { if (p.startsWith('engine.') && E.mode !== 'table' && ENG.includes(k)) continue; if (k === 'altitude' && o.event !== 'altitude') continue; out.push({ p, lab: LAB[k === 'radius' && grp !== 'body' ? 'radius_' : k] || k, v, u: UN[k] || '', wk: WKG[grp] || 'flight' }); }
-      else if (SEL[k]) out.push({ p, lab: SEL[k][0], v, sel: SEL[k][1] });
+      else if (SEL[k]) out.push({ p, lab: SEL[k][0], v: String(v), sel: SEL[k][1], nm: SEL[k][2] });
     }
     if ('root_chord' in o) out.push({ p: path + '.shear_modulus_psi', lab: LAB.shear_modulus_psi, v: o.shear_modulus_psi, u: UN.shear_modulus_psi, wk: 'flight', opt: 1 });      // the stiffness the flutter screen needs, blank or not
+    if (['haack', 'power', 'parabolic'].includes(o.nose_shape)) out.push({ p: path + '.nose_parameter', lab: LAB.nose_parameter, v: o.nose_parameter, u: '', wk: 'flight', opt: 1 });
     return out;
   };
   const cellRow = (lab, inner, w) => '<tr><td class="sy">' + wk(w || 'flight', H(lab)) + '</td><td class="v">' + inner + '</td><td class="s s-fixed">' + CHIPG.fixed + '<span>Fixed</span></td></tr>';
-  const formHTML = cfg => '<div class="act"><button class="bt sm" id="vehAddP">Add a parachute</button><button class="bt sm" id="vehAddS">Add a lower stage</button></div><table class="q"><tr class="gh"><th colspan="3">Vehicle and launch</th></tr>'
+  const formHTML = cfg => '<div class="act"><button class="bt sm" id="vehAddM">Add a dry mass</button><button class="bt sm" id="vehAddP">Add a parachute</button><button class="bt sm" id="vehAddS">Add a lower stage</button></div><table class="q"><tr class="gh"><th colspan="3">Vehicle and launch</th></tr>'
     + rowsFor(cfg, '', [], '').map(r => r.hd ? '<tr class="gh"><th colspan="3" style="padding-top:8px;color:var(--ink2)">' + H(r.hd) + (r.rm ? ' <button class="bt sm" data-flrm="' + r.rm + '">Remove</button>' : '') + '</th></tr>'
-      : cellRow(r.lab, r.sel ? '<select data-fl="' + r.p + '">' + r.sel.map(c => '<option value="' + c + '"' + (c === r.v ? ' selected' : '') + '>' + c.replace(/_/g, ' ') + '</option>').join('') + '</select>' : '<input data-fl="' + r.p + '"' + (r.opt ? ' data-null="1" placeholder="not set"' : '') + ' value="' + (isNum(r.v) ? sig(r.v, 6) : '') + '" inputmode="decimal"><u>' + H(r.u) + '</u>', r.wk)).join('') + '</table>';
+      : cellRow(r.lab, r.sel ? '<select data-fl="' + r.p + '">' + r.sel.map(c => '<option value="' + c + '"' + (c === r.v ? ' selected' : '') + '>' + (r.nm ? r.nm[c] : c.replace(/_/g, ' ')) + '</option>').join('') + '</select>' : '<input data-fl="' + r.p + '"' + (r.opt ? ' data-null="1" placeholder="not set"' : '') + ' value="' + (isNum(r.v) ? sig(r.v, 6) : '') + '" inputmode="decimal"><u>' + H(r.u) + '</u>', r.wk)).join('') + '</table>';
   const redraw = () => { const f = q('#vehForm'); if (f) f.dataset.v = ''; ST.vehicle.update(); };
 
   const engHTML = () => {
@@ -69,6 +71,9 @@
       + (E.mode === 'schedule' ? '<div class="sub2">Time in s, chamber pressure in bar(abs), then O/F if it changes</div><textarea data-fe="rows" rows="7" spellcheck="false" aria-label="Throttle table" style="width:100%;max-width:340px;font:inherit">' + H(E.rows) + '</textarea>' : '');
   };
   const limHTML = () => { const c = A.fl.cfg.checks || {}; return '<table class="q">' + LIM.map(l => cellRow(l[1], '<input data-fl="checks.' + l[0] + '" data-null="1" placeholder="not set" value="' + (isNum(c[l[0]]) ? sig(c[l[0]], 6) : '') + '" inputmode="decimal"><u>' + l[2] + '</u>', 'flight-stages')).join('') + '</table>'; };
+  const sprKey = () => JSON.stringify([keyOf(), S.sd, S.n]);
+  const sprHTML = () => '<table class="q">' + SPR.map(r => cellRow(r[1], '<input data-fs="' + r[0] + '" placeholder="held" value="' + (isNum(S.sd[r[0]]) ? sig(S.sd[r[0]], 6) : '') + '" inputmode="decimal"><u>' + r[2] + '</u>', 'flight-spread')).join('')
+    + cellRow('Flights', '<input data-fs="n" value="' + S.n + '" inputmode="numeric"><u></u>', 'flight-spread') + '</table><div class="act"><button class="bt sm def mainact" id="vehSpr">Fly the spread</button><span class="hint" id="sprMsg"></span></div><div id="sprOut"></div>';
   const optInit = () => { if (O.of) return; const o = engine.cfg.operating, e = engine.cfg.chamber.eps; O.of = { on: true, lo: sig(o.of * 0.7, 3), hi: sig(o.of * 1.8, 3) }; O.pc = { on: false, lo: sig(o.pc / 1e5 * 0.6, 3), hi: sig(o.pc / 1e5 * 1.2, 3) }; O.eps = { on: true, lo: sig(e * 0.6, 3), hi: sig(e * 2, 3) }; };
   const optHTML = () => { optInit(); const r = (k, l, u) => '<tr><td class="sy"><label><input type="checkbox" data-fo="' + k + '.on"' + (O[k].on ? ' checked' : '') + '> ' + l + '</label></td><td class="v"><input data-fo="' + k + '.lo" value="' + H(O[k].lo) + '" aria-label="Low" inputmode="decimal" style="width:70px"> to <input data-fo="' + k + '.hi" value="' + H(O[k].hi) + '" aria-label="High" inputmode="decimal" style="width:70px"><u>' + u + '</u></td></tr>';
     return '<table class="q">' + r('of', 'O/F', '') + r('pc', SY.pc, 'bar(abs)') + r('eps', SY.eps, '') + '<tr><td class="sy">' + wk('flight-apogee', 'Tank wall stress over density') + '</td><td class="v"><input data-fo="s" value="' + H(O.s) + '" placeholder="not set" inputmode="decimal"><u>m²/s²</u></td></tr></table><div class="act"><button class="bt sm def mainact" id="vehOpt">Find</button><span class="hint" id="optMsg"></span></div><div id="optOut"></div>'; };
@@ -81,14 +86,16 @@
           + s('sec-flight', 'flight', 'Flight', ['Altitude, Mach number and dynamic pressure against time', 'Apogee, speed off the rail and static margin', 'Events, parachutes and landing'])
           + s('sec-vehengine', 'flight-history', 'Engine and tanks', ['Thrust of the vehicle: a constant value, or this engine with its start, shutdown or throttle', 'Thrust against time in the flight', 'Propellant for the burn, and the size of the tanks'])
           + s('sec-vehlimits', 'flight-stages', 'Limits', ['Limits of the launch site or your own', 'Each limit against the flight: pass, fail or NOT CHECKED', 'Fin flutter screen'])
-          + s('sec-apogee', 'flight-apogee', 'Engine for the highest apogee', ['O/F, chamber pressure and area ratio over ranges you set', 'The engine that flies highest within the limits, beside this one']), '');
+          + s('sec-apogee', 'flight-apogee', 'Engine for the highest apogee', ['O/F, chamber pressure and area ratio over ranges you set', 'The engine that flies highest within the limits, beside this one'])
+          + s('sec-spread', 'flight-spread', 'Spread of the flight', ['Uncertain wind, rail angle, mass and thrust, as you give them', 'The range of apogee, speeds and static margin', 'A map of the landing points']), '');
       }
       return skeleton(
-        card('sec-veh', 'flight', 'Vehicle and launch', '<span id="vehName"></span>', '<div class="act"><button class="bt sm mainact" id="vehOpen">Open a vehicle file</button><input type="file" id="vehFile" accept=".ork,.cdx1,.CDX1" hidden aria-label="Vehicle file"><button class="bt sm" id="vehOff">Switch the vehicle off</button><span class="hint" id="vehMsg"></span></div><div id="vehNotes"></div><div id="vehMass"></div>')
-        + card('sec-flight', 'flight', 'Flight', 'against time', '<div class="act"><button class="bt sm def mainact" id="vehFly">Fly</button></div><div id="vehOut"></div><div class="sub2">Altitude, m</div><div id="ch-fa"></div><div class="sub2">Mach number</div><div id="ch-fm"></div><div class="sub2">Dynamic pressure, kPa</div><div id="ch-fq"></div>')
+        card('sec-veh', 'flight', 'Vehicle and launch', '<span id="vehName"></span>', '<div class="act"><button class="bt sm mainact" id="vehOpen">Open a vehicle file</button><button class="bt sm" id="vehSave">Save the vehicle</button><button class="bt sm" id="vehEx">Back to the example</button><input type="file" id="vehFile" accept=".ork,.cdx1,.CDX1,.yaml,.yml,.json" hidden aria-label="Vehicle file"><button class="bt sm" id="vehOff">Switch the vehicle off</button><span class="hint" id="vehMsg"></span></div><div id="vehNotes"></div><div id="vehMass"></div>')
+        + card('sec-flight', 'flight', 'Flight', 'against time', '<div class="act"><button class="bt sm def mainact" id="vehFly">Fly</button></div><div id="vehOut"></div><div class="sub2">Altitude, m</div><div id="ch-fa"></div><div class="sub2">Mach number</div><div id="ch-fm"></div><div class="sub2">Dynamic pressure, kPa</div><div id="ch-fq"></div><div class="sub2">Acceleration without its direction, m/s²</div><div id="ch-fac"></div><div class="sub2">Static margin, calibres</div><div id="ch-fsm"></div>')
         + card('sec-vehengine', 'flight-history', 'Engine and tanks', '', '<div id="vehEngine"></div><div id="vehTh"><div class="sub2">Thrust, ' + ku('F') + '</div><div id="ch-ft"></div></div><div id="vehTanks"></div>')
-        + card('sec-vehlimits', 'flight-stages', 'Limits', 'from your launch site or your own', '<div id="vehLim"></div><div id="vehChecks" style="overflow-x:auto"></div>')
-        + card('sec-apogee', 'flight-apogee', 'Engine for the highest apogee', 'same tanks, filled for the engine', '<div id="vehOptBox"></div>'),
+        + card('sec-vehlimits', 'flight-stages', 'Limits', 'from your launch site or your own', '<div class="banner warn">' + GL.warn + '<span>NAR and IREC rules: <b>NOT CHECKED</b>. The rule texts are not held here. Enter the limits from the rules in force.</span></div><div id="vehLim"></div><div id="vehChecks" style="overflow-x:auto"></div>')
+        + card('sec-apogee', 'flight-apogee', 'Engine for the highest apogee', 'same tanks, filled for the engine', '<div id="vehOptBox"></div>')
+        + card('sec-spread', 'flight-spread', 'Spread of the flight', 'one standard deviation of each input, blank is held', '<div id="vehSprBox"></div>'),
         '<div class="panelbox" id="vehForm"></div>');
     },
     async update() {
@@ -96,9 +103,9 @@
       if (!A.fl) { await loadExample(); if (!A.fl) return; }
       const f = q('#vehForm'); if (!f) return;
       if (A.fl.err) { f.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(A.fl.err) + '</span></div>'; return; }
-      if (!f.firstChild || f.dataset.v !== '1') { f.dataset.v = '1'; f.innerHTML = formHTML(A.fl.cfg); q('#vehEngine').innerHTML = engHTML(); q('#vehLim').innerHTML = limHTML(); q('#vehOptBox').innerHTML = optHTML(); }
+      if (!f.firstChild || f.dataset.v !== '1') { f.dataset.v = '1'; f.innerHTML = formHTML(A.fl.cfg); q('#vehEngine').innerHTML = engHTML(); q('#vehLim').innerHTML = limHTML(); q('#vehOptBox').innerHTML = optHTML(); q('#vehSprBox').innerHTML = sprHTML(); }
       q('#vehName').textContent = A.fl.name; q('#vehNotes').innerHTML = mx.flags(A.fl.notes);
-      this.pic(); this.out(); this.best();
+      this.pic(); this.out(); this.best(); this.spread();
     }
   };
   /* centre of gravity at lift-off and centre of pressure there, m from the nose: the dry masses and the propellant of the flight, and its static margin in body
@@ -128,27 +135,40 @@
     g.push('<path d="M' + X(0) + ' ' + yd + 'H' + X(L) + 'M' + X(0) + ' ' + (yd - 5) + 'v10M' + X(L) + ' ' + (yd - 5) + 'v10" stroke="#fff" fill="none"/>' + tx(X(L * (lo ? 0.25 : 0.5)), yd + 18, fmt(L, 2) + ' m, ' + fmt(m, 1) + ' kg dry'));
     vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Vehicle to scale with its tanks' + (lo ? ', centre of gravity and centre of pressure' : ' and centre of gravity') + '" width="' + W + '" height="' + H2 + '">' + nose + g.join('') + '</svg><div class="tblock">' + H(A.fl.name) + (A.vehicleOn ? '' : '\nThe vehicle is switched off') + (A.view === '3d' ? '\nThe vehicle is drawn as a section only' : '') + (!A.vehicleOn || lo ? '' : '\nCentre of pressure: ' + (fl ? 'not worked out for this layout, static margin ' + fmt(fl.summary.static_margin_0, 1) + ' calibres' : 'after a flight')) + (tanks.length ? '\nTanks: ' + tanks.map(t => t[2] + (t[0] === 'ox_tank' ? ' blue' : ' orange')).join(', ') : '') + '</div>';
   };
-  /* the flight path of 10.2: height against the distance from the pad, each to its own scale, with the events of the climb and the place of the landing. The descent itself has no path in the results */
+  /* the flight path of 10.2: height against the distance from the pad, each to its own scale, with the events of the climb and the place of the landing. The descent is dashed */
   const pathPic = (vp, d) => {
-    const W = vp.clientWidth, H2 = vp.clientHeight, s = d.summary, land = d.descent && isNum(s.landing_distance_m) ? s.landing_distance_m : null, xm = Math.max(1, land || 0, ...d.downrange) * 1.02, ym = Math.max(1, ...d.altitude) * 1.02, x0 = 74, x1 = W - 40, y0 = H2 - 44, y1 = 30;
+    const W = vp.clientWidth, H2 = vp.clientHeight, s = d.summary, land = d.descent && isNum(s.landing_distance_m) ? s.landing_distance_m : null, xm = Math.max(1, land || 0, ...d.downrange, ...(d.descent ? d.descent.downrange : [])) * 1.02, ym = Math.max(1, ...d.altitude) * 1.02, x0 = 74, x1 = W - 40, y0 = H2 - 44, y1 = 30;
     const X = x => x0 + (x1 - x0) * x / xm, Y = y => y0 - (y0 - y1) * y / ym, step = (m, n) => { const r = m / n, p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 5, 10].map(k => k * p).find(k => k >= r); }, sx = step(xm, 6), sy = step(ym, 5), g = [], thin = W < 620, tx = (x, y, t, a) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" fill="#fff" font-size="13" text-anchor="' + (a || 'middle') + '">' + H(t) + '</text>';
     for (let v = 0; v <= ym; v += sy) g.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#fff" stroke-opacity=".25"/>' + tx(x0 - 6, Y(v) + 4, fmt(v, 0), 'end')); for (let v = 0; v <= xm; v += sx) g.push(tx(X(v), y0 + 16, fmt(v, 0)));
-    g.push(tx(x0 - 6, y1 - 12, 'height, m', 'start') + tx(x1, y0 + 34, 'distance from the pad, m', 'end') + '<path id="vehPath" d="' + d.t.map((_, i) => (i ? 'L' : 'M') + X(d.downrange[i]).toFixed(1) + ' ' + Y(d.altitude[i]).toFixed(1)).join('') + '" fill="none" stroke="#fff" stroke-width="2.2"/>');
+    g.push(tx(x0 - 6, y1 - 12, 'height, m', 'start') + tx(x1, y0 + 34, 'distance from the pad, m', 'end') + '<path id="vehPath" d="' + d.t.map((_, i) => (i ? 'L' : 'M') + X(d.downrange[i]).toFixed(1) + ' ' + Y(d.altitude[i]).toFixed(1)).join('') + '" fill="none" stroke="#fff" stroke-width="2.2"/>'); if (d.descent) g.push('<path id="vehDown" d="' + d.descent.t.map((_, i) => (i ? 'L' : 'M') + X(d.descent.downrange[i]).toFixed(1) + ' ' + Y(d.descent.altitude[i]).toFixed(1)).join('') + '" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="6 5"/>');
     const at = t => { let i = d.t.findIndex(v => v >= t); if (i < 0) i = d.t.length - 1; return d.downrange[i]; };
-    d.events.filter(e => e.t <= s.t_apogee + 1e-6 && e.name !== 'rail exit').forEach(e => { const px = X(at(e.t)), py = Y(e.altitude), t = e.name + ', ' + fmt(e.altitude, 0) + ' m' + (thin ? '' : ' at ' + fmt(e.t, 1) + ' s'), left = px + 14 + t.length * 7 > W; g.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(px + (left ? -10 : 10), Math.max(py, 16) + 5, t, left ? 'end' : 'start')); });
+    d.events.filter(e => e.t <= s.t_apogee + 1e-6 && e.name !== 'rail exit').reduce((l, e) => { const w = l[l.length - 1]; if (w && Math.abs(w.t - e.t) < 0.05) w.name += ', ' + e.name; else l.push(Object.assign({}, e)); return l; }, []).forEach(e => { const px = X(at(e.t)), py = Y(e.altitude), t = e.name + ', ' + fmt(e.altitude, 0) + ' m' + (thin ? '' : ' at ' + fmt(e.t, 1) + ' s'), left = px + 14 + t.length * 7 > W; g.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(px + (left ? -10 : 10), Math.max(py, 16) + (/apogee/.test(e.name) ? 24 : 5), t, left ? 'end' : 'start')); });
     if (land != null) g.push('<circle cx="' + X(land).toFixed(1) + '" cy="' + y0 + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(X(land) - 8, y0 - 10, 'landing, ' + fmt(land, 0) + (thin ? ' m' : ' m from the pad at ' + fmt(s.landing_speed, 0) + ' m/s'), 'end'));
-    vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Flight path to apogee" width="' + W + '" height="' + H2 + '">' + g.join('') + '</svg>';
+    vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Flight path to apogee and down" width="' + W + '" height="' + H2 + '">' + g.join('') + '</svg>';
+  };
+  /* the landing points of 10.6 seen from above, east to the right and north up at one scale, with the ellipse of two standard deviations */
+  const sprNow = () => { const t = A.vehicleOn && A.tk.flight_spread; return t && t.d && S.ran === sprKey() ? t.d : null; };
+  const landPic = (vp, d) => {
+    const W = vp.clientWidth, H2 = vp.clientHeight, e = d.ellipse, ca = Math.cos(e.angle), sa = Math.sin(e.angle), ring = Array.from({ length: 73 }, (_, i) => { const p = i * Math.PI / 36, u = e.a * Math.cos(p), v = e.b * Math.sin(p); return [e.east + u * ca - v * sa, e.north + u * sa + v * ca]; });
+    const xs = d.east.concat(ring.map(p => p[0]), 0), ys = d.north.concat(ring.map(p => p[1]), 0), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.min((W - 160) / Math.max(1, x1 - x0), (H2 - 90) / Math.max(1, y1 - y0));
+    const X = x => (W / 2 + (x - (x0 + x1) / 2) * s).toFixed(1), Y = y => ((H2 - 20) / 2 - (y - (y0 + y1) / 2) * s).toFixed(1), tx = (x, y, t, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="13" text-anchor="' + (a || 'middle') + '">' + H(t) + '</text>', raw = 120 / s, p10 = Math.pow(10, Math.floor(Math.log10(raw))), bar = [5, 2, 1].map(k => k * p10).find(k => k <= raw);
+    vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" id="vehLand" role="img" aria-label="Landing points seen from above" width="' + W + '" height="' + H2 + '">' + d.east.map((x, i) => '<circle cx="' + X(x) + '" cy="' + Y(d.north[i]) + '" r="3" fill="#ffd54a" stroke="#10151d" stroke-width=".7"/>').join('') + '<path d="M' + ring.map(p => X(p[0]) + ' ' + Y(p[1])).join('L') + 'Z" fill="none" stroke="#fff" stroke-width="1.8"/>'
+      + '<path d="M' + (+X(0) - 7) + ' ' + Y(0) + 'h14M' + X(0) + ' ' + (+Y(0) - 7) + 'v14" stroke="#fff" stroke-width="2.4"/>' + tx(X(0), +Y(0) + 22, 'pad') + '<path d="M24 ' + (H2 - 22) + 'h' + (bar * s).toFixed(1) + '" stroke="#fff" stroke-width="3"/>' + tx(24, H2 - 30, fmt(bar, bar < 1 ? 2 : 0) + ' m', 'start') + '<path d="M' + (W - 30) + ' 62V34l-5 9M' + (W - 30) + ' 34l5 9" stroke="#fff" fill="none" stroke-width="2"/>' + tx(W - 30, 26, 'N') + '</svg>';
   };
   /* the example vehicle stands in the picture while the stage is off, so its pages never show the engine */
+  const EX = 'example vehicle, illustrative numbers';
+  /* the vehicle, its engine and the spread stay in this browser until Back to the example */
+  const keep = () => { if (A.fl && A.fl.cfg) ls.set('CaeVehicle', JSON.stringify({ cfg: A.fl.cfg, name: A.fl.name, notes: A.fl.notes, eng: E, sd: S.sd, n: S.n })); };
+  const kept = () => { try { const k = JSON.parse(ls.get('CaeVehicle', 'null')); if (!k || !k.cfg || !k.cfg.body || !Array.isArray(k.cfg.dry)) return; Object.assign(A.fl, { cfg: k.cfg, name: k.name, notes: k.notes || [] }); Object.assign(E, k.eng); S.sd = k.sd || {}; S.n = k.n || 50; } catch (e) { /* nothing stored, or not readable */ } };
   const loadExample = async () => {
-    if (A.fl || A.flBusy) return; A.flBusy = true; try { const r = await api('GET', '/api/flight/example'); A.fl = { cfg: clone(r.config), base: clone(r.config), name: 'example vehicle, illustrative numbers', notes: [] }; } catch (e) { A.fl = { err: e.message }; } A.flBusy = false; C.pageRefresh(true);
+    if (A.fl || A.flBusy) return; A.flBusy = true; try { const r = await api('GET', '/api/flight/example'); A.fl = { cfg: clone(r.config), ex: clone(r.config), name: EX, notes: [] }; kept(); } catch (e) { A.fl = { err: e.message }; } A.flBusy = false; C.pageRefresh(true);
   };
   const flownNow = () => { const t = A.vehicleOn && A.tk.flight; return t && t.d && A.flRan === keyOf() ? t.d : null; }, t2name = k => (k === 'ox_tank' ? C.oxName() : 'fuel');
   const dv = C.drawView; C.drawView = () => {
     const vp = q('#vp'); if (A.stage !== 'vehicle' || A.mode === 'test' || !vp || vp.clientWidth < 50) { dv(); return; }
     if (C.view3d) C.view3d.park(); C.vpE = null; if (!A.fl) loadExample();
-    const say = t => { vp.innerHTML = '<div class="tblock">' + H(t) + '</div>'; }, d = A.node === '10.2' && flownNow(); if (!A.fl || !A.fl.cfg || !A.fl.cfg.body) { say(A.fl ? 'No picture: ' + (A.fl.err || 'the vehicle file has no body') : 'Loading the vehicle'); return; }
-    try { if (d) pathPic(vp, d); else picture(vp); } catch (e) { console.error(e); say('No picture of this vehicle'); }
+    const say = t => { vp.innerHTML = '<div class="tblock">' + H(t) + '</div>'; }, d = A.node === '10.2' && flownNow(), l = A.node === '10.6' && sprNow(); if (!A.fl || !A.fl.cfg || !A.fl.cfg.body) { say(A.fl ? 'No picture: ' + (A.fl.err || 'the vehicle file has no body') : 'Loading the vehicle'); return; }
+    try { if (d) pathPic(vp, d); else if (l) landPic(vp, l); else picture(vp); } catch (e) { console.error(e); say('No picture of this vehicle'); }
   };
   ST.vehicle.pic = function () {
     if (A.stage === 'vehicle') C.drawView(); const t = q('#vehMass'), c = A.fl.cfg; if (!t || !c.body) return; const [m, cg] = cgOf(c);
@@ -175,7 +195,7 @@
     const x = d.t, de = d.descent, xe = de ? de.t[de.t.length - 1] : x[x.length - 1];
     const one = (id, c, y, f, o2) => C.chart(q(id), Object.assign({ h: 130, series: [{ n: '', c, x, y: y.map(f) }], xlo: x[0], xhi: x[x.length - 1], dec: id === '#ch-fm' ? 2 : 0, right: 24, zero: 1, tipTitle: v => 't ' + fmt(v, 1) + ' s' }, o2 || {}));
     C.chart(q('#ch-fa'), { h: 130, series: [{ n: '', c: '--s1', x: de ? x.concat(de.t) : x, y: de ? d.altitude.concat(de.altitude) : d.altitude }], xlo: x[0], xhi: xe, dec: 0, right: 24, zero: 1, xlab: de ? 'time, s' : '', tipTitle: v => 't ' + fmt(v, 1) + ' s' });
-    one('#ch-fm', '--s2', d.mach, v => v); one('#ch-fq', '--s3', d.q, v => v / 1e3, { xlab: 'time, s' }); one('#ch-ft', '--s4', d.thrust, v => KIND.F.to(v), { xlab: 'time, s' });
+    one('#ch-fm', '--s2', d.mach, v => v); one('#ch-fq', '--s3', d.q, v => v / 1e3); one('#ch-fac', '--s4', d.acceleration, v => v); one('#ch-fsm', '--s1', d.margin, v => v, { xlab: 'time, s', dec: 1 }); one('#ch-ft', '--s4', d.thrust, v => KIND.F.to(v), { xlab: 'time, s' });
   };
   ST.vehicle.best = function () {
     const o = q('#optOut'); if (!o) return; const t = A.tk.flight_apogee; if (!t) { o.innerHTML = ''; return; }
@@ -186,17 +206,30 @@
       + (d.now.error ? '<div class="hint">This design: ' + H(d.now.error) + '</div>' : '') + '<div class="act"><button class="bt sm" id="vehUse">Use this engine</button><span class="hint">' + d.n + ' engines flown, 3-DOF, <span class="tag uv">UNVALIDATED</span></span></div>';
   };
 
-  const refreshState = () => C.pageRefresh(true);
+  ST.vehicle.spread = function () {
+    const o = q('#sprOut'); if (!o) return; const t = A.tk.flight_spread; if (!t) { o.innerHTML = '<div class="hint">Not run. Give the standard deviation of at least one input. A flight takes 1 to 3 s.</div>'; return; }
+    if (t.busy) { o.innerHTML = C.progBox('flight_spread', 'Flying'); return; } if (t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
+    const d = t.d; if (!d) return; const row = (k, l, dp) => (d.stats[k] ? [[l, fmt(d.stats[k].p5, dp), fmt(d.stats[k].p50, dp), fmt(d.stats[k].p95, dp), fmt(d.stats[k].std, dp)]] : []);
+    o.innerHTML = (S.ran !== sprKey() ? '<div class="banner stl">' + GL.stale + '<span>The inputs changed after these flights. Press Fly the spread again.</span></div>' : '')
+      + mx.table(['', '5 % are below', 'Half are below', '95 % are below', 'Standard deviation'], [].concat(row('apogee_m', 'Apogee, m', 0), row('max_mach', 'Maximum Mach number', 2), row('rail_exit_speed', 'Speed leaving the rail, m/s', 1), row('static_margin_min', 'Smallest static margin to burnout, calibres', 2), row('landing_speed', 'Landing speed, m/s', 1), row('landing_distance_m', 'Landing distance, m', 0)))
+      + '<div class="hint">Landing ellipse of two standard deviations: ' + fmt(2 * d.ellipse.a, 0) + ' by ' + fmt(2 * d.ellipse.b, 0) + ' m, centre ' + fmt(Math.hypot(d.ellipse.east, d.ellipse.north), 0) + ' m from the pad. It holds 86 % of landings that are spread normally.</div>'
+      + (d.ok < d.n ? '<div class="banner bad">' + GL.fail + '<span>' + (d.n - d.ok) + ' of ' + d.n + ' flights did not work out and are not in the table: ' + H(d.failures.join('. ')) + '</span></div>' : '')
+      + '<div class="hint">' + d.ok + ' flights, <span class="tag uv">UNVALIDATED</span>. Only the spread of your inputs is in it, not the error of the model.</div>' + mx.flags(d.flags);
+  };
+
+  const refreshState = () => { keep(); C.pageRefresh(true); };
   document.addEventListener('input', e => {
     const el = e.target, D = el.dataset || {}; if (!A.fl || !A.fl.cfg || el.type === 'checkbox' || el.tagName === 'SELECT') return;
     if (D.fl) { const blank = D.null && !el.value.trim(), v = blank ? null : num(el.value); if (!blank && !isNum(v)) { el.classList.add('bad'); return; } el.classList.remove('bad'); if (D.fl.startsWith('checks.') && !A.fl.cfg.checks) A.fl.cfg.checks = {}; setPath(A.fl.cfg, D.fl, v); const m = q('#vehMsg'); if (m) m.textContent = ''; }
     else if (D.fe) { if (D.fe === 'rows') E.rows = el.value; else { const v = num(el.value); if (!isNum(v)) { el.classList.add('bad'); return; } el.classList.remove('bad'); E[D.fe] = v; } }
+    else if (D.fs) { const blank = !el.value.trim(), v = num(el.value); if (D.fs === 'n' ? !(Number.isInteger(v) && v >= 10 && v <= 1000) : !blank && !(v > 0)) { el.classList.add('bad'); q('#sprMsg').textContent = D.fs === 'n' ? 'From 10 to 1000 flights.' : 'Above zero, or blank.'; return; } el.classList.remove('bad'); q('#sprMsg').textContent = ''; if (D.fs === 'n') S.n = v; else if (blank) delete S.sd[D.fs]; else S.sd[D.fs] = v; }
     else if (D.fo) { const [k, j] = D.fo.split('.'); if (j) O[k][j] = el.value; else O[k] = el.value; }
   });
   document.addEventListener('change', e => {
     const el = e.target, D = el.dataset || {}; if (!A.fl || !A.fl.cfg) return;
-    if (D.fl) { if (el.tagName === 'SELECT') { setPath(A.fl.cfg, D.fl, el.value); redraw(); } refreshState(); }
+    if (D.fl) { if (el.tagName === 'SELECT') { setPath(A.fl.cfg, D.fl, D.fl === 'allow_transonic' ? el.value === 'true' : el.value); redraw(); } refreshState(); }
     else if (D.fe) { if (D.fe === 'mode') { E.mode = el.value; redraw(); } else if (D.fe === 'size') { E.size = el.checked; redraw(); } refreshState(); }
+    else if (D.fs) { refreshState(); ST.vehicle.spread(); }
     else if (D.fo && el.type === 'checkbox') O[D.fo.split('.')[0]].on = el.checked;
     else if (el.id === 'vehFile' && el.files[0]) openFile(el.files[0]);
   });
@@ -205,7 +238,7 @@
     try {
       const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
       const r = await api('POST', '/api/upload/vehicle', { name: f.name, data: btoa(s), flight: A.fl.cfg });
-      A.fl = { cfg: r.config, base: clone(r.config), name: r.name + ', from ' + r.source, notes: r.notes }; delete A.tk.flight; C.log('Vehicle file ' + f.name + ' opened.', 'k'); redraw(); refreshState(); m.textContent = '';
+      A.fl = { cfg: r.config, ex: A.fl.ex, name: r.name + ', from ' + r.source, notes: r.notes }; delete A.tk.flight; C.log('Vehicle file ' + f.name + ' opened.', 'k'); redraw(); refreshState(); m.textContent = '';
     } catch (x) { m.textContent = ''; A.fl.notes = []; q('#vehNotes').innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(x.message) + '</span></div>'; }
     const i = q('#vehFile'); if (i) i.value = '';
   };
@@ -215,6 +248,11 @@
     return { name: 'lower stage', sections: [{ length: len, radius: r }], fins: c.fins ? [Object.assign({}, c.fins)] : [], dry: [{ name: 'structure', mass: 12, x_cg: L + 1.2, i_axial: 0.05, i_transverse: 4 }], ox_tank: tank(c.ox_tank, L + 0.9), fuel_tank: tank(c.fuel_tank, L + 1.7), grain: c.grain || null, engine: Object.assign({}, c.engine, { nozzle_station: L + len, history: null }), separation_delay: 0.5, ignition_delay: 0.5, recovery: [] };
   };
   const fly = () => { A.flRan = keyOf(); delete A.tk.flight; C.task('flight', 'flight', params(), { run: true, label: 'Flight to apogee', stage: 'vehicle' }); ST.vehicle.out(); C.pageRefresh(true); };
+  const flySpread = () => {
+    const m = q('#sprMsg'), wrong = q('#vehSprBox .bad'); if (wrong) return; if (!Object.keys(S.sd).length) { if (m) m.textContent = 'Give the standard deviation of at least one input.'; return; }
+    S.ran = sprKey(); delete A.tk.flight_spread; C.task('flight_spread', 'flight_spread', Object.assign(params(), { sd: Object.assign({}, S.sd), n: S.n }), { run: true, label: 'Spread of the flight', stage: 'vehicle' }); ST.vehicle.spread(); C.pageRefresh(true);
+  };
+  const example = () => { ls.set('CaeVehicle', 'null'); A.fl = { cfg: clone(A.fl.ex), ex: A.fl.ex, name: EX, notes: [] }; E.mode = 'table'; S.sd = {}; delete A.tk.flight; delete A.tk.flight_spread; redraw(); C.pageRefresh(true); };
   const find = () => {
     const c = A.fl.cfg;
       const p = { flight: clone(c) }, m = q('#optMsg'); let bad = '';
@@ -225,10 +263,13 @@
   document.addEventListener('click', e => {
     const hit = s => e.target.closest(s); if (hit('#vehOn,[data-vehon]')) setOn(true); if (hit('#vehOff')) setOn(false); if (!A.fl || !A.fl.cfg) return; const c = A.fl.cfg;
     if (hit('#vehOpen')) q('#vehFile').click();
+    if (hit('#vehSave')) { saveText(JSON.stringify(c, null, 2), String(c.name || 'vehicle').replace(/[^\w.-]+/g, '_') + '.json', 'application/json'); C.log('Vehicle saved. Open it again here, or fly it with bsep flight.', 'k'); }
+    if (hit('#vehEx')) { example(); return; }
+    if (hit('#vehAddM')) { c.dry.push({ name: 'added mass', mass: 1, x_cg: +(c.body.nose_length + c.body.body_length / 2).toPrecision(3), i_axial: 0, i_transverse: 0 }); redraw(); refreshState(); }
     if (hit('#vehAddP')) { c.recovery = c.recovery || []; c.recovery.push(c.recovery.length ? { name: 'main', diameter: 2.5, cd: 0.8, event: 'altitude', altitude: 300, delay: 0, opening_factor: 1 } : { name: 'drogue', diameter: 0.6, cd: 0.8, event: 'apogee', altitude: 0, delay: 0, opening_factor: 1 }); redraw(); refreshState(); }
     if (hit('#vehAddS')) { c.boosters = c.boosters || []; c.boosters.push(lowerStage(c)); redraw(); refreshState(); }
     const rm = hit('[data-flrm]'); if (rm) { const p = rm.dataset.flrm.split('.'), i = +p.pop(); getPath(c, p.join('.')).splice(i, 1); redraw(); refreshState(); }
-    if (hit('#vehFly')) fly(); if (hit('#vehOpt')) find();
+    if (hit('#vehFly')) fly(); if (hit('#vehOpt')) find(); if (hit('#vehSpr')) flySpread();
     if (hit('#vehUse')) { const d = A.tk.flight_apogee.d, ch = {}; d.variables.forEach(v => { ch[v.path] = +(v.best * v.scale).toPrecision(5); }); C.usePatchChecked(ch, 'Engine for the highest apogee', 'Vehicle stage'); }
   });
 
@@ -241,4 +282,6 @@
   C.branch('10.3', { act: flown('Fly with this engine'), key: () => (on() ? (SRC.find(s => s[0] === E.mode) || [])[1].split(',')[0].toLowerCase() : '') });
   C.branch('10.4', { act: flown('Check the limits'), key: () => { const n = on() && A.fl && A.fl.cfg ? Object.values(A.fl.cfg.checks || {}).filter(isNum).length : 0; return n ? n + ' set' : ''; }, st: vs });
   C.branch('10.5', { act: C.actOr(on, first, { label: 'Find the engine', doing: 'Flying', run: find, busy: busy('flight_apogee'), off: ready }), key: () => { const t = on() && A.tk.flight_apogee, b = t && t.d && t.d.best; return b ? fmt(b.apogee_m, 0) + ' m' : ''; } });
+  C.branch('10.6', { act: Object.assign(C.actOr(on, first, { label: 'Fly the spread', doing: 'Flying', run: flySpread, busy: busy('flight_spread'), off: () => ready() || (Object.keys(S.sd).length ? '' : 'Give the standard deviation of at least one input') }), { cancel: () => engine.cancel('flight_spread') }),
+    key: () => { const d = sprNow(); return d ? fmt(d.stats.apogee_m.p5, 0) + ' to ' + fmt(d.stats.apogee_m.p95, 0) + ' m' : ''; }, st: () => { const t = on() && A.tk.flight_spread; return !t ? null : t.busy ? ['running', 'Flying'] : t.err ? ['fail', t.err] : S.ran !== sprKey() ? ['stale', 'Inputs changed after these flights'] : t.d.ok < t.d.n ? ['warn', t.d.n - t.d.ok + ' flights did not work out'] : null; } });
 })(CAE);
