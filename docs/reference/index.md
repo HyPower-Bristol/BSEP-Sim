@@ -5,6 +5,7 @@
 | [Commands](commands.md) | every command with its options |
 | [Design file](design-file.md) | every field of a design, with its unit and default |
 | [Python interface](../models/engine-api.md) | run a design from a script, and the order of the calculation |
+| [Code map](code-map.md) | where each part of the software lives in the repository |
 | [Transient and manifold settings](../models/engine-sequence-api.md) | start-up, shutdown and ring manifolds |
 | [Calculation server](../models/live-server.md) | connect your own program to the server behind the app |
 | [File versions](../models/schema.md) | bring an old design file up to date |
