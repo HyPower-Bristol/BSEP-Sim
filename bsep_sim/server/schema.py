@@ -62,7 +62,7 @@ GROUPS = {"operating": "Operating point", "chamber": "Chamber and nozzle", "cool
 # Lowest and highest value an input takes at entry (SI). They are wide enough for any small rocket engine and catch a slip of the unit or of the
 # decimal point: a value outside is refused at the field with this range. The API takes any value inside the schema limits.
 RANGE = {
-    "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_water": (0.0, 0.5),
+    "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_p": (2e5, 1e8), "fuel_water": (0.0, 0.5),
     "thrust": (10.0, 1e6), "r_t": (5e-4, 0.25), "eps": (1.5, 500.0), "freeze_eps": (1.0, 500.0), "contraction": (1.2, 50.0), "l_star": (0.1, 10.0), "theta_conv_deg": (10.0, 80.0),
     "r_cu_over_rt": (0.0, 20.0), "r1_over_rt": (0.0, 20.0), "r2_over_rt": (0.0, 5.0), "alpha_deg": (5.0, 45.0), "theta_n_deg": (10.0, 60.0), "theta_e_deg": (0.5, 40.0), "l_frac": (0.5, 1.2),
     "moc_gamma": (1.05, 1.68), "lambda_div": (0.7, 1.0), "n_channels": (2, 2000), "chamber": (5e-5, 0.05), "throat": (5e-5, 0.05), "exit": (5e-5, 0.05), "helix_deg": (0.0, 80.0),
@@ -159,7 +159,7 @@ def _walk(model, path, group, out):
             e["choices"] = list(get_args(t))
         words = [w for a in get_args(t) if get_origin(a) is Literal for w in get_args(a)] if kind == "scalar" and float in get_args(t) else []
         if words:                                          # a number, or one of these words
-            e.update(kind="number", words=words)
+            e.update(kind="number", words=words, range=_range(p, e["limits"]))
         out.append(e)
 
 
