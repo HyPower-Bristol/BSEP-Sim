@@ -2,7 +2,7 @@
 stage: structure
 facts:
   Compares: Three wall checks that had no second opinion yet, each with a separate calculation or separate tests
-  Result: Inside the limits. Start-up stress is 7 % low to 16 % high, fatigue life 1.2 times, printed strength up to 6 % high
+  Result: Inside the limits. Start-up stress is 7 % low to 16 % high, fatigue life 1.1 times, printed strength up to 6 % high
   Not covered: A fired wall. Printed strength was compared for one heat treatment, at room temperature only
   Code: "`tools/check_structures.py`, results in `data/verification/structures_checks_*.csv`, tests in `tests/test_structures_second_opinions.py`"
 ---
@@ -75,8 +75,10 @@ Both sides scale the whole heat transfer with chamber pressure, the fixed silica
 
 | Station | Strain range, program and finite elements | Life, program and finite elements | Verdict |
 |---|---|---|---|
-| Hottest | 1.05 and 1.10 % | 4000 and 3330 fires | inside |
-| Throat | 1.05 and 1.10 % | 3990 and 3310 fires | inside |
+| Hottest | 1.08 and 1.10 % | 3250 and 3030 fires | inside |
+| Throat | 1.08 and 1.10 % | 3260 and 3020 fires | inside |
+
+The first run gave 1.05 % and 4000 fires, with the hot face of the cooling run at 1163 K. The program now takes the hottest metal of the [2-D wall section](../models/heat-wall-section.md), 1191 K. The finite elements had that temperature from the start.
 
 Only the strain range is tested here. The life curve is the same on both sides, and it knows nothing about creep, gas attack or a printed surface. The [copper chambers](copper-chamber-life.md) show how far a life from such a model can be off.
 
