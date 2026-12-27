@@ -71,6 +71,8 @@ A new bell of the same area ratio is shorter, 100 mm in place of 140 mm at ε 12
 | Heat sink, 1.5 mm IN718 | 1,739 K after 5 s. It passes 1,255 K after 1.9 s |
 | Jacket continued over an extension to ε 8 | 957 K |
 
+For IN718 there are two temperatures to watch. Its strength data end at 1,255 K, which is the limit. Its creep and fatigue data end at 1,033 K, and a wall above that needs caution. The temperature check uses the limit only, so read the wall temperature against both.
+
 An uncooled extension of this engine needs a refractory metal or a composite, or a much shorter burn. The Biot number of a heat sink is reported. Above 0.1 its hot face is hotter than the one temperature of the model.
 
 <a id="worked-example-b-swaps-on-the-same-chamber-60-bar-of-15"></a>

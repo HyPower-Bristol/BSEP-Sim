@@ -12,6 +12,8 @@ One table that puts a design beside the ranges a design handbook gives. A value 
 
 `--no-jacket` skips the cooling march.
 
+In the app: Nozzle and chamber, card Sizing checks.
+
 ## Ranges
 
 SP-125 is [@huzel1967design] and SP-8089 is [@gill1976liquid].

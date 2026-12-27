@@ -17,11 +17,11 @@ OUT = ROOT / "docs" / "reference"
 NOTE = "The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with."
 GROUPS = (
     ("Start the app", "app serve ui"),
-    ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled rules contour size exhaust sideload"),
+    ("Design an engine", "check run report datasheet materials checks sector injector orifice feed igniter manifold ring mass export cad extension throttle transient shutdown tc gas layer uncooled view rules contour size nozzle exhaust sideload"),
     ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
-    ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
-    ("Check the software", "verify examples handcalc band cfd"),
+    ("Test a finished engine", "fire envelope plan coldflow compare-fire testdata heatflux firefilter clip stand readings water hazard"),
+    ("Check the software", "verify examples fires handcalc band outside cfd"),
     ("Files", "schema migrate"),
 )
 
@@ -152,6 +152,14 @@ def _cfd():
     return parser()
 
 
+def _outside():
+    from bsep_sim.validation.outside_cli import parser
+    return parser()
+
+
+# Commands with a parser of their own, outside bsep_sim/cli.py.
+OWN = {"outside": _outside}
+
 # Commands with commands below them: how to type them, what they do, and where the parser is if it is not in bsep_sim/cli.py.
 NESTED = {
     "cfd": (" COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)", _cfd),
@@ -168,11 +176,12 @@ def commands():
     L = ["# Commands", "",
          "Every command of `bsep` with its options. Type `bsep COMMAND --help` for the same list in the terminal. " + NOTE, "",
          "`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. "
-         "Add `--debug` before the command to see the full error message.", ""]
+         "Add `--debug` before the command to see the full error message. Exit code 3 means that the case was solved and a check failed ([exit codes](../models/design-report.md#exit-codes)).", ""]
     for title, names in GROUPS:
         L += [f"## {title}", ""]
         for n in names.split():
             about, p = cmd[n]
+            p = OWN[n]() if n in OWN else p
             pos = [a for a in p._actions if not a.option_strings]
             opt = [a for a in p._actions if a.option_strings and a.dest != "help"]
             use = "".join(f" {str(a.metavar or a.dest).upper()}" for a in pos)

@@ -950,6 +950,7 @@ def _regen_continuation(hw, op, pred, setting, geo, lam_n, lam_note, flags):
     flags.append("regen-cooled extension: the jacket is continued over the new wall (a new section: coolant enters at the new exit, "
                  "channel dimensions held at their old exit values, as many channels as the old exit, so the lands widen with "
                  "the radius). The whole-jacket result below replaces the existing engine's")
+    flags.extend(f for f in ([p2.feed["jacket_dp_note"]] if p2.feed.get("jacket_dp_note") else []) if f not in flags)
     return dict(mode="regen", solved=True, x=xe.tolist(), T_w=Tw.tolist(), q=q.tolist(), T_w_max=float(Tw.max()), q_max=float(q.max()),
                 coolant_whole_jacket=p2.coolant, thermal_whole_jacket=p2.thermal, coolant_existing=base_c,
                 dT_out_K=(p2.coolant["T_out"] - base_c.get("T_out", float("nan"))) if base_c else None,

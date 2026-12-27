@@ -27,7 +27,7 @@ SAFETY = dict(
     meop_bar_g=90.0,
     trapped_ipa_bar_per_K=10.0,
     items=[
-        dict(id="jacket", text="Never close the fuel jacket in after cut-off. Trapped IPA gains about 10 bar per K: 0.9 K of heating from the delivery pressure reaches MEOP and 5.4 K reaches the proof pressure. Soak-back would heat it by 210 K or more.",
+        dict(id="jacket", text="Never close the fuel jacket in after cut-off. Trapped IPA gains about 10 bar per K: 0.9 K of heating from the delivery pressure reaches MEOP and 5.4 K of heating reaches the proof pressure. Soak-back would heat it by 210 K or more.",
              source="trapped-liquid pressure rise, hand calculation"),
         dict(id="vent", text="After cut-off the fuel jacket needs a vent, a relief valve or a flowing purge. The AEL sequence has to provide one.", source="AEL sequence requirement"),
         dict(id="proof", text="Proof test pressure 135 bar(g).", source="AEL stand limits"),

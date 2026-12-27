@@ -113,6 +113,8 @@ Eq. (2) was compared with measured water flow in 45 printed channels of 2.5 to 3
 
 No pressure drop of a printed channel with known faces has been compared.
 
+The curves are for laser powder bed IN718. Against walls by laser powder directed energy deposition they FAILED, with 0.22 to 0.83 times the measured roughness ([comparison](../verification/roughness-by-angle.md)). Give your own `points` for that process.
+
 ## References
 
 <!-- references -->

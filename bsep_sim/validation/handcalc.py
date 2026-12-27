@@ -404,6 +404,27 @@ def _gas_hand_ok(res):
     return cfg.film is None and cfg.coating is None and (cfg.gas_side is None or cfg.gas_side.model == "bartz")
 
 
+def _why_no_gas_hand(res):
+    """Why the hand calculation does not cover the hot gas side of a cooled engine, or '' when it does."""
+    cfg = res.config
+    if cfg.film is not None:
+        return "a gas film is not in the hand calculation"
+    if cfg.coating is not None:
+        return "a coating is not in the hand calculation"
+    if cfg.gas_side is not None and cfg.gas_side.model != "bartz":
+        return f"the {cfg.gas_side.model} gas side is not in the hand calculation"
+    return ""
+
+
+def _why_no_circuit(res):
+    """Why the first cooling circuit is not covered, or '' when it is or when the engine has none."""
+    c = getattr(res, "circuits", None)
+    if not c or _circuit(res) is not None:
+        return ""
+    k = c[0]["cfg"]
+    return f"the hand calculation covers one leg, not {k.n_legs}" if k.n_legs != 1 else f"the {k.correlation} correlation is not in the hand calculation"
+
+
 def _gas_is_plain(res):
     """True when the hot-gas heat flux is plain Bartz x scale, the only gas side the hand calc reproduces."""
     cfg = res.config
@@ -555,6 +576,9 @@ def engine_checks(res) -> list[HandCheck]:
     """Hand calcs for an EngineResult (bsep_sim.engine.analysis.analyze)."""
     cfg = res.config
     out: list[HandCheck] = []
+    why = _why_no_circuit(res) or (_why_no_gas_hand(res) if getattr(res, "circuits", None) else "")
+    groups = ["Hot gas side", "Cooling"] + (["Structures"] if cfg.structures is not None else []) + (["Feed"] if cfg.feed is not None else [])
+    res.handcalc_skipped = [f"{g}: {why}" for g in groups] if why else []
     out += _section(_performance, res)
     out += _section(_geometry, res)
     out += _section(_nozzle, res)
@@ -584,6 +608,7 @@ def engine_checks(res) -> list[HandCheck]:
     out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
     out += _section(_injector_face, res)
+    out += _section(_head_end, res)
     return out
 
 
@@ -615,7 +640,7 @@ def _performance(res):
     from bsep_sim.engine.analysis import exit_pressure
     pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
-    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.prop["fuel"], o.prop["ox"])
+    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.prop["ox_p"], o.prop["fuel"], o.prop["ox"])
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
@@ -684,7 +709,7 @@ def _frozen_part(res):
     o, ch, perf = res.config.operating, res.config.chamber, res.perf
     pn = o.pc / perf.pinj_over_pinf
     f = expansion.frozen_from(pn, o.of, o.freeze_eps, ch.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
-    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, *(o.prop[k] for k in ("fuel", "ox")))[0]
+    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.prop["ox_p"], *(o.prop[k] for k in ("fuel", "ox")))[0]
     kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=max(o.freeze_eps, 1.01))
     cp = float((c.get_Throat_Transport if o.freeze_eps == 1.0 else c.get_Exit_Transport)(**kw, frozen=1)[0]) * 4186.8      # CEA frozen cp at the freeze point
     mw = float((c.get_Throat_MolWt_gamma if o.freeze_eps == 1.0 else c.get_exit_MolWt_gamma)(**kw)[0])
@@ -1307,6 +1332,30 @@ def _curved_and_supercritical(res):
     return out
 
 
+def _head_end(res):
+    """Wall flux near the injector: Bartz by hand at three stations times the printed ratios, through the silica layer and with the radiation, Simpson's rule
+    over the length."""
+    d = getattr(res, "head_end", None)
+    if d is None:
+        return []
+    if not _gas_hand_ok(res):
+        raise ValueError("the hand calculation of the head-end wall has no film, coating or integral gas side")
+    g, x, T = _Gas(res), d["x"], _st(res)
+    x0, L = float(x[0]), float(x[-1] - x[0])
+    # printed for the triplet injector: 0.93, 1.06, 1.03, 1.03 measured over Bartz at 0.5, 2, 4 and 6 in from the injector of a 3.40 in chamber
+    v, fs, h = [], [], g.h
+    for xx in (x0, x0 + 0.5 * L, x0 + L):
+        inch = (xx - res.contour.x_injector) / (2.0 * float(res.contour.radius(x0))) * 3.40
+        f = float(np.interp(inch, (0.5, 2.0, 4.0, 6.0), (0.93, 1.06, 1.03, 1.03)))
+        g.h = lambda x_, t_, f=f: f * h(x_, t_)
+        fs.append(f)
+        v.append(g.q(xx, _interp_st(T, "T_wg", xx)))
+    return [_mk("Hot gas side", "Mean wall flux near the injector, triplet-injector data (middle value)",
+                "measured/Bartz of CR-171714 x Bartz h at three stations, h(Ts)(T0 - Ts) = (Ts - Twg) k/d through a silica layer, plus gas radiation, Simpson's rule",
+                {"length": _v(L * 1e3, "mm"), "flux at the start": _v(v[0] / 1e6, "MW/m2"), "ratios": ", ".join(f"{f:.2f}" for f in fs)}, (v[0] + 4 * v[1] + v[2]) / 6e6, res.summary["head_triplet_q_mid"] / 1e6, "MW/m2",
+                "Within 4 %: three stations for a curve with a kink at the first measured station.", (0.96, 1.04))]
+
+
 def _injector_face(res):
     """Injector face plate as a thin annular fin in closed form (Bessel functions), against the 2-D finite-volume cell."""
     f = getattr(res, "injector_face", None)
@@ -1442,6 +1491,48 @@ def _survival(res):
     return out
 
 
+def _path_by_hand(res, side, circ=None):
+    """Losses of feed.path_<side> by hand: K times half the density times the speed squared, the speed from the flow over the bore or over the
+    channel openings at the two ends of the jacket. Returns (Pa, text). Measured drops are scaled with the flow squared."""
+    from bsep_sim.engine.hardware import density
+    f, o = res.config.feed, res.config.operating
+    path = getattr(f, f"path_{side}")
+    if path is None:
+        return 0.0, "none entered"
+    m = float(res.mdot_fuel if side == "fuel" else res.mdot_ox)
+    table = dict(exit=1.0, entrance=0.5, elbow_90=0.9, elbow_90_medium=0.75, elbow_90_long=0.6, elbow_45=0.42, tee=1.8)
+    fluid, T_in = (o.fuel, o.fuel_T) if side == "fuel" else (o.oxidizer, o.ox_T or 90.17)
+    cold = density(fluid, T_in, o.pc * 1.4)
+    own = circ is not None and side == "fuel"
+    hot = density(fluid, float(circ["T_out"]), o.pc * 1.2) if own else cold
+    where = dict(inlet_fitting=cold, inlet_manifold=cold, turn_in=cold, turn_out=hot, injector_manifold=hot, pass_turn=hot)
+    ends = {}
+    if own:
+        k = circ["cfg"]
+        x = [float(v) for v in circ["x_range"]]
+        x_in, x_out = (x[1], x[0]) if k.direction == "counter" else (x[0], x[1])
+        for key, at in (("turn_in", x_in), ("turn_out", x_out)):
+            sec = circ["channels"].section(at, float(res.contour.radius(at)))
+            ends[key] = k.n_channels // k.n_legs * sec[0] * sec[1]
+    total, words = 0.0, []
+    for key, rho in where.items():
+        v = getattr(path, key)
+        if v is None or (not own and key not in ("inlet_fitting", "injector_manifold")) or key == "pass_turn":
+            continue
+        if v.dp is not None:
+            dp = v.dp * (m / v.mdot_ref) ** 2 * (v.rho_ref or rho) / rho
+        else:
+            a = math.pi / 4 * v.bore ** 2 * v.paths if v.bore else ends[key]
+            dp = (table[v.fitting] if v.fitting else v.K) * 0.5 * rho * (m / (rho * a)) ** 2
+        total += dp
+        words.append(f"{key.replace('_', ' ')} {dp / 1e5:.3f}")
+    if own and path.turn_in is not None and path.turn_out is not None:
+        head = 0.5 * m ** 2 * (1 / (cold * ends["turn_in"] ** 2) - 1 / (hot * ends["turn_out"] ** 2))
+        total += head
+        words.append(f"velocity head {head / 1e5:+.3f}")
+    return total, ", ".join(words)
+
+
 def _feed(res, gas, st, circ):
     f = res.config.feed
     if f is None:
@@ -1451,13 +1542,15 @@ def _feed(res, gas, st, circ):
     dp_h = _segments(res, k, st)[0]
     S = "Feed"
     need_f = o.pc * (1.0 + f.dp_inj_over_pc_fuel) + f.dp_orifice_fuel
-    req_f = need_f + dp_h + f.dp_lines_fuel
-    req_o = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
+    path_f, words_f = _path_by_hand(res, "fuel", circ)
+    path_o, words_o = _path_by_hand(res, "ox")
+    req_f = need_f + dp_h + f.dp_lines_fuel + path_f
+    req_o = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox + path_o
     return [
         _mk(S, "Fuel feed pressure required at the engine interface",
-            "p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + line losses",
+            "p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + fittings, manifolds and turns + line losses",
             {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_fuel), "jacket dp (hand)": _v(dp_h / 1e5, "bar"),
-             "lines": _v(f.dp_lines_fuel / 1e5, "bar")},
+             "fittings, manifolds and turns": words_f + " bar" if path_f else words_f, "lines": _v(f.dp_lines_fuel / 1e5, "bar")},
             req_f / 1e5, res.summary["fuel_p_required"] / 1e5, "bar",
             "Within 2 %: a sum, with the jacket drop (8 to 13 % of the total) known to 15 %, so the sum is known to about 2 %.", (0.98, 1.02),
             why=f"the hand jacket pressure drop is {dp_h / (circ['p_in'] - circ['p_out']):.3f} of the sim's, and the jacket drop is {100 * dp_h / req_f:.0f} % of the total"),
@@ -1466,8 +1559,8 @@ def _feed(res, gas, st, circ):
             (f.p_fuel_delivery - req_f) / 1e5, res.summary["fuel_p_margin"] / 1e5, "bar",
             "Within 30 %: a difference of two numbers 10x larger. The jacket drop error maps straight into it.", (0.7, 1.3),
             why="the margin is a small difference of large pressures, so the jacket-drop error is amplified"),
-        _mk(S, "Oxidiser feed pressure required", "p = Pc (1 + dP_inj/Pc) + orifice + lines",
-            {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_ox)},
+        _mk(S, "Oxidiser feed pressure required", "p = Pc (1 + dP_inj/Pc) + orifice + fittings and manifold + lines",
+            {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_ox), "fittings and manifold": words_o + " bar" if path_o else words_o},
             req_o / 1e5, res.summary["ox_p_required"] / 1e5, "bar", "Within 1 %: arithmetic.", (0.99, 1.01)),
     ]
 
@@ -1554,14 +1647,14 @@ def whitmore_psat(T):
 
 
 def hem_flux_hand(T1, p1, p2):
-    """Critical HEM mass flux (Cd = 1) by hand: saturated-liquid inlet at (T1, p1 <= psat or liquid), isentropic
+    """Critical HEM mass flux (Cd = 1) by hand: inlet liquid at (T1, p1), or saturated at p1 where that is below psat(T1), isentropic
     expansion through the two-phase dome using saturation properties and the lever rule at each p on a 400-point grid from
     p1 down to p2 (no optimiser, no two-phase flash)."""
     import CoolProp.CoolProp as CP
     F = "NitrousOxide"
     ps = CP.PropsSI("P", "T", T1, "Q", 0, F)
-    if p1 <= ps:
-        h1, s1 = CP.PropsSI("H", "T", T1, "Q", 0, F), CP.PropsSI("S", "T", T1, "Q", 0, F)
+    if p1 <= ps:                                    # boiled down to p1: the saturated liquid at that pressure
+        h1, s1 = CP.PropsSI("H", "P", p1, "Q", 0, F), CP.PropsSI("S", "P", p1, "Q", 0, F)
     else:
         h1, s1 = CP.PropsSI("H", "T", T1, "P", p1, F), CP.PropsSI("S", "T", T1, "P", p1, F)
     best = 0.0
@@ -1586,7 +1679,7 @@ def _n2o_feed(res):
                {"T tank": _v(o.ox_T, "K")}, ps_h / 1e5, res.summary["n2o_p_sat"] / 1e5, "bar",
                "Within 0.5 %: a published correlation of the same saturation curve (fit error 0.15-0.2 %) against the Lemmon-Span EOS.",
                (0.995, 1.005))]
-    req = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
+    req = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox + _path_by_hand(res, "ox")[0]
     out.append(_mk(S, "Self-pressurisation margin (vapour pressure minus injector-inlet requirement)",
                    "margin = p_sat - [Pc (1 + dP_inj/Pc) + orifice + lines]",
                    {"p_sat (hand, above)": _v(ps_h / 1e5, "bar"), "required": _v(req / 1e5, "bar")},
@@ -1594,6 +1687,18 @@ def _n2o_feed(res):
                    "Within 5 %: a difference of two pressures, the vapour pressure known to 0.2 %.", (0.95, 1.05),
                    why="the margin is a small difference of large pressures, so the correlation error is amplified"))
     return out
+
+
+def _gas_holes(S, side, name, e, T, p1, p2, cd, mdot):
+    """Flow of a gas through the sized holes with one isentropic exponent, rho a^2 / p at the inlet (the sim follows the real isentrope)."""
+    import CoolProp.CoolProp as CP
+    rho, a = (CP.PropsSI(k, "T", T, "P", p1, name) for k in ("D", "A"))
+    k = rho * a * a / p1
+    r = max(p2 / p1, (2 / (k + 1)) ** (k / (k - 1)))
+    g = math.sqrt(2 * k / (k - 1) * p1 * rho * (r ** (2 / k) - r ** ((k + 1) / k)))
+    return _mk(S, f"{side} mass flow through the sized holes, gas", "mdot = Cd n pi d^2/4 sqrt(2 k/(k-1) p1 rho (r^(2/k) - r^((k+1)/k))), r = p2/p1 or its critical value, k = rho a^2/p at the inlet",
+               {"Cd": _v(cd), "n, d": f"{e['n_holes']}, {e['d_hole_mm']:.4g} mm", "rho": _v(rho, "kg/m3"), "k": _v(k), "p1, p2": f"{p1 / 1e5:.2f}, {p2 / 1e5:.2f} bar"},
+               cd * e["n_holes"] * math.pi * (e["d_hole_mm"] * 1e-3) ** 2 / 4 * g, mdot, "kg/s", "Within 2 %: one exponent for the whole expansion against real-gas properties along it.", (0.98, 1.02))
 
 
 def _orifice(res):
@@ -1606,7 +1711,7 @@ def _orifice(res):
     out = []
     if o.oxidizer == "N2O":
         T1, p1, p2 = o.ox_T, o.pc + fl["dp_ox"], o.pc
-        pv = whitmore_psat(T1)
+        pv = min(whitmore_psat(T1), p1)               # below it the liquid has boiled down to p1
         rho1 = fl["rho_ox"]
         g_spi = math.sqrt(2.0 * rho1 * (p1 - p2))
         g_hem = hem_flux_hand(T1, p1, p2)
@@ -1628,17 +1733,23 @@ def _orifice(res):
                        "sim uses an isentropic two-phase flash and a bounded optimiser); the vapour pressure enters through kappa and "
                        "differs by 0.15 %.", (0.99, 1.01),
                        why="the correlation vapour pressure shifts kappa. The effect on a weighted flux is second order"))
+    elif d["boiling"]["ox"]["state"] == "gas":
+        out.append(_gas_holes(S, "Oxidiser", "Oxygen", eo, fl["T_ox"], o.pc + fl["dp_ox"], o.pc, oi.cd_ox, res.mdot_ox))
     else:
         out.append(_mk(S, "Oxidiser mass flow through the sized holes", "mdot = Cd n pi d^2/4 sqrt(2 rho dP)",
                        {"Cd": _v(oi.cd_ox), "n, d": f"{eo['n_holes']}, {eo['d_hole_mm']:.4g} mm", "rho": _v(eo["rho"], "kg/m3"),
                         "dP": _v(fl["dp_ox"] / 1e5, "bar")},
                        oi.cd_ox * eo["n_holes"] * math.pi * (eo["d_hole_mm"] * 1e-3) ** 2 / 4 * math.sqrt(2 * eo["rho"] * fl["dp_ox"]),
                        res.mdot_ox, "kg/s", "Within 0.1 %: closed form, the holes were sized by its inverse.", (0.999, 1.001)))
-    out.append(_mk(S, "Fuel mass flow through the sized holes", "mdot = Cd n pi d^2/4 sqrt(2 rho dP)",
-                   {"Cd": _v(oi.cd_fuel), "n, d": f"{ef['n_holes']}, {ef['d_hole_mm']:.4g} mm", "rho": _v(ef["rho"], "kg/m3"),
-                    "dP": _v(fl["dp_fuel"] / 1e5, "bar")},
-                   oi.cd_fuel * ef["n_holes"] * math.pi * (ef["d_hole_mm"] * 1e-3) ** 2 / 4 * math.sqrt(2 * ef["rho"] * fl["dp_fuel"]),
-                   res.mdot_fuel, "kg/s", "Within 0.1 %: closed form, the holes were sized by its inverse.", (0.999, 1.001)))
+    from bsep_sim.injector.plain_orifice import gas_name
+    if d["boiling"]["fuel"]["state"] == "gas" and gas_name(o.fuel):
+        out.append(_gas_holes(S, "Fuel", gas_name(o.fuel), ef, fl["T_fuel"], o.pc + fl["dp_fuel"], o.pc, oi.cd_fuel, res.mdot_fuel))
+    else:
+        out.append(_mk(S, "Fuel mass flow through the sized holes", "mdot = Cd n pi d^2/4 sqrt(2 rho dP)",
+                       {"Cd": _v(oi.cd_fuel), "n, d": f"{ef['n_holes']}, {ef['d_hole_mm']:.4g} mm", "rho": _v(ef["rho"], "kg/m3"),
+                        "dP": _v(fl["dp_fuel"] / 1e5, "bar")},
+                       oi.cd_fuel * ef["n_holes"] * math.pi * (ef["d_hole_mm"] * 1e-3) ** 2 / 4 * math.sqrt(2 * ef["rho"] * fl["dp_fuel"]),
+                       res.mdot_fuel, "kg/s", "Within 0.1 %: closed form, the holes were sized by its inverse.", (0.999, 1.001)))
     if o.oxidizer == "N2O":
         out += _n2o_feed(res)
     return out
@@ -1700,11 +1811,15 @@ def transient_checks(res, run) -> list[HandCheck]:
     """Hand calcs for a transient run (analysis.transient) against its steady engine result."""
     from bsep_sim.materials import liner as lm
     circ = _circuit(res)
+    why = _why_no_circuit(res) or _why_no_gas_hand(res) or ("" if circ is not None and _gas_is_plain(res) else "the gas side is not plain Bartz with a scale")
+    if circ is None or not _gas_is_plain(res):
+        res.handcalc_skipped = getattr(res, "handcalc_skipped", []) + [f"Transient: {why}"]
     if circ is None:
         return []
-    if not _gas_is_plain(res):
-        return _soak_rows(res, run, circ["cfg"])       # after cut-off the gas side plays no part
     k, cool = circ["cfg"], circ["cool"]
+    soak = [c for c in [_soak_check(res, run, k)] if c]          # after cut-off: it does not use the gas side
+    if not _gas_is_plain(res):
+        return soak + _soak_rows(res, run, k)
     st = _st(res)
     gas = _Gas(res)
     i = _station_idx(st, 0.0)
@@ -1766,7 +1881,51 @@ def transient_checks(res, run) -> list[HandCheck]:
                    Tcl_hand, s["closeout_mismatch_steady_K"], "K",
                    "Within 10 %: the closeout node sits above the bulk temperature because the rib heats it.", (0.9, 1.1),
                    why="the closeout and rib sit above the coolant bulk temperature, so the real mismatch is smaller"))
-    return out
+    return out + soak
+
+
+def _soak_check(res, run, k):
+    """Heat that leaves the liner and rib of one station after the flow has stopped, against the rise of the coolant there. By hand: metal and coolant volumes of the
+    section, mean properties, no solver. Station: the hottest coolant after the stop. Window: from the stop to the coolant's peak or its first boiling."""
+    from bsep_sim.materials import liner as lm
+    from bsep_sim.props import ipa
+    r, t = run.result, np.asarray(run.result.t)
+    m = np.asarray(run.inputs["mdot"])
+    on = np.nonzero(m > 0.0)[0]
+    tc, st = res.config.transient, res.config.structures
+    t_co = (tc.closeout_thickness if tc else None) or (st.closeout_thickness if st else None)
+    if k.coolant != "IPA" or t_co is None or not len(on) or on[-1] + 3 >= len(t):
+        return None
+    i1 = int(on[-1]) + 2
+    boil = r.boiling[i1:].any(axis=0)
+    last = [i1 + int(np.argmax(r.boiling[i1:, j])) - 1 if boil[j] else i1 + int(np.argmax(r.T_b[i1:, j])) for j in range(len(r.x))]
+    j = int(np.argmax([r.T_b[last[j], j] - r.T_b[i1, j] for j in range(len(r.x))]))
+    i2 = last[j]
+    if i2 <= i1 or r.T_b[i2, j] - r.T_b[i1, j] < 5.0:
+        return None
+    x = float(r.x[j])
+    s = section(k, res.contour, x)
+    n = k.n_channels * _branches(k, res.contour, x)
+    cp, rho_w = lm.thermal_mass(res.config.liner)
+    a_l = math.pi * ((s["r"] + s["t"]) ** 2 - s["r"] ** 2) / n
+    r1 = s["r"] + s["t"]
+    a_rib = math.pi * ((r1 + s["h"]) ** 2 - r1 ** 2) / n - s["w_n"] * s["h"] * s["pf"]
+    a_co = math.pi * ((r1 + s["h"] + t_co) ** 2 - (r1 + s["h"]) ** 2) / n
+    T = lambda q, i: float(getattr(r, q)[i, j])          # noqa: E731
+    lin = lambda i: 0.5 * (T("T_wg", i) + T("T_wc", i))          # noqa: E731
+    c = lambda a, b: cp(0.5 * (a + b)) * (a - b)          # noqa: E731
+    q_l, q_r = rho_w * a_l * c(lin(i1), lin(i2)), rho_w * 0.5 * a_rib * c(T("T_wc", i1), T("T_wc", i2))
+    q_c = rho_w * (a_co + 0.5 * a_rib) * c(T("T_closeout", i2), T("T_closeout", i1))
+    liq = ipa.state_Tp(0.5 * (T("T_b", i1) + T("T_b", i2)), T("p", i1), phase="liquid")
+    area = s["area"] * s["pf"]
+    dT = (q_l + q_r - q_c) / (liq.rho * liq.cp * area)
+    return _mk("Transient", "Rise of the coolant left in the jacket after the flow has stopped, one station",
+               "heat given up by the liner and half the rib, less what the closeout and the other half take, over rho c A of the coolant",
+               {"station x": _v(x * 1e3, "mm"), "from, to": f"{t[i1]:.2f} s, {t[i2]:.2f} s", "liner, half rib, closeout and half rib": f"{a_l * 1e6:.3g}, {0.5 * a_rib * 1e6:.3g}, {(a_co + 0.5 * a_rib) * 1e6:.3g} mm2",
+                "coolant section": _v(area * 1e6, "mm2"), "liner mean T, before and after": f"{lin(i1):.0f}, {lin(i2):.0f} K", "closeout T, before and after": f"{T('T_closeout', i1):.0f}, {T('T_closeout', i2):.0f} K",
+                "heat from the liner, from the rib, into the closeout": f"{q_l:.0f}, {q_r:.0f}, {q_c:.0f} J/m", "coolant rho, c at the mean T": f"{liq.rho:.0f} kg/m3, {liq.cp:.0f} J/(kg K)"},
+               dT, T("T_b", i2) - T("T_b", i1), "K",
+               "Within 10 %: the hand value uses one mean heat capacity for each part.", (0.9, 1.1), why="the coolant's heat capacity changes strongly over this rise, so one mean value is only approximate")
 
 
 # --------------------------------------------------------------------------------------------------------------

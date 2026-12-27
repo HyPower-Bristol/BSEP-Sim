@@ -163,8 +163,8 @@ The **Three fires** card calls a study that is not part of the public release, s
 ## Command line
 
 ```bash
-bsep run configs/demo_3kN_40bar.yaml        # the checks are in summary.json and flags.txt
-bsep report configs/demo_3kN_40bar.yaml     # with charts and tables
+bsep run configs/demo_3kN_40bar.yaml        # the checks are in summary.json and flags.txt, exit code 3: the wall yields at every fire
+bsep report configs/demo_3kN_40bar.yaml     # with charts and tables, exit code 3: the coolant also boils after shutdown
 ```
 
 ```yaml

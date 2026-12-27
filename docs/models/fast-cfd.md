@@ -106,6 +106,8 @@ The [discharge coefficient](nozzle-discharge.md) agrees with a series solution f
 
 The measured discharge coefficient of that nozzle is 0.987, and the solver gives 0.996. The boundary layer makes up the difference.
 
+The first shock of the plume **failed** its check. Of 45 measured air jets at Mach 2 to 3, 80 % are within 10 %, where 90 % were asked for. The others are off by up to 43 %, and in one a later shock was taken for the first. Two jets at Mach 1.5 are within 4 %. Use the plume to see the pattern, and take no distance from it. The nozzle flow and the thrust do not depend on the plume. See [Nozzle and plume CFD](../verification/plume-cfd.md).
+
 ## References
 
 <!-- references -->

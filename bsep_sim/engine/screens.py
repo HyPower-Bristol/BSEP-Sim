@@ -17,6 +17,9 @@ def run(res, sc):
         ipa_decomposition(res)
     if sc.axial_conduction:
         axial_conduction(res)
+    if sc.head_end:
+        from bsep_sim.heat import head_end
+        head_end.run(res)
     if sc.supercritical_regime:
         curvature.regime(res)
     if sc.wall_section:

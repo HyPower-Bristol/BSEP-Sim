@@ -3,7 +3,8 @@
 """2-propanol (IPA) thermodynamic properties from the EEoS-NN fundamental equation of state of
 Scalabrin and Stringari, J. Phys. Chem. Ref. Data 38, 127-170 (2009), doi:10.1063/1.3112608.
 
-Stated validity: 280-600 K, p <= 50 MPa (paper s6.2); not recommended near the critical point.
+Stated validity: 280-600 K, p <= 50 MPa (paper s6.2); not recommended near the critical point. The module also runs from 278.15 K, the
+lowest temperature with a measured liquid density held here (check_cold, COLD_NOTE), and refuses anything colder.
 Equation numbers below refer to that paper. Outside the validity range every public function
 raises unless allow_extrapolation=True, and then the result is flagged by the caller.
 
@@ -28,6 +29,10 @@ M = 60.096e-3           # kg/mol, Table 1
 TC, PC, RHOC = 508.3, 4.764e6, 271.0   # K, Pa, kg/m3 (Table 1): PR basic-equation inputs
 OMEGA = 0.667714        # Table 1
 T_MIN, T_MAX, P_MAX = 280.0, 600.0, 50e6
+# K, lowest temperature the module runs at: the coldest liquid density held (Kerscher et al. 2024 ESM Table S1, 797.37 kg/m3 at 0.1 MPa, the equation gives 0.13 % more)
+T_COLD = 278.15
+COLD_NOTE = (f"IPA below {T_MIN:g} K: the equation of state is stated from {T_MIN:g} K. At {T_COLD:g} K it is 0.13 % above the one measured density, and the viscosity model is 7.9 % above the "
+             "measured value at 273.15 K. No measured heat capacity below 313 K and no measured conductivity below 293 K is held (UNVALIDATED)")
 
 # Peng-Robinson basic equation, Eqs. (19)-(23), (26)
 _C1, _C2, _C3 = 0.37464, 1.54226, -0.26992
@@ -195,11 +200,19 @@ def _d2(fun, T, rho, v1, v2):
     return (_d1(fun, T, rho + d, v1) - _d1(fun, T, rho - d, v1)) / (2 * d)
 
 
+def check_cold(T):
+    """Refuse IPA colder than the held property data, in plain words."""
+    if T < T_COLD - 1e-6:
+        raise ValueError(f"IPA at {T:.2f} K ({T - 273.15:.1f} degC) is colder than the property data held here, which start at {T_COLD:g} K ({T_COLD - 273.15:g} degC). "
+                         "Warm the fuel to that temperature or more. No result is given below it")
+
+
 def _check(T, p=None, allow=False):
     if allow:
         return
-    if not (T_MIN <= T <= T_MAX) or (p is not None and p > P_MAX):
-        raise ValueError(f"IPA EOS outside validity 280-600 K, <=50 MPa (T={T}, p={p}); "
+    check_cold(T)
+    if not T <= T_MAX or (p is not None and p > P_MAX):
+        raise ValueError(f"IPA EOS outside validity 278.15-600 K, <=50 MPa (T={T}, p={p}); "
                          "Scalabrin and Stringari 2009 s6.2")
 
 

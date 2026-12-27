@@ -132,6 +132,23 @@ class AELFile:
             "groups": self._groups_of.get(cid, ()),
         }
 
+    def timing(self, cid: str) -> dict:
+        """dict(samples, rate, start, end, even): samples per second from the first and the last time. Only the ends and one stretch of the time vector are read, so
+        a long file stays on disk. even: the median step of that stretch agrees with the mean step within 1 %. Unreadable: samples None."""
+        none = dict(samples=None, rate=None, start=None, end=None, even=None)
+        try:
+            t = self._h["channels"][cid]["time"]
+            n = int(t.shape[0])
+            if n < 2:
+                return dict(none, samples=n)
+            a, b, part = float(t[0]), float(t[n - 1]), np.asarray(t[:min(n, 5000)], float)
+        except (OSError, KeyError, IndexError):
+            return none
+        if not (np.isfinite([a, b]).all() and b > a):
+            return dict(none, samples=n)
+        rate = (n - 1) / (b - a)
+        return dict(samples=n, rate=rate, start=a, end=b, even=bool(abs(float(np.median(np.diff(part))) * rate - 1) < 0.01))
+
     def channel(self, cid: str) -> Channel:
         if cid not in self._h["channels"]:
             raise KeyError(f"{self.path.name}: no channel {cid!r}")

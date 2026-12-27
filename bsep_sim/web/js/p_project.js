@@ -4,8 +4,8 @@
 /* ============ Project > Designs ============ */
 const LIST = { presets: [], designs: [], loaded: false, err: null };
 async function loadLists() { try { LIST.presets = (await api('GET', '/api/presets')).presets; LIST.designs = (await api('GET', '/api/designs')).designs; LIST.err = null } catch (e) { LIST.err = e.message } try { LIST.liners = (await api('GET', '/api/liners')).liners } catch (e) { LIST.err = e.message } LIST.loaded = true }
-const nameOk = n => /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(n) && !n.endsWith('.');
-const NAME_HELP = 'Use letters, digits, dot, dash and underscore. Start with a letter or digit.';
+const nameOk = n => /^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(n) && !/[. ]$/.test(n);
+const NAME_HELP = 'Use letters, digits, spaces, dot, dash and underscore. Start with a letter or digit.';
 const agoTxt = t => { const d = (Date.now() / 1000 - t); return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' min ago' : d < 172800 ? Math.round(d / 3600) + ' h ago' : Math.round(d / 86400) + ' days ago' };
 PAGES.designs = {
   n: 'Designs', kw: 'open save duplicate rename presets saved engine undo history',
@@ -90,7 +90,7 @@ PAGES.compare = {
     const fv = (v, kd_, dp, base) => kd_ === 'B' ? (v === 2 ? 'delivered: divergence, boundary layer, kinetics' : v ? 'divergence only' : 'none (ideal 1-D)') : v == null ? '<span class="cap">-</span>' : (kd_ ? kd(kd_, v, dp) : fmt(v, dp)) + (kd_ ? ' <span class="cap">' + ku(kd_) + '</span>' : '');
     const head = '<tr><th>Quantity</th>' + keys.map((k, i) => '<th class="n">' + esc(cmpLabel(k)) + (R(k).err ? ' ' + IC.err : '') + '</th>').join('') + (ok.length === 2 ? '<th class="n">' + esc(diffHead(ok)) + '</th>' : '') + '</tr>';
     const body = rows.map(r => '<tr><td><b>' + r[0] + '</b></td>' + keys.map(k => '<td class="n">' + (R(k).err ? '-' : fv(r[1](k), r[2], r[3])) + '</td>').join('') + (ok.length === 2 ? (() => { const xk = ok[1] === 'current' ? ok[1] : ok[0], yk = xk === ok[0] ? ok[1] : ok[0], a = r[1](yk), b = r[1](xk); return '<td class="n">' + (a == null || b == null || r[2] === 'B' ? '-' : sgn(r[2] && r[2] !== 'dT' ? KIND[r[2]].to(b) - KIND[r[2]].to(a) : b - a, r[3])) + '</td>' })() : '') + '</tr>').join('');
-    const errs = keys.filter(k => R(k).err).map(k => '<div class="alert err block">' + ic('err') + '<b>' + esc(cmpLabel(k)) + ':</b> ' + esc(R(k).err) + '</div>').join('');
+    const lowDp = keys.filter(k => S2(k) && S2(k).fuel_jacket_dp_add_max != null), errs = (lowDp.length ? '<div class="alert warn block">' + ic('warn') + '<span>' + esc((R(lowDp[0]).t2.flags || []).find(f => /^jacket pressure drop/i.test(f)).split('. Circuit ')[0]) + '. This holds for ' + esc(lowDp.map(cmpLabel).join(', ')) + '.</span></div>' : '') + keys.filter(k => R(k).err).map(k => '<div class="alert err block">' + ic('err') + '<b>' + esc(cmpLabel(k)) + ':</b> ' + esc(R(k).err) + '</div>').join('');
     o.innerHTML = errs + '<div class="card"><div class="ch"><h2>Side by side</h2><div class="chips">' + (CMP.busy ? spinner : '') + '<button class="btn sm" id="cmpCsv">Export CSV</button></div></div><div class="tblw"><table class="tbl">' + head + body + '</table></div></div><div class="card"><div class="ch"><h2>Along the engine</h2>' + segHTML('cmpq', [['T_wg', 'Hot wall'], ['T_wc', 'Coolant-side wall'], ['T_b', 'Coolant'], ['q_MW_m2', 'Heat flux'], ['p_bar', 'Pressure']], CMP.q) + '</div><div class="chart" id="cmpChart"></div><div class="chips" id="cmpLeg"></div></div>'; syncSegs(); this.redraw()
   },
   redraw() {

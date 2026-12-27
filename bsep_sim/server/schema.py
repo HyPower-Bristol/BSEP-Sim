@@ -33,7 +33,7 @@ _L = {
     "chamber": ("at chamber", "m", "mm", 1e3), "throat": ("at throat", "m", "mm", 1e3), "exit": ("at exit", "m", "mm", 1e3),
     "points": ("Profile points [x / r_t, value]", "", "", 1.0),
     "helix_deg": ("Channel angle to the axis", "deg", "deg", 1.0), "helix_points": ("Channel angle profile [x / r_t, deg]", "", "", 1.0),
-    "roughness": ("Roughness (sand-grain)", "m", "um", 1e6), "ra": ("Measured roughness Ra", "m", "um", 1e6),
+    "roughness": ("Roughness (sand-grain)", "m", "um", 1e6), "ra": ("Measured roughness Ra", "m", "um", 1e6), "ra_kind": ("That roughness was measured as", "", "", 1.0),
     "roof_gable_deg": ("Printed roof gable angle", "deg", "deg", 1.0), "roof_overhang_deg": ("Shallowest channel roof allowed, from horizontal", "deg", "deg", 1.0),
     "build": ("Print direction", "", "", 1.0), "corner_fillet": ("Channel corner radius", "m", "mm", 1e3),
     "p_in": ("Coolant inlet pressure", "Pa", "bar", 1e-5), "T_in": ("Coolant inlet temperature", "K", "K", 1.0),
@@ -57,6 +57,39 @@ GROUPS = {"operating": "Operating point", "chamber": "Chamber and nozzle", "cool
           "feed": "Feed pressures", "structures": "Structures", "film": "Fuel film", "deposit": "Silica deposit (PDMS)",
           "gas_side": "Heat load", "transient": "Transient", "injector": "Injector", "losses": "Delivered-Isp losses",
           "liner": "Liner", "gas_side_constant": "Heat load", "name": "Identity"}
+
+
+# Lowest and highest value an input takes at entry (SI). They are wide enough for any small rocket engine and catch a slip of the unit or of the
+# decimal point: a value outside is refused at the field with this range. The API takes any value inside the schema limits.
+RANGE = {
+    "pc": (2e5, 4e7), "of": (0.3, 20.0), "eta_cstar": (0.5, 1.05), "p_amb": (1.0, 2e6), "fuel_T": (80.0, 600.0), "ox_T": (50.0, 600.0), "ox_p": (1e4, 1e8), "fuel_water": (0.0, 0.5),
+    "thrust": (10.0, 1e6), "r_t": (5e-4, 0.25), "eps": (1.5, 500.0), "freeze_eps": (1.0, 500.0), "contraction": (1.2, 50.0), "l_star": (0.1, 10.0), "theta_conv_deg": (10.0, 80.0),
+    "r_cu_over_rt": (0.0, 20.0), "r1_over_rt": (0.0, 20.0), "r2_over_rt": (0.0, 5.0), "alpha_deg": (5.0, 45.0), "theta_n_deg": (10.0, 60.0), "theta_e_deg": (0.5, 40.0), "l_frac": (0.5, 1.2),
+    "moc_gamma": (1.05, 1.68), "lambda_div": (0.7, 1.0), "n_channels": (2, 2000), "chamber": (5e-5, 0.05), "throat": (5e-5, 0.05), "exit": (5e-5, 0.05), "helix_deg": (0.0, 80.0),
+    "roughness": (0.0, 1e-3), "ra": (0.0, 5e-5), "roof_gable_deg": (0.0, 60.0), "roof_overhang_deg": (10.0, 80.0), "corner_fillet": (0.0, 5e-3), "T_in": (50.0, 700.0), "p_in": (1e4, 1e8), "n_stations": (20, 5000),
+    "p_fuel_delivery": (1e5, 1e8), "p_ox_delivery": (1e5, 1e8), "dp_inj_over_pc_fuel": (0.01, 3.0), "dp_inj_over_pc_ox": (0.01, 3.0), "mdot_fuel_max": (1e-3, 500.0), "mdot_ox_max": (1e-3, 500.0),
+    "dp_lines_fuel": (0.0, 5e7), "dp_lines_ox": (0.0, 5e7), "dp_orifice_fuel": (0.0, 5e7), "dp_orifice_ox": (0.0, 5e7),
+    "T_start": (50.0, 1200.0), "closeout_thickness": (1e-4, 0.05), "required_sf_yield": (0.1, 10.0), "required_cycles": (1, 1e6), "meop_g": (1e4, 1e8), "proof_factor": (1.0, 5.0), "burst_factor": (1.0, 10.0),
+    "n_fires": (1, 10000), "burn_time": (0.01, 3600.0), "thickness": (0.0, 1e-3), "conductivity": (0.01, 500.0), "bond_thickness": (0.0, 5e-4), "bond_conductivity": (0.01, 500.0), "bond_T_limit": (300.0, 3000.0),
+    "surface_T_limit": (300.0, 4000.0), "scale": (0.05, 10.0), "ks": (0.0, 5e-4), "k_rms": (0.0, 2e-4), "skewness": (-0.99, 10.0), "finished_from": (-5.0, 5.0), "finished_to": (-5.0, 5.0),
+    "l_over_d_ox": (0.5, 100.0), "l_over_d_fuel": (0.5, 100.0), "spacing": (2e-4, 0.1), "included_angle_deg": (10.0, 150.0), "free_length_over_d": (1.0, 30.0), "angle_ox_deg": (0.0, 85.0), "cant_deg": (0.0, 85.0),
+    "cone_fuel_deg": (10.0, 179.0), "annulus_length": (2e-4, 0.1), "pintle_diameter": (1e-3, 0.3), "pintle_wall": (1e-4, 0.05), "n_ports": (1, 400), "blockage": (0.02, 0.98), "port_angle_deg": (10.0, 90.0), "skip_distance": (0.0, 0.3),
+    "recess": (0.0, 0.05), "post_wall": (5e-5, 0.01), "tolerance": (1e-6, 1e-3), "min_hole": (5e-5, 0.01), "mixing_efficiency": (0.1, 1.0), "plate_outer_diameter": (5e-3, 1.0), "plate_thickness": (1e-3, 0.3),
+    "high_frequency.n": (0.05, 10.0), "tau": (1e-6, 0.05), "area_fraction": (0.005, 0.6), "cavity.depth": (1e-3, 1.0), "sound_speed": (100.0, 2500.0), "blades": (1, 12), "baffle.length": (1e-3, 0.5),
+    "n_elements": (1, 1000), "cone_ox_deg": (10.0, 179.0), "n_inlets_ox": (1, 50), "n_inlets_fuel": (1, 50), "rbar_in_ox": (0.05, 20.0), "rbar_in_fuel": (0.05, 20.0), "t_post": (5e-5, 0.01),
+    "injector_plate.thickness": None, "n_holes_ox": (1, 5000), "n_holes_fuel": (1, 5000), "cd_ox": (0.05, 1.0), "cd_fuel": (0.05, 1.0),
+}
+
+
+def _range(path, lim):
+    """The entry range of a field, inside its schema limits. None for a field the app has no input for."""
+    at = path.split(".")
+    r = RANGE.get(".".join(at[-2:]), RANGE.get(at[-1]))
+    if r is None:
+        return None
+    lo = max([r[0]] + [lim[k] for k in ("ge", "gt") if k in lim])
+    hi = min([r[1]] + [lim[k] for k in ("le", "lt") if k in lim])
+    return [lo, hi]
 
 
 def _inner(t):
@@ -120,6 +153,8 @@ def _walk(model, path, group, out):
         e = dict(path=p, group=g, kind=_type_name(f.annotation), label=label, unit=unit, display_unit=dunit or unit, display_factor=fac,
                  help=f.description or "", default=_default(f), required=f.is_required(), nullable=optional,
                  limits=_limits(f))
+        if e["kind"] in ("number", "integer"):
+            e["range"] = _range(p, e["limits"])
         if kind == "literal":
             e["choices"] = list(get_args(t))
         out.append(e)

@@ -107,7 +107,7 @@ The most important result for a cooled engine is that the cooling model over-pre
 <a id="starting-example"></a>
 ## The demo engine
 
-The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`.
+The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`. The run ends with `FAILED: Shakedown, thermal and pressure stress`, a result of this engine: its wall yields at every fire.
 
 | Quantity | Value |
 |---|---|

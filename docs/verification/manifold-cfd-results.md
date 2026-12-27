@@ -2,7 +2,7 @@
 stage: cooling
 facts:
   Compares: "The [manifold model](manifold-distribution.md) with 3-D flow solutions of two rings"
-  Result: Flow in each branch within 1.8 %. Pressure 3.8 to 5.7 % above the model on one ring, outside its limit, and 1.9 to 3.1 % above it on the other, inside its limit
+  Result: Flow in each branch within 1.8 %. Pressure 3.0 to 5.7 % above the model on one ring, outside its limit of 2 %, and 1.9 to 3.1 % above it on the other, inside its limit
   Not covered: UNVALIDATED. No measured flow or pressure is part of the comparison
   Command line: "`bsep cfd run DIR --case square_ring_coarse`"
   Code: "`tools/compare_manifold_ring.py`, results in `data/verification/manifold_ring/`"
@@ -86,6 +86,69 @@ A branch that ends in the open loses the speed of the liquid at its exit. The mo
 The hand value takes the speed of the jet as lost in the ring. It was worked out after the first runs, so it explains them and does not predict them. The model gives part of that speed back as pressure, so it takes less from the port to the ring than the CFD on both rings.
 
 Just after the entry of a branch the pressure falls by more than friction and the entry loss. The check allows 0.7 to 1.3 times the pressure of the branch speed. The square ring gives 1.27 to 1.30. The demo ring gives 1.42 to 1.48, which is **outside**, and the model has no term for the rest.
+
+## Why the square ring misses its limit
+
+The verdict stands: the pressure of the square ring is outside its limit of 2 %. The gap to the model was taken apart with `python tools/ring_branch_study.py`. The model is the one with the smaller gap, in which the side flow keeps the ring speed. The parts add up to the gap.
+
+| Part of the gap, kPa | Coarse | Medium | Fine | Coarse, in time | Medium, in time |
+|---|---:|---:|---:|---:|---:|
+| Port to ring: the speed of the jet is lost and the port has friction | 8.9 | 7.9 | 9.2 | 8.8 | 8.8 |
+| Entry of a branch, above half the pressure of its speed | 4.9 | 3.6 | 0.0 | 4.6 | 3.1 |
+| Open part of a branch, above pipe friction | −1.4 | 0.1 | 3.6 | −1.4 | 0.4 |
+| Uneven flow at the end of the open part | 8.4 | 6.7 | 6.4 | 8.1 | 6.9 |
+| Porous block, above its formula | 0.2 | 4.8 | 8.1 | 0.1 | 4.5 |
+| Sum | 21.0 | 23.1 | 27.2 | 20.2 | 23.8 |
+
+The porous block is the only part that keeps growing with a finer mesh, so it is the reason why the pressure does not reach a final value. The block stands for the cooling channel. Its formula adds the friction of a developed pipe flow to the drop of the resistance. A resistance flattens the velocity, so the flow in the block is not developed pipe flow. A layer 28 µm thick is left on the wall, and it needs more pressure than pipe friction does. The nearest cells of the ring meshes lie 87 to 120 µm from the wall and do not see it.
+
+| Second part of one branch by itself | Pressure at its start |
+|---|---:|
+| Formula of the case | 437.5 kPa |
+| By hand, with the layer on the wall | 470.5 kPa |
+| OpenFOAM, meshes of the coarse, medium and fine ring | 439.2, 443.2 and 446.1 kPa |
+| OpenFOAM, mesh that resolves the wall | 466.1 kPa |
+
+The runs are in `data/verification/manifold_ring/branch_study.json`. A still finer mesh gave 466.9 kPa. It was stopped before its planned end. The value had moved by 2 Pa in its last 70 steps. No loss coefficient follows from this study, because the layer belongs to the porous block and not to a channel.
+
+This is a fault of the test case and not of the 1-D model. It works against the model, because a finer ring mesh would raise the CFD pressure by about 5 % for a reason that a real channel does not have. The ring of the demo engine has the same block. By hand its layer adds 7 %.
+
+### Planned: the block with slip walls
+
+This was written on 2026-12-22, before the runs. The cases `square_ring_slip_coarse_time` and `square_ring_slip_medium_time` give the block slip walls and one resistance that holds its whole drop, 437.5 kPa. Everything else is as before. A trial with 63,000 cells, stopped after 185 steady steps, gave 550 kPa at the port.
+
+| Expected | Value |
+|---|---|
+| Port pressure on both meshes | 545 to 552 kPa |
+| Change of the port pressure between the meshes | below 0.3 % |
+| Port pressure against the model, limit 2 % as before | still **outside**, by about 3 % |
+| Port pressure against the hand value of 542.1 kPa | within 2 % |
+
+The limit is unchanged. The cases above keep their verdict.
+
+### Results with slip walls (2026-12-23)
+
+GitHub Actions run 51181382612. Both runs met the averaging limits. **The square ring still misses its limit of 2 %, with +3.0 % on both meshes.**
+
+| | Expected | Coarse | Medium |
+|---|---|---:|---:|
+| Port pressure | 545 to 552 kPa | 548.6 kPa | 548.9 kPa |
+| Change between the meshes | below 0.3 % | | +0.04 % |
+| Against the model, limit 2 % | about +3 % | +3.0 % **outside** | +3.0 % **outside** |
+| Against the hand value of 542.1 kPa | within 2 % | +1.2 % | +1.2 % |
+
+With the slip walls the pressure no longer changes with the mesh. The rest of the miss belongs to the model and is 16.0 kPa on the medium mesh.
+
+| Part of the gap, kPa | Medium, block with walls | Medium, block with slip walls |
+|---|---:|---:|
+| Port to ring | 8.8 | 8.8 |
+| Entry of a branch | 3.1 | 3.1 |
+| Open part of a branch | 0.4 | 0.4 |
+| Uneven flow at the end of the open part | 6.9 | 6.9 |
+| Porous block | 4.5 | −3.3 |
+| Sum | 23.8 | 16.0 |
+
+The two largest parts are left out of the 1-D model: the jet of the port loses its speed in the ring, and the flow in a short branch is still uneven when it reaches the block. The hand value counts the lost jet and the friction of the port, and is therefore closer. The model gives a port pressure that is about 3 % too low on this ring.
 
 ## Does the mesh matter?
 

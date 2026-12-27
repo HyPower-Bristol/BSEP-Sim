@@ -20,7 +20,9 @@ These checks ask whether the chamber survives its pressure test, its fires and w
 
 ## Proof and burst
 
-The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the fuel delivery pressure with the engine side closed.
+The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the delivery pressure of the propellant in the circuit, with the engine side closed.
+
+The result of every check as PASS, FAIL or NOT CHECKED, the split into primary and secondary stress and the wall thickness needed are on [their own page](structures-checks.md).
 
 | | Factor on MEOP | At | Compared with |
 |---|---:|---|---|
@@ -97,7 +99,7 @@ Hot metal under load stretches slowly and breaks in the end. The share of life u
 D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 \]
 
-\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718].
+\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718]. A Larson-Miller relation from other tests stands beside it, other liners use their own tests, and the shorter life counts: see [creep rupture](creep.md).
 
 | Temperature | Stress | Time to rupture |
 |---:|---:|---:|
@@ -139,7 +141,7 @@ If the wall and the fuel come to the same temperature after cut-off, the fuel wa
 Two optional blocks add simple checks.
 
 - `structures.flange` shares the pressure load and the gasket load over the bolts and compares them with their proof and tensile strength.
-- `structures.injector_plate` treats the plate as a flat disc clamped at its edge [@young2002roark], with
+- `structures.injector_plate` treats the plate as a flat disc clamped at its edge, with
 
 \[
 \sigma_{edge} = \frac{3 p a^2}{4 t^2}, \qquad \sigma_{centre} = \frac{3 (1 + \nu) p a^2}{8 t^2} \tag{4}

@@ -76,7 +76,7 @@ LABELS = {
     "cooling.x_from": "Jacket starts at", "cooling.x_to": "Jacket ends at", "cooling.width": "Channel width (m)",
     "cooling.height": "Channel height (m)", "cooling.wall": "Hot-wall (liner) thickness (m)",
     "cooling.helix_deg": "Spiral angle to the axis (deg)", "cooling.roughness": "Wall roughness, equivalent sand grain (m)",
-    "cooling.ra": "Measured print roughness Ra (m)", "cooling.roof_gable_deg": "Teardrop roof angle (deg)",
+    "cooling.ra": "Measured print roughness Ra (m)", "cooling.ra_kind": "That roughness was measured as", "cooling.roof_gable_deg": "Teardrop roof angle (deg)",
     "cooling.corner_fillet": "Channel corner radius (m)", "cooling.direction": "Flow direction",
     "cooling.p_in": "Coolant inlet pressure (Pa)", "cooling.T_in": "Coolant inlet temperature (K)",
     "cooling.flow_fraction": "Fraction of propellant flow cooling", "cooling.correlation": "Heat-transfer correlation",

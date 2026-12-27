@@ -168,6 +168,17 @@ def candidate_interval(t, pc_mm, flow_mms):
     return cand
 
 
+def no_flow(cand, mo_mm, mf_mm):
+    """Samples at which both flows are below FLOW_START_FRACTION of what they reach in the candidate interval (protocol s4a)."""
+    return (mo_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mo_mm, np.nan))) & (mf_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mf_mm, np.nan)))
+
+
+def preflow(t, cand, lo):
+    """(start, end) of the TARE_S before the flows start, or None when the record starts later (protocol s4a)."""
+    before = np.nonzero(lo[:int(np.argmax(cand))])[0]
+    return (float(t[before[-1]] - TARE_S), float(t[before[-1]])) if len(before) else None
+
+
 def longest_steady(t, signals_mm, cand, band, t_min_start=None):
     """On a 10 ms grid: for every start inside `cand` (and at or after t_min_start), extend while every
     signal's moving mean stays within +-band of that signal's running mean from the start; return the
@@ -343,17 +354,14 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
 
     # Pre-flow and post-flow intervals (protocol s4a), independent of the thrust channel.
     mo_mm, mf_mm = moving_mean(t, mo, MOVING_MEAN_S), moving_mean(t, mf, MOVING_MEAN_S)
-    c0 = int(np.argmax(cand))
     c1 = len(cand) - int(np.argmax(cand[::-1])) - 1
-    lo = (mo_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mo_mm, np.nan))) & \
-         (mf_mm < FLOW_START_FRACTION * np.nanmax(np.where(cand, mf_mm, np.nan)))
-    before = np.nonzero(lo[:c0])[0]
+    lo = no_flow(cand, mo_mm, mf_mm)
+    quiet = preflow(t, cand, lo)
     after = np.nonzero(lo[c1:])[0]
     pre = post = None
-    if len(before):
-        te = t[before[-1]]
-        pre = (t > te - TARE_S) & (t <= te)
-        out["preflow_window_s"] = (float(te - TARE_S), float(te))
+    if quiet is not None:
+        pre = (t > quiet[0]) & (t <= quiet[1])
+        out["preflow_window_s"] = quiet
     if len(after):
         ts = t[c1 + after[0]] + POST_DELAY_S
         post = (t >= ts) & (t < ts + TARE_S)

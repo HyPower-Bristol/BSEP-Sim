@@ -175,10 +175,14 @@ def cli_main(a):
             print(f"written to {r.save(a.out)}")
         if a.run:
             from bsep_sim.engine.analysis import analyze
-            s = analyze(r.config).summary
+            from bsep_sim.engine.analysis import jacket_dp_notes
+            res = analyze(r.config)
+            s = res.summary
             for k in ("thrust_sl", "isp_sl_delivered", "mdot", "T_wg_max", "c0_IPA_T_out", "c0_IPA_dp", "fuel_p_margin", "min_sf_yield"):
                 if k in s:
                     print(f"  {k:20s} {s[k]:.6g}")
+            for f_ in jacket_dp_notes(res):
+                print(f"  {f_}")
         return 0
     into = io.load(a.into) if a.into else None
     from bsep_sim.engine.offdesign import _print_prediction, setting_from_args

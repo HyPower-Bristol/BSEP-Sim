@@ -109,6 +109,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].split_outside` | Channel split span [x1, x2] / r_t. [x1, x2] / throat radius: each channel is split in two upstream of x1 and downstream of x2 (n_channels counts them unsplit, at the throat). Single layout only |  |  |
 | `cooling[].roughness` | Equivalent sand-grain roughness | m | `0` |
 | `cooling[].ra` | Measured arithmetic roughness Ra, m: ks from Stimpson 2016 Eq 9 (LPBF channels). Replaces roughness | m |  |
+| `cooling[].ra_kind` | That roughness was measured as. What `ra` was measured as: line (Ra along a line), areal_filtered (Sa of a scanned surface after a waviness filter) or areal (Sa without a filter, closest to the quantity of Eq 9). None = not known. It decides the flag of a smooth channel, the march does not depend on it |  |  |
 | `cooling[].roof_gable_deg` | Printed-roof gable angle, deg (teardrop channel). Steady march only, the transient and wall-stress models keep the rectangle | ° | `0` |
 | `cooling[].roof_overhang_deg` | Shallowest channel roof allowed, from horizontal. Channel roof shaped along the engine so that no roof face is closer than this to horizontal, deg. Replaces roof_gable_deg | ° |  |
 | `cooling[].roof_overhang_points` | [[x / throat radius, deg], ...]: the roof overhang limit varying along the axis (the printed 3-D channel needs more than the slope rule gives where the wall curves). Replaces the number in roof_overhang_deg, which stays the switch |  |  |
@@ -150,8 +151,108 @@ Pressures of the supply and losses on the way to the engine. See [Feed](../guide
 | `feed.dp_inj_over_pc_ox` | Oxidiser injector pressure drop over chamber pressure |  | **Needed** |
 | `feed.dp_lines_fuel` | Pressure lost in the fuel lines | Pa | `0` |
 | `feed.dp_lines_ox` | Pressure lost in the oxidiser lines | Pa | `0` |
+| `feed.dp_lines_note_fuel.dp` | The line loss it belongs to, Pa |  | **Needed** |
+| `feed.dp_lines_note_fuel.text` | Text |  | **Needed** |
+| `feed.dp_lines_note_ox.dp` | The line loss it belongs to, Pa |  | **Needed** |
+| `feed.dp_lines_note_ox.text` | Text |  | **Needed** |
 | `feed.dp_orifice_fuel` | Fuel orifice drop. Drop across an orifice between jacket outlet and injector, Pa (raises jacket pressure, e.g. to keep IPA supercritical) | Pa | `0` |
 | `feed.dp_orifice_ox` | Pressure lost in an oxidiser orifice | Pa | `0` |
+| `feed.path_fuel.inlet_fitting.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.inlet_fitting.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.inlet_fitting.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.inlet_fitting.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.inlet_fitting.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.inlet_fitting.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.inlet_fitting.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.inlet_fitting.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.inlet_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.inlet_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.inlet_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.inlet_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.inlet_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.inlet_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.inlet_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.inlet_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.turn_in.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.turn_in.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.turn_in.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.turn_in.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.turn_in.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.turn_in.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.turn_in.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.turn_in.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.pass_turn.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.pass_turn.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.pass_turn.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.pass_turn.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.pass_turn.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.pass_turn.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.pass_turn.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.pass_turn.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.turn_out.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.turn_out.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.turn_out.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.turn_out.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.turn_out.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.turn_out.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.turn_out.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.turn_out.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.injector_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.injector_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.injector_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.injector_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.injector_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.injector_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.injector_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.injector_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.inlet_fitting.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.inlet_fitting.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.inlet_fitting.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.inlet_fitting.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.inlet_fitting.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.inlet_fitting.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.inlet_fitting.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.inlet_fitting.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.inlet_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.inlet_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.inlet_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.inlet_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.inlet_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.inlet_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.inlet_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.inlet_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.turn_in.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.turn_in.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.turn_in.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.turn_in.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.turn_in.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.turn_in.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.turn_in.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.turn_in.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.pass_turn.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.pass_turn.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.pass_turn.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.pass_turn.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.pass_turn.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.pass_turn.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.pass_turn.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.pass_turn.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.turn_out.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.turn_out.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.turn_out.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.turn_out.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.turn_out.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.turn_out.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.turn_out.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.turn_out.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.injector_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.injector_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.injector_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.injector_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.injector_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.injector_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.injector_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.injector_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
 | `feed.mdot_fuel_max` | Largest fuel flow of the supply | kg/s |  |
 | `feed.mdot_ox_max` | Largest oxidiser flow of the supply | kg/s |  |
 
@@ -177,6 +278,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.fuel.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
 | `feed_system.fuel.line_factor` | Measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out |  | `1` |
 | `feed_system.fuel.line_factor_source` | The fire or test the factor comes from |  | `` |
+| `feed_system.fuel.line_factor_flow` | Lowest and highest flow the factor was measured at, kg/s |  |  |
 | `feed_system.ox.tank.volume` | Total tank volume, m3 |  | **Needed** |
 | `feed_system.ox.tank.liquid` | Liquid volume at the start, m3 |  | **Needed** |
 | `feed_system.ox.tank.p` | Gas pressure at the start (the regulator set pressure when regulated), Pa abs |  | **Needed** |
@@ -193,6 +295,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.ox.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
 | `feed_system.ox.line_factor` | Measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out |  | `1` |
 | `feed_system.ox.line_factor_source` | The fire or test the factor comes from |  | `` |
+| `feed_system.ox.line_factor_flow` | Lowest and highest flow the factor was measured at, kg/s |  |  |
 | `feed_system.gas` | Gas that presses the tanks: `N2`, `HE` |  | `N2` |
 | `feed_system.bottle.volume` | Volume | m³ | **Needed** |
 | `feed_system.bottle.p` | Gas pressure in the full bottle at the start, Pa abs |  | **Needed** |
@@ -320,19 +423,20 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.proof_factor` | Proof factor x MEOP. None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1) |  |  |
 | `structures.burst_factor` | Design burst factor x MEOP. None = 2.5 (same table, pressure components) |  |  |
 | `structures.printed` | Survival checks: material condition. Wrought = the tables as they are (default), others scale Sy, Su, elongation by held LPBF/wrought ratios: `wrought`, `lpbf_HIP_HT_Sufiiarov2022`, `lpbf_STDA_Li2024`, `lpbf_ST_Li2024`, `lpbf_AB_Li2024` |  | `wrought` |
-| `structures.n_fires` | Creep screen: fires to survive |  | `3` |
-| `structures.burn_time` | Creep screen: seconds at steady wall temperature per fire |  | `5` |
+| `structures.n_fires` | Fires to survive. Blank: creep is shown for 3 and reads NOT CHECKED |  |  |
+| `structures.burn_time` | Seconds at steady wall temperature per fire. Blank: creep is shown for 5 s and reads NOT CHECKED |  |  |
 | `structures.header_wall` | Inlet/outlet header wall thickness, m (needs cooling.manifold) |  |  |
 | `structures.flange.seal_diameter` | Effective seal diameter, m |  | **Needed** |
 | `structures.flange.n_bolts` | Number of bolts |  | **Needed** |
 | `structures.flange.bolt_stress_area` | Tensile stress area of one bolt, m2 |  | **Needed** |
 | `structures.flange.bolt_proof_strength` | Bolt proof strength, Pa |  | **Needed** |
 | `structures.flange.bolt_uts` | Bolt ultimate tensile strength, Pa |  | **Needed** |
-| `structures.flange.gasket_load` | Seal compression load, N |  | `0` |
+| `structures.flange.gasket_load` | Seal compression load, N (0 for a self-energising O-ring). Blank: the bolts read NOT CHECKED |  |  |
 | `structures.flange.preload_stress` | Bolt preload stress, Pa (for the separation margin) |  |  |
 | `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
 | `structures.injector_plate.thickness` | Thickness | m | **Needed** |
-| `structures.injector_plate.T` | Plate temperature for the allowables, K (None = T_start) |  |  |
+| `structures.injector_plate.T` | Plate temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED |  |  |
+| `structures.injector_plate.material` | Plate material condition. Blank: shown for the liner's, reads NOT CHECKED: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
 
 ## `film`
 
@@ -392,6 +496,7 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 | `screens.axial_conduction` | Axial conduction fin screen at the throat |  | no |
 | `screens.ipa_decomposition` | IPA decomposition exposure along the jacket |  | no |
 | `screens.supercritical_regime` | Buoyancy and acceleration groups of the coolant above its critical pressure |  | no |
+| `screens.head_end` | Wall heat flux near the injector from a chamber measured with LOx/ethanol and GOx/ethanol, beside the march |  | no |
 | `screens.wall_section` | Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the march |  | no |
 
 ## `gas_side`
@@ -428,7 +533,7 @@ Start and shutdown. See [Transient and manifold settings](../models/engine-seque
 | `transient.shutdown_ramp` | Time for the pressure and flows to fall |  | `0.1` |
 | `transient.fuel_lag` | Coolant flow held at nominal this long after Pc &lt; 50 %, s |  | `0` |
 | `transient.p_hold` | Floor on the jacket outlet pressure, Pa abs: 1 atm = open to the chamber. Higher = a back-pressure (relief) element at the jacket outlet that keeps the coolant pressurised at shutdown |  | `101325` |
-| `transient.t_after` | Time simulated after cut-off, s |  | `6` |
+| `transient.t_after` | Time simulated after cut-off, s. None = until the coolant left in the jacket cannot get hotter or boils, at least 6 s. The longest run is 60 s in both cases |  |  |
 | `transient.soak_time` | Heat soak-back and boil-off of the coolant left in the jacket: seconds simulated after the coolant flow has stopped, at the pressure p_hold (None = off) |  |  |
 | `transient.ael_file` | Ael: HDF5 path |  |  |
 | `transient.channels` | Ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used) |  | `{"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"}` |
@@ -573,7 +678,7 @@ The plate between the fuel gallery and the chamber. See [Injector face](../model
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
 | `injector_face.thickness` | Thickness of the plate between the fuel gallery and the chamber | m | **Needed** |
-| `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
+| `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
 | `injector_face.gallery_height` | Height of the fuel gallery behind the plate, m (sets the back-face coefficient) |  |  |
 | `injector_face.h_back` | Back-face coefficient, W/(m2 K), in place of gallery_height |  |  |
 | `injector_face.heat_flux` | Gas-side heat flux on the face, W/m2 (None = range from the OMS platelet injector data) |  |  |
@@ -600,16 +705,16 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.thickness.throat` | At throat | m | **Needed** |
 | `uncooled.thickness.exit` | At exit | m | **Needed** |
 | `uncooled.thickness.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
-| `uncooled.material` | Wall material condition (None = the liner). Not for ablative: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
+| `uncooled.material` | Wall material condition (None = the liner). Not for ablative: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
 | `uncooled.conductivity` | Conductivity of a material that is not in the library, with cp and density | W/(m K) |  |
 | `uncooled.cp` | Another material: heat capacity, J/(kg K) |  |  |
 | `uncooled.density` | Another material: density, kg/m3 |  |  |
 | `uncooled.burn` | Burn time, s (heat sink and ablative) | s | `5` |
 | `uncooled.T_start` | Pre-fire wall temperature. Wall temperature before the fire | K | `293.15` |
 | `uncooled.emissivity` | Outer surface emissivity (needed for radiation, optional for the heat sink) |  |  |
-| `uncooled.T_limit` | Wall temperature limit, K (None = end of the material data) |  |  |
+| `uncooled.T_limit` | Wall temperature limit, K (None = the limit of the material. A higher value does not raise that limit) |  |  |
 | `uncooled.n_stations` | Number of stations |  | `41` |
 | `limits_profile` | Named set of design limits that travel with this design (server: lpbf_in718). None = no limits beyond the feed margin |  |  |
 | `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one. T_wg_max: `material` names the liner it was measured on. For another liner the limit held for that liner is used |  |  |
-| `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  | `IN718` |
+| `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  | `IN718` |
 | `gas_side_constant` | Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615). Published alternatives, neither tuned: `bartz_1957`, `bartz_1965` |  | `bartz_1957` |

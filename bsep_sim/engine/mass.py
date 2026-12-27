@@ -176,8 +176,8 @@ def mass_report(res, *, materials=None, closeout=None, purge=None, extras=None, 
     st = cfg.structures
     if st is not None and st.injector_plate is not None:
         pl = st.injector_plate
-        pm = plate_material or mat["injector_plate"]
-        if "injector_plate" not in (materials or {}) and plate_material is None:
+        pm = plate_material or (None if "injector_plate" in (materials or {}) else pl.material) or mat["injector_plate"]
+        if "injector_plate" not in (materials or {}) and plate_material is None and pl.material is None:
             flags.append(f"injector plate: material not set, {pm} (the liner) assumed: pass materials={{'injector_plate': ...}}")
         _borrowed_flag(pm, "injector plate", flags)
         add("injector plate", math.pi * pl.radius ** 2 * pl.thickness, pm, "disc pi R^2 t (structures.injector_plate)")

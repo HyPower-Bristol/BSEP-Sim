@@ -65,6 +65,7 @@ class Result:
     p_out: np.ndarray                # outlet-ring pressure at each branch (relative), Pa
     dp_inlet_ring: float             # port to lowest branch-node pressure on the inlet ring (relative), Pa
     flags: list = field(default_factory=list)
+    dp_ports: float = 0.0            # total pressure ahead of the inlet ports less static pressure at the outlet ports, Pa
 
     @property
     def nonuniformity(self):
@@ -148,4 +149,5 @@ def distribute(n, mdot_total, inlet: Ring, outlet: Ring, dp_channel, A_branch, r
     pi, ppi = _walk(inlet, n, m, pin_port, True)
     po, ppo = _walk(outlet, n, -m, pout_port, False)
     pi = pi - ppi.mean()
-    return Result(m, pi, po - ppo.mean() - dc, float(-pi.min()), flags)
+    head = (pin_port / 2.0 / inlet.area) ** 2 / (2.0 * inlet.rho)     # the ring flow leaves each port in two arms and starts from rest
+    return Result(m, pi, po - ppo.mean() - dc, float(-pi.min()), flags, float(dc + head))

@@ -51,7 +51,7 @@ def test_a_liner_without_a_limit_reads_not_checked():
     assert "T_wg_max" not in lim
     assert "NOT CHECKED" in compute.wall_limit_flag(c, lim) and "GRCop42" in compute.wall_limit_flag(c, lim)
     t1 = compute.tier1(c)
-    assert sum("NOT CHECKED" in f for f in t1["flags"]) == 1
+    assert sum("NOT CHECKED" in f and "FEED" not in f for f in t1["flags"]) == 1
     assert compute.wall_limit_flag(cfg(), compute.merged_limits(None, cfg())) is None
 
 
@@ -128,7 +128,9 @@ def test_which_engine_the_held_lag_belongs_to():
 @pytest.mark.parametrize("state,status,overall", [(0, "ok", "ok"), (1, "unvalidated", "unvalidated"), (2, "fail", "fail"), (3, "unvalidated", "unvalidated"),
                                                   (4, "n/a", "unvalidated"), (5, "ok", "ok")])
 def test_row_and_verdict_of_each_chug_state(hw, state, status, overall):
-    checks = od.limit_checks(hw, dict(chug_state=state, chug_sum=0.8 if state == 0 else 2.5, chug_note="total lag 0.12 ms, lag measured on X"))
+    # a complete fire with a cool wall, in which only the chugging row differs
+    q = dict(fire(hw, 40, 1.2).quantities, T_wg_max=900.0, coolant_re_min=2e4, supply_missing={})
+    checks = od.limit_checks(hw, dict(q, chug_state=state, chug_sum=0.8 if state == 0 else 2.5, chug_note="total lag 0.12 ms, lag measured on X"))
     row = next(c for c in checks if c.name == od.CHUG)
     assert row.status == status and od.verdict(checks) == overall
     assert "lag measured on X" in row.note
@@ -149,7 +151,8 @@ def fire(h, pc, of, **kw):
 def test_a_fire_on_a_borrowed_lag_is_not_a_pass(hw, capsys):
     p = fire(hw, 40, 1.2)
     row = next(c for c in p.checks if c.name == od.CHUG)
-    assert row.value > 1 and row.status == "unvalidated" and p.status == "unvalidated"
+    assert row.value > 1 and row.status == "unvalidated"
+    assert p.status == "not checked" and od.verdict([c for c in p.checks if c.status != "not checked"]) == "unvalidated"        # the supply losses of this engine are blank
     for word in ("LOX/ethanol", "unlike doublet", "LOX/IPA", "coax swirl"):
         assert word in row.note
     od._print_prediction(p)
@@ -232,7 +235,8 @@ def test_the_design_point_on_the_map_is_a_solved_fire(hw):
     i, j = int(np.argmin(abs(m.x - 40))), int(np.argmin(abs(m.of - 1.2)))
     p = fire(hw, 40, 1.2)
     assert (m.x[i], m.of[j]) == pytest.approx((40, 1.2)) and (np.diff(m.x) > 0).all() and (np.diff(m.of) > 0).all()
-    assert m.status[i, j] == p.status == "unvalidated" and not [c.name for c in p.checks if c.status == "fail"]
+    assert m.status[i, j] == od.verdict([c for c in p.checks if c.status != "not checked"]) == "unvalidated" and not [c.name for c in p.checks if c.status == "fail"]
+    assert p.status == "not checked" and any("supply pressure" in x for x in m.not_checked)               # the blank supply losses: the map lists them beside it
     assert m.status[i - 1, j] == "fail" and m.limiting[i - 1, j] == "critical heat flux margin"          # below it the boiling fire still counts
 
 
@@ -338,6 +342,7 @@ def test_the_report_does_not_pass_a_small_margin():
         d = SimpleNamespace(res=res, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)
         return next(r for r in document.checks(d) if r[0] == "Hot-wall temperature")
     assert row()[3] == "REVIEW" and "one-dimensional" in row()[1]
+    assert "from 13 K high to 80 K low" in row()[1] and "28" not in row()[1]             # the span of the example designs at their hottest point
     assert row(T_wg_max=1100.0)[3] == "PASS"
     assert row(T_wg_max=1200.0, wall2d_T_wg_max=1230.0)[3] == "PASS" and row(wall2d_T_wg_max=1260.0)[3] == "FAIL"
 
@@ -422,12 +427,27 @@ def test_a_cone_has_its_divergence_loss():
     assert r.summary["cf_sl_div"] == pytest.approx(lam * (r.perf.cf_vac - pe / pc * eps) + (pe - c.operating.p_amb) / pc * eps, rel=1e-6)
 
 
-def test_lox_temperature_without_a_pressure_is_refused():
+def test_lox_temperature_without_a_pressure_takes_that_ahead_of_the_injector():
     from bsep_sim.engine.config import Operating
     d = cfg().operating.model_dump()
-    with pytest.raises(ValueError, match="ox_T needs ox_p"):
-        Operating(**{**d, "ox_T": 95.0})
-    assert Operating(**{**d, "ox_T": 95.0, "ox_p": 50e5}).ox_T == 95.0
+    assert Operating(**{**d, "ox_T": 95.0}).prop["ox_p"] == pytest.approx(1.2 * d["pc"])
+    assert Operating(**{**d, "ox_T": 95.0, "ox_p": 50e5}).prop["ox_p"] == 50e5
+
+
+def test_a_result_says_that_the_oxygen_pressure_is_assumed():
+    from bsep_sim.engine import analysis
+    from bsep_sim.validation import handcalc
+    d = cfg().model_dump(mode="json")
+
+    def with_(**op):
+        return EngineConfig.model_validate({**d, "operating": {**d["operating"], **op}})
+    said = lambda flags: [f for f in flags if f.startswith("ASSUMED: oxygen pressure")]                   # noqa: E731
+    pc = d["operating"]["pc"]
+    res = analysis.analyze(with_(ox_T=95.0, ox_p=None), run_regen=False)
+    assert f"{1.2 * pc / 1e5:.1f} bar abs" in said(res.flags)[0] and said(compute.tier1(with_(ox_T=95.0, ox_p=None))["flags"])
+    assert handcalc.engine_checks(res)
+    for op in (dict(ox_T=95.0, ox_p=50e5), dict(ox_T=None, ox_p=None)):
+        assert not said(analysis.analyze(with_(**op), run_regen=False).flags)
 
 
 def test_the_grid_sweep_has_the_options_of_the_engine():

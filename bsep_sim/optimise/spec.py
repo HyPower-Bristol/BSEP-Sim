@@ -19,6 +19,7 @@ BLOCKED = [(r"^operating\.(eta_cstar|ipa_dfh_source|frozen)$", "an efficiency or
            (r"^gas_side_constant$", "a model constant (use `cases`)"), (r"^liner$", "a material data condition"),
            (r"^cooling\.\d+\.(correlation|roughness)$", "a model choice"),
            (r"^cooling\.\d+\.manifold\.(K_in|K_out|gammas|roughness)$", "a model constant"),
+           (r"^feed\.path_(fuel|ox)(\.|$)", "a loss coefficient with its source"),
            (r"^feed\.(p_fuel_delivery|p_ox_delivery|mdot_fuel_max|mdot_ox_max)$", "a stand limit (use a constraint)")]
 
 

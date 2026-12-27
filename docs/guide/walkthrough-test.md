@@ -50,6 +50,7 @@ The verdict is **No limit exceeded, but a check is open**. The table of limit ch
 |---|---|
 | Close | the hot wall, 91 K below 1,255 K |
 | Not checked | the coolant side at the cold inlet, where the flow is below the range of its formula |
+| Not checked | the two delivery pressures, because the losses of the fittings and manifolds are blank in the demo design |
 | UNVALIDATED | chug. The gain sum is 2.5, and the only delay that was measured belongs to ethanol and another injector |
 | No limit held | the coolant-side wall and the coolant outlet, where decomposition of IPA is the concern |
 
@@ -70,6 +71,8 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
 | Peak hot wall | 1,164 K | 1,154 K |
 | Critical heat flux margin | not needed | 0.63, below 1 |
 | Verdict | a check is open | **fail** |
+
+A fire that fails a limit ends the command with [exit code 3](../models/design-report.md#exit-codes).
 
 The lower pressure is worse. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux is higher than the wall can pass into a boiling liquid without burning out.
 
