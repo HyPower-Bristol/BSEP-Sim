@@ -123,6 +123,20 @@ def bare_wall(cfg, contour) -> list:
     return [(float(a), float(b)) for a, b in out if b - a > BARE]
 
 
+def double_wall(cfg, contour) -> list:
+    """[(x0, x1)] m of every stretch that more than one cooling circuit covers."""
+    at = lambda w: {"injector": contour.x_injector, "throat": 0.0, "exit": contour.x_exit}[w] if isinstance(w, str) else float(w)          # noqa: E731
+    out, end = [], None
+    for a, b in sorted(sorted((at(k.x_from), at(k.x_to))) for k in cfg.cooling or []):
+        if end is not None and min(b, end) - a > BARE:
+            if out and a <= out[-1][1]:
+                out[-1] = (out[-1][0], max(out[-1][1], min(b, end)))
+            else:
+                out.append((float(a), float(min(b, end))))
+        end = b if end is None else max(end, b)
+    return out
+
+
 def bare_text(spans) -> str:
     return f"{1e3 * sum(b - a for a, b in spans):.0f} mm of the wall, x = " + " and ".join(f"{1e3 * a:.0f} to {1e3 * b:.0f} mm" for a, b in spans)
 

@@ -221,24 +221,13 @@ def factor_row(o):
     return _row("Proof and burst factors", PASS if min(f) >= 1 else FAIL, min(f), f"at least 1, {std[0]:g} and {std[1]:g} in the standard", ", ".join(low), "pressure")
 
 
-SUPPLY = "Maximum expected pressure covers the supply"
-BELOW_SUPPLY = "the maximum expected pressure is below the supply pressure"
-# the rows whose load is the maximum expected pressure
-AT_MEOP = ("Jacket and closeout at proof pressure", "Jacket and closeout at burst pressure", "Inlet manifold at proof and burst", "Outlet manifold at proof and burst",
-           "Liner buckling between the ribs", "Liner buckling as a ring held by the ribs", "Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure")
-
-
-def shut(o):
-    """True where a closed valve can put more on the jacket than the pressure margins are worked out for (survival.supply_check)."""
-    return o["supply"] is not None and o["supply"]["status"] == NOT
-
-
 def supply_row(o):
-    """The maximum expected pressure against the supply with a valve closed behind the jacket. ASSUMED where it rests on a relief valve."""
-    s = o["supply"]
+    """The maximum expected pressure against the supply that a closed valve puts on the jacket (survival.supply_check). No row without a feed block."""
+    s = o.get("supply")
     if s is None:
-        return _row(SUPPLY, NOT, o["meop"] / 1e5, group="pressure", why="needs a feed block, with a propellant tank that feeds the jacket")
-    return _row(SUPPLY, s["status"], o["meop"] / 1e5, f"at least {s['supply'] / 1e5:.1f} bar(g), the {s['side']} supply with a valve closed behind the jacket", s["why"], "pressure")
+        return []
+    limit = "" if s["supply"] is None else f"at least {s['supply'] / 1e5:.1f} bar(g), the {s['side']} supply with a valve closed behind the jacket"
+    return [_row("Maximum expected pressure covers the supply", s["status"], o["meop"] / 1e5, limit, s["why"], "pressure")]
 
 
 def checklist(o, res):
@@ -248,7 +237,7 @@ def checklist(o, res):
     jacket = [v for k, v in pb.items() if not k.endswith("_header")]
     run = o["running_pressure"]
     rows = [_judge("Maximum expected pressure covers the running jacket", (o["running_meop"] if math.isfinite(run) else run) / 1e5, o["running_meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
-            factor_row(o),
+            *supply_row(o), factor_row(o),
             _margin("Jacket and closeout at proof pressure", worst(jacket, "proof"), "pressure", by["proof"]),
             _margin("Jacket and closeout at burst pressure", worst(jacket, "burst"), "pressure", by["burst"])]
     for side in ("inlet", "outlet"):
@@ -262,7 +251,6 @@ def checklist(o, res):
     for key, name in (("ligament_primary", "Liner buckling between the ribs"), ("ring_on_ties", "Liner buckling as a ring held by the ribs")):
         rows.append(_margin(name, _worst((d[key][0] for d in b.values()), min), "buckling", by["buckling"]))
     ls = o["load_split"]
-    rows.insert(1, supply_row(o))
     rows.append(_judge("Collapse of the wall while firing, pressure stress", ls["worst_primary"], ls["worst_primary"] < 1, "below 1", "wall", by["wall"]))
     rows.append(_judge("Shakedown, thermal and pressure stress", ls["worst_range"], ls["worst_range"] <= 1, "at most 1", "wall", by["wall"],
                        why="" if ls["worst_range"] <= 1 else "the wall yields at every fire, so its life is set by fatigue"))
@@ -293,7 +281,6 @@ def checklist(o, res):
     bare = uncooled(res)
     if bare:
         rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))
-    rows = [dict(r, status=NOT, why=BELOW_SUPPLY) if r["status"] == PASS and shut(o) and r["name"] in AT_MEOP else r for r in rows]
     rows += own_rows(res)
     rows.append(_row("Pressure surge when a valve closes", NOT, group="pressure", why="not in these checks: add the surge to structures.meop_g"))
     return summarise(rows)

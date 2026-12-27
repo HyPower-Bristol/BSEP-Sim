@@ -62,18 +62,7 @@ def _members(pb, beyond):
     return out
 
 
-def _supply(o):
-    """The MEOP against the supply pressure and against the pressure in firing, for the page. open: why the pressure margins show nothing yet, or None."""
-    s, steady = o["supply"], o["inside"]
-    why = s["why"] if s and s["status"] == "NOT CHECKED" else None
-    if why is None and o["meop"] < steady:
-        why = f"the MEOP of {o['meop'] / 1e5:.1f} bar(g) is below the {steady / 1e5:.1f} bar(g) that the jacket holds in firing"
-    return dict(supply_bar=s and s["supply"] * 1e-5, side=s and s["side"], relief_bar=s and s["relief"] and s["relief"] * 1e-5, relies=s["why"] if s and s["status"] == "ASSUMED" else None, open=why)
-
-
 def shape(o, summary):
-    from bsep_sim.structures.checks import shut
-    beyond = {k: [*v, "supply"] if shut(o) else v for k, v in o["beyond"].items()}          # no margin passes on a pressure below the supply
     b = o["buckling"]
     g = o["throat_growth"]
     cr = o["creep"]
@@ -82,11 +71,11 @@ def shape(o, summary):
     srt = sorted(rows, key=lambda r: r["x"])
     st = o["throat_station"]
     out = dict(
-        standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], supply=_supply(o), proof_factor=o["proof_factor"],
+        standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], supply_bar=(o["supply"] or {}).get("supply") and o["supply"]["supply"] * 1e-5, proof_factor=o["proof_factor"],
         burst_factor=o["burst_factor"], proof_bar=o["proof_pressure"] * 1e-5, burst_bar=o["burst_pressure"] * 1e-5,
         first_yield_bar=o["max_proof_pressure"] * 1e-5, min_MS_proof=o["min_MS_proof"], min_MS_burst=o["min_MS_burst"],
-        members=_members(o["proof_burst"], beyond), beyond=o["beyond"],
-        buckling={sc: {n: _ms(d[k], beyond["buckling"]) for n, k in dict(ligament="ligament_primary", ligament_RF="ligament_secondary_RF", ring_on_ties="ring_on_ties",
+        members=_members(o["proof_burst"], o["beyond"]), beyond=o["beyond"],
+        buckling={sc: {n: _ms(d[k], o["beyond"]["buckling"]) for n, k in dict(ligament="ligament_primary", ligament_RF="ligament_secondary_RF", ring_on_ties="ring_on_ties",
                                                                               unsupported_liner="unsupported_liner").items()} for sc, d in b.items()},
         throat_growth=dict(x_mm=g["x"] * 1e3, r_cold_mm=g["r_cold"] * 1e3, T_wg=g["T_wg"], eps_free=g["eps_free"], eps_ring=g["eps_ring"],
                            eps_exit_ring=g["eps_exit_ring"], ring=g["ring"], free=g["free"]),

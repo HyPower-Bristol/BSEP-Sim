@@ -69,7 +69,7 @@ RANGE = {
     "roughness": (0.0, 1e-3), "ra": (0.0, 5e-5), "roof_gable_deg": (0.0, 60.0), "roof_overhang_deg": (10.0, 80.0), "corner_fillet": (0.0, 5e-3), "T_in": (50.0, 700.0), "p_in": (1e4, 1e8), "n_stations": (20, 5000),
     "p_fuel_delivery": (1e5, 1e8), "p_ox_delivery": (1e5, 1e8), "dp_inj_over_pc_fuel": (0.01, 3.0), "dp_inj_over_pc_ox": (0.01, 3.0), "mdot_fuel_max": (1e-3, 500.0), "mdot_ox_max": (1e-3, 500.0),
     "dp_lines_fuel": (0.0, 5e7), "dp_lines_ox": (0.0, 5e7), "dp_orifice_fuel": (0.0, 5e7), "dp_orifice_ox": (0.0, 5e7),
-    "T_start": (50.0, 1200.0), "closeout_thickness": (1e-4, 0.05), "required_sf_yield": (0.1, 10.0), "required_cycles": (1, 1e6), "meop_g": (1e4, 1e8), "proof_factor": (1.0, 5.0), "burst_factor": (1.0, 10.0),
+    "T_start": (50.0, 1200.0), "closeout_thickness": (1e-4, 0.05), "required_sf_yield": (0.1, 10.0), "required_cycles": (1, 1e6), "meop_g": (1e4, 1e8), "relief_g": (1e4, 1e8), "proof_factor": (1.0, 5.0), "burst_factor": (1.0, 10.0),
     "n_fires": (1, 10000), "burn_time": (0.01, 3600.0), "thickness": (0.0, 1e-3), "conductivity": (0.01, 500.0), "bond_thickness": (0.0, 5e-4), "bond_conductivity": (0.01, 500.0), "bond_T_limit": (300.0, 3000.0),
     "surface_T_limit": (300.0, 4000.0), "scale": (0.05, 10.0), "ks": (0.0, 5e-4), "k_rms": (0.0, 2e-4), "skewness": (-0.99, 10.0), "finished_from": (-5.0, 5.0), "finished_to": (-5.0, 5.0),
     "l_over_d_ox": (0.5, 100.0), "l_over_d_fuel": (0.5, 100.0), "spacing": (2e-4, 0.1), "included_angle_deg": (10.0, 150.0), "free_length_over_d": (1.0, 30.0), "angle_ox_deg": (0.0, 85.0), "cant_deg": (0.0, 85.0),

@@ -64,6 +64,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from bsep_sim.props.fluids import FUEL_COOLANTS
+
 from . import allowables as al
 from . import chamber_wall as cw
 from . import checks
@@ -167,18 +169,12 @@ class Sec:
     coolant: str = ""
 
 
-def tank_side(cfg, coolant):
-    """'ox' or 'fuel', the propellant tank that feeds a circuit, or None."""
-    o = cfg.operating
-    return "ox" if coolant == o.oxidizer else "fuel" if coolant == o.fuel or (coolant == "ETHANOL" and "ETHANOL" in str(o.fuel)) else None
-
-
 def circuit_meop(cfg, coolant):
     """(maximum expected pressure [Pa gauge], where it comes from) of a circuit: structures.meop_g, or the delivery pressure of the propellant in it."""
     s, f = cfg.structures, cfg.feed
     if s.meop_g is not None:
         return s.meop_g, "structures.meop_g"
-    side = tank_side(cfg, coolant)
+    side = "ox" if coolant == cfg.operating.oxidizer else "fuel" if coolant == cfg.operating.fuel or (coolant == "ETHANOL" and "ETHANOL" in str(cfg.operating.fuel)) else None
     if f is None or side is None:
         raise ValueError("MEOP: set structures.meop_g" + (" or a feed block" if f is None else f", no propellant tank feeds the {coolant} circuit"))
     return getattr(f, f"p_{side}_delivery") - cfg.operating.p_amb, f"feed.p_{side}_delivery - ambient"
@@ -577,7 +573,6 @@ def assess(res):
         except ValueError as e:                                 # a plate material without strength data must not stop the other checks
             out["joints"]["injector_plate"] = dict(MS=None, beyond=[], blank=blank, why=str(e))
     out["props_held_above_table"] = P.held_above
-    out["inside"] = max(float(c["p_in"]) for c in res.circuits) - p_amb          # highest coolant pressure in steady firing, gauge
     out["supply"] = supply_check(cfg, res.circuits, meop)
     P.take()
     out["load_split"] = checks.load_split(secs, P, p_amb, T0)
@@ -633,28 +628,39 @@ def creep_screen(secs, P, s):
 
 def supply_check(cfg, circuits, meop):
     """MEOP against the pressure that the supply can put on the jacket: with a valve closed behind it, the jacket sees the full delivery pressure.
-    -> dict(supply, side, inside, relief, status, why), pressures gauge [Pa], or None without a feed block or a tank that feeds a circuit. status is PASS (MEOP covers the supply),
-    ASSUMED (a relief valve opens below MEOP and above the pressure in firing) or NOT CHECKED, with the reason in `why`."""
-    sides = {tank_side(cfg, c["cfg"].coolant) for c in circuits} - {None}
-    if cfg.feed is None or not sides:
+    -> dict(supply, side, inside, relief, status, why), pressures gauge [Pa]. status is PASS (MEOP covers the supply) or NOT CHECKED, with
+    the reason in `why`. A relief valve does not close the row, because its area is not worked out here. supply is None for a coolant that the feed block does not
+    supply. Without a feed block the feed pressure has a row of its own: None, unless the relief valve would open in firing."""
+    if not circuits:
         return None
-    p_amb, relief = cfg.operating.p_amb, cfg.structures.relief_g
-    supply, side = max((getattr(cfg.feed, f"p_{k}_delivery"), {"ox": "oxidiser"}.get(k, k)) for k in sides)
-    supply, inside = supply - p_amb, max(float(c["p_in"]) for c in circuits) - p_amb
+    p_amb, relief, feed = cfg.operating.p_amb, cfg.structures.relief_g, cfg.feed
+    inside = max(float(c["p_in"]) for c in circuits) - p_amb
     bar = lambda p: f"{p / 1e5:.2f} bar(g)"                                                                     # noqa: E731
-    out = dict(supply=supply, side=side, inside=inside, relief=relief, status="PASS", why="")
-    if meop >= supply * (1 - 1e-9):
-        return out
-    low = f"the MEOP of {bar(meop)} is below the {bar(supply)} of the {side} supply, which a closed valve puts on the jacket"
-    if relief is None:
-        why = f"{low}. Raise structures.meop_g to {math.ceil(supply / 1e4 - 1e-9) / 10:.1f} bar(g) or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
-    elif relief >= meop:
-        why = f"{low}, and the relief valve opens at {bar(relief)}, not below the MEOP"
-    elif relief <= inside:
-        why = f"{low}, and the relief valve at {bar(relief)} would open in firing, where the jacket holds {bar(inside)}"
+    own = [c["cfg"].coolant for c in circuits if c["cfg"].coolant != "LOX" and c["cfg"].coolant not in FUEL_COOLANTS]
+    if feed is None or own:
+        supply, side = None, own[0].lower() if own else None
     else:
-        return dict(out, status="ASSUMED", why=f"{low}. The relief valve opens at {bar(relief)}. Its area is not worked out here, and it has to pass the full flow of the supply below the MEOP")
-    return dict(out, status="NOT CHECKED", why=why)
+        supply, side = max(((feed.p_ox_delivery, "oxidiser") if c["cfg"].coolant == "LOX" else (feed.p_fuel_delivery, "fuel")) for c in circuits)
+        supply -= p_amb
+    out = dict(supply=supply, side=side, inside=inside, relief=relief, status="PASS", why="")
+    if relief is not None and relief <= inside:
+        return dict(out, status="NOT CHECKED", why=f"the relief valve at {bar(relief)} would open in firing, where the jacket holds {bar(inside)}")
+    if feed is None:
+        return None
+    if own:
+        low = f"the feed block does not supply the {side} in the jacket, so the pressure that a closed valve puts on it is not known"
+        fix = "Fit a relief valve that opens below the MEOP (structures.relief_g)"
+    elif meop >= supply * (1 - 1e-9):
+        return out
+    else:
+        low = f"the MEOP of {bar(meop)} is below the {bar(supply)} of the {side} supply, which a closed valve puts on the jacket"
+        fix = f"Raise structures.meop_g to {math.ceil(supply / 1e4 - 1e-9) / 10:.1f} bar(g) or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
+    if relief is None:
+        return dict(out, status="NOT CHECKED", why=f"{low}. {fix}")
+    if relief >= meop:
+        return dict(out, status="NOT CHECKED", why=f"{low}, and the relief valve opens at {bar(relief)}, not below the MEOP of {bar(meop)}")
+    return dict(out, status="NOT CHECKED", why=f"{low}. The relief valve opens at {bar(relief)}, {(meop - relief) / 1e5:.2f} bar below the MEOP. Its area is not worked out here, "
+                "and it has to pass the full flow of the supply before the jacket reaches the MEOP")
 
 
 def summary_keys(o):
@@ -689,7 +695,7 @@ def flags(o):
              f"{o['max_proof_pressure'] / 1e5:.0f} bar(g); transient surge not modelled; UNVALIDATED for printed IN718")
     sup = o.get("supply")
     if sup and sup["status"] != "PASS":
-        f.append(f"SURVIVAL: {'NOT CHECKED against the supply pressure' if sup['status'] == 'NOT CHECKED' else 'relies on a relief valve'}: {sup['why']}")
+        f.append(f"SURVIVAL: NOT CHECKED against the supply pressure: {sup['why']}")
     if o["printed"] == pr.DEFAULT:
         f.append("SURVIVAL: material is the WROUGHT table (structures.printed = wrought); printed LPBF Sy, Su and elongation "
                  "differ (bsep_sim.structures.printed): no wrought allowable is a printed allowable")

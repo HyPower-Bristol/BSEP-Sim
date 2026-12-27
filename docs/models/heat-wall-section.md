@@ -62,7 +62,7 @@ The march treats the rib as a thin fin. That holds while \(h\,b/(2k)\) is well b
 3. If no station comes that close, the section is solved where the sum is highest. The estimate only picks stations. It never clears a wall on its own.
 4. Where the section cannot be solved, the wall reads **Check**.
 
-This takes 1 to 3 s for 120 stations. Studies, maps, the envelope and quick fires judge many designs, so they solve about 12 of the stations and say **ESTIMATE**. A hot spot between those stations can be missed there. Analyse the design on its own before you trust it.
+This takes 1 to 3 s for 120 stations. Studies, maps, the envelope and quick fires judge many designs, so they solve about 12 of the stations first. A wall that is above the limit at one of them is refused at once, and its hottest temperature reads **ESTIMATE**. Any other wall is solved at every station that is due, as above, so a hot spot between the first 12 is found before the wall can pass.
 
 | Result | Reads |
 |---|---|

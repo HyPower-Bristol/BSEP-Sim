@@ -140,7 +140,7 @@ def test_sized_closeout_just_passes(res):
     hoop = need["hoop at burst"]
     P, secs = sv.Props(res.config), sv.sections(res)
     s = min(secs, key=lambda q: abs(q.x - hoop["x"]))
-    assert hoop["needed"] == pytest.approx(o["burst_pressure"] * (s.r + s.t + s.h) / (P.Su(s.Tb) - o["burst_pressure"] / 2)) == pytest.approx(0.4586e-3, abs=1e-6)
+    assert hoop["needed"] == pytest.approx(o["burst_pressure"] * (s.r + s.t + s.h) / (P.Su(s.Tb) - o["burst_pressure"] / 2)) == pytest.approx(0.382e-3, abs=1e-6)
     for q in secs:
         q.t_co = max(r["needed"] for r in o["sizing"])
     pb = sv.proof_burst(secs, P, meop=o["meop"], proof_f=o["proof_factor"], burst_f=o["burst_factor"], p_amb=res.config.operating.p_amb, T_start=293.15)
@@ -150,7 +150,7 @@ def test_sized_closeout_just_passes(res):
 
 
 # ---------- the check list ----------
-JACKET = ["Maximum expected pressure covers the running jacket", "Maximum expected pressure covers the supply", "Jacket and closeout at proof pressure", "Jacket and closeout at burst pressure"]
+JACKET = ["Maximum expected pressure covers the running jacket", "Jacket and closeout at proof pressure", "Jacket and closeout at burst pressure"]
 BUCKLING = ["Liner buckling between the ribs", "Liner buckling as a ring held by the ribs"]
 WALL = ["Collapse of the wall while firing, pressure stress", "Shakedown, thermal and pressure stress", "Ratcheting, Bree diagram"]
 MANIFOLD = ["Inlet manifold at proof and burst", "Outlet manifold at proof and burst"]
@@ -194,14 +194,14 @@ def test_blank_fires_or_burn_time_leave_creep_unchecked(res):
 
 
 def test_flange_needs_its_seal_load_and_preload():
-    """72 bar on an 80 mm seal: 36.19 kN. Per bolt at proof 225.1 MPa and at burst 375.1 MPa, so the least margin is 800 / 375.1 - 1 = 1.13."""
+    """60 bar on an 80 mm seal: 30.16 kN. Per bolt at proof 187.6 MPa and at burst 312.6 MPa, so the least margin is 800 / 312.6 - 1 = 1.56."""
     o = _run(flange=FLANGE).survival
     st = _status(o)
     assert st[JOINTS[0]] == st[JOINTS[1]] == ck.NOT and "gasket_load" in _why(o, JOINTS[0]) and "preload_stress" in _why(o, JOINTS[1])
     o = _run(flange=dict(FLANGE, gasket_load=0.0, preload_stress=400e6)).survival
     rows = {r["name"]: r for r in o["checklist"]["rows"]}
-    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 72e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
-    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 72e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
     weak = _status(_run(flange=dict(FLANGE, n_bolts=3)).survival)
     assert weak[JOINTS[0]] == ck.FAIL                                                                   # a seal load could only make it worse
 

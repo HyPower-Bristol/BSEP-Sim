@@ -123,7 +123,7 @@ def flight_apogee(cfg, p, ctx):
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.flight import apogee as ap
     from bsep_sim.optimise import Study, StudySpec
-    from bsep_sim.server.tier3 import study_payload
+    from bsep_sim.server.tier3 import Stopper, study_payload
     fc = _config(p.get("flight"))
     rng = {}
     for k in ("of", "pc_bar", "eps"):
@@ -151,7 +151,9 @@ def flight_apogee(cfg, p, ctx):
             now = ap.evaluate(analyze(EngineConfig.model_validate(spec.base_dict())), spec.metric_params["apogee_m"])
         except ValueError as e:
             now = dict(error=str(e))
-        r = Study(spec, workers=1, progress=prog, cancel=lambda: ctx.cancelled()).run()
+        stop = Stopper(ctx)
+        r = Study(spec, workers=1, progress=prog, cancel=stop).run()
+        r.info["stopped_by"] = stop.why
     except ValueError as e:
         raise _bad("apogee", str(e)[:400]) from e
     pay = study_payload(r)

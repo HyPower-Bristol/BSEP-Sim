@@ -18,7 +18,7 @@ CASE_KEYS = ("gas_side", "deposit", "gas_side_constant")
 METHODS = ("grid", "lhs", "de", "refine", "nsga2")
 BLOCKED = [(r"^operating\.(eta_cstar|ipa_dfh_source|frozen)$", "an efficiency or model choice"),
            (r"^(gas_side|deposit|losses|structures|film\.(psi_m_inj|psi_l|delta))(\.|$)", "a model constant or heat-load input (use `cases` for heat load)"),
-           (r"^gas_side_constant$", "a model constant (use `cases`)"), (r"^liner$", "a material data condition"),
+           (r"^stated_errors(\.|$)", "a statement about an input"), (r"^gas_side_constant$", "a model constant (use `cases`)"), (r"^liner$", "a material data condition"),
            (r"^cooling\.\d+\.(correlation|roughness)$", "a model choice"),
            (r"^cooling\.\d+\.manifold\.(K_in|K_out|gammas|roughness)$", "a model constant"),
            (r"^feed\.path_(fuel|ox)(\.|$)", "a loss coefficient with its source"),
@@ -122,6 +122,7 @@ class Method(_M):
     refine_evals: int = Field(60, ge=1)
     max_evals: int = Field(3000, ge=1, description="refuse a grid larger than this")
     tol: float = 1e-4
+    closest_evals: int = Field(0, ge=0, description="designs spent after the search on the feasible design closest to the starting one (0 = only look through the designs tried)")
 
     @model_validator(mode="after")
     def _check(self):

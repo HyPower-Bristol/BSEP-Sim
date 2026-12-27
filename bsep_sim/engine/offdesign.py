@@ -118,6 +118,8 @@ class IPATableWide:
         i = min(int((p - self.P[0]) // 5e5), len(self.P) - 2)
         a = (p - self.P[i]) / 5e5
         ts = self._TSAT[i] if a < 0.5 else self._TSAT[i + 1]
+        if math.isinf(ts) and math.isfinite(self._TSAT[i]):          # the critical pressure lies between these two isobars
+            ts = float(self.tsat(p))
         return (1 - a) * self._A[i] + a * self._A[i + 1], ts
 
     def _state(self, T, p, B):
@@ -148,12 +150,13 @@ class IPATableWide:
     @classmethod
     def tsat(cls, p):
         """Saturation temperature [K] at p (scalar or array), inf at and above the critical pressure."""
+        from bsep_sim.props import ipa
         if cls._A is None:
             cls._load()
         p = np.asarray(p, dtype=float)
         fin = np.isfinite(cls._TSAT)
-        out = np.interp(p, cls.P[fin], cls._TSAT[fin])
-        return np.where(p >= cls.P[fin][-1] + 2.5e5, np.inf, np.where(p < cls.P[0], np.nan, out))
+        out = np.interp(p, np.append(cls.P[fin], ipa.PC), np.append(cls._TSAT[fin], ipa.TC))
+        return np.where(p >= ipa.PC, np.inf, np.where(p < cls.P[0], np.nan, out))
 
 
 # --- c* and efficiency ---------------------------------------------------------------------------------------------
@@ -1444,7 +1447,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
     q["soot"] = float(an.soot_layer(res.config))
     pred.flags += [f for f in res.flags if f.startswith((an.SOOT, an.COLD_IPA))] + low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
     for side, v in (("fuel", fuel_sup), ("ox", ox_sup)):
-        q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if low else 0.0)
+        q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if not measured else 0.0)
     if low:
         pred.feed["jacket_dp_note"] = low[0]
     if cr is not None:
@@ -1470,11 +1473,14 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
             pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
             if hw.limits.T_wc_limit is not None:
                 try:                                                       # the hottest wetted point of the section, which can be above the run's
-                    wet = [wall_section.wet_flux_ratio(res, c, i, leg, range(0, len(leg.x), max(1, len(leg.x) // 20)), closeout=hw.closeout_thickness or 0.0)
-                           for i, c in enumerate(res.circuits) for leg in c["legs"]]
-                    if all(w is not None for w in wet):
-                        legs = [leg.arrays() for c in res.circuits for leg in c["legs"]]
-                        q["T_wc_max"] = max([q["T_wc_max"]] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for w, a in zip(wet, legs) for k, r in w.items()])
+                    legs = [(i, c, leg, leg.arrays()) for i, c in enumerate(res.circuits) for leg in c["legs"]]
+                    for step in (20, None):                                # some of the stations first. Only all of them can show that the wall stays under the limit
+                        for i, c, leg, a in legs:
+                            at = range(0, len(leg.x), 1 if step is None else max(1, len(leg.x) // step))
+                            wet = wall_section.wet_flux_ratio(res, c, i, leg, at, closeout=hw.closeout_thickness or 0.0)
+                            q["T_wc_max"] = max([q["T_wc_max"]] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for k, r in (wet or {}).items()])
+                        if q["T_wc_max"] > hw.limits.T_wc_limit:
+                            break
                 except (RuntimeError, ValueError):
                     pass
             # T_wall_judged: what a map holds to the limit between fires. A fire that needed no section keeps march plus gap, which is on the safe side

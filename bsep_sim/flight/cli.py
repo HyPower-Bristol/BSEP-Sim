@@ -40,6 +40,7 @@ def add_cli(sub):
     p.add_argument("--full", action="store_true", help="run the cooling march and the losses for every design (slower)")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--fresh", action="store_true", help="start again. The files already in the study folder are kept in a before_ folder")
     p.add_argument("-o", "--out", default=None, help="study folder (default runs/studies/apogee_<name>)")
 
 
@@ -181,7 +182,7 @@ def _apogee(a):
                                              method=dict(seed=a.seed), fast=not a.full, name=f"apogee_{cfg.name}"))
     prog = lambda p: print(f"  {p['done']} designs, best {-p['best']:.0f} m" if isinstance(p.get("best"), float) else f"  {p['done']} designs", file=sys.stderr) if p["done"] % 40 == 0 else None
     out = a.out or STUDIES / spec.name
-    res = run_study(spec, out, workers=a.workers, progress=prog)
+    res = run_study(spec, out, fresh=a.fresh, workers=a.workers, progress=prog)
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
     now = ap.evaluate(analyze(EngineConfig.model_validate(spec.base_dict())), spec.metric_params["apogee_m"])
@@ -199,7 +200,7 @@ def _apogee(a):
     print("\n3-DOF flight with full tanks, UNVALIDATED. " + ("" if a.sigma_over_rho else "Tank mass does not change with pressure here (--sigma-over-rho adds it)."))
     if cfg.cooling and not a.full:
         print("NOT CHECKED: whether the wall of the best design survives. This search leaves the cooling out. Put its values into the design and use `bsep run`")
-    print(f"written to {res.save(out)}")
+    print(f"written to {out}")
     return 0
 
 

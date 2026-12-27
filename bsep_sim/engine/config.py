@@ -8,6 +8,7 @@ definition (e.g. standard sea-level pressure) or an explicit code choice documen
 from __future__ import annotations
 
 import math
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
@@ -454,7 +455,7 @@ class Structures(_M):
     meop_g: float | None = Field(None, gt=0, description="survival checks: max expected operating pressure of the jacket, Pa "
                                  "gauge. None = feed.p_fuel_delivery - ambient (zero-flow delivery pressure)")
     relief_g: float | None = Field(None, gt=0, description="opening pressure of a relief valve on the cooling jacket, Pa gauge. Needed when meop_g is below "
-                                   "the supply pressure; its area is not worked out")
+                                   "the supply pressure. Its area is not worked out")
     proof_factor: float | None = Field(None, gt=0, description="proof factor x MEOP. None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1)")
     burst_factor: float | None = Field(None, gt=0, description="design burst factor x MEOP. None = 2.5 (same table, pressure components)")
     printed: Literal["wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024"] = Field(
@@ -775,6 +776,30 @@ class NozzleLosses(_M):
 LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")          # of one entry of EngineConfig.limits
 
 
+NO_SOURCE = re.compile(r"\W*((no|without|un)[ -]?(known|source|sourced|reference)?|none( known| given| held)?|unknown|(a |my |our |best |rough |educated )*(guess|guessed|guesstimate|estimate|estimated|assumption|assumed)|"
+                       r"not (known|given|stated|available)|n/?a|tb[cd]|todo|to do|xxx+|source|sources?|test|tests?|experience|engineering judge?ment|judge?ment|rule of thumb|[\W\d_]*)\W*")
+
+
+class StatedError(_M):
+    """Error of one measured or manufactured input, as its source states it. Carried by `bsep sensitivity` and `bsep uncertainty` only."""
+    input: str = Field(description="input name of the what-if table: pc, of, eta_cstar, channel_width, ...")
+    plus_minus: float = Field(gt=0, description="half width, in the unit of the what-if table (bar, mm, um, K, N), or in percent of the value")
+    percent: bool = Field(False, description="plus_minus is in percent of the value")
+    kind: Literal["standard", "limit"] = Field("limit", description="standard: one standard uncertainty. limit: the value is inside +- plus_minus")
+    source: str = Field(min_length=4, description="where the number is stated: data sheet, calibration certificate, inspection report")
+
+    @model_validator(mode="after")
+    def _known(self):
+        from bsep_sim.optimise.sensitivity import INPUTS
+        if NO_SOURCE.fullmatch(self.source.strip().lower()):
+            raise ValueError(f"{self.input}: {self.source!r} is not a source. Name the data sheet, the certificate or the report that states the error, or leave the entry out")
+        if self.input not in INPUTS:
+            raise ValueError(f"unknown input '{self.input}'. Choose from {', '.join(INPUTS)}")
+        if INPUTS[self.input].integer:
+            raise ValueError(f"{self.input} is a count and has no measurement error")
+        if self.input == "gas_scale":
+            raise ValueError("gas_scale is the multiplier of the gas-side model. Its error is that of the model, which comes from the held residuals, and a stated measurement error does not replace it")
+        return self
 # design limits by name, with the side each one needs ("either": a minimum, a maximum or both)
 LIMIT_SIDES = {"T_wg_max": "max", "T_wg_melt": "max", "fuel_p_margin": "min", "ox_p_margin": "min", "l_star": "either", "liner_min": "min", "channel_min": "min", "rib_min": "min", "roof_min": "min",
                "print_height": "max", "throat_diameter": "min", "exit_diameter": "max", "length": "max"}
@@ -832,6 +857,7 @@ class EngineConfig(_M):
     uncooled: Uncooled | None = Field(None, description="chamber without a jacket: heat sink, radiation-cooled or ablative wall (in place of cooling)")
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")
+    stated_errors: list[StatedError] | None = Field(None, description="errors of the inputs with their source. No error is assumed for an input that is not listed")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. "
                                 "Overrides the profile. A null entry removes one. T_wg_max: `material` names the liner it was "
                                 "measured on. For another liner the limit held for that liner is used")
@@ -872,6 +898,8 @@ class EngineConfig(_M):
                     n = math.nan
                 if not math.isfinite(n):
                     raise ValueError(f"{name}.{k} = {x!r} is not a number")
+                if n < 0 and k == "min" and name in ("fuel_p_margin", "ox_p_margin"):
+                    raise ValueError(f"{name}.min = {x!r} Pa is below 0: an engine with a negative spare pressure is short of supply. Give 0 or more")
                 e[k] = n if isinstance(x, str) else x
             out[name] = e
         return None if v is None else out
@@ -898,6 +926,13 @@ class EngineConfig(_M):
     @classmethod
     def _limits_are_checked(cls, v):
         return check_limits(v)
+
+    @model_validator(mode="after")
+    def _one_error_each(self):
+        n = [e.input for e in self.stated_errors or []]
+        if len(set(n)) != len(n):
+            raise ValueError("stated_errors: " + ", ".join(sorted({x for x in n if n.count(x) > 1})) + " is listed more than once")
+        return self
 
     @model_validator(mode="after")
     def _injector_inlet(self):

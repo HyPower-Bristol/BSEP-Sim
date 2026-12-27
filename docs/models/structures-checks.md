@@ -15,12 +15,11 @@ It runs with every cooled design that has a `structures` block, in `bsep checks 
 <a id="what-is-checked"></a>
 ## What is checked
 
-Each check reads PASS, FAIL or NOT CHECKED. One row, the supply pressure, can also read ASSUMED. The verdict is FAIL when one fails and INCOMPLETE when none fails but one was not checked. It is PASS only when every check ran and passed.
+Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails and INCOMPLETE when none fails but one was not checked. It is PASS only when every check ran and passed.
 
 | Check | Runs when |
 |---|---|
 | Maximum expected pressure covers the running jacket | always. Each circuit is held to `structures.meop_g`, or without it to the delivery pressure of its own propellant |
-| Maximum expected pressure covers the supply | the design has a feed block. A closed valve puts the full supply pressure on the jacket. Below it this row, and every row at proof, burst or buckling that would pass, reads NOT CHECKED. With a relief valve that opens between the running pressure and the maximum (`structures.relief_g`) the row reads ASSUMED and the others count |
 | Proof and burst factors | always. Below 1 fails. Below the standard passes and says so |
 | Jacket and closeout at proof and burst pressure | always |
 | Inlet and outlet manifold at proof and burst | `cooling.manifold` on every circuit and `structures.header_wall` are set |

@@ -23,7 +23,7 @@ STATEMENT = ("This page gives no approval to build, pressurise or fire anything.
 
 # subject -> the start of the names of its checks in the design-checks table, and what it means when the design has none of them
 SUBJECTS = (
-    ("The hot wall melts or burns through", ("Hot-wall", "Soot layer", "Wall outside the cooling jacket", "Coating", "Coolant flow", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
+    ("The hot wall melts or burns through", ("Hot-wall", "Soot layer", "Wall outside the cooling jacket", "Coating", "Coolant flow", "Faulty channel", "Circuits over the same wall", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
     ("The chamber bursts, collapses or cracks", ("Start-up wall yield",), "the design has no structures block"),                  # and the rows of the section Structures
     ("The combustion oscillates", ("Chug",), "the injector was not sized, so there is no chugging check"),
     ("The nozzle flow separates", ("Nozzle flow",), "there is no nozzle result"),
