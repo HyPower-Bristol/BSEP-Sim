@@ -5,6 +5,7 @@ import json
 import math
 import shutil
 import subprocess
+import os
 import sys
 from pathlib import Path
 
@@ -71,15 +72,12 @@ def test_an_engine_without_cooling_gets_a_datasheet_and_a_plain_answer_for_the_r
     assert "this design has no cooling circuit" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], "pip install trimesh shapely"), ("webview", ["app"], "bsep serve"), ("nicegui", ["ui"], "pip install nicegui")])
+@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO, "--params", os.devnull], "pip install trimesh shapely"), ("nicegui", ["ui"], "pip install nicegui")])
 def test_a_package_that_the_wheel_does_not_bring_is_named(monkeypatch, capsys, package, args, says):
     """pip installs the wheel without the packages of the optional groups. These commands ended in a traceback."""
     for m in [m for m in sys.modules if m.split(".")[0] == package or m.startswith(("bsep_sim.cad", "bsep_sim.ui.app"))]:
         monkeypatch.delitem(sys.modules, m)
     monkeypatch.setitem(sys.modules, package, None)
-    if package == "webview":
-        import bsep_sim.desktop as d
-        monkeypatch.setattr(d, "free_port", lambda *a: 1, raising=False)
     assert cli.main(args) == 1
     err = capsys.readouterr().err
     assert f"without the package {package}" in err and says in err
@@ -122,7 +120,7 @@ def test_a_thermocouple_outside_the_engine_is_refused():
 def test_handcalc_keeps_the_steady_checks_when_the_transient_has_no_model(capsys):
     assert cli.main(["handcalc", METHANE, "--transient"]) == 0
     out = capsys.readouterr().out
-    assert "NOT CHECKED: Start and stop: transient: IPA coolant only" in out and "lines up" in out
+    assert "NOT CHECKED: start and stop: transient: IPA coolant only" in out and "lines up" in out
 
 
 def test_studies_are_written_where_the_program_is_started(tmp_path):
@@ -164,7 +162,7 @@ def test_apogee_says_that_the_wall_was_left_out(tmp_path, monkeypatch, capsys):
 
 def test_lox_temperature_without_a_pressure_runs():
     """`bsep check` accepted it, and `bsep run` ended in a TypeError."""
-    a, b, c = (analysis.analyze(config(operating__ox_T=T, operating__ox_p=p), run_regen=False) for T, p in ((90.17, None), (90.17, 40e5), (None, None)))
+    a, b, c = (analysis.analyze(config(operating__ox_T=T, operating__ox_p=p), run_regen=False) for T, p in ((90.17, None), (90.17, 48e5), (None, None)))
     assert a.cstar == b.cstar and a.cstar == pytest.approx(c.cstar, rel=2e-3)
 
 
@@ -202,7 +200,7 @@ def test_the_coolant_state_of_a_fire_is_checked_for_every_fuel():
     hw = freeze(config(str(ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml")))
     p = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
     c, row = p.coolant, next(k for k in p.checks if k.name == "coolant bulk margin to saturation")
-    assert p.ok and c["state"].startswith("subcritical pressure, liquid; bulk ") and "inf" not in c["state"]
+    assert p.ok and c["state"].startswith("subcritical pressure, liquid. Bulk ") and "inf" not in c["state"]
     assert 0 < row.value <= CP.PropsSI("T", "P", c["p_out"], "Q", 0, "Ethanol") - c["T_out"] + 1.0
     m = od.predict_fire(freeze(config(METHANE)), od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
     assert m.coolant["T_out"] > m.coolant["T_crit"] and m.coolant["state"].startswith("gas at the outlet")
@@ -218,6 +216,64 @@ def test_a_gaseous_fuel_has_the_density_of_its_injector_pressure():
         rho, pc = density("METHANE", 298.15, p), f.performance["pc_bar"] * 1e5
         assert f.injector["rho_fuel"] == pytest.approx(rho, rel=5e-3)
         assert f.performance["mdot_fuel"] == pytest.approx(math.sqrt((p - pc) / (1 / (2 * rho * hw.cda_fuel.value ** 2) + hw.k_lines_fuel)), rel=0.01)
+
+
+@pytest.fixture(scope="module")
+def cold_methane():
+    """The methane engine without its jacket, its injector sized for the liquid at 111.6 K."""
+    d = json.loads(config(METHANE).model_dump_json())
+    d.update(cooling=None, structures=None, losses=None, transient=None)
+    d["operating"]["fuel_T"] = 111.6
+    return freeze(EngineConfig.model_validate(d))
+
+
+@pytest.mark.parametrize("T, pc, bar", [(200.0, 30, 53.65), (200.0, 15, 31.27), (180.0, 15, 28.84), (293.15, 30, 74.67), (460.0, 45, 140.03), (111.6, 30, 36.00)])
+def test_pressure_and_density_of_a_gaseous_fuel_are_solved_together(cold_methane, T, pc, bar):
+    """With chamber pressure and O/F given, 200 K and 30 bar gave 41.07 bar ahead of the injector, with `last change nan` and the state solved. bar: the root of the orifice equation, worked out apart from the program and again here."""
+    from scipy.optimize import brentq
+    p = od.predict_fire(cold_methane, od.FireSetting(pc=pc * 1e5, of=3.0, eta_cstar=0.9, fuel_T=T), fast=True)
+    ahead, rho = pc * 1e5 + p.injector["dp_fuel"], p.injector["rho_fuel"]
+    k = (p.performance["mdot_fuel"] / cold_methane.cda_fuel.value) ** 2 / 2
+    root = brentq(lambda q: q - pc * 1e5 - k / density("METHANE", T, q), pc * 1e5 * 1.0001, 3e7)
+    assert p.ok and ahead == pytest.approx(root, rel=1e-5) and root / 1e5 == pytest.approx(bar, abs=0.06) and rho == pytest.approx(density("METHANE", T, ahead), rel=1e-6)
+    assert p.performance["mdot_fuel"] == pytest.approx(cold_methane.cda_fuel.value * math.sqrt(2 * rho * p.injector["dp_fuel"]), rel=1e-6)
+    assert any("formula for a liquid" in f for f in p.flags) is (T > 111.6)
+
+
+def test_the_two_ways_to_set_a_fire_agree_for_a_gaseous_fuel(cold_methane):
+    """The supply pressures of a fire with chamber pressure and O/F given lead back to that fire."""
+    kw = dict(eta_cstar=0.9, fuel_T=200.0)
+    a = od.predict_fire(cold_methane, od.FireSetting(pc=30e5, of=3.0, **kw), fast=True)
+    b = od.predict_fire(cold_methane, od.FireSetting(p_fuel_delivery=a.feed["p_fuel_required"], p_ox_delivery=a.feed["p_ox_required"], **kw), fast=True)
+    assert b.ok and b.performance["pc_bar"] == pytest.approx(30.0, rel=1e-4) and b.performance["of"] == pytest.approx(3.0, rel=1e-4)
+
+
+def test_a_fuel_on_its_vapour_line_is_not_solved(cold_methane):
+    """At 180 K methane boils at 32.85 bar. Between the gas that needs more pressure and the liquid that needs less there is no solution."""
+    p = od.predict_fire(cold_methane, od.FireSetting(pc=25e5, of=3.0, eta_cstar=0.9, fuel_T=180.0), fast=True)
+    assert not p.ok and p.status == "infeasible" and "vapour line, at 32.9 bar" in p.infeasible
+
+
+def test_a_jacket_balance_that_swings_is_settled():
+    """The 1 kN example at 40 bar swung between two states of the hot IPA. It read 60.1 bar of supply pressure, with a jacket outlet at 58.9 bar where its own fuel density needs 48.1."""
+    hw = od.load_hardware(ROOT / "configs/example_1kN_50bar.yaml")
+    for eta in (0.94, 0.93):                                                          # the second one stepped into boiling on its way
+        p = od.predict_fire(hw, od.FireSetting(pc=40e5, of=hw.config.operating.of, eta_cstar=eta), fast=True)
+        assert p.ok, p.infeasible
+        need = 40e5 + (p.performance["mdot_fuel"] / p.injector["cda_fuel"]) ** 2 / 2 / density("IPA", p.coolant["T_out"], p.coolant["p_out"])
+        assert p.coolant["p_out"] == pytest.approx(need, rel=1e-3)
+
+
+def test_a_balance_that_does_not_settle_is_no_result(cold_methane, monkeypatch):
+    n = iter(range(1000))
+    real = od._Ctx.algebra
+
+    def wanders(self):
+        pc, mf, mo = real(self)
+        return pc, mf * (1.05 if next(n) % 2 else 1.0), mo
+    monkeypatch.setattr(od._Ctx, "algebra", wanders)
+    p = od.predict_fire(cold_methane, od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
+    assert not p.ok and "did not settle in 32 passes" in p.infeasible and "nan" not in p.infeasible
 
 
 def test_the_fuel_cda_of_a_fire_uses_the_measured_jacket_outlet():

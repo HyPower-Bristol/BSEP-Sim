@@ -11,7 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
-from bsep_sim.textio import dump_json, load_json, load_yaml, read_user_text
+from bsep_sim.textio import csv_cell, dump_json, load_json, load_yaml, read_user_text
 
 
 class ConfigError(ValueError):
@@ -24,7 +24,7 @@ def format_validation_error(e) -> str:
         loc = ".".join(str(x) for x in err["loc"]) or "(top level)"
         msg = err["msg"]
         if err["type"] == "extra_forbidden":
-            msg = "unknown key (not in the schema; check spelling, `bsep schema` lists every key)"
+            msg = "unknown key (not in the schema, check spelling, `bsep schema` lists every key)"
         elif err["type"] == "missing":
             msg = "required key missing"
         lines.append(f"  {loc}: {msg}" + (f" (got {err['input']!r})" if err["type"] not in
@@ -78,10 +78,20 @@ def check_folder(out, *inside) -> None:
             raise ConfigError(f"the output folder {f} is a file")
 
 
+def check_file(out) -> None:
+    """Raise ConfigError when the file `out` cannot be written: a folder has its name, or a file has the name of one of its folders."""
+    out = Path(out)
+    if out.is_dir():
+        raise ConfigError(f"the output file {out} is a folder")
+    for f in out.parents:
+        if f.exists() and not f.is_dir():
+            raise ConfigError(f"the output file {out} cannot be written: {f} is a file, not a folder")
+
+
 def clear(folder, names) -> list[str]:
     """Remove the files of `names` that an earlier run left in `folder`, so that a result is never read beside another one's. Only these
     names are touched. Returns what was removed. Raises ValueError when the folder is a link: its target may belong to something else."""
-    gone = [n for n in names if (Path(folder) / n).is_file()]
+    gone = [n for n in dict.fromkeys(names) if (Path(folder) / n).is_file()]
     if gone and Path(folder).is_symlink():
         raise ValueError(f"{folder} is a link to {Path(folder).resolve()} and holds {gone[0]} of an earlier run. Files behind a link are not removed: "
                          "remove the link or choose another folder")
@@ -129,7 +139,7 @@ def write_run(res, out_dir) -> Path:
         with open(out / "stations.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.writer(f)
             w.writerow(keys)
-            w.writerows(zip(*[a[k].tolist() for k in keys]))
+            w.writerows(map(csv_cell, r) for r in zip(*[a[k].tolist() for k in keys]))
     return out
 
 
@@ -152,7 +162,7 @@ def write_transient(run, out_dir, manifest=None) -> Path:
     with open(out / "transient.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(list(cols))
-        w.writerows(zip(*[v.tolist() for v in cols.values()]))
+        w.writerows(map(csv_cell, r) for r in zip(*[v.tolist() for v in cols.values()]))
     if getattr(run, "soak", None) is not None:          # soak-back after the flow has stopped: both boiling bounds
         f, s = run.soak["fast"], run.soak["slow"]
         soak = {"t_after_flow_stop": s.t}
@@ -164,5 +174,6 @@ def write_transient(run, out_dir, manifest=None) -> Path:
             w.writerow(list(soak))
             w.writerows(zip(*[v.tolist() for v in soak.values()]))
     (out / "transient_summary.json").write_text(dump_json(run.summary, indent=2), encoding="utf-8")
+    (out / "transient_boiling.json").write_text(dump_json(run.boiling_check, indent=2), encoding="utf-8")
     (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

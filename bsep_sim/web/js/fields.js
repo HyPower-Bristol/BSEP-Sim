@@ -13,7 +13,7 @@ const LABELS = {
   'chamber.divergent': 'Divergent section shape', 'chamber.theta_conv_deg': 'Convergent half-angle', 'chamber.alpha_deg': 'Cone half-angle', 'chamber.theta_n_deg': 'Bell start angle', 'chamber.theta_e_deg': 'Bell exit angle', 'chamber.l_frac': 'Bell length (fraction of a 15 degree cone)',
   'chamber.r_cu_over_rt': 'Chamber corner radius / throat radius', 'chamber.r1_over_rt': 'Throat approach radius / throat radius', 'chamber.r2_over_rt': 'Throat exit radius / throat radius',
   'cooling.0.coolant': 'Coolant', 'cooling.0.layout': 'Circuit layout', 'cooling.0.passes': 'Number of passes', 'cooling.0.direction': 'Flow direction', 'cooling.0.n_channels': 'Number of channels', 'cooling.0.helix_deg': 'Channel angle to the engine axis',
-  'cooling.0.ra': 'Measured surface finish Ra', 'cooling.0.roughness': 'Assumed roughness (sand-grain)', 'cooling.0.roof_gable_deg': 'Roof lean angle (printed teardrop)', 'cooling.0.roof_overhang_deg': 'Keep channel roofs steeper than', 'cooling.0.build': 'Print direction', 'cooling.0.corner_fillet': 'Channel corner radius',
+  'cooling.0.ra': 'Measured surface finish Ra', 'cooling.0.ra_kind': 'That Ra was measured as', 'cooling.0.roughness': 'Assumed roughness (sand-grain)', 'cooling.0.roof_gable_deg': 'Roof lean angle (printed teardrop)', 'cooling.0.roof_overhang_deg': 'Keep channel roofs steeper than', 'cooling.0.build': 'Print direction', 'cooling.0.corner_fillet': 'Channel corner radius',
   'cooling.0.p_in': 'Coolant inlet pressure (blank: solved)', 'cooling.0.T_in': 'Coolant inlet temperature', 'cooling.0.flow_fraction': 'Share of the fuel flow through the jacket', 'cooling.0.n_stations': 'Number of stations along the engine',
   'cooling.0.correlation': 'Coolant-side heat-transfer correlation', 'cooling.0.mdot': 'Coolant flow (blank: from the engine flow)',
   'feed.p_fuel_delivery': 'Fuel delivery pressure (absolute)', 'feed.p_ox_delivery': 'Oxidiser delivery pressure (absolute)', 'feed.dp_inj_over_pc_fuel': 'Fuel injector pressure drop / chamber pressure', 'feed.dp_inj_over_pc_ox': 'Oxidiser injector pressure drop / chamber pressure',
@@ -32,6 +32,8 @@ const LABELS = {
 const CHOICE_WORDS = { dittus_boelter: 'Dittus-Boelter', spencer_rousar: 'Spencer-Rousar', counter: 'Counter-flow (coolant enters at the exit)', co: 'Co-flow (enters at the injector)', single: 'Single pass', up_and_back: 'Up and back', multi_pass: 'Several passes', parabola: 'Bell (parabola)', tic: 'Bell (ideal contour, MOC)', toc: 'Bell (thrust-optimised, Rao)', transonic: 'Transonic flow of the throat', uniform: 'Uniform at Mach 1.01', cone: 'Cone', ramp: 'Ramp', ael: 'Measured (AEL test file)', IPA: 'IPA (isopropanol)', ETHANOL: 'Ethanol', METHANE: 'Methane (liquid)', RP1: 'RP-1 (n-dodecane surrogate, cooling unvalidated)', ox: 'Oxidiser', fuel: 'Fuel', slot: 'Slots', hole: 'Round holes', nhne: 'NHNE (Dyer)', spi: 'SPI', hem: 'HEM', LOX: 'LOx (liquid oxygen)', N2O: 'Nitrous oxide', WATER: 'Water', gas: 'Gas', liquid: 'Liquid' };
 async function loadSchema() { const d = await api('GET', '/api/schema'); SCHEMA.fields = d.fields; SCHEMA.groups = d.groups; SCHEMA.map = {}; for (const f of d.fields) SCHEMA.map[f.path] = f }
 const FERR = {};       // path -> message (client or server)
+/* the entry range of server/schema.py, in the unit on the screen */
+function rangeError(m, si) { const R = m.range; if (!R || (si >= R[0] && si <= R[1])) return ''; const f = v => sig(m.k ? KIND[m.k].to(v) : v, 4); return 'Between ' + f(R[0]) + ' and ' + f(R[1]) + (m.unitTxt ? ' ' + m.unitTxt : ''); }
 function limitError(m, si) { const L = m.limits || {}; if (L.gt !== undefined && !(si > L.gt)) return 'Must be above ' + sig(KIND[m.k || 'x'] ? KIND[m.k].to(L.gt) : L.gt) + (m.unitTxt ? ' ' + m.unitTxt : ''); if (L.ge !== undefined && !(si >= L.ge)) return 'Must be at least ' + sig(m.k ? KIND[m.k].to(L.ge) : L.ge) + (m.unitTxt ? ' ' + m.unitTxt : ''); if (L.lt !== undefined && !(si < L.lt)) return 'Must be below ' + sig(m.k ? KIND[m.k].to(L.lt) : L.lt) + (m.unitTxt ? ' ' + m.unitTxt : ''); if (L.le !== undefined && !(si <= L.le)) return 'Must be at most ' + sig(m.k ? KIND[m.k].to(L.le) : L.le) + (m.unitTxt ? ' ' + m.unitTxt : ''); return null }
 const HELPS = { 'structures.skip_life_without_ra': 'When the material data hold no reduction of area, skip the fatigue-life estimate and report yield and shakedown only.', 'operating.frozen': 'Off: the exhaust gas stays in chemical equilibrium through the nozzle. On: composition is frozen at the chamber value.' };
 const labelOf = (path, m) => LABELS[path] || LABELS[norm(path)] || (m && m.label) || path;
@@ -51,19 +53,20 @@ function field(path, o = {}) {
   } else if (m.kind === 'boolean') {
     return '<div class="pr" data-fp="' + path + '"><label id="l-' + id + '">' + lab + edTag(path) + (help && !KEEPHELP.test(help) && help.length >= 60 ? ' ' + infoBtn(help) : '') + '</label><button class="sw" data-p="' + path + '" data-sw="1" role="switch" aria-checked="' + !!v + '" aria-labelledby="l-' + id + '"></button></div>' + (help && (KEEPHELP.test(help) || help.length < 60) ? '<div class="hint">' + esc(help) + '</div>' : '')
   } else {
-    const k = o.kind !== undefined ? o.kind : unitOfSchema(m), un = k ? ku(k) : (m.display_unit || ''), val = v == null ? '' : sig(k ? KIND[k].to(v) : v, o.dp || 5);
+    const k = o.kind !== undefined ? o.kind : unitOfSchema(m), un = k ? ku(k) : (m.display_unit || ''), val = v == null ? '' : typeof v === 'string' ? v : sig(k ? KIND[k].to(v) : v, o.dp || 5);
     ctl = '<div class="fld"><input id="' + id + '" data-p="' + path + '" data-k="' + k + '" data-int="' + (m.kind === 'integer' ? 1 : '') + '" data-opt="' + (m.nullable || o.opt ? 1 : '') + '" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + esc(val) + '"' + (o.disabled ? ' disabled' : '') + (m.nullable || o.opt ? ' placeholder="blank"' : '') + '><span class="u">' + esc(un) + '</span></div>'
   }
   return '<div class="pr" data-fp="' + path + '"><label for="' + id + '">' + lab + asm + edTag(path) + '</label>' + ctl + '</div>' + (help && o.showHelp ? '<div class="hint">' + esc(help) + '</div>' : '') + '<div class="hint bad" data-err="' + path + '"' + (FERR[path] ? '' : ' hidden') + '>' + (FERR[path] ? IC.err + ' ' + esc(FERR[path]) : '') + '</div>'
 }
 function commitField(el) {
   const path = el.dataset.p, m = meta(path); if (!m) return;
-  if (el.tagName === 'SELECT') return engine.edit(path, el.value === '' ? null : el.value);
+  if (el.tagName === 'SELECT') return engine.edit(path, el.value === '' ? null : m.words && !m.words.includes(el.value) ? +el.value : el.value);
   const k = el.dataset.k || '', txt = el.value.trim();
   if (txt === '') { if (el.dataset.opt) { setErr(path, null); return engine.edit(path, null) } setErr(path, 'Enter a number'); return }
+  if (m.words && m.words.includes(txt.toLowerCase())) { setErr(path, null); return engine.edit(path, txt.toLowerCase()) }
   let v = num(txt); if (!isNum(v)) return setErr(path, 'Enter a number, for example 1.5');
   if (el.dataset.int && !Number.isInteger(v)) return setErr(path, 'Enter a whole number');
-  const si = k ? KIND[k].from(v) : v, e = limitError({ limits: m.limits, k, unitTxt: k ? ku(k) : '' }, si);
+  const si = k ? KIND[k].from(v) : v, w = { limits: m.limits, range: m.range, k, unitTxt: k ? ku(k) : '' }, e = limitError(w, si) || rangeError(w, si);
   if (e) { setErr(path, e); return }
   setErr(path, null);
   if (path === 'cooling.0.helix_deg' && typeof helixEdit === 'function') return helixEdit(si);
@@ -86,7 +89,7 @@ function refreshFields(root) {
     if (el === document.activeElement) return; const p = el.dataset.p, v = cfgVal(p);
     if (el.dataset.sw) el.setAttribute('aria-checked', !!v);
     else if (el.tagName === 'SELECT') el.value = v == null ? '' : v;
-    else { const k = el.dataset.k; el.value = v == null ? '' : sig(k ? KIND[k].to(v) : v, 5); const u = el.parentElement.querySelector('.u'); if (u && k) u.textContent = ku(k) }
+    else { const k = el.dataset.k; el.value = v == null ? '' : typeof v === 'string' ? v : sig(k ? KIND[k].to(v) : v, 5); const u = el.parentElement.querySelector('.u'); if (u && k) u.textContent = ku(k) }
     const row = el.closest('.pr'); if (row) { const lab = row.querySelector('label'); if (lab) { const e = lab.querySelector('.ed'), ed = isEdited(p); if (ed && !e) lab.insertAdjacentHTML('beforeend', '<span class="ed">edited</span>'); else if (!ed && e) e.remove() } }
   })
 }

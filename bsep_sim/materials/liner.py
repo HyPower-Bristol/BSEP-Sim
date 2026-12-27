@@ -56,6 +56,19 @@ TABLES = {
     "OFHC_wrought": ("copper_ofhc_C10100_C10200_wrought.csv", "thermal_conductivity",
                      "wrought OFHC copper, NASA/TM-2005-213566 Fig. 10 read by eye (200-775 K), condition not stated",
                      "NASA/TM-2005-213566"),
+    "OFHC_annealed": ("copper_ofhc_annealed_EspositoZabora1975.csv", "thermal_conductivity",
+                      "annealed OFHC copper, Esposito and Zabora 1975 (NASA CR-134806) typical curves, 294-807 K"),
+    "NARloyZ_wrought_STA": ("narloyz_wrought_STA_EspositoZabora1975.csv", "thermal_conductivity",
+                            "NARloy-Z (Cu-3Ag-0.5Zr) solution treated and aged, Esposito and Zabora 1975 (NASA CR-134806) typical "
+                            "curves, 294-807 K"),
+    "GRCop42_wrought_extruded": ("grcop42_lpbf_HIP_Chen2023.csv", "thermal_conductivity",
+                                 "extruded GRCop-42: strength of Gradl 2019 (298-1063 K), conductivity of the LPBF + HIP alloy"),
+    "GRCop84_HIP_powder": ("grcop84_lpbf_HIP_Chen2023.csv", "thermal_conductivity_sample84-2 (EOS M290 vendor H)",
+                           "GRCop-84 powder consolidated by HIP: strength of Ellis 2002 (293-1073 K), conductivity of the LPBF + HIP alloy, "
+                           "the lower of two samples"),
+    "AlSi10Mg_LPBF_stressrelief350C": ("alsi10mg_lpbf_cycled500C_Yang2018.csv", "thermal_conductivity_X_inplane",
+                                       "LPBF AlSi10Mg stress-relieved 350 C 2 h: strength of Materials 2022 (293-723 K), conductivity of the "
+                                       "alloy after a 500 C cycle"),
 }
 LINERS = ("IN718", *TABLES)
 
@@ -96,7 +109,7 @@ def get(name: str) -> Liner:
         T = np.array([lo, hi]) + 273.15
         return Liner(name, "wrought aged IN718, Sweet et al. 1987 (298-993 K)", T, np.full(2, np.nan))
     if name not in TABLES:
-        raise ValueError(f"unknown liner {name!r}; one of {LINERS}")
+        raise ValueError(f"unknown liner {name!r}. One of {LINERS}")
     fn, prop, desc, *src = TABLES[name]
     rows = []
     with open(_DIR / fn, encoding="utf-8", newline="") as f:
@@ -111,7 +124,7 @@ def get(name: str) -> Liner:
     rows.sort()
     T, k = map(np.array, zip(*rows))
     if len(set(T)) != len(T):
-        raise ValueError(f"{fn}: duplicate temperatures in {prop}; pick a single series")
+        raise ValueError(f"{fn}: duplicate temperatures in {prop}. Pick a single series")
     return Liner(name, desc, T, k)
 
 

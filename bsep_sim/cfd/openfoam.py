@@ -43,6 +43,8 @@ MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_bindin
            "PRTE_MCA_rmaps_default_mapping_policy": ":oversubscribe", "PRTE_MCA_hwloc_default_binding_policy": "none"}
 RESERVE_GB = 1.0                    # left for the rest of the machine
 STOP_S, KILL_S = 120.0, 20.0        # wait for a solver that was asked to stop, and for a process that was told to end
+AHEAD_S = 10.0                      # date of a stop request ahead of now, see _set_stop_at
+RUN_LOCK = ".run.lock"
 STALE_S = 60.0                      # a running job writes job.json every few seconds, older than this means its process is gone
 
 
@@ -186,6 +188,30 @@ def _save(folder, job):
     os.replace(tmp, _job(folder))
 
 
+@contextlib.contextmanager
+def claim(folder, name):
+    """True while this caller alone holds the lock file `name` in `folder`, False when another request, window or program has it. The
+    lock belongs to the open file, so the system lifts it when the program ends, however it ends."""
+    with open(Path(folder) / name, "a+b") as f:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            if os.name == "nt":
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def _pid_alive(pid):
     if not pid:
         return False
@@ -200,13 +226,22 @@ def _pid_alive(pid):
     return True
 
 
+def _read(f):
+    for _ in range(20):                     # Windows refuses to open the file while _save swaps it
+        try:
+            return f.read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(0.05)
+    return f.read_text(encoding="utf-8")
+
+
 def status(folder):
     """Last recorded state of the job in `folder` (dict; keys in docs/models/openfoam-runner.md). A job recorded as running
     whose process is gone is reported as `interrupted`. It can be resumed."""
     f = _job(folder)
     if not f.is_file():
         raise OpenFOAMError(f"no job.json in {folder}")
-    job = json.loads(f.read_text(encoding="utf-8"))
+    job = json.loads(_read(f))
     if job["state"] == "running" and job.get("where") != "github" and not (
             _pid_alive(job.get("pid")) and time.time() - job.get("updated", 0.0) < STALE_S):
         job["state"] = "interrupted"
@@ -232,11 +267,17 @@ def write_case(case, folder):
 
 def stop(folder):
     """Ask a running job to write its fields and end. The runner ends a solver that does not answer (`_grace`). Where the runner is gone
-    and its solver is still going, the request goes to the solver directly, and a second request after that time ends the solver."""
+    and its solver is still going, the request goes to the solver directly, and a second request after that time ends the solver, with a kill
+    when it ignores that for KILL_S."""
     job, flag = status(folder), Path(folder) / "STOP"
     if solver_alive(job):
         if flag.exists() and time.time() - flag.stat().st_mtime > _grace(job):
             _end_group(job["solver_pid"])
+            until = time.monotonic() + KILL_S
+            while solver_alive(job) and time.monotonic() < until:
+                time.sleep(0.1)
+            if solver_alive(job):
+                _end_group(job["solver_pid"], signal.SIGKILL)
             return
         _set_stop_at(folder, "writeNow")
         if flag.exists():
@@ -358,8 +399,12 @@ def residuals(folder, points=400):
 # ---------------------------------------------------------------- running
 
 def _set_stop_at(folder, value):
+    """Change stopAt. A running OpenFOAM program ignores a change made less than fileModificationSkew (5 s) after the one before, so
+    the file is dated ahead, or a stop early in a run would be lost."""
     f = Path(folder) / "system/controlDict"
     f.write_text(re.sub(r"\bstopAt\s+\w+;", f"stopAt {value};", f.read_text(encoding="utf-8")), newline="\n", encoding="utf-8")
+    if value != "endTime":
+        os.utime(f, (time.time() + AHEAD_S,) * 2)
 
 
 def _rss_gb(program):
@@ -382,6 +427,15 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     split, a resumed job keeps it."""
     folder = Path(folder).resolve()
     job = status(folder)
+    with claim(folder, RUN_LOCK) as mine:           # held to the end, so a second runner of the same folder never starts
+        if not mine:
+            raise OpenFOAMError(f"this case is already running (process {job.get('pid', 'just started')})")
+        return _run(folder, install, nprocs, time_limit, progress, check_memory, poll)
+
+
+def _run(folder, install, nprocs, time_limit, progress, check_memory, poll):
+    job = status(folder)
+    job.pop("launch", None)
     if job["state"] == "finished":
         return job
     if job.get("where") == "github":
@@ -410,6 +464,10 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     env = dict(os.environ, **MPI_ENV)
 
     while job["done"] < len(job["stages"]):
+        if (folder / "STOP").exists():      # asked for while the stage before was ending
+            job.update(state="stopped", stop_reason="stop request")
+            _save(folder, job)
+            return job
         _run_stage(folder, job, Stage(**job["stages"][job["done"]]), inst, nprocs, env, t0, time_limit, progress, poll)
         if job["state"] == "stopped":
             return job

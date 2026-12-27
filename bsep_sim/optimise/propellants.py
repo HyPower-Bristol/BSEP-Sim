@@ -126,4 +126,4 @@ def user_pairs(cfg):
     p = o.prop
     ox = o.user_oxidizer.name if o.user_oxidizer else o.oxidizer
     fu = o.user_fuel.name if o.user_fuel else o.fuel
-    return [(f"{ox}/{fu}", p["ox"], p["fuel"], o.user_oxidizer.density if o.user_oxidizer else None, o.user_fuel.density if o.user_fuel else None, o.ox_T, o.fuel_T)]
+    return [(f"{ox}/{fu}", p["ox"], cea.split_pressure(p["fuel"])[0], o.user_oxidizer.density if o.user_oxidizer else None, o.user_fuel.density if o.user_fuel else None, o.ox_T, o.fuel_T)]

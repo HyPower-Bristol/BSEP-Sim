@@ -126,7 +126,7 @@ def cad_engine(cfg, p, ctx):
     names = p.get("parts") or [n.name for n in tree.NODES if n.group == "engine" and n.name != "assembly"] + ["assembly"]
     bad = [n for n in names if n not in tree.BY_NAME]
     if bad:
-        raise inputs.InputError([dict(path="parts", message=f"unknown {bad}; one of {sorted(tree.BY_NAME)}")])
+        raise inputs.InputError([dict(path="parts", message=f"unknown {bad}. One of {sorted(tree.BY_NAME)}")])
 
     class Sub:
         def __init__(self, i):
@@ -152,5 +152,5 @@ DESCRIPTIONS = {
     "cad_tree": "printable-CAD model tree and what the PicoGK toolchain has installed",
     "cad_part": "build one part of the printable engine from the config with PicoGK and check it (overhang, watertight, height)",
     "cad_surfaces": "STL of the gas volume, liner and coolant channels from the analytic surfaces of the config",
-    "cad_engine": "build every engine part and the assembly from the config, each with its checks; lists the failed checks",
+    "cad_engine": "build every engine part and the assembly from the config, each with its checks. Lists the failed checks",
 }

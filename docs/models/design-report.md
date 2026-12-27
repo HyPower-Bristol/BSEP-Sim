@@ -2,7 +2,7 @@
 no_source: "the page describes a file that the software writes"
 facts:
   Gives: One HTML file with every result, chart, check, warning and input of a design, and the data behind them
-  features: [V01, V02, V07]
+  features: [V01, V02, V04, V05, V06, V07]
   Command line: "`bsep report`, `bsep datasheet`"
   Time: About a minute, or a few seconds with `--quick`
   Code: "`bsep_sim/report/`, `bsep_sim/engine/band.py`, `bsep_sim/engine/provenance.py`, `bsep_sim/injector/design.py`"
@@ -41,7 +41,7 @@ The files go to `runs/NAME_report/`.
 | 7 | Feed budget | pressure needed and spare on each side |
 | 8 | Injector | element sizes, the effect of the known errors in flow, and the chug screen |
 | 9 | Transient | temperatures through start-up, firing and shutdown |
-| 10 | Verification status | how each model has been checked |
+| 10 | Verification status | how each model has been checked, with its wiki page |
 | 11 | All flags | every warning, most serious first |
 | 12 | Inputs and provenance | the full design, the software version and the time |
 
@@ -55,6 +55,7 @@ If the design has no limit for something, the check says so and gives no verdict
 |---|---|
 | `report.html` | the report, in one file |
 | `report.md`, `figures/*.svg` | the same as Markdown with separate figures |
+| `figures/*.png`, `figures/*.csv` | each plot as a picture at 300 dpi, and the numbers behind each of its lines. The injector drawing is not a plot and has neither |
 | `config.yaml` | the design with every default filled in |
 | `data/summary.json`, `flags.txt`, `stations.csv`, `contour.csv` | the files of `bsep run` |
 | `data/transient.csv`, `transient_summary.json` | the files of `bsep transient` |
@@ -81,7 +82,16 @@ If the design has no limit for something, the check says so and gives no verdict
 
 `--pdf` writes `report.pdf` with the same content on A4 pages. Its text can be searched and copied, and its figures are images.
 
-`bsep datasheet` gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
+`bsep datasheet`, or `--datasheet` on the report, gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
+
+<a id="design-diff"></a>
+## Compare two designs
+
+```bash
+bsep diff configs/demo_3kN_40bar.yaml configs/example_1kN_50bar.yaml -o runs/compare
+```
+
+The command lists every input that differs, the main results of both designs, and the rows of the [safety case](safety-case.md) of each that failed, are not checked, need a decision or rest on an assumption. The transient, the residual band and the injector are not run for a comparison. The exit code is 0 when both designs were solved, whatever their checks say: use `bsep run` for a verdict. Both files are read with their defaults first, so an input that one file leaves out is compared as the number it stands for. `-o` writes `design_diff.html` and `.md`, with all inputs side by side and the changed ones marked. In the app, **Compare designs** on the Results tab shows the limits that are broken or not checked and the changed inputs under the results.
 
 ## Residual band
 
@@ -114,6 +124,20 @@ bsep shutdown configs/demo_3kN_40bar.yaml --lag 0 2 4 --hold 1.01325 20 40
 
 The second runs the shutdown for each delay in closing the fuel, in seconds, and each pressure held at the jacket outlet, in bar. It reports the hottest wall after cut-off and whether the fuel boils. The pressure of liquid trapped in a closed jacket is not part of it. The [Structure stage](../guide/structure.md#trapped-liquid) covers that.
 
+<a id="independent-checks"></a>
+## How the report was checked
+
+`tools/validate_report.py` writes the report of the demo engine, reads the files back with other code and compares them with answers from elsewhere. The table is `data/validation/report_checks.csv`: 32 rows, 0 failed. A failed row stays in the table as FAIL.
+
+| Part | Compared with |
+|---|---|
+| Numbers of the report | hand arithmetic on CEA values, the volume of `contour.csv`, the peak of `stations.csv` |
+| HTML and Markdown | each other, cell by cell |
+| `config.yaml` of the report | the same design run again in a new process |
+| Verification table | the output of `bsep verify`, the entries in the source, and four headline numbers worked out again from the raw columns |
+| Design comparison | five changes made on purpose, and a design against itself |
+| Figures | the hot-wall line in the CSV and in the SVG against `stations.csv`, and the size and colours of the PNG |
+
 <a id="parallel-cea"></a>
 ## For developers
 
@@ -123,6 +147,7 @@ The second runs the shutdown for each delay in closing the fuel, in seconds, and
 | `report/document.py` | lays the results out and writes HTML and Markdown |
 | `report/figures.py` | the figures |
 | `report/pdf.py`, `report/datasheet.py` | the PDF and the one-page datasheet |
+| `report/diff.py`, `report/safety_case.py` | the comparison of two designs and the [safety case page](safety-case.md) |
 | `engine/band.py` | the residual band |
 | `engine/analysis.py` | `startup_stress`, `shutdown_study` |
 | `plain.py` | turns code names in the warnings into plain words |
@@ -132,17 +157,39 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `datasheet`, `transient`, `fire`, `plan`, `verify`, `size`, `uncooled`, `feed`, `manifold`, `igniter`, `stand check`, `water`, `hazard` and `extension` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan`, `verify`, `size`, `uncooled`, `feed`, `manifold`, `igniter`, `stand check`, `water`, `hazard` and `extension` end with one of these codes. The failed and the open checks are listed at the end of the output. [`bsep live`](live-test.md) and [`bsep printcheck`](stl-check.md) also give 3 for a failure, and their pages say when they give 1.
 
 | Code | Meaning |
 |---|---|
 | 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
 | 1 | The model could not solve the case |
-| 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file. This is found before the analysis starts. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
+| 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file, or the output file of `fire` or `plan` cannot be written. This is found before the analysis starts. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
 | 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
-- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open. The feed pressure is different: with `bsep run --no-regen` the side that feeds a jacket reads NOT CHECKED and counts, because the supply may be short.
+- `--strict` also counts rows that **need a decision**. They are listed on a line of their own, with the status from the table below.
+- The registry row does not count here, because it is about the program. `bsep verify --strict` covers it.
+- ASSUMED rows, such as the heat load, belong to every design and do not count.
+- With `bsep run --no-regen` the hot wall and the wall strength are listed as left out, and the side that feeds a jacket reads NOT CHECKED. All of them count with `--strict`.
+- Other parts that a command does not run, or that were left out with `--quick`, are named under "Not run here" and do not count.
+
+| Needs a decision | When |
+|---|---|
+| REVIEW | a value is too close to its limit for the model, or no rule is set for it |
+| REVIEW, heat load | `gas_side.scale` below 1 or a ratio table lowers the heat load by hand |
+| RELIES ON LAYER | the wall holds only with the assumed silica layer or a coating |
+| RELIES ON RESIDUAL | the design works only if the model reads as high as it did on engines that fired |
+
+| Reads NOT CHECKED | When |
+|---|---|
+| Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
+| Maximum expected pressure covers the supply, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
+| Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
+| Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
+| Inlet and outlet manifold | `cooling.manifold` or `structures.header_wall` is not given |
+| Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed |
+| Fuel and oxidiser feed pressure | the design has no feed block |
+
 - `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.
 - `bsep compare-fire`, `readings`, `sideload` and `exhaust` hold no limit, so they have nothing that can fail.
 - `bsep transient` counts the checks of the transient only.

@@ -71,7 +71,7 @@ def fit(cfg, limits=None) -> dict:
 
     from bsep_sim.engine.analysis import analyze
     limits = {**(normalise(cfg.limits) or {}), **(normalise(limits) or {})}
-    bare = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, feed=None, film=None, limits=None))
+    bare = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, feed=None, film=None, limits=None))
     base = analyze(bare, run_regen=False)
     rows = check(base.contour, limits)
     out = dict(rows=rows, ok=all(r["ok"] for r in rows), sizes=sizes(base.contour), thrust=float(base.thrust), eps=cfg.chamber.eps, pc=cfg.operating.pc,

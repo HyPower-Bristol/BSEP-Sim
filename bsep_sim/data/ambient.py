@@ -75,6 +75,6 @@ def site_ambient(metar_files: list[Path], when: datetime, elevation_m: float,
         stations={st: {"report_utc": t.isoformat(), "qnh_hpa": q, "p_site_pa": round(ps[st], 1)}
                   for st, (t, q) in latest.items()},
         elevation_m=elevation_m,
-        note="median over stations; u covers QNH rounding only; station-to-site difference and "
+        note="median over stations. u covers QNH rounding only. Station-to-site difference and "
              "elevation uncertainty not stated (UNKNOWN), station spread reported as sensitivity",
     )

@@ -15,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 COUNTS = (3, 6, 12)
 DROPS = ((0.20, 0.20), (0.30, 0.25))                               # ox, fuel injector pressure drop over chamber pressure
 # Liquid 2-propanol, kg/m3. Kerscher et al. 2024 Table S1 at 0.1 MPa. Moreau et al. 2021 Table 3 at 293.15 K gives the
-# rise with pressure, 786.48 at 0.1 MPa and 790.53 at 5 MPa, used at both temperatures.
-RHO_1ATM = {283.15: 793.33, 293.15: 785.10}
+# rise with pressure, 786.48 at 0.1 MPa and 790.53 at 5 MPa, used at every temperature.
+RHO_1ATM = {278.15: 797.37, 283.15: 793.33, 293.15: 785.10}
+HOLES = {"unlike_doublet": (1, 1), "unlike_triplet": (2, 1), "showerhead": (3, 2)}          # oxidiser and fuel holes of one element
+CD, POST_WALL = 0.7, 0.5e-3
 RHO_PER_PA = (790.53 - 786.48) / 4.9e6
 
 
@@ -68,6 +70,18 @@ def flow_with_friction(r, r_in, arm, l_in, n_in, rho, mu, dp):
         k0 = big * r / (n_in * r_in ** 2)
         m = math.pi * r * r * math.sqrt(2 * rho * dp) / math.sqrt(1 / cd_of(phi) ** 2 + loss * (k0 / arm) ** 2)
     return m
+
+
+# --- plain holes and the coaxial annulus -----------------------------------------------------------------------------------
+
+def hole(mdot, dp, rho, holes):
+    """Diameter [mm] of each of `holes` equal holes: m = Cd A sqrt(2 rho dp)."""
+    return 1e3 * math.sqrt(4 * mdot / (holes * math.pi * CD * math.sqrt(2 * rho * dp)))
+
+
+def annulus(mdot, dp, rho, inside):
+    """Outer diameter [mm] of an annulus round a post of outer diameter `inside` [mm]."""
+    return math.sqrt(inside ** 2 + hole(mdot, dp, rho, 1) ** 2)
 
 
 # --- chug gains and feed (Wenzel and Szuch 1965, equations 23 to 29) ---------------------------------------------------------
@@ -132,8 +146,33 @@ def scan_rows():
     return rows
 
 
-def cold_fuel_rows():
-    """[(case, quantity, hand, BSEP-Sim)]: the demo engine without its cooling jacket, 60 bar fuel and 50 bar LOx delivery."""
+def type_scan_rows():
+    """[(case, quantity, hand, BSEP-Sim)] of the element-count scan with drilled holes and with a shear coaxial element."""
+    from bsep_sim.engine import analysis, io
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.injector import design
+    base, rows = io.load(ROOT / "configs/demo_3kN_40bar.yaml"), []
+    base = base.model_copy(update=dict(losses=None, structures=None, transient=None))
+    res, pc = analysis.analyze(base), base.operating.pc
+    cd = dict(cd_ox=CD, cd_fuel=CD)
+    blocks = {k: dict(type=k, element=dict(cd, n_holes_ox=a, n_holes_fuel=b) if k == "showerhead" else dict(cd, outer="ox") if k == "unlike_triplet" else cd) for k, (a, b) in HOLES.items()}
+    blocks["shear_coax"] = dict(type="shear_coax", element=cd, layout=dict(post_wall=POST_WALL))
+    for kind, block in blocks.items():
+        inj = EngineConfig.model_validate(dict(base.model_dump(), injector=dict(block, n_elements=6))).injector
+        for n, d in design.element_count_scan(res, COUNTS, inj).items():
+            fl, e, who = d["fluids"], d["geometry"]["element"], f"{kind}, {n} elements"
+            ox, fu = ((m / n, x * pc, fl["rho_" + k]) for m, x, k in ((res.mdot_ox, base.feed.dp_inj_over_pc_ox, "ox"), (res.mdot_fuel, base.feed.dp_inj_over_pc_fuel, "fuel")))
+            if kind == "shear_coax":
+                bore = hole(*ox, 1)
+                rows += [(who, "LOx bore, mm", bore, e["ox"]["hole_d_mm"]), (who, "fuel annulus outer diameter, mm", annulus(*fu, bore + 2e3 * POST_WALL), e["fuel"]["outer_d_mm"])]
+            else:
+                rows += [(who, "LOx hole, mm", hole(*ox, HOLES[kind][0]), e["ox"]["hole_d_mm"]), (who, "fuel hole, mm", hole(*fu, HOLES[kind][1]), e["fuel"]["hole_d_mm"])]
+    return rows
+
+
+def cold_fuel_rows(temperatures=(283.15, 293.15)):
+    """[(case, quantity, hand, BSEP-Sim)]: the demo engine without its cooling jacket, 60 bar fuel and 50 bar LOx delivery. The last temperature is
+    the one that the changes are taken from."""
     from bsep_sim.engine import io
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.engine.hardware import freeze
@@ -148,7 +187,9 @@ def cold_fuel_rows():
     cda_f = des.mdot_fuel / math.sqrt(2 * (RHO_1ATM[293.15] + RHO_PER_PA * 48e5) * 0.2 * des.pc)
     cda_o = des.mdot_ox / math.sqrt(2 * des.rho_ox_inj * 0.2 * des.pc)
     hand, sim, rows = {}, {}, []
-    for T, rho in RHO_1ATM.items():
+    for T in temperatures:
+        rho = RHO_1ATM[T]
+
         def cs(of, T=T):
             return cea.performance(41.4e5, of, eps, o.ipa_dfh_source, frozen=o.frozen, fuel_T=T).cstar
         hand[T] = balance(pf, po, cda_f, cda_o, rho + RHO_PER_PA * 48e5, des.rho_ox_inj, des.dp_lines_fuel / des.mdot_fuel ** 2,
@@ -158,13 +199,15 @@ def cold_fuel_rows():
         for i, (q, u) in enumerate((("chamber pressure, bar", 1e-5), ("fuel flow, g/s", 1e3), ("LOx flow, g/s", 1e3))):
             rows.append((f"fuel at {T - 273.15:.0f} C", q, hand[T][i] * u, float(sim[T][i]) * u))
         rows.append((f"fuel at {T - 273.15:.0f} C", "O/F", hand[T][2] / hand[T][1], float(sim[T][2] / sim[T][1])))
-    for q, f in (("change of fuel flow, %", lambda x: x[1]), ("change of O/F, %", lambda x: x[2] / x[1])):
-        rows.append(("20 C to 10 C", q, *(100 * (f(x[283.15]) / f(x[293.15]) - 1) for x in (hand, sim))))
+    warm = temperatures[-1]
+    for T in temperatures[:-1]:
+        for q, f in (("change of fuel flow, %", lambda x: x[1]), ("change of O/F, %", lambda x: x[2] / x[1])):
+            rows.append((f"{warm - 273.15:.0f} C to {T - 273.15:.0f} C", q, *(100 * (f(x[T]) / f(x[warm]) - 1) for x in (hand, sim))))
     return rows
 
 
 def main():
-    for title, rows in (("Element-count scan and pressure-drop trade", scan_rows()), ("Cold fuel", cold_fuel_rows())):
+    for title, rows in (("Element-count scan and pressure-drop trade", scan_rows()), ("Element-count scan of other elements", type_scan_rows()), ("Cold fuel", cold_fuel_rows())):
         print(f"\n{title}\n{'case':34s} {'quantity':42s} {'hand':>10s} {'BSEP-Sim':>10s}")
         for case, q, h, s in rows:
             print(f"{case:34s} {q:42s} {h:10.4f} {s:10.4f}")

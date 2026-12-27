@@ -76,7 +76,7 @@ def report(res):
         re, ratio, fr, psi = [], [], [], []
         for leg in c["legs"]:
             a = leg.arrays()
-            for x, T, p, f in zip(a["x"], a["T_b"], a["p"], a["psi_floor"]):
+            for x, T, p, f in zip(a["x"], a["T_b"], a["p"], a["psi_floor"] / a["boil"]):
                 *_, area, dh = ch.section(float(x), float(res.contour.radius(x)))
                 r = c["mdot"] / (ch.n * ch.branches(float(x)) * area) * dh / c["cool"].state_Tp(float(T), float(p)).mu
                 k = ch.curvature(float(x))

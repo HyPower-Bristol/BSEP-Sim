@@ -102,6 +102,19 @@ def test_strength_margins_ductile_and_brittle():
     assert ms is None                                      # beyond the held data: unknown
 
 
+def test_the_outside_load_bends_the_flange_from_the_bore():
+    """The pull of the shell reaches the flange at the bore, 6.5 mm from the bolts. The seal, 5 mm from them, holds only the preload."""
+    s = es.ExtensionStructure(joint=JOINT)
+    m, b = xm.get("Ti6Al4V"), registry.get("IN718")
+    for F in (0.0, 500.0, 2e4):
+        jt, _ = es.joint_checks(m, b, s, dict(vacuum=dict(axial_forward=-F, moment=0.0)), 0.036, 700.0, 0.0, 1e5)
+        pre = 12 * 14.2e-6 * max(300e6, jt["preload_hot"])
+        hand = es.flange_y(96 / 72) * (F * 0.0065 + pre * 0.005) / (0.006 ** 2 * 0.072)
+        assert jt["bolt_total"] == pytest.approx(F + pre) and jt["flange_stress"] == pytest.approx(hand)
+        old = es.flange_ring_stress(F + pre, 0.085, 0.075, 0.072, 0.096, 0.006)
+        assert jt["flange_stress"] / old - 1 == pytest.approx(0.3 * F / (F + pre), abs=1e-9)          # what the seal alone left out
+
+
 # --- flange ---------------------------------------------------------------------------------------------------------------
 
 def _plate_y(K, nu=0.3):
@@ -213,6 +226,21 @@ def test_extension_of_the_demo_engine_end_to_end(hw):
     cool = d["cooling"]
     assert cool["emissivity"] == 0.76
     assert cool["q"][0] == pytest.approx(5.670374419e-8 * 0.76 * (1 + cool["f_i"]) * cool["T_w"][0] ** 4, rel=1e-4)
+
+
+@pytest.mark.parametrize("burn, status", [(1.2, "pass"), (3.5, "unknown")])
+def test_in718_above_its_creep_data_is_not_checked(hw, burn, status):
+    """A 3 mm heat sink passes 1,033 K during the longer burn and stays under its strength limit of 1,255 K."""
+    ch = ex.NozzleChange(eps=7.0, cooling="heat_sink", material="IN718", thickness=3e-3, burn=burn)
+    d = ex.evaluate_extension(hw, ch, FireSetting(pc=40e5, of=1.2, eta_cstar=0.93), losses=False).to_dict()
+    T, row = d["cooling"]["T_w_max"], {c["id"]: c for c in d["structure"]["checks"]}
+    assert row["temperature"]["status"] == "pass" and T < 1255.0 and row["creep"]["status"] == status and row["creep"]["limit"] == 1033.0
+    said = [f for f in d["flags"] if f.startswith("CREEP AND FATIGUE NOT CHECKED")]
+    if status == "pass":
+        assert T < 1033.0 and not said and row["creep"]["margin"] == pytest.approx(1033.0 / T - 1.0)
+    else:
+        assert T > 1033.0 and said and f"{T - 1033.0:.0f} K hotter" in row["creep"]["note"] and d["structure"]["status"] == "unknown"
+        assert 0 < d["cooling"]["t_to_caution"] < burn and d["cooling"]["t_to_limit"] is None
 
 
 def test_command_line_options():

@@ -46,7 +46,7 @@ config:
     dp_lines_ox: 0.0, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, mdot_fuel_max: null, mdot_ox_max: null}
   structures: {tensile_condition: wrought_Haynes_plate, modulus_condition: wrought_SM_T4, expansion_condition: wrought_Haynes,
     skip_life_without_ra: true, T_start: 293.15, closeout_thickness: 0.0015, RA_pct: null, required_sf_yield: null, required_cycles: null,
-    meop_g: 6000000.0, proof_factor: null, burst_factor: null, printed: wrought, n_fires: 3, burn_time: 5.0, header_wall: null,
+    meop_g: 7200000.0, proof_factor: null, burst_factor: null, printed: wrought, n_fires: 3, burn_time: 5.0, header_wall: null,
     flange: null, injector_plate: null}
   film: null
   deposit: {thickness: 2.5e-05, conductivity: 0.62}

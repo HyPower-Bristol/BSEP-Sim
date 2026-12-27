@@ -27,6 +27,14 @@ CONFIG_VERSION = 2
 HARDWARE_VERSION = 2
 HARDWARE_FORMAT = "bsep-as-built-engine/1"
 
+# optional entries that had a value of the program's own when left out: what it was, and what a blank one does now
+BLANK_NOW = {
+    "structures.n_fires": (3, "the creep and life checks read NOT CHECKED until it is given"),
+    "structures.burn_time": (5.0, "the creep check reads NOT CHECKED until it is given"),
+    "structures.flange.gasket_load": (0.0, "the flange check reads NOT CHECKED until it is given"),
+    "transient.t_after": (6.0, "the run goes on until the coolant left in the jacket cannot get hotter"),
+}
+
 _noticed: set[str] = set()
 
 
@@ -39,15 +47,16 @@ def _config_0_to_1(d: dict) -> list[str]:
 
 
 def _config_1_to_2(d: dict) -> list[str]:
-    """After release 0.1.0-alpha.1: new optional fields (injector types, face layout, feed system). No field was removed or renamed and no
-    default changed. One entry is read in another way: a hot-wall limit above the value held for the liner is no longer used. A key of a `limits`
+    """After release 0.1.0-alpha.1: new optional fields (injector types, face layout, feed system). No field was removed or renamed.
+    Four entries no longer have a value of their own when they are left out (BLANK_NOW), and the list says so. One entry is read in another way: a hot-wall limit above the value held for the liner is no longer used. A key of a `limits`
     entry that nothing reads was accepted without a word and is refused now. It is kept as text in the `note` of the entry."""
     from types import SimpleNamespace
 
     from bsep_sim.engine.wall_limit import wall_limit
+    out = _blank_now(d)
     if not isinstance(d.get("limits"), dict):
-        return []
-    out = _limit_notes(d["limits"])
+        return out
+    out += _limit_notes(d["limits"])
     if not d.get("cooling"):
         return out
     try:
@@ -55,6 +64,18 @@ def _config_1_to_2(d: dict) -> list[str]:
     except (ValueError, KeyError, TypeError, AttributeError):          # no liner of this program: the schema refuses it with its own message
         return out
     return out + ([f"limits.T_wg_max is kept in the file and read in another way: {w.note}"] if w.unused else [])
+
+
+def _blank_now(d: dict) -> list[str]:
+    out = []
+    for path, (was, now) in BLANK_NOW.items():
+        *blocks, key = path.split(".")
+        b = d
+        for k in blocks:
+            b = b.get(k) if isinstance(b, dict) else None
+        if isinstance(b, dict) and key not in b:
+            out.append(f"{path} is not in the file. It counted as {was:g} and is blank now: {now}")
+    return out
 
 
 def _limit_notes(limits: dict) -> list[str]:
@@ -128,7 +149,7 @@ def notice(path, changes) -> None:
 
 
 def _only_stamps(changes) -> bool:
-    return all("schema_version" in c or "is kept in the file" in c for c in changes)
+    return all("schema_version" in c or "is kept in the file" in c or "is not in the file" in c for c in changes)
 
 
 def _stamp_text(text: str, k: str, d: dict) -> str | None:

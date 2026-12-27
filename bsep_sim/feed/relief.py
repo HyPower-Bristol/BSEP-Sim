@@ -26,7 +26,7 @@ class IPA:
 
     def __init__(self):
         from bsep_sim.props import ipa
-        self.m, self.p_crit = ipa, float(ipa.PC)
+        self.m, self.p_crit, self.T_min = ipa, float(ipa.PC), ipa.T_COLD
         self.p_sat_max = float(ipa.saturation(self.T_sat_max)[0])
 
     def pT(self, T, p):
@@ -34,7 +34,7 @@ class IPA:
         return s.rho, s.u, s.cp
 
     def p_of(self, T, rho):
-        return float(self.m.pressure(T, rho / self.m.M))
+        return float(self.m.liquid_pressure(T, rho / self.m.M))
 
     def p_sat(self, T):
         """Vapour pressure. Between 506.9 K and the critical point the critical pressure, which is above it. Infinite beyond."""
@@ -96,8 +96,9 @@ def fluid(name):
 def expansion(f, T, p, phase=None):
     """Volume expansion coefficient at constant pressure, 1/K."""
     h = 0.05
-    a, b = f.state(T - h, p, phase)[0], f.state(T + h, p, phase)[0]
-    return -(b - a) / (2 * h) / (0.5 * (a + b))
+    lo = max(T - h, getattr(f, "T_min", 0.0))
+    a, b = f.state(lo, p, phase)[0], f.state(T + h, p, phase)[0]
+    return -(b - a) / (T + h - lo) / (0.5 * (a + b))
 
 
 def _along(f, s0, p, T1):

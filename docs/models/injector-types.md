@@ -112,7 +112,7 @@ injector:
 bsep injector my_engine.yaml --svg my_injector.svg
 ```
 
-This prints the sizes and draws the element and the face. In the app, choose the type on the Injector stage. It opens with start values, and the page names the ones you have not changed.
+This prints the sizes and draws the element and the face. In the app, choose the type on the Injector stage. It opens with start values, and the page names the ones you have not changed. If the elements do not fit the face, the start values are changed until they do, and the page says which: a longer fuel inlet arm on a bi-swirl element, a shorter free jet (SP-8089 allows no more than 5 to 7 hole diameters) or a 90° angle on impinging jets, then the number of elements. If nothing fits, the page names the check that fails and what would clear it. `bsep_sim/injector/start.py` does this.
 
 The demo engine with other elements, at 8 bar on both sides and \(C_d\) of 0.75:
 

@@ -7,8 +7,8 @@ Coefficients", Jet Propulsion 27(1):49-51, 1957 (doi 10.2514/8.12572). Equation 
 
   Eq 7: h_g = [C / D*^0.2 (mu^0.2 cp / Pr^0.6)_0 (p_c g / c*)^0.8 (D*/r_c)^0.1] (A*/A)^0.9 sigma
   Eq 5: sigma = 1 / ( [0.5 (Tw/T0)(1 + (g-1)/2 M^2) + 0.5]^(0.8 - w/5) [1 + (g-1)/2 M^2]^(w/5) )
-  Eq 8: Pr = 4 g / (9 g - 5)                 (kinetic theory, when Pr data are unavailable)
-  Eq 9: mu = 46.6e-10 m^0.5 T^w lb/(in s), T in R, w = 0.60   (when mu data are unavailable)
+  Eq 8: Pr = 4 g / (9 g - 5)                 (kinetic theory, when Pr data are unavailable. Not in this module)
+  Eq 9: mu = 46.6e-10 m^0.5 T^w lb/(in s), T in R, w = 0.60   (when mu data are unavailable. Not in this module)
 
 C = 0.026 is the 1957 value (matched to the throat of Bartz 1955 case 2a). C = 0.0225 is Bartz's later value
 (NASA CR-62615 / Adv. Heat Transfer 2, 1965, simultaneous boundary-layer solution, "typically thick" inlet
@@ -33,6 +33,7 @@ import math
 
 from scipy.optimize import brentq
 
+D_OVER_RC_MAX = 3.0            # sharpest throat Bartz 1957 states: throat diameter over the radius of curvature
 C_BARTZ_1957 = 0.026
 C_BARTZ_1965 = 0.0225
 OMEGA_1957 = 0.60
@@ -76,8 +77,8 @@ def h_gas(d_throat, r_curv, mu0, cp0, pr0, g_throat, eps, mach, gamma, tw_over_t
                     ("g_throat", g_throat), ("eps", eps)):
         if not v > 0:
             raise ValueError(f"{name} must be > 0")
-    if d_throat / r_curv > 3.0:
-        raise ValueError("D*/r_c > 3 is outside the range Bartz 1957 states")
+    if d_throat / r_curv > D_OVER_RC_MAX * (1 + 1e-9):
+        raise ValueError(f"D*/r_c > {D_OVER_RC_MAX:g} is outside the range Bartz 1957 states")
     bracket = (C / d_throat ** 0.2 * mu0 ** 0.2 * cp0 / pr0 ** 0.6 * g_throat ** 0.8
                * (d_throat / r_curv) ** 0.1)
     return bracket * (1.0 / eps) ** 0.9 * sigma(tw_over_t0, mach, gamma, omega)

@@ -25,6 +25,9 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T5 Cold flow | predict a water flow test |
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
+| T8 Stand | check a fire against the limits of a [test stand](stand.md), list the expected readings, plan a water run and get safe distances |
+| T9 Test data | read the [file of any logger](test-data.md) |
+| T10 Live | [watch a running test](live-test.md) beside its prediction |
 
 <a id="frozen-copy-in-test-mode"></a>
 <a id="as-built-hardware-in-the-app"></a>
@@ -44,7 +47,7 @@ You can still change the settings of the stand, the fluid temperatures, the outs
 | Liner wall, channel width and height, Ra | the wall temperature and the jacket pressure drop |
 | Jacket pressure drop against flow | scales the predicted jacket pressure drop |
 
-A blank field keeps the design value.
+A blank field keeps the design value. An inspection table fills in all of them at once, with places along the engine: see [measurements of the finished part](as-built.md).
 
 <a id="contour-import"></a>
 A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF. The throat is taken as the smallest radius, and the area ratio, contraction and L\* are worked out from the points.
@@ -52,7 +55,7 @@ A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF.
 <a id="the-file-hardware"></a>
 ### The hardware file
 
-The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design.
+The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design. In Python, `freeze(config)` makes the record from a design. The CdA of each side is then the design flow over the mass flux of the injector sizing: that of a liquid, or the [two-phase flux](injector-n2o.md#one-area) for nitrous oxide.
 
 <a id="what-to-enter"></a>
 <a id="what-comes-out"></a>
@@ -147,7 +150,7 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
 !!! warning "Check each planned fire on its own"
     The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use.
 
-To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` works for `bsep fire` and has no effect on `bsep envelope`.
+To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` of `bsep fire` and `bsep envelope` does it for one run.
 
 ## Test plan
 
@@ -210,6 +213,8 @@ The fuel injector is sized for hot fuel from the jacket, which has a lower densi
 
 ## After the fire
 
+A file of a logger other than the AEL stands is read through a [channel map](test-data.md) on the Test data page. That page passes the fire on to this comparison.
+
 ```bash
 bsep compare-fire my_engine.hardware.yaml fire.csv --p-amb 1.013 --label "fire 1"
 bsep compare-fire my_engine.hardware.yaml fire.h5 --channels pc=PT1,p_jacket_in=PT4,T_jacket_in=TC1
@@ -224,7 +229,9 @@ The data can be a CSV of the time series, an HDF5 file with the channels named, 
 
 In the second comparison the chamber pressure and the coolant temperature rise match by definition, because they were used to find the values. Thrust, pressure drops and wall temperatures were not, so they are the check.
 
-A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures.
+A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures. The factor scales convection only. Gas radiation stays, so a very low rise has no factor and the note says so. It is searched between 0.001 and 50.
+
+The fuel CdA uses the fuel temperature measured at the jacket outlet. The thrust of an AEL file is tared over the half second before the flows start. A wall thermocouple is compared with the cold face of the liner at its position, if one is given.
 
 <a id="worked-example"></a>
 No worked example with measured data is given yet, because no fire record with its hardware file is public.
@@ -279,12 +286,12 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 ## Not covered
 
 - Ignition, and the c\* efficiency, which is an input
-- Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
+- Hot spots beyond the wall between two channels. The run is 1-D, the limit check adds the heat that spreads sideways, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
-- Tank pressure falling through the burn
-- Fuel above 600 K, below 280 K, or outside 10 to 150 bar
-- Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
+- Tank pressure falling through the burn. The [feed model](feed-system.md#burn) calculates it
+- Fuel above 600 K, below 255 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-fuel) the result carries a flag
+- A delay for chug with LOx and IPA. The chug row uses the [stability screen](stability.md#what-it-says)
 
 ## References
 

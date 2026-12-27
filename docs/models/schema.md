@@ -44,7 +44,8 @@ Before it writes, the command reads the new text back and compares it with the d
 | 1 | 2 | A `limits.T_wg_max` above the value held for the liner, or given for another material, stays in the file and is no longer used ([hot-wall limit](test-day.md#hot-wall-limit)). The list of changes says so |
 | 1 | 2 | A key in a `limits` entry that nothing reads moves into the `note` of the entry, with its value. The list of changes names it, since it can be a misspelt `max` |
 | 1 | 2 | A key given twice in one block is refused. Version 1 kept the last one without a word |
-| 1 | 2 | New optional fields. No field was removed or renamed and no default changed |
+| 1 | 2 | New optional fields. No field was removed or renamed |
+| 1 | 2 | Four entries have no value of their own any more when they are left out: `structures.n_fires` (was 3), `structures.burn_time` (5 s), `structures.flange.gasket_load` (0) and `transient.t_after` (6 s). The checks on the first three then read NOT CHECKED, and the transient runs until the coolant cannot get hotter. The list of changes names each one |
 
 Version 1 is release 0.1.0-alpha.1. Some ranges became tighter after it, and a value outside is refused with its range: `injector.cone_ox_deg` 1 to 179, `injector.n_elements` up to 1000, `injector.n_inlets_ox` and `n_inlets_fuel` up to 60, `orifice_injector.cd_ox` and `cd_fuel` from 0.001, `orifice_injector.n_holes_ox` and `n_holes_fuel` up to 100,000. The times of the `transient` block have an upper end too (`ox_lead`, `pc_ramp`, `burn`, `shutdown_ramp`, `fuel_lag`, `t_after`): 3600 s.
 

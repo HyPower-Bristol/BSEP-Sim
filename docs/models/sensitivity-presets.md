@@ -23,6 +23,8 @@ The sensitivity moves one input at a time by a small step each way and runs the 
 
 For this engine the c\* efficiency and the mixture ratio set the wall temperature. The channel size hardly changes it, but it sets the pressure drop. An error of 5 % in the assumed c\* efficiency is worth 80 K on the wall, and that efficiency is only an input until the engine has been fired.
 
+Colder fuel makes the wall hotter. It is thicker, so it takes heat from the wall less well. Fuel 15 K colder raises the peak by 25 K. A fire on a cold day needs its own prediction.
+
 ```bash
 bsep sensitivity configs/demo_3kN_40bar.yaml --ipa-table
 bsep sensitivity configs/demo_3kN_40bar.yaml --inputs pc=2% of n_channels=1 --outputs T_wg_max_K jacket_dp_bar
@@ -42,7 +44,7 @@ Three things to know when reading it:
 
 - **The step is your choice.** The bars show what a change of that size does. They do not say how uncertain the input is.
 - **The thrust is held.** A step in chamber pressure changes the throat size while the channels stay as they are. To run one finished engine at another pressure, use the [throttle map](engine-throttle.md).
-- **A failed step is reported.** On the demo engine the colder coolant inlet falls below the 280 K where the fuel data start, so that input is judged from one side only.
+- **A failed step is reported.** An input with one failed step is judged from the other side only. Fuel colder than 255 K is such a step, because the fuel data start there.
 
 ### Results for the demo engine
 
@@ -53,6 +55,7 @@ Three things to know when reading it:
 | | chamber pressure | 224.8 s | 227.2 s | 0.11 % |
 | Peak hot wall, 1,164 K | c\* efficiency | 1,085 K | 1,243 K | 1.36 % |
 | | O/F | 1,114 K | 1,209 K | 0.82 % |
+| | coolant inlet temperature | 1,189 K | 1,144 K | −0.39 % |
 | | heat-load scale | 1,153 K | 1,174 K | 0.18 % |
 | | liner thickness | 1,154 K | 1,172 K | 0.16 % |
 | Coolant outlet, 404 K | c\* efficiency | 389 K | 421 K | 0.78 % |
@@ -73,7 +76,7 @@ Three things to know when reading it:
 | Ideal Isp with O/F, from two CEA points | 0.97 to 1.03 | 75.9 s | 76.0 s | 0.998 |
 | \(\dfrac{d \ln I_{sp}}{d \ln p_c} = \dfrac{\varepsilon p_a}{p_c C_F}\) | 0.85 to 1.02 | 0.1012 | 0.1016 | 0.996 |
 | Spare fuel pressure with delivery pressure | 0.999 to 1.001 | 1 | 1 | 1.000 |
-| \(\dfrac{dT_{out}}{dT_{in}} = 1 - \dfrac{T_{out} - T_{in}}{T_0 - T_{b,mean}}\) | 0.8 to 1.05 | 0.940 | 0.791 | 1.19 |
+| \(\dfrac{dT_{out}}{dT_{in}} = 1 - \dfrac{T_{out} - T_{in}}{T_0 - T_{b,mean}}\) | 0.8 to 1.05 | 0.940 | 0.790 | 1.19 |
 
 The last one is outside its band. The formula holds the heat capacity constant, and the heat capacity of IPA rises quickly near its critical point.
 
@@ -132,18 +135,24 @@ bsep datasheet configs/demo_3kN_40bar.yaml
 <figcaption>The datasheet of the demo engine, one landscape A4 page.</figcaption>
 </figure>
 
-It holds performance, dimensions, wall temperatures, spare pressure, structural margins and print checks. Every row has a status and a source.
+It holds performance, dimensions, wall temperatures, spare pressure, structural margins and print checks. Every row has a status for this engine, the evidence for the model and a source.
 
-A wall less than 80 K under its limit reads **NOT A CLEAR PASS** while the [2-D wall section](heat-wall-section.md) is off. With it on, the 2-D value counts too. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
+Where the hot wall comes close to its limit it is [judged with the 2-D wall section](heat-wall-section.md#the-hot-wall-against-its-limit), and reads **NOT A CLEAR PASS** if that cannot be solved. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
 
-| Status | Meaning |
+| This engine | Meaning |
 |---|---|
 | input | set in the design, or geometry that follows from it |
 | cross-checked | a hand calculation of this number agrees |
 | validated | compared with a test of this engine |
-| UNVALIDATED | everything else, including every wall temperature |
+| not compared with a test | everything else, including every wall temperature. This is the status UNVALIDATED |
 
 If the design has a silica layer, the wall temperature is also given without it.
+
+The column **Evidence for the model (1 to 5)** holds the [validation rank](../status/index.md) of the model behind the number, with the id of its row, read from `docs/status/features.csv` each time a sheet is built. A value set in the design file has a dash. It says nothing about this engine and is never drawn in a pass colour. The heat flux has 5 because its model has been compared with measurements, and the heat flux of this engine still reads "not compared with a test". A result also has a dash when the comparison of its model was made on something else. The hot-wall temperature and the jacket pressure drop are such results: the cooling march was compared by heat flux and by the temperature rise of the coolant. The reason is in the source column.
+
+When the design gives the throat, as a radius or with an imported contour, the throat is the input and the thrust is the calculated value.
+
+`bsep report CONFIG --datasheet` writes the same two files into the report folder without a second analysis of the design. The HTML sheet prints on one page as well.
 
 <a id="report-pdf"></a>
 <a id="report-pdf-bsep-report-config-pdf"></a>

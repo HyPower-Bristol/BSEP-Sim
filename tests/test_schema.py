@@ -163,9 +163,18 @@ def test_a_release_file_opens_and_keeps_every_entry(p, tmp_path, capsys):
     assert io.load(f) == cfg and migrate.migrate_file(f)[1] == []
 
 
+def same_meop(old, new):
+    """The demo engine holds its full supply of 72 bar since the release, where it was made for 60. Nothing else in it moved."""
+    if old.structures is not None:
+        assert (old.structures.meop_g, new.structures.meop_g) == (6.0e6, 7.2e6)
+        old.structures.meop_g = new.structures.meop_g
+
+
 @pytest.mark.parametrize("name", ["demo_3kN_40bar", "e4_like"])
 def test_a_release_file_gives_the_results_of_its_migrated_copy(name):
-    a, b = (analyze(io.load(d / f"{name}.yaml"), ipa_table=True) for d in (RELEASE, ROOT / "configs"))
+    old, new = (io.load(d / f"{name}.yaml") for d in (RELEASE, ROOT / "configs"))
+    same_meop(old, new)
+    a, b = (analyze(c, ipa_table=True) for c in (old, new))
     assert repr(a.summary) == repr(b.summary) and a.flags == b.flags          # repr: a missing life is NaN in both
 
 
@@ -173,7 +182,26 @@ def test_a_release_hardware_file_opens(capsys):
     h = Hardware.load(RELEASE / "hardware/demo_3kN_40bar.hardware.yaml")
     err = capsys.readouterr().err
     assert "schema_version 1 -> 2" in err and "config.schema_version 1 -> 2" in err
-    assert h == Hardware.load(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml")
+    now = Hardware.load(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml")
+    same_meop(h.config, now.config)
+    assert h == now
+
+
+def test_an_entry_that_lost_its_own_value_is_named(tmp_path, capsys):
+    """A file that left these out relied on 3 fires, 5 s, no gasket load and 6 s. The checks on them are open now, so the reader is told."""
+    d = yaml.safe_load(OLD_DEMO.read_text(encoding="utf-8"))
+    d["structures"] = {**d["structures"], "flange": dict(seal_diameter=0.1)}
+    said = migrate.upgrade(d)[1]
+    blank = [p for p in migrate.BLANK_NOW if any(c.startswith(f"{p} is not in the file") for c in said)]
+    assert blank == [p for p in migrate.BLANK_NOW if p != "transient.t_after" or "transient" in d]
+    d["structures"].update(n_fires=4, burn_time=2.0)
+    d["structures"]["flange"]["gasket_load"] = None
+    assert not [c for c in migrate.upgrade(d)[1] if c.startswith("structures.") and "not in the file" in c]
+    assert not [c for c in migrate.upgrade(dict(d, structures=None))[1] if c.startswith("structures.")]
+    f = tmp_path / "old.yaml"
+    f.write_text("# my note\n" + OLD_DEMO.read_text(encoding="utf-8"), encoding="utf-8")
+    assert cli.main(["migrate", str(f), "--write"]) == 0 and "is not in the file" in capsys.readouterr().out
+    assert "# my note" in f.read_text(encoding="utf-8")              # nothing but the version changed, so the comments stay
 
 
 def test_fields_since_the_release():
@@ -185,7 +213,8 @@ def test_fields_since_the_release():
         was = old[kind]
         assert not set(was) - set(now), "fields were removed: add a migration step"
         skip = lambda k: k.endswith("schema_version")                                                    # noqa: E731
-        assert not [k for k in was if not skip(k) and was[k].get("default") != now[k].get("default")], "defaults changed: add a migration step"
+        gone = {k.removeprefix("config."): was[k].get("default") for k in was if not skip(k) and was[k].get("default") != now[k].get("default")}
+        assert gone == {k: v for k, (v, _) in migrate.BLANK_NOW.items()}, "defaults changed: add a migration step"
         ranges = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "enum")
         moved = {k.removeprefix("config.") for k in was if not skip(k) and any(was[k].get(r) != now[k].get(r) for r in ranges if r != "enum" or not set(was[k].get(r, [])) <= set(now[k].get(r, [])))}
         assert moved == {"injector.cone_ox_deg", "injector.n_elements", "injector.n_inlets_ox", "injector.n_inlets_fuel", "orifice_injector.cd_ox",

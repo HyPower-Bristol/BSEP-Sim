@@ -4,8 +4,10 @@
 Each function returns an SVG string or None when its data are absent. Nothing here computes physics."""
 from __future__ import annotations
 
+import csv
 import io
 import math
+from pathlib import Path
 
 import matplotlib
 
@@ -33,7 +35,7 @@ STYLE = {
 W = 7.2        # inches, full report column
 
 
-KEEP_FIG = False        # True while a PDF is being built: each SVG string then carries its matplotlib figure in `.fig`
+KEEP_FIG = False        # True while a report is written: each SVG string then carries its matplotlib figure in `.fig`
 
 
 class Svg(str):
@@ -50,6 +52,40 @@ def _svg(fig):
     else:
         plt.close(fig)
     return s
+
+
+def data(fig):
+    """[(panel, line, x, y)] of every line of a figure as it is drawn. A level across the whole panel, such as a limit, has no x."""
+    rows = []
+    for ax in fig.axes:
+        name = ax.get_ylabel() or ax.get_title()
+        for n, ln in enumerate(ax.get_lines(), 1):
+            x, y = (np.atleast_1d(np.asarray(v, float)) for v in (ln.get_xdata(), ln.get_ydata()))
+            label = ln.get_label() if not str(ln.get_label()).startswith("_") else f"line {n}"
+            if not len(x):
+                continue                                                # a line that is only in the legend
+            if ln.get_transform() == ax.get_yaxis_transform(which="grid"):
+                rows.append((name, label, "", y[0]))
+            elif ln.get_transform() == ax.get_xaxis_transform(which="grid"):
+                rows.append((name, label, x[0], ""))
+            else:
+                rows += [(name, label, a, b) for a, b in zip(x.tolist(), y.tolist())]
+    return rows
+
+
+def export(svg, stem):
+    """<stem>.png (300 dpi) and <stem>.csv (the numbers behind each line) of a figure made while KEEP_FIG was on. Returns the paths. A drawing
+    that is not a plot has neither."""
+    fig = getattr(svg, "fig", None)
+    if fig is None:
+        return []
+    png, table = Path(f"{stem}.png"), Path(f"{stem}.csv")
+    fig.savefig(png, dpi=300, bbox_inches="tight", pad_inches=0.05)
+    with table.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["panel", "line", fig.axes[-1].get_xlabel() or "x", "y"])
+        w.writerows(data(fig))
+    return [png, table]
 
 
 def _fig(h=2.6, ncols=1, nrows=1, **kw):
@@ -278,4 +314,32 @@ def tornado(result, output):
     ax.grid(axis="y", visible=False)
     ax.set_xlabel(f"{meta['label']} ({meta['unit']}); base {y0:.5g}")
     ax.set_title("What-if sensitivity, one input at a time (no uncertainty stated). Blue: low step, red: high step", fontsize=8)
+    return _svg(fig)
+
+
+def gas_layer(d):
+    """The gas boundary layer drawn on the wall to scale, coloured by the acceleration upstream, and the acceleration below it. d: heat.layer.along."""
+    from bsep_sim.heat.layer import K_HIGH, K_LOW
+    x, r, dl = 1e3 * np.asarray(d["x"]), 1e3 * np.asarray(d["r"]), 1e3 * np.asarray(d["delta"])
+    fig, ax = _fig(4.2, nrows=2, sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1]))
+    a, b = ax
+    a.plot(x, r, color=INK, lw=1.6, label="wall")
+    from bsep_sim.heat.layer import MEASURED
+    has = np.asarray(d["cooled"], bool)
+    for k, (c, lab) in enumerate(((BAND, f"K below {1e6 * K_LOW:g}e-6, measured {MEASURED[0]:.2f}"), ("#e0a458", f"up to {1e6 * K_HIGH:g}e-6, measured {MEASURED[1]:.2f}"), (C2, f"above, measured {MEASURED[2]:.2f}"),
+                                  ("#c9ced4", "not compared"))):
+        on = (np.asarray(d["band"]) == k) & has
+        if on.any():
+            a.fill_between(x, r - dl, r, where=(on | np.roll(on, 1)) & has, color=c, lw=0, alpha=0.85, label=lab)
+    a.plot(x, np.where(has, r - 1e3 * np.asarray(d["delta_star"]), np.nan), color=C1, lw=0.8, ls="--", label="displacement")
+    a.set_ylabel("radius, mm")
+    a.set_ylim(bottom=0)
+    _legend(a, ncol=3)
+    K = np.where(np.asarray(d["K"]) > 0, d["K"], np.nan)
+    b.semilogy(x, K, color=INK)
+    for v in (K_LOW, K_HIGH):
+        b.axhline(v, color=MUTED, lw=0.8, ls="--")
+    b.set_ylim(1e-8, max(3e-5, 1.5 * float(np.nanmax(K))))
+    b.set_ylabel("acceleration K")
+    b.set_xlabel("x from the throat, mm")
     return _svg(fig)

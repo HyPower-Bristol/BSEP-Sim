@@ -76,19 +76,74 @@ Two more cards let the software run engines on other propellants.
 
 Each of these two rests on a single source and has not been compared with other calorimetry. The open disagreements are listed as T-1, T-3 and T-5 in [Conflicts between sources](../sources/conflicts.md). [Propellant cards](propellants.md) covers water blends, methane and RP-1.
 
+<a id="fuel-pressure"></a>
+### Pressure of the fuel enthalpy
+
+The enthalpy of a liquid hardly depends on pressure. Near its boiling point that is no longer true, because the pressure decides whether the fuel is a liquid or a gas. The enthalpy is kept as the fuel passes the injector, so the state that counts is the one ahead of the injector.
+
+| `operating.fuel_p` | Enthalpy taken at |
+|---|---|
+| left out | 1 atm. Methane is the exception and uses the pressure ahead of the injector from 111.7 K up, until the two enthalpies are within 20 kJ/kg |
+| `injector` | the pressure ahead of the injector, \(p_c (1 + \Delta p_{inj}/p_c)\) |
+| a number | that pressure in Pa. A value below the chamber pressure is refused, because the fuel could not flow in |
+
+The temperature at which hot methane returns to 1 atm depends on the pressure. It is about 395 K at 36 bar and 535 K at 72 bar. The step in specific impulse there is about 0.05 s. Exactly on the vapour line the fuel is taken as a liquid. A design without a feed block has no injector pressure drop, so the chamber pressure is used and a note says so.
+
+The film on the wall uses the same enthalpy as the rest of the fuel when its loss of performance is worked out.
+
+The software warns when the two states differ by more than 20 kJ/kg of fuel. RP-1 and your own propellants have no pressure term.
+
+All engines with a stored baseline and `e4_like` were run both ways. The changes are those from 1 atm to `injector`.
+
+| Engine | Fuel at, K | Isp, s | change | c\*, m/s | change | Hot wall, K | change | Flow, % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `demo_3kN_40bar` | 293 | 226.01 | +0.04 | 1622.3 | +0.3 | 1163.5 | +0.2 | −0.02 |
+| `example_1kN_50bar` | 293 | 251.42 | +0.04 | 1699.7 | +0.2 | 1790.7 | +0.4 | −0.02 |
+| `example_2kN_30bar_lox_methane` | 460 | 257.72 | −0.04 | 1873.0 | −0.2 | 1313.6 | −0.1 | +0.01 |
+| `example_2kN_30bar_lox_rp1` | 580 | no pressure term | | | | | | |
+| `example_2kN_30bar_n2o_ethanol` | 293 | 198.04 | +0.02 | 1483.0 | +0.1 | 1181.5 | +0.1 | −0.01 |
+| `example_2kN_30bar_n2o_ethanol90` | 293 | 199.04 | +0.02 | 1487.6 | +0.1 | no jacket | | −0.01 |
+| `example_2kN_30bar_n2o_ipa` | 293 | 192.22 | +0.02 | 1443.9 | +0.1 | 1154.9 | +0.2 | −0.01 |
+| `example_3kN_40bar_injector_cad` | 293 | 226.01 | +0.04 | 1622.3 | +0.3 | 1163.5 | +0.2 | −0.02 |
+| `e4_like` | 293 | 236.73 | +0.01 | 1730.4 | +0.1 | 1555.3 | +0.1 | 0.00 |
+
+The demo engine with hotter fuel shows where the choice matters. IPA at 1 atm is kept as a superheated liquid up to 470 K. Above that no liquid state is left at 1 atm and the enthalpy jumps to that of vapour, although at 48 bar the fuel is still liquid.
+
+| Fuel | Fuel at, K | Isp, s | change | c\*, m/s | change | Hot wall, K | change | Flow, % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| IPA | 293 | 226.01 | +0.04 | 1622.3 | +0.3 | 1163.5 | +0.2 | −0.02 |
+| IPA | 350 | 227.47 | +0.03 | 1632.7 | +0.2 | 1173.6 | +0.2 | −0.01 |
+| IPA | 400 | 229.01 | +0.01 | 1643.7 | +0.1 | 1184.2 | +0.1 | 0.00 |
+| IPA | 450 | 230.74 | −0.05 | 1656.0 | −0.3 | 1196.1 | −0.3 | +0.02 |
+| IPA | 470 | 231.55 | −0.14 | 1661.8 | −1.0 | 1201.7 | −1.0 | +0.06 |
+| IPA | 480 | 235.35 | −3.57 | 1688.7 | −25.3 | 1227.3 | −24.1 | +1.55 |
+| IPA | 500 | 235.71 | −3.08 | 1691.3 | −21.8 | 1229.8 | −20.8 | +1.33 |
+
+Ethanol at 1 atm stops with an error above its boiling point. With `injector` the example engine on N₂O and ethanol runs with fuel at 400 K (199.7 s) and at 450 K (200.7 s).
+
+| Published case | Printed | Fuel at 1 atm | Fuel at its own pressure |
+|---|---:|---:|---:|
+| LOx and IPA, vacuum Isp [@burkhardt2004evaluation] | 344.7 s | 344.43 s | 344.43 s |
+| LOx and methane torch, c\* [@lawver1985ignition] | 5,631 ft/s | 5,538 ft/s | 5,538 ft/s |
+| Methane at 200 K: fall of its enthalpy from the ideal gas to 60 bar [@johnson1972tables] | 253.4 kJ/kg | 2.0 kJ/kg | 253.7 kJ/kg |
+
+The first two cases use cold liquid, so they do not tell the two choices apart. The third one does. No fired engine with hot fuel is held to compare with.
+
+The tables are written by `python tools/fuel_pressure_table.py`.
+
 <a id="limits"></a>
 ## Assumptions and valid range
 
 | Condition | Limit | What the software does |
 |---|---|---|
-| IPA injection state | 280 to 600 K, up to 50 MPa | raises an error outside it |
-| LOx injection state | up to 300 K and 80 MPa | raises an error outside it |
+| IPA injection state | 255 to 600 K, up to 50 MPa. An engine run takes the enthalpy at 1 atm, so above about 470 K the value is that of vapour and the Isp reads up to 4 s high | raises an error outside it, and a flag [below 280 K](props-ipa.md#cold-fuel) |
+| LOx injection state | up to 300 K and 80 MPa. Give `ox_p` together with `ox_T` | raises an error outside it |
 | Combustion | complete, at equilibrium | losses enter through the c* efficiency |
 | Combustion gas | mixture of ideal gases | real-gas effects at 50 to 80 bar are not captured |
 
 ### Not modelled
 
-- Condensed carbon at low mixture ratio is not included.
+- Condensed carbon appears in the equilibrium result at low mixture ratio, from about O/F 0.8 down for LOx and IPA. Slow soot chemistry and the lag of the particles are not included.
 - Finite reaction rates in the nozzle are a [separate loss](nozzle-losses.md).
 - Droplets and other two-phase losses are not included.
 
@@ -100,6 +155,7 @@ Each of these two rests on a single source and has not been compared with other 
 | `operating.eta_cstar` | required | c* efficiency. An input, and marked as assumed in the app until a fire gives it |
 | `operating.fuel`, `operating.oxidizer` | `IPA`, `LOX` | propellant pair |
 | `operating.fuel_T` | 293.15 | fuel injection temperature in K |
+| `operating.fuel_p` | none | pressure of the fuel enthalpy, see [above](#fuel-pressure) |
 | `operating.ipa_dfh_source` | `chao_rossini_1965` | heat of formation used for IPA |
 | `operating.frozen` | `false` | `true` freezes the composition at its chamber value |
 
@@ -145,7 +201,7 @@ A pass limit of ±0.5 s was fixed before the code was written. The study does no
 
 ### Shifting and frozen expansion side by side
 
-`bsep sweep of CONFIG --frozen both` and the O/F study in the app give both. Shifting lets the composition follow equilibrium all the way to the exit and is the upper bound. Frozen keeps the chamber composition and is the lower one. The [reaction-rate loss](nozzle-losses.md) places a real nozzle between them.
+`bsep sweep CONFIG --kind of --frozen both` and the O/F study in the app give both. Shifting lets the composition follow equilibrium all the way to the exit and is the upper bound. Frozen keeps the chamber composition and is the lower one. The [reaction-rate loss](nozzle-losses.md) places a real nozzle between them.
 
 The same 39 cases were solved again with Cantera 3.2.0, a separate equilibrium solver with its own property file (`nasa_gas.yaml`, NASA TM-4513 polynomials, where CEA uses the later nine-term fits). Both start from the same reactant enthalpies. LOx with IPA, methane and RP-1, two or three mixture ratios each, 20 to 80 bar, area ratio 4 to 60. `tools/validate_expansion.py`, stored in `data/validation/expansion_shifting_frozen.csv`.
 
@@ -161,7 +217,7 @@ Cantera solves the chamber at fixed enthalpy and pressure, expands at fixed entr
 
 ## Validation
 
-No measured data are compared with this model directly. An engine test measures the delivered c*, which includes the combustion loss. The ratio of the measured to the ideal value is the c* efficiency, and [After the fire](test-day.md#after-the-fire) works it out from test data.
+No measured data are compared with this model directly. An engine test measures the delivered c\*, which includes the combustion loss. The ratio of the measured to the ideal value is the c\* efficiency, and [After the fire](test-day.md#after-the-fire) works it out from test data.
 
 ## References
 

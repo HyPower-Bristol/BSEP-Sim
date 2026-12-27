@@ -13,9 +13,16 @@ facts:
 These checks ask whether the chamber survives its pressure test, its fires and what happens after them. The [stress page](structures-chamber.md) covers yield and fatigue. Pressures here are gauge.
 
 <a id="1-s10-proof-and-burst"></a>
+<figure markdown>
+![Proof and burst margins, buckling, creep, throat growth and trapped liquid of the demo engine](../img/app/structure-survival.webp)
+<figcaption>The Survival checks card of the demo engine.</figcaption>
+</figure>
+
 ## Proof and burst
 
-The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the fuel delivery pressure with the engine side closed.
+The jacket has to hold more than it will ever see. The highest pressure it can see is the maximum expected operating pressure, MEOP. By default that is the delivery pressure of the propellant in the circuit, with the engine side closed.
+
+The result of every check as PASS, FAIL or NOT CHECKED, the split into primary and secondary stress and the wall thickness needed are on [their own page](structures-checks.md).
 
 | | Factor on MEOP | At | Compared with |
 |---|---:|---|---|
@@ -32,14 +39,14 @@ The factors are those for pressure components in [@nasa2011jsc65828]. Small pipe
 | Ribs | \(p \, (l + w)/w\) | the same |
 | Closeout and ribs as one ring | \(p \, \phi h / A\) | the same, plus the gas pressure |
 
-The margin of safety is the allowed stress over the stress, less 1. Thermal stress is left out, because it goes away when the metal yields. The closeout on its own is a cautious case, since the ribs and liner carry part of the load. It gives the lowest margin in the demo engine, 4.60 in proof and 2.87 in burst.
+The margin of safety is the allowed stress over the stress, less 1. Thermal stress is left out, because it goes away when the metal yields. The closeout on its own is a cautious case, since the ribs and liner carry part of the load. It gives the lowest margin in the demo engine, 3.67 in proof and 2.22 in burst.
 
 <a id="2-s11-buckling-under-coolant-over-pressure"></a>
 ## Buckling
 
 The coolant pushes the liner inwards, and a thin ring under outside pressure can fold. Three cases are checked, at the start (cold wall, full coolant pressure, no gas), in steady firing, and at shutdown (hot wall, full coolant pressure, no gas).
 
-**Between two ribs**, as a clamped strip,
+**Between two ribs**, as a clamped strip [@timoshenko1961theory],
 
 \[
 \sigma_E = \frac{\pi^2 E t^2}{3 (1 - \nu^2) \, l^2} \tag{1}
@@ -47,7 +54,7 @@ The coolant pushes the liner inwards, and a thin ring under outside pressure can
 
 with Johnson's curve above half the yield strength.
 
-**As a ring held by the ribs.** The ribs and closeout act as springs of stiffness \(k\).
+**As a ring held by the ribs.** The ribs and closeout act as springs of stiffness \(k\), added to the ring of [@timoshenko1961theory].
 
 \[
 q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^2 - 1} \right], \qquad \frac{1}{k} = \frac{(l+w) h}{E w} + \frac{r_o^2}{E t_{co}} \tag{2}
@@ -57,9 +64,9 @@ q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^
 
 | Demo engine, margin of safety | Start | Steady | Shutdown |
 |---|---:|---:|---:|
-| Between ribs | 56 | 43 | 29 |
-| Ring held by the ribs | 11.3 | 11.2 | 10.0 |
-| No ribs | −0.65 | −0.69 | −0.72 |
+| Between ribs | 47 | 37 | 19 |
+| Ring held by the ribs | 9.2 | 11.1 | 8.1 |
+| No ribs | −0.71 | −0.69 | −0.77 |
 
 The last row shows that the liner depends on its ribs being joined to the closeout. The spring term in Eq. (2) was derived for this software and has not been compared with a textbook. The factor of 0.75 is borrowed from cylinders.
 
@@ -92,7 +99,7 @@ Hot metal under load stretches slowly and breaks in the end. The share of life u
 D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 \]
 
-\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718].
+\(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718]. A Larson-Miller relation from other tests stands beside it, other liners use their own tests, and the shorter life counts: see [creep rupture](creep.md).
 
 | Temperature | Stress | Time to rupture |
 |---:|---:|---:|
@@ -101,7 +108,7 @@ D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 | 1,123 K | 100 MPa | 24.1 h |
 | 1,173 K | 75 MPa | 8.3 h |
 
-Two cases are given. One assumes the hot face stays at its yield stress for the whole fire, which is the worst it can be. The other uses the pressure load only. The demo engine uses 0.3 % of its life in three fires of 5 s in the first case and almost nothing in the second. Above 1,173 K the life is extrapolated.
+Two cases are given. One assumes the hot face stays at its yield stress for the whole fire, which is the worst it can be. The other uses the pressure load only. The demo engine uses 0.7 % of its life in three fires of 5 s in the first case and almost nothing in the second. Above 1,173 K the life is extrapolated.
 
 <a id="5-e23-throat-growth"></a>
 ## Throat growth
@@ -110,8 +117,8 @@ A hot throat is wider than a cold one. At the same flow the chamber pressure fal
 
 | Demo engine | Held by the closeout | Hot face free to grow |
 |---|---:|---:|
-| Growth of the radius | 0.39 % | 1.49 % |
-| Chamber pressure | −0.78 % | |
+| Growth of the radius | 0.40 % | 1.55 % |
+| Chamber pressure | −0.79 % | |
 | Thrust at the same flow | −0.08 % | |
 
 The first column is the best estimate and the second an upper limit. Growth that stays after many fires is not worked out.
@@ -123,8 +130,8 @@ Liquid shut into a stiff jacket cannot expand. Its pressure follows the [equatio
 
 | Demo engine, from its running pressure | Warming needed |
 |---|---:|
-| To MEOP, 60 bar | 0.6 K |
-| To the proof pressure, 90 bar | 3.6 K |
+| To MEOP, 72 bar | 1.8 K |
+| To the proof pressure, 108 bar | 5.4 K |
 
 If the wall and the fuel come to the same temperature after cut-off, the fuel warms by 261 K. That is an upper limit without any heat loss. It is so far above a few kelvin that no closed jacket is safe, whatever its proof pressure. Leave the outlet open or fit a relief valve.
 
@@ -151,7 +158,7 @@ Heat, seal compression and domes are not part of either.
 | \(t, t_{co}\) | liner and closeout thickness | m |
 | \(r_o, R\) | outer radius of the closeout, mean radius of the liner | m |
 | \(\phi, A\) | wet share of the circumference, section of closeout and ribs per length | none, m |
-| \(E, \nu, I\) | modulus, Poisson's ratio, second moment \(t^3/12\) per length | Pa, none, m³ |
+| \(E, \nu, I\) | modulus, Poisson's ratio, second moment \(t^3 / (12 (1 - \nu^2))\) per length | Pa, none, m³ |
 | \(S_u\) | tensile strength at the temperature of the part | Pa |
 | \(n\) | number of waves around the ring | none |
 | \(a\) | radius of the plate | m |

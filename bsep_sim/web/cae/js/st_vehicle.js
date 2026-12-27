@@ -79,7 +79,7 @@
         '<div class="panelbox"><div class="hint" style="padding:8px 0">Inputs: thrust history (Nozzle), tank mass (Feed). Thrust need goes back to the requirements as advice.</div></div>');
       return skeleton(
         card('sec-veh', 'flight', 'Vehicle and launch', '<span id="vehName"></span>', '<div class="act"><button class="bt sm def" id="vehFly">Fly</button><button class="bt sm" id="vehOpen">Open a vehicle file</button><input type="file" id="vehFile" accept=".ork,.cdx1,.CDX1" hidden aria-label="Vehicle file"><button class="bt sm" id="vehOff">Switch the vehicle off</button><span class="hint" id="vehMsg"></span></div><div id="vehNotes"></div><div id="vehOut"></div>')
-        + card('sec-flight', 'flight', 'Trajectory', 'against time', '<div class="sub2">Altitude, m</div><div id="ch-fa"></div><div class="sub2">Mach number</div><div id="ch-fm"></div><div class="sub2">Dynamic pressure, kPa</div><div id="ch-fq"></div><div class="sub2">Thrust, N</div><div id="ch-ft"></div>')
+        + card('sec-flight', 'flight', 'Trajectory', 'against time', '<div class="sub2">Altitude, m</div><div id="ch-fa"></div><div class="sub2">Mach number</div><div id="ch-fm"></div><div class="sub2">Dynamic pressure, kPa</div><div id="ch-fq"></div><div class="sub2">Thrust, ' + ku('F') + '</div><div id="ch-ft"></div>')
         + card('sec-vehengine', 'flight-history', 'Engine and tanks', '', '<div id="vehEngine"></div><div id="vehTanks"></div>')
         + card('sec-vehlimits', 'flight-stages', 'Limits', 'from your launch site or your own', '<div id="vehLim"></div><div id="vehChecks" style="overflow-x:auto"></div>')
         + card('sec-apogee', 'flight-apogee', 'Engine for the highest apogee', 'same tanks, filled for the engine', '<div id="vehOptBox"></div>'),
@@ -108,15 +108,15 @@
     if (s.landing_speed != null) rows.push(['Landing speed', fmt(s.landing_speed, 1), 'm/s', 'flight-stages'], ['Landing distance', fmt(s.landing_distance_m, 0), 'm', 'flight-stages']);
     o.innerHTML = (stale ? '<div class="banner stl">' + GL.stale + '<span>The inputs changed after this flight. Press Fly again.</span></div>' : '') + rTable('Flight', rows.map(r => r.concat(['solve'])))
       + '<div class="sub2">Events</div>' + mx.table(['Event', 'Time, s', 'Altitude, m', 'Speed, m/s'], d.events.map(e => [H(e.name), fmt(e.t, 2), fmt(e.altitude, 0), fmt(e.speed, 1)]))
-      + (d.descent && d.descent.devices.length ? '<div class="sub2">Parachutes</div>' + mx.table(['Device', 'Opening load, N', 'Descent rate, m/s'], d.descent.devices.map(e => [H(e.name), fmt(e.load, 0), e.rate == null ? '-' : fmt(e.rate, 1)])) : '')
+      + (d.descent && d.descent.devices.length ? '<div class="sub2">Parachutes</div>' + mx.table(['Device', 'Opening load, ' + ku('F'), 'Descent rate, m/s'], d.descent.devices.map(e => [H(e.name), kd('F', e.load, 0), e.rate == null ? '-' : fmt(e.rate, 1)])) : '')
       + (d.dropped.length ? '<div class="sub2">Dropped stages</div>' + mx.table(['Stage', 'Landing, m/s', 'From the pad, m'], d.dropped.map(e => [H(e.name)].concat(e.landing ? [fmt(e.landing.rate, 1), fmt(e.landing.distance, 0)] : ['not checked', 'not checked']))) : '') + mx.flags(d.flags);
     tk.innerHTML = (h ? rTable('Engine', [['Impulse in vacuum', fmt(h.impulse / 1e3, 2), 'kN s', 'flight-history', 'solve'], ['Oxidiser used', fmt(h.m_ox, 2), 'kg', 'flight-history', 'solve'], ['Fuel used', fmt(h.m_fuel, 2), 'kg', 'flight-history', 'solve']]) : '')
-      + (d.tanks ? mx.table(['Tank', 'Loaded, kg', 'Volume, L', 'Length, mm'], [['Oxidiser', d.tanks.ox], ['Fuel', d.tanks.fuel]].map(([n, k]) => [n, fmt(k.mass, 2), fmt(k.volume * 1e3, 2), fmt(k.length * 1e3, 0)])) : '');
+      + (d.tanks ? mx.table(['Tank', 'Loaded, kg', 'Volume, L', 'Length, ' + ku('Lmm')], [['Oxidiser', d.tanks.ox], ['Fuel', d.tanks.fuel]].map(([n, k]) => [n, fmt(k.mass, 2), fmt(k.volume * 1e3, 2), kd('Lmm', k.length, U.l === 'in' ? 1 : 0)])) : '');
     ch.innerHTML = d.checks.length ? mx.table(['Limit', 'Result', 'Value', 'Allowed'], d.checks.map(c => [H(c.name), '<span class="st-pill">' + (c.status === 'pass' ? GL.pass + 'Pass' : c.status === 'fail' ? GL.fail + 'Fail' : GL.warn + 'NOT CHECKED') + '</span>', c.value == null ? '<span class="hint" style="padding:0">' + H(c.note) + '</span>' : fmt(c.value, 2) + ' ' + H(c.unit), [c.min == null ? '' : 'from ' + sig(c.min, 4), c.max == null ? '' : 'to ' + sig(c.max, 4)].filter(Boolean).join(' ')])) : '';
     const x = d.t, de = d.descent, xe = de ? de.t[de.t.length - 1] : x[x.length - 1];
     const one = (id, c, y, f, o2) => C.chart(q(id), Object.assign({ h: 130, series: [{ n: '', c, x, y: y.map(f) }], xlo: x[0], xhi: x[x.length - 1], dec: id === '#ch-fm' ? 2 : 0, right: 24, zero: 1, tipTitle: v => 't ' + fmt(v, 1) + ' s' }, o2 || {}));
     C.chart(q('#ch-fa'), { h: 130, series: [{ n: '', c: '--s1', x: de ? x.concat(de.t) : x, y: de ? d.altitude.concat(de.altitude) : d.altitude }], xlo: x[0], xhi: xe, dec: 0, right: 24, zero: 1, xlab: de ? 'time, s' : '', tipTitle: v => 't ' + fmt(v, 1) + ' s' });
-    one('#ch-fm', '--s2', d.mach, v => v); one('#ch-fq', '--s3', d.q, v => v / 1e3); one('#ch-ft', '--s4', d.thrust, v => v, { xlab: 'time, s' });
+    one('#ch-fm', '--s2', d.mach, v => v); one('#ch-fq', '--s3', d.q, v => v / 1e3); one('#ch-ft', '--s4', d.thrust, v => KIND.F.to(v), { xlab: 'time, s' });
   };
   ST.vehicle.best = function () {
     const o = q('#optOut'); if (!o) return; const t = A.tk.flight_apogee; if (!t) { o.innerHTML = ''; return; }

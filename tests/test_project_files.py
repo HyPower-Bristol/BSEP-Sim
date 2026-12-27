@@ -207,7 +207,7 @@ def test_a_report_as_one_zip_to_send(tmp_path, monkeypatch, capsys):
     f = tmp_path / "secret folder" / "my_engine.yaml"
     f.parent.mkdir()
     f.write_text(yaml.safe_dump(d), encoding="utf-8")
-    assert cli.main(["report", str(f), "--quick", "--pdf", "--zip", "-o", str(tmp_path / "rep")]) == 0
+    assert cli.main(["report", str(f), "--quick", "--pdf", "--zip", "-o", str(tmp_path / "rep")]) in (0, cli.EXIT_FAILED)          # the zip is made whatever the checks say
     assert "zip:" in capsys.readouterr().out and document._config_name(type("D", (), dict(config_path=str(f)))) == "my_engine.yaml"
     z = zipfile.ZipFile(tmp_path / "rep.zip")
     names = set(z.namelist())

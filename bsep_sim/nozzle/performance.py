@@ -26,11 +26,11 @@ from bsep_sim.thermochem import cea
 G0 = 9.80665
 
 
-def cea_pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None):
+def cea_pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None, fuel_T=298.15):
     """CEA (RocketCEA) p_c/p_e at area ratio eps for the propellant cards of bsep_sim.thermochem.cea.
-    prop: optional dict(fuel, ox, ox_T, ox_p) for non-LOx/IPA propellants."""
+    prop: optional dict(fuel, ox, ox_T, ox_p) for non-LOx/IPA propellants. fuel_T: fuel injection temperature, K."""
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(prop or {})}
-    c, _, _ = cea._obj(dfh_source, 298.15, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
+    c, _, _ = cea._obj(dfh_source, fuel_T, cea.fuel_pressure(p["fuel"], fuel_T, pc_pa), p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
     return c.get_PcOvPe(Pc=pc_pa * cea.PSIA_PER_PA, MR=of, eps=eps, frozen=1 if frozen else 0)
 
 
@@ -41,14 +41,14 @@ def expansion_of(cfg) -> dict:
     return dict(finite_area_cr=chamber_contraction(cfg) if o.finite_area else None, freeze_eps=o.freeze_eps)
 
 
-def pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None, finite_area_cr=None, freeze_eps=None):
+def pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None, finite_area_cr=None, freeze_eps=None, fuel_T=298.15):
     """Injector-end pressure over the static pressure at area ratio eps, with the finite-area combustor and the freeze point of thermochem/expansion.py."""
     from bsep_sim.thermochem import expansion
-    loss = expansion.finite_area(pc_pa, of, finite_area_cr, dfh_source, 298.15, prop).pinj_over_pinf if finite_area_cr else 1.0
+    loss = expansion.finite_area(pc_pa, of, finite_area_cr, dfh_source, fuel_T, prop).pinj_over_pinf if finite_area_cr else 1.0
     pn = pc_pa / loss
     if freeze_eps is not None:
-        return loss * expansion.frozen_from(pn, of, freeze_eps, eps, dfh_source, 298.15, prop).pc_over_pe
-    return loss * cea_pc_over_pe(pn, of, eps, dfh_source, frozen, prop)
+        return loss * expansion.frozen_from(pn, of, freeze_eps, eps, dfh_source, fuel_T, prop).pc_over_pe
+    return loss * cea_pc_over_pe(pn, of, eps, dfh_source, frozen, prop, fuel_T)
 
 
 def kalt_badal_thrust_coefficient(pc, p_amb, p_i, eps_i, eps_e, cf_vac_i):
@@ -86,7 +86,7 @@ class SeaLevelPerformance:
 
 
 def sea_level_performance(contour, pc, of, p_amb, criterion="schmucker", dfh_source="chao_rossini_1965",
-                          frozen=False, gamma=None, eta_cstar=1.0, wall_pressure=None, prop=None):
+                          frozen=False, gamma=None, eta_cstar=1.0, wall_pressure=None, prop=None, fuel_T=298.15):
     """Sea-level thrust coefficient and Isp of a contour at chamber pressure pc [Pa], mixture ratio of, ambient p_amb.
 
     gamma: constant isentropic exponent for the wall-pressure profile and M_sep. None (default) uses the exponent
@@ -99,22 +99,22 @@ def sea_level_performance(contour, pc, of, p_amb, criterion="schmucker", dfh_sou
     if not 0 < eta_cstar <= 1.2:
         raise ValueError("eta_cstar must be in (0, 1.2]")
     eps_e = float((contour.radius(contour.x_exit) / contour.r_t) ** 2)
-    perf = cea.performance(pc, of, eps_e, dfh_source, frozen=frozen, p_amb_pa=p_amb, **(prop or {}))
+    perf = cea.performance(pc, of, eps_e, dfh_source, frozen=frozen, p_amb_pa=p_amb, fuel_T=fuel_T, **(prop or {}))
     if gamma is None:
-        gamma = sep.gamma_equivalent(cea_pc_over_pe(pc, of, eps_e, dfh_source, frozen, prop), eps_e)
+        gamma = sep.gamma_equivalent(cea_pc_over_pe(pc, of, eps_e, dfh_source, frozen, prop, fuel_T), eps_e)
     s = sep.separation_location(contour, pc, p_amb, gamma, criterion, wall_pressure=wall_pressure)
     cstar = perf.cstar * eta_cstar
     cf_full = perf.cf_vac - p_amb * eps_e / pc
     if not s.separated:
         cf, case = cf_full, None
     else:
-        cf_i = cea.performance(pc, of, s.eps_sep, dfh_source, frozen=frozen, **(prop or {})).cf_vac
+        cf_i = cea.performance(pc, of, s.eps_sep, dfh_source, frozen=frozen, fuel_T=fuel_T, **(prop or {})).cf_vac
         cf, case, _ = kalt_badal_thrust_coefficient(pc, p_amb, s.psep_over_pa * p_amb, s.eps_sep, eps_e, cf_i)
     return SeaLevelPerformance(
         criterion, s.separated, eps_e, s.eps_sep, s.x_sep, s.psep_over_pa, gamma, cstar, cf, cf, cf * cstar / G0,
         cf_full * cstar / G0, perf.isp_amb * eta_cstar, perf.amb_mode, case,
-        "ideal 1-D; separated-flow thrust UNVALIDATED (Kalt-Badal, conical-nozzle data only)"
-        if s.separated else "ideal 1-D full flow; separation margin from the criterion (UNVALIDATED for LOx/IPA)")
+        "ideal 1-D. Separated-flow thrust UNVALIDATED (Kalt-Badal, conical-nozzle data only)"
+        if s.separated else "ideal 1-D full flow. Separation margin from the criterion (UNVALIDATED for LOx/IPA)")
 
 
 # --- divergence (thrust) efficiency of Rao parabolic bells: SP-125 Fig 4-12 nodes only -----------------------------
@@ -137,10 +137,10 @@ def divergence_efficiency_sp125(l_frac, eps):
     if lf == 60:
         e = [p[0] for p in _FIG412_LF60]
         if not e[0] <= eps <= e[-1]:
-            raise ValueError(f"Fig 4-12 Lf 60 % curves span eps 10-40; eps = {eps:.2f}")
+            raise ValueError(f"Fig 4-12 Lf 60 % curves span eps 10-40. Here eps = {eps:.2f}")
         import numpy as _np
         return float(_np.interp(eps, e, [p[1] for p in _FIG412_LF60]))
-    raise ValueError(f"Fig 4-12 has digitised nodes only at Lf 60, 85, 100 %; got {lf:.1f} %")
+    raise ValueError(f"Fig 4-12 has digitised nodes only at Lf 60, 85, 100 %. Got {lf:.1f} %")
 
 
 def delivered_cf(cf_vac, pc, pe, p_amb, eps, lam):

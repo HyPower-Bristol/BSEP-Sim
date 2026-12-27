@@ -64,7 +64,7 @@ def _chain(o, pc, of, eps, r_t):
 
 def _pe(o, pc, of, eps):
     from bsep_sim.nozzle import performance
-    return pc / performance.pc_over_pe(pc, of, eps, o["ipa_dfh_source"], o["frozen"], o["prop"], **o["expansion"])
+    return pc / performance.pc_over_pe(pc, of, eps, o["ipa_dfh_source"], o["frozen"], o["prop"], **o["expansion"], fuel_T=o["fuel_T"])
 
 
 def _opts(cfg):
@@ -85,7 +85,7 @@ def parse(cfg, quantities):
     quantities = quantities or {}
     bad = set(quantities) - set(CORE)
     if bad:
-        raise StateError(f"unknown quantity {sorted(bad)}; the core set is {sorted(CORE)}", sorted(bad))
+        raise StateError(f"unknown quantity {sorted(bad)}. The core set is {sorted(CORE)}", sorted(bad))
     imp = _implicit(cfg)
     out = {}
     for n, q in quantities.items():

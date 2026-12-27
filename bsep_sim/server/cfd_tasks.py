@@ -40,7 +40,7 @@ def _window(res, p, circuit=0):
         r_t = float(res.contour.r_t) * 1e3
         lo, hi = max(lo, cfg.split_outside[0] * r_t), min(hi, cfg.split_outside[1] * r_t)
     if not lo < hi:
-        raise inputs.InputError([dict(path="window_mm", message="no single-channel window in this circuit; give window_mm")])
+        raise inputs.InputError([dict(path="window_mm", message="no single-channel window in this circuit. Give window_mm")])
     return lo, hi
 
 
@@ -90,7 +90,7 @@ def cht_sector(cfg, p, ctx):
                 march=dict(x_mm=st["x"] * 1e3, T_wg=march["T_wg"], T_wc=march["T_wc"], T_b=march["T_b"], h_c=march["h_c"], q_MW_m2=march["q"] * 1e-6,
                            peak_T_wg=float(a["T_wg"].max())),
                 hot_map=dict(x_mm=hm["x"] * 1e3, c=hm["c"], T=hm["T_hot"], q_MW_m2=hm["q_hot"] * 1e-6,
-                             note="rows x, columns c = fraction of one circumferential pitch; the channel crosses the map diagonally; NaN where the window plane cuts the sector"),
+                             note="rows x, columns c = fraction of one circumferential pitch. The channel crosses the map diagonally. NaN where the window plane cuts the sector"),
                 sections=sections, peak_binned=float(mx),
                 basis="3-D conduction over one channel pitch (finite volumes, cut cells for the gable and fillets), 1-D coolant march, Gnielinski face h with the Sieder-Tate wall viscosity "
                       "factor, h_g_eff frozen from the cooling march. Held out against the OpenFOAM channel CHT in docs/models/fast-cht-sector.md.")
@@ -130,7 +130,7 @@ def cht_jacket(cfg, p, ctx):
                               T_floor_max=st["T_floor_max"], q_hot_MW_m2=st["q_hot"] * 1e-6, T_b=st["T_b"], p_bar=st["p"] * 1e-5,
                               h_c_floor_basis=st["h_c_floor_basis"], h_c_wetted=st["h_c_wetted"]),
                 march=dict(x_mm=st["x"] * 1e3, T_wg=march["T_wg"], T_wc=march["T_wc"], T_b=march["T_b"], h_c=march["h_c"], q_MW_m2=march["q"] * 1e-6),
-                basis="chain of sector solves between the channel splits; planes between windows adiabatic; coolant outlet state of each window is the inlet of the next; h_g_eff frozen from the "
+                basis="chain of sector solves between the channel splits. Planes between windows adiabatic. Coolant outlet state of each window is the inlet of the next. h_g_eff frozen from the "
                       "cooling march. Windows other than the one between the splits are not compared with any CFD (docs/models/fast-cht-sector.md).")
 
 
@@ -166,8 +166,8 @@ def coupled_cht(cfg, p, ctx):
                 stations=dict(x_mm=st["x"] * 1e3, T_wg_mean=st["T_wg_mean"], T_wg_max=st["T_wg_max"], T_wg_min=st["T_wg_min"], T_floor_mean=st["T_floor_mean"],
                               T_floor_max=st["T_floor_max"], q_hot_MW_m2=st["q_hot"] * 1e-6, T_b=st["T_b"], p_bar=st["p"] * 1e-5),
                 hot_map=dict(x_mm=hm["x"] * 1e3, c=hm["c"], T=hm["T_hot"], q_MW_m2=hm["q_hot"] * 1e-6), sections=sections,
-                basis="gas side from the Euler wall pressure and the integral boundary layer (UNVALIDATED for combustion gas), wall temperature from the 3-D sector solve; "
-                      "iterated to the wall-temperature tolerance. docs/models/fast-coupled.md.")
+                basis="gas side from the Euler wall pressure and the integral boundary layer (UNVALIDATED for combustion gas), wall temperature from the 3-D sector solve. "
+                      "Iterated to the wall-temperature tolerance. docs/models/fast-coupled.md.")
 
 
 def gas_wall(cfg, p, ctx):
@@ -207,7 +207,7 @@ def gas_wall(cfg, p, ctx):
                 q_MW_m2=a["q"] * 1e-6, q_1d_MW_m2=a["q_1d"] * 1e-6, h=a["h"], h_1d=a["h_1d"], T_aw=a["T_aw"], tw=a["tw"],
                 mach_edge=a["mach_edge"], mach_edge_1d=a["mach_1d"], p_edge_bar=a["p_edge"] * 1e-5, re_theta=a["re_theta"], cf=a["cf"], st=a["st"],
                 delta_star_mm=a["delta_star"] * 1e3, H=a["H"],
-                basis="Euler wall pressure sets the integral boundary-layer edge; Stanton-number march of bsep_sim/heat/gas_integral.py. "
+                basis="Euler wall pressure sets the integral boundary-layer edge. Stanton-number march of bsep_sim/heat/gas_integral.py. "
                       "UNVALIDATED for combustion gas. Held out against the RANS and JPL TR 32-415 in docs/models/fast-gas-wall.md.")
 
 

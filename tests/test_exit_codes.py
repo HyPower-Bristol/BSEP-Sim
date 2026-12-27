@@ -87,10 +87,32 @@ def test_extension(capsys):
     assert code(capsys, "extension", HARDWARE, "--cut", "eps=4", "--pc", 40, "--of", 1.2, "--no-new")[0] == 0
 
 
+def test_fire_and_plan_refuse_an_output_file_or_a_list_they_cannot_use(tmp_path, monkeypatch, capsys):
+    """#312: these ended with a traceback and code 1, which says that the model could not solve the case, and only after all the work."""
+    from bsep_sim.engine import offdesign as od
+
+    def work(*a, **k):
+        raise AssertionError("the work has started")
+    monkeypatch.setattr(od, "predict_fire", work)
+    monkeypatch.setattr(od, "plan_fires", work)
+    (tmp_path / "a file").write_text("x", encoding="utf-8")
+    (tmp_path / "p.html").mkdir()
+    at = ("--pc", "40", "--of", "1.2")
+    for args, says in ((("fire", HARDWARE, *at, "--json", tmp_path / "a file/x.json"), "is a file, not a folder"),
+                       (("fire", HARDWARE, *at, "--json", tmp_path), "is a folder"),
+                       (("plan", HARDWARE, *at, "-o", tmp_path / "a file/p"), "is a file, not a folder"),
+                       (("plan", HARDWARE, *at, "-o", tmp_path / "p"), "p.html is a folder"),
+                       (("plan", HARDWARE, "--pc", "abc"), "'abc' is not a list of numbers"),
+                       (("plan", HARDWARE, "--pc", "20:60:x"), "'20:60:x' is not a list of numbers")):
+        assert cli.main([str(a) for a in args]) == 2, args
+        assert says in capsys.readouterr().err
+    assert (tmp_path / "a file").read_text(encoding="utf-8") == "x"
+
+
 def test_lines_of_text_are_sorted_into_failed_and_open(capsys):
     f = ["FEED fuel: short by 3 bar. Raise the tank", "NOT CHECKED: no relief valve", "FEED NOT CHECKED: a loss is missing", "a remark"]
     assert cli.flag_code(f, False, ("FEED",)) == 3
-    assert capsys.readouterr().out == "\nFAILED: FEED fuel: short by 3 bar\nNOT CHECKED: no relief valve; FEED a loss is missing\n"
+    assert capsys.readouterr().out.startswith("\nFAILED: FEED fuel: short by 3 bar\nNOT CHECKED: no relief valve; FEED a loss is missing\n")
     assert cli.flag_code(f[1:], False, ("FEED",)) == 0 and cli.flag_code(f[1:], True, ("FEED",)) == 3 and cli.flag_code(["a remark"], True) == 0
 
 

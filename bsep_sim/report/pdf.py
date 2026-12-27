@@ -165,7 +165,7 @@ class Pages:
             self.rule(self.y, INK, 0.7)
         header()
         for r in rows:
-            cl = [m.wrap(cell(v), w[i] - 2 * pad, size) for i, v in enumerate(r)]
+            cl = [m.wrap(cell(v), w[i] - 2 * pad, size, wt(i)) for i, v in enumerate(r)]
             h = max(len(x) for x in cl) * lh + 2 * pad
             if self.y + h > self.bottom:
                 self.new()
@@ -191,13 +191,13 @@ class Pages:
         return path
 
 
-def report_pdf(doc, d, path, severity, status_class, reg_class):
-    """Render a document.Doc of design report `d` (collect.ReportData) to `path`."""
+def report_pdf(doc, d, path, severity, status_class, reg_class, title="design report", note="UNVALIDATED for this engine unless the verification table says otherwise."):
+    """Render a document.Doc of design report `d` (collect.ReportData, or anything with cfg, res and config_path) to `path`."""
     from bsep_sim.report.document import _config_name
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     o = d.cfg.operating
-    pg = Pages(d.cfg.name, f"{d.cfg.name}: BSEP-Sim design report, {when}. UNVALIDATED for this engine unless the verification table says otherwise.")
-    pg.text(pg.m, pg.y, "BSEP-SIM DESIGN REPORT", 7, "normal", MUTED)
+    pg = Pages(d.cfg.name, f"{d.cfg.name}: BSEP-Sim {title}, {when}. {note}")
+    pg.text(pg.m, pg.y, f"BSEP-SIM {title.upper()}", 7, "normal", MUTED)
     pg.y += 0.2
     pg.text(pg.m, pg.y, d.cfg.name, 17, "bold")
     pg.y += 0.33
@@ -241,4 +241,4 @@ def report_pdf(doc, d, path, severity, status_class, reg_class):
                 pg.text(pg.m, pg.y, ln[:150], 5.6, family=["Menlo", "DejaVu Sans Mono"])
                 pg.y += 5.6 * 1.3 / 72
             pg.y += 0.1
-    return pg.save(path, {"Title": f"{d.cfg.name}: BSEP-Sim design report", "Creator": "BSEP-Sim"})
+    return pg.save(path, {"Title": f"{d.cfg.name}: BSEP-Sim {title}", "Creator": "BSEP-Sim"})
