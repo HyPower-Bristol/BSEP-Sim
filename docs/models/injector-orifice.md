@@ -22,6 +22,11 @@ bsep orifice --fluid water --T 293.15 --p-up 40 --p-down 30 --mdot 0.5 --n 24 --
 
 Pressures are absolute, in bar. The orifice injector of an engine design has [its own block](injector-n2o.md#sizing).
 
+<figure markdown>
+![The orifice calculator with a water flow and the holes it gives](../img/app/injector-orifice.webp)
+<figcaption>The same calculator in the app, on the Injector page.</figcaption>
+</figure>
+
 ## Equations
 
 **Liquid** [@huzel1971design]:
@@ -45,8 +50,10 @@ The textbook formula with one constant exponent reads too high near the critical
 Give `Cd` if you have measured it. Without it, a square-edged hole fed from a large space is estimated from [@lichtarowicz1965discharge].
 
 \[
-\frac{1}{C_d} = \frac{1}{C_{d,u}} + \frac{20 (1 + 2.25 \, l/d)}{Re} - \frac{0.005 \, l/d}{1 + 7.5 \left( \log_{10} 0.00015 \, Re \right)^2}, \qquad C_{d,u} = 0.827 - 0.0085 \, \frac{l}{d} \tag{3}
+\frac{1}{C_d} = \frac{1}{C_{d,u}} + \frac{20 (1 + 2.25 \, l/d)}{Re} - \frac{0.005 \, l/d}{1 + 7.5 \left( \log_{10} 0.00015 \, Re \right)^2} \tag{3}
 \]
+
+with \(C_{d,u} = 0.827 - 0.0085 \, l/d\).
 
 If the liquid cavitates the value is lower [@nurick1976orifice].
 

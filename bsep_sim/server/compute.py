@@ -21,7 +21,7 @@ import numpy as np
 
 from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
-from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine.config import EngineConfig, check_limits
 from bsep_sim.engine import size_limits
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
 from bsep_sim.server import inputs, quantities
@@ -31,7 +31,8 @@ quiet.known()
 
 T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/sources/structures/in718-above-1255K.md)
 T_MELT = 1533.0             # K, IN718 start of melting
-BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement")}
+BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
+               "ox_p_margin": dict(min=0.0, unit="Pa", label="Oxidiser pressure to spare", source="feed budget: delivery minus requirement")}
 LPBF_IN718_LIMITS = {
     # Generic limits for a laser powder bed fused IN718 regen chamber: the profile `lpbf_in718`, carried only by designs that name it (limits_profile).
     # name: dict(max|min, unit, source). Editable per request through options.limits; not model outputs.
@@ -46,7 +47,7 @@ LPBF_IN718_LIMITS = {
 DEFAULT_LIMITS = LPBF_IN718_LIMITS
 _CACHE: "OrderedDict[str, object]" = OrderedDict()
 _CACHE_MAX = 6
-_FEED_ONLY = ("p_fuel_delivery", "p_ox_delivery", "mdot_fuel_max", "mdot_ox_max", "dp_lines_fuel", "dp_lines_ox")
+_FEED_ONLY = ("p_fuel_delivery", "p_ox_delivery", "mdot_fuel_max", "mdot_ox_max", "dp_lines_fuel", "dp_lines_ox", "path_fuel", "path_ox", "dp_lines_note_fuel", "dp_lines_note_ox")
 
 
 # --- helpers --------------------------------------------------------------------------------------------------------
@@ -87,7 +88,7 @@ def split_states(states):
             other[k] = spec
             s = spec.get("state", "fixed")
             report.append(dict(key=k, state=s, applied=s == "fixed",
-                               message=None if s == "fixed" else f"state {s} on {k} is not wired yet in the live server; the value is held fixed"))
+                               message=None if s == "fixed" else f"state {s} on {k} is not wired yet in the live server. The value is held fixed"))
     return core, other, report
 
 
@@ -113,8 +114,9 @@ def resolve_states(d, quant):
     return d, info
 
 
-def evaluate_limits(values, limits):
-    """values: name -> number; limits: name -> dict(min,max,...) (merged over DEFAULT_LIMITS by the caller)."""
+def evaluate_limits(values, limits, low=None):
+    """low: metric -> why its value is only an upper bound of the real one. A lower limit it meets is then not checked: ok None.
+    values: name -> number; limits: name -> dict(min,max,...) (merged over DEFAULT_LIMITS by the caller)."""
     out = []
     for name, lim in limits.items():
         key = lim.get("metric", name)
@@ -122,10 +124,13 @@ def evaluate_limits(values, limits):
         if v is None:
             continue
         lo, hi = lim.get("min"), lim.get("max")
+        if lo is None and hi is None:
+            continue        # no number, no check: a row here would read as passed
         tol = 1e-9      # float round-off only: a value that equals its limit to 9 digits is at the limit (L* 1.1999999999999997 against 1.2)
         ok = (lo is None or v >= lo - tol * max(1.0, abs(lo))) and (hi is None or v <= hi + tol * max(1.0, abs(hi)))
         out.append(dict(name=name, label=lim.get("label", name), value=float(v), min=lo, max=hi, unit=lim.get("unit", ""),
-                        ok=bool(ok), source=lim.get("source", "request")))
+                        ok=None if ok and key in (low or {}) else bool(ok), source=lim.get("source", "request"),
+                        **(dict(not_checked=low[key]) if key in (low or {}) else {})))
     return out
 
 
@@ -195,10 +200,10 @@ def typed_wall_limit(cfg):
     if held:
         if e["max"] <= held[0]:
             return True, None
-        return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner and owner != _family(liner) else f"is above the {held[0]:g} K held for {liner}")
+        return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner} and the liner is {liner}" if owner and owner != _family(liner) else f"is above the {held[0]:g} K held for {liner}")
     if (owner or "IN718") == _family(liner):
         return True, None
-    return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner else f"names no material, add `material` to it if it was measured on {liner}")
+    return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner} and the liner is {liner}" if owner else f"names no material, add `material` to it if it was measured on {liner}")
 
 
 def wall_limit_flag(cfg, lim):
@@ -273,11 +278,15 @@ def merged_limits(opt, cfg=None):
         for side in ("min", "max") if isinstance(v, dict) else ():
             if v.get(side) is not None and (isinstance(v[side], bool) or not isinstance(v[side], (int, float))):
                 raise inputs.InputError([dict(path=f"options.limits.{k}.{side}", message="expected a number")])
+    try:
+        check_limits(opt)
+    except ValueError as e:
+        raise inputs.InputError([dict(path="options.limits", message=str(e))]) from e
     lim = copy.deepcopy(BASE_LIMITS)
     prof = getattr(cfg, "limits_profile", None)
     if prof:
         if prof not in PROFILES:
-            raise ValueError(f"unknown limits profile {prof!r}; one of {sorted(PROFILES)}")
+            raise ValueError(f"unknown limits profile {prof!r}. One of {sorted(PROFILES)}")
         lim.update(copy.deepcopy(PROFILES[prof]))
     liner = getattr(cfg, "liner", None)
     if liner is not None and not str(liner).startswith("IN718"):
@@ -383,7 +392,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     """Everything that needs no coolant march. The cooling, losses and structures blocks are not evaluated here."""
     t0 = time.perf_counter()
     lim = merged_limits(limits, cfg)
-    c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None))
+    c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None))
     res = an.analyze(c1)
     o, ch, s, con = cfg.operating, cfg.chamber, res.summary, res.contour
     p = res.perf
@@ -428,7 +437,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     values = dict(l_star=geom["l_star"], throat_diameter=geom["d_t"], exit_diameter=geom["d_e"], length=geom["length"])
     prop = {k: s[k] for k in ("n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin") if k in s}
     out = dict(tier=1, perf=perf, propellant=prop, geometry=geom, circuits=circuits, feed=feed, within_limits=bool(printable),
-               flags=flags + [f for f in res.flags if not f.startswith(("T0 =",))],
+               flags=flags + [f for f in res.flags if not f.startswith(("T0 =",) + (an.BUDGET_FLAGS if cfg.cooling else ()))],          # the budget of a cooled design comes with its jacket drop in tier 2
                limits=evaluate_limits(values, {k: {"unit": "m", "label": size_limits.NAMES[k][1] if k in size_limits.NAMES else k, **v} for k, v in lim.items() if k in values}), limit_defs=lim,
                study_limits=study_limit_defaults(cfg, lim), timing_ms=_ms(t0))
     if ch.divergent in ("tic", "toc") and not ch.contour_xr and s.get("moc_theta_arc_deg"):
@@ -502,6 +511,7 @@ def _feed_no_jacket(cfg, res):
     f, o = cfg.feed, cfg.operating
     if f is None:
         return None
+    from bsep_sim.engine import supply
     rows = {}
     for prop, deliv, dpi, lines, orf, mmax, mdot in (
             ("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel, f.dp_lines_fuel, f.dp_orifice_fuel, f.mdot_fuel_max, res.mdot_fuel),
@@ -509,7 +519,9 @@ def _feed_no_jacket(cfg, res):
         need = o.pc * (1 + dpi) + orf + lines
         rows[prop] = dict(delivery=deliv, injector_requirement=need, injector_dp=o.pc * dpi, lines=lines, orifice=orf,
                           available_for_jacket=deliv - need, mdot=mdot, mdot_max=mmax,
-                          mdot_ok=None if mmax is None else bool(mdot <= mmax))
+                          mdot_ok=None if mmax is None else bool(mdot <= mmax), not_included=supply.missing(cfg, prop), parts=supply.listed(cfg, prop))
+    if cfg.cooling is None:
+        rows["budget"] = supply.budget(res)
     rows["note"] = ("pressure available for the jacket and manifold drop = delivery - (Pc (1 + dP/Pc) + orifice + lines); "
                     "the jacket drop itself comes with the cooling march (tier 2)")
     return rows
@@ -605,7 +617,7 @@ def tier2(cfg: EngineConfig, options=None):
                 q_max=s["q_max"], q_max_x_mm=float(st["x"][int(np.argmax(st["q"]))]) * 1e3, Q_jacket=s["Q_jacket"], u_max=s["u_max"],
                 T0_gas=s["T0_gas"], gas_side=getattr(res, "gas_side_label", None),
                 coolant_T_out=circuits[0]["T_out"], jacket_dp=circuits[0]["dp"], p_in=circuits[0]["p_in"])
-    for k in ("fuel_p_required", "fuel_p_margin", "ox_p_required", "ox_p_margin", "q_rad_barrel", "q_rad_throat", "structures_ok", "structures_extrapolated_props",
+    for k in ("fuel_p_required", "fuel_p_margin", "fuel_p_not_included", "ox_p_required", "ox_p_margin", "ox_p_not_included", "q_rad_barrel", "q_rad_throat", "structures_ok", "structures_extrapolated_props",
               "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
         if k in s:
             summ[k] = s[k]
@@ -613,15 +625,26 @@ def tier2(cfg: EngineConfig, options=None):
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
-    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin", "ox_p_margin")}
+    from bsep_sim.engine import supply
+    low = {f"{s}_p_margin": m for s in ("fuel", "ox") if cfg.feed is not None and (m := supply.missing_flag(s, supply.missing(cfg, s)))}
     two, one_d = section_value(res)
     if two is not None and (keep.get("T_wg_max") or {}).get("max") is not None:
         keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin"), ox_p_margin=summ.get("ox_p_margin")), keep, low)
     w = next((r for r in limits if r["name"] == "T_wg_max"), None)
     if w is not None and w["max"] is not None and one_d:
         w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
-    out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
+    summ.update({k: v for k, v in s.items() if "_jacket_dp_add_" in k})
+    if an.soot_layer(cfg):
+        summ["soot_note"] = an.SOOT_SHORT
+        if w is not None:
+            w.update(note=an.SOOT_SHORT + (f". {w['note']}" if w.get("note") else ""), soot=True)
+    pm = next((r for r in limits if r["name"] == "fuel_p_margin"), None)
+    low = an.jacket_dp_short(s, "fuel")
+    if pm is not None and low:
+        pm.update(note=f"jacket drop can read low, {low}", close=bool(pm["ok"] is not False and pm["value"] - pm["min"] < s["fuel_jacket_dp_add_max"]))          # inside, by less than the worst measured ratio would take
+    out = dict(tier=2, feed_budget=getattr(res, "feed_budget", None), summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",
                                table=bool(used_table), note=note),

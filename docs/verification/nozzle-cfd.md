@@ -44,6 +44,8 @@ Each case has up to three CSV files. They use SI units and one header row. Lines
 | `sonic_line_xi_over_rth` | - | how far the sonic line bends, over the throat radius |
 | `x_sep_m`, `p_sep_over_pa` | m, - | where the flow leaves the wall, and the pressure there over ambient |
 | `mach_disk_x_over_De`, `mach_disk_d_over_De` | - | position and size of the Mach disk over the exit diameter |
+| `first_cell_length_over_De`, `x_u50_over_De` | - | length of the first cell of the jet, and where the speed on the axis has halved, over the exit diameter |
+| `theta_in`, `delta_star_in` | m or in | momentum and displacement thickness of the boundary layer at the inlet |
 
 ```
 quantity,value,unit,mesh

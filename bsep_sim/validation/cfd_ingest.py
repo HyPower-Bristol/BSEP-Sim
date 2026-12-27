@@ -51,7 +51,7 @@ IN = 0.0254
 
 def _check_case(case):
     if case not in CASES:
-        raise ValueError(f"unknown case {case!r}; expected one of {CASES}")
+        raise ValueError(f"unknown case {case!r}. Expected one of {CASES}")
 
 
 def _path(case, kind, cfd_dir):
@@ -65,7 +65,7 @@ def _read(path, required, optional=()):
     miss = [c for c in required if c not in d.columns]
     extra = [c for c in d.columns if c not in (*required, *optional)]
     if miss or extra:
-        raise ValueError(f"{path}: missing columns {miss}, unexpected columns {extra}; expected {list(required)} "
+        raise ValueError(f"{path}: missing columns {miss}, unexpected columns {extra}. Expected {list(required)} "
                          f"(+ optional {list(optional)})")
     if d.empty:
         raise ValueError(f"{path}: no rows")
@@ -98,7 +98,7 @@ def load_scalars(case, cfd_dir=CFD_DIR):
         d[c] = d[c].astype(str).str.strip()
     bad = sorted(set(d.quantity) - set(UNITS))
     if bad:
-        raise ValueError(f"{p}: unknown quantity {bad}; expected {sorted(UNITS)}")
+        raise ValueError(f"{p}: unknown quantity {bad}. Expected {sorted(UNITS)}")
     bad = sorted(set(d.mesh) - set(MESHES))
     if bad:
         raise ValueError(f"{p}: mesh must be one of {MESHES}, got {bad}")

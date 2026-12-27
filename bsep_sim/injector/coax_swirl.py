@@ -206,7 +206,7 @@ def analyse(out, pc, of, recess=None, tol=None, theta_g=None):
     s = sheets(inner, outer, recess)
     t = tolerance(rows, fl, of, tol)
     flags = [f"the swirl models over-predict discharge coefficient by {100 * CD_ERROR_HELD[0]:.0f} to "
-             f"{100 * CD_ERROR_HELD[1]:.0f} % against held water data (friction model 6 to 27 %, inviscid 22 to 63 %; "
+             f"{100 * CD_ERROR_HELD[1]:.0f} % against held water data (friction model 6 to 27 %, inviscid 22 to 63 %, "
              "docs/verification/injector-cfd.md)",
              "merged and mixed cone angles have no held data: UNVALIDATED"]
     if s["recess_number"] is None:

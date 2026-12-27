@@ -7,7 +7,7 @@ table.ot{border-collapse:collapse;width:100%;font-size:12px;margin:2px 0}
 table.ot th{font-weight:600;text-align:left;color:var(--ink2);border-bottom:1px solid var(--axis);padding:3px 8px;white-space:nowrap}
 table.ot td{padding:3px 8px;border-bottom:1px solid var(--grid)}
 table.ot td.n,table.ot th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
-.unv{display:inline-block;font-size:10px;line-height:14px;font-style:normal;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9a6200;border:1px solid currentColor;padding:0 4px;margin:0 1px;border-radius:2px;white-space:nowrap;vertical-align:1px}
+.unv{display:inline-block;font-size:11px;line-height:14px;font-style:normal;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9a6200;border:1px solid currentColor;padding:0 4px;margin:0 1px;border-radius:2px;white-space:nowrap;vertical-align:1px}
 .flg{display:flex;gap:6px;align-items:flex-start;font-size:11px;color:var(--ink2);padding:2px 8px}
 .flg svg{flex:none;width:13px;height:13px;margin-top:1px}
 .rg{display:inline-flex;align-items:center;gap:4px}

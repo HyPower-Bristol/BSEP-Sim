@@ -124,7 +124,7 @@ The type list offers impinging jets, a showerhead, shear and single swirl coaxia
 
 ### Use an injector you already have
 
-Under **Finished injector** you can enter a measured discharge coefficient, cone angle or dimensions. The engine then uses those in place of the sized ones. See [Finished injectors](../models/injector-geometry.md).
+A measured discharge coefficient, cone angle or dimensions go under `injector.external` in the design file. The **Cold-flow test** card can also put a measured C<sub>d</sub> into the design. The engine then uses those in place of the sized ones. See [Finished injectors](../models/injector-geometry.md).
 
 ### Size plain holes
 
@@ -165,12 +165,12 @@ The stage reports that the outer air core lies inside the scaled LOx post. The f
 
 | Change | Clearance |
 |---|---:|
-| None | 0.13 mm |
+| None | 0.12 mm |
 | LOx post wall 0.3 mm | 0.09 mm |
-| LOx post wall 0.8 mm | 0.19 mm |
+| LOx post wall 0.8 mm | 0.18 mm |
 | LOx inlet radius ratio 0.7 | −0.03 mm, reported |
 | LOx inlet radius ratio 1.3 | 0.20 mm |
-| Fuel inlet radius ratio 0.7 | 0.38 mm |
+| Fuel inlet radius ratio 0.7 | 0.37 mm |
 | Fuel inlet radius ratio 1.3 | −0.01 mm, reported |
 
 Raise the LOx inlet radius ratio or lower the fuel one to gain clearance.
@@ -181,7 +181,7 @@ The holes that feed the fuel swirler have to pass outside the LOx post. On the d
 
 | Fuel inlet radius ratio | Inlets to post | Fuel core to post |
 |---:|---:|---:|
-| **1** | **−0.10 mm, fails** | **0.13 mm** |
+| **1** | **−0.10 mm, fails** | **0.12 mm** |
 | 1.05 | 0.03 mm | 0.10 mm |
 | 1.1 | 0.15 mm | 0.07 mm |
 | 1.2 | 0.41 mm | 0.03 mm |

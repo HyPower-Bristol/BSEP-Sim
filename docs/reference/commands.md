@@ -2,7 +2,7 @@
 
 Every command of `bsep` with its options. Type `bsep COMMAND --help` for the same list in the terminal. The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with.
 
-`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. Add `--debug` before the command to see the full error message.
+`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. Add `--debug` before the command to see the full error message. Exit code 3 means that the case was solved and a check failed ([exit codes](../models/design-report.md#exit-codes)).
 
 ## Start the app
 
@@ -16,7 +16,7 @@ bsep app [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--page PAGE` | Page to open, / for the older app (default /cae/) |  |
+| `--page PAGE` | Page to open, /old for the older app (default /cae/) |  |
 | `--workers WORKERS` | Number of processes to use | `2` |
 
 ### bsep serve
@@ -66,6 +66,7 @@ bsep run CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Run folder (default runs/&lt;name>) |  |
 | `--no-regen` | Leave out the cooling march |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision, or was left out with --no-regen |  |
 
 ### bsep report
 
@@ -79,10 +80,12 @@ bsep report CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Report folder (default runs/&lt;name>_report) |  |
 | `--format FORMAT` | Comma list of html, md, pdf (default html,md) |  |
-| `--pdf` | Also write report.pdf (A4. Text and tables vector, figures 300 dpi) |  |
+| `--pdf` | Also write report.pdf (A4, text and tables vector, figures 300 dpi) |  |
+| `--datasheet` | Also write the one-page datasheet, datasheet.html and datasheet.pdf |  |
 | `--quick` | Skip the residual band and the transient |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
 
 ### bsep datasheet
@@ -96,6 +99,51 @@ bsep datasheet CONFIG [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `-o, --out OUT` | Output path or stem. Writes .pdf and .html (default runs/&lt;name>_datasheet.pdf) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
+
+### bsep materials
+
+Material library: list, preview, compare, or try other liners in a design.
+
+```bash
+bsep materials NAMES [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `NAMES` | Liner or table names: one previews it, two or more compare them | |
+| `--property k\|cp\|rho\|E\|nu\|thermal_strain\|alpha\|yield\|uts\|elongation` | Property to compare (default k) |  |
+| `--T T` | Temperature of the preview, K | `600` |
+| `--design CONFIG` | What-if table: this design with each liner that has the data (or with the names given) |  |
+| `-o, --out OUT` | Also write the result as JSON |  |
+
+### bsep checks
+
+Pressure-part checks of a cooled design: PASS, FAIL or NOT CHECKED, load split and wall sizing.
+
+```bash
+bsep checks CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Also write the result as JSON |  |
+
+### bsep sector
+
+3-D sector of the cooled wall: one channel pitch, solved here, with Abaqus and CalculiX decks.
+
+```bash
+bsep sector CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--x-mm X_MM` | Middle of the sector, mm from the throat (default: the hottest station) |  |
+| `--fine` | A finer mesh, about 5 times slower |  |
+| `--decks FOLDER` | Write mesh.inp, heat.inp and stress.inp |  |
+| `--solver abaqus\|calculix` | Solver the decks are for | `abaqus` |
+| `--check` | Run the decks in CalculiX and compare (needs ccx) |  |
 
 ### bsep injector
 
@@ -197,6 +245,26 @@ bsep manifold CONFIG [options]
 | `--ports-max PORTS_MAX` | Size rings with 1 port up to this many (default 2) |  |
 | `--shape PORT_MM END_MM PORTS` | Check this ring and do no search |  |
 | `-o, --out OUT` | Folder for manifold.json and ring_section.csv (default runs/&lt;name>_manifold) |  |
+
+### bsep ring
+
+Ring inlet manifold: port count and header size for even channel flow, with a check against 3-D runs.
+
+```bash
+bsep ring CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--goal even\|small` | Even: smallest spread within the volume limit. small: smallest ring within the spread limit | `even` |
+| `--ports PORTS` | Inlet port counts allowed (default 1 2) |  |
+| `--ports-out PORTS_OUT` | Outlet port counts allowed (default: as in the config) |  |
+| `--volume-max CM3` | Largest ring volume (default: the starting ring's) |  |
+| `--spread-max PCT` | Largest (highest - lowest) / mean channel flow, percent |  |
+| `--side-max MM` | Largest header side |  |
+| `--quick` | Leave out the full analysis with both rings (reported as NOT CHECKED) |  |
+| `--cfd START_COARSE START_MEDIUM CHOSEN_COARSE CHOSEN_MEDIUM` | Job folders or result files of the 3-D runs of both rings |  |
+| `-o, --out OUT` | JSON path of the whole result (default none) |  |
 
 ### bsep mass
 
@@ -323,6 +391,7 @@ bsep transient CONFIG [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `-o, --out OUT` | Run folder (default runs/&lt;name>_transient) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--stress` | Also the structures screen at each start-up snapshot |  |
 | `--soak S` | Also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops |  |
 | `--profile FILE.csv` | User-drawn profile: CSV with a header of t and any of pc, fuel, ox (fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept) |  |
@@ -353,7 +422,7 @@ bsep tc CONFIG [options]
 |---|---|---|
 | `--x MM` | Axial position from the throat, mm (nearest march station) |  |
 | `--depth MM` | Depth(s) from the hot wall, mm |  |
-| `--angle DEG` | Circumferential angle from a channel centreline (0 = under a channel, half the channel pitch = rib centre. Default rib centre) |  |
+| `--angle DEG` | Circumferential angle from a channel centreline (0 = under a channel, half the channel pitch = rib centre, default rib centre) |  |
 | `--model auto\|2d\|1d` | Wall model for the reading | `auto` |
 | `--gas-scale GAS_SCALE` | Multiplier on the gas-side heat transfer (scenario) | `1` |
 | `--reading K` | Infer T_wg and q from this reading at the first --depth |  |
@@ -374,6 +443,20 @@ bsep gas CONFIG [options]
 | `--freeze EPS` | Also the performance for these freeze area ratios (1 = throat) |  |
 | `-o, --out OUT` | CSV path of the mole fractions |  |
 
+### bsep layer
+
+Thickness of the gas boundary layer along the wall, and where the flow accelerates strongly.
+
+```bash
+bsep layer CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with a cooling block | |
+| `--svg SVG` | Write the drawing to this file |  |
+| `--csv CSV` | Write the values along the wall to this file |  |
+
 ### bsep uncooled
 
 The chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall.
@@ -392,6 +475,23 @@ bsep uncooled CONFIG [options]
 | `--emissivity EMISSIVITY` | Emissivity of the outer surface, needed for radiation |  |
 | `--T-limit K` | Highest wall temperature allowed. Left out, it is the end of the conductivity data |  |
 | `-o, --out OUT` | CSV path of the wall along the axis |  |
+
+### bsep view
+
+A finished result as a wall map, a heat balance, the cooling circuit by station or a map over two inputs.
+
+```bash
+bsep view CONFIG SHOW [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--circuit N` | Cooling circuit, from 1 | `1` |
+| `--fire` | Heat-balance: also the heat of the whole transient, with what the wall keeps |  |
+| `--x NAME FROM TO N` | Map: first input, one of pc, of, eps, l_star, contraction, helix, height, width, wall |  |
+| `--y NAME FROM TO N` | Map: second input |  |
+| `--result isp\|thrust\|T_wg\|dp\|T_out` | Map: the result shown | `isp` |
+| `-o, --out OUT` | CSV path |  |
 
 ### bsep rules
 
@@ -433,6 +533,25 @@ bsep size CONFIG [options]
 | `--min-throat MM` | Smallest throat diameter that can be made |  |
 | `--max-exit MM` | Largest exit diameter |  |
 | `--max-length MM` | Largest length from injector face to exit |  |
+
+### bsep nozzle
+
+Bell with the highest delivered thrust at sea level inside a length, on the throat and chamber of the design.
+
+```bash
+bsep nozzle CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--max-length MM` | Largest length from injector face to exit, or the printed height (default: limits.length of the design) |  |
+| `--max-exit MM` | Largest exit diameter (default: limits.exit_diameter of the design) |  |
+| `--max-angle DEG` | Steepest wall to the axis (default 45, the overhang limit of the print check for an engine printed along its axis) |  |
+| `--margin MARGIN` | Smallest exit wall pressure over separation pressure (default 1.26) |  |
+| `--flow` | Check the gain with the 2-D flow solver on two meshes, about 3 minutes |  |
+| `--engine` | Analyse both designs with their cooling and list what else changes |  |
+| `-o, --out OUT` | JSON path of the result |  |
+| `--save YAML` | Save the design with the chosen bell |  |
 
 ### bsep exhaust
 
@@ -562,7 +681,7 @@ bsep sensitivity CONFIG [options]
 | `--inputs INPUTS` | Inputs, or name=step (default all that the config has): pc, of, eta_cstar, thrust, channel_width, channel_height, n_channels, liner_thickness, roughness, coolant_T_in, gas_scale, delivery_pressure |  |
 | `--outputs OUTPUTS` | Metric names (default: ideal and delivered Isp, delivered thrust, peak hot wall, coolant out T, jacket dp, fuel pressure margin, min yield SF) |  |
 | `--workers WORKERS` | Worker processes (1 = in this process) | `4` |
-| `--ipa-table` | IPA property table (about 20x faster. Wall differs by about 0.1 K) |  |
+| `--ipa-table` | IPA property table (about 20x faster, wall differs by about 0.1 K) |  |
 | `-o, --out OUT` | CSV path (default runs/&lt;name>_sensitivity.csv) |  |
 | `--json JSON` | Also write the full result as JSON |  |
 | `--svg SVG` | Folder for one tornado SVG per output |  |
@@ -689,9 +808,10 @@ bsep fire HARDWARE [options]
 | `--label LABEL` | Name to print with the result | `` |
 | `--extend SPEC` | Bolt-on nozzle extension from the existing exit, 'key=value,...': eps= \| pe_bar= \| length_mm= . Shape=conical\|parabola\|bell. Alpha_deg=. Theta_e_deg=. Cooling=radiation\|heat_sink\|regen. Emissivity=. Thickness_mm=. Burn=. T_sink=. Material=IN718\|CuCrZr |  |
 | `--cut SPEC` | Nozzle cut back: eps= \| pe_bar= \| length_mm= (divergent length from the throat) |  |
-| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
+| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter, omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
 | `--startup` | Also the start-up transient (slow) |  |
 | `--fast` | Skip the boundary-layer and kinetics loss models |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 | `--json JSON` | Write the full prediction (with station arrays) as JSON |  |
 
 ### bsep envelope
@@ -713,7 +833,7 @@ bsep envelope HARDWARE [options]
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
 | `--extend SPEC` | Bolt-on nozzle extension from the existing exit, 'key=value,...': eps= \| pe_bar= \| length_mm= . Shape=conical\|parabola\|bell. Alpha_deg=. Theta_e_deg=. Cooling=radiation\|heat_sink\|regen. Emissivity=. Thickness_mm=. Burn=. T_sink=. Material=IN718\|CuCrZr |  |
 | `--cut SPEC` | Nozzle cut back: eps= \| pe_bar= \| length_mm= (divergent length from the throat) |  |
-| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
+| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter, omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
 | `--pc PC` | Node Pc, bar: lo:hi:n or a comma list | `20:60:5` |
 | `--of OF` | Node O/F: lo:hi:n or a comma list | `1.2:1.9:4` |
 | `--axis pc\|mdot` | Vertical axis of the map, chamber pressure or fuel flow | `pc` |
@@ -745,6 +865,7 @@ bsep plan HARDWARE [options]
 | `--of OF` | Mixture ratio of the planned fires | `1.5` |
 | `--of-offset OF_OFFSET` | Add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %) |  |
 | `--burn BURN` | Length of each fire, s | `5` |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 | `--workers WORKERS` | Number of processes to use | `3` |
 | `--traces` | Predicted time traces (Pc, flows, thrust, wall and coolant temperatures) of each fire, as &lt;out>_traces.csv and in the HTML (start-up transient model, slow) |  |
 | `--jacket-hold JACKET_HOLD` | Size a jacket outlet orifice per Pc so the outlet holds this, bar abs (keeps IPA liquid at low Pc) |  |
@@ -780,13 +901,96 @@ bsep compare-fire HARDWARE MEASURED [options]
 | `MEASURED` | .h5 (needs --channels), a 100 Hz reduction CSV, or a tests CSV with --test-id | |
 | `--test-id TEST_ID` | Row of the tests file to use |  |
 | `--channels CHANNELS` | h5: 'pc=PTX101,p_jacket_in=PTX104,T_jacket_in=TCX101,p_jacket_out=PTX105,T_jacket_out=TCX106' |  |
-| `--p-amb P_AMB` | Ambient pressure, bar abs (REQUIRED in practice: gauge channels. Default 1.01325 is a stated value) |  |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (REQUIRED in practice: gauge channels, default 1.01325 is a stated value) |  |
 | `--label LABEL` | Name to print with the result |  |
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--coolant-fraction COOLANT_FRACTION` | Fraction of the fuel through the jacket (film routing) |  |
 | `--eta ETA` | C\* efficiency for the blind prediction |  |
 | `--json JSON` | Write the result to this JSON file |  |
 | `--save-inferred SAVE_INFERRED` | Write the inferred values (labelled) to JSON |  |
+
+### bsep testdata
+
+Test data of any logger: channel map, steady window, events and reduced results with their source.
+
+```bash
+bsep testdata FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Delimited text file, one row per sample. For an AEL .h5 file the channels are listed | |
+| `--map MAP.yaml` | Channel map. Without it the file is described and a map is proposed |  |
+| `--propose MAP.yaml` | Write the proposed map here, to be checked and completed |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs (needed with gauge pressures) |  |
+| `--throat-mm THROAT_MM` | Measured throat diameter, mm, for c\* and the thrust coefficient |  |
+| `--window START END` | Steady window, s (default: found) |  |
+| `--mark TIME:NAME` | Event marker, for example 3.2:valve open. May be repeated |  |
+| `--series` | Also write every sample in SI units |  |
+| `--compare HARDWARE` | Compare the window with the prediction for this engine file or config |  |
+| `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
+
+### bsep heatflux
+
+Heat flux at the hot wall from thermocouples inside it (inverse conduction).
+
+```bash
+bsep heatflux FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Data file of a logger, read through its channel map | |
+| `--map MAP.yaml` | Channel map, see bsep testdata |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--from START` | Start of the stretch, s |  |
+| `--to STOP` | End of the stretch, s |  |
+| `-o, --out CSV` | Write the result against time |  |
+| `--tc NAME:DEPTH_MM[:LAG_MS]` | Thermocouple of the map, its depth from the hot wall and the time constant of its junction. Give it twice for two |  |
+| `--material MATERIAL` | Liner condition of the materials library, for example IN718 |  |
+| `--radius-mm RADIUS_MM` | Hot wall radius of a round chamber (default: flat) |  |
+| `--thickness-mm THICKNESS_MM` | Wall thickness, needed with --far |  |
+| `--far insulated | H:T` | Far side of the wall: insulated, or the coolant's coefficient in W/(m2 K) and temperature in K. Not needed with two thermocouples |  |
+| `--share SHARE` | 2 sigma of the flux over its peak that is accepted (default 0.05) |  |
+
+### bsep firefilter
+
+Flows and c\* efficiency through a burn, filtered from pressure and feed readings.
+
+```bash
+bsep firefilter FILE ENGINE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Data file of a logger, read through its channel map | |
+| `ENGINE` | Engine config or as-built hardware file, for the ideal c\* and the injector | |
+| `--map MAP.yaml` | Channel map, see bsep testdata |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--from START` | Start of the stretch, s |  |
+| `--to STOP` | End of the stretch, s |  |
+| `-o, --out CSV` | Write the result against time |  |
+| `--throat-mm THROAT_MM` | Measured throat diameter (default: of the engine file) |  |
+| `--injector` | Also use the pressures ahead of the injector with the CdA of the engine file |  |
+
+### bsep clip
+
+Tie a camera clip to the test record by shared events, and turn what it shows into event markers.
+
+```bash
+bsep clip CLIP RECORD [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CLIP` | MP4, MOV or AVI file. Without --pair only its frame times are listed | |
+| `RECORD` | Data file of the test, read through --map. Needed for events by name | |
+| `--map MAP.yaml` | Channel map of the record, see bsep testdata |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--pair CLIP_S:EVENT` | Clip time of the first frame that shows an event, and its time in the record or the start of its name, for example 3.21:Ignition or 8.3:8.005. May be repeated |  |
+| `--slow SLOW` | How many times slower than life the clip plays, for a slow-motion clip |  |
+| `--mark CLIP_S:NAME` | Clip time of the first frame that shows something new, and what it is. May be repeated |  |
+| `--write-map MAP.yaml` | Write the channel map with the marks as event markers |  |
 
 ### bsep stand
 
@@ -877,6 +1081,33 @@ Verification registry. Further arguments go to it (--csv, --md).
 bsep verify
 ```
 
+### bsep examples
+
+Worked examples from books and reports, with the printed answer beside the program's own.
+
+```bash
+bsep examples ID [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `ID` | One example, in full. Left out, all are listed | |
+| `--csv CSV` | Write every answer to this file |  |
+
+### bsep fires
+
+Prediction against every fire that is held, the misses included.
+
+```bash
+bsep fires [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--group gas_flux\|zoned_flux\|film_flux\|film_cstar\|separation\|wall_pressure\|side_load\|thrust_coefficient\|throat_clean\|throat_soot\|acoustic\|cda\|eta_cstar\|coolant_rise` | List the rows of one quantity |  |
+| `--csv PATH` | Write every row |  |
+| `--png PATH` | Draw predicted over measured for every row |  |
+
 ### bsep handcalc
 
 Hand calcs next to the simulation: quantity, hand, sim, ratio, status.
@@ -904,6 +1135,23 @@ bsep band CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | CSV path (default runs/&lt;name>_band.csv) |  |
 | `--workers WORKERS` | Number of processes to use |  |
+
+### bsep outside
+
+Results of an outside CFD, FE or test program beside the prediction.
+
+```bash
+bsep outside RESULT CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `RESULT` | Result file (YAML or JSON), tables in the same folder. With --template: the engine config | |
+| `CONFIG` | Engine config the result was made for | |
+| `--template nozzle\|plume\|manifold\|coolant\|gas_side\|injector\|wall_fe` | Print an example result file of this kind, tied to the engine config when one is given |  |
+| `--record` | Keep the comparison in data/verification/outside/, where the verification registry shows it |  |
+| `--replace` | With --record: replace a kept comparison of the same name |  |
+| `-o, --out OUT` | JSON path of the comparison |  |
 
 ### bsep cfd
 

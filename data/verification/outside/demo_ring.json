@@ -1,0 +1,75 @@
+{
+ "kind": "manifold",
+ "name": "demo_ring",
+ "source": {
+  "program": "OpenFOAM v2606 pimpleFoam",
+  "date": "2026-12-22"
+ },
+ "measured": false,
+ "note": "",
+ "design": "demo_3kN_40bar",
+ "design_key": "0459f359dce948b8",
+ "limits_set_by": "plan of docs/verification/manifold-cfd-results.md",
+ "limits_before_run": true,
+ "rows": [
+  {
+   "quantity": "lowest_over_mean",
+   "label": "lowest_over_mean",
+   "circuit": null,
+   "leg": null,
+   "meaning": "flow of the channel with the least flow over the mean of all channels",
+   "unit": "-",
+   "model": "1-D ring network, both tee momentum bounds",
+   "value": 0.983926,
+   "coarse": 0.980345,
+   "low": 0.995936,
+   "high": 0.998128,
+   "difference": -0.0120587
+  },
+  {
+   "quantity": "port_total",
+   "label": "port_total",
+   "circuit": null,
+   "leg": null,
+   "meaning": "flow-weighted total pressure at the inlet port less the static pressure at the end of the stubs",
+   "unit": "Pa",
+   "model": "1-D ring network, both tee momentum bounds",
+   "value": 811333.0,
+   "coarse": 805725.0,
+   "low": 787196.0,
+   "high": 791013.0,
+   "difference": 0.0256886
+  }
+ ],
+ "checks": [
+  {
+   "name": "lowest_over_mean against the prediction",
+   "value": -0.0120587,
+   "limit": 0.015,
+   "status": "pass",
+   "why": null
+  },
+  {
+   "name": "lowest_over_mean, change from the coarser mesh",
+   "value": 0.0036528,
+   "limit": 0.003,
+   "status": "FAIL",
+   "why": null
+  },
+  {
+   "name": "port_total against the prediction",
+   "value": 0.0256886,
+   "limit": 0.05,
+   "status": "pass",
+   "why": null
+  },
+  {
+   "name": "port_total, change from the coarser mesh",
+   "value": 0.00696019,
+   "limit": 0.02,
+   "status": "pass",
+   "why": null
+  }
+ ],
+ "status": "FAIL"
+}

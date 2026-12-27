@@ -57,6 +57,7 @@
       R('rec', 'Post recess', 'injector.layout.recess', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }), R('pw', p.oxName + ' post tip wall', 'injector.layout.post_wall', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-layout' }), R('tol', 'Machining tolerance ±', 'injector.layout.tolerance', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }),
       R('emx', 'Element mixing efficiency', 'injector.layout.mixing_efficiency', { dp: 3, opt: 1, wk: 'injector-wall' }), R('plt', 'Plate thickness', 'injector.layout.plate_thickness', { kind: 'Lmm', dp: 2, opt: 1, noVar: 1, wk: 'injector-layout' }), R('pld', 'Plate outer diameter', 'injector.layout.plate_outer_diameter', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' })]);
     else want = dp;
+    want = want.concat(C.faceRows || []);          // injector face rows (r13_models.js)
     const sig_ = a => a.map(r => r.k + r.path + r.lab).join('|');
     if (kd_ !== 'orifice' && kd_ !== 'none' && kd_ !== 'blend') { const hf = (engine.cfg.injector || {}).high_frequency || {}, F = (k, lab, path, o) => R('hf' + k, lab, 'injector.high_frequency.' + path, Object.assign({ wk: 'high-frequency' }, o));
       want = want.concat([F('n', 'Interaction index n', 'n', { dp: 3, opt: 1 }), F('t', 'Sensitive time lag', 'tau', { dp: 6, opt: 1, unit: 's' })], hf.cavity ? [F('ca', 'Cavity open area / face', 'cavity.area_fraction', { dp: 3 }), F('cd', 'Cavity depth', 'cavity.depth', { kind: 'Lmm', dp: 2 }), F('ch', 'Cavity sound speed', 'cavity.sound_speed', { dp: 0, opt: 1, unit: 'm/s' })] : [],
@@ -97,6 +98,19 @@
     return { injector: b, orifice_injector: null };
   }
   C.injTypeBlock = typeBlock;
+  /* the server moves the start values of a type until its layout checks pass (injector/start.py). The answer is dropped if the block was edited meanwhile */
+  const blockNow = () => JSON.stringify(engine.cfg.injector);
+  function fitStart() {
+    const held = blockNow(), type = typeOf(); A.injFit = null; if (!type || type === 'orifice') return; delete A.tk.injstart;
+    C.task('injstart', 'injector_start', {}, { run: true, label: 'Injector start values', done: d => {
+      if (blockNow() !== held) return;
+      if (d.changes.length) { const b = JSON.parse(held); d.changes.forEach(c => { (c.input === 'n_elements' || c.input === 'rbar_in_fuel' ? b : (b.element = b.element || {}))[c.input] = c.new; }); engine.edit({ injector: b }); C.noteChange(); }
+      A.injFit = Object.assign({ held: blockNow() }, d); paintFit(); } });
+  }
+  const fitText = () => { const f = A.injFit; if (!f || !engine.cfg || f.held !== blockNow()) return '';
+    const l = f.changes.map(c => c.name + ' ' + (c.old == null ? '' : 'from ' + c.old + ' ') + 'to ' + c.new).join(', ');
+    return l ? '<div class="note">Start values changed so that the elements fit: ' + H(l) + '.</div>' : f.failed.length ? '<div class="note warn">No start values were found that fit. ' + f.failed.map(c => H(c.name[0].toUpperCase() + c.name.slice(1) + (c.fix ? ': ' + c.fix : ' fails'))).join('. ') + '.</div>' : ''; };
+  const paintFit = () => qa('.injFit').forEach(e => { e.innerHTML = fitText(); });
   /* inputs of a type that still hold the start value the type list gave them, by comparison with a fresh start block */
   const START = { cd_ox: 'C<sub>d</sub> oxidiser', cd_fuel: 'C<sub>d</sub> fuel', pintle_diameter: 'pintle diameter', n_ports: 'ports', blockage: 'slot blockage', n_holes_ox: 'oxidiser holes', n_holes_fuel: 'fuel holes', cone_fuel_deg: 'fuel cone angle', post_wall: 'post wall' };
   const startsLeft = () => {
@@ -105,10 +119,11 @@
   };
   C.injStartsLeft = startsLeft;
   const startNote = () => { const l = startsLeft(); return l.length ? '<div class="note warn" id="injStarts">Start values, not design values: ' + l.map(k => START[k]).join(', ') + '. Replace them with your own.</div>' : ''; };
-  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + startNote(); };
+  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + '<div class="injFit">' + fitText() + '</div>' + startNote(); };
 
   /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
   const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];
+  C.orificeKind = k => { const f = OF.find(x => x[0] === k); return f ? f[2] : null; };
   const oriVal = () => A.ori || (A.ori = { fluid: 'water', solve: 'd', cdm: 'l_over_d', v: Object.fromEntries(OF.map(f => [f[0], +f[3]])) });
   const oriShow = f => { const v = oriVal().v[f[0]]; return !isNum(v) ? '' : String(+(f[2] ? KIND[f[2]].to(v) : v).toPrecision(6)); };
   function oriForm() {
@@ -140,7 +155,7 @@
     const sheets = rTable('Where the sheets meet', [['Recess', isNum(s.recess_mm) ? mx.mm(s.recess_mm, 2) : 'not given', isNum(s.recess_mm) ? mx.umm() : '', w], ['Recess to reach the outer wall', mx.mm(s.collision_length_mm, 2), mx.umm(), w], ['Recess number', n(s.recess_number, 2), '', w], ['Sheets meet', s.mixing || '-', '', w], ['Inner film', mx.mm(s.inner_film_mm, 3), mx.umm(), w], ['Outer film', mx.mm(s.outer_film_mm, 3), mx.umm(), w]]);
     const angles = mx.table(['Full cone angle', '°'], [['Inner sheet at exit', a.inner_exit], ['Outer sheet at exit', a.outer_exit], ['Inner sheet after the outer nozzle', a.inner_through_outer_nozzle], ['Merged outside the injector, unvalidated', a.combined_outside], ['Mixed inside the outer nozzle, unvalidated', a.mixed_inside]].map(r => [r[0], n(r[1], 1)]));
     const worst = t.worst_case ? rTable('With ' + mx.mm(t.tolerance_mm, 3) + ' ' + mx.umm() + ' on every dimension', [[oxN() + ' flow, worst case', '±' + fmt(t.worst_case.ox.flow_pct, 1), '%', w], ['Fuel flow, worst case', '±' + fmt(t.worst_case.fuel.flow_pct, 1), '%', w], ['Mixture ratio', fmt(t.of_low, 3) + ' to ' + fmt(t.of_high, 3), '', w]]) : '';
-    const sens = mx.table(['Flow change per +0.01 mm', '%'], t.sensitivity.map(r => [H(r.circuit + ', ' + r.dimension), fmt(r.flow_pct_per_0p01mm, 2)]));
+    const sens = mx.table(['Flow change per +' + C.mmT(0.01, 2), '%'], t.sensitivity.map(r => [H(r.circuit + ', ' + r.dimension), fmt(r.flow_pct_per_0p01mm, 2)]));
     const dp = mx.table(['Circuit', SY.dp + ' as designed ' + ku('P'), 'with the held C<sub>d</sub> error ' + ku('P')], c.dp.map(r => [H(r.circuit), kd('P', r.design_bar * 1e5, 2), isNum(r.with_error_low_bar) ? kd('P', r.with_error_low_bar * 1e5, 2) + ' to ' + kd('P', r.with_error_high_bar * 1e5, 2) : 'measured']));
     return sheets + angles + dp + worst + sens + mx.flags(c.flags);
   }
@@ -188,8 +203,8 @@
   const dropTable = d => { const r = d.pressure_drops || [], c = v => (isNum(v) ? fmt(v, 3) : '-'); return r.length ? mx.table(['Pressure drop at the design flow', oxN() + ' C<sub>d</sub>', oxN() + ' ' + ku('P'), 'Fuel C<sub>d</sub>', 'Fuel ' + ku('P')], r.map(x => ({ cls: x.key === 'friction' ? 'sel' : '', cells: [H(x.name), c(x.cd_ox), kd('P', x.dp_ox_bar * 1e5, 2), c(x.cd_fuel), kd('P', x.dp_fuel_bar * 1e5, 2)] }))) + '<ul class="flagl">' + r.map(x => '<li>' + H(x.name + ': ' + x.note) + '</li>').join('') + '</ul>' : ''; };
   function jetTables(j) {
     if (!j) return ''; const sw = j.kind === 'swirl', cones = !sw && j.circuits.some(e => isNum(e.full_cone_deg)), drops = j.circuits.some(e => isNum(e.drop_mass_median_um)), n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-');
-    const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum N'] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum N'].concat(cones ? ['Cone at exit °'] : [], drops ? ['Mass median drop µm, unvalidated'] : []);
-    const rows = j.circuits.map(e => [H(e.circuit), n(e.velocity, 1)].concat(sw ? [n(e.velocity_axial, 1), n(e.velocity_tangential, 1), n(e.full_cone_deg, 1)] : [fmt(e.velocity_ideal, 1)], [n(e.momentum_rate_N, 3)], cones ? [n(e.full_cone_deg, 1)] : [], drops ? [n(e.drop_mass_median_um, 0)] : []));
+    const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum ' + ku('F')] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum ' + ku('F')].concat(cones ? ['Cone at exit °'] : [], drops ? ['Mass median drop µm, unvalidated'] : []);
+    const rows = j.circuits.map(e => [H(e.circuit), n(e.velocity, 1)].concat(sw ? [n(e.velocity_axial, 1), n(e.velocity_tangential, 1), n(e.full_cone_deg, 1)] : [fmt(e.velocity_ideal, 1)], [isNum(e.momentum_rate_N) ? kd('F', e.momentum_rate_N, 3) : '-'], cones ? [n(e.full_cone_deg, 1)] : [], drops ? [n(e.drop_mass_median_um, 0)] : []));
     return mx.table(head, rows) + rTable('Between the circuits', [['Momentum ratio, ox over fuel', n(j.momentum_ratio_ox_fuel, 3), '', 'injector-jets']].concat(sw ? [['Axial momentum ratio, ox over fuel', n(j.momentum_ratio_axial_ox_fuel, 3), '', 'injector-jets']] : [], [['Momentum flux ratio, fuel over ox', n(j.momentum_flux_ratio_fuel_ox, 3), '', 'injector-jets'], ['Velocity ratio, fuel over ox', n(j.velocity_ratio_fuel_ox, 3), '', 'injector-jets']])
       .concat(isNum(j.combined_half_angle_deg) ? [['Combined sheet half-angle, unvalidated', fmt(j.combined_half_angle_deg, 1), '°', 'injector-jets']] : [], isNum(j.resultant_angle_deg) ? [['Resultant of the jets from the axis', fmt(j.resultant_angle_deg, 1), '°', 'injector-types']] : [])) + mixTables(j.mixing) + mx.flags(j.flags);
   }
@@ -215,20 +230,21 @@
   ST.injector = {
     html() {
       syncRows(); this.shown = typeOf(); const k = kindOfInj(), p = mx.prop();
-      const els = card('sec-els', 'injector', k === 'orifice' ? 'Orifice injector' : 'Injector elements', k === 'orifice' ? 'holes per side, sized at the design point' : typed() ? TYPES[typeOf()].toLowerCase() + ', sized at the design point' : 'swirl elements, sized at the design point', '<div id="injTypeBox"></div><div id="injTbl"></div>');
+      const els = card('sec-els', k === 'orifice' ? 'orifice' : typed() ? 'injector-types' : 'injector', k === 'orifice' ? 'Orifice injector' : 'Injector elements', k === 'orifice' ? 'holes per side, sized at the design point' : typed() ? TYPES[typeOf()].toLowerCase() + ', sized at the design point' : 'swirl elements, sized at the design point', '<div id="injTypeBox"></div><div id="injTbl"></div>');
       const spray = k === 'orifice' ? (p.ox === 'N2O' ? card('sec-spray', 'n2o-eq', 'N2O flow models', 'SPI, HEM and NHNE for the chosen holes', '<div id="injDraw"></div><div id="n2oMod"></div><div id="orJets"></div>') : card('sec-spray', 'orifice', 'Jets', 'velocity and momentum at the design point', '<div id="injDraw"></div><div id="orJets"></div>'))
         : typed() ? card('sec-spray', 'injector-types', 'Element, jets and mixing', 'section, velocity, momentum and mixing at the design point', '<div id="injDraw"></div><div id="injJets"></div>')
         : card('sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<div id="injDraw"></div><div id="injSpray"></div><div id="injJets"></div>');
       const coax = k === 'orifice' ? '' : (typed() ? '' : card('sec-sheets', 'injector-coax', 'Sheets and recess', 'where the two sheets meet, cone angles, tolerance and pressure drop', '<div id="injSheets"></div>'))
         + card('sec-face', 'injector-layout', 'Face layout', 'element positions, clearances and what cannot be built', '<div id="injFaceDraw"></div><div id="injFace"></div>')
         + card('sec-wallgas', 'injector-wall', 'Gas at the wall', 'mixture ratio of the outer ring and what it does to the wall', '<div id="injWallGas"></div>');
-      return skeleton(els + spray + coax
+      const boil = card('sec-boil', 'injector-boiling', 'Boiling at the injector', 'vapour pressure against the pressures ahead of the holes and in the chamber, absolute', '<div id="injBoil"></div>');
+      return skeleton(els + boil + spray + coax
         + (k === 'swirl' || k === 'orifice' ? card('sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="injCstar"></div>') : '')
-        + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
-        + (k === 'orifice' ? '' : card('sec-hf', 'high-frequency', 'High-frequency screen, unvalidated', 'a mode grows when this injector lies above its curve', '<div id="ch-hf"></div><div class="act"><button class="bt sm" id="hfCav"></button><button class="bt sm" id="hfBaf"></button></div><div id="injHf"></div>'))
+        + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>. Below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
+        + (k === 'orifice' ? '' : card('sec-hf', 'high-frequency', 'High-frequency screen, unvalidated', 'a mode grows when this injector lies above its curve', '<div id="ch-hf"></div><div class="act"><button class="bt sm" id="hfCav">Acoustic cavities</button><button class="bt sm" id="hfBaf">Baffle</button></div><div id="injHf"></div>'))
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
-        + card('sec-sweeps', 'injector', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
-        + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop; independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>')
+        + card('sec-sweeps', 'injector-count', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
+        + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop. Independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>')
         + card('sec-cold', 'cold-flow', 'Cold flow', 'water through each circuit, predicted for the stand test', '<div id="ch-cold"></div><div class="act"><button class="bt sm" id="injToCold">Open Cold flow in Test mode</button><span class="hint" id="coldNote"></span></div>')
         + card('sec-coldred', 'cold-flow-reduction', 'Cold-flow test', 'measured against design CdA, with the zero reading and the line loss taken off', coldForm()),
         '<div id="injBanner"></div>' + inspector() + '<div class="panelbox"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:4px 0"></div></div>');
@@ -236,7 +252,7 @@
     update() {
       if (this.shown !== typeOf() && q('#injTbl')) { C.renderContent(); return; }                 // the cards depend on the element type
       syncRows(); q('#banner').innerHTML = C.banner(); C.fillInspector('injector'); const oi = q('#oriIn'); if (oi && !oi.firstChild) oi.innerHTML = oriForm(); oriOut(); const t1 = T1_(); if (!t1) return; const k = kindOfInj(), p = mx.prop(), tb = q('#injTypeBox'); if (tb && k !== 'blend') { const h = typeSelect(); if (tb.dataset.h !== h) { tb.innerHTML = h; tb.dataset.h = h; } }
-      if (k === 'blend') { q('#injTbl').innerHTML = '<div class="hint">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
+      if (k === 'blend') { q('#injTbl').innerHTML = '<div class="empty">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
       if (k === 'none') { q('#injTbl').innerHTML = '<div class="empty">This design has no injector block.</div><div class="act"><button class="bt sm def" id="addSwirl">Add a swirl injector</button><button class="bt sm" id="addOri">Add an orifice injector</button></div>'; return; }
       const r = mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector'), d = r.d;
       if (!d) { q('#injTbl').innerHTML = mx.note(r); } else if ((d.kind === 'orifice') !== (k === 'orifice') || (d.kind || 'coax_swirl') !== (typeOf() || 'coax_swirl')) { q('#injTbl').innerHTML = '<div class="empty">Calculating the injector</div>'; } else this.fill(d, k, p, r.busy);
@@ -244,6 +260,11 @@
     },
     fill(d, k, p, busy) {
       const fl = d.fluids, f1 = T1_().feed;
+      if (d.boiling && q('#injBoil')) {
+        const W = { liquid: ['pass', 'Liquid all the way'], 'boils in the holes': [null, 'Boils in the holes'], 'boils before the holes': [null, 'Has boiled before the holes'], gas: [null, 'Enters as a gas'], 'not known': [null, 'No vapour pressure held'] };
+        q('#injBoil').innerHTML = '<div style="overflow-x:auto">' + mx.table(['', C.sub('p', 'sat') + ' ' + ku('P'), 'Ahead of the holes', 'Chamber', 'State'], [['ox', p.oxName], ['fuel', p.fuelName]].map(([s, n]) => { const b = d.boiling[s], w = W[b.state]; return [n + ', ' + kd('T', b.T, 0) + ' ' + ku('T'), b.p_vap == null ? '-' : kd('P', b.p_vap, 1), kd('P', b.p_in, 1), kd('P', b.pc, 1), '<span class="st-pill">' + GL[b.ok ? 'pass' : 'need'] + w[1] + (b.ok ? '' : ', not checked') + '</span>']; })) + '</div>'
+          + (d.verdict === 'not checked' ? '<div class="hint">' + H(C.unitText(CAE_FIX.plain(d.why))) + '</div>' : '');
+      }
       if (k === 'orifice') {
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Holes', 'Hole ' + mx.umm(), 'Area mm²', 'C<sub>d</sub>', 'G kg/(m² s)', SY.dp + ' ' + ku('P'), SY.md + ' g/s'], d.elements.map(e => [H(e.circuit), e.n_holes, mx.mm(e.d_hole_mm, 3), fmt(e.A_total_mm2, 2), fmt(e.Cd, 2), fmt(e.G_kg_m2s, 0), kd('P', e.dp_design_bar * 1e5, 2), fmt(e.mdot * 1e3, 1)]));
         if (d.n2o_models && q('#n2oMod')) { const o = d.n2o_models, st = d.n2o_state || {}, mmax = Math.max(...['spi', 'hem', 'nhne'].map(m => o[m].G));
@@ -268,7 +289,7 @@
           + (d.resized && d.resized.length && isNum(d.resized[0].outer_air_core_minus_post_mm) ? '<div class="hint">Outer air core minus the ' + p.oxName + ' post: ' + mx.mm(d.resized[0].outer_air_core_minus_post_mm, 2) + ' ' + mx.umm() + (d.resized[0].outer_air_core_minus_post_mm < 0 ? ' (negative: the fuel air core would touch the post)' : '') + '</div>' : '')
           + (d.residuals && d.residuals.length ? mx.table(['Held cold-flow residual', 'C<sub>d</sub> above the model %', p.oxName + ' ' + SY.dp + ' ' + ku('P'), 'Fuel ' + SY.dp + ' ' + ku('P'), 'Spare fuel ' + ku('P')], d.residuals.map(x => [H(x.residual), fmt(x.cd_over_pct, 1), kd('P', x.dp_ox_bar * 1e5, 2), kd('P', x.dp_fuel_bar * 1e5, 2), x.fuel_margin_bar != null ? kd('P', x.fuel_margin_bar * 1e5, 2) : '-'])) : '');
       }
-      q('#results').innerHTML = rTable('Fluids at the injector', [[SY.pc, kd('P', fl.pc, 1), ku('P') + '(abs)', 'perf'], [SY.dp + ' ' + p.oxName, kd('P', fl.dp_ox, 2), ku('P'), 'injector'], [SY.dp + ' fuel', kd('P', fl.dp_fuel, 2), ku('P'), 'injector'], [p.oxName + ' T', kd('T', fl.T_ox, 0), ku('T'), 'injector'], ['Fuel T', kd('T', fl.T_fuel, 0), ku('T'), 'injector'], [p.oxName + ' density', fmt(fl.rho_ox, 0), 'kg/m³', 'injector'], ['Fuel density', fmt(fl.rho_fuel, 0), 'kg/m³', 'injector']])
+      q('#results').innerHTML = rTable('Fluids at the injector', [[SY.pc, kd('P', fl.pc, 1), ku('P') + '(abs)', 'perf'], [SY.dp + ' ' + p.oxName, kd('P', fl.dp_ox, 2), ku('P'), 'sym-dp'], [SY.dp + ' fuel', kd('P', fl.dp_fuel, 2), ku('P'), 'sym-dp'], [p.oxName + ' T', kd('T', fl.T_ox, 0), ku('T'), 'prop-cards'], ['Fuel T', kd('T', fl.T_fuel, 0), ku('T'), (engine.cfg.cooling || []).some(c => c.coolant === engine.cfg.operating.fuel) ? 'cooling-layout' : 'prop-cards'], [p.oxName + ' density', fmt(fl.rho_ox, 0), 'kg/m³', 'coolant-props'], ['Fuel density', fmt(fl.rho_fuel, 0), 'kg/m³', 'coolant-props']])
         + rTable('Feed the injector needs', [['Fuel pressure' + (d.source ? ', from the feed block' : ''), kd('P', f1.fuel.injector_requirement, 1), ku('P') + '(abs)', 'feed'], [p.oxName + ' pressure' + (d.source ? ', from the feed block' : ''), kd('P', f1.ox.injector_requirement, 1), ku('P') + '(abs)', 'feed']].concat(d.source && d.geometry ? [['Fuel manifold with this injector', kd('P', d.geometry.circuits.fuel.manifold_pressure_bar * 1e5, 1), ku('P') + '(abs)', 'feed'], [p.oxName + ' manifold with this injector', kd('P', d.geometry.circuits.ox.manifold_pressure_bar * 1e5, 1), ku('P') + '(abs)', 'feed']] : []));
       if (q('#injWallGas')) q('#injWallGas').innerHTML = wallGas(d.wall_gas);
       if (q('#injHf')) { const hf = (engine.cfg.injector || {}).high_frequency || {}; q('#injHf').innerHTML = highFreq(d.high_frequency); highFreqChart(d.high_frequency);
@@ -323,7 +344,7 @@
       if (rows.some(x => isNum(x.ox_injector_kg_s))) s.push({ n: oxN() + ' circuit', c: '--s1', x: xs, y: rows.map(x => x.ox_injector_kg_s) });
       if (rows.some(x => isNum(x.fuel_jacket_plus_injector_kg_s))) s.push({ n: 'Jacket + fuel', c: '--s2', x: xs, y: rows.map(x => x.fuel_jacket_plus_injector_kg_s), dash: '5 4' });
       C.chart(host, { h: 160, series: s, unit: 'kg/s', xlab: 'water, Δp ' + ku('P'), dec: 2, tipTitle: x => 'Δp ' + fmt(x, 1) + ' ' + ku('P'), right: 96 });
-      q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.');
+      q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.') + rows.filter(x => x.jacket_ok === false).map(x => ' At ' + fmt(KIND.P.to(x.dp_bar * 1e5), 1) + ' ' + ku('P') + ': ' + x.reason + '.').join('');
     },
     coldTest() {
       const host = q('#cfOut'), t = A.tk.cfred; if (!host) return; if (!t) { host.innerHTML = ''; return; }
@@ -343,7 +364,7 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'cfFluid') { A.cfFluid = e.target.value; return; }
     if (e.target.id === 'cfFile') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) { q('#cfMsg').textContent = 'The file is over 200 kB.'; return; } f.text().then(t => { q('#cfText').value = A.cfText = t; q('#cfSource').value = A.cfSource = f.name; }); return; }
-    if (e.target.id === 'injType') { delete A.tk.injscan; engine.edit(typeBlock(e.target.value)); C.noteChange(); C.log('Injector type set to ' + TYPES[e.target.value] + ' with start values'); return; }
+    if (e.target.id === 'injType') { delete A.tk.injscan; engine.edit(typeBlock(e.target.value)); C.noteChange(); C.log('Injector type set to ' + TYPES[e.target.value] + ' with start values'); fitStart(); return; }
     const id = e.target.id; if (id !== 'oriFluid' && id !== 'oriSolve' && id !== 'oriCdm') return;
     const s = oriVal(); for (const i of qa('[data-ori]')) { const f = OF.find(x => x[0] === i.dataset.ori), v = Number(i.value); if (Number.isFinite(v)) s.v[f[0]] = f[2] ? KIND[f[2]].from(v) : v; }
     s[{ oriFluid: 'fluid', oriSolve: 'solve', oriCdm: 'cdm' }[id]] = e.target.value; delete A.tk.orifice; q('#oriIn').innerHTML = oriForm(); oriOut();

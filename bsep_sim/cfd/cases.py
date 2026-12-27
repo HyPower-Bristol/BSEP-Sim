@@ -6,12 +6,14 @@ only, because GitHub runs are public) and ones built from an engine config, whic
 from __future__ import annotations
 
 import functools
+from dataclasses import replace
 
 from bsep_sim.textio import EXAMPLES
 
-from . import duct_case, fields, manifold_case
+from . import duct_case, fields, manifold_case, plume_case
 from . import openfoam as of
 
+SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two ports, 7.052 mm, rounded up to 0.05 mm
 DEMO = EXAMPLES / "demo_3kN_40bar.yaml"
 
 
@@ -24,6 +26,29 @@ def _demo_ring(cell, iterations):
     return manifold_case.build(_demo(), cell, iterations)
 
 
+def _demo_shape(ports, side, cell):
+    """The demo ring in one of the shapes chosen by bsep_sim.optimise.ring (docs/verification/manifold-optimisation.md): same inner
+    wall, same number of cells across the header as the demo ring at `cell`."""
+    c = _demo()
+    side = side or c.side
+    return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
+
+
+# the bell that `bsep nozzle` gives the demo engine for a limit of 290 mm (data/verification/nozzle_optimise/demo_length_290.json)
+BELL = dict(divergent="toc", eps=5.3662, l_frac=1.19988, r_t=0.012605399928387068, thrust=None, theta_n_deg=None, theta_e_deg=None, alpha_deg=None, lambda_div=None)
+
+
+def _demo_plume(cells, **chamber):
+    from bsep_sim.engine import io
+    from bsep_sim.engine.analysis import analyze
+    cfg = io.load(DEMO)
+    cfg = cfg.model_copy(update=dict(chamber=cfg.chamber.model_copy(update=chamber)))
+    return plume_case.from_engine(analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None))), cells, passes=6.0)
+
+
+# Mach number and pressure ratio of a measured point of NASA TR R-6 Fig 8
+SONIC, MACH15 = plume_case.Jet(1.0, 9.8), plume_case.Jet(1.5, 5.99)
+MACH20, MACH25, MACH30 = plume_case.Jet(2.0, 3.13), plume_case.Jet(2.5, 4.13), plume_case.Jet(3.0, 2.66)
 CASES = {
     "duct_coarse": lambda: duct_case.build(16),
     "duct_fine": lambda: duct_case.build(32),
@@ -34,8 +59,29 @@ CASES = {
     "demo_ring_medium": lambda: _demo_ring(0.44e-3, 3000),
     "square_ring_coarse_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.40e-3),
     "square_ring_medium_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.29e-3),
+    "square_ring_slip_coarse_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.40e-3, slip=True),
+    "square_ring_slip_medium_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.29e-3, slip=True),
     "demo_ring_coarse_time": lambda: manifold_case.build_time(_demo(), 0.60e-3),
     "demo_ring_medium_time": lambda: manifold_case.build_time(_demo(), 0.44e-3),
+    "demo_even_coarse_time": lambda: _demo_shape(2, None, 0.60e-3),
+    "demo_even_medium_time": lambda: _demo_shape(2, None, 0.44e-3),
+    "demo_small_coarse_time": lambda: _demo_shape(2, SMALL_SIDE, 0.60e-3),
+    "demo_small_medium_time": lambda: _demo_shape(2, SMALL_SIDE, 0.44e-3),
+    "jet_sonic_coarse": lambda: plume_case.build_jet(SONIC, 30),
+    "jet_sonic_medium": lambda: plume_case.build_jet(SONIC, 46),
+    "jet_mach15_coarse": lambda: plume_case.build_jet(MACH15, 30),
+    "jet_mach15_medium": lambda: plume_case.build_jet(MACH15, 46),
+    **{f"jet_mach{m}_{n}": (lambda j=j, k=k: plume_case.build_jet(j, k)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30)) for n, k in (("medium", 46), ("fine", 68))},
+    # search for the cause of the misses at Mach 2 to 3: one change each, coarse mesh (docs/verification/plume-cfd.md)
+    "jet_mach20_coarse": lambda: plume_case.build_jet(MACH20, 30),
+    "jet_mach20_inlet": lambda: plume_case.build_jet(replace(MACH20, mach=1.96, ratio=3.33), 30),
+    "jet_mach20_domain": lambda: plume_case.build_jet(replace(MACH20, length=20.0, width=10.0), 30, passes=4.0),
+    "jet_mach20_minmod": lambda: plume_case.build_jet(MACH20, 30, limiter="Minmod"),
+    **{f"jet_mach{m}_laminar": (lambda j=j: plume_case.build_jet(j, 30, turbulence=False)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30))},
+    "demo_plume_coarse": lambda: _demo_plume(30),
+    "demo_plume_medium": lambda: _demo_plume(44),
+    "demo_bell_coarse": lambda: _demo_plume(30, **BELL),
+    "demo_bell_medium": lambda: _demo_plume(44, **BELL),
 }
 TITLES = {
     "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
@@ -47,32 +93,57 @@ TITLES = {
     "demo_ring_medium": "Inlet ring of the demo engine, medium mesh",
     "square_ring_coarse_time": "Square ring manifold, time-resolved, coarse mesh",
     "square_ring_medium_time": "Square ring manifold, time-resolved, medium mesh",
+    "square_ring_slip_coarse_time": "Square ring manifold with slip walls in its porous blocks, time-resolved, coarse mesh",
+    "square_ring_slip_medium_time": "Square ring manifold with slip walls in its porous blocks, time-resolved, medium mesh",
     "demo_ring_coarse_time": "Inlet ring of the demo engine, time-resolved, coarse mesh",
     "demo_ring_medium_time": "Inlet ring of the demo engine, time-resolved, medium mesh",
+    "demo_even_coarse_time": "Demo engine ring optimised for even flow, time-resolved, coarse mesh",
+    "demo_even_medium_time": "Demo engine ring optimised for even flow, time-resolved, medium mesh",
+    "demo_small_coarse_time": "Demo engine ring optimised for small volume, time-resolved, coarse mesh",
+    "demo_small_medium_time": "Demo engine ring optimised for small volume, time-resolved, medium mesh",
+    "jet_sonic_coarse": "Free jet from a sonic nozzle, measured shock position, coarse mesh",
+    "jet_sonic_medium": "Free jet from a sonic nozzle, measured shock position, medium mesh",
+    "jet_mach15_coarse": "Free jet at Mach 1.5, measured shock position, coarse mesh",
+    "jet_mach15_medium": "Free jet at Mach 1.5, measured shock position, medium mesh",
+    **{f"jet_mach{m}_{n}": f"Free air jet, exit Mach number {m[0]}.{m[1]}, {n} mesh" for m in ("20", "25", "30") for n in ("medium", "fine")},
+    "jet_mach20_coarse": "Free air jet, exit Mach number 2.0, coarse mesh",
+    "jet_mach20_inlet": "Free air jet at Mach 2.0 with the largest Mach number error of the test nozzle, coarse mesh",
+    "jet_mach20_domain": "Free air jet, exit Mach number 2.0, domain twice as long and wide, coarse mesh",
+    "jet_mach20_minmod": "Free air jet, exit Mach number 2.0, more smearing scheme, coarse mesh",
+    **{f"jet_mach{m}_laminar": f"Free air jet, exit Mach number {m[0]}.{m[1]}, without turbulence model, coarse mesh" for m in ("20", "25", "30")},
+    "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
+    "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
+    "demo_bell_coarse": "Demo engine with the bell for a length of 290 mm, coarse mesh",
+    "demo_bell_medium": "Demo engine with the bell for a length of 290 mm, medium mesh",
 }
-ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine"}
+ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
+                "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 
 
 def build(name):
     if name not in CASES:
-        raise of.OpenFOAMError(f"unknown case {name!r}; known: {', '.join(CASES)}")
+        raise of.OpenFOAMError(f"unknown case {name!r}. Known: {', '.join(CASES)}")
     case = CASES[name]()
     case.name = name
     return case
 
 
 def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS):
-    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side."""
+    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side. A time-resolved
+    case sets its own length, so `iterations` does not apply to it."""
     if kind not in ENGINE_KINDS:
-        raise of.OpenFOAMError(f"unknown kind {kind!r}; known: {', '.join(ENGINE_KINDS)}")
+        raise of.OpenFOAMError(f"unknown kind {kind!r}. Known: {', '.join(ENGINE_KINDS)}")
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     ring = manifold_case.from_config(config)
+    if kind == "manifold_ring_time":
+        return manifold_case.build_time(ring, ring.side / cells_across)
     return manifold_case.build(ring, ring.side / cells_across, int(iterations), name=kind)
 
 
-_KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case}
+_KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case,
+          "jet": plume_case, "nozzle_plume": plume_case}
 
 
 def _module(folder):
@@ -99,14 +170,16 @@ def field(folder, plane):
     ps, rho = _module(folder).planes(folder)
     for p in ps:
         if p.name == plane:
-            return fields.load(folder, p, rho)
-    raise of.OpenFOAMError(f"unknown plane {plane!r}; known: {', '.join(p.name for p in ps)}")
+            return fields.load(folder, p, rho, absolute=_module(folder) is plume_case)
+    raise of.OpenFOAMError(f"unknown plane {plane!r}. Known: {', '.join(p.name for p in ps)}")
 
 
 def predict_case(case):
     """The 1-D or exact answer for a built case, available before the run."""
     if case.meta["kind"] == "duct":
         return dict(f_re=duct_case.exact_f_re(), porous_dp_pa=0.5 * duct_case.RHO * duct_case.F_POR * duct_case.U ** 2 * duct_case.L_POR)
+    if case.meta["kind"] in ("jet", "nozzle_plume"):
+        return plume_case.predict(case)
     ring = manifold_case.RingCase(**case.meta["ring"])
     return dict(ring=case.meta["ring"], q_stub=ring.q_stub, q_port=ring.q_port, cases=manifold_case.predict(ring))
 
