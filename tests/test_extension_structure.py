@@ -102,6 +102,19 @@ def test_strength_margins_ductile_and_brittle():
     assert ms is None                                      # beyond the held data: unknown
 
 
+def test_the_outside_load_bends_the_flange_from_the_bore():
+    """The pull of the shell reaches the flange at the bore, 6.5 mm from the bolts. The seal, 5 mm from them, holds only the preload."""
+    s = es.ExtensionStructure(joint=JOINT)
+    m, b = xm.get("Ti6Al4V"), registry.get("IN718")
+    for F in (0.0, 500.0, 2e4):
+        jt, _ = es.joint_checks(m, b, s, dict(vacuum=dict(axial_forward=-F, moment=0.0)), 0.036, 700.0, 0.0, 1e5)
+        pre = 12 * 14.2e-6 * max(300e6, jt["preload_hot"])
+        hand = es.flange_y(96 / 72) * (F * 0.0065 + pre * 0.005) / (0.006 ** 2 * 0.072)
+        assert jt["bolt_total"] == pytest.approx(F + pre) and jt["flange_stress"] == pytest.approx(hand)
+        old = es.flange_ring_stress(F + pre, 0.085, 0.075, 0.072, 0.096, 0.006)
+        assert jt["flange_stress"] / old - 1 == pytest.approx(0.3 * F / (F + pre), abs=1e-9)          # what the seal alone left out
+
+
 # --- flange ---------------------------------------------------------------------------------------------------------------
 
 def _plate_y(K, nu=0.3):
