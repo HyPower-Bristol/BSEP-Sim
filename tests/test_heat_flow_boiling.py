@@ -211,7 +211,8 @@ def test_a_fire_says_the_same_as_the_report():
     assert p.ok and row["critical heat flux margin"].status == "fail" and p.status == "fail"
     assert row[od.BOIL_CHECK].status == "n/a" and row[od.BOIL_CHECK].value > 0 and "not checked at" in row[od.BOIL_CHECK].note
     open_ = [v for v in p.checks if v.name != "critical heat flux margin" and v.status != "fail"]
-    assert od.verdict(open_) == "unvalidated"                                                  # not checked is no pass
+    assert od.verdict(open_) == "not checked" and od.BOIL_CHECK in od.not_shown(open_)
+    assert od.verdict([v for v in open_ if v.status != "not checked"]) == "unvalidated"                                                  # not checked is no pass
     for m, st in ((1.0 + 5e-15, "fail"), (1.04, "caution"), (1.3, "ok")):
         assert next(v for v in od.limit_checks(hardware.freeze(c), dict(T_wg_max=900.0, T_wc_max=500.0, T_out=400.0, chf_margin_min=m)) if v.name == "critical heat flux margin").status == st
 

@@ -174,24 +174,25 @@ def _open(note):
 
 def chf_row(res):
     """The burnout row of a cooled engine. Without a margin it says why: no model for the coolant, or nothing boils."""
-    sm, flags = res.summary, res.flags
-    name, crit = "Coolant CHF margin", "> 1 (Meyer 1998, +/-20 % in-sample scatter)"
-    row = lambda v, c, st: [name, v, c, st, "Cooling"]                                                       # noqa: E731
-    m = sm.get("chf_margin_min")
+    from bsep_sim.heat import boiling
+    sm, flags, b = res.summary, res.flags, boiling.burnout(res.summary)
+    crit = f"> {boiling.LIMIT:g}, and {boiling.CAUTION:g} for the +/-20 % in-sample scatter of Meyer 1998"
+    row = lambda v, c, st: ["Coolant CHF margin", v, c, st, "Cooling"]                                       # noqa: E731
+    v = "-" if b is None else b["text"] if b["margin"] is None or b["status"] != "PASS" else num(b["margin"], 3)
     if any(f.startswith("bulk IPA saturated") for f in flags):
-        return row(num(m, 3), "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
-    if m is not None and not m > 1:
-        return row(num(m, 3), crit, "FAIL")
-    none = [k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA"]
+        return row(v, "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
+    if b is not None and b["status"] == "FAIL":
+        return row(v, crit, "FAIL")
+    none = {k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA" and getattr(k["cfg"], "correlation", "") != "liu_winterton"}          # the boiling option brings its own limit
     if none:
-        return row(num(m, 3), f"boiling and burnout are not modelled for {', '.join(sorted(set(none)))}", "NOT CHECKED")
+        return row(v, f"boiling and burnout are not modelled for {', '.join(sorted(none))}", "NOT CHECKED")
     if any("boiling screen not computed" in f for f in flags):
-        return row(num(m, 3), "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
-    if m is None:
+        return row(v, "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
+    if b is None:
         return row("-", "no boiling: the coolant is above its critical pressure or the wall is below saturation", "INFO")
-    if any("Meyer extrapolated" in f for f in flags):
-        return row(num(m, 3), crit + ", used outside its data", "REVIEW")
-    return row(num(m, 3), crit, "PASS")
+    if b["status"] == "PASS" and any("Meyer extrapolated" in f for f in flags):
+        return row(v, crit + ", used outside its data", "REVIEW")
+    return row(v, crit, b["status"])
 
 
 SHOWN = {"m": (1e3, "mm")}

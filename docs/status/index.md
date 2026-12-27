@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **86** | **116** | **52** | **12** |
 
 ## Learning and basic performance
 

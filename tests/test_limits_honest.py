@@ -129,7 +129,7 @@ def test_which_engine_the_held_lag_belongs_to():
                                                   (4, "n/a", "unvalidated"), (5, "ok", "ok")])
 def test_row_and_verdict_of_each_chug_state(hw, state, status, overall):
     # a complete fire with a cool wall, in which only the chugging row differs
-    q = dict(fire(hw, 40, 1.2).quantities, T_wg_max=900.0, coolant_re_min=2e4, supply_missing={})
+    q = dict(fire(hw, 40, 1.2).quantities, T_wg_max=900.0, T_wall_known=900.0, wall_open=0.0, coolant_re_min=2e4, supply_missing={})
     checks = od.limit_checks(hw, dict(q, chug_state=state, chug_sum=0.8 if state == 0 else 2.5, chug_note="total lag 0.12 ms, lag measured on X"))
     row = next(c for c in checks if c.name == od.CHUG)
     assert row.status == status and od.verdict(checks) == overall
@@ -388,7 +388,7 @@ def test_the_datasheet_does_not_pass_a_small_margin(plain):
     T, ok = row(0.8)
     assert ok.check.startswith("inside")
     T, over = row(1.07)
-    assert T < 1255 and over.check.startswith("OUTSIDE by") and over.check.endswith("in the 2-D section") and "2-D wall section" in over.source
+    assert T < 1255 and over.check.startswith("OUTSIDE by") and over.check.endswith("in the 2-D section") and "2-D section" in over.source
     T, far = row(1.4)
     assert T > 1255 and far.check.startswith("OUTSIDE by") and "2-D" not in far.check
     T, open_ = row(1.07, corner_fillet=1e-4)

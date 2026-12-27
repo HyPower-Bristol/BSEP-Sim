@@ -312,10 +312,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
 
 def _judge_wall(res):
     from bsep_sim.heat import wall_section
-    from bsep_sim.materials import registry
-    limit = registry.wall_limit(res.config)
-    if limit is not None:
-        wall_section.record(res, wall_section.judge(res, limit[0]), limit[1])
+    w = wall_limit.wall_limit(res.config, tensile_table=True)
+    if w.limit is not None:
+        wall_section.record(res, wall_section.judge(res, w.limit), w.source if w.source.startswith("the ") else "the " + w.source if w.source.startswith("end of") else w.source)
 
 
 def hot_faces(res):

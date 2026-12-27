@@ -743,10 +743,15 @@ def structures_checks(root):
     if r:
         return r
     s, n, p = (read_csv(Path(root) / f) for f in fs)
-    ok = all(bool(d.inside.all()) for d in (s, n, p))          # limits written before the first run
-    return ("CROSS-CHECKED" if ok else "FAILED",
-            f"start-up stress over finite elements {s.stress_ratio.min():.2f} to {s.stress_ratio.max():.2f}, limit 0.75 to 1.25. Fatigue strain range {n.strain_ratio.min():.2f}, limit 0.70 to 1.30. "
-            f"Printed yield strength over NASA tests {p.yield_ratio.min():.2f} to {p.yield_ratio.max():.2f} in one heat treatment at room temperature, limit 0.90 to 1.10", dict(inside=ok))
+    # stated ratio, its two numbers, limits written before the first run
+    held = [(s, "stress_ratio", "stress_program_MPa", "stress_fe_MPa", 0.75, 1.25), (n, "strain_ratio", "strain_program_pct", "strain_fe_pct", 0.70, 1.30),
+            (p, "yield_ratio", "yield_program_MPa", "yield_test_MPa", 0.90, 1.10)]
+    ok = all(bool(d.inside.all()) and _col(d, q, f).between(lo, hi).all() for f, (d, q, _, _, lo, hi) in zip(fs, held))
+    raw = [_follows(d, q, (a, b), lambda c, a=a, b=b: c[a] / c[b], 1e-3) for d, q, a, b, _, _ in held]
+    return judge("CROSS-CHECKED" if ok else "FAILED",
+                 f"start-up stress over finite elements {s.stress_ratio.min():.2f} to {s.stress_ratio.max():.2f}, limit 0.75 to 1.25. Fatigue strain range {n.strain_ratio.min():.2f}, limit 0.70 to 1.30. "
+                 f"Printed yield strength over NASA tests {p.yield_ratio.min():.2f} to {p.yield_ratio.max():.2f} in one heat treatment at room temperature, limit 0.90 to 1.10", dict(inside=ok), {}, raw,
+                 [_blanks(d, f, (q, a, b)) for f, (d, q, a, b, _, _) in zip(fs, held)])
 
 
 def copper_chamber_life(root):
@@ -759,7 +764,9 @@ def copper_chamber_life(root):
     ok = [law for law, g in d.groupby("law") if g.inside.all() and g.order_right.all()]          # limit written before the comparison (docs/verification/copper-chamber-life.md)
     say = "; ".join(f"{m}: median of {g.tests.iloc[0]} tests {g.N_median.iloc[0]:.0f} fires, predicted " + " and ".join(f"{x.N_predicted:.0f} ({'perfectly plastic' if x.law == 'epp' else 'linear hardening'})" for x in g.itertuples())
                     for m, g in d.groupby("metal", sort=False))
-    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED", say + ". Limit: a factor of 2 for both metals with one law. Nothing about IN718 follows", dict(ratio={f"{x.metal}, {x.law}": x.ratio for x in d.itertuples()}))
+    return judge("VALIDATED-WITH-RESIDUAL" if ok else "FAILED", say + ". Limit: a factor of 2 for both metals with one law. Nothing about IN718 follows",
+                 dict(ratio={f"{x.metal}, {x.law}": x.ratio for x in d.itertuples()}), {}, [_follows(d, "ratio", ("N_predicted", "N_median"), lambda c: c["N_predicted"] / c["N_median"], 1e-3)],
+                 [_blanks(d, f, ("N_predicted", "N_median", "ratio"))])
 
 
 def ethanol_tube(root):
@@ -820,17 +827,21 @@ def coolant_boiling(root):
         return r
     d = read_csv(Path(root) / f)
     d = d[d["left_out"].isna() & (d["group"] == "boiling")]
+    if not len(d):
+        return "PENDING", f"no boiling run in {f}", {"n": 0}
     e, s = (_col(d, c, f) - 1.0 for c in ("boiling_over_measured", "single_over_measured"))
     rms = lambda v: float((v ** 2).mean() ** 0.5)          # noqa: E731
     a = read_csv(Path(root) / g)
     a = a[a["group"] == "boiling"]
     ae, as_ = (_col(a, c, g) - 1.0 for c in ("boiling_over_measured", "single_over_measured"))
     ok = all(rms(x) <= 0.25 and abs(x.mean()) <= 0.15 and rms(x) < rms(y) for x, y in ((e, s), (ae, as_)))                     # docs/verification/coolant-boiling.md
-    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
-            f"heat transfer coefficient of NASA TN D-1583, water in a 7.9 mm tube, {len(d)} runs with boiling: {100 * e.mean():+.1f} % in the mean, {100 * rms(e):.1f} % root mean square, limits 15 and 25 %. "
-            f"Single-phase formula on the same runs {100 * s.mean():+.0f} %. Water at 2.6 to 12.5 bar. Ethanol, two runs of NASA TM-1998-206612 at 14 and 35 bar, {len(a)} points: "
-            f"{100 * ae.mean():+.1f} % and {100 * rms(ae):.1f} %",
-            dict(mean_pct=float(100 * e.mean()), rms_pct=100 * rms(e), n=len(d), ethanol_mean_pct=float(100 * ae.mean()), ethanol_rms_pct=100 * rms(ae), ethanol_n=len(a)))
+    names = ("h_measured", "single_over_measured", "boiling_over_measured")
+    raw = [_follows(v, "h_measured", ("q", "T_w", "T_b"), lambda c: c["q"] / (c["T_w"] - c["T_b"]), 1.0) for v in (d, a)]
+    return judge("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+                 f"heat transfer coefficient of NASA TN D-1583, water in a 7.9 mm tube, {len(d)} runs with boiling: {100 * e.mean():+.1f} % in the mean, {100 * rms(e):.1f} % root mean square, limits 15 and 25 %. "
+                 f"Single-phase formula on the same runs {100 * s.mean():+.0f} %. Water at 2.6 to 12.5 bar. Ethanol, two runs of NASA TM-1998-206612 at 14 and 35 bar, {len(a)} points: "
+                 f"{100 * ae.mean():+.1f} % and {100 * rms(ae):.1f} %",
+                 dict(mean_pct=float(100 * e.mean()), rms_pct=100 * rms(e), n=len(d), ethanol_mean_pct=float(100 * ae.mean()), ethanol_rms_pct=100 * rms(ae), ethanol_n=len(a)), {}, raw, [_blanks(v, p, names) for v, p in ((d, f), (a, g))])
 
 
 def aerojet_nozzle(root):
@@ -890,7 +901,7 @@ REGISTRY = (
     Check("coolant_boiling", "Boiling coolant side vs water and ethanol in heated tubes", "validation",
           ("data/validation/coolant_boiling_water.csv", "data/validation/coolant_boiling_ethanol.csv", "docs/verification/coolant-boiling.md"), coolant_boiling),
     Check("structures_checks", "Start-up stress, fatigue strain and printed strength vs finite elements and NASA tests", "cross-code",
-          ("data/verification/structures_checks_start.csv", "docs/verification/structures-checks.md"), structures_checks),
+          ("data/verification/structures_checks_start.csv", "data/verification/structures_checks_life.csv", "data/verification/structures_checks_printed.csv", "docs/verification/structures-checks.md"), structures_checks),
     Check("copper_chamber_life", "Cyclic wall section vs NASA copper chambers fired to failure", "validation",
           ("data/validation/copper_chamber_life.csv", "docs/verification/copper-chamber-life.md"), copper_chamber_life),
     Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
@@ -958,7 +969,8 @@ PAGES = {"wall_fe_matlab": "docs/verification/wall-2d-conduction.md", "wall_fe_s
          "swirl_cd": "docs/verification/injector-cfd.md", "swirl_angle": "docs/verification/injector-cfd.md",
          "injector_cstar": "docs/models/injector-cstar-model.md", "injector_cfd": "docs/verification/injector-cfd.md",
          "printed_channel_friction": "docs/verification/printed-channel-friction.md", "copper_calorimeter": "docs/verification/copper-chamber-tests.md",
-         "ethanol_tube": "docs/verification/ethanol-tube-check.md",
+         "ethanol_tube": "docs/verification/ethanol-tube-check.md", "coolant_boiling": "docs/verification/coolant-boiling.md",
+         "structures_checks": "docs/verification/structures-checks.md", "copper_chamber_life": "docs/verification/copper-chamber-life.md",
          "fast_cht_sector": "docs/models/fast-cht-sector.md", "fast_coupled": "docs/models/fast-coupled.md", "fast_gas_wall": "docs/verification/gas-wall-validation.md",
          "fast_nozzle": "docs/models/fast-cfd.md", "fast_plume": "docs/verification/plume-cfd.md", "aerojet_nozzle": "docs/verification/copper-chamber-tests.md",
          "roughness_by_angle": "docs/verification/roughness-by-angle.md", "equilibrium": "docs/verification/equilibrium-second-opinion.md"}

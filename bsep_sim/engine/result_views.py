@@ -17,7 +17,7 @@ from scipy.interpolate import PchipInterpolator
 
 ACROSS = 25                 # points between two rib centres in the wall map
 FINE = 8                    # steps of the heat integral per step of the march
-HOT_CLOSE = "the hot wall is nearer its limit than the one-dimensional value can read low"
+HOT_CLOSE = "the hot wall comes close to its limit and could not be solved in 2-D"
 COOLANT_OPEN = "the coolant side is below the Reynolds number of its correlation at part of the stations"
 MAP_MAX = 400               # points of a two-variable map
 
@@ -238,6 +238,7 @@ def two_variable_map(cfg, x, y, output, limits=None, progress=None, cancelled=la
 
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.engine.io import format_validation_error
+    from bsep_sim.heat.boiling import burnout
     from bsep_sim.server import compute
     have, (xn, xv), (yn, yv) = variables(cfg), x, y
     for n in (xn, yn):
@@ -285,9 +286,11 @@ def two_variable_map(cfg, x, y, output, limits=None, progress=None, cancelled=la
             m = margins.setdefault(r["name"], dict(name=r["name"], label=r["label"], margin=[[None] * len(xv) for _ in yv]))["margin"]
             v = _margin(r)
             m[j][i] = v if m[j][i] is None else min(m[j][i], v)
-        ok[j][i] = all(r["ok"] is not False for r in rows)              # a limit that is not checked closes no point and is named in open
+        dry = burnout(t2["summary"]) if t2 else None
+        ok[j][i] = all(r["ok"] is not False for r in rows) and (dry is None or dry["status"] != "FAIL")              # a limit that is not checked closes no point and is named in open
         open_[j][i] = [r["not_checked"] for r in rows if r.get("not_checked")]
         if t2:
+            open_[j][i] += [dry["text"]] if dry is not None and dry["status"] != "PASS" else []
             open_[j][i] += ([HOT_CLOSE] if any(r.get("close") for r in t2["limits"]) else []) + ([COOLANT_OPEN] if t2["summary"].get("coolant_not_checked_stations") else [])
     pick = lambda name: dict(name=name, **have[name])          # noqa: E731
     return dict(x=dict(pick(xn), values=xv), y=dict(pick(yn), values=yv), output=dict(name=output, label=OUTPUTS[output][0], unit=OUTPUTS[output][1]), z=z, limits=list(margins.values()), feasible=ok, open=open_,

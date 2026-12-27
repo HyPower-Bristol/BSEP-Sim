@@ -420,7 +420,7 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         known = q.get("T_wall_known")                                # judged station by station with the heat that spreads sideways
         top = q["T_wg_max"] + off if known is None else max(q["T_wg_max"] + off, known)
         if known is not None:
-            add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution, value=top, note="; ".join(v for v in (held, q.get("wall_note", "")) if v))
+            add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution, value=top, note="; ".join(v for v in (held, q.get("wall_note", "") if L.T_wg_limit is not None else "") if v))
             if q.get("wall_open") and out[-1].status == "ok":
                 out[-1].status = "caution"
         else:
@@ -431,7 +431,7 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
             ck.note = "; ".join(v for v in (SOOT_SHORT, ck.note) if v)
             ck.status = "caution" if ck.status == "ok" else ck.status
         if L.T_wg_ceiling is not None:
-            add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=top)
+            add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=top, note=q.get("wall_note", "") if L.T_wg_limit is None else "")
         if q.get("bare_wall"):
             out.append(LimitCheck(HOT_WALL_BARE, None, L.T_wg_limit, None, "K", "max", "n/a", None, None, "no cooling circuit covers it", f"{q['bare_wall']}: no temperature is worked out there"))
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
@@ -1394,9 +1394,10 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
         q["bare_wall"] = bare_text(spans) if (spans := bare_wall(res.config, res.contour)) else ""
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"], boil_open=cr["boil_open"], boil_total=cr["boil_total"])
-        if hw.limits.T_wg_limit is not None:
+        cap = hw.limits.T_wg_limit if hw.limits.T_wg_limit is not None else hw.limits.T_wg_ceiling          # a wall without a strength limit is still held below its ceiling
+        if cap is not None:
             from bsep_sim.heat import wall_section
-            jd = wall_section.judge(res, hw.limits.T_wg_limit, closeout=hw.closeout_thickness or 0.0, n=12 if fast else None)
+            jd = wall_section.judge(res, cap, closeout=hw.closeout_thickness or 0.0, n=12 if fast else None)
             pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
             if hw.limits.T_wc_limit is not None:
                 try:                                                       # the hottest wetted point of the section, which can be above the run's

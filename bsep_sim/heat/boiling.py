@@ -30,14 +30,14 @@ ROUND = 1e-6                       # a floor held at the critical heat flux solv
 
 
 def reached(margin, limit=LIMIT):
-    """Whether critical over actual heat flux is at or below its limit. The one test for flags, report, app, studies and fires."""
-    return margin <= limit * (1.0 + ROUND)
+    """Whether critical over actual heat flux is at or below its limit, or is not a number. The one test for flags, report, app, studies and fires."""
+    return not margin > limit * (1.0 + ROUND)
 
 
 def burnout(summary):
     """The critical heat flux check of a result summary, or None when nothing boils: dict(margin or None, status, text). status: FAIL, NOT CHECKED, REVIEW (less than
     CAUTION) or PASS. margin is the lowest of the alcohol screen (chf_margin_min) and of the boiling option (boil_chf_margin_min, heat.flow_boiling)."""
-    m = min((summary[k] for k in ("chf_margin_min", "boil_chf_margin_min") if summary.get(k) is not None), default=None)
+    m = min((summary[k] for k in ("chf_margin_min", "boil_chf_margin_min") if summary.get(k) is not None), default=None, key=lambda v: -math.inf if math.isnan(v) else v)
     n = int(summary.get("boil_not_checked_stations") or 0)
     if m is None and not n:
         return None

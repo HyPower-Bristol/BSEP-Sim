@@ -30,7 +30,7 @@ FEATURES = Path(__file__).resolve().parents[2] / "docs/status/features.csv"
 # start of the quantity -> the feature row of the model that gives it ("" = a value of the design file)
 FEATURE = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "E07", "Isp, sea level, delivered": "E07", "Isp, sea level": "L01", "Chamber pressure": "", "O/F": "", "Total propellant flow": "E01",
            "Fuel flow": "E01", "Oxidiser flow": "E01", "Throat diameter, given": "", "Throat diameter": "E01", "Exit diameter": "E04", "Engine length": "E04", "Characteristic length": "",
-           "Thrust, sea level, 1-D": "E02", "Coolant outlet": "H01", "Peak hot-wall heat flux": "H01", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
+           "Thrust, sea level, 1-D": "E02", "Coolant outlet": "H01", "Peak hot-wall heat flux": "H01", "Critical over actual heat flux": "H12", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
            "Min yield": "S01", "Minimum yield": "S01", "Hot-face Melan": "S01", "Wall LCF": "S03", "Smallest channel": "C05", "Minimum rib": "C05", "Liner thickness": "C05",
            "Dry mass": "E17", "Jacket volume": "H16", "Pressure-part checks": "S10"}
 
@@ -263,16 +263,17 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                 ck = ck if ck.startswith("OUTSIDE") else "NOT CHECKED"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
                 ck = ck + f". Above caution {lim_c:.0f} K"
-            j = None if lim_h is None else judge(of, lim_h, closeout=closeout_of(cfg))
+            hold = lim_h if lim_h is not None else lim.T_wg_ceiling          # a liner without a strength limit is still held below its ceiling
+            j = None if hold is None else judge(of, hold, closeout=closeout_of(cfg))
             two = max((t for t in (None if j is None else j.T_section, of.summary.get("wall2d_T_wg_max")) if t is not None), default=None)
-            if ck.startswith("inside") and two is not None and two > lim_h:
-                ck = f"OUTSIDE by {_g(two - lim_h, 3)} K in the 2-D section"
+            if not ck.startswith("OUTSIDE") and two is not None and hold is not None and two > hold:
+                ck = f"OUTSIDE by {_g(two - hold, 3)} K in the 2-D section"
             elif ck.startswith("inside") and j.open:
                 ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low. Not checked in 2-D: {j.why}"
             if soot_layer(of.config) and not ck.startswith("OUTSIDE"):
                 ck = f"NOT A CLEAR PASS: {SOOT_SHORT}" + (f". {ck}" if ck != "n/a" else "")
             if two is not None:
-                extra += f", 2-D wall section {_g(two)} K"
+                extra += f", 2-D section {_g(two)} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
         if has_dep:
             wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}. Layer assumed")
