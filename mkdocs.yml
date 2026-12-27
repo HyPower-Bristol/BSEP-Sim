@@ -116,6 +116,7 @@ nav:
   - Getting started:
       - Install: install.md
       - Design an engine: guide/walkthrough.md
+      - Start your own engine: guide/own-engine.md
       - Predict a test: guide/walkthrough-test.md
   - User guide:
       - guide/index.md

@@ -31,7 +31,7 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 <a id="as-built-hardware-in-the-app"></a>
 ## The frozen engine
 
-**Freeze as built** on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
+:app-freeze: on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
 
 You can still change the settings of the stand, the fluid temperatures, the outside pressure, the nozzle and the measurements of the part. **Fork design** turns the frozen copy back into a design.
 
@@ -203,7 +203,7 @@ IPA cannot boil above 47.6 bar. At 40 bar the jacket outlet of the demo engine i
 
 ## Cold flow
 
-A water test before the first fire finds the flow area of the injector. **T5 Cold flow** predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
+A water test before the first fire finds the flow area of the injector. :app-cold_flow: predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
 
 [Reduce a cold-flow test](injector-cold-flow.md) turns your readings into the CdA of each side.
 
@@ -237,7 +237,7 @@ No worked example with measured data is given yet, because no fire record with i
 <a id="calibration-and-the-inbox"></a>
 ## Calibration
 
-Each value found from a fire can be accepted or rejected in **T7 Calibration**. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
+Each value found from a fire can be accepted or rejected in :app-calibration:. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
 
 ## Sensors
 
