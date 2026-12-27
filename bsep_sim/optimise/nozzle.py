@@ -315,8 +315,8 @@ def check_print(cfg, out):
         try:
             got = {who: print_check(c) for who, c in pair.items()}
             last = got["best" if out["better"] else "start"]
-            out["print"] = {who: {k: float(r[k]) for k in ("min_overhang_deg", "liner_min_mm", "rib_min_mm", "closeout_min_mm")} for who, r in got.items()}
-            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"smallest overhang {last['min_overhang_deg']:.1f} deg from horizontal, rib {last['rib_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
+            out["print"] = {who: {k: float(r[k]) for k in ("min_overhang_deg", "liner_min_mm", "rib_min_mm", "width_min_mm", "closeout_min_mm") if r.get(k) is not None} for who, r in got.items()}
+            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"smallest overhang {last['min_overhang_deg']:.1f} deg from horizontal, rib {last['rib_min_mm']:.2f} mm, channel width {last['width_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
             if last["violations"] and got["start"]["violations"]:
                 row["detail"] += ". The starting design fails this check as well"
         except (ValueError, RuntimeError) as ex:

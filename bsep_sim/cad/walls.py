@@ -29,11 +29,24 @@ class Wall:
         self.t, self.h, self.r, self.rl = (np.broadcast_to(np.array(w[k], float), self.x.shape) for k in ("t", "h", "r", "rl"))
         self.slope = np.gradient(np.broadcast_to(r, self.x.shape), self.x)
         self.q = np.sqrt(1.0 + self.slope ** 2)
-        self.cos_b = 1.0 / np.sqrt(1.0 + np.broadcast_to(np.array(w.get("tb", 0.0), float), self.x.shape) ** 2)
+        self.tb = np.broadcast_to(np.array(w.get("tb", 0.0), float), self.x.shape)
+        self.k = self.slope * 0.0
+        if len(self.x) > 2:
+            dx = self.x[1] - self.x[0]
+            n = 2 * max(int(round(1.0 / dx)), 0) + 1                          # over 1 mm each way, as the generator smooths it
+            k = np.gradient(self.slope, self.x) / self.q ** 3
+            self.k = np.convolve(np.pad(k, n // 2, mode="edge"), np.ones(n) / n, mode="valid")
 
     def at(self, z, *names):
         x = np.asarray(z) - self.zc0
         return [np.interp(x, self.x, getattr(self, k)) for k in names]
+
+    def cos_channel(self, z, R):
+        """Cosine of the channel's angle to the meridian at radius R in a level cut. The centreline is a screw of one lead at every depth, and where the meridian
+        is curved a length of it at depth d is (1 - d curvature) as long as on the hot face."""
+        r, q, rl, tb, k = self.at(z, "r", "q", "rl", "tb", "k")
+        tan = tb * R / rl / (1.0 - (R - r) / q * k)
+        return 1.0 / np.sqrt(1.0 + tan ** 2)
 
 
 def _clean(th, first, least):
@@ -84,7 +97,7 @@ def sweep(V, W, z0, z1, voxel, noses=(), limit=1.0):
     o = np.argsort(lo)
     V, lo = V[o], lo[o]
     tall = float((V[:, :, 2].max(axis=1) - lo).max())
-    rl, h, q, cb = W.at(zs, "rl", "h", "q", "cos_b")
+    rl, h, q = W.at(zs, "rl", "h", "q")
     rib, nose, count, cand, who = [], [], [], [], []
     for i, z in enumerate(zs):
         s = _slice(V[np.searchsorted(lo, z - tall):np.searchsorted(lo, z, side="right")], z)
@@ -98,7 +111,7 @@ def sweep(V, W, z0, z1, voxel, noses=(), limit=1.0):
                 continue
             gap = np.diff(np.append(th, th[0] + 2 * np.pi))
             metal = np.arange(len(gap)) % 2 == (0 if metal_first else 1)
-            t = gap[metal] * R * cb[i]
+            t = gap[metal] * R * W.cos_channel(z, R)
             if in_nose and len(t) >= 2 * W.n:                  # ribs and dividers alternate, and the dividers are the thinner set
                 a, b = t[::2], t[1::2]
                 t, thin = (a, b) if np.median(a) >= np.median(b) else (b, a)
