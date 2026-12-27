@@ -52,7 +52,7 @@ facts:
 
 ## Pages written from the code
 
-[Commands](commands.md), [Design file](design-file.md) and [Hand calculations](../verification/hand-calcs.md) are written by a script. Change the code or the script, then run it. A test fails when one of the first two is out of date.
+[Commands](commands.md), [Design file](design-file.md) and [Hand calculations](../verification/hand-calcs.md) are written by a script. Change the code or the script, then run it. A test fails when one of the first two is out of date. [Worked examples](../models/worked-examples.md), below its first line of dashes, is written by `python -m bsep_sim.validation.examples docs`, and [Feature status](../status/index.md) by `python tools/status_table.py`.
 
 ```bash
 python docs/tools/reference_tables.py
@@ -83,7 +83,7 @@ python docs/tools/figures.py              # plots, from the data files
 python docs/tools/screenshots.py          # app screenshots, from the demo engine
 ```
 
-`browser.py` is the part they share for driving Chrome. The screenshot script also prints the numbers quoted in the [walkthrough](../guide/walkthrough.md), to compare with its text. `figures.py validation` prints the table for the [validation overview](../verification/index.md) with the plot.
+`browser.py` drives Chrome for the screenshot script. The screenshot script also prints the numbers quoted in the [walkthrough](../guide/walkthrough.md), to compare with its text. `figures.py validation` prints the table for the [validation overview](../verification/index.md) with the plot.
 
 ## Colours, stages and symbols
 
@@ -113,13 +113,28 @@ Published addresses are kept working, because the app and other sites link to th
 <a id="old-heading"></a>
 ```
 
+When a rewrite removes headings, list their addresses under `moved:` in the front matter. An old link then goes to the heading that took over the text, or to the top of the page if you give a plain list.
+
+```yaml
+moved:
+  new-heading: [old-heading, older-heading]
+```
+
+`:rank-H01:` puts the rank of a row of the status table in the text.
+
 ## Check the wording
 
 ```bash
 python docs/tools/wording.py
 ```
 
-This lists long dashes, semicolons, bold words that stand in for a heading, "X, not Y" phrases and sentences of more than 45 words. A test runs it on every page except the source notes and the pages written from the code.
+This lists long dashes, semicolons, bold words that stand in for a heading, "X, not Y" phrases and sentences of more than 45 words. A test runs it on every page. Source notes are checked for long dashes only, and the pages written from the code are skipped.
+
+```bash
+python docs/tools/app_wording.py
+```
+
+This does the same for the text of the program: labels, messages, warnings, option help and the report. It reads the strings of the Python and JavaScript files and leaves out comments, docstrings and code. Write two sentences where a semicolon would go.
 
 ## What the build checks
 

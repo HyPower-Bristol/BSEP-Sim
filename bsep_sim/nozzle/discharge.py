@@ -109,7 +109,7 @@ def viscous_deficit_tang_fenn(re_star, gamma, allow_extrapolation=False):
         raise ValueError(f"Re* = {re_star:.3g} below {RE_STAR_MIN:g}: slip/rarefaction, Eq (1) not valid")
     if re_star > RE_STAR_MAX_DATA and not allow_extrapolation:
         raise ValueError(f"Re* = {re_star:.3g} above the highest tested Re* {RE_STAR_MAX_DATA:g}: laminar theory "
-                         "is an extrapolation; pass allow_extrapolation=True to accept it")
+                         "is an extrapolation. Pass allow_extrapolation=True to accept it")
     a = ((g + 1) / 2) ** 0.75 * (8 * (9 - 4 * math.sqrt(6)) / (3 * (g + 1)) + 4 * math.sqrt(6) / 3)
     b = (2 * math.sqrt(2) / 3) * (g - 1) * (g + 2) / math.sqrt(g + 1)
     return a / math.sqrt(re_star) - b / re_star
@@ -136,12 +136,12 @@ def cd_throat(R, gamma, re_d_sonic=None, allow_extrapolation=False):
         rs = reynolds_star(re_d_sonic, R)
         vd = viscous_deficit_tang_fenn(rs, gamma, allow_extrapolation)
     if R >= 2.0:
-        status, note = "MEASURED-BAND", "R >= 2: inside the measured band (R = 2 declared; 2.29 supplementary)"
+        status, note = "MEASURED-BAND", "R >= 2: inside the measured band (R = 2 declared, 2.29 supplementary)"
     elif abs(R - R_ANCHORS[0]) <= 0.03:
         status, note = "ANCHOR", "R = 0.625 measured (one nozzle geometry); neighbours not covered"
     else:
-        status, note = "UNVALIDATED", ("0.6 <= R < 2 apart from the 0.625 anchor: no high-Re measured Cd; spread of "
+        status, note = "UNVALIDATED", ("0.6 <= R < 2 apart from the 0.625 anchor: no high-Re measured Cd. Spread of "
                                         "the printed forms is a model-form diagnostic (no uncertainty band)")
     if rs is not None and rs > RE_STAR_MAX_DATA:
-        note += "; viscous term extrapolated beyond Re* 3.4e4 (laminar theory)"
+        note += ". Viscous term extrapolated beyond Re* 3.4e4 (laminar theory)"
     return Cd(inv - vd, inv, vd, rs, (min(forms), max(forms)), status, note)

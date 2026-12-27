@@ -30,13 +30,13 @@ Per-source notes: docs/sources/coolant/<id>.md. CSVs: data/extracted/coolant/. I
 | [19870004993](19870004993.md) | Price and Masters, LOX-cooled LOX/RP-1 copper chambers | test conditions, soot thickness at the throat (Fig 13) | P (Fig 13) |
 | [20250001477](20250001477.md) | Gradl, water flow in printed channels | area, roughness (Tables 7.5, 7.6) and friction factor (Fig 12.3) of 45 channels CSV, fit Table 7.7 | P (Figs 7.21, 12.3) |
 
-Not extracted (flagged inside each note): Roback and Giovanetti data tables and Appendix A; Hendricks TN D-3095 data tables and Appendix B; Huzel and Huang gas-side and structural chapters; GFSSP appendices B, C and conjugate-heat-transfer inputs; Aerojet tables II-XI; Spencer-Rousar Table VII sheets 2 to about 13 (about 600 cards, incl. the 17-34 MPa Inconel 625 data) and Table VIII; Lopata Tables 3-1, 3-2 and figure data (Nu, Re vs flux).
+Not extracted (flagged inside each note): Roback and Giovanetti data tables and Appendix A; Hendricks TN D-3095 data tables and Appendix B; Huzel and Huang gas-side and structural chapters; GFSSP appendices B, C and conjugate-heat-transfer inputs; Aerojet tables II-XI; Spencer-Rousar Table VIII; Lopata Tables 3-1, 3-2 and figure data (Nu, Re vs flux).
 
 ## Gaps against the task
 - Supercritical alcohol heated-tube data now partly covered by lopata-mit (ethanol, 95-100 micrometre ID, 100 and 300 atm, to 125 MW/m2), but micro-scale laminar/transitional, 304 SS, short residence; not a validation of mm-scale turbulent channels. Its single carbon search (SEM/EDS) cannot detect carbon.
 - Ethanol or IPA deposit/coking temperature: none in the set. Hydrocarbon limits recorded (RP-1 550 F ALRC, 1000 F gas-side Huzel, 600-800 K Roback; propane 800 F ALRC, deposits from 420-500 K; CH4 1300 F).
 - No published alcohol heated-tube Nu correlation; only the RP-1/propane fits (Giovanetti Table XII) and the DB/Sieder-Tate forms.
-- LPBF roughness, IN718 channel data: none. LOX coolant: Price and Armstrong only (copper).
+- LPBF roughness, IN718 channel data: none. LOX coolant: Price, Price and Masters 19870004993 and Armstrong (copper), and Spencer and Rousar (heated tubes).
 - Uncertainty bands: DB-type fits +-30% (Giovanetti), Taylor 94% within +-20%, Price conservative by 30% in hot fire, Wadel 9-25%, Locke 1.3-10% from properties alone, Driscoll 12% random + up to 36% systematic.
 - IPA Pc = 47.64 bar (Scalabrin & Stringari 2009; Meyer 19980017166 Table II misprints 779 psia = 53.7 bar): at 80 bar the coolant is supercritical; ethanol CHF data end at reduced pressure 0.76.
 
@@ -51,3 +51,8 @@ Not extracted (flagged inside each note): Roback and Giovanetti data tables and 
 8. TN D-3095 Eq 12: text layer printed Re^0.97, image Re^0.87.
 9. Lopata: stated Pc = 63 atm vs stated reduced pressures 1.62 and 4.86 (implies about 61.7 atm); Eq 4.4/4.5 validity in the summary (inlet Re > 2300) narrower than in the correlation plots; Table D-8 run label (5017) inconsistent with 100 atm test section 010.
 10. Spencer-Rousar: the task's table list (II, VI, VII, VIII as data cards) does not match the report: VI is O2 properties, VII the data cards, VIII computed correlation values; Table VII sheet 1 is low-pressure (1.8-7.4 MPa) data; the high-pressure data (cards 82+) are now transcribed.
+
+## Other notes in this folder
+
+- [hess-kunz1965](hess-kunz1965.md): Hess and Kunz, "A Study of Forced Convection Heat Transfer to Supercritical Hydrogen", J. Heat Transfer (Trans. ASME Ser. C) 87(1), Feb 1965, pp. 41-46
+- [spiral-channel-papers](spiral-channel-papers.md): Spiral and optimised regen channel papers (added 2026-12-13)

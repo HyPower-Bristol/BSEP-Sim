@@ -1,5 +1,9 @@
 # MISSING primaries (structures domain)
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: NASA CR-134806 (`esposito1975thrust`), NASA CR-121259 (`conway1973high`), NASA CR-134627 (`conway1974high`), NASA CR-144048 (`armstrong1974thrust`), NASA CR-159522 (`armstrong1979structural`), NASA CR-165241 (`armstrong1981structural`), NASA CR-134979 (`armstrong1976three`), NASA TP-1456 (`kasper1979effect`), NASA TN D-6594 (`boldman1972heat`), NASA CR-143891 (`vos1975bopace`).
+
+Obtained since and noted: [creep rupture of IN718 from 427 to 760 °C](in718-failure-data-2026-12-16.md).
+
 Highest value first. Primaries that would resolve the biggest gaps for TC-A (LPBF IN718, LOX/IPA, Pc to 80 bar, possibly LOX-cooled).
 
 1. IN718 (wrought and LPBF) temperature-dependent strain-controlled LCF and creep data (cycles vs strain range/temperature, 20-900 C); none of the 16 assigned sources has any (2026-12-12 search for TC-A: highest IN718 LCF temperature found is 730 C, Bartosak 2025, data on request; see in718-high-temperature section 5). Needed to replace the Cu-alloy life correlations. Also IN718 cyclic stress-strain and Norton/Larson-Miller constants for the ratcheting and creep terms in CR-165585 / CR-168261 methods.

@@ -225,6 +225,7 @@ def test_report_quick_writes_html_md_and_data(tmp_path):
     md = paths["md"].read_text(encoding="utf-8")
     assert md.startswith("# e4_like") and "figures/contour.svg" in md
     assert (tmp_path / "rep" / "figures" / "contour.svg").exists()
+    assert "<th>rank</th>" in html and "4 Verified" in html and "| quantity | value | unit | rank |" in md
     assert (tmp_path / "rep" / "data" / "summary.json").exists()
     assert (tmp_path / "rep" / "data" / "verification.csv").exists()
 
@@ -241,14 +242,14 @@ def test_report_never_claims_a_test_the_config_does_not_hold():
     layer, heat = rows["Silica layer"], rows["Heat load"]
     assert layer[1] == "25 um assumed" and layer[3] == heat[3] == "ASSUMED"
     assert "with no test of this engine" in layer[2] and "k 0.62 W/(m K)" in layer[2]
-    assert heat[2] == "Bartz correlation, gas radiation added; the config holds no heat load measured on this engine"
+    assert heat[2] == "Bartz correlation, gas radiation added. The config holds no heat load measured on this engine"
     for r in rows.values():
         assert "shown on this engine" not in r[2] and not r[2].startswith("measured on this engine")
 
 
 def test_report_heat_load_text_follows_the_gas_side_block(coarse_res):
     assert coarse_res.config.deposit is None and "Silica layer" not in _check_rows(coarse_res.config, coarse_res)
-    end = "; the config holds no heat load measured on this engine"
+    end = ". The config holds no heat load measured on this engine"
     for block, want in ((None, "Bartz correlation"),
                         (dict(scale=0.247), "Bartz correlation, assumed factor 0.247 from the config"),
                         (dict(ratio_table="data/gas_side/jpl_matched_median_2026-12-16.csv"),
@@ -274,7 +275,7 @@ def test_severity_classes():
 @pytest.mark.slow
 def test_cli_report_demo_complete(tmp_path):
     out = tmp_path / "demo"
-    assert cli.main(["report", DEMO, "-o", str(out)]) == 0
+    assert cli.main(["report", DEMO, "-o", str(out)]) == cli.EXIT_FAILED          # solved, and the coolant boils after cut-off
     html = (out / "report.html").read_text(encoding="utf-8")
     has_band = bool(band.held_residuals()[0])               # the residual band needs the held team residuals, which a clean clone lacks
     for fig in ("contour", "wall_temperatures", "flux_pressure", "transient") + (("band",) if has_band else ()):

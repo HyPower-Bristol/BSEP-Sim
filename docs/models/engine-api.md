@@ -53,7 +53,7 @@ An unknown field or a value of the wrong kind is refused with the name of the fi
 3. The contour is drawn, with the cylinder as long as \(L^*\) needs.
 4. The nozzle is checked for [separation](nozzle-separation.md), and the [throat discharge coefficient](nozzle-discharge.md) is worked out.
 5. Each cooling circuit is [marched](regen-cooling.md). If its inlet pressure is not given, it is chosen so that the outlet matches what the injector needs. A [fuel film](heat-film.md) changes the gas near the wall first.
-6. The feed pressures are added up from the chamber back to the supply.
+6. The feed pressures are added up from the chamber back to the supply, with the [fittings, manifolds and turns](supply-losses.md). One with no input is listed and the margin reads NOT CHECKED.
 7. The limits of the materials and of the propellants are checked.
 8. The [stress and life](structures-chamber.md) of the wall are worked out.
 9. If the design has a `losses` block, the [losses](nozzle-losses.md) are taken off the specific impulse.

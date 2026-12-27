@@ -94,7 +94,7 @@ These come from [SP-194](../sources/injector/19720026079.md) and the [Fastrac re
 
 ### Equation
 
-For a closed cylinder filled with even gas,
+For a closed cylinder filled with even gas [@harrje1972liquid],
 
 \[
 f = \frac{c}{2\pi} \sqrt{ \left( \frac{\alpha_{mn}}{R} \right)^2 + \left( \frac{q \pi}{L} \right)^2 } \tag{5}
@@ -140,7 +140,7 @@ Take the prediction as an upper limit and look for a peak up to 20 % below it. A
 
 - A delay for LOx and IPA
 - The feed system
-- Any prediction of whether a fast mode will grow
+- A test of the [fast-mode screen](stability-high-frequency.md) on LOx and IPA
 
 ## References
 

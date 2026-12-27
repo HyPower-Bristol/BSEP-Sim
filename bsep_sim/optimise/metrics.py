@@ -81,7 +81,7 @@ M = [
     Metric("thrust_delivered_N", "Sea-level thrust with divergence, friction and kinetic losses", "N", lambda c: c.res.mdot * G0 * c.s("isp_sl_delivered"), ("losses",)),
     Metric("isp_ideal_s", "Sea-level Isp, ideal 1-D (CEA)", "s", lambda c: c.res.isp_sl),
     Metric("isp_div_s", "Sea-level Isp with nozzle divergence loss", "s", lambda c: c.s("isp_sl_div"), ("parabola",)),
-    Metric("isp_delivered_s", "Delivered sea-level Isp (divergence, friction, kinetics; c* efficiency is an input)", "s", _isp_delivered, ("losses",)),
+    Metric("isp_delivered_s", "Delivered sea-level Isp (divergence, friction, kinetics, c* efficiency is an input)", "s", _isp_delivered, ("losses",)),
     Metric("cstar_m_s", "Delivered c*", "m/s", lambda c: c.res.cstar),
     Metric("tc_ideal_K", "Ideal chamber temperature", "K", lambda c: c.s("tc_ideal")),
     Metric("mdot_kg_s", "Total mass flow", "kg/s", lambda c: c.res.mdot),

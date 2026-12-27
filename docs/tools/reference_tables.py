@@ -17,11 +17,11 @@ OUT = ROOT / "docs" / "reference"
 NOTE = "The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with."
 GROUPS = (
     ("Start the app", "app serve ui"),
-    ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled rules contour size exhaust sideload"),
+    ("Design an engine", "check run report datasheet materials checks sector injector orifice feed igniter manifold ring mass export cad extension throttle transient shutdown tc gas layer uncooled view rules contour size nozzle exhaust sideload"),
     ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
-    ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
-    ("Check the software", "verify handcalc band cfd"),
+    ("Test a finished engine", "fire envelope plan coldflow compare-fire testdata heatflux firefilter clip stand readings water hazard"),
+    ("Check the software", "verify examples fires handcalc band outside cfd"),
     ("Files", "schema migrate"),
 )
 
@@ -57,6 +57,14 @@ FIELD = {
     "structures.flange.n_bolts": "number of bolts", "film.x_injection": "place where the film enters, a name or a distance from the throat",
     "channel_fault.circuit": "cooling circuit with the fault, counted from 0", "transient.profile": "shape of the start and stop",
     "transient.shutdown_ramp": "time for the pressure and flows to fall", "transient.n_stations": "stations along the engine", "transient.n_liner": "rings through the liner",
+    "operating.user_fuel.name": "name of the propellant", "operating.user_oxidizer.name": "name of the propellant",
+    "feed_system.sequence.chill.metal[].name": "name of the metal part", "feed_system.fires[].name": "name of the fire",
+    "feed_system.sequence.chill.wall": "wall thickness of the pipes that have none of their own", "feed_system.trapped[].wall": "wall thickness of the pipe. Left out, the wall is rigid",
+    "feed_system.fires[].fuel.mdot": "mass flow", "feed_system.fires[].ox.mdot": "mass flow",
+    "injector.layout.seals[].width": "width of the groove",
+    "deposit.thickness": "thickness of the deposit, published values are 30 to 140 µm", "deposit.conductivity": "conductivity of the deposit, 0.62 for porous silica",
+    "coating.thickness": "thickness of the coating", "coating.conductivity": "conductivity of the coating",
+    "injector_face.thickness": "thickness of the plate between the fuel gallery and the chamber", "uncooled.conductivity": "conductivity of a material that is not in the library, with cp and density",
     "transient.re_turb": "Reynolds number above which the coolant is fully turbulent", "injector.layout.seals[].name": "name of the seal",
     "inlet_count": "number of tangential inlets", "orifice_injector.n_holes_ox": "number of oxidiser holes", "orifice_injector.n_holes_fuel": "number of fuel holes",
     "orifice_injector.cd_ox": "discharge coefficient of the oxidiser holes", "orifice_injector.cd_fuel": "discharge coefficient of the fuel holes",
@@ -89,7 +97,7 @@ BLOCK = {
     "screens": "Extra checks that change no other result. See [Extra cooling checks](../models/heat-survival-screens.md).",
     "gas_side": "Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md).",
     "transient": "Start and shutdown. See [Transient and manifold settings](../models/engine-sequence-api.md).",
-    "injector": "Coaxial swirl elements. See [Injector](../guide/injector.md).",
+    "injector": "The injector element, one of 11 types, and its layout. See [Injector](../guide/injector.md).",
     "orifice_injector": "An injector with plain holes. See [Orifices and N2O](../models/injector-n2o.md).",
     "losses": "Losses of specific impulse. See [Delivered Isp losses](../models/nozzle-losses.md).",
     "limits": "Limits that travel with the design. See [the app](../ui.md).",
@@ -144,6 +152,14 @@ def _cfd():
     return parser()
 
 
+def _outside():
+    from bsep_sim.validation.outside_cli import parser
+    return parser()
+
+
+# Commands with a parser of their own, outside bsep_sim/cli.py.
+OWN = {"outside": _outside}
+
 # Commands with commands below them: how to type them, what they do, and where the parser is if it is not in bsep_sim/cli.py.
 NESTED = {
     "cfd": (" COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)", _cfd),
@@ -160,11 +176,12 @@ def commands():
     L = ["# Commands", "",
          "Every command of `bsep` with its options. Type `bsep COMMAND --help` for the same list in the terminal. " + NOTE, "",
          "`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. "
-         "Add `--debug` before the command to see the full error message.", ""]
+         "Add `--debug` before the command to see the full error message. Exit code 3 means that the case was solved and a check failed ([exit codes](../models/design-report.md#exit-codes)).", ""]
     for title, names in GROUPS:
         L += [f"## {title}", ""]
         for n in names.split():
             about, p = cmd[n]
+            p = OWN[n]() if n in OWN else p
             pos = [a for a in p._actions if not a.option_strings]
             opt = [a for a in p._actions if a.option_strings and a.dest != "help"]
             use = "".join(f" {str(a.metavar or a.dest).upper()}" for a in pos)

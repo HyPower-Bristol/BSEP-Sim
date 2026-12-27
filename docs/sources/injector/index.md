@@ -35,7 +35,7 @@ Summary CSVs: `injector_eta_cstar_vs_element_summary.csv`, `injector_chug_and_hf
 
 1. Swirl hydraulic theory as used: Bazarov inviscid forms with phi and A = R_in R_n/(n r_in^2) in 20030066110 eqs (8)-(15) (A = (1-phi)sqrt2/(phi sqrt phi); mu = phi sqrt(phi/(2-phi)) implicit via eq 11-12). Doumas-Laster (empirical, friction included, no Pc dependence) appears only as a cited method. Viscous/loss-coefficient Bazarov variants and Khavkin NOT in the library. Measured Cd/angle/film vs back-pressure: one dataset (20090001890, one geometry, water/N2): Cd 0.380 -> 0.394, angle 53.6 -> 38.2 deg, film thickness +15-20 % over 0.1-4.8 MPa.
 2. Mixing/vaporisation efficiency and eta_c*: see summary CSV. For liquid/liquid LOx-swirl-centre / LCH4-annulus coax (the only open ox-centred liq-liq hot-fire data located): c* 90-91 % (large fuel gap) -> 95-96 % (smaller gap), 40 elements, L' 21-25 in, vaporisation limited; Pc ~260-375 psia only. Cold-flow uni-element Em 94-95 % (cited, primary not in library). No dataset gives eta_c* vs recess, momentum ratio, element count or dP/Pc for liquid/liquid ox-centred swirl at > 26 bar. Recess effect data exist only for gas-fuel shear coax (Table I: +2.9 points) and gas-centred elements.
-3. Chug models: Wenzel-Szuch equations transcribed (with the printed-vs-derived sign flag on eq 31); Crocco-Cheng time-lag and the Priem-Heidmann vaporisation chapter not in the pages read of SP-194. Criteria: dP/Pc chug rule 5-20 % (SP-8089), 15-20 % (Huzel); delta = (dP/Pc)L* in SP-194. Measured chug 150-250 Hz (LOx/LCH4 swirl coax, 28 el.), 200 Hz (gas-centred).
+3. Chug models: Wenzel-Szuch equations transcribed (with the printed-vs-derived sign flag on eq 31); the sensitive time lag of SP-194 was read later (see the table above), the Priem-Heidmann vaporisation chapter was not. Criteria: dP/Pc chug rule 5-20 % (SP-8089), 15-20 % (Huzel); delta = (dP/Pc)L* in SP-194. Measured chug 150-250 Hz (LOx/LCH4 swirl coax, 28 el.), 200 Hz (gas-centred).
 4. Hewitt correlation: constants and data NOT in any of these sources. Only application plots (20100034924 slide 24, coarse CSV) and the d definitions for swirl-coax. Predicted max sustainable frequency from d/V: 2700-3700 Hz (LOx film), 2000-3000 Hz (LCH4 annulus).
 5. SP-8089: criteria with page refs in the md. No ox-centred liquid/liquid coax design correlation exists in it ("None").
 
@@ -57,3 +57,7 @@ No source in this group gives data for liquid/liquid, both-swirled, LOx/alcohol 
 - Hulka Table I c* are "without heat loss", and the authors flag high absolute values as suspect. Use relative ranking only.
 - Everything open for ox-centred swirl coax is at <= 26 bar with LCH4; TC-A is up to 80 bar with IPA (no IPA data in any source). No extrapolation is justified by these data.
 - Digitised values are labelled with reading resolution; coarse CSVs (fig25 chug, Hewitt slide 24) are indicative only.
+
+## Other notes in this folder
+
+- [bazarov-yang1998](bazarov-yang1998.md): Bazarov and Yang, "Liquid-Propellant Rocket Engine Injector Dynamics", J. Propulsion and Power 14(5), Sep-Oct 1998, pp. 797-806

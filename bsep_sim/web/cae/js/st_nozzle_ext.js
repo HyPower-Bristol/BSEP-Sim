@@ -9,6 +9,8 @@
   const NZ = A.nz = Object.assign({ mode: 'cut', target: 'eps', val: 6, pc: null, of: null, sEps: 6, sDiv: 'cone', sAlpha: 15, sTn: 25, sTe: 10, sLf: 0.85 }, A.nz || {});
   const chip = (st, w) => '<td class="s s-' + st + '">' + CHIPG[st] + '<span>' + w + '</span></td>';
 
+  /* NZ keeps an exit pressure in bar and a length in mm, the field shows the unit on the screen */
+  const LENS = id => (id === 'val' && NZ.target === 'length' ? 'mm' : id === 'val' && NZ.target === 'pe' ? 'bar' : ''), shown = id => { const c = C.conv(LENS(id)); return c && isNum(+NZ[id]) ? sig(c.f(+NZ[id]), 5) : NZ[id]; };
   const row = (id, lab, val, unit, o) => { o = o || {}; const bad = o.need && String(val).trim() === ''; return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk(o.wk || 'nozzle-ext', lab) + '</td><td class="v"><input data-nz="' + id + '" value="' + H(val) + '" inputmode="decimal"' + (o.ph ? ' placeholder="' + o.ph + '"' : '') + '><u>' + H(unit || '') + '</u></td>' + (bad ? chip('need', 'Needs input') : chip('fixed', 'Fixed')) + '</tr>'; };
   const sel = (id, lab, opts, cur, wkid) => '<tr><td class="sy">' + wk(wkid || 'nozzle-ext', lab) + '</td><td class="v"><select data-nzs="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></td>' + chip('fixed', 'Fixed') + '</tr>';
 
@@ -17,7 +19,7 @@
     let h = '<table class="q"><tr class="gh"><th colspan="3">Fire</th></tr>' + row('pc', SY.pc, sig(KIND.P.to(NZ.pc), 5), ku('P') + '(abs)', { wk: 'perf' }) + row('of', SY.of, sig(NZ.of, 4), '', { wk: 'perf' }) + '<tr class="gh"><th colspan="3">Change</th></tr>';
     if (NZ.mode === 'swap') h += sel('sDiv', 'New divergent part', [['cone', 'Cone'], ['parabola', 'Bell']], NZ.sDiv, 'nozzle-swap') + row('sEps', SY.eps, NZ.sEps, '', { wk: 'nozzle-swap' }) + (NZ.sDiv === 'cone' ? row('sAlpha', 'Cone half-angle', NZ.sAlpha, '°', { wk: 'nozzle-swap' }) : row('sTn', 'Bell start angle', NZ.sTn, '°', { wk: 'nozzle-swap' }) + row('sTe', 'Bell exit angle', NZ.sTe, '°', { wk: 'nozzle-swap' }) + row('sLf', 'Bell length fraction', NZ.sLf, '', { wk: 'nozzle-swap' }));
     else {
-      h += sel('target', 'Cut back to', [['eps', 'an area ratio'], ['pe', 'an exit pressure'], ['length', 'a length']], NZ.target) + row('val', NZ.target === 'eps' ? SY.eps : NZ.target === 'pe' ? C.sub('p', 'e') : 'Divergent length', NZ.val, NZ.target === 'pe' ? 'bar(abs)' : NZ.target === 'length' ? 'mm' : '');
+      h += sel('target', 'Cut back to', [['eps', 'an area ratio'], ['pe', 'an exit pressure'], ['length', 'a length']], NZ.target) + row('val', NZ.target === 'eps' ? SY.eps : NZ.target === 'pe' ? C.sub('p', 'e') : 'Divergent length', shown('val'), NZ.target === 'pe' ? ku('P') + '(abs)' : NZ.target === 'length' ? ku('Lmm') : '');
     }
     return h + '</table>';
   }
@@ -81,6 +83,7 @@
       delete A.tk.nzext; C.task('nzext', 'nozzle', { mode: NZ.mode, change: ch, setting: mx.setting(NZ.pc, NZ.of) }, { run: true, label: 'Nozzle ' + NZ.mode, stage: 'nozzle' }); EXT.out();
     }
   });
+  C.unitForms.push(() => { const f = q('#nzForm'); if (f) f.innerHTML = formHTML(); });
   document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.nzs) { NZ[el.dataset.nzs] = el.value; EXT.form(); } });
-  document.addEventListener('input', e => { const el = e.target, id = el.dataset && el.dataset.nz; if (!id) return; const v = num(el.value); if (isNum(v)) { NZ[id] = id === 'pc' ? KIND.P.from(v) : v; if (id === 'val') NZ.valSet = true; el.classList.remove('bad'); } else el.classList.add('bad'); });
+  document.addEventListener('input', e => { const el = e.target, id = el.dataset && el.dataset.nz; if (!id) return; const v = num(el.value); if (isNum(v)) { NZ[id] = id === 'pc' ? KIND.P.from(v) : LENS(id) === 'bar' ? KIND.P.from(v) / 1e5 : LENS(id) === 'mm' ? KIND.Lmm.from(v) * 1e3 : v; if (id === 'val') NZ.valSet = true; el.classList.remove('bad'); } else el.classList.add('bad'); });
 })(CAE);

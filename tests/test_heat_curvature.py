@@ -182,6 +182,7 @@ def test_command_line_run(tmp_path):
     d = _demo(curvature="taylor", n_channels=24)
     d["cooling"][0]["n_stations"] = 20
     d["screens"] = {"supercritical_regime": True}
+    d["structures"] = None
     p = tmp_path / "c.yaml"
     p.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["run", str(p), "-o", str(tmp_path / "run")]) == 0

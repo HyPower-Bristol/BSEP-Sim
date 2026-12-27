@@ -61,7 +61,7 @@ Re^* = \frac{1}{\sqrt R} \, \frac{\rho^* u^* D}{\mu^*} \tag{4}
 | Assumption or limit | Consequence |
 |---|---|
 | Circular-arc throat | a throat of another shape needs its own solution |
-| \(R\) of 0.6 or more | the series starts to diverge below about 0.66, and the code refuses values under 0.6 |
+| \(R\) of 0.6 or more | the series starts to diverge below about 0.66, and the code refuses values under 0.6, which stops the whole analysis |
 | Laminar boundary layer | fired engines have a turbulent one, which takes away more flow |
 | \(Re^*\) from 200 to 3.4 × 10⁴ | an engine is far above this. Using it there needs `allow_extrapolation=True`, and the result says so |
 | The two parts add | an assumption of this model, tested below |
@@ -74,7 +74,7 @@ A printed throat is rough and may be out of round. The real flow area comes from
 
 ## Verification
 
-Equation (2) agrees with the symbolic derivation in 15 tabulated cases, for all five printed forms, to 2 × 10⁻⁶. The leading coefficients of Eq. (3) are 2.727 at γ = 1.4 and 3.062 at γ = 5/3, as in the published table. The [2-D flow solver](fast-cfd.md#verification) gives the same curvature part within 7 × 10⁻⁵ for \(R\) of 1, 2 and 4.
+Equation (2) agrees with the symbolic derivation in 15 tabulated cases, for all five forms, three printed and two derived, to 2 × 10⁻⁶. The leading coefficients of Eq. (3) are 2.727 at γ = 1.4 and 3.062 at γ = 5/3, as in the published table. The [2-D flow solver](fast-cfd.md#verification) gives the same curvature part within 7 × 10⁻⁵ for \(R\) of 1, 2 and 4.
 
 ## Validation
 

@@ -10,7 +10,13 @@
     [/^Coolant side not checked/, [], /^Coolant Reynolds number/, 'coolant-range'],
     [/^Hot wall/, ['lim'], /^Hot wall, (peak|2-D)|^Hot wall (under|over) its limit/, 'wall-limit'],
     [/^Spare fuel pressure/, ['sp'], /^Spare fuel pressure/, 'feed'],
-    [/^Fuel flow above/, ['mf'], /^Stand flow limit/, 'feed'],
+    [/^(Start-up|Shutdown)\b.*hot wall/, ['lim'], null, 'wall-limit'],
+    [/^(Start-up|Shutdown)\b/, ['cool'], null, 'transient'],
+    [/^Fuel flow /, ['mf'], null, 'feed'],
+    [/^Oxidiser flow /, ['mo'], null, 'feed'],
+    [/^Spare oxidiser pressure/, ['po'], null, 'feed'],
+    [/^Print NOT CHECKED/, ['lrib', 'lroof', 'lch', 'lli'], null, 'channels'],
+    [/^Pressure parts NOT CHECKED/, ['pf', 'bf'], /^Recommended proof pressure|^Design burst/, 'st-proof-burst'],
     [/^L\* /, ['ls'], /^L\*$/, 'contour'],
     [/^Flow separates/, ['pe', 'pam'], /^Exit p \/ separation p$/, 'separation'],
     [/^(Rib|Rib at the roof tip) /, ['rib', 'lrib'], /^Rib/, 'channels'],
@@ -42,7 +48,7 @@
   };
   const labelOf = tr => { const c = tr.cells[0]; if (!c) return ''; const k = c.cloneNode(true); qa('.rfi', k).forEach(x => x.remove()); return k.textContent.trim(); };
   const mark = () => {
-    const page = q('#page'); if (!page) return; const on = A.mode === 'design' && !A.emb && A.tab === 'model', want = new Map();
+    const page = q('#page'); if (!page) return; const on = A.mode === 'design' && !A.emb, want = new Map();
     const trs = on ? qa('table.q tr', page).filter(tr => !tr.classList.contains('rfl') && tr.cells.length > 2) : [];
     if (trs.length) for (const r of reasons()) {
       const p = FLAG.place(r.text) || { rows: [], label: null, wk: 'perf' }, res = [], inp = [];

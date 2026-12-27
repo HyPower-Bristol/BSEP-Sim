@@ -48,8 +48,38 @@ def _source(d):
                 iterations=_number(d, "iterations", 10, 50_000))
 
 
+def verdict(folder):
+    """How the checks of a finished run came out, for the list of runs: {total, passed, failed, open, not_checked} or {error}. A check without a limit is not
+    counted, and one whose value is not a number is open whatever its status says."""
+    try:
+        r = clean(cases.read(folder), text=False)
+    except (of.OpenFOAMError, OSError, ValueError, KeyError) as e:
+        return dict(error=str(e))
+    n = dict(total=0, passed=0, failed=0, open=0)
+    for c in (r.get("checks") or {}).values():
+        if c.get("limit") is None and c.get("status") != "NOT CHECKED":
+            continue
+        v = c.get("value")
+        number = all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (v if isinstance(v, list) else [v]))
+        n["total"] += 1
+        n["open" if not number or c.get("status") not in ("pass", "fail") else "passed" if c["status"] == "pass" else "failed"] += 1
+    return dict(n, not_checked=r.get("not_checked"))
+
+
 def add_routes(app, body, root=None):
-    jobs = cj.Jobs(root or cj.RUNS)
+    jobs, seen = cj.Jobs(root or cj.RUNS), {}
+
+    def listed():
+        """The jobs with the verdict of each finished one, read again only when its job file has changed."""
+        rows = jobs.list()
+        for j in rows:
+            if j["state"] == "finished":
+                f = jobs.folder(j["id"])
+                key = (j["id"], (f / "job.json").stat().st_mtime_ns)
+                if key not in seen:
+                    seen[key] = verdict(f)
+                j["verdict"] = seen[key]
+        return rows
     app.state.cfd = jobs
 
     def reply(o, status=200):
@@ -100,7 +130,7 @@ def add_routes(app, body, root=None):
 
     @route("GET", "/jobs")
     async def cfd_jobs():
-        return dict(jobs=await call(jobs.list))
+        return dict(jobs=await call(listed))
 
     @route("POST", "/jobs")
     async def cfd_new(request: Request):
