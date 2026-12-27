@@ -8,6 +8,8 @@ Per-source notes: docs/sources/coolant/<id>.md. CSVs: data/extracted/coolant/. I
 | 19890015076 | Armstrong, LOX cooling slot leaks | test conditions CSV, no correlation | P |
 | 19910014989 | Dual-cooled chamber | DB, Churchill f, throttle scaling, tables CSV x3 | P |
 | 19980017166 | Ethanol CHF | Eq 1-2, modified Tong, Table III (38 rows) CSV | Y |
+| [19630004089](19630004089.md) | Papell, water boiling in a heated tube | Table I, 190 runs CSV | Y |
+| [19980058800](19980058800.md) | Boyd, prints the Liu and Winterton correlation | Eq 5, 8 to 14 | Y |
 | 19680014393 | Taylor 1968 | Nu Eq 1-6, C_L table, range table CSV | Y |
 | 19700016315 | Taylor 1970 | Nu, f, rough tube, dP/dT table CSV | Y |
 | 19970012643 | Meyer, curvature | curvature factors, test sections CSV | P |

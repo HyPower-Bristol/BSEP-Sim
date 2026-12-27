@@ -26,7 +26,7 @@ _BY_FEATURE = {
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
-    "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
+    "S13": "st-joints", "S15": "st-trapped", "S16": "st-printed", "S17": "st-flaw", "S18": "st-pstrain", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
     "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
     "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
     "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section fig-xs-strip", "H08": "manifold-shape manifold-spread",
@@ -47,7 +47,7 @@ _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar"
                "curvature supercritical soak-back uncooled injector-face gas-products finite-area freeze-point sizing-rules head-end gas-layer "
                "plume-cfd coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start "
                "bell-length test-data test-data-window test-data-results inverse-heat-flux inverse-resolution fire-filter camera-clip supply-losses fires "
-               "material-whatif injector-boiling sector-3d st-checklist fuel-pressure"}
+               "material-whatif injector-boiling flow-boiling sector-3d st-checklist fuel-pressure"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}
 
@@ -75,6 +75,8 @@ KEY = [(k, t) for t, ks in {
     "contour": "r_t_mm r_c_mm r_e_mm d_t_mm length_mm l_star_m eps",
     "perf": "chamber_mach p_inj_over_p_nozzle p_nozzle_stagnation isp_sl isp_vac* cstar cstar_ideal cf_amb cf_vac tc tc_ideal mw gamma mdot mdot_fuel mdot_ox pc of pe pe_over_pamb thrust thrust_sl",
     "limit-defs": "eta_cstar",
+    "flow-boiling": "boil_*",
+    "wall-section": "wall_judged_* wall2d_*",
     "boiling": "chf_* superheat_* bulk_boiling_*",
     "film": "film_* of_core",
     "radiation": "q_rad_*",

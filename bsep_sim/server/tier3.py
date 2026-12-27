@@ -78,7 +78,7 @@ def wall2d(cfg, p, ctx):
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         s = cfg.structures
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r, psi=float(st["psi_floor"][i]))
+        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r, psi=float(st["psi_floor"][i]), lid=float(st["boil"][i] / st["psi_floor"][i]))
         try:
             stress = prep._stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st)
         except NoData as e:
@@ -644,7 +644,8 @@ def heat_spread(cfg, p, ctx):
             continue
         try:
             res, _, _ = compute.analyse_cooled(c2)
-            out.append(dict(label=label, T_wg_max=float(res.summary["T_wg_max"]), silica=bool(keep_dep and base.get("deposit"))))
+            jd = compute.judge_wall(res, c2, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"), n=12)          # with the heat that spreads sideways
+            out.append(dict(label=label, T_wg_max=float(res.summary["T_wg_max"]) if jd is None else jd.T_wall, silica=bool(keep_dep and base.get("deposit"))))
         except (ValueError, RuntimeError) as e:
             out.append(dict(label=label, error=str(e)[:120], silica=bool(keep_dep and base.get("deposit"))))
     return dict(task="heat_spread", cases=out)
@@ -779,7 +780,7 @@ def optimise(cfg, p, ctx):
     st = Study(sp, workers=1, progress=prog, cancel=lambda: ctx.cancelled())
     r = st.run()
     wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
-    return dict(task="optimise", wall_note=compute.study_wall_note(spec["base"], min(wall)) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "the hot wall of each design is an ESTIMATE from some of its stations, open a design to solve all of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):
@@ -984,11 +985,12 @@ def fixes(cfg, p, ctx):
     side = [m for m in ("isp_ideal_s", "thrust_N", "pressure_margin_bar") if m != metric]
     try:
         spec = StudySpec.model_validate(dict(name="fixes", base=base, variables=vs, objectives=[dict(metric=metric, sense="min" if op == "<=" else "max")], record=side,
+                                             constraints=[dict(metric=metric, op=op, limit=limit)],
                                              ipa_table=True, set={"cooling.0.n_stations": 40, "structures": None, "transient": None, "injector": None, "injector_face": None}))
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start, notes, low = pr.start(), [], []
+    start, notes, open_wall, low = pr.start(), [], [], []
 
     def ev(over):
         ctx.check()
@@ -1000,8 +1002,16 @@ def fixes(cfg, p, ctx):
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
         low.extend(rec["jacket_dp_low"][:1] if rec.get("jacket_dp_low") else [])
-        m = rec["metrics"]
-        return {k.split("@")[0]: x for k, x in m.items()}
+        if rec.get("burnout"):
+            notes.append(rec["burnout"][1])
+        out = {k.split("@")[0]: x for k, x in rec["metrics"].items()}
+        for w in (rec.get("wall") or {}).get("base", {}).values():          # the hot wall with the heat that spreads sideways
+            out["_wall"] = w
+            if w["state"].startswith("above"):
+                out[metric] = max(out[metric], w["T"])
+            elif w["state"] == "check":
+                open_wall.append(w["note"])
+        return out
 
     ctx.own_progress()
     ctx.progress(0.02, "this design")
@@ -1065,7 +1075,8 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=(f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=None if metric != "T_wg_max_K" or op != "<=" else ((f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + "Hot wall: every value below was judged with the heat that spreads sideways in the wall, by the 2-D wall section at some of the "
+                                                                                      "stations that come near the limit. That is an estimate: apply the change to solve all of them. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed. Nothing is extrapolated.")
 
 

@@ -171,6 +171,7 @@ def test_fire_plan_envelope_and_cold_flow(hw, tmp_path, capsys):
     assert od.envelope_map(g, hw, n_pc=3, n_of=3).to_dict()["notes"][0].startswith(FLAG)
     f = {k: v.copy() for k, v in g.fields.items()}
     f["chug_state"][:], f["chf_margin_min"][:], f["T_wg_max"][:], f["coolant_re_min"][:] = 0, np.inf, 900.0, 2e4
+    f["T_wall_known"][:], f["wall_open"][:] = 900.0, 0          # the hottest metal of the 2-D section, which the map judges
     fake = od.EnvelopeGrid(g.hw_name, tight.fingerprint(), g.pc, g.of, g.base, f, g.ok, g.reason)
     top = tight.model_copy(update=dict(stand=tight.stand.model_copy(update=dict(p_fuel_max=float(f["p_fuel_req"].max()) + 0.1 * more))))
     fake.fingerprint = top.fingerprint()

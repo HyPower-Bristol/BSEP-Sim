@@ -125,7 +125,7 @@ def test_what_if_table_says_what_was_not_checked(demo):
     a, b, c = d["rows"]
     assert a["wall_margin_K"] < 0 and a["feasible"] is False and "beyond the held data" in a["stress_state"] and a["stress_ok"] is False
     assert b["stress_state"].startswith("NOT CHECKED: no data for") and b["stress_ok"] is None and b["feasible"] is None
-    assert c["min_sf_yield"] == pytest.approx(0.096, abs=2e-3)                                        # the value of the design itself
+    assert c["min_sf_yield"] == pytest.approx(0.0728, abs=1e-3)                                       # the value of the design itself
     bare = cs.st_materials(demo.model_copy(update=dict(structures=None)), dict(liners=["IN718"]), tier3.Ctx())["rows"][0]
     assert bare["stress_state"] == "NOT CHECKED: no structures block"
 

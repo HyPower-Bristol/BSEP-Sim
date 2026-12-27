@@ -6,6 +6,7 @@ only judgements made here are comparisons against limits the config or a model s
 from __future__ import annotations
 
 import csv
+import re
 import html
 import json
 import math
@@ -34,10 +35,10 @@ def severity(flag):
     if f.startswith("SURVIVAL: NEGATIVE"):
         return "bad"
     if flag.startswith(("FEED", "STRUCTURES", "NOZZLE", "BULK BOILING", "CHUG", "MANIFOLD", "GAS SIDE SCALED")) \
-            or "SATURATED" in f or "NO ALLOWABLE" in f:
+            or "SATURATED" in f or "NO ALLOWABLE" in f or re.search(r"\bFAIL\b", flag) or (flag.startswith("HOT WALL") and "above the limit" in flag):
         return "bad"
     if "UNVALIDATED" in f or "EXTRAPOLAT" in f or "NOT MODELLED" in f or "NOT COMPUTED" in f or "SUPERHEAT" in f \
-            or "OUTSIDE" in f or "NOT ASSESSED" in f or "NOT APPLICABLE" in f or "NOT EVALUATED" in f or "NOT APPLIED" in f or "NOT USED" in f:
+            or "OUTSIDE" in f or "NOT ASSESSED" in f or "NOT APPLICABLE" in f or "NOT EVALUATED" in f or "NOT APPLIED" in f or "NOT USED" in f or "NOT CHECKED" in f or "NO CLEAR PASS" in f:
         return "warn"
     return "info"
 
@@ -174,24 +175,25 @@ def _open(note):
 
 def chf_row(res):
     """The burnout row of a cooled engine. Without a margin it says why: no model for the coolant, or nothing boils."""
-    sm, flags = res.summary, res.flags
-    name, crit = "Coolant CHF margin", "> 1 (Meyer 1998, +/-20 % in-sample scatter)"
-    row = lambda v, c, st: [name, v, c, st, "Cooling"]                                                       # noqa: E731
-    m = sm.get("chf_margin_min")
+    from bsep_sim.heat import boiling
+    sm, flags, b = res.summary, res.flags, boiling.burnout(res.summary)
+    crit = f"> {boiling.LIMIT:g}, and {boiling.CAUTION:g} for the +/-20 % in-sample scatter of Meyer 1998"
+    row = lambda v, c, st: ["Coolant CHF margin", v, c, st, "Cooling"]                                       # noqa: E731
+    v = "-" if b is None else b["text"] if b["margin"] is None or b["status"] != "PASS" else num(b["margin"], 3)
     if any(f.startswith("bulk IPA saturated") for f in flags):
-        return row(num(m, 3), "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
-    if m is not None and not m > 1:
-        return row(num(m, 3), crit, "FAIL")
-    none = [k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA"]
+        return row(v, "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
+    if b is not None and b["status"] == "FAIL":
+        return row(v, crit, "FAIL")
+    none = {k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA" and getattr(k["cfg"], "correlation", "") != "liu_winterton"}          # the boiling option brings its own limit
     if none:
-        return row(num(m, 3), f"boiling and burnout are not modelled for {', '.join(sorted(set(none)))}", "NOT CHECKED")
+        return row(v, f"boiling and burnout are not modelled for {', '.join(sorted(none))}", "NOT CHECKED")
     if any("boiling screen not computed" in f for f in flags):
-        return row(num(m, 3), "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
-    if m is None:
+        return row(v, "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
+    if b is None:
         return row("-", "no boiling: the coolant is above its critical pressure or the wall is below saturation", "INFO")
-    if any("Meyer extrapolated" in f for f in flags):
-        return row(num(m, 3), crit + ", used outside its data", "REVIEW")
-    return row(num(m, 3), crit, "PASS")
+    if b["status"] == "PASS" and any("Meyer extrapolated" in f for f in flags):
+        return row(v, crit + ", used outside its data", "REVIEW")
+    return row(v, crit, b["status"])
 
 
 SHOWN = {"m": (1e3, "mm")}
@@ -237,13 +239,17 @@ def checks(d):
         lo, hi = res.liner.T_range
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
             f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
-        from bsep_sim.heat.wall_section import ONE_D_HIGH, ONE_D_LOW, section_value
-        w, (two, one_d) = wall_limit(cfg, tensile_table=True), section_value(res)
+        from bsep_sim.heat.wall_section import judge
+        w = wall_limit(cfg, tensile_table=True)
+        hold = w.limit if w.limit is not None else w.ceiling
+        j = None if hold is None else judge(res, hold)
+        two = max((t for t in (None if j is None else j.T_section, sm.get("wall2d_T_wg_max")) if t is not None), default=None)
         top = max(sm["T_wg_max"], two or 0.0)
         st = w.judge(top)
         if st == "PASS":
-            st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
-        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, from {ONE_D_HIGH:.0f} K high to {ONE_D_LOW:.0f} K low at the hottest point of the example designs, no bound for another design" if two is None else f", 2-D section {num(two)} K"),
+            st = "REVIEW" if j.open else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
+        side = "" if j is None or two is not None else f". With the heat that spreads sideways it stays under {num(j.reach)} K" if not j.open and j.ok else f", NOT CHECKED in 2-D: {j.why}" if j.open else ""
+        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional{side}" if two is None else f", 2-D section {num(two)} K" + (f", solved at {j.solved} stations" if j is not None and j.solved else "") + (f", part of the wall NOT CHECKED in 2-D: {j.why}" if j is not None and j.open else "")),
             wall_criterion(w, top), st, "Cooling")
         from bsep_sim.engine.analysis import SOOT_TEXT, soot_layer
         if soot_layer(cfg):
@@ -476,7 +482,8 @@ def layout(d) -> Doc:
         kk_t = ["wall-temp"] * len(kk)
         for k, lab, u, f in (("manifold_min_over_mean", "manifold channel flow min/mean", "-", 1),
                              ("manifold_dp_entry_exit_bar", "manifold entry/exit dp", "bar", 1),
-                             ("chf_margin_min", "CHF margin min", "-", 1)):
+                             ("chf_margin_min", "CHF margin min", "-", 1), ("boil_chf_margin_min", "CHF margin min, boiling floor", "-", 1),
+                             ("boil_not_checked_stations", "stations with boiling not checked", "-", 1)):
             if k in sm:
                 kk.append([lab, num(sm[k] * f), u])
                 kk_t.append(ranks.topic_of_key(k))

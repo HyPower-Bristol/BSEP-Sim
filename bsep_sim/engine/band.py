@@ -56,14 +56,14 @@ def threshold(points, T_limit, overshoot=0.0):
     ok = sorted((p for p in points if "error" not in p), key=lambda p: p["scale"])
     target = T_limit - overshoot
     s = np.array([p["scale"] for p in ok])
-    T = np.array([p["T_wg_max"] for p in ok])
+    T = np.array([p.get("T_hot_max", p["T_wg_max"]) for p in ok])          # with the heat that spreads sideways in the wall, where the structures screen gives it
     dT = np.array([p["dT_coolant"] for p in ok])
     base = dict(T_limit=T_limit, overshoot_K=overshoot)
     if T[-1] <= target:
         return dict(base, scale=1.0, pred_over_meas=1.0, note="as built: no residual needed")
     if T[0] > target:
         return dict(base, scale=np.nan, pred_over_meas=np.nan,
-                    note=f"beyond the grid: T_wg max {T[0]:.0f} K at the lowest scale s = {s[0]:g}")
+                    note=f"beyond the grid: hot wall {T[0]:.0f} K at the lowest scale s = {s[0]:g}")
     j = int(np.nonzero(T > target)[0][0])        # first grid point above the target; j >= 1 here
     w = (target - T[j - 1]) / (T[j] - T[j - 1])
     sk = float(s[j - 1] + w * (s[j] - s[j - 1]))
@@ -100,7 +100,7 @@ def _from_result(res, s, stations=None):
     st = stations(res)
     sel = (st["circuit"] == 0) & (st["leg"] == 0)
     sm = res.summary
-    return dict(scale=s, dT_coolant=float(c["T_out"] - c["cfg"].T_in), T_wg_max=sm["T_wg_max"],
+    return dict(scale=s, dT_coolant=float(c["T_out"] - c["cfg"].T_in), T_wg_max=sm["T_wg_max"], T_hot_max=sm.get("structures_T_hot_max", sm["T_wg_max"]),
                 T_wc_max=sm["T_wc_max"], q_max=sm["q_max"], structures_ok=sm.get("structures_ok", np.nan),
                 min_sf_yield=sm.get("min_sf_yield", np.nan) if sm.get("structures_ok") == 1.0 else np.nan,
                 max_melan_hot=sm.get("max_melan_hot", np.nan) if sm.get("structures_ok") == 1.0 else np.nan,
