@@ -77,7 +77,7 @@ def torch(t: Torch, p_amb=101325.0):
     pd = cold["p"] * t.d_chamber
     lim, src, same = D.quench_limit(t.fuel, cold["of_core"], t.spark_energy)
     spark = dict(p_cold=cold["p"], of_core=cold["of_core"], pd=pd, limit=lim, margin=None if lim is None else pd / lim, source=src, same_fuel=same,
-                 power=t.spark_energy * t.spark_rate)
+                 curve=D.quench_curve(t.fuel, t.spark_energy), scatter=D.QUENCH_SCATTER, power=t.spark_energy * t.spark_rate)
     if lim is None:
         flags.append(f"NOT CHECKED spark: no ignition limit is held at this point ({src})")
     else:

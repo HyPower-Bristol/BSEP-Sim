@@ -242,8 +242,43 @@ def test_registered_and_linked():
     src, tree = js.read_text(encoding="utf-8"), (ROOT / "bsep_sim/web/cae/js/state.js").read_text(encoding="utf-8")
     for s in ("sec-ign", "sec-igeng", "sec-igstart"):
         assert s in src and s in tree
+    assert "wip" not in next(ln for ln in tree.splitlines() if "id: 'igniter', n: 8" in ln)
+    assert "d_orifice.ox, 'm'" in src and "d_orifice.coolant, 'm'" in src              # the saved sizes read the keys of the result
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(js)], check=True)
+
+
+def test_the_drawn_limit_is_the_limit_that_is_checked():
+    """The Spark page draws quench_curve. At its points it gives the value quench_limit checks against."""
+    for fuel, energy in (("ETHANOL", 0.05), ("IPA", 0.04), ("ETHANOL", 0.01), ("METHANE", 0.05)):
+        of, pd = D.quench_curve(fuel, energy)
+        assert pd == pytest.approx([D.quench_limit(fuel, x, energy)[0] for x in of])
+    assert D.quench_curve("H2", 0.05) is None and D.quench_curve("IPA", 0.005) is None
+
+
+def test_every_warning_stands_on_its_page(engine):
+    """The pages of the Igniter stage sort the flags of the calculation. A failed check marks the page it belongs to, also after the app has put its first word in small letters."""
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    src = (ROOT / "bsep_sim/web/cae/js/st_igniter.js").read_text(encoding="utf-8")
+    part = re.search(r"  const PART = .*;", src)[0]
+    want = {"SPARK:": "spark", "The spark margin": "spark", "NOT CHECKED spark": "spark", "The spark limit": "spark", "TIMING:": "time", "NOT CHECKED: no volume": "time", "TORCH:": "size", "The oxygen orifice": "size",
+            "Torch flow is": "heat", "NOT CHECKED: no autoignition": "heat", "NOT CHECKED: no charge mass": "heat", "NOT CHECKED: no ignition delay": "late", "HARD START:": "late", "NOT CHECKED: the torch wall": "own",
+            "NOT CHECKED: the igniter energy": "own", "NOT CHECKED: the time from command": "own",
+            "Whether the igniter lights": "own", "The torch runs at": "own", "c* efficiency": "size"}
+    cases = [dict(d_chamber=0.0012), dict(mdot=0.001, pc=3e5), dict(spark_energy=1e-3), dict(fuel_open=0.2, off=0.21, fill_ox=None), dict(pc=19e5), dict(eta_cstar=0.9)]
+    flags = [f for c in cases for f in M.assess(engine, stage(**c))["flags"]]
+    flags += M.assess(engine, IgniterStage(device=EXAMPLE["device"]))["flags"] + M.assess(engine, IgniterStage(device=EXAMPLE["device"], delay=0.01))["flags"]
+    flags += M.assess(engine, IgniterStage(device=dict(kind="spark", energy=1.0, duration=0.5)))["flags"]
+    flags += ["NOT CHECKED: no autoignition temperature is held for METHANE, so the share of the engine flow the igniter heats is not calculated"]
+    flags += [f[0] + f[1:].split(":")[0].lower() + ":" + f.split(":", 1)[1] for f in flags if re.match(r"(SPARK|TIMING|TORCH|HARD START):", f)]
+    got = json.loads(subprocess.run(["node", "-e", part + f"console.log(JSON.stringify({json.dumps(flags)}.map(f => (PART.find(x => x[1].test(f)) || ['own'])[0])))"], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    seen = set()
+    for f, g in zip(flags, got):
+        w = [k for k in want if f.lower().startswith(k.lower())]
+        assert w and want[w[0]] == g, (f, g)
+        seen.add(w[0])
+    assert seen == set(want)
 
 
 @pytest.mark.slow

@@ -56,6 +56,13 @@ def _interp(tab, x):
             return math.exp(math.log(ys[i]) + f * math.log(ys[i + 1] / ys[i]))
 
 
+def quench_curve(fuel, spark_energy):
+    """(core O/F, p d limit [Pa m]) of the curve quench_limit reads, or None."""
+    E = [e for e in QUENCH_ETHANOL if e <= spark_energy * (1 + 1e-9)] if fuel in ("ETHANOL", "IPA") else []
+    tab = QUENCH_ETHANOL[max(E)] if E else QUENCH_METHANE if fuel == "METHANE" else None
+    return tab and (list(tab[0]), [v * LBF_IN for v in tab[1]])
+
+
 def quench_limit(fuel, of_core, spark_energy):
     """(p d limit [Pa m] or None, text on where it comes from, whether it was measured with this fuel)."""
     if fuel in ("ETHANOL", "IPA"):

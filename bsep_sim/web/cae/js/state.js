@@ -14,7 +14,7 @@
     { id: 'structure', n: 5, name: 'Structure', accent: '--a-structure', menus: ['Loads', 'Checks', 'Study'] },
     { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'], wip: true },
     { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'], wip: true },
-    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'], wip: true },
+    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'] },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
     { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true, wip: true },
     { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true, wip: true }
@@ -272,7 +272,7 @@
       T('7.4', 'Tanks and pressurant gas', { grp: 'Sizes', sec: 'sec-gas' }), T('7.8', 'Jacket ring manifold', { sec: 'sec-manifold' }),
       T('7.5', 'Burn', { grp: 'Runs', sec: 'sec-burn' }), T('7.6', 'Start and stop', { kids: [T('7.6/start', 'Start'), T('7.6/stop', 'Stop')], sec: 'sec-start' }), T('7.9', 'Test sequence', { sec: 'sec-sequence' }),
       T('7.7', 'Shut-in liquid', { grp: 'Checks', sec: 'sec-trap' }), T('7.10', 'Calibrate from a fire', { sec: 'sec-feedcal' })] },
-    { stage: 'igniter', kids: [T('8.1', 'Igniter', { sec: 'sec-ign' }), T('8.2', 'Against the engine', { sec: 'sec-igeng' }), T('8.3', 'Start sequence', { sec: 'sec-igstart' })] },
+    { stage: 'igniter', kids: [T('8.1', 'Igniter', { kids: [T('8.1/size', 'Throat and orifices'), T('8.1/spark', 'Spark'), T('8.1/time', 'Time to ready')], sec: 'sec-ign' }), T('8.2', 'Against the engine', { kids: [T('8.2/heat', 'Heat and flow'), T('8.2/late', 'Late ignition')], sec: 'sec-igeng' }), T('8.3', 'Start sequence', { sec: 'sec-igstart' })] },
     { stage: 'make', kids: [T('9.1', 'Printability', { kids: [T('9.1/over', 'Overhang'), T('9.1/walls', 'Ribs, channels and liner')], sec: 'sec-print' }), T('9.2', 'Geometry', { kids: [T('9.2/draw', 'Drawing'), T('9.2/section', 'Section at a station'), T('9.2/vol', 'Areas and volumes')], sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }),
       T('9.4', 'Mass and volume', { kids: [T('9.4/parts', 'Mass by part'), T('9.4/jacket', 'Jacket volume'), T('9.4/purge', 'Purge and fill')], sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { sec: 'sec-cad-list' })] },
     { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { sec: 'sec-veh' }), T('10.2', 'Flight', { sec: 'sec-flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' })] },

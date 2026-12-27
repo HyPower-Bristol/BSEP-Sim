@@ -139,7 +139,12 @@
     '7.9': V('', 'sec-sequence', false, [['sequence', 'Test sequence'], ['sequence-chill', 'Chill-down'], ['sequence-purge', 'Purge']], 'press'),
     '7.10': V('', 'sec-feedcal', false, [['feed-calibration', 'Calibration from a fire']], 'press'),
     '8.1': V('', 'sec-ign', false, [['igniter', 'Torch'], ['igniter-spark', 'Spark']]),
-    '8.2': V('', 'sec-igeng', false, [['igniter-engine', 'Against the engine'], ['igniter-delay', 'Late ignition']]),
+    '8.1/size': V('', 'sec-igsize', false, [['igniter', 'Torch']]),
+    '8.1/spark': V('', 'sec-igspark', false, [['igniter-spark', 'Spark']]),
+    '8.1/time': V('', 'sec-igtime', false, [['igniter-start', 'Start sequence']]),
+    '8.2': V('', 'sec-igeng sec-iglate', false, [['igniter-engine', 'Against the engine'], ['igniter-delay', 'Late ignition']]),
+    '8.2/heat': V('', 'sec-igeng', false, [['igniter-engine', 'Against the engine']]),
+    '8.2/late': V('', 'sec-iglate', false, [['igniter-delay', 'Late ignition']]),
     '8.3': V('', 'sec-igstart', false, [['igniter-start', 'Start sequence']]),
     '9.1': V('dir ov roofps gab lrib lroof lch lli', 'sec-print', true, [['fig-printability', 'Printability']], 'roof', 1),
     '9.1/over': V('dir ov roofps gab lroof', 'sec-over sec-hist sec-helix', false, [['fig-printability', 'Printability'], ['channels', 'Channels']], 'roof'),
@@ -175,7 +180,7 @@
   C.nodeNow = kid;
 
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */
-  const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, get structure() { return C.coolNone && C.coolNone() ? 'sec-cstart' : bare('5.1') ? 'sec-ststart' : 'sec-worst sec-lifesum sec-margins'; }, injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', get make() { return C.coolNone && C.coolNone() ? 'sec-cstart sec-geo' : 'sec-print sec-geo sec-mass'; } };
+  const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, get structure() { return C.coolNone && C.coolNone() ? 'sec-cstart' : bare('5.1') ? 'sec-ststart' : 'sec-worst sec-lifesum sec-margins'; }, injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', igniter: 'sec-ign sec-igeng', get make() { return C.coolNone && C.coolNone() ? 'sec-cstart sec-geo' : 'sec-print sec-geo sec-mass'; } };
   const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && (!C.state || A.stage === 'cooling' || ['structure', 'make'].includes(A.stage) && C.coolNone() || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (['cooling', 'structure'].includes(A.stage) && C.coolNone()) return rules(A.stage, DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
