@@ -65,10 +65,10 @@ One result over two inputs. Every point is the design with only those two inputs
 
 - A line is drawn where each limit of the design is reached. The hatched side is outside.
 - The limits are those of the app: hot wall, melting, feed pressure and the printing limits of the design.
-- A dot marks a point inside the limits where something is not checked: the hot wall is nearer its limit than the one-dimensional value can read low, or the coolant is below the Reynolds number of its correlation. Such a point does not count as the best one.
+- A dot marks a point inside the limits where something is not checked: the hot wall comes close to its limit and could not be solved in 2-D, the critical heat flux is not a clear pass, or the coolant is below the Reynolds number of its correlation. Such a point does not count as the best one.
 - A grey area has no solution. The reason is given below the map.
 - Lines are straight between points, so a coarse map places them roughly.
-- The hot wall is the one-dimensional value, which [can read low](heat-wall-section.md#while-the-option-is-off).
+- The mapped hot wall is the one-dimensional value, which can read low. Its limit line counts the heat that [spreads sideways](heat-wall-section.md#the-hot-wall-against-its-limit).
 
 A cooled design takes about a second for each point.
 

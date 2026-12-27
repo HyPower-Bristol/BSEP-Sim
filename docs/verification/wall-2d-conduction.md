@@ -2,7 +2,7 @@
 stage: structure
 facts:
   Compares: "The one-dimensional wall of the [cooling march](../models/regen-cooling.md) and the [stress check](../models/structures-chamber.md) with a two-dimensional finite-element solution"
-  Result: At the throat the march reads 48 K low against a flat section and 28 K low against the ring section of the app, and the stress check reads 6 % low
+  Result: At the throat the march reads 48 K low against a flat section and 28 K low against the ring section of the app, and the stress check reads 4 % low
   Code: "`tools/verify_wall2d.py`, `tools/verify_wall_fea.py`, results in `data/verification/`"
 moved:
   the-solver-against-exact-solutions: [solver-verification, 1-d-model-vs-2-d-identical-constant-inputs, abaqus-pack-for-the-cfd-host, independent-cross-check-matlab-pde-toolbox-the-cfd-host, status]
@@ -32,19 +32,19 @@ The heat flux of the march is up to 8 % above the finite-element value, so the m
 The table includes the 1.5 mm closeout of the design. Without a closeout the hottest point at the throat is 1,428 K.
 
 !!! warning "Allow for the rib"
-    The march can read low, by 28 K at the hottest point of the demo engine and 80 K on the LOx and methane example. Switch the [2-D wall section](../models/heat-wall-section.md) on before you compare a design with a material limit.
+    The march can read low, by 28 K at the hottest point of the demo engine, 80 K on the LOx and methane example, and more with wider ribs. The limit checks solve the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) where that decides.
 
 ## Stress
 
 Von Mises stress on the hot face over a rib. Both are elastic. A value above the yield strength shows how much strain the wall has to take, and is never reached as a stress.
 
-| Demo engine without silica | Stress check | Finite elements | Stress check without a closeout |
-|---|---:|---:|---:|
-| Throat | 2,687 MPa | 2,869 MPa | 738 MPa |
-| Injector end | 1,258 MPa | 1,241 MPa | 321 MPa |
-| Exit | 1,732 MPa | 1,033 MPa | 208 MPa |
+| Demo engine without silica | Stress check in use | With the wall of the march | Finite elements | March wall, no closeout |
+|---|---:|---:|---:|---:|
+| Throat | 2,750 MPa | 2,687 MPa | 2,869 MPa | 738 MPa |
+| Injector end | 1,748 MPa | 1,258 MPa | 1,241 MPa | 321 MPa |
+| Exit | 1,835 MPa | 1,732 MPa | 1,033 MPa | 208 MPa |
 
-At the throat the check reads 6 % low, which is on the unsafe side, because it uses the cooler wall temperature of the march. It agrees within 2 % at the injector end. At the exit it reads 68 % high, because it takes the closeout to be as cold as the coolant.
+The check takes the hottest point of the [ring section](../models/heat-wall-section.md) as its hot face. At the throat it reads 4 % low against this flat section, whose hot face is wider than the real one. At the injector end it reads 41 % high, because it puts the hottest point in place of the whole face. At the exit it reads 78 % high, also because it takes the closeout to be as cold as the coolant.
 
 The cold closeout holds the hot liner back through the ribs, and that causes most of the stress. If `structures.closeout_thickness` is missing, this part is left out and the stress comes out about four times too low at the throat and the injector end, and eight times at the exit.
 

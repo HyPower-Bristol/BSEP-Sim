@@ -73,11 +73,12 @@ def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40):
     return m.remove_elements(np.nonzero(~keep)[0]), half_p
 
 
-def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None, psi=1.0):
+def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None, psi=1.0, lid=None):
     """r: radius of the hot face. With it the cell is a sector of the ring, solved in ring coordinates: x is the arc at the channel floor (radius r + t), lengths
     across scale with J = (r + y)/(r + t), and the channel walls are parallel in space (docs/models/heat-wall-section.md). The mesh returned is the unrolled one,
     with the temperatures on its nodes. Without r the cell is flat, as in docs/verification/wall-2d-conduction.md: its hot face is (r + t)/r too wide.
-    psi: factor on hc at the channel floor of a curved channel, 1/psi on the closeout face (bsep_sim.heat.curvature)."""
+    psi: factor on hc at the channel floor of a curved channel, lid on the closeout face, 1/psi unless given (bsep_sim.heat.curvature). Boiling
+    raises psi and leaves lid alone."""
     m, half_p = mesh_halfcell(w, b, t, h, closeout)
     flat, J0 = m, 1.0 if r is None else r / (r + t)
     J = (lambda y: 1.0 + 0.0 * y) if r is None else (lambda y: (r + y) / (r + t))
@@ -98,7 +99,7 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None, psi=1.0):
     ib = Basis(m, ElementQuad1())
     fb_hot, fb_cool = FacetBasis(m, ElementQuad1(), facets=hot), FacetBasis(m, ElementQuad1(), facets=cool)
     yc = np.asarray(fb_cool.global_coordinates())[1]
-    hc = hc * np.where(np.abs(yc - t) < eps, psi, np.where(np.abs(yc - t - h) < eps, 1.0 / psi, 1.0))
+    hc = hc * np.where(np.abs(yc - t) < eps, psi, np.where(np.abs(yc - t - h) < eps, 1.0 / psi if lid is None else lid, 1.0))
     edge = lambda z: np.sqrt((J(z.x[1]) * z.n[1]) ** 2 + z.n[0] ** 2)          # noqa: E731  true length of an edge over its length in x and y
     T = np.full(ib.N, 0.5 * (gas.t0 + Tb)) * 0 + Tb + 300.0
     for it in range(60):

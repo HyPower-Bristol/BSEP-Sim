@@ -124,7 +124,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].p_in` | Coolant inlet pressure, Pa. None = solved so the jacket outlet meets the injector requirement Pc (1 + dp_inj/Pc) from `feed` | Pa |  |
 | `cooling[].T_in` | Coolant inlet temperature | K | **Needed** |
 | `cooling[].flow_fraction` | Jacket share of the propellant flow. Fraction of that propellant's flow through the jacket |  | `1` |
-| `cooling[].correlation` | Heat transfer to the coolant: `dittus_boelter`, `spencer_rousar` |  | `dittus_boelter` |
+| `cooling[].correlation` | Heat transfer to the coolant: `dittus_boelter`, `spencer_rousar`, `liu_winterton` |  | `dittus_boelter` |
 | `cooling[].curvature` | Path-curvature factor of a helical or contoured channel on the coolant h at the liner face and on friction (Taylor 1968 and 1970 after Ito). UNVALIDATED for liquid coolants: `none`, `taylor` |  | `none` |
 | `cooling[].n_stations` | Number of stations in the march |  | `150` |
 | `cooling[].manifold.inlet_area` | Inlet header flow area, m2 |  | **Needed** |
@@ -433,10 +433,40 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.flange.bolt_uts` | Bolt ultimate tensile strength, Pa |  | **Needed** |
 | `structures.flange.gasket_load` | Seal compression load, N (0 for a self-energising O-ring). Blank: the bolts read NOT CHECKED |  |  |
 | `structures.flange.preload_stress` | Bolt preload stress, Pa (for the separation margin) |  |  |
+| `structures.joints[].label` | For example injector to chamber |  | **Needed** |
+| `structures.joints[].bore` | Inner diameter of the flange, m |  | **Needed** |
+| `structures.joints[].seal_diameter` | Diameter that the pressure acts on, m |  | **Needed** |
+| `structures.joints[].bolt_circle` | Bolt circle | m | **Needed** |
+| `structures.joints[].outer_diameter` | Outer diameter | m | **Needed** |
+| `structures.joints[].thickness` | Layer thickness. Flange thickness, m (None = only the thickness that would pass) | m |  |
+| `structures.joints[].mate_thickness` | Thickness of the other part under the bolt head, m (None = the same) |  |  |
+| `structures.joints[].bolt` | Coarse metric thread: `M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`, `M16` |  |  |
+| `structures.joints[].n_bolts` | Number of bolts, evenly spread |  |  |
+| `structures.joints[].bolt_yield` | Yield or proof strength of the bolt, Pa |  | **Needed** |
+| `structures.joints[].bolt_uts` | Ultimate tensile strength of the bolt, Pa |  | **Needed** |
+| `structures.joints[].bolt_material` | Material for its modulus and expansion |  | `IN718` |
+| `structures.joints[].torque` | Tightening torque of a lubricated bolt, N m (None = preload_fraction) |  |  |
+| `structures.joints[].preload_fraction` | Nominal preload over the yield load (NASA TM-106943) |  | `0.65` |
+| `structures.joints[].preload_spread` | Preload uncertainty: 0.25 for a hand torque wrench on a lubricated bolt, 0.05 with load-sensing bolts |  | `0.25` |
+| `structures.joints[].load_plane` | Distance between the loading planes over the grip length |  | `0.5` |
+| `structures.joints[].pressure` | Gauge pressure inside the seal, Pa (None = the highest of structures.meop_g and the fuel and oxidiser delivery pressures) |  |  |
+| `structures.joints[].gasket_load` | Load the seal needs, N in all (0 for an O-ring in a groove) |  |  |
+| `structures.joints[].T_flange` | Flange temperature in service, K |  |  |
+| `structures.joints[].T_bolt` | Bolt temperature in service, K |  |  |
+| `structures.joints[].T_seal` | Seal temperature in service, K (None = T_flange) |  |  |
+| `structures.joints[].o_ring.section` | Cross-section diameter of the ring, m |  | **Needed** |
+| `structures.joints[].o_ring.groove_depth` | Groove depth | m | **Needed** |
+| `structures.joints[].o_ring.groove_width` | Groove width | m | **Needed** |
+| `structures.joints[].o_ring.T_max` | Highest temperature its supplier allows, K |  |  |
 | `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
 | `structures.injector_plate.thickness` | Thickness | m | **Needed** |
 | `structures.injector_plate.T` | Plate temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED |  |  |
 | `structures.injector_plate.material` | Plate material condition. Blank: shown for the liner's, reads NOT CHECKED: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
+| `structures.flaw.depth` | Depth, m: the largest that your inspection can miss, or that your prints have |  |  |
+| `structures.flaw.aspect` | Depth over half the surface length (1 = half circle) |  | `1` |
+| `structures.print_strain.strain` | Inherent strain in the plane of a layer, negative for shrinking, measured on a coupon of your machine and treatment |  |  |
+| `structures.print_strain.along` | Inherent strain in the direction of the print, from layer to layer |  | `0` |
+| `structures.print_strain.tolerance` | Largest movement of the bore that you accept, m |  |  |
 
 ## `film`
 

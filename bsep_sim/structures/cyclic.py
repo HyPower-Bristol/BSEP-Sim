@@ -19,7 +19,9 @@ Model (every item is a stated choice):
                perfectly plastic) or 'kin' (linear kinematic, Prager; slope H(T) = (Su - Sy)/elongation, the same
                construction as the Abaqus sector run). Backward-Euler radial return, consistent tangent (Simo-Hughes),
                Newton with step bisection. No creep, no rate dependence, no isotropic hardening.
-               Chaboche: NOT run - no published IN718 Chaboche constants are held for this temperature range.
+               'chab': nonlinear kinematic hardening (Armstrong-Frederick, one back stress, constants k, a and c of
+               structures/ratchet.py). Published IN718 constants are held at 922 K only, so a wall cell that is heated
+               from ambient lies outside them (Material.covers).
   properties   wrought Haynes H-3055D plate tensile (to 1255 K), SM T4 E and nu, Haynes mean CTE (to 1173 K).
                ABOVE THE TABLES two labelled brackets (Material(bracket=...)):
                'hold'  every property is held at its last tabulated value (optimistic: thermal strain stops growing
@@ -54,12 +56,22 @@ class Material:
     """Temperature-dependent J2 material. T in K (scalar or array)."""
 
     def __init__(self, hardening="kin", bracket="hold", elastic=False, E=None, nu=None, eth=None, sy=None,
-                 H=None, T_ref=T0_STRESS_FREE, t_solidus=T_SOLIDUS, material=None):
+                 H=None, T_ref=T0_STRESS_FREE, t_solidus=T_SOLIDUS, material=None, chaboche=None):
         """material: a registry liner condition (bsep_sim.materials.registry, e.g. 'GRCop84_wrought') to take E, nu, thermal
         strain, yield, UTS and elongation from instead of the IN718 tables; only the 'hold' bracket is defined for it
-        (end values held), and a property it lacks raises NoData. None = IN718 exactly as before."""
-        if hardening not in ("kin", "epp"):
-            raise ValueError("hardening must be 'kin' or 'epp'")
+        (end values held), and a property it lacks raises NoData. None = IN718 exactly as before.
+        chaboche: for hardening 'chab', dict(T, k, a, c) of equal lengths, T rising: elastic limit k [Pa], saturation a [Pa] and
+        rate c of the back stress. The end values are held outside T, and `covers` says whether a run stayed inside."""
+        if hardening not in ("kin", "epp", "chab"):
+            raise ValueError("hardening must be 'kin', 'epp' or 'chab'")
+        if (hardening == "chab") != (chaboche is not None):
+            raise ValueError("hardening 'chab' and its constants go together")
+        self.chaboche = None
+        if chaboche is not None:
+            q = {n: np.atleast_1d(np.asarray(chaboche[n], float)) for n in ("T", "k", "a", "c")}
+            if len({len(v) for v in q.values()}) != 1 or np.any(np.diff(q["T"]) <= 0) or min(q["k"].min(), q["a"].min(), q["c"].min()) <= 0:
+                raise ValueError("chaboche: T, k, a and c of equal lengths, T rising, all above zero")
+            self.chaboche, sy = q, (lambda T: np.interp(T, q["T"], q["k"]))
         if bracket not in ("hold", "pess"):
             raise ValueError("bracket must be 'hold' or 'pess'")
         self.hardening, self.bracket, self.elastic, self.t_solidus = hardening, bracket, elastic, t_solidus
@@ -141,8 +153,13 @@ class Material:
         """True-strain ductility ln(1 + elongation) (tensile elongation stands in for RA, which Haynes does not give)."""
         return np.log1p(self.elong(T))
 
+    def covers(self, T_min, T_max, band=15.0):
+        """Whether the Chaboche constants span these temperatures, within `band` K of their ends."""
+        q = self.chaboche
+        return q is not None and bool(T_min >= q["T"][0] - band and T_max <= q["T"][-1] + band)
+
     def H(self, T):
-        if self.hardening == "epp" or self.elastic:
+        if self.hardening in ("epp", "chab") or self.elastic:
             return np.zeros_like(np.asarray(T, float))
         if self._H_c is not None:
             return np.full_like(np.asarray(T, float), self._H_c)
@@ -150,6 +167,8 @@ class Material:
 
     def E(self, T):
         T = np.asarray(T, float)
+        if callable(self._E_c):
+            return np.asarray(self._E_c(T), float)
         return np.full_like(T, self._E_c) if self._E_c is not None else np.interp(T, self._Tg, self._Eg)
 
     def nu(self, T):
@@ -186,6 +205,8 @@ def return_map(eps, T, ep, bk, mat: Material):
     """eps (n,4) total strain [exx, eyy, ezz, gxy]; T (n); ep, bk (n,4) plastic strain and back stress as tensor
     components [xx, yy, zz, xy]. Returns sigma (n,4) [xx,yy,zz,xy], D (n,4,4) d sigma/d eps (engineering shear),
     ep_new, bk_new, dpeeq (n)."""
+    if mat.chaboche is not None and not mat.elastic:
+        return _return_map_af(eps, T, ep, bk, mat)
     n = len(T)
     E, nu = mat.E(T), mat.nu(T)
     lam = E * nu / ((1 + nu) * (1 - 2 * nu))
@@ -232,6 +253,64 @@ def return_map(eps, T, ep, bk, mat: Material):
     sc = np.array([1.0, 1.0, 1.0, 1.0 / math.sqrt(2.0)])
     D = C * sc[None, :, None] * sc[None, None, :]
     return sig, D, ep_new, bk_new, dpeeq
+
+
+def _return_map_af(eps, T, ep, X, mat):
+    """return_map for the Armstrong-Frederick back stress dX = (2/3) c a dep - c X dp, backward Euler. The increment dp solves
+    sqrt(3/2) |s_tr - th X| = k + (3 mu + th c a) dp with th = 1/(1 + c dp). Consistent tangent (not symmetric)."""
+    n, q = len(T), mat.chaboche
+    E, nu = mat.E(T), mat.nu(T)
+    mu, kap = E / (2 * (1 + nu)), E / (3 * (1 - 2 * nu))
+    k, c = np.interp(T, q["T"], q["k"]), np.interp(T, q["T"], q["c"])
+    C = c * np.interp(T, q["T"], q["a"])
+    th = mat.eth(T)
+    ee = np.stack([eps[:, 0] - th, eps[:, 1] - th, eps[:, 2] - th, 0.5 * eps[:, 3]], 1) - ep
+    tr = ee[:, 0] + ee[:, 1] + ee[:, 2]
+    s_tr = ee.copy()
+    s_tr[:, :3] -= tr[:, None] / 3.0
+    s_tr *= 2.0 * mu[:, None]
+    dp = np.zeros(n)
+    pl = math.sqrt(1.5) * _norm(s_tr - X) > k
+    if pl.any():
+        St, Xp, kp, cp, Cp, mp = s_tr[pl], X[pl], k[pl], c[pl], C[pl], mu[pl]
+        f = lambda d: math.sqrt(1.5) * _norm(St - Xp / (1.0 + cp * d)[:, None]) - kp - (3.0 * mp + Cp / (1.0 + cp * d)) * d          # noqa: E731
+        lo, hi = np.zeros(len(kp)), (math.sqrt(1.5) * (_norm(St) + _norm(Xp)) - kp) / (3.0 * mp)          # f(lo) > 0 >= f(hi)
+        d = np.clip(f(lo) / (3.0 * mp + Cp), 0.0, hi)
+        for _ in range(60):
+            v = f(d)
+            lo, hi = np.where(v > 0, d, lo), np.where(v > 0, hi, d)
+            h = 1e-7 * hi + 1e-15
+            step = d - v * h / (f(d + h) - v)
+            new = np.where((step > lo) & (step < hi), step, 0.5 * (lo + hi))
+            done = np.max(np.abs(new - d) / (d + 1e-12)) < 1e-13
+            d = new
+            if done:
+                break
+        dp[pl] = d
+    t = 1.0 / (1.0 + c * dp)
+    xi = s_tr - t[:, None] * X
+    nx = np.maximum(_norm(xi), 1e-30)
+    N = np.where(pl[:, None], xi / nx[:, None], 0.0)
+    r = math.sqrt(1.5)
+    dep = r * dp[:, None] * N
+    s = s_tr - 2.0 * mu[:, None] * dep
+    bk = np.where(pl[:, None], t[:, None] * (X + (2.0 / 3.0) * C[:, None] * dep), X)
+    sig = s.copy()
+    sig[:, :3] += (kap * tr)[:, None]
+    # tangent in Mandel form: ds = A : ds_tr, ds_tr = 2 mu dev(de)
+    M = lambda a: np.stack([a[:, 0], a[:, 1], a[:, 2], math.sqrt(2.0) * a[:, 3]], 1)          # noqa: E731
+    Nm, Xm, one = M(N), M(X), np.array([1.0, 1.0, 1.0, 0.0])
+    I4 = np.eye(4)
+    NX = np.sum(Nm * Xm, 1)
+    Hs = np.where(pl, 3.0 * mu + t * C - c * t * t * C * dp - r * c * t * t * NX, 1.0)
+    b = np.where(pl, 2.0 * mu * r * dp / nx, 0.0)
+    g = np.where(pl, r / Hs, 0.0)                                   # d(dp) = g N : ds_tr
+    P = I4[None] - Nm[:, :, None] * Nm[:, None, :]
+    PX = np.einsum("nij,nj->ni", P, Xm)
+    A = I4[None] - b[:, None, None] * P - (2.0 * mu * r * g)[:, None, None] * Nm[:, :, None] * Nm[:, None, :] - (b * c * t * t * g)[:, None, None] * PX[:, :, None] * Nm[:, None, :]
+    D = np.einsum("nij,jk->nik", A, I4 - np.outer(one, one) / 3.0) * (2.0 * mu)[:, None, None] + kap[:, None, None] * np.outer(one, one)
+    sc = np.array([1.0, 1.0, 1.0, 1.0 / math.sqrt(2.0)])
+    return sig, D * sc[None, :, None] * sc[None, None, :], ep + dep, bk, dp
 
 
 # ------------------------------------------------------------------------------------------------ mesh and slice
@@ -866,15 +945,16 @@ def hand_calc(mat: Material, T_hot_face, T_liner_mean, T_ring_mean, T_start=T0_S
 
 
 # ------------------------------------------------------------------------------------------------ verification cases
-def bree_run(X, Y, ncyc=16, ny=40, E=200e9, nu=0.3, sy=250e6, alpha=1e-5, h=1.0e-3):
+def bree_run(X, Y, ncyc=16, ny=40, E=200e9, nu=0.3, sy=250e6, alpha=1e-5, h=1.0e-3, chaboche=None):
     """Bree-type plate: equibiaxial primary membrane stress X*sy held while the through-thickness temperature gradient
     is switched on and off (stress-free cold state). Y = max surface thermal stress / sy = E alpha (dT/2)/((1-nu) sy).
     Elastic-perfectly-plastic, Mises. Equibiaxial stress makes Mises equal to the uniaxial Bree problem in stress
-    ratios, so the Bree boundaries apply unchanged. Returns dict(cls, ratchet_per_cycle / eps_y, plastic_per_cycle /
+    ratios, so the Bree boundaries apply unchanged. chaboche = (a, c): nonlinear kinematic hardening on top of sy. Returns dict(cls, ratchet_per_cycle / eps_y, plastic_per_cycle /
     eps_y, history)."""
     L = 0.1 * h
     m = MeshQuad1.init_tensor(np.linspace(0, L, 3), np.linspace(0, h, ny + 1))
-    mat = Material(hardening="epp", E=E, nu=nu, eth=lambda T: alpha * T, sy=sy, H=0.0)
+    mat = Material(hardening="epp", E=E, nu=nu, eth=lambda T: alpha * T, sy=sy, H=0.0) if chaboche is None else \
+        Material(hardening="chab", E=E, nu=nu, eth=lambda T: alpha * T, chaboche=dict(T=[0.0], k=[sy], a=[chaboche[0]], c=[chaboche[1]]))
     s = Slice(m, mat, hoop="force", axial="force")
     dT = 2.0 * Y * sy * (1.0 - nu) / (E * alpha)
     Thot = dT * (0.5 - s.X[1] / h)

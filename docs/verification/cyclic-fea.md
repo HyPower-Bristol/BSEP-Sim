@@ -68,7 +68,7 @@ Between the two columns the answer is "cannot say". A wall survives only when ev
 - The start and stop of a fire are assumed shapes, unless a table of the design gives them.
 - Printed metal is weaker and less ductile than the wrought data.
 - The section is straight, so differences of temperature along the channel are missing.
-- Chambers of copper alloys have been fired until they cracked, and the results are [published](external-benchmarks.md#chambers-fired-to-failure). The model has not been run on them.
+- Chambers of copper alloys have been fired until they cracked, and the results are [published](external-benchmarks.md#chambers-fired-to-failure). The model was run on two of the metals and [failed its limits](copper-chamber-life.md) by a little.
 
 ## References
 

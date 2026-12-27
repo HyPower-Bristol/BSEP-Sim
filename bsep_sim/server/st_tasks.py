@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import math
 from pathlib import Path
 
 import numpy as np
@@ -105,7 +106,7 @@ def survival(cfg, p, ctx):
     if sv is None:
         from bsep_sim.structures.checks import not_run, why_none
         why = why_none(r)
-        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why), screen=[f for f in r.flags if f.startswith("STRUCTURES: no ")][:1])
+        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why, r), screen=[f for f in r.flags if f.startswith("STRUCTURES: no ")][:1])
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
 
@@ -173,6 +174,46 @@ def three_fires_cycles(cfg, p, ctx):
     return out
 
 
+def joints(cfg, p, ctx):
+    """Bolted joints of the design: checks and the sizes that would pass (structures/joints.py)."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.structures import joints as J
+    if cfg.structures is None or not cfg.structures.joints:
+        return dict(task="joints", joints=[], flags=[])
+    ctx.progress(0.2, "joints")
+    r = analyze(cfg.model_copy(update=dict(transient=None, losses=None)), run_regen=False)
+    return dict(task="joints", joints=r.joints, flags=J.flags(r.joints))
+
+
+def flaw(cfg, p, ctx):
+    """Growth of the design's flaw in the hot wall, and the largest that survives the fires (structures/crack.py)."""
+    from bsep_sim.structures import crack
+    if cfg.structures is None or cfg.cooling is None:
+        raise ValueError("the flaw check needs a cooling and a structures block")
+    o = crack.assess(_screen(cfg, ctx))
+    num = lambda v: None if isinstance(v, float) and not math.isfinite(v) else v          # noqa: E731
+    clean = lambda r: {k: num(v) for k, v in r.items()}          # noqa: E731
+    return dict(task="flaw", **{**clean(o), "rows": [clean(r) for r in o["rows"]], "worst": None if o["worst"] is None else clean(o["worst"])})
+
+
+def ratchet(cfg, p, ctx):
+    """Thinning of the hot wall over several fires with three hardening laws (structures/ratchet.py). params: fires."""
+    from bsep_sim.structures import ratchet as R
+    n = p.get("fires", 3)
+    if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 10:
+        raise ValueError("fires: a whole number from 2 to 10")
+    _need(cfg)
+    return dict(task="ratchet", **R.assess(_screen(cfg, ctx), n))
+
+
+def print_strain(cfg, p, ctx):
+    """Distortion and residual stress of the printed wall (structures/print_strain.py) from the block structures.print_strain."""
+    from bsep_sim.structures import print_strain as P
+    _need(cfg)
+    o = P.assess(_screen(cfg, ctx))
+    return dict(task="print_strain", **{k: v for k, v in o.items() if k != "fields"})
+
+
 def sector3d(cfg, p, ctx):
     """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.decks asks for the
     Abaqus or CalculiX input files as text."""
@@ -196,6 +237,6 @@ def sector3d(cfg, p, ctx):
     return out
 
 
-TASKS = dict(sector3d=sector3d, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(sector3d="3-D sector of the cooled wall beside the 2-D cell, with Abaqus and CalculiX decks", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+TASKS = dict(sector3d=sector3d, print_strain=print_strain, ratchet=ratchet, flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(sector3d="3-D sector of the cooled wall beside the 2-D cell, with Abaqus and CalculiX decks", print_strain="distortion and residual stress of the printed wall by the inherent-strain method (about 40 s)", ratchet="thinning of the hot wall over several fires with three hardening laws (about 30 s)", flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

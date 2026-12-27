@@ -61,10 +61,13 @@ A row without its numbers makes the check PENDING. Some rows are blank for a sta
 | `rpa` | ideal performance with RPA | [RPA](tca-rpa-crosscheck.md) |
 | `bartz_jpl` | Bartz equation with a nozzle on heated air | [Gas-side convection](../models/heat-gas-side.md#validation) |
 | `aerojet_bartz` | Bartz equation with a chamber burning LOx and ethanol | [Calorimeter](bartz-calorimeter.md) |
+| `structures_checks` | start-up stress and fatigue strain against finite elements, printed strength against NASA tests | [Second opinions on three wall checks](structures-checks.md) |
+| `copper_chamber_life` | fires to failure of NASA copper chambers against the cyclic wall section. Failed for both hardening laws | [Copper chambers fired to failure](copper-chamber-life.md) |
 | `aerojet_nozzle` | Bartz equation with a nozzle of 13 mm throat burning LOx and RP-1 at 67 to 105 bar | [Copper chambers](copper-chamber-tests.md) |
 | `roughness_by_angle` | roughness curves by print angle with walls of another process. Failed | [Roughness by print angle](roughness-by-angle.md) |
 | `equilibrium` | propellant pairs and fuel with water with a second equilibrium solver | [A second solver](equilibrium-second-opinion.md) |
 | `copper_calorimeter` | Bartz equation with a copper chamber burning LOx and RP-1. The sooted case failed | [Copper chambers](copper-chamber-tests.md) |
+| `coolant_boiling` | boiling at the wall with tests of water and ethanol in heated tubes | [Boiling coolant](coolant-boiling.md) |
 | `printed_channel_friction` | friction of printed channels with water tests. An open question, read as a fail | [Printed channels](printed-channel-friction.md) |
 | `ethanol_tube` | coolant coefficient of the march with a heated ethanol tube. It failed its limit | [Ethanol tube](ethanol-tube-check.md) |
 | `gas_side_cfd` | CFD heat flux with three measured runs of a nozzle on heated air that were held out | [CFD of a cooled nozzle](gas-side-cfd.md) |

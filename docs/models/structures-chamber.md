@@ -52,7 +52,8 @@ This term is usually the largest. It is left out if no closeout thickness is giv
 |---|---|---|---|
 | \(\Delta p\) | coolant less gas pressure | Pa | cooling march, 1-D gas flow |
 | \(l, w, t\) | channel width, rib width, liner thickness | m | design |
-| \(T_{wg}, T_{wc}\) | wall temperature on the gas and coolant side | K | [cooling march](regen-cooling.md) |
+| \(T_{wg}\) | hottest metal of the hot face | K | [wall section](heat-wall-section.md#which-checks-use-the-hotter-wall), never below the cooling march |
+| \(T_{wc}\) | wall temperature on the coolant side | K | [cooling march](regen-cooling.md) |
 | \(E, \nu, \alpha\) | modulus, Poisson's ratio, expansion | Pa, none, 1/K | material tables |
 | \(\varepsilon_i, A_i\) | free thermal strain and section area of each part | none, m² | temperatures, design |
 

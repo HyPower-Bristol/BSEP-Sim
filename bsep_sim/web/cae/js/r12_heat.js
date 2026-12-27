@@ -57,7 +57,7 @@
     if (C.cases && C.cases.transient()) return null;      // the pill then says what the case says, not the steady margin
     if (A.stage !== 'cooling' || !sg || !['pass', 'fail'].includes(sg.status)) return null;
     const t2 = engine.s.t2, L = C.limitK(); if (!t2 || !t2.summary) return null;
-    const T = t2.summary.T_wg_max, nm = nameNow(); let txt;
+    const T = C.wallT(t2), nm = nameNow(); let txt;
     if (isFinite(T) && isFinite(L) && L) { const over = T > L; txt = sg.status === 'fail' && !over && sg.why ? 'Fail: ' + sg.why : (over || sg.status === 'fail' ? 'Fail' : 'Pass') + ', ' + kd('dT', Math.abs(T - L), 0) + ' ' + ku('dT') + (over ? ' over ' : ' under ') + kd('T', L, 0) + ' ' + ku('T'); }
     else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + String(sg.why).replace(/^FAIL: /, '');
     return txt + ' (' + nm + ')';

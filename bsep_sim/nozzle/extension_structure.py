@@ -240,7 +240,9 @@ def assess(mat, s: ExtensionStructure, *, contour, xs, T_w, t, p_wall, p_amb, x_
 
 def _flange_row(rows, mat, s, j, n, A, P, preload, Tf, d_in, worst):
     W = n * (preload * A + P)
-    sf = flange_ring_stress(W, j.bolt_circle, j.seal_diameter, d_in, j.outer_diameter, j.thickness)
+    # the outside load comes through the wall at the bore, the longest arm it can have, and the preload presses at the seal
+    sf = (flange_ring_stress(n * P, j.bolt_circle, d_in, d_in, j.outer_diameter, j.thickness)
+          + flange_ring_stress(n * preload * A, j.bolt_circle, j.seal_diameter, d_in, j.outer_diameter, j.thickness))
     ms, v, a, w = strength_margin(mat, Tf, sf, 0.0, 0.0, s.fs_strength)
     rows.append(_row("flange", "Flange ring", worst, v, a, ms, "Pa", w, "loose ring flange, ASME VIII-1 Appendix 2 factor Y"))
     return W, sf
