@@ -24,17 +24,17 @@ In the app, open **Stated ranges** on the Studies tab.
 
 ## Morris
 
-The default, with about 10 analyses for each input. Paths run through a grid of four levels, and each step changes one input. An elementary effect is the change of the result divided by the step, here for the whole range of the input.
+The default, with about 10 analyses for each input. Paths run through a grid of four levels, and each step changes one input. An elementary effect [@morris1991factorial] is the change of the result divided by the step, here for the whole range of the input.
 
 | Column | Meaning |
 |---|---|
 | `mu` | mean effect. It keeps the direction |
-| `mu_star` | mean of the size of the effect. It ranks the inputs also where the direction changes |
+| `mu_star` | mean of the size of the effect [@campolongo2007effective]. It ranks the inputs also where the direction changes |
 | `sigma` | spread of the effect. A value near `mu_star` means that the effect depends on the other inputs or bends |
 
 ## Sobol
 
-Shares of the variance over the ranges. The *first-order* index is what an input does alone. The *total* index adds everything it does together with others. The estimate is `scipy.stats.sobol_indices`, with 95 % limits from resampling. The number of samples must be a power of two, and the run takes `n (inputs + 2)` analyses.
+Shares of the variance over the ranges. The *first-order* index is what an input does alone. The *total* index adds everything it does together with others. The estimate [@saltelli2010variance] is `scipy.stats.sobol_indices`, with 95 % limits from resampling. The number of samples must be a power of two, and the run takes `n (inputs + 2)` analyses.
 
 ## Worst case
 
@@ -71,7 +71,7 @@ The table is `data/validation/optimiser_checks.csv`, features O12 and O14.
 
 | Check | Reference | Result |
 |---|---|---|
-| Sobol indices of the Ishigami function | closed form | within 0.01 |
+| Sobol indices of the Ishigami function [@ishigami1990importance] | closed form | within 0.01 |
 | Morris effects of a straight line and of a product | worked by hand | same |
 | Sobol indices of the wall temperature and the jacket pressure drop, demo engine | 8 x 8 Gauss points, no random sample | within 0.01 |
 | Worst case of both | 15 x 15 grid | within 0.01 K and 0.01 bar |
@@ -80,7 +80,4 @@ The table is `data/validation/optimiser_checks.csv`, features O12 and O14.
 
 ## References
 
-- M. D. Morris, "Factorial sampling plans for preliminary computational experiments", *Technometrics* 33 (1991) 161 to 174.
-- F. Campolongo, J. Cariboni and A. Saltelli, "An effective screening design for sensitivity analysis of large models", *Environmental Modelling and Software* 22 (2007) 1509 to 1518.
-- A. Saltelli et al., "Variance based sensitivity analysis of model output", *Computer Physics Communications* 181 (2010) 259 to 270.
-- T. Ishigami and T. Homma, "An importance quantification technique in uncertainty analysis for computer models", *ISUMA* (1990) 398 to 403.
+<!-- references -->

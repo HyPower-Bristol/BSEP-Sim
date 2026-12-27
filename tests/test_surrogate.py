@@ -121,16 +121,6 @@ def test_a_wall_close_under_its_limit_is_not_a_pass(demo, monkeypatch):
     assert su.word("T_wg_max_K", 900.0, 2.0) == su.word("jacket_dp_bar", 7.0, 0.1, 1255.0) == ""
     assert su.word("T_wg_max_K", 900.0, 2.0, 1255.0, why="soot") == su.word("pressure_margin_bar", 9.0, 0.2, why="soot") == "Not checked: soot"
     assert su.word("pressure_margin_bar", 2.0, 0.2, dp_low=3.0) == "Not checked: the jacket drop can read 3.0 bar low" and su.word("pressure_margin_bar", 4.0, 0.2, dp_low=3.0) == "Above zero"
-
-
-def test_a_soot_layer_and_missing_feed_losses_are_open_at_every_point(demo):
-    """The surface follows the studies: no pass on a wall under a soot layer, nor on a spare pressure that leaves a loss out."""
-    from bsep_sim.engine import analysis, supply
-    lost = supply.missing_flag("fuel", supply.missing(demo, "fuel"))
-    assert su._open(demo).get("pressure_margin_bar") == lost and "T_wg_max_K" not in su._open(demo)
-    with pytest.MonkeyPatch.context() as m:
-        m.setattr(analysis, "soot_layer", lambda c: True)
-        assert su._open(demo)["T_wg_max_K"] == analysis.SOOT_SHORT
     from bsep_sim.server import wiring
     _fake(monkeypatch, lambda of, pc, outs: ({o: 0.0 if o == su.RANGE else 1100.0 + 100 * of for o in outs}, ""))
     m = su.build(demo, BOX, n=8, holdout=6, outputs=["T_wg_max_K"], workers=1)
@@ -197,3 +187,13 @@ def test_the_command_and_the_page_task(demo, tmp_path, capsys):
     for p in (dict(model=m, at=dict(of=9)), dict(model=dict(m, code="x")), dict(model={"a": 1}), dict(ranges={"of": [1]}), dict(ranges={"of": [1, 2]}, n=5000), {}):
         with pytest.raises(inputs.InputError):
             wiring.surrogate(demo, p, Ctx())
+
+
+def test_a_soot_layer_and_missing_feed_losses_are_open_at_every_point(demo):
+    """The surface follows the studies: no pass on a wall under a soot layer, nor on a spare pressure that leaves a loss out."""
+    from bsep_sim.engine import analysis, supply
+    lost = supply.missing_flag("fuel", supply.missing(demo, "fuel"))
+    assert su._open(demo).get("pressure_margin_bar") == lost and "T_wg_max_K" not in su._open(demo)
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(analysis, "soot_layer", lambda c: True)
+        assert su._open(demo)["T_wg_max_K"] == analysis.SOOT_SHORT

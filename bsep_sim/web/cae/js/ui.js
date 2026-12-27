@@ -69,7 +69,13 @@ const CAE = window.CAE = {};
   const CONV = { mm: ['Lmm', 1e-3, 1], 'µm': ['Lum', 1e-6, 1], bar: ['P', 1e5, -1], 'kg/s': ['M', 1, 0], N: ['F', 1, 0] };
   C.conv = unit => {
     const m = /^(mm|µm|bar|kg\/s|N)(\((?:abs|g)\))?$/.exec(unit || ''); if (!m) return null; const [k, si, d] = CONV[m[1]], u = ku(k); if (u === m[1]) return null;
-    return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), dp: n => Math.max(0, n + (u === 'atm' ? 0 : d)) };
+    return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), inv: v => KIND[k].from(v) / si, dp: n => Math.max(0, n + (u === 'atm' ? 0 : d)) };
+  };
+  /* a number that the server gives in `unit`, on the screen and back: u the unit shown, to and from for a value, d and di for a difference or an error */
+  C.qty = unit => {
+    const c = C.conv(unit === 'um' ? 'µm' : unit), same = v => v; if (c) return { u: c.u, to: c.f, from: c.inv, d: c.f, di: c.inv };
+    if (unit === 'K') return { u: ku('T'), to: v => KIND.T.to(v), from: v => KIND.T.from(v), d: same, di: same };
+    return { u: unit === '-' ? '' : unit === 'um' ? 'µm' : unit || '', to: same, from: same, d: same, di: same };
   };
   const valueText = (v, dp, unit) => { const c = C.conv(unit); return c && isNum(v) ? fmt(c.f(v), c.dp(dp)) + ' ' + c.u : fmt(v, dp) + ' ' + unit; };
   C.valueText = valueText; C.unitForms = [];      /* functions that draw a form with typed values again after a change of units (main.js) */

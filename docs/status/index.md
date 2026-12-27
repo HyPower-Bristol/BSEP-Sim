@@ -27,14 +27,14 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
-| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
+| Optimisation and studies | 0 | 7 | 7 | 0 | 0 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
 | Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **87** | **118** | **50** | **10** |
 
 ## Learning and basic performance
 
@@ -258,14 +258,14 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | O04 | Two- and three-objective Pareto front | 4 Verified | test:tests/test_optimise.py::test_zdt1_pareto_front_and_hypervolume | ZDT1 benchmark |
 | O05 | Discrete variables (channel count, element count, integer passes) | 4 Verified | test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded |  |
 | O06 | Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life) | 3 Works, unchecked |  |  |
-| O07 | Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction) | 3 Works, unchecked |  |  |
-| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 2 Partial |  | No resume of a cancelled run mid-way beyond reuse |
+| O07 | Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source | 4 Verified | test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit<br>test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner | Each worst case equals a separate analysis. Only the corners of the ranges are run |
+| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 3 Works, unchecked |  | A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem |
 | O09 | Parallel evaluation | 3 Works, unchecked |  |  |
 | O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 3 Works, unchecked |  |  |
 | O11 | Study runner: one-off study scripts as named studies producing CSV and plot | 3 Works, unchecked |  |  |
-| O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 2 Partial |  | No Sobol or Morris |
-| O13 | Uncertainty propagation with made-up input distributions | 1 Not built |  | Only from held residuals or stated measurement error |
-| O14 | Surrogate or response-surface model for fast what-if on cooling results | 1 Not built |  |  |
+| O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 4 Verified | test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices<br>test:tests/test_global_sensitivity.py::test_morris_on_functions_worked_by_hand | Ishigami function against its closed form. Inputs without a sourced range are held |
+| O13 | Known part of the uncertainty from stated measurement errors and held residuals | 3 Works, unchecked |  | Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions |
+| O14 | Surrogate or response-surface model for fast what-if on cooling results | 3 Works, unchecked |  | Error at held-out points is stated with every answer. It is the error against the cooling march and not against a test |
 
 ## Design modes (fixed / solved / range / target / limit)
 

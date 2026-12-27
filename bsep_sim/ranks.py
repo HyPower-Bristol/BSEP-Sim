@@ -26,18 +26,18 @@ _BY_FEATURE = {
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
-    "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
+    "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability print-limits",
     "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
     "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
     "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section fig-xs-strip", "H08": "manifold-shape manifold-spread",
     "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
     "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
-    "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "X06": "study-versions", "M01": "chip-states",
+    "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "O07": "robust-ranges", "O08": "study-closest", "O12": "global-sensitivity", "O13": "uncertainty", "O14": "surrogate", "X06": "study-versions", "M01": "chip-states",
     "W13": "view-map2", "W20": "view-circuit", "W22": "view-wall-map", "W23": "view-heat-balance",
     "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
-_INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
+_INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen stated-ranges stated-errors study-limits prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources material-library material-compare worked-examples "
            "sym-pc sym-pe sym-pinj sym-psat sym-of sym-mdot sym-cstar sym-isp sym-eps sym-tc sym-tr sym-gamma sym-dp sym-throat sym-lstar sym-gain sym-pdown sym-rho")          # definitions of symbols
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
