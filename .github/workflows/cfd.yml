@@ -1,6 +1,7 @@
 name: cfd
 run-name: cfd ${{ inputs.cases || github.ref_name }} ${{ inputs.tag }}
 
+# On this branch only: a line is an engine file of configs/ and the cells across the exit radius, run as a nozzle of a user.
 # Runs named OpenFOAM cases (python -m bsep_sim.cfd list) on hosted runners. Started by hand with a case name, or by a push
 # to a cfd-run/... branch that changes .github/cfd-run.txt (one case name per line, # starts a comment). It has no pull request trigger and
 # does not start on other pushes. Logs and artifacts are public: demo, made-up and published geometry only.
@@ -49,14 +50,14 @@ jobs:
           ASKED: ${{ inputs.cases }}
         run: |
           [ -n "$ASKED" ] || ASKED=$(grep -v '^#' .github/cfd-run.txt)
-          for c in $ASKED; do [[ "$c" =~ ^[a-z0-9_]+$ ]] || { echo "bad case name"; exit 1; }; done
+          for c in $ASKED; do [[ "$c" =~ ^[a-zA-Z0-9_]+-[0-9]+$ ]] || { echo "bad case name"; exit 1; }; done
           echo "cases=$(printf '%s\n' $ASKED | jq -Rnc '[inputs | select(length > 0)]')" >> "$GITHUB_OUTPUT"
 
   part1:
     needs: pick
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 6
       matrix:
         case: ${{ fromJSON(needs.pick.outputs.cases) }}
     runs-on: ubuntu-latest
@@ -97,7 +98,7 @@ jobs:
         run: |
           MPI=$(python -c "from bsep_sim.cfd.openfoam import MPI_ENV; print(' '.join('-e ' + k for k in MPI_ENV))")
           export BSEP_OPENFOAM="docker exec -u $(id -u):$(id -g) -e HOME=/tmp $MPI -w {cwd} foam openfoam2606"
-          python -m bsep_sim.cfd run "run/$CASE" --case "$CASE" --nprocs 4 --time-limit "$TIME_LIMIT"
+          python -m bsep_sim.cfd run "run/$CASE" --engine "$(find configs -name "${CASE%-*}.yaml")" --kind nozzle_plume --cells-across "${CASE##*-}" --nprocs 4 --time-limit "$TIME_LIMIT"
       - name: Results
         if: always() && steps.go.outputs.go == 'yes'
         run: |
