@@ -528,7 +528,7 @@ def checks(res):
         for k, name in (("mdot", "mass_flow_against_2_d"), ("thrust_vac", "vacuum_thrust_against_2_d")):
             v = res[k] / res[k + "_2d"] - 1
             out[name] = dict(value=v, limit=NEAR_2D, ok=None if stop else abs(v) < NEAR_2D, status="NOT CHECKED" if stop else "pass" if abs(v) < NEAR_2D else "fail", **({"why": stop} if stop else {}))
-    out["mesh_change"] = dict(value=None, limit=0.03 if jet else 0.01, ok=None, status="NOT CHECKED", why="one run is one mesh. Compare two with tools/compare_plume.py")
+    out["mesh_change"] = dict(value=None, limit=0.03 if jet else 0.01, ok=None, status="NOT CHECKED", why="one run is one mesh. " + ("Run this nozzle again with more cells across and compare" if "mdot_2d" in res else "Compare two with tools/compare_plume.py"))
     return out
 
 

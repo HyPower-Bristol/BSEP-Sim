@@ -48,6 +48,8 @@
     listed: j => { const s = P.state(j), v = j.state === 'finished' && !j.solver_alone ? j.verdict : null; return !v ? s : v.error ? ['warn', 'Finished, no results'] : v.not_checked ? ['warn', 'Finished, NOT CHECKED'] : v.failed ? ['fail', 'Finished, ' + v.failed + ' of ' + v.total + ' checks outside'] : v.open ? ['warn', 'Finished, ' + v.open + ' of ' + v.total + ' NOT CHECKED'] : v.passed ? s : ['idle', 'Finished, no limits held']; },
     /* the watched quantities, one chart for each: a flow ratio and a pressure do not share an axis */
     groups: series => { const out = []; (series || []).forEach(x => { const u = x.unit && x.unit !== '-' ? x.unit : ''; let g = out.find(y => y.quantity === x.quantity && y.unit === u); if (!g) out.push(g = { quantity: x.quantity, unit: u, series: [] }); g.series.push(x); }); return out; },
+    /* the axis under the charts: iterations, or for a case solved in time the flow time in a unit that gives readable numbers over the whole run */
+    axis: j => { const t = j && j.dt < 1, e = t ? j.end : 0, [k, u] = !t ? [1, ''] : e < 0.01 ? [1e6, '\u00b5s'] : e < 1 ? [1e3, 'ms'] : [1, 's']; return { k, lab: t ? 'Flow time, ' + u : 'Iteration', tip: x => (t ? 'Flow time ' + +x.toPrecision(4) + ' ' + u : 'Iteration ' + Math.round(x)) }; },
     /* residuals on a log scale: powers of ten, a zero or a gap is left out */
     logs: a => a.map(v => (typeof v === 'number' && v > 0 ? Math.log10(v) : NaN))
   };
@@ -85,15 +87,15 @@
   };
   const key = ser => '<div class="key2">' + ser.map(s => '<span><i style="background:var(' + s.c + ');border-color:var(' + s.c + ')"></i>' + H(s.n) + '</span>').join('') + '</div>';
   const drawHist = () => {
-    const a = q('#rnRes'), b = q('#rnMon'); if (!a || !b) return; const h = S.hist, R = h && h.residuals, M = h && h.monitor, KC = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s7'];
+    const a = q('#rnRes'), b = q('#rnMon'); if (!a || !b) return; const h = S.hist, R = h && h.residuals, M = h && h.monitor, KC = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s7'], X = P.axis(S.job), xs = it => it.map(v => v * X.k);
     if (!R || !(R.iteration || []).length) a.innerHTML = '<div class="empty">No iterations yet.</div>'; else {
-      const ser = Object.keys(R.fields).map((k, i) => ({ n: k, c: KC[i % KC.length], x: R.iteration, y: P.logs(R.fields[k]) })), all = [].concat(...ser.map(s => s.y)).filter(isFinite), lo = Math.floor(Math.min(...all)), hi = Math.ceil(Math.max(...all));
-      const yt = []; for (let v = lo; v <= hi; v++) yt.push(v); C.chart(a, { h: 170, series: ser, ylo: lo, yhi: hi, yticks: yt.length > 8 ? yt.filter((v, i) => !(i % 2)) : yt, yfmt: v => '1e' + v, xlab: 'Iteration', right: 28, tipTitle: x => 'Iteration ' + fmt(x, 0) });
+      const ser = Object.keys(R.fields).map((k, i) => ({ n: k, c: KC[i % KC.length], x: xs(R.iteration), y: P.logs(R.fields[k]) })), all = [].concat(...ser.map(s => s.y)).filter(isFinite), lo = Math.floor(Math.min(...all)), hi = Math.ceil(Math.max(...all));
+      const yt = []; for (let v = lo; v <= hi; v++) yt.push(v); C.chart(a, { h: 170, series: ser, ylo: lo, yhi: hi, yticks: yt.length > 8 ? yt.filter((v, i) => !(i % 2)) : yt, yfmt: v => '1e' + v, xlab: X.lab, right: 28, tipTitle: X.tip });
       a.insertAdjacentHTML('beforeend', key(ser));
     }
     if (!M || !(M.iteration || []).length) b.innerHTML = '<div class="empty">Nothing to watch yet.</div>'; else {
-      const gs = P.groups(M.series), t = S.job && S.job.dt < 1; b.innerHTML = gs.map((g, i) => '<div class="sub2">' + H(P.words(g.quantity)) + '</div><div id="rnMon' + i + '"></div>').join('');
-      gs.forEach((g, i) => { const n = g.series.length, many = n > 6; C.chart(q('#rnMon' + i), { h: gs.length > 1 ? 120 : 170, unit: g.unit || undefined, series: g.series.map((s, k) => ({ n: P.words(s.name), c: KC[k % KC.length], x: M.iteration, y: s.values, w: many ? 1.2 : 2 })), dec: 3, xlab: i === gs.length - 1 ? (t ? 'Flow time, s' : 'Iteration') : null, right: 28, tipTitle: x => (t ? fmt(x, 4) + ' s' : 'Iteration ' + fmt(x, 0)) }); if (n > 1) q('#rnMon' + i).insertAdjacentHTML('beforeend', many ? '<div class="hint">' + n + ' curves, ' + H(g.series[0].name) + ' to ' + H(g.series[n - 1].name) + '.</div>' : key(g.series.map((s, k) => ({ n: P.words(s.name), c: KC[k % KC.length] })))); });
+      const gs = P.groups(M.series); b.innerHTML = gs.map((g, i) => '<div class="sub2">' + H(P.words(g.quantity)) + '</div><div id="rnMon' + i + '"></div>').join('');
+      gs.forEach((g, i) => { const n = g.series.length, many = n > 6; C.chart(q('#rnMon' + i), { h: gs.length > 1 ? 120 : 170, unit: g.unit || undefined, series: g.series.map((s, k) => ({ n: P.words(s.name), c: KC[k % KC.length], x: xs(M.iteration), y: s.values, w: many ? 1.2 : 2 })), dec: 3, xlab: i === gs.length - 1 ? X.lab : null, right: 28, tipTitle: X.tip }); if (n > 1) q('#rnMon' + i).insertAdjacentHTML('beforeend', many ? '<div class="hint">' + n + ' curves, ' + H(g.series[0].name) + ' to ' + H(g.series[n - 1].name) + '.</div>' : key(g.series.map((s, k) => ({ n: P.words(s.name), c: KC[k % KC.length] })))); });
     }
   };
 

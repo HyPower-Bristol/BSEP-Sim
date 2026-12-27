@@ -121,3 +121,11 @@ def test_the_form_asks_for_what_the_part_needs():
 def test_no_broken_picture_before_the_first_fields():
     js = (CAE / "js/solver_runs.js").read_text(encoding="utf-8")
     assert "document.addEventListener('error'" in js and "}, true);" in js and "The first picture comes when the solver writes its fields." in js
+
+
+def test_a_case_solved_in_time_has_a_readable_time_axis():
+    """A nozzle runs for about a millisecond of flow. In seconds every tick would read 0.0, so the axis is in microseconds there."""
+    ax = lambda **j: page("(a => [a.k, a.lab, a.tip(D.x * a.k)])(P.axis(D.j))", j=j, x=0.00065232)          # noqa: E731
+    assert ax(dt=1.2e-7, end=0.0013) == [1e6, "Flow time, \u00b5s", "Flow time 652.3 \u00b5s"]
+    assert ax(dt=1e-5, end=0.05)[:2] == [1e3, "Flow time, ms"] and ax(dt=1e-3, end=2.0)[:2] == [1, "Flow time, s"]
+    assert page("(a => [a.k, a.lab, a.tip(1200)])(P.axis(D.j))", j=dict(dt=1, end=3000)) == [1, "Iteration", "Iteration 1200"]

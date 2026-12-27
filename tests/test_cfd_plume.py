@@ -344,6 +344,7 @@ def test_own_nozzle_is_judged_against_the_2_d_solver():
     assert c["mass_flow_against_2_d"]["value"] == pytest.approx(0.0076, abs=1e-4) and c["mass_flow_against_2_d"]["status"] == "pass"
     assert c["vacuum_thrust_against_2_d"]["value"] == pytest.approx(r["thrust_vac"] / 3246.01 - 1) and c["vacuum_thrust_against_2_d"]["status"] == "pass"
     assert pc.checks(dict(r, mdot_2d=1.30))["mass_flow_against_2_d"]["status"] == "fail"
+    assert "again with more cells" in c["mesh_change"]["why"]          # tools/compare_plume.py knows the stored runs only
 
 
 @pytest.mark.parametrize("change, word", [(dict(cells_across=60), "holds from 88 cells"), (dict(separated=True), "frictionless"), (dict(separated=None), "not known"),
