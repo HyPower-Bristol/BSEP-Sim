@@ -64,7 +64,7 @@ def load(path, model=EngineConfig):
 
 
 RUN_FILES = ("summary.json", "flags.txt", "manifest.json", "contour.csv", "stations.csv")
-TRANSIENT_FILES = ("transient.csv", "transient_summary.json", "transient_flags.txt", "transient_manifest.json", "startup_stress.csv")
+TRANSIENT_FILES = ("transient.csv", "transient_summary.json", "transient_flags.txt", "transient_manifest.json", "transient_boiling.json", "startup_stress.csv", "soak_back.csv")
 
 
 def check_folder(out, *inside) -> None:

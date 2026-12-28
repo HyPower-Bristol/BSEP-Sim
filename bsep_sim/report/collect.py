@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 
 LEFT_OUT = "Start-up and shutdown were not calculated for this report"          # the user asked for a report without them
+BAND_LEFT_OUT = "not run for this report"
 
 
 @dataclass
@@ -113,7 +114,7 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
         fut = pool.submit(_transient_job, res, tc)
 
     if not band:
-        d.band_note = "not run for this report"
+        d.band_note = BAND_LEFT_OUT
     elif cfg.cooling is None:
         d.band_note = "not run: no cooling block"
     else:

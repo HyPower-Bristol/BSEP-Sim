@@ -245,8 +245,8 @@ def test_engine_command_line_and_hand_calculation(design, tmp_path, capsys):
 
 
 def test_a_given_maximum_below_the_feed_does_not_count(design):
-    """The demo gives 60 bar for the jacket and its feed can deliver 72 bar absolute. A joint at 60 bar read a margin of 3.34 against opening, and 2.67 at the pressure it can see."""
-    cfg = EngineConfig.model_validate(design)
+    """The design gives 60 bar for the jacket and its feed can deliver 72 bar absolute. A joint at 60 bar read a margin of 3.34 against opening, and 2.67 at the pressure it can see."""
+    cfg = EngineConfig.model_validate({**design, "structures": dict(design["structures"], meop_g=6e6)})
     feed = cfg.feed.p_fuel_delivery - cfg.operating.p_amb
     assert cfg.structures.meop_g < feed and analysis.analyze(cfg).joints[0]["pressure"] == pytest.approx(feed)
     high = analysis.analyze(EngineConfig.model_validate({**design, "structures": dict(design["structures"], meop_g=9e6)})).joints[0]

@@ -63,11 +63,12 @@ def expect(hw, setting) -> Expected:
         t = np.asarray(tr["t"], float)
         trace = dict(t=t.tolist(), **{k: (np.asarray(tr["series"][n], float) * f).tolist() for n, (k, f) in TRACE.items()})
     if "T_jacket_out" in v:
-        rise = v["T_jacket_out"] - setting.fuel_T
+        T_in = od.settled(hw, setting).fuel_T
+        rise = v["T_jacket_out"] - T_in
         scale["T_jacket_out"] = rise
         if trace:
             y = np.asarray(trace["T_jacket_out"])
-            near = np.nonzero((t > 0) & (y >= setting.fuel_T + 0.95 * rise))[0]
+            near = np.nonzero((t > 0) & (y >= T_in + 0.95 * rise))[0]
             settle["T_jacket_out"] = max(float(t[near[0]]) if len(near) else setting.burn, settle["T_jacket_out"])
         else:
             del v["T_jacket_out"]

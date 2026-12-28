@@ -429,6 +429,10 @@ def checks(d):
         elif nd:
             add("Cooling relies on the model's over-prediction", nd["note"], held,
                 "PASS" if "no residual needed" in nd["note"] else "NO DATA", "Residual band")
+    elif cfg.cooling is not None:
+        from bsep_sim.report.collect import BAND_LEFT_OUT
+        note = getattr(d, "band_note", "") or BAND_LEFT_OUT
+        add("Cooling relies on the model's over-prediction", "-", note, "NOT RUN" if note == BAND_LEFT_OUT else "NOT CHECKED", "Residual band")
     if d.run is not None:
         s, b = d.run.summary, d.run.boiling_check
         add("Transient: coolant bulk boiling", f"from t = {b['t_boil_s']:.2f} s" if b["status"] == "FAIL" else "none" if b["status"] == "PASS" else "not decided",
@@ -519,7 +523,7 @@ def sensitivity_section(doc, d):
     outs = [o for o in SENS_OUT if o in r.outputs]
     doc.table(["input", "value", "unit", *[f"d({r.outputs[o]['label'].split(',')[0].split(' (')[0]})/d(input), {r.outputs[o]['unit']} per unit" for o in outs]],
               [[i["label"].split(" (")[0], num(i["x0"]), i["unit"], *[num(next(x["dydx"] for x in r.rows if x["input"] == i["name"] and x["output"] == o), 3) for o in outs]] for i in r.inputs],
-              num_cols=[1, *range(3, 3 + len(outs))], cls="small")
+              num_cols=[1, *range(3, 3 + len(outs))], cls="small", topic="sens-table")
     if not r.ranges:
         doc.p("No input of this design has a stated range, so no bars are drawn.")
     for o in outs if r.ranges else []:
@@ -527,7 +531,7 @@ def sensitivity_section(doc, d):
             doc.fig(f"tornado_{o}", fg.tornado(r, o, True), f"{r.outputs[o]['label']}: each input over its stated range, the others held. A what-if. No uncertainty is stated.", "sens-tornado")
     if r.ranges:
         doc.table(["input", "from", "to", "unit", "source"], [[x["label"].split(" (")[0], num(x["lo"]), num(x["hi"]), x["unit"], x["source"] + (f" ({x['note']})" if x["note"] else "")] for x in r.ranges],
-                  num_cols=[1, 2], cls="small")
+                  num_cols=[1, 2], cls="small", topic="stated-ranges")
     if r.held:
         label = {i["name"]: i["label"].split(" (")[0] for i in r.inputs}
         doc.p("Held: " + "; ".join(f"{label.get(n, n)} ({why})" for n, why in r.held) + ".")
@@ -539,7 +543,7 @@ def sensitivity_section(doc, d):
     doc.h3("Known uncertainty")
     doc.p("Stated measurement errors and held residuals carried to each result (docs/models/uncertainty.md). " + ("" if c["known"] or c["unrun"] else un.NONE))
     if c["known"] or c["unrun"]:
-        doc.table(["result", "value", "unit", "known part"], [[o["label"].split(" (")[0], num(o["value"]), o["unit"], o["text"]] for o in c["outputs"].values()], num_cols=[1], cls="small")
+        doc.table(["result", "value", "unit", "known part"], [[o["label"].split(" (")[0], num(o["value"]), o["unit"], o["text"]] for o in c["outputs"].values()], num_cols=[1], cls="small", topic="uncertainty")
         seen = {t["input"]: t for o in c["outputs"].values() for t in o["terms"]}
         if seen:
             doc.p("Terms: " + "; ".join(f"{t['label'].split(' (')[0]}, {t['source']}" + (f" ({t['note']})" if t["note"] else "") for t in seen.values()) + ".")
@@ -554,8 +558,10 @@ STATED = ("Wall outside the cooling jacket", "Circuits over the same wall", "Coo
 def stated_open(cfg, res) -> dict:
     """{row: reason} of the STATED rows of the design checks that are not a pass, for the verdict of a study on one of its designs."""
     from bsep_sim.report.collect import ReportData
+    heads = ("Inlet manifold at proof and burst", "Outlet manifold at proof and burst")
+    given = STATED + (heads if cfg.structures is not None and cfg.structures.header_wall is not None else ())
     word = {"FAIL": "fails", "REVIEW": "needs a decision", "RELIES ON LAYER": "relies on a layer"}
-    return {r[0]: f"{r[0]} {word.get(r[3], 'NOT CHECKED')}: {r[1]}. {r[2]}" for r in checks(ReportData(cfg, res)) if r[0] in STATED and r[3] not in ("PASS", "INFO", "NOT RUN")}
+    return {r[0]: f"{r[0]} {word.get(r[3], 'NOT CHECKED')}: {r[1]}. {r[2]}" for r in checks(ReportData(cfg, res)) if r[0] in given and r[3] not in ("PASS", "INFO", "NOT RUN")}
 
 
 def layout(d) -> Doc:
@@ -784,7 +790,7 @@ def layout(d) -> Doc:
                   topic=[ranks.topic_of_key(k) or "transient" for k in s])
         b = d.run.boiling_check
         if b["after_cutoff_s"] is not None:
-            doc.p(f"Window: the run ends {b['after_cutoff_s']:.{1 if b['after_cutoff_s'] >= 0.1 else 2}f} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
+            doc.p(f"Window: the run ends {b['after_cutoff_s']:{'.1f' if b['after_cutoff_s'] >= 0.1 else '.2g'}} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
                   f". It goes on until the coolant left in the jacket cannot get hotter or has boiled, at least {an_min:.0f} s and at most {b['longest_s']:.0f} s.")
                   + f" Boiling: {b['status']}. {b['text']}." + (f" Note that {b['hold']}." if b["hold"] else ""))
         doc.flags(d.run.flags)
@@ -837,7 +843,7 @@ def layout(d) -> Doc:
         [f"data tables hash (SHA-256, {dat['files']} files)", dat["sha256"]],
         *[[f"input file {k}: {v['name']}", v["sha256"] or "not found"] for k, v in m["input_files"].items()],
         ["packages", ", ".join(f"{k} {v}" for k, v in m["packages"].items())]], cls="small")
-    doc.pre(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False))
+    doc.pre(yaml.safe_dump(m["config"], sort_keys=False))
     return doc
 
 
@@ -1028,7 +1034,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
         (data / "injector.json").write_text(dump_json(d.injector, indent=2, default=_json_default), encoding="utf-8")
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
-    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")
+    (out / "config.yaml").write_text(yaml.safe_dump(d.res.manifest["config"], sort_keys=False), encoding="utf-8")
     fg.KEEP_FIG = True
     try:
         doc = layout(d)

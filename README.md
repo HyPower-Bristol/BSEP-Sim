@@ -37,20 +37,20 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 12 | 11 | 1 |
+| Cross-cutting | 0 | 1 | 14 | 10 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
-| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
+| Optimisation and studies | 0 | 5 | 7 | 1 | 1 |
 | Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **123** | **47** | **10** |
+| **All** | **3** | **86** | **127** | **45** | **8** |
 <!-- status:end -->
 
 ## Install
@@ -197,12 +197,16 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep vehicle` | reads an OpenRocket or RASAero file |
 | `bsep apogee` | searches mixture ratio, chamber pressure and area ratio for the highest apogee |
 | `bsep cad` | printable parts with their mesh checks |
+| `bsep printcheck` | checks any STL file for printing: overhang, walls, gaps and trapped powder |
+| `bsep readstl` | reads the contour and the channels of a chamber back from its STL file |
 | `bsep fire` | predicts a fire on fixed hardware |
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
+| `bsep live` | follows the file of a running test and names each channel that leaves its band |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep asbuilt` | puts an inspection table of the finished part into the hardware file |
 | `bsep heatflux` | heat flux at the hot wall from thermocouples in the wall |
 | `bsep firefilter` | flows and c* efficiency through a burn, with the noise filtered out |
 | `bsep clip` | puts a camera clip on the clock of the test record |

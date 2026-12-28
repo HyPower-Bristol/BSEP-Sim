@@ -3,6 +3,7 @@
 """Faults found by running every command of the installed program on the demo and example engines, without trusting any of it."""
 import json
 import math
+import os
 import shutil
 import subprocess
 import os

@@ -61,7 +61,7 @@ def test_no_table_or_figure_of_the_report_goes_without_a_rank():
     src = (ROOT / "bsep_sim/report/document.py").read_text(encoding="utf-8")
     calls = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "table"]
     bare = [ast.unparse(n.args[0]) for n in calls if not any(k.arg == "topic" for k in n.keywords)]
-    assert sorted(bare) == ["['id', 'title', 'kind', 'status', 'headline']", "['item', 'value']"]
+    assert sorted(bare) == ["['id', 'title', 'kind', 'status', 'headline', 'page']", "['item', 'value']"]
 
 
 def test_no_result_ranks_above_its_feature():

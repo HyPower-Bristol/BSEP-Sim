@@ -260,7 +260,7 @@ def test_a_project_takes_the_newest_report_of_the_design_as_it_is(client, place)
         os.utime(f / "report.html", (i + 1, i + 1))
         (f / "data/manifest.json").write_text(json.dumps(manifest(EngineConfig.model_validate(of))), encoding="utf-8")
         r = ask()
-        assert r.status_code == 200 and {n["name"].split("/")[1] for n in r.json()["files"] if n["name"].startswith("results/")} == {f"packed{'_report' if i == 0 else '_report_short'}"}
+        assert r.status_code == 200 and {n["file"].split("/")[1] for n in r.json()["files"] if n["file"].startswith("results/")} == {f"packed{'_report' if i == 0 else '_report_short'}"}
     (inputs.RUNS / "packed_report_short/data/manifest.json").unlink()
     assert ask().status_code == 422
 

@@ -145,22 +145,22 @@ MEOP, FACTORS, PROOF = "Maximum expected pressure covers the running jacket", "P
 
 @pytest.mark.parametrize("change, row", [(dict(meop_g=30e5), MEOP), (dict(proof_factor=0.01), FACTORS), (dict(proof_factor=0.9), FACTORS), (dict(meop_g=20e5, proof_factor=3.0), MEOP)])
 def test_a_test_pressure_that_shows_nothing_is_not_a_pass(demo, change, row):
-    """The jacket runs at 54 bar(g). A proof test under the MEOP shows nothing either."""
+    """The jacket runs at 54 bar(g). The row of the pressure or of the factors carries the failure, and the proof row keeps the margin it was worked out with."""
     c = _with(demo, structures={**json.loads(demo.model_dump_json())["structures"], **change})
     rows = {x[0]: x for x in document.checks(collect.ReportData(c, _solved(c)))}
     assert rows[row][3] == "FAIL", rows[row]
-    assert rows[PROOF][3] == ("NOT CHECKED" if "meop_g" in change else "PASS")
+    assert rows[PROOF][3] == "PASS"
     good = {x[0]: x for x in document.checks(collect.ReportData(demo, _solved(demo)))}
     assert {good[k][3] for k in (MEOP, FACTORS, PROOF)} == {"PASS"}
 
 
 def test_a_shutdown_that_was_not_followed_long_enough_is_not_a_pass(demo):
-    """With t_after 0.02 s and 20 bar held the row read "none", although the coolant boils later."""
+    """With t_after 0.02 s and 20 bar held the row read "none", although the coolant boils later. The run ends 5 ms after the last of the chamber pressure."""
     from bsep_sim.engine import analysis
     c = _with(demo, transient=dict(profile="ramp", burn=2.0, t_after=0.02, p_hold=20e5, n_stations=12))
     r = _solved(c)
     row = {x[0]: x for x in document.checks(collect.ReportData(c, r, run=analysis.transient(r, c.transient)))}["Transient: coolant bulk boiling"]
-    assert row[3] == "NOT CHECKED" and row[1] == "not decided" and "0.02 s" in row[2], row
+    assert row[3] == "NOT CHECKED" and row[1] == "not decided" and "ends 0.005 s after cut-off" in row[2], row
 
 
 def test_each_plot_has_a_picture_and_its_numbers(written, demo):

@@ -115,7 +115,7 @@ bsep safety-case CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Folder (default runs/&lt;name>_safety_case) |  |
 | `--quick` | Leave out the residual band and the transient. Their rows read NOT CHECKED |  |
-| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
 
 ### bsep diff
@@ -273,6 +273,7 @@ bsep joints CONFIG [options]
 |---|---|---|
 | `CONFIG` | Design file with a structures.joints list | |
 | `-o, --out OUT` | Also write the checks as CSV |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep flaw
 
@@ -288,6 +289,7 @@ bsep flaw CONFIG [options]
 | `--depth DEPTH` | Depth of the flaw, mm (default structures.flaw.depth) |  |
 | `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
 | `--fires FIRES` | Fires to survive (default the larger of structures.n_fires and required_cycles) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep printstrain
 
@@ -304,6 +306,7 @@ bsep printstrain CONFIG [options]
 | `--along ALONG` | Inherent strain along the print (default structures.print_strain.along, 0) |  |
 | `--tolerance TOLERANCE` | Largest movement of the bore that you accept, mm |  |
 | `--fires FIRES` | Also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep ratchet
 
@@ -690,6 +693,7 @@ bsep nozzle CONFIG [options]
 | `--engine` | Analyse both designs with their cooling and list what else changes |  |
 | `-o, --out OUT` | JSON path of the result |  |
 | `--save YAML` | Save the design with the chosen bell |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep exhaust
 
@@ -1021,7 +1025,7 @@ bsep plan HARDWARE [options]
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
 | `--pc PC` | Fire Pc, bar | `20,30,40,50,60` |
-| `--of OF` | Mixture ratio of the planned fires | `1.5` |
+| `--of OF` | Fire O/F, each one at every Pc. The first one sizes the orifice of --jacket-hold | `1.5` |
 | `--of-offset OF_OFFSET` | Add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %) |  |
 | `--burn BURN` | Length of each fire, s | `5` |
 | `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |

@@ -21,20 +21,20 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 12 | 11 | 1 |
+| Cross-cutting | 0 | 1 | 14 | 10 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
-| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
+| Optimisation and studies | 0 | 5 | 7 | 1 | 1 |
 | Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **123** | **47** | **10** |
+| **All** | **3** | **86** | **127** | **45** | **8** |
 
 ## Learning and basic performance
 
@@ -260,12 +260,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | O05 | Discrete variables (channel count, element count, integer passes) | 4 Verified | test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded |  |
 | O06 | Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life) | 3 Works, unchecked |  |  |
 | O07 | Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction) | 3 Works, unchecked |  |  |
-| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 2 Partial |  | No resume of a cancelled run mid-way beyond reuse |
+| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 3 Works, unchecked |  | A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem |
 | O09 | Parallel evaluation | 3 Works, unchecked |  |  |
 | O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 3 Works, unchecked |  |  |
 | O11 | Study runner: one-off study scripts as named studies producing CSV and plot | 3 Works, unchecked |  |  |
 | O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 2 Partial |  | No Sobol or Morris |
-| O13 | Uncertainty propagation with made-up input distributions | 1 Not built |  | Only from held residuals or stated measurement error |
+| O13 | Known part of the uncertainty from stated measurement errors and held residuals | 3 Works, unchecked |  | Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions |
 | O14 | Surrogate or response-surface model for fast what-if on cooling results | 1 Not built |  |  |
 
 ## Design modes (fixed / solved / range / target / limit)
@@ -348,8 +348,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X02 | Propellant choice and property source visible and swappable | 2 Partial |  | IPA, ethanol, methane, RP-1, LOx, N2O, water in the fuel, and a user-defined propellant. Only the enthalpy source of IPA can be swapped |
 | X03 | Save and load a design (YAML/JSON), presets list | 3 Works, unchecked |  |  |
 | X04 | Schema version and migration of old files | 3 Works, unchecked |  | schema_version and bsep migrate |
-| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 1 Not built |  | No bundle with measured data and notes |
-| X06 | Version history of a design and diff of two versions | 2 Partial |  | Versions are listed under Studies and compared under Results. Only a used study result makes a version, and the list lasts until another design is opened |
+| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 3 Works, unchecked |  | bsep project and the app write and open one zip, searched for private folders and passwords |
+| X06 | Version history of a design and diff of two versions | 3 Works, unchecked |  | Every save in the app is kept, compared and put back. bsep versions does the same in a terminal |
 | X07 | Undo and redo of edits | 3 Works, unchecked |  |  |
 | X08 | Share: self-contained report HTML, zip of project, read-only link | 2 Partial |  | No read-only link |
 | X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | STL and xlsx are read too. No STEP or RPA project |

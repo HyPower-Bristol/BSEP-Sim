@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from bsep_sim.engine.config import EngineConfig
 from bsep_sim.optimise.evaluate import Problem
 from bsep_sim.optimise.spec import StudySpec
 from bsep_sim.optimise.study import run_study
@@ -29,6 +30,14 @@ OPEN = {"bare wall": (lambda: sound(cooling__0__x_from=-0.05), "Wall outside the
         "twice the fuel": (two_circuits, "Coolant flow", "the fuel flow of the engine"),
         "MEOP below the supply": (lambda: sound(structures__meop_g=140e5), "Maximum expected pressure covers the supply", "168.99 bar(g) of the fuel supply"),
         "unsized relief valve": (lambda: sound(structures__meop_g=140e5, structures__relief_g=130e5), "Maximum expected pressure covers the supply", "Its area is not worked out here")}
+
+
+def test_a_header_that_bursts_is_not_ok():
+    c = json.loads(sound(structures__header_wall=1e-4).model_dump_json())
+    c["cooling"][0]["manifold"] = dict(c["cooling"][0].get("manifold") or {}, inlet_area=4e-4, outlet_area=4e-4)
+    p = Problem(spec(EngineConfig.model_validate(c)))
+    sc = p.score(p.evaluate(p.start()))
+    assert sc["status"] == "not checked" and "Inlet manifold at proof and burst fails" in sc["reason"]
 
 
 @pytest.mark.parametrize("case", OPEN)
