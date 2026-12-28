@@ -372,8 +372,6 @@ def checks(d):
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
-    elif getattr(getattr(d, "cfg", None), "injector", None) is not None:
-        add("Injector", getattr(d, "injector_note", "") or "not sized", "the injector can be sized", "NOT CHECKED", "Injector")
     if d.registry:
         add("Verification registry", *registry_summary(d.registry), "Verification")
     else:

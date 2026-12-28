@@ -60,7 +60,7 @@ def test_every_failed_check_is_named(demo):
 
 def test_an_injector_that_was_not_sized_is_not_a_pass(demo):
     row = _rows(demo, None, "not sized: no gas model for this fluid")["Injector"]
-    assert row[3] == "NOT CHECKED" and "no gas model" in row[1]
+    assert row[3] == "NOT CHECKED" and "no gas model" in row[2]
     assert _reasons(injErr="no gas model for this fluid") == [dict(st="warn", text="Injector NOT CHECKED: no gas model for this fluid")]
 
 
@@ -76,5 +76,5 @@ def test_a_lox_jacket_gives_a_reason_for_the_missing_fuel_area(demo, monkeypatch
     _, res = demo
     c = res.circuits[0]
     monkeypatch.setattr(res, "circuits", [dict(c, cfg=c["cfg"].model_copy(update=dict(coolant="LOX")), T_out=120.0)])
-    with pytest.raises(ValueError, match="the jacket carries LOX"):
+    with pytest.raises(ValueError, match="This one carries LOX"):
         hardware.freeze(res)
