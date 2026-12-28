@@ -37,7 +37,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 
 from . import atmosphere as atm
-from .aero import ValidityError, Vehicle, drag_coefficient, pitch_damping_moment_coeff, static_aero
+from .aero import GALEJS_K, ValidityError, Vehicle, drag_coefficient, pitch_damping_moment_coeff, static_aero
 from .vehicle import MassModel
 
 
@@ -162,10 +162,13 @@ class _Sim:
         self.aref = rocket.aero.reference_area
         self.d = rocket.aero.reference_diameter
         self._slope = None
+        area = [c.planform_area() if rocket.body_lift else 0.0 for c in rocket.aero.components]
+        self._body_lift = (GALEJS_K * sum(area) / self.aref,           # of the 3-DOF model: slope with sin^2, station
+                           sum(k * c.planform_centroid() for k, c in zip(area, rocket.aero.components)) / sum(area) if sum(area) else 0.0)
 
     # --- environment
     def env(self, z_agl: float):
-        zm = self.la.site_altitude + (0.0 if -1e-6 < z_agl < 0.0 else z_agl)      # round-off at the pad
+        zm = self.la.site_altitude + max(z_agl, 0.0)        # round-off at the pad, and trial steps of the integrator below it
         if not self.aero_forces:                      # vacuum: no atmosphere, ambient pressure 0, any altitude
             g = {"variable": lambda: atm.gravity(zm), "constant": lambda: atm.G0, "none": lambda: 0.0}[self.gravity]()
             return 0.0, 1.0, 0.0, 1.0, g
@@ -257,7 +260,7 @@ class _Sim:
         dy[10:13] = sol[3:]
         return dy
 
-    # --- 3 DOF: point mass whose axis swings in the air flow with the pitch inertia of the vehicle. No roll, no turning by the propellant flow
+    # --- 3 DOF: point mass with an axis that swings in the air flow. No roll, thrust offset or aerodynamic damping
     def _normal(self, mach):
         """(CNa, x_cp) at small angles, held above Mach 0.6: this model needs them for the slow start, and an angle stays small at speed."""
         if self._slope is None:
@@ -275,22 +278,27 @@ class _Sim:
         """y = position, velocity, unit axis and its turning rate, all in inertial axes."""
         pos, v, rate = y[0:3], y[3:6], y[9:12]
         axis = y[6:9] / np.linalg.norm(y[6:9])
-        m, _, zc, _, _, It, _, _ = self.mm.properties(t)
+        m, dm, zc, dzc, _, It, _, dIt = self.mm.properties(t)
         rho, a, p, mu, g = self.env(pos[2])
         u = v - self.wind(self.la.site_altitude + pos[2])
         speed = float(np.linalg.norm(u))
-        force, turn = self.eng.thrust_at(t, p) * axis, np.zeros(3)
+        inertia = It - m * zc * zc                                     # about the centre of gravity
+        # the change of inertia and the exhaust, which leaves with the sideways speed of the nozzle, damp the turn
+        moment = -(dIt - dm * zc * zc - 2 * m * zc * dzc - dm * ((self.r_e[2] - zc) ** 2 + self.re_ring ** 2 / 4)) * rate
+        force = self.eng.thrust_at(t, p) * axis
         if speed > 1e-3 and self.aero_forces:
             flow, mach = u / speed, speed / a
-            qa = 0.5 * rho * speed * speed * self.aref
+            qa, along, turn = 0.5 * rho * speed * speed * self.aref, float(axis @ flow), _cross(axis, flow)
             cna, xcp = self._normal(mach)
+            lift = self._body_lift[0] * float(np.linalg.norm(turn))     # grows with the angle [N13 3.26]
             powered = self.eng.active(t) and self.eng.thrust_at(t) > 0
-            force = force - qa * self._ca(mach, rho * speed * self.L / mu, powered) * flow + qa * cna * (axis - (axis @ flow) * flow)
-            turn = qa * cna * (xcp - (self.xref - zc)) / (It - m * zc * zc) * _cross(axis, flow)       # inertia about the centre of gravity
+            force = force - qa * (self._ca(mach, rho * speed * self.L / mu, powered) * along * axis + (cna + lift) * (flow - along * axis))
+            x_cg = self.xref - zc
+            moment = moment + qa * (cna * (xcp - x_cg) + lift * (self._body_lift[1] - x_cg)) * turn
         acc = force / m + np.array([0.0, 0.0, -g])
         if pos[2] <= 0.0 and v[2] <= 0.0 and acc[2] < 0.0:
             return np.zeros(12)                                        # pad supports the vehicle while T < W
-        return np.concatenate([v, acc, _cross(rate, axis), turn])
+        return np.concatenate([v, acc, _cross(rate, axis), moment / inertia])
 
     def liftoff_time(self, t_max):
         """First time the thrust exceeds the weight along the launch axis (0 if it does at once), or None. The pad holds until then."""
@@ -373,8 +381,8 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
     """Integrate the flight from ignition (t = 0) to `stop` in {'apogee', 'ground', 'time'}.
 
     mode '6dof': rigid body with the equations in the module docstring. mode '3dof': point mass with thrust
-    along an axis that starts on the rail and swings in the air flow (normal force and pitch inertia at small angles, no roll, no
-    damping, no turning by the propellant flow).
+    along an axis that starts on the rail and swings in the air flow (normal force, body lift, pitch inertia and damping by the
+    exhaust, without roll, thrust offset, aerodynamic damping and the sideways force of the moving propellant).
     The rail phase is 1-D in both modes; `launch.rail_length` is the vehicle travel before release; 0 skips it.
     integrator 'dop853' (adaptive, rtol/atol) or 'rk4' (fixed `dt`).
     `coast_guard_q`: after burnout the angle-of-attack guard does not act below this dynamic pressure (Pa). A vehicle turning over at
@@ -382,6 +390,9 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
     `resume`: start from the last state of another trajectory of the same mode, on the same clock, with this rocket's mass and
     aerodynamics (stage separation). The rail is skipped, `t_max` stays the absolute end time, and both rockets need the same x_ref.
     """
+    q = rocket.mass.props
+    if np.min(q.i_trans - q.m * q.z_c ** 2) <= 1e-9 * np.max(q.i_trans):
+        raise ValidityError("the vehicle has no pitch inertia about its centre of gravity: give a dry mass its transverse inertia, or more than one mass")
     if mode not in ("6dof", "3dof"):
         raise ValueError(mode)
     if stop not in ("apogee", "ground", "time"):

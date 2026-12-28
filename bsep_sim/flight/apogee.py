@@ -9,7 +9,7 @@ runs out first sets it and the other is part filled. With `sigma_over_rho` the t
 p V at the working stress weighs 2 p V / (sigma / rho). Without it chamber pressure costs nothing in mass, and the optimum runs to the end
 of its range or to a feed limit.
 
-The flight is the 3-DOF point mass (no lift). UNVALIDATED.
+The flight is the 3-DOF point mass with a swinging axis. UNVALIDATED.
 """
 from __future__ import annotations
 

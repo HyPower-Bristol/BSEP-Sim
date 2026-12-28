@@ -510,7 +510,7 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         held = fast & ((full.t <= ph[-1].t_burnout) | (q >= COAST_GUARD_Q))
         steep, turned = (np.degrees(dg["alpha"][k].max(initial=0.0)) for k in (held, fast & ~held))
         if steep > 30.0:
-            flags.append(f"3dof: the air meets the vehicle at up to {steep:.0f} degrees. Above 30 degrees the aerodynamic model no longer holds, and 6dof stops there")
+            flags.append(f"3dof: the air meets the vehicle at up to {steep:.0f} degrees. Above 30 degrees the aerodynamic model no longer holds")
     if turned > 30.0:
         flags.append(f"angle of attack passes 30 degrees near apogee, below {COAST_GUARD_Q:g} Pa of dynamic pressure, where the aerodynamic model no longer holds and the air force is small")
     if len(ph) > 1:

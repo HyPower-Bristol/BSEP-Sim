@@ -469,12 +469,16 @@ def test_3dof_in_wind_against_6dof_and_without_air(tmp_path, capsys):
         assert go(rail, 8.0, aero_forces=False).trajectory.pos[-1] == pytest.approx(go(rail, 0.0, aero_forces=False).trajectory.pos[-1], abs=1e-6)
     for rail in (0.5, 6.0):
         a, b = go(rail, 3.0), go(rail, 3.0, "6dof")
-        assert a.summary["apogee_m"] == pytest.approx(b.summary["apogee_m"], rel=0.002)
-        assert a.trajectory.pos[-1][0] == pytest.approx(b.trajectory.pos[-1][0], abs=100)       # upwind, against a drift of 0.8 to 1 km
+        assert a.summary["apogee_m"] == pytest.approx(b.summary["apogee_m"], rel=0.001)
+        assert a.trajectory.pos[-1][0] == pytest.approx(b.trajectory.pos[-1][0], abs=20)       # upwind, against a drift of 0.8 to 1 km
         assert not any("air meets" in f for f in a.flags)
-    slow = [fc.simulate_flight(flight(mode=m, launch=dict(elevation_deg=70.0, rail_length=10.0), engine=dict(RAW["engine"], thrust_sl=1000.0, mdot=0.4, burn_time=30.0)),
-                               descent=False, rtol=1e-6).summary["apogee_m"] for m in ("3dof", "6dof")]
-    assert slow[0] == pytest.approx(slow[1], rel=0.03)              # a slow climb bends over on its own, without wind
+    # a slow climb into a head or tail wind turns on the body lift: without it the apogee is 50 % off
+    slow = [fc.simulate_flight(flight(mode=m, launch=dict(elevation_deg=85.0, rail_length=3.0, wind_north=2.0), engine=dict(RAW["engine"], thrust_sl=658.0, mdot=0.255, burn_time=48.6)),
+                               descent=False, rtol=1e-6).trajectory.pos[-1] for m in ("3dof", "6dof")]
+    assert slow[0] == pytest.approx(slow[1], rel=0.005, abs=1.0)
+    for m in ("3dof", "6dof"):
+        with pytest.raises(ValueError, match="no pitch inertia"):
+            fc.simulate_flight(flight(mode=m, dry=[dict(name="all", mass=32.0, x_cg=2.14)]), descent=False, rtol=1e-6)
     loose = fc.simulate_flight(flight(mode="3dof", fins=dict(RAW["fins"], semispan=0.07)), descent=False, rtol=1e-6)
     assert loose.summary["static_margin_min"] < 0 and any("not stable" in f for f in loose.flags)
     assert any("air meets the vehicle at up to" in f for f in go(0.0, 3.0).flags)
