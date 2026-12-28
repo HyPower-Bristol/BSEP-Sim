@@ -256,7 +256,7 @@ class _Sim:
         dy[10:13] = sol[3:]
         return dy
 
-    # --- 3 DOF: point mass, vehicle axis = air-relative velocity direction (alpha = 0), no lift
+    # --- 3 DOF: point mass, thrust along the flight path, drag along the air-relative velocity, no lift
     def rhs3(self, t, y):
         pos, v = y[0:3], y[3:6]
         m, dm, zc, dzc, Ia, It, dIa, dIt = self.mm.properties(t)
@@ -264,17 +264,16 @@ class _Sim:
         wv = self.wind(self.la.site_altitude + pos[2])
         u = v - wv
         speed = float(np.linalg.norm(u))
-        if speed > 1.0:
-            e = u / speed
-        else:
-            e = self._axis0
+        ground = float(np.linalg.norm(v))
+        axis = v / ground if ground > 1.0 else self._axis0
+        flow = u / speed if speed > 1.0 else axis
         mach = speed / a
         q_dyn = 0.5 * rho * speed * speed
         re = rho * max(speed, 1e-3) * self.L / mu
         powered = self.eng.active(t) and self.eng.thrust_at(t) > 0
         drag = q_dyn * self.aref * self._ca(mach, re, powered) if (speed > 1e-3 and self.aero_forces) else 0.0
         T = self.eng.thrust_at(t, p)
-        acc = (T - drag) * e / m + np.array([0.0, 0.0, -g])
+        acc = (T * axis - drag * flow) / m + np.array([0.0, 0.0, -g])
         if pos[2] <= 0.0 and v[2] <= 0.0 and acc[2] < 0.0:
             return np.concatenate([np.zeros(3), np.zeros(3)])      # pad supports the vehicle while T < W
         return np.concatenate([v, acc])
@@ -359,8 +358,9 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
              coast_guard_q: float = 0.0) -> Trajectory:
     """Integrate the flight from ignition (t = 0) to `stop` in {'apogee', 'ground', 'time'}.
 
-    mode '6dof': rigid body with the equations in the module docstring. mode '3dof': point mass, thrust and drag
-    along the air-relative velocity (zero angle of attack, no lift) after rail exit, so weathercocking is implicit.
+    mode '6dof': rigid body with the equations in the module docstring. mode '3dof': point mass, after rail
+    exit with thrust along the flight path (the launch axis below 1 m/s) and drag along the air-relative velocity, no lift. The turn
+    into the wind needs the pitch inertia, so only '6dof' has it.
     The rail phase is 1-D in both modes; `launch.rail_length` is the vehicle travel before release; 0 skips it.
     integrator 'dop853' (adaptive, rtol/atol) or 'rk4' (fixed `dt`).
     `coast_guard_q`: after burnout the angle-of-attack guard does not act below this dynamic pressure (Pa). A vehicle turning over at

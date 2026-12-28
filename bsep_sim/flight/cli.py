@@ -92,7 +92,7 @@ def report(f):
 def _flight(a):
     import numpy as np
     from bsep_sim.flight import engine_history as eh
-    from bsep_sim.flight.config import simulate_flight, size_tanks
+    from bsep_sim.flight.config import never_lifted, simulate_flight, size_tanks
     cfg = load_flight(a.flight)
     if a.thrust and a.engine:
         raise ValueError("give --thrust or --engine, not both")
@@ -121,6 +121,8 @@ def _flight(a):
     if a.mode:
         cfg = cfg.model_copy(update=dict(mode=a.mode))
     f = simulate_flight(cfg)
+    if stuck := never_lifted(cfg, f):
+        raise ValueError(stuck)
     f.flags += flags
     report(f)
     if a.out:

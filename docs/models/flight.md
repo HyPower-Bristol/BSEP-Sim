@@ -66,7 +66,7 @@ m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m 
 
 and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The derivation in the RocketPy documents [@ceotto2021rocketpy] leads to the same terms.
 
-On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, treats it as a point that always flies into the wind.
+On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, treats it as a point. Its thrust acts along the flight path and its drag along the air that flows past. A rocket that leaves a slow rail in wind also turns into the wind over some distance, which needs its pitch inertia, so only the full model has that turn.
 
 <a id="6-fin-flutter-screen-flutterpy"></a>
 ## Fin flutter
@@ -143,7 +143,7 @@ Every number must be finite, and a burn can be up to 3600 s.
 
 Two things decide the answer. O/F moves towards the ratio at which both tanks are full, against the ratio of best specific impulse. Chamber pressure costs nothing in mass by itself, so without a tank mass it runs to the end of its range. `--sigma-over-rho` adds the wall of a thin cylinder, 2 p V / (sigma / rho), at a tank pressure of 1.5 Pc unless `--tank-p-over-pc` says otherwise. Leave the tank walls out of the dry masses when you use it.
 
-For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 8.8 to 15.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
+For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 9.2 to 16.7 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
 
 The search flies the 3-DOF model and leaves out the cooling march and the boundary-layer and kinetic losses. `--full` runs them for every design.
 
@@ -157,7 +157,7 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
-| `3dof` points the thrust into the air that flows past the vehicle | with wind and no launch rail that is sideways at the start. The app then says that the vehicle never lifted off. With a very short rail the apogee comes out too low, so give the real length of the rail or use `6dof` |
+| `3dof` leaves out the turn into the wind | in a 3 m/s wind the apogee of the example vehicle is within 1 % of `6dof` from a rail of 0.5 m upwards, but its place there is about 0.9 km downwind of the `6dof` one at 0.5 m and 0.7 km at 6 m. Use `6dof` for the landing point. The result says so when there is wind |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
 

@@ -461,6 +461,24 @@ def test_spread_of_the_landing_point_follows_single_flights():
         dp.flight_spread(c, dict(drag=1.0), n=10)
 
 
+def test_3dof_in_wind_against_6dof_and_without_air(tmp_path, capsys):
+    """Wind can only act through the air force: without one it changes nothing. With one, 3-DOF stays by 6-DOF from a slow rail too."""
+    from bsep_sim import cli
+    go = lambda rail, wind, mode="3dof", **kw: fc.simulate_flight(flight(mode=mode, launch=dict(elevation_deg=85.0, rail_length=rail, wind_east=wind)), descent=False, rtol=1e-6, **kw)
+    for rail in (0.0, 0.5):
+        assert go(rail, 8.0, aero_forces=False).trajectory.pos[-1] == pytest.approx(go(rail, 0.0, aero_forces=False).trajectory.pos[-1], abs=1e-6)
+    for rail in (0.5, 6.0):
+        a = go(rail, 3.0)
+        assert a.summary["apogee_m"] == pytest.approx(go(rail, 3.0, "6dof").summary["apogee_m"], rel=0.01)
+        assert any("turn of the vehicle into the wind" in f for f in a.flags)
+    assert not any("into the wind" in f for f in go(6.0, 0.0).flags)
+    weak = tmp_path / "weak.yaml"
+    weak.write_text(yaml.safe_dump(dict(RAW, mode="3dof", launch=dict(elevation_deg=85.0, rail_length=0.0), engine=dict(RAW["engine"], thrust_sl=250.0))), encoding="utf-8")
+    assert cli.main(["flight", str(weak)]) == 1
+    said = capsys.readouterr()
+    assert "never lifted off" in said.err + said.out and "apogee" not in said.out
+
+
 def test_the_spread_task_and_a_saved_vehicle():
     import base64
     from types import SimpleNamespace as NS
@@ -476,13 +494,12 @@ def test_the_spread_task_and_a_saved_vehicle():
             sv.flight_spread(None, dict(p, **bad), ctx)
     wide = dict(p, flight=dict(p["flight"], ox_tank=dict(RAW["ox_tank"], radius=0.09)), sd=dict(thrust=3.0))
     assert any("wider than the body" in x for x in sv.flight_spread(None, wide, ctx)["flags"])      # a fault of the vehicle shows here too
-    stuck = dict(p, flight=dict(p["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=3.0)), sd=dict(thrust=1.0))
-    weak = dict(stuck, flight=dict(stuck["flight"], engine=dict(RAW["engine"], thrust_sl=250.0)))
-    breeze = dict(stuck, flight=dict(stuck["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=0.9)))     # rises 1.3 m
-    for q, why in ((stuck, "no launch rail"), (breeze, "no launch rail"), (weak, "thrust is too low")):
-        for task in (sv.flight, sv.flight_spread):
-            with pytest.raises(inputs.InputError, match="never lifted off.*" + why):
-                task(None, q, ctx)
+    windy = dict(p, flight=dict(p["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=3.0)), sd=dict(thrust=1.0))
+    assert sv.flight(None, windy, ctx)["summary"]["apogee_m"] > 9000
+    weak = dict(windy, flight=dict(windy["flight"], engine=dict(RAW["engine"], thrust_sl=250.0)))
+    for task in (sv.flight, sv.flight_spread):
+        with pytest.raises(inputs.InputError, match="never lifted off: the thrust is too low"):
+            task(None, weak, ctx)
     c = fc.FlightConfig.model_validate(RAW).model_dump(mode="json")
     send = lambda name, text: sv.import_vehicle(dict(name=name, data=base64.b64encode(text.encode()).decode(), flight=RAW))
     assert send("Mine & yours.JSON", json.dumps(dict(c, name="Mine & yours")))["config"] == dict(c, name="Mine & yours")
