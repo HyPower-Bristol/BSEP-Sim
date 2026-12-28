@@ -2399,7 +2399,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         for r in rows:
             r["soot_note"] = an.SOOT_SHORT
     solved = [(f, r) for f, r in zip(fires, rows) if r["status"] != "infeasible"]
-    if cold := cold_fuel_text(hw, min((f.fuel_T for f, _ in solved), default=None)):
+    if solved and (cold := cold_fuel_text(hw, min(settled(hw, f).fuel_T for f, _ in solved))):
         notes.insert(0, cold + ".")
         for f, r in solved:
             if x := cold_fuel_text(hw, f.fuel_T):
@@ -3009,17 +3009,17 @@ def cli_main(a) -> int:
     if a.cmd == "plan":
         pcs = _span(a.pc)
         ofs = _span(a.of)
-        off = a.of_offset
+        off, cold = a.of_offset, None if a.fuel_T_c is None else a.fuel_T_c + 273.15          # None: the fuel temperature of the design, as in `fire`
         fires = []
         for pc in pcs:
             plate = None
             if a.jacket_hold:
                 plate = size_outlet_orifice(hw, FireSetting(pc=pc * BAR, of=ofs[0], eta_cstar=a.eta, p_amb=a.p_amb * BAR if a.p_amb else P_STD,
-                                                            fuel_T=(a.fuel_T_c + 273.15) if a.fuel_T_c is not None else 293.15), a.jacket_hold * BAR)
-            for o, tag in ([(ofs[0], "")] if off is None else [(ofs[0], ""), (ofs[0] * (1 - off), f" ox-lean -{off:.0%}"), (ofs[0] * (1 + off), f" ox-rich +{off:.0%}")]):
+                                                            fuel_T=cold), a.jacket_hold * BAR)
+            for o, tag in [(of * k, tag) for of in ofs for k, tag in ((1.0, ""), *(() if off is None else ((1 - off, f" ox-lean -{off:.0%}"), (1 + off, f" ox-rich +{off:.0%}"))))]:
                 fires.append(FireSetting(label=f"{pc:g} bar O/F {o:.2f}{tag}", pc=pc * BAR, of=o, burn=a.burn,
                                          eta_cstar=a.eta, p_amb=a.p_amb * BAR if a.p_amb else P_STD,
-                                         fuel_T=(a.fuel_T_c + 273.15) if a.fuel_T_c is not None else 293.15,
+                                         fuel_T=cold,
                                          jacket_orifice_cda=plate or (a.jacket_orifice_mm2 * 1e-6 if a.jacket_orifice_mm2 else None)))
         pl = plan_fires(hw, fires, workers=a.workers, traces=a.traces)
         out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_plan")
@@ -3097,7 +3097,7 @@ def add_cli(sub):
     pl = sub.add_parser("plan", help="test plan: set-points, expected sensors, abort limits, go/stop (CSV + printable HTML)")
     common(pl)
     pl.add_argument("--pc", default="20,30,40,50,60", help="fire Pc, bar")
-    pl.add_argument("--of", default="1.5")
+    pl.add_argument("--of", default="1.5", help="fire O/F, each one at every Pc. The first one sizes the orifice of --jacket-hold")
     pl.add_argument("--of-offset", type=float, default=None, help="add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %%)")
     pl.add_argument("--burn", type=float, default=5.0)
     pl.add_argument("--strict", action="store_true", help=STRICT)

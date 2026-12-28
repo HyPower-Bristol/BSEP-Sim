@@ -109,8 +109,8 @@ def test_kinds_are_kept_apart_and_limits_add(demo):
 
 
 def test_a_failed_end_is_not_a_small_uncertainty(demo):
-    """The coolant property table ends at 280 K, so the low end of this error cannot be run."""
-    c, _ = un.uncertainty(_with(demo, ("coolant_T_in", 20.0, "limit")), outputs=["T_coolant_out_K"], ipa_table=True, stations=40, workers=1)
+    """The coolant property table ends at 255 K, so the low end of this error cannot be run."""
+    c, _ = un.uncertainty(_with(demo, ("coolant_T_in", 60.0, "limit")), outputs=["T_coolant_out_K"], ipa_table=True, stations=40, workers=1)
     d = c["outputs"]["T_coolant_out_K"]
     assert d["text"].startswith("NOT CHECKED") and d["interval"] is None and d["standard"] is None and c["known"] is False
 
