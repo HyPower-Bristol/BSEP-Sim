@@ -10,7 +10,8 @@ BAR = 1e5
 
 def add_cli(sub):
     p = sub.add_parser("testdata", help="test data of any logger: channel map, steady window, events and reduced results with their source")
-    p.add_argument("file", help="delimited text file, one row per sample. For an AEL .h5 file the channels are listed")
+    p.add_argument("file", help="delimited text file or .xlsx workbook, one row per sample. For an AEL .h5 file the channels are listed")
+    p.add_argument("--sheet", default=None, help="sheet of a workbook (default: the one of the map, or the first)")
     p.add_argument("--map", default=None, metavar="MAP.yaml", help="channel map. Without it the file is described and a map is proposed")
     p.add_argument("--propose", default=None, metavar="MAP.yaml", help="write the proposed map here, to be checked and completed")
     p.add_argument("--p-amb", type=float, default=None, help="ambient pressure of the day, bar abs (needed with gauge pressures)")
@@ -19,6 +20,8 @@ def add_cli(sub):
     p.add_argument("--mark", action="append", default=[], metavar="TIME:NAME", help="event marker, for example 3.2:valve open. May be repeated")
     p.add_argument("--series", action="store_true", help="also write every sample in SI units")
     p.add_argument("--compare", default=None, metavar="HARDWARE", help="compare the window with the prediction for this engine file or config")
+    p.add_argument("--overlay", action="store_true", help="with --compare: also write the predicted traces over the measured ones, overlay.csv and overlay.png (about 20 s)")
+    p.add_argument("--inferred", action="store_true", help="with --overlay: predict with the c* efficiency and heat load found from this fire")
     p.add_argument("-o", "--out", default=None, help="folder for results.csv, results.xlsx and map.yaml (default runs/<file>_testdata)")
 
 
@@ -40,7 +43,7 @@ def write_map(path, cmap):
 
 def proposed(look):
     """The map that `peek` proposes, as plain data: only columns whose header names a quantity. An open unit stays empty for the user."""
-    m = {k: look[k] for k in ("delimiter", "decimal", "header", "first") if look[k] is not None or k == "header"}
+    m = {k: look[k] for k in ("sheet", "delimiter", "decimal", "header", "first") if look[k] is not None or k == "header"}
     m.update(time=look["time"], time_unit=look["time_unit"]) if look["time"] else None
     m["channels"] = {c["guess"]: dict(column=c["column"], unit=c["unit"]) for c in look["columns"] if c["guess"] and c["guess"] != "time"}
     return m
@@ -65,8 +68,8 @@ def cli_main(a):
     if Path(a.file).suffix.lower() in (".h5", ".hdf5"):
         return _list_ael(a)
     if a.map is None:
-        look = daq.peek(a.file)
-        print(f"{look['file']}: columns separated by {dict([(',', 'comma'), (';', 'semicolon'), (chr(9), 'tab'), ('|', 'bar')])[look['delimiter']]}, decimal {'comma' if look['decimal'] == ',' else 'point'}, "
+        look = daq.peek(a.file, tab=a.sheet)
+        print(f"{look['file']}: " + (f"sheet {look['sheet']} of {', '.join(look['sheets'])}, " if look["sheet"] else "") + f"columns separated by {dict([(',', 'comma'), (';', 'semicolon'), (chr(9), 'tab'), ('|', 'bar')])[look['delimiter']]}, decimal {'comma' if look['decimal'] == ',' else 'point'}, "
               f"headers on line {look['header'] or 'none'}, data from line {look['first']}\n")
         _table([dict(column=c["column"], unit=c["unit"] or "?", proposed=c["guess"] or "", first_values=" ".join(c["sample"])) for c in look["columns"]])
         if a.propose:
@@ -76,6 +79,8 @@ def cli_main(a):
             print("\nwrite a map with --propose MAP.yaml, check it, then give it with --map")
         return 0
     cmap = read_map(a.map)
+    if a.sheet:
+        cmap = cmap.model_copy(update=dict(sheet=a.sheet))
     if a.mark:
         marks = []
         for s in a.mark:
@@ -108,6 +113,20 @@ def cli_main(a):
     write_map(out / "map.yaml", cmap)
     if a.series:
         (out / "series.csv").write_text(export.series_csv(rec, res), encoding="utf-8")
+    if a.overlay:
+        if not a.compare:
+            raise ValueError("--overlay needs the engine: --compare HARDWARE")
+        from bsep_sim.data import overlay
+        from bsep_sim.engine.offdesign import load_hardware
+        o = overlay.predict(rec, res, load_hardware(a.compare), inferred=a.inferred)
+        (out / "overlay.csv").write_text(overlay.to_csv(rec, o), encoding="utf-8")
+        overlay.draw(rec, res, o, out / "overlay.png")
+        print(f"\npredicted traces {o.label}, clocks set together at ignition:")
+        _table([dict(quantity=r["label"], measured=r["measured"] * k.get(r["unit"], (1, ""))[0], predicted=r["predicted"] * k.get(r["unit"], (1, ""))[0], unit=k.get(r["unit"], (1, r["unit"]))[1], miss_pct="given" if r["given"] else f"{100 * r['miss']:+.1f}",
+                     farthest_apart=r["worst"] * k.get(r["unit"], (1, ""))[0]) for r in o.rows])
+        if o.rise["measured"] and o.rise["predicted"]:
+            print(f"10 to 90 % of the pressure rise: measured {1e3 * o.rise['measured']:.0f} ms, predicted {1e3 * o.rise['predicted']:.0f} ms")
+        res["flags"] = res["flags"] + o.flags
     _flags(res["flags"])
     print(f"\nwritten to {out}")
     return 0

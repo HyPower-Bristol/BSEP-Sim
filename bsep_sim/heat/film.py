@@ -185,7 +185,7 @@ class IPAFilmCoolant(ModuleRefPickle):
         """(rho, mu) of the liquid film at injection: EOS density, PC-SAFT entropy-scaling viscosity."""
         from bsep_sim.props import ipa_transport
         rho = self._ipa.state_Tp(T, p, phase="liquid").rho
-        return rho, ipa_transport.viscosity_es(T, p, allow_extrapolation=True)
+        return rho, ipa_transport.liquid_viscosity(T, p)
 
     def sigma(self, T):
         t0, s0 = self.SIGMA_REF

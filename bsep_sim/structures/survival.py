@@ -414,12 +414,12 @@ def throat_growth(res, secs, P):
 # ------------------------------------------------------------------------------------------------ S15 / H21
 def trapped_pressure(T0, p0, T2, compliance=0.0):
     """Pressure [Pa] of liquid IPA closed in at (T0, p0) and heated to T2: isochoric through the EoS; compliance [1/Pa] is the
-    volume strain per unit pressure of the container (density shrinks by compliance (p - p0)). IPA 280-600 K, <= 50 MPa: the
+    volume strain per unit pressure of the container (density shrinks by compliance (p - p0)). IPA 255-600 K, <= 50 MPa: the
     result is capped at 50 MPa (the EoS limit) and then means 'at least'."""
     from bsep_sim.props import ipa
     rho0 = ipa.state_Tp(T0, p0).rho / ipa.M
     lo, hi = p0, 50e6
-    f = lambda p: ipa.pressure(T2, rho0 * (1.0 - compliance * (p - p0))) - p      # noqa: E731
+    f = lambda p: ipa.liquid_pressure(T2, rho0 * (1.0 - compliance * (p - p0))) - p      # noqa: E731
     if f(hi) > 0:
         return hi
     for _ in range(80):

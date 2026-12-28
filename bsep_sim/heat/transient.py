@@ -126,7 +126,7 @@ class IPATable:
     c_p, other properties held) so that the equations stay smooth; such states (T >= T_sat(p) - 0.5 K) are reported
     as boiling and are not physical."""
 
-    def __init__(self, coolant, T=np.r_[278.15, np.arange(280.0, 601.0, 5.0)],          # the first one is props/ipa.py T_COLD, the end of the held data
+    def __init__(self, coolant, T=np.arange(255.0, 601.0, 5.0),
                  p=np.array([1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90]) * 1e5):
         from bsep_sim.props import ipa
         self.T, self.p = np.asarray(T, float), np.asarray(p, float)
@@ -154,7 +154,7 @@ class IPATable:
 
     def __call__(self, T, p):
         boil = T >= self.tsat_at(p) - 0.5
-        if not (self.p[0] <= p <= self.p[-1] and self.T[0] <= T <= self.T[-1]):
+        if not (self.p[0] <= p <= self.p[-1] and self.T[0] - 1e-6 <= T <= self.T[-1]):
             # integrator trial states can leave the table; clamp, and count it so run() can flag recorded states
             self.clamped += 1
             p = min(max(p, self.p[0]), self.p[-1])

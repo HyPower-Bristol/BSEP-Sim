@@ -549,9 +549,9 @@ def performance_sweep(cfg: EngineConfig, of=None, pc=None, eps=None) -> list[dic
 
 
 def _ipa_table_class():
-    """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 280-600 K, 10-150 bar, liquid only
+    """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 255-600 K, 10-150 bar, liquid only
     below the critical pressure). It reproduces heat.regen.IPATableCoolant node for node over that class's 50-150 bar,
-    285-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
+    255-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
     code share one table. heat.regen.IPATableCoolant is kept only for the live server's own comparison."""
     from bsep_sim.engine.offdesign import IPATableWide
     return IPATableWide
@@ -719,7 +719,7 @@ def _cold_ipa(cfg):
     T += [k.T_in for k in cfg.cooling or [] if k.coolant == "IPA"]
     for t in T:
         ipa.check_cold(t)
-    return ipa.COLD_NOTE if any(t < ipa.T_MIN for t in T) else None
+    return f"{ipa.COLD_NOTE}. The coldest IPA here is at {min(T):.1f} K" if T and min(T) < ipa.T_MIN else None
 
 
 # Gas side with a soot layer against the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (docs/verification/copper-chamber-tests.md). The layer was inferred on another chamber, cooled with LOX

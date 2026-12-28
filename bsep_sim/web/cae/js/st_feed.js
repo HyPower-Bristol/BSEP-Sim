@@ -73,7 +73,7 @@
   const sysCards = () => card('sec-lines', 'feed-line', 'Pressure along the lines', 'from the tank to the engine inlet at the design flow', '<div id="fsLines"></div><div id="ch-fsl"></div><div id="fsBoth"></div>')
     + SIDES.map(s => card('sec-line' + s, 'feed-line', '<span data-side="' + s + '"></span> line and valves', 'pressure from the tank to the engine inlet at the design flow', '<div id="fsLine' + s + '" class="fslines"></div>')).join('')
     + card('sec-gas', 'feed-gas', 'Tanks and pressurant gas', 'what the tanks and bottle hold, and what the burn needs', '<div class="act" id="fsGasB">' + burnBox('Burn') + '</div><div id="fsBars"></div><div id="fsGas"></div><div id="fsSize"></div>')
-    + (C.manifoldCard ? C.manifoldCard.html() : '')
+    + (C.manifoldCard ? C.manifoldCard.html() : '') + (C.ringCard ? C.ringCard.html() : '')
     + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act" id="fsBurnB">' + burnBox('Burn') + '<button class="bt sm def mainact" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two" id="fsCh" hidden><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>')
     + card('sec-start', 'feed-start', 'Valve and igniter times', 'milliseconds from the command', '<div id="fsEv"></div>')
     + ['start', 'stop'].map(w => card('sec-run' + w, 'feed-start', w === 'start' ? 'Start' : 'Stop', 'pressure waves in the lines and the chamber pressure', '<div class="act"><button class="bt sm def mainact" data-fs="' + w + '">Run the ' + w + '</button></div><div class="two" id="fsTrCh' + w + '" hidden><div id="ch-fstp' + w + '"></div><div id="ch-fstc' + w + '"></div></div><div id="fsTr' + w + '"></div>')).join('')
@@ -286,7 +286,7 @@
         q('#bdFuel').innerHTML = tbl('', f.fuel, bf); q('#bdOx').innerHTML = tbl('', f.ox, bo); q('#results').innerHTML = tbl('Fuel side', f.fuel, bf) + tbl(ox.oxName + ' side', f.ox, bo);
         if (ox.ox === 'N2O') this.n2o(t, f); if (shown('sec-stand')) this.stand(t, f, bf); this.tanks(t);
       }
-      if (C.supplyCard) C.supplyCard.draw(); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
+      if (C.supplyCard) C.supplyCard.draw(); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.ringCard) C.ringCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
     },
     /* both sides from the tank to the chamber. The last step down, from the injector to the chamber, is the injector drop and the spare */
     levels(b) {

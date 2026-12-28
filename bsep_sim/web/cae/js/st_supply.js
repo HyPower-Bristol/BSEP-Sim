@@ -23,15 +23,19 @@
     if (!b || !b.missing.length) return ''; const D = { 'Line loss: ': 'Line loss not checked: ', 'Boiling: ': 'Not checked: ', 'No density: ': 'Not checked: ' }, key = x => Object.keys(D).find(k => x.startsWith(k)), out = b.missing.filter(x => !key(x)), doubt = b.missing.filter(key);
     return (out.length ? 'Not included: ' + out.map(x => x[0].toLowerCase() + x.slice(1)).join(', ') + '. The real pressure needed is higher. ' : '') + doubt.map(x => D[key(x)] + x.slice(key(x).length) + '.').join(' ');
   };
+  const drop = r => (r && r.included ? kd('P', r.dp, 2) : 'not included');
   const M = C.supplyCard = {
     html: () => card('sec-supply', 'supply-losses', 'Fittings, manifolds and turns', 'losses between the delivery point and the chamber', '<div id="supIn"></div>'),
     draw(all) {
-      const b = q('#supIn'), f = T1() && T1().feed, a = document.activeElement; if (!b || !f || !f.fuel || (!all && a && a.closest('#supIn') && a.tagName === 'INPUT')) return;
+      const b = q('#supIn'), f = T1() && T1().feed, a = document.activeElement; if (!b || !f || !f.fuel) return;
+      if (!all && a && a.closest('#supIn') && a.tagName === 'INPUT') {      /* someone is typing: only the results change */
+        SIDES().forEach(([s]) => { const bud = C.supplyBudget(s); f[s].parts.forEach(([k]) => { const c = q('#supIn [data-supdp="' + s + '.' + k + '"]'), r = bud && bud.rows.find(x => x.key === k); if (c) c.textContent = drop(r); }); }); return;
+      }
       b.innerHTML = '<div class="two">' + SIDES().map(([s, name]) => {
         const bud = C.supplyBudget(s), row = k => (bud ? bud.rows.find(r => r.key === k) : null), sum = bud && bud.rows.find(r => r.key === 'ring');
         return '<div><div class="sub2">' + name + ' side</div><table class="q mt"><tr class="gh"><th>Loss</th><th class="n">' + SY.dp + ' ' + ku('P') + '</th></tr>' + f[s].parts.map(([k, label]) => {
           const d = draft(s, k), m = build(s, k), r = row(k), bad = typeof m === 'string';
-          return '<tr><td class="sy">' + H(label) + '<div class="fsin"><span><select data-sup="' + s + '.' + k + '.how" aria-label="' + H(label) + '">' + Object.keys(KIND_).map(x => '<option value="' + x + '"' + (x === d.how ? ' selected' : '') + '>' + KIND_[x] + '</option>').join('') + '</select></span>' + fields(k, d.how).map(x => input(s, k, x)).join('') + (bad ? '<span class="g need">' + m + '</span>' : '') + '</div></td><td class="n">' + (r && r.included ? kd('P', r.dp, 2) : 'not included') + '</td></tr>';
+          return '<tr><td class="sy">' + H(label) + '<div class="fsin"><span><select data-sup="' + s + '.' + k + '.how" aria-label="' + H(label) + '">' + Object.keys(KIND_).map(x => '<option value="' + x + '"' + (x === d.how ? ' selected' : '') + '>' + KIND_[x] + '</option>').join('') + '</select></span>' + fields(k, d.how).map(x => input(s, k, x)).join('') + (bad ? '<span class="g need">' + m + '</span>' : '') + '</div></td><td class="n" data-supdp="' + s + '.' + k + '">' + drop(r) + '</td></tr>';
         }).join('') + (sum ? '<tr><td class="sy">Ring manifolds and turns<div class="hint">from the manifold block of the jacket</div></td><td class="n">' + kd('P', sum.dp, 2) + '</td></tr>' : '') + '</table></div>';
       }).join('') + '</div><div class="hint">A blank loss is not taken as zero: it is listed as not included and the supply pressure reads not checked.</div>';
     }

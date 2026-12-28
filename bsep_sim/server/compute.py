@@ -719,7 +719,7 @@ def verify_ipa_table(n=60, seed=1):
             err[k].append(abs(getattr(b, k) - getattr(a, k)) / abs(getattr(a, k)))
         h_abs.append(abs(b.h - a.h))
         T_err.append(abs(t.state_ph(p, a.h).T - T))
-    return dict(points=n, range="290-590 K, 60-140 bar (the table covers 285-600 K, 50-150 bar)",
+    return dict(points=n, range="290-590 K, 60-140 bar (the table covers 255-600 K, 50-150 bar)",
                 max_rel={k: float(max(v)) for k, v in err.items()}, mean_rel={k: float(np.mean(v)) for k, v in err.items()},
                 h_max_abs_J_kg=float(max(h_abs)), T_from_h_max_K=float(max(T_err)))
 

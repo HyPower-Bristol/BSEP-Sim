@@ -57,7 +57,7 @@ Both trends make the predicted cooling too good. A viscosity 20 % too low raises
 
 ## Use in the software
 
-The cooling march uses these two functions for every IPA circuit. From Python they are `viscosity_es(T, p)` and `conductivity_ethanol_cs(T, p)` in `bsep_sim.props.ipa_transport`.
+The cooling march, the injector and the feed lines use these two functions. From Python they are `liquid_viscosity(T, p)` and `liquid_conductivity(T, p)` in `bsep_sim.props.ipa_transport`. Below 280 K they follow [handbook equations](props-ipa.md#cold-fuel).
 
 ## Verification
 

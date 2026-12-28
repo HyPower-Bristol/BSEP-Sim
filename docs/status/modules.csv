@@ -8,6 +8,8 @@ cad/injector.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.p
 cad/params.py,test_cad.py,,test:tests/test_cad.py::test_split_nose_position_by_hand,alpha
 cad/plates.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_built_plate_matches_the_block_and_the_hand_volume,
 cad/preview.py,,,no-numbers,alpha
+cad/stl_check.py,test_cad_stl_check.py,stl-check.md,test:tests/test_cad_stl_check.py::test_a_tube_by_hand,
+cad/stl_geometry.py,test_cad_stl_geometry.py,stl-geometry.md,test:tests/test_cad_stl_geometry.py::test_a_jacket_by_hand,
 cad/surfaces.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals,
 cad/tree.py,test_cad.py,,no-numbers,alpha
 cad/walls.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_a_defect_one_voxel_layer_long_is_found,
@@ -25,13 +27,18 @@ cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
 cfd/plume_case.py,test_cfd_plume.py,openfoam-runner.md,test:tests/test_cfd_plume.py::test_exit_integrals_of_a_uniform_flow,
 data/ael.py,test_ael.py,test-day.md,,alpha
 data/ambient.py,test_reduce.py,,,alpha
+data/asbuilt.py,test_data_asbuilt.py,as-built.md,test:tests/test_data_asbuilt.py::test_means_and_deviations_by_hand,
 data/camera.py,test_data_camera.py,camera-clip.md,test:tests/test_data_camera.py::test_offset_and_speed_by_hand,
 data/daq.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_the_known_values_come_back,
 data/example_log.py,test_data_daq.py,test-data.md,no-numbers,
 data/export.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_export_names_its_source,
 data/inverse.py,test_data_inverse.py,inverse-heat-flux.md,test:tests/test_data_inverse.py::test_published_case_of_beck_method,
 data/kalman.py,test_data_inverse.py,inverse-heat-flux.md,test:tests/test_data_inverse.py::test_filter_bands_hold_the_truth,
+data/live.py,test_data_live.py,live-test.md,test:tests/test_data_live.py::test_the_time_of_a_deviation_by_hand,
+data/overlay.py,test_data_overlay.py,test-data.md,test:tests/test_data_overlay.py::test_a_record_made_from_a_prediction,
+data/recorded.py,test_data_recorded.py,engine-sequence-api.md,test:tests/test_data_recorded.py::test_the_shape_is_the_one_put_in,
 data/reduce.py,test_reduce.py,test-day.md,,alpha
+data/sheet.py,test_data_sheet.py,test-data.md,test:tests/test_data_sheet.py::test_the_sheets_and_cells_of_another_program,
 data/stand_maps.py,test_ael.py,,,alpha
 engine/analysis.py,test_engine_api.py,engine-api.md,test:tests/test_engine_api.py::test_sizing_bookkeeping_matches_cea,alpha
 engine/band.py,test_product.py,engine-api.md,,alpha
@@ -209,6 +216,7 @@ server/sim_extra.py,test_cae_r8.py,,,alpha
 server/st_tasks.py,test_cae_structure.py,,,alpha
 server/st_vehicle.py,test_flight_vehicle_stage.py,live-server.md,no-numbers,
 server/stand_tasks.py,test_stand.py,live-server.md,no-numbers,
+server/stl_tasks.py,test_cad_stl_check.py,stl-check.md,no-numbers,
 server/store.py,test_cae_fix.py,,no-numbers,alpha
 server/testdata_tasks.py,test_data_daq.py,test-data.md,no-numbers,
 server/tier3.py,test_cad.py,,,alpha
