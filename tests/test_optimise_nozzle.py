@@ -324,4 +324,4 @@ def test_the_stored_openfoam_runs_keep_the_limits_of_the_page():
     rows = cb.checks(ours, runs)
     assert len(rows) == 15 and {r["status"] for r in rows.values()} == {"pass"}
     gain = {m: runs["best", m]["thrust"] / runs["best", m]["mdot"] / (runs["start", m]["thrust"] / runs["start", m]["mdot"]) - 1 for m in cb.MESHES}
-    assert (gain["coarse"], gain["medium"]) == pytest.approx((0.01364, 0.01333), abs=2e-5)
+    assert (gain["coarse"], gain["medium"]) == pytest.approx((0.01337, 0.01315), abs=2e-5)

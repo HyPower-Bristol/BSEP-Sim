@@ -21,11 +21,11 @@
    "meaning": "mass flow through the throat",
    "unit": "kg/s",
    "model": "fast 2-D flow solver, no boundary layer",
-   "value": 1.32854,
-   "coarse": 1.33221,
+   "value": 1.32127,
+   "coarse": 1.32142,
    "low": 1.31922,
    "high": 1.31922,
-   "difference": 0.00706296
+   "difference": 0.00155223
   },
   {
    "quantity": "thrust_vac",
@@ -35,11 +35,11 @@
    "meaning": "axial momentum flux plus static pressure over the exit plane, with nothing outside. No wall friction in the prediction",
    "unit": "N",
    "model": "fast 2-D flow solver, no boundary layer",
-   "value": 3266.42,
-   "coarse": 3271.61,
+   "value": 3251.02,
+   "coarse": 3248.74,
    "low": 3245.73,
    "high": 3245.73,
-   "difference": 0.00637452
+   "difference": 0.00163004
   },
   {
    "quantity": "shock_over_d",
@@ -59,28 +59,28 @@
  "checks": [
   {
    "name": "mdot against the prediction",
-   "value": 0.00706296,
+   "value": 0.00155223,
    "limit": 0.01,
    "status": "pass",
    "why": null
   },
   {
    "name": "mdot, change from the coarser mesh",
-   "value": -0.00275482,
+   "value": -0.000113514,
    "limit": 0.01,
    "status": "pass",
    "why": null
   },
   {
    "name": "thrust_vac against the prediction",
-   "value": 0.00637452,
+   "value": 0.00163004,
    "limit": 0.01,
    "status": "pass",
    "why": null
   },
   {
    "name": "thrust_vac, change from the coarser mesh",
-   "value": -0.00158637,
+   "value": 0.000701811,
    "limit": 0.01,
    "status": "pass",
    "why": null

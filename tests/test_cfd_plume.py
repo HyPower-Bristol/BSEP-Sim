@@ -143,15 +143,20 @@ def test_the_shock_is_followed_when_a_later_one_is_stronger_for_a_moment(tmp_pat
     assert r["shock_over_d"] == pytest.approx(2.0, abs=0.1) and r["shock_swing"] < 0.11 and r["shock_share"] == 1.0
 
 
-def test_exit_integrals_of_a_uniform_flow(tmp_path):
-    """rho u A and (p + rho u^2) A of a uniform stream, 1 bar, 300 K, 500 m/s, radius 10 mm."""
-    d, n = tmp_path / "postProcessing/exitRaw/1", 20
+def exit_plane(folder, n, radius, p, u, T):
+    """The sampled exit plane of a uniform stream, with five cells outside the exit."""
+    d = folder / "postProcessing/exitRaw/1"
     d.mkdir(parents=True)
-    r = (np.arange(n + 5) + 0.5) * 0.01 / n
-    for name, cols in (("p", ["1e5"]), ("U", ["500", "0", "0"]), ("T", ["300"])):
+    r = (np.arange(n + 5) + 0.5) * radius / n
+    for name, cols in (("p", [f"{p:.9g}"]), ("U", [f"{u:.9g}", "0", "0"]), ("T", [f"{T:.9g}"])):
         rows = "".join(" ".join([".1", f"{a:.9g}", "0", *cols]) + "\n" for a in r)
         (d / f"{name}_exit.raw").write_text(f"# {name} FACE_DATA {len(r)}\n# x y z\n" + rows, encoding="utf-8")
-    m, f = pc.exit_integrals(tmp_path, AIR, 0.01, n)[0]
+
+
+def test_exit_integrals_of_a_uniform_flow(tmp_path):
+    """rho u A and (p + rho u^2) A of a uniform stream, 1 bar, 300 K, 500 m/s, radius 10 mm."""
+    exit_plane(tmp_path, 20, 0.01, 1e5, 500, 300)
+    m, f = pc.exit_integrals(tmp_path, AIR, 0.01, 20, 0.01)[0]
     rho, A = 1e5 / (287.05 * 300), math.pi * 1e-4
     assert m == pytest.approx(rho * 500 * A) and f == pytest.approx((1e5 + rho * 500 ** 2) * A)
 
@@ -326,3 +331,88 @@ def test_the_cause_is_claimed_only_where_the_run_settled():
     halves = {m: json.loads((root / f"data/verification/plume/jet_mach{m}_laminar.json").read_text(encoding="utf-8"))["halves_differ"] for m in ("20", "25")}
     page = (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
     assert halves["20"] < 0.02 < halves["25"] and "is the cause at Mach 2.**" in page and "cause there is **NOT CHECKED**" in page
+
+
+def _own(**changes):
+    """The stored medium run of the demo nozzle, as the run of a user's own nozzle would be: with the answers of the 2-D solver beside it."""
+    import json
+    from pathlib import Path
+    r = json.loads((Path(__file__).resolve().parents[1] / "data/verification/nozzle_optimise/cfd/demo_plume_medium.json").read_text(encoding="utf-8"))
+    return dict(r, mdot_1d=1.32719, mdot_2d=1.31931, thrust_vac_2d=3246.01, separated=False, **changes)
+
+
+def test_own_nozzle_is_judged_against_the_2_d_solver():
+    """By hand: 1.32210 / 1.31931 = 1.0021 and 3253.7 / 3246.0 = 1.0024, both within 1 %. The shocks of the plume are not judged."""
+    r = _own()
+    c = pc.checks(r)
+    assert set(c) == {"mass_flow_averaged_long_enough", "thrust_averaged_long_enough", "mass_flow_against_2_d", "vacuum_thrust_against_2_d", "mesh_change"}
+    assert c["mass_flow_against_2_d"]["value"] == pytest.approx(0.0021, abs=1e-4) and c["mass_flow_against_2_d"]["status"] == "pass"
+    assert c["vacuum_thrust_against_2_d"]["value"] == pytest.approx(r["thrust_vac"] / 3246.01 - 1) and c["vacuum_thrust_against_2_d"]["status"] == "pass"
+    assert pc.checks(dict(r, mdot_2d=1.30))["mass_flow_against_2_d"]["status"] == "fail"
+    assert "again with more cells" in c["mesh_change"]["why"]          # tools/compare_plume.py knows the stored runs only
+
+
+@pytest.mark.parametrize("change, word", [(dict(cells_across=60), "holds from 88 cells"), (dict(separated=True), "frictionless"), (dict(separated=None), "not known"),
+                                          (dict(mdot_halves=0.002), "not averaged long enough"), (dict(thrust_vac_halves=0.002), "not averaged long enough"), (dict(not_checked="the run is stopped, it has not finished"), "has not finished")])
+def test_own_nozzle_is_not_judged_when_it_cannot_be(change, word):
+    c = pc.checks({**_own(), **change})
+    for k in ("mass_flow_against_2_d", "vacuum_thrust_against_2_d"):
+        assert c[k]["status"] == "NOT CHECKED" and c[k]["ok"] is None and word in c[k]["why"] and c[k]["value"] is not None
+
+
+def test_case_of_an_own_nozzle():
+    """The demo engine through the engine door gives the named medium case, with both answers written beside it. A choked throat by hand: 1.3272 kg/s."""
+    from pathlib import Path
+    demo = Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml"
+    a, b = cases.build_engine(demo, "nozzle_plume"), cases.build("demo_plume_medium")
+    assert a.cells == b.cells and a.files["system/blockMeshDict"] == b.files["system/blockMeshDict"] and a.meta["cells_across"] == 88 and a.meta["separated"] is False
+    p = cases.predict_case(a)
+    assert p["mdot_1d"] == pytest.approx(1.3272, abs=2e-4) and abs(p["mdot_2d"] / p["mdot_1d"] - 1) < 0.01 and 3200 < p["thrust_vac_2d"] < 3300
+    assert cases.describe(a)["title"] == "Nozzle and plume of this engine" and set(cases.ENGINE_INPUTS) == set(cases.ENGINE_KINDS)
+
+
+def test_nozzles_other_than_the_demo_give_the_verdicts_of_the_page():
+    """Three engine files with the limits written before the runs. All pass. The page also has to say that the cone failed in the first reading."""
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("compare_plume", root / "tools/compare_plume.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    got = tool.own_nozzles()
+    assert len(got) == 15 and all(ok for _, _, ok in got.values())
+    assert got["aerojet_kee6_calorimeter mdot, 44 cells against 2-D"][0] == pytest.approx(0.788145 / 0.788113 - 1, abs=2e-6)
+    page = (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+    assert "+1.77 % **FAIL**" in page and "+1.54 % **FAIL**" in page
+    for n in tool.OWN:
+        r = tool.load(f"{n}_44")
+        assert 0.98 < r["mdot"] / r["mdot_1d"] < 1 and {k: c["status"] for k, c in pc.checks(r).items()} == {k: c["status"] for k, c in r["checks"].items()}
+        for q in ("mdot", "thrust_vac"):
+            v, _, ok = got[f"{n} {q}, 44 cells against 2-D"]
+            assert f"{100 * v:+.2f} % **{'pass' if ok else 'FAIL'}**".replace("-", "\u2212") in page
+
+
+@pytest.mark.parametrize("half_angle", [8.0, 25.0])
+def test_exit_integrals_of_a_nozzle_that_still_opens(tmp_path, half_angle):
+    """1-D flow of a known mass flow in a cone. The plane holds the values of the last cells, half a cell ahead of the exit, where the area is smaller.
+    With the area of the exit the mass flow came out up to 2 % high, which failed a nozzle that was right."""
+    from bsep_sim.cfd import euler2d
+    k, R, p0, T0, rt, re, n = 1.2, 330.0, 100e5, 3700.0, 0.0065, 0.015, 44
+    last = re - 0.75 * re / n * math.tan(math.radians(half_angle))          # cells are 1.5 times as long as high
+
+    def flow(r):
+        M = float(euler2d._mach_from_area((r / rt) ** 2, k, False))
+        T = T0 / (1 + (k - 1) / 2 * M * M)
+        return p0 * (T / T0) ** (k / (k - 1)), M * math.sqrt(k * R * T), T
+    gas = dict(p0=p0, T0=T0, gamma=k, R=R)
+    exit_plane(tmp_path, n, re, *flow(last))
+    m, f = pc.exit_integrals(tmp_path, gas, re, n, last)[0]
+    p, u, T = flow(re)
+    A = math.pi * re ** 2
+    assert m == pytest.approx(pc.mdot_1d(dict(gas=gas, r_throat=rt)), rel=1e-5) and f == pytest.approx((p + p / (R * T) * u * u) * A, rel=1e-4)
+
+
+def test_the_case_keeps_the_radius_at_the_last_cells():
+    """The demo bell opens by 9 degrees at the exit. By hand: 30.877 mm less 0.75 x 30.877 / 44 x tan(9.1) = 30.79 mm."""
+    m = cases.build("demo_plume_medium").meta
+    assert m["r_last"] == pytest.approx(0.03079, abs=1e-5) and m["r_last"] < m["d_exit"] / 2

@@ -21,7 +21,7 @@ moved:
 
 The models in this software are fast because they are simple. This page is for checking one of them with a full 3-D flow solution. The software writes the case, runs it, follows it and puts the result beside its own answer.
 
-OpenFOAM is a separate program and is optional. Everything else works without it. The app has no page for these runs yet, so use the command line.
+OpenFOAM is a separate program and is optional. Everything else works without it. In the app the runs are on the Results tab under **Solver runs**. They can be started, stopped, carried on and compared there. OpenFOAM itself is installed outside the app.
 
 ## Before you start
 
@@ -38,12 +38,31 @@ Install OpenFOAM v2406 or later from openfoam.com. The software uses the first o
 bsep cfd list                                             # cases that come with the software
 bsep cfd predict --engine my_engine.yaml                  # size of the case and the answer of the simple model
 bsep cfd run my_case --engine my_engine.yaml --nprocs 4   # write it and run it
+bsep cfd run my_nozzle --engine my_engine.yaml --kind nozzle_plume --nprocs 4   # nozzle and plume of the engine
 bsep cfd status my_case                                   # how far it is
 bsep cfd results my_case                                  # beside the prediction
 bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
 ```
 
-An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time. The named cases are ducts with an exact answer, the two rings of [Manifold CFD](../verification/manifold-cfd-results.md), two chosen [ring shapes](../verification/manifold-optimisation.md), and the jets and demo plume of [Nozzle and plume CFD](../verification/plume-cfd.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
+An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time, and `--kind nozzle_plume` takes the [nozzle with its plume](#your-own-nozzle). The named cases are ducts with an exact answer, the two rings of [Manifold CFD](../verification/manifold-cfd-results.md), two chosen [ring shapes](../verification/manifold-optimisation.md), and the jets and demo plume of [Nozzle and plume CFD](../verification/plume-cfd.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
+
+<a id="your-own-nozzle"></a>
+
+### Your own nozzle
+
+`--kind nozzle_plume` solves the chamber, the nozzle and the plume of an engine file in time, with frictionless walls. Two answers are worked out before the run and set beside it: the mass flow of 1-D flow, and the mass flow and thrust of the software's own [2-D nozzle flow](fast-cfd.md).
+
+| Check | Limit |
+|---|---|
+| Mass flow and thrust, third against fourth quarter of the run | each within 0.1 % |
+| Mass flow against the 2-D nozzle flow | within 1 % |
+| Thrust in vacuum against the 2-D nozzle flow | within 1 % |
+
+The limits of 1 % are those of the medium mesh in [Nozzle and plume CFD](../verification/plume-cfd.md), written before that comparison. They hold from 88 cells across the exit. That is the usual mesh here, given as 44 cells across the exit radius. A coarser run shows its numbers and reads **NOT CHECKED**.
+
+[Three nozzles other than the demo](../verification/plume-cfd.md#nozzles-other-than-the-demo) were run this way and are within 0.2 % of the 2-D nozzle flow. A run made with an older version of the software reads **NOT CHECKED**, because its mass flow and thrust came out up to 3 % too high. Make the case again.
+
+A nozzle that separates also reads **NOT CHECKED**, because frictionless walls cannot show it. So does an engine for vacuum, where the software cannot say whether the flow separates. The shocks of the plume are not judged. This compares two calculations, and no measurement is in it.
 
 ### Stop and carry on
 

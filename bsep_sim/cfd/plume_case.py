@@ -26,6 +26,7 @@ WEDGE = math.radians(5.0)
 T_AMB = 300.0
 DATA = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19980228067_Fig8_shock_position_figure_digitised.csv"
 COURANT = 0.2
+JUDGED, NEAR_2D = 88, 0.01  # cells across the exit from which a nozzle is judged against the 2-D solver, and the limit: the medium mesh of docs/verification/plume-cfd.md
 SAMPLES = 400               # axis profiles written over a run
 PLANES = 200                # samples of the exit plane and the wall in a run, half of them used
 MU = 1.8e-5                 # Pa s, air near 300 K. Only the eddy viscosity matters in the shear layer
@@ -326,7 +327,7 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
                  U="type zeroGradient;", k=k, omega=om)
     dt = float(f"{COURANT * min(dx, 1.5 * rt / cells) / top_speed(gamma, R, T0, 5.0):.2g}")
     meta = dict(kind="nozzle_plume", gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, p_amb=p_amb), cells_across=2 * cells, x_exit=xe, d_exit=d, r_throat=rt,
-                x_start=x0, far=5 * d)
+                r_last=wall(float(x[:n].max())), x_start=x0, far=5 * d)
     planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx) + "\n" + WALL
     return _case(m, (gamma, R), p_amb, T_AMB, init, inlet, dt, passes * 10 * d / ue, 0.5 * dr, (x0, xe + 10 * d), name, meta, planes)
 
@@ -349,6 +350,24 @@ def from_engine(res, cells, **kw):
     tr = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
     R = 8314.462618 / res.perf.mw_chamber
     return build_nozzle(res.contour, float(o.pc), float(res.perf.tc * o.eta_cstar ** 2), float(tr.cp / (tr.cp - R)), float(R), float(o.p_amb), cells, **kw)
+
+
+def from_config(config, cells):
+    """The nozzle and plume of an engine config (file path or EngineConfig), with the answers that the run is compared with: the 1-D mass flow, and mass flow and
+    thrust of the 2-D solver without friction. The walls of the case are frictionless, so a nozzle that separates is not judged."""
+    from pathlib import Path
+
+    from bsep_sim.cfd import euler2d
+    from bsep_sim.engine import io
+    from bsep_sim.engine.analysis import analyze
+    cfg = io.load(config) if isinstance(config, (str, Path)) else config
+    res = analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None)), run_regen=False)
+    case = from_engine(res, cells, passes=6.0, name="nozzle_plume")
+    s = euler2d.from_engine(res, quality="fast").summary
+    split = res.summary.get("nozzle_separated")
+    case.meta["flow_2d"] = dict(mdot=float(s["mdot"]), thrust_vac=float(s["thrust_vac"]))
+    case.meta["separated"] = None if split is None else bool(split)
+    return case
 
 
 # ---------------------------------------------------------------- read back
@@ -400,9 +419,12 @@ def shock_position(x, p, x_exit, p_amb, share=0.5, near=None):
     return place(next(k for s, k in rises if s >= share * max(rises)[0]))
 
 
-def exit_integrals(folder, gas, r_exit, cells):
-    """(mass flow, thrust in vacuum) through the exit plane, a mean over the times kept in the second half of the run. Cells across the
-    exit are equal in radius, so each carries the ring area between its edges."""
+def exit_integrals(folder, gas, r_exit, cells, r_last):
+    """(mass flow, thrust in vacuum) at the exit, one row for each time kept in the second half of the run.
+
+    The sampled plane holds the values of the last cells, which belong to the middle of those cells. There the wall has the radius `r_last`, less
+    than `r_exit` in a nozzle that still opens. So the flow is summed over the area at `r_last`: cells are equal in radius, and each
+    carries the ring between its edges. The wall from there to the exit adds the pressure of the outermost cell on the area between the two."""
     base = Path(folder) / "postProcessing/exitRaw"
     times = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: float(d.name)) if base.is_dir() else []
     out = []
@@ -414,9 +436,9 @@ def exit_integrals(folder, gas, r_exit, cells):
         use = r < r_exit
         r, p, u, T = r[use], p[use, 3], U[use, 3], T[use, 3]
         e = np.round(r / (r_exit / cells) - 0.5)
-        area = math.pi * (r_exit / cells) ** 2 * ((e + 1) ** 2 - e ** 2)
+        area = math.pi * (r_last / cells) ** 2 * ((e + 1) ** 2 - e ** 2)
         rho = p / (gas["R"] * T)
-        out.append(((rho * u * area).sum(), ((p + rho * u * u) * area).sum()))
+        out.append(((rho * u * area).sum(), ((p + rho * u * u) * area).sum() + p[np.argmax(r)] * math.pi * (r_exit ** 2 - r_last ** 2)))
     if not out:
         raise of.OpenFOAMError(f"no results yet in {folder}: the exit plane has not been written")
     return np.array(out)
@@ -466,13 +488,21 @@ def read(folder):
         res.update(measured_over_d=m, wavelength_fit_over_d=wavelength_fit(j.mach, j.ratio), mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb],
                    axis_x_over_d=[float(v) for v in x / j.d])
     else:
-        q = exit_integrals(folder, meta["gas"], meta["d_exit"] / 2, meta["cells_across"] // 2)
+        r_last = meta.get("r_last")
+        if r_last is None:
+            why = why or "the case was written by an older version, which did not keep the wall radius needed for its mass flow and thrust. Make the case again"
+        q = exit_integrals(folder, meta["gas"], meta["d_exit"] / 2, meta["cells_across"] // 2, r_last or meta["d_exit"] / 2)
         res.update(mdot=float(q[:, 0].mean()), thrust_vac=float(q[:, 1].mean()), thrust=float(q[:, 1].mean() - p_amb * math.pi * meta["d_exit"] ** 2 / 4),
                    mdot_swing=float(np.ptp(q[:, 0]) / q[:, 0].mean()))
         g = [h[:, 1].mean() / h[:, 0].mean() for h in (q[:len(q) // 2], q[len(q) // 2:]) if len(h)]
+        if len(q) > 1:                                  # third against fourth quarter of the run, each by itself
+            a, b = q[:len(q) // 2].mean(0), q[len(q) // 2:].mean(0)
+            res.update(mdot_halves=float(abs(b[0] / a[0] - 1)), thrust_vac_halves=float(abs(b[1] / a[1] - 1)))
         w = wall_pressure(folder)
         if w is not None:                               # sampled often enough to compare the halves
             res.update(thrust_halves=float(abs(g[-1] / g[0] - 1)), plane_samples=len(q), wall_x=[float(v) for v in w[0]], wall_p_over_pc=[float(v) for v in w[1] / meta["gas"]["p0"]])
+        if "flow_2d" in meta:
+            res.update(mdot_1d=mdot_1d(meta), mdot_2d=meta["flow_2d"]["mdot"], thrust_vac_2d=meta["flow_2d"]["thrust_vac"], separated=meta["separated"])
         res.update(axis_x_over_d=[float(v) for v in (x - meta["x_exit"]) / meta["d_exit"]], mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb])
     res["not_checked"] = why
     return dict(res, checks=checks(res))
@@ -497,7 +527,21 @@ def checks(res):
         c["status"] = "NOT CHECKED" if stop else "pass" if c["ok"] else "fail"
         if stop:
             c.update(ok=None, why=stop)
-    out["mesh_change"] = dict(value=None, limit=0.03 if jet else 0.01, ok=None, status="NOT CHECKED", why="one run is one mesh. Compare two with tools/compare_plume.py")
+    if "mdot_2d" in res:                                # a nozzle of the user: the 2-D solver is the measure, and the shocks of the plume are no result to judge
+        out = {}
+        for k, name in (("mdot_halves", "mass_flow_averaged_long_enough"), ("thrust_vac_halves", "thrust_averaged_long_enough")):
+            v = res.get(k)
+            ok = None if why or v is None else v < 0.001
+            out[name] = dict(value=v, limit=0.001, ok=ok, status="NOT CHECKED" if ok is None else "pass" if ok else "fail", **({"why": why or "too few samples"} if ok is None else {}))
+        steady = all(c["ok"] for c in out.values())
+        stop = why or ("the flow separates in this nozzle, and the walls of the case are frictionless, so it cannot show that" if res["separated"] else
+                       "whether the flow separates in this nozzle is not known" if res["separated"] is None else
+                       f"the limit holds from {JUDGED} cells across the exit, and this run has {res['cells_across']}" if res["cells_across"] < JUDGED else
+                       None if steady else "the mass flow or the thrust was not averaged long enough")
+        for k, name in (("mdot", "mass_flow_against_2_d"), ("thrust_vac", "vacuum_thrust_against_2_d")):
+            v = res[k] / res[k + "_2d"] - 1
+            out[name] = dict(value=v, limit=NEAR_2D, ok=None if stop else abs(v) < NEAR_2D, status="NOT CHECKED" if stop else "pass" if abs(v) < NEAR_2D else "fail", **({"why": stop} if stop else {}))
+    out["mesh_change"] = dict(value=None, limit=0.03 if jet else 0.01, ok=None, status="NOT CHECKED", why="one run is one mesh. " + ("Run this nozzle again with more cells across and compare" if "mdot_2d" in res else "Compare two with tools/compare_plume.py"))
     return out
 
 
@@ -507,10 +551,14 @@ def predict(case):
     if m["kind"] == "jet":
         j = Jet(**m["jet"])
         return dict(shock_over_d=measured_shock(j.mach, j.ratio), wavelength_over_d=wavelength_fit(j.mach, j.ratio))
+    return dict(mdot_1d=mdot_1d(m), **({"mdot_2d": m["flow_2d"]["mdot"], "thrust_vac_2d": m["flow_2d"]["thrust_vac"]} if "flow_2d" in m else {}))
+
+
+def mdot_1d(m):
+    """Mass flow of a choked throat in 1-D flow, from the meta block of a nozzle case."""
     g = m["gas"]
     k = g["gamma"]
-    flux = g["p0"] * math.sqrt(k / (g["R"] * g["T0"])) * (2 / (k + 1)) ** ((k + 1) / (2 * (k - 1)))
-    return dict(mdot_1d=flux * math.pi * m["r_throat"] ** 2)
+    return g["p0"] * math.sqrt(k / (g["R"] * g["T0"])) * (2 / (k + 1)) ** ((k + 1) / (2 * (k - 1))) * math.pi * m["r_throat"] ** 2
 
 
 def monitor(folder, points=400):
