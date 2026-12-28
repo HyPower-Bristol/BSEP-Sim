@@ -129,7 +129,7 @@ bsep trade thrust_contraction.yaml   # table over a grid
 | `ipa_table` | fuel properties from a table. It is much faster and moves the wall by about 0.1 K |
 | `cases` | several heat loads. The goal then takes the worst of them |
 
-Metrics include `T_wg_max_K`, `isp_delivered_s`, `jacket_dp_bar`, `pressure_margin_bar`, `rib_min_mm`, `channel_min_mm`, `pe_over_psep` and `min_sf_yield`. Any number in `summary.json` can be used as `summary:NAME`.
+Metrics include `T_wg_max_K`, `isp_delivered_s`, `jacket_dp_bar`, `pressure_margin_bar`, `rib_min_mm`, `channel_min_mm`, `pe_over_psep` and `min_sf_yield`. Any number in `summary.json` can be used as `summary:NAME`. A limit on one that has a metric of its own, such as `summary:T_wg_max`, is refused, because the checks belong to the metric.
 
 Some inputs only make sense together, and a **macro** moves them as one. `@helix.angle` changes the helix angle and works out the channel count that keeps a minimum rib. `@height_profile`, `@split`, `@finish_ra` and `@extension` do the same for the channel height, a channel split, the surface finish and a [nozzle extension](nozzle-extension.md).
 

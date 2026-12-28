@@ -404,6 +404,20 @@ def wet_flux_ratio(res, circuit, i, leg, stations, closeout=None):
     return out
 
 
+def wet_wall(res, closeout=None):
+    """(hottest coolant-side wall of a finished march [K], why part of it is not known): the section at every station, since the corner beside a rib is hotter than the
+    one temperature of the march. A circuit that the section cannot solve keeps the temperature of the march, which can only read low."""
+    T, why = 0.0, []
+    for i, c in enumerate(res.circuits):
+        for leg in c["legs"]:
+            a = leg.arrays()
+            wet = wet_flux_ratio(res, c, i, leg, range(len(a["x"])), closeout=closeout)
+            if wet is None:
+                why.append(f"circuit {i + 1}: {why_not(c) or 'the 2-D wall section has no solution at some stations'}")
+            T = max([T, float(a["T_wc"].max())] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for k, r in (wet or {}).items()])
+    return T, "; ".join(dict.fromkeys(why))
+
+
 def record(res, j, limit_is=""):
     """Put a judgement on a result: summary keys wall_judged_*, and its sentence in place of the general note about the 1-D wall. limit_is: what the limit is."""
     res.wall_judged = j

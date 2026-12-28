@@ -141,12 +141,12 @@ O04,Optimisation and studies,Two- and three-objective Pareto front,4,Verified,te
 O05,Optimisation and studies,"Discrete variables (channel count, element count, integer passes)",4,Verified,test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded,
 O06,Optimisation and studies,"Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life)",3,Works-unchecked,,
 O07,Optimisation and studies,Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction),3,Works-unchecked,,
-O08,Optimisation and studies,"Progress view, stop, resume, explain why infeasible, closest feasible point",2,Partial,,No resume of a cancelled run mid-way beyond reuse
+O08,Optimisation and studies,"Progress view, stop, resume, explain why infeasible, closest feasible point",3,Works-unchecked,,A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem
 O09,Optimisation and studies,Parallel evaluation,3,Works-unchecked,,
 O10,Optimisation and studies,"Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s)",3,Works-unchecked,,
 O11,Optimisation and studies,Study runner: one-off study scripts as named studies producing CSV and plot,3,Works-unchecked,,
 O12,Optimisation and studies,Sensitivity: Sobol or Morris on stated input ranges (not uncertainty),2,Partial,,No Sobol or Morris
-O13,Optimisation and studies,Uncertainty propagation with made-up input distributions,1,Not-built,,Only from held residuals or stated measurement error
+O13,Optimisation and studies,Known part of the uncertainty from stated measurement errors and held residuals,3,Works-unchecked,,Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions
 M01,Design modes (fixed / solved / range / target / limit),"State per quantity: Fixed / Solved / Range / Target / Limit, any combination",3,Works-unchecked,,
 M02,Design modes (fixed / solved / range / target / limit),"Preset: new design (thrust, Pc, O/F and eps fixed, size and flows solved)",3,Works-unchecked,,
 M03,Design modes (fixed / solved / range / target / limit),"Preset: resize only (keep the shape ratios, new thrust or Pc)",3,Works-unchecked,,bsep preset resize

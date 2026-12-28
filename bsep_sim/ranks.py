@@ -33,11 +33,11 @@ _BY_FEATURE = {
     "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
     "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
-    "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "X06": "study-versions", "M01": "chip-states",
+    "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "O08": "study-closest", "O13": "uncertainty", "X06": "study-versions", "M01": "chip-states",
     "W13": "view-map2", "W20": "view-circuit", "W22": "view-wall-map", "W23": "view-heat-balance",
     "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
-_INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
+_INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen stated-ranges stated-errors study-limits prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources material-library material-compare worked-examples "
            "sym-pc sym-pe sym-pinj sym-psat sym-of sym-mdot sym-cstar sym-isp sym-eps sym-tc sym-tr sym-gamma sym-dp sym-throat sym-lstar sym-gain sym-pdown sym-rho")          # definitions of symbols
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)

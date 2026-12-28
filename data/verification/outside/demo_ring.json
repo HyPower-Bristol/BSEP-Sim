@@ -8,7 +8,7 @@
  "measured": false,
  "note": "",
  "design": "demo_3kN_40bar",
- "design_key": "0459f359dce948b8",
+ "design_key": "39661ad081dace49",
  "limits_set_by": "plan of docs/verification/manifold-cfd-results.md",
  "limits_before_run": true,
  "rows": [

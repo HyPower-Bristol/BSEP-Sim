@@ -99,7 +99,7 @@ class Problem:
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
-                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits()], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", ["wall judged", *self._wall_limits(), "wet", *self._wall_limits("T_wc_max_K")], {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
                          sort_keys=True, default=str)
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
@@ -165,11 +165,11 @@ class Problem:
         else:
             rec["not_checked"] = "; ".join(v for v in (rec.get("not_checked"), b["text"]) if v)
 
-    def _wall_limits(self):
-        return sorted({c.limit for c in self.spec.constraints if c.metric == "T_wg_max_K" and c.op == "<="})
+    def _wall_limits(self, metric="T_wg_max_K"):
+        return sorted({c.limit for c in self.spec.constraints if c.metric == metric and c.op == "<="})
 
     def _wall(self, res):
-        """The hot wall held to every limit of the study: {limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). A few
+        """The hot and the coolant-side wall held to every limit of the study: {metric and limit: dict(state, T, note)}, with the heat that spreads sideways (heat.wall_section.judge). A few
         stations are solved first, so a design above the limit is refused soon. Any other is solved at every station near the limit."""
         from bsep_sim.heat import wall_section
         s = (self.spec.base if isinstance(self.spec.base, dict) else self.base).get("structures") or {}          # a study may switch the block off, the closeout stays
@@ -177,7 +177,12 @@ class Problem:
         out = {}
         for lim in self._wall_limits():
             j = wall_section.judge(res, lim, closeout=clo, n=12)
-            out[f"{lim:g}"] = dict(state=j.state, T=j.T_wall, note=j.text())
+            out[f"T_wg_max_K {lim:g}"] = dict(state=j.state, T=j.T_wall, note=j.text())
+        wet = self._wall_limits("T_wc_max_K")
+        if wet:
+            T, why = wall_section.wet_wall(res, closeout=clo)
+            for lim in wet:
+                out[f"T_wc_max_K {lim:g}"] = dict(state="above in the section" if T > lim else "check" if why else "clear", T=T, note=f"coolant-side wall NOT CHECKED in 2-D: {why}" if why else "")
         return out
 
     # -- scoring ----------------------------------------------------------------------------------------------------------
@@ -218,7 +223,7 @@ class Problem:
                 T = self.held(rec, c, v)
                 if T > v:
                     viol += (T - c.limit) / max(abs(c.limit), 1.0)
-                    bad.append(f"the 2-D hot wall {T:.0f} K is above the limit {c.limit:g} K, the run alone gives {v:.0f} K")
+                    bad.append(f"the 2-D {'hot' if c.metric == 'T_wg_max_K' else 'coolant-side'} wall {T:.0f} K is above the limit {c.limit:g} K, the run alone gives {v:.0f} K")
         if rec.get("burnout"):
             viol += rec["burnout"][0]
             bad.append(rec["burnout"][1])
@@ -233,7 +238,7 @@ class Problem:
         if rec.get("not_checked"):
             why.append(lambda q: self.evaluator or "cooling" in mt.get(q.metric).needs)
         if self._wall_open(rec):
-            why.append(lambda q: q.metric == "T_wg_max_K")
+            why.append(lambda q: self._wall_note(rec, q))
         if rec.get("soot"):
             why.append(lambda q: q.metric in WALL_METRICS)
         if self._feed_open(rec, cons):
@@ -249,15 +254,19 @@ class Problem:
 
     @staticmethod
     def _walls(rec, c):
-        """Judgements of the hot wall that belong to constraint c, over its cases."""
-        if c.metric != "T_wg_max_K" or c.op != "<=":
+        """Judgements of the wall that belong to constraint c, over its cases."""
+        if getattr(c, "op", "") != "<=":
             return []
         per = rec.get("wall") or {}
-        return [w[f"{c.limit:g}"] for n, w in per.items() if (c.case not in per or n == c.case) and f"{c.limit:g}" in w]
+        k = f"{c.metric} {c.limit:g}"
+        return [w[k] for n, w in per.items() if (c.case not in per or n == c.case) and k in w]
+
+    def _wall_note(self, rec, c):
+        return next((w["note"] for w in self._walls(rec, c) if w["state"] == "check"), None)
 
     def _wall_open(self, rec):
         """Why a met hot-wall limit is not a clear pass: part of the wall comes too close to it and could not be solved in 2-D."""
-        return next((w["note"] for c in self.spec.constraints for w in self._walls(rec, c) if w["state"] == "check"), None)
+        return next((n for c in self.spec.constraints if (n := self._wall_note(rec, c))), None)
 
     def _feed_open(self, rec, cons):
         """Why a met limit on a spare supply pressure is not a clear pass: the jacket drop reads low, and the worst measured ratio would use the margin up."""

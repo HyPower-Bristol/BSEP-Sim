@@ -537,7 +537,8 @@ def run_study(spec, folder=None, save=True, fresh=False, **kw):
     if save:
         st.use(stored_designs(f, st.id, fresh, say=lambda s: print(s, file=sys.stderr)))
     elif not fresh and (f / "designs.csv").is_file():
-        st.use(read_designs(f / "designs.csv"))
+        d = read_designs(f / "designs.csv")
+        st.use(d[d["code"].astype(str) == st.code])                     # designs of another version of the code are not mixed with new ones
     r = st.run()
     if save:
         r.save(f)

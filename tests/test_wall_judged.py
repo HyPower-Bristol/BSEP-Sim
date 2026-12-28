@@ -152,7 +152,7 @@ def test_a_fire_and_the_envelope_do_not_pass_it():
     off = h.model_copy(update=dict(limits=lim.model_copy(update=dict(wall_2d_offset=5.0))))          # an own offset that is too small does not hide it
     assert next(v for v in od.limit_checks(off, p.quantities) if v.name == "hot wall temperature").status == "fail"
     q = dict(p.quantities, T_wall_known=1150.0, wall_open=1.0, T_wg_max=1150.0)
-    assert next(v for v in od.limit_checks(h, q) if v.name == "hot wall temperature").status == "caution"
+    assert next(v for v in od.limit_checks(h, q) if v.name == "hot wall temperature").status == "not checked"
     n = len(od.NODE_KEYS)
     f = {k: np.full((2, 2), np.nan) for k in od.NODE_KEYS}
     f.update({k: np.ones((2, 2)) for k in ("mdot_fuel", "mdot_ox", "thrust", "burn_available")}, pe_over_psep=np.full((2, 2), 2.0), chug_state=np.zeros((2, 2)), chf_margin_min=np.full((2, 2), np.inf),
@@ -161,7 +161,7 @@ def test_a_fire_and_the_envelope_do_not_pass_it():
              wall_open=np.array([[0.0, 1.0], [0.0, 0.0]]))
     g = od.EnvelopeGrid("x", h.fingerprint(), np.array([30e5, 40e5]), np.array([1.0, 1.2]), {}, f, np.ones((2, 2), bool), np.full((2, 2), "", dtype=object))
     m = od.envelope_map(g, h, n_pc=2, n_of=2)
-    assert n == len(f) and m.status[1, 1] == "fail" and m.status[0, 1] == "caution" and m.status[0, 0] == "ok"
+    assert n == len(f) and m.status[1, 1] == "fail" and m.status[0, 1] == "unvalidated" and m.status[0, 0] == "ok"
 
 
 def test_the_demo_is_clear_and_the_section_decides_when_the_limit_comes_close(demo):
@@ -329,3 +329,57 @@ def test_a_kept_section_belongs_to_a_circuit_that_is_still_there(monkeypatch):
     del c
     gc.collect()
     assert ref() is not None
+
+
+def fire_at(limit, of, **limits):
+    from bsep_sim.engine import offdesign as od
+    from bsep_sim.engine.hardware import Hardware
+    hw = Hardware.model_validate(yaml.safe_load((ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml").read_text(encoding="utf-8")))
+    hw = hw.model_copy(update=dict(limits=hw.limits.model_copy(update=dict(T_wg_caution=None, T_wg_limit=limit, **limits))))
+    return od.predict_fire(hw, od.FireSetting(pc=40e5, of=of), fast=True, suggest_backpressure=False)
+
+
+def test_a_refused_fire_does_not_pull_the_map_and_the_go_rule_down():
+    """The run of the refused fire read 1164 K, below the 1191 K of its own wall. A map that went through that value passed the fires beside it."""
+    p = fire_at(1150.0, 1.2)
+    assert p.quantities["T_wg_max"] > 1150 and p.quantities["T_wall_judged"] >= 1191 and p.thermal["T_wall_judged"] == p.quantities["T_wall_judged"]
+
+
+def test_a_coolant_side_wall_without_a_section_is_not_ok(monkeypatch):
+    row = lambda p: next(v for v in p.checks if v.name == "coolant-side wall temperature")          # noqa: E731
+    full = row(fire_at(None, 1.2, T_wc_limit=2000.0, T_wg_ceiling=None))          # also without a limit on the hot wall
+    assert full.status == "ok" and full.value > 0
+    monkeypatch.setattr(ws, "wet_flux_ratio", lambda *a, **k: None)
+    p = fire_at(None, 1.2, T_wc_limit=2000.0, T_wg_ceiling=None)
+    assert row(p).status == "not checked" and "no solution" in row(p).note and row(p).value <= full.value
+    assert row(fire_at(None, 1.2, T_wc_limit=300.0, T_wg_ceiling=None)).status == "fail"
+
+
+def test_a_study_holds_the_coolant_side_wall_to_the_section(monkeypatch):
+    from bsep_sim.optimise import StudySpec
+    from bsep_sim.optimise.evaluate import Problem
+    base = design(30, 40e5, 1.2, height=dict(chamber=4e-3, throat=4e-3, exit=4e-3), width=dict(chamber=1e-3, throat=1e-3, exit=1e-3), wall=dict(chamber=1.5e-3, throat=1.5e-3, exit=1.5e-3))
+
+    def study(limit, metric="T_wc_max_K"):
+        return Problem(StudySpec.model_validate(dict(name="t", base=base.model_dump(mode="json"), variables=[dict(path="operating.of", low=1.2, high=1.21)], verify=None,
+                                                     objectives=[dict(metric="isp_ideal_s", sense="max")], constraints=[dict(metric=metric, op="<=", limit=limit)])))
+    p = study(5000.0)
+    rec = p.evaluate(p.start())
+    run, wall = rec["metrics"]["T_wc_max_K@base"], rec["wall"]["base"]["T_wc_max_K 5000"]["T"]
+    assert wall > run + 2
+    p = study(0.5 * (run + wall))
+    sc = p.score(p.evaluate(p.start()))
+    assert sc["status"] == "infeasible" and "2-D coolant-side wall" in sc["reason"]
+    monkeypatch.setattr(ws, "wet_flux_ratio", lambda *a, **k: None)
+    p = study(5000.0)
+    rec = p.evaluate(p.start())
+    assert p.score(rec)["status"] == "not checked" and "coolant-side wall NOT CHECKED" in p.score(rec)["reason"] and "T_wc_max_K" in p.unchecked(rec)
+    for raw in ("summary:T_wg_max", "summary:T_wc_max", "summary:min_life"):
+        with pytest.raises(ValueError, match="leaves out the checks"):
+            study(1200.0, raw)
+
+
+def test_a_plan_with_a_fire_that_is_not_checked_does_not_end_with_0(tmp_path, capsys):
+    from bsep_sim import cli
+    a = ["plan", str(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml"), "--pc", "40", "--of", "0.95", "-o", str(tmp_path / "p"), "--workers", "1"]
+    assert cli.main([*a, "--strict"]) == 3 and "not checked" in (tmp_path / "p.csv").read_text(encoding="utf-8")
