@@ -43,6 +43,7 @@ Connect to `ws://127.0.0.1:8765/ws`. Messages are JSON text.
 {"type": "patch", "v": 1, "preset": "demo_3kN_40bar", "patch": {"operating.of": 1.3}}
 {"type": "run", "v": 1, "task": "wall2d", "params": {"x_mm": [0, -100]}}
 {"type": "cancel"}
+{"type": "cancel", "task": "optimise"}
 ```
 
 | Field of `patch` | Meaning |

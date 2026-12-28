@@ -273,7 +273,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     const page = async name => {
       step = 'links: ' + name; await settle(); await sleep(900); let n = 0; const none = new Set();
       document.querySelectorAll('#content tr').forEach(t => {
-        const f = t.cells[0]; if (!shown(t) || t.querySelector('th') || !f || !f.textContent.trim()) return; n++;
+        const f = t.cells[0]; if (!shown(t) || t.querySelector('th') || !f || !f.textContent.trim() || t.cells.length === 1 && f.classList.contains('hint')) return; n++;      /* a note belongs to the row above it */
         const card = t.closest('.xyt'); if (!t.querySelector('[data-wkgo]') && !(card && card.querySelector('.cap [data-wkgo]')) && !t.closest('table').querySelector('tr.gh [data-wkgo],th [data-wkgo]')) none.add(f.textContent.trim().slice(0, 60));
       });
       seen.push('Links: ' + name + ', ' + n + ' rows'); none.forEach(x => note('LINK none in row ' + x));
@@ -403,7 +403,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       if (CAE.A.emb) { look(); continue; }      /* a page of its own */
       const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
       if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
-      await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); if ([...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent)) note('BRANCH still waits after its runs have ended');
+      await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); { const w = [...document.querySelectorAll('#body .skelw')].find(e => e.offsetParent); if (w) note('BRANCH still waits after its runs have ended: ' + ((w.closest('[id^="sec-"]') || {}).id || '') + ' ' + w.innerText.trim()); }
       const shut = (() => { const a = CAE.brOf(id).act; const w = /^5/.test(id) && CAE.stress_ && CAE.stress_(); return /NOT CHECKED/.test(t) && !!(a && a.off && a.off()) || !!(w && w.summary && !w.summary.structures_ok && /NOT CHECKED|No result/i.test(t)); })();      /* a page that says why this engine has no result here */
       if (!shut && (t.length > 60 || !parts)) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
       look(); if (shut || nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
@@ -418,7 +418,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       if (!moved) note('BRANCH none of its ' + n0 + ' inputs moves its results');
       /* the main action */
       if (worked) continue; { const a = CAE.brOf(id).act; if (a && a.busy) await wait(() => !a.busy(), 90); CAE.branchBar(); } const b = el('#bract'); if (!b) { if (!off()) note('BRANCH has no main action'); continue; } if (b.disabled) { if (!b.title && !(b.nextElementSibling || {}).innerText) note('BRANCH main action is off without a reason'); continue; }
-      const was = body(), wn = CAE.A.node, wt = CAE.A.tab, wc = JSON.stringify(engine.cfg), wj = CAE.A.jobSeq, wf = files, wm = CAE.A.mode, wl = (el('.log,#msgs,#msg') || {}).innerText; b.click(); await sleep(400); if (busy() && !(await wait(() => !busy(), 90))) { const c = el('#brcancel'); if (c) { c.click(); if (!(await wait(() => !busy(), 60))) note('BRANCH main action does not stop when it is cancelled'); } else note('BRANCH main action runs longer than 90 s and cannot be cancelled'); }
+      const was = body(), wn = CAE.A.node, wt = CAE.A.tab, wc = JSON.stringify(engine.cfg), wj = CAE.A.jobSeq, wf = files, wm = CAE.A.mode, wl = (el('.log,#msgs,#msg') || {}).innerText; b.click(); await sleep(400); if (busy() && !(await wait(() => !busy(), 90))) { const c = el('#brcancel'); if (c) { c.click(); if (!(await wait(() => !busy(), 60))) note('BRANCH main action does not stop when it is cancelled'); } else note('BRANCH main action runs longer than 90 s and cannot be cancelled: ' + Object.keys(CAE.A.tk).filter(i => CAE.A.tk[i] && CAE.A.tk[i].busy).join(', ')); }
       const same = () => body() === was && CAE.A.node === wn && CAE.A.tab === wt && JSON.stringify(engine.cfg) === wc && CAE.A.jobSeq === wj && files === wf && CAE.A.mode === wm && !el('.dlg') && !el('dialog[open]'); await wait(() => !same(), 30); await settle(); await sleep(300); if (same()) note('BRANCH main action "' + b.innerText + '" does nothing');
       look(); document.querySelectorAll('.dlg,.modal').forEach(d => { const c = [...d.querySelectorAll('button')].find(z => /Cancel|Close/.test(z.innerText)); if (c) c.click(); }); if (CAE.A.mode !== wm) CAE.setMode(wm); await back(id);
     }
