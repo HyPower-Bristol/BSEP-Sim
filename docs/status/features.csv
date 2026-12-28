@@ -219,7 +219,7 @@ X14,Cross-cutting,"Warnings and trust labels: status per number, severity, sourc
 X15,Cross-cutting,"Offline use at a test site (no internet, laptop only)",3,Works-unchecked,,
 X16,Cross-cutting,"Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px",2,Partial,,No audit run
 X17,Cross-cutting,"Live recalculation from any input, including station count, no lookup tables",3,Works-unchecked,,
-X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",2,Partial,,The Job Manager lists and cancels jobs. No notification when a job ends
+X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",3,Works-unchecked,,"Tools, Jobs in the app, and bsep jobs"
 X19,Cross-cutting,"Console script `bsep` installed, one-command start for new users",3,Works-unchecked,,The CI install job runs it in a fresh environment
 X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,"The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build"
 X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",3,Works-unchecked,,"docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink"

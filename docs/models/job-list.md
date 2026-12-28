@@ -38,7 +38,7 @@ The result of a finished job is kept in `runs/cache/jobs`. It is found again und
 - the content of the files that the design reads
 - the data tables and the code of the software
 
-If any of them changes, the job is calculated again. The folder holds at most 300 results or 500 MB, and the oldest go first. You can delete it at any time.
+If any of them changes, the job is calculated again. So it is when a file that the result names, such as a report, was written again or is gone. The folder holds at most 300 results or 500 MB, and the oldest go first. You can delete it at any time.
 
 ## From the command line
 

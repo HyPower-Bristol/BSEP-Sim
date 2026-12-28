@@ -158,7 +158,14 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan`, `verify`, `size`, `uncooled`, `feed`, `manifold`, `igniter`, `stand check`, `water`, `hazard`, `extension`, `joints`, `flaw`, `printstrain` and `nozzle` end with one of these codes. The failed and the open checks are listed at the end of the output. [`bsep live`](live-test.md) and [`bsep printcheck`](stl-check.md) also give 3 for a failure, and their pages say when they give 1.
+These commands end with one of the codes below:
+
+- design: `bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `size`, `uncooled`, `nozzle` and `verify`
+- structures: `joints`, `flaw` and `printstrain`
+- feed and igniter: `feed`, `manifold` and `igniter`
+- test day: `fire`, `plan`, `stand check`, `water`, `hazard` and `extension`
+
+The failed and the open checks are listed at the end of the output. [`bsep live`](live-test.md) and [`bsep printcheck`](stl-check.md) also give 3 for a failure, and their pages say when they give 1.
 
 | Code | Meaning |
 |---|---|

@@ -21,7 +21,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 14 | 10 | 0 |
+| Cross-cutting | 0 | 1 | 15 | 9 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **86** | **127** | **45** | **8** |
+| **All** | **3** | **86** | **128** | **44** | **8** |
 
 ## Learning and basic performance
 
@@ -361,7 +361,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
 | X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
 | X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked |  |  |
-| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | The Job Manager lists and cancels jobs. No notification when a job ends |
+| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 3 Works, unchecked |  | Tools, Jobs in the app, and bsep jobs |
 | X19 | Console script `bsep` installed, one-command start for new users | 3 Works, unchecked |  | The CI install job runs it in a fresh environment |
 | X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build |
 | X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 3 Works, unchecked |  | docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink |
