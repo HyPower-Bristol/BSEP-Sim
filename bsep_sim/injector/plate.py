@@ -24,6 +24,7 @@ EDGES = ("clamped", "simple")
 # from data/verification/injector_plate_calculix.csv, written by tools/validate_injector_plate.py:
 THIN_PLATE, THIN_SHELL = 0.3, 0.1        # t / a compared with CalculiX. The plate stress is within 3 %
 FLATTER, COVER = 0.7, 1.17               # domes lower than 0.7 of the radius also bend: the membrane stress reads up to 14.5 % low, 1 / 0.855
+LOWEST = 0.5                             # height / radius of the lowest dome compared
 
 
 def flat_plate(p, a, t, E, nu, edge):
@@ -45,15 +46,15 @@ def shell_dome(p, a, b, t):
     return dict(stress=max(top, rim) * (COVER if b < FLATTER * a else 1.0), where="crown" if top >= rim else "rim", crown=crown, hoop=hoop, meridian=meridian)
 
 
-def ligament(points, r_body, radius):
-    """Smallest share of metal from centre to centre of two passages, for circles of radius r_body at `points`. One passage: the share it
-    leaves on a diameter of the plate."""
-    pairs = [math.dist(p, q) for i, p in enumerate(points) for q in points[i + 1:]]
-    return min([1.0 - 2.0 * r_body / d for d in pairs] + [1.0 - r_body / radius])
+def ligament(holes, radius):
+    """Smallest share of metal from centre to centre of two holes (x, y, r). One hole: the share it leaves on a diameter of the plate."""
+    pairs = [(math.dist(p[:2], q[:2]), p[2] + q[2]) for i, p in enumerate(holes) for q in holes[i + 1:]]
+    return min([1.0 - w / d if d > 0 else -1.0 for d, w in pairs] + [1.0 - h[2] / radius for h in holes])
 
 
 def face_ligament(res, radius):
-    """(ligament efficiency, reason) of the sized injector's face. The circle that holds each element counts as a hole, a lower bound."""
+    """(ligament efficiency, reason) of the sized injector's face. The circle that holds each element counts as a hole, a lower bound. So do the
+    igniter and pressure ports of the layout."""
     from bsep_sim.injector import design, layout
     if res.config.injector is None:
         return None, "no injector element layout: give structures.injector_plate.ligament_efficiency"
@@ -61,44 +62,57 @@ def face_ligament(res, radius):
         d = design.size(res)
         rows, el = d["geometry"]["elements"], d["geometry"]["element"]
         r_body = layout.body_radius(el) if "shape" in el["ox"] else max(layout.envelope_of(el[k]) for k in ("ox", "fuel"))
-        e = ligament([(q["x_mm"] * 1e-3, q["y_mm"] * 1e-3) for q in rows], r_body * 1e-3, radius)
+        ports = [(q["x_mm"], q["y_mm"], q["d_mm"] / 2) for q in d["geometry"].get("ports") or ()]
+        e = ligament([tuple(v * 1e-3 for v in h) for h in [(q["x_mm"], q["y_mm"], r_body) for q in rows] + ports], radius)
     except (ValueError, KeyError, TypeError) as err:
         return None, f"the injector gives no layout ({err})"
-    return (e, "") if e > 0 else (None, "the elements touch, no metal is left between them")
+    return (e, "") if e > 0 else (None, "two holes touch, no metal is left between them")
 
 
 def feed_pressure(cfg, side):
-    """(pressure [Pa gauge], where it comes from) behind a part: structures.meop_g, or the delivery pressure of the propellant `side`, or
-    the higher of the two deliveries when the side is not given."""
+    """(pressure [Pa gauge], where it comes from) behind a part: the delivery pressure of the propellant `side`, or the higher of the two when the
+    side is not given. structures.meop_g, the highest pressure expected in the jacket, counts when it is higher still."""
     s, f = cfg.structures, cfg.feed
-    if s.meop_g is not None:
-        return s.meop_g, "structures.meop_g"
     if f is None:
-        raise ValueError("needs structures.meop_g or a feed block")
+        if s.meop_g is None:
+            raise ValueError("needs structures.meop_g or a feed block")
+        return s.meop_g, "structures.meop_g"
     p, key = max((getattr(f, f"p_{k}_delivery"), k) for k in ((side,) if side else ("ox", "fuel")))
-    return p - cfg.operating.p_amb, f"feed.p_{key}_delivery - ambient"
+    p -= cfg.operating.p_amb
+    return (s.meop_g, "structures.meop_g") if s.meop_g is not None and s.meop_g > p else (p, f"feed.p_{key}_delivery - ambient")
+
+
+def _needed(stress, t, S, power):
+    """Thickness at which stress(t) equals the strength S. The part of a dome's stress that is the pressure on its inside does not fall with
+    the thickness, so the step is repeated. None when no wall is thick enough."""
+    for _ in range(200):
+        t, was = t * (stress(t) / S) ** (1 / power), t
+        if abs(t - was) < 1e-10 * t:
+            return t
+    return None
 
 
 def _part(block, path, cfg, factors, T_start, stress, thin, power, side):
-    """One part: stress at proof against yield and at burst against tensile strength, both at the part's temperature. stress(p, P, T) gives
-    dict(stress, where, ...) at pressure p. power: how the stress falls with thickness."""
+    """One part: stress at proof against yield and at burst against tensile strength, both at the part's temperature. stress(p, P, T, t) gives
+    dict(stress, where, ...) at pressure p and thickness t. power: how the stress falls with thickness."""
     from bsep_sim.structures.survival import Props
     blank = [f"{path}.{k}" for k in ("T", "material") if getattr(block, k) is None]
     T, material = block.T if block.T is not None else T_start, block.material or cfg.liner
     out = dict(MS=None, MS_burst=None, beyond=[], blank=blank, why="", T=T, material=material, thickness=block.thickness, radius=block.radius)
     try:
         p, basis = feed_pressure(cfg, side)
-        P = Props(cfg.model_copy(update=dict(liner=material, structures=cfg.structures.model_copy(update=dict(printed="wrought")))))
+        printed = cfg.structures.printed if material == cfg.liner else "wrought"
+        P = Props(cfg.model_copy(update=dict(liner=material)), printed)
         sy, su = P.Sy(T), P.Su(T)
-        proof, burst = (stress(f * p, P, T) for f in factors)
+        proof, burst = (stress(f * p, P, T, block.thickness) for f in factors)
     except ValueError as e:                                 # a part without strength data must not stop the other checks
         return dict(out, why=str(e))
-    need = max((proof["stress"] / sy) ** (1 / power), (burst["stress"] / su) ** (1 / power)) * block.thickness
-    if cfg.structures.printed != "wrought" and material == cfg.liner:
-        out["why"] = "the strength is that of wrought metal and the engine is printed"
+    need = [_needed(lambda t, f=f: stress(f * p, P, T, t)["stress"], block.thickness, S, power) for f, S in zip(factors, (sy, su))]
+    if printed != "wrought":
+        out["why"] = "the strength is that of wrought metal times a ratio for printed metal"
     if block.thickness / block.radius > thin:
         out["why"] = f"thickness over radius {block.thickness / block.radius:.2f} is above {thin:g}, the end of the range checked against CalculiX"
-    return dict(out, pressure=p, basis=basis, proof=proof, burst=burst, Sy=sy, Su=su, MS=sy / proof["stress"] - 1, MS_burst=su / burst["stress"] - 1, beyond=P.take(), needed=need)
+    return dict(out, pressure=p, basis=basis, proof=proof, burst=burst, Sy=sy, Su=su, MS=sy / proof["stress"] - 1, MS_burst=su / burst["stress"] - 1, beyond=P.take(), needed=None if None in need else max(need))
 
 
 def assess(res, factors, T_start):
@@ -109,8 +123,8 @@ def assess(res, factors, T_start):
     if ip is not None:
         e, why = (ip.ligament_efficiency, "") if ip.ligament_efficiency is not None else face_ligament(res, ip.radius)
 
-        def face(p, P, T):
-            q = max((flat_plate(p, ip.radius, ip.thickness, P.E(T), P.nu(T), k) for k in ((ip.edge,) if ip.edge else EDGES)), key=lambda r: r["stress"])
+        def face(p, P, T, t):
+            q = max((flat_plate(p, ip.radius, t, P.E(T), P.nu(T), k) for k in ((ip.edge,) if ip.edge else EDGES)), key=lambda r: r["stress"])
             return dict(q, solid=q["stress"], stress=q["stress"] / (e or 1.0))
         out["injector_plate"] = r = _part(ip, "structures.injector_plate", cfg, factors, T_start, face, THIN_PLATE, 2, ip.behind)
         r.update(ligament=e, ligament_source="structures.injector_plate.ligament_efficiency" if ip.ligament_efficiency is not None else "the element layout, one circle for each element")
@@ -122,26 +136,30 @@ def assess(res, factors, T_start):
             if r["MS"] is not None:
                 r["running"] = dict(pressure=dp, stress=r["proof"]["stress"] * dp / (factors[0] * r["pressure"]))
     if dome is not None:
-        def shell(p, P, T):
+        def shell(p, P, T, t):
             if dome.height is None:
-                return max((flat_plate(p, dome.radius, dome.thickness, P.E(T), P.nu(T), k) for k in EDGES), key=lambda r: r["stress"])
-            return shell_dome(p, dome.radius, dome.height, dome.thickness)
+                return max((flat_plate(p, dome.radius, t, P.E(T), P.nu(T), k) for k in EDGES), key=lambda r: r["stress"])
+            return shell_dome(p, dome.radius, dome.height, t)
         flat = dome.height is None
-        out["injector_dome"] = _part(dome, "structures.injector_dome", cfg, factors, T_start, shell, THIN_PLATE if flat else THIN_SHELL, 2 if flat else 1, dome.behind)
+        out["injector_dome"] = r = _part(dome, "structures.injector_dome", cfg, factors, T_start, shell, THIN_PLATE if flat else THIN_SHELL, 2 if flat else 1, dome.behind)
+        if not flat and dome.height < LOWEST * dome.radius and r["MS"] is not None:
+            r["why"] = f"height over radius {dome.height / dome.radius:.2f} is below {LOWEST:g}, the end of the range checked against CalculiX"
     return out
 
 
 NAMES = {"injector_plate": "Injector plate", "injector_dome": "Propellant dome"}
 
 
-def rows(parts):
-    """The check rows of both parts, PASS, FAIL or NOT CHECKED."""
+def rows(parts, all_=True):
+    """The check rows, PASS, FAIL or NOT CHECKED. all_: also for a part that the design does not have."""
     from bsep_sim.structures import checks as ck
     out = []
     for key, name in NAMES.items():
         r = parts.get(key)
         for what, k in (("proof", "MS"), ("burst", "MS_burst")):
             label = f"{name} at {what} pressure"
+            if r is None and not all_:
+                continue
             if r is None:
                 out.append(ck._row(label, ck.NOT, group="joints", why=f"needs structures.{key}"))
             elif r[k] is None:
@@ -183,5 +201,5 @@ def print_cli(parts):
             print(f"  {NAMES[key]:16s} NOT CHECKED: {r['why']}")
             continue
         print(f"  {NAMES[key]:16s} {r['pressure'] / 1e5:.1f} bar(g) from {r['basis']}, {r['material']} at {r['T']:.0f} K: proof {r['proof']['stress'] / 1e6:.0f} at the {r['proof']['where']} "
-              f"against yield {r['Sy'] / 1e6:.0f}, burst {r['burst']['stress'] / 1e6:.0f} against {r['Su'] / 1e6:.0f}, thickness {r['thickness'] * 1e3:.2f} mm, needed {r['needed'] * 1e3:.2f} mm"
+              f"against yield {r['Sy'] / 1e6:.0f}, burst {r['burst']['stress'] / 1e6:.0f} against {r['Su'] / 1e6:.0f}, thickness {r['thickness'] * 1e3:.2f} mm, needed " + (f"{r['needed'] * 1e3:.2f} mm" if r["needed"] else "more than any")
               + (f", metal between the holes {r['ligament']:.2f}" if r.get("ligament") else ""))

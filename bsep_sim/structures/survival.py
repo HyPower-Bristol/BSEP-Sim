@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Structural survival checks that sit beside the yield/life screen: S10 proof and burst, S11 buckling under coolant
-over-pressure, E23 throat growth, S15/H21 trapped liquid and soak-back, S13 flange bolts, S14 injector plate. SI units.
+over-pressure, E23 throat growth, S15/H21 trapped liquid and soak-back, S13 flange bolts, S14 injector plate and dome (injector/plate.py). SI units.
 (S12 creep: creep.py. S16 printed IN718: printed.py.) Docs: docs/models/structures-survival.md. All results are UNVALIDATED
 for printed IN718 chambers: no proof, burst, buckling or throat-growth test of one is held.
 
@@ -53,7 +53,7 @@ S15/H21  Trapped IPA in a closed rigid jacket: p2 = p_IPA_EoS(T2, rho0) from the
      T2 from the lumped adiabatic equalisation of one rib pitch (liner, rib, closeout, coolant in the channel): an UPPER bound on
      the coolant heating (no heat loss, no gas-side cooling). IPA only; liquid IPA only (T2 below 600 K, p below 50 MPa).
 S13  Flange bolts: load = p pi/4 D_seal^2 (+ gasket load); bolt stress vs the bolt's proof/ultimate strength; separation margin
-     if a preload stress is given. S14: clamped circular plate under uniform pressure, Roark Table 11.2 case 10a: sigma_edge =
+     if a preload stress is given. S14: injector/plate.py. Kept here to check it, clamped plate, Roark Table 11.2 case 10a: sigma_edge =
      3 p a^2 / (4 t^2), sigma_centre = 3 (1 + nu) p a^2 / (8 t^2), w_max = 3 (1 - nu^2) p a^4 / (16 E t^3).
      Inputs are optional config blocks; the default is "not set".
 """

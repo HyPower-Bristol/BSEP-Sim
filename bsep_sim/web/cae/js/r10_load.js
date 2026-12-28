@@ -83,16 +83,24 @@
   setInterval(loop, 400); try { engine.on('taskprog', () => { loop(); }); } catch (e) { }
 
   /* ---------------- stage status without opening the pages ---------------- */
-  /* The structure screen, the injector sizing and the chug screen feed the status of Structure and Injector, so they run once after each full cooling result. */
+  /* The structure screen, the injector sizing and the chug screen feed the status of Structure and Injector, so they run once after each full cooling result, or after the first results of an engine without a jacket. */
+  const injectorTasks = () => {
+    const s = engine.cfg.structures || {};
+    if (engine.cfg.injector || engine.cfg.orifice_injector) { C.task('stab', 'stability', {}, { run: true, label: 'Chug screen', stage: 'injector' }); C.task('injector', 'injector', {}, { run: true, label: 'Injector sizing', stage: 'injector' }); }
+    if (s.injector_plate || s.injector_dome) C.task('injplate', 'injector_plate', {}, { run: true, label: 'Face plate and dome', stage: 'injector' });
+  };
   try {
+    let wait = 0;
+    engine.on('tier1', () => {      /* an engine without a jacket has no cooling result to wait for */
+      clearTimeout(wait); wait = setTimeout(() => { if (A.mode === 'design' && engine.s.t1 && engine.s.valid && engine.s.valid.ok && C.coolNone()) injectorTasks(); }, 600);
+    });
     engine.on('tier2', () => {
       if (A.mode !== 'design' || !engine.s.t2 || engine.s.t2stage !== 'full' || engine.stale2()) return;
       setTimeout(() => {
         try {
           if (!(engine.cfg.cooling || []).length) return;
           C.task('stress', 'stress', {}, { run: true, label: 'Structural wall screen', stage: 'structure', done: () => { A.ran.structure = { sig: C.sigs() }; } });
-          if (engine.cfg.injector || engine.cfg.orifice_injector) { C.task('stab', 'stability', {}, { run: true, label: 'Chug screen', stage: 'injector' }); C.task('injector', 'injector', {}, { run: true, label: 'Injector sizing', stage: 'injector' }); }
-          const s = engine.cfg.structures || {}; if (s.injector_plate || s.injector_dome) C.task('injplate', 'injector_plate', {}, { run: true, label: 'Face plate and dome', stage: 'injector' });
+          injectorTasks();
         } catch (e) { /* the pages start the same tasks when opened */ }
       }, 400);
     });

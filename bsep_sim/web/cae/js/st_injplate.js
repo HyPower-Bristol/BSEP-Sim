@@ -29,6 +29,7 @@
   const thicken = () => { const d = data(), e = {}; short().forEach(k => { e['structures.' + k + '.thickness'] = +(Math.ceil(d.parts[k].needed * 1e4 + 1e-6) / 1e4).toFixed(4); }); engine.edit(e); C.noteChange(); C.log('Thickness set to what proof and burst need (one undoable edit).', 'k'); };
 
   /* ---- the page ---- */
+  const th = m => (m == null ? '-' : kd('Lmm', m, U.l === 'mm' ? 2 : 4));      /* a hundredth of an inch is too coarse for a wall */
   const share = m => 1 / (1 + m), tone = m => (m < 0 ? '--crit' : '--a-injector');
   /* both parts to scale on one axis, coloured by what they use of their strength. A plate without a result is grey */
   const section = d => {
@@ -36,8 +37,8 @@
     const col = k => { const r = d && d.parts[k]; return r && r.MS != null ? cv(tone(Math.min(r.MS, r.MS_burst))) : cv('--axis'); };
     let g = '';
     if (o) { const ro = o.radius + o.thickness, b = o.height || 0, bo = b + o.thickness; g += '<path d="' + (b ? 'M' + x(-ro) + ' ' + y0 + 'A' + (ro * s).toFixed(1) + ' ' + (bo * s).toFixed(1) + ' 0 0 1 ' + x(ro) + ' ' + y0 + 'H' + x(o.radius) + 'A' + (o.radius * s).toFixed(1) + ' ' + (b * s).toFixed(1) + ' 0 0 0 ' + x(-o.radius) + ' ' + y0 + 'Z' : 'M' + x(-ro) + ' ' + y0 + 'H' + x(ro) + 'v' + (-o.thickness * s).toFixed(1) + 'H' + x(-ro) + 'Z') + '" fill="' + col(D) + '" fill-opacity=".45" stroke="' + cv('--ink') + '"/>'; }
-    if (f) g += '<rect x="' + x(-f.radius) + '" y="' + (y0 + gap) + '" width="' + (2 * f.radius * s).toFixed(1) + '" height="' + (f.thickness * s).toFixed(1) + '" fill="' + col(P) + '" fill-opacity=".45" stroke="' + cv('--ink') + '"/><text x="' + W / 2 + '" y="' + (y0 + gap + f.thickness * s + 15).toFixed(1) + '" text-anchor="middle" class="tick" fill="' + ink + '">Face plate, Ø' + mx.mm(2e3 * f.radius, 1) + ', ' + mx.mm(1e3 * f.thickness, 2) + ' ' + mx.umm() + ' thick</text>';
-    if (o) g += '<text x="' + W / 2 + '" y="12" text-anchor="middle" class="tick" fill="' + ink + '">Dome, inside Ø' + mx.mm(2e3 * o.radius, 1) + ', ' + mx.mm(1e3 * o.thickness, 2) + ' ' + mx.umm() + ' wall</text>';
+    if (f) g += '<rect x="' + x(-f.radius) + '" y="' + (y0 + gap) + '" width="' + (2 * f.radius * s).toFixed(1) + '" height="' + (f.thickness * s).toFixed(1) + '" fill="' + col(P) + '" fill-opacity=".45" stroke="' + cv('--ink') + '"/><text x="' + W / 2 + '" y="' + (y0 + gap + f.thickness * s + 15).toFixed(1) + '" text-anchor="middle" class="tick" fill="' + ink + '">Face plate, Ø' + mx.mm(2e3 * f.radius, 1) + ', ' + th(f.thickness) + ' ' + mx.umm() + ' thick</text>';
+    if (o) g += '<text x="' + W / 2 + '" y="12" text-anchor="middle" class="tick" fill="' + ink + '">Dome, inside Ø' + mx.mm(2e3 * o.radius, 1) + ', ' + th(o.thickness) + ' ' + mx.umm() + ' wall</text>';
     return '<svg viewBox="0 0 ' + W + ' ' + Math.ceil(y0 + gap + dn * s + 22) + '" role="img" aria-label="Section of the face plate and the dome, to scale" style="display:block;width:100%;max-width:' + W + 'px">' + g + '</svg>';
   };
   const MP = v => fmt(v / 1e6, 0);
@@ -49,7 +50,7 @@
     const r = mx.auto('injplate', 'injector_plate', {}, 'Face plate and dome', 'injector'), d = r.d; if (!d || (r.t && r.t.err)) { h.innerHTML = r.t && r.t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(C.unitText(CAE_FIX.plain(r.t.err))) + '</span></div>' : mx.note(r); return; }
     const parts = Object.entries(d.parts), good = parts.filter(([, p]) => p.MS != null), bars = good.flatMap(([k, p]) => [['proof', p.proof.stress / p.Sy, p.MS], ['burst', p.burst.stress / p.Su, p.MS_burst]].concat(p.running ? [['firing', p.running.stress / p.Sy, 0]] : []).map(([w, u, m]) => ({ n: NAME[k] + ', ' + w, v: u, max: 1, c: tone(m), text: fmt(100 * u, 0) + ' %' })));
     h.innerHTML = section(d) + '<div class="sub2">Share of the strength used</div><div id="iplBars"></div>'
-      + '<div style="overflow-x:auto">' + mx.table(['Part', 'Pressure ' + ku('P') + '(g)', 'Proof MPa', 'Yield MPa', 'Burst MPa', 'Tensile MPa', 'Needs ' + mx.umm(), 'Has ' + mx.umm()], good.map(([k, p]) => ({ cls: Math.min(p.MS, p.MS_burst) < 0 ? 'sel' : '', cells: [NAME[k], kd('P', p.pressure, 1), MP(p.proof.stress), MP(p.Sy), MP(p.burst.stress), MP(p.Su), mx.mm(1e3 * p.needed, 2), mx.mm(1e3 * p.thickness, 2)] }))) + '</div>'
+      + '<div style="overflow-x:auto">' + mx.table(['Part', 'Pressure ' + ku('P') + '(g)', 'Proof MPa', 'Yield MPa', 'Burst MPa', 'Tensile MPa', 'Needs ' + mx.umm(), 'Has ' + mx.umm()], good.map(([k, p]) => ({ cls: Math.min(p.MS, p.MS_burst) < 0 ? 'sel' : '', cells: [NAME[k], kd('P', p.pressure, 1), MP(p.proof.stress), MP(p.Sy), MP(p.burst.stress), MP(p.Su), th(p.needed), th(p.thickness)] }))) + '</div>'
       + own(d).filter(x => x.why).map(x => '<div class="hint">' + H(x.name) + ': ' + x.status + ', ' + H(C.unitText(CAE_FIX.plain(x.why))) + '</div>').join('');
     C.bars(q('#iplBars'), bars);
   };
@@ -60,7 +61,7 @@
     S.update = function () { const r = u0.apply(this, arguments); if (engine.cfg) fill(); return r; }; }
   document.addEventListener('click', e => { const b = e.target.closest('[data-ipl]'); if (b) (block(b.dataset.ipl) ? drop : add)(b.dataset.ipl); });
 
-  C.branch('6.13', { act: { get label() { return any() ? 'Set the thickness needed' : 'Add a face plate'; }, run: () => (any() ? thicken() : add(P)), off: () => (!any() || short().length ? '' : data() ? 'Thick enough' : 'Calculating') },
+  C.branch('6.13', { act: { get label() { return any() ? 'Set the thickness needed' : 'Add a face plate'; }, run: () => (any() ? thicken() : add(P)), off: () => { const d = data(); return !any() || short().length ? '' : !d ? 'Calculating' : own(d).every(x => x.status === 'PASS') ? 'Thick enough' : own(d).some(x => x.status === 'FAIL') ? 'No thickness holds this pressure' : 'Not checked'; } },
     key: () => { const d = data(), m = d ? Object.values(d.parts).filter(p => p.MS != null).map(p => Math.min(p.MS, p.MS_burst)) : []; return m.length ? fmt(100 * share(Math.min(...m)), 0) + ' % used' : ''; },
     st: () => { if (!any()) return ['warn', 'Not checked: no sizes']; const d = data(); if (!d) return null; const l = own(d), bad = l.filter(x => x.status === 'FAIL'), open = l.filter(x => x.status !== 'PASS'); return bad.length ? ['fail', bad.map(x => x.name + ', margin ' + fmt(x.value, 2)).join('. ')] : open.length ? ['warn', 'Not checked: ' + C.unitText(CAE_FIX.plain(open[0].why || open[0].name))] : ['pass', 'Holds proof and burst, unvalidated']; } });
 })(CAE);

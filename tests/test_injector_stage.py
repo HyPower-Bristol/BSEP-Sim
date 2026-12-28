@@ -49,6 +49,8 @@ def test_the_demo_inlets_cut_into_the_post_and_that_fails(demo):
     assert row[3] == "FAIL" and "fuel inlets clear of the LOx post -0.103 mm" in row[1] and _rows(demo, good)[NAME][3] == "PASS"
     assert _reasons(inj=bad) == [dict(st="fail", text="Injector cannot be built: fuel inlets clear of the LOx post -0.10 mm, needs 0.00 mm")]
     assert _reasons(inj=good) == []
+    plate = dict(rows=[dict(name="Injector plate at proof pressure", status="FAIL", value=-0.3), dict(name="Injector plate at burst pressure", status="PASS", value=0.1)])
+    assert _reasons(plate=plate) == [dict(st="fail", text="Injector plate at proof pressure: margin -0.30, needs 0")]
 
 
 def test_every_failed_check_is_named(demo):
@@ -66,7 +68,8 @@ def test_an_injector_that_was_not_sized_is_not_a_pass(demo):
 
 def test_the_sizing_runs_without_opening_the_page():
     s = (JS / "r10_load.js").read_text(encoding="utf-8")
-    assert "C.task('injector', 'injector', {}, { run: true" in s[s.index("engine.on('tier2'"):]
+    assert "C.task('injector', 'injector', {}, { run: true" in s and s[s.index("engine.on('tier2'"):].count("injectorTasks()") == 1
+    assert "C.coolNone()) injectorTasks()" in s[s.index("engine.on('tier1'"):s.index("engine.on('tier2'")]          # an engine without a jacket
     assert "inj: C.taskData('injector')" in (JS / "fix5.js").read_text(encoding="utf-8")
 
 

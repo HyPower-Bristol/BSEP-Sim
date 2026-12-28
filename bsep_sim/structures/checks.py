@@ -299,13 +299,13 @@ def of(res):
     o = getattr(res, "survival", None)
     if o is not None:
         return o["checklist"]
-    return not_run(why_none(res))
+    return not_run(why_none(res), res)
 
 
 def why_none(res):
     """Why an engine result has no pressure-part checks: the input that is missing, or what stopped them."""
     s = res.config.structures
-    if s is None or not res.circuits:
+    if s is None or not getattr(res, "circuits", None):
         return "the checks need a cooling circuit and a structures block"
     if s.closeout_thickness is None:
         return "not given: structures.closeout_thickness"
@@ -317,9 +317,14 @@ def why_none(res):
     return "not given: structures.meop_g or a feed block"
 
 
-def not_run(why):
-    """The check list of a design whose checks could not run at all."""
-    return dict(summarise([_row("Pressure-part checks", NOT, why=why)]), verdict=NOT)
+def not_run(why, res=None):
+    """The check list of a design whose wall checks could not run. The injector plate and dome need no wall result, so those of `res` are judged."""
+    from bsep_sim.structures.survival import FACTORS
+    rows, s = [_row("Pressure-part checks", NOT, why=why)], res and res.config.structures
+    if s:
+        rows += plate.rows(plate.assess(res, (s.proof_factor or FACTORS["component"][0], s.burst_factor or FACTORS["component"][1]), s.T_start), all_=False)
+    out = summarise(rows)
+    return dict(out, verdict=FAIL if out["failed"] else NOT)
 
 
 # ---------- command line ----------
@@ -340,7 +345,9 @@ def run_cli(a):
     if o is None:
         why = why_none(res)
         print(f"pressure parts: NOT CHECKED: {why}")
-        o = dict(checklist=not_run(why), load_split=None, sizing=None)
+        o = dict(checklist=not_run(why, res), load_split=None, sizing=None)
+        for r in o["checklist"]["rows"][1:]:
+            print(f"  {r['status']:11s} {r['name']}" + (f": {r['why']}" if r["why"] else ""))
     else:
         print_cli(o)
     if a.out:

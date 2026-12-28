@@ -77,9 +77,23 @@ def test_formulas_against_calculix():
 
 
 def test_metal_between_the_holes_by_hand():
-    square = [(0.0, 0.0), (0.02, 0.0), (0.0, 0.02), (0.02, 0.02)]
-    assert plate.ligament(square, 0.004, 0.03) == pytest.approx(1 - 8 / 20) and plate.ligament([(0, 0)], 0.006, 0.03) == pytest.approx(0.8)
-    assert plate.ligament([(0, 0), (0.01, 0)], 0.006, 0.03) < 0
+    square = [(x, y, 0.004) for x in (0.0, 0.02) for y in (0.0, 0.02)]
+    assert plate.ligament(square, 0.03) == pytest.approx(1 - 8 / 20) and plate.ligament([(0, 0, 0.006)], 0.03) == pytest.approx(0.8)
+    assert plate.ligament([(0, 0, 0.006), (0.01, 0, 0.006)], 0.03) < 0 and plate.ligament([(0, 0, 0.001), (0, 0, 0.002)], 0.03) < 0
+    assert plate.ligament([(0, 0, 0.012), (0.02, 0, 0.005)], 0.03) == pytest.approx(1 - 17 / 20)          # a port of its own size
+
+
+def test_the_igniter_port_counts_as_a_hole():
+    """A port of 24 mm on the axis leaves far less metal than two elements do. The plate passed on the distance between the elements alone."""
+    d = _config(injector_plate=dict(FACE, thickness=0.006)).model_dump(mode="json")
+    d["injector"]["layout"] = dict(igniter=dict(radius=0.0, diameter=0.024))
+    cfg = EngineConfig.model_validate(d)
+    out = tier3.TASKS["injector_plate"](cfg, {}, tier3.Ctx())
+    g = design.size(analysis.analyze(cfg.model_copy(update=dict(structures=None))))["geometry"]
+    e = g["element"]["fuel"]
+    body = math.hypot(e["inlet_arm_radius_mm"] + e["inlet_hole_d_mm"] / 2, e["inlet_length_mm"])
+    ring = math.hypot(g["elements"][0]["x_mm"], g["elements"][0]["y_mm"])
+    assert out["parts"]["injector_plate"]["ligament"] == pytest.approx(1 - (12 + body) / ring, rel=1e-3) and out["rows"][0]["status"] == ck.FAIL
 
 
 # ---------- in a design ----------
@@ -103,10 +117,11 @@ def test_demo_plate_by_hand():
 
 
 def test_a_part_of_the_needed_thickness_just_passes():
-    for key, block in (("injector_plate", dict(FACE, thickness=0.006)), ("injector_dome", dict(DOME, thickness=0.0005))):
+    for key, block in (("injector_plate", dict(FACE, thickness=0.006)), ("injector_dome", dict(DOME, thickness=0.0005)),
+                       ("injector_dome", dict(DOME, radius=0.1, height=0.1, thickness=0.001, material="OFHC_annealed"))):          # soft: the pressure itself is a large part of the strength
         need = _task(**{key: block})["parts"][key]["needed"]
         r = _task(**{key: dict(block, thickness=need)})["parts"][key]
-        assert min(r["MS"], r["MS_burst"]) == pytest.approx(0, abs=0.025 if key == "injector_dome" else 1e-9)       # the pressure on the face does not fall with thickness
+        assert min(r["MS"], r["MS_burst"]) == pytest.approx(0, abs=1e-6)
 
 
 def test_verdicts():
@@ -135,9 +150,35 @@ def test_holes_without_a_layout_are_not_ignored():
     assert out["rows"][0]["status"] == ck.NOT and "ligament_efficiency" in out["rows"][0]["why"]
 
 
-def test_printed_metal_is_not_passed_on_wrought_strength():
-    out = _task(printed="lpbf_STDA_Li2024", injector_dome=DOME)
-    assert out["rows"][2]["status"] == ck.NOT and "printed" in out["rows"][2]["why"]
+def test_printed_metal_takes_the_printed_strength_and_is_not_a_pass():
+    was, out = (_task(printed=k, injector_dome=DOME) for k in ("wrought", "lpbf_AB_Li2024"))
+    assert out["rows"][2]["status"] == ck.NOT and "printed" in out["rows"][2]["why"] and out["parts"]["injector_dome"]["Sy"] < 0.8 * was["parts"]["injector_dome"]["Sy"]
+    thin = dict(DOME, thickness=was["parts"]["injector_dome"]["needed"] * 1.02)
+    assert _task(injector_dome=thin)["rows"][3]["status"] == ck.PASS and ck.FAIL in _status(_task(printed="lpbf_AB_Li2024", injector_dome=thin)).values()
+
+
+def test_a_dome_lower_than_those_compared_is_not_a_pass():
+    r = _task(injector_dome=dict(DOME, height=0.012))["rows"][2]
+    assert r["status"] == ck.NOT and "below 0.5" in r["why"]
+
+
+def test_the_jacket_pressure_never_lowers_the_feed_pressure():
+    """The demo gives 60 bar for the jacket and 72 bar absolute at both inlets."""
+    assert _task(injector_plate=FACE)["parts"]["injector_plate"]["pressure"] == pytest.approx(72e5 - 101325)
+    high = _task(injector_plate=FACE, meop_g=115e5)["parts"]["injector_plate"]
+    assert (high["pressure"], high["basis"]) == (115e5, "structures.meop_g")
+
+
+def test_an_engine_without_a_jacket_has_its_plate_judged_in_the_report():
+    from bsep_sim.report import document
+    from bsep_sim.report.collect import ReportData
+    d = _config(injector_plate=dict(FACE, thickness=0.002)).model_dump(mode="json")
+    d.update(cooling=None)
+    cfg = EngineConfig.model_validate(d)
+    res = analysis.analyze(cfg)
+    rows = {r[0]: r[3] for r in document.checks(ReportData(cfg, res))}
+    assert rows["Injector plate at proof pressure"] == rows["Injector plate at burst pressure"] == "FAIL" and rows["Wall strength"] == "NOT CHECKED"
+    assert ck.of(res)["verdict"] == ck.FAIL and not any(n.startswith("Propellant dome") for n in rows)
 
 
 def test_each_part_takes_the_pressure_of_its_propellant():

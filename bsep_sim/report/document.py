@@ -278,6 +278,8 @@ def checks(d):
     if cfg.structures is None or res.regen is None:
         why, st = ("the design has no structures block", "NOT CHECKED") if cfg.structures is None else ("it needs the cooling march", "NOT RUN" if cfg.cooling is not None else "NOT CHECKED")
         add("Wall strength", "-", f"{why}: yield, life, proof, burst and buckling have no result", st, "Structures")
+        if cfg.cooling is None and cfg.structures is not None:                       # the injector plate and dome need no jacket
+            rows.extend(part_rows(res)[2:])
     if cfg.structures is not None and res.regen is not None:
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
@@ -366,7 +368,8 @@ def checks(d):
         if g.get("checks"):
             bad = [c for c in g["checks"] if not c["ok"]]
             said = "; ".join(f"{c['name']} {num(c['value'], 3)} {c['unit']}, needs {num(c['limit'], 3)}" for c in bad)
-            add("Injector face can be built", said or f"{len(g['checks'])} checks pass", "every layout check that has its inputs", "FAIL" if bad else "PASS", "Injector")
+            left = ". Not given: " + ", ".join(g["incomplete"]) if g.get("incomplete") else ""
+            add("Injector face can be built", (said or f"{len(g['checks'])} checks pass") + left, "every layout check that has its inputs", "FAIL" if bad else "PASS", "Injector")
         else:
             add("Injector face can be built", "no layout is held for this injector", "every layout check that has its inputs", "NOT CHECKED", "Injector")
         ch = d.injector["chug"]
