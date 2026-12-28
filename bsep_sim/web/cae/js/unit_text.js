@@ -11,7 +11,7 @@
   const val = v => parseFloat(v.replace(/,/g, '').replace('\u2212', '-')), dps = v => (v.split('.')[1] || '').length, ZERO = 273.15;
   const DIFF = /(\bby|\bd[Tt]\w*\|?|margin|\brise|\bgains?|offset|error|spread|residual)[ =:]*(of )?$/, DIFF2 = /^ (of heating|margin|per\b|rise|higher|lower|hotter|colder|short|to spare)/, SMALL2 = /^ (below|above|over|under)\b/;
   const AND = / (K|°C) (hotter|colder|higher|lower)\b[^.;:]* and $/;      /* the second of two differences: "28 K hotter here and 80 K there" */
-  const ABS = /(\babove|\bbelow|\bat|\bnear|reaches|\bover|\bunder|exceeds|temperature|hot \(|\bT\w* ?=|\bTc \([^)]*\) =|=|~|<|>) ?$/;
+  const ABS = /(\babove|\bjacket from|\bbelow|\bat|\bnear|reaches|\bover|\bunder|exceeds|temperature|hot \(|\bT\w* ?=|\bTc \([^)]*\) =|=|~|<|>) ?$/;
   const make = o => ({
     label: t => String(t == null ? '' : t).replace(/(, | \(|^)(mm|µm|bar(?:\((?:abs|g)\))?|kg\/s|N|K)(?=\)?$)/, (m, a, u) => { const c = o.conv(u); return a + (c ? c.u : u === 'K' ? o.uT() : u); }),
     text: t => {
