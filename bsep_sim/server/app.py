@@ -621,8 +621,12 @@ class Session:
         if t == "ping":
             return await self.send(self.v, "pong", t=m.get("t"))
         if t == "cancel":
-            self.cancel_all()
-            return await self.send(self.v, "cancelled", what="all")
+            name = m.get("task")
+            if name is None:
+                self.cancel_all()
+            elif str(name) in self.tasks3:      # one run stops, the results the other pages wait for go on
+                self.tasks3[str(name)].cancel()
+            return await self.send(self.v, "cancelled", what="all" if name is None else str(name))
         v = m.get("v")
         if not isinstance(v, int) or isinstance(v, bool):
             v = self.v + 1

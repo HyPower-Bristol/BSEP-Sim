@@ -99,3 +99,22 @@ def test_a_limit_table_that_fails_is_reported_and_logged(monkeypatch, caplog):
     r = tier3.plan(None, dict(fires=[{}]), ctx)
     assert r["real_limits"] == [] and "red-line limit table could not be built" in r["notes"][-1]
     assert "red-line limit table" in caplog.text
+
+
+def test_cancel_of_one_run_leaves_the_others(client, monkeypatch):
+    """Cancel on one page stopped the runs of every page. The others were never answered and waited for ever."""
+    import asyncio
+
+    async def run(kind, payload, *a):
+        await asyncio.sleep(30 if payload["task"] == "long" else 0.3)
+        return dict(name=payload["task"])
+    with client.websocket_connect("/ws") as ws:
+        ws.receive_json()
+        ws.send_json(dict(type="patch", v=1, preset="demo_3kN_40bar", options=dict(tier2=False)))
+        ws.receive_json()
+        monkeypatch.setattr(client.app.state.s.pool, "run", run)
+        for t in ("long", "short"):
+            ws.send_json(dict(type="run", v=1, task=t))
+        ws.send_json(dict(type="cancel", task="long"))
+        got = [ws.receive_json() for _ in range(2)]
+    assert [(m["type"], m.get("what") or m.get("task")) for m in got] == [("cancelled", "long"), ("task", "short")], got

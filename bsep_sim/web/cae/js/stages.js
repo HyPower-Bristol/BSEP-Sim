@@ -78,7 +78,7 @@
   ST.combustion = {
     html: () => skeleton(
       chartCard('sec-sweeps', 'sweep', SY.isp + ', O/F sweep', 'sea level, c* efficiency ' + (engine.cfg.operating.eta_cstar || ''), 'ch-isp', '<span id="isp-leg"></span>')
-      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied. Wall limit shaded',
+      + C.coolStart.html() + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied. Wall limit shaded',
         '<div class="act"><button class="bt sm def" id="winrun">Run the jacket curves</button><button class="bt sm" id="winapply" disabled>Apply best point</button><span id="winmsg" class="hint"></span></div><div id="ch-win-w"></div><div id="ch-win-c"></div><div id="ch-win-s"></div>')
       + C.CB.html() + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
       inspector() + '<div class="panelbox" id="sec-prop"><div id="results"></div></div>'),
