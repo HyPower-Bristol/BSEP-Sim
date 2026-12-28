@@ -503,6 +503,8 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         flags.append(f"engine: {cfg.engine.history.source or 'user history'}")
     if cfg.drag is not None:
         flags.append("drag from the table given")
+    if out.get("static_margin_min", 0.0) < 0:
+        flags.append(f"static margin falls to {out['static_margin_min']:.1f} calibres. Below 0 the vehicle is not stable and can turn over")
     if cfg.mode == "3dof":
         fast = dg["airspeed"] > tj.ALPHA_GUARD_MIN_SPEED
         held = fast & ((full.t <= ph[-1].t_burnout) | (q >= COAST_GUARD_Q))
@@ -596,8 +598,8 @@ def never_lifted(cfg: FlightConfig, f: Flown) -> str | None:
     if move > cfg.tail:
         return None
     if move == 0:
-        return "the vehicle never lifted off: the thrust is too low for its weight"
-    return "the vehicle never lifted off: it moved less than its own length. Raise the thrust or the burn time, or lighten it"
+        return "the vehicle never lifted off: the upward part of the thrust is below its weight"
+    return "the vehicle never lifted off: it moved less than its own length. Give it more thrust, a longer burn, a launch rail or a steeper elevation"
 
 
 def _vz_end(tr):

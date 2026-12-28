@@ -469,9 +469,14 @@ def test_3dof_in_wind_against_6dof_and_without_air(tmp_path, capsys):
         assert go(rail, 8.0, aero_forces=False).trajectory.pos[-1] == pytest.approx(go(rail, 0.0, aero_forces=False).trajectory.pos[-1], abs=1e-6)
     for rail in (0.5, 6.0):
         a, b = go(rail, 3.0), go(rail, 3.0, "6dof")
-        assert a.summary["apogee_m"] == pytest.approx(b.summary["apogee_m"], rel=0.005)
-        assert a.trajectory.pos[-1][0] == pytest.approx(b.trajectory.pos[-1][0], abs=80 if rail > 1 else 400)       # upwind, against a drift of 0.8 to 1.3 km
+        assert a.summary["apogee_m"] == pytest.approx(b.summary["apogee_m"], rel=0.002)
+        assert a.trajectory.pos[-1][0] == pytest.approx(b.trajectory.pos[-1][0], abs=100)       # upwind, against a drift of 0.8 to 1 km
         assert not any("air meets" in f for f in a.flags)
+    slow = [fc.simulate_flight(flight(mode=m, launch=dict(elevation_deg=70.0, rail_length=10.0), engine=dict(RAW["engine"], thrust_sl=1000.0, mdot=0.4, burn_time=30.0)),
+                               descent=False, rtol=1e-6).summary["apogee_m"] for m in ("3dof", "6dof")]
+    assert slow[0] == pytest.approx(slow[1], rel=0.03)              # a slow climb bends over on its own, without wind
+    loose = fc.simulate_flight(flight(mode="3dof", fins=dict(RAW["fins"], semispan=0.07)), descent=False, rtol=1e-6)
+    assert loose.summary["static_margin_min"] < 0 and any("not stable" in f for f in loose.flags)
     assert any("air meets the vehicle at up to" in f for f in go(0.0, 3.0).flags)
     weak = tmp_path / "weak.yaml"
     weak.write_text(yaml.safe_dump(dict(RAW, mode="3dof", launch=dict(elevation_deg=85.0, rail_length=0.0), engine=dict(RAW["engine"], thrust_sl=250.0))), encoding="utf-8")
@@ -499,7 +504,7 @@ def test_the_spread_task_and_a_saved_vehicle():
     assert sv.flight(None, windy, ctx)["summary"]["apogee_m"] > 9000
     weak = dict(windy, flight=dict(windy["flight"], engine=dict(RAW["engine"], thrust_sl=250.0)))
     for task in (sv.flight, sv.flight_spread):
-        with pytest.raises(inputs.InputError, match="never lifted off: the thrust is too low"):
+        with pytest.raises(inputs.InputError, match="never lifted off: the upward part of the thrust"):
             task(None, weak, ctx)
     c = fc.FlightConfig.model_validate(RAW).model_dump(mode="json")
     send = lambda name, text: sv.import_vehicle(dict(name=name, data=base64.b64encode(text.encode()).decode(), flight=RAW))

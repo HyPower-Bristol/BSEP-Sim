@@ -64,15 +64,15 @@ The body is rigid and free to move and turn in all directions, over a flat Earth
 m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - 2 \, \omega \times \left( m \dot r_c + \dot m_{out} (r_e - r_c) \right) \tag{3}
 \]
 
-and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The last term is the propellant on its way from the tanks to the nozzle. The program RocketPy [@ceotto2021rocketpy] has the same terms, and no term that depends on the speed over the ground.
+and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The last term is the propellant on its way from the tanks to the nozzle. The program RocketPy [@ceotto2021rocketpy] has the same terms, and no turning that depends on the speed over the ground. It also has the rate of change of this last momentum, which matters for a moment at start-up and shut-down and is left out here.
 
-On the rail the rocket moves along a line until it has covered the rail length. A simpler and faster option, `3dof`, treats it as a point. Its drag acts along the air that flows past, and its thrust along an axis \(e\) that leaves the rail in the direction of the rail and then turns into the flow direction \(f\):
+On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, runs about three times faster. It treats the vehicle as a point with an axis. The axis \(e\) leaves the rail in the direction of the rail and then swings in the air flow of direction \(f\) and speed \(u\):
 
 \[
-\frac{de}{dt} = \frac{|u|}{L} (f - e), \qquad L = \sqrt{\frac{2 I}{\rho A_{ref} C_{N\alpha} (x_{cp} - x_{cg})}}
+I \, \dot \omega = \tfrac{1}{2} \rho u^2 A_{ref} C_{N\alpha} (x_{cp} - x_{cg}) \; e \times f, \qquad \dot e = \omega \times e
 \]
 
-\(u\) is the speed through the air and \(I\) the pitch inertia about the centre of gravity. \(1/L\) is the wave number of the small swings of the full model, with nothing fitted. That a smooth turn over the length \(L\) can stand in for the swings is a choice made here, checked against the full model below.
+\(I\) is the pitch inertia about the centre of gravity. Thrust acts along \(e\), drag along \(f\), and the normal force across \(f\). It leaves out roll, damping, lift that grows faster than the angle, and the turning by the propellant flow.
 
 <a id="6-fin-flutter-screen-flutterpy"></a>
 ## Fin flutter
@@ -163,7 +163,7 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
-| `3dof` turns into the wind without swings, and has no lift | example vehicle in a 3 m/s wind: the apogee is within 1 % of `6dof` and its place within 0.4 km from a rail of 0.5 m, 0.1 km from 6 m. With small fins (static margin near 2) the place can be 0.8 km out |
+| `3dof` has no damping and small-angle air forces | example vehicle in a 3 m/s wind: apogee within 0.2 % of `6dof` and place within 0.1 km from a rail of 0.5 m upwards. Apogee within 3 % for a thrust of twice the weight. With small fins (static margin near 2) in an 8 m/s wind the place is 0.6 km out |
 | No rail in wind | the air meets the vehicle from the side. `6dof` stops there, `3dof` flies on and says so |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
