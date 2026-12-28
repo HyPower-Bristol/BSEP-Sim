@@ -123,7 +123,7 @@
   const wrap = (name, fn) => { const o = C[name]; if (!o || o._r10) return; C[name] = function () { const r = o.apply(this, arguments); try { fn.apply(this, arguments); } catch (e) { } return r; }; C[name]._r10 = 1; };
   const pgFade = () => anim(q('#page'), 'pgin');
   wrap('gotoStage', pgFade); wrap('selectNode', pgFade); wrap('setTab', pgFade);
-  let fadeNext = false; wrap('afterTask', () => { fadeNext = true; }); wrap('drawView', () => { if (fadeNext) { fadeNext = false; anim(q('#vp'), 'vfade'); } });
+  let fadeNext = false; wrap('afterTask', () => { fadeNext = true; setTimeout(() => { try { C.waitNotes(); } catch (e) { /* the page is being replaced */ } }, 150); });      /* the last run can end without a change on the page */ wrap('drawView', () => { if (fadeNext) { fadeNext = false; anim(q('#vp'), 'vfade'); } });
 
   /* numbers that changed after a run flash once. The snapshot is keyed by the page and the row text, so a new page never flashes. */
   let snap = {}, snapKey = '', obsT = 0; const FK = {};

@@ -60,7 +60,7 @@ class Measure:
 
 
 def status_color(v, status_map):
-    v = str(v)
+    v = str(v).replace("\u00a0", " ")
     return COLOR[status_map.get(v, status_map.get(v.split(" ")[0], "info"))]
 
 

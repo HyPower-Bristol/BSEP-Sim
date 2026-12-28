@@ -44,6 +44,7 @@ def test_a_difference_of_temperatures_keeps_its_number():
         "hot wall 1373 K above the limit of 1255 K": "hot wall 1100 °C above the limit of 982 °C",
         "118 K over 1255 K": "118 °C over 982 °C",
         "oxygen at 90 K": "oxygen at -183 °C",
+        "methane cools the jacket from 111 K": "methane cools the jacket from -162 °C",
         "validated 293-323 K": "validated 20-50 °C",
         "max |dT| 0.17 K": "max |dT| 0.17 °C",
         "dT = 300 K": "dT = 300 °C",
