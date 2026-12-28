@@ -137,6 +137,8 @@ In all but the `.csv` files only lines that hold nothing but numbers are read, a
 
 The result as a whole fails with one failed check, and passes only when every check passed. In the registry a pass reads CROSS-CHECKED, or VALIDATED-WITH-RESIDUAL for a test, a fail reads FAILED, and anything else PENDING. The headline names who set the limits. The file is trusted for `settled` and `limits_before_run`. The suite cannot see the run. A kept record that cannot be read shows as PENDING with the reason.
 
+A WARNING below a value does not change its verdict. It says that the solver behind the prediction did not converge, or that the first shock was a close choice.
+
 A difference is no uncertainty of the model. When both sides are calculations, agreement does not show that either is right.
 
 ## In the app

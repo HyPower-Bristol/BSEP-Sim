@@ -25,7 +25,8 @@
    "coarse": 1.33221,
    "low": 1.31968,
    "high": 1.31968,
-   "difference": 0.00671459
+   "difference": 0.00671459,
+   "warning": "the solver says NOT_CONVERGED: nozzle residual 7.1e-05 (stalled)"
   },
   {
    "quantity": "thrust_vac",
@@ -39,7 +40,8 @@
    "coarse": 3271.61,
    "low": 3249.47,
    "high": 3249.47,
-   "difference": 0.00521508
+   "difference": 0.00521508,
+   "warning": "the solver says NOT_CONVERGED: nozzle residual 7.1e-05 (stalled)"
   },
   {
    "quantity": "shock_over_d",

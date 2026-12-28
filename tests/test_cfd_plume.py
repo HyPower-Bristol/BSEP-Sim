@@ -109,15 +109,32 @@ def test_a_close_choice_of_the_first_shock_is_said(quality, at, share):
     x, p = np.array(r["x"]), np.array(r["p"])
     assert pc.shock_position(x, p, 0.0, 1.0) == pytest.approx(at, abs=0.01) == pytest.approx(r["shock_over_d"], abs=0.01)
     why = pc.shock_doubt(x, p, 0.0, 1.0)
-    assert f"{at:.2f} exit diameters was taken" in why and f"has {share:.2f}" in why
+    assert f"{at:.2f} exit diameters was taken" in why and f"has {share:.2f}" in why and why.count("The rise at") == 1         # later rises are left out
 
 
 def test_a_clear_first_shock_gives_no_warning():
     x = np.linspace(0.05, 9.95, 100)
     assert pc.shock_doubt(x, profile(x, 2.9), 0.0, 1.0) is None and pc.shock_doubt(x, 5e5 * np.exp(-x), 0.0, 1.0) is None
+    assert pc.shock_position(x, profile(x, 2.9), 20.0, 1.0) is None and pc.shock_doubt(x, profile(x, 2.9), 20.0, 1.0) is None      # nothing behind the exit
     # by hand: ln 2 / ln 10 = 0.30 is clear of one half, ln 3 / ln 10 = 0.48 is not
     two = lambda k: np.interp(x, [0, 1.95, 2.05, 4.95, 5.05, 10], [1.0, 0.1, 0.1 * k, 0.05, 0.5, 0.4])  # noqa: E731
     assert pc.shock_doubt(x, two(2), 0.0, 1.0) is None and "has 0.48" in pc.shock_doubt(x, two(3), 0.0, 1.0)
+
+
+def test_the_warning_covers_the_overlap_of_the_jets():
+    """Stored rises of 12 jets. Internal shocks and first main shocks overlap in strength, and the warning has to mark the whole overlap."""
+    import csv
+    from pathlib import Path
+    with open(Path(__file__).resolve().parents[1] / "data/validation/plume_shock_rise_shares.csv", encoding="utf-8") as fh:
+        rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(fh)]
+    jets = {tuple(r[k] for k in ("jet_mach", "nozzle_angle_deg", "pj_over_pinf")) for r in rows}
+    late = (3.0, 5.0, 1.05)                    # here the main shock is passed over, at 1.85 d
+    key = lambda r: (r["jet_mach"], r["nozzle_angle_deg"], r["pj_over_pinf"])  # noqa: E731
+    inner = max(r["share_of_largest"] for r in rows if not r["taken"] and key(r) != late)
+    main = max(r["share_of_largest"] for r in rows if not r["taken"] and key(r) == late)
+    assert len(jets) == 12 and inner == pytest.approx(0.44, abs=0.005) and main == pytest.approx(0.39, abs=0.005) and 0.5 - pc.DOUBT < main < inner
+    assert len({key(r) for r in rows if abs(r["share_of_largest"] - 0.5) <= pc.DOUBT}) == 5
+    assert pc.DOUBT == 0.15
 
 
 def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, times=60, shape=None):

@@ -338,6 +338,9 @@ def _nozzle(kind, want, res):
     f = euler2d.from_engine(res, p_amb=101325.0, plume=plume, quality="fine" if plume else "fast")
     m = f"fast 2-D flow solver{', fine mesh' if plume else ''}, no boundary layer"
     out = dict(mdot=_one(f.summary["mdot"], m), thrust_vac=_one(f.summary["thrust_vac"], m), thrust_sl=_one(f.summary["thrust_amb"], m))
+    loose = next((v for v in f.flags if v.startswith("NOT_CONVERGED")), None)
+    for v in out.values():
+        v["warning"] = loose and f"the solver says {loose}"
     if plume:
         from bsep_sim.cfd.plume_case import shock_doubt, shock_position
         b = next(b for b in f.blocks if b["name"] == "plume")

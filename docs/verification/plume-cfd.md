@@ -229,7 +229,7 @@ The two points at Mach 1.5 in [Fast solver against the measured shock position](
 
 A smaller share is no way out. With 0.34, 12 of the 45 jets were read again at `fine`, mostly the one with the lowest exit pressure of each nozzle. The late reading at Mach 3, 5° and 1.05 times ambient is put right (1.85 d), but three cones that are read correctly now get their internal shock instead, at 0.99, 0.39 and 0.82 d where 3.11, 2.44 and 2.57 d were measured. Internal shocks reach a share of 0.44 and first main shocks go down to 0.39, so no single share tells them apart. The rule stays at one half. On the demo nozzle at `fine` the share is 0.55, so that reading has little margin too.
 
-`bsep outside` prints a WARNING with the first shock when a rise up to the chosen one lies within 0.15 of the rule's one half (`shock_doubt`). It does so for the demo nozzle. Of the 12 jets it marks five, among them the late reading at Mach 3 and the jet at Mach 2.5 and 20° that is 43 % off.
+`bsep outside` prints a WARNING with the first shock when a rise up to the chosen one lies within 0.15 of the rule's one half (`shock_doubt`). It does so for the demo nozzle. Of the 12 jets it marks five, among them the late reading at Mach 3 and the jet at Mach 2.5 and 20° that is 43 % off. `data/validation/plume_shock_rise_shares.csv` lists every rise of the 12 jets up to the one taken, with its share.
 
 `data/validation/plume_shock_residuals_large_block.csv` lists every point.
 

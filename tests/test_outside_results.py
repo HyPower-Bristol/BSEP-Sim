@@ -226,6 +226,22 @@ def test_the_plume_is_solved_on_the_fine_mesh(cfg, monkeypatch, res):
     assert seen == [(True, "fine"), (False, "fast")]
 
 
+def test_warnings_of_the_solver_reach_the_comparison(cfg, monkeypatch, res):
+    """A plume with rises by 3 at 0.5 d and by 10 at 1.5 d: ln 3 / ln 10 = 0.48, a close choice. The nozzle flow is marked as not converged."""
+    from bsep_sim.cfd import euler2d
+    from bsep_sim.validation import outside_cli
+    xe, d = res.contour.x_exit, 2 * float(res.contour.radius(res.contour.x_exit))
+    x = xe + d * np.linspace(0, 3, 301)[:, None] * np.ones((1, 2))
+    at = (0.5 * (x[1:, :1] + x[:-1, :1]) - xe) / d
+    p = np.select([at < 0.5, at < 1.0, at < 1.5], [0.1e5, 0.3e5, 0.08e5], 0.8e5)
+    monkeypatch.setattr(euler2d, "from_engine", lambda r, **k: euler2d.FlowField([dict(name="plume", x=x, p=p)], {}, dict(mdot=1.0, thrust_vac=2.0, thrust_amb=1.0), ["NOT_CONVERGED: made up"]))
+    out = o.compare(o.load(ROOT / "data/verification/outside/demo_plume.yaml"), cfg, res)
+    w = {r["quantity"]: r["warning"] for r in out["rows"]}
+    assert w["mdot"] == w["thrust_vac"] == "the solver says NOT_CONVERGED: made up"
+    assert "1.50 exit diameters was taken" in w["shock_over_d"] and "The rise at 0.50 has 0.48" in w["shock_over_d"]
+    assert outside_cli.text(out).count("WARNING") == 3
+
+
 @pytest.mark.slow
 def test_the_demo_plume_reads_the_first_shock(cfg, res):
     """The solver itself, about 3 minutes: the first shock within the 10 % of the page. On the `fast` mesh the reading was a later one, at 1.79 d."""
