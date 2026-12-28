@@ -68,7 +68,7 @@ This takes 1 to 3 s for 120 stations. Studies, maps, the envelope and quick fire
 |---|---|
 | March or section above the limit | Fail. Studies count the design as infeasible, a fire fails |
 | Section solved and under the limit, or not needed | Pass |
-| Too close, and the section cannot be solved | Check on the Cooling page, caution for a fire and on the envelope, NOT CHECKED in a study, REVIEW in the report. The datasheet says that it is no clear pass |
+| Too close, and the section cannot be solved | Check on the Cooling page, not checked for a fire and in a study, unvalidated on the envelope, REVIEW in the report. The datasheet says that it is no clear pass |
 
 The result names the stations, the span they cover and the hottest point, which can be away from the throat. The app draws the solved stations in the wall chart.
 

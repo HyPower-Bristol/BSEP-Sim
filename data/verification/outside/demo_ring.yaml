@@ -3,7 +3,8 @@
 kind: manifold
 name: demo_ring
 source: {program: OpenFOAM v2606 pimpleFoam, date: 2026-12-22}
-design: {name: demo_3kN_40bar, key: "0459f359dce948b8"}
+# The design had key 0459f359dce948b8 when this ran. Since then only structures.meop_g changed, from 60 to 72 bar, which no gas or coolant flow reads
+design: {name: demo_3kN_40bar, key: "39661ad081dace49"}
 settled: true
 limits_before_run: true
 limits_set_by: plan of docs/verification/manifold-cfd-results.md
