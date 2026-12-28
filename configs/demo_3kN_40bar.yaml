@@ -60,6 +60,7 @@ deposit:
 injector:
   n_elements: 6
   t_post: 0.5e-3
+  rbar_in_fuel: 1.1              # at 1.0 the fuel inlets cut 0.10 mm into the LOx post
 transient:
   profile: ramp
   burn: 5.0

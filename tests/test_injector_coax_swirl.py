@@ -113,7 +113,8 @@ def test_one_ring_has_equal_wall_and_element_gaps():
 
 
 def test_default_layout_reports_what_is_missing_and_what_fails(res):
-    face = _size(res)["face"]
+    assert _size(res)["face"]["buildable"] is True
+    face = _size(res, rbar_in_fuel=1.0)["face"]
     assert len(face["elements"]) == 6
     assert "igniter position and size" in face["incomplete"] and "seal grooves" in face["incomplete"]
     bad = [c for c in face["checks"] if not c["ok"]]

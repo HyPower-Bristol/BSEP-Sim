@@ -72,7 +72,7 @@ config:
     re_turb: 10000.0
     table: null
     table_file: null
-  injector: {n_elements: 6, cone_ox_deg: 120.7, n_inlets_ox: 2, n_inlets_fuel: 3, rbar_in_ox: 1.0, rbar_in_fuel: 1.0, t_post: 0.0005,
+  injector: {n_elements: 6, cone_ox_deg: 120.7, n_inlets_ox: 2, n_inlets_fuel: 3, rbar_in_ox: 1.0, rbar_in_fuel: 1.1, t_post: 0.0005,
     resize_to_friction: true}
   orifice_injector: null
   losses: {boundary_layer: true, kinetics: true, t_wall_over_t0: null}

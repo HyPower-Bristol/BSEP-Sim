@@ -85,7 +85,7 @@ In the app the fields are on the Injector stage under **Plate and dome stress**.
 
 ## Verification
 
-**By hand.** Demo engine with the plate of the example. The delivery pressure of 72 bar absolute is higher than its `meop_g` of 60 bar, so it counts. Proof is \(1.5 \times 7.099 = 10.65\) MPa. With \(\nu = 0.272\) at 600 K, the simple edge gives \(1.227 \times 10.65 \times (31 / 9)^2 = 155\) MPa in a plate without holes. The six elements stand 17.8 mm apart and each takes a circle of 10.3 mm, so \(e = 0.42\) and the stress is 368 MPa. Yield at 600 K is 1059 MPa, which leaves a margin of 1.88. While firing the plate carries 8 bar and 28 MPa.
+**By hand.** Demo engine with the plate of the example. The delivery pressure of 72 bar absolute is higher than its `meop_g` of 60 bar, so it counts. Proof is \(1.5 \times 7.099 = 10.65\) MPa. With \(\nu = 0.272\) at 600 K, the simple edge gives \(1.227 \times 10.65 \times (31 / 9)^2 = 155\) MPa in a plate without holes. The six elements stand 18.25 mm apart and each takes a circle of 10.91 mm, so \(e = 0.40\) and the stress is 385 MPa. Yield at 600 K is 1059 MPa, which leaves a margin of 1.75. While firing the plate carries 8 bar and 29 MPa.
 
 The hemisphere of 3 mm carries \(10.65 \times 31 / 6 + 10.65 = 65.7\) MPa at proof. The exact solution of a thick sphere, \(3 p r_o^3 / (2 (r_o^3 - r_i^3))\), gives 66.0 MPa.
 

@@ -42,9 +42,9 @@ def _reasons(**m):
     return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
 
-def test_the_demo_inlets_cut_into_the_post_and_that_fails(demo):
-    """The fuel inlets reach 0.10 mm into the LOx post at an inlet radius ratio of 1. A ratio of 1.1 clears it."""
-    bad, good = _sized(demo), _sized(demo, rbar_in_fuel=1.1)
+def test_inlets_that_cut_into_the_post_fail(demo):
+    """The demo's fuel inlets reach 0.10 mm into the LOx post at an inlet radius ratio of 1. Its own ratio of 1.1 clears it."""
+    bad, good = _sized(demo, rbar_in_fuel=1.0), _sized(demo)
     row = _rows(demo, bad)[NAME]
     assert row[3] == "FAIL" and "fuel inlets clear of the LOx post -0.103 mm" in row[1] and _rows(demo, good)[NAME][3] == "PASS"
     assert _reasons(inj=bad) == [dict(st="fail", text="Injector cannot be built: fuel inlets clear of the LOx post -0.10 mm, needs 0.00 mm")]

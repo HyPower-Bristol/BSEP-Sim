@@ -38,7 +38,7 @@ The LOx post is the tube between the two propellants. Its wall is an input. The 
 | LOx inlets | `injector.n_inlets_ox` | 2 | Tangential holes per element |
 | Fuel inlets | `injector.n_inlets_fuel` | 3 | |
 | LOx inlet radius ratio | `injector.rbar_in_ox` | 1 | Radius at which the holes enter, over the nozzle radius |
-| Fuel inlet radius ratio | `injector.rbar_in_fuel` | 1 | |
+| Fuel inlet radius ratio | `injector.rbar_in_fuel` | 1.1 | At 1 the fuel inlets [cut into the LOx post](#the-fuel-inlets-cut-into-the-lox-post) |
 
 ### Choosing the pressure drop
 
@@ -58,10 +58,10 @@ These are for the demo engine. The hot-wall temperature does not change.
 
 | Elements | LOx nozzle radius | LOx inlet radius | Fuel nozzle radius | Fuel inlet radius | LOx film |
 |---:|---:|---:|---:|---:|---:|
-| 4 | 2.85 mm | 1.08 mm | 4.09 mm | 0.88 mm | 0.63 mm |
-| **6** | **2.33 mm** | **0.88 mm** | **3.44 mm** | **0.72 mm** | **0.51 mm** |
-| 8 | 2.01 mm | 0.76 mm | 3.05 mm | 0.62 mm | 0.45 mm |
-| 12 | 1.64 mm | 0.62 mm | 2.59 mm | 0.50 mm | 0.36 mm |
+| 4 | 2.85 mm | 1.08 mm | 4.02 mm | 0.91 mm | 0.63 mm |
+| **6** | **2.33 mm** | **0.88 mm** | **3.38 mm** | **0.74 mm** | **0.51 mm** |
+| 8 | 2.01 mm | 0.76 mm | 3.00 mm | 0.64 mm | 0.45 mm |
+| 12 | 1.64 mm | 0.62 mm | 2.55 mm | 0.52 mm | 0.36 mm |
 
 Thinner films break into smaller drops. Smaller holes are harder to make and easier to block. The software has no usable model of how much the c\* efficiency gains, because its [efficiency model failed](../models/injector-cstar-model.md) against a fired engine. **Element count** on this stage makes the same table for your own design.
 
@@ -69,7 +69,7 @@ Thinner films break into smaller drops. Smaller holes are harder to make and eas
 
 <figure markdown>
 ![The element table with the list of types, and a section through one element](../img/app/injector-elements.webp)
-<figcaption>Element sizes and a section to scale. The films and the effect of the errors seen on real elements follow below on the same card.</figcaption>
+<figcaption>Element sizes and a section to scale. The films and the effect of the errors seen on real elements are under <b>Spray and jets</b>.</figcaption>
 </figure>
 
 | Result | What to look for |
@@ -105,12 +105,12 @@ The same card shows how much the flow changes when a dimension is off by 0.01 mm
 
 <figure markdown>
 ![Positions of six elements on the injector face with the clearances](../img/app/injector-face.webp)
-<figcaption>Face layout for the demo engine. One check fails, because the fuel inlets cut 0.10 mm into the LOx post.</figcaption>
+<figcaption>Face layout for the demo engine. Every check passes. The fuel air core clears the LOx post by only 0.07 mm.</figcaption>
 </figure>
 
 **Face layout** places the elements and measures the metal between them, to the chamber wall, and to the igniter and seals if you give them. A layout that cannot be built says which input to change. The [layout page](../models/injector-layout.md) lists every check. The inlets are made long enough to leave the smallest web round each swirl chamber.
 
-An injector that cannot be built fails the Injector stage and the design report. The demo engine does, until the inlet radius ratio is changed as [shown below](#the-fuel-inlets-cut-into-the-lox-post).
+An injector that cannot be built fails the Injector stage and the design report. The demo engine did with a fuel inlet radius ratio of 1, as [shown below](#the-fuel-inlets-cut-into-the-lox-post).
 
 ### Will the face plate hold?
 
@@ -171,11 +171,11 @@ The stage reports that the outer air core lies inside the scaled LOx post. The f
 
 | Change | Clearance |
 |---|---:|
-| None | 0.12 mm |
-| LOx post wall 0.3 mm | 0.09 mm |
-| LOx post wall 0.8 mm | 0.18 mm |
-| LOx inlet radius ratio 0.7 | −0.03 mm, reported |
-| LOx inlet radius ratio 1.3 | 0.20 mm |
+| None | 0.07 mm |
+| LOx post wall 0.3 mm | 0.04 mm |
+| LOx post wall 0.8 mm | 0.12 mm |
+| LOx inlet radius ratio 0.7 | −0.08 mm, reported |
+| LOx inlet radius ratio 1.3 | 0.15 mm |
 | Fuel inlet radius ratio 0.7 | 0.37 mm |
 | Fuel inlet radius ratio 1.3 | −0.01 mm, reported |
 
@@ -183,16 +183,16 @@ Raise the LOx inlet radius ratio or lower the fuel one to gain clearance.
 
 ### The fuel inlets cut into the LOx post
 
-The holes that feed the fuel swirler have to pass outside the LOx post. On the demo engine they do not, and the layout is marked as one that cannot be built. A larger fuel inlet radius ratio moves them out, at the cost of clearance for the fuel core.
+The holes that feed the fuel swirler have to pass outside the LOx post. With a fuel inlet radius ratio of 1 they do not on the demo engine, and the layout is marked as one that cannot be built. A larger fuel inlet radius ratio moves them out, at the cost of clearance for the fuel core.
 
 | Fuel inlet radius ratio | Inlets to post | Fuel core to post |
 |---:|---:|---:|
-| **1** | **−0.10 mm, fails** | **0.12 mm** |
+| 1 | −0.10 mm, fails | 0.12 mm |
 | 1.05 | 0.03 mm | 0.10 mm |
-| 1.1 | 0.15 mm | 0.07 mm |
+| **1.1** | **0.15 mm** | **0.07 mm** |
 | 1.2 | 0.41 mm | 0.03 mm |
 
-A value near 1.1 leaves a little of both. A thinner post wall helps as well.
+The demo engine uses 1.1, which leaves a little of both. The pressure drop, the flow and the predicted water flow stay the same. The 0.07 mm is thin for a printed part, whose errors can be larger, so measure the parts and flow one element with water before you rely on it. A thinner post wall moves the inlets clear at a smaller ratio.
 
 ### Not enough feed pressure
 
