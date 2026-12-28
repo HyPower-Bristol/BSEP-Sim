@@ -11,6 +11,7 @@ import json
 import ntpath
 import platform
 import posixpath
+import re
 import subprocess
 from datetime import datetime, timezone
 from importlib import metadata
@@ -98,7 +99,7 @@ def shown_config(cfg) -> dict:
             return {k: cut(v) for k, v in o.items()}
         if isinstance(o, list):
             return [cut(v) for v in o]
-        return ntpath.basename(o) if isinstance(o, str) and (posixpath.isabs(o) or ntpath.splitdrive(o)[0]) else o
+        return ntpath.basename(o) if isinstance(o, str) and (posixpath.isabs(o) or re.match(r"[A-Za-z]:[\\/]|\\\\", o)) else o
     return cut(json.loads(cfg.model_dump_json()))
 
 
