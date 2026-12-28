@@ -173,6 +173,7 @@ def flight_spread(cfg, p, ctx):
     """Spread of the flight for uncertain inputs. The params of _vehicle, sd = {input of dispersion.VARIED: standard deviation}, n, seed."""
     quiet.known()
     from bsep_sim.flight import dispersion as dp
+    from bsep_sim.flight.config import layout_flags, simulate_flight
     sd, n, seed = p.get("sd"), p.get("n", 50), p.get("seed", 1)
     if not isinstance(sd, dict) or not sd:
         raise _bad("sd", "give the standard deviation of at least one input")
@@ -189,6 +190,10 @@ def flight_spread(cfg, p, ctx):
         ctx.check()
         ctx.progress(i / n, f"flight {i + 1} of {n}")
     ctx.own_progress()
+    try:                                                # the faults and notes of the vehicle itself, as on the flight page
+        notes = simulate_flight(fc, rtol=1e-6).flags
+    except (ValueError, RuntimeError) as e:
+        notes = [*layout_flags(fc), f"the flight without errors did not work out: {e}"]
     r = dp.flight_spread(fc, sd, n, seed, tick)
     if r.n_ok < 3:
         raise _bad("flight", f"only {r.n_ok} of {n} flights worked out: {r.failures[0][1] if r.failures else ''}"[:400])
@@ -196,19 +201,21 @@ def flight_spread(cfg, p, ctx):
     e = dp.landing_ellipse(x, y, 2.0)
     return dict(task="flight_spread", n=n, ok=r.n_ok, stats={k: r.stats(k) for k in r.outputs}, east=x, north=y,
                 ellipse=dict(east=e["center"][0], north=e["center"][1], a=e["semi_axes"][0], b=e["semi_axes"][1], angle=e["major_axis_angle_rad"]),
-                failures=sorted({m.split(": ", 1)[-1] for _, m in r.failures})[:5], flags=h.flags if h else [])
+                failures=sorted({m.split(": ", 1)[-1] for _, m in r.failures})[:5], flags=notes + (h.flags if h else []), dropped=len(fc.boosters))
 
 
-def _own_file(raw):
+def _own_file(raw, is_json=False):
     """A flight config saved from the app or written for `bsep flight` (YAML or JSON)."""
+    import json
+
     import yaml
     if len(raw) > 2_000_000:
         raise _bad("file", "the file is larger than 2 MB")
     try:
         text = raw.decode("utf-8")
-        if any(isinstance(x, yaml.AliasToken) for x in yaml.scan(text)):             # aliases can unpack to far more than the file
+        if not is_json and any(isinstance(x, yaml.AliasToken) for x in yaml.scan(text)):             # aliases can unpack to far more than the file
             raise _bad("file", "YAML aliases are not read")
-        d = yaml.safe_load(text)
+        d = json.loads(text) if is_json else yaml.safe_load(text)
     except inputs.InputError:
         raise
     except (yaml.YAMLError, ValueError, RecursionError) as e:
@@ -230,9 +237,10 @@ def import_vehicle(body: dict) -> dict:
         raw = base64.b64decode(body["data"], validate=True)
     except (binascii.Error, ValueError) as e:
         raise _bad("data", "the file did not arrive whole") from e
-    if str(body.get("name") or "").lower().endswith((".yaml", ".yml", ".json")):
-        out = _own_file(raw)
-        return dict(config=out.model_dump(mode="json"), notes=[], source="a saved vehicle", name=out.name, stages=[out.name] + [s.name for s in out.boosters])
+    name = str(body.get("name") or "").lower()
+    if name.endswith((".yaml", ".yml", ".json")):
+        out = _own_file(raw, name.endswith(".json"))
+        return dict(config=out.model_dump(mode="json"), notes=[], source="a saved vehicle", whole=True, name=out.name, stages=[out.name] + [s.name for s in out.boosters])
     base = _config(body.get("flight"))
     try:
         imp = vi.loads(raw, str(body.get("name") or "file"))

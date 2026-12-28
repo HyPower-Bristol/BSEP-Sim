@@ -569,16 +569,19 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
 
 
 def _margins(p, t, mach):
-    """Static margin in calibres at every time of one leg. nan after burnout where the aerodynamic model does not hold."""
+    """Static margin in calibres along one leg, worked out at up to 200 points to burnout and 100 after it, straight lines between. nan after
+    burnout where the aerodynamic model does not hold."""
     from bsep_sim.flight import trajectory as tj
-    out = np.full(len(t), np.nan)
-    for i, (ti, m) in enumerate(zip(t, mach)):
+    ib = max(int(np.searchsorted(t, p.t_burnout, side="right")) - 1, 0)
+    at = np.unique(np.concatenate([np.linspace(0, ib, 200), np.linspace(ib, len(t) - 1, 100)]).astype(int))
+    out = np.full(len(at), np.nan)
+    for i, (ti, m) in enumerate(zip(t[at], mach[at])):
         try:
             out[i] = tj.static_margin(p.rocket, float(ti), max(0.05, float(m)))
         except ValueError:
             if ti <= p.t_burnout:
                 raise
-    return out
+    return np.interp(t, t[at], out)
 
 
 def _vz_end(tr):

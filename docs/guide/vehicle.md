@@ -22,7 +22,7 @@ This stage flies a rocket with the engine you designed. It is optional and start
 3. Change the airframe to yours.
 4. Press **Fly**. The answer takes about 15 seconds.
 
-The inputs of the vehicle are in the column on the right. Your browser keeps them. **Save the vehicle** writes them to a file, and **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
+The inputs of the vehicle are in the column on the right. Your browser keeps them. **Save the vehicle** writes them to a file, with the engine and tanks of the vehicle table. An engine design is not in that file. Give it to `bsep flight` with `--engine`. **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
 ## The vehicle
 
@@ -54,7 +54,7 @@ Lower stages, parachutes and your own limits can be added to the vehicle. Each l
 
 ## Spread of the flight
 
-**Spread** flies the vehicle many times with uncertain inputs. Enter a standard deviation for the wind, the rail angle, the dry mass or the thrust, and leave the others blank. The page shows the range of apogee, speed and static margin, and a map of the landing points. A flight takes 1 to 3 seconds. The range holds only the spread of your inputs. The [error of the model](../models/flight.md#validation) comes on top.
+**Spread** flies the vehicle many times with uncertain inputs. Enter a standard deviation for the wind, the rail angle, the dry mass or the thrust, and leave the others blank. The page shows the range of apogee, speed and static margin, and a map of the landing points. With lower stages the map holds the top stage only. A flight takes 1 to 4 seconds. The range holds only the spread of your inputs. The [error of the model](../models/flight.md#validation) comes on top.
 
 ## Results
 

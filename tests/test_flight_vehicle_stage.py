@@ -474,9 +474,15 @@ def test_the_spread_task_and_a_saved_vehicle():
     for bad in (dict(), dict(sd={}), dict(sd=dict(thrust=0)), dict(sd=dict(thrust=float("nan"))), dict(sd=dict(cd=1.0)), dict(sd=dict(thrust=1.0), n=3), dict(sd=dict(thrust=1.0), n=True)):
         with pytest.raises(inputs.InputError):
             sv.flight_spread(None, dict(p, **bad), ctx)
+    wide = dict(p, flight=dict(p["flight"], ox_tank=dict(RAW["ox_tank"], radius=0.09)), sd=dict(thrust=3.0))
+    assert any("wider than the body" in x for x in sv.flight_spread(None, wide, ctx)["flags"])      # a fault of the vehicle shows here too
+    stuck = dict(p, flight=dict(p["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=3.0)), sd=dict(thrust=1.0))
+    with pytest.raises(inputs.InputError, match="leave the pad"):
+        sv.flight_spread(None, stuck, ctx)
     c = fc.FlightConfig.model_validate(RAW).model_dump(mode="json")
     send = lambda name, text: sv.import_vehicle(dict(name=name, data=base64.b64encode(text.encode()).decode(), flight=RAW))
     assert send("Mine & yours.JSON", json.dumps(dict(c, name="Mine & yours")))["config"] == dict(c, name="Mine & yours")
+    assert send("tabs.json", json.dumps(c, indent="\t"))["whole"]
     assert send("a.yaml", yaml.safe_dump(RAW))["config"] == c
     for text in ("a: &x [1]\nbody: *x", "[1, 2", "just words", json.dumps(dict(c, body={}))):
         with pytest.raises(inputs.InputError):

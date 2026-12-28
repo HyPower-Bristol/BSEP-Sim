@@ -14,7 +14,7 @@
   const WKG = { recovery: 'flight-stages', boosters: 'flight-stages', ox_tank: 'flight-tanks', fuel_tank: 'flight-tanks' };
   const LIM = [['min_rail_exit_speed', 'Speed off the rail, least', 'm/s'], ['min_static_margin', 'Static margin, least', 'cal'], ['max_static_margin', 'Static margin, most', 'cal'], ['max_acceleration', 'Acceleration, most', 'm/s²'], ['min_first_descent_rate', 'First descent rate, least', 'm/s'], ['max_first_descent_rate', 'First descent rate, most', 'm/s'], ['max_landing_speed', 'Landing speed, most', 'm/s'], ['max_landing_distance', 'Landing distance, most', 'm']];
   const SRC = [['table', 'Constant, from the table'], ['steady', 'Design point held'], ['transient', 'Start and shutdown'], ['schedule', 'Throttled']];
-  const E = A.flEng = { mode: 'table', burn: 8, rows: '0, 0\n0.3, 40\n5, 40\n6, 25\n8, 25\n8.2, 0', size: false, ullage: 5 };
+  const ENG0 = { mode: 'table', burn: 8, rows: '0, 0\n0.3, 40\n5, 40\n6, 25\n8, 25\n8.2, 0', size: false, ullage: 5 }, E = A.flEng = Object.assign({}, ENG0);
   const S = A.flSpr = { sd: {}, n: 50, ran: null }, SPR = [['wind_east', 'Wind, east', 'm/s'], ['wind_north', 'Wind, north', 'm/s'], ['elevation', 'Elevation', '°'], ['azimuth', 'Azimuth', '°'], ['dry_mass', 'Dry mass', '%'], ['thrust', 'Thrust, flow held', '%']];
   const O = A.flOpt = { of: null, pc: null, eps: null, s: '' };
 
@@ -35,8 +35,10 @@
     if (bad.length) return { status: 'fail', why: 'Over the limit: ' + nm(bad) }; if (un.length) return { status: 'warn', why: 'Not checked: ' + nm(un) };
     return c.some(x => x.min != null || x.max != null) ? { status: 'pass', why: 'Run' } : { status: 'warn', why: 'Flown, no limit set' };
   };
+  /* a run of this stage, or null: a cancelled run has no answer, and the error of other inputs says nothing about these */
+  const runOf = (id, ran, key) => { const t = A.tk[id]; return t && (t.busy || t.d || t.err && ran === key()) ? t : null; }, flightRun = () => runOf('flight', A.flRan, keyOf), spreadRun = () => runOf('flight_spread', S.ran, sprKey);
   C.vehicleState = () => {
-    if (!A.vehicleOn || !A.fl || !A.fl.cfg) return null; const t = A.tk.flight; if (!t) return null;
+    if (!A.vehicleOn || !A.fl || !A.fl.cfg) return null; const t = flightRun(); if (!t) return null;
     if (t.busy) return { status: 'running', why: 'Running' }; if (t.err) return { status: 'fail', why: t.err };
     if (A.flRan !== keyOf()) return { status: 'stale', why: 'Inputs changed after this flight' };
     return C.vehicleVerdict((t.d || {}).checks);
@@ -49,8 +51,8 @@
     for (const [k, v] of Object.entries(o)) {
       const p = path ? path + '.' + k : k; if (k === 'checks' || k === 'history' || k === 'drag' || k === 'shear_modulus_psi' || k === 'nose_parameter') continue;
       if (Array.isArray(v)) { if (v.length && typeof v[0] !== 'object') continue; v.forEach((it, i) => { out.push({ hd: (GRP[k] || k) + (v.length > 1 ? ' ' + (i + 1) : '') + (it.name ? ', ' + String(it.name).replace(/_/g, ' ') : ''), rm: ['recovery', 'boosters', 'more_fins'].includes(k) || (k === 'dry' && v.length > 1) ? p + '.' + i : null }); rowsFor(it, p + '.' + i, out, k); }); }
-      else if (v && typeof v === 'object') { out.push({ hd: GRP[k] || k }); rowsFor(v, p, out, k); }
-      else if (typeof v === 'number') { if (p.startsWith('engine.') && E.mode !== 'table' && ENG.includes(k)) continue; if (k === 'altitude' && o.event !== 'altitude') continue; out.push({ p, lab: LAB[k === 'radius' && grp !== 'body' ? 'radius_' : k] || k, v, u: UN[k] || '', wk: WKG[grp] || 'flight' }); }
+      else if (v && typeof v === 'object') { out.push({ hd: (GRP[k] || k) + (v.history && !(p === 'engine' && E.mode !== 'table') ? ', thrust history from the file' : '') }); rowsFor(v, p, out, k); }
+      else if (typeof v === 'number') { if (p.startsWith('engine.') && E.mode !== 'table' && ENG.includes(k) || o.history && k !== 'exit_area' && ENG.includes(k)) continue; if (k === 'altitude' && o.event !== 'altitude') continue; out.push({ p, lab: LAB[k === 'radius' && grp !== 'body' ? 'radius_' : k] || k, v, u: UN[k] || '', wk: WKG[grp] || 'flight' }); }
       else if (SEL[k]) out.push({ p, lab: SEL[k][0], v: String(v), sel: SEL[k][1], nm: SEL[k][2] });
     }
     if ('root_chord' in o) out.push({ p: path + '.shear_modulus_psi', lab: LAB.shear_modulus_psi, v: o.shear_modulus_psi, u: UN.shear_modulus_psi, wk: 'flight', opt: 1 });      // the stiffness the flutter screen needs, blank or not
@@ -59,8 +61,8 @@
   };
   const cellRow = (lab, inner, w) => '<tr><td class="sy">' + wk(w || 'flight', H(lab)) + '</td><td class="v">' + inner + '</td><td class="s s-fixed">' + CHIPG.fixed + '<span>Fixed</span></td></tr>';
   const formHTML = cfg => '<div class="act"><button class="bt sm" id="vehAddM">Add a dry mass</button><button class="bt sm" id="vehAddP">Add a parachute</button><button class="bt sm" id="vehAddS">Add a lower stage</button></div><table class="q"><tr class="gh"><th colspan="3">Vehicle and launch</th></tr>'
-    + rowsFor(cfg, '', [], '').map(r => r.hd ? '<tr class="gh"><th colspan="3" style="padding-top:8px;color:var(--ink2)">' + H(r.hd) + (r.rm ? ' <button class="bt sm" data-flrm="' + r.rm + '">Remove</button>' : '') + '</th></tr>'
-      : cellRow(r.lab, r.sel ? '<select data-fl="' + r.p + '">' + r.sel.map(c => '<option value="' + c + '"' + (c === r.v ? ' selected' : '') + '>' + (r.nm ? r.nm[c] : c.replace(/_/g, ' ')) + '</option>').join('') + '</select>' : '<input data-fl="' + r.p + '"' + (r.opt ? ' data-null="1" placeholder="not set"' : '') + ' value="' + (isNum(r.v) ? sig(r.v, 6) : '') + '" inputmode="decimal"><u>' + H(r.u) + '</u>', r.wk)).join('') + '</table>';
+    + rowsFor(cfg, '', [], '').map(r => r.hd ? '<tr class="gh"><th colspan="3" style="padding-top:8px;color:var(--ink2)">' + H(r.hd) + (r.rm ? ' <button class="bt sm" data-flrm="' + H(r.rm) + '">Remove</button>' : '') + '</th></tr>'
+      : cellRow(r.lab, r.sel ? '<select data-fl="' + H(r.p) + '">' + r.sel.map(c => '<option value="' + c + '"' + (c === r.v ? ' selected' : '') + '>' + (r.nm ? r.nm[c] : c.replace(/_/g, ' ')) + '</option>').join('') + '</select>' : '<input data-fl="' + H(r.p) + '"' + (r.opt ? ' data-null="1" placeholder="not set"' : '') + ' value="' + (isNum(r.v) ? sig(r.v, 6) : '') + '" inputmode="decimal"><u>' + H(r.u) + '</u>', r.wk)).join('') + '</table>';
   const redraw = () => { const f = q('#vehForm'); if (f) f.dataset.v = ''; ST.vehicle.update(); };
 
   const engHTML = () => {
@@ -73,7 +75,7 @@
   const limHTML = () => { const c = A.fl.cfg.checks || {}; return '<table class="q">' + LIM.map(l => cellRow(l[1], '<input data-fl="checks.' + l[0] + '" data-null="1" placeholder="not set" value="' + (isNum(c[l[0]]) ? sig(c[l[0]], 6) : '') + '" inputmode="decimal"><u>' + l[2] + '</u>', 'flight-stages')).join('') + '</table>'; };
   const sprKey = () => JSON.stringify([keyOf(), S.sd, S.n]);
   const sprHTML = () => '<table class="q">' + SPR.map(r => cellRow(r[1], '<input data-fs="' + r[0] + '" placeholder="held" value="' + (isNum(S.sd[r[0]]) ? sig(S.sd[r[0]], 6) : '') + '" inputmode="decimal"><u>' + r[2] + '</u>', 'flight-spread')).join('')
-    + cellRow('Flights', '<input data-fs="n" value="' + S.n + '" inputmode="numeric"><u></u>', 'flight-spread') + '</table><div class="act"><button class="bt sm def mainact" id="vehSpr">Fly the spread</button><span class="hint" id="sprMsg"></span></div><div id="sprOut"></div>';
+    + cellRow('Flights', '<input data-fs="n" value="' + H(S.n) + '" inputmode="numeric"><u></u>', 'flight-spread') + '</table><div class="act"><button class="bt sm def mainact" id="vehSpr">Fly the spread</button><span class="hint" id="sprMsg"></span></div><div id="sprOut"></div>';
   const optInit = () => { if (O.of) return; const o = engine.cfg.operating, e = engine.cfg.chamber.eps; O.of = { on: true, lo: sig(o.of * 0.7, 3), hi: sig(o.of * 1.8, 3) }; O.pc = { on: false, lo: sig(o.pc / 1e5 * 0.6, 3), hi: sig(o.pc / 1e5 * 1.2, 3) }; O.eps = { on: true, lo: sig(e * 0.6, 3), hi: sig(e * 2, 3) }; };
   const optHTML = () => { optInit(); const r = (k, l, u) => '<tr><td class="sy"><label><input type="checkbox" data-fo="' + k + '.on"' + (O[k].on ? ' checked' : '') + '> ' + l + '</label></td><td class="v"><input data-fo="' + k + '.lo" value="' + H(O[k].lo) + '" aria-label="Low" inputmode="decimal" style="width:70px"> to <input data-fo="' + k + '.hi" value="' + H(O[k].hi) + '" aria-label="High" inputmode="decimal" style="width:70px"><u>' + u + '</u></td></tr>';
     return '<table class="q">' + r('of', 'O/F', '') + r('pc', SY.pc, 'bar(abs)') + r('eps', SY.eps, '') + '<tr><td class="sy">' + wk('flight-apogee', 'Tank wall stress over density') + '</td><td class="v"><input data-fo="s" value="' + H(O.s) + '" placeholder="not set" inputmode="decimal"><u>m²/s²</u></td></tr></table><div class="act"><button class="bt sm def mainact" id="vehOpt">Find</button><span class="hint" id="optMsg"></span></div><div id="optOut"></div>'; };
@@ -143,7 +145,7 @@
     g.push(tx(x0 - 6, y1 - 12, 'height, m', 'start') + tx(x1, y0 + 34, 'distance from the pad, m', 'end') + '<path id="vehPath" d="' + d.t.map((_, i) => (i ? 'L' : 'M') + X(d.downrange[i]).toFixed(1) + ' ' + Y(d.altitude[i]).toFixed(1)).join('') + '" fill="none" stroke="#fff" stroke-width="2.2"/>'); if (d.descent) g.push('<path id="vehDown" d="' + d.descent.t.map((_, i) => (i ? 'L' : 'M') + X(d.descent.downrange[i]).toFixed(1) + ' ' + Y(d.descent.altitude[i]).toFixed(1)).join('') + '" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="6 5"/>');
     const at = t => { let i = d.t.findIndex(v => v >= t); if (i < 0) i = d.t.length - 1; return d.downrange[i]; };
     d.events.filter(e => e.t <= s.t_apogee + 1e-6 && e.name !== 'rail exit').reduce((l, e) => { const w = l[l.length - 1]; if (w && Math.abs(w.t - e.t) < 0.05) w.name += ', ' + e.name; else l.push(Object.assign({}, e)); return l; }, []).forEach(e => { const px = X(at(e.t)), py = Y(e.altitude), t = e.name + ', ' + fmt(e.altitude, 0) + ' m' + (thin ? '' : ' at ' + fmt(e.t, 1) + ' s'), left = px + 14 + t.length * 7 > W; g.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(px + (left ? -10 : 10), Math.max(py, 16) + (/apogee/.test(e.name) ? -10 : 5), t, left ? 'end' : 'start')); });
-    if (land != null) g.push('<circle cx="' + X(land).toFixed(1) + '" cy="' + y0 + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' + tx(X(land) - 8, y0 - 10, 'landing, ' + fmt(land, 0) + (thin ? ' m' : ' m from the pad at ' + fmt(s.landing_speed, 0) + ' m/s'), 'end'));
+    if (land != null) g.push('<circle cx="' + X(land).toFixed(1) + '" cy="' + y0 + '" r="4.5" fill="#ffd54a" stroke="#10151d"/>' ); if (land != null) { const t = 'landing, ' + fmt(land, 0) + (thin ? ' m' : ' m from the pad at ' + fmt(s.landing_speed, 0) + ' m/s'), right = X(land) - 8 < t.length * 7; g.push(tx(X(land) + (right ? 8 : -8), y0 - 10, t, right ? 'start' : 'end')); }
     vp.classList.remove('plain'); vp.innerHTML = '<svg class="eng" role="img" aria-label="Flight path to apogee and down" width="' + W + '" height="' + H2 + '">' + g.join('') + '</svg>';
   };
   /* the landing points of 10.6 seen from above, east to the right and north up at one scale, with the ellipse of two standard deviations */
@@ -159,7 +161,8 @@
   const EX = 'example vehicle, illustrative numbers';
   /* the vehicle, its engine and the spread stay in this browser until Back to the example */
   const keep = () => { if (A.fl && A.fl.cfg) ls.set('CaeVehicle', JSON.stringify({ cfg: A.fl.cfg, name: A.fl.name, notes: A.fl.notes, eng: E, sd: S.sd, n: S.n })); };
-  const kept = () => { try { const k = JSON.parse(ls.get('CaeVehicle', 'null')); if (!k || !k.cfg || !k.cfg.body || !Array.isArray(k.cfg.dry)) return; Object.assign(A.fl, { cfg: k.cfg, name: k.name, notes: k.notes || [] }); Object.assign(E, k.eng); S.sd = k.sd || {}; S.n = k.n || 50; } catch (e) { /* nothing stored, or not readable */ } };
+  const kept = () => { try { const k = JSON.parse(ls.get('CaeVehicle', 'null')); if (!k || !k.cfg || !k.cfg.body || !Array.isArray(k.cfg.dry)) return; if (!k.cfg.dry.every(x => x && isNum(x.mass) && isNum(x.x_cg))) return; Object.assign(A.fl, { cfg: k.cfg, name: String(k.name), notes: Array.isArray(k.notes) ? k.notes.map(String) : [] }); if (k.eng && SRC.some(x => x[0] === k.eng.mode)) Object.keys(ENG0).forEach(x => { if (typeof k.eng[x] === typeof ENG0[x]) E[x] = k.eng[x]; });
+    S.sd = Object.fromEntries(SPR.map(x => [x[0], (k.sd || {})[x[0]]]).filter(x => isNum(x[1]) && x[1] > 0)); if (Number.isInteger(k.n) && k.n >= 10 && k.n <= 1000) S.n = k.n; } catch (e) { /* nothing stored, or not readable */ } };
   const loadExample = async () => {
     if (A.fl || A.flBusy) return; A.flBusy = true; try { const r = await api('GET', '/api/flight/example'); A.fl = { cfg: clone(r.config), ex: clone(r.config), name: EX, notes: [] }; kept(); } catch (e) { A.fl = { err: e.message }; } A.flBusy = false; C.pageRefresh(true);
   };
@@ -176,7 +179,7 @@
   };
   /* the results block, kept separate so its destructuring is plain */
   ST.vehicle.out = function () {
-    const o = q('#vehOut'); if (!o) return; const t = A.tk.flight, tk = q('#vehTanks'), ch = q('#vehChecks'); q('#vehTh').hidden = !(t && t.d); const none = () => { tk.innerHTML = ''; ch.innerHTML = ''; };
+    const o = q('#vehOut'); if (!o) return; const t = flightRun(), tk = q('#vehTanks'), ch = q('#vehChecks'); q('#vehTh').hidden = !(t && t.d); const none = () => { tk.innerHTML = ''; ch.innerHTML = ''; };
     if (!t) { o.innerHTML = '<div class="hint">Not run. About 15 s.</div>'; none(); tk.innerHTML = ch.innerHTML = '<div class="hint">No flight yet. Fly the vehicle for the numbers of this page.</div>'; return; }
     if (t.busy) { o.innerHTML = emptyMsg('Flying, about 15 s'); return; }
     if (t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return none(); }
@@ -198,7 +201,7 @@
     one('#ch-fm', '--s2', d.mach, v => v); one('#ch-fq', '--s3', d.q, v => v / 1e3); one('#ch-fac', '--s4', d.acceleration, v => v); one('#ch-fsm', '--s1', d.margin, v => v, { xlab: 'time, s', dec: 1 }); one('#ch-ft', '--s4', d.thrust, v => KIND.F.to(v), { xlab: 'time, s' });
   };
   ST.vehicle.best = function () {
-    const o = q('#optOut'); if (!o) return; const t = A.tk.flight_apogee; if (!t) { o.innerHTML = ''; return; }
+    const o = q('#optOut'); if (!o) return; const t = A.tk.flight_apogee; if (!t || !t.busy && !t.err && !t.d) { o.innerHTML = ''; return; }
     if (t.busy) { o.innerHTML = emptyMsg('Flying engines, about a minute'); return; } if (t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
     const d = t.d; if (!d) return; if (!d.best) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>No engine in these ranges flies within the limits.</span></div>'; return; }
     const n = d.now.error ? {} : d.now, f = (v, dp) => (v == null ? '-' : fmt(v, dp)), cur_ = v => getPath(O.cfg || engine.cfg, v.path) / v.scale, atEnd = v => Math.min(v.best - v.low, v.high - v.best) < 0.01 * (v.high - v.low);
@@ -207,14 +210,14 @@
   };
 
   ST.vehicle.spread = function () {
-    const o = q('#sprOut'); if (!o) return; const t = A.tk.flight_spread; if (!t) { o.innerHTML = '<div class="hint">Not run. Give the standard deviation of at least one input. A flight takes 1 to 3 s.</div>'; return; }
+    const o = q('#sprOut'); if (!o) return; const t = spreadRun(); if (!t) { o.innerHTML = '<div class="hint">Not run. Give the standard deviation of at least one input. A flight takes 1 to 4 s.</div>'; return; }
     if (t.busy) { o.innerHTML = C.progBox('flight_spread', 'Flying'); return; } if (t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
     const d = t.d; if (!d) return; const row = (k, l, dp) => (d.stats[k] ? [[l, fmt(d.stats[k].p5, dp), fmt(d.stats[k].p50, dp), fmt(d.stats[k].p95, dp), fmt(d.stats[k].std, dp)]] : []);
     o.innerHTML = (S.ran !== sprKey() ? '<div class="banner stl">' + GL.stale + '<span>The inputs changed after these flights. Press Fly the spread again.</span></div>' : '')
       + mx.table(['', '5 % are below', 'Half are below', '95 % are below', 'Standard deviation'], [].concat(row('apogee_m', 'Apogee, m', 0), row('max_mach', 'Maximum Mach number', 2), row('rail_exit_speed', 'Speed leaving the rail, m/s', 1), row('static_margin_min', 'Smallest static margin to burnout, calibres', 2), row('landing_speed', 'Landing speed, m/s', 1), row('landing_distance_m', 'Landing distance, m', 0)))
       + '<div class="hint">Landing ellipse of two standard deviations: ' + fmt(2 * d.ellipse.a, 0) + ' by ' + fmt(2 * d.ellipse.b, 0) + ' m, centre ' + fmt(Math.hypot(d.ellipse.east, d.ellipse.north), 0) + ' m from the pad. It holds 86 % of landings that are spread normally.</div>'
       + (d.ok < d.n ? '<div class="banner bad">' + GL.fail + '<span>' + (d.n - d.ok) + ' of ' + d.n + ' flights did not work out and are not in the table: ' + H(d.failures.join('. ')) + '</span></div>' : '')
-      + '<div class="hint">' + d.ok + ' flights, <span class="tag uv">UNVALIDATED</span>. Only the spread of your inputs is in it, not the error of the model.</div>' + mx.flags(d.flags);
+      + '<div class="hint">' + d.ok + ' flights, <span class="tag uv">UNVALIDATED</span>. The table holds the spread of your inputs. The error of the model comes on top.</div>' + (d.dropped ? '<div class="hint">The landing points are those of the top stage. The map leaves out the ' + d.dropped + ' dropped.</div>' : '') + mx.flags(d.flags);
   };
 
   const refreshState = () => { keep(); C.pageRefresh(true); };
@@ -238,7 +241,7 @@
     try {
       const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
       const r = await api('POST', '/api/upload/vehicle', { name: f.name, data: btoa(s), flight: A.fl.cfg });
-      A.fl = { cfg: r.config, ex: A.fl.ex, name: r.name + ', from ' + r.source, notes: r.notes }; delete A.tk.flight; C.log('Vehicle file ' + f.name + ' opened.', 'k'); redraw(); refreshState(); m.textContent = '';
+      A.fl = { cfg: r.config, ex: A.fl.ex, name: r.name + ', from ' + r.source, notes: r.notes }; if (r.whole) E.mode = 'table'; delete A.tk.flight; delete A.tk.flight_spread; C.log('Vehicle file ' + f.name + ' opened.', 'k'); redraw(); refreshState(); m.textContent = '';
     } catch (x) { m.textContent = ''; A.fl.notes = []; q('#vehNotes').innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(x.message) + '</span></div>'; }
     const i = q('#vehFile'); if (i) i.value = '';
   };
@@ -252,7 +255,7 @@
     const m = q('#sprMsg'), wrong = q('#vehSprBox .bad'); if (wrong) return; if (!Object.keys(S.sd).length) { if (m) m.textContent = 'Give the standard deviation of at least one input.'; return; }
     S.ran = sprKey(); delete A.tk.flight_spread; C.task('flight_spread', 'flight_spread', Object.assign(params(), { sd: Object.assign({}, S.sd), n: S.n }), { run: true, label: 'Spread of the flight', stage: 'vehicle' }); ST.vehicle.spread(); C.pageRefresh(true);
   };
-  const example = () => { ls.set('CaeVehicle', 'null'); A.fl = { cfg: clone(A.fl.ex), ex: A.fl.ex, name: EX, notes: [] }; E.mode = 'table'; S.sd = {}; delete A.tk.flight; delete A.tk.flight_spread; redraw(); C.pageRefresh(true); };
+  const example = () => { ls.set('CaeVehicle', 'null'); A.fl = { cfg: clone(A.fl.ex), ex: A.fl.ex, name: EX, notes: [] }; Object.assign(E, ENG0); S.sd = {}; S.n = 50; delete A.tk.flight; delete A.tk.flight_spread; redraw(); C.pageRefresh(true); };
   const find = () => {
     const c = A.fl.cfg;
       const p = { flight: clone(c) }, m = q('#optMsg'); let bad = '';
@@ -263,7 +266,7 @@
   document.addEventListener('click', e => {
     const hit = s => e.target.closest(s); if (hit('#vehOn,[data-vehon]')) setOn(true); if (hit('#vehOff')) setOn(false); if (!A.fl || !A.fl.cfg) return; const c = A.fl.cfg;
     if (hit('#vehOpen')) q('#vehFile').click();
-    if (hit('#vehSave')) { saveText(JSON.stringify(c, null, 2), String(c.name || 'vehicle').replace(/[^\w.-]+/g, '_') + '.json', 'application/json'); C.log('Vehicle saved. Open it again here, or fly it with bsep flight.', 'k'); }
+    if (hit('#vehSave')) { saveText(JSON.stringify(c, null, 2), String(c.name || 'vehicle').replace(/[^\w.-]+/g, '_') + '.json', 'application/json'); C.log(E.mode === 'table' ? 'Vehicle saved. Open it again here, or fly it with bsep flight.' : 'Vehicle saved with the engine and tanks of the vehicle table. The design engine is not in the file: give it to bsep flight with --engine.', 'k'); }
     if (hit('#vehEx')) { example(); return; }
     if (hit('#vehAddM')) { c.dry.push({ name: 'added mass', mass: 1, x_cg: +(c.body.nose_length + c.body.body_length / 2).toPrecision(3), i_axial: 0, i_transverse: 0 }); redraw(); refreshState(); }
     if (hit('#vehAddP')) { c.recovery = c.recovery || []; c.recovery.push(c.recovery.length ? { name: 'main', diameter: 2.5, cd: 0.8, event: 'altitude', altitude: 300, delay: 0, opening_factor: 1 } : { name: 'drogue', diameter: 0.6, cd: 0.8, event: 'apogee', altitude: 0, delay: 0, opening_factor: 1 }); redraw(); refreshState(); }
@@ -278,10 +281,10 @@
   const flown = label => C.actOr(on, first, { label, doing: 'Flying', run: fly, busy: busy('flight'), off: ready });
   const vs = () => { const v = on() && C.vehicleState(); return v && ['fail', 'stale', 'running', 'warn', 'pass'].includes(v.status) ? [v.status, v.why] : null; };
   C.branch('10.1', { act: C.actOr(on, first, { label: 'Open a vehicle file', run: () => q('#vehFile').click(), off: ready }), key: () => (on() && A.fl && A.fl.cfg ? fmt((A.fl.cfg.dry || []).reduce((a, x) => a + x.mass, 0), 1) + ' kg dry' : '') });
-  C.branch('10.2', { act: flown('Fly'), key: () => { const d = D(); return d ? fmt(d.summary.apogee_m, 0) + ' m' : ''; }, st: () => { const t = on() && A.tk.flight; return !t ? null : t.busy ? ['running', 'Flying'] : t.err ? ['fail', t.err] : D() ? null : ['stale', 'Inputs changed after this flight']; } });
+  C.branch('10.2', { act: flown('Fly'), key: () => { const d = D(); return d ? fmt(d.summary.apogee_m, 0) + ' m' : ''; }, st: () => { const t = on() && flightRun(); return !t ? null : t.busy ? ['running', 'Flying'] : t.err ? ['fail', t.err] : D() ? null : ['stale', 'Inputs changed after this flight']; } });
   C.branch('10.3', { act: flown('Fly with this engine'), key: () => (on() ? (SRC.find(s => s[0] === E.mode) || [])[1].split(',')[0].toLowerCase() : '') });
   C.branch('10.4', { act: flown('Check the limits'), key: () => { const n = on() && A.fl && A.fl.cfg ? Object.values(A.fl.cfg.checks || {}).filter(isNum).length : 0; return n ? n + ' set' : ''; }, st: vs });
   C.branch('10.5', { act: C.actOr(on, first, { label: 'Find the engine', doing: 'Flying', run: find, busy: busy('flight_apogee'), off: ready }), key: () => { const t = on() && A.tk.flight_apogee, b = t && t.d && t.d.best; return b ? fmt(b.apogee_m, 0) + ' m' : ''; } });
   C.branch('10.6', { act: Object.assign(C.actOr(on, first, { label: 'Fly the spread', doing: 'Flying', run: flySpread, busy: busy('flight_spread'), off: () => ready() || (Object.keys(S.sd).length ? '' : 'Give the standard deviation of at least one input') }), { cancel: () => engine.cancel('flight_spread') }),
-    key: () => { const d = sprNow(); return d ? fmt(d.stats.apogee_m.p5, 0) + ' to ' + fmt(d.stats.apogee_m.p95, 0) + ' m' : ''; }, st: () => { const t = on() && A.tk.flight_spread; return !t ? null : t.busy ? ['running', 'Flying'] : t.err ? ['fail', t.err] : S.ran !== sprKey() ? ['stale', 'Inputs changed after these flights'] : t.d.ok < t.d.n ? ['warn', t.d.n - t.d.ok + ' flights did not work out'] : null; } });
+    key: () => { const d = sprNow(); return d ? fmt(d.stats.apogee_m.p5, 0) + ' to ' + fmt(d.stats.apogee_m.p95, 0) + ' m' : ''; }, st: () => { const t = on() && spreadRun(); return !t ? null : t.busy ? ['running', 'Flying'] : t.err ? ['fail', t.err] : S.ran !== sprKey() ? ['stale', 'Inputs changed after these flights'] : t.d.ok < t.d.n ? ['warn', t.d.n - t.d.ok + ' flights did not work out'] : null; } });
 })(CAE);
