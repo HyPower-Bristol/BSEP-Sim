@@ -572,7 +572,7 @@ def datafiles(cfg, p, ctx):
         for fn in files:
             if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")):
                 continue
-            rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT)
+            rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT).replace(os.sep, "/")
             if q in rel.lower():
                 out.append(rel)
         if len(out) >= 400:
