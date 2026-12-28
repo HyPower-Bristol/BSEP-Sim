@@ -577,7 +577,7 @@ def shape(d, res):
     keys = ("x", "x0", "x1", "T_max", "T_mean_hot", "nodes", "bricks", "helix_deg", "march", "profile", "liner", "circuit", "leg", "n_round")
     num = lambda v: None if math.isnan(v) else v                                                            # noqa: E731
     return dict({k: d[k] for k in keys}, rows=[dict({k: v for k, v in r.items() if k != "yield_"}, use=num(r["use"]), sy=num(r["yield_"])) for r in d["rows"]],
-                two_d=against_2d(d, res), calculix=calculix() is not None, flags=flags)
+                two_d=against_2d(d, res), simplified=len(c["legs"]) > 1 or printed_differs(c["cfg"]), calculix=calculix() is not None, flags=flags)
 
 
 def add_cli(sub):

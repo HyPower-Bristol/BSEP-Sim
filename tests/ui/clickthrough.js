@@ -254,8 +254,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       let n = 0, sum = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200) { n++; sum += a[i] * 3 + a[i + 1] * 5 + a[i + 2] * 7; } if (n < 0.03 * w * h) note('SECTOR draws nothing for ' + k); seen.add(sum);
     }
     if (seen.size < 5) note('SECTOR looks the same in two colours');
+    document.querySelector('#s3x').value = '40'; document.querySelector('#s3run').click(); await sleep(100); await wait(done('st-sec3')); await settle(); if (st() !== 'warn') note('SECTOR at a cold place gives ' + st());
     CAE.openNode('5.3/cell'); await wait(done('st-fe')); await settle(); const cv = () => document.querySelector('#feV').toDataURL(), was = cv(); document.querySelector('[data-fek="use"]').click(); if (cv() === was) note('WALL CELL does not change its stress field');
-    CAE.openNode('5.3/sector'); engine.edit('operating.pc', engine.cfg.operating.pc * 0.97); if (!await wait(() => pic().hidden && st() !== 'pass')) note('SECTOR of the old design stays on the page'); engine.undo(); await settle(); return [step];
+    CAE.openNode('5.3/sector'); engine.edit('operating.pc', engine.cfg.operating.pc * 0.97); await sleep(300); if (!pic().hidden || st() === 'pass') note('SECTOR of the old design stays on the page'); engine.undo(); await settle(); return [step];
   };
 
   /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */

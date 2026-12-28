@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 
 from bsep_sim.engine import io
-from bsep_sim.server import compute, tier3
+from bsep_sim.server import cae_studies, compute, tier3
 from bsep_sim.server.inputs import InputError
 
-DEMO = Path(__file__).resolve().parents[1] / "configs" / "demo_3kN_40bar.yaml"
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -51,6 +52,9 @@ def test_every_pair_works_on_the_demo_and_on_an_n2o_engine(cfg):
     pairs = [[p, of] for p, of in (("LOX/IPA", 1.9), ("LOX/ETHANOL", 1.7), ("LOX/METHANE", 3.06), ("LOX/RP1", 2.45), ("N2O/IPA", 6.06), ("N2O/ETHANOL", 5.33))]
     for c in (cfg, io.load(DEMO.with_name("example_2kN_30bar_n2o_ipa.yaml"))):
         for r in tier3.run_task("st_pairs", c, {"pairs": pairs})["rows"]:
+            if c is not cfg and r["pair"] == "N2O/IPA":          # the IPA boils or dries out at the wall at every O/F, as the Cooling stage says of this engine
+                assert not r["ok"]
+                continue
             assert r["ok"] and not r.get("error") and r["T_wg_max_K"] <= r["limit_K"], (c.name, r)
             ox, fuel = r["pair"].split("/")
             assert (r["patch"].get("operating.ox_T", c.operating.ox_T) is None) == (ox == "LOX") and r["patch"].get("cooling.0.coolant", c.cooling[0].coolant) == fuel
@@ -75,3 +79,25 @@ def test_a_new_engine_gets_a_jacket_that_holds(ox, fuel, thrust, of):
         assert d["of_ok"] < of and d["T_wg_max_K"] > d["limit_K"]
         d = tier3.run_task("jacket_check", EngineConfig(**new_engine(dict(spec, of=d["of_ok"]))), {})
     assert d["ok"] and d["T_wg_max_K"] <= d["limit_K"]
+
+
+def test_a_pair_whose_coolant_dries_out_does_not_hold():
+    cfg = io.load(ROOT / "configs" / "example_2kN_30bar_n2o_ethanol.yaml")
+    r = cae_studies._pair_at(cfg, {"operating.of": cfg.operating.of, "cooling.0.correlation": "liu_winterton"}, cfg.operating.oxidizer)
+    assert r["T_wg_max_K"] < r["limit_K"] and r["burnout"] == "FAIL" and r["ok"] is False
+
+
+def test_a_wall_that_cannot_be_solved_in_2d_does_not_hold(cfg):
+    roof = cfg.model_copy(update=dict(cooling=[cfg.cooling[0].model_copy(update=dict(roof_gable_deg=45.0))]))
+    for c, ok in ((cfg, True), (roof, False)):
+        r = cae_studies._pair_at(c, {"operating.of": c.operating.of}, c.operating.oxidizer)
+        assert r["T_wg_max_K"] < r["limit_K"] and r["wall_open"] is not ok and r["ok"] is ok
+
+
+def test_the_wall_of_a_comparison_is_the_hotter_2d_one(cfg):
+    """The demo wall is at 1,164 K in the cooling run and at 1,191 K in the 2-D section: a limit between them is passed."""
+    c = cfg.model_copy(update=dict(limits=dict(T_wg_max=dict(max=1180.0))))
+    r = cae_studies._pair_at(c, {"operating.of": c.operating.of}, c.operating.oxidizer)
+    assert r["T_wg_max_K"] == pytest.approx(1191, abs=4) and not r["ok"]
+    row = next(r for r in tier3.run_task("st_coolants", c, {})["rows"] if r["coolant"] == "IPA")
+    assert row["T_wg_max_K"] < 1180 < row["wall_T_K"] and row["wall_ok"] is False
