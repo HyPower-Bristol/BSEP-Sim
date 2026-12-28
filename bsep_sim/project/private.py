@@ -10,7 +10,8 @@ from pathlib import Path
 
 from bsep_sim.textio import WORK
 
-_PART = r"[^\"'<>|\n\r\t,;/\\]+"
+_FILE = r"\.(?:csv|txt|md|json|ya?ml|html?|svg|png|jpe?g|webp|pdf|xlsx?|h5|hdf5|dxf|stl|step|log|zip|py|mp4)\s"          # the end of a file name, so the words after it are no folder
+_PART = rf"(?:(?!{_FILE})[^\"'<>|\n\r\t,;/\\])+"
 _ROOTS = r"(?:[A-Za-z]/(?:Users|home)|run/media|Users|users|home|root|Volumes|private|tmp|var|mnt|media|opt|srv|workspace|data|scratch|work|net|nfs|shared|storage|cluster|lustre|gpfs)"
 _VARS = r"(?:%(?:USERPROFILE|HOMEPATH|HOMEDRIVE|HOMESHARE|USERNAME|APPDATA|LOCALAPPDATA|TEMP|TMP|OneDrive\w*)%|\$\{?(?:HOME|USER|LOGNAME|TMPDIR|env:\w+)\b\}?)"
 PATHS = [re.compile(p) for p in (
@@ -19,13 +20,13 @@ PATHS = [re.compile(p) for p in (
     rf"(?<![\w\\])(?:\.\.\\{{1,2}})+(?:Users|home)\\(?:{_PART}\\{{1,2}})*[^\s\"'<>|,;/\\]*",
     rf"{_VARS}(?:[/\\]{{1,2}}(?:{_PART}[/\\]{{1,2}})*[^\s\"'<>|,;/\\]*)?",                # %USERPROFILE%\file.csv, $HOME/file.csv
     rf"(?<![\w.~/-])/{_ROOTS}/(?:{_PART}/)*[^\s\"'<>|,;/\\]*",                      # /home/name/a folder/file.csv
-    rf"(?<![\w.~/:+<-])/[A-Za-z][\w .-]*/(?:{_PART}/)+[^\s\"'<>|,;/\\]*",                # /projects/engine/runs/file.csv: any other root with two folders or more
+    rf"(?<![\w.~/+<-])(?<!url\()/\w[\w.-]{{2,}}/(?:{_PART}/)+[^\s\"'<>|,;/\\]*",                # /projects/engine/runs/file.csv: any other root with two folders or more
     rf"(?<!\w)[A-Za-z]:\\{{1,2}}(?:{_PART}\\{{1,2}})*[^\s\"'<>|,;/\\]*",            # C:\Users\name\file.csv, also as JSON writes it
     rf"(?<!\w)[A-Za-z]:/(?!/)(?:{_PART}/)*[^\s\"'<>|,;/\\]*",
     rf"(?<![\w\\])\\\\(?:{_PART}\\{{1,2}})+[^\s\"'<>|,;/\\]*",                       # \\server\share
     rf"(?<!\w)~/(?:{_PART}/)*[^\s\"'<>|,;/\\]*")]
 IN_BINARY = [PATHS[0], PATHS[1], PATHS[4], re.compile(r"[A-Za-z]:\\+(?:Users|Documents and Settings)\\"), re.compile(r"\\\\[\w.-]{2,}\\+[\w$ .-]{3,}")]          # fewer, since packed numbers look like short paths
-_LABEL = r"[\w-]*(?:passwor[dt]|passwd|pwd|passphrase|passcode|secret|credential|token|api[_ -]?key|access[_ -]?key|private[_ -]?key)s?(?:[_-]\w+)*"
+_LABEL = r"(?<![\w-])[\w-]*(?:passwor[dt]|passwd|pwd|passphrase|passcode|secret|credential|token|api[_ -]?key|access[_ -]?key|private[_ -]?key)s?(?:[_-]+[^\W_]+)*"
 _ALONE = re.compile(rf"(?i)^\W*(?:\w+\W+){{0,3}}{_LABEL}\W*$")          # a line that is only a label, with the value on the next one
 SECRETS = [(re.compile(p), what) for p, what in (
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "a private key"),

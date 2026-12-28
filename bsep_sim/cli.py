@@ -1045,6 +1045,9 @@ def _main(argv=None):
         if a.cmd in RESULT_FOLDERS:
             end, inside = RESULT_FOLDERS[a.cmd]
             io.check_folder(a.out or f"runs/{cfg.name}{end}", *inside)
+        for k in RESULT_FILES.get(a.cmd, ()):
+            if getattr(a, k):
+                io.check_file(getattr(a, k))
     except io.ConfigError as e:
         print(f"bsep {a.cmd}: {e}", file=sys.stderr)
         return EXIT_CONFIG
@@ -1056,7 +1059,9 @@ def _main(argv=None):
         return _stop(a.cmd, e)
 
 
-RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ())}     # end of the default name, folders inside
+RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ()),
+                  "feed": ("_feed", ()), "manifold": ("_manifold", ()), "igniter": ("_igniter", ())}     # end of the default name, folders inside
+RESULT_FILES = {"joints": ("out",), "nozzle": ("out", "save")}     # the options that name a file
 
 
 def _dispatch(a, cfg):
@@ -1099,7 +1104,7 @@ def _dispatch(a, cfg):
             try:
                 z.write_bytes(bundle.zip_folder(folder))
                 print(f"zip:    {z}")
-            except bundle.ProjectError as e:          # the report itself is written, so its checks still count
+            except (bundle.ProjectError, OSError) as e:          # the report itself is written, so its checks still count
                 print(f"bsep report: no zip was written: {e}", file=sys.stderr)
                 return table_code(d, a.strict) or EXIT_CONFIG
         return table_code(d, a.strict)

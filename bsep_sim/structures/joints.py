@@ -283,7 +283,8 @@ def add_cli(sub):
 def run_cli(a, cfg):
     from bsep_sim.engine.analysis import analyze
     if cfg.structures is None or not cfg.structures.joints:
-        raise ValueError("the design has no structures.joints list")
+        from bsep_sim.engine.io import ConfigError
+        raise ConfigError("the design has no structures.joints list")
     out = of(analyze(cfg.model_copy(update=dict(transient=None, losses=None)), run_regen=False))
     for j in out:
         print(f"\n{j['name']}: {j['status']}" + ("" if j["pressure"] is None else f"\n  pressure {j['pressure'] / 1e5:.1f} bar gauge ({j['basis']})"))
@@ -296,6 +297,8 @@ def run_cli(a, cfg):
     print("\nUNVALIDATED: no joint test is held")
     if a.out:
         import csv
+        from pathlib import Path
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         with open(a.out, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["joint", "check", "status", "margin", "value", "limit", "unit", "why"])

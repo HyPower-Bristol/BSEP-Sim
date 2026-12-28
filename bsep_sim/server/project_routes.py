@@ -31,7 +31,8 @@ def _of_design(folder, cfg) -> bool:
         old = json.loads((folder / "data" / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return (folder / "report.html").is_file() and old.get("config_sha256") == manifest(cfg)["config_sha256"]
+    now = manifest(cfg)
+    return (folder / "report.html").is_file() and all(old.get(k) == now[k] for k in ("config_sha256", "input_files"))
 
 
 def gathered(cd, cfg, d) -> bundle.Project:

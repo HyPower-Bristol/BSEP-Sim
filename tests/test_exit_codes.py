@@ -102,6 +102,8 @@ def test_fire_and_plan_refuse_an_output_file_or_a_list_they_cannot_use(tmp_path,
                        (("fire", HARDWARE, *at, "--json", tmp_path), "is a folder"),
                        (("plan", HARDWARE, *at, "-o", tmp_path / "a file/p"), "a file is a file"),
                        (("run", DEMO, "-o", tmp_path / "a file/r"), "a file is a file"), (("report", DEMO, "--format", "docx"), "unknown ['docx']"),
+                       *(((c, DEMO, "-o", tmp_path / "a file"), "a file is a file") for c in ("feed", "manifold", "igniter")),
+                       (("nozzle", DEMO, "-o", tmp_path), "is a folder"), (("joints", DEMO, "-o", tmp_path), "is a folder"), (("joints", DEMO), "no structures.joints list"),
                        (("plan", HARDWARE, *at, "-o", tmp_path / "p"), "p.html is a folder"),
                        (("plan", HARDWARE, "--pc", "abc"), "'abc' is not a list of numbers"),
                        (("plan", HARDWARE, "--pc", "20:60:x"), "'20:60:x' is not a list of numbers")):
