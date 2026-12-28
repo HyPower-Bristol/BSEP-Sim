@@ -71,15 +71,16 @@ def test_an_engine_without_cooling_gets_a_datasheet_and_a_plain_answer_for_the_r
     assert "this design has no cooling circuit" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], "pip install trimesh shapely"), ("nicegui", ["ui"], "pip install nicegui")])
-def test_a_package_that_the_wheel_does_not_bring_is_named(monkeypatch, capsys, package, args, says):
-    """pip installs the wheel without the packages of the optional groups. These commands ended in a traceback."""
+@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], ""), ("trimesh", ["printcheck", "part.stl"], "pip install trimesh rtree"), ("nicegui", ["ui"], "pip install nicegui")])
+def test_a_package_that_the_wheel_does_not_bring_is_named(tmp_path, monkeypatch, capsys, package, args, says):
+    """pip installs the wheel without the packages of the optional groups. These commands ended in a traceback. The list of CAD parts needs none of them."""
+    (tmp_path / "part.stl").write_text("solid a\nendsolid a\n", encoding="utf-8")
     for m in [m for m in sys.modules if m.split(".")[0] == package or m.startswith(("bsep_sim.cad", "bsep_sim.ui.app"))]:
         monkeypatch.delitem(sys.modules, m)
     monkeypatch.setitem(sys.modules, package, None)
-    assert cli.main(args) == 1
+    assert cli.main([str(tmp_path / a) if a == "part.stl" else a for a in args]) == (1 if says else 0)
     err = capsys.readouterr().err
-    assert f"without the package {package}" in err and says in err
+    assert package in err and says in err if says else not err
 
 
 def test_result_files_hold_no_number_that_json_does_not_know(tmp_path):

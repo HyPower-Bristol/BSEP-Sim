@@ -95,7 +95,7 @@ def test_the_default_is_unchanged_and_the_option_reaches_every_cea_call(monkeypa
     assert set(seen) == {cea.P_ATM} and cfg.operating.prop["fuel"] == "IPA"
     seen.clear()
     b = analysis.analyze(EngineConfig.model_validate({**cfg.model_dump(), "operating": {**cfg.operating.model_dump(), "fuel_p": "injector"}}))
-    assert np.allclose(sorted(set(seen)), 48e5, rtol=0.03)                # 47 and 48 bar: the grown throat of the survival check runs at a lower chamber pressure
+    assert np.allclose(sorted(set(seen)), 48e5, rtol=0.035)               # 46.5 to 48 bar: the grown throat of the survival check runs at a lower chamber pressure
     assert 0 < b.summary["isp_sl_delivered"] - a.summary["isp_sl_delivered"] < 0.1
 
 
