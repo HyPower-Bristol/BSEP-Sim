@@ -61,10 +61,10 @@ Above it a strip theory is used, which needs the leading edge of the fin to lie 
 The body is rigid and free to move and turn in all directions, over a flat Earth that does not rotate. With the reference point fixed in the body, the balance of forces is
 
 \[
-m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - m \, \omega \times \dot r_c - \dot m_{out} \, \omega \times (r_e - r_c) \tag{3}
+m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - 2 \, \omega \times \left( m \dot r_c + \dot m_{out} (r_e - r_c) \right) \tag{3}
 \]
 
-and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The derivation in the RocketPy documents [@ceotto2021rocketpy] leads to the same terms.
+and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The last term is the propellant on its way from the tanks to the nozzle. The program RocketPy [@ceotto2021rocketpy] has the same terms, and no term that depends on the speed over the ground.
 
 On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, treats it as a point. Its thrust acts along the flight path and its drag along the air that flows past. A rocket that leaves a slow rail in wind also turns into the wind over some distance, which needs its pitch inertia, so only the full model has that turn.
 
@@ -173,7 +173,8 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Free flight without air | within 1 × 10⁻⁷ m |
 | Vertical burn without air, against the rocket equation | within 1 × 10⁻⁸ m |
 | Speed off the rail | equal to the closed form |
-| Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 7 × 10⁻⁵, and four times better with half the time step |
+| Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 3 × 10⁻⁵, and 16 times better with a quarter of the time step |
+| The same flight and wind seen from a frame moving sideways at 50 m/s | same attitude within 1 × 10⁻⁷ |
 | Energy and spin in free flight for 20 s | kept within 1 × 10⁻⁸ |
 | Both flight options going straight up | same apogee within 2 × 10⁻⁵ |
 

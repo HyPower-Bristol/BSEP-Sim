@@ -14,13 +14,13 @@ here the removed mass is taken from the user's tank/grain histories). With V the
 omega the body rate, m(t), r_c(t) the CG relative to O, I_O(t) the inertia about O, r_e the exit-plane point,
 mdot_out = -dm/dt the exhaust flow and F, M the external force and moment about O (thrust included):
 
-  m (dV/dt + w x V) - m rc x dw/dt = F - m w x (w x rc) - m w x drc/dt - mdot_out w x (r_e - rc)
-  m rc x dV/dt + I_O dw/dt        = M - [ mdot_out (r_e - rc) x V + m drc/dt x V + dI_O/dt w
-                                          + w x (m rc x V + I_O w) + m V x (w x rc) + mdot_out r_e x (w x r_e)
+  m (dV/dt + w x V) - m rc x dw/dt = F - m w x (w x rc) - 2 w x (m drc/dt + mdot_out (r_e - rc))
+  m rc x dV/dt + I_O dw/dt        = M - [ dI_O/dt w + w x (m rc x V + I_O w) + m V x (w x rc) + mdot_out r_e x (w x r_e)
                                           + exit-ring inertia terms ]
 
-Jet damping, Coriolis and thrust terms appear explicitly. The frozen-mass assumption (mass removed in place from
-the tanks, momentum of propellant moving in feed lines neglected) is the model's, not the source's.
+Jet damping, Coriolis and thrust terms appear explicitly. m drc/dt + mdot_out (r_e - rc) is the momentum, relative to the
+body, of the propellant on its way from the tanks to the nozzle exit. Without it the turn would depend on the speed over the
+ground. Its own rate of change (start-up, shut-down) is left out.
 
 Validity guards (raise `ValidityError`): angle of attack beyond `alpha_max` (the Barrowman model assumes small
 alpha), flow reaching the tail first, altitude outside the US76 range of `atmosphere.py`, fin/body aerodynamics
@@ -234,12 +234,12 @@ class _Sim:
         M = M + _cross(self.r_e, FT)
         # jet terms
         rem = self.r_e - rc
-        rhs1 = (F - m * _cross(w, V) - m * _cross(w, _cross(w, rc)) - m * _cross(w, rcd)
-                - mdot_out * _cross(w, rem))
+        flow = m * rcd + mdot_out * rem      # momentum of the propellant moving through the body
+        rhs1 = F - m * _cross(w, V) - m * _cross(w, _cross(w, rc)) - 2 * _cross(w, flow)
         ring = mdot_out * np.array([w[0] * self.re_ring ** 2 / 4, w[1] * self.re_ring ** 2 / 4,
                                     w[2] * self.re_ring ** 2 / 2])
         H = m * _cross(rc, V) + I @ w
-        rhs2 = (M - (mdot_out * _cross(rem, V) + m * _cross(rcd, V) + Id @ w + _cross(w, H)
+        rhs2 = (M - (Id @ w + _cross(w, H)
                      + m * _cross(V, _cross(w, rc)) + mdot_out * _cross(self.r_e, _cross(w, self.r_e))
                      + ring))
         S = _skew(rc)
