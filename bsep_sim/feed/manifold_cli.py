@@ -22,6 +22,7 @@ def add_cli(sub):
 
 def cli_main(a, cfg):
     from bsep_sim.cli import _flags, _table, flag_code
+    from bsep_sim.feed.verdict import FAILED
     from bsep_sim.feed import manifold as M
     from bsep_sim.feed.spec import ManifoldShape
     from bsep_sim.report.document import _json_default
@@ -55,4 +56,4 @@ def cli_main(a, cfg):
     _flags(o["flags"])
     (out / "manifold.json").write_text(dump_json(dict(spec=spec.model_dump(mode="json"), result=o), indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
-    return flag_code(o["flags"], a.strict, ("MANIFOLD:",))
+    return flag_code(o["flags"], a.strict, FAILED)

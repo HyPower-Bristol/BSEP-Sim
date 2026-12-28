@@ -359,7 +359,7 @@ def test_saving_keeps_the_chips():
     src = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
     handler = src[src.index("  engine.on('load', ") + len("  engine.on('load', "):]
     handler = handler[:handler.index("\n\n")].rstrip().removesuffix(");")
-    save = re.search(r"async save\(name\) \{.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
+    save = re.search(r"async save\(name, over\) \{.*?\n.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
     out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler};
       const E = {{cfg: {{}}}}, clone = x => x, normalise = x => x, key = () => '', send = () => 0, api = async () => 0, emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{}}), {save}}};
       (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const kept = Object.keys(A.vars).length; load(); console.log(JSON.stringify([kept, Object.keys(A.vars).length, seen])); }})();""")

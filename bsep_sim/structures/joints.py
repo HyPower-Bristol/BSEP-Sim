@@ -273,9 +273,11 @@ def flags(joints):
 
 
 def add_cli(sub):
+    from bsep_sim.cli import STRICT
     p = sub.add_parser("joints", help="bolts, flange thickness, joint separation and O-ring of the chamber joints (docs/models/structures-joints.md)")
     p.add_argument("config", help="design file with a structures.joints list")
     p.add_argument("-o", "--out", default=None, help="also write the checks as CSV")
+    p.add_argument("--strict", action="store_true", help=STRICT)
 
 
 def run_cli(a, cfg):
@@ -299,4 +301,5 @@ def run_cli(a, cfg):
             w.writerow(["joint", "check", "status", "margin", "value", "limit", "unit", "why"])
             w.writerows([j["name"], r["label"], r["status"], r["margin"], r["value"], r["limit"], r["unit"], r["why"]] for j in out for r in j["rows"])
         print(f"written to {a.out}")
-    return 1 if any(j["status"] == FAIL for j in out) else 0
+    from bsep_sim.cli import verdict_code
+    return verdict_code(*([f"{j['name']}: {r['label']}" for j in out for r in j["rows"] if r["status"] == s] for s in (FAIL, NOT)), a.strict)

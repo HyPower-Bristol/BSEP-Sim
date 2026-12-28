@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Job list of the server, and the project and version routes of the app (docs/models/job-list.md, docs/models/project-files.md)."""
 import json
+import os
 import socket
 import threading
 import time
@@ -14,6 +15,7 @@ import yaml
 
 from bsep_sim import cli
 from bsep_sim.engine import io
+from bsep_sim.engine.config import EngineConfig
 from bsep_sim.project import bundle, history
 from bsep_sim.server import inputs, job_list, project_routes, store
 from bsep_sim.server.app import create_app
@@ -156,6 +158,13 @@ def test_kept_results_stay_within_their_limit(tmp_path, monkeypatch):
     assert sorted(p.stem for p in job_list.folder().iterdir()) == ["k4", "k5", "new"] and job_list.stored("new") == dict(n=9) and job_list.stored("k0") is None
     job_list._store("files", dict(files=dict(html="x_report/report.html")))
     assert job_list.stored("files") is None                       # the report it names is gone
+    f = inputs.RUNS / "x_report/report.html"
+    f.parent.mkdir(parents=True)
+    f.write_text("design A", encoding="utf-8")
+    job_list._store("files", dict(files=dict(html="x_report/report.html", data="x_report")))
+    assert job_list.stored("files") == dict(files=dict(html="x_report/report.html", data="x_report"))
+    f.write_text("design B", encoding="utf-8")                      # another design with the same name was reported since
+    assert job_list.stored("files") is None
 
 
 def test_jobs_from_the_command_line(place, tmp_path, capsys):
@@ -230,10 +239,30 @@ def test_a_report_of_the_app_as_one_zip(client, place):
     f = inputs.RUNS / "demo_report"
     f.mkdir(parents=True, exist_ok=True)
     (f / "report.html").write_text(f"<p>{place / 'x.yaml'}</p>", encoding="utf-8")
-    r = client.get("/api/report-zip/demo")
+    r = client.get("/api/report-zip/demo_report")
     assert r.status_code == 200 and zipfile.ZipFile(BytesIO(r.content)).read("demo_report/report.html") == b"<p>x.yaml</p>"
-    assert client.get("/api/report-zip/none").status_code == 422 and client.get("/api/report-zip/..%2F..%2Fx").status_code in (404, 422)
+    assert all(client.get(f"/api/report-zip/{n}").status_code == 422 for n in ("none", "none_report", "demo")) and client.get("/api/report-zip/..%2F..%2Fx").status_code in (404, 422)
     assert bundle.SUFFIX == ".bsep.zip"
+    (inputs.RUNS / "demo_report_short").mkdir()
+    (inputs.RUNS / "demo_report_short/report.html").write_text("short", encoding="utf-8")
+    assert zipfile.ZipFile(BytesIO(client.get("/api/report-zip/demo_report_short").content)).read("demo_report_short/report.html") == b"short"
+
+
+def test_a_project_takes_the_newest_report_of_the_design_as_it_is(client, place):
+    from bsep_sim.engine.provenance import manifest
+    c, other = small(), small(of=1.3)
+    c["name"] = other["name"] = "packed"
+    ask = lambda: client.post("/api/project/contents", json=dict(config=c, report=True))                      # noqa: E731
+    for i, (end, of) in enumerate((("_report", c), ("_report_short", c), ("_report", other))):
+        f = inputs.RUNS / f"packed{end}"
+        (f / "data").mkdir(parents=True, exist_ok=True)
+        (f / "report.html").write_text(end, encoding="utf-8")
+        os.utime(f / "report.html", (i + 1, i + 1))
+        (f / "data/manifest.json").write_text(json.dumps(manifest(EngineConfig.model_validate(of))), encoding="utf-8")
+        r = ask()
+        assert r.status_code == 200 and {n["name"].split("/")[1] for n in r.json()["files"] if n["name"].startswith("results/")} == {f"packed{'_report' if i == 0 else '_report_short'}"}
+    (inputs.RUNS / "packed_report_short/data/manifest.json").unlink()
+    assert ask().status_code == 422
 
 
 # ---------- review of 2026-12-23 ----------

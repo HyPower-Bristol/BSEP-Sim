@@ -19,6 +19,7 @@ PATHS = [re.compile(p) for p in (
     rf"(?<![\w\\])(?:\.\.\\{{1,2}})+(?:Users|home)\\(?:{_PART}\\{{1,2}})*[^\s\"'<>|,;/\\]*",
     rf"{_VARS}(?:[/\\]{{1,2}}(?:{_PART}[/\\]{{1,2}})*[^\s\"'<>|,;/\\]*)?",                # %USERPROFILE%\file.csv, $HOME/file.csv
     rf"(?<![\w.~/-])/{_ROOTS}/(?:{_PART}/)*[^\s\"'<>|,;/\\]*",                      # /home/name/a folder/file.csv
+    rf"(?<![\w.~/:+<-])/[A-Za-z][\w .-]*/(?:{_PART}/)+[^\s\"'<>|,;/\\]*",                # /projects/engine/runs/file.csv: any other root with two folders or more
     rf"(?<!\w)[A-Za-z]:\\{{1,2}}(?:{_PART}\\{{1,2}})*[^\s\"'<>|,;/\\]*",            # C:\Users\name\file.csv, also as JSON writes it
     rf"(?<!\w)[A-Za-z]:/(?!/)(?:{_PART}/)*[^\s\"'<>|,;/\\]*",
     rf"(?<![\w\\])\\\\(?:{_PART}\\{{1,2}})+[^\s\"'<>|,;/\\]*",                       # \\server\share
@@ -58,6 +59,9 @@ def _own():
     return sorted(out, key=len, reverse=True)
 
 
+_END = r"\s(?![^\"'<>|,;/\\\n]*[^\s:\"'<>|,;/\\][/\\])"          # a space that ends a path. The one in "my notes/file.csv" is inside a folder name
+
+
 def _last(m) -> str:
     return next((x for x in reversed(re.split(r"[/\\]+", m if isinstance(m, str) else m.group(0))) if x and not x.endswith(":") and x != ".." and not re.fullmatch(_VARS, x)), "")
 
@@ -65,7 +69,7 @@ def _last(m) -> str:
 def cleaned(text: str) -> str:
     """The text with the name of the file in place of every path on this computer."""
     for own in _own():
-        text = re.sub(re.escape(own) + rf"(?:[/\\]+{_PART})*?(?=[/\\]*[^\s\"'<>|,;/\\]*(?:[\s\"'<>|,;]|$))[/\\]*", "", text)
+        text = re.sub(re.escape(own) + rf"(?:[/\\]+{_PART})*?(?=[/\\]*[^\s\"'<>|,;/\\]*(?:[\"'<>|,;]|$|{_END}))[/\\]*", "", text, flags=re.M)
     for rx in PATHS:
         text = rx.sub(_last, text)
     return text

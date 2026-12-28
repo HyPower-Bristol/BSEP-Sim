@@ -3,6 +3,7 @@
 """Routes of the app for project files, versions of a design and the job list (docs/models/project-files.md, docs/models/job-list.md)."""
 from __future__ import annotations
 
+import json
 import re
 import shutil
 
@@ -12,6 +13,7 @@ from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
+from bsep_sim.engine.provenance import manifest
 from bsep_sim.project import bundle, history, private
 from bsep_sim.server import inputs, store, wiring
 from bsep_sim.textio import in_data, input_file
@@ -21,6 +23,15 @@ PROJECTS = "uploads/projects"
 
 def _bad(path, message):
     return inputs.InputError([dict(path=path, message=message)])
+
+
+def _of_design(folder, cfg) -> bool:
+    """Whether the report in this folder is of this design: one with the same name can be of an earlier state of it or of another design."""
+    try:
+        old = json.loads((folder / "data" / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (folder / "report.html").is_file() and old.get("config_sha256") == manifest(cfg)["config_sha256"]
 
 
 def gathered(cd, cfg, d) -> bundle.Project:
@@ -39,9 +50,10 @@ def gathered(cd, cfg, d) -> bundle.Project:
     results = []
     if d.get("report"):
         f = inputs.RUNS / (re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60] + "_report")
-        if not (f / "report.html").is_file():
-            raise _bad("report", "no report of this design is here. Build it first, on the Results tab")
-        results.append(f)
+        here = [q for q in (f, f.with_name(f.name + "_short")) if _of_design(q, cfg)]
+        if not here:
+            raise _bad("report", "no report of this design as it is now is here. Build it first, on the Results tab")
+        results.append(max(here, key=lambda q: (q / "report.html").stat().st_mtime))
     old = []
     if d.get("versions"):
         store.list_versions(d["versions"])
@@ -127,12 +139,15 @@ def add_routes(app, JSON, body, config_from, in_fast):
 
     @app.get("/api/report-zip/{name}")
     async def report_zip(name: str):
-        f = inputs.RUNS / (inputs.safe_name(name) + "_report")
+        """name: the folder of the report, NAME_report or NAME_report_short."""
+        if not name.endswith(("_report", "_report_short")):
+            raise _bad("name", "not the folder of a report")
+        f = inputs.RUNS / inputs.safe_name(name)
         try:
             data = await run_in_threadpool(bundle.zip_folder, f)
         except bundle.ProjectError as e:
             raise _bad("name", str(e)) from e
-        return Response(data, media_type="application/zip", headers={"content-disposition": f'attachment; filename="{name}_report.zip"'})
+        return Response(data, media_type="application/zip", headers={"content-disposition": f'attachment; filename="{name}.zip"'})
 
     @app.get("/api/designs/{name}/versions")
     async def versions(name: str):

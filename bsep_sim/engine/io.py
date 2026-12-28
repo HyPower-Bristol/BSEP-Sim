@@ -74,8 +74,9 @@ def check_folder(out, *inside) -> None:
         if f.is_symlink() or f.is_junction():
             raise ConfigError(f"the output folder {f} is a link to {f.resolve()}. Files of an earlier run are removed before new ones are written, "
                               "and nothing is removed behind a link: name the folder itself or choose another one")
-        if f.exists() and not f.is_dir():
-            raise ConfigError(f"the output folder {f} is a file")
+        for q in (f, *f.parents):
+            if q.exists() and not q.is_dir():
+                raise ConfigError(f"the output folder {f} is a file" if q == f else f"the output folder {f} cannot be made: {q} is a file")
 
 
 def check_file(out) -> None:
@@ -85,7 +86,7 @@ def check_file(out) -> None:
         raise ConfigError(f"the output file {out} is a folder")
     for f in out.parents:
         if f.exists() and not f.is_dir():
-            raise ConfigError(f"the output file {out} cannot be written: {f} is a file, not a folder")
+            raise ConfigError(f"the output file {out} cannot be written: {f} is a file")
 
 
 def clear(folder, names) -> list[str]:

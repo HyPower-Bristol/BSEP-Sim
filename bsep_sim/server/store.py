@@ -213,7 +213,10 @@ def rename_design(name, new):
         d = yaml.safe_load(dst.read_text(encoding="utf-8"))
         if isinstance(d, dict) and d.get("name") == name:
             d["name"] = new
-            dst.write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
+            body = yaml.safe_dump(d, sort_keys=False)
+            dst.write_text(body, encoding="utf-8")
+            if history.versions(DESIGNS, new):
+                history.keep(DESIGNS, new, body, f"renamed from {name}")
     except Exception:       # noqa: BLE001  (the file stays as renamed)
         pass
     return dict(name=new, renamed_from=name)

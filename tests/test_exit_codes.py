@@ -98,15 +98,32 @@ def test_fire_and_plan_refuse_an_output_file_or_a_list_they_cannot_use(tmp_path,
     (tmp_path / "a file").write_text("x", encoding="utf-8")
     (tmp_path / "p.html").mkdir()
     at = ("--pc", "40", "--of", "1.2")
-    for args, says in ((("fire", HARDWARE, *at, "--json", tmp_path / "a file/x.json"), "is a file, not a folder"),
+    for args, says in ((("fire", HARDWARE, *at, "--json", tmp_path / "a file/x.json"), "a file is a file"),
                        (("fire", HARDWARE, *at, "--json", tmp_path), "is a folder"),
-                       (("plan", HARDWARE, *at, "-o", tmp_path / "a file/p"), "is a file, not a folder"),
+                       (("plan", HARDWARE, *at, "-o", tmp_path / "a file/p"), "a file is a file"),
+                       (("run", DEMO, "-o", tmp_path / "a file/r"), "a file is a file"), (("report", DEMO, "--format", "docx"), "unknown ['docx']"),
                        (("plan", HARDWARE, *at, "-o", tmp_path / "p"), "p.html is a folder"),
                        (("plan", HARDWARE, "--pc", "abc"), "'abc' is not a list of numbers"),
                        (("plan", HARDWARE, "--pc", "20:60:x"), "'20:60:x' is not a list of numbers")):
         assert cli.main([str(a) for a in args]) == 2, args
         assert says in capsys.readouterr().err
     assert (tmp_path / "a file").read_text(encoding="utf-8") == "x"
+
+
+def test_a_refused_zip_does_not_hide_the_checks(tmp_path, monkeypatch, capsys):
+    from bsep_sim.project import bundle
+    from bsep_sim.report import collect, document
+    (tmp_path / "r/data").mkdir(parents=True)
+    monkeypatch.setattr(collect, "build", lambda *a, **k: type("D", (), dict(timings=dict(total_s=1.0)))())
+    monkeypatch.setattr("bsep_sim.report.build", collect.build)
+    monkeypatch.setattr(document, "write", lambda *a, **k: dict(data=str(tmp_path / "r/data"), html="x", dir=str(tmp_path / "r")))
+
+    def refuse(folder):
+        raise bundle.ProjectError("not shared: made up")
+    monkeypatch.setattr(bundle, "zip_folder", refuse)
+    for table, want in ((3, 3), (0, 2)):
+        monkeypatch.setattr(cli, "table_code", lambda *a, **k: table)
+        assert cli.main(["report", DEMO, "--zip", "-o", str(tmp_path / "r")]) == want and "no zip was written: not shared: made up" in capsys.readouterr().err
 
 
 def test_lines_of_text_are_sorted_into_failed_and_open(capsys):

@@ -1081,7 +1081,7 @@ def _dispatch(a, cfg):
             fmts += ("pdf",)
         bad = set(fmts) - {"html", "md", "pdf"}
         if bad or not fmts:
-            raise ValueError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
+            raise io.ConfigError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
         d = build(cfg, config_path=a.config, band=not (a.quick or a.no_band),
                   transient=not (a.quick or a.no_transient), sensitivity=not (a.quick or a.no_sensitivity), workers=a.workers,
                   progress=lambda s: print(f"  {s}", flush=True))
@@ -1096,8 +1096,12 @@ def _dispatch(a, cfg):
             from bsep_sim.project import bundle
             folder = Path(paths["data"]).parent
             z = folder.with_name(folder.name + ".zip")
-            z.write_bytes(bundle.zip_folder(folder))
-            print(f"zip:    {z}")
+            try:
+                z.write_bytes(bundle.zip_folder(folder))
+                print(f"zip:    {z}")
+            except bundle.ProjectError as e:          # the report itself is written, so its checks still count
+                print(f"bsep report: no zip was written: {e}", file=sys.stderr)
+                return table_code(d, a.strict) or EXIT_CONFIG
         return table_code(d, a.strict)
     elif a.cmd == "diff":
         from bsep_sim.report import diff as df

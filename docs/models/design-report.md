@@ -158,13 +158,13 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan`, `verify`, `size`, `uncooled`, `feed`, `manifold`, `igniter`, `stand check`, `water`, `hazard` and `extension` end with one of these codes. The failed and the open checks are listed at the end of the output. [`bsep live`](live-test.md) and [`bsep printcheck`](stl-check.md) also give 3 for a failure, and their pages say when they give 1.
+`bsep run`, `report`, `safety-case`, `datasheet`, `transient`, `fire`, `plan`, `verify`, `size`, `uncooled`, `feed`, `manifold`, `igniter`, `stand check`, `water`, `hazard`, `extension`, `joints`, `flaw`, `printstrain` and `nozzle` end with one of these codes. The failed and the open checks are listed at the end of the output. [`bsep live`](live-test.md) and [`bsep printcheck`](stl-check.md) also give 3 for a failure, and their pages say when they give 1.
 
 | Code | Meaning |
 |---|---|
 | 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
 | 1 | The model could not solve the case |
-| 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file, or the output file of `fire` or `plan` cannot be written. This is found before the analysis starts. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
+| 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file, or the output file of `fire` or `plan` cannot be written. This is found before the analysis starts. `bsep report --zip` gives 2 when no check failed and the zip was refused, for example for a password in the report. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
 | 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.

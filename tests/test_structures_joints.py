@@ -236,12 +236,12 @@ def test_engine_command_line_and_hand_calculation(design, tmp_path, capsys):
     assert len(rows) == 3 and all(r.status == "lines up" for r in rows), [(r.quantity, r.ratio) for r in rows]
     f = tmp_path / "d.yaml"
     f.write_text(yaml.safe_dump(design), encoding="utf-8")
-    assert cli.main(["joints", str(f), "-o", str(tmp_path / "j.csv")]) == 0
+    assert cli.main(["joints", str(f), "-o", str(tmp_path / "j.csv")]) == 0 and cli.main(["joints", str(f), "--strict"]) == 3
     out = capsys.readouterr().out
     assert "injector to chamber: PASS" in out and "smallest that passes" in out and "UNVALIDATED" in out and "Flange ring" in (tmp_path / "j.csv").read_text(encoding="utf-8")
     design2 = {**design, "structures": {**design["structures"], "joints": [dict(BASE, thickness=0.003)]}}
     f.write_text(yaml.safe_dump(design2), encoding="utf-8")
-    assert cli.main(["joints", str(f)]) == 1 and "FAIL" in capsys.readouterr().out
+    assert cli.main(["joints", str(f)]) == 3 and "FAIL" in capsys.readouterr().out
 
 
 def test_a_given_maximum_below_the_feed_does_not_count(design):

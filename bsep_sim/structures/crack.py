@@ -188,11 +188,13 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
 
 
 def add_cli(sub):
+    from bsep_sim.cli import STRICT
     p = sub.add_parser("flaw", help="growth of a flaw in the hot wall over the fires, and the largest flaw that survives them (docs/models/structures-crack.md)")
     p.add_argument("config", help="design file with cooling and structures")
     p.add_argument("--depth", type=float, default=None, help="depth of the flaw, mm (default structures.flaw.depth)")
     p.add_argument("--aspect", type=float, default=1.0, help="depth over half the surface length, up to 1 for a half circle")
     p.add_argument("--fires", type=int, default=None, help="fires to survive (default the larger of structures.n_fires and required_cycles)")
+    p.add_argument("--strict", action="store_true", help=STRICT)
 
 
 def run_cli(a, cfg):
@@ -206,4 +208,5 @@ def run_cli(a, cfg):
         if "fires" in o:
             print(f"  the given flaw lasts {o['fires']:.0f} fires, {o['fires_tension']:.0f} with the tensile part only")
     print("UNVALIDATED: growth data of wrought IN718, 538 to 649 C")
-    return 1 if o["status"] == FAIL else 0
+    from bsep_sim.cli import verdict_code
+    return verdict_code(*(["flaw in the hot wall"] if o["status"] == s else [] for s in (FAIL, NOT)), a.strict)

@@ -34,23 +34,31 @@ def key(kind, task, cfg, params) -> str:
     return hashlib.sha256(json.dumps(clean(q, text=False), sort_keys=True).encode()).hexdigest()
 
 
+def _sums(files) -> dict:
+    """The checksum of each file that a result names, None for one that is not there."""
+    fs = {str(f): inputs.RUNS / str(f) for f in files.values()} if isinstance(files, dict) else {}
+    return {n: hashlib.sha256(f.read_bytes()).hexdigest() if f.is_file() else None for n, f in fs.items() if not f.is_dir()}
+
+
 def stored(k):
-    """The kept result of a key, or None. The files it names must still be there."""
+    """The kept result of a key, or None. The files it names must still be the ones it wrote: another design with the same name writes to the same folder."""
     p = folder() / f"{k}.json"
     try:
         r = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    files = r.get("files") if isinstance(r, dict) else None
-    if isinstance(files, dict) and not all((inputs.RUNS / str(f)).is_file() for f in files.values()):
-        return None
-    return r
+    if not isinstance(r, dict):
+        return r
+    now, then = _sums(r.get("files")), r.pop("file_sums", {})
+    return r if now == then and None not in now.values() else None
 
 
 def _store(k, result):
     d = folder()
     d.mkdir(parents=True, exist_ok=True)
     t = d / f"{k}.part"
+    if isinstance(result, dict) and isinstance(result.get("files"), dict):
+        result = dict(result, file_sums=_sums(result["files"]))
     t.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
     t.replace(d / f"{k}.json")
     size = 0

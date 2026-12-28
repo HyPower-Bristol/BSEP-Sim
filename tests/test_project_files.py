@@ -82,6 +82,16 @@ def test_a_project_goes_into_one_file_and_comes_out_the_same(folder, tmp_path_fa
     assert analysis.analyze(b, run_regen=False).summary["mdot"] == analysis.analyze(a, run_regen=False).summary["mdot"]
 
 
+def test_the_folders_of_the_user_go_with_the_spaces_in_their_names(monkeypatch):
+    """`HOME/my notes/liner.xlsx` was cut to `my notes/liner.xlsx`."""
+    monkeypatch.setattr(private, "_own", lambda: ["/zz/ann", r"C:\Users\ann"])
+    for text, want in ((r"see C:\Users\ann\T\my notes\l.xlsx and C:\Users\ann\q.csv", "see l.xlsx and q.csv"), ("see /zz/ann/my notes/l.xlsx\nnext a/b", "see l.xlsx\nnext a/b"),
+                       ("/projects/engine/runs/f.csv", "f.csv"), ("file /srv2/ab/c.h5 is", "file c.h5 is")):          # and any other folder of a computer, whatever its root is called
+        assert private.cleaned(text) == want
+    for text in ("https://a.b/c/d/e", "in kg/s/m/K", "base64,/9j/4AAQ/abc/def", "/api/x", "<a></b/c/d>"):
+        assert private.cleaned(text) == text and not private.found(text.encode())
+
+
 def test_nothing_of_this_computer_is_in_the_file(folder):
     z = zipfile.ZipFile(pack(folder))
     private_words = [str(folder), str(Path.home()), folder.name, "my notes"]
