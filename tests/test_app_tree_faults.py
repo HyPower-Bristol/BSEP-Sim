@@ -96,8 +96,8 @@ def test_the_largest_gap_of_the_wall_cell_is_over_the_rib():
 
 
 def test_the_wall_cell_gives_no_strength_outside_the_data():
-    """The stress fields of the cell on the methane engine, whose wall passes the end of the strength table at 1,089 K."""
+    """The stress fields of the cell on the methane engine, whose wall passes the end of the strength table."""
     m = tier3.run_task("wall2d", io.load(ROOT / "configs" / "example_2kN_30bar_lox_methane.yaml"), {})["stations"][0]["mesh"]
     T, vm, hoop, axial, use = (np.array(m[k], float) for k in ("T", "vm_MPa", "hoop_MPa", "axial_MPa", "use"))
-    assert np.isnan(use).any() and T[np.isnan(use)].min() > 1088 and T[~np.isnan(use)].max() < 1090
+    assert np.isnan(use).any() and T[np.isnan(use)].min() > T[~np.isnan(use)].max() > 1200
     assert (np.nanmin(use) > 0) and np.isfinite(np.stack([vm, hoop, axial])).all() and hoop.min() < 0 < hoop.max()

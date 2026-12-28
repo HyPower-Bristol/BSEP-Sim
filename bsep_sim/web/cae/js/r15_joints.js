@@ -45,6 +45,7 @@
       + table(['After the cut from the plate', ''], [['Inherent strain, ' + (d.given ? 'given' : 'estimate'), fmt(100 * d.strain, 3) + ' %'], ['Throat radius, ' + ku('Lmm'), mm(d.move_throat)], ['Throat area', (d.area_change > 0 ? '+' : '') + fmt(100 * d.area_change, 2) + ' %'], ['Largest movement of the bore, ' + ku('Lmm'), mm(d.move_max)],
         ['Stress at the throat, hot face, around and along, MPa', MP(st.hot.hoop) + ', ' + MP(st.hot.axial)], ['Stress at the throat, channel side, around and along, MPa', MP(st.wet.hoop) + ', ' + MP(st.wet.axial)], [d.as_built === false ? 'Yield strength of the treated metal, MPa' : 'Yield strength as built, MPa', MP(d.yield_as_built)]]);
   };
+  const print = () => { delete C.A.tk['st-pstrain']; C.task('st-pstrain', 'print_strain', {}, { run: true, label: 'Print distortion', stage: 'structure' }); pstrain(); };
   const num = id => { const s = String(IN[id] == null ? '' : IN[id]).trim(); return s ? Number(s) : null; };
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.pstrain; if (k) IN[k] = e.target.value; });
   document.addEventListener('click', e => {
@@ -53,17 +54,17 @@
       if (s != null && !(Math.abs(s) < 5)) { m.textContent = 'Strain: a number between -5 and 5 %, negative for shrinking.'; return; } if (tol != null && !(tol > 0)) { m.textContent = 'Tolerance: a number above 0.'; return; }
       m.textContent = ''; engine.edit('structures.print_strain', s == null && tol == null ? null : { strain: s == null ? null : s / 100, along: ps().along || 0, tolerance: tol == null ? null : KIND.Lmm.from(tol) }); C.afterEdit(); pstrain(); return;
     }
-    if (e.target.closest('#pstrain-run')) { delete C.A.tk['st-pstrain']; C.task('st-pstrain', 'print_strain', {}, { run: true, label: 'Print distortion', stage: 'structure' }); pstrain(); }
+    if (e.target.closest('#pstrain-run')) print();
   });
   /* the branches 5.9 to 5.11 of the tree */
   const need = () => (!(cfg().cooling || []).length ? 'The design has no cooling circuit' : !cfg().structures ? 'The design has no structures block' : C.coolFail() ? 'No cooling result' : ''), tk = id => { const t = C.A.tk[id]; return t && t.key.startsWith(engine.key()) ? t : null; }, busy = id => () => !!(tk(id) || {}).busy;
   const again = (id, f) => () => { if (!busy(id)()) delete C.A.tk[id]; f(); C.renderTree(); }, noJoint = () => need() || ((cfg().structures.joints || []).length ? '' : 'The design file holds no joints');
-  const verdict = (id, off, no) => () => { if (off()) return ['idle', '']; const t = tk(id), d = t && t.d; if (!d) return t && t.busy ? ['running', 'Running'] : ['warn', 'NOT CHECKED: ' + (t && t.err ? t.err : 'not run')]; const s = d.joints ? (d.joints.some(j => j.status === 'FAIL') ? 'FAIL' : d.joints.every(j => j.status === 'PASS') ? 'PASS' : '') : no && no() ? '' : d.status;
-    return s === 'FAIL' ? ['fail', d.joints ? 'A joint fails' : d.why || 'Fails'] : s === 'PASS' ? ['pass', 'Passes'] : ['warn', 'NOT CHECKED: ' + ((no && no()) || d.why || 'an input or its data are missing')]; };
+  const verdict = (id, off, no) => () => { if (off()) return ['idle', '']; const t = tk(id), d = t && t.d; if (!d) return t && t.busy ? ['running', 'Running'] : ['warn', 'NOT CHECKED: ' + (t && t.err ? C.unitText(t.err) : 'not run')]; const s = d.joints ? (d.joints.some(j => j.status === 'FAIL') ? 'FAIL' : d.joints.every(j => j.status === 'PASS') ? 'PASS' : '') : no && no() ? '' : d.status;
+    return s === 'FAIL' ? ['fail', d.joints ? 'A joint fails' : C.unitText(d.why || 'Fails')] : s === 'PASS' ? ['pass', 'Passes'] : ['warn', 'NOT CHECKED: ' + ((no && no()) || C.unitText(d.why || 'an input or its data are missing'))]; };
   const noStrain = () => (ps().strain == null ? 'no strain measured on your machine is given' : ps().tolerance == null ? 'no tolerance is given' : '');
   C.branch('5.9', { act: { label: 'Check the joints', doing: 'Checking', run: again('st-joints', joints), busy: busy('st-joints'), off: noJoint }, key: () => (noJoint() ? 'no joints' : ''), st: verdict('st-joints', noJoint) });
   C.branch('5.10', { act: { label: 'Grow the flaw', doing: 'Running', run: again('st-flaw', flaw), busy: busy('st-flaw'), off: need }, st: verdict('st-flaw', need) });
-  C.branch('5.11', { act: { label: 'Run the print', doing: 'Running', run: () => q('#pstrain-run').click(), busy: busy('st-pstrain'), off: need }, st: verdict('st-pstrain', need, noStrain) });
+  C.branch('5.11', { act: { label: 'Run the print', doing: 'Running', run: print, busy: busy('st-pstrain'), off: need }, st: verdict('st-pstrain', need, noStrain) });
   C.CARDS = Object.assign(C.CARDS || {}, { joints, flaw, pstrain });          // tests/cae_cards.js runs it by name
   setTimeout(() => {
     const S = ST.structure, h0 = S.html, u0 = S.update;
