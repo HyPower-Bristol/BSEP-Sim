@@ -60,27 +60,67 @@ def count_text(d) -> str:
     return ", ".join((n("unknown", "free input"), n("equations", "equation"), n("ranges", "range"), n("limits", "limit"))) + "\n" + (say.get(d["mode"], "") if d["ok"] else d["message"])
 
 
+def _within(q, v):
+    return v is not None and math.isfinite(v) and (q.get("min") is None or v >= q["min"]) and (q.get("max") is None or v <= q["max"])
+
+
+def _between(q):
+    return " and ".join(f"{w} {q[k]:.5g}" for k, w in (("min", "at least"), ("max", "at most")) if q.get(k) is not None)
+
+
+def check(quantities):
+    """Refuse values that no engine has, before anything is solved with them. Input paths are checked by the design file's own schema."""
+    from bsep_sim.optimise.problem import RESULTS, VARS
+    for n, q in quantities.items():
+        if q["state"] == "limit":
+            continue
+        if q["state"] == "solve" and "min" in q and not q["min"] < q["max"]:
+            raise ValueError(f"{n}: solve needs LOW < HIGH")
+        lo, hi = (0.0 if n == "p_amb" else VARS[n][4][0], VARS[n][4][1]) if n in VARS else (0.0, math.inf)
+        for v in (q[k] for k in ("value", "min", "max") if k in q):
+            if n in VARS and not lo <= v <= hi:
+                raise ValueError(f"{n}: {v:.5g} is outside {lo:.5g} to {hi:.5g} {VARS[n][3]}".rstrip())
+            if n in RESULTS and v <= 0:
+                raise ValueError(f"{n}: {v:.5g} has to be above 0")
+
+
 def cli_main(a, cfg):
-    from bsep_sim.cli import EXIT_MODEL, _table
+    from bsep_sim.cli import EXIT_FAILED, EXIT_MODEL, _table
     from bsep_sim.optimise.problem import Problem
-    p = Problem(cfg, parse(a.quantities))
+    quantities = parse(a.quantities)
+    check(quantities)
+    p = Problem(cfg, quantities)
     d = p.dof()
     print(count_text(d))
     if not d["ok"] or a.count:
         return 0 if d["ok"] else EXIT_MODEL
+    limits = {n: p.q[n] for n in p.limits}
     r = p.solve()
-    if r.get("rows"):
-        ok = [x for x in r["rows"] if x.get("ok")]
-        names = [*r["ranges"], *(k for k in ("thrust", "pc", "of", "eps", "d_t", "mdot", "isp", "pe") if ok and k in ok[0] and k not in r["ranges"])]
-        print()
-        _table([{k: float(x[k]) for k in names} for x in ok], names, ".5g")
-        for x in r["rows"]:
+    print()
+    if r.get("rows") is not None:
+        rows = [{**x, **{n: x[n if p.pure_core else p._path(n)] for n in p.ranges}} for x in r["rows"]]          # a study result names its inputs by path
+        ok, fails = [x for x in rows if x.get("ok")], []
+        names = list(dict.fromkeys([*p.ranges, *(k for k in ("thrust", "pc", "of", "eps", "d_t", "mdot", "isp", "pe") if ok and k in ok[0]), *limits]))
+        out = []
+        for x in ok:
+            bad = [n for n, q in limits.items() if not _within(q, x.get(n))]
+            fails += bad
+            out.append({**{k: math.nan if x.get(k) is None else float(x[k]) for k in names}, **({"limits": "outside: " + ", ".join(bad) if bad else "ok"} if limits else {})})
+        if out:
+            _table(out, [*names, *(["limits"] if limits else [])], ".5g")
+        for x in rows:
             if not x.get("ok"):
-                print("no solution at " + ", ".join(f"{k} {x[k]:.5g}" for k in r["ranges"]) + f": {x.get('error', '')}")
-    else:
-        print()
-        _table([dict(quantity=k, value=float(v), state="solved" if k in r["solved"] else "") for k, v in r["values"].items() if isinstance(v, (int, float)) or hasattr(v, "dtype")], ["quantity", "value", "state"], ".6g")
-    bad = [q["message"] for q in r.get("limits") or [] if not q["ok"]]
-    for m in bad:
-        print(f"LIMIT: {m}")
-    return EXIT_MODEL if bad else 0
+                print("no solution at " + ", ".join(f"{k} {x[k]:.5g}" for k in p.ranges) + f": {x.get('error', '')}")
+        for n in dict.fromkeys(fails):
+            print(f"LIMIT: {n} is not {_between(limits[n])} at {fails.count(n)} of {len(ok)} solved points")
+        if not ok:
+            print("No point of the range has a solution.")
+        return EXIT_MODEL if not ok else EXIT_FAILED if fails else 0
+    _table([dict(quantity=k, value=float(v), state="solved" if k in r["solved"] else "") for k, v in {**r["values"], **r["solved"]}.items() if isinstance(v, (int, float)) or hasattr(v, "dtype")], ["quantity", "value", "state"], ".6g")
+    if not p.pure_core:
+        print("Only the study results asked for are shown. bsep run gives the rest of the design.")
+    bad = [n for n, q in limits.items() if not _within(q, r["values"].get(n))]
+    for n in bad:
+        v = r["values"].get(n)
+        print(f"LIMIT: {n} " + ("has no value" if v is None else f"{v:.5g}") + f" is not {_between(limits[n])}")
+    return EXIT_FAILED if bad else 0

@@ -132,14 +132,14 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `datasheet`, `transient`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `datasheet`, `transient`, `fire`, `plan`, `solve` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
 
 | Code | Meaning |
 |---|---|
 | 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
 | 1 | The model could not solve the case |
 | 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file. This is found before the analysis starts. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
-| 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
+| 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, a limit of `solve` that is not kept, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
 - `--strict` also counts rows that **need a decision**. They are listed on a line of their own, with the status from the table below.

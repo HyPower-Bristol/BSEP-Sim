@@ -183,7 +183,7 @@ bsep solve CONFIG of=1.0:1.6
 bsep solve CONFIG thrust=3000 "isp>=230" --count
 ```
 
-`--count` only says how many inputs are free, how many equations hold them, and what is missing or too much. The code is `bsep_sim/optimise/solve_cli.py`.
+`--count` only says how many inputs are free, how many equations hold them, and what is missing or too much. A limit is checked at every point of a range, and a limit that is not kept ends the command with exit code 3. The code is `bsep_sim/optimise/solve_cli.py`.
 
 ```python
 from bsep_sim.engine import io

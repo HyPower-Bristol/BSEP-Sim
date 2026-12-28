@@ -9,7 +9,7 @@
   const WORD = { written: ['idle', 'Written, not started'], starting: ['running', 'Starting'], queued: ['running', 'Queued'], running: ['running', 'Running'], stopped: ['warn', 'Stopped'], finished: ['pass', 'Finished'], failed: ['fail', 'Failed'], interrupted: ['warn', 'Interrupted'] };
   const CHECK = { swing_200_max: 'Change of the stub flows over the last 200 iterations', halves_flow_max: 'Stub flows, last half of the window against the first', halves_port_total: 'Inlet pressure, last half against the first', exit_head_over_q: 'Exit loss over the dynamic pressure of a stub',
     open_to_exit_static: 'Pressure from the stub opening to the exit', stub_flow_worst: 'Stub flow, largest difference from 1-D', port_total_over_1d: 'Inlet pressure above 1-D',
-    thrust_averaged_long_enough: 'Thrust, last quarter of the run against the one before', mass_flow_against_2_d: 'Mass flow, difference from the 2-D solver', vacuum_thrust_against_2_d: 'Thrust in vacuum, difference from the 2-D solver', mesh_change: 'Change to a finer mesh' };
+    mass_flow_averaged_long_enough: 'Mass flow, last quarter of the run against the one before', thrust_averaged_long_enough: 'Thrust, last quarter of the run against the one before', mass_flow_against_2_d: 'Mass flow, difference from the 2-D solver', vacuum_thrust_against_2_d: 'Thrust in vacuum, difference from the 2-D solver', mesh_change: 'Change to a finer mesh' };
   const live = s => s === 'running' || s === 'starting' || s === 'queued';
   const g4 = v => (typeof v !== 'number' || !isFinite(v) ? '-' : v === 0 ? '0' : Math.abs(v) < 1e-3 || Math.abs(v) >= 1e5 ? v.toExponential(2) : String(+v.toPrecision(4)));
   const words = k => { const t = String(k).replace(/_/g, ' '); return t[0].toUpperCase() + t.slice(1); };

@@ -139,7 +139,8 @@ def build_engine(config, kind="manifold_ring", cells_across=None, iterations=Non
     the nozzle. A time-resolved case sets its own length, so `iterations` does not apply to it. Left out, both are those of ENGINE_INPUTS."""
     if kind not in ENGINE_KINDS:
         raise of.OpenFOAMError(f"unknown kind {kind!r}. Known: {', '.join(ENGINE_KINDS)}")
-    cells_across, iterations = cells_across or ENGINE_INPUTS[kind]["cells_across"], iterations or ITERATIONS
+    cells_across = ENGINE_INPUTS[kind]["cells_across"] if cells_across is None else cells_across
+    iterations = ITERATIONS if iterations is None else iterations
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     if kind == "nozzle_plume":
