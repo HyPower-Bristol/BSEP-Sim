@@ -114,7 +114,7 @@ bsep safety-case CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Folder (default runs/&lt;name>_safety_case) |  |
 | `--quick` | Leave out the residual band and the transient. Their rows read NOT CHECKED |  |
-| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) or needs a decision |  |
 | `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
 
 ### bsep diff
@@ -1014,7 +1014,7 @@ bsep plan HARDWARE [options]
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
 | `--pc PC` | Fire Pc, bar | `20,30,40,50,60` |
-| `--of OF` | Mixture ratio of the planned fires | `1.5` |
+| `--of OF` | Fire O/F, each one at every Pc. The first one sizes the orifice of --jacket-hold | `1.5` |
 | `--of-offset OF_OFFSET` | Add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %) |  |
 | `--burn BURN` | Length of each fire, s | `5` |
 | `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |

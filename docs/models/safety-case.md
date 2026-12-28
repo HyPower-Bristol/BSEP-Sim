@@ -50,7 +50,7 @@ The limit is the one of the report (`engine/wall_limit.py`). A design's own `lim
 
 With `--quick` the rows of the transient and the residual band read NOT CHECKED, and the first line names them, because a failure there would not be seen: the bulk boiling of the demo engine shows only in the full run. In the app this is the default, and a tick box adds them.
 
-The exit code is 3 when a row is failed and 0 otherwise ([exit codes](design-report.md#exit-codes)). Code 0 means that no check failed. It is no approval. With `--strict` an open row gives 3 as well, except rows left out with `--quick`.
+The exit code is 3 when a row is failed and 0 otherwise ([exit codes](design-report.md#exit-codes)). Code 0 means that no check failed. It is no approval. With `--strict` an open row gives 3 as well, and so does a row that needs a decision, except rows left out with `--quick`.
 
 ## Check
 

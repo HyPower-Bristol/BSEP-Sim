@@ -67,6 +67,10 @@ def test_ratio_table_is_recorded_by_name_and_hash():
     c = cfg.model_copy(update=dict(gas_side=cfg.gas_side.model_copy(update=dict(ratio_table=f))))
     got = V.manifest(c)["input_files"]["gas_side.ratio_table"]
     assert got["name"] == Path(f).name and len(got["sha256"]) == 64
+    assert V.manifest(c)["config"]["gas_side"]["ratio_table"] == f
+    for full in (str(V.ROOT / f), "D:\\projects\\engine\\" + Path(f).name, "/projects/engine/" + Path(f).name):          # the folders of a computer stay out of a run and a report
+        c.gas_side.ratio_table = full
+        assert V.shown_config(c)["gas_side"]["ratio_table"] == Path(f).name
 
 
 def test_written_run_and_report_carry_the_record(tmp_path):

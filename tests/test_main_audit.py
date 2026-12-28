@@ -3,6 +3,7 @@
 """Faults found by running every command of the installed program on the demo and example engines, without trusting any of it."""
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -71,7 +72,7 @@ def test_an_engine_without_cooling_gets_a_datasheet_and_a_plain_answer_for_the_r
     assert "this design has no cooling circuit" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], "pip install trimesh shapely"), ("nicegui", ["ui"], "pip install nicegui")])
+@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO, "--params", os.devnull], "pip install trimesh shapely"), ("nicegui", ["ui"], "pip install nicegui")])
 def test_a_package_that_the_wheel_does_not_bring_is_named(monkeypatch, capsys, package, args, says):
     """pip installs the wheel without the packages of the optional groups. These commands ended in a traceback."""
     for m in [m for m in sys.modules if m.split(".")[0] == package or m.startswith(("bsep_sim.cad", "bsep_sim.ui.app"))]:

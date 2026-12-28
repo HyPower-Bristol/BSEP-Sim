@@ -397,6 +397,10 @@ def checks(d):
         elif nd:
             add("Cooling relies on the model's over-prediction", nd["note"], held,
                 "PASS" if "no residual needed" in nd["note"] else "NO DATA", "Residual band")
+    elif cfg.cooling is not None:
+        from bsep_sim.report.collect import BAND_LEFT_OUT
+        note = getattr(d, "band_note", "") or BAND_LEFT_OUT
+        add("Cooling relies on the model's over-prediction", "-", note, "NOT RUN" if note == BAND_LEFT_OUT else "NOT CHECKED", "Residual band")
     if d.run is not None:
         s, b = d.run.summary, d.run.boiling_check
         add("Transient: coolant bulk boiling", f"from t = {b['t_boil_s']:.2f} s" if b["status"] == "FAIL" else "none" if b["status"] == "PASS" else "not decided",
@@ -754,7 +758,7 @@ def layout(d) -> Doc:
                   topic=[ranks.topic_of_key(k) or "transient" for k in s])
         b = d.run.boiling_check
         if b["after_cutoff_s"] is not None:
-            doc.p(f"Window: the run ends {b['after_cutoff_s']:.{1 if b['after_cutoff_s'] >= 0.1 else 2}f} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
+            doc.p(f"Window: the run ends {b['after_cutoff_s']:{'.1f' if b['after_cutoff_s'] >= 0.1 else '.2g'}} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
                   f". It goes on until the coolant left in the jacket cannot get hotter or has boiled, at least {an_min:.0f} s and at most {b['longest_s']:.0f} s.")
                   + f" Boiling: {b['status']}. {b['text']}." + (f" Note that {b['hold']}." if b["hold"] else ""))
         doc.flags(d.run.flags)
@@ -807,7 +811,7 @@ def layout(d) -> Doc:
         [f"data tables hash (SHA-256, {dat['files']} files)", dat["sha256"]],
         *[[f"input file {k}: {v['name']}", v["sha256"] or "not found"] for k, v in m["input_files"].items()],
         ["packages", ", ".join(f"{k} {v}" for k, v in m["packages"].items())]], cls="small")
-    doc.pre(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False))
+    doc.pre(yaml.safe_dump(m["config"], sort_keys=False))
     return doc
 
 
@@ -998,7 +1002,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
         (data / "injector.json").write_text(dump_json(d.injector, indent=2, default=_json_default), encoding="utf-8")
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
-    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")
+    (out / "config.yaml").write_text(yaml.safe_dump(d.res.manifest["config"], sort_keys=False), encoding="utf-8")
     fg.KEEP_FIG = True
     try:
         doc = layout(d)

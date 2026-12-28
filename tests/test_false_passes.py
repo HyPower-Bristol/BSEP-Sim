@@ -466,9 +466,10 @@ def test_a_transient_stays_with_the_run_of_its_design(tmp_path):
     run = analysis.transient(a, Transient(closeout_thickness=1e-3, burn=1.0, n_stations=12))
     x = tmp_path / "x"
     io.write_transient(run, x, a.manifest)
-    (x / "startup_stress.csv").write_text("t\n", encoding="utf-8")
+    for n in ("startup_stress.csv", "soak_back.csv"):
+        (x / n).write_text("t\n", encoding="utf-8")
     io.write_run(a, x)
-    kept = {"transient.csv", "transient_summary.json", "transient_flags.txt", "startup_stress.csv"}
+    kept = {"transient.csv", "transient_summary.json", "transient_flags.txt", "transient_boiling.json", "startup_stress.csv", "soak_back.csv"}
     assert kept <= files(x) and "summary.json" in files(x)
     io.write_run(a, x)
     assert kept <= files(x)
@@ -574,6 +575,19 @@ def test_exit_code_of_check(tmp_path, capsys):
         assert said in capsys.readouterr().out
         with pytest.raises(ValueError, match=said[:25]):
             analysis.analyze(c, ipa_table=True)
+
+
+def test_plan_uses_every_mixture_ratio_and_the_fuel_temperature_of_the_design(tmp_path, monkeypatch, hardware):
+    """`--of 1.2,1.5` planned the first one only, and 20 degC was used whatever the design said."""
+    from bsep_sim import cli
+    seen = []
+    monkeypatch.setattr(od, "plan_fires", lambda hw, fires, **k: seen.append(fires) or 1 / 0)
+    h = str(hardware[0].save(tmp_path / "h.yaml"))
+    for more in ([], ["--of-offset", "0.1", "--fuel-T-c", "10"]):
+        with pytest.raises(ZeroDivisionError):
+            cli.main(["--debug", "plan", h, "--pc", "30,40", "--of", "1.2,1.5", *more])
+    assert [(f.pc, f.of, f.fuel_T) for f in seen[0]] == [(p, o, None) for p in (30e5, 40e5) for o in (1.2, 1.5)]
+    assert len(seen[1]) == 12 and {f.fuel_T for f in seen[1]} == {283.15} and len({f.label for f in seen[1]}) == 12
 
 
 def test_exit_code_of_fire_and_plan(tmp_path, capsys, hardware):
@@ -891,7 +905,7 @@ def test_the_sound_design_has_no_open_row_outside_the_pressure_parts(tmp_path, c
     assert {k for k, r in rows.items() if r[3] in ("FAIL", "NOT CHECKED", "NO DATA", "REVIEW", "RELIES ON LAYER", "RELIES ON RESIDUAL")} <= own
     code, st, text = strict(tmp_path, capsys, cool())
     assert (code, st) == codes(cool()) == (3, 3) and "NEEDS A DECISION" not in text and "LEFT OUT" not in text
-    assert "Not run here: Transient: coolant bulk boiling; Start-up wall yield; Injector; Verification registry" in text
+    assert "Not run here: Cooling relies on the model's over-prediction; Transient: coolant bulk boiling; Start-up wall yield; Injector; Verification registry" in text
 
 
 @pytest.mark.parametrize("spans, mm", [([(-0.05, "exit")], "151 mm of the wall, x = -201 to -50 mm"), ([("injector", -0.08), (-0.04, "exit")], "40 mm of the wall, x = -80 to -40 mm"),

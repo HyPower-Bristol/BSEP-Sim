@@ -102,23 +102,14 @@ def _hand(res):
     skipped = list(getattr(res, "handcalc_skipped", []))
     look = [[x.quantity, f"{x.status}: {x.note}" if x.note else x.status] for x in checks if x.status != "lines up"] + [[s, "left out"] for s in skipped]
     status = "REVIEW" if c.get("does not line up") else "NOT CHECKED" if not checks or skipped else "PASS"
-    return _row(name, ", ".join(f"{v} {k}" for k, v in c.items()) or "-", "every hand calculation lines up with the simulation" + (f"; {len(skipped)} left out" if skipped else ""), status, "Verification"), look
+    return _row(name, ", ".join(f"{v} {k}" for k, v in c.items()) or "-", "every hand calculation lines up with the simulation" + (f", {len(skipped)} left out" if skipped else ""), status, "Verification"), look
 
 
 def gaps(d, rows):
     """[(check, reason, section)] for the checks that the design-checks table leaves out without a row. A check with no row would look like one that nobody needs."""
-    cfg, res, names, out = d.cfg, d.res, [r["check"] for r in rows], []
-
-    def miss(start, name, why, section):
-        if not any(n.startswith(start) for n in names):
-            out.append((name, why, section))
-    if cfg.cooling is not None:
-        b = d.band
-        miss("Cooling relies", "Cooling relies on the model's over-prediction", d.band_note or ("; ".join(b.flags) if b is not None else "") or "the residual band was not run", "Residual band")
-    if cfg.feed is not None:
-        for start, key in (("Fuel flow limit", "mdot_fuel_max"), ("Oxidiser flow limit", "mdot_ox_max")):
-            miss(start, start, f"feed.{key} is not given", "Feed")
-    return out
+    names = [r["check"] for r in rows]
+    return [(name, f"feed.{key} is not given", "Feed") for name, key in (("Fuel flow limit", "mdot_fuel_max"), ("Oxidiser flow limit", "mdot_ox_max"))
+            if d.cfg.feed is not None and not any(n.startswith(name) for n in names)]
 
 
 def from_report(d) -> SafetyCase:
@@ -128,8 +119,8 @@ def from_report(d) -> SafetyCase:
     sf = d.cfg.structures and d.cfg.structures.required_sf_yield
     for r in rows:
         if r["check"] == "Wall yield, steady" and r["state"] == INSIDE and sf is not None and sf < 1:          # met, and the wall still yields in every fire
-            r.update(state=REVIEW, criterion=r["criterion"] + "; a required factor below 1 accepts that the wall yields in every fire")
-    rows += [_row(name, "-", why, "NOT RUN" if why == "not run for this report" else "NOT CHECKED", section) for name, why, section in gaps(d, rows)]
+            r.update(state=REVIEW, criterion=r["criterion"] + ". A required factor below 1 accepts that the wall yields in every fire")
+    rows += [_row(name, "-", why, "NOT CHECKED", section) for name, why, section in gaps(d, rows)]
     hand, look = _hand(d.res)
     rows.append(hand)
     have = {r["subject"] for r in rows}

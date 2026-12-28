@@ -98,7 +98,7 @@ def test_a_check_that_the_report_leaves_out_gets_a_row(demo):
     names = {r[0] for r in document.checks(demo)}
     rows = {r["check"]: r for r in sc.from_report(demo).rows}
     for n, why in (("Cooling relies on the model's over-prediction", "not run"), ("Fuel flow limit", "feed.mdot_fuel_max is not given")):
-        assert n not in names and rows[n]["state"] == sc.OPEN and why in rows[n]["criterion"]
+        assert (n in names) == n.startswith("Cooling") and rows[n]["state"] == sc.OPEN and why in rows[n]["criterion"]
     bare = sc.build(io.load(ROOT / "configs/example_2kN_30bar_n2o_ethanol90.yaml"), quick=True)
     got = {r["check"] for r in bare.of(sc.OPEN)}
     assert {"No check: the combustion oscillates", "No check: the part is outside a limit of its design file", "Hot-wall temperature", "Wall strength"} <= got
@@ -118,7 +118,7 @@ def test_failed_and_pending_checks_of_the_program_are_named(demo):
     s = sc.from_report(demo)
     want = [r["id"] for r in demo.registry if r["status"] in ("FAILED", "PENDING", "BLOCKED")]
     assert want and [r["id"] for r in s.registry] == want
-    assert "This run left out 3 checks that the program can do: Transient: coolant bulk boiling; Cooling relies on the model's over-prediction; Start-up wall yield." in s.headline()
+    assert "This run left out 3 checks that the program can do: Cooling relies on the model's over-prediction; Transient: coolant bulk boiling; Start-up wall yield." in s.headline()
     n = sum(r["status"] == "PENDING" for r in s.registry)
     assert f"{n} pending" in s.headline()
     demo2 = collect.ReportData(demo.cfg, demo.res, registry=[], registry_note="registry not available: made up")
@@ -127,12 +127,21 @@ def test_failed_and_pending_checks_of_the_program_are_named(demo):
     assert any(b[0] == "p" and "nothing is known about its entries" in b[1] for b in sc.layout(t).blocks)
 
 
-def test_command_and_exit_codes(tmp_path, capsys):
+def test_command_and_exit_codes(tmp_path, capsys, monkeypatch):
     assert cli.main(["safety-case", str(DEMO), "--quick", "-o", str(tmp_path / "a")]) == 3                        # its wall yields at every fire
     out = capsys.readouterr().out
     assert "gives no approval" in out and "Not checked (" in out and "No check in the program" in out and {p.name for p in (tmp_path / "a").iterdir()} == {"safety_case.html", "safety_case.md", "safety_case.pdf"}
     assert cli.main(["safety-case", str(DEMO), "--quick", "--strict", "-o", str(tmp_path / "a")]) == 3
     capsys.readouterr()
+    from types import SimpleNamespace
+    for status, section, code in (("PASS", "Cooling", 0), ("REVIEW", "Verification", 0), ("REVIEW", "Cooling", 3), ("RELIES ON RESIDUAL", "Residual band", 3), ("NOT RUN", "Residual band", 0)):
+        rows = [sc._row("Hot-wall temperature", "-", "-", status, section)]
+        with monkeypatch.context() as m:
+            m.setattr(sc, "write", lambda s, *a, **k: {})
+            m.setattr(sc, "build", lambda *a, **k: sc.SafetyCase(SimpleNamespace(name="x"), None, rows))
+            assert cli.main(["safety-case", str(DEMO), "--strict"]) == code, (status, section)
+            assert cli.main(["safety-case", str(DEMO)]) == 0
+        capsys.readouterr()
     assert cli.main(["safety-case", str(ROOT / "configs/example_1kN_50bar.yaml"), "--quick", "-o", str(tmp_path / "b")]) == 3
     assert "FAILED: " in capsys.readouterr().out
 

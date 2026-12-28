@@ -57,7 +57,7 @@ If the design has no limit for something, the check says so and gives no verdict
 | `report.html` | the report, in one file |
 | `report.md`, `figures/*.svg` | the same as Markdown with separate figures |
 | `figures/*.png`, `figures/*.csv` | each plot as a picture at 300 dpi, and the numbers behind each of its lines. The injector drawing is not a plot and has neither |
-| `config.yaml` | the design with every default filled in |
+| `config.yaml` | the design with every default filled in. A file that was given with its full path is named without its folders, here and in the report |
 | `data/summary.json`, `flags.txt`, `stations.csv`, `contour.csv` | the files of `bsep run` |
 | `data/transient.csv`, `transient_summary.json` | the files of `bsep transient` |
 | `data/band.csv`, `band_grid.csv` | the residual band |
