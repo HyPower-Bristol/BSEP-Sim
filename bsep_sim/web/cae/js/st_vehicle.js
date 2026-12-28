@@ -39,7 +39,7 @@
   const runOf = (id, ran, key) => { const t = A.tk[id]; return t && (t.busy || t.d || t.err && ran === key()) ? t : null; }, flightRun = () => runOf('flight', A.flRan, keyOf), spreadRun = () => runOf('flight_spread', S.ran, sprKey);
   C.vehicleState = () => {
     if (!A.vehicleOn || !A.fl || !A.fl.cfg) return null; const t = flightRun(); if (!t) return null;
-    if (t.busy) return { status: 'running', why: 'Running' }; if (t.err) return { status: 'fail', why: t.err };
+    if (t.busy) return { status: 'running', why: 'Running' }; if (t.err) return { status: 'fail', why: t.err.replace(/\.$/, '') };
     if (A.flRan !== keyOf()) return { status: 'stale', why: 'Inputs changed after this flight' };
     return C.vehicleVerdict((t.d || {}).checks);
   };

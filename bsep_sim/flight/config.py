@@ -584,6 +584,19 @@ def _margins(p, t, mach):
     return np.interp(t, t[at], out)
 
 
+def never_lifted(cfg: FlightConfig, f: Flown) -> str | None:
+    """Why the vehicle stayed on the pad, or None when it rose more than its own length."""
+    if f.summary["apogee_m"] > cfg.tail:
+        return None
+    la, start = cfg.launch, "the vehicle never lifted off: "
+    if cfg.mode == "3dof" and la.rail_length == 0 and (la.wind_east or la.wind_north):
+        calm = cfg.model_copy(update=dict(launch=la.model_copy(update=dict(wind_east=0.0, wind_north=0.0))))
+        if simulate_flight(calm, descent=False, rtol=1e-6).summary["apogee_m"] > cfg.tail:
+            return start + ("the 3dof model turns the thrust into the air that flows past the vehicle, and with wind and no launch rail that is "
+                            "sideways at the start, so give the length of the launch rail")
+    return start + "the thrust is too low for its weight"
+
+
 def _vz_end(tr):
     return float(tr.vel_inertial()[-1][2]) if tr.mode == "6dof" else float(tr.vel_b[-1][2])
 

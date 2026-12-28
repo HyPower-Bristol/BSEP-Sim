@@ -477,8 +477,12 @@ def test_the_spread_task_and_a_saved_vehicle():
     wide = dict(p, flight=dict(p["flight"], ox_tank=dict(RAW["ox_tank"], radius=0.09)), sd=dict(thrust=3.0))
     assert any("wider than the body" in x for x in sv.flight_spread(None, wide, ctx)["flags"])      # a fault of the vehicle shows here too
     stuck = dict(p, flight=dict(p["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=3.0)), sd=dict(thrust=1.0))
-    with pytest.raises(inputs.InputError, match="leave the pad"):
-        sv.flight_spread(None, stuck, ctx)
+    weak = dict(stuck, flight=dict(stuck["flight"], engine=dict(RAW["engine"], thrust_sl=250.0)))
+    breeze = dict(stuck, flight=dict(stuck["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=0.9)))     # rises 1.3 m
+    for q, why in ((stuck, "no launch rail"), (breeze, "no launch rail"), (weak, "thrust is too low")):
+        for task in (sv.flight, sv.flight_spread):
+            with pytest.raises(inputs.InputError, match="never lifted off.*" + why):
+                task(None, q, ctx)
     c = fc.FlightConfig.model_validate(RAW).model_dump(mode="json")
     send = lambda name, text: sv.import_vehicle(dict(name=name, data=base64.b64encode(text.encode()).decode(), flight=RAW))
     assert send("Mine & yours.JSON", json.dumps(dict(c, name="Mine & yours")))["config"] == dict(c, name="Mine & yours")

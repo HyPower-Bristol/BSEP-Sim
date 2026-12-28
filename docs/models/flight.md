@@ -157,6 +157,7 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
+| `3dof` points the thrust into the air that flows past the vehicle | with wind and no launch rail that is sideways at the start. The app then says that the vehicle never lifted off. With a very short rail the apogee comes out too low, so give the real length of the rail or use `6dof` |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
 

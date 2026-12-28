@@ -94,11 +94,13 @@ def _vehicle(cfg, p, ctx):
 def flight(cfg, p, ctx):
     """Vehicle flight to apogee and down, with the params of _vehicle."""
     quiet.known()
-    from bsep_sim.flight.config import simulate_flight
+    from bsep_sim.flight.config import never_lifted, simulate_flight
     fc, h = _vehicle(cfg, p, ctx)
     ctx.progress(0.3, "flight")
     try:
         f = simulate_flight(fc)
+        if stuck := never_lifted(fc, f):
+            raise ValueError(stuck)
     except (ValueError, RuntimeError) as e:
         raise _bad("flight", str(e)) from e
     tr, dg = f.trajectory, f.diagnostics

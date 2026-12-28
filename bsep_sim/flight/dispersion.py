@@ -196,7 +196,7 @@ def varied(cfg, d: Mapping[str, float]):
 def flight_spread(cfg, sd: Mapping[str, float], n: int = 50, seed: int = 1, tick: Callable[[int], None] = lambda i: None) -> DispersionResult:
     """Fly cfg n times with normal, independent errors of the standard deviations sd (keys and units of VARIED) around its own values. Latin
     hypercube sampling. tick(i) is called before flight i."""
-    from bsep_sim.flight.config import simulate_flight
+    from bsep_sim.flight.config import never_lifted, simulate_flight
     bad = [k for k in sd if k not in VARIED]
     if bad:
         raise ValueError(f"cannot vary {', '.join(bad)}: use {', '.join(VARIED)}")
@@ -204,9 +204,10 @@ def flight_spread(cfg, sd: Mapping[str, float], n: int = 50, seed: int = 1, tick
 
     def run(d):
         tick(next(done))
-        f = simulate_flight(varied(cfg, d), rtol=1e-6)
-        if not f.summary["apogee_m"] > 0:
-            raise ValueError("the vehicle does not leave the pad")
+        c = varied(cfg, d)
+        f = simulate_flight(c, rtol=1e-6)
+        if stuck := never_lifted(c, f):
+            raise ValueError(stuck)
         if f.descent is None:
             raise ValueError("the descent was not worked out")
         keys = ("apogee_m", "max_mach", "max_q_pa", "rail_exit_speed", "static_margin_min", "landing_speed", "landing_distance_m")
