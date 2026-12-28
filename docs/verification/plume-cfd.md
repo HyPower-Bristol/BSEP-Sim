@@ -64,7 +64,7 @@ GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/pl
 | Thrust in vacuum, N | 3271.6 | 3266.4 | 3245.7 | 3291 | +0.6 % (1 %) **pass** | −0.2 % **pass** |
 | First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** [with the smaller plume block](#larger-block) | −5.4 % (no limit set) |
 
-The first shock of the fast solver in this table was made with the smaller plume block, five exit diameters long, that the software no longer uses. With the [larger one](#larger-block) it is 0.49 at `fine`, and at `fast` the reading rule takes a later shock at 1.79. That second value would fail the limit of 10 %.
+The first shock of the fast solver in this table was made with the smaller plume block, five exit diameters long, that the software no longer uses. With the [larger one](#larger-block) it is 0.49 at `fine`, and at `fast` the reading rule takes a later shock at 1.79. That second value would fail the limit of 10 %, so `bsep outside` solves the plume at `fine`.
 
 All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample. The reading function now insists on both: a position from a run with a shock in only some samples, or with an average that still moves, reads NOT CHECKED. Every single run also shows its mesh check as NOT CHECKED, because one run is one mesh.
 
@@ -225,7 +225,9 @@ Six of the nine points that are missed are at Mach 2, with 5° and 20°. The sho
 
 The larger block is kept in the software. The app and the solver's own messages say that the shock positions failed. A run with the plume takes about twice as long as before.
 
-The two points at Mach 1.5 in [Fast solver against the measured shock position](#fast-solver-against-the-measured-shock-position) come out 2.3 % short and 3.3 % long at `fast`, and 2.7 and 2.6 % long at `fine`. On the demo nozzle the first shock stays at 0.49 d at `fine`. At `fast` the rule takes a later one at 1.79 d.
+The two points at Mach 1.5 in [Fast solver against the measured shock position](#fast-solver-against-the-measured-shock-position) come out 2.3 % short and 3.3 % long at `fast`, and 2.7 and 2.6 % long at `fine`. On the demo nozzle the first shock stays at 0.49 d at `fine`. At `fast` the rule takes a later one at 1.79 d. The first shock is still there, at 0.47 d. Its share of the largest rise of ln p fell from 0.53 with the smaller block to 0.49, just below the half that the rule asks for.
+
+A smaller share is no way out. With 0.34, 12 of the 45 jets were read again at `fine`, mostly the one with the lowest exit pressure of each nozzle. The late reading at Mach 3, 5° and 1.05 times ambient is put right (1.85 d), but three cones that are read correctly now get their internal shock instead, at 0.99, 0.39 and 0.82 d where 3.11, 2.44 and 2.57 d were measured. Internal shocks reach a share of 0.44 and first main shocks go down to 0.39, so no single share tells them apart. The rule stays at one half. On the demo nozzle at `fine` the share is 0.55, so that reading has little margin too.
 
 `data/validation/plume_shock_residuals_large_block.csv` lists every point.
 

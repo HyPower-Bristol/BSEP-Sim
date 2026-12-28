@@ -334,8 +334,9 @@ def _one(v, model):
 def _nozzle(kind, want, res):
     from bsep_sim.cfd import euler2d
     plume = "shock_over_d" in want
-    f = euler2d.from_engine(res, p_amb=101325.0, plume=plume, quality="fast")
-    m = "fast 2-D flow solver, no boundary layer"
+    # at "fast" the first shock of the demo plume is too weak beside the later ones, and its reading is a later shock (docs/verification/plume-cfd.md)
+    f = euler2d.from_engine(res, p_amb=101325.0, plume=plume, quality="fine" if plume else "fast")
+    m = f"fast 2-D flow solver{', fine mesh' if plume else ''}, no boundary layer"
     out = dict(mdot=_one(f.summary["mdot"], m), thrust_vac=_one(f.summary["thrust_vac"], m), thrust_sl=_one(f.summary["thrust_amb"], m))
     if plume:
         from bsep_sim.cfd.plume_case import shock_position
@@ -344,7 +345,7 @@ def _nozzle(kind, want, res):
         xe = res.contour.x_exit
         s = shock_position(x, b["p"][:, 0], xe, 101325.0)
         if s is not None:
-            out["shock_over_d"] = _one((s - xe) / (2 * float(res.contour.radius(xe))), "fast 2-D flow solver, plume indicative only")
+            out["shock_over_d"] = _one((s - xe) / (2 * float(res.contour.radius(xe))), "fast 2-D flow solver, fine mesh, plume indicative only")
     return out
 
 

@@ -207,6 +207,28 @@ def test_kept_examples_agree_with_the_tools_of_their_pages():
     assert {r["id"]: r["status"] for r in rg.outside_rows()} == dict(outside_demo_plume="PENDING", outside_demo_ring="FAILED")
 
 
+def test_the_plume_is_solved_on_the_fine_mesh(cfg, monkeypatch, res):
+    """The shock positions were checked on the fine mesh, and the reading of the fast one jumps to a later shock. The nozzle alone stays fast."""
+    from bsep_sim.cfd import euler2d
+    seen, x = [], res.contour.x_exit + np.linspace(0, 1, 201)[:, None] * 6 * float(res.contour.radius(res.contour.x_exit)) * np.ones((1, 2))
+
+    def solved(r, *, plume, quality, **k):
+        seen.append((plume, quality))
+        d = (x[1:, :1] - res.contour.x_exit) / (2 * float(res.contour.radius(res.contour.x_exit)))
+        return euler2d.FlowField([dict(name="plume", x=x, p=np.where(d < 0.5, 0.2e5, 1e5))], {}, dict(mdot=1.0, thrust_vac=2.0, thrust_amb=1.0))
+    monkeypatch.setattr(euler2d, "from_engine", solved)
+    assert o.predict("plume", ["mdot", "shock_over_d"], cfg, res)["shock_over_d"][0]["low"] == pytest.approx(0.5, abs=0.02)
+    o.predict("nozzle", ["mdot"], cfg, res)
+    assert seen == [(True, "fine"), (False, "fast")]
+
+
+@pytest.mark.slow
+def test_the_demo_plume_reads_the_first_shock(cfg, res):
+    """The solver itself, about 3 minutes: the first shock within the 10 % of the page. On the `fast` mesh the reading was a later one, at 1.79 d."""
+    s = o.predict("plume", ["shock_over_d"], cfg, res)["shock_over_d"][0]["low"]
+    assert 0.506597 / s - 1 == pytest.approx(0.0, abs=0.10)
+
+
 def test_server_tasks(cfg, monkeypatch, res):
     from bsep_sim.server import inputs, tier3
 

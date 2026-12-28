@@ -84,7 +84,7 @@ A design with several circuits, or with legs that run back along the wall, has a
 | Kind | Quantities | Prediction |
 |---|---|---|
 | `nozzle` | mdot, thrust_vac, thrust_sl | [fast 2-D flow solver](fast-cfd.md), no boundary layer |
-| `plume` | shock_over_d and those of the nozzle | the same with its plume, indicative only |
+| `plume` | shock_over_d and those of the nozzle | the same with its plume on the `fine` mesh, about three minutes, indicative only |
 | `manifold` | lowest_over_mean, highest_over_mean, port_total | 1-D ring network with straight stubs, both momentum bounds, inlet ring of circuit 0 |
 | `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, T_hot_throat, T_cold_throat, h_wetted_throat, h_floor_throat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit by circuit, along x leg by leg |
 | `gas_side` | q_max, q_throat, and q along x | the gas side of the march, q along x leg by leg. With two legs at the throat q_throat is a range |
