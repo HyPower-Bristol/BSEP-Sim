@@ -1,0 +1,13 @@
+# run and case
+51024379836 demo_plume_coarse
+51176942384 demo_plume_coarse
+51176942384 demo_bell_coarse
+51024379836 demo_plume_medium
+51176942384 demo_plume_medium
+51176942384 demo_bell_medium
+52166761440 example_1kN_50bar-30
+52166761440 example_1kN_50bar-44
+52166761440 example_2kN_30bar_lox_methane-30
+52166761440 example_2kN_30bar_lox_methane-44
+52166761440 aerojet_kee6_calorimeter-30
+52166761440 aerojet_kee6_calorimeter-44

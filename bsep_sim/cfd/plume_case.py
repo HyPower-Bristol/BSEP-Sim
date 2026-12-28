@@ -327,7 +327,7 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
                  U="type zeroGradient;", k=k, omega=om)
     dt = float(f"{COURANT * min(dx, 1.5 * rt / cells) / top_speed(gamma, R, T0, 5.0):.2g}")
     meta = dict(kind="nozzle_plume", gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, p_amb=p_amb), cells_across=2 * cells, x_exit=xe, d_exit=d, r_throat=rt,
-                x_start=x0, far=5 * d)
+                r_last=wall(float(x[:n].max())), x_start=x0, far=5 * d)
     planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx) + "\n" + WALL
     return _case(m, (gamma, R), p_amb, T_AMB, init, inlet, dt, passes * 10 * d / ue, 0.5 * dr, (x0, xe + 10 * d), name, meta, planes)
 
@@ -419,9 +419,12 @@ def shock_position(x, p, x_exit, p_amb, share=0.5, near=None):
     return place(next(k for s, k in rises if s >= share * max(rises)[0]))
 
 
-def exit_integrals(folder, gas, r_exit, cells):
-    """(mass flow, thrust in vacuum) through the exit plane, a mean over the times kept in the second half of the run. Cells across the
-    exit are equal in radius, so each carries the ring area between its edges."""
+def exit_integrals(folder, gas, r_exit, cells, r_last):
+    """(mass flow, thrust in vacuum) at the exit, one row for each time kept in the second half of the run.
+
+    The sampled plane holds the values of the last cells, which belong to the middle of those cells. There the wall has the radius `r_last`, less
+    than `r_exit` in a nozzle that still opens. So the flow is summed over the area at `r_last`: cells are equal in radius, and each
+    carries the ring between its edges. The wall from there to the exit adds the pressure of the outermost cell on the area between the two."""
     base = Path(folder) / "postProcessing/exitRaw"
     times = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: float(d.name)) if base.is_dir() else []
     out = []
@@ -433,9 +436,9 @@ def exit_integrals(folder, gas, r_exit, cells):
         use = r < r_exit
         r, p, u, T = r[use], p[use, 3], U[use, 3], T[use, 3]
         e = np.round(r / (r_exit / cells) - 0.5)
-        area = math.pi * (r_exit / cells) ** 2 * ((e + 1) ** 2 - e ** 2)
+        area = math.pi * (r_last / cells) ** 2 * ((e + 1) ** 2 - e ** 2)
         rho = p / (gas["R"] * T)
-        out.append(((rho * u * area).sum(), ((p + rho * u * u) * area).sum()))
+        out.append(((rho * u * area).sum(), ((p + rho * u * u) * area).sum() + p[np.argmax(r)] * math.pi * (r_exit ** 2 - r_last ** 2)))
     if not out:
         raise of.OpenFOAMError(f"no results yet in {folder}: the exit plane has not been written")
     return np.array(out)
@@ -485,10 +488,16 @@ def read(folder):
         res.update(measured_over_d=m, wavelength_fit_over_d=wavelength_fit(j.mach, j.ratio), mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb],
                    axis_x_over_d=[float(v) for v in x / j.d])
     else:
-        q = exit_integrals(folder, meta["gas"], meta["d_exit"] / 2, meta["cells_across"] // 2)
+        r_last = meta.get("r_last")
+        if r_last is None:
+            why = why or "the case was written by an older version, which did not keep the wall radius needed for its mass flow and thrust. Make the case again"
+        q = exit_integrals(folder, meta["gas"], meta["d_exit"] / 2, meta["cells_across"] // 2, r_last or meta["d_exit"] / 2)
         res.update(mdot=float(q[:, 0].mean()), thrust_vac=float(q[:, 1].mean()), thrust=float(q[:, 1].mean() - p_amb * math.pi * meta["d_exit"] ** 2 / 4),
                    mdot_swing=float(np.ptp(q[:, 0]) / q[:, 0].mean()))
         g = [h[:, 1].mean() / h[:, 0].mean() for h in (q[:len(q) // 2], q[len(q) // 2:]) if len(h)]
+        if len(q) > 1:                                  # third against fourth quarter of the run, each by itself
+            a, b = q[:len(q) // 2].mean(0), q[len(q) // 2:].mean(0)
+            res.update(mdot_halves=float(abs(b[0] / a[0] - 1)), thrust_vac_halves=float(abs(b[1] / a[1] - 1)))
         w = wall_pressure(folder)
         if w is not None:                               # sampled often enough to compare the halves
             res.update(thrust_halves=float(abs(g[-1] / g[0] - 1)), plane_samples=len(q), wall_x=[float(v) for v in w[0]], wall_p_over_pc=[float(v) for v in w[1] / meta["gas"]["p0"]])
@@ -519,12 +528,16 @@ def checks(res):
         if stop:
             c.update(ok=None, why=stop)
     if "mdot_2d" in res:                                # a nozzle of the user: the 2-D solver is the measure, and the shocks of the plume are no result to judge
-        out = {k: c for k, c in out.items() if k == "thrust_averaged_long_enough"}
-        steady = out.get("thrust_averaged_long_enough", dict(ok=None))["ok"]
+        out = {}
+        for k, name in (("mdot_halves", "mass_flow_averaged_long_enough"), ("thrust_vac_halves", "thrust_averaged_long_enough")):
+            v = res.get(k)
+            ok = None if why or v is None else v < 0.001
+            out[name] = dict(value=v, limit=0.001, ok=ok, status="NOT CHECKED" if ok is None else "pass" if ok else "fail", **({"why": why or "too few samples"} if ok is None else {}))
+        steady = all(c["ok"] for c in out.values())
         stop = why or ("the flow separates in this nozzle, and the walls of the case are frictionless, so it cannot show that" if res["separated"] else
                        "whether the flow separates in this nozzle is not known" if res["separated"] is None else
                        f"the limit holds from {JUDGED} cells across the exit, and this run has {res['cells_across']}" if res["cells_across"] < JUDGED else
-                       None if steady else "the thrust was not averaged long enough")
+                       None if steady else "the mass flow or the thrust was not averaged long enough")
         for k, name in (("mdot", "mass_flow_against_2_d"), ("thrust_vac", "vacuum_thrust_against_2_d")):
             v = res[k] / res[k + "_2d"] - 1
             out[name] = dict(value=v, limit=NEAR_2D, ok=None if stop else abs(v) < NEAR_2D, status="NOT CHECKED" if stop else "pass" if abs(v) < NEAR_2D else "fail", **({"why": stop} if stop else {}))
