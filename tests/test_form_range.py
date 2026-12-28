@@ -44,4 +44,8 @@ def test_the_notes_of_a_fire_name_inputs_and_not_config_keys():
         assert key in src, f"the engine text changed: {key}"
     said = node("[F.note('no measurement: set eta_cstar (number or map against Pc) or infer it from a fire'), F.note('an assumption; set pdms false to see the bare wall'), F.note('A_t Cd with Cd = 1: the rest')]")
     assert said[0] == "no measurement: type a measured c* efficiency above or infer it from a fire" and said[1].endswith("set the Silica layer of the design to 0 to see the bare wall")
+    supply = (JS.parents[2] / "engine" / "supply.py").read_text(encoding="utf-8")
+    assert "in feed.path_{side}" in supply, "the engine text changed: feed.path_"
+    said += node("[F.note('The real one is higher. Enter them in feed.path_fuel'), F.note('Enter it in feed.path_ox')]")
+    assert said[-1] == "Enter it in Feed, Fittings and manifolds, of the design"
     assert not [t for t in said if re.search(r"\b[a-z]+_[a-z]+", t)]

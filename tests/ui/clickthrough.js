@@ -23,6 +23,7 @@
     if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
     const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
+    const pg = document.querySelector('#page'); if (pg && pg.scrollWidth > pg.clientWidth + 1) note('WIDE page, ' + (pg.scrollWidth - pg.clientWidth) + ' px past its edge');
     CAE.markRanks(); ranked();
     /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
     const er = engine.s.serverError;
