@@ -8,6 +8,7 @@ config's feed block replaced by the parts given here.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -79,6 +80,8 @@ def bottle_volume_needed(fs: FeedSystem, volumes: dict, steps=30):
     need = max(working_pressure(getattr(fs, s)) + getattr(fs, s).regulator.dp_min for s in reg)
     if fs.bottle.p <= need:
         return None
+    gas = {s: getattr(fs, s).tank.volume - getattr(fs, s).tank.liquid for s in SIDES}
+    steps = max(steps, *(math.ceil(volumes[s] / gas[s]) for s in SIDES if gas[s] > 0))          # no step above the first gas volume: a larger one cools the gas until it is solid
     dV = {s: volumes[s] / steps for s in SIDES}
 
     def over(V):
@@ -95,6 +98,8 @@ def bottle_volume_needed(fs: FeedSystem, volumes: dict, steps=30):
     lo, hi = 0.0, 4.0 * v0
     while over(hi) < 0:
         hi *= 2.0
+        if hi > 1e4 * v0:
+            raise ValueError("the bottle volume for this burn could not be worked out: no bottle holds the regulators")
     # bisection: the early exit makes `over` monotonic in sign only
     for _ in range(20):
         mid = 0.5 * (lo + hi)

@@ -194,6 +194,14 @@ def test_bottle_volume_needed_ends_at_the_limit():
     assert g.bottle.p == pytest.approx(66.5 * BAR, rel=2e-3)              # 57.5 - 1.0 droop + 10 across the regulator
 
 
+def test_a_burn_far_longer_than_the_tanks_ends_with_a_volume():
+    """`bsep feed --burn 500` never ended: one step took the tank gas to a solid, and no bottle was ever large enough."""
+    fs = FeedSystem(**EXAMPLE)
+    one, ten = (S.bottle_volume_needed(fs, dict(fuel=k * 0.02, ox=k * 0.017)) for k in (1, 10))
+    assert one == pytest.approx(0.0204, rel=0.2) and 9 < ten / one < 11
+    assert S.bottle_volume_needed(fs, dict(fuel=0.0, ox=0.0)) >= 0
+
+
 def test_bottle_volume_needed_is_not_floored():
     """A large droop and a short burn need almost no gas: the answer may be far below the ideal-gas volume."""
     d = example()
