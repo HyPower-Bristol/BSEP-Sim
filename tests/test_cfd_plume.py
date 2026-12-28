@@ -100,6 +100,26 @@ def test_the_weak_internal_shock_is_passed_over():
     assert pc.shock_position(x, p, 0.0, 1e5) == pytest.approx(0.84, abs=0.04)
 
 
+@pytest.mark.parametrize("quality, at, share", [("fast", 1.79, 0.49), ("fine", 0.49, 0.55)])
+def test_a_close_choice_of_the_first_shock_is_said(quality, at, share):
+    """Stored axis pressure of the demo plume. The first shock is at 0.47 to 0.49 d. At `fast` its rise is just under the rule and a later one is taken."""
+    import json
+    from pathlib import Path
+    r = json.loads((Path(__file__).resolve().parents[1] / "data/verification/plume/demo_fast_solver.json").read_text(encoding="utf-8"))[quality]
+    x, p = np.array(r["x"]), np.array(r["p"])
+    assert pc.shock_position(x, p, 0.0, 1.0) == pytest.approx(at, abs=0.01) == pytest.approx(r["shock_over_d"], abs=0.01)
+    why = pc.shock_doubt(x, p, 0.0, 1.0)
+    assert f"{at:.2f} exit diameters was taken" in why and f"has {share:.2f}" in why
+
+
+def test_a_clear_first_shock_gives_no_warning():
+    x = np.linspace(0.05, 9.95, 100)
+    assert pc.shock_doubt(x, profile(x, 2.9), 0.0, 1.0) is None and pc.shock_doubt(x, 5e5 * np.exp(-x), 0.0, 1.0) is None
+    # by hand: ln 2 / ln 10 = 0.30 is clear of one half, ln 3 / ln 10 = 0.48 is not
+    two = lambda k: np.interp(x, [0, 1.95, 2.05, 4.95, 5.05, 10], [1.0, 0.1, 0.1 * k, 0.05, 0.5, 0.4])  # noqa: E731
+    assert pc.shock_doubt(x, two(2), 0.0, 1.0) is None and "has 0.48" in pc.shock_doubt(x, two(3), 0.0, 1.0)
+
+
 def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, times=60, shape=None):
     d = of.write_case(case, tmp_path)
     m = case.meta

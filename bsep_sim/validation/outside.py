@@ -339,13 +339,14 @@ def _nozzle(kind, want, res):
     m = f"fast 2-D flow solver{', fine mesh' if plume else ''}, no boundary layer"
     out = dict(mdot=_one(f.summary["mdot"], m), thrust_vac=_one(f.summary["thrust_vac"], m), thrust_sl=_one(f.summary["thrust_amb"], m))
     if plume:
-        from bsep_sim.cfd.plume_case import shock_position
+        from bsep_sim.cfd.plume_case import shock_doubt, shock_position
         b = next(b for b in f.blocks if b["name"] == "plume")
         x = 0.25 * (b["x"][1:, 1:] + b["x"][:-1, 1:] + b["x"][1:, :-1] + b["x"][:-1, :-1])[:, 0]
         xe = res.contour.x_exit
         s = shock_position(x, b["p"][:, 0], xe, 101325.0)
         if s is not None:
             out["shock_over_d"] = _one((s - xe) / (2 * float(res.contour.radius(xe))), "fast 2-D flow solver, fine mesh, plume indicative only")
+            out["shock_over_d"]["warning"] = shock_doubt(x, b["p"][:, 0], xe, 2 * float(res.contour.radius(xe)))
     return out
 
 
@@ -515,6 +516,8 @@ def compare(result, cfg, res=None):
                 row.update(low=p["low"], high=p["high"])
                 diff = _gap(v["value"], p["low"], p["high"])
         row["difference"] = diff
+        if p.get("warning"):
+            row["warning"] = p["warning"]
         rows.append(row)
         checks.append(_check(f"{label} against the prediction", diff, v["limit"], general or p.get("why") or own or _steady(v["drift"], "")))
         if not result["measured"]:
@@ -557,6 +560,7 @@ def registry_row_of(d):
     part = [r for r in d["rows"] if r.get("share_of_wall", 1.0) < 0.99]
     head = f"Outside result of {one_line(d['source']['program'], TEXT)} for the design {one_line(d['design'], TEXT)}: " + ", ".join(c["name"].removesuffix(cut) + pct(c) for c in first)
     head += f". Limits set by {one_line(d.get('limits_set_by') or 'nobody named', TEXT)}"
+    head += "".join(f". WARNING, {r['label']}: {one_line(r['warning'], 300)}" for r in d["rows"] if r.get("warning"))
     if part:
         head += ". Part of the wall only: " + ", ".join(f"{r['label']} {100 * r['share_of_wall']:.0f} %" for r in part)
     if bad:

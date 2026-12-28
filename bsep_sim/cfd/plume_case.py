@@ -372,13 +372,13 @@ def axis_profiles(folder):
     return np.array(t), x, np.array(rows)
 
 
-def shock_position(x, p, x_exit, p_amb, share=0.5, near=None):
-    """x of the first main shock on the axis behind the exit, or None. Every rise of the pressure from a minimum to the next maximum is
-    taken. The first one with at least `share` of the largest rise of ln p counts, if that is more than a factor of two, and its place is
-    the steepest point. The weaker rise that a conical nozzle sends to the axis from the end of its throat arc is passed over.
+# Seen on the axis of 12 measured jets and the demo plume: internal shocks up to 0.44 of the largest rise, first main shocks down to 0.39, against
+# the rule's 0.5 (docs/verification/plume-cfd.md). A rise this close to the rule may be either
+DOUBT = 0.15
 
-    With `near`, the rise by more than a factor of two whose steepest point is closest to `near` counts. A single sample of an unsteady
-    plume can have a second shock more than twice as strong as the first, so `read` picks the shock on the time average and follows it."""
+
+def _axis_rises(x, p, x_exit):
+    """(place, rise of ln p) of every rise of the axis pressure behind the exit, from a minimum to the next maximum. The place is the steepest point."""
     use = x > x_exit
     x, q = x[use], np.log(np.maximum(p[use], 1e-6))
     rises, low = [], 0
@@ -387,17 +387,45 @@ def shock_position(x, p, x_exit, p_amb, share=0.5, near=None):
             if q[i - 1] > q[low]:
                 rises.append((low, i - 1))
             low = i
-    if q[-1] > q[low]:
+    if len(q) and q[-1] > q[low]:
         rises.append((low, len(q) - 1))
-    if not rises:
+    out = []
+    for a, b in rises:
+        k = a + int(np.argmax(np.diff(q[a:b + 1]) / np.diff(x[a:b + 1])))
+        out.append((float(0.5 * (x[k] + x[k + 1])), float(q[b] - q[a])))
+    return out
+
+
+def shock_position(x, p, x_exit, p_amb, share=0.5, near=None):
+    """x of the first main shock on the axis behind the exit, or None. Every rise of the pressure from a minimum to the next maximum is
+    taken. The first one with at least `share` of the largest rise of ln p counts, if that is more than a factor of two, and its place is
+    the steepest point. The weaker rise that a conical nozzle sends to the axis from the end of its throat arc is passed over.
+    `shock_doubt` says when the choice was a close one.
+
+    With `near`, the rise by more than a factor of two whose steepest point is closest to `near` counts. A single sample of an unsteady
+    plume can have a second shock more than twice as strong as the first, so `read` picks the shock on the time average and follows it."""
+    rises = _axis_rises(x, p, x_exit)
+    top = max((s for _, s in rises), default=0.0)
+    if not rises or top < math.log(2):
         return None
-    rises = [(q[b] - q[a], a + int(np.argmax(np.diff(q[a:b + 1]) / np.diff(x[a:b + 1])))) for a, b in rises]
-    if max(rises)[0] < math.log(2):
-        return None
-    place = lambda k: float(0.5 * (x[k] + x[k + 1]))  # noqa: E731
     if near is not None:
-        return min((place(k) for s, k in rises if s >= math.log(2)), key=lambda v: abs(v - near))
-    return place(next(k for s, k in rises if s >= share * max(rises)[0]))
+        return min((v for v, s in rises if s >= math.log(2)), key=lambda v: abs(v - near))
+    return next(v for v, s in rises if s >= share * top)
+
+
+def shock_doubt(x, p, x_exit, d_exit, share=0.5, band=DOUBT):
+    """Why the choice of `shock_position` was a close one, or None: a rise up to and including the chosen one lies within `band` of `share`."""
+    rises = _axis_rises(x, p, x_exit)
+    top = max((s for _, s in rises), default=0.0)
+    if top < math.log(2):
+        return None
+    at = next(i for i, (_, s) in enumerate(rises) if s >= share * top)
+    close = [(v, s / top) for v, s in rises[:at + 1] if abs(s / top - share) <= band]
+    if not close:
+        return None
+    say = lambda v: f"{(v - x_exit) / d_exit:.2f}"  # noqa: E731
+    return (f"the first shock is a close choice. {say(rises[at][0])} exit diameters was taken, and a rise counts from {share:.2f} of the largest one on. "
+            + ". ".join(f"The rise at {say(v)} has {r:.2f}" for v, r in close))
 
 
 def exit_integrals(folder, gas, r_exit, cells):

@@ -60,11 +60,11 @@ GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/pl
 
 | Demo nozzle | Coarse, 60 cells | Medium, 88 cells | Fast solver | Hand calculation | Medium against fast (limit) | Coarse to medium (limit 1 %) |
 |---|---|---|---|---|---|---|
-| Mass flow, kg/s | 1.3322 | 1.3285 | 1.3192 | 1.3272 | +0.7 % (1 %) **pass** | −0.3 % **pass** |
-| Thrust in vacuum, N | 3271.6 | 3266.4 | 3245.7 | 3291 | +0.6 % (1 %) **pass** | −0.2 % **pass** |
-| First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** [with the smaller plume block](#larger-block) | −5.4 % (no limit set) |
+| Mass flow, kg/s | 1.3322 | 1.3285 | 1.3197 | 1.3272 | +0.7 % (1 %) **pass** | −0.3 % **pass** |
+| Thrust in vacuum, N | 3271.6 | 3266.4 | 3249.5 | 3291 | +0.5 % (1 %) **pass** | −0.2 % **pass** |
+| First shock, l/d | 0.535 | 0.507 | 0.487 | none | fast solver −3.9 % (10 %) **pass** | −5.4 % (no limit set) |
 
-The first shock of the fast solver in this table was made with the smaller plume block, five exit diameters long, that the software no longer uses. With the [larger one](#larger-block) it is 0.49 at `fine`, and at `fast` the reading rule takes a later shock at 1.79. That second value would fail the limit of 10 %, so `bsep outside` solves the plume at `fine`.
+The fast solver's column was renewed on 2026-12-28. It is now solved at `fine` with the [larger plume block](#larger-block) that the software uses. Before, it was `fast` with the smaller block, five exit diameters long: 1.3192 kg/s, 3245.7 N and 0.474. The verdicts are the same. At `fast` with the larger block the reading rule takes a later shock at 1.79, which would fail the limit of 10 %, so `bsep outside` solves the plume at `fine`.
 
 All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample. The reading function now insists on both: a position from a run with a shock in only some samples, or with an average that still moves, reads NOT CHECKED. Every single run also shows its mesh check as NOT CHECKED, because one run is one mesh.
 
@@ -228,6 +228,8 @@ The larger block is kept in the software. The app and the solver's own messages 
 The two points at Mach 1.5 in [Fast solver against the measured shock position](#fast-solver-against-the-measured-shock-position) come out 2.3 % short and 3.3 % long at `fast`, and 2.7 and 2.6 % long at `fine`. On the demo nozzle the first shock stays at 0.49 d at `fine`. At `fast` the rule takes a later one at 1.79 d. The first shock is still there, at 0.47 d. Its share of the largest rise of ln p fell from 0.53 with the smaller block to 0.49, just below the half that the rule asks for.
 
 A smaller share is no way out. With 0.34, 12 of the 45 jets were read again at `fine`, mostly the one with the lowest exit pressure of each nozzle. The late reading at Mach 3, 5° and 1.05 times ambient is put right (1.85 d), but three cones that are read correctly now get their internal shock instead, at 0.99, 0.39 and 0.82 d where 3.11, 2.44 and 2.57 d were measured. Internal shocks reach a share of 0.44 and first main shocks go down to 0.39, so no single share tells them apart. The rule stays at one half. On the demo nozzle at `fine` the share is 0.55, so that reading has little margin too.
+
+`bsep outside` prints a WARNING with the first shock when a rise up to the chosen one lies within 0.15 of the rule's one half (`shock_doubt`). It does so for the demo nozzle. Of the 12 jets it marks five, among them the late reading at Mach 3 and the jet at Mach 2.5 and 20° that is 43 % off.
 
 `data/validation/plume_shock_residuals_large_block.csv` lists every point.
 

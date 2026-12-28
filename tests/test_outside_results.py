@@ -204,6 +204,9 @@ def test_kept_examples_agree_with_the_tools_of_their_pages():
         assert got[f"{q} against the prediction"] == pytest.approx(want[f"demo {q}, medium against fast solver"][0], abs=2e-5)
         assert got[f"{q}, change from the coarser mesh"] == pytest.approx(want[f"demo {q}, coarse to medium"][0], abs=2e-5)
     assert 1 / (1 + got["shock_over_d against the prediction"]) - 1 == pytest.approx(want["demo first shock, fast solver against medium"][0], abs=2e-5)
+    from bsep_sim.validation import outside_cli
+    kept = json.loads((ROOT / "data/verification/outside/demo_plume.json").read_text(encoding="utf-8"))
+    assert "WARNING, shock_over_d: the first shock is a close choice" in outside_cli.text(kept) and "WARNING, shock_over_d" in o.registry_row_of(kept)[1]
     assert {r["id"]: r["status"] for r in rg.outside_rows()} == dict(outside_demo_plume="PENDING", outside_demo_ring="FAILED")
 
 
@@ -217,7 +220,8 @@ def test_the_plume_is_solved_on_the_fine_mesh(cfg, monkeypatch, res):
         d = (x[1:, :1] - res.contour.x_exit) / (2 * float(res.contour.radius(res.contour.x_exit)))
         return euler2d.FlowField([dict(name="plume", x=x, p=np.where(d < 0.5, 0.2e5, 1e5))], {}, dict(mdot=1.0, thrust_vac=2.0, thrust_amb=1.0))
     monkeypatch.setattr(euler2d, "from_engine", solved)
-    assert o.predict("plume", ["mdot", "shock_over_d"], cfg, res)["shock_over_d"][0]["low"] == pytest.approx(0.5, abs=0.02)
+    got = o.predict("plume", ["mdot", "shock_over_d"], cfg, res)["shock_over_d"][0]
+    assert got["low"] == pytest.approx(0.5, abs=0.02) and got["warning"] is None
     o.predict("nozzle", ["mdot"], cfg, res)
     assert seen == [(True, "fine"), (False, "fast")]
 

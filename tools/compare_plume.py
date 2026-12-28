@@ -34,7 +34,7 @@ def checks():
     """{check: (value, limit, inside)}, values as fractions. inside is None when a run cannot be judged."""
     r = {n: load(n) for n in (f"{k}_{m}" for k in (*MEASURED, "demo_plume") for m in ("coarse", "medium"))}
     r |= {n: load(n) for n in (f"{k}_{m}" for k in FASTER for m in ("medium", "fine"))}
-    fast = load("demo_fast_solver")["fast"]
+    fast = load("demo_fast_solver")["fine"]
     out = {}
 
     def loose(n):
