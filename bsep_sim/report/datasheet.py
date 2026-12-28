@@ -572,7 +572,8 @@ def to_pdf(ds, path):
             if r.group != cur:
                 cur = r.group
                 rows.append([cur.upper(), "", "", "", "", ""])
-            rows.append([r.quantity, r.value, r.engine, r.rank, r.limit + ("" if r.check == "n/a" else "\n" + r.check), r.source])
+            # one line a cell where it can be: the evidence does not break, and the check follows its limit
+            rows.append([r.quantity, r.value, r.engine.replace(" ", "\u00a0"), r.rank, r.limit + ("" if r.check == "n/a" else ": " + r.check), r.source])
         pg.table(["quantity", "value", HEAD_ENGINE, HEAD_MODEL, "limit and check", "source"], rows, status_col=2, status_map=smap, size=size, pad=pad,
                  mark=lambda i, v: "bad" if i == 4 and ("OUTSIDE" in v or "FAILED: " in v) else None)
         fits = len(pg.pages) == 1
