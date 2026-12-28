@@ -81,4 +81,4 @@ The starting nozzle with area ratio 6, 63,904 cells.
 
 ![Demo engine with the chosen bell: pressure and speed](img/cfd_runs/demo_bell_medium.png)
 
-The bell that `bsep nozzle` chose for a length of 290 mm, 65,092 cells. It gives 1.33 % more thrust.
+The bell that `bsep nozzle` chose for a length of 290 mm, 65,092 cells. It gives 1.31 % more thrust.

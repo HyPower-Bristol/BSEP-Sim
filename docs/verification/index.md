@@ -105,8 +105,8 @@ These results have no measured data behind them. The software marks them UNVALID
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
 | Pressure lost in a manifold | OpenFOAM | the CFD is 3.0 to 5.7 % above on one ring, outside its limit of 2 %, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
 | Gain of a ring with two ports | OpenFOAM | the spread falls by 1.5 points, against a mesh difference of 0.4. The ring of least volume misses its pressure limit | [Ring shape](manifold-optimisation.md) |
-| Thrust and mass flow of the demo nozzle | OpenFOAM | within 0.8 %, against a limit of 1 % | [Nozzle and plume CFD](plume-cfd.md) |
-| Gain of the bell chosen for a longer engine | OpenFOAM | 1.33 %, against 1.30 % from the 2-D nozzle flow | [Chosen bell](bell-cfd.md) |
+| Thrust and mass flow of the demo nozzle and three others | OpenFOAM | within 0.2 %, against a limit of 1 % | [Nozzle and plume CFD](plume-cfd.md) |
+| Gain of the bell chosen for a longer engine | OpenFOAM | 1.31 %, against 1.30 % from the 2-D nozzle flow | [Chosen bell](bell-cfd.md) |
 | First shock of a free air jet, OpenFOAM | measured in NASA TR R-6 | a sonic jet 1.3 % off. Jets at Mach 1.5, 2 and 2.5 are 9.9, 17 and 19 % off and **failed** the limit of 5 %. One at Mach 3 is 3.4 % off | [Nozzle and plume CFD](plume-cfd.md) |
 | First shock of 45 air jets, 2-D nozzle flow | measured in NASA TR R-6 | 80 % within 10 %, **failed** its limit of 90 % | [Nozzle and plume CFD](plume-cfd.md) |
 

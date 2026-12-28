@@ -72,8 +72,9 @@ def own_nozzles():
         for q in ("mdot", "thrust_vac"):
             out[f"{n} {q}, 44 cells against 2-D"] = (b[q] / b[f"{q}_2d"] - 1, 0.01)
             out[f"{n} {q}, 30 to 44 cells"] = (b[q] / a[q] - 1, 0.01)
-        out[f"{n} averaged long enough"] = (b["thrust_halves"], 0.001)
-        judged = b["thrust_halves"] < 0.001 and b["separated"] is False and not (a["not_checked"] or b["not_checked"])
+        still = max(r[k] for r in (a, b) for k in ("mdot_halves", "thrust_vac_halves"))
+        out[f"{n} averaged long enough"] = (still, 0.001)
+        judged = still < 0.001 and b["separated"] is False and not (a["not_checked"] or b["not_checked"])
         out.update({k: (v, lim, abs(v) < lim if judged or "long enough" in k else None) for k, (v, lim, *_) in out.items() if k.startswith(n)})
     return out
 

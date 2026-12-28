@@ -342,18 +342,18 @@ def _own(**changes):
 
 
 def test_own_nozzle_is_judged_against_the_2_d_solver():
-    """By hand: 1.32937 / 1.31931 = 1.0076 and 3262.8 / 3246.0 = 1.005, both within 1 %. The shocks of the plume are not judged."""
+    """By hand: 1.32210 / 1.31931 = 1.0021 and 3253.7 / 3246.0 = 1.0024, both within 1 %. The shocks of the plume are not judged."""
     r = _own()
     c = pc.checks(r)
-    assert set(c) == {"thrust_averaged_long_enough", "mass_flow_against_2_d", "vacuum_thrust_against_2_d", "mesh_change"}
-    assert c["mass_flow_against_2_d"]["value"] == pytest.approx(0.0076, abs=1e-4) and c["mass_flow_against_2_d"]["status"] == "pass"
+    assert set(c) == {"mass_flow_averaged_long_enough", "thrust_averaged_long_enough", "mass_flow_against_2_d", "vacuum_thrust_against_2_d", "mesh_change"}
+    assert c["mass_flow_against_2_d"]["value"] == pytest.approx(0.0021, abs=1e-4) and c["mass_flow_against_2_d"]["status"] == "pass"
     assert c["vacuum_thrust_against_2_d"]["value"] == pytest.approx(r["thrust_vac"] / 3246.01 - 1) and c["vacuum_thrust_against_2_d"]["status"] == "pass"
     assert pc.checks(dict(r, mdot_2d=1.30))["mass_flow_against_2_d"]["status"] == "fail"
     assert "again with more cells" in c["mesh_change"]["why"]          # tools/compare_plume.py knows the stored runs only
 
 
 @pytest.mark.parametrize("change, word", [(dict(cells_across=60), "holds from 88 cells"), (dict(separated=True), "frictionless"), (dict(separated=None), "not known"),
-                                          (dict(thrust_halves=0.002), "not averaged long enough"), (dict(not_checked="the run is stopped, it has not finished"), "has not finished")])
+                                          (dict(mdot_halves=0.002), "not averaged long enough"), (dict(thrust_vac_halves=0.002), "not averaged long enough"), (dict(not_checked="the run is stopped, it has not finished"), "has not finished")])
 def test_own_nozzle_is_not_judged_when_it_cannot_be(change, word):
     c = pc.checks({**_own(), **change})
     for k in ("mass_flow_against_2_d", "vacuum_thrust_against_2_d"):
@@ -372,7 +372,7 @@ def test_case_of_an_own_nozzle():
 
 
 def test_nozzles_other_than_the_demo_give_the_verdicts_of_the_page():
-    """Three engine files with the limits written before the runs. The published cone fails both comparisons with the 2-D solver, and the page says so."""
+    """Three engine files with the limits written before the runs. All pass. The page also has to say that the cone failed in the first reading."""
     import importlib.util
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
@@ -380,15 +380,16 @@ def test_nozzles_other_than_the_demo_give_the_verdicts_of_the_page():
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
     got = tool.own_nozzles()
-    assert len(got) == 15 and {k for k, (_, _, ok) in got.items() if not ok} == {f"aerojet_kee6_calorimeter {q}, 44 cells against 2-D" for q in ("mdot", "thrust_vac")}
-    assert got["aerojet_kee6_calorimeter mdot, 44 cells against 2-D"][0] == pytest.approx(0.802055 / 0.788113 - 1, abs=1e-6)
+    assert len(got) == 15 and all(ok for _, _, ok in got.values())
+    assert got["aerojet_kee6_calorimeter mdot, 44 cells against 2-D"][0] == pytest.approx(0.788145 / 0.788113 - 1, abs=2e-6)
     page = (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+    assert "+1.77 % **FAIL**" in page and "+1.54 % **FAIL**" in page
     for n in tool.OWN:
         r = tool.load(f"{n}_44")
-        assert r["mdot"] > r["mdot_1d"] and {k: c["status"] for k, c in pc.checks(r).items()} == {k: c["status"] for k, c in r["checks"].items()}
+        assert 0.98 < r["mdot"] / r["mdot_1d"] < 1 and {k: c["status"] for k, c in pc.checks(r).items()} == {k: c["status"] for k, c in r["checks"].items()}
         for q in ("mdot", "thrust_vac"):
             v, _, ok = got[f"{n} {q}, 44 cells against 2-D"]
-            assert f"+{100 * v:.2f} % **{'pass' if ok else 'FAIL'}**" in page
+            assert f"{100 * v:+.2f} % **{'pass' if ok else 'FAIL'}**".replace("-", "\u2212") in page
 
 
 @pytest.mark.parametrize("half_angle", [8.0, 25.0])

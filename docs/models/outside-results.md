@@ -149,7 +149,7 @@ Two finished OpenFOAM runs of the demo engine are kept in `data/verification/out
 
 | Record | Result | Checked against |
 |---|---|---|
-| `demo_plume` | mass flow +0.71 %, vacuum thrust +0.64 %, first shock +6.8 %, all inside. NOT CHECKED as a whole, because no mesh limit was written for the shock | `tools/compare_plume.py`, which works from the same runs on its own: +0.71, +0.64 and, seen from the other side, −6.4 % |
+| `demo_plume` | mass flow +0.16 %, vacuum thrust +0.16 %, first shock +6.8 %, all inside. NOT CHECKED as a whole, because no mesh limit was written for the shock | `tools/compare_plume.py`, which works from the same runs on its own: +0.16, +0.16 and, seen from the other side, −6.4 % |
 | `demo_ring` | lowest channel flow −1.21 %, port pressure +2.57 %, both inside. FAIL, because the lowest flow changes by 0.37 % between the meshes against 0.3 % | `tools/compare_manifold_ring.py`: 0.9839 lowest flow, mesh change +0.0037, outside |
 
 The suite's own profiles, fed back as an outside result, give a difference of zero for one circuit, two circuits, up-and-back and three-pass jackets (`test_own_results_fed_back_give_zero`).

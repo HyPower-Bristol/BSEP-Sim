@@ -13,7 +13,7 @@ facts:
 
 Does the OpenFOAM plume case put the first shock of a jet where it was measured, and how close is the fast plume solver of the app?
 
-For a sonic jet it does, 1.3 % from the measured position on the medium mesh. For a Mach 1.5 jet it does not. The shock is 9.9 % too far downstream, and it still moves as the mesh gets finer. Two limits written before the runs are failed there. For the demo nozzle the OpenFOAM case and the fast solver agree on mass flow and vacuum thrust within 0.8 % and on the first shock within 7 %, with no measurement to compare. The plume stays an indicative result.
+For a sonic jet it does, 1.3 % from the measured position on the medium mesh. For a Mach 1.5 jet it does not. The shock is 9.9 % too far downstream, and it still moves as the mesh gets finer. Two limits written before the runs are failed there. For the demo nozzle the OpenFOAM case and the fast solver agree on mass flow and vacuum thrust within 0.2 % and on the first shock within 7 %, with no measurement to compare. The plume stays an indicative result.
 
 The case is written by `bsep_sim/cfd/plume_case.py` for the solver `rhoCentralFoam` (OpenFOAM v2606), axisymmetric wedge, time-resolved, one perfect gas, k-omega SST in the free shear layer. Solid walls are frictionless, so the nozzle has no boundary layer. The data are from [NASA TR R-6](../sources/nozzle/19980228067.md) (1959), distance l on the axis from the exit to the first normal shock.
 
@@ -60,17 +60,19 @@ GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/pl
 
 | Demo nozzle | Coarse, 60 cells | Medium, 88 cells | Fast solver | Hand calculation | Medium against fast (limit) | Coarse to medium (limit 1 %) |
 |---|---|---|---|---|---|---|
-| Mass flow, kg/s | 1.3322 | 1.3285 | 1.3192 | 1.3272 | +0.7 % (1 %) **pass** | −0.3 % **pass** |
-| Thrust in vacuum, N | 3271.6 | 3266.4 | 3245.7 | 3291 | +0.6 % (1 %) **pass** | −0.2 % **pass** |
+| Mass flow, kg/s | 1.3214 | 1.3213 | 1.3192 | 1.3272 | +0.2 % (1 %) **pass** | 0.0 % **pass** |
+| Thrust in vacuum, N | 3248.7 | 3251.0 | 3245.7 | 3291 | +0.2 % (1 %) **pass** | +0.1 % **pass** |
 | First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** [with the smaller plume block](#larger-block) | −5.4 % (no limit set) |
 
 The first shock of the fast solver in this table was made with the smaller plume block, five exit diameters long, that the software no longer uses. With the [larger one](#larger-block) it is 0.49 at `fine`, and at `fast` the reading rule takes a later shock at 1.79. That second value would fail the limit of 10 %.
+
+Mass flow and thrust were read again on 2026-12-28, see [Exit area corrected](#exit-area). The first reading gave 1.3285 kg/s and 3266.4 N on the medium mesh, 0.7 and 0.6 % above the fast solver.
 
 All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample. The reading function now insists on both: a position from a run with a shock in only some samples, or with an average that still moves, reads NOT CHECKED. Every single run also shows its mesh check as NOT CHECKED, because one run is one mesh.
 
 ### Hand calculations
 
-Mach disc of a sonic jet at 0.67 (p0/p_amb)^0.5 exit diameters (Ashkenas and Sherman 1966): p0/p_amb = 9.80 × 1.893 = 18.55, so 0.67 × 4.307 = 2.89 d. For Mach 1.5 the exit is replaced by its sonic throat at the same place, p0/p_amb = 22.0 and area ratio 1.176, which gives 2.90 d. That is a rough estimate, 6 % below the measured value. Demo nozzle: 1-D choked mass flow, and 1-D thrust with the loss for an exit angle of 9.03 deg, 1.3272 × 2287.6 × 0.9938 + 274.1 = 3291 N. The medium run is 0.1 % above the first and 0.8 % below the second, and the 1-D values leave out the curved sonic line and the uneven exit flow.
+Mach disc of a sonic jet at 0.67 (p0/p_amb)^0.5 exit diameters (Ashkenas and Sherman 1966): p0/p_amb = 9.80 × 1.893 = 18.55, so 0.67 × 4.307 = 2.89 d. For Mach 1.5 the exit is replaced by its sonic throat at the same place, p0/p_amb = 22.0 and area ratio 1.176, which gives 2.90 d. That is a rough estimate, 6 % below the measured value. Demo nozzle: 1-D choked mass flow, and 1-D thrust with the loss for an exit angle of 9.03 deg, 1.3272 × 2287.6 × 0.9938 + 274.1 = 3291 N. The medium run is 0.4 % below the first and 1.2 % below the second, and the 1-D values leave out the curved sonic line and the uneven exit flow.
 
 ![Demo nozzle and plume, medium mesh](img/plume/demo_plume_medium.png)
 
@@ -338,30 +340,43 @@ Each is run with 30 and 44 cells across the exit radius. The limits are those of
 
 This compares two calculations of the same frictionless flow. No measurement of these nozzles is in it, so a pass does not validate the thrust of a real engine.
 
-### Results (2026-12-27)
+### Results (2026-12-27, read again on 2026-12-28)
 
-GitHub Actions run 52166761440, OpenFOAM v2606. Every check is worked out again by `python tools/compare_plume.py`. Two nozzles keep all limits. **The published cone fails two of them.**
+GitHub Actions run 52166761440, OpenFOAM v2606. Every check is worked out again by `python tools/compare_plume.py`. All three nozzles keep all limits. **In the first reading the published cone failed two of them**, because of a fault in the reading function that is described below.
 
 | Nozzle | Quantity | 30 cells | 44 cells | 2-D nozzle flow | 44 cells against 2-D (limit 1 %) | 30 to 44 cells (limit 1 %) |
 |---|---|---:|---:|---:|---|---|
-| 1 kN, 50 bar | Mass flow, kg/s | 0.4117 | 0.4103 | 0.4065 | +0.93 % **pass** | −0.35 % **pass** |
-| | Thrust in vacuum, N | 1084.6 | 1082.0 | 1073.1 | +0.83 % **pass** | −0.24 % **pass** |
-| 2 kN, 30 bar, LOx/methane | Mass flow, kg/s | 0.8153 | 0.8119 | 0.8047 | +0.90 % **pass** | −0.42 % **pass** |
-| | Thrust in vacuum, N | 2170.6 | 2164.2 | 2147.1 | +0.79 % **pass** | −0.30 % **pass** |
-| Published cone, 104 bar | Mass flow, kg/s | 0.8075 | 0.8021 | 0.7881 | +1.77 % **FAIL** | −0.68 % **pass** |
-| | Thrust in vacuum, N | 2144.8 | 2133.0 | 2100.5 | +1.54 % **FAIL** | −0.55 % **pass** |
+| 1 kN, 50 bar | Mass flow, kg/s | 0.4073 | 0.4073 | 0.4065 | +0.19 % **pass** | −0.01 % **pass** |
+| | Thrust in vacuum, N | 1074.3 | 1074.9 | 1073.1 | +0.17 % **pass** | +0.06 % **pass** |
+| 2 kN, 30 bar, LOx/methane | Mass flow, kg/s | 0.8065 | 0.8060 | 0.8047 | +0.17 % **pass** | −0.06 % **pass** |
+| | Thrust in vacuum, N | 2150.2 | 2150.5 | 2147.1 | +0.16 % **pass** | +0.01 % **pass** |
+| Published cone, 104 bar | Mass flow, kg/s | 0.7872 | 0.7881 | 0.7881 | +0.00 % **pass** | +0.12 % **pass** |
+| | Thrust in vacuum, N | 2096.2 | 2099.8 | 2100.6 | −0.03 % **pass** | +0.17 % **pass** |
 
-All runs were averaged long enough (quarters within 0.01 %, limit 0.1 %).
+All runs were averaged long enough. Mass flow and thrust each change by at most 0.05 % between the last two quarters, against a limit of 0.1 %.
 
-The mesh of the OpenFOAM case is the likely cause of the misses:
+The 2-D nozzle flow hardly depends on its own mesh. From `fast` to `fine` its mass flow and thrust change by at most 0.11 % on these three nozzles.
 
-- Every OpenFOAM mass flow lies above the 1-D choked flow, which is 0.4089, 0.8095 and 0.7996 kg/s. A frictionless nozzle cannot pass more than that.
-- Every value falls towards the 2-D nozzle flow with the finer mesh. A straight line through the two meshes against cell size ends 0.2, 0.0 and 0.3 % above it. That line is an assumption, because two meshes cannot show how fast the error shrinks.
-- The 2-D nozzle flow hardly depends on its own mesh. From `fast` to `fine` its mass flow and thrust change by at most 0.11 % on these three nozzles.
+<a id="exit-area"></a>
 
-The cone has the sharpest throat, with a radius of 0.76 throat radii ahead of it against 1.5 for the others. That fits a larger mesh error there. It was not tested by itself.
+### Exit area corrected
 
-The two passes are close to the limit. Take mass flow and thrust from this case at 44 cells as up to 1 % high, and up to 2 % high with a sharp throat. For these two numbers the 2-D nozzle flow is the better answer.
+The exit plane is written with the values of the last cells, which belong to the middle of those cells. The reading function multiplied them by the area of the exit. In a nozzle that still opens, the area at the middle of the last cells is smaller, so mass flow and thrust came out too high. The function now uses the area where the values belong, and adds the pressure on the last half cell of wall to the thrust. The runs are the same and the limits are unchanged. The correction was found in a review after the cone had failed.
+
+| 44 cells | Mass flow against 2-D, first reading | Corrected | Thrust in vacuum against 2-D, first reading | Corrected |
+|---|---|---|---|---|
+| 1 kN, 50 bar | +0.93 % pass | +0.19 % pass | +0.83 % pass | +0.17 % pass |
+| 2 kN, 30 bar, LOx/methane | +0.90 % pass | +0.17 % pass | +0.79 % pass | +0.16 % pass |
+| Published cone, 104 bar | +1.77 % **FAIL** | +0.00 % pass | +1.54 % **FAIL** | −0.03 % pass |
+
+Two things show that the first reading was wrong, and neither uses the 2-D nozzle flow:
+
+- **1-D choked flow.** It is 0.4089, 0.8095 and 0.7996 kg/s, and a frictionless nozzle cannot pass more. The first reading was above it on all three nozzles. The corrected values are 0.4 to 1.4 % below.
+- **Flow into the chamber.** What goes in has to come out. At 44 cells the first reading of the exit was 1.0, 1.2 and 2.0 % above the flow through the inlet of the same run. The corrected one is 0.3, 0.5 and 0.2 % above it. That rest is not explained.
+
+The fault was in the demo nozzle and the [chosen bell](bell-cfd.md) too, and both were read again. No verdict changed there. Shock positions and wall pressures do not use this area.
+
+A test puts a known mass flow through a cone and reads it back within 0.001 %.
 
 ## Is there thrust to gain by reshaping the demo nozzle?
 
@@ -373,4 +388,4 @@ Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/
 | Area ratio, at sea level | 4.5 to 8 | 6, the start | none |
 | Length at area ratio 6, at sea level | 70 to 100 % of the 15 deg cone | 100 % | 0.8 % |
 
-The mesh difference of the OpenFOAM thrust is 0.16 %, so a gain from the angles is too small to confirm. Poor angles do cost thrust: 32 and 5 deg lose 0.6 % in vacuum. The only gain large enough to check comes from length, and it has no optimum without a price for length.
+The mesh difference of the OpenFOAM thrust is 0.07 %, so a gain from the angles is too small to confirm. Poor angles do cost thrust: 32 and 5 deg lose 0.6 % in vacuum. The only gain large enough to check comes from length, and it has no optimum without a price for length.

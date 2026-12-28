@@ -54,15 +54,15 @@ An engine file gives the inlet ring of its first cooling circuit, with straight 
 
 | Check | Limit |
 |---|---|
-| Thrust, third against fourth quarter of the run | within 0.1 % |
+| Mass flow and thrust, third against fourth quarter of the run | each within 0.1 % |
 | Mass flow against the 2-D nozzle flow | within 1 % |
 | Thrust in vacuum against the 2-D nozzle flow | within 1 % |
 
 The limits of 1 % are those of the medium mesh in [Nozzle and plume CFD](../verification/plume-cfd.md), written before that comparison. They hold from 88 cells across the exit. That is the usual mesh here, given as 44 cells across the exit radius. A coarser run shows its numbers and reads **NOT CHECKED**.
 
-[Three nozzles other than the demo](../verification/plume-cfd.md#nozzles-other-than-the-demo) were run this way. Two keep the limits. A cone with a sharp throat fails them, 1.8 % high in mass flow and 1.5 % in thrust, most likely because of the mesh. So a fail here can come from the mesh and not from your nozzle. Run it again with more cells across to see if the difference shrinks.
+[Three nozzles other than the demo](../verification/plume-cfd.md#nozzles-other-than-the-demo) were run this way and are within 0.2 % of the 2-D nozzle flow. A run made with an older version of the software reads **NOT CHECKED**, because its mass flow and thrust came out up to 3 % too high. Make the case again.
 
-A nozzle that separates also reads **NOT CHECKED**, because frictionless walls cannot show it. The shocks of the plume are not judged. This compares two calculations, and no measurement is in it.
+A nozzle that separates also reads **NOT CHECKED**, because frictionless walls cannot show it. So does an engine for vacuum, where the software cannot say whether the flow separates. The shocks of the plume are not judged. This compares two calculations, and no measurement is in it.
 
 ### Stop and carry on
 

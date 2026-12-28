@@ -2,7 +2,7 @@
 stage: nozzle
 facts:
   Compares: "The bell that [`bsep nozzle`](../models/nozzle-optimise.md) gives the demo engine for a length of 290 mm with OpenFOAM, beside the starting nozzle"
-  Result: The bell gains 1.33 % of thrust in OpenFOAM, against 1.30 % from the 2-D nozzle flow. All 15 checks are inside their limits
+  Result: The bell gains 1.31 % of thrust in OpenFOAM, against 1.30 % from the 2-D nozzle flow. All 15 checks are inside their limits
   Not covered: UNVALIDATED. No measured thrust is involved, and the nozzle walls are without friction
   Command line: "`bsep cfd run DIR --case demo_bell_medium`"
   Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_bell.py`, results in `data/verification/nozzle_optimise/`"
@@ -51,9 +51,9 @@ GitHub Actions run 51176942384. Records in `data/verification/nozzle_optimise/cf
 | Check | Limit | Result | |
 |---|---|---|---|
 | Averaged long enough, four runs | 0.1 % | 0.001 to 0.009 % | pass |
-| Gain on the coarse and the medium mesh, against the change between the meshes | above 0.09 % | 1.36 and 1.33 % | pass |
-| Gain on the medium mesh against 1.30 % | within 0.2 points | +0.04 points | pass |
-| Thrust, coarse to medium, start and bell | 0.3 % | 0.09 and 0.06 % | pass |
+| Gain on the coarse and the medium mesh, against the change between the meshes | above 0.08 % | 1.34 and 1.31 % | pass |
+| Gain on the medium mesh against 1.30 % | within 0.2 points | +0.02 points | pass |
+| Thrust, coarse to medium, start and bell | 0.3 % | 0.08 and 0.06 % | pass |
 | Wall pressure against the 2-D nozzle flow, rms, start and bell | 0.5 % of chamber pressure | 0.46 and 0.35 % | pass |
 | The same, largest difference | 2 % of chamber pressure | 1.94 and 1.76 % | pass |
 | Wall pressure, coarse to medium, start and bell | 0.5 % of chamber pressure | 0.22 and 0.16 % | pass |
@@ -62,10 +62,12 @@ GitHub Actions run 51176942384. Records in `data/verification/nozzle_optimise/cf
 | Medium mesh | Start | Chosen bell |
 |---|---:|---:|
 | Cells | 63,904 | 65,092 |
-| Mass flow, kg/s | 1.3294 | 1.3238 |
-| Thrust at sea level, N | 2965.7 | 2992.7 |
-| Thrust over mass flow, N s/kg | 2230.9 | 2260.6 |
+| Mass flow, kg/s | 1.3221 | 1.3200 |
+| Thrust at sea level, N | 2950.3 | 2984.4 |
+| Thrust over mass flow, N s/kg | 2231.5 | 2260.8 |
 | First shock, exit diameters | 0.51 | 1.88 |
+
+Mass flow and thrust were read again on 2026-12-28 with the [corrected exit area](plume-cfd.md#exit-area). The first reading gave gains of 1.36 and 1.33 %, and no verdict changed.
 
 The wall pressure of the starting nozzle passes narrowly. Its largest difference is 1.94 % against a limit of 2 %.
 
