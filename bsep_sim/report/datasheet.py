@@ -515,7 +515,7 @@ def to_pdf(ds, path):
     from bsep_sim.report.pdf import Pages
     smap = {**STATUS_CLASS, **CHECK_CLASS}
     o = ds.cfg.operating
-    for size, pad in ((6.2, 0.028), (5.9, 0.028), (5.6, 0.026), (5.3, 0.024), (5.3, 0.016), (5.1, 0.014), (4.9, 0.012)):
+    for size, pad in ((6.2, 0.028), (5.9, 0.028), (5.6, 0.026), (5.3, 0.024), (5.3, 0.016), (5.1, 0.014), (4.9, 0.012), (4.7, 0.01), (4.5, 0.008), (4.3, 0.006)):
         pg = Pages("datasheet", f"{ds.cfg.name}: BSEP-Sim datasheet, {ds.created}. No uncertainty shown: none is held.", margin=0.4, landscape=True)
         pg.text(pg.m, pg.y, "BSEP-SIM DATASHEET", 6.5, "normal", "#59636e")
         pg.text(pg.m, pg.y + 0.14, ds.cfg.name, 15, "bold")
