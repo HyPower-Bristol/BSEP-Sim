@@ -503,8 +503,12 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         flags.append(f"engine: {cfg.engine.history.source or 'user history'}")
     if cfg.drag is not None:
         flags.append("drag from the table given")
-    if cfg.mode == "3dof" and (cfg.launch.wind_east or cfg.launch.wind_north):
-        flags.append("3dof leaves out the turn of the vehicle into the wind, which moves the landing point. 6dof has it")
+    if cfg.mode == "3dof":
+        fast = dg["airspeed"] > tj.ALPHA_GUARD_MIN_SPEED
+        held = fast & ((full.t <= ph[-1].t_burnout) | (q >= COAST_GUARD_Q))
+        steep, turned = (np.degrees(dg["alpha"][k].max(initial=0.0)) for k in (held, fast & ~held))
+        if steep > 30.0:
+            flags.append(f"3dof: the air meets the vehicle at up to {steep:.0f} degrees. Above 30 degrees the aerodynamic model no longer holds, and 6dof stops there")
     if turned > 30.0:
         flags.append(f"angle of attack passes 30 degrees near apogee, below {COAST_GUARD_Q:g} Pa of dynamic pressure, where the aerodynamic model no longer holds and the air force is small")
     if len(ph) > 1:
@@ -587,10 +591,13 @@ def _margins(p, t, mach):
 
 
 def never_lifted(cfg: FlightConfig, f: Flown) -> str | None:
-    """Why the vehicle stayed on the pad, or None when it rose more than its own length."""
-    if f.summary["apogee_m"] > cfg.tail:
+    """Why the vehicle stayed on the pad, or None when it moved more than its own length."""
+    move = float(np.linalg.norm(f.trajectory.pos, axis=1).max())
+    if move > cfg.tail:
         return None
-    return "the vehicle never lifted off: the thrust is too low for its weight"
+    if move == 0:
+        return "the vehicle never lifted off: the thrust is too low for its weight"
+    return "the vehicle never lifted off: it moved less than its own length. Raise the thrust or the burn time, or lighten it"
 
 
 def _vz_end(tr):

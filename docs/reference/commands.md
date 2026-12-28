@@ -600,7 +600,7 @@ bsep flight FLIGHT [options]
 | `--schedule CSV` | With --engine: throttle plan with columns t_s, pc_bar and optionally of |  |
 | `--thrust CSV` | Thrust table with columns t_s, thrust_N, mdot_ox, mdot_fuel |  |
 | `--size-tanks ULLAGE` | Set the tank lengths for the burn with this ullage share (default 0.05) |  |
-| `--mode 6dof\|3dof` | Motion with six degrees of freedom, or of a point with thrust along its flight path |  |
+| `--mode 6dof\|3dof` | Motion with six degrees of freedom, or of a point that turns into the wind |  |
 | `-o, --out CSV` | Time history |  |
 | `--save YAML` | Write the flight config that was flown |  |
 

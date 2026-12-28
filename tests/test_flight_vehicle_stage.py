@@ -327,7 +327,7 @@ def test_apogee_without_air_is_the_rocket_equation(engine_dict):
     c = ap.vehicle_for(r, par)
     mp = r.mdot * c.engine.burn_time
     isp = eh.QuasiSteady(r).thrust_vac(40e5) / (r.mdot * G0)
-    assert s["apogee_m"] == pytest.approx(ap.dv_estimate(isp, s["liftoff_mass_kg"], mp, c.engine.burn_time)[1], rel=1e-6)
+    assert s["apogee_m"] == pytest.approx(ap.dv_estimate(isp, s["liftoff_mass_kg"], mp, c.engine.burn_time)[1], rel=3e-6)       # the search flies with a step tolerance of 1e-7
     # the burn ends when the first tank is empty
     v = [math.pi * k["radius"] ** 2 * k["length"] * k["density"] * 0.95 for k in (RAW["ox_tank"], RAW["fuel_tank"])]
     assert c.engine.burn_time == pytest.approx(min(v[0] / r.mdot_ox, v[1] / r.mdot_fuel))
@@ -462,16 +462,17 @@ def test_spread_of_the_landing_point_follows_single_flights():
 
 
 def test_3dof_in_wind_against_6dof_and_without_air(tmp_path, capsys):
-    """Wind can only act through the air force: without one it changes nothing. With one, 3-DOF stays by 6-DOF from a slow rail too."""
+    """Wind acts through the air alone, so without air it changes nothing. With air, 3-DOF turns into the wind as 6-DOF does."""
     from bsep_sim import cli
     go = lambda rail, wind, mode="3dof", **kw: fc.simulate_flight(flight(mode=mode, launch=dict(elevation_deg=85.0, rail_length=rail, wind_east=wind)), descent=False, rtol=1e-6, **kw)
     for rail in (0.0, 0.5):
         assert go(rail, 8.0, aero_forces=False).trajectory.pos[-1] == pytest.approx(go(rail, 0.0, aero_forces=False).trajectory.pos[-1], abs=1e-6)
     for rail in (0.5, 6.0):
-        a = go(rail, 3.0)
-        assert a.summary["apogee_m"] == pytest.approx(go(rail, 3.0, "6dof").summary["apogee_m"], rel=0.01)
-        assert any("turn of the vehicle into the wind" in f for f in a.flags)
-    assert not any("into the wind" in f for f in go(6.0, 0.0).flags)
+        a, b = go(rail, 3.0), go(rail, 3.0, "6dof")
+        assert a.summary["apogee_m"] == pytest.approx(b.summary["apogee_m"], rel=0.005)
+        assert a.trajectory.pos[-1][0] == pytest.approx(b.trajectory.pos[-1][0], abs=80 if rail > 1 else 400)       # upwind, against a drift of 0.8 to 1.3 km
+        assert not any("air meets" in f for f in a.flags)
+    assert any("air meets the vehicle at up to" in f for f in go(0.0, 3.0).flags)
     weak = tmp_path / "weak.yaml"
     weak.write_text(yaml.safe_dump(dict(RAW, mode="3dof", launch=dict(elevation_deg=85.0, rail_length=0.0), engine=dict(RAW["engine"], thrust_sl=250.0))), encoding="utf-8")
     assert cli.main(["flight", str(weak)]) == 1

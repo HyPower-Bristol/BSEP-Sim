@@ -161,6 +161,7 @@ class _Sim:
         self.L = rocket.aero.length
         self.aref = rocket.aero.reference_area
         self.d = rocket.aero.reference_diameter
+        self._slope = None
 
     # --- environment
     def env(self, z_agl: float):
@@ -256,27 +257,41 @@ class _Sim:
         dy[10:13] = sol[3:]
         return dy
 
-    # --- 3 DOF: point mass, thrust along the flight path, drag along the air-relative velocity, no lift
+    # --- 3 DOF: point mass with thrust along an axis that turns into the air flow, drag along the flow, no lift
+    def _turn_length(self, t, mach, rho):
+        """Distance over which the axis turns into the flow, m: the inverse wave number sqrt(2 I / (rho A CNa (x_cp - x_cg))) of the small
+        pitch swings of a rigid body, I about the centre of gravity. inf when nothing turns it (no air, not stable). The normal-force
+        slope and centre of pressure are held above Mach 0.6, where this distance takes a small part of a second."""
+        if self._slope is None:
+            grid, rows = np.linspace(0.0, 0.6, 7), []
+            for x in grid:
+                try:
+                    sa = static_aero(self.rk.aero, float(x))
+                    rows.append((sa.cn_alpha, sa.x_cp))
+                except ValidityError:           # no normal force at all
+                    rows.append((0.0, 0.0))
+            self._slope = grid, *np.array(rows, float).T
+        grid, cna, xcp = self._slope
+        m, _, zc, _, _, It, _, _ = self.mm.properties(t)
+        k = rho * self.aref * np.interp(mach, grid, cna) * (np.interp(mach, grid, xcp) - (self.xref - zc))
+        return math.sqrt(2 * (It - m * zc * zc) / k) if k > 0 else math.inf
+
     def rhs3(self, t, y):
         pos, v = y[0:3], y[3:6]
-        m, dm, zc, dzc, Ia, It, dIa, dIt = self.mm.properties(t)
+        axis = y[6:9] / np.linalg.norm(y[6:9])
+        m = self.mm.properties(t)[0]
         rho, a, p, mu, g = self.env(pos[2])
-        wv = self.wind(self.la.site_altitude + pos[2])
-        u = v - wv
+        u = v - self.wind(self.la.site_altitude + pos[2])
         speed = float(np.linalg.norm(u))
-        ground = float(np.linalg.norm(v))
-        axis = v / ground if ground > 1.0 else self._axis0
-        flow = u / speed if speed > 1.0 else axis
+        flow = u / speed if speed > 1e-3 else axis
         mach = speed / a
-        q_dyn = 0.5 * rho * speed * speed
         re = rho * max(speed, 1e-3) * self.L / mu
         powered = self.eng.active(t) and self.eng.thrust_at(t) > 0
-        drag = q_dyn * self.aref * self._ca(mach, re, powered) if (speed > 1e-3 and self.aero_forces) else 0.0
-        T = self.eng.thrust_at(t, p)
-        acc = (T * axis - drag * flow) / m + np.array([0.0, 0.0, -g])
+        drag = 0.5 * rho * speed * speed * self.aref * self._ca(mach, re, powered) if (speed > 1e-3 and self.aero_forces) else 0.0
+        acc = (self.eng.thrust_at(t, p) * axis - drag * flow) / m + np.array([0.0, 0.0, -g])
         if pos[2] <= 0.0 and v[2] <= 0.0 and acc[2] < 0.0:
-            return np.concatenate([np.zeros(3), np.zeros(3)])      # pad supports the vehicle while T < W
-        return np.concatenate([v, acc])
+            return np.zeros(9)                                         # pad supports the vehicle while T < W
+        return np.concatenate([v, acc, (flow - axis) * speed / self._turn_length(t, mach, rho)])
 
     def liftoff_time(self, t_max):
         """First time the thrust exceeds the weight along the launch axis (0 if it does at once), or None. The pad holds until then."""
@@ -358,9 +373,9 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
              coast_guard_q: float = 0.0) -> Trajectory:
     """Integrate the flight from ignition (t = 0) to `stop` in {'apogee', 'ground', 'time'}.
 
-    mode '6dof': rigid body with the equations in the module docstring. mode '3dof': point mass, after rail
-    exit with thrust along the flight path (the launch axis below 1 m/s) and drag along the air-relative velocity, no lift. The turn
-    into the wind needs the pitch inertia, so only '6dof' has it.
+    mode '6dof': rigid body with the equations in the module docstring. mode '3dof': point mass, no lift,
+    drag along the air-relative velocity and thrust along an axis that starts on the rail and turns into the flow over the distance of
+    `_Sim._turn_length`. That first-order turn stands in for the pitch swings of '6dof'.
     The rail phase is 1-D in both modes; `launch.rail_length` is the vehicle travel before release; 0 skips it.
     integrator 'dop853' (adaptive, rtol/atol) or 'rk4' (fixed `dt`).
     `coast_guard_q`: after burnout the angle-of-attack guard does not act below this dynamic pressure (Pa). A vehicle turning over at
@@ -432,11 +447,11 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
         y0 = np.concatenate([pos0, [0.0, 0.0, v_exit], q0, w0])
         f = sim.rhs6
     else:
-        y0 = np.concatenate([pos0, v_exit * axis])
+        y0 = np.concatenate([pos0, v_exit * axis, axis])
         f = sim.rhs3
     if resume is not None:
         t_now = float(resume.t[-1])
-        parts = [resume.pos[-1], resume.vel_b[-1]] + ([resume.quat[-1], resume.omega[-1]] if mode == "6dof" else [])
+        parts = [resume.pos[-1], resume.vel_b[-1]] + ([resume.quat[-1], resume.omega[-1]] if mode == "6dof" else [quat_to_R(resume.quat[-1])[:, 2]])
         y0, q0 = np.concatenate(parts), resume.quat[-1]
         if stop == "apogee" and _vz(y0, mode) <= 0.0:
             raise ValidityError(f"t={t_now:.2f}s: the vehicle is already past apogee at the start of this phase")
@@ -473,7 +488,8 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
     else:
         pos = yy[:, 0:3]
         vel_i = yy[:, 3:6]
-        quat = np.tile(q0, (len(tt), 1))
+        ax = yy[:, 6:9] / np.linalg.norm(yy[:, 6:9], axis=1)[:, None]
+        quat = np.array([R_to_quat(launch_attitude(math.asin(min(1.0, max(-1.0, z))), math.atan2(x, y))) for x, y, z in ax])
         vel_b = vel_i                      # inertial components in 3-DOF mode
         omega = np.zeros((len(tt), 3))
     apo = int(np.argmax(pos[:, 2]))
@@ -505,7 +521,7 @@ def diagnostics(traj: Trajectory, wind=atm.CALM, gravity: str = "variable") -> d
         else:
             m = rk.mass.properties(t)[0]
             u = vb - wind(zm)
-            alpha = 0.0
+            alpha = math.acos(min(1.0, max(-1.0, float(quat_to_R(qq)[:, 2] @ u) / max(float(np.linalg.norm(u)), 1e-9)))) if np.linalg.norm(u) > 1e-3 else 0.0
         sp = float(np.linalg.norm(u))
         out["mach"].append(sp / a)
         out["q"].append(0.5 * rho * sp * sp)

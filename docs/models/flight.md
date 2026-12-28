@@ -66,7 +66,13 @@ m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m 
 
 and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The last term is the propellant on its way from the tanks to the nozzle. The program RocketPy [@ceotto2021rocketpy] has the same terms, and no term that depends on the speed over the ground.
 
-On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, treats it as a point. Its thrust acts along the flight path and its drag along the air that flows past. A rocket that leaves a slow rail in wind also turns into the wind over some distance, which needs its pitch inertia, so only the full model has that turn.
+On the rail the rocket moves along a line until it has covered the rail length. A simpler and faster option, `3dof`, treats it as a point. Its drag acts along the air that flows past, and its thrust along an axis \(e\) that leaves the rail in the direction of the rail and then turns into the flow direction \(f\):
+
+\[
+\frac{de}{dt} = \frac{|u|}{L} (f - e), \qquad L = \sqrt{\frac{2 I}{\rho A_{ref} C_{N\alpha} (x_{cp} - x_{cg})}}
+\]
+
+\(u\) is the speed through the air and \(I\) the pitch inertia about the centre of gravity. \(1/L\) is the wave number of the small swings of the full model, with nothing fitted. That a smooth turn over the length \(L\) can stand in for the swings is a choice made here, checked against the full model below.
 
 <a id="6-fin-flutter-screen-flutterpy"></a>
 ## Fin flutter
@@ -143,7 +149,7 @@ Every number must be finite, and a burn can be up to 3600 s.
 
 Two things decide the answer. O/F moves towards the ratio at which both tanks are full, against the ratio of best specific impulse. Chamber pressure costs nothing in mass by itself, so without a tank mass it runs to the end of its range. `--sigma-over-rho` adds the wall of a thin cylinder, 2 p V / (sigma / rho), at a tank pressure of 1.5 Pc unless `--tank-p-over-pc` says otherwise. Leave the tank walls out of the dry masses when you use it.
 
-For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 9.2 to 16.7 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
+For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 9.2 to 16.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
 
 The search flies the 3-DOF model and leaves out the cooling march and the boundary-layer and kinetic losses. `--full` runs them for every design.
 
@@ -157,7 +163,8 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
-| `3dof` leaves out the turn into the wind | in a 3 m/s wind the apogee of the example vehicle is within 1 % of `6dof` from a rail of 0.5 m upwards, but its place there is about 0.9 km downwind of the `6dof` one at 0.5 m and 0.7 km at 6 m. Use `6dof` for the landing point. The result says so when there is wind |
+| `3dof` turns into the wind without swings, and has no lift | example vehicle in a 3 m/s wind: the apogee is within 1 % of `6dof` and its place within 0.4 km from a rail of 0.5 m, 0.1 km from 6 m. With small fins (static margin near 2) the place can be 0.8 km out |
+| No rail in wind | the air meets the vehicle from the side. `6dof` stops there, `3dof` flies on and says so |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
 

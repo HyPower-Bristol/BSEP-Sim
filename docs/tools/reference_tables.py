@@ -28,7 +28,7 @@ GROUPS = (
 # Texts for options and fields that carry no help of their own in the code.
 OPTION = {
     "--shape": "flat plate, a curve that turns the gas to 90 degrees, or a wedge that splits the jet",
-    "--mode": "motion with six degrees of freedom, or of a point with thrust along its flight path", "--eps": "range of area ratios to search", "--ullage": "share of the tank volume left for gas",
+    "--mode": "motion with six degrees of freedom, or of a point that turns into the wind", "--eps": "range of area ratios to search", "--ullage": "share of the tank volume left for gas",
     "--ring": "ring to size, the one at the inlet or the one at the outlet of the jacket", "--concept": "how the wall survives the fire", "--emissivity": "emissivity of the outer surface, needed for radiation",
     "--T-limit": "highest wall temperature allowed. Left out, it is the end of the conductivity data", "--frozen": "hold the composition of the chamber through the nozzle",
     "--port": "port on this computer", "--workers": "number of processes to use", "--seed": "start value of the random search",
