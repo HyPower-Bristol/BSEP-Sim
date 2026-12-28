@@ -189,7 +189,7 @@ table.q tr.rowbad td{background:#fff5f4}
 .banner.stl{border-color:var(--info-line);background:var(--info-bg);color:var(--info-ink)}
 .banner.bad{border-color:var(--bad-line);background:var(--bad-bg);color:var(--bad-ink)}
 .banner .g{width:14px;height:14px;flex:none}
-.banner .bt{margin-left:auto}
+.banner .bt{margin-left:auto;flex:none}
 .hint{color:var(--ink3);font-size:11px;padding:2px 8px 4px}
 /* prompt and message area */
 .prompt{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--chrome);border-top:1px solid #aeb2ba;border-left:4px solid var(--rule);flex:none}
