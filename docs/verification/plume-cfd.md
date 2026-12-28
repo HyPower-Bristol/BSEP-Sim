@@ -338,6 +338,31 @@ Each is run with 30 and 44 cells across the exit radius. The limits are those of
 
 This compares two calculations of the same frictionless flow. No measurement of these nozzles is in it, so a pass does not validate the thrust of a real engine.
 
+### Results (2026-12-27)
+
+GitHub Actions run 52166761440, OpenFOAM v2606. Every check is worked out again by `python tools/compare_plume.py`. Two nozzles keep all limits. **The published cone fails two of them.**
+
+| Nozzle | Quantity | 30 cells | 44 cells | 2-D nozzle flow | 44 cells against 2-D (limit 1 %) | 30 to 44 cells (limit 1 %) |
+|---|---|---:|---:|---:|---|---|
+| 1 kN, 50 bar | Mass flow, kg/s | 0.4117 | 0.4103 | 0.4065 | +0.93 % **pass** | −0.35 % **pass** |
+| | Thrust in vacuum, N | 1084.6 | 1082.0 | 1073.1 | +0.83 % **pass** | −0.24 % **pass** |
+| 2 kN, 30 bar, LOx/methane | Mass flow, kg/s | 0.8153 | 0.8119 | 0.8047 | +0.90 % **pass** | −0.42 % **pass** |
+| | Thrust in vacuum, N | 2170.6 | 2164.2 | 2147.1 | +0.79 % **pass** | −0.30 % **pass** |
+| Published cone, 104 bar | Mass flow, kg/s | 0.8075 | 0.8021 | 0.7881 | +1.77 % **FAIL** | −0.68 % **pass** |
+| | Thrust in vacuum, N | 2144.8 | 2133.0 | 2100.5 | +1.54 % **FAIL** | −0.55 % **pass** |
+
+All runs were averaged long enough (quarters within 0.01 %, limit 0.1 %).
+
+The mesh of the OpenFOAM case is the likely cause of the misses:
+
+- Every OpenFOAM mass flow lies above the 1-D choked flow, which is 0.4089, 0.8095 and 0.7996 kg/s. A frictionless nozzle cannot pass more than that.
+- Every value falls towards the 2-D nozzle flow with the finer mesh. A straight line through the two meshes against cell size ends 0.2, 0.0 and 0.3 % above it. That line is an assumption, because two meshes cannot show how fast the error shrinks.
+- The 2-D nozzle flow hardly depends on its own mesh. From `fast` to `fine` its mass flow and thrust change by at most 0.11 % on these three nozzles.
+
+The cone has the sharpest throat, with a radius of 0.76 throat radii ahead of it against 1.5 for the others. That fits a larger mesh error there. It was not tested by itself.
+
+The two passes are close to the limit. Take mass flow and thrust from this case at 44 cells as up to 1 % high, and up to 2 % high with a sharp throat. For these two numbers the 2-D nozzle flow is the better answer.
+
 ## Is there thrust to gain by reshaping the demo nozzle?
 
 Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/plume/demo_nozzle_scan.csv` (2026-12-22). Change of thrust per mass flow against the start (24 and 9 deg, 85 % length, area ratio 6). Friction and the weight and heat load of a longer nozzle are left out, so a longer nozzle looks better here than it is.

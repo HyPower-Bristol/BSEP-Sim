@@ -364,3 +364,23 @@ def test_case_of_an_own_nozzle():
     p = cases.predict_case(a)
     assert p["mdot_1d"] == pytest.approx(1.3272, abs=2e-4) and abs(p["mdot_2d"] / p["mdot_1d"] - 1) < 0.01 and 3200 < p["thrust_vac_2d"] < 3300
     assert cases.describe(a)["title"] == "Nozzle and plume of this engine" and set(cases.ENGINE_INPUTS) == set(cases.ENGINE_KINDS)
+
+
+def test_nozzles_other_than_the_demo_give_the_verdicts_of_the_page():
+    """Three engine files with the limits written before the runs. The published cone fails both comparisons with the 2-D solver, and the page says so."""
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("compare_plume", root / "tools/compare_plume.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    got = tool.own_nozzles()
+    assert len(got) == 15 and {k for k, (_, _, ok) in got.items() if not ok} == {f"aerojet_kee6_calorimeter {q}, 44 cells against 2-D" for q in ("mdot", "thrust_vac")}
+    assert got["aerojet_kee6_calorimeter mdot, 44 cells against 2-D"][0] == pytest.approx(0.802055 / 0.788113 - 1, abs=1e-6)
+    page = (root / "docs/verification/plume-cfd.md").read_text(encoding="utf-8")
+    for n in tool.OWN:
+        r = tool.load(f"{n}_44")
+        assert r["mdot"] > r["mdot_1d"] and {k: c["status"] for k, c in pc.checks(r).items()} == {k: c["status"] for k, c in r["checks"].items()}
+        for q in ("mdot", "thrust_vac"):
+            v, _, ok = got[f"{n} {q}, 44 cells against 2-D"]
+            assert f"+{100 * v:.2f} % **{'pass' if ok else 'FAIL'}**" in page

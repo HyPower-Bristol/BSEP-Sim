@@ -60,6 +60,8 @@ An engine file gives the inlet ring of its first cooling circuit, with straight 
 
 The limits of 1 % are those of the medium mesh in [Nozzle and plume CFD](../verification/plume-cfd.md), written before that comparison. They hold from 88 cells across the exit. That is the usual mesh here, given as 44 cells across the exit radius. A coarser run shows its numbers and reads **NOT CHECKED**.
 
+[Three nozzles other than the demo](../verification/plume-cfd.md#nozzles-other-than-the-demo) were run this way. Two keep the limits. A cone with a sharp throat fails them, 1.8 % high in mass flow and 1.5 % in thrust, most likely because of the mesh. So a fail here can come from the mesh and not from your nozzle. Run it again with more cells across to see if the difference shrinks.
+
 A nozzle that separates also reads **NOT CHECKED**, because frictionless walls cannot show it. The shocks of the plume are not judged. This compares two calculations, and no measurement is in it.
 
 ### Stop and carry on
