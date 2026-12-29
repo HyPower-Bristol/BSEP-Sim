@@ -31,6 +31,7 @@ quiet.known()
 
 T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/sources/structures/in718-above-1255K.md)
 T_MELT = 1533.0             # K, IN718 start of melting
+RIB_WARN = 2.0e-3           # m, starting value with no standard behind it (UNVALIDATED)
 BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
                "ox_p_margin": dict(min=0.0, unit="Pa", label="Oxidiser pressure to spare", source="feed budget: delivery minus requirement")}
 LPBF_IN718_LIMITS = {
@@ -364,15 +365,21 @@ def _printability(k, xs, cols, lim, problems):
     if ok.any():
         i_rib = int(np.nanargmin(a["rib"]))
         i_tip, i_rf = int(np.nanargmin(a["rib_tip"])), int(np.nanargmin(a["roof_deg"]))
+        widest = np.fmax(a["rib"], a["rib_tip"])
+        i_max = int(np.nanargmax(widest))
         r.update(min_rib_tip=float(a["rib_tip"][i_tip]), min_rib_tip_x_mm=float(xs[i_tip]) * 1e3,
                  min_roof_deg=float(a["roof_deg"][i_rf]), min_roof_x_mm=float(xs[i_rf]) * 1e3, build=k.build)
         r.update(min_rib=float(a["rib"][i_rib]), min_rib_x_mm=float(xs[i_rib]) * 1e3,
+                 max_rib=float(widest[i_max]), max_rib_x_mm=float(xs[i_max]) * 1e3,
                  min_width=float(np.nanmin(a["width"])), min_height=float(np.nanmin(a["height"])),
                  min_liner=float(np.nanmin(a["wall"])), max_aspect=float(np.nanmax(a["height"] / a["width"])),
                  min_channel=float(min(np.nanmin(a["width"]), np.nanmin(a["height"]))),
                  max_channels=int(np.nanmax(a["n_channels"])), min_channels=int(np.nanmin(a["n_channels"])),
                  gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, ra=k.ra,
                  max_helix_deg=float(np.nanmax(a["helix_deg"])))
+        cap = lim["rib_max"].get("max") if "rib_max" in lim else RIB_WARN
+        r["rib_warning"] = dict(max_rib=r["max_rib"], x_mm=r["max_rib_x_mm"], limit=cap, set="rib_max" in lim,
+                                ok=cap is None or r["max_rib"] <= cap * (1 + 1e-9))
     checks = []
     for name, key in (("rib_min", "min_rib"), ("liner_min", "min_liner"), ("channel_min", "min_channel"), ("roof_min", "min_roof_deg")):
         if name in lim and key in r:
@@ -392,6 +399,8 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     """Everything that needs no coolant march. The cooling, losses and structures blocks are not evaluated here."""
     t0 = time.perf_counter()
     lim = merged_limits(limits, cfg)
+    if any("rib_max" in d and d["rib_max"] is None for d in (cfg.limits or {}, limits or {})):
+        lim["rib_max"] = dict(max=None)                 # null switches the warning off; absent means RIB_WARN
     c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None))
     res = an.analyze(c1)
     o, ch, s, con = cfg.operating, cfg.chamber, res.summary, res.contour
@@ -425,6 +434,9 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
         printable &= pr["within_limits"]
         for pb in problems[:3]:
             flags.append(f"circuit {i}: {pb['message']} (x = {pb['x_mm']:.1f} mm)")
+        if "rib_warning" in pr and not pr["rib_warning"]["ok"]:
+            rw = pr["rib_warning"]
+            flags.append(f"RIBS: circuit {i}: rib width {rw['max_rib'] * 1e3:.2f} mm at x = {rw['x_mm']:.1f} mm exceeds limit {rw['limit'] * 1e3:.2f} mm")
         circuits.append(dict(index=i, coolant=k.coolant, layout=k.layout, n_channels=k.n_channels, n_stations=k.n_stations,
                              sections=dict(x_mm=xs * 1e3, r_mm=np.asarray(cols["r"]) * 1e3, width_mm=np.asarray(cols["width"]) * 1e3,
                                            height_mm=np.asarray(cols["height"]) * 1e3, wall_mm=np.asarray(cols["wall"]) * 1e3,

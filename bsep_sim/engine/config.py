@@ -691,7 +691,7 @@ LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")    
 
 
 # design limits by name, with the side each one needs ("either": a minimum, a maximum or both)
-LIMIT_SIDES = {"T_wg_max": "max", "T_wg_melt": "max", "fuel_p_margin": "min", "ox_p_margin": "min", "l_star": "either", "liner_min": "min", "channel_min": "min", "rib_min": "min", "roof_min": "min",
+LIMIT_SIDES = {"T_wg_max": "max", "T_wg_melt": "max", "fuel_p_margin": "min", "ox_p_margin": "min", "l_star": "either", "liner_min": "min", "channel_min": "min", "rib_min": "min", "rib_max": "max", "roof_min": "min",
                "print_height": "max", "throat_diameter": "min", "exit_diameter": "max", "length": "max"}
 
 
