@@ -22,6 +22,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from bsep_sim import ranks
+from bsep_sim.cad import fittings
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server.jsonio import clean, dumps
 from bsep_sim.server.workers import JobError, Pool, code_stamp
@@ -214,6 +215,17 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return JSON(dict(sweeps=catalog.SWEEPS))
 
     # ---- presets and designs ---------------------------------------------------------------------------------------
+    @app.get("/api/fitting-files")
+    def fitting_files():
+        return JSON(dict(folder=str(fittings.folder()), files=fittings.files()))
+
+    @app.get("/api/fitting")
+    def fitting(size: str, thread: str, file: str | None = None, flip: bool = False):
+        try:
+            return JSON(fittings.mesh(size, thread, file or None, flip))
+        except Exception as e:      # a user's own CAD file can fail in gmsh or trimesh in many ways: the message reaches the page
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
     @app.get("/api/presets")
     async def presets():
         return JSON(dict(presets=store.list_presets()))

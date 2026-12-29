@@ -12,3 +12,6 @@ table.q.cad-t tr[data-cadsel]{cursor:pointer}table.q.cad-t tr.on td{background:v
 table.q.cad-c td{vertical-align:top}table.q.cad-c .hint{padding:0;white-space:normal;overflow-wrap:anywhere}table.q.cad-c tr.bad .sy{font-weight:600}
 .cad-vx{display:inline-flex;align-items:center;gap:5px}.cad-p{overflow-wrap:anywhere;font-weight:400;text-align:left}
 #cadTop .skl svg,#cadTop .banner svg{flex:none;width:14px;height:14px;vertical-align:-2px}
+/* Make > Fittings */
+#fitBox .v3r{display:inline-flex;gap:6px;align-items:center;margin:0 16px 4px 0}
+#fitBox .v3h{font-weight:bold;margin:6px 0 3px}

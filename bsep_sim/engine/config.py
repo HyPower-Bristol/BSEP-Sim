@@ -721,6 +721,19 @@ def check_limits(limits):
     return limits
 
 
+class FittingPort(_M):
+    size: Literal["1/4", "3/8", "1/2", "3/4"] = Field(description="tube and thread size, inches")
+    thread: Literal["NPT", "BSPP"] = "NPT"
+    file: str | None = Field(None, description="maker STL or STEP file name in the local fittings folder, or None for the plain shape")
+    flip: bool = False
+
+
+class Fittings(_M):
+    """Fittings shown on the 3-D view. Display only: no solver reads them."""
+    inlet: FittingPort | None = None
+    outlet: FittingPort | None = None
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -738,6 +751,7 @@ class EngineConfig(_M):
     coating: Coating | None = Field(None, description="thermal-barrier coating layer with bond-line check (off by default)")
     channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
     screens: Screens | None = None
+    fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
     gas_side: GasSide | None = None
     transient: Transient | None = None
     injector: Injector | None = None
