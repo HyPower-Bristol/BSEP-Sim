@@ -40,7 +40,7 @@
   };
   /* notes of the fire prediction name settings by the key of the engine's own interface. Here they get the label of the input, or the page it is on. */
   const NOTES = [[/set eta_cstar \(number or map against Pc\)/g, 'type a measured c* efficiency above'], [/set pdms false to see the bare wall/g, 'set the Silica layer of the design to 0 to see the bare wall'],
-    [/\bA_t Cd with Cd = 1\b/g, 'The throat area is used with a discharge coefficient of 1'], [/\bStand\.fuel_tank_L ?(\/|and|,) ?ox_tank_L\b/g, 'the tank volumes of the stand'], [/\beta_cstar\b/g, 'c* efficiency'], [/\bjacket_orifice_cda\b/g, 'Jacket restrictor'], [/\bp_hold\b|\bp_jacket_out\b/g, 'Held jacket outlet p'], [/\bp_sep\b/g, 'separation pressure']];
+    [/\bA_t Cd with Cd = 1\b/g, 'The throat area is used with a discharge coefficient of 1'], [/\bStand\.fuel_tank_L ?(\/|and|,) ?ox_tank_L\b/g, 'the tank volumes of the stand'], [/\beta_cstar\b/g, 'c* efficiency'], [/\bjacket_orifice_cda\b/g, 'Jacket restrictor'], [/\bp_hold\b|\bp_jacket_out\b/g, 'Held jacket outlet p'], [/\bp_sep\b/g, 'separation pressure'], [/\bfeed\.path_(fuel|ox)\b/g, 'Feed, Fittings and manifolds, of the design']];
   const note = t => NOTES.reduce((s, [re, w]) => s.replace(re, w), String(t == null ? '' : t));
   if (typeof module !== 'undefined' && module.exports) { module.exports = { RANGE, error, note }; return; }
   const C = root.CAE, { H, wk } = C;

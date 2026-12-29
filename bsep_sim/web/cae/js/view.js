@@ -133,9 +133,9 @@
 
   /* ---- section drawing (half section, mirrored) ---- */
   function section(W, H_, m, o) {
-    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - (o.f === 'press' ? 22 : 6), vs = 1;      /* the pressure picture has more lines of text below it */
+    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - 22, vs = 1;      /* the lines of text stand below the drawing */
     const rout = Math.max(m.rmax, ...m.gxs.map(x => m.rAt(x) + (m.wallAt(x) + m.hAt(x) + m.shellT) * WK));
-    const ML = o.f === 'press' && W > 900 ? 330 : W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - (o.f === 'press' ? 42 : 26)) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
+    const ML = o.f === 'press' && W > 900 ? 330 : W > 450 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - 42) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
     const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
     const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
     const xs = NB() > 12 ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs;
@@ -173,7 +173,7 @@
     }
     const half = '<g id="half">' + g + '</g>';
     const axisL = '<line x1="' + (X(xa) - 14) + '" x2="' + (X(xb) + 14) + '" y1="' + cy + '" y2="' + cy + '" stroke="#fff" stroke-width=".7" stroke-dasharray="14 3 2 3" opacity=".6"/>';
-    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left, wk: WK };
+    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left, wk: WK, rout };
   }
   const dims = (e, m, W) => {
     const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;
@@ -181,7 +181,7 @@
     const vd = (x, r, lab, side) => '<path d="M' + x + ',' + Y(r) + 'V' + Y(-r) + 'M' + (x - 4) + ',' + Y(r) + 'h8M' + (x - 4) + ',' + Y(-r) + 'h8" stroke="#fff" fill="none"/>' + t(x + (side < 0 ? -8 : 8), cy + 4, lab, side < 0 ? 'end' : 'start');
     let o = vd(X(m.x0inj) - 16, rc, 'Ø' + dia(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + dia(2 * re, 1), 1);
     o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + dia(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
-    const by = Y(-m.rmax) + 18; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + C.mmT(m.xmax - m.xmin, 0));
+    const by = Y(-e.rout) + 10; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + C.mmT(m.xmax - m.xmin, 0));
   };
 
   /* ---- 3-D: js/view3d.js (WebGL engine viewport) ---- */

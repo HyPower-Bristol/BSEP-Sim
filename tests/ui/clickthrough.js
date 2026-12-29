@@ -23,6 +23,7 @@
     if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
     const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
+    const pg = document.querySelector('#page'); if (pg && pg.scrollWidth > pg.clientWidth + 1) note('WIDE page, ' + (pg.scrollWidth - pg.clientWidth) + ' px past its edge');
     CAE.markRanks(); ranked();
     /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
     const er = engine.s.serverError;
@@ -403,7 +404,8 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       if (CAE.A.emb) { look(); continue; }      /* a page of its own */
       const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
       if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
-      await wait(() => !/Waiting for the/.test(text()), 20); const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); { const w = [...document.querySelectorAll('#body .skelw')].find(e => e.offsetParent); if (w) note('BRANCH still waits after its runs have ended: ' + ((w.closest('[id^="sec-"]') || {}).id || '') + ' ' + w.innerText.trim()); }
+      await wait(() => !/Waiting for the/.test(text()) && ![...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent), 90);      /* the cooling march is no job of the list */
+      const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); { const w = [...document.querySelectorAll('#body .skelw')].find(e => e.offsetParent); if (w) note('BRANCH still waits after its runs have ended: ' + ((w.closest('[id^="sec-"]') || {}).id || '') + ' ' + w.innerText.trim()); }
       const shut = (() => { const a = CAE.brOf(id).act; const w = /^5/.test(id) && CAE.stress_ && CAE.stress_(); return /NOT CHECKED/.test(t) && !!(a && a.off && a.off()) || !!(w && w.summary && !w.summary.structures_ok && /NOT CHECKED|No result/i.test(t)); })();      /* a page that says why this engine has no result here */
       if (!shut && (t.length > 60 || !parts)) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
       look(); if (shut || nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */

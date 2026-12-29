@@ -60,7 +60,7 @@
   const cmpStop = () => M.stop === engine.key();      /* after Cancel the comparison waits for its button, or for a change */
   const drawCmp = () => {
     if (!shown('sec-matcmp')) return; const h = q('#mcBody'); if (!(engine.cfg.cooling || []).length) { put(h, '<div class="empty">The design has no cooling circuit, so no material can be compared in it.</div>'); return; }
-    if (cmpStop()) { put(h, '<div class="empty">Cancelled</div>'); return; }
+    if (cmpStop()) { put(h, '<div class="empty">Cancelled. Press Compare every material to start it again.</div>'); return; }
     const t = cmpTask(true), d = t && t.d; if (!d) { put(h, t && t.err ? wait(t) : C.waitBox('One cooling run for each material, about 5 s')); return; }
     const c = COLS.find(x => x[0] === M.sort), ok = d.rows.filter(r => !r.error).sort((a, b) => (a[c[0]] == null) - (b[c[0]] == null) || c[3] * (a[c[0]] - b[c[0]])), top = Math.max(...ok.map(r => Math.max(r.T_wg_max_K, r.limit_K || 0, r.melt_K || 0)));
     const word = r => (r.feasible === false ? GL.fail + '<span>above the limit</span>' : r.limit_K == null ? GL.warn + '<span>no limit held</span>' : r.fuel_margin_ok === false ? GL.fail + '<span>short of fuel pressure</span>' : r.sf_yield == null || /^NOT CHECKED/.test(r.stress_state || '') ? GL.warn + '<span title="' + H(r.stress_state || r.stress_note || '') + '">stress not checked</span>' : r.coolant_not_checked || r.wall_close ? GL.warn + '<span>limit met, close or unchecked</span>' : GL.pass + '<span>meets its limit</span>');
