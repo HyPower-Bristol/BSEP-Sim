@@ -50,9 +50,26 @@
     + 'void main(){vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
   const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
     + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
-  const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP
+  /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
+  const METAL = 'uniform float uMetal;uniform float uRough;'
+    + 'float soft(float x,float c,float w){float d=(x-c)/w;return exp(-d*d);}'
+    + 'vec3 studio(vec3 r,float rough){float b=rough*0.3;vec3 c=mix(vec3(0.05,0.06,0.09),vec3(0.30,0.36,0.46),smoothstep(-0.7-b,0.7+b,r.y));'
+    + 'c+=vec3(1.05,1.0,0.95)*soft(r.y,0.55,0.16+b)*smoothstep(-0.9,-0.2,r.z);'                       // long overhead softbox
+    + 'c+=vec3(0.55,0.62,0.75)*soft(r.y,-0.42,0.07+b);'                                             // strip below, so the underside keeps a line
+    + 'c+=vec3(0.7,0.65,0.6)*soft(r.x,-0.72,0.14+b)*smoothstep(-0.2,0.5,r.y+0.3);'                  // side box
+    + 'c+=vec3(0.7,0.85,1.1)*soft(r.x,0.9,0.12+b);return c;}'
+    + 'vec3 metal(vec3 albedo,vec3 n,vec3 v){vec3 f0=pow(albedo,vec3(2.2))*0.82;float a=uRough*uRough,a2=a*a;vec3 l=normalize(vec3(-0.45,0.62,0.64));vec3 h=normalize(v+l);'
+    + 'float nv=max(dot(n,v),1e-3),nl=max(dot(n,l),0.0),nh=max(dot(n,h),0.0);vec3 F=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0);'
+    + 'float dd=nh*nh*(a2-1.0)+1.0,k=(uRough+1.0)*(uRough+1.0)/8.0;vec3 spec=F*(a2/(dd*dd))*nl/(4.0*(nv*(1.0-k)+k)*(nl*(1.0-k)+k));'
+    + 'vec3 Fe=f0+(max(vec3(1.0-uRough),f0)-f0)*pow(1.0-nv,5.0);vec3 c=min(spec,vec3(4.0))*0.5+studio(reflect(-v,n),uRough)*Fe+f0*0.05;'
+    + 'c=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0);return pow(c,vec3(1.0/2.2));}';
+  /* soft contact shadow: a strip on a floor below the engine that follows its outline */
+  const VSS = 'attribute vec3 aP;attribute vec3 aC;uniform mat4 uMVP;varying vec3 vC;void main(){vC=aC;gl_Position=uMVP*vec4(aP,1.0);}';
+  const FSS = 'precision highp float;varying vec3 vC;uniform float uStr;void main(){float u=vC.x/vC.z,q=max(1.0-u*u,0.0),a=q*q*q*vC.y*uStr;gl_FragColor=vec4(0.0,0.0,0.0,a);}';
+  const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP + METAL
     + 'void main(){if(clipped(vW))discard;vec3 n=normalize(vN);vec3 vd=uOrtho>0.5?vec3(0.0,0.0,1.0):normalize(-vE);if(dot(n,vd)<0.0)n=-n;'
     + 'vec3 base=uBase;if(vV>=0.0){float b=floor(min(vV,0.9999)*uNB);base=texture2D(uLut,vec2((b+0.5)/uNB,0.5)).rgb;}if(uFlatOn>0.5)base=uFlat;'
+    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){gl_FragColor=vec4(metal(base,n,vd)*uAlpha,uAlpha);return;}'
     + 'vec3 k=normalize(vec3(-0.45,0.62,0.64));float d=max(dot(n,k),0.0);float hemi=0.5+0.5*n.y;'
     + 'vec3 r=normalize(vec3(0.72,0.22,-0.66));float rimd=max(dot(n,r),0.0);float fres=pow(1.0-max(dot(n,vd),0.0),2.4);'
     + 'float sp=pow(max(dot(n,normalize(k+vd)),0.0),44.0);'
@@ -203,6 +220,13 @@
     return { vb, parts, lines: Float32Array.from(lines) };
   }
 
+  /* floor strip for the contact shadow: per station two vertices (position, then offset across, fade at the two ends, half width; the ratio is taken per pixel so the trapezoids do not stripe) */
+  function shadowStrip(g) {
+    const y = -1.3 * g.rmax, pad = 0.6 * g.rmax, out = [], N = 64, a = g.x0 - pad, b = g.x1 + pad;
+    for (let i = 0; i <= N; i++) { const x = a + (b - a) * i / N, E = gAt(g, g.sOf(x)), w = 1.7 * E.rout, t = clamp(Math.min(x - a, b - x) / (2 * pad), 0, 1), fade = t * t * (3 - 2 * t); out.push(x, y, -w, -w, fade, w, x, y, w, w, fade, w); }
+    return Float32Array.from(out);
+  }
+
   /* ---- cut-face meshes (rebuilt when a cut moves) ---- */
   function capMesh(g, kind, p) {
     const vb = new VB(1 << 15), subs = { liner: new IB(), rib: new IB(), cl: new IB(), gas: new IB() };
@@ -308,7 +332,7 @@
     if (this.gl || this.glFailed) return !!this.gl; const gl = makeGL(this.canvas);
     if (!gl) { this.glFailed = true; this.fail('WebGL is not available in this browser, so the 3-D view cannot start.'); return false; }
     try {
-      this.P = { main: program(gl, VS, FS, ['aP', 'aN', 'aV']), pick: program(gl, VS, FSP, ['aP', 'aN', 'aV']), line: program(gl, VSL, FSL, ['aP']), pt: program(gl, VSPT, FSPT, ['aP', 'aC']) };
+      this.P = { main: program(gl, VS, FS, ['aP', 'aN', 'aV']), pick: program(gl, VS, FSP, ['aP', 'aN', 'aV']), line: program(gl, VSL, FSL, ['aP']), pt: program(gl, VSPT, FSPT, ['aP', 'aC']), shadow: program(gl, VSS, FSS, ['aP', 'aC']) };
     } catch (e) { this.glFailed = true; this.fail('The 3-D view could not start: ' + e.message); return false; }
     this.gl = gl; this.lut = gl.createTexture(); COUNT.textures++; gl.bindTexture(gl.TEXTURE_2D, this.lut);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -328,7 +352,7 @@
   VP.disposeMesh = function (m) { if (!m) return; const gl = this.gl; delBuf(gl, m.vbo); delBuf(gl, m.vval); (m.ibs || []).forEach(b => delBuf(gl, b)); COUNT.meshes--; };
   VP.disposeScene = function () {
     const gl = this.gl; if (!gl) return; Object.values(this.part).forEach(p => { delBuf(gl, p.ibF); delBuf(gl, p.ibC); }); this.disposeMesh(this.mainMesh); this.mainMesh = null; this.part = {};
-    this.disposeCaps(); delBuf(gl, this.lineBuf); this.lineBuf = null; delBuf(gl, this.ptBuf); this.ptBuf = null; delBuf(gl, this.tcBuf); this.tcBuf = null; this.nLines = 0;
+    this.disposeCaps(); delBuf(gl, this.lineBuf); this.lineBuf = null; delBuf(gl, this.shadowBuf); this.shadowBuf = null; delBuf(gl, this.ptBuf); this.ptBuf = null; delBuf(gl, this.tcBuf); this.tcBuf = null; this.nLines = 0;
   };
   VP.disposeCaps = function () { const gl = this.gl; if (!gl) return; for (const k of ['axial', 'cross']) { const c = this.caps[k]; if (c) { this.disposeMesh(c.mesh); Object.values(c.ibs).forEach(b => delBuf(gl, b.buf)); } } this.caps = {}; };
   VP.dispose = function () {
@@ -347,7 +371,7 @@
     if (!this.initGL()) return; if (key === this.sceneKey) return; this.sceneKey = key; const gl = this.gl, t0 = performance.now();
     this.disposeScene(); const g = this.g = prepGeom(G), sc = buildScene(g, 144), m = this.mainMesh = mkMesh(gl, sc.vb);
     for (const nm in sc.parts) { const p = sc.parts[nm]; p.ibF = buf(gl, gl.ELEMENT_ARRAY_BUFFER, p.fine.out()); p.ibC = buf(gl, gl.ELEMENT_ARRAY_BUFFER, p.coarse.out()); p.nF = p.fine.n; p.nC = p.coarse.n; p.mesh = m; delete p.fine; delete p.coarse; this.part[nm] = p; }
-    this.lineBuf = buf(gl, gl.ARRAY_BUFFER, sc.lines); this.nLines = sc.lines.length / 3; this.buildMs = performance.now() - t0; this.tris = Object.values(this.part).reduce((a, p) => a + p.nF / 3, 0);
+    const sh = shadowStrip(g); this.shadowBuf = buf(gl, gl.ARRAY_BUFFER, sh); this.nShadow = sh.length / 6; this.lineBuf = buf(gl, gl.ARRAY_BUFFER, sc.lines); this.nLines = sc.lines.length / 3; this.buildMs = performance.now() - t0; this.tris = Object.values(this.part).reduce((a, p) => a + p.nF / 3, 0);
     this.capKey = null; this.particles = null; this.fieldKey = null;
     if (!this.camSet) { this.camSet = true; this.setView('iso'); } else this.invalidate();
   };
@@ -436,11 +460,12 @@
     for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
     return L;
   };
+  VP.shiny = function () { return this.mode === 'plain' && !this.opts.test && !A.wire; };
   VP.drawSet = function (P, list, m, pick) {
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.shiny() && d.group !== 'gas' ? 1 : 0); gl.uniform1f(u.uRough, d.group === 'inj' || d.cap ? 0.42 : 0.62); if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
@@ -455,7 +480,7 @@
     if (!this.gl || this.lost || !this.g || !this.mainMesh) return; this.faultCh = C.faultChannel ? C.faultChannel(this) : -1; const gl = this.gl, s = this.st, [w, h] = this.sizeCanvas(); this.rebuildCaps();
     this.lutUpdate(); if (this.fieldKey !== this.fieldVer + '|' + this.capKey) { this.fieldKey = this.fieldVer + '|' + this.capKey; this.refreshField(); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const m = this.matrices(), list = this.drawList(), P = this.P.main; gl.useProgram(P.p); this.setUniforms(P, m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lut); gl.uniform1i(P.u.uLut, 0); gl.uniform1f(P.u.uNB, C.NB());
+    const m = this.matrices(), list = this.drawList(), P = this.P.main; if (this.shiny()) this.drawShadow(m); gl.useProgram(P.p); this.setUniforms(P, m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lut); gl.uniform1i(P.u.uLut, 0); gl.uniform1f(P.u.uNB, C.NB());
     gl.depthMask(true); this.drawSet(P, list.filter(d => !d.tr), m);
     /* edges and cursor ring */
     const PL = this.P.line; gl.useProgram(PL.p); this.setUniforms(PL, m); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
@@ -464,6 +489,12 @@
     if (this.st.flow && this.particles) this.drawParticles(m);
     gl.useProgram(PL.p); this.drawCursor(PL); this.drawTC(PL, m); gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     this.drawTriad(m); this.updateCaption();
+  };
+  VP.drawShadow = function (m) {
+    if (this.cam.pitch < 0) return; const gl = this.gl, P = this.P.shadow;      // the floor is not drawn over the engine when seen from below
+    gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uMVP, false, m.MVP); gl.uniform1f(P.u.uStr, 0.6 * clamp(this.cam.pitch / 0.25, 0, 1)); gl.disableVertexAttribArray(2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.shadowBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.depthMask(false); gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.nShadow); gl.depthMask(true);
   };
   VP.drawCursor = function (PL) {
     const gl = this.gl, g = this.g, x = A.cursor; if (x == null || !g || x < g.x0 || x > g.x1) return; const E = gAt(g, g.sOf(x)), r_ = E.rout + 0.6, a = new Float32Array(97 * 3);

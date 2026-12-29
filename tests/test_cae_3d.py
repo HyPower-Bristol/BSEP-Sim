@@ -82,3 +82,9 @@ def test_geom3d_needs_a_cooling_circuit(server):
     cfg.pop("cooling", None)
     code, j = call(server, "POST", "/api/task/geom3d", dict(config=cfg))
     assert code >= 400
+
+
+def test_metal_shading_never_touches_result_colours():
+    js = _js("view3d.js")
+    assert "if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5)" in js          # a vertex with a value keeps the result shading
+    assert "this.mode === 'plain' && !this.opts.test && !A.wire" in js
