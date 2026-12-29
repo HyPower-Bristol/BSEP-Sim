@@ -46,8 +46,8 @@
   const buf = (gl, target, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); COUNT.buffers++; return b; };
   const delBuf = (gl, b) => { if (b) { gl.deleteBuffer(b); COUNT.buffers--; } };
 
-  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;'
-    + 'void main(){vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
+  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;varying vec3 vO;'
+    + 'void main(){vO=aN;vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
   const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
     + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
   /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
@@ -58,18 +58,29 @@
     + 'c+=vec3(0.55,0.62,0.75)*soft(r.y,-0.42,0.07+b);'                                             // strip below, so the underside keeps a line
     + 'c+=vec3(0.7,0.65,0.6)*soft(r.x,-0.72,0.14+b)*smoothstep(-0.2,0.5,r.y+0.3);'                  // side box
     + 'c+=vec3(0.7,0.85,1.1)*soft(r.x,0.9,0.12+b);return c;}'
-    + 'vec3 metal(vec3 albedo,vec3 n,vec3 v){vec3 f0=pow(albedo,vec3(2.2))*0.82;float a=uRough*uRough,a2=a*a;vec3 l=normalize(vec3(-0.45,0.62,0.64));vec3 h=normalize(v+l);'
+    + 'vec3 metal(vec3 albedo,vec3 n,vec3 v,float rough){vec3 f0=pow(albedo,vec3(2.2))*0.82;float a=rough*rough,a2=a*a;vec3 l=normalize(vec3(-0.45,0.62,0.64));vec3 h=normalize(v+l);'
     + 'float nv=max(dot(n,v),1e-3),nl=max(dot(n,l),0.0),nh=max(dot(n,h),0.0);vec3 F=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0);'
-    + 'float dd=nh*nh*(a2-1.0)+1.0,k=(uRough+1.0)*(uRough+1.0)/8.0;vec3 spec=F*(a2/(dd*dd))*nl/(4.0*(nv*(1.0-k)+k)*(nl*(1.0-k)+k));'
-    + 'vec3 Fe=f0+(max(vec3(1.0-uRough),f0)-f0)*pow(1.0-nv,5.0);vec3 c=min(spec,vec3(4.0))*0.5+studio(reflect(-v,n),uRough)*Fe+f0*0.05;'
+    + 'float dd=nh*nh*(a2-1.0)+1.0,k=(rough+1.0)*(rough+1.0)/8.0;vec3 spec=F*(a2/(dd*dd))*nl/(4.0*(nv*(1.0-k)+k)*(nl*(1.0-k)+k));'
+    + 'vec3 Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);vec3 c=min(spec,vec3(4.0))*0.5+studio(reflect(-v,n),rough)*Fe+f0*0.05;'
     + 'c=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0);return pow(c,vec3(1.0/2.2));}';
+  /* surface texture of a finish, in object millimetres (x is the engine axis and the build direction): grain, print layers as rings of constant x, turning
+     marks as rings round the axis on end faces. Each detail fades out as it nears the pixel size uPx. uFin = grain, layer, tool strength. */
+  const GRAIN = 'uniform mat4 uMV;uniform vec3 uFin;uniform float uPx;varying vec3 vO;'
+    + 'float hash(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}'
+    + 'float vnoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),'
+    + 'mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}'
+    + 'void finish(inout vec3 albedo,inout vec3 n,inout float rough){vec3 q=vW/0.5;float fg=clamp(1.5-uPx/0.3,0.0,1.0)*uFin.x,g=(vnoise(q)-0.5)*fg;'
+    + 'float l=sin(vW.x*7.854)*uFin.y*clamp(1.6-uPx/0.25,0.0,1.0);'                                                 // 0.8 mm pitch
+    + 'float r=length(vW.yz),t=sin(r*7.854)*uFin.z*clamp(1.6-uPx/0.25,0.0,1.0)*smoothstep(0.8,0.95,abs(normalize(vO).x));'
+    + 'vec3 d=(vec3(vnoise(q+1.1),vnoise(q+2.3),vnoise(q+3.7))-0.5)*fg*0.5+vec3(l*0.16,vW.yz/max(r,0.001)*t*0.12);'
+    + 'n=normalize(n+mat3(uMV)*d);albedo=clamp(albedo*(1.0+g*0.3-l*0.05+t*0.05),0.0,1.0);rough=clamp(rough+g*0.3+abs(l)*0.08,0.05,1.0);}';
   /* soft contact shadow: a strip on a floor below the engine that follows its outline */
   const VSS = 'attribute vec3 aP;attribute vec3 aC;uniform mat4 uMVP;varying vec3 vC;void main(){vC=aC;gl_Position=uMVP*vec4(aP,1.0);}';
   const FSS = 'precision highp float;varying vec3 vC;uniform float uStr;void main(){float u=vC.x/vC.z,q=max(1.0-u*u,0.0),a=q*q*q*vC.y*uStr;gl_FragColor=vec4(0.0,0.0,0.0,a);}';
-  const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP + METAL
+  const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP + METAL + GRAIN
     + 'void main(){if(clipped(vW))discard;vec3 n=normalize(vN);vec3 vd=uOrtho>0.5?vec3(0.0,0.0,1.0):normalize(-vE);if(dot(n,vd)<0.0)n=-n;'
     + 'vec3 base=uBase;if(vV>=0.0){float b=floor(min(vV,0.9999)*uNB);base=texture2D(uLut,vec2((b+0.5)/uNB,0.5)).rgb;}if(uFlatOn>0.5)base=uFlat;'
-    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){gl_FragColor=vec4(metal(base,n,vd)*uAlpha,uAlpha);return;}'
+    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){float rough=uRough;finish(base,n,rough);gl_FragColor=vec4(metal(base,n,vd,rough)*uAlpha,uAlpha);return;}'
     + 'vec3 k=normalize(vec3(-0.45,0.62,0.64));float d=max(dot(n,k),0.0);float hemi=0.5+0.5*n.y;'
     + 'vec3 r=normalize(vec3(0.72,0.22,-0.66));float rimd=max(dot(n,r),0.0);float fres=pow(1.0-max(dot(n,vd),0.0),2.4);'
     + 'float sp=pow(max(dot(n,normalize(k+vd)),0.0),44.0);'
@@ -105,6 +116,21 @@
     if (mode === 'field') return hex(GREY);
     return hex(PLAIN[key]);
   };
+  /* plain-view finishes: [colour, roughness, grain, layers, turning marks] per metal family; the family follows the liner material of the design */
+  const FINISH = {
+    copper: { printed: ['#bd7f68', 0.6, 0.6, 1, 0], machined: ['#eaa68a', 0.3, 0.15, 0, 0.7] },
+    nickel: { printed: ['#a8a49d', 0.62, 0.55, 1, 0], machined: ['#cbc8c2', 0.32, 0.12, 0, 0.7] },
+    aluminium: { printed: ['#b4b6b8', 0.62, 0.45, 0.9, 0], machined: ['#dcdee0', 0.3, 0.1, 0, 0.7] },
+    titanium: { printed: ['#8d8883', 0.6, 0.55, 1, 0], machined: ['#b6afa8', 0.33, 0.12, 0, 0.6] },
+    steel: ['#c2c8d0', 0.24, 0.1, 0, 0.3]
+  };
+  const family = mat => /^(cu|grcop|grx|ofhc|c1\d|narloy)/i.test(mat || '') ? (/^grx/i.test(mat) ? 'nickel' : 'copper') : /^al/i.test(mat || '') ? 'aluminium' : /^ti/i.test(mat || '') ? 'titanium' : 'nickel';
+  const FIN_PARTS = [['liner', 'Liner'], ['closeout', 'Outer wall'], ['inj', 'Injector']], FIN_KINDS = [['auto', 'From design'], ['printed', 'As printed'], ['machined', 'Machined'], ['steel', 'Steel']];
+  const finishOf = (mat, group, cut, choice) => {
+    const part = group === 'chan' ? 'liner' : group, kind = cut ? 'machined' : (choice && choice[part] && choice[part] !== 'auto') ? choice[part] : part === 'inj' ? 'machined' : 'printed';
+    return kind === 'steel' ? FINISH.steel : FINISH[family(mat)][kind];
+  };
+
   const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
@@ -317,7 +343,7 @@
   function Viewer(kind) {
     const S = this; S.kind = kind; S.gl = null; S.alive = true; S.g = null; S.F = null; S.mode = 'plain'; S.model = null; S.dirty = false; S.anim = false; S.lodUntil = 0; S.busy = false;
     S.cam = { yaw: 38 * D2R, pitch: 28 * D2R, dist: 500, target: [0, 0, 0], ortho: false, fov: 34 * D2R };
-    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false };
+    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false, fin: {} };
     S.fieldId = null; S.fieldList = []; S.stats = { frames: 0, t0: 0, fps: 0 }; S.draws = []; S.caps = {}; S.part = {}; S.particles = null; S.rec = null; S.hover = null; S.sceneKey = null; S.capKey = null;
     const root = S.root = document.createElement('div'); root.className = 'v3root';
     root.innerHTML = '<canvas class="v3c"></canvas><div class="legend v3leg" hidden></div><canvas class="v3tri" width="120" height="120"></canvas><div class="v3bar"></div><div class="v3panel" hidden></div><div class="v3cap"></div><div class="probe v3probe" hidden></div><div class="v3msg" hidden></div>';
@@ -465,7 +491,7 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.shiny() && d.group !== 'gas' ? 1 : 0); gl.uniform1f(u.uRough, d.group === 'inj' || d.cap ? 0.42 : 0.62); if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.shiny() && d.group !== 'gas' ? 1 : 0); if (this.shiny() && d.group !== 'gas') { const f = finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
@@ -609,7 +635,7 @@
     cvs.addEventListener('dblclick', () => S.fit());
     S.root.addEventListener('click', e => { const b = e.target.closest('[data-v3]'); if (b) S.act(b.dataset.v3, b); });
     S.root.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.v3r) S.setRange(t.dataset.v3r, +t.value); });
-    S.root.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.v3c) S.setCheck(t.dataset.v3c, t.checked); if (t.dataset && t.dataset.v3f) S.opts.setField && S.opts.setField(t.value); });
+    S.root.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.v3c) S.setCheck(t.dataset.v3c, t.checked); if (t.dataset && t.dataset.v3fin) { S.st.fin[t.dataset.v3fin] = t.value; S.invalidate(); } if (t.dataset && t.dataset.v3f) S.opts.setField && S.opts.setField(t.value); });
   };
   VP.hoverAt = function (e) {
     if (this._hp) return; const S = this, r = S.canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; this._hp = requestAnimationFrame(() => {
@@ -656,6 +682,7 @@
     const x0 = g ? g.x0 : 0, x1 = g ? g.x1 : 1;
     this.panel.innerHTML = '<div class="v3h">Field</div><select data-v3f="1" class="v3sel">' + lst.map(f => '<option value="' + f[0] + '"' + (f[0] === this.fieldId ? ' selected' : '') + '>' + H(f[1]) + '</option>').join('') + '</select>'
       + '<div class="v3h">Parts</div><div class="v3g">' + PARTS.map(p => ck(p[0], p[1])).join('') + '</div>'
+      + '<div class="v3h">Finish (Plain view)</div>' + FIN_PARTS.map(p => '<div class="v3r"><span>' + p[1] + '</span><select class="v3sel" data-v3fin="' + p[0] + '" aria-label="' + p[1] + ' finish">' + FIN_KINDS.map(k => '<option value="' + k[0] + '"' + ((s.fin[p[0]] || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select></div>').join('')
       + '<div class="v3r"><span>Wall opacity</span><input type="range" min="0" max="100" step="1" data-v3r="alpha" value="' + Math.round(s.alpha * 100) + '"><b data-v3o="alpha">' + Math.round(s.alpha * 100) + ' %</b></div>'
       + '<div class="v3h">Cut</div>' + ck('axial', 'Axial plane')
       + '<div class="v3r"><span>Plane angle</span><input type="range" min="-180" max="180" step="1" data-v3r="ang" value="' + s.ang + '"><b data-v3o="ang">' + Math.round(s.ang) + '°</b></div>'
@@ -760,5 +787,5 @@
   V.stats = () => ({ ...COUNT, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null });
   V.disposeAll = () => { [stageViewer, resViewer].forEach(S => S && S.dispose()); stageViewer = resViewer = null; };
   V.gl = { makeGL, program, buf, delBuf, mul, ortho, lookAt };      // shared with cad.js
-  V._Viewer = Viewer; V._build = { prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
+  V._Viewer = Viewer; V._build = { finishOf, prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
 })(CAE);
