@@ -39,12 +39,23 @@
     ['fsStrength', 'Strength', ''], ['fsBuckling', 'Buckling', ''], ['fsJoint', 'Joint separation', '', isBolted],
     ['Flange'],
     ['flange', 'Bolted flange', '', null, [['no', 'Not checked'], ['yes', 'Check it']]],
-    ['nBolts', 'Bolts', '', isBolted], ['boltArea', 'Bolt stress area', 'mm²', isBolted], ['boltProof', 'Bolt proof strength', 'MPa', isBolted], ['boltUts', 'Bolt tensile strength', 'MPa', isBolted],
-    ['preload', 'Bolt preload', 'MPa', isBolted, { ph: 'not given' }], ['sealD', 'Seal diameter', 'mm', isBolted, { need: () => true }], ['boltD', 'Bolt circle', 'mm', isBolted, { need: () => true }], ['outerD', 'Outer diameter', 'mm', isBolted, { need: () => true }],
+    ['nBolts', 'Bolts', '', v => isBolted(v) && !String(v.boltAngles || '').trim()], ['boltAngles', 'Bolt angles, degrees', '', isBolted, { ph: 'evenly spaced', need: v => { const a = angles(v); return !!a && !anglesOk(a); } }], ['boltArea', 'Bolt stress area', 'mm²', isBolted], ['boltProof', 'Bolt proof strength', 'MPa', isBolted], ['boltUts', 'Bolt tensile strength', 'MPa', isBolted],
+    ['preload', 'Bolt preload', 'MPa', isBolted, { ph: 'not given' }], ['sealD', 'Seal diameter', 'mm', isBolted, { need: () => true }], ['boltD', 'Bolt circle', 'mm', isBolted, { need: () => true }], ['outerD', 'Outer diameter', 'mm', isBolted, { need: () => true }], ['boltOffsetX', 'Bolt circle offset x', 'mm', isBolted, { ph: '0' }], ['boltOffsetY', 'Bolt circle offset y', 'mm', isBolted, { ph: '0' }],
     ['flangeT', 'Ring thickness', 'mm', isBolted], ['sealLoad', 'Seal seating force', 'kN', isBolted, { ph: 'not given' }], ['TSeal', 'Seal limit', 'T', isBolted, { ph: 'not given' }],
     ['TFlange', 'Flange temperature', 'T', isBolted, { ph: 'as the wall' }], ['TBolt', 'Bolt temperature', 'T', isBolted, { ph: 'as the flange' }]
   ];
-  const TEXT = new Set(['preload', 'sealLoad', 'alpha', 'emis', 'sealD', 'boltD', 'outerD', 'TSeal', 'TFlange', 'TBolt']);       // may be blank
+  const TEXT = new Set(['preload', 'sealLoad', 'alpha', 'emis', 'sealD', 'boltD', 'outerD', 'boltAngles', 'boltOffsetX', 'boltOffsetY', 'TSeal', 'TFlange', 'TBolt']);       // may be blank
+  /* typed bolt angles: null = blank, NaN inside or under 3 = not usable */
+  const angles = v => { const t = String(v.boltAngles || '').trim(); return t ? t.split(',').map(x => (x.trim() === '' ? NaN : Number(x))) : null; }, anglesOk = a => a.length >= 3 && a.every(Number.isFinite);
+  const boltSVG = (v, pb) => {
+    const R = +v.boltD / 2, ox = +v.boltOffsetX || 0, oy = +v.boltOffsetY || 0, typed = angles(v), n = Math.floor(+v.nBolts);
+    if (!(R > 0) || (typed ? !anglesOk(typed) : !(n >= 2))) return '';
+    const a = typed || Array.from({ length: n }, (_, i) => 360 * i / n), W = 260, sc = 100 / (R + Math.max(Math.abs(ox), Math.abs(oy))), cx = W / 2 + ox * sc, cy = W / 2 - oy * sc, top = pb ? Math.max(...pb.load) : 0;
+    const line = (x1, y1, x2, y2) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + cv('--axis') + '"/>';
+    return mx.svg(W, W, '<circle cx="' + cx + '" cy="' + cy + '" r="' + R * sc + '" fill="none" stroke="' + cv('--axis') + '" stroke-dasharray="3 3"/>' + line(W / 2 - 6, W / 2, W / 2 + 6, W / 2) + line(W / 2, W / 2 - 6, W / 2, W / 2 + 6)
+      + a.map((d, i) => { const x = cx + R * sc * Math.cos(d * Math.PI / 180), y = cy - R * sc * Math.sin(d * Math.PI / 180), hot = top > 0 && pb.load[i] === top; return '<circle cx="' + x + '" cy="' + y + '" r="' + (hot ? 5 : 3.5) + '" fill="' + cv(hot ? '--crit' : '--s1') + '"/>' + (pb ? '<text x="' + x + '" y="' + (y - 8) + '" text-anchor="middle" class="tick">' + kd('F', pb.load[i], 0) + '</text>' : ''); }).join('')
+      + '<text x="4" y="14" class="tick">' + (pb ? 'Last run, load in ' + ku('F') : 'Preview') + '</text>');
+  };
   const mat = v => (X.mats || []).find(m => m.name === v.material) || {};
   const heldEmis = v => !!mat(v).emissivity;
   /* the held emissivity of a material in words, with its source */
@@ -63,10 +74,11 @@
     const [k, lab, unit, when, o] = r; if (when && !when(v)) return '';
     const opts = Array.isArray(o) ? o : typeof o === 'function' ? o() : null, u = call(unit, v), kind = KU[u] ? u : null, blank = String(v[k]).trim() === '', bad = o && o.need && o.need(v) && blank;
     const cell = opts ? '<select data-ex="' + k + '">' + opts.map(p => '<option value="' + H(p[0]) + '"' + (p[0] === v[k] ? ' selected' : '') + '>' + H(p[1]) + '</option>').join('') + '</select>'
+      : k === 'boltAngles' ? '<input data-ex="' + k + '" value="' + H(v[k] != null ? v[k] : '') + '" placeholder="' + (o && o.ph ? call(o.ph, v) : '') + '"><u>°</u>'
       : '<input data-ex="' + k + '"' + (kind ? ' data-exk="' + kind + '"' : '') + ' value="' + (blank ? '' : H(kind ? sig(KIND[kind].to(v[k]), 5) : C.conv(u) && isNum(+v[k]) ? sig(C.conv(u).f(+v[k]), 5) : v[k])) + '" inputmode="decimal"' + (o && o.ph ? ' placeholder="' + call(o.ph, v) + '"' : '') + '><u>' + (kind ? KU[kind]() : C.conv(u) ? C.conv(u).u : u) + '</u>';
     const st = bad ? 'need' : 'fixed';
     return '<tr' + (bad ? ' class="rowbad"' : '') + '><td class="sy">' + wk('nozzle-ext-structure', call(lab, v)) + '</td><td class="v">' + cell + '</td><td class="s s-' + st + '">' + CHIPG[st] + '<span>' + C.CHIPW[st] + '</span></td></tr>' + (k === 'emis' && bad ? '<tr><td colspan="3" class="hint">No emissivity is held for ' + H(C.matName(v.material)) + '. <button class="bt sm" data-exem="0.85" title="Gross, NASA CR-160874 p15 and Hart, NASA CR-167714 p108: typical 0.85 for the coated nozzle extension">Use 0.85</button> typical of a coated wall, NASA CR-160874 p15. Held with a source: ' + (X.mats || []).filter(m => m.emissivity).map(m => H(C.matName(m.name))).join(', ') + '.</td></tr>' : k === 'emis' && blank && heldEmis(v) ? '<tr id="exEmis"><td colspan="3" class="hint">Held for ' + H(C.matName(v.material)) + ': ' + H(emisText(mat(v))) + '</td></tr>' : '');
-  }).join('') + '</table>';
+  }).join('') + '</table>' + (isBolted(v) ? '<div id="exBoltPrev" style="margin-top:8px"></div>' : '');
 
   /* ---- the task ---- */
   const change = v => {
@@ -77,8 +89,12 @@
     if (v.cooling === 'heat_sink') c.burn = +v.burn;
     const s = c.structure = { fs_strength: +v.fsStrength, fs_buckling: +v.fsBuckling, fs_joint: +v.fsJoint, exit_ring: v.ring === 'yes' };
     if (isBolted(v)) {
-      s.joint = { n_bolts: +v.nBolts, bolt_stress_area: v.boltArea * 1e-6, bolt_proof_strength: v.boltProof * 1e6, bolt_uts: v.boltUts * 1e6, preload_stress: v.preload === '' ? null : v.preload * 1e6, gasket_load: v.sealLoad === '' ? null : v.sealLoad * 1e3,
+      const typed = angles(v), nB = typed && anglesOk(typed) ? typed.length : +v.nBolts;
+      s.joint = { n_bolts: nB, bolt_stress_area: v.boltArea * 1e-6, bolt_proof_strength: v.boltProof * 1e6, bolt_uts: v.boltUts * 1e6, preload_stress: v.preload === '' ? null : v.preload * 1e6, gasket_load: v.sealLoad === '' ? null : v.sealLoad * 1e3,
         seal_diameter: v.sealD * 1e-3, bolt_circle: v.boltD * 1e-3, outer_diameter: v.outerD * 1e-3, thickness: v.flangeT * 1e-3 };
+      if (typed) s.joint.bolt_angles = typed;
+      const oxVal = v.boltOffsetX === '' ? 0 : +v.boltOffsetX, oyVal = v.boltOffsetY === '' ? 0 : +v.boltOffsetY;
+      if (oxVal !== 0 || oyVal !== 0) s.joint.bolt_offset = [oxVal * 1e-3, oyVal * 1e-3];
       [['TSeal', 'T_seal_max'], ['TFlange', 'T_flange'], ['TBolt', 'T_bolt']].forEach(([a, b]) => { if (v[a] !== '') s.joint[b] = +v[a]; });
     }
     return c;
@@ -142,9 +158,10 @@
     async update() {
       if (!load().on) return; q('#banner').innerHTML = C.banner();
       if (!X.mats && !X.busy) { X.busy = true; try { X.mats = (await api('GET', '/api/extension/materials')).materials; } catch (e) { C.log('Extension materials: ' + e.message, 'e'); } X.busy = false; C.pageRefresh(true); return; }
-      this.form(); this.out();
+      this.form(); this.out(); this.bolts();
     },
-    form() { const f = q('#exForm'); if (f && X.mats && !f.contains(document.activeElement)) f.innerHTML = formHTML(X.v); },
+    form() { const f = q('#exForm'); if (f && X.mats && !f.contains(document.activeElement)) { f.innerHTML = formHTML(X.v); this.bolts(); } },
+    bolts() { const e = q('#exBoltPrev'); if (!e) return; const d = D(), j = d && d.structure && d.structure.joint; e.innerHTML = boltSVG(X.v, (j && j.per_bolt) || null); },
     out() {
       const o = q('#exOut'), t = A.tk.ext, ids = ['#exSec', '#exChk', '#exJoint', '#exTw', '#exTt', '#exF', '#exI', '#exSep', '#exFlags']; if (!o) return;
       const d = t && t.d; if (!d) { const no = dry() && '<div class="empty">' + H(dry()) + '.</div>'; o.innerHTML = no || !t ? no || mx.startBox('Not run. Enter the table on the right and evaluate it for', ['Area ratio, added length and mass', 'Change of thrust at ambient pressure and in vacuum', 'A drawing of the chamber with the extension']) : t.busy ? emptyMsg('Solving the engine and the extension') : '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; ids.forEach(i => { q(i).innerHTML = ''; }); [['#exChk', 'sec-extchecks'], ['#exTw', 'sec-exttemp'], ['#exSep', 'sec-extperf'], ['#exFlags', 'sec-extnotes']].forEach(([i, k]) => { q(i).innerHTML = no || (t && t.busy) ? no || emptyMsg('Solving the engine and the extension') : mx.startBox('Evaluate the extension and this page shows', HOLDS[k]); }); q('#exPlots').hidden = true; return; } q('#exPlots').hidden = false;
@@ -156,6 +173,7 @@
       q('#exChk').innerHTML = sr.checks && sr.checks.length ? checkTable(sr.checks) : '<div class="hint">' + H(sr.note || 'Not checked') + '</div>';
       const ld = sr.loads || {}, L = Object.keys(ld), j = sr.joint, cr = sr.critical;
       q('#exJoint').innerHTML = (L.length ? '<div class="sub2">Loads at the joint</div><div class="hint" style="padding:0">The side moment uses the published side-load screen, which failed its comparison: up to 20 times below the loads measured on three small nozzles.</div>' + mx.table(['Case', 'Axial, ' + ku('F') + ', + joint pressed closed', 'Side moment, N m', 'Outside over inside pressure, kPa'].concat(j ? ['Bolt load, ' + ku('F')] : []), L.map(k => [H(k), kd('F', ld[k].axial_forward, 0), fmt(ld[k].moment, 2), fmt(ld[k].external_pressure / 1e3, 1)].concat(j ? [fmt(j.bolt_load[k], 0)] : []))) : '')
+        + (j && j.per_bolt ? '<div class="sub2">Load on each bolt</div>' + mx.table(['Bolt', 'Angle, °', 'Load, ' + ku('F')], j.per_bolt.angle_deg.map((a, i) => [i + 1, fmt(a, 1), kd('F', j.per_bolt.load[i], 0)])) : '')
         + (cr ? rTable('Critical loads at the hottest wall', [['External pressure', kd('P', cr.p, 1), ku('P'), 'nozzle-ext-structure'], ['Axial compression', kd('F', cr.P, 0), ku('F'), 'nozzle-ext-structure'], ['Bending', fmt(cr.M, 0), 'N m', 'nozzle-ext-structure']]) : '');
       if (isNum(cl.T_w_max)) { const Ti = ((mat(d.change) || {}).T_limit); C.chart(q('#exTw'), { h: 150, series: [{ n: 'Wall', c: '--s2', x: cl.x.map(v => v * 1e3), y: cl.T_w }], unit: KIND.T.u(), dec: 0, xlab: 'x, mm from throat', limit: isNum(Ti) ? { y: Ti, label: 'Limit' } : null, right: 60, tipTitle: x => 'x ' + C.mmT(x, 1) }); q('#exTt').innerHTML = rTable('', [['Hottest wall', kd('T', cl.T_w_max, 0), ku('T'), 'nozzle-ext-structure', isNum(Ti) && cl.T_w_max > Ti ? 'fail' : 'solve'], ['At the joint', kd('T', cl.T_w[0], 0), ku('T'), 'nozzle-ext-structure'], ['At the exit', kd('T', cl.T_w[cl.T_w.length - 1], 0), ku('T'), 'nozzle-ext-structure'], ['Limit of the material', isNum(Ti) ? kd('T', Ti, 0) : 'no data', ku('T'), 'nozzle-ext-structure', 'limit'], ['Spare to the limit', isNum(Ti) ? kd('dT', Ti - cl.T_w_max, 0) : 'NOT CHECKED', isNum(Ti) ? ku('dT') : '', 'nozzle-ext-structure']]); } else q('#exTw').innerHTML = '<div class="hint">' + H(cl.reason || 'Not solved') + '</div>';
       const al = d.altitude, mk = (id, key, f, u) => { const ser = [['Existing', al.existing, '--s2'], ['Extended', al.extended, '--s1'], ['New nozzle', al['new nozzle (same area ratio)'], '--s3', '5 4']].filter(z => z[1]).map(([n, r, c, dash]) => { const w = r.filter(z => z.z != null); return { n, c, dash, x: w.map(z => z.z / 1e3), y: w.map(z => f(z[key])) }; }); C.chart(q(id), { h: 150, series: ser, unit: u, xlab: 'altitude, km', dec: 0, tipTitle: x => fmt(x, 1) + ' km', right: 90, xlo: 0 }); };
@@ -169,17 +187,21 @@
   const setOn = on => { const v = load(); v.on = on; save(); delete A.tk.ext; delete A.ran.extension; X.ran = null; C.log(on ? 'Nozzle extension added.' : 'Nozzle extension removed.'); C.computeState(); C.renderContent(); C.pageRefresh(true); };
   document.addEventListener('click', e => { if (e.target.closest('#exOn,[data-exon]')) setOn(true); else if (e.target.closest('#exOff')) setOn(false); else if (e.target.closest('#exRun')) run(); else if (e.target.closest('#exGo')) C.gotoStage('extension'); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-exem]'); if (!b) return; load().emis = +b.dataset.exem; save(); ST.extension.form(); C.log('Emissivity ' + b.dataset.exem + ', typical of a coated wall, NASA CR-160874 p15.', 'k'); C.noteChange(); });
+  /* the bolt drawing follows the keys, before the value is taken */
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.ex, p = q('#exBoltPrev'); if (p && ['boltAngles', 'boltOffsetX', 'boltOffsetY', 'boltD', 'nBolts'].includes(k)) p.innerHTML = boltSVG(Object.assign({}, load(), { [k]: e.target.value }), null); });
   C.unitForms.push(() => { if (ST.extension && ST.extension.form) ST.extension.form(); });
   document.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.ex; if (!k) return; const v = load(), s = el.value.trim();
     if (el.tagName === 'SELECT') {
       v[k] = el.value;
       if (k === 'flange' && v.flange === 'yes' && v.sealD === '' && T1()) { const D = 1e3 * T1().geometry.d_e; v.sealD = fmt(D + 12, 0); v.boltD = fmt(D + 24, 0); v.outerD = fmt(D + 36, 0); }      // start sizes, clear of the bore
-    } else {
+    } else if (k === 'boltAngles') { v[k] = s; el.classList.toggle('bad', !!s && !anglesOk(angles(v))); }
+    else {
       const n = num(s); if (s === '' ? !TEXT.has(k) : !isNum(n)) { el.classList.add('bad'); return; }
       el.classList.remove('bad'); v[k] = s === '' ? '' : el.dataset.exk ? KIND[el.dataset.exk].from(n) : C.conv(C.extLens(k)) ? n / C.conv(C.extLens(k)).f(1) : n;
     }
     save(); el.blur(); ST.extension.form(); C.noteChange();
+    ST.extension.bolts();
   });
 
   /* ---------- the branches ---------- */
