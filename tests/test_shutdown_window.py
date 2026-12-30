@@ -39,7 +39,7 @@ def run(res, **kw):
 
 @pytest.fixture(scope="module")
 def example(res):
-    """The example of #301: 20 bar held at the outlet and 1 s of fuel lag, with the default window."""
+    """The example of #301: 20 bar held at the outlet and 1 s of fuel lag, with the default window. 160 stations give the same time of boiling, 11.15 s."""
     return run(res, fuel_lag=1.0, p_hold=20 * BAR)
 
 
@@ -50,13 +50,13 @@ def typed(res):
 
 @pytest.fixture(scope="module")
 def dry_free(res):
-    """2 s of lag: no boiling."""
+    """2 s of lag: no boiling. 160 stations give 445.8 K too."""
     return run(res, fuel_lag=2.0, p_hold=20 * BAR)
 
 
 def test_the_example_does_not_pass(example):
     b = example.boiling_check
-    assert b["status"] == "FAIL" and b["t_boil_s"] == pytest.approx(11.6, abs=0.1) and b["after_cutoff"] == "FAIL" and b["before_cutoff"] == "PASS"
+    assert b["status"] == "FAIL" and b["t_boil_s"] == pytest.approx(11.15, abs=0.1) and b["after_cutoff"] == "FAIL" and b["before_cutoff"] == "PASS"
     assert b["after_cutoff_s"] > 6.5 and f"x = {b['x_mm']:.0f} mm" in b["text"] and "after cut-off" in b["text"]
     assert any(f.startswith("BOILING CHECK: FAIL") for f in example.flags)
 
@@ -65,7 +65,7 @@ def test_a_run_that_ends_while_the_coolant_heats_is_not_checked(typed):
     b = typed.boiling_check
     assert typed.result.t[-1] < 11.05 and math.isnan(typed.summary["bulk_boiling_t_s"])                    # the window that was typed is kept
     assert b["status"] == b["after_cutoff"] == "NOT CHECKED" and b["t_after_typed_s"] == 6.0
-    assert b["T_K"] == pytest.approx(451, abs=2) and b["T_boil_K"] == pytest.approx(461, abs=2) and b["margin_K"] == pytest.approx(b["T_boil_K"] - b["T_K"]) and 10 < b["rate_K_s"] < 25
+    assert b["T_K"] == pytest.approx(458.6, abs=1.5) and b["T_boil_K"] == pytest.approx(461, abs=2) and b["margin_K"] == pytest.approx(b["T_boil_K"] - b["T_K"]) and 10 < b["rate_K_s"] < 25
     for t in (f"{b['T_K']:.0f} K", f"{b['rate_K_s']:+.1f} K/s", f"{b['margin_K']:.0f} K below boiling"):
         assert t in b["text"], t
     assert any(f.startswith("BOILING CHECK: NOT CHECKED") for f in typed.flags)
@@ -74,7 +74,7 @@ def test_a_run_that_ends_while_the_coolant_heats_is_not_checked(typed):
 def test_no_boiling_passes_only_when_the_coolant_has_peaked(dry_free):
     b, r = dry_free.boiling_check, dry_free.result
     assert b["status"] == "PASS" and b["settled"] and b["after_cutoff_s"] > 6.0
-    assert b["T_K"] == pytest.approx(dry_free.summary["post_cutoff_Tb_max_K"]) == pytest.approx(437, abs=1.5)
+    assert b["T_K"] == pytest.approx(dry_free.summary["post_cutoff_Tb_max_K"]) == pytest.approx(445.8, abs=1.0)
     assert r.T_b[-1].max() <= b["T_K"] and abs(np.gradient(r.T_b[:, r.T_b[-1].argmax()], r.t)[-1]) < 0.2          # the hottest station is level at the end
     late = run_on(dry_free, 40.0)
     assert late < b["T_K"] + 0.5                                                                # and 40 s more do not change the answer
@@ -102,7 +102,7 @@ def test_the_first_part_and_the_longer_steps_do_not_change_the_result(res, examp
 
 def test_boiling_long_after_a_six_second_window(res):
     b = run(res, fuel_lag=2.0, p_hold=10 * BAR).boiling_check
-    assert b["status"] == "FAIL" and b["t_boil_s"] - b["t_cutoff_s"] > 12.0
+    assert b["status"] == "FAIL" and b["t_boil_s"] - b["t_cutoff_s"] > 11.0
 
 
 def test_the_held_pressure_is_called_an_assumption(example, res):
@@ -180,7 +180,7 @@ def two_stations(T_b, flow):
     """Two stations, each 1 kg/m of metal at 600 K, c 500, beside 1 L/m of coolant with rho c 2 MJ/(m3 K)."""
     g = dict(Vn=np.array([1e-3]), V_out=0.0, area=1e-3, pf=1.0)
     c = SimpleNamespace(N=2, nw=2, nl=0, g=[g, g], rho_w=1000.0, cp=lambda T: 500.0, _heat=None, inp=SimpleNamespace(mdot=lambda t: flow, T_in=lambda t: 300.0),
-                        _pressures=lambda Tb, t, m: np.full(2, 1e6), _rhs=lambda t, y: np.zeros(6), props=lambda T, p: dict(rho=1000.0, cp=2000.0))
+                        _pressures=lambda Tb, t, m: np.full(2, 1e6), _station_T=lambda Tb, Tin, m: np.array(Tb), _rhs=lambda t, y: np.zeros(6), props=lambda T, p: dict(rho=1000.0, cp=2000.0))
     c.props = type("P", (), dict(T=np.linspace(280.0, 700.0, 85), __call__=lambda s, T, p: dict(rho=1000.0, cp=2000.0), tsat_at=lambda s, p: 460.0))()
     return tr.TransientCircuit.outlook(c, 0.0, np.array([600.0, 300.0, 600.0, 300.0, *T_b]))
 
@@ -268,7 +268,7 @@ def test_report_server_and_command_line(example, typed, res, monkeypatch, tmp_pa
     def row(r):
         d = SimpleNamespace(res=res, cfg=res.config, band=None, run=r, stress=None, injector=None, registry=None)
         return next(x for x in document.checks(d) if x[0] == "Transient: coolant bulk boiling")
-    assert row(example)[3] == "FAIL" and "11.60 s" in row(example)[1] and "assumed to stay at 20 bar" in row(example)[2]
+    assert row(example)[3] == "FAIL" and "11.15 s" in row(example)[1] and "assumed to stay at 20 bar" in row(example)[2]
     assert row(typed)[3] == "NOT CHECKED" and "6.0 s after cut-off" in row(typed)[2] and document.STATUS_CLASS["NOT CHECKED"] == "warn"
 
     class Ctx:
@@ -285,3 +285,42 @@ def test_report_server_and_command_line(example, typed, res, monkeypatch, tmp_pa
     assert json.loads((tmp_path / "out/transient_boiling.json").read_text(encoding="utf-8"))["status"] == "NOT CHECKED"
     rows = an.shutdown_study(res, lags=(1.0,), holds=(20 * BAR,), workers=1)
     assert rows[0]["boiling_check"] == "NOT CHECKED" and rows[0]["after_cutoff_s"] == pytest.approx(6.0, abs=0.1)
+
+
+@pytest.mark.parametrize("bar", [41, 44, 47])
+def test_boiling_just_below_the_critical_pressure_is_found(res, bar):
+    """The boiling line stopped at 40 bar and began again as "never" at once, so a jacket held at 41 to 47.6 bar passed while its coolant went through the boiling point."""
+    r = run(res, fuel_lag=0.0, p_hold=bar * BAR)
+    b = r.boiling_check
+    assert b["status"] == "FAIL" and b["after_cutoff"] == "FAIL" and b["before_cutoff"] == "PASS"
+    # by hand: 1/T on ln(p) between 40 bar, 497.9 K and the critical point 47.64 bar, 508.3 K. 503.5 K at 44 bar
+    by_hand = 1.0 / (1.0 / 508.3 + math.log(47.64 / bar) * (1.0 / 497.9 - 1.0 / 508.3) / math.log(47.64 / 40.0))
+    assert bar != 44 or by_hand == pytest.approx(503.5, abs=0.1)
+    assert an._ipa_table().tsat_at(bar * BAR) == pytest.approx(by_hand, abs=0.5)
+    assert by_hand - 2.0 < b["T_K"] < by_hand + 6.0
+
+
+def test_above_the_critical_pressure_nothing_boils_and_the_text_warns(res):
+    b = run(res, fuel_lag=0.0, p_hold=48 * BAR).boiling_check
+    assert b["status"] == "PASS" and b["T_K"] > 508 and b["T_boil_K"] is None and "above the critical 47.6 bar" in b["text"] and "change fast near 508 K" in b["text"]
+
+
+def test_a_cool_jacket_above_the_critical_pressure_has_no_warning(res):
+    b = run(res, fuel_lag=5.0, p_hold=48 * BAR).boiling_check
+    assert b["status"] == "PASS" and "change fast" not in b["text"]
+
+
+def test_every_boiling_line_ends_at_the_critical_point():
+    """The tables of the transient and of the test-day tools agree with the equation of state, and are infinite only from the critical pressure on."""
+    from bsep_sim.engine.offdesign import IPATableWide
+    from bsep_sim.props import ipa
+    t, w = an._ipa_table(), IPATableWide()
+    for p in (41, 44, 46.2):
+        for got in (t.tsat_at(p * BAR), float(w.tsat(p * BAR))):
+            assert got == pytest.approx(ipa.t_sat(p * BAR), abs=0.6), p
+    for p in (47.0, 47.5, 47.6, 47.63):
+        for got in (t.tsat_at(p * BAR), float(w.tsat(p * BAR)), w._iso(p * BAR)[1]):
+            assert 500.0 < got <= ipa.TC, p
+    for p in (ipa.PC, 48 * BAR, 60 * BAR):
+        assert math.isinf(t.tsat_at(p)) and math.isinf(float(w.tsat(p))) and math.isinf(w._iso(p)[1])
+    assert [t.tsat_at(p * BAR) for p in (1, 20, 40)] == [pytest.approx(v, abs=0.1) for v in (355.1, 460.5, 497.9)]

@@ -27,7 +27,7 @@ A channel is a hole inside the part, and the metal over it is built on nothing. 
 
 The app gives the overhang from vertical: 0° is a vertical wall and 90° is a flat ceiling, so larger is harder to print. The config file holds the same angle from horizontal, as in the drawing above. The two add up to 90°, so a roof at 60° in the file reads 30° of overhang.
 
-The usual limit for a laser powder bed is an overhang of 55°, held as `limits.roof_min` of 35°. Ask your printer for theirs. A design without a limit reads NOT CHECKED, and **Set the usual print limits** fills in the missing ones.
+The usual limit for a laser powder bed is an overhang of 55°, held as `limits.roof_min` of 35°. Ask your printer for theirs. A design without a limit reads NOT CHECKED, and **Set the usual print limits** fills in the missing ones. The printed channel has more overhang than its sections. [Print limits](../models/print-limits.md) explains why, and the table on the right shows both.
 
 ## Inputs
 
@@ -104,7 +104,7 @@ STL files of the gas volume, the liner and the channels come from **CAD parts**,
 
 **CAD parts**, the last entry under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
-**Freeze as built** copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
+:app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
 ## When a check fails
 

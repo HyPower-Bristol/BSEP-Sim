@@ -25,6 +25,7 @@ def test_numbers_in_text_follow_the_unit_switch():
     cases = {
         "throat radius = 12.605 mm; Pc = 40 bar(abs)": "throat radius = 0.4963 in; Pc = 580 psi(abs)",
         "station (x = -2.0 mm)": "station (x = -0.08 in)",
+        "openings narrower than 1 mm": "openings narrower than 0.04 in",                                          # not 0.0 in
         "a tube of 20-37 mm at 30-60 bar": "a tube of 0.8-1.5 in at 435-870 psi",
         "segments 10 -> 20 mm: path 5 mm": "segments 0.4 -> 0.8 in: path 0.2 in",
         "segments (x_a -> x_b mm: path L mm) = 59->0: 71": "segments (x_a -> x_b mm: path L mm) = 59->0: 71",      # the key names the unit of the bare numbers
@@ -48,6 +49,7 @@ def test_a_difference_of_temperatures_keeps_its_number():
         "max |dT| 0.17 K": "max |dT| 0.17 °C",
         "dT = 300 K": "dT = 300 °C",
         "would heat it by 210 K or more": "would heat it by 210 °C or more",
+        "the wall differs by about 0.1 K": "the wall differs by about 0.1 °C",
         "a 300 K margin": "a 300 °C margin",
         "10 bar per K: 0.9 K of heating": "145 psi per °C: 0.9 °C of heating",
         "hot face +4.5 K": "hot face +4.5 °C",

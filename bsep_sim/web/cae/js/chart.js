@@ -73,6 +73,7 @@
       let li = s.y.length - 1; while (li > 0 && (s.y[li] == null || !isFinite(s.y[li]))) li--; if (s.label !== false && cfg.right !== 0) ends.push({ s, x: sx(Math.min(xhi, s.x[li])), y: sy(s.y[li]) + (s.dy || 0) });
     });
     ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+    for (let i = ends.length - 1, low = hh - 6; i >= 0; i--, low -= 13) if (ends[i].y > low) ends[i].y = low;      /* the last names stay inside the figure */
     ends.forEach(e => { if (m.r < 40) return; svg.appendChild(el('circle', { cx: e.x, cy: e.y, r: 2.5, fill: cv(e.s.c) })); svg.appendChild(el('text', { x: e.x + 7, y: e.y + 4, class: 'lab', fill: ink2 }, (mc => String(e.s.n).length > mc ? String(e.s.n).slice(0, Math.max(3, mc - 1)) + '…' : e.s.n)(Math.floor((m.r - 10) / 6.1)))); });
     if (cfg.mark) { const x = sx(cfg.mark.x), y = sy(cfg.mark.y); svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: surf, stroke: ink, 'stroke-width': 1.75 })); svg.appendChild(el('text', Object.assign({ y: y - 10, class: 'lab strong', fill: ink }, labPos(x, cfg.mark.label)), cfg.mark.label)); }
     (cfg.marks || []).forEach(mk => { const x = sx(mk.x), y = sy(mk.y); svg.appendChild(el('circle', { cx: x, cy: y, r: 4, fill: mk.fill ? cv(mk.fill) : surf, stroke: ink, 'stroke-width': 1.5 })); svg.appendChild(el('text', Object.assign({ y: y + (mk.dy == null ? -9 : mk.dy), class: 'lab strong', fill: ink }, labPos(x, mk.label)), mk.label)); });

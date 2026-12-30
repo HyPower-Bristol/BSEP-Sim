@@ -56,14 +56,14 @@ def threshold(points, T_limit, overshoot=0.0):
     ok = sorted((p for p in points if "error" not in p), key=lambda p: p["scale"])
     target = T_limit - overshoot
     s = np.array([p["scale"] for p in ok])
-    T = np.array([p["T_wg_max"] for p in ok])
+    T = np.array([p.get("T_hot_max", p["T_wg_max"]) for p in ok])          # with the heat that spreads sideways in the wall, where the structures screen gives it
     dT = np.array([p["dT_coolant"] for p in ok])
     base = dict(T_limit=T_limit, overshoot_K=overshoot)
     if T[-1] <= target:
         return dict(base, scale=1.0, pred_over_meas=1.0, note="as built: no residual needed")
     if T[0] > target:
         return dict(base, scale=np.nan, pred_over_meas=np.nan,
-                    note=f"beyond the grid: T_wg max {T[0]:.0f} K at the lowest scale s = {s[0]:g}")
+                    note=f"beyond the grid: hot wall {T[0]:.0f} K at the lowest scale s = {s[0]:g}")
     j = int(np.nonzero(T > target)[0][0])        # first grid point above the target; j >= 1 here
     w = (target - T[j - 1]) / (T[j] - T[j - 1])
     sk = float(s[j - 1] + w * (s[j] - s[j - 1]))
@@ -79,6 +79,30 @@ def held_residuals(root=None):
     if status != "VALIDATED-WITH-RESIDUAL":
         return {}, f"{status}: {head}"
     return {k: (v["min"], v["max"]) for k, v in det["per_team"].items()}, head
+
+
+def scale_for(cfg, ratio, tol=1e-3):
+    """Gas-side scale at which the coolant temperature rise of circuit 0 is 1 / ratio of that of the design as it is: the residual matched in
+    the quantity it was measured in, as in `residual_band`. Solved on this design with the IPA property table."""
+    from scipy.optimize import brentq
+    from bsep_sim.engine.analysis import analyze
+    if not ratio >= 1.0:
+        raise ValueError(f"over-prediction {ratio}: give 1 or more (predicted over measured coolant rise)")
+    if cfg.cooling is None:
+        raise ValueError("an over-prediction of the coolant rise needs a cooling block")
+    c = cfg.model_copy(update=dict(losses=None, structures=None))
+
+    def rise(s):
+        q = analyze(c, gas_scale=s, ipa_table=True).circuits[0]
+        return q["T_out"] - q["cfg"].T_in
+    full = rise(1.0)
+    return 1.0 if ratio == 1.0 else float(brentq(lambda s: rise(s) / full - 1.0 / ratio, 0.05, 1.0, xtol=tol, rtol=1e-6))
+
+
+def over_prediction_cases(cfg, ratios):
+    """Study cases for a robust optimisation: the gas side as it is, and one case for each over-prediction of the coolant rise."""
+    g = (cfg.gas_side.model_dump(mode="json") if cfg.gas_side is not None else dict(scale=1.0))
+    return {f"over_{k:g}x": dict(gas_side=dict(g, scale=g["scale"] * scale_for(cfg, k))) for k in sorted({1.0, *map(float, ratios)})}
 
 
 def _point(cfg_dict, s):
@@ -100,7 +124,7 @@ def _from_result(res, s, stations=None):
     st = stations(res)
     sel = (st["circuit"] == 0) & (st["leg"] == 0)
     sm = res.summary
-    return dict(scale=s, dT_coolant=float(c["T_out"] - c["cfg"].T_in), T_wg_max=sm["T_wg_max"],
+    return dict(scale=s, dT_coolant=float(c["T_out"] - c["cfg"].T_in), T_wg_max=sm["T_wg_max"], T_hot_max=sm.get("structures_T_hot_max", sm["T_wg_max"]),
                 T_wc_max=sm["T_wc_max"], q_max=sm["q_max"], structures_ok=sm.get("structures_ok", np.nan),
                 min_sf_yield=sm.get("min_sf_yield", np.nan) if sm.get("structures_ok") == 1.0 else np.nan,
                 max_melan_hot=sm.get("max_melan_hot", np.nan) if sm.get("structures_ok") == 1.0 else np.nan,

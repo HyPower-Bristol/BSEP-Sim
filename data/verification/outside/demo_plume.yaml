@@ -8,6 +8,6 @@ settled: true
 limits_before_run: true
 limits_set_by: plan of docs/verification/plume-cfd.md
 values:
-  mdot: {value: 1.32854, coarse: 1.33221, unit: kg/s, limit_percent: 1, mesh_limit_percent: 1}
-  thrust_vac: {value: 3266.42, coarse: 3271.61, unit: N, limit_percent: 1, mesh_limit_percent: 1}
+  mdot: {value: 1.32127, coarse: 1.32142, unit: kg/s, limit_percent: 1, mesh_limit_percent: 1}
+  thrust_vac: {value: 3251.02, coarse: 3248.74, unit: N, limit_percent: 1, mesh_limit_percent: 1}
   shock_over_d: {value: 0.506597, coarse: 0.535323, unit: '-', limit_percent: 10}      # no mesh limit was set for it

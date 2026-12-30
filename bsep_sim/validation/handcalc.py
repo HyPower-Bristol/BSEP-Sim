@@ -606,9 +606,13 @@ def engine_checks(res) -> list[HandCheck]:
         out += _section(_n2o_feed, res)
     out += _section(_thermal_options, res)
     out += _section(_curved_and_supercritical, res)
+    out += _section(_boiling_station, res)
     out += _section(_uncooled, res)
     out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
+    out += _section(_joints, res)
+    out += _section(_flaw, res)
+    out += _section(_print_strain, res)
     out += _section(_injector_face, res)
     out += _section(_head_end, res)
     return out
@@ -642,7 +646,7 @@ def _performance(res):
     from bsep_sim.engine.analysis import exit_pressure
     pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
-    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.prop["ox_p"], o.prop["fuel"], o.prop["ox"])
+    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(o.prop["fuel"], o.fuel_T, o.pc), o.ox_T, o.prop["ox_p"], o.prop["fuel"], o.prop["ox"])
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
@@ -711,7 +715,7 @@ def _frozen_part(res):
     o, ch, perf = res.config.operating, res.config.chamber, res.perf
     pn = o.pc / perf.pinj_over_pinf
     f = expansion.frozen_from(pn, o.of, o.freeze_eps, ch.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
-    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.prop["ox_p"], *(o.prop[k] for k in ("fuel", "ox")))[0]
+    c = cea._obj(o.ipa_dfh_source, o.fuel_T, cea.fuel_pressure(o.prop["fuel"], o.fuel_T, o.pc), o.ox_T, o.prop["ox_p"], *(o.prop[k] for k in ("fuel", "ox")))[0]
     kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=max(o.freeze_eps, 1.01))
     cp = float((c.get_Throat_Transport if o.freeze_eps == 1.0 else c.get_Exit_Transport)(**kw, frozen=1)[0]) * 4186.8      # CEA frozen cp at the freeze point
     mw = float((c.get_Throat_MolWt_gamma if o.freeze_eps == 1.0 else c.get_exit_MolWt_gamma)(**kw)[0])
@@ -831,6 +835,8 @@ def _nozzle(res):
                        pe / (0.4 * o.p_amb), res.summary["pe_over_psep"], "-",
                        "Same sign of the verdict and within 25 %: both say attached when above 1.", (0.75, 1.25),
                        why="Summerfield 0.4 against Schmucker's criterion, and the pe difference above"))
+    if "cd_inviscid" not in res.summary:            # throat too sharp for the series
+        return out
     R = ch.r1_over_rt
     cd1 = 1.0 - (g + 1.0) / (96.0 * (1.0 + R) ** 2)
     out.append(_mk(S, "Throat discharge coefficient", "Cd = 1 - (g+1) / (96 (1+R)^2),  R = throat curvature radius / r_t (Kliegel-Levine toroidal series, leading term)",
@@ -1259,17 +1265,54 @@ def _thermal_options(res):
     cg = getattr(res.config, "coating", None)
     if cg is not None and "tbc_T_surface_max" in res.summary:
         st = _st(res)
-        hand = float(np.max(st["T_wg"] + st["q"] * cg.thickness / cg.conductivity))
+        cp = res.coating_profile                                      # hottest metal of the 2-D section, and the heat flux the gas gives at that temperature
+        q_hot = (cp["T_surface"] - cp["T_metal"]) / (cg.thickness / cg.conductivity)
+        hand = float(np.max(cp["T_metal"] + np.array([res.gas.q(float(x), float(T))[0] for x, T in zip(cp["x"], cp["T_metal"])]) * cg.thickness / cg.conductivity))
         out.append(_mk(S, "TBC surface temperature (coating gas-side face), hottest station",
                        "T_s = T_wg + q t / k, maximum over stations",
                        {"t, k": f"{cg.thickness * 1e6:.0f} um, {cg.conductivity:g} W/(m K)", "q at hottest station": _v(float(st["q"].max()) / 1e6, "MW/m2")},
                        hand, res.summary["tbc_T_surface_max"], "K",
                        "Within 0.5 %: the same series resistance, solved by the surface-temperature iteration in the code.", (0.995, 1.005)))
         if cg.bond_thickness > 0:
-            hb = float(np.max(st["T_wg"] + st["q"] * cg.bond_thickness / cg.bond_conductivity))
+            hb = float(np.max(cp["T_metal"] + q_hot * cg.bond_thickness / cg.bond_conductivity))
             out.append(_mk(S, "TBC bond-line temperature", "T_bond = T_wg + q t_bond / k_bond, maximum over stations",
                            {"t_bond, k_bond": f"{cg.bond_thickness * 1e6:.0f} um, {cg.bond_conductivity:g} W/(m K)"},
                            hb, res.summary["tbc_T_bond_max"], "K", "Within 0.1 %: one line of arithmetic.", (0.999, 1.001)))
+    return out
+
+
+def _boiling_station(res):
+    """Hand calc of the boiling heat flux at one station of a circuit with correlation liu_winterton (bsep_sim/heat/flow_boiling.py)."""
+    from bsep_sim.heat.flow_boiling import t_sat
+    out = []
+    for c in getattr(res, "circuits", None) or []:
+        k, st, cool = c["cfg"], c["legs"][0].arrays(), c["cool"]
+        if k.correlation != "liu_winterton" or not (st["boil"] > 1.0).any():
+            continue
+        i = int(np.argmax(st["boil"]))
+        x, Tb, Tw, p = (float(st[q][i]) for q in ("x", "T_b", "T_wc", "p"))
+        Ts, b, sec = t_sat(k.coolant, p), cool.state_Tp(Tb, p), section(k, res.contour, x)
+        pc, M = dict(IPA=(47.64e5, 60.10), ETHANOL=(62.7e5, 46.07), WATER=(220.6e5, 18.02))[k.coolant]
+        G = c["mdot"] / (k.n_channels * _branches(k, res.contour, x)) / sec["area"]
+        re, pr = G * sec["dh"] / b.mu, b.cp * b.mu / b.k
+        psi = _bend_factors(res, k, x, re, sec["dh"])[0] if k.curvature != "none" else 1.0
+        hl = psi * nu_dittus_boelter(re, pr) * b.k / sec["dh"]
+        S = 1.0 / (1.0 + 0.055 * re ** 0.16)
+        q = hl * (Tw - Tb)
+        for _ in range(200):                              # the pool boiling coefficient holds the flux itself
+            hp = 55.0 * (p / pc) ** 0.12 * q ** (2.0 / 3.0) * (-math.log10(p / pc)) ** -0.55 / math.sqrt(M)
+            q = 0.5 * q + 0.5 * math.sqrt((hl * (Tw - Tb)) ** 2 + (S * hp * (Tw - Ts)) ** 2)
+        if k.coolant == "WATER":
+            chf, how = math.inf, "not used"
+        else:
+            chf, how = (0.1003 + 0.05264 * math.sqrt(G / b.rho / 0.3048 * (Ts - Tb) * 1.8)) * (1.17 - 8.56e-4 * p / 6894.757) * 1.63534e6, "Meyer"
+        out.append(_mk("Cooling", f"Heat flux at the channel floor with boiling, station x = {x * 1e3:.1f} mm",
+                       "q^2 = (hl (Tw - Tb))^2 + (S hp (Tw - Ts))^2, hp = 55 pr^0.12 q^(2/3) (-log pr)^-0.55 M^-0.5, S = 1/(1 + 0.055 Re^0.16), no more than the critical heat flux",
+                       {"Tw": _v(Tw, "K"), "Tb": _v(Tb, "K"), "Ts": _v(Ts, "K"), "Re": _v(re), "hl": _v(hl, "W/(m2 K)"), "S": _v(S), "hp": _v(hp, "W/(m2 K)"), "q before the limit": _v(q / 1e6, "MW/m2"),
+                        f"critical flux ({how})": _v(chf / 1e6, "MW/m2")},
+                       min(q, chf) / 1e6, float(st["h_c"][i] * st["psi_floor"][i] * (Tw - Tb)) / 1e6, "MW/m2",
+                       "Within 2 %: the same equations with rounded constants, solved by repeated substitution.", (0.98, 1.02),
+                       "the critical flux of water is left out of the hand calculation" if k.coolant == "WATER" else ""))
     return out
 
 
@@ -1292,7 +1335,7 @@ def _curved_and_supercritical(res):
             out.append(_mk("Cooling", f"Curvature factor on h at the channel's liner face, {tag} station (x = {x * 1e3:.1f} mm)",
                            "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05,  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
                            {"k_n": _v(kn, "1/m"), "Re": _v(re), "Dh": _v(sec["dh"] * 1e3, "mm"), "X": _v(re * (0.5 * sec["dh"] * kn) ** 2)},
-                           _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i]), "-",
+                           _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i] / st["boil"][i]), "-",
                            "Within 3 %: the arc radii come from the config here and from the wall profile in the code, and the power 0.05 shrinks "
                            "a 30 % curvature difference at an arc joint to 3 %.", (0.97, 1.03)))
     rows = getattr(res, "supercritical", None)
@@ -1402,6 +1445,80 @@ def _injector_face(res):
     return out
 
 
+def _print_strain(res):
+    """Middle of the barrel after the cut: every ring that runs round shrinks by the strain, and the ribs tie them together, so the wall moves by the strain times the mean radius of the
+    metal that carries hoop load."""
+    s = res.config.structures
+    if s is None or s.print_strain is None or s.print_strain.strain is None or s.closeout_thickness is None or not getattr(res, "circuits", None) or res.contour.segments[0][0] != "cylinder":
+        return []
+    from bsep_sim.structures import print_strain as P
+    e, o = s.print_strain.strain, P.solve(res, s.print_strain.strain, s.print_strain.along, 80)
+    xm = 0.5 * (res.contour.segments[0][1] + res.contour.segments[0][2])
+    _, h, t, _, _, _, _ = res.circuits[0]["channels"].section(xm, float(res.contour.radius(xm)))
+    r1, tc = float(res.contour.radius(xm)) + 0.5 * t, s.closeout_thickness
+    r3 = r1 + 0.5 * t + h + 0.5 * tc
+    got = float(np.interp(xm, o["x"], o["radial_cut"]) if o["x"][0] < o["x"][-1] else np.interp(xm, o["x"][::-1], o["radial_cut"][::-1]))
+    return [_mk("Print distortion", f"Movement of the bore after the cut, middle of the barrel, x = {1e3 * xm:.0f} mm", "strain x mean radius of liner and closeout, (t1 r1 + t3 r3)/(t1 + t3)",
+                {"strain": _v(100 * e, "%"), "liner": _v(1e3 * t, "mm"), "closeout": _v(1e3 * tc, "mm")}, 1e3 * e * (t * r1 + tc * r3) / (t + tc), 1e3 * got, "mm",
+                "Within 5 %: the ribs and the strain along the wall are left out.", (0.95, 1.05))]
+
+
+def _flaw(res):
+    """Fires that a flaw lasts at its worst station: four equal steps in the logarithm of the depth, each at its middle depth."""
+    s = res.config.structures
+    if s is None or s.flaw is None or s.flaw.depth is None or not getattr(res, "structures", None):
+        return []
+    from bsep_sim.structures import crack
+    o = crack.assess(res)
+    if "fires" not in o:
+        return []
+    r = min((q for q in o["rows"] if "fires" in q), key=lambda q: q["fires"])          # two legs can stand at one x
+    from bsep_sim.structures import allowables as al_
+    E = al_.youngs_modulus(r["T_wg"] - 20.0, s.modulus_condition, True)
+    W = r["stress"] ** 2 / (2.0 * E) + 0.75 * math.sqrt(r["exponent"]) * r["stress"] * r["plastic"]
+    a0, a1, m, N, q = s.flaw.depth, 0.8 * r["t"], 4, 0.0, 1.0 + 1.464 * s.flaw.aspect ** 1.65
+    k = (a1 / a0) ** (1.0 / m)
+    for i in range(m):
+        a = a0 * k ** (i + 0.5)
+        z, c = a / r["t"], s.flaw.aspect
+        F = (1.13 - 0.09 * c + (-0.54 + 0.89 / (0.2 + c)) * z ** 2 + (0.5 - 1.0 / (0.65 + c) + 14.0 * (1.0 - c) ** 24) * z ** 4) * max(1.0, (1.1 + 0.35 * z * z) * math.sqrt(c))
+        J = 2.0 * math.pi * F * F / q * a * W * 1e-6
+        g = 3.72e-4 * (J / 2.61e-3) ** 1.541
+        if r["T_wg"] > 811.15:
+            g = max(g, 1.96e-2 * (J / 7.28e-3) ** 1.017)
+        N += a * 1e3 * math.log(k) / g
+    return [_mk("Flaw growth", f"Fires from {1e3 * a0:.3g} mm to 0.8 of the wall, x = {1e3 * r['x']:.0f} mm", "four steps in ln(a): dN = a dln(a)/(C dJ^n), dJ = 2 pi F^2/Q a [ds^2/2E + 0.75 sqrt(n) ds de_p]",
+                {"stress range": _v(r["stress"] / 1e6, "MPa"), "plastic strain range": _v(100 * r["plastic"], "%"), "hardening exponent": _v(r["exponent"]), "wall": _v(1e3 * r["t"], "mm"), "hot face": _v(r["T_wg"], "K")}, N, o["fires"], "fires",
+                "Within 10 %: four steps for a curve, and the exponents to three digits.", (0.9, 1.1))]
+
+
+def _joints(res):
+    """First checked joint by another route: end load from a pressure in bar and an area in cm2, plates by summing thin slices of the 30 degree cones, ring by thin-ring bending."""
+    j = next((x for x in getattr(res, "joints", None) or [] if "phi" in x), None)
+    if j is None:
+        return []
+    c = next(x for x in res.config.structures.joints if x.label == j["name"])
+    S, d, L = "Joints", j["d"], j["grip"]
+    F = 10.0 * (j["pressure"] / 1e5) * math.pi / 4.0 * (100.0 * c.seal_diameter) ** 2 / j["n"]
+    ring = (c.outer_diameter - c.bore) / 2.0
+    # moment turned about the ring's centre line: hoop bending of a thin ring. The end load has its arm to the bore, the rest of the bolt load to the seal
+    M = (j["end_load_proof"] * (c.bolt_circle - c.bore) + (j["clamp_load"] - j["end_load_proof"]) * (c.bolt_circle - c.seal_diameter)) / (4.0 * math.pi)
+    r_in, r_out = c.bore / 2.0, c.outer_diameter / 2.0
+    s = 6.0 * M / (j["thickness"] ** 2 * r_in * math.log(r_out / r_in))
+    n, k = 400, math.tan(math.radians(30.0))
+    Ej = j["kj"] * 2.0 * math.log(5.0 * (L + 0.5 * d) / (L + 2.5 * d)) / (math.pi * d)
+    soft = 2.0 * sum((0.5 * L / n) / (Ej * math.pi / 4.0 * ((1.5 * d + 2.0 * k * (i + 0.5) * 0.5 * L / n) ** 2 - d * d)) for i in range(n))
+    phi = 1.0 / (1.0 + (1.0 / soft) / j["kb"])
+    return [_mk(S, f"{j['name']}: pressure load on one bolt", "p [bar] x 10 N/cm2 x area of the seal circle [cm2] / bolts", {"pressure": _v(j["pressure"] / 1e5, "bar(g)"), "seal diameter": _v(c.seal_diameter * 1e3, "mm"), "bolts": _v(j["n"])},
+                F, j["load_per_bolt"], "N", "The same force from other units.", (0.999, 1.001)),
+            _mk(S, f"{j['name']}: share of the load on the bolt, under the head", "400 slices of two 30 degree cones as springs in series, beside the bolt", {"grip": _v(L * 1e3, "mm"), "bolt": j["bolt"]}, phi, j["phi_bolt"], "-",
+                "Within 1 %: the closed form is the same integral.", (0.99, 1.01)),
+            _mk(S, f"{j['name']}: hoop stress of the flange ring at the bore", "ring turned as a rigid section: sigma = 6 M/(h^2 r_i ln(r_o/r_i)), M = (end load x arm to the bore + rest of the bolt load x arm to the seal)/(2 pi)",
+                {"bolt load in all": _v(j["clamp_load"] / 1e3, "kN"), "end load at proof": _v(j["end_load_proof"] / 1e3, "kN"), "arm to the bore": _v((c.bolt_circle - c.bore) * 500.0, "mm"),
+                 "arm to the seal": _v((c.bolt_circle - c.seal_diameter) * 500.0, "mm"), "thickness": _v(j["thickness"] * 1e3, "mm"), "ring width": _v(ring * 1e3, "mm")}, s / 1e6, j["ring_stress"] / 1e6, "MPa",
+                "Within 15 %: the rigid section leaves out the radial bending that the plate solution has.", (0.85, 1.15))]
+
+
 def _survival(res):
     """Hand calcs of the survival checks (bsep_sim/structures/survival.py): each uses a different route to the number than the code."""
     sv = getattr(res, "survival", None)
@@ -1477,14 +1594,15 @@ def _survival(res):
         from bsep_sim.props import ipa
         T0, p0 = t_["T_cold"], t_["p_cold"]
         d = 0.5
-        rho_T = (ipa.density(T0 + d, p0) - ipa.density(T0 - d, p0)) / (2 * d)
+        lo = max(T0 - d, ipa.T_COLD)
+        rho_T = (ipa.density(T0 + d, p0) - ipa.density(lo, p0)) / (T0 + d - lo)
         rho_p = (ipa.density(T0, p0 * 1.01) - ipa.density(T0, p0 * 0.99)) / (0.02 * p0)
         dpdT = -rho_T / rho_p
         p_t = res.config.operating.p_amb + sv["meop"]
         out.append(_mk(S, "Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station)", "dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0)",
                        {"T0, p0": f"{T0:.1f} K, {p0 / 1e5:.1f} bar abs", "beta/kappa_T": _v(dpdT / 1e5, "bar/K"), "target": _v(p_t / 1e5, "bar abs")},
                        (p_t - p0) / dpdT, t_["heating_to_reach"]["MEOP"], "K",
-                       "Within 3 %: a 0.6 K step is linear in p. The identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
+                       "Within 3 %: a step of 1.8 K is close to linear in p. The identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
     # 6. rupture time at the printed Chen 900 C point
     from bsep_sim.structures import creep as cr
     out.append(_mk(S, "Rupture time at 900 C, 75 MPa (printed test)", "Chen, Dong, Yao 2021: wrought IN718 ruptured at 8.3 h",
@@ -2246,13 +2364,25 @@ def manifold_cfd_checks(folder=None) -> list[HandCheck]:
     return out
 
 
-def _load_cfd_module():
+CFD_TOOL = "tools/handcalc_cfd.py"
+CFD_GROUPS = ("Gas-side CFD", "Coolant CFD", "Wall FE")          # worked out by CFD_TOOL, which is not in the public repository
+
+
+def cfd_checks() -> tuple[list[HandCheck], list[str]]:
+    """(hand checks of the CFD and FE result files, what could not be checked and why). The manifold CFD is checked by the code here. The
+    other groups need a script that is not in the public repository, and join in when a copy is there."""
     import importlib.util
-    path = _root() / "tools/handcalc_cfd.py"
-    spec = importlib.util.spec_from_file_location("handcalc_cfd", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    out = manifold_cfd_checks()
+    left = [] if out else ["Manifold CFD: its result files are in the repository (data/verification/manifold_cfd) and not in an installed copy"]
+    path = _root() / CFD_TOOL
+    if path.is_file():
+        spec = importlib.util.spec_from_file_location("handcalc_cfd", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out += [k for k in mod.cfd_checks() if k.sim != "Manifold CFD"]
+    else:
+        left += [f"{g}: the script {CFD_TOOL} is not in the public repository" for g in CFD_GROUPS]
+    return out, left
 
 
 def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
@@ -2283,9 +2413,7 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
     fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text(encoding="utf-8")))
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
-    out += [("data/verification", k) for k in manifold_cfd_checks()]
-    if (root / "tools/handcalc_cfd.py").is_file():             # not in the public repository
-        out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
+    out += [("data/verification", k) for k in cfd_checks()[0]]
     return out
 
 
@@ -2336,8 +2464,8 @@ The page is generated, so change `bsep_sim/validation/handcalc.py` and not this 
 """
 
 
-def render(items) -> str:
-    """Markdown page from collect()'s output."""
+def render(items, left=()) -> str:
+    """Markdown page from collect()'s output. left: the groups that could not be checked, with the reason."""
     checks = [c for _, c in items]
     n = summarise(checks)
     groups = {}
@@ -2362,7 +2490,8 @@ def render(items) -> str:
         L += ["<details><summary>Inputs and expected closeness</summary>", ""]
         L += [f"- {name(lab, c)}. {_cell(c.expected)} Inputs: " + _cell(", ".join(f"{k} = {v}" for k, v in c.inputs.items())) + "." for lab, c in rows]
         L += ["", "</details>", ""]
-    return "\n".join(L) + "\n" + PAGE_FOOT
+    foot = PAGE_FOOT if not left else PAGE_FOOT.replace("## Write this page", "\n".join(f"- **Not checked.** {x}" for x in left) + "\n\n## Write this page")
+    return "\n".join(L) + "\n" + foot
 
 
 def _why(c):
@@ -2374,7 +2503,7 @@ def write(path="docs/verification/hand-calcs.md", **kw):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else _root() / p
-    p.write_text(render(collect(**kw)), encoding="utf-8")
+    p.write_text(render(collect(**kw), cfd_checks()[1]), encoding="utf-8")
     return p
 
 

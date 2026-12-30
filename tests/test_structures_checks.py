@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from scipy.optimize import brentq
 
 from bsep_sim import cli
@@ -139,7 +140,7 @@ def test_sized_closeout_just_passes(res):
     hoop = need["hoop at burst"]
     P, secs = sv.Props(res.config), sv.sections(res)
     s = min(secs, key=lambda q: abs(q.x - hoop["x"]))
-    assert hoop["needed"] == pytest.approx(o["burst_pressure"] * (s.r + s.t + s.h) / (P.Su(s.Tb) - o["burst_pressure"] / 2)) == pytest.approx(0.382e-3, abs=1e-6)
+    assert hoop["needed"] == pytest.approx(o["burst_pressure"] * (s.r + s.t + s.h) / (P.Su(s.Tb) - o["burst_pressure"] / 2)) == pytest.approx(0.459e-3, abs=1e-6)
     for q in secs:
         q.t_co = max(r["needed"] for r in o["sizing"])
     pb = sv.proof_burst(secs, P, meop=o["meop"], proof_f=o["proof_factor"], burst_f=o["burst_factor"], p_amb=res.config.operating.p_amb, T_start=293.15)
@@ -153,8 +154,10 @@ JACKET = ["Maximum expected pressure covers the running jacket", "Jacket and clo
 BUCKLING = ["Liner buckling between the ribs", "Liner buckling as a ring held by the ribs"]
 WALL = ["Collapse of the wall while firing, pressure stress", "Shakedown, thermal and pressure stress", "Ratcheting, Bree diagram"]
 MANIFOLD = ["Inlet manifold at proof and burst", "Outlet manifold at proof and burst"]
-JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure"]
+JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure", "Injector plate at burst pressure", "Propellant dome at proof pressure",
+          "Propellant dome at burst pressure"]
 FACTORS = "Proof and burst factors"
+SUPPLY = "Maximum expected pressure covers the supply"
 LCF, SURGE = "Low-cycle fatigue", "Pressure surge when a valve closes"
 FLANGE = dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=20.1e-6, bolt_proof_strength=640e6, bolt_uts=800e6)
 FIRES = dict(n_fires=3, burn_time=5.0)
@@ -171,10 +174,11 @@ def _why(o, name):
 def test_what_did_not_run_is_named(res):
     o = res.survival
     st = _status(o)
-    assert set(st) == {FACTORS, *JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
+    assert set(st) == {FACTORS, SUPPLY, *JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
     for n in (*MANIFOLD, *JOINTS, CREEP, LCF, SURGE):
         assert st[n] == ck.NOT and n in o["checklist"]["not_checked"] and _why(o, n)
-    assert all(st[n] == ck.PASS for n in (FACTORS, *JACKET, *BUCKLING, WALL[0], WALL[2]))
+    assert all(st[n] == ck.PASS for n in (FACTORS, SUPPLY, *JACKET, *BUCKLING, WALL[0]))
+    assert st[WALL[2]] == ck.NOT and "restraint of the closeout" in _why(o, WALL[2])                         # with the wall of the run alone it passed
     assert st[WALL[1]] == ck.FAIL and o["checklist"]["verdict"] == ck.FAIL
     assert any(f.startswith("SURVIVAL: NOT CHECKED: inlet manifold") for f in res.flags)
 
@@ -185,24 +189,27 @@ def test_blank_fires_or_burn_time_leave_creep_unchecked(res):
     assert row["value"] > 0 and "structures.n_fires, structures.burn_time" in row["why"] and "3 fires of 5 s" in row["why"]
     for one in (dict(n_fires=3), dict(burn_time=5.0)):
         assert _status(_run(**one).survival)[CREEP] == ck.NOT
-    assert _status(_run(**FIRES).survival)[CREEP] == ck.PASS
+    o = _run(**FIRES).survival                                                                              # the run gives 1163 K, inside the tests, and the wall section 1191 K
+    assert _status(o)[CREEP] == ck.NOT and "above the hottest rupture tests, 1173 K" in _why(o, CREEP)
+    o = analysis.analyze(_config(structures=FIRES, operating=dict(of=1.16))).survival
+    assert _status(o)[CREEP] == ck.PASS
 
 
 def test_flange_needs_its_seal_load_and_preload():
-    """60 bar on an 80 mm seal: 30.16 kN. Per bolt at proof 187.6 MPa and at burst 312.6 MPa, so the least margin is 800 / 312.6 - 1 = 1.56."""
+    """72 bar on an 80 mm seal: 36.19 kN. Per bolt at proof 225.1 MPa and at burst 375.1 MPa, so the least margin is 800 / 375.1 - 1 = 1.13."""
     o = _run(flange=FLANGE).survival
     st = _status(o)
     assert st[JOINTS[0]] == st[JOINTS[1]] == ck.NOT and "gasket_load" in _why(o, JOINTS[0]) and "preload_stress" in _why(o, JOINTS[1])
     o = _run(flange=dict(FLANGE, gasket_load=0.0, preload_stress=400e6)).survival
     rows = {r["name"]: r for r in o["checklist"]["rows"]}
-    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
-    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 72e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 72e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
     weak = _status(_run(flange=dict(FLANGE, n_bolts=3)).survival)
     assert weak[JOINTS[0]] == ck.FAIL                                                                   # a seal load could only make it worse
 
 
 def test_injector_plate_needs_its_temperature_and_material():
-    plate = dict(radius=0.035, thickness=4e-3)
+    plate = dict(radius=0.035, thickness=4e-3, edge="clamped", ligament_efficiency=1.0)
     for given in ({}, dict(T=600.0), dict(material="IN718")):
         o = _run(injector_plate=dict(plate, **given)).survival
         assert _status(o)[JOINTS[2]] == ck.NOT and "not given" in _why(o, JOINTS[2])
@@ -229,7 +236,7 @@ def test_manifold_of_one_circuit_does_not_pass_for_two(res):
     assert all(_status(dict(checklist=ck.checklist(o, Two)))[n] == ck.NOT for n in MANIFOLD)
 
 
-@pytest.mark.parametrize("group, names", [("proof", [JACKET[1]]), ("burst", [JACKET[2]]), ("buckling", BUCKLING), ("wall", [WALL[0], WALL[2]])])
+@pytest.mark.parametrize("group, names", [("proof", [JACKET[1]]), ("burst", [JACKET[2]]), ("buckling", BUCKLING), ("wall", [WALL[0]])])
 def test_a_property_outside_its_data_never_gives_a_pass(res, group, names):
     o = dict(res.survival, beyond=dict(res.survival["beyond"], **{group: ["yield strength"]}))
     c = ck.checklist(o, res)
@@ -567,3 +574,94 @@ def test_printed_conditions_carry_their_verdicts():
 def test_engine_flags_name_the_rupture_data_that_are_held(copper):
     assert any(f.startswith("STRUCTURES: creep, rupture and LCF data: none held for OFHC_annealed") for f in copper.flags)
     assert any(f.startswith("STRUCTURES: LCF data: none held for GRCop84_wrought") for f in analysis.analyze(_config(liner="GRCop84_wrought")).flags)
+
+
+# --- wrong or silent verdicts found in review ---------------------------------------------------------------------------
+
+JOINT = dict(label="injector to chamber", bore=0.062, seal_diameter=0.070, bolt_circle=0.085, outer_diameter=0.100, thickness=0.02, bolt="M8", n_bolts=16, bolt_yield=9e8, bolt_uts=1.1e9, gasket_load=0.0)
+
+
+def reviewed(structures=None, cooling=None, of=0.9, **top):
+    """The demo engine with the IN718 table that has a reduction of area, 3 fires of 5 s, at a mixture ratio where the wall stays in every table."""
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d.update(transient=None, losses=None, injector=None, liner="IN718", **top)
+    d["operating"]["of"] = of
+    d["cooling"][0].update(n_stations=40, **(cooling or {}))
+    d["structures"].update(dict(tensile_condition="wrought_SM_T19", expansion_condition="wrought_SM_T5", modulus_condition="wrought_SM_T4", required_cycles=3, n_fires=3, burn_time=5.0), **(structures or {}))
+    return EngineConfig.model_validate(d)
+
+
+def named(res):
+    return {r["name"]: r for r in ck.of(res)["rows"]}
+
+
+def test_a_station_that_fails_in_creep_is_not_hidden_by_one_that_is_open():
+    """At O/F 1.05 the hottest station uses 17 % of its life, twice the whole life with the spread of the tests. A cool station outside the tests stood in the row in its place."""
+    r = analysis.analyze(reviewed(of=1.05))
+    top = max(r.survival["creep"]["rows"], key=lambda q: q["liner"]["fraction"])["liner"]
+    row = named(r)["Creep rupture of the hot face"]
+    assert top["inside"] and top["fraction"] < 1 < top["fraction"] * top["spread"]
+    assert row["status"] == ck.FAIL and row["value"] == pytest.approx(top["fraction"])
+
+
+def test_each_leg_keeps_its_own_coolant_in_the_flaw_check():
+    """Two legs stand at the same x. The cold leg got the coolant temperature of the warm one, so its strain read up to 18 % low."""
+    from bsep_sim.structures import allowables as al, crack
+    r = analysis.analyze(reviewed(dict(flaw=dict(depth=1e-4)), dict(layout="up_and_back")))
+    legs = [leg for c in r.circuits for leg in c["legs"]]
+    x, Tw, Tb = (np.concatenate([np.asarray(getattr(q, k), float) for q in legs]) for k in ("x", "T_wg", "T_b"))
+    e = lambda T: al.thermal_strain(float(T), True, "wrought_SM_T5")          # noqa: E731
+    rows = crack.assess(r)["rows"]
+    assert len(legs) == 2 and len(rows) == len(x) and max(abs(Tb[:40] - Tb[40:][::-1])) > 20
+    assert [q["strain"] for q in rows] == pytest.approx([abs(e(a) - e(b)) for a, b in zip(Tw, Tb)])
+
+
+def test_the_ratchet_run_takes_the_hottest_of_two_circuits():
+    from bsep_sim.structures import ratchet
+    d = reviewed().model_dump()
+    k = d["cooling"][0]
+    d["cooling"] = [dict(k, x_from=0.0, x_to="exit"), dict(k, x_from="injector", x_to=0.0)]
+    r = analysis.analyze(EngineConfig.model_validate(d))
+    top = [max(leg.T_wg) for c in r.circuits for leg in c["legs"]]
+    assert top[1] > top[0] + 5 and ratchet.section(r)[0] == pytest.approx(top[1])
+
+
+def test_a_joint_that_fails_reaches_the_check_list_the_report_and_the_datasheet():
+    from types import SimpleNamespace
+    from bsep_sim.report import datasheet, document
+    c = reviewed(dict(joints=[dict(JOINT, bolt="M3", n_bolts=4, thickness=0.002)]))
+    r = analysis.analyze(c)
+    row = named(r)["Joint, injector to chamber"]
+    assert row["status"] == ck.FAIL and row["value"] < 0 and "bolt, yield" in row["why"] and ck.of(r)["verdict"] == ck.FAIL
+    assert next(v for v in datasheet.build(c, res=r).rows if v.quantity == "Pressure-part checks").check == "OUTSIDE"
+    d = SimpleNamespace(res=r, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)
+    assert next(v for v in document.checks(d) if v[0] == "Joint, injector to chamber")[3] == "FAIL"
+    cold = analysis.analyze(c, run_regen=False)                                        # without a jacket result the joint is still named
+    assert ck.of(cold)["verdict"] == ck.FAIL and "Joint, injector to chamber" in ck.of(cold)["failed"]
+
+
+def test_a_flaw_that_grows_through_the_wall_reaches_the_check_list():
+    r = analysis.analyze(reviewed(dict(flaw=dict(depth=6e-4), n_fires=100000)))
+    row = named(r)["Flaw in the hot wall"]
+    assert row["status"] == ck.FAIL and row["value"] < 100000 and any(f.startswith("SURVIVAL: FAIL") and "flaw in the hot wall" in f for f in r.flags)
+    r = analysis.analyze(reviewed(dict(print_strain=dict(strain=-0.003, tolerance=1e-4))))
+    assert named(r)["Print distortion"]["status"] == ck.NOT and "Flaw in the hot wall" not in named(r)
+
+
+def test_a_hot_bolt_has_the_strength_of_a_hot_bolt():
+    """The bolt strengths are those of a cold bolt. At 1150 K the bolts passed with them."""
+    from bsep_sim.materials import registry
+    from bsep_sim.structures import joints
+    q = {T: {v["id"]: v for v in analysis.analyze(reviewed(dict(joints=[dict(JOINT, T_flange=T, T_bolt=T)])), run_regen=False).joints[0]["rows"]} for T in (None, 900.0, 1150.0, 1400.0)}
+    m = registry.get("IN718")
+    for T in (900.0, 1150.0):
+        assert q[T]["bolt_yield"]["limit"] / q[None]["bolt_yield"]["limit"] == pytest.approx(m.value("yield", T) / m.value("yield", 293.15), rel=1e-6)
+    assert q[900.0]["bolt_yield"]["status"] == joints.PASS and q[1150.0]["bolt_yield"]["status"] == q[1150.0]["bolt_ultimate"]["status"] == joints.FAIL
+    assert joints._warm(registry, "IN718", 1400.0, 293.15)[2] and joints._warm(registry, "IN718", None, 293.15) == (1.0, 1.0, "")
+
+
+def test_fatigue_reads_the_hottest_metal_the_wall_screen_used():
+    r = analysis.analyze(reviewed())
+    assert ck.fatigue_row(r)["status"] == ck.PASS
+    r.summary["structures_T_hot_max"] = 1050.0                                         # what the 2-D wall section gives where the run says 931 K
+    assert ck.fatigue_row(r)["status"] == ck.NOT and "1050 K, above the hottest fatigue test" in ck.fatigue_row(r)["why"]

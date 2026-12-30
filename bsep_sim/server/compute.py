@@ -22,8 +22,9 @@ import numpy as np
 from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig, check_limits
-from bsep_sim.engine import size_limits
-from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
+from bsep_sim.engine import print_limits, size_limits
+from bsep_sim.engine.print_limits import closeout, section_arrays
+from bsep_sim.heat import wall_section
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -31,6 +32,7 @@ quiet.known()
 
 T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/sources/structures/in718-above-1255K.md)
 T_MELT = 1533.0             # K, IN718 start of melting
+RIB_WARN = 2.0e-3           # m, starting value with no standard behind it (UNVALIDATED)
 BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
                "ox_p_margin": dict(min=0.0, unit="Pa", label="Oxidiser pressure to spare", source="feed budget: delivery minus requirement")}
 LPBF_IN718_LIMITS = {
@@ -43,6 +45,7 @@ LPBF_IN718_LIMITS = {
     "channel_min": dict(min=1.0e-3, unit="m", label="Smallest channel dimension", source="typical LPBF powder-removal limit"),
     "roof_min": dict(min=35.0, unit="deg", label="Channel roof angle from horizontal, as printed", source="typical LPBF limit: under 35 deg is a pure overhang"),
     "rib_min": dict(min=0.8e-3, unit="m", label="Rib between channels (normal)", source="typical LPBF printable floor"),
+    "closeout_min": dict(min=0.8e-3, unit="m", label="Closeout thickness", source="typical LPBF minimum wall"),
 }
 DEFAULT_LIMITS = LPBF_IN718_LIMITS
 _CACHE: "OrderedDict[str, object]" = OrderedDict()
@@ -320,43 +323,16 @@ def merged_limits(opt, cfg=None):
     return lim
 
 
+def print_allowance(cfg, opt=None):
+    """What is printed outside the gas path, m: `allowance` of limits.print_height in the request, else in the design. merged_limits does not carry it."""
+    for lim in (opt, getattr(cfg, "limits", None)):
+        v = ((lim or {}).get("print_height") or {}).get("allowance") if isinstance(lim, dict) else None
+        if v is not None:
+            return float(v)
+    return 0.0
+
+
 # --- tier 1 ---------------------------------------------------------------------------------------------------------
-def _roof(ch, con, k, x, r, w, h, t, land):
-    """Roof apex of one section, thinnest metal beside it, and the roof's shallowest angle from horizontal as printed (vertical build)."""
-    g1, g2, f = ch.roof_facets(x)
-    d = ch.apex(x, h)
-    e = 1e-5
-    b = math.atan((float(con.radius(min(x + e, con.x_exit))) - float(con.radius(max(x - e, con.x_injector)))) / (min(x + e, con.x_exit) - max(x - e, con.x_injector)))
-    un = (math.sin(ch.helix(x)) if ch.helix else 0.0) * math.cos(b)
-    ur = math.sin(b) * (-1.0 if k.build == "nozzle_up" else 1.0)
-    dot = max(([un * math.cos(g1) - ur * math.sin(g1)] if f > 0 else []) + ([un * math.cos(g2) + ur * math.sin(g2)] if f < 1 else []))
-    return dict(apex=d, apex_y=f * h, rib_tip=(w + land) * (r + t + f * h) / (r + t) - w - 0.5 * d, roof_deg=math.degrees(math.acos(min(1.0, dot))))
-
-
-def _section_arrays(res, k, n):
-    con = res.contour
-    ch = an.build_channels(k, con)
-    x0, x1 = sorted((an._where(k.x_from, con), an._where(k.x_to, con)))
-    xs = np.linspace(x0, x1, n)
-    cols = {c: [] for c in ("r", "width", "height", "wall", "pitch", "rib", "area", "dh", "n_channels", "helix_deg", "apex", "apex_y", "rib_tip", "roof_deg")}
-    problems = []
-    for x in xs:
-        r = float(con.radius(x))
-        try:
-            w, h, t, pitch, land, area, dh = ch.section(float(x), r)
-            c = 1.0 / ch.path_factor(float(x))
-            vals = dict(r=r, width=w, height=h, wall=t, pitch=pitch, rib=land, area=area, dh=dh,
-                        n_channels=ch.n_wall * ch.branches(float(x)),
-                        helix_deg=math.degrees(math.acos(c)) if ch.helix else 0.0, **_roof(ch, con, k, float(x), r, w, h, t, land))
-        except ValueError as e:
-            problems.append(dict(x_mm=float(x) * 1e3, message=str(e)))
-            vals = {c_: float("nan") for c_ in cols}
-            vals["r"] = r
-        for c_ in cols:
-            cols[c_].append(vals[c_])
-    return xs, cols, problems
-
-
 def _printability(k, xs, cols, lim, problems):
     a = {c: np.asarray(v, float) for c, v in cols.items()}
     ok = np.isfinite(a["rib"])
@@ -364,15 +340,21 @@ def _printability(k, xs, cols, lim, problems):
     if ok.any():
         i_rib = int(np.nanargmin(a["rib"]))
         i_tip, i_rf = int(np.nanargmin(a["rib_tip"])), int(np.nanargmin(a["roof_deg"]))
+        widest = np.fmax(a["rib"], a["rib_tip"])
+        i_max = int(np.nanargmax(widest))
         r.update(min_rib_tip=float(a["rib_tip"][i_tip]), min_rib_tip_x_mm=float(xs[i_tip]) * 1e3,
                  min_roof_deg=float(a["roof_deg"][i_rf]), min_roof_x_mm=float(xs[i_rf]) * 1e3, build=k.build)
         r.update(min_rib=float(a["rib"][i_rib]), min_rib_x_mm=float(xs[i_rib]) * 1e3,
+                 max_rib=float(widest[i_max]), max_rib_x_mm=float(xs[i_max]) * 1e3,
                  min_width=float(np.nanmin(a["width"])), min_height=float(np.nanmin(a["height"])),
                  min_liner=float(np.nanmin(a["wall"])), max_aspect=float(np.nanmax(a["height"] / a["width"])),
                  min_channel=float(min(np.nanmin(a["width"]), np.nanmin(a["height"]))),
                  max_channels=int(np.nanmax(a["n_channels"])), min_channels=int(np.nanmin(a["n_channels"])),
                  gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, ra=k.ra,
                  max_helix_deg=float(np.nanmax(a["helix_deg"])))
+        cap = lim["rib_max"].get("max") if "rib_max" in lim else RIB_WARN
+        r["rib_warning"] = dict(max_rib=r["max_rib"], x_mm=r["max_rib_x_mm"], limit=cap, set="rib_max" in lim,
+                                ok=cap is None or r["max_rib"] <= cap * (1 + 1e-9))
     checks = []
     for name, key in (("rib_min", "min_rib"), ("liner_min", "min_liner"), ("channel_min", "min_channel"), ("roof_min", "min_roof_deg")):
         if name in lim and key in r:
@@ -392,6 +374,8 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     """Everything that needs no coolant march. The cooling, losses and structures blocks are not evaluated here."""
     t0 = time.perf_counter()
     lim = merged_limits(limits, cfg)
+    if any("rib_max" in d and d["rib_max"] is None for d in (cfg.limits or {}, limits or {})):
+        lim["rib_max"] = dict(max=None)                 # null switches the warning off; absent means RIB_WARN
     c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None))
     res = an.analyze(c1)
     o, ch, s, con = cfg.operating, cfg.chamber, res.summary, res.contour
@@ -414,17 +398,27 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     circuits, printable, flags = [], True, [f for f in [wall_limit_flag(cfg, lim)] if f]
     for i, k in enumerate(cfg.cooling or []):
         n = min(int(k.n_stations), geometry_points)
-        xs, cols, problems = _section_arrays(res, k, n)
+        xs, cols, problems = section_arrays(res, k, n)
         pr = _printability(k, xs, cols, lim, problems)
         if i == 0 and "print_height" in lim:
             # printed height = gas path plus what the design adds outside it (base plate, flange, stock), given with the limit
-            ph = float(con.x_exit - con.x_injector) + float(lim["print_height"].get("allowance", 0.0))
+            ph = float(con.x_exit - con.x_injector) + print_allowance(cfg, limits)
             pr["print_height_mm"] = ph * 1e3
             pr["checks"] += evaluate_limits({"print_height": ph}, {"print_height": lim["print_height"]})
             pr["within_limits"] = bool(pr["within_limits"] and all(c["ok"] for c in pr["checks"]))
+        if i == 0 and "closeout_min" in lim:
+            tc = closeout(cfg)
+            if tc is None:
+                flags.append("Closeout: print limit NOT CHECKED, the design gives no closeout thickness (structures.closeout_thickness)")
+            else:
+                pr["checks"] += evaluate_limits({"closeout": tc}, {"closeout_min": dict(lim["closeout_min"], metric="closeout")})
+                pr["within_limits"] = bool(pr["within_limits"] and all(c["ok"] for c in pr["checks"]))
         printable &= pr["within_limits"]
         for pb in problems[:3]:
             flags.append(f"circuit {i}: {pb['message']} (x = {pb['x_mm']:.1f} mm)")
+        if "rib_warning" in pr and not pr["rib_warning"]["ok"]:
+            rw = pr["rib_warning"]
+            flags.append(f"RIBS: circuit {i}: rib width {rw['max_rib'] * 1e3:.2f} mm at x = {rw['x_mm']:.1f} mm exceeds limit {rw['limit'] * 1e3:.2f} mm")
         circuits.append(dict(index=i, coolant=k.coolant, layout=k.layout, n_channels=k.n_channels, n_stations=k.n_stations,
                              sections=dict(x_mm=xs * 1e3, r_mm=np.asarray(cols["r"]) * 1e3, width_mm=np.asarray(cols["width"]) * 1e3,
                                            height_mm=np.asarray(cols["height"]) * 1e3, wall_mm=np.asarray(cols["wall"]) * 1e3,
@@ -555,10 +549,10 @@ def analyse_cooled(cfg, table=True):
         return res, hit[1], "march reused"
     used, note = table, ""
     try:
-        res = an.analyze(cfg2, ipa_table=table)
+        res = an.analyze(cfg2, ipa_table=table, judge_wall=False)          # held to the limits of the design by judge_wall below
     except ValueError as e:
         if table and ("IPA table" in str(e) or "property table" in str(e)):
-            res = an.analyze(cfg2, ipa_table=False)
+            res = an.analyze(cfg2, ipa_table=False, judge_wall=False)
             used, note = False, f"direct IPA model used, the state left the property table ({e})"
         else:
             raise
@@ -566,6 +560,12 @@ def analyse_cooled(cfg, table=True):
     while len(_CACHE) > _CACHE_MAX:
         _CACHE.popitem(last=False)
     return res, used, note
+
+
+def judge_wall(res, cfg, limit, **k):
+    """The hot wall of a cooled result against a limit, with the heat that spreads sideways (heat.wall_section.judge). cfg: the design with its structures
+    block, which holds the closeout and which analyse_cooled leaves out. None without a limit."""
+    return None if limit is None else wall_section.judge(res, limit, closeout=wall_section.closeout_of(cfg), **k)
 
 
 def clear_cache():
@@ -603,7 +603,6 @@ def tier2(cfg: EngineConfig, options=None):
         raise ValueError("no cooling circuit in the config: tier 2 needs cooling[0]")
     res, used_table, note = analyse_cooled(cfg, table=opt.get("table", True))
     if cfg.screens is not None and cfg.screens.wall_section:
-        from bsep_sim.heat import wall_section
         res = copy.copy(res)
         res.config, res.summary, res.flags = cfg, dict(res.summary), list(res.flags)
         wall_section.run(res)
@@ -621,23 +620,32 @@ def tier2(cfg: EngineConfig, options=None):
               "chf_margin_min", "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
         if k in s:
             summ[k] = s[k]
-    summ.update({k: v for k, v in s.items() if k.startswith(("wall2d_", "coolant_Re_", "coolant_not_checked", "coolant_stations"))})
+    summ.update({k: v for k, v in s.items() if k.startswith(("wall2d_", "coolant_Re_", "coolant_not_checked", "coolant_stations", "boil_"))})
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
     keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin", "ox_p_margin")}
     from bsep_sim.engine import supply
     low = {f"{s}_p_margin": m for s in ("fuel", "ox") if cfg.feed is not None and (m := supply.missing_flag(s, supply.missing(cfg, s)))}
-    two, one_d = section_value(res)
-    if two is not None and (keep.get("T_wg_max") or {}).get("max") is not None:
+    jd = {k: judge_wall(res, cfg, keep[k]["max"]) for k in ("T_wg_max", "T_wg_melt") if (keep.get(k) or {}).get("max") is not None}
+    two = max((t for t in [summ.get("wall2d_T_wg_max")] + [j.T_section for j in jd.values()] if t is not None), default=None)
+    if two is not None and "T_wg_max" in jd:
         keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin"), ox_p_margin=summ.get("ox_p_margin")), keep, low)
-    w = next((r for r in limits if r["name"] == "T_wg_max"), None)
-    if w is not None and w["max"] is not None and one_d:
-        w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=two, fuel_p_margin=summ.get("fuel_p_margin"), ox_p_margin=summ.get("ox_p_margin")), keep, low)
+    for r in limits:
+        if r["name"] in jd:
+            j = jd[r["name"]]
+            r.update(value=j.T_wall, run=j.T_run, note=j.text(), close=j.open, ok=j.ok, judged=j.payload())          # value: hottest known, the run or the section. close: under the limit, but not a clear pass
+    main = jd.get("T_wg_max") or jd.get("T_wg_melt")
+    if main is not None:
+        res = copy.copy(res)
+        res.summary, res.flags = dict(res.summary), list(res.flags)
+        wall_section.record(res, main)
+        summ.update(main.summary())
     summ.update({k: v for k, v in s.items() if "_jacket_dp_add_" in k})
     if an.soot_layer(cfg):
         summ["soot_note"] = an.SOOT_SHORT
+        w = next((r for r in limits if r["name"] == "T_wg_max"), None)
         if w is not None:
             w.update(note=an.SOOT_SHORT + (f". {w['note']}" if w.get("note") else ""), soot=True)
     pm = next((r for r in limits if r["name"] == "fuel_p_margin"), None)
@@ -654,6 +662,11 @@ def tier2(cfg: EngineConfig, options=None):
         t1 = time.perf_counter()
         out["hand_checks"] = hand_checks(res, cfg)
         out["timing_ms"]["hand_checks"] = _ms(t1)
+    held = {k: lim[k] for k in ("rib_min", "channel_min", "roof_min", "closeout_min") if (lim.get(k) or {}).get("min") is not None}
+    if held and opt.get("print_3d", True):                          # tier 1 checks the sections, this is the printed channel
+        t1 = time.perf_counter()
+        out["print_3d"] = [r for r in print_limits.rows(print_limits.measured(res, tc=closeout(cfg)), held) if r["name"] != "rib_tip"]
+        out["timing_ms"]["print_3d"] = _ms(t1)
     out["timing_ms"]["total"] = _ms(t0)
     return out
 
@@ -697,7 +710,7 @@ def convergence(cfg: EngineConfig, n=None, options=None, tol=None, progress=None
         c = cfg.model_copy(deep=True)
         for k in c.cooling:
             k.n_stations = m
-        r = tier2(c, dict(options or {}, hand_checks=False))
+        r = tier2(c, dict(options or {}, hand_checks=False, print_3d=False))
         s = r["summary"]
         rows.append(dict(n_stations=m, T_wg_max=s["T_wg_max"], T_wg_max_x_mm=s["T_wg_max_x_mm"], T_wc_max=s["T_wc_max"], dp=s["jacket_dp"],
                          coolant_T_out=s["coolant_T_out"], Q_jacket=s["Q_jacket"], march_ms=r["timing_ms"]["march"]))
@@ -727,7 +740,7 @@ def verify_ipa_table(n=60, seed=1):
             err[k].append(abs(getattr(b, k) - getattr(a, k)) / abs(getattr(a, k)))
         h_abs.append(abs(b.h - a.h))
         T_err.append(abs(t.state_ph(p, a.h).T - T))
-    return dict(points=n, range="290-590 K, 60-140 bar (the table covers 285-600 K, 50-150 bar)",
+    return dict(points=n, range="290-590 K, 60-140 bar (the table covers 255-600 K, 50-150 bar)",
                 max_rel={k: float(max(v)) for k, v in err.items()}, mean_rel={k: float(np.mean(v)) for k, v in err.items()},
                 h_max_abs_J_kg=float(max(h_abs)), T_from_h_max_K=float(max(T_err)))
 

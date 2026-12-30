@@ -183,7 +183,7 @@ def rows_offering_range():
         text = f.read_text(encoding="utf-8")
         out |= {p for p, o in re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
         for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
-            if "asLimit" in row or "get:" in row or ("type: 'choice'" in row and "noVar" in row):
+            if any(w in row for w in ("asLimit", "get:", "pick:", "plain:", "noVar")):
                 continue
             multi = re.search(r"multi: \['[\w.]+', '([\w.]+)'", row)
             out.add(multi.group(1) if multi else re.search(r"path: '([\w.]+)'", row).group(1))
@@ -337,9 +337,11 @@ def test_range_on_structure_gives_the_reason_when_the_wall_screen_did_not_run(pr
     """Every column was dropped and the page said that no result depends on the input."""
     out = tier3.run_task("st_range", demo(also, preset), dict(paths=["operating.pc"], values=[2.5e6, 3.0e6], stage="structure"))
     assert [c["key"] for c in out["columns"]] == ["T_wg"]
-    assert all(len(r["notes"]) == 1 and says in r["notes"][0] for r in out["rows"])
+    assert all(says in r["notes"][0] for r in out["rows"])
+    if preset == "example_2kN_30bar_lox_methane":          # at 25 bar the run alone is under the limit, the wall with sideways heat is not
+        assert len(out["rows"][0]["notes"]) == 2 and "2-D wall section" in out["rows"][0]["notes"][1] and out["rows"][0]["T_wg"] < out["rows"][0]["limit_K"] and out["rows"][0]["wall"] == "limit"
     notes = node("const P = require(process.argv[1]); console.log(JSON.stringify(P.rangeNotes(JSON.parse(process.argv[2]))));", str(CHIPS_JS), json.dumps(out["rows"], default=float))
-    assert len(notes) == 1 and notes[0]["all"] and says in notes[0]["text"]
+    assert notes[0]["all"] and says in notes[0]["text"] and len(notes) == max(len(r["notes"]) for r in out["rows"])
     src = CHIPS_JS.read_text(encoding="utf-8")
     assert "flat && d.columns.length && !notes ? 'No listed result depends" in src
 
@@ -364,7 +366,7 @@ def test_saving_keeps_the_chips():
     src = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
     handler = src[src.index("  engine.on('load', ") + len("  engine.on('load', "):]
     handler = handler[:handler.index("\n\n")].rstrip().removesuffix(");")
-    save = re.search(r"async save\(name\) \{.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
+    save = re.search(r"async save\(name, over\) \{.*?\n.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
     out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler};
       const E = {{cfg: {{}}}}, clone = x => x, normalise = x => x, key = () => '', send = () => 0, api = async () => 0, emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{}}), {save}}};
       (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const kept = Object.keys(A.vars).length; load(); console.log(JSON.stringify([kept, Object.keys(A.vars).length, seen])); }})();""")

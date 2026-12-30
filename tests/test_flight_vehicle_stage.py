@@ -158,6 +158,17 @@ def test_tank_sizing_hand_numbers():
     assert 2 * (s.ox_tank.x_outlet - col.x_cg) == pytest.approx(0.95 * s.ox_tank.length, rel=1e-9)
 
 
+def test_tank_in_the_nose_is_checked_against_its_taper():
+    """Example nose, 0.6 m long, 76.2 mm radius. By hand 0.3 m from the tip: 57.4 mm for the tangent ogive, 38.1 mm for a cone."""
+    wide = ["the oxidiser tank is wider than the nose around it"]
+    tank = lambda x_outlet=0.9, shape="tangent_ogive", **kw: fc.layout_flags(
+        flight(body=dict(RAW["body"], nose_shape=shape), ox_tank=dict(RAW["ox_tank"], x_outlet=x_outlet, **kw)))
+    assert tank(length=0.8, radius=0.07) == wide
+    assert tank(length=0.6, radius=0.057) == [] and tank(length=0.6, radius=0.058) == wide
+    assert tank(length=0.6, radius=0.038, shape="cone") == [] and tank(length=0.6, radius=0.039, shape="cone") == wide
+    assert tank(x_outlet=1.2, length=0.6, radius=0.0762) == []      # starts where the nose ends
+
+
 def test_overfilled_and_short_tanks_are_refused():
     with pytest.raises(ValueError, match="tank holds"):
         fc.build(flight(ox_tank=dict(RAW["ox_tank"], mass=5.0)))
@@ -316,7 +327,7 @@ def test_apogee_without_air_is_the_rocket_equation(engine_dict):
     c = ap.vehicle_for(r, par)
     mp = r.mdot * c.engine.burn_time
     isp = eh.QuasiSteady(r).thrust_vac(40e5) / (r.mdot * G0)
-    assert s["apogee_m"] == pytest.approx(ap.dv_estimate(isp, s["liftoff_mass_kg"], mp, c.engine.burn_time)[1], rel=1e-6)
+    assert s["apogee_m"] == pytest.approx(ap.dv_estimate(isp, s["liftoff_mass_kg"], mp, c.engine.burn_time)[1], rel=3e-6)       # the search flies with a step tolerance of 1e-7
     # the burn ends when the first tank is empty
     v = [math.pi * k["radius"] ** 2 * k["length"] * k["density"] * 0.95 for k in (RAW["ox_tank"], RAW["fuel_tank"])]
     assert c.engine.burn_time == pytest.approx(min(v[0] / r.mdot_ox, v[1] / r.mdot_fuel))
@@ -413,3 +424,97 @@ def test_the_vehicle_and_extension_pages_say_why_there_is_no_result():
     assert "if (A.stage !== 'vehicle' || A.mode === 'test'" in v and "The vehicle is switched off" in v and "'after a flight'" in v          # never the engine on these pages
     assert "NOT CHECKED: an extension is worked out on a chamber with a cooling jacket" in x and "status: 'warn', why: dry()" in x
     assert "e.source.replace" in x and "Held with a source: " in x
+
+
+def test_margin_and_acceleration_against_time():
+    """The curves of the flight page: the margin at lift-off and its smallest value to burnout are those of the summary, and the acceleration on the
+    straight climb without air is T/m - g."""
+    f = fc.simulate_flight(flight(launch=dict(elevation_deg=90.0, rail_length=0.0)), aero_forces=False, gravity="constant")
+    t, a, m = f.trajectory.t, f.diagnostics["acceleration"], f.diagnostics["margin"]
+    i = int(np.argmin(np.abs(t - 0.5 * f.trajectory.rocket.mass.engine.burn_end)))
+    assert a[i] == pytest.approx((RAW["engine"]["thrust_sl"] + 101325.0 * RAW["engine"]["exit_area"]) / f.diagnostics["mass"][i] - G0, rel=2e-3)
+    up = m[t <= f.trajectory.rocket.mass.engine.burn_end + 1e-9]
+    assert len(a) == len(m) == len(t) and f.summary["static_margin_min"] == pytest.approx(min(up.min(), f.summary["static_margin_0"]))
+
+
+def test_varied_inputs_by_hand():
+    from bsep_sim.flight import dispersion as dp
+    c = two_stage()
+    v = dp.varied(c, dict(wind_east=2.0, dry_mass=10.0, thrust=5.0, elevation=91.0 - c.launch.elevation_deg, azimuth=3.0))
+    assert v.launch.wind_east == c.launch.wind_east + 2 and v.launch.elevation_deg == pytest.approx(89.0) and v.launch.azimuth_deg == pytest.approx(c.launch.azimuth_deg + 183.0)
+    for a, b in ((c, v), (c.boosters[0], v.boosters[0])):
+        vac_ = lambda e: e.thrust_sl + e.test_ambient_pa * e.exit_area
+        assert b.dry[0].mass == pytest.approx(1.1 * a.dry[0].mass) and vac_(b.engine) == pytest.approx(1.05 * vac_(a.engine)) and b.engine.mdot == a.engine.mdot
+    assert dp.varied(c, {}) == c
+
+
+def test_spread_of_the_landing_point_follows_single_flights():
+    """The landing points against the wind that was drawn have the slope of two flights at 1 m/s from the north and from the south."""
+    from bsep_sim.flight import dispersion as dp
+    c = fc.FlightConfig.model_validate(dict(RAW, mode="3dof", recovery=[dict(name="main", diameter=4.0, cd=0.8)]))
+    north = [fc.simulate_flight(c.model_copy(update=dict(launch=c.launch.model_copy(update=dict(wind_north=w)))), rtol=1e-6).descent.landing["north"] for w in (-1.0, 1.0)]
+    r = dp.flight_spread(c, dict(wind_north=1.0), n=10)
+    slope = np.polyfit(r.inputs["wind_north"], r.outputs["landing_north_m"], 1)[0]
+    assert r.n_ok == 10 and slope == pytest.approx((north[1] - north[0]) / 2, rel=0.05)
+    assert r.stats("landing_east_m")["std"] < 0.05 * r.stats("landing_north_m")["std"]
+    with pytest.raises(ValueError):
+        dp.flight_spread(c, dict(drag=1.0), n=10)
+
+
+def test_3dof_in_wind_against_6dof_and_without_air(tmp_path, capsys):
+    """Wind acts through the air alone, so without air it changes nothing. With air, 3-DOF turns into the wind as 6-DOF does."""
+    from bsep_sim import cli
+    go = lambda rail, wind, mode="3dof", **kw: fc.simulate_flight(flight(mode=mode, launch=dict(elevation_deg=85.0, rail_length=rail, wind_east=wind)), descent=False, rtol=1e-6, **kw)
+    for rail in (0.0, 0.5):
+        assert go(rail, 8.0, aero_forces=False).trajectory.pos[-1] == pytest.approx(go(rail, 0.0, aero_forces=False).trajectory.pos[-1], abs=1e-6)
+    for rail in (0.5, 6.0):
+        a, b = go(rail, 3.0), go(rail, 3.0, "6dof")
+        assert a.summary["apogee_m"] == pytest.approx(b.summary["apogee_m"], rel=0.001)
+        assert a.trajectory.pos[-1][0] == pytest.approx(b.trajectory.pos[-1][0], abs=20)       # upwind, against a drift of 0.8 to 1 km
+        assert not any("air meets" in f for f in a.flags)
+    # a slow climb into a head or tail wind turns on the body lift: without it the apogee is 50 % off
+    slow = [fc.simulate_flight(flight(mode=m, launch=dict(elevation_deg=85.0, rail_length=3.0, wind_north=2.0), engine=dict(RAW["engine"], thrust_sl=658.0, mdot=0.255, burn_time=48.6)),
+                               descent=False, rtol=1e-6).trajectory.pos[-1] for m in ("3dof", "6dof")]
+    assert slow[0] == pytest.approx(slow[1], rel=0.005, abs=1.0)
+    for m in ("3dof", "6dof"):
+        with pytest.raises(ValueError, match="no pitch inertia"):
+            fc.simulate_flight(flight(mode=m, dry=[dict(name="all", mass=32.0, x_cg=2.14)]), descent=False, rtol=1e-6)
+    loose = fc.simulate_flight(flight(mode="3dof", fins=dict(RAW["fins"], semispan=0.07)), descent=False, rtol=1e-6)
+    assert loose.summary["static_margin_min"] < 0 and any("not stable" in f for f in loose.flags)
+    assert any("air meets the vehicle at up to" in f for f in go(0.0, 3.0).flags)
+    weak = tmp_path / "weak.yaml"
+    weak.write_text(yaml.safe_dump(dict(RAW, mode="3dof", launch=dict(elevation_deg=85.0, rail_length=0.0), engine=dict(RAW["engine"], thrust_sl=250.0))), encoding="utf-8")
+    assert cli.main(["flight", str(weak)]) == 1
+    said = capsys.readouterr()
+    assert "never lifted off" in said.err + said.out and "apogee" not in said.out
+
+
+def test_the_spread_task_and_a_saved_vehicle():
+    import base64
+    from types import SimpleNamespace as NS
+
+    from bsep_sim.server import inputs, st_vehicle as sv
+    msgs, ctx = [], NS(progress=lambda f, m="": msgs.append(m), check=lambda: None, own_progress=lambda: None)
+    p = dict(flight=dict(RAW, mode="3dof"), n=10)
+    r = sv.flight_spread(None, dict(p, sd=dict(thrust=3.0)), ctx)
+    s = r["stats"]["apogee_m"]
+    assert r["ok"] == 10 and s["p5"] < s["p50"] < s["p95"] and len(r["east"]) == 10 and r["ellipse"]["a"] >= r["ellipse"]["b"] >= 0 and msgs[-1] == "flight 10 of 10"
+    for bad in (dict(), dict(sd={}), dict(sd=dict(thrust=0)), dict(sd=dict(thrust=float("nan"))), dict(sd=dict(cd=1.0)), dict(sd=dict(thrust=1.0), n=3), dict(sd=dict(thrust=1.0), n=True)):
+        with pytest.raises(inputs.InputError):
+            sv.flight_spread(None, dict(p, **bad), ctx)
+    wide = dict(p, flight=dict(p["flight"], ox_tank=dict(RAW["ox_tank"], radius=0.09)), sd=dict(thrust=3.0))
+    assert any("wider than the body" in x for x in sv.flight_spread(None, wide, ctx)["flags"])      # a fault of the vehicle shows here too
+    windy = dict(p, flight=dict(p["flight"], launch=dict(elevation_deg=85.0, rail_length=0.0, wind_east=3.0)), sd=dict(thrust=1.0))
+    assert sv.flight(None, windy, ctx)["summary"]["apogee_m"] > 9000
+    weak = dict(windy, flight=dict(windy["flight"], engine=dict(RAW["engine"], thrust_sl=250.0)))
+    for task in (sv.flight, sv.flight_spread):
+        with pytest.raises(inputs.InputError, match="never lifted off: the upward part of the thrust"):
+            task(None, weak, ctx)
+    c = fc.FlightConfig.model_validate(RAW).model_dump(mode="json")
+    send = lambda name, text: sv.import_vehicle(dict(name=name, data=base64.b64encode(text.encode()).decode(), flight=RAW))
+    assert send("Mine & yours.JSON", json.dumps(dict(c, name="Mine & yours")))["config"] == dict(c, name="Mine & yours")
+    assert send("tabs.json", json.dumps(c, indent="\t"))["whole"]
+    assert send("a.yaml", yaml.safe_dump(RAW))["config"] == c
+    for text in ("a: &x [1]\nbody: *x", "[1, 2", "just words", json.dumps(dict(c, body={}))):
+        with pytest.raises(inputs.InputError):
+            send("a.yaml", text)

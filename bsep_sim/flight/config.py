@@ -374,8 +374,8 @@ def size_tanks(cfg: FlightConfig, ullage: float = 0.05, residual: float = 0.0) -
 
 def layout_flags(cfg: FlightConfig) -> list[str]:
     """Tanks or grain of any stage that overlap each other, stick out of their stage or are wider than the body around them."""
-    b, out = cfg.body, []
-    # (front, aft, radius at each) of the body parts of each stage. The taper of the nose is not looked at
+    b, out, nose = cfg.body, [], _nose(cfg.body).radius
+    # (front, aft, radius at each) of the body parts of each stage. The nose counts as a cylinder here, its taper is checked below
     parts, x, r = [[(0.0, b.nose_length + b.body_length, b.radius, b.radius)]], b.nose_length + b.body_length, b.radius
     for k, s in enumerate([b, *cfg.boosters]):
         if k:
@@ -397,8 +397,10 @@ def layout_flags(cfg: FlightConfig) -> list[str]:
             if a < front - 1e-9 or z > aft + 1e-9:
                 out.append(f"{pre}the {n} reaches outside the {'stage' if k else 'body'}")
             room = [min(np.interp(np.clip([a, z], p, q), [p, q], [r0, r1])) for p, q, r0, r1 in parts[k] if min(z, q) - max(a, p) > 1e-9]
+            if not k and a < b.nose_length:     # every nose profile is narrowest at one end of any stretch of it
+                room += list(nose(np.clip([a, z], 0.0, b.nose_length)))
             if rad > min(room, default=b.radius if not k else parts[k][-1][3]) + 1e-9:
-                out.append(f"{pre}the {n} is wider than the body")
+                out.append(f"{pre}the {n} is wider than the {'nose around it' if not k and a < b.nose_length and rad <= b.radius + 1e-9 else 'body'}")
     return out
 
 
@@ -460,6 +462,8 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     tr = tj.simulate(ph[-1].rocket, launch, wind, stop="apogee", resume=tr, **kw)
     legs.append((ph[-1], tr))
     dgs = [tj.diagnostics(r, wind) for _, r in legs]
+    for (p, r), d in zip(legs, dgs):
+        d["margin"] = _margins(p, r.t, d["mach"])
     cut = [slice(None if i == len(legs) - 1 else None, None if i == len(legs) - 1 else -1) for i in range(len(legs))]
     cat = lambda f: np.concatenate([np.asarray(f(i))[cut[i]] for i in range(len(legs))])
     dg = {k: cat(lambda i: dgs[i][k]) for k in dgs[0] if all(k in d for d in dgs)}
@@ -469,6 +473,7 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     vi = full.vel_inertial() if cfg.mode == "6dof" else full.vel_b
     speed = np.linalg.norm(vi, axis=1)
     acc = np.linalg.norm(np.gradient(vi, full.t, axis=0), axis=1) if len(full.t) > 2 else np.zeros(len(full.t))
+    dg["acceleration"] = acc
     mach, q = dg["mach"], dg["q"]
     out = dict(apogee_m=full.apogee, t_apogee=float(full.t[-1]), max_mach=float(mach.max()), max_q_pa=float(q.max()),
                max_acceleration=float(acc.max()), liftoff_mass=float(ph[0].rocket.mass.properties(0.0)[0]),
@@ -484,8 +489,8 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
             if t is not None and full.t[0] <= t <= full.t[-1]:
                 z, v = at(t)
                 events.append(dict(name=name, t=float(t), altitude=z, speed=v))
-        for t in np.linspace(r.t[0], min(p.t_burnout, r.t[-1]), 9) if p.t_burnout > r.t[0] else []:
-            margins.append(tj.static_margin(p.rocket, float(t), max(0.05, float(np.interp(t, r.t, dgs[i]["mach"])))))
+        if p.t_burnout > r.t[0]:
+            margins += [float(m) for m in dgs[i]["margin"][r.t <= p.t_burnout + 1e-9]]
     if margins:
         margins.append(out["static_margin_0"])          # lift-off is part of the way to burnout
         out.update(static_margin_min=float(min(margins)), static_margin_max=float(max(margins)))
@@ -498,6 +503,14 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         flags.append(f"engine: {cfg.engine.history.source or 'user history'}")
     if cfg.drag is not None:
         flags.append("drag from the table given")
+    if out.get("static_margin_min", 0.0) < 0:
+        flags.append(f"static margin falls to {out['static_margin_min']:.1f} calibres. Below 0 the vehicle is not stable and can turn over")
+    if cfg.mode == "3dof":
+        fast = dg["airspeed"] > tj.ALPHA_GUARD_MIN_SPEED
+        held = fast & ((full.t <= ph[-1].t_burnout) | (q >= COAST_GUARD_Q))
+        steep, turned = (np.degrees(dg["alpha"][k].max(initial=0.0)) for k in (held, fast & ~held))
+        if steep > 30.0:
+            flags.append(f"3dof: the air meets the vehicle at up to {steep:.0f} degrees. Above 30 degrees the aerodynamic model no longer holds")
     if turned > 30.0:
         flags.append(f"angle of attack passes 30 degrees near apogee, below {COAST_GUARD_Q:g} Pa of dynamic pressure, where the aerodynamic model no longer holds and the air force is small")
     if len(ph) > 1:
@@ -561,6 +574,32 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     rows += [dict(name="Fin flutter screen" + nm, value=None, min=None, max=None, unit="", note=x,
                   status="pass" if x.startswith("below") else "not_checked" if x.startswith(("outside", "no ")) else "fail") for nm, x in flutter]
     return Flown(full, dg, out, flags, events, rows, down, dropped)
+
+
+def _margins(p, t, mach):
+    """Static margin in calibres along one leg, worked out at up to 200 points to burnout and 100 after it, straight lines between. nan after
+    burnout where the aerodynamic model does not hold."""
+    from bsep_sim.flight import trajectory as tj
+    ib = max(int(np.searchsorted(t, p.t_burnout, side="right")) - 1, 0)
+    at = np.unique(np.concatenate([np.linspace(0, ib, 200), np.linspace(ib, len(t) - 1, 100)]).astype(int))
+    out = np.full(len(at), np.nan)
+    for i, (ti, m) in enumerate(zip(t[at], mach[at])):
+        try:
+            out[i] = tj.static_margin(p.rocket, float(ti), max(0.05, float(m)))
+        except ValueError:
+            if ti <= p.t_burnout:
+                raise
+    return np.interp(t, t[at], out)
+
+
+def never_lifted(cfg: FlightConfig, f: Flown) -> str | None:
+    """Why the vehicle stayed on the pad, or None when it moved more than its own length."""
+    move = float(np.linalg.norm(f.trajectory.pos, axis=1).max())
+    if move > cfg.tail:
+        return None
+    if move == 0:
+        return "the vehicle never lifted off: the upward part of the thrust is below its weight"
+    return "the vehicle never lifted off: it moved less than its own length. Give it more thrust, a longer burn, a launch rail or a steeper elevation"
 
 
 def _vz_end(tr):

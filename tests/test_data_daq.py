@@ -297,7 +297,7 @@ def test_registered_and_linked():
     doc = (ROOT / "docs/models/test-data.md").read_text(encoding="utf-8")
     wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     anchors = re.findall(r"models/test-data/#([\w-]+)", wm)
-    assert len(anchors) == 3 and all(f'id="{a}"' in doc for a in anchors)
+    assert len(anchors) == 4 and all(f'id="{a}"' in doc for a in anchors)
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(ROOT / "bsep_sim/web/cae/js/test_data.js")], check=True)
 

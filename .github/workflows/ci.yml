@@ -99,6 +99,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
 
   # The steps of docs/install.md in a fresh environment, on each kind of machine. Pull requests skip it.
+  # Apple silicon is in install-mac.yml.
   install:
     if: github.event_name != 'pull_request'
     name: install (${{ matrix.machine }})
@@ -107,7 +108,6 @@ jobs:
       matrix:
         include:
           - {machine: linux x86, os: ubuntu-latest, fortran: sudo apt-get update && sudo apt-get install -y gfortran}
-          - {machine: mac arm, os: macos-latest, fortran: brew install gcc}
           # Homebrew compiles gcc from source on an Intel Mac, which takes too long here, so use the one on the runner
           - {machine: mac intel, os: macos-15-intel, fortran: 'ln -sf "$(ls "$(brew --prefix)"/bin/gfortran-* | sort -V | tail -1)" /usr/local/bin/gfortran'}
           - {machine: windows x86, os: windows-latest}

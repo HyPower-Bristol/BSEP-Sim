@@ -66,7 +66,7 @@ class _Rater:
 
         from bsep_sim.nozzle import performance
         o = self.o
-        f = lambda e: performance.pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop, **self.expansion) * o.p_amb - o.pc  # noqa: E731
+        f = lambda e: performance.pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop, **self.expansion, fuel_T=o.fuel_T) * o.p_amb - o.pc  # noqa: E731
         return EPS_HIGH if f(EPS_HIGH) <= 0 else EPS_LOW if f(EPS_LOW) >= 0 else float(brentq(f, EPS_LOW, EPS_HIGH, xtol=1e-3))
 
     def analyse(self, **chamber):
@@ -105,13 +105,13 @@ class _Rater:
         from bsep_sim.engine.analysis import G0
         o, con = self.o, res.contour
         eps = float((con.radius(con.x_exit) / con.r_t) ** 2)
-        ratio = performance.pc_over_pe(o.pc, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion)
+        ratio = performance.pc_over_pe(o.pc, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion, fuel_T=o.fuel_T)
         cf_div = performance.delivered_cf(res.perf.cf_vac, o.pc, o.pc / ratio, o.p_amb, eps, lam)
         drag = None
         if self.wall is not None:
             gam = sep.gamma_equivalent(ratio, eps)
             bl = losses.boundary_layer(con, res.mdot, self.mu, gam, self.wall)
-            drag = losses.bl_thrust_coefficient_loss(con, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop)["dcf_vac"]
+            drag = losses.bl_thrust_coefficient_loss(con, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)["dcf_vac"]
         cf = cf_div - (drag or 0.0)
         s = res.summary
         return dict(more, eps=eps, exit_diameter=2 * float(con.radius(con.x_exit)), total_length=float(con.x_exit - con.x_injector), lambda_div=float(lam), cf_inviscid=float(cf_div),
@@ -315,8 +315,8 @@ def check_print(cfg, out):
         try:
             got = {who: print_check(c) for who, c in pair.items()}
             last = got["best" if out["better"] else "start"]
-            out["print"] = {who: {k: float(r[k]) for k in ("min_overhang_deg", "liner_min_mm", "rib_min_mm", "closeout_min_mm")} for who, r in got.items()}
-            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"smallest overhang {last['min_overhang_deg']:.1f} deg from horizontal, rib {last['rib_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
+            out["print"] = {who: {k: float(r[k]) for k in ("min_overhang_deg", "liner_min_mm", "rib_min_mm", "width_min_mm", "closeout_min_mm") if r.get(k) is not None} for who, r in got.items()}
+            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"smallest overhang {last['min_overhang_deg']:.1f} deg from horizontal, rib {last['rib_min_mm']:.2f} mm, channel width {last['width_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
             if last["violations"] and got["start"]["violations"]:
                 row["detail"] += ". The starting design fails this check as well"
         except (ValueError, RuntimeError) as ex:

@@ -39,11 +39,11 @@
   /* does a result change over the range: a difference in the last digits of the arithmetic is none (it also gave the chart an axis with no end of ticks) */
   P.moves = v => { const n = v.filter(x => typeof x === 'number'); return n.length < v.length ? new Set(v).size > 1 : Math.max(...n) - Math.min(...n) > 1e-9 * Math.max(...n.map(Math.abs)); };
   /* free inputs (Range) against targets, for the chips in use: { free, targets, limits, text }. The study methods take them as in studies.js: a sweep and
-     the optimiser need a free input, Solve to a target needs one of each */
-  P.count = states => {
+     the optimiser need a free input, Solve to a target needs one of each. can: the input is a number and the target is one that Solve takes */
+  P.count = (states, can = true) => {
     const n = s => states.filter(x => x === s).length, free = n('range'), targets = n('target'), limits = n('limit'), many = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
     const text = !free && !targets ? 'Every input is fixed: one design.' : targets > free ? 'Give ' + many(targets - free, 'more input') + ' a Range, or make a target a limit.'
-      : !targets ? 'Sweep the free ' + (free === 1 ? 'input' : 'inputs') + ', or optimise for a goal.' : free === 1 ? 'Solve to a target can run.' : free > targets ? 'More free inputs than targets: fix ' + (free - targets) + ', or optimise for a goal.' : 'Solve to a target takes one free input and one target at a time.';
+      : !targets ? 'Sweep the free ' + (free === 1 ? 'input' : 'inputs') + ', or optimise for a goal.' : free === 1 ? (can ? 'Solve to a target can run.' : 'Solve to a target needs a Range on a number, and its Target on the hot wall, the spare fuel pressure or the jacket pressure drop.') : free > targets ? 'More free inputs than targets: fix ' + (free - targets) + ', or optimise for a goal.' : 'Solve to a target takes one free input and one target at a time.';
     return { free, targets, limits, head: many(free, 'free input') + ', ' + many(targets, 'target') + ', ' + many(limits, 'limit'), text };
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = P; return; }
@@ -60,7 +60,11 @@
   }).filter(Boolean);
 
   /* the count over every stage, live */
-  C.chipCount = () => { const c = P.count(Object.keys(A.vars || {}).map(k => A.vars[k]).filter(v => { const r = (C.ROWS[v.stage] || []).find(x => x.k === v.k); return r && !(r.hide && r.hide()) && (v.state !== 'range' || C.canRange(r)); }).map(v => v.state)); return '<div class="hint chipcount"><b>' + c.head + '</b> in this design. ' + c.text + '</div>'; };
+  C.chipCount = () => {
+    const use = Object.keys(A.vars || {}).map(k => ({ k, v: A.vars[k], r: (C.ROWS[A.vars[k].stage] || []).find(x => x.k === A.vars[k].k) })).filter(({ v, r }) => r && !(r.hide && r.hide()) && (v.state !== 'range' || C.canRange(r)));
+    const can = use.every(({ k, v, r }) => (v.state === 'range' ? r.type !== 'choice' : v.state !== 'target' || C.solvable(k)));
+    const c = P.count(use.map(x => x.v.state), can); return '<div class="hint chipcount"><b>' + c.head + '</b> in this design. ' + c.text + '</div>';
+  };
 
   /* limit chips that are exceeded, for the stage status and the banner */
   C.chipFails = () => {

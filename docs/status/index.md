@@ -18,23 +18,23 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 12 | 11 | 1 |
-| Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
+| Cross-cutting | 0 | 1 | 15 | 9 | 0 |
+| Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
-| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
-| Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
-| Structures and life | 0 | 5 | 4 | 7 | 1 |
-| Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
+| Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
+| Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
+| Structures and life | 0 | 7 | 5 | 6 | 0 |
+| Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **88** | **130** | **41** | **7** |
 
 ## Learning and basic performance
 
@@ -148,16 +148,17 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial |  | Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Inconel 625 and stainless steel are not in the library. No fatigue or creep data for any of them |
 | S06 | Outer shell, closeout, flange and bolt sizing, burst and proof pressure | 2 Partial |  | Outer shell sizing |
 | S07 | Material browser (property curves with source and valid range) | 3 Works, unchecked |  | Library on the Material stage, with the span and source of each property |
-| S08 | Export to Abaqus decks and 3-D sector inputs | 2 Partial |  | Tools only. The decks were run in Abaqus, see the registry checks abaqus and abaqus_3d |
+| S08 | 3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks | 3 Works, unchecked |  | bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d |
 | S09 | Primary versus secondary load split (burst vs thermal-strain) | 2 Partial |  | No formal primary-versus-secondary table |
 | S10 | Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor | 4 Verified | test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values |  |
 | S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |
 | S12 | Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature) | 2 Partial |  | Held rupture data stop at 1173 K and 150 MPa, wrought |
-| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial |  | The demo config has no flange geometry (not set) |
-| S14 | Injector face-plate and propellant dome stress under feed pressure | 2 Partial |  | The demo config has no plate geometry (not set) |
+| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial | test:tests/test_structures_joints.py::test_preload_and_area_against_the_printed_tables<br>test:tests/test_structures_joints.py::test_ring_stress_against_a_numerical_plate | UNVALIDATED. Rotation of the flange, bending and fatigue of the bolts and the leak rate are not calculated. The demo config has no joint |
+| S14 | Injector face-plate and propellant dome stress under feed pressure | 4 Verified | test:tests/test_injector_plate.py::test_demo_plate_by_hand<br>test:tests/test_injector_plate.py::test_hemisphere_against_the_exact_thick_sphere | Hand calculation and CalculiX agree. UNVALIDATED: no strain or burst test of a built plate or dome. Heat and holes' local stress left out |
 | S15 | Trapped-liquid pressure rise and relief after valve closure | 4 Verified | test:tests/test_feed_transient.py::test_relief_flow_from_a_mass_and_energy_balance<br>test:tests/test_feed_transient.py::test_flashing_flux_against_the_coolprop_flash<br>handcalc:docs/verification/hand-calcs.md#Survival | No test of a shut-in line compared |
 | S16 | Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity | 3 Works, unchecked |  |  |
-| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 1 Not built |  |  |
+| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 2 Partial | test:tests/test_structures_crack.py::test_life_against_the_closed_form | The growth data are of wrought IN718 and end at 922 K, so a printed or hotter wall reads NOT CHECKED. Pores that join up are not covered |
+| S18 | Print distortion and residual stress of the chamber wall (inherent strain) | 4 Verified | test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory<br>test:tests/test_structures_print_strain.py::test_hand_calculation | UNVALIDATED for a printed part. The strain is an input from a coupon, without it the check reads NOT CHECKED |
 
 ## CAD and manufacturing
 
@@ -173,8 +174,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C08 | Metal volume and mass, coolant volume | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
 | C09 | 3-D engine view with channels | 3 Works, unchecked |  | view only |
 | C10 | Dimensioned drawing sheet (PDF) with key dimensions | 1 Not built |  | Only the injector has a dimensioned drawing, as SVG. No sheet of the chamber and no PDF |
-| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 2 Partial |  | Tool only |
-| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on the parts that bsep cad builds. The overhang angle agrees with known cones in a test |
+| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 3 Works, unchecked |  | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
+| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
 
 ## Test day (fixed hardware)
@@ -198,7 +199,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T15 | Ignition and start-up pressure spike, hard-start screen | 3 Works, unchecked |  | Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
 | T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 3 Works, unchecked |  | Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made |
-| T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
+| T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 3 Works, unchecked |  | The logger's file is followed in the app and by bsep live. Tried on made-up fires only, no logger of a stand has been followed |
 | T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 4 Verified | test:tests/test_stand.py::test_readings_by_hand<br>test:tests/test_stand.py::test_errors_against_random_draws | The errors of the instruments are the user's own |
 | T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked |  | Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence |
 
@@ -209,15 +210,15 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | R01 | Open AEL HDF5, list channels, units, sample rates | 3 Works, unchecked |  |  |
 | R02 | Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty | 4 Verified | test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs | synthetic data with known inputs |
 | R03 | Site ambient pressure from METAR | 4 Verified | test:tests/test_reduce.py::test_qnh_to_site_and_metar | ICAO standard atmosphere value |
-| R04 | Generic CSV or other-DAQ import with a channel map | 2 Partial |  | No generic DAQ CSV with a user channel map |
+| R04 | Generic CSV or other-DAQ import with a channel map | 3 Works, unchecked |  | Text files and xlsx through a channel map, in the app and bsep testdata. Tried on made-up files only |
 | R05 | Compare a reduced fire with the prediction and show residuals | 3 Works, unchecked |  |  |
 | R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked |  |  |
 | R07 | Measured CdA from a fire or cold flow | 3 Works, unchecked |  |  |
 | R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 3 Works, unchecked |  | Checked on made-up readings only. No fire measured on a real feed system is held |
 | R09 | Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs | 2 Partial |  | Roughness not inferred |
-| R10 | Plot time series with event markers, zoom, steady-window selection | 2 Partial |  | No event markers |
-| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 2 Partial |  | No export button in the app |
-| R12 | Thermal-camera clip timing and event markers | 2 Partial |  | Tool only |
+| R10 | Plot time series with event markers, zoom, steady-window selection | 3 Works, unchecked |  | Events, zoom and a window to drag, on the Test data page |
+| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 3 Works, unchecked |  | CSV and xlsx with the hash, the map and the code version. A test works the results out again from each |
+| R12 | Thermal-camera clip timing and event markers | 3 Works, unchecked |  | In the app and as bsep clip. No clip of a real fire has been compared |
 | R13 | Batch reduce a whole campaign | 3 Works, unchecked |  |  |
 
 ## Reports, review, sponsor
@@ -228,11 +229,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | V02 | PDF report | 3 Works, unchecked |  | bsep report --pdf, drawn with matplotlib so nothing else is installed |
 | V03 | One-page datasheet (headline numbers, limits, status per number) | 3 Works, unchecked |  | bsep datasheet writes HTML and PDF |
 | V04 | Verification table: every check with status and doc page | 3 Works, unchecked |  | view only |
-| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | view only |
+| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | bsep diff and Compare designs under Results |
 | V06 | Figure export: SVG for slides, PNG, and the data as CSV | 3 Works, unchecked |  | view only |
 | V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 3 Works, unchecked |  | manifest.json of every written run, and the last section of the report |
 | V08 | Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags | 2 Partial |  | No per-number label on every value |
-| V09 | Safety case page assembled from results | 2 Partial |  | partly built |
+| V09 | Safety case page assembled from results | 3 Works, unchecked |  | bsep safety-case and a page under Results. It lists what failed and what is open, and gives no approval |
 | V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 4 Verified | test:tests/test_stand.py::test_distances_against_the_printed_tables | Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED |
 
 ## Vehicle and flight
@@ -241,10 +242,10 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 |---|---|---|---|---|
 | F01 | Fly the engine: trajectory to apogee, 6-DOF or 3-DOF | 4 Verified | handcalc:docs/verification/hand-calcs.md#Flight<br>test:tests/test_flight_trajectory.py::test_vacuum_ballistic_closed_form<br>test:tests/test_flight_trajectory.py::test_vertical_vacuum_tsiolkovsky_with_gravity<br>test:tests/test_flight_trajectory.py::test_rail_exit_closed_form | placeholder vehicle |
 | F02 | Engine thrust history from transient or throttle into flight | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_transient_impulse_by_the_trapezoid_areas<br>test:tests/test_flight_vehicle_stage.py::test_flight_with_a_history_equals_the_constant_block<br>test:tests/test_flight_vehicle_stage.py::test_schedule_against_the_throttle_map | no measured flight or throttled thrust history is held |
-| F03 | Dispersion Monte Carlo, landing ellipse | 4 Verified | test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance |  |
+| F03 | Dispersion Monte Carlo, landing ellipse | 4 Verified | test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance<br>test:tests/test_flight_vehicle_stage.py::test_spread_of_the_landing_point_follows_single_flights | The spread of your own inputs. No measured flight is held |
 | F04 | Fin flutter screen | 4 Verified | test:tests/test_flight_flutter.py::test_eq19_matches_extracted_table_and_worked_example |  |
 | F05 | Tank sizing from burn time and flows | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_tank_sizing_hand_numbers<br>test:tests/test_flight_vehicle_stage.py::test_tank_sizing_against_the_burn_sweep |  |
-| F06 | Import an OpenRocket or RASAero vehicle, recovery, staging, NAR and IREC checks | 2 Partial |  | Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules are not built in. No real RASAero file is held |
+| F06 | Import an OpenRocket or RASAero vehicle, recovery, staging, NAR and IREC checks | 2 Partial |  | Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules read NOT CHECKED because their texts are not held. No real RASAero file is held |
 | F07 | Optimise engine for apogee (O/F, Pc, eps vs flight) | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_apogee_without_air_is_the_rocket_equation<br>test:tests/test_flight_vehicle_stage.py::test_best_mixture_agrees_with_a_scan_of_the_hand_formula | one engine on fixed tanks. No measured flight is held |
 | F08 | Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass | 4 Verified | test:tests/test_feed_system.py::test_sp125_bottle_example_5_2<br>test:tests/test_feed_system.py::test_sp125_venturi_and_valve_examples_7_1_and_7_2<br>test:tests/test_feed_system.py::test_regulator_area_against_ideal_choked_flow | Lines, valves, venturi, bottle and regulator against printed examples and closed forms. No built system compared |
 
@@ -258,14 +259,14 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | O04 | Two- and three-objective Pareto front | 4 Verified | test:tests/test_optimise.py::test_zdt1_pareto_front_and_hypervolume | ZDT1 benchmark |
 | O05 | Discrete variables (channel count, element count, integer passes) | 4 Verified | test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded |  |
 | O06 | Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life) | 3 Works, unchecked |  |  |
-| O07 | Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction) | 3 Works, unchecked |  |  |
-| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 2 Partial |  | No resume of a cancelled run mid-way beyond reuse |
+| O07 | Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source | 3 Works, unchecked | test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit<br>test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner | Each worst case equals a separate analysis. Only the corners of the ranges are run |
+| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 3 Works, unchecked |  | A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem |
 | O09 | Parallel evaluation | 3 Works, unchecked |  |  |
 | O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 3 Works, unchecked |  |  |
 | O11 | Study runner: one-off study scripts as named studies producing CSV and plot | 3 Works, unchecked |  |  |
-| O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 2 Partial |  | No Sobol or Morris |
-| O13 | Uncertainty propagation with made-up input distributions | 1 Not built |  | Only from held residuals or stated measurement error |
-| O14 | Surrogate or response-surface model for fast what-if on cooling results | 1 Not built |  |  |
+| O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 4 Verified | test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices<br>test:tests/test_global_sensitivity.py::test_morris_on_functions_worked_by_hand | Ishigami function against its closed form. Inputs without a sourced range are held |
+| O13 | Known part of the uncertainty from stated measurement errors and held residuals | 3 Works, unchecked |  | Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions |
+| O14 | Surrogate or response-surface model for fast what-if on cooling results | 3 Works, unchecked |  | Error at held-out points is stated with every answer. It is the error against the cooling march and not against a test |
 
 ## Design modes (fixed / solved / range / target / limit)
 
@@ -347,12 +348,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X02 | Propellant choice and property source visible and swappable | 2 Partial |  | IPA, ethanol, methane, RP-1, LOx, N2O, water in the fuel, and a user-defined propellant. Only the enthalpy source of IPA can be swapped |
 | X03 | Save and load a design (YAML/JSON), presets list | 3 Works, unchecked |  |  |
 | X04 | Schema version and migration of old files | 3 Works, unchecked |  | schema_version and bsep migrate |
-| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 1 Not built |  | No bundle with measured data and notes |
-| X06 | Version history of a design and diff of two versions | 2 Partial |  | Versions are listed under Studies and compared under Results. Only a used study result makes a version, and the list lasts until another design is opened |
+| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 3 Works, unchecked |  | bsep project and the app write and open one zip, searched for private folders and passwords |
+| X06 | Version history of a design and diff of two versions | 3 Works, unchecked |  | Every save in the app is kept, compared and put back. bsep versions does the same in a terminal |
 | X07 | Undo and redo of edits | 3 Works, unchecked |  |  |
 | X08 | Share: self-contained report HTML, zip of project, read-only link | 2 Partial |  | No read-only link |
-| X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | No STL, STEP, xlsx or RPA project |
-| X10 | Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report | 3 Works, unchecked |  | Abaqus decks come from tools. No STEP, xlsx or RPA input |
+| X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | STL and xlsx are read too. No STEP or RPA project |
+| X10 | Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report | 3 Works, unchecked |  | Abaqus decks come from tools. No STEP or RPA input |
 | X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | Parity not yet checked for every capability |
 | X12 | Docs: command lists in README and `docs/reference/commands.md` complete | 4 Verified | test:tests/test_cli_docs.py::test_the_command_lists_match_the_program | docs/reference/commands.md is written from the parser, and a test keeps it, the README and the reference index complete |
 | X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |
@@ -360,7 +361,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
 | X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
 | X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked |  |  |
-| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | The Job Manager lists and cancels jobs. No notification when a job ends |
+| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 3 Works, unchecked |  | Tools, Jobs in the app, and bsep jobs |
 | X19 | Console script `bsep` installed, one-command start for new users | 3 Works, unchecked |  | The CI install job runs it in a fresh environment |
 | X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build |
 | X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 3 Works, unchecked |  | docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink |

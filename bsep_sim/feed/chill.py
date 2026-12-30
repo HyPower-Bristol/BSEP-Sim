@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 from scipy.integrate import quad
 from scipy.optimize import brentq
 

@@ -22,8 +22,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import yaml
-from shapely.geometry import Polygon, box
 
 from bsep_sim.cad import injector as _injector
 
@@ -37,6 +35,7 @@ T_DEG = 50.0                     # self-supporting flank and roof of the manifol
 DEFAULTS = dict(
     flange_t=8.0,             # E4 STL y 0..8
     bolt_d=6.5, bolt_n=6, bolt_phase=30.0, lobe_R=7.5,      # E4 INJ s5; count and phase ASSUMPTION (E4 has 12 on a 119.6 mm bore)
+    angle_rule="at_depth",    # "at_depth": channel width holds square to the channel at every depth. "gas_wall": angle from the length along the gas wall, for widths that allow for the curvature
     ring_style="outer",       # "outer": cavities outside the closeout, one slot per channel, ribs run through; "liner": cavities open on the liner, no ribs under them
     ring_past=1.0,            # mm, outer: the channels start this far below the injector face, inside the flange, so the wall at the face has coolant behind it
     ring_cap=1.0,             # mm, outer: solid metal between the channel ends and the nozzle exit plane, at the liner
@@ -103,13 +102,15 @@ def _envelope(zs, ax, rad):
 
 
 def load_config(cfg):
+    from bsep_sim.engine import io
     from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.textio import WORK
     if isinstance(cfg, EngineConfig):
         return cfg, "<object>"
     p = Path(cfg)
     if not p.is_absolute():
-        p = ROOT / p
-    return EngineConfig.model_validate(yaml.safe_load(p.read_text(encoding="utf-8"))), str(p)
+        p = WORK / p
+    return io.load(p), str(p)
 
 
 def shape_split(w_mm, pitch18_mm, L=10.0, b0=0.9, rn=0.25):
@@ -167,6 +168,7 @@ def _ring_polygon(rl_fn, z_ref, za, H, u1, U, T=T_DEG):
     """Ring cavity in (r, z): flat floor to u = u1 from its inner face, flank rising outward at T, roof descending outward at T from the
     inner face at the top, vertical outer side at U. u from rl_fn(z_ref), the inner face: the liner's coolant face, or the closeout's outer surface for a ring
     outside the jacket. Clipped by the true inner face."""
+    from shapely.geometry import Polygon
     tn = math.tan(math.radians(T))
     r0 = rl_fn(z_ref)
     zb = za + H
@@ -185,6 +187,7 @@ def _with_skirt(shell, tab, p, zsup=None):
     """Adds a 45 deg skirt under the lowest outer point of the shell so the ledge between the shell and the jacket wall prints without a flat underside.
     The skirt runs from the outermost-lowest point (support point in the direction (1, -1)) down and inward until it is inside the jacket's outer wall,
     or down to zsup (the flange top) if that comes first."""
+    from shapely.geometry import Polygon
     if hasattr(shell, "geoms"):
         shell = max(shell.geoms, key=lambda g: g.area)
     co = np.array(shell.exterior.coords)
@@ -207,6 +210,7 @@ def ring(tab, z_lo, z_hi, area_req, p, side):
     """Cavity polygon of a ring at the end of the channels. `side` 'head' (injector end, floor at z_lo) or 'exit' (top, roof at z_hi).
     ring_style 'liner' opens the cavity on the liner, which removes the ribs there; 'outer' keeps it outside the closeout.
     Returns dict(cavity, shell, area, H, U, za, zb) with polygons as (r, z) vertex lists, z_c coordinates."""
+    from shapely.geometry import box
     outer = p["ring_style"] == "outer"
     face = tab["ro"] if outer else tab["rl"]
     rl_fn = lambda z: float(np.interp(z, tab["z"], face))
@@ -277,6 +281,7 @@ def _cyl(a, b, r, r1=None, **kw):
 
 
 def _centroid(poly_xy):
+    from shapely.geometry import Polygon
     pg = Polygon(poly_xy)
     return pg.centroid.x, pg.centroid.y
 
@@ -378,6 +383,8 @@ def build_params(cfg, **over):
     L = tab["L"]
     n9 = tab["n9"]
     flow_area = lambda i: float(tab["branches"][i]) * n9 * float(tab["w"][i]) * float(tab["h"][i])      # all channels at that end, normal to the flow
+    if p["angle_rule"] not in ("at_depth", "gas_wall"):
+        raise CadInputError(f"angle_rule '{p['angle_rule']}': at_depth or gas_wall")
     if p["ring_style"] not in ("outer", "liner"):
         raise CadInputError(f"ring_style '{p['ring_style']}': outer or liner")
     outer = p["ring_style"] == "outer"
@@ -429,7 +436,8 @@ def build_params(cfg, **over):
         version=VERSION, config=src, name=cfgo.name, units="mm", frame=dict(zc0=flT, lefthand=True, beta_mode="screw", phase_deg=p["phase_deg"]),
         limits=dict(height=p["height_limit"], overhang_deg=p["overhang_limit"], min_wall=p["min_wall"], min_channel=p["min_channel"]),
         wall=dict(dz=DZ, L=L, x_throat_c=tab["x_throat_c"], r_t=tab["r_t"], n9=n9, helix_deg=tab["helix_deg"], clo=tab["clo"], fillet=tab["fillet"], **arrs,
-                  ro=np.round(tab["ro"], 5).tolist(), split=tab["split"], split_exit=tab["split_exit"], ends=sl, lean=tab["lean"], branches=[int(tab["branches"][0]), int(tab["branches"][-1])]),
+                  ro=np.round(tab["ro"], 5).tolist(), split=tab["split"], split_exit=tab["split_exit"], ends=sl, lean=tab["lean"], branches=[int(tab["branches"][0]), int(tab["branches"][-1])],
+                  angle_rule=p["angle_rule"]),
         finish=dict(z_c=z_fin, stock=p["stock"], skin=p["finish_skin"]),
         flange=flange,
         parts=parts, injector=inj, injector_note=inj_note, defaults=p,

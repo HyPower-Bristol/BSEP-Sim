@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from bsep_sim.engine import print_limits
 from bsep_sim.server import compute, prep
 
 
@@ -40,7 +41,7 @@ def geom3d(cfg, p, ctx):
         a["floor_n"][i] = w_n - 0.5 * a["apex"][i]
         a["psi"][i], a["g1"][i], a["g2"][i], a["f"][i], a["br"][i] = psi, g1, g2, f, ch.branches(x)
         try:
-            a["roof"][i] = compute._roof(ch, con, k, x, float(r[i]), w_n, h, t, _land)["roof_deg"]
+            a["roof"][i] = print_limits.roof(ch, con, k, x, float(r[i]), w_n, h, t, _land)["roof_deg"]
         except (ValueError, KeyError):
             a["roof"][i] = float("nan")
     rc = r + a["t"] + 0.5 * a["h"]

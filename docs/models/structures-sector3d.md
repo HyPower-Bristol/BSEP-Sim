@@ -20,7 +20,7 @@ bsep sector configs/demo_3kN_40bar.yaml --decks out --solver calculix
 bsep sector configs/demo_3kN_40bar.yaml --check                          run CalculiX and compare
 ```
 
-The Structure page has the same under "3-D sector", and the server task is `sector3d`.
+The app has the same on the page Wall FE > 3-D sector: the solved sector as a picture that turns, coloured by temperature, von Mises, hoop or axial stress, or stress over yield, with the peak judged against the hot-wall limit and the finer mesh as an option. Grey marks a place outside the strength data. The server task is `sector3d`.
 
 <a id="the-model"></a>
 ## The model

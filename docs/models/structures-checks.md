@@ -29,7 +29,10 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 | Low-cycle fatigue | an unprinted IN718 liner whose data have a reduction of area, a wall below 1033 K, the hottest fatigue test, and `required_cycles` or `n_fires` set. The larger of the two counts |
 | Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring). A preload above the proof strength fails |
 | Flange stays closed at proof pressure | the same with `preload_stress` |
-| Injector plate at proof pressure | `structures.injector_plate` with its temperature `T` and `material` |
+| Injector plate and propellant dome at proof and burst pressure | `structures.injector_plate` and `structures.injector_dome`, each with its temperature `T` and `material` ([face plate and dome](injector-plate.md)) |
+| Joint, one row for each | the design has a `structures.joints` list ([joints](structures-joints.md)). A joint that fails also shows when the jacket has no result |
+| Flaw in the hot wall | `structures.flaw.depth` is set ([flaw](structures-crack.md)) |
+| Print distortion | listed as NOT CHECKED when `structures.print_strain` is set, because it takes about 40 s: `bsep printstrain` |
 | Wall outside the cooling jacket | listed as NOT CHECKED when part of the contour has no jacket |
 | Pressure surge when a valve closes | never here: add the surge to `structures.meop_g` |
 
@@ -57,11 +60,13 @@ Demo engine, worst stations while firing, MPa:
 
 | Member | Membrane | Bending | Gradient | Restraint | Yield | Pressure / limit | Range / limit |
 |---|---|---|---|---|---|---|---|
-| Liner, x −2 mm | 14 | 3 | 613 | −1543 | 207 | 0.07 | 1.59 |
+| Liner, x −2 mm | 14 | 3 | 664 | −1588 | 164 | 0.09 | 1.72 |
 | Rib | 8 | 0 | 0 | 0 | 979 | 0.01 | 0.00 |
-| Closeout, x 59 mm | 125 | 5 | 0 | 1043 | 1157 | 0.11 | 0.51 |
+| Closeout, x 59 mm | 125 | 5 | 0 | 1061 | 1157 | 0.11 | 0.51 |
 
-Pressure uses 7 % of what the liner can carry. The temperature takes it past shakedown, so it yields at every fire and fatigue sets its life. A thicker liner would make that worse.
+The liner is taken at the hottest metal of the [wall section](heat-wall-section.md#which-checks-use-the-hotter-wall), 1,191 K, where the cooling run gives 1,163 K. With the restraint of the closeout added it reaches the ratchet region, so ratcheting reads NOT CHECKED.
+
+Pressure uses 9 % of what the liner can carry there. The temperature takes it past shakedown, so it yields at every fire and fatigue sets its life. A thicker liner would make that worse.
 
 The closeout row leaves the whole gas and coolant pressure to the closeout, which is an upper bound.
 
@@ -85,7 +90,8 @@ Demo engine: 0.38 mm of closeout is needed for the burst pressure of 150 bar(g),
 
 - Elastic stresses and simple collapse formulas. Welds, ports, corners and defects are not covered.
 - The closeout and ribs are taken to be the material of the liner.
-- Bolts are checked at the strength given, with no loss at temperature.
+- The bolts of `structures.flange` are checked at the strength given, with no loss at temperature. Those of `structures.joints` lose strength with `T_bolt`.
+- The creep row shows a station that fails, with the spread of the tests counted, before one that is only outside the tests.
 - Proof and burst factors are those of [@nasa2011jsc65828], as on the [survival page](structures-survival.md).
 
 ## References

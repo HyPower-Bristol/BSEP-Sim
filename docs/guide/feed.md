@@ -60,7 +60,7 @@ The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
 | Pressure needed | the lowest delivery pressure that runs the engine at this point |
 | Flow | propellant flow, to compare with what the supply can give |
 
-**Stand limits** and **Stand tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore these two cards. In test mode, **T8 Stand** checks a fire against a stand that you enter yourself. See [Test stand](../models/stand.md).
+**Stand limits** and **Stand tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore these two cards. In test mode, :app-stand: checks a fire against a stand that you enter yourself. See [Test stand](../models/stand.md).
 
 ## Lines, tanks and valves
 
@@ -134,7 +134,7 @@ The LOx side has no jacket, so only the lines, the orifice and the injector take
 
 ```bash
 bsep run configs/demo_3kN_40bar.yaml                                       # pressure budget
-bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn
+bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn. Exit code 3: the made-up fuel line has no relief valve
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both  # start and stop
 ```
 

@@ -62,6 +62,8 @@
   const uP = () => ku('P'), uT = () => ku('T'), uL = () => ku('Lmm');
   const lim = () => { const l = T1_() && T1_().limit_defs && T1_().limit_defs.T_wg_max; return l && isNum(l.max) ? l.max : null; };
   C.limitK = lim;
+  /* hottest wall known, K: the run, or the 2-D wall section where it was solved and is hotter */
+  C.wallT = t2 => { const s = (t2 && t2.summary) || {}; return s.wall_judged_T_max != null ? s.wall_judged_T_max : s.T_wg_max; };
 
   /* sweep rows -> series grouped by the first other axis; frozen = 1 rows are left out */
   function sweepSeries(d, xk, yk, cols, grp) {
@@ -133,7 +135,7 @@
     const post = (u, b) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: w.ctl.signal }).then(r => r.json().then(j => { if (!r.ok) throw new Error((j.error || {}).message || 'error'); return j; }));
     const L = lim(), one = async of => {
       const p = { of, ok: false };
-      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = b.summary.T_wg_max; p.T_out = b.summary.coolant_T_out; p.spare = b.summary[side()] == null ? null : b.summary[side()] / 1e5; p.ok = (L == null || p.T_wg <= L) && (p.spare == null || p.spare >= 0); p.wall = L != null && p.T_wg > L; }
+      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = C.wallT(b); p.T_out = b.summary.coolant_T_out; p.spare = b.summary[side()] == null ? null : b.summary[side()] / 1e5; p.ok = (L == null || p.T_wg <= L) && (p.spare == null || p.spare >= 0); p.wall = L != null && p.T_wg > L; }
       catch (e) { if (e.name === 'AbortError') throw e; p.err = CAE_FIX.plain(e.message); }
       return p;
     };
@@ -223,7 +225,8 @@
     o.innerHTML = rTable('On the plate', [['Distance', fmt(d.x_over_d, 1), 'exit Ø', W], ['Force along the jet', kd('F', d.force.along, 0), ku('F'), W], ['Force across the jet', kd('F', d.force.side, 0), ku('F'), W], ['Pressure on the plate', kd('P', d.p_peak, 2), ku('P') + '(abs)', W]].concat(h ? [['Film coefficient', to(h.h_low, h.h_max, v => fmt(v / 1e3, 1)), 'kW/(m² K)', W], ['Gas temperature at the wall', kd('T', h.T_recovery, 0), ku('T'), W], ['Heat flux, wall at 300 K', to(h.q_low, h.q_max, v => fmt(v / 1e6, 1)), 'MW/m²', W]].concat(h.times ? [['Time to the highest temperature', tm(h.times[0]) + ' to ' + tm(h.times[1]), 's', W]] : []) : [['Heat transfer', 'not checked', '', W]]))
       + (r ? rTable('Plume radiation', [['Beside the plume', to(r.low.beside, r.high.beside, kw), 'kW/m²', W], ['In the exit plane', to(r.low.base, r.high.base, kw), 'kW/m²', W]]) : '') + (d.notes.length ? '<ul class="flags">' + d.notes.map(n => '<li>' + H(n) + '</li>').join('') + '</ul>' : '');
   };
-  C.SP125 = 'λ from SP-125 Fig 4-12, unvalidated. Against the 2-D Euler solver it reads 0.004 high at 85 % length and ε 6, 0.002 low at ε 20, and 0.003 to 0.004 low at 100 % length.';
+  C.lamFromChart = (c, p) => c.divergent === 'parabola' && !c.contour_xr && c.lambda_div == null && p.lambda_div != null;      // a value given by the user is not the chart's
+  C.SP125 = 'λ from SP-125 Fig 4-12, unvalidated. Against the 2-D Euler solver it reads 0.004 high at 85 % length and ε 6, 0.002 low at ε 20, 0.003 to 0.004 low at 100 % length, and at 60 % length equal at ε 10 and 0.002 low at ε 20.';
   C.sideCard = () => {
     const o = q('#sdOut'), h = q('#ch-side'), t = A.side; if (!o) return; h.innerHTML = '';
     if (!t || t.busy || t.err || t.v !== engine.s.v) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the side load') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The design changed. Work it out again.</div>'; return; }

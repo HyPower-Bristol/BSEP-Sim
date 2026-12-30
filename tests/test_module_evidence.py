@@ -14,7 +14,7 @@ import pytest
 from bsep_sim.validation.registry import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat", "igniter", "injector", "materials", "nozzle", "optimise", "props",
+PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat", "igniter", "injector", "materials", "nozzle", "optimise", "project", "props",
             "report", "server", "stability", "stand", "structures", "thermochem", "ui", "validation")
 D = pd.read_csv(ROOT / "docs/status/modules.csv", keep_default_na=False)
 CHECKS = {c.id for c in REGISTRY}
@@ -32,7 +32,7 @@ Edit docs/status/modules.csv. One line per module, sorted by the first column:
           or a file reader. UNVALIDATED is not enough for a new module
   since   leave it empty
 """
-MAX_GAPS = 121
+MAX_GAPS = 118
 
 
 def modules():

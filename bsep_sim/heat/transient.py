@@ -49,6 +49,7 @@ from bsep_sim.fastinterp import interp as _interp
 from . import curvature
 from .regen import colebrook, fin_efficiency
 
+STILL = 0.02                      # part of the largest flow below which the coolant counts as standing still
 RE_TURB = 1.0e4
 # Shah & London 1978 / Incropera Table 8.1: Nu_T (constant wall temperature) vs b/a (long side over short side)
 _NU_T_AR = (1.0, 1.43, 2.0, 3.0, 4.0, 8.0, 1e6)
@@ -125,13 +126,15 @@ class IPATable:
     c_p, other properties held) so that the equations stay smooth; such states (T >= T_sat(p) - 0.5 K) are reported
     as boiling and are not physical."""
 
-    def __init__(self, coolant, T=np.r_[278.15, np.arange(280.0, 601.0, 5.0)],          # the first one is props/ipa.py T_COLD, the end of the held data
+    def __init__(self, coolant, T=np.arange(255.0, 601.0, 5.0),
                  p=np.array([1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90]) * 1e5):
         from bsep_sim.props import ipa
         self.T, self.p = np.asarray(T, float), np.asarray(p, float)
         self.clamped = 0
         self.tsat = np.array([brentq(lambda t: ipa.psat_ancillary(t) - pp, 250.0, ipa.TC - 1e-3) if pp < ipa.PC
                               else np.inf for pp in self.p])
+        held = np.isfinite(self.tsat)                                     # the boiling line ends at the critical point, which lies between two isobars
+        self._line = np.append(self.p[held], ipa.PC), np.append(self.tsat[held], ipa.TC)
         self.tab = {k: np.full((len(self.p), len(self.T)), np.nan) for k in ("rho", "h", "cp", "mu", "k")}
         for i, pp in enumerate(self.p):
             for j, tt in enumerate(self.T):
@@ -145,11 +148,13 @@ class IPATable:
             self.tab["h"][i, jl + 1:] = self.tab["h"][i, jl] + self.tab["cp"][i, jl] * (self.T[jl + 1:] - self.T[jl])
 
     def tsat_at(self, p):
-        return float(_interp(p, self.p, self.tsat))
+        """Saturation temperature [K] at p [Pa], infinite from the critical pressure on (props/ipa.py TC, PC)."""
+        ps, ts = self._line
+        return math.inf if p >= ps[-1] else float(_interp(p, ps, ts))
 
     def __call__(self, T, p):
         boil = T >= self.tsat_at(p) - 0.5
-        if not (self.p[0] <= p <= self.p[-1] and self.T[0] <= T <= self.T[-1]):
+        if not (self.p[0] <= p <= self.p[-1] and self.T[0] - 1e-6 <= T <= self.T[-1]):
             # integrator trial states can leave the table; clamp, and count it so run() can flag recorded states
             self.clamped += 1
             p = min(max(p, self.p[0]), self.p[-1])
@@ -197,13 +202,32 @@ class TransientResult:
     stopped: str | None = None                 # message of the integrator when it gave up before the end
 
 
+def stations(contour, channels, x0, x1, n):
+    """n stations from x0 to x1, closer together where the gas or the channel area changes, with one at the throat when it lies inside. Every interval holds the same share of
+    1 + r_min (|d ln A_gas/dx| + |d ln A_channel/dx|), r_min the smallest radius."""
+    x = np.linspace(x0, x1, 2001)
+    r = np.array([float(contour.radius(v)) for v in x])
+    a = np.array([channels.section(v, q)[5] * channels.n * channels.branches(v) for v, q in zip(x, r)])
+    m = 1.0 + r.min() * (np.abs(np.gradient(2.0 * np.log(r), x)) + np.minimum(np.abs(np.gradient(np.log(a), x)), 2.0 / r.min()))          # a step in the channels counts for a slope
+    s = np.concatenate([[0.0], np.cumsum(0.5 * (m[1:] + m[:-1]) * np.diff(x))])
+    if x0 < 0.0 < x1:                                            # both sides of the throat get whole intervals
+        c = float(np.interp(0.0, x, s))
+        k = min(max(int(round((n - 1) * c / s[-1])), 1), n - 2)
+        levels = np.concatenate([np.linspace(0.0, c, k + 1), np.linspace(c, s[-1], n - k)[1:]])
+    else:
+        levels = np.linspace(0.0, s[-1], n)
+    out = np.interp(levels, s, x)
+    out[0], out[-1] = x0, x1
+    return out
+
+
 class TransientCircuit:
     def __init__(self, contour, channels, props, coolant_h, k_wall, cp_wall, rho_wall, *, t_closeout,
                  direction="counter", n_stations=60, n_liner=6, x_range=None, re_turb=RE_TURB):
         self.con, self.ch, self.props, self.coolant_h = contour, channels, props, coolant_h
         self.k, self.cp, self.rho_w, self.re_turb = k_wall, cp_wall, rho_wall, re_turb
         x0, x1 = x_range if x_range else (contour.x_injector, contour.x_exit)
-        xs = np.linspace(x0, x1, n_stations)
+        xs = stations(contour, channels, x0, x1, n_stations)
         if direction not in ("counter", "co"):
             raise ValueError("direction must be 'counter' or 'co'")
         self.x = xs[::-1] if direction == "counter" else xs
@@ -214,6 +238,7 @@ class TransientCircuit:
         L = np.zeros(n_stations)                                    # cell length: half segments either side
         L[:-1] += seg / 2
         L[1:] += seg / 2
+        self.after = np.append(seg / 2, 0.0) / L                    # part of the cell that lies past the station
         if channels.n_wall != channels.n:
             raise ValueError("interleaved legs (n_circ != n) are not supported by the transient model")
         self.n = channels.n
@@ -266,22 +291,36 @@ class TransientCircuit:
         return T >= self.props.tsat_at(p) - 0.5 if hasattr(self.props, "tsat_at") else False
 
     def _boiled(self, Tb, t):
-        p = self._pressures(Tb, t, max(self.inp.mdot(t), 0.0))
-        return np.array([bool(self._boil(T, q)) for T, q in zip(Tb, p)])
+        m = max(self.inp.mdot(t), 0.0)
+        Ts = self._station_T(Tb, self.inp.T_in(t), m)
+        return np.array([bool(self._boil(T, q)) for T, q in zip(Ts, self._pressures(Ts, t, m))])
+
+    def _station_T(self, Tb, Tin, m):
+        """Coolant temperature at the stations. An unknown of `Tb` is what leaves its cell, half a cell past the station, so with flow the station lies between that and what
+        enters, by the lengths of the two halves: at the inlet station it is the inlet itself, at the outlet station the last cell. Without flow a cell has one temperature: the weight falls to zero below STILL of the largest flow."""
+        w = min(m / (STILL * self.m_ref), 1.0)
+        w = w * w * (3.0 - 2.0 * w)
+        up = np.concatenate([[Tin], Tb[:-1]])
+        return Tb + w * self.after * (up - Tb)
 
     def _pressures(self, Tb, t, m):
-        p = np.empty(self.N)
-        p[-1] = self.inp.p_out(t)
-        for j in range(self.N - 2, -1, -1):
-            gj = self.g[j + 1]
-            s = self.props(Tb[j + 1], p[j + 1])
+        """Pressure at the stations from the outlet back, with the mean gradient of the two ends of each segment."""
+        def gradient(j, pj):
+            gj = self.g[j]
+            s = self.props(Tb[j], pj)
             G = m / (gj["n"] * gj["area"])
             re = max(abs(G) * gj["dh"] / s["mu"], 1.0)
             f = _friction(re, self.ch.rel_roughness(gj["dh"]))
             if gj["k_n"] is not None and re >= self.re_turb:
                 f *= curvature.friction_factor_ratio(re, gj["dh"], gj["k_n"])
-            dsp = self.seg[j] * 0.5 * (gj["pf"] + self.g[j]["pf"])
-            p[j] = p[j + 1] + f * dsp / gj["dh"] * G * abs(G) / (2.0 * s["rho"])
+            return f * gj["pf"] / gj["dh"] * G * abs(G) / (2.0 * s["rho"])
+        p = np.empty(self.N)
+        p[-1] = self.inp.p_out(t)
+        g = gradient(self.N - 1, p[-1])
+        for j in range(self.N - 2, -1, -1):
+            up = gradient(j, p[j + 1] + g * self.seg[j])              # the density hardly depends on pressure: one step is enough
+            p[j] = p[j + 1] + 0.5 * (g + up) * self.seg[j]
+            g = up
         return p
 
     def _rhs(self, t, y, record=None):
@@ -289,15 +328,16 @@ class TransientCircuit:
         m = max(self.inp.mdot(t), 0.0)
         Tw = y[:N * nw].reshape(N, nw)
         Tb = y[N * nw:]
-        p = self._pressures(Tb, t, m)
-        dy = np.zeros_like(y)
         Tin = self.inp.T_in(t)
+        Ts = self._station_T(Tb, Tin, m)
+        p = self._pressures(Ts, t, m)
+        dy = np.zeros_like(y)
         for j in range(N):
             gj = self.g[j]
             T = Tw[j]
             nl = self.nl
             Twg, Twc, Tc = T[0], T[nl], T[nl + 1]
-            hc, reg, s = self._hc(j, Tb[j], Twc, p[j], m)
+            hc, reg, s = self._hc(j, Ts[j], Twc, p[j], m)
             q = self.inp.gas_q(self.x[j], Twg, t)
             k = np.array([self.k(0.5 * (T[i] + T[i + 1])) for i in range(nl)])
             Qcond = k * gj["G"] * (T[:nl] - T[1:nl + 1])           # W/m between liner nodes
@@ -305,8 +345,8 @@ class TransientCircuit:
             psi = 1.0
             if gj["k_n"] is not None and reg == 2:
                 psi = curvature.face_factor(m / (gj["n"] * gj["area"]) * gj["dh"] / s["mu"], gj["dh"], gj["k_n"])
-            Qc = hc * (Twc - Tb[j]) * (psi * gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
-            Qo = hc * (Tc - Tb[j]) * gj["A_out"]
+            Qc = hc * (Twc - Ts[j]) * (psi * gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
+            Qo = hc * (Tc - Ts[j]) * gj["A_out"]
             net = np.zeros(nl + 1)
             net[0] += q * gj["pg"]
             net[:-1] -= Qcond
@@ -317,12 +357,13 @@ class TransientCircuit:
             dy[j * nw + nl + 1] = -Qo / (self.rho_w * self.cp(Tc) * gj["V_out"])
             # coolant cell j: hold-up, upwind inflow from j-1 (or the inlet), heat from liner fin path + closeout
             T_up = Tb[j - 1] if j > 0 else Tin
+            out = self.props(Tb[j], p[j])                               # the state that leaves the cell
             h_up = self.props(T_up, p[j])["h"]
             hold = s["rho"] * gj["n"] * gj["area"] * gj["L"] * gj["pf"]
             Qin = gj["n"] * gj["L"] * (Qc + Qo)                        # per cell: n channels x contour length
-            dy[self._idx_cool(j)] = (m * (h_up - s["h"]) + Qin) / (hold * s["cp"])
+            dy[self._idx_cool(j)] = (m * (h_up - out["h"]) + Qin) / (hold * s["cp"])
             if record is not None:
-                record.append((j, Twg, Twc, Tc, Tb[j], p[j], q, hc, reg,
+                record.append((j, Twg, Twc, Tc, Ts[j], p[j], q, hc, reg,
                                s["boil"], self._boil(Twc, p[j]), Qin, q * gj["pg"] * gj["L"] * gj["n"]))
         return dy
 
@@ -341,12 +382,13 @@ class TransientCircuit:
         return S.tocsr()
 
     def outlook(self, t, y):
-        """Where the coolant left in the jacket can still go, per station at time t: dict(T_b, rate [K/s], T_sat, T_most [K]). T_most is the energy bound
-        highest_coolant_T, with the heat of the stations upstream added while coolant flows (bounds_along_flow). Needs self.inp, and holds once the gas heat is off."""
+        """Where the coolant left in the jacket can still go, per station at time t: dict(T_b, rate [K/s], T_sat, T_most [K]). T_b is at the station, as in the
+        result. T_most is the energy bound highest_coolant_T from what leaves the cell, with the heat of the stations upstream added while coolant flows (bounds_along_flow). Needs self.inp, and holds once the gas heat is off."""
         N, nw, nl = self.N, self.nw, self.nl
         m = max(self.inp.mdot(t), 0.0)
         Tw, Tb = y[:N * nw].reshape(N, nw), y[N * nw:]
-        p = self._pressures(Tb, t, m)
+        Ts = self._station_T(Tb, self.inp.T_in(t), m)
+        p = self._pressures(Ts, t, m)
         rate = self._rhs(t, y)[N * nw:]
         if getattr(self, "_heat", None) is None:
             self._heat = wall_heat_table(self.cp)
@@ -357,7 +399,7 @@ class TransientCircuit:
             s = [self.props(float(x), p[j]) for x in grid[::4]]
             return highest_coolant_T(Tw[j], self.rho_w * np.append(gj["Vn"], gj["V_out"]), self._heat, T, grid[::4], [q["rho"] * q["cp"] for q in s], gj["area"] * gj["pf"])
         most = bounds_along_flow(Tb, self.inp.T_in(t), bound) if m > 0.0 else np.array([bound(j, float(T)) for j, T in enumerate(Tb)])
-        return dict(T_b=Tb.copy(), rate=rate, T_sat=np.array([self.props.tsat_at(q) for q in p]), T_most=most, flow=m)
+        return dict(T_b=Ts, rate=rate, T_sat=np.array([self.props.tsat_at(q) for q in p]), T_most=most, flow=m)
 
     def is_settled(self, look, T_high, boiled):
         """Every station has boiled (`boiled`, per station), or cannot boil. When none has boiled, none can pass the highest coolant temperature seen, T_high, by more
@@ -377,6 +419,7 @@ class TransientCircuit:
         steps up to soak_step, until every station is settled or has boiled, or t_max is reached. The part inside t_span does not change.
         t_quiet: the inputs have their last values from this time on, and nothing is settled before it. until_settled=False: go on to t_max in any case."""
         self.inp, self.end, stopped = inputs, None, None
+        self.m_ref = max(float(inputs.mdot(v)) for v in np.linspace(*t_span, 400)) or 1.0
         N, nl = self.N, self.nl
         first = output_times(t_eval, t_span[1])
         ends = len(first) > len(t_eval)                                   # one more output at the end, to go on from: it is not kept
@@ -395,7 +438,7 @@ class TransientCircuit:
                 for i in new:
                     boiled |= self._boiled(Y[N * self.nw:, i], t[i])
                 self.end = look = self.outlook(tn, y)
-                high = max([high, float(look["T_b"].max())] + [float(Y[N * self.nw:, i].max()) for i in new if t[i] > t_cut + dt])          # from the first output after cut-off on
+                high = max([high, float(look["T_b"].max())] + [float(self._station_T(Y[N * self.nw:, i], self.inp.T_in(t[i]), max(self.inp.mdot(t[i]), 0.0)).max()) for i in new if t[i] > t_cut + dt])          # from the first output after cut-off on
                 settled = (t_quiet is None or tn >= t_quiet - 1e-9) and self.is_settled(look, high, boiled)
                 if (settled and until_settled) or t_max is None or tn >= t_max - 1e-9:
                     break

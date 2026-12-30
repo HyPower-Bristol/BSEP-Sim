@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Free jets and demo plume in OpenFOAM against the measured shock positions, the fast solver and hand calculations.
+"""Free jets, demo plume and nozzles of other engines in OpenFOAM against the measured shock positions, the fast solver and hand calculations.
 
 Works out every check of docs/verification/plume-cfd.md again from the records in data/verification/plume. The limits are those written there
 before the runs.
@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] / "data/verification/plume"
 MEASURED = dict(jet_sonic=2.90, jet_mach15=3.07)        # NASA TR R-6 Fig 8
 FASTER = dict(jet_mach20=2.95, jet_mach25=4.28, jet_mach30=4.25)        # the second plan of the page, meshes medium and fine
+OWN = ("example_1kN_50bar", "example_2kN_30bar_lox_methane", "aerojet_kee6_calorimeter")        # engine files, 30 and 44 cells across the exit radius
 EXIT = dict(jet_sonic=(1.0, 9.80), jet_mach15=(1.5, 5.99))
 
 
@@ -34,7 +35,7 @@ def checks():
     """{check: (value, limit, inside)}, values as fractions. inside is None when a run cannot be judged."""
     r = {n: load(n) for n in (f"{k}_{m}" for k in (*MEASURED, "demo_plume") for m in ("coarse", "medium"))}
     r |= {n: load(n) for n in (f"{k}_{m}" for k in FASTER for m in ("medium", "fine"))}
-    fast = load("demo_fast_solver")["fast"]
+    fast = load("demo_fast_solver")["fine"]
     out = {}
 
     def loose(n):
@@ -63,9 +64,24 @@ def checks():
     return out
 
 
+def own_nozzles():
+    """The nozzles other than the demo, {check: (value, limit, inside)}. The 2-D answers stand in the records, worked out before the runs."""
+    out = {}
+    for n in OWN:
+        a, b = load(f"{n}_30"), load(f"{n}_44")
+        for q in ("mdot", "thrust_vac"):
+            out[f"{n} {q}, 44 cells against 2-D"] = (b[q] / b[f"{q}_2d"] - 1, 0.01)
+            out[f"{n} {q}, 30 to 44 cells"] = (b[q] / a[q] - 1, 0.01)
+        still = max(r[k] for r in (a, b) for k in ("mdot_halves", "thrust_vac_halves"))
+        out[f"{n} averaged long enough"] = (still, 0.001)
+        judged = still < 0.001 and b["separated"] is False and not (a["not_checked"] or b["not_checked"])
+        out.update({k: (v, lim, abs(v) < lim if judged or "long enough" in k else None) for k, (v, lim, *_) in out.items() if k.startswith(n)})
+    return out
+
+
 def main():
-    for k, (v, lim, ok) in checks().items():
-        print(f"{k:55s} {100 * v:+7.2f} %  limit {100 * lim:.0f} %  {'NOT CHECKED' if ok is None else 'pass' if ok else 'FAIL'}")
+    for k, (v, lim, ok) in {**checks(), **own_nozzles()}.items():
+        print(f"{k:55s} {100 * v:+7.2f} %  limit {100 * lim:g} %  {'NOT CHECKED' if ok is None else 'pass' if ok else 'FAIL'}")
     x, b = load("jet_mach15_68_cells"), load("jet_mach15_medium")
     print(f"{'extra run, jet_mach15 with 68 cells':55s} {100 * (x['shock_over_d'] / MEASURED['jet_mach15'] - 1):+7.2f} %  not part of the plan, {100 * (x['shock_over_d'] / b['shock_over_d'] - 1):+.1f} % from the medium mesh, so NOT CHECKED")
     for k, (m, ratio) in EXIT.items():

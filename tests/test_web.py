@@ -498,6 +498,8 @@ def test_delete_moves_to_trash_restores_and_is_path_safe(server, d):
     finally:
         for p in made + list(trash.glob(f"{n}*.yaml")):
             p.unlink(missing_ok=True)
+        for p in (inputs.DESIGNS / ".history" / n, *trash.glob(f"{n}*.versions")):
+            shutil.rmtree(p, ignore_errors=True)
 
 
 # ---- upload to the local server and After the fire page --------------------------------------------------------------

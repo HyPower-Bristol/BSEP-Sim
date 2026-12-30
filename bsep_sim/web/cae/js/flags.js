@@ -35,6 +35,10 @@
     [/^Three fires/, ['fires'], /^Three fires/, 'three-fires'],
     [/^The wall screen/, [], /^Yield factor/, 'stress'],
     [/^Chug gain sum/, ['dpf', 'dpo'], /^Gain sum$|^Unconditionally stable$/, 'stability'],
+    [/^Injector cannot be built: [^.]*inlets/, ['rbo', 'rbf'], /^Can be built$/, 'injector-layout'],
+    [/^Injector (cannot be built|NOT CHECKED)/, ['n'], /^Can be built$/, 'injector-layout'],
+    [/^Injector plate at/, ['ip_t'], null, 'injector-plate'],
+    [/^Propellant dome at/, ['id_t'], null, 'injector-plate'],
     [/^Throat Cd/, ['dt'], /^Throat Ø/, 'discharge']
   ];
   const FLAG = { place: text => { const p = PLACES.find(x => x[0].test(text)); return p ? { rows: p[1], label: p[2], wk: p[3], stage: p[4] } : null; } };

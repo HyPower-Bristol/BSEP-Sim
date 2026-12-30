@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from bsep_sim.heat.pointcheck import off_points, smooth_points
 from bsep_sim.engine import wall_limit
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
@@ -49,6 +50,7 @@ class EngineResult:
     gas: object | None = None
     rough_gas: object | None = None
     coating_gas: object | None = None
+    circuits: list = field(default_factory=list)          # analysed cooling circuits, empty without cooling or without its march
     summary: dict = field(default_factory=dict)
     flags: list = field(default_factory=list)
     manifest: dict = field(default_factory=dict)
@@ -174,8 +176,8 @@ def exit_pressure(res) -> float:
     pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
-        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, 298.15, o.prop).pc_over_pe
-    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop)
+        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, o.fuel_T, o.prop).pc_over_pe
+    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
 
 
 def moc_gamma(cfg: EngineConfig) -> float:
@@ -206,10 +208,11 @@ def certain_stops(cfg) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, ipa_table: bool = False) -> EngineResult:
+def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, ipa_table: bool = False, judge_wall: bool = True) -> EngineResult:
     """gas_scale multiplies the Bartz constant. It exists only to evaluate the held-out residual band
     (engine/band.py); any value other than 1 is flagged and is not a design value. ipa_table swaps the IPA property
-    model for a table of it (heat.regen.IPATableCoolant), for design studies; off by default."""
+    model for a table of it (heat.regen.IPATableCoolant), for design studies; off by default. judge_wall holds the hot wall to the limit of its liner
+    (heat.wall_section.judge); callers that hold it to a limit of their own switch it off."""
     if not gas_scale > 0:
         raise ValueError(f"gas_scale must be > 0, got {gas_scale}")
     o, c = cfg.operating, cfg.chamber
@@ -233,7 +236,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         from bsep_sim.heat import film as fm
         fr = cfg.film.fraction
         film_perf = fm.film_performance_penalty(o.pc, o.of / (1 - fr), fr, c.eps, basis="fuel", frozen=o.frozen,
-                                                p_amb=o.p_amb, dfh_source=o.ipa_dfh_source, fuel_T=o.fuel_T)
+                                                p_amb=o.p_amb, dfh_source=o.ipa_dfh_source, fuel_T=o.fuel_T, **o.prop)
         cstar = o.eta_cstar * film_perf.cstar
         isp_sl = o.eta_cstar * film_perf.isp_amb
     if c.thrust is not None:
@@ -279,12 +282,18 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+        if judge_wall:
+            _judge_wall(res)
         res.flags.extend(wall_limit.flags(cfg, con))
     elif cfg.feed is not None:
         _budget(res)
     if cfg.cooling is None and cfg.screens is not None and cfg.screens.head_end:
         from bsep_sim.heat import head_end
         head_end.run(res)                          # says that it was not checked
+    if cfg.structures is not None and cfg.structures.joints:
+        from bsep_sim.structures import joints
+        res.joints = joints.of(res)
+        res.flags.extend(joints.flags(res.joints))
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
         from bsep_sim.heat import injector_face as _face
         _face.run(res)
@@ -301,6 +310,28 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
             res.flags.append("delivered Isp: not evaluated without the cooling march (it needs the wall temperature)")
     res.manifest = manifest(cfg)
     return res
+
+
+def _judge_wall(res):
+    from bsep_sim.heat import wall_section
+    w = wall_limit.wall_limit(res.config, tensile_table=True)
+    if w.limit is not None:
+        wall_section.record(res, wall_section.judge(res, w.limit), w.source if w.source.startswith("the ") else "the " + w.source if w.source.startswith("end of") else w.source)
+
+
+def hot_faces(res):
+    """[(circuit index, leg index, hottest metal at the hot face at each station of the leg, K, or None where the 2-D section cannot be solved)]. The march with
+    the heat that spreads sideways added, never below the march (heat.wall_section). The strength, creep and coating checks read this."""
+    from bsep_sim.heat import wall_section
+    out = []
+    for i, c in enumerate(res.circuits):
+        for j, leg in enumerate(c["legs"]):
+            try:
+                d = wall_section.over_march(res, c, i, leg)
+            except (RuntimeError, ValueError):
+                d = None
+            out.append((i, j, None if d is None else np.asarray(leg.arrays()["T_wg"], float) + d))
+    return out
 
 
 def _losses(res):
@@ -330,7 +361,7 @@ def _losses(res):
             raise ValueError(NO_WALL_T)
         tr = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
         bl = losses.boundary_layer(res.contour, res.mdot, tr.mu, gam, tw)
-        d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop)
+        d = losses.bl_thrust_coefficient_loss(res.contour, bl, o.pc, o.of, gam, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
         d_cf_bl = d["dcf_vac"]
         sm.update(bl_theta_exit_mm=bl.theta_exit * 1e3, bl_delta_star_exit_mm=bl.delta_star_exit * 1e3,
                   bl_delta_star_throat_mm=bl.delta_star_throat * 1e3, bl_cd_displacement=d["cd_displacement"],
@@ -373,7 +404,7 @@ def _nozzle(res):
         pn = o.pc / res.perf.pinj_over_pinf
         sl = performance.sea_level_performance(res.contour, pn, o.of, o.p_amb, criterion="schmucker",
                                                dfh_source=o.ipa_dfh_source, frozen=o.frozen, eta_cstar=o.eta_cstar,
-                                               prop=o.prop)
+                                               prop=o.prop, fuel_T=o.fuel_T)
         res.summary.update(nozzle_separated=float(sl.separated), psep_over_pa=sl.psep_over_pa,
                            isp_sl_nozzle=sl.isp + (o.eta_cstar * (res.perf.isp_vac - cea.performance(pn, o.of, cfg.chamber.eps, o.ipa_dfh_source, fuel_T=o.fuel_T,
                                                                                                       **o.prop).isp_vac) if o.freeze_eps is not None else 0.0))
@@ -465,9 +496,13 @@ def _nozzle(res):
     if cfg.film is not None:
         res.flags.append("nozzle separation and divergence Cf evaluated for uniform mixing at the overall O/F "
                          "(film stream not resolved)")
-    cd = discharge.cd_throat(cfg.chamber.r1_over_rt, res.perf.gamma_chamber)
-    res.summary["cd_inviscid"] = cd.cd
-    res.flags.append(f"throat Cd {cd.cd:.4f} inviscid, {cd.status}: {cd.note}")
+    if cfg.chamber.r1_over_rt < discharge.R_MIN:              # reported only: the throat size does not use it
+        res.flags.append(f"throat Cd NOT CHECKED: r1_over_rt {cfg.chamber.r1_over_rt:g} is below {discharge.R_MIN:g}, where the series for the discharge coefficient "
+                         "diverges. A sharp throat passes less flow than the ideal value used here")
+    else:
+        cd = discharge.cd_throat(cfg.chamber.r1_over_rt, res.perf.gamma_chamber)
+        res.summary["cd_inviscid"] = cd.cd
+        res.flags.append(f"throat Cd {cd.cd:.4f} inviscid, {cd.status}: {cd.note}")
 
 
 def _where(w, con):
@@ -515,9 +550,9 @@ def performance_sweep(cfg: EngineConfig, of=None, pc=None, eps=None) -> list[dic
 
 
 def _ipa_table_class():
-    """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 280-600 K, 10-150 bar, liquid only
+    """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 255-600 K, 10-150 bar, liquid only
     below the critical pressure). It reproduces heat.regen.IPATableCoolant node for node over that class's 50-150 bar,
-    285-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
+    255-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
     code share one table. heat.regen.IPATableCoolant is kept only for the live server's own comparison."""
     from bsep_sim.engine.offdesign import IPATableWide
     return IPATableWide
@@ -616,7 +651,11 @@ def _march_circuit(res, k, gas, p_in):
         mcool = k.mdot
     if k.correlation == "spencer_rousar" and k.coolant != "LOX":
         raise ValueError("Spencer-Rousar Eq 7 is an oxygen correlation")
-    corr = {"dittus_boelter": regen.h_dittus_boelter, "spencer_rousar": regen.h_spencer_rousar}[k.correlation]
+    if k.correlation == "liu_winterton":
+        from bsep_sim.heat.flow_boiling import FlowBoiling
+        corr = FlowBoiling(k.coolant)
+    else:
+        corr = {"dittus_boelter": regen.h_dittus_boelter, "spencer_rousar": regen.h_spencer_rousar}[k.correlation]
     xr = tuple(sorted((_where(k.x_from, con), _where(k.x_to, con))))
     if xr[1] - xr[0] < 1e-6:
         raise ValueError(f"cooling span x_from {k.x_from!r} to x_to {k.x_to!r} has zero length: nothing is cooled")
@@ -641,8 +680,8 @@ def _march_circuit(res, k, gas, p_in):
 # lowest coolant Reynolds number each correlation is for. Dittus-Boelter: Humble, Lowdermilk and Desmon, NACA Report 1020 (1951), pages 349 and 350: 0.023 Re^0.8 Pr^0.4
 # represents their tube data above about 10,000, and below it no single line does (air, surface properties). The transient model leaves it there too. Spencer-Rousar: the lowest
 # Reynolds number of the held oxygen tests (data/validation/sc_oxygen_spencer_residuals.csv).
-RE_RANGE = {"dittus_boelter": 1.0e4, "spencer_rousar": 1.8e5}
-RE_NAME = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar"}
+RE_RANGE = {"dittus_boelter": 1.0e4, "spencer_rousar": 1.8e5, "liu_winterton": 1.0e4}          # the last one rests on Dittus-Boelter
+RE_NAME = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar", "liu_winterton": "Dittus-Boelter"}
 RE_LAMINAR = 2300.0
 
 
@@ -681,7 +720,7 @@ def _cold_ipa(cfg):
     T += [k.T_in for k in cfg.cooling or [] if k.coolant == "IPA"]
     for t in T:
         ipa.check_cold(t)
-    return ipa.COLD_NOTE if any(t < ipa.T_MIN for t in T) else None
+    return f"{ipa.COLD_NOTE}. The coldest IPA here is at {min(T):.1f} K" if T and min(T) < ipa.T_MIN else None
 
 
 # Gas side with a soot layer against the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (docs/verification/copper-chamber-tests.md). The layer was inferred on another chamber, cooled with LOX
@@ -693,9 +732,22 @@ SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wal
 SOOT_SHORT = "a soot layer inferred on another chamber read the throat heat flux 57 % low against NASA TP-2862, so this value can be on the unsafe side"
 
 
+def _less_heat(cfg):
+    """What takes heat off the wall in this design, a list: a deposit, a coating, a gas side scaled below 1. All three do what a soot layer does."""
+    g = cfg.gas_side
+    return ([] if cfg.deposit is None or not cfg.deposit.thickness else [f"a deposit of {cfg.deposit.thickness * 1e6:.0f} um"]) + (
+        [] if cfg.coating is None else [f"a coating of {cfg.coating.thickness * 1e6:.0f} um"]) + ([] if g is None or not g.scale < 1.0 else [f"a gas side scaled by {g.scale:g}"])
+
+
 def soot_layer(cfg):
-    """Whether the wall results of this design rest on a layer on a LOX/RP-1 chamber wall."""
-    return cfg.deposit is not None and cfg.cooling is not None and cfg.operating.fuel == "RP1" and cfg.operating.oxidizer == "LOX"
+    """Whether the wall results of this design rest on a layer on the wall of a chamber that burns RP-1, or on a heat flux lowered in its place."""
+    return cfg.cooling is not None and cfg.operating.fuel == "RP1" and bool(_less_heat(cfg))
+
+
+def soot_text(cfg):
+    """SOOT_TEXT with what stands for the layer in this design."""
+    ox = cfg.operating.oxidizer
+    return SOOT_TEXT + f". This design has {' and '.join(_less_heat(cfg))}" + ("" if ox == "LOX" else f", and no comparison is held for {ox} with RP-1")
 
 
 # Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
@@ -705,34 +757,58 @@ RA_OVER_DH_HELD = 0.0044
 DP_RATIO = {"none": (0.45, 0.22),                       # no roughness set, a smooth wall: all 45 channels (highest 0.99, the 11 as-built ones 0.26 in the median)
             "line": (0.75, 0.57),                       # Ra along a line, Ra/Dh below the limit: 26 channels, highest 0.99
             "areal_filtered": (0.91, 0.70)}             # Sa after a 0.8 mm filter, Sa/Dh below the limit: 25 channels, highest 1.47. Sa without a filter: 0.96 to 2.62, no entry
+# the same above the limit, where the model does better: 19 channels along a line, 20 with the filter. Not flagged, and the lowest one still counts against a spare supply pressure
+DP_RATIO_ABOVE = {"line": (1.0, 0.77), "areal_filtered": (1.0, 0.85)}
+SA_OVER_DH_HELD = 0.0039                 # the smoothest of the 45 channels by the roughness without a filter. Below it that roughness is outside the comparison
+KS_OVER_DH_HELD = 0.0008                 # sand grain that gives the measured friction (Colebrook): 44 of the 45 channels lie above, the smoothest at 0.0001, the next at 0.0009
 JACKET_DP_LOW = "JACKET PRESSURE DROP CAN READ LOW"
 
 
+def _sand_grain(ch):
+    return ch.ra_faces is None and ch.ra is None and ch.roughness > 0
+
+
+def _areal(ch):
+    return ch.ra_faces is None and bool(ch.ra) and ch.ra_kind == "areal"
+
+
+def _held(ch):
+    """Roughness over Dh below which these channels are flagged."""
+    return KS_OVER_DH_HELD if _sand_grain(ch) else SA_OVER_DH_HELD if _areal(ch) else RA_OVER_DH_HELD
+
+
 def _dp_ratio(ch):
-    """Ratios for the roughness of these channels. A kind that is not known takes those of the line roughness, the lowest of the three kinds."""
+    """Ratios (median, lowest) below and above _held for the roughness of these channels. A kind that is not known takes those of the line roughness, the lowest of the
+    three kinds, and so does an areal one below the smoothest channel. A sand grain below that of the printed channels is a smooth wall."""
     if ch.ra_faces is None and not ch.ra:
-        return DP_RATIO["none"]
-    return DP_RATIO[ch.ra_kind if ch.ra_faces is None and ch.ra_kind in DP_RATIO else "line"]
+        return DP_RATIO["none"], (1.0, 1.0)
+    kind = ch.ra_kind if ch.ra_faces is None and ch.ra_kind in DP_RATIO else "line"
+    return DP_RATIO[kind], (1.0, 1.0) if _areal(ch) else DP_RATIO_ABOVE[kind]
 
 
 def smooth_channels(ch, con, xs):
-    """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model, or an areal roughness without a
-    filter, with which no channel was below 0.96. No roughness at all counts as Ra = 0."""
-    if ch.ra_faces is None and (ch.ra is None and ch.roughness > 0 or ch.ra and ch.ra_kind == "areal"):
-        return None
-    ra = [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
+    """Roughness over Dh at the stations xs: Ra, or the sand grain where the design gives that. No roughness at all counts as Ra = 0."""
+    ra = [ch.roughness for x in xs] if _sand_grain(ch) else [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
     return np.array([r / ch.section(float(x), float(con.radius(float(x))))[6] for r, x in zip(ra, xs)])
 
 
 def smooth_channel_text(q, ch):
     """Why the jacket pressure drop can read low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
-    if q is None or not (q < RA_OVER_DH_HELD).any():
+    held = _held(ch)
+    if not (q < held).any():
         return ""
     end = ". The supply pressure to set can be short by the same amount (UNVALIDATED, docs/models/regen-cooling.md)"
-    if ch.ra_faces is None and not ch.ra:
+    if ch.ra_faces is None and not ch.ra and not _sand_grain(ch):
         return (f"{JACKET_DP_LOW}: no channel roughness is set, so the friction is that of a smooth wall. Against water flow in 45 printed channels a smooth wall gave 0.22 to 0.99 of the "
                 f"measured pressure drop, 0.45 in the median and 0.26 for the 11 as-built ones{end}")
-    where = f"the channel is smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}"
+    n = f"at {int((q < held).sum())} of {len(q)} stations"
+    if _sand_grain(ch):
+        return (f"{JACKET_DP_LOW}: the sand-grain roughness over the channel size is down to {q.min():.2g} {n}. The friction of 44 of 45 printed channels stands for {held:g} or more, so this is a "
+                f"smooth wall. Against water flow in them a smooth wall gave 0.22 to 0.99 of the measured pressure drop, 0.45 in the median. A drawn or machined wall can be that smooth{end}")
+    if _areal(ch):
+        return (f"{JACKET_DP_LOW} OR HIGH: the surface roughness without a filter over the channel size is down to {q.min():.4f} {n}, below the {held:g} of the smoothest of the 45 printed channels "
+                f"it was compared with. How the pressure drop reads there is not known, so the lowest ratios of all kinds of roughness are taken, 0.57 and 0.75 in the median{end}")
+    where = f"the channel is smooth for the roughness model {n}, Ra/Dh down to {q.min():.4f}"
     kind = ch.ra_kind if ch.ra_faces is None else None
     if kind == "line":
         return (f"{JACKET_DP_LOW}: {where}. Its roughness was measured along a line, and the model takes one of the surface. Below Ra/Dh = {RA_OVER_DH_HELD:g} it gave 0.57 to 0.99 of the pressure "
@@ -750,32 +826,88 @@ def jacket_dp_notes(res):
 def jacket_dp_short(sm, prop):
     """Short form for a table row: what the jacket drop of the fuel or the oxidiser would add at the median and at the lowest ratio, or an empty text."""
     a = sm.get(f"{prop}_jacket_dp_add_median")
-    return "" if a is None else f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {sm[f'{prop}_jacket_dp_add_max'] / 1e5:.2g} bar at the worst"
+    if a is None:
+        return ""
+    top = sm[f"{prop}_jacket_dp_add_max"] / 1e5
+    return (f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {top:.2g} bar at the worst" if a > 0 else
+            f"{top:.2g} bar more at the worst of the printed channels")
 
 
 def _smooth_channel_flag(res):
-    """Flag for channels below the roughness where the pressure drop of the march holds. No number of the march changes."""
+    """Flag for channels below the roughness where the pressure drop of the march holds, and what the drop can read low by, also above it. No number of the march changes."""
     add = {}
     for i, c in enumerate(res.circuits):
         ch, low, dp, qs = c["channels"], 0.0, 0.0, []
         for leg in c["legs"]:
             a = leg.arrays()
             q = smooth_channels(ch, res.contour, a["x"])
-            if q is None:
-                break
-            w, d = (q < RA_OVER_DH_HELD).astype(float), -np.diff(a["p"])
+            w, d = (q < _held(ch)).astype(float), -np.diff(a["p"])
             low, dp = low + float(np.sum(d * 0.5 * (w[:-1] + w[1:]))), dp + float(d.sum())
             qs.append(q)
-        text = smooth_channel_text(np.concatenate(qs), ch) if qs else ""
-        if not text:
+        text, (below, above) = smooth_channel_text(np.concatenate(qs), ch), _dp_ratio(ch)
+        med, top = (low * (1.0 / v - 1.0) + (dp - low) * (1.0 / w - 1.0) for v, w in zip(below, above))
+        if not top > 0.0:
             continue
-        med, top = (low * (1.0 / v - 1.0) for v in _dp_ratio(ch))
         prop = "fuel" if c["cfg"].coolant in FUEL_COOLANTS else "ox" if c["cfg"].coolant == "LOX" else "water"
         old = add.get(prop, (0.0, 0.0))
         add[prop] = (max(old[0], med), max(old[1], top))
-        res.flags.append(text + f". Circuit {i + 1}: {dp / 1e5:.2f} bar here, {(dp + med) / 1e5:.2f} bar at the median ratio and {(dp + top) / 1e5:.2f} bar at the lowest")
+        if text:
+            res.flags.append(text + f". Circuit {i + 1}: {dp / 1e5:.2f} bar here, {(dp + med) / 1e5:.2f} bar at the median ratio and {(dp + top) / 1e5:.2f} bar at the lowest")
     for prop, (med, top) in add.items():
         res.summary.update({f"{prop}_jacket_dp_add_median": med, f"{prop}_jacket_dp_add_max": top})
+
+
+def _flow_boiling(res):
+    """Boiling at the channel floor (heat.flow_boiling) for circuits that ask for it: where it acts, the margin to the critical heat flux and what is not checked."""
+    from bsep_sim.heat import boiling, flow_boiling as fb
+    sm = res.summary
+    for ic, c in enumerate(res.circuits):
+        k = c["cfg"]
+        if k.correlation != "liu_winterton":
+            continue
+        where, n, on, dry, worst, gain, open_, why = f"BOILING circuit {ic + 1}: ", 0, 0, 0, None, 1.0, 0, {}
+        for leg in c["legs"]:
+            a = leg.arrays()
+            n += len(a["x"])
+            for x, p, Tb, Tw, V, h, psi, g, re in zip(*(a[q] for q in ("x", "p", "T_b", "T_wc", "velocity", "h_c", "psi_floor", "boil", "Re"))):
+                Ts = fb.t_sat(k.coolant, float(p))
+                if Ts is None and p < fb.fluid(k.coolant)[0]:
+                    if Tw <= Tb + 1e-9:
+                        continue
+                    w = ["the pressure is " + (f"above {fb.PR_RANGE[1]:g}" if p > 0.5 * fb.fluid(k.coolant)[0] else f"below {fb.PR_RANGE[0]:g}") + " of the critical pressure, where the formula ends and none is used"]
+                elif Ts is None or Tw <= Ts or Tb >= Ts:
+                    continue
+                else:
+                    on, gain = on + 1, max(gain, float(g))
+                    b = c["cool"].state_Tp(float(Tb), float(p))
+                    q = float(h * psi * (Tw - Tb))                    # at the floor of the channel
+                    chf, w = fb.critical_flux(k.coolant, float(p), float(V), float(Tb), Ts, float(V * b.rho), float(re), b)
+                    w = w + fb.outside_the_tests(k.coolant, float(p), float(V), q, Ts - Tb, float(re), float(Tw - Ts))
+                    dry += boiling.reached(chf / q)
+                    if worst is None or chf / q < worst[0]:
+                        worst = (chf / q, float(x))
+                open_ += bool(w)
+                for t in w:
+                    why[t] = why.get(t, 0) + 1
+        for key, v in (("boil_stations", on), ("boil_not_checked_stations", open_), ("boil_dry_stations", dry), ("boil_total_stations", n)):          # over all circuits
+            sm[key] = sm.get(key, 0.0) + float(v)
+        sm["boil_gain_max"] = max(sm.get("boil_gain_max", 1.0), float(gain))
+        if not on and not open_:
+            res.flags.append(where + "the wall stays below the boiling point or the coolant is above its critical pressure at every station, so the result is the single-phase one")
+            continue
+        if on:
+            res.flags.append(where + f"it acts at {on} of {n} stations and raises the coefficient at the channel floor by up to {gain:.2f} times. The formula was compared with water in a 7.9 mm "
+                             "tube heated all round, not with a channel: UNVALIDATED")
+        if worst is not None:
+            res.summary["boil_chf_margin_min"] = min(worst[0], res.summary.get("boil_chf_margin_min", math.inf))
+            if k.coolant == "ETHANOL":                              # for IPA the screen below does it, for water the relation is not checked
+                res.summary["chf_margin_min"] = min(worst[0], res.summary.get("chf_margin_min", math.inf))
+            near = f", less than the {boiling.CAUTION:g} that the scatter of the formula asks for: no clear pass" if worst[0] < boiling.CAUTION else ""
+            res.flags.append(where + (f"FAIL: the channel floor reaches the critical heat flux at {dry} of {n} stations, and the ratio to it is {worst[0]:.2f} at x = {worst[1] * 1e3:.0f} mm. The wall "
+                                      "dries out there and gets hotter than this result" if dry else
+                                      f"critical heat flux over heat flux is {worst[0]:.2f} at its lowest, at x = {worst[1] * 1e3:.0f} mm{near}"))
+        if why:
+            res.flags.append(where + f"NOT CHECKED at {open_} of {n} stations: " + ", ".join(f"{t} ({m})" for t, m in why.items()))
 
 
 def _orientation_roughness(res):
@@ -812,6 +944,15 @@ def _regen(res: EngineResult):
         if cfg.gas_side.ratio_table:
             label, *ratio = gas_side_ratio(cfg.gas_side.ratio_table)
             res.flags.append(f"GAS SIDE from ratio table '{label}', carried to this engine by x/r_t: UNVALIDATED off the engine it was run for")
+            off = off_points(*ratio)
+            if off:
+                at = ", ".join(f"{ratio[0][i]:.2f}" for i in off)
+                if cfg.gas_side.ratio_smooth:
+                    ratio[1] = smooth_points(*ratio)
+                    res.flags.append(f"GAS SIDE table SMOOTHED as chosen: the values at x/r_t {at} are replaced by the line between their neighbours, UNVALIDATED")
+                    label += ", smoothed"
+                else:
+                    res.flags.append(f"GAS SIDE table has points that sit off their neighbours at x/r_t {at}. The table is used as given")
         if cfg.gas_side.scale != 1.0:
             label += f" x{cfg.gas_side.scale:g}"
             res.flags.append(f"GAS SIDE x{cfg.gas_side.scale:g} on {'the integral model' if cfg.gas_side.model == 'integral' else 'Bartz'}: an assumption about the injector and near-wall gas, UNVALIDATED for this engine")
@@ -832,6 +973,10 @@ def _regen(res: EngineResult):
             res.flags.append("gas_side.ratio_table is a ratio to Bartz and is applied here on the integral heat flux: the table already holds measured "
                              "JPL heat flux, so the two are not independent (UNVALIDATED combination)")
     else:
+        if cfg.chamber.r1_over_rt * bz.D_OVER_RC_MAX < 2.0:
+            raise ValueError(f"r1_over_rt {cfg.chamber.r1_over_rt:g} is sharper than the throats that the Bartz equation covers ({2.0 / bz.D_OVER_RC_MAX:.3f} or more), "
+                             "so the cooling cannot be worked out. Raise it, or set gas_side.model to integral. That is another model of the heat flow, whose wall "
+                             "reads about 140 K colder on the demo engine. The engine itself is no cooler")
         gas = regen.BartzGas(con, t0, pc_core.gamma_chamber, tr.cp, tr.mu, tr.pr, res.mdot,
                              r_curv=cfg.chamber.r1_over_rt * con.r_t, C=C, ratio=ratio)
     core_gas = gas
@@ -868,8 +1013,8 @@ def _regen(res: EngineResult):
         gas = DepositGas(gas, cfg.deposit.thickness, cfg.deposit.conductivity)
         res.flags.append(f"PDMS SiO2 deposit: uniform {cfg.deposit.thickness * 1e6:.0f} um at k {cfg.deposit.conductivity:.2f} "
                          "W/(m K) as a gas-side series resistance. UNVALIDATED (real deposits uneven, grow with burn time)")
-        if soot_layer(cfg):
-            res.flags.append(SOOT_TEXT)
+    if soot_layer(cfg):
+        res.flags.append(soot_text(cfg))
     if cfg.gas_side is not None and cfg.gas_side.radiation:
         from bsep_sim.heat import radiation as rad
         xw, xc = rad.chamber_mole_fractions(o.pc, of_core, o.ipa_dfh_source, o.fuel_T, o.prop)
@@ -931,6 +1076,7 @@ def _regen(res: EngineResult):
     from bsep_sim.heat import curvature as cv
     cv.report(res)
     _coolant_reynolds(res)
+    _flow_boiling(res)
     _smooth_channel_flag(res)
     st = stations(res)
     from collections import Counter
@@ -1039,8 +1185,14 @@ def _coating_check(res):
     cg = res.config.coating
     st = stations(res)
     g = res.coating_gas
-    Ts = np.array([g.surface_temperature(float(x), float(t)) for x, t in zip(st["x"], st["T_wg"])])
-    t_bond = st["T_wg"] + (st["q"] * cg.bond_thickness / cg.bond_conductivity if cg.bond_thickness > 0 else 0.0)
+    faces = hot_faces(res)
+    Tm = np.concatenate([np.asarray(res.circuits[i]["legs"][j].arrays()["T_wg"], float) if T is None else T for i, j, T in faces])
+    if any(T is None for *_, T in faces):
+        res.flags.append("TBC temperatures: NOT CHECKED for the heat that spreads sideways in the wall, the 2-D section cannot be solved for this layout")
+    q = np.array([res.gas.q(float(x), float(t))[0] for x, t in zip(st["x"], Tm)])
+    Ts = np.array([g.surface_temperature(float(x), float(t)) for x, t in zip(st["x"], Tm)])
+    t_bond = Tm + (q * cg.bond_thickness / cg.bond_conductivity if cg.bond_thickness > 0 else 0.0)
+    res.coating_profile = dict(x=st["x"], T_metal=Tm, T_surface=Ts, T_bond=t_bond)
     i = int(np.argmax(t_bond))
     res.summary.update(tbc_T_surface_max=float(Ts.max()), tbc_T_bond_max=float(t_bond[i]), tbc_T_bond_x=float(st["x"][i]))
     res.flags.append(f"TBC bond line {t_bond[i]:.0f} K at x = {st['x'][i] * 1e3:.1f} mm (metal hot face + q t_bond/k_bond), coating surface "
@@ -1182,15 +1334,19 @@ def _structures(res):
                     expansion_condition=s.expansion_condition, skip_life_without_ra=s.skip_life_without_ra,
                     allow_extrapolation=False)
     rows = []
-    for c in res.circuits:
-        for leg in c["legs"]:
-            try:
-                rows += stn.assess_stations(leg, c["channels"], res.contour, pg, T_start=s.T_start,
-                                            RA_pct=s.RA_pct, t_closeout=s.closeout_thickness, **cond)
-            except ValueError as e:
-                res.flags.append(f"STRUCTURES: no allowable data ({e}); design outside the material tables")
-                res.summary["structures_ok"] = 0.0
-                return
+    faces = hot_faces(res)
+    res.summary["structures_T_hot_max"] = max(float(np.max(res.circuits[i]["legs"][j].arrays()["T_wg"] if T is None else T)) for i, j, T in faces)
+    if any(T is None for *_, T in faces):
+        res.flags.append("STRUCTURES: hot face from the 1-D march, NOT CHECKED for the heat that spreads sideways in the wall: the 2-D section cannot be solved for this layout")
+    for i, j, T in faces:
+        c = res.circuits[i]
+        try:
+            rows += stn.assess_stations(c["legs"][j], c["channels"], res.contour, pg, T_start=s.T_start,
+                                        RA_pct=s.RA_pct, t_closeout=s.closeout_thickness, T_hot=T, **cond)
+        except ValueError as e:
+            res.flags.append(f"STRUCTURES: no allowable data ({e}); design outside the material tables")
+            res.summary["structures_ok"] = 0.0
+            return
     sm = stn.summary(rows, s.required_cycles)
     if mat is not None:
         sm["status"] = f"UNVALIDATED ({cfg.liner} chamber)"
@@ -1344,7 +1500,8 @@ def _screen_coolprop(c, leg):
     name = c["cfg"].coolant
     fluid = COOLPROP[name]
     a = leg.arrays()
-    out = [f"{name} coolant: CoolProp reference EOS/transport, Dittus-Boelter. Boiling and CHF not modelled for {name}"]
+    boils = c["cfg"].correlation == "liu_winterton"
+    out = [f"{name} coolant: CoolProp reference EOS/transport, Dittus-Boelter" + (" with boiling at the channel floor" if boils else f". Boiling and CHF not modelled for {name}")]
     if name == "RP1":
         out.append("RP1 coolant properties are n-dodecane (surrogate, no held data bound the difference from RP-1): "
                    "UNVALIDATED. Kerosene coking/thermal-stability wall limit: no source held")
@@ -1356,7 +1513,7 @@ def _screen_coolprop(c, leg):
     if sub.any():
         tsat = [CP.PropsSI("T", "P", float(p), "Q", 0, fluid) for p in a["p"][sub]]
         n = int((a["T_wc"][sub] > tsat).sum())
-        if n:
+        if n and not boils:
             out.append(f"{name}: T_wc above saturation at {n} stations (subcooled boiling likely, not modelled)")
     return out
 
@@ -1380,7 +1537,7 @@ def _screen_ipa(res, c, leg):
     p, Tb, Twc = a["p"], a["T_b"], a["T_wc"]
     sub = p < ipa.PC
     if sub.any():
-        worst = None
+        worst, margins = None, []
         p_hi = ipa.saturation(506.9, allow_extrapolation=True)[0]
         for i in np.flatnonzero(sub):
             if p[i] >= p_hi:
@@ -1401,11 +1558,19 @@ def _screen_ipa(res, c, leg):
             except ValueError:
                 chf = boiling.chf_meyer1998(p[i], a["velocity"][i], Tsat, Tb[i], allow_extrapolation=True)
                 tag = " (Meyer extrapolated)"
-            m = chf / qc
-            if worst is None or m < worst[0]:
-                worst = (m, a["x"][i], tag)
+            margins.append((chf / qc, i, tag))
+        if margins:                                          # the hottest wetted point of the 2-D section takes more heat than the march says, by up to 14 %
+            from bsep_sim.heat import wall_section
+            low = min(margins)[0]
+            near = sorted(v for v in margins if v[0] < 1.25 * low)[:12]
+            up = wall_section.wet_flux_ratio(res, c, next(k for k, v in enumerate(res.circuits) if v is c), leg, [i for _, i, _ in near])
+            if up is None:
+                out.append("critical heat flux: from the wall temperature of the 1-D march, NOT CHECKED for a hotter corner of the channel, the 2-D section cannot be solved for this layout")
+            m, i, tag = min((m / (up[i] if up else 1.0), i, tag) for m, i, tag in near)
+            worst = (m, a["x"][i], tag)
         if worst:
-            out.append(f"subcooled boiling (T_wc > T_sat): minimum CHF/q_coolant = {worst[0]:.2f} at x = "
+            say = "FAIL, the wall dries out: " if boiling.reached(worst[0]) else "no clear pass: " if worst[0] < boiling.CAUTION else ""
+            out.append(f"subcooled boiling (T_wc > T_sat): {say}minimum CHF/q_coolant = {worst[0]:.2f} at x = "
                        f"{worst[1]:.3f} m{worst[2]}. Meyer 1998 in-sample scatter +/-20 %, ethanol data")
             res.summary["chf_margin_min"] = min(worst[0], res.summary.get("chf_margin_min", np.inf))
     else:
@@ -1440,6 +1605,7 @@ P_ATM = 101325.0
 DT_PROFILE = 0.005
 DT_OUT = 0.05
 T_AFTER_MIN, T_AFTER_MAX = 6.0, 60.0      # s after cut-off: shortest run when t_after is not given, and the longest run in any case
+GRID_THROAT = 1.0            # widest spacing of the transient's stations next to the throat, over the throat radius, without a flag (errors by spacing: docs/models/transient-regen.md)
 GAS_ON = (0.1, 0.2)          # gas heat flux ramped smoothstep between these Pc/Pc_nominal (numerical: no RHS step)
 
 
@@ -1644,8 +1810,8 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     r = circ.run(tr.Inputs(mdot=mdot, p_out=p_out, T_in=lambda t: T_in, gas_q=q), (float(tt[0]), t_end),
                  circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes or tc.soak_time is not None, t_cut=t_cut_prof if cuts else None, t_max=t_max, t_quiet=t_quiet,
                  until_settled=tc.t_after is None)
-    # steady references: the march on the transient's own stations
-    ref = _march_circuit(res, k.model_copy(update=dict(n_stations=tc.n_stations)), res.gas, c["p_in"])
+    # steady references: the march on the stations of the design, or on as many as here when that is more
+    ref = _march_circuit(res, k.model_copy(update=dict(n_stations=max(k.n_stations, tc.n_stations))), res.gas, c["p_in"])
     a = ref["legs"][0].arrays()
     Twg_ss, Tout_ss = float(a["T_wg"].max()), float(a["T_b"][-1])
 
@@ -1695,6 +1861,13 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
                 flags.append(f"transient: liner {res.config.liner} {p} is a flagged proxy ({why}): UNVALIDATED")
     flags.append("transient: UNVALIDATED against measured start-up/shutdown temperatures. Gas-side Pc and c* "
                  "scaling of Bartz h and the start-up sequence are assumptions. No boiling model")
+    xs = np.sort(r.x)
+    if xs[0] < 0.0 < xs[-1]:
+        i0 = int(np.argmin(np.abs(xs)))
+        gap = float(np.diff(xs)[max(i0 - 1, 0):i0 + 1].max())
+        if gap > GRID_THROAT * res.contour.r_t:
+            flags.append(f"TRANSIENT GRID: the stations next to the throat are {1e3 * gap:.1f} mm apart, more than {GRID_THROAT:g} throat radius. The hottest wall can read several kelvin low, "
+                         f"and more the wider they are: raise transient.n_stations until this note goes")
     if tc.p_hold > P_ATM:
         flags.append(f"transient: {check['hold']}")
     if tc.profile == "table":
@@ -1755,6 +1928,7 @@ def _boiling_check(res, tc, circ, r, t_cut, p_out0, t_quiet):
 def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
     """Whether the bulk coolant boils in a transient, with the window that was run. status and after_cutoff: PASS only when the coolant left in the jacket cannot get
     hotter any more (heat/transient.py is_settled), FAIL when it reaches saturation, else NOT CHECKED with the temperature, the rate and the margin at the end."""
+    from bsep_sim.props import ipa
     t_end = float(r.t[-1])
     out = dict(status="NOT CHECKED", before_cutoff="PASS", after_cutoff="NOT CHECKED", t_cutoff_s=t_cut, t_end_s=t_end, after_cutoff_s=None if t_cut is None else t_end - t_cut,
                t_after_typed_s=tc.t_after, longest_s=T_AFTER_MAX, settled=bool(r.settled), t_boil_s=None, x_mm=None, T_K=None, T_boil_K=None, rate_K_s=None, margin_K=None, T_most_K=None,
@@ -1778,7 +1952,7 @@ def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
     if t_cut is None:
         out["text"] = "No boiling up to the end of the profile, which has no cut-off, so the coolant left in the jacket afterwards is not covered"
         return out
-    window = f"The run ends {t_end - t_cut:.1f} s after cut-off"
+    window = f"The run ends {t_end - t_cut:{'.1f' if t_end - t_cut >= 0.1 else '.2g'}} s after cut-off"
     if r.stopped:
         early = t_end < t_cut
         out["before_cutoff"] = "NOT CHECKED" if early else "PASS"
@@ -1787,7 +1961,9 @@ def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
         i, j = np.unravel_index(int(np.argmax(np.where((r.t > t_cut + DT_OUT)[:, None], r.T_b, 0.0))), r.T_b.shape)
         ts = float(circ.props.tsat_at(r.p[i, j]))
         out.update(status="PASS", after_cutoff="PASS", x_mm=float(r.x[j] * 1e3), T_K=float(r.T_b[i, j]), T_boil_K=ts if math.isfinite(ts) else None, margin_K=ts - float(r.T_b[i, j]) if math.isfinite(ts) else None,
-                   text=f"No boiling. {window}, when the coolant cannot get hotter. Its highest temperature after cut-off is {r.T_b[i, j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm")
+                   text=f"No boiling. {window}, when the coolant cannot get hotter. Its highest temperature after cut-off is {r.T_b[i, j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm"
+                   + (f". The pressure is above the critical {ipa.PC / 1e5:.1f} bar, where IPA does not boil, but its properties change fast near {ipa.TC:.0f} K (UNVALIDATED within about 10 K of it)"
+                      if r.p[i, j] >= ipa.PC and r.T_b[i, j] > ipa.TC - 10.0 else ""))
         return out
     look = getattr(circ, "end", None)
     if look is None:
@@ -1928,7 +2104,7 @@ def throttle_map(cfg: EngineConfig, pcs, workers=None) -> list[dict]:
                    isp_sl_ideal=s["isp_sl"], r_t_mm=s["r_t_mm"])
         for k_in, k_out in (("isp_sl_div", "isp_sl_div"), ("isp_sl_delivered", "isp_sl_delivered"),
                             ("nozzle_separated", "nozzle_separated"), ("pe_over_psep", "pe_over_psep"),
-                            ("T_wg_max", "T_wg_max_K"), ("T_wc_max", "T_wc_max_K"), ("q_max", "q_max_W_m2"),
+                            ("T_wg_max", "T_wg_max_K"), ("wall_judged_T_max", "wall_T_K"), ("T_wc_max", "T_wc_max_K"), ("q_max", "q_max_W_m2"),
                             ("fuel_p_required", "fuel_p_required_Pa"), ("fuel_p_margin", "fuel_p_margin_Pa"), ("fuel_p_not_included", "fuel_p_not_included"),
                             ("ox_p_required", "ox_p_required_Pa"), ("ox_p_margin", "ox_p_margin_Pa"), ("ox_p_not_included", "ox_p_not_included"),
                             ("min_sf_yield", "min_sf_yield")):

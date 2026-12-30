@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.config import Chamber, EngineConfig
 from bsep_sim.engine.migrate import HARDWARE_VERSION, notice, upgrade
-from bsep_sim.textio import read_user_text
+from bsep_sim.textio import load_yaml, read_user_text
 
 P_STD = 101325.0
 FORMAT = "bsep-as-built-engine/1"
@@ -49,7 +49,7 @@ def density(fluid: str, T: float, p: float) -> float:
     f = fluid.upper()
     if f == "IPA":
         from bsep_sim.props import ipa
-        ipa.check_cold(T)
+        T = ipa.check_cold(T)
         return float(ipa.state_Tp(T, p, allow_extrapolation=True).rho)
     if f in ("LOX", "O2", "OXYGEN"):
         from bsep_sim.props import oxygen
@@ -188,7 +188,7 @@ class Limits(_M):
     chf_margin_min: float = Field(1.0, gt=0, description="minimum CHF / coolant heat flux (Meyer 1998)")
     chf_margin_caution: float = Field(1.2, gt=0, description="Meyer 1998 in-sample scatter +-20 %")
     separation_margin: float = Field(1.2, gt=0, description="pe / p_sep: SP-8120 sec 3.1.2.1.3 margin rule (20 %)")
-    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset, 0 = none)")
+    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset, 0 = none). The hotter of this and the 2-D wall section counts")
     source: dict[str, str] = Field(default_factory=dict)
 
 
@@ -340,22 +340,23 @@ class Hardware(_M):
     @classmethod
     def load(cls, path) -> "Hardware":
         from pydantic import ValidationError
+
+        from bsep_sim.engine.io import ConfigError, format_validation_error
         p = Path(path)
         if not p.is_file():
-            raise ValueError(f"{path}: no such file")
+            raise ConfigError(f"{path}: no such file")
         try:
-            data = yaml.safe_load(read_user_text(p))
+            data = load_yaml(read_user_text(p))
         except yaml.YAMLError as e:
-            raise ValueError(f"{path}: not valid YAML: {e}") from e
+            raise ConfigError(f"{path}: not valid YAML: {e}") from e
         if not isinstance(data, dict) or data.get("format") != FORMAT:
-            raise ValueError(f"{path}: not an as-built engine file (format {FORMAT!r} missing)")
+            raise ConfigError(f"{path}: not an as-built engine file (format {FORMAT!r} missing)")
         data, changes = upgrade(data)
         notice(p, changes)
         try:
             return cls.model_validate(data)
         except ValidationError as e:
-            from bsep_sim.engine.io import format_validation_error
-            raise ValueError(f"{path}: {e.error_count()} problem(s)\n{format_validation_error(e)}") from e
+            raise ConfigError(f"{path}: {e.error_count()} problem(s)\n{format_validation_error(e)}") from e
 
 
 # --- contour import ----------------------------------------------------------------------------------------------
@@ -513,6 +514,8 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
             return CdAValue(value=float(given), kind="designed", source="given")
         if f is None:
             return None
+        if rho is None:
+            raise ValueError(f"the injector flow area of the {side} side needs a jacket that carries the fuel. This one carries {c0['cfg'].coolant}")
         dp = dp_ratio * o.pc
         if side == "ox" and o.oxidizer == "N2O":
             from bsep_sim.injector import n2o

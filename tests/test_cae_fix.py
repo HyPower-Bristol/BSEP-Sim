@@ -121,7 +121,7 @@ def test_new_engine_route_is_registered_and_answers():
     from bsep_sim.server.app import create_app
     with TestClient(create_app(workers=1)) as c:
         r = c.post("/api/cae/new_engine", json=dict(name="zz", oxidizer="N2O", fuel="ETHANOL", thrust_N=1500, pc_bar=25, of=3.0, cooled=False))
-        assert r.status_code == 200 and r.json()["config"]["name"] == "zz"
+        assert r.status_code == 200 and r.json()["config"]["name"] == "zz", r.text
         r = c.post("/api/cae/new_engine", json=dict(name="zz", oxidizer="N2O", fuel="ETHANOL", thrust_N=-5, pc_bar=25, of=3.0))
         assert r.status_code == 422 and r.json()["error"]["errors"][0]["path"] == "thrust_N"
 
@@ -157,3 +157,13 @@ console.log(JSON.stringify([{{t1: 1, t2: 1}}, {{blocked: 1, invalid: 'Contractio
     refresh = main[main.index("const refresh = "):main.index("C.noteChange")]
     assert "if (A.emb) C.natNote();" in refresh and "C.natMount(); C.natNote();" in main
     assert "engine.on('validation', () => C.pageRefresh())" in main and re.search(r"engine\.on\('servererror'.*C\.pageRefresh\(true\)", main)
+
+
+def test_a_datasheet_built_before_a_change_says_that_it_is_old():
+    """After a change of the mixture ratio the page kept `inside by 91.5 K` of the old design, without a word."""
+    d = dict(created="2026-12-23 11:29 UTC")
+    said = _js(f"F.oldSheet({json.dumps(dict(d=d, old=True))})")
+    assert "This sheet is old" in said and d["created"] in said and "Build it again" in said
+    assert _js(f"[F.oldSheet({json.dumps(dict(d=d))}), F.oldSheet(null), F.oldSheet({json.dumps(dict(old=True, d=None))})]") == [None, None, None]
+    page = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    assert "CAE_FIX.oldSheet(t)" in page[page.index("const pgDatasheet"):page.index("const pgReport")]

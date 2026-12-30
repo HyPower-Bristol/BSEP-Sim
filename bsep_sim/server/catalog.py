@@ -23,6 +23,7 @@ def heat_loads():
             out.append(dict(label=p.stem, scale=1.0, ratio_table=rel, error=str(e)))
             continue
         row = dict(label=label, scale=1.0, ratio_table=rel, x_over_rt=x, h_ratio=h, withdrawn="withdrawn" in label.lower())
+        row.update(off=an.off_points(x, h), h_smooth=an.smooth_points(x, h))
         (withdrawn if row["withdrawn"] else out).append(row)
     return out + withdrawn
 

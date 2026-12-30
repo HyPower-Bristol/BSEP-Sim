@@ -63,7 +63,7 @@ LABELS = {
     "operating.fuel": "Fuel", "operating.oxidizer": "Oxidiser", "operating.ox_T": "Oxidiser temperature (K)", "operating.fuel_water": "Water in the fuel (mass fraction)",
     "orifice_injector.n_holes_ox": "Oxidiser holes", "orifice_injector.n_holes_fuel": "Fuel holes", "orifice_injector.cd_ox": "Oxidiser discharge coefficient",
     "orifice_injector.cd_fuel": "Fuel discharge coefficient", "orifice_injector.n2o_model": "N2O flow model", "orifice_injector": "Orifice injector",
-    "operating.ox_p": "Oxidiser pressure (Pa)", "operating.frozen": "Frozen nozzle flow",
+    "operating.ox_p": "Oxidiser pressure (Pa)", "operating.fuel_p": "Pressure of the fuel enthalpy (Pa, or injector)", "operating.frozen": "Frozen nozzle flow",
     "chamber": "Chamber and nozzle", "chamber.thrust": "Sea-level thrust target (N)",
     "chamber.r_t": "Throat radius (m)", "chamber.eps": "Nozzle area ratio", "chamber.contraction": "Contraction ratio",
     "chamber.l_star": "Characteristic length L* (m)", "chamber.theta_conv_deg": "Convergent half-angle (deg)",

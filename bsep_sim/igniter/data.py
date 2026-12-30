@@ -23,6 +23,8 @@ QUENCH_ETHANOL = {
 # Same report, Figure 51, printed page 92: failed ignitions lie up to 1.9 times above the 50 mJ curve (0.3 in chamber, O/F near 1.7).
 # The later tests of Table XVIII are not in the curve: margin up to 1.0, 0 of 5 lit. 1 to 1.9, 5 of 8. Above 1.9, 4 of 4.
 QUENCH_SCATTER = 1.9
+SCATTER_ENERGY = 0.050                       # J per spark of the curve QUENCH_SCATTER belongs to
+QUENCH_BORE = (0.15 * 0.0254, 0.30 * 0.0254) # chamber diameters of the ethanol tests, m
 # Methane / oxygen: calculated curve of the same report, Figure 31, printed page 52. No spark energy is given and no test points are shown.
 # The report finds that the same calculation puts the ethanol limit too low.
 QUENCH_METHANE = ((1.5, 1.7, 2.0, 2.3, 2.7, 3.2, 4.0, 5.0, 6.0, 8.0, 10.0, 13.0, 16.0, 20.0, 25.0, 28.0),
@@ -54,6 +56,13 @@ def _interp(tab, x):
         if x <= xs[i + 1]:
             f = math.log(x / xs[i]) / math.log(xs[i + 1] / xs[i])
             return math.exp(math.log(ys[i]) + f * math.log(ys[i + 1] / ys[i]))
+
+
+def quench_curve(fuel, spark_energy):
+    """(core O/F, p d limit [Pa m]) of the curve quench_limit reads, or None."""
+    E = [e for e in QUENCH_ETHANOL if e <= spark_energy * (1 + 1e-9)] if fuel in ("ETHANOL", "IPA") else []
+    tab = QUENCH_ETHANOL[max(E)] if E else QUENCH_METHANE if fuel == "METHANE" else None
+    return tab and (list(tab[0]), [v * LBF_IN for v in tab[1]])
 
 
 def quench_limit(fuel, of_core, spark_energy):

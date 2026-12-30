@@ -163,7 +163,7 @@ def _swapped(out):
 
 def test_psi_typed_as_bar_is_refused(demo):
     d = cf.run(demo, PSI_AS_BAR)
-    assert d["external"]["fuel"]["cd"] == pytest.approx(0.020, abs=5e-4) and len(d["refused"]) == 1 and "0.5 to 2" in d["refused"][0]
+    assert d["external"]["fuel"]["cd"] == pytest.approx(0.021, abs=5e-4) and len(d["refused"]) == 1 and "0.5 to 2" in d["refused"][0]
     with pytest.raises(ValueError, match="were not put into the design"):
         cf.with_measured(demo, d)
     new = cf.with_measured(demo, d, "plugged on purpose").injector.external

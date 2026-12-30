@@ -459,7 +459,7 @@ def test_hazard_task_and_cli(tmp_path, capsys):
     for bad in (dict(ox_mass=-1.0), dict(ox_mass=1e6, fuel_mass=1.0), dict(ox_mass=5.0, spill=6.0)):
         with pytest.raises(inputs.InputError):
             tier3.TASKS["stand_hazard"](cfg, dict(site=bad), None)
-    assert main(["hazard", str(DEMO), "--ox", "900", "--fuel", "250", "--people", "150", "-o", str(tmp_path)]) == 0
+    assert main(["hazard", str(DEMO), "--ox", "900", "--fuel", "250", "--people", "150", "-o", str(tmp_path)]) == 3
     assert json.loads((tmp_path / "hazard.json").read_text(encoding="utf-8"))["result"]["verdict"] == "fail" and "NOT CHECKED" in capsys.readouterr().out
 
 

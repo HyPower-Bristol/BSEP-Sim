@@ -52,6 +52,7 @@ from bsep_sim.heat import bartz
 from bsep_sim.nozzle import performance as perf_mod
 from bsep_sim.nozzle.sideload import SCREEN_NOTE
 from bsep_sim.nozzle import separation as sep
+from bsep_sim.textio import dump_json
 from bsep_sim.nozzle.extension_structure import ExtensionJoint, ExtensionStructure
 
 G0 = 9.80665
@@ -203,7 +204,7 @@ class OpPoint:
     expansion: dict = field(default_factory=dict)      # finite_area_cr and freeze_eps of the engine (nozzle/performance.py, expansion_of)
 
     def pc_over_pe(self, eps, pc=None):
-        return perf_mod.pc_over_pe(pc or self.pc, self.of, eps, self.dfh, self.frozen, self.prop, **self.expansion)
+        return perf_mod.pc_over_pe(pc or self.pc, self.of, eps, self.dfh, self.frozen, self.prop, **self.expansion, fuel_T=self.fuel_T)
 
     @classmethod
     def from_prediction(cls, hw, pred):
@@ -227,10 +228,11 @@ class OpPoint:
         o = hw.config.operating
         e = hw.config.chamber.eps
         ex = perf_mod.expansion_of(hw.config)
-        c = cea.performance(pc, of, e, o.ipa_dfh_source, frozen=o.frozen, fuel_T=fuel_T, **ex, **o.prop)
+        prop = {**o.prop, "fuel": o.fuel_spec(fuel_T)}
+        c = cea.performance(pc, of, e, o.ipa_dfh_source, frozen=o.frozen, fuel_T=fuel_T, **ex, **prop)
         At = hw.throat_area
         return cls(pc=pc, of=of, mdot=pc * At / (eta * c.cstar), eta=eta, fuel_T=fuel_T, dfh=o.ipa_dfh_source,
-                   frozen=o.frozen, prop=dict(o.prop), A_t=At, r_t=hw.r_t, gas_cfg=hw.config, expansion=ex)
+                   frozen=o.frozen, prop=prop, A_t=At, r_t=hw.r_t, gas_cfg=hw.config, expansion=ex)
 
 
 # --- 1-D gas relations at the operating point ---------------------------------------------------------------------------
@@ -525,6 +527,8 @@ class ExtGas:
             C *= cfg.gas_side.scale
             if cfg.gas_side.ratio_table:
                 label, *ratio = an.gas_side_ratio(cfg.gas_side.ratio_table)
+                if cfg.gas_side.ratio_smooth:
+                    ratio[1] = an.smooth_points(*ratio)
                 xr_end = float(ratio[0][-1])
                 self.flags.append(f"gas side on the extension: ratio table '{label}' ends at x/r_t {xr_end:.1f}. Its end value is "
                                   "held beyond (UNVALIDATED extrapolation)")
@@ -609,7 +613,7 @@ class NozzleModel:
         try:
             tr = g._cea.chamber_transport(op.pc, op.of, self.eps, op.dfh, frozen=True, fuel_T=op.fuel_T, **op.prop)
             bl = losses.boundary_layer(self.contour, op.mdot, tr.mu, self.gamma, tw)
-            d = losses.bl_thrust_coefficient_loss(self.contour, bl, op.pc, op.of, self.gamma, op.dfh, op.frozen, op.prop)
+            d = losses.bl_thrust_coefficient_loss(self.contour, bl, op.pc, op.of, self.gamma, op.dfh, op.frozen, op.prop, op.fuel_T)
             self.d_cf_bl = d["dcf_vac"]
             self.notes.append(f"boundary layer {d['dcf_vac'] / d['cf_vac_inv']:.2%} of vacuum CF (Bartz 1955 / Powell A-1)")
         except (ValueError, RuntimeError) as e:
@@ -902,16 +906,11 @@ def _ext_cooling(hw, op, gas, extgas: ExtGas, geo: Geometry, ch: NozzleChange, f
             Tend.append(float(T[-1]))
             traces[i] = T.tolist()
             q0.append(extgas.q_aw(x, ch.T_initial))
-        T_lim = mat["T_limit"] or mat["T_caution"]
-        t_lim = None
-        if T_lim is not None:
-            hot = max(range(len(xs)), key=lambda i: traces[i][-1])
-            Th = np.array(traces[hot])
-            if Th[-1] >= T_lim:
-                t_lim = float(np.interp(T_lim, Th, tt))
+        Th = np.array(traces[max(range(len(xs)), key=lambda i: traces[i][-1])])
+        t_lim, t_caut = (None if T is None or Th[-1] < T else float(np.interp(T, Th, tt)) for T in (mat["T_limit"], mat["T_caution"]))
         out.update(T_w=Tend, T_w_max=max(Tend), q=q0, q_max=max(q0), t=tt.tolist(), T_history=traces,
                    thickness=ch.thickness, burn=ch.burn, T_initial=ch.T_initial, material=ch.material,
-                   t_to_limit=t_lim, hottest_station=int(np.argmax(Tend)),
+                   t_to_limit=t_lim, t_to_caution=t_caut, hottest_station=int(np.argmax(Tend)),
                    basis="lumped thin wall: rho cp delta dT/dt = h (T_aw - T) [- sigma eps (1 + f_i) T^4 when an emissivity is given]")
         flags.append("heat-sink wall: lumped capacity (thin wall, no through-thickness gradient, no axial conduction, no joint "
                      "heat path); the wall is uncooled, so it only survives a burn shorter than the time to its temperature limit")
@@ -956,6 +955,15 @@ def _regen_continuation(hw, op, pred, setting, geo, lam_n, lam_note, flags):
                 dT_out_K=(p2.coolant["T_out"] - base_c.get("T_out", float("nan"))) if base_c else None,
                 dp_jacket_bar_change=((p2.coolant["dp_total"] - base_c["dp_total"]) / 1e5) if base_c else None,
                 limit_status=p2.status, basis="heat march (bsep_sim.heat.regen) on the extended contour. UNVALIDATED")
+
+
+def _caution(material, T_w_max, t=None):
+    """The sentence for a wall above the last held creep and fatigue data but under its strength limit, or None."""
+    m = _materials()[material]
+    if m["T_caution"] is None or not T_w_max > m["T_caution"]:
+        return None
+    return (f"CREEP AND FATIGUE NOT CHECKED: the wall reaches {T_w_max:.0f} K" + (f", above {m['T_caution']:.0f} K after {t:.2f} s" if t else "")
+            + f". The creep, rupture and fatigue data held for {material} end at {m['T_caution']:.0f} K, so the life of a hotter wall is not known")
 
 
 def _tw_over_t0(op, geo: Geometry, cool: dict | None, t0):
@@ -1070,6 +1078,9 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
             cool = _ext_cooling(hw, op, gas, extgas, geo, change, flags)
         else:
             cool = _regen_continuation(hw, op, pred, setting, geo, lam_n, lam_note, flags)
+        if cool.get("T_w_max") is not None:
+            cool["caution"] = _caution(change.material, cool["T_w_max"], cool.get("t_to_caution"))
+            flags += [cool["caution"]] if cool["caution"] else []
     t0 = extgas.t0
     tw_new = _tw_over_t0(op, geo, cool if cool and "T_w" in cool else None, t0)
     tw_old = _tw_over_t0(op, Geometry(con, float(con.x[-1]), 0, 0, 0, 0, 0, 0, "", [], {}), None, t0)
@@ -1315,7 +1326,8 @@ def _structure(op, geo, change, cool, new, sl_d, p_amb):
             gaps["ambient"] = "side load not worked out: " + str(sl.get("steady_note", "no reason held"))
         if sl.get("start_peak_N") is None:
             gaps["start-up"] = "side load not worked out: " + str(sl.get("start_peak_note", "no reason held"))
-    return es.assess(_materials()[change.material]["material"], change.structure, contour=geo.contour, xs=xs, T_w=cool["T_w"], t=change.thickness,
+    held = _materials()[change.material]
+    return es.assess(held["material"], change.structure, T_caution=held["T_caution"], contour=geo.contour, xs=xs, T_w=cool["T_w"], t=change.thickness,
                      p_wall=pw, p_amb=p_amb, x_sep=s.x_sep if s is not None and s.separated else None,
                      psep_over_pa=None if s is None else s.psep_over_pa, side_steady=sl.get("steady_N") or 0.0,
                      side_peak=sl.get("start_peak_N") or 0.0, x_side_peak=sl.get("start_peak_x_sep"), gaps=gaps)
@@ -1875,8 +1887,8 @@ def plot_extension(r: ExtensionResult, path):
 
 
 def cli_main(a, hw) -> int:
-    import json
     from pathlib import Path
+    from bsep_sim.cli import verdict_code
     from bsep_sim.engine.offdesign import setting_from_args
     S = setting_from_args(a)
     alt = DEFAULT_ALT if not a.alt_km else tuple(float(v) * 1e3 for v in a.alt_km.split(","))
@@ -1912,7 +1924,7 @@ def cli_main(a, hw) -> int:
         if a.json:
             from bsep_sim.engine.offdesign import _jsonable
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in fam.items() if k != "models"}), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(_jsonable({k: v for k, v in fam.items() if k != "models"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         return 0
     ch = change_from_args(a)
@@ -1934,16 +1946,19 @@ def cli_main(a, hw) -> int:
         if a.json:
             from bsep_sim.engine.offdesign import _jsonable
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
-        return 0
+        sw = r.get("swapped") or {}
+        apart = bool((sw.get("nozzle") or {}).get("separated"))
+        return verdict_code((["the flow separates in the new nozzle"] if apart else []) + ([] if sw.get("status") not in ("fail", "infeasible") else [f"the fire with the new nozzle: {sw['status']}"]),
+                            [f"the fire with the new nozzle: {sw['status']}"] if sw.get("status") in ("unvalidated", "not checked") else [] if sw else ["the fire with the new nozzle"], a.strict)
     thr = None if not a.throttle else [float(v) * 1e5 for v in a.throttle.split(",")]
     r = evaluate_extension(hw, ch, S, losses=not a.no_losses, altitudes=alt, throttle_pc=thr, p_amb=S.p_amb, euler=a.euler,
                            compare_new=not a.no_new)
     print_extension(r)
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1), encoding="utf-8")
+        Path(a.json).write_text(dump_json(r.to_dict(), indent=1), encoding="utf-8")
         print(f"written to {a.json}")
     if a.csv:
         from bsep_sim.cli import _write_csv
@@ -1955,4 +1970,21 @@ def cli_main(a, hw) -> int:
         print(f"written to {a.csv}")
     if a.plot:
         print(f"written to {plot_extension(r, a.plot)}")
-    return 0
+    return verdict_code(*verdicts(r), a.strict)
+
+
+def verdicts(r) -> tuple[list, list]:
+    """(failed, open) checks of an ExtensionResult: separation at sea level on the new nozzle, the structure of the extension and its wall limit."""
+    new = "extended" if r.change["kind"] == "extend" else "cut-back"
+    apart = [n for n, d in r.separation.items() if d["separated"] and n != "existing"]
+    bad = [f"the flow separates at sea level ({new})"] if apart else []
+    checks = r.structure.get("checks") or []
+    bad += [f"{c['label']}, {c['case']}" for c in checks if c["status"] == "fail"]
+    left = [f"{c['label']}, {c['case']}" for c in checks if c["status"] == "unknown"]
+    if r.change["kind"] == "extend" and not checks:
+        left.append("the structure of the extension")
+    if r.cooling and r.cooling.get("t_to_limit"):
+        bad.append(f"the extension wall reaches its limit after {r.cooling['t_to_limit']:.2f} s")
+    if r.cooling and r.cooling.get("limit_status") in ("fail", "infeasible"):
+        bad.append(f"the cooled wall: {r.cooling['limit_status']}")
+    return bad, left

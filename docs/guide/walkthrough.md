@@ -42,7 +42,7 @@ Each stage has a mark. A mark compares a result with a limit. It does not say ho
 | :mark-fail: | outside a limit |
 
 !!! note "A failed check is a result"
-    The demo engine opens with a red cross on **5 Structure**. Its wall yields at every fire, and step 6 explains it. On the command line the same check ends `bsep run` and `bsep report` with a line that begins with `FAILED:` and with [exit code 3](../models/design-report.md#exit-codes). The calculation has finished by then, and its files are complete.
+    The demo engine opens with a red cross on :app-structure:. Its wall yields at every fire, and step 6 explains it. On the command line the same check ends `bsep run` and `bsep report` with a line that begins with `FAILED:` and with [exit code 3](../models/design-report.md#exit-codes). The calculation has finished by then, and its files are complete.
 
 ## 3. Combustion
 
@@ -129,13 +129,13 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 | :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
 
 !!! note "Not checked"
-    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the card for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
+    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. The injector passes its layout checks, but one gap is only 0.07 mm. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) has the details.
 
 ## 7. Start and stop
 
 All stages so far describe the engine while it burns steadily. The time after shutdown is a separate case, and the marks in the list do not cover it.
 
-Open **5 Structure**. In the bar at the top, open the list next to **Case** and choose **Shutdown**. The calculation takes about half a minute.
+Open :app-structure:. In the bar at the top, open the list next to **Case** and choose **Shutdown**. The calculation takes about half a minute.
 
 <figure markdown>
 ![The shutdown summary with the coolant boiling from 5.10 seconds](../img/app/structure-shutdown.webp)
@@ -148,7 +148,7 @@ The fuel stops while the wall is still hot. What is left in the jacket boils 0.1
 
 ## 8. Change one input and read what fails
 
-Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** gets a red cross beside the one on **5 Structure**. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
+Go to :app-combustion:. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and :app-cooling: gets a red cross beside the one on :app-structure:. Open :app-cooling:. The bar begins with **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
@@ -166,9 +166,9 @@ Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press 
 
 The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 % less fuel to carry the heat away. This trade runs through the design of any engine cooled by its own fuel.
 
-Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall drops to 1,254 K, and the bar reads **Check: Hot wall only 1 K under its limit, and the 1-D value can read low**. The spare fuel pressure falls to 13.4 bar.
+Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall of the cooling run drops to 1,254 K, 1 K under its limit. The stage still fails, with **Hot wall 1,290 K > 1,255 K limit** from the 2-D wall section. The spare fuel pressure falls to 13.4 bar.
 
-Do not accept a margin of 1 K. The model reads 28 K low at the hottest point of the demo engine and 80 K low on one of the examples, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
+The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions where it comes close to the limit. The silica layer may not form either. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
 
 ## 9. Build the design report
 
@@ -186,7 +186,7 @@ Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its o
 </figure>
 
 !!! warning "The report in the app leaves out the shutdown"
-    **Results**, **Report** in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
+    :app-report: in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
 
 The first table is the part to discuss at a design review.
 
@@ -225,10 +225,10 @@ A real design would not end with a FAIL that nobody has decided on. The shakedow
     | Fuel kept flowing for | Outlet open to the air | Outlet held at 20 bar |
     |---:|---|---|
     | 0 s | boils at 5.1 s | boils at 6.5 s |
-    | 1 s | boils at 7.4 s | boils at 11.6 s |
-    | 2 s | boils at 9.4 s | no boiling, coolant up to 437 K |
+    | 1 s | boils at 7.3 s | boils at 11.2 s |
+    | 2 s | boils at 9.3 s | no boiling, coolant up to 446 K |
 
-    Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 23 K to spare. A run of 60 s gives the same highest temperature.
+    Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 15 K to spare. A run of 60 s gives the same highest temperature.
 
 4. Put that case into the design, with two more lines in the `transient` block and the same indent as the others.
 
@@ -246,16 +246,14 @@ A real design would not end with a FAIL that nobody has decided on. The shakedow
 
 A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, because the calculation goes on until the coolant cannot get hotter, and the shakedown is the only FAIL left. `bsep report` therefore still ends with exit code 3. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
 
-!!! warning "This engine still cannot be made"
-    The table in the report has no row for the face layout of the injector. Step 6 showed that the fuel inlets cut into the LOx post, so this injector cannot be built. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them. Always look at the Injector stage as well as the report.
+Four things are open.
 
-Three more things are open.
-
+- **The injector.** Every layout check passes, but the fuel air core clears the LOx post by only 0.07 mm. That is thin for a printed part. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows what widens it.
 - **The 20 bar.** The calculation assumes that something holds this pressure at the jacket outlet after the fire. It does not say what, and that hardware is not designed here. A relief valve alone does not do it. The outlet is at about 48 bar during the fire, so a valve set to 20 bar would be open through every fire. After the fire the jacket drains through the injector.
 - **How many fires the chamber takes.** Life reads **Not assessed**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
 - **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.
 
-Your file is also in the app, under **File**, **Open**.
+Your file is also in the app, under :app-open:.
 
 ## 11. How far to trust each result
 
@@ -292,5 +290,5 @@ Every feature has a rank from 1 to 5 that says how it has been checked. A rank o
 ## Where to go next
 
 - [Predict a test](walkthrough-test.md) freezes this engine and works out what to set on the stand.
-- To start your own engine, use **File**, **New engine**, and choose the propellants, thrust, chamber pressure and mixture ratio. Its cooling usually fails at first. Work on it as in step 8.
+- [Start your own engine](own-engine.md) from five numbers. Its cooling usually fails at first, and the page shows how to repair it.
 - [Theory](../models/index.md) has the equations.

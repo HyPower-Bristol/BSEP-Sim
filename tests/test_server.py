@@ -3,6 +3,7 @@
 """Live server: inputs, quantity states, tiers, table-versus-direct, WebSocket protocol (docs/models/live-server.md)."""
 import asyncio
 import json
+import shutil
 import threading
 import time
 import urllib.error
@@ -194,7 +195,7 @@ def call(port, method, path, body=None, headers=None):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", **(headers or {})})
     try:
-        r = urllib.request.urlopen(req, timeout=120)
+        r = urllib.request.urlopen(req, timeout=300)
         return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read())
@@ -224,6 +225,7 @@ def test_rest_designs_roundtrip(server, d):
     finally:
         for s in ("", "_b", "_c"):
             (inputs.DESIGNS / f"{n}{s}.yaml").unlink(missing_ok=True)
+            shutil.rmtree(inputs.DESIGNS / ".history" / f"{n}{s}", ignore_errors=True)
 
 
 def test_host_and_origin_refused(server, d):

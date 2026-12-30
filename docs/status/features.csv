@@ -73,7 +73,7 @@ S04,Structures and life,"Three-fire cyclic elastic-plastic wall cell (limit load
 S05,Structures and life,"Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables",2,Partial,,"Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Inconel 625 and stainless steel are not in the library. No fatigue or creep data for any of them"
 S06,Structures and life,"Outer shell, closeout, flange and bolt sizing, burst and proof pressure",2,Partial,,Outer shell sizing
 S07,Structures and life,Material browser (property curves with source and valid range),3,Works-unchecked,,"Library on the Material stage, with the span and source of each property"
-S08,Structures and life,Export to Abaqus decks and 3-D sector inputs,2,Partial,,"Tools only. The decks were run in Abaqus, see the registry checks abaqus and abaqus_3d"
+S08,Structures and life,"3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks",3,Works-unchecked,,"bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d"
 S09,Structures and life,Primary versus secondary load split (burst vs thermal-strain),2,Partial,,No formal primary-versus-secondary table
 C01,CAD and manufacturing,Contour CSV and DXF,3,Works-unchecked,,
 C02,CAD and manufacturing,Channel path CSV and DXF layers,3,Works-unchecked,,
@@ -85,7 +85,7 @@ C07,CAD and manufacturing,"Import as-built measurements (throat diameter, wall, 
 C08,CAD and manufacturing,"Metal volume and mass, coolant volume",4,Verified,checked-column; test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form,
 C09,CAD and manufacturing,3-D engine view with channels,3,Works-unchecked,,view only
 C10,CAD and manufacturing,Dimensioned drawing sheet (PDF) with key dimensions,1,Not-built,,"Only the injector has a dimensioned drawing, as SVG. No sheet of the chamber and no PDF"
-C11,CAD and manufacturing,Reconstruct geometry from CAD STL (E4 liner and ribs),2,Partial,,Tool only
+C11,CAD and manufacturing,Reconstruct geometry from CAD STL (E4 liner and ribs),3,Works-unchecked,,"In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried"
 T01,Test day (fixed hardware),"Fixed hardware: give flows, tank or delivery pressures, or Pc and O/F, and get everything else",4,Verified,test:tests/test_offdesign.py::test_mode_a_flows_hand; test:tests/test_offdesign.py::test_mode_c_pc_of_hand,hand cases. No hot-fire residual
 T02,Test day (fixed hardware),"'I have a printed chamber, what happens at O/F 1.8 and 45 bar'",4,Verified,test:tests/test_offdesign.py::test_case13_14_printed_chamber_45_bar,
 T03,Test day (fixed hardware),Pressures needed at the stand for a target Pc and O/F,4,Verified,handcalc:docs/verification/hand-calcs.md#Feed,
@@ -103,36 +103,36 @@ T14,Test day (fixed hardware),"Stand library (AEL J1/J2 limits, channels, delive
 T15,Test day (fixed hardware),"Ignition and start-up pressure spike, hard-start screen",3,Works-unchecked,,Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED
 T16,Test day (fixed hardware),"Pre-fire sheet (one printable page: expected numbers, limits, sensor map)",3,Works-unchecked,,view only
 T17,Test day (fixed hardware),Cooling-water or external calorimetric run (WATER coolant) planning,3,Works-unchecked,,"Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made"
-T18,Test day (fixed hardware),"Live compare during a run (stream data, overlay prediction, flag deviations)",1,Not-built,,No live stream
+T18,Test day (fixed hardware),"Live compare during a run (stream data, overlay prediction, flag deviations)",3,Works-unchecked,,"The logger's file is followed in the app and by bsep live. Tried on made-up fires only, no logger of a stand has been followed"
 T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",4,Verified,test:tests/test_stand.py::test_readings_by_hand; test:tests/test_stand.py::test_errors_against_random_draws,The errors of the instruments are the user's own
 R01,Data reduction and comparison with a fire,"Open AEL HDF5, list channels, units, sample rates",3,Works-unchecked,,
 R02,Data reduction and comparison with a fire,"Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty",4,Verified,test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs,synthetic data with known inputs
 R03,Data reduction and comparison with a fire,Site ambient pressure from METAR,4,Verified,test:tests/test_reduce.py::test_qnh_to_site_and_metar,ICAO standard atmosphere value
-R04,Data reduction and comparison with a fire,Generic CSV or other-DAQ import with a channel map,2,Partial,,No generic DAQ CSV with a user channel map
+R04,Data reduction and comparison with a fire,Generic CSV or other-DAQ import with a channel map,3,Works-unchecked,,"Text files and xlsx through a channel map, in the app and bsep testdata. Tried on made-up files only"
 R05,Data reduction and comparison with a fire,Compare a reduced fire with the prediction and show residuals,3,Works-unchecked,,
 R06,Data reduction and comparison with a fire,Infer gas-side heat-load scale from coolant rise or back-face TC,3,Works-unchecked,,
 R07,Data reduction and comparison with a fire,Measured CdA from a fire or cold flow,3,Works-unchecked,,
 R08,Data reduction and comparison with a fire,"Feed model calibration from a fire (line loss, orifice) as labelled inputs",3,Works-unchecked,,Checked on made-up readings only. No fire measured on a real feed system is held
 R09,Data reduction and comparison with a fire,"Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs",2,Partial,,Roughness not inferred
-R10,Data reduction and comparison with a fire,"Plot time series with event markers, zoom, steady-window selection",2,Partial,,No event markers
-R11,Data reduction and comparison with a fire,"Export reduced results (CSV/xlsx) with provenance (file hash, channel map)",2,Partial,,No export button in the app
-R12,Data reduction and comparison with a fire,Thermal-camera clip timing and event markers,2,Partial,,Tool only
+R10,Data reduction and comparison with a fire,"Plot time series with event markers, zoom, steady-window selection",3,Works-unchecked,,"Events, zoom and a window to drag, on the Test data page"
+R11,Data reduction and comparison with a fire,"Export reduced results (CSV/xlsx) with provenance (file hash, channel map)",3,Works-unchecked,,"CSV and xlsx with the hash, the map and the code version. A test works the results out again from each"
+R12,Data reduction and comparison with a fire,Thermal-camera clip timing and event markers,3,Works-unchecked,,"In the app and as bsep clip. No clip of a real fire has been compared"
 R13,Data reduction and comparison with a fire,Batch reduce a whole campaign,3,Works-unchecked,,
 V01,"Reports, review, sponsor",Full design report (HTML + Markdown + data folder),3,Works-unchecked,,view only
 V02,"Reports, review, sponsor",PDF report,3,Works-unchecked,,"bsep report --pdf, drawn with matplotlib so nothing else is installed"
 V03,"Reports, review, sponsor","One-page datasheet (headline numbers, limits, status per number)",3,Works-unchecked,,bsep datasheet writes HTML and PDF
 V04,"Reports, review, sponsor",Verification table: every check with status and doc page,3,Works-unchecked,,view only
-V05,"Reports, review, sponsor",Design diff report: two designs side by side with changed inputs highlighted,3,Works-unchecked,,view only
+V05,"Reports, review, sponsor",Design diff report: two designs side by side with changed inputs highlighted,3,Works-unchecked,,bsep diff and Compare designs under Results
 V06,"Reports, review, sponsor","Figure export: SVG for slides, PNG, and the data as CSV",3,Works-unchecked,,view only
 V07,"Reports, review, sponsor","Reproducibility record: inputs, code version, data and model versions, registry status",3,Works-unchecked,,"manifest.json of every written run, and the last section of the report"
 V08,"Reports, review, sponsor",Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags,2,Partial,,No per-number label on every value
-V09,"Reports, review, sponsor",Safety case page assembled from results,2,Partial,,partly built
+V09,"Reports, review, sponsor",Safety case page assembled from results,3,Works-unchecked,,"bsep safety-case and a page under Results. It lists what failed and what is open, and gives no approval"
 F01,Vehicle and flight,"Fly the engine: trajectory to apogee, 6-DOF or 3-DOF",4,Verified,handcalc:docs/verification/hand-calcs.md#Flight; test:tests/test_flight_trajectory.py::test_vacuum_ballistic_closed_form; test:tests/test_flight_trajectory.py::test_vertical_vacuum_tsiolkovsky_with_gravity; test:tests/test_flight_trajectory.py::test_rail_exit_closed_form,placeholder vehicle
 F02,Vehicle and flight,Engine thrust history from transient or throttle into flight,4,Verified,test:tests/test_flight_vehicle_stage.py::test_transient_impulse_by_the_trapezoid_areas; test:tests/test_flight_vehicle_stage.py::test_flight_with_a_history_equals_the_constant_block; test:tests/test_flight_vehicle_stage.py::test_schedule_against_the_throttle_map,no measured flight or throttled thrust history is held
-F03,Vehicle and flight,"Dispersion Monte Carlo, landing ellipse",4,Verified,test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance,
+F03,Vehicle and flight,"Dispersion Monte Carlo, landing ellipse",4,Verified,test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance; test:tests/test_flight_vehicle_stage.py::test_spread_of_the_landing_point_follows_single_flights,The spread of your own inputs. No measured flight is held
 F04,Vehicle and flight,Fin flutter screen,4,Verified,test:tests/test_flight_flutter.py::test_eq19_matches_extracted_table_and_worked_example,
 F05,Vehicle and flight,Tank sizing from burn time and flows,4,Verified,test:tests/test_flight_vehicle_stage.py::test_tank_sizing_hand_numbers; test:tests/test_flight_vehicle_stage.py::test_tank_sizing_against_the_burn_sweep,
-F06,Vehicle and flight,"Import an OpenRocket or RASAero vehicle, recovery, staging, NAR and IREC checks",2,Partial,,"Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules are not built in. No real RASAero file is held"
+F06,Vehicle and flight,"Import an OpenRocket or RASAero vehicle, recovery, staging, NAR and IREC checks",2,Partial,,"Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules read NOT CHECKED because their texts are not held. No real RASAero file is held"
 F07,Vehicle and flight,"Optimise engine for apogee (O/F, Pc, eps vs flight)",4,Verified,test:tests/test_flight_vehicle_stage.py::test_apogee_without_air_is_the_rocket_equation; test:tests/test_flight_vehicle_stage.py::test_best_mixture_agrees_with_a_scan_of_the_hand_formula,one engine on fixed tanks. No measured flight is held
 O01,Optimisation and studies,"Single-objective optimiser with bounds (maximise Isp, minimise peak wall T, ...)",4,Verified,test:tests/test_optimise.py::test_constrained_quadratic_known_optimum,known-optimum test problem
 O02,Optimisation and studies,"Limits as inequality constraints (T_wg, SF, margin, dP, separation)",4,Verified,test:tests/test_optimise.py::test_constrained_quadratic_known_optimum,
@@ -140,13 +140,13 @@ O03,Optimisation and studies,"Targets as equality constraints (thrust, Pc, margi
 O04,Optimisation and studies,Two- and three-objective Pareto front,4,Verified,test:tests/test_optimise.py::test_zdt1_pareto_front_and_hypervolume,ZDT1 benchmark
 O05,Optimisation and studies,"Discrete variables (channel count, element count, integer passes)",4,Verified,test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded,
 O06,Optimisation and studies,"Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life)",3,Works-unchecked,,
-O07,Optimisation and studies,Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction),3,Works-unchecked,,
-O08,Optimisation and studies,"Progress view, stop, resume, explain why infeasible, closest feasible point",2,Partial,,No resume of a cancelled run mid-way beyond reuse
+O07,Optimisation and studies,"Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source",3,Works-unchecked,test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit; test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner,Each worst case equals a separate analysis. Only the corners of the ranges are run
+O08,Optimisation and studies,"Progress view, stop, resume, explain why infeasible, closest feasible point",3,Works-unchecked,,A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem
 O09,Optimisation and studies,Parallel evaluation,3,Works-unchecked,,
 O10,Optimisation and studies,"Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s)",3,Works-unchecked,,
 O11,Optimisation and studies,Study runner: one-off study scripts as named studies producing CSV and plot,3,Works-unchecked,,
-O12,Optimisation and studies,Sensitivity: Sobol or Morris on stated input ranges (not uncertainty),2,Partial,,No Sobol or Morris
-O13,Optimisation and studies,Uncertainty propagation with made-up input distributions,1,Not-built,,Only from held residuals or stated measurement error
+O12,Optimisation and studies,Sensitivity: Sobol or Morris on stated input ranges (not uncertainty),4,Verified,test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices; test:tests/test_global_sensitivity.py::test_morris_on_functions_worked_by_hand,Ishigami function against its closed form. Inputs without a sourced range are held
+O13,Optimisation and studies,Known part of the uncertainty from stated measurement errors and held residuals,3,Works-unchecked,,Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions
 M01,Design modes (fixed / solved / range / target / limit),"State per quantity: Fixed / Solved / Range / Target / Limit, any combination",3,Works-unchecked,,
 M02,Design modes (fixed / solved / range / target / limit),"Preset: new design (thrust, Pc, O/F and eps fixed, size and flows solved)",3,Works-unchecked,,
 M03,Design modes (fixed / solved / range / target / limit),"Preset: resize only (keep the shape ratios, new thrust or Pc)",3,Works-unchecked,,bsep preset resize
@@ -206,12 +206,12 @@ X01,Cross-cutting,"Units: SI core, display units at the edge, labelled quantitie
 X02,Cross-cutting,Propellant choice and property source visible and swappable,2,Partial,,"IPA, ethanol, methane, RP-1, LOx, N2O, water in the fuel, and a user-defined propellant. Only the enthalpy source of IPA can be swapped"
 X03,Cross-cutting,"Save and load a design (YAML/JSON), presets list",3,Works-unchecked,,
 X04,Cross-cutting,Schema version and migration of old files,3,Works-unchecked,,schema_version and bsep migrate
-X05,Cross-cutting,"Project file: design + hardware record + measured data + results + notes, in one folder or zip",1,Not-built,,No bundle with measured data and notes
-X06,Cross-cutting,Version history of a design and diff of two versions,2,Partial,,"Versions are listed under Studies and compared under Results. Only a used study result makes a version, and the list lasts until another design is opened"
+X05,Cross-cutting,"Project file: design + hardware record + measured data + results + notes, in one folder or zip",3,Works-unchecked,,"bsep project and the app write and open one zip, searched for private folders and passwords"
+X06,Cross-cutting,Version history of a design and diff of two versions,3,Works-unchecked,,"Every save in the app is kept, compared and put back. bsep versions does the same in a terminal"
 X07,Cross-cutting,Undo and redo of edits,3,Works-unchecked,,
 X08,Cross-cutting,"Share: self-contained report HTML, zip of project, read-only link",2,Partial,,No read-only link
-X09,Cross-cutting,"Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files",2,Partial,,"No STL, STEP, xlsx or RPA project"
-X10,Cross-cutting,"Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report",3,Works-unchecked,,"Abaqus decks come from tools. No STEP, xlsx or RPA input"
+X09,Cross-cutting,"Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files",2,Partial,,"STL and xlsx are read too. No STEP or RPA project"
+X10,Cross-cutting,"Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report",3,Works-unchecked,,"Abaqus decks come from tools. No STEP or RPA input"
 X11,Cross-cutting,"API and CLI parity: every capability reachable from Python, CLI and UI",2,Partial,,Parity not yet checked for every capability
 X12,Cross-cutting,Docs: command lists in README and `docs/reference/commands.md` complete,4,Verified,test:tests/test_cli_docs.py::test_the_command_lists_match_the_program,"docs/reference/commands.md is written from the parser, and a test keeps it, the README and the reference index complete"
 X13,Cross-cutting,"Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement",3,Works-unchecked,,
@@ -219,7 +219,7 @@ X14,Cross-cutting,"Warnings and trust labels: status per number, severity, sourc
 X15,Cross-cutting,"Offline use at a test site (no internet, laptop only)",3,Works-unchecked,,
 X16,Cross-cutting,"Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px",2,Partial,,No audit run
 X17,Cross-cutting,"Live recalculation from any input, including station count, no lookup tables",3,Works-unchecked,,
-X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",2,Partial,,The Job Manager lists and cancels jobs. No notification when a job ends
+X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",3,Works-unchecked,,"Tools, Jobs in the app, and bsep jobs"
 X19,Cross-cutting,"Console script `bsep` installed, one-command start for new users",3,Works-unchecked,,The CI install job runs it in a fresh environment
 X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,"The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build"
 X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",3,Works-unchecked,,"docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink"
@@ -245,18 +245,19 @@ H21,Cooling and thermal,Heat soak-back and coolant boil after cut-off (trapped c
 S10,Structures and life,Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor,4,Verified,test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values,
 S11,Structures and life,Liner and closeout buckling under coolant over-pressure (hot liner in compression),4,Verified,test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form; test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited,
 S12,Structures and life,"Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature)",2,Partial,,"Held rupture data stop at 1173 K and 150 MPa, wrought"
-S13,Structures and life,"Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle)",2,Partial,,The demo config has no flange geometry (not set)
-S14,Structures and life,Injector face-plate and propellant dome stress under feed pressure,2,Partial,,The demo config has no plate geometry (not set)
+S13,Structures and life,"Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle)",2,Partial,test:tests/test_structures_joints.py::test_preload_and_area_against_the_printed_tables; test:tests/test_structures_joints.py::test_ring_stress_against_a_numerical_plate,"UNVALIDATED. Rotation of the flange, bending and fatigue of the bolts and the leak rate are not calculated. The demo config has no joint"
+S14,Structures and life,Injector face-plate and propellant dome stress under feed pressure,4,Verified,test:tests/test_injector_plate.py::test_demo_plate_by_hand; test:tests/test_injector_plate.py::test_hemisphere_against_the_exact_thick_sphere,Hand calculation and CalculiX agree. UNVALIDATED: no strain or burst test of a built plate or dome. Heat and holes' local stress left out
 S15,Structures and life,Trapped-liquid pressure rise and relief after valve closure,4,Verified,test:tests/test_feed_transient.py::test_relief_flow_from_a_mass_and_energy_balance; test:tests/test_feed_transient.py::test_flashing_flux_against_the_coolprop_flash; handcalc:docs/verification/hand-calcs.md#Survival,No test of a shut-in line compared
 S16,Structures and life,"Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity",3,Works-unchecked,,
-S17,Structures and life,"Defect and crack-growth margin (porosity, lack of fusion) for printed walls",1,Not-built,,
-C12,CAD and manufacturing,"Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature",3,Works-unchecked,,Runs on the parts that bsep cad builds. The overhang angle agrees with known cones in a test
+S17,Structures and life,"Defect and crack-growth margin (porosity, lack of fusion) for printed walls",2,Partial,test:tests/test_structures_crack.py::test_life_against_the_closed_form,"The growth data are of wrought IN718 and end at 922 K, so a printed or hotter wall reads NOT CHECKED. Pores that join up are not covered"
+S18,Structures and life,Print distortion and residual stress of the chamber wall (inherent strain),4,Verified,test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory; test:tests/test_structures_print_strain.py::test_hand_calculation,"UNVALIDATED for a printed part. The strain is an input from a coupon, without it the check reads NOT CHECKED"
+C12,CAD and manufacturing,"Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature",3,Works-unchecked,,Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test
 T20,Test day (fixed hardware),"Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down)",3,Works-unchecked,,Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence
 E25,"Engine designer: sizing, contour, performance","High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling",3,Works-unchecked,,"Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.78 to 1.30. No coupling criterion for this injector type"
 F08,Vehicle and flight,"Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass",4,Verified,test:tests/test_feed_system.py::test_sp125_bottle_example_5_2; test:tests/test_feed_system.py::test_sp125_venturi_and_valve_examples_7_1_and_7_2; test:tests/test_feed_system.py::test_regulator_area_against_ideal_choked_flow,"Lines, valves, venturi, bottle and regulator against printed examples and closed forms. No built system compared"
 D07,CFD and FEA,"Plume radiation, base heating and stand impingement (flame trench, deflector)",4,Verified,test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector; test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand,"UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling"
 V10,"Reports, review, sponsor","Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances",4,Verified,test:tests/test_stand.py::test_distances_against_the_printed_tables,Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED
-O14,Optimisation and studies,Surrogate or response-surface model for fast what-if on cooling results,1,Not-built,,
+O14,Optimisation and studies,Surrogate or response-surface model for fast what-if on cooling results,3,Works-unchecked,,Error at held-out points is stated with every answer. It is the error against the cooling march and not against a test
 X22,Cross-cutting,Scripting and automation API (RPA scripting equivalent),3,Works-unchecked,,
 X23,Cross-cutting,Click-test of every page and control with a recorded result,2,Partial,,No stored run
 X24,Cross-cutting,Every number links to its model page and source in the wiki,2,Partial,,Not per number

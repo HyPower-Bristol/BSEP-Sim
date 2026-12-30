@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import math
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 
 from bsep_sim.injector import n2o
 from bsep_sim.props.fluids import COOLPROP
+from bsep_sim.textio import dump_json
 
 CC_SHARP = 0.62            # contraction coefficient, square-edged inlet fed from a plenum (Nurick)
 K_INCEPTION_SHARP = 2.6    # Nurick: cavitation observable below this K for a square-edged inlet
@@ -75,7 +76,7 @@ def properties(fluid, T, p):
         from bsep_sim.props import ipa, ipa_transport
         st = IPACoolant().state_Tp(T, p)
         pv = ipa.saturation(T)[0] if T < 507.0 else None
-        return dict(rho=float(st.rho), mu=float(ipa_transport.viscosity_es(T, p, allow_extrapolation=True)),
+        return dict(rho=float(st.rho), mu=float(ipa_transport.liquid_viscosity(T, p)),
                     p_vap=None if pv is None else float(pv), kind="liquid" if pv is not None else "gas",
                     kappa=None, source="BSEP IPA equation of state and viscosity model")
     name = gas_name(fluid)
@@ -327,10 +328,9 @@ def run_cli(a):
     for f in out["flags"]:
         print(f"  ! {f}")
     if a.json:
-        import json
         from pathlib import Path
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(out, indent=1), encoding="utf-8")
+        Path(a.json).write_text(dump_json(out, indent=1), encoding="utf-8")
     return 0
 
 

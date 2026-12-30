@@ -58,7 +58,7 @@ def provenance(rec, res):
 def _reading(m):
     """How the file is read: what the channels themselves do not say."""
     tare = m.tare_window or ("none", "none")
-    return [("time_column", m.time if m.time is not None else "none"), ("time_unit", m.time_unit), ("samples_per_second", "from the time column" if m.rate is None else m.rate), ("delimiter", WORD[m.delimiter]),
+    return [("time_column", m.time if m.time is not None else "none"), ("time_unit", m.time_unit), ("samples_per_second", "from the time column" if m.rate is None else m.rate), *([("sheet", m.sheet)] if m.sheet else []), ("delimiter", WORD[m.delimiter]),
             ("decimal_mark", WORD[m.decimal]), ("header_line", "none" if m.header is None else m.header), ("first_data_line", m.first or (m.header or 0) + 1), ("tare_start_s", tare[0]), ("tare_end_s", tare[1])]
 
 

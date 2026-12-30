@@ -10,6 +10,7 @@ import numpy as np
 from scipy.optimize import brentq
 
 from bsep_sim.feed.relief import NotCovered, expansion, fluid, relief
+from bsep_sim.props import ipa
 
 P_TOP = 50e6            # IPA equation of state limit; the same ceiling is used for the other liquids
 
@@ -43,6 +44,8 @@ def assess(seg, name, T0, p_amb=101325.0, points=40):
     beta = expansion(f, T0, seg.p)
     kT = (f.pT(T0, seg.p + 1e5)[0] - rho) / 1e5 / rho
     out = dict(name=seg.name, fluid=name, T=T0, p=seg.p, mass=rho * seg.volume * (1 - seg.gas), beta=beta, compressibility=kT, limit=seg.limit, flags=[])
+    if name == "IPA" and T0 < ipa.T_MIN:
+        out["flags"].append(f"{seg.name}: {ipa.COLD_NOTE}")
     # first-order rise: (beta - 3 alpha) / (compressibility + pipe growth)
     grow = volume_strain(1.0, 0.0, **{k: v for k, v in pipe.items() if k != "alpha"}) if seg.wall else 0.0
     out["rate"] = (beta - 3.0 * seg.alpha) / (kT + grow)

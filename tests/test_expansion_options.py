@@ -31,9 +31,9 @@ def case(request):
 def test_exit_pressure_of_the_shared_function(case):
     name, cfg, res = case
     o = cfg.operating
-    pe = o.pc / performance.pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop, **performance.expansion_of(cfg))
+    pe = o.pc / performance.pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop, **performance.expansion_of(cfg), fuel_T=o.fuel_T)
     assert pe == pytest.approx(exit_pressure(res), rel=1e-6)
-    plain = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+    plain = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop, o.fuel_T)
     assert 1 - pe / plain == pytest.approx({"off": 0.0, "finite area": 0.0059, "freeze point": 0.0396, "both": 0.0453}[name], abs=5e-4)
 
 

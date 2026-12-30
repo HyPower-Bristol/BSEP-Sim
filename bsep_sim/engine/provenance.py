@@ -8,7 +8,10 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
+import ntpath
 import platform
+import posixpath
+import re
 import subprocess
 from datetime import datetime, timezone
 from importlib import metadata
@@ -64,6 +67,18 @@ def data_version() -> dict:
     return dict(sha256=_sha("\n".join(f"{n} {_sha(_text(p))}" for n, p in files).encode()), files=len(files))
 
 
+NO_NUMBERS = ("web", "ui", "server", "report")                          # parts of the package that show results and do not make them
+
+
+@functools.lru_cache(maxsize=1)
+def results_version() -> str:
+    """Package version and one hash over the code and data tables that results come from. Stored designs of another version are not mixed with new ones."""
+    src = ROOT / "bsep_sim"
+    files = sorted((p.relative_to(src).as_posix(), p) for p in src.rglob("*.py") if p.relative_to(src).parts[0] not in NO_NUMBERS)
+    code = "\n".join(f"{n} {_sha(_text(p))}" for n, p in files)
+    return f"{code_version()['version']} {_sha((code + data_version()['sha256']).encode())[:12]}"
+
+
 def input_files(cfg) -> dict:
     """{field: {name, sha256}} of the files the config points to, found the way the model finds them."""
     g, t = cfg.gas_side, cfg.transient
@@ -77,12 +92,23 @@ def input_files(cfg) -> dict:
     return out
 
 
+def shown_config(cfg) -> dict:
+    """The design with every default filled in, as a report or a run folder shows it: a full path of this computer is cut to the name of the file."""
+    def cut(o):
+        if isinstance(o, dict):
+            return {k: cut(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [cut(v) for v in o]
+        return ntpath.basename(o) if isinstance(o, str) and (posixpath.isabs(o) or re.match(r"[A-Za-z]:[\\/]|\\\\", o)) else o
+    return cut(json.loads(cfg.model_dump_json()))
+
+
 def manifest(cfg) -> dict:
     code, conf = code_version(), json.loads(cfg.model_dump_json())
     return dict(created=datetime.now(timezone.utc).isoformat(), python=platform.python_version(), git=code["git"], code=dict(code),
                 packages={n: _version(n) for n in PACKAGES}, data=dict(data_version()),
                 config_sha256=_sha(json.dumps(conf, sort_keys=True, separators=(",", ":")).encode()), input_files=input_files(cfg),
-                config=conf)
+                config=shown_config(cfg))
 
 
 def registry_status(rows=None) -> dict:

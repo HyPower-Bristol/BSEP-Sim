@@ -63,6 +63,9 @@ def station(res, x_mm):
     if res.regen is None or getattr(res, "gas", None) is None:
         raise ValueError("thermocouple: needs the cooling march (add a cooling circuit and analyse first)")
     st = res.regen.arrays()
+    lo, hi = float(st["x"].min()), float(st["x"].max())
+    if not lo - 1e-3 <= x_mm * 1e-3 <= hi + 1e-3:
+        raise ValueError(f"thermocouple: x = {x_mm:g} mm is outside the cooled length ({lo * 1e3:.1f} to {hi * 1e3:.1f} mm from the throat)")
     i = int(np.argmin(np.abs(st["x"] - x_mm * 1e-3)))
     x = float(st["x"][i])
     r = float(res.contour.radius(x))
@@ -71,7 +74,7 @@ def station(res, x_mm):
     clo = s.closeout_thickness if s is not None and s.closeout_thickness else None
     if clo is None and res.config.transient is not None:
         clo = res.config.transient.closeout_thickness
-    return dict(x=x, r=r, w=w, h=h, t=t, pitch_n=w + b, b=b, hc=float(st["h_c"][i]), psi=float(st["psi_floor"][i]), Tb=float(st["T_b"][i]),
+    return dict(x=x, r=r, w=w, h=h, t=t, pitch_n=w + b, b=b, hc=float(st["h_c"][i]), psi=float(st["psi_floor"][i]), lid=float(st["boil"][i] / st["psi_floor"][i]), Tb=float(st["T_b"][i]),
                 p=float(st["p"][i]), T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), q=float(st["q"][i]),
                 closeout=clo, closeout_assumed=clo is None, n_wall=res.channels.n_wall * res.channels.branches(x),
                 cos_helix=1.0 / res.channels.path_factor(x), index=i)
@@ -162,7 +165,7 @@ def forward(res, x_mm, depth_mm, angle_deg=None, gas_scale=1.0, model="auto", cl
     if use2d:
         clo = sd["closeout"] or CLOSEOUT_DEFAULT
         out, T, m = w2.solve_cell(_Scaled(res.gas, gas_scale), sd["x"], res.liner.conductivity, sd["w"], sd["b"], sd["t"], sd["h"],
-                                  sd["hc"], sd["Tb"], clo, sd["r"], psi=sd["psi"])
+                                  sd["hc"], sd["Tb"], clo, sd["r"], psi=sd["psi"], lid=sd["lid"])
         from skfem import Basis, ElementQuad1
         ip = Basis(m, ElementQuad1()).interpolator(T)
         hp = 0.5 * sd["pitch_n"]

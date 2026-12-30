@@ -260,11 +260,11 @@ def test_a_report_without_the_transient_says_so_and_keeps_a_fuller_one(tmp_path)
 
     from bsep_sim.engine import analysis
     from bsep_sim.report import document
-    from bsep_sim.report.collect import ReportData
+    from bsep_sim.report.collect import LEFT_OUT, ReportData
     c = short_transient()
-    d = ReportData(c, analysis.analyze(c), transient_note="Start-up and shutdown were not calculated for this report")
+    d = ReportData(c, analysis.analyze(c), transient_note=LEFT_OUT)
     row = next(r for r in document.checks(d) if r[0] == "Transient: coolant bulk boiling")
-    assert row[3] == "NOT CHECKED" and "not calculated" in row[2]
+    assert row[3] == "NOT RUN" and "not calculated" in row[2]
     (tmp_path / "figures").mkdir()
     assert document.fuller(tmp_path, d) == []
     (tmp_path / "figures" / "transient.svg").write_text("<svg/>", encoding="utf-8")

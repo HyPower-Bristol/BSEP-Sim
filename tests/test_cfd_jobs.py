@@ -400,6 +400,8 @@ def wait(api, jid, states, seconds=40):
 def test_job_through_the_server(api):
     o = api.get("/api/cfd").json()
     assert o["openfoam"] == dict(found=True, source=of.ENV, message=None) and o["engine_kinds"][0]["kind"] == "manifold_ring"
+    own = next(k for k in o["engine_kinds"] if k["kind"] == "nozzle_plume")
+    assert own == dict(kind="nozzle_plume", title="Nozzle and plume of this engine", cells="cells across the exit radius", cells_across=44, iterations=None)
     j = api.post("/api/cfd/jobs", json=dict(case="duct_coarse", nprocs=1)).json()
     assert j["started"] and j["cells"] == 34816 and [p["name"] for p in j.get("planes", [])] == []
     second = api.post("/api/cfd/jobs", json=dict(case="duct_coarse", nprocs=1)).json()

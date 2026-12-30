@@ -103,12 +103,15 @@ Roughness Ra becomes friction through ks/D_h = 18 Ra/D_h − 0.05 (Stimpson et a
 | Sa over the surface, no filter (`areal`) | 45 | from 0.96 to 2.62, medians 1.43 as built to 2.07 polished |
 | Sa over the surface, 0.8 mm filter (`areal_filtered`) | 45 | from 0.70 to 1.50, 1.14 in the median as built, 6 channels below 0.8 |
 | the same, Sa/D_h below 0.0044 | 25 | median 0.91, from 0.70 to 1.47 |
+| the same, above 0.0044 | 20 | median 1.24, from 0.85 to 1.50 |
 | Ra along a line, 0.8 mm filter (`line`), Ra/D_h below 0.0044 | 26 | median 0.75, from 0.57 to 0.99 |
 | the same, above 0.0044 | 19 | median 1.01, from 0.77 to 1.19 |
 | none, a smooth wall | 45 | median 0.45, from 0.22 to 0.99, 0.26 in the median as built |
 
 - **Which one the model takes is open.** Stimpson fitted Eq. 9 to a roughness of the surface from an optical profilometer, with the waviness removed and no cut-off given. That lies between the two areal values, so the drop can read low or high: from 0.70 for the lowest channel with the filter to 2.07 in the median of the polished ones without it. Ra along a line is 1.5 to 4.2 times smaller than the unfiltered Sa on these channels, and with it the drop reads lower still.
-- **The flag.** A circuit with a station below Ra/D_h = 0.0044 gets the flag "JACKET PRESSURE DROP CAN READ LOW OR HIGH". The flag gives the pressure drop of the circuit, and what it would be at the median and at the lowest ratio of its kind of roughness. A kind that is not given takes the ratios of the line roughness, the lowest. A line roughness, or no roughness at all, reads "CAN READ LOW". An areal roughness without a filter gets no flag, because no channel was below 0.96. A sand-grain `roughness` in the config does not go through Eq. 9 and gets no flag.
+- **The flag.** A circuit with a station below Ra/D_h = 0.0044 gets the flag "JACKET PRESSURE DROP CAN READ LOW OR HIGH". The flag gives the pressure drop of the circuit, and what it would be at the median and at the lowest ratio of its kind of roughness. A kind that is not given takes the ratios of the line roughness, the lowest. A line roughness, or no roughness at all, reads "CAN READ LOW". An areal roughness without a filter gets no flag from Sa/D_h = 0.0039 up, because no channel was below 0.96. Under that it is smoother than any channel of the comparison, and the flag takes the lowest ratios of all kinds. A sand-grain `roughness` does not go through Eq. 9. It gets the flag below 0.0008 of the channel size. The measured friction of 44 of the 45 channels stands for more than that.
+- **Nothing stated against a smooth wall stated.** The demo engine has a jacket drop of 2.56 bar with no roughness and with a drawn wall of Ra 1.6 µm, since both count as smooth. The first can be any printed wall, so up to 2.56 × (1/0.22 − 1) = 9.1 bar more is stated. The second is known to be smooth, and 2.56 × (1/0.57 − 1) = 1.9 bar more is stated.
+- **Above the limit.** From Ra/D_h = 0.0044 up there is no flag. The lowest channel still counts: 0.77 along a line or for a kind that is not given, 0.85 with the filter. The demo engine at Ra 10 µm has 7.4 bar, and 7.4 × (1/0.77 − 1) = 2.2 bar more is held against the spare pressure.
 - **`as_built.roughness_kind`** says the same for a measured engine. The march does not depend on either.
 - **Where it goes.** The report, the datasheet, the cooling page, studies, sensitivity, throttle map, fire, plan, envelope, cold flow and feed budget. A measured jacket pressure drop in the as-built hardware file replaces the model's, and then the test-day results carry no flag.
 - **Spare pressure.** `fuel_jacket_dp_add_median` and `fuel_jacket_dp_add_max` (`ox_…` for a LOX jacket) hold the pressure that the median and the lowest ratio would add. A spare supply pressure smaller than the second is not a clear pass:
@@ -146,7 +149,7 @@ It happens at the cold inlet of the jacket, because IPA at 293 K is 4.7 times as
 |---|---|
 | Steady state | start-up and shutdown are in the [transient model](transient-regen.md) |
 | Radial conduction only | no heat spreads around or along the liner. [Axial conduction](heat-survival-screens.md) is available as a screen |
-| Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The hot face reads low where ribs are wide or the coolant coefficient is high. The [wall section](heat-wall-section.md) gives the 2-D value beside it |
+| Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The hot face reads low where ribs are wide or the coolant coefficient is high. The limit checks [add it](heat-wall-section.md#the-hot-wall-against-its-limit). The [wall section](heat-wall-section.md) gives the 2-D value beside it |
 | Friction is fully developed | entrance effects are left out |
 | Channel curvature and the rib shadow do not change \(h_c\) | this is the default. `curvature: taylor` adds a [factor for the bend](heat-coolant-curvature.md) |
 | The coolant stays single phase | the run stops with an error if the bulk coolant boils |
@@ -161,7 +164,7 @@ Several inputs leave their validated range in ordinary designs, and the run list
 - Above its critical pressure IPA passes through a region at about 495 K where [@hendricks1970survey] reports that Dittus and Boelter does not correlate.
 - No limit is held for coking or decomposition of IPA at the wall.
 
-Water and ethanol coolants use the same correlation. Wall superheat above saturation is flagged for them. Boiling and critical heat flux are not modelled for them. Water needs an explicit `mdot` and `p_in`.
+Water and ethanol coolants use the same correlation. Wall superheat above saturation is flagged for them. Boiling at the wall and the critical heat flux are left out unless you choose [`liu_winterton`](heat-flow-boiling.md). Water needs an explicit `mdot` and `p_in`.
 
 <a id="wall-material-in718"></a>
 ### Liner conductivity
@@ -201,7 +204,7 @@ One entry in the `cooling` list is one coolant circuit.
 | `p_in` | jacket inlet pressure. `null` solves it from the pressure the injector needs |
 | `T_in`, `flow_fraction` | inlet temperature and the share of the propellant in the jacket |
 | `ra` or `roughness` | measured Ra of a printed channel, or an equivalent sand-grain roughness |
-| `correlation` | `dittus_boelter` or `spencer_rousar` |
+| `correlation` | `dittus_boelter`, `spencer_rousar`, or `liu_winterton` for a coolant that [boils at the wall](heat-flow-boiling.md) |
 | `n_stations` | number of stations, 150 by default |
 
 The results are `T_wg_max`, `T_wc_max`, `q_max`, `Q_jacket` and the coolant outlet state in `summary.json`, and every station in `stations.csv`. The [cooling page of the user guide](../guide/cooling.md) explains what to do with them.

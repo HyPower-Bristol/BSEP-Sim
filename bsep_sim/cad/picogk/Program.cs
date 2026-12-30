@@ -7,6 +7,7 @@ using PicoGK;
 // bsepcad --params P.json --part NAME --out DIR --voxel 0.1 [--window a,b] [--tag finish]
 //   parts: coupon_ring, plate, jacket_chamber, jacket_nozzle, head_ring, exit_ring, flange, injector_face, injector_posts, assembly
 string paramsPath = "", part = "", outDir = "out", tag = "", withParts = ""; float voxel = 0.2f; float wlo = 0.01f, whi = 20.01f;
+float[]? clip = null;
 for (int i = 0; i < args.Length; i++)
 {
     switch (args[i])
@@ -15,6 +16,7 @@ for (int i = 0; i < args.Length; i++)
         case "--part": part = args[++i]; break;
         case "--out": outDir = args[++i]; break;
         case "--tag": tag = args[++i]; break;
+        case "--clip": clip = args[++i].Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray(); break;
         case "--with": withParts = args[++i]; break;
         case "--voxel":
             if (!float.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out voxel) || voxel < 0.03f || voxel > 2f) { Console.WriteLine("--voxel needs 0.03..2 mm"); return 2; }
@@ -35,7 +37,7 @@ IPart[] Parts(Model M, Wall W, string name, bool asm = false)
     float chLo = rings && asm ? 0.5f * (M.F("parts", "head_ring", "za") + M.F("parts", "head_ring", "zb")) : -1f;
     float chHi = rings && asm ? 0.5f * (M.F("parts", "exit_ring", "za") + M.F("parts", "exit_ring", "zb")) : L + 1f;
     bool o = W.Outer;      // rings outside the closeout: the channels end by themselves (Wall.Channels) and open into the rings through slots
-    if (o) { chLo = -2f * W.Past - 1f; chHi = L + 1f; }
+    if (o) { chLo = -2f * W.Past - 1f; chHi = L + (W.Pass is null ? 1f : W.Pass.Top + 1f); }
     switch (name)
     {
         case "coupon_ring": return new IPart[] { new Jacket("coupon_ring", M, W, wlo, whi, -wlo, wlo, whi) };
@@ -49,9 +51,37 @@ IPart[] Parts(Model M, Wall W, string name, bool asm = false)
         case "injector_face": { var q = new FacePlate(new InjectorPlan(M)); return new IPart[] { new ImplicitPart(name, q, q.Bounds) }; }
         case "injector_posts": { var q = new PostPlate(new InjectorPlan(M)); return new IPart[] { new ImplicitPart(name, q, q.Bounds) }; }
         case "assembly":
-            return new IPart[] { new Flange(M, W), new Jacket("jacket_chamber", M, W, 0f, xt, zc0, chLo, chHi, true, Seam, Seam, o), new Jacket("jacket_nozzle", M, W, xt, L, zc0, chLo, chHi, true, Seam, 0f, o),
+            var list = new List<IPart> { new Flange(M, W), new Jacket("jacket_chamber", M, W, 0f, xt, zc0, chLo, chHi, true, Seam, Seam, o), new Jacket("jacket_nozzle", M, W, xt, L, zc0, chLo, chHi, true, Seam, 0f, o),
                 new RingPart("head_ring", M, W, "head_ring", zc0), new RingPart("exit_ring", M, W, "exit_ring", zc0) };
+            if (M.Has("parts", "extra")) foreach (var e in M.Get("parts", "extra").EnumerateArray()) list.Add(new ExtraPart(M, W, e, zc0));
+            return list.ToArray();
         default: throw new ArgumentException($"unknown part {name}");
+    }
+}
+
+// params.parts.round: rounds every convex metal edge (radius r) inside each annular zone [z0, z1] x [r0, r1], by an opening of the metal there. Only zones whose
+// metal is everywhere thicker than 2 r may be listed: thinner metal would be removed.
+void Round(Model M, Voxels vox)
+{
+    foreach (var e in M.Get("parts", "round").EnumerateArray())
+    {
+        float F(string k) => e.GetProperty(k).GetSingle();
+        float z0 = F("z0"), z1 = F("z1"), r0 = F("r0"), r1 = F("r1"), r = F("r");
+        if (clip is not null && (z1 < clip[0] || z0 > clip[1])) continue;
+        const float Pad = 1.5f;
+        Voxels Ring(float a, float b, float ri, float ro) => new Voxels(new FuncImplicit(p =>
+        {
+            float q = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+            return MathF.Max(MathF.Max(ri - q, q - ro), MathF.Max(a - p.Z, p.Z - b));
+        }), new BBox3(new Vector3(-ro - 1, -ro - 1, a - 1), new Vector3(ro + 1, ro + 1, b + 1)));
+        var metal = vox.voxDuplicate();
+        using (var box = Ring(z0 - Pad, z1 + Pad, r0 - Pad, r1 + Pad)) metal.BoolIntersect(box);
+        var opened = metal.voxDuplicate();
+        opened.DoubleOffset(-r, r);
+        metal.BoolSubtract(opened);                                // what the opening takes away: the sharp edges
+        using (var core = Ring(z0, z1, r0, r1)) metal.BoolIntersect(core);
+        vox.BoolSubtract(metal);
+        metal.Dispose(); opened.Dispose();
     }
 }
 
@@ -61,6 +91,12 @@ void Task()
     {
         var t0 = DateTime.Now;
         var M = new Model(paramsPath);
+        if (Known.Unknown(M.Root) is { Length: > 0 } unknown)
+        {
+            Console.WriteLine("unknown parameter: " + string.Join(", ", unknown) + ". This generator would leave it out without a word, so it stops.");
+            exitCode = 3;
+            return;
+        }
         var W = new Wall(M);
         Directory.CreateDirectory(outDir);
         var ps = Parts(M, W, part, part == "assembly");
@@ -76,7 +112,10 @@ void Task()
             f = new FuncImplicit(p => j.FinishBody(p));
             suffix = "_finish";
         }
+        if (clip is not null) bb = new BBox3(new Vector3(bb.vecMin.X, bb.vecMin.Y, clip[0]), new Vector3(bb.vecMax.X, bb.vecMax.Y, clip[1]));
+        if (clip is not null) { var whole = f; f = new FuncImplicit(p => MathF.Max(whole.fSignedDistance(p), MathF.Max(clip[0] + 0.5f - p.Z, p.Z - clip[1] + 0.5f))); }
         var vox = new Voxels(f, bb);
+        if (tag == "" && M.Has("parts", "round")) Round(M, vox);
         using Mesh msh = vox.mshAsMesh();
         double v6 = 0;
         for (int t = 0; t < msh.nTriangleCount(); t++)

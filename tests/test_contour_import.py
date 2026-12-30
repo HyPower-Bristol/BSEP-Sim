@@ -176,7 +176,7 @@ def test_command_line(files, tmp_path, capsys):
     y = tmp_path / "imp.yaml"
     assert cli.main(["contour", str(DEMO), str(files / "c.dxf"), "-o", str(y)]) == 0
     assert "divergence efficiency    0.98" in capsys.readouterr().out and io.load(y).chamber.contour_file == "c.dxf"
-    assert cli.main(["size", str(y), "--max-exit", "55"]) == 0
+    assert cli.main(["size", str(y), "--max-exit", "55"]) == 3
     out = capsys.readouterr().out
     assert "DOES NOT FIT" in out and "comes from a file" in out
     assert cli.main(["size", str(DEMO)]) != 0

@@ -202,7 +202,8 @@ class StationResult:
     h_c: list = field(default_factory=list)
     eta: list = field(default_factory=list)
     velocity: list = field(default_factory=list)
-    psi_floor: list = field(default_factory=list)   # factor on h_c at the liner face of the channel (curvature)
+    psi_floor: list = field(default_factory=list)   # factor on h_c at the liner face of the channel (curvature, boiling)
+    boil: list = field(default_factory=list)        # share of psi_floor that comes from boiling, 1 without
     Re: list = field(default_factory=list)          # coolant, bulk properties, hydraulic diameter
     flags: list = field(default_factory=list)
 
@@ -230,19 +231,22 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
     re = G * dh / b.mu
     pr = b.cp * b.mu / b.k
     psi = channels.floor_factor(re, dh, x)
+    gain = getattr(coolant_h, "floor_gain", None)              # boiling at the floor of the channel (heat.flow_boiling)
 
     def balance(Twg):
         qg, fl = gas.q(x, Twg)
         Qp = qg * pg
         Twc = _wall_cold_side(Twg, Qp, r, t, n_wall, k_wall)
         if Twc <= b.T:
-            return dict(res=Qp, q=qg, Qp=Qp, Twc=Twc, hc=None, eta=None, flag=fl)
+            return dict(res=Qp, q=qg, Qp=Qp, Twc=Twc, hc=None, eta=None, flag=fl, psi=psi, boil=1.0)
         wst = coolant.state_Tp(Twc, p)
         ctx = dict(bulk=b, wall=wst, Re=re, Pr=pr, Dh=dh, l_from_inlet=max(s_from_inlet, 1e-9), x=x, p=p)
         hc = coolant_h(ctx)
         eta = fin_efficiency(hc, k_wall(Twc), land, h)
-        Qc = hc * (Twc - b.T) * (psi * floor + eta * sides) * channels.path_factor(x)
-        return dict(res=Qp - Qc, q=qg, Qp=Qp, Twc=Twc, hc=hc, eta=eta, flag=fl)
+        g = 1.0 if gain is None else gain(ctx, psi)
+        f = psi if gain is None else psi * g
+        Qc = hc * (Twc - b.T) * (f * floor + eta * sides) * channels.path_factor(x)
+        return dict(res=Qp - Qc, q=qg, Qp=Qp, Twc=Twc, hc=hc, eta=eta, flag=fl, psi=f, boil=g)
 
     Twg = brentq(lambda T: balance(T)["res"], b.T, gas.t_drive(x) - 1e-9, xtol=1e-9, rtol=1e-13)
     out = balance(Twg)
@@ -254,7 +258,7 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
         out["eta"] = fin_efficiency(out["hc"], k_wall(out["Twc"]), land, h)
         out["flag"] = out["flag"] or ("gas-side driving temperature at or below the coolant bulk temperature: "
                                       "the model takes no heat flux here (hot wall at or below the coolant)")
-    out.update(Qch=m * out["Qp"], Twg=Twg, Tb=b.T, rho=b.rho, mu=b.mu, G=G, Dh=dh, area=area, pitch=pitch, Re=re, x=x, psi=psi)
+    out.update(Qch=m * out["Qp"], Twg=Twg, Tb=b.T, rho=b.rho, mu=b.mu, G=G, Dh=dh, area=area, pitch=pitch, Re=re, x=x)
     return out
 
 
@@ -342,7 +346,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
     for x, s_, p_, c in rows:
         res.x.append(x); res.s.append(s_); res.q.append(c["q"]); res.T_wg.append(c["Twg"]); res.T_wc.append(c["Twc"])
         res.T_b.append(c["Tb"]); res.p.append(p_); res.h_c.append(c["hc"]); res.eta.append(c["eta"])
-        res.velocity.append(c["G"] / c["rho"]); res.psi_floor.append(c["psi"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
+        res.velocity.append(c["G"] / c["rho"]); res.psi_floor.append(c["psi"]); res.boil.append(c["boil"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
     res.H_out = H
     res.H_in = st.h
     res.Qp = [r[3]["Qp"] for r in rows]
@@ -473,11 +477,19 @@ class IPACoolant(ModuleRefPickle):
         self._cache.setdefault(key, []).append((T, r))
         return r
 
+    def _cold(self, T, p):
+        ipa = self._ipa
+        return ipa._state_cold(T, p, ipa.state_Trho(ipa.T_MIN, self._rho(ipa.T_MIN, p)))
+
     def state_Tp(self, T, p):
         ipa = self._ipa
-        ipa.check_cold(T)
-        if not (ipa.T_MIN <= T <= ipa.T_MAX) or p > ipa.P_MAX:
+        T = ipa.check_cold(T)
+        if T > ipa.T_MAX or p > ipa.P_MAX:
             self.extrapolated_calls += 1
+        if ipa.T_COLD <= T < ipa.T_MIN:
+            self.flags.add(ipa.COLD_NOTE)
+            st = self._cold(T, p)
+            return SimpleState(T=T, p=p, rho=st.rho, h=st.h, cp=st.cp, mu=self._tr.liquid_viscosity(T, p), k=self._tr.liquid_conductivity(T, p))
         r = self._rho(T, p)
         st = ipa.state_Trho(T, r)
         mu = self._tr.viscosity_es(T, p, allow_extrapolation=True)
@@ -493,7 +505,7 @@ class IPACoolant(ModuleRefPickle):
 
     def state_ph(self, p, h):
         ipa = self._ipa
-        g = lambda T: ipa.state_Trho(T, self._rho(T, p)).h - h
+        g = lambda T: (self._cold(T, p) if ipa.T_COLD <= T < ipa.T_MIN else ipa.state_Trho(T, self._rho(T, p))).h - h
         ts = self.t_sat(p)
         hi = 1000.0
         if ts is not None:
@@ -503,16 +515,19 @@ class IPACoolant(ModuleRefPickle):
             hi = ts - 0.01
             if g(hi) < 0.0:
                 raise ValueError(f"two-phase: IPA enthalpy is beyond saturated liquid at {p / 1e5:.2f} bar (T_sat {ts:.1f} K)")
-        T = brentq(g, 250.0, hi, xtol=1e-9)
+        low = g(ipa.T_COLD)
+        if low > 1.0:                                    # J/kg, less than 0.001 K
+            raise ValueError(f"the coolant is colder than the property data held here, which start at {ipa.T_COLD:g} K. Warm the fuel")
+        T = brentq(g, ipa.T_COLD, hi, xtol=1e-9) if low < 0.0 else ipa.T_COLD
         return self.state_Tp(T, p)
 
 
 class IPATableCoolant(ModuleRefPickle):
-    """Option for design studies (`analyze(..., ipa_table=True)`): IPACoolant tabulated on a 5 K x 5 bar grid (285-600 K,
+    """Option for design studies (`analyze(..., ipa_table=True)`): IPACoolant tabulated on a 5 K x 5 bar grid (255-600 K,
     50-150 bar), bilinear. One march takes about a second instead of 10-20 s. Pressures outside the grid and bulk
     enthalpies above the 600 K node raise ValueError; wall states above 600 K are clamped (Dittus-Boelter does not use
     them). Off by default; the comparison with IPACoolant is in docs/models/optimise.md."""
-    T = np.arange(285.0, 601.0, 5.0)
+    T = np.arange(255.0, 601.0, 5.0)
     P = np.arange(50.0, 151.0, 5.0) * 1e5
     _A = None
     _K = ("rho", "h", "cp", "mu", "k")
@@ -533,8 +548,10 @@ class IPATableCoolant(ModuleRefPickle):
         return (1 - a) * self._A[i] + a * self._A[i + 1]
 
     def _state(self, T, p, B):
-        if T < self.T[0]:
-            raise ValueError(f"IPA table starts at {self.T[0]:g} K, got {T:.1f} K")
+        from bsep_sim.props import ipa
+        T = ipa.check_cold(T)
+        if T < ipa.T_MIN:
+            self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
         b = min((T - self.T[j]) / 5.0, 1.0)
         return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * B[j] + b * B[j + 1]))))

@@ -59,7 +59,7 @@ If a value cannot work, its field turns red with the reason under it. The result
 <a id="how-a-calculation-reaches-the-screen"></a>
 ## One part of a stage
 
-A click on a branch of the tree, such as **4.3 Channels**, leaves only its inputs and results on the page. **All of 4 Cooling** brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
+A click on a branch of the tree, such as :app-channels:, leaves only its inputs and results on the page. :app-all_cooling: brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
 
 A failed limit or an open check stands beside the value it is about, with a link to the page that explains it.
 
@@ -102,12 +102,16 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 |---|---|---|
 | Studies | Study board, Optimise, Sweeps | search or map a design over several inputs. See [Studies](models/optimise.md) |
 | Studies | What-if sensitivity | find which inputs matter most. See [Sensitivity](models/sensitivity-presets.md) |
+| Studies | Stated ranges | move every input that has a range with a source, and see the worst case. See [Sensitivity over stated ranges](models/global-sensitivity.md) |
+| Studies | Fast what-if | move sliders over a surface fitted to the cooling march. See [Fast what-if](models/surrogate.md) |
 | Studies | Solve to a target | find the value of one input that gives the result you want |
 | Studies | Cooling limits O/F and p<sub>c</sub> | see which operating points the wall allows |
 | Studies | Resize | scale the design to another thrust |
 | Results | Charts, Heatmaps, 3-D wall | look at every quantity along the engine. See [Figures](models/figures.md) |
-| Results | Compare designs | put two designs side by side |
+| Results | Compare designs | put two designs side by side, with every input that differs |
+| Results | What-if sensitivity | see which inputs matter for the design on screen, and the [known uncertainty](models/uncertainty.md) |
 | Results | Report, Datasheet | write the design up. See [Design report](models/design-report.md) |
+| Results | Safety case | collect what failed and what is still open for a review. It [gives no approval](models/safety-case.md) |
 | Studies | Saved studies | open a study that was run from the command line |
 | Results | CFD cross-checks | see results of other programs beside this one |
 | Results | Hand checks, Verification | see how the numbers were checked |
@@ -116,17 +120,20 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 
 ## Test mode
 
-**Test** in the status bar changes the app over to the day of a fire. The design is frozen, and you enter flows or pressures in place of a target thrust. **Freeze as built** on the Make stage sends the design there. The [test walkthrough](guide/walkthrough-test.md) goes through it.
+**Test** in the status bar changes the app over to the day of a fire. The design is frozen, and you enter flows or pressures in place of a target thrust. :app-freeze: on the Make stage sends the design there. The [test walkthrough](guide/walkthrough-test.md) goes through it.
 
 ## Files
 
 | Menu entry | What it does |
 |---|---|
-| File, New engine | starts from a few numbers |
+| File, New engine | starts from a few numbers. See [Start your own engine](guide/own-engine.md) |
 | File, Open | lists the examples and your saved designs |
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
 | File, Export data zip | downloads the design, the contour, channel and station tables, and the summary |
+| File, Versions | lists the earlier states of a saved design and goes back to one. See [Project files and versions](models/project-files.md) |
+| File, Save as project file | one zip with the design, the as-built engine, test data and notes |
+| Tools, Jobs | long calculations that go on while you work. See [Job list](models/job-list.md) |
 
 The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, and mm and inches.
 
@@ -135,7 +142,7 @@ The Tools menu changes the units of every number and axis at once, between bar a
 A pass or a fail needs a limit to compare with. Limits are saved with the design, and each one carries its source. An entry may hold `min`, `max`, `unit`, `label`, `source`, `metric` and `material`. A file with any other key in an entry is refused, with the name of the key.
 
 - The demo engine has limits for the hot wall, the liner thickness and the smallest channel.
-- A design can name the set `lpbf_in718`, which holds typical limits for a printed IN718 chamber.
+- A design can name a set of limits with the line `limits_profile: lpbf_in718`. It holds typical limits for a printed IN718 chamber.
 - A design with neither is still checked for spare feed pressure and, if it is cooled, against the hot-wall limit and the melting point held for its liner. The print dimensions have no limit then, and the Make stage can pass without having checked them.
 
 A design's own hot-wall limit counts when it is stricter than the value held for the liner. A looser one is not used, and the source of the limit says so ([hot-wall limit](models/test-day.md#hot-wall-limit)).

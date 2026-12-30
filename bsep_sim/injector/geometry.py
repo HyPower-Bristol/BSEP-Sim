@@ -149,7 +149,7 @@ def _typed(out, res, inj):
     if kind in types.IMPINGING:
         for c in face["checks"]:
             if c["name"] in ("element body inside the chamber bore", "web between element bodies"):
-                c["fix"] = "shorter free_length_over_d, " + c["fix"]
+                c["fix"] = "shorter injector.element.free_length_over_d, " + c["fix"]
     pc_bar, fl, circuits = o.pc / 1e5, out["fluids"], {}
     for row, jet in zip(out["elements"], out["jets"]["circuits"]):
         k = row["key"]

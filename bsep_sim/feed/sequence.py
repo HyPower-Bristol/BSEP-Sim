@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 from scipy.optimize import brentq
 
 from bsep_sim.feed import chill as C

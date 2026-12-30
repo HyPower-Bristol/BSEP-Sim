@@ -55,10 +55,16 @@ def test_tau_has_no_default_and_purge_inputs_are_blank():
     assert "mdot: null, p: null" in m and "No stand value is assumed" in m
 
 
-def test_profile_never_sends_a_path():
+def test_profile_never_sends_a_path_of_the_design_file():
+    """A table goes as text. A recorded fire goes by its place in the data folder, and the server refuses any other."""
     p = _js("r8_profile.js")
     assert "csv: s.csv" in p and "FileReader" in p and "readAsText" in p
-    assert "table_file" not in p and not re.search(r"ael_file\s*:|\.path\b", p)
+    assert "table_file" not in p and not re.search(r"ael_file\s*:", p)
+    assert set(re.findall(r"\{ path: ([\w.]+)", p)) == {"r.path"} and "engine.run('transient_profile', { recorded: rec })" in p
+    from bsep_sim.server import inputs, sim_extra
+    for bad in ("/etc/hosts.csv", "../secret.csv", "configs/demo_3kN_40bar.yaml", "data/../README.md", "data/uploads/none.h5"):
+        with pytest.raises(inputs.InputError, match="inside the data folder"):
+            sim_extra.TASKS["transient_profile"](None, dict(recorded=dict(path=bad, channels=dict(pc="a"), map=dict(time="t", channels=dict(pc=dict(column="p", unit="bar(a)"))))), None)
     c = _js("cases.js")
     assert "transient_profile" in c and "cs.params()" in c
 

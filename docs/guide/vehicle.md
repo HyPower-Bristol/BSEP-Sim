@@ -22,7 +22,7 @@ This stage flies a rocket with the engine you designed. It is optional and start
 3. Change the airframe to yours.
 4. Press **Fly**. The answer takes about 15 seconds.
 
-The inputs of the vehicle are in the column on the right. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
+The inputs of the vehicle are in the column on the right. Your browser keeps them. **Save the vehicle** writes them to a file, with the engine and tanks of the vehicle table. An engine design is not in that file. Give it to `bsep flight` with `--engine`. **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
 ## The vehicle
 
@@ -42,15 +42,19 @@ The inputs of the vehicle are in the column on the right. The flutter check read
 
 ## An airframe from OpenRocket or RASAero
 
-**Open a vehicle file** reads the airframe from an `.ork` or `.CDX1` file. The motors in the file are not taken. [Vehicle files](../models/vehicle-import.md) lists what is read and what is left out.
+**Open a vehicle file** reads the airframe from an `.ork` or `.CDX1` file, or a whole vehicle that you saved here or wrote for `bsep flight` (`.json`, `.yaml`). The motors in the file are not taken. [Vehicle files](../models/vehicle-import.md) lists what is read and what is left out.
 
 ## Stages, parachutes and limits
 
-Lower stages, parachutes and your own limits can be added to the vehicle. Each limit gives a row that passes, fails or reads **NOT CHECKED** with the reason. No launch site's rule is built in. The [flight page](../models/flight.md#staging-and-recovery) describes the descent.
+Lower stages, parachutes and your own limits can be added to the vehicle. Each limit gives a row that passes, fails or reads **NOT CHECKED** with the reason. No launch site's rule is built in, and the NAR and IREC rules read **NOT CHECKED**. The [flight page](../models/flight.md#staging-and-recovery) describes the descent.
 
 ## The engine that flies highest
 
 **Highest apogee** searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Give a tank material as well, or the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
+
+## Spread of the flight
+
+**Spread** flies the vehicle many times with uncertain inputs. Enter a standard deviation for the wind, the rail angle, the dry mass or the thrust, and leave the others blank. The page shows the range of apogee, speed and static margin, and a map of the landing points. With lower stages the map holds the top stage only. A flight takes 1 to 4 seconds. The range holds only the spread of your inputs. The [error of the model](../models/flight.md#validation) comes on top.
 
 ## Results
 
@@ -70,16 +74,16 @@ These flights show how much each input matters. The first row is the example veh
 
 | Change | Apogee | Maximum Mach | Rail speed | Static margin |
 |---|---:|---:|---:|---:|
-| **None** | **6,481 m** | **1.36** | **26.8 m/s** | **5.8** |
-| Burn time 6 s | 4,859 m | 1.13 | 27.8 m/s | 6.0 |
-| Burn time 10 s | 8,378 m | 1.58 | 25.8 m/s | 5.7 |
-| 5 kg lighter | 7,059 m | 1.54 | 28.8 m/s | 5.5 |
-| 5 kg heavier | 5,959 m | 1.22 | 25.1 m/s | 6.1 |
-| Body radius 100 mm in place of 76 mm | 5,182 m | 1.22 | 26.8 m/s | 2.9 |
-| Fin span 100 mm in place of 150 mm | 6,873 m | 1.39 | 26.8 m/s | 2.9 |
-| Rail 3 m in place of 6 m | 6,471 m | 1.36 | 18.9 m/s | 5.8 |
-| Elevation 80° in place of 85° | 6,214 m | 1.36 | 26.8 m/s | 5.8 |
-| Wind 6 m/s in place of 3 m/s | 6,413 m | 1.36 | 26.8 m/s | 5.8 |
+| **None** | **6,470 m** | **1.36** | **26.8 m/s** | **5.8** |
+| Burn time 6 s | 4,853 m | 1.13 | 27.8 m/s | 6.0 |
+| Burn time 10 s | 8,359 m | 1.58 | 25.8 m/s | 5.7 |
+| 5 kg lighter | 7,049 m | 1.54 | 28.8 m/s | 5.5 |
+| 5 kg heavier | 5,947 m | 1.22 | 25.1 m/s | 6.1 |
+| Body radius 100 mm in place of 76 mm | 5,173 m | 1.21 | 26.8 m/s | 2.9 |
+| Fin span 100 mm in place of 150 mm | 6,865 m | 1.39 | 26.8 m/s | 2.9 |
+| Rail 3 m in place of 6 m | 6,459 m | 1.36 | 18.9 m/s | 5.8 |
+| Elevation 80° in place of 85° | 6,207 m | 1.36 | 26.8 m/s | 5.8 |
+| Wind 6 m/s in place of 3 m/s | 6,366 m | 1.36 | 26.8 m/s | 5.8 |
 
 ## How far to trust the flight
 
@@ -115,4 +119,4 @@ trajectory, diagnostics, summary, flags = fly(cfg)
 print(summary["apogee_m"])
 ```
 
-The spread of results for uncertain inputs is in [`bsep_sim.flight.dispersion`](../models/flight.md#7-monte-carlo-dispersionpy). A check on fin flutter runs when `fins.shear_modulus_psi` is given.
+From Python the spread of results is in [`bsep_sim.flight.dispersion`](../models/flight.md#7-monte-carlo-dispersionpy). A check on fin flutter runs when `fins.shear_modulus_psi` is given.

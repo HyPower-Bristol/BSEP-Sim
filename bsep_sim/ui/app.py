@@ -265,8 +265,9 @@ def engine_tab(shared):
                 kpi("Mass flow", f"{s['mdot']:.3f}", "kg/s")
                 if "T_wg_max" in s:
                     lim = wall_limits(res)
-                    text, col = opt.wall_verdict(s["T_wg_max"], lim)
-                    kpi("Peak hot-wall temperature", f"{s['T_wg_max']:.0f}", "K", col, text)
+                    T_hot = max(s["T_wg_max"], s.get("wall_judged_T_max", 0.0))          # with the heat that spreads sideways in the wall, where the section was solved
+                    text, col = opt.wall_verdict(T_hot, lim)
+                    kpi("Peak hot-wall temperature" + (", 2-D section" if T_hot > s["T_wg_max"] else ""), f"{T_hot:.0f}", "K", col, text)
                     for lab, T in lim:
                         kpi(lab.capitalize(), f"{T:.0f}", "K")
                     kpi("Peak heat flux", f"{s['q_max']/1e6:.1f}", "MW/m2")
@@ -354,7 +355,7 @@ def engine_tab(shared):
             status.error("nothing to save: analyse first")
             return
         try:
-            p = io.write_run(state["res"], ROOT / "runs" / state["res"].config.name)
+            p = io.write_run(state["res"], WORK / "runs" / state["res"].config.name)
             status.ok(f"saved to {p}")
         except Exception as ex:
             status.error(short_error(ex))
@@ -504,7 +505,7 @@ def transient_tab(shared):
 
 
 # --- report tab ---------------------------------------------------------------------------------------------------
-RUNS = ROOT / "runs"
+RUNS = WORK / "runs"
 
 
 def _report(data, band, transient):

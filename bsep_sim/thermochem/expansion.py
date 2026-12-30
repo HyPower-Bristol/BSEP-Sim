@@ -80,9 +80,9 @@ def _prop(prop):
     return {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(prop or {})}
 
 
-def _obj(dfh, fuel_T, prop):
+def _obj(dfh, fuel_T, prop, pc):
     p = _prop(prop)
-    return cea._obj(dfh, fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])[0]
+    return cea._obj(dfh, fuel_T, cea.fuel_pressure(p["fuel"], fuel_T, pc), p["ox_T"], p["ox_p"], p["fuel"], p["ox"])[0]
 
 
 def _fractions(c, pc, of, eps, frozen=0, throat=0, floor=5e-6):
@@ -104,7 +104,7 @@ def finite_area(pc, of, contraction, dfh="chao_rossini_1965", fuel_T=298.15, pro
     """CEA finite-area combustor (RP-1311 Part I section 6.4) at injector-end pressure pc [Pa]."""
     if not contraction > 1.0:
         raise ValueError("finite-area combustor: the contraction ratio must be above 1")
-    c = _obj(dfh, fuel_T, prop)
+    c = _obj(dfh, fuel_T, prop, pc)
     out = c.get_full_cea_output(Pc=pc * cea.PSIA_PER_PA, MR=of, eps=2.0, short_output=1, show_transport=0, pc_units="psia", output="siunits", fac_CR=float(contraction))
     m = re.search(r"Pinj/Pinf\s*=\s*([\d.]+)", out)
     row = lambda k: [float(v) for v in re.search(rf"^ {k}\s+(.+)$", out, re.M).group(1).split()]          # noqa: E731
@@ -132,7 +132,7 @@ def frozen_from(pc, of, eps_f, eps, dfh="chao_rossini_1965", fuel_T=298.15, prop
     """Equilibrium to area ratio eps_f (1 = throat), frozen from there to eps. pc: nozzle stagnation pressure, Pa."""
     if not (math.isfinite(eps_f) and eps_f >= 1.0):
         raise ValueError("freeze point: the area ratio must be at least 1 (the throat)")
-    c = _obj(dfh, fuel_T, prop)
+    c = _obj(dfh, fuel_T, prop, pc)
     ps = pc * cea.PSIA_PER_PA
     if eps_f >= eps:                                           # never reached: equilibrium to the exit
         i, _, _ = c.get_IvacCstrTc(Pc=ps, MR=of, eps=eps)
@@ -194,7 +194,7 @@ def products(cfg):
     kw = dict(dfh=o.ipa_dfh_source, fuel_T=o.fuel_T, prop=o.prop)
     fa = finite_area(o.pc, o.of, chamber_contraction(cfg), **kw)
     pn = o.pc / fa.pinj_over_pinf if o.finite_area else o.pc
-    c = _obj(o.ipa_dfh_source, o.fuel_T, o.prop)
+    c = _obj(o.ipa_dfh_source, o.fuel_T, o.prop, pn)
     ps, fz = pn * cea.PSIA_PER_PA, 1 if o.frozen else 0
     X = _fractions(c, pn, o.of, ch.eps, fz, floor=1e-6)
     T = [float(v) / 1.8 for v in c.get_Temperatures(Pc=ps, MR=o.of, eps=ch.eps, frozen=fz)]
@@ -223,7 +223,7 @@ def freeze_table(cfg, eps_f):
     r = finite_area(o.pc, o.of, chamber_contraction(cfg), o.ipa_dfh_source, o.fuel_T, o.prop).pinj_over_pinf if o.finite_area else 1.0
     pn, rows = o.pc / r, []
     perf = lambda fz: cea.performance(pn, o.of, ch.eps, o.ipa_dfh_source, frozen=fz, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop)          # noqa: E731
-    c = _obj(o.ipa_dfh_source, o.fuel_T, o.prop)
+    c = _obj(o.ipa_dfh_source, o.fuel_T, o.prop, pn)
     T = lambda fz: float(c.get_Temperatures(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=fz)[2]) / 1.8          # noqa: E731
     eq, fz = perf(False), perf(True)
     rows.append(dict(expansion="equilibrium", isp_vac_s=float(eq.isp_vac), isp_amb_s=float(eq.isp_amb), T_exit_K=T(0)))

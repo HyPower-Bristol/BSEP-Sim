@@ -52,7 +52,8 @@ This term is usually the largest. It is left out if no closeout thickness is giv
 |---|---|---|---|
 | \(\Delta p\) | coolant less gas pressure | Pa | cooling march, 1-D gas flow |
 | \(l, w, t\) | channel width, rib width, liner thickness | m | design |
-| \(T_{wg}, T_{wc}\) | wall temperature on the gas and coolant side | K | [cooling march](regen-cooling.md) |
+| \(T_{wg}\) | hottest metal of the hot face | K | [wall section](heat-wall-section.md#which-checks-use-the-hotter-wall), never below the cooling march |
+| \(T_{wc}\) | wall temperature on the coolant side | K | [cooling march](regen-cooling.md) |
 | \(E, \nu, \alpha\) | modulus, Poisson's ratio, expansion | Pa, none, 1/K | material tables |
 | \(\varepsilon_i, A_i\) | free thermal strain and section area of each part | none, m² | temperatures, design |
 
@@ -166,7 +167,7 @@ No test covers 600 to 1,100 K, where a chamber wall works.
 | OFHC | 103 | 11 | 177 |
 | NARloy-Z | 839 | 3 | 679 |
 
-The measured lives are from [@quentmeyer1977experimental]. The authors of the method knew them, so the comparison is not independent. The inputs are the authors' own.
+The measured lives are from [@quentmeyer1977experimental]. The authors of the method knew them, so the comparison is not independent. The inputs are the authors' own. The life of cylinder 42 (OFHC) reads as 56 or 58 fires in the scan, and 56 is used here. With 58 the ratio for that cylinder is 1.78 in place of 1.85, and no median changes.
 
 ## What is missing
 

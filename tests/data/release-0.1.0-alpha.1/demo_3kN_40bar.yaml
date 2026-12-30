@@ -1,0 +1,71 @@
+# Demo engine (made up, not a team design): 3 kN LOx/IPA at 40 bar, IN718 liner, helical single-pass IPA regen with a
+# thin silica layer on the hot wall (as from a PDMS fuel additive).
+# The app opens it by default and the tests use it. Every major block is present so each stage and report section shows.
+# Units are SI throughout (Pa, K, m, N, kg/s).
+schema_version: 1
+name: demo_3kN_40bar
+operating:
+  pc: 4.0e6
+  of: 1.2
+  eta_cstar: 0.93
+chamber:
+  thrust: 3000.0
+  eps: 6.0
+  contraction: 6.0
+  l_star: 1.1
+  theta_conv_deg: 35.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.8
+  divergent: parabola
+  theta_n_deg: 24.0
+  theta_e_deg: 9.0
+  l_frac: 0.85
+cooling:
+- coolant: IPA
+  n_channels: 24
+  layout: single
+  direction: counter
+  x_from: injector
+  x_to: exit
+  width: {chamber: 2.0e-3, throat: 1.4e-3, exit: 2.4e-3}
+  height: {chamber: 2.0e-3, throat: 1.4e-3, exit: 2.0e-3}
+  wall: {chamber: 0.8e-3, throat: 0.8e-3, exit: 0.8e-3}
+  helix_deg: 30.0
+  p_in: null
+  T_in: 293.15
+  correlation: dittus_boelter
+  n_stations: 120
+  ra: 1.0e-5
+feed:
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2
+  dp_lines_fuel: 1.5e5
+  p_fuel_delivery: 7.2e6
+  p_ox_delivery: 7.2e6
+structures:
+  tensile_condition: wrought_Haynes_plate
+  expansion_condition: wrought_Haynes
+  modulus_condition: wrought_SM_T4
+  skip_life_without_ra: true
+  closeout_thickness: 1.5e-3
+  meop_g: 6.0e6
+liner: IN718_wrought_Haynes
+gas_side:
+  scale: 1.0
+  radiation: true
+deposit:
+  thickness: 25.0e-6
+  conductivity: 0.62
+injector:
+  n_elements: 6
+  t_post: 0.5e-3
+transient:
+  profile: ramp
+  burn: 5.0
+  n_stations: 40
+losses: {}
+limits:
+  T_wg_max: {max: 1255.0, unit: K, label: Peak hot-wall temperature, source: end of the held IN718 tensile data}
+  liner_min: {min: 0.8e-3, unit: m, label: Liner thickness, source: typical LPBF minimum wall}
+  channel_min: {min: 1.0e-3, unit: m, label: Smallest channel dimension, source: typical LPBF powder-removal limit}

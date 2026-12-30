@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import math
 from pathlib import Path
 
 import numpy as np
@@ -71,7 +72,7 @@ def shape(o, summary):
     srt = sorted(rows, key=lambda r: r["x"])
     st = o["throat_station"]
     out = dict(
-        standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], proof_factor=o["proof_factor"],
+        standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], supply_bar=(o["supply"] or {}).get("supply") and o["supply"]["supply"] * 1e-5, proof_factor=o["proof_factor"],
         burst_factor=o["burst_factor"], proof_bar=o["proof_pressure"] * 1e-5, burst_bar=o["burst_pressure"] * 1e-5,
         first_yield_bar=o["max_proof_pressure"] * 1e-5, min_MS_proof=o["min_MS_proof"], min_MS_burst=o["min_MS_burst"],
         members=_members(o["proof_burst"], o["beyond"]), beyond=o["beyond"],
@@ -87,7 +88,7 @@ def shape(o, summary):
         checklist=o["checklist"], load_split=o["load_split"], sizing=o["sizing"],
         throat_station=dict(x_mm=st.x * 1e3, Twg=st.Twg, Twc=st.Twc, Tb=st.Tb, pc_bar=st.pc * 1e-5, pg_bar=st.pg * 1e-5, liner_mm=st.t * 1e3,
                             ligament_mm=st.l * 1e3, closeout_mm=st.t_co * 1e3),
-        optional=o.get("optional") or {}, held_above_table=bool(o.get("props_held_above_table")),
+        optional=o.get("optional") or {}, joints=o["joints"], held_above_table=bool(o.get("props_held_above_table")),
         extrapolated=o.get("extrapolated_props") or {},
         summary={k: v for k, v in summary.items() if k.startswith("surv_")})
     return out
@@ -105,7 +106,7 @@ def survival(cfg, p, ctx):
     if sv is None:
         from bsep_sim.structures.checks import not_run, why_none
         why = why_none(r)
-        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why), screen=[f for f in r.flags if f.startswith("STRUCTURES: no ")][:1])
+        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why, r), screen=[f for f in r.flags if f.startswith("STRUCTURES: no ")][:1])
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
 
@@ -173,9 +174,49 @@ def three_fires_cycles(cfg, p, ctx):
     return out
 
 
+def joints(cfg, p, ctx):
+    """Bolted joints of the design: checks and the sizes that would pass (structures/joints.py)."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.structures import joints as J
+    if cfg.structures is None or not cfg.structures.joints:
+        return dict(task="joints", joints=[], flags=[])
+    ctx.progress(0.2, "joints")
+    r = analyze(cfg.model_copy(update=dict(transient=None, losses=None)), run_regen=False)
+    return dict(task="joints", joints=r.joints, flags=J.flags(r.joints))
+
+
+def flaw(cfg, p, ctx):
+    """Growth of the design's flaw in the hot wall, and the largest that survives the fires (structures/crack.py)."""
+    from bsep_sim.structures import crack
+    if cfg.structures is None or cfg.cooling is None:
+        raise ValueError("the flaw check needs a cooling and a structures block")
+    o = crack.assess(_screen(cfg, ctx))
+    num = lambda v: None if isinstance(v, float) and not math.isfinite(v) else v          # noqa: E731
+    clean = lambda r: {k: num(v) for k, v in r.items()}          # noqa: E731
+    return dict(task="flaw", **{**clean(o), "rows": [clean(r) for r in o["rows"]], "worst": None if o["worst"] is None else clean(o["worst"])})
+
+
+def ratchet(cfg, p, ctx):
+    """Thinning of the hot wall over several fires with three hardening laws (structures/ratchet.py). params: fires."""
+    from bsep_sim.structures import ratchet as R
+    n = p.get("fires", 3)
+    if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 10:
+        raise ValueError("fires: a whole number from 2 to 10")
+    _need(cfg)
+    return dict(task="ratchet", **R.assess(_screen(cfg, ctx), n))
+
+
+def print_strain(cfg, p, ctx):
+    """Distortion and residual stress of the printed wall (structures/print_strain.py) from the block structures.print_strain."""
+    from bsep_sim.structures import print_strain as P
+    _need(cfg)
+    o = P.assess(_screen(cfg, ctx))
+    return dict(task="print_strain", **{k: v for k, v in o.items() if k != "fields"})
+
+
 def sector3d(cfg, p, ctx):
-    """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.decks asks for the
-    Abaqus or CalculiX input files as text."""
+    """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.fine takes the finer
+    mesh, params.decks asks for the Abaqus or CalculiX input files as text."""
     from bsep_sim.structures import sector3d as sec
     _need(cfg)
     x = p.get("x_mm")
@@ -185,17 +226,18 @@ def sector3d(cfg, p, ctx):
     res, _, _ = compute.analyse_cooled(cfg)
     r = copy.copy(res)
     r.config = cfg
-    ctx.progress(0.3, "3-D conduction and stress, about 10 s")
-    d = sec.solve(r, None if x is None else x * 1e-3)
+    fine = bool(p.get("fine"))
+    ctx.progress(0.3, "3-D conduction and stress, about " + ("50 s" if fine else "10 s"))
+    d = sec.solve(r, None if x is None else x * 1e-3, **(sec.FINE if fine else {}))
     ctx.check()
     ctx.progress(0.8, "2-D cell for comparison")
-    out = dict(task="sector3d", **sec.shape(d, r))
+    out = dict(task="sector3d", fine=fine, surface=sec.surface(d, r), **sec.shape(d, r))
     if p.get("decks"):
         kind = "C3D20R" if p["decks"] == "calculix" else "DC3D20"
         out["decks"] = {k: v.replace("@HEAT@", kind) for k, v in sec.decks(d, r).items()}
     return out
 
 
-TASKS = dict(sector3d=sector3d, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(sector3d="3-D sector of the cooled wall beside the 2-D cell, with Abaqus and CalculiX decks", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+TASKS = dict(sector3d=sector3d, print_strain=print_strain, ratchet=ratchet, flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(sector3d="3-D sector of the cooled wall beside the 2-D cell, with Abaqus and CalculiX decks", print_strain="distortion and residual stress of the printed wall by the inherent-strain method (about 40 s)", ratchet="thinning of the hot wall over several fires with three hardening laws (about 30 s)", flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

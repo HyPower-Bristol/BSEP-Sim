@@ -11,7 +11,8 @@ import yaml
 from pydantic import ValidationError
 
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.textio import EXAMPLES, TABLES, WORK, in_data, input_file
+from bsep_sim.engine.migrate import newer
+from bsep_sim.textio import EXAMPLES, TABLES, WORK, in_data, input_file, load_yaml, read_user_text
 
 ROOT = WORK
 DESIGNS = ROOT / "designs"
@@ -35,6 +36,14 @@ class InputError(ValueError):
     def __init__(self, errors):
         self.errors = errors if isinstance(errors, list) else [dict(path="", message=str(errors))]
         super().__init__("; ".join(f"{e['path'] or '(request)'}: {e['message']}" for e in self.errors))
+
+
+class Outdated(InputError):
+    """A save on top of a version that this page has not seen. `.version` is the newest one."""
+
+    def __init__(self, name, version):
+        super().__init__([dict(path="name", message=f"{name} was saved somewhere else since it was opened here, and is now at version {version}. Nothing was saved")])
+        self.version = version
 
 
 def check_size(obj, depth=0, count=None):
@@ -178,6 +187,9 @@ def validate(d):
         check_size(d)
     except InputError as e:
         return None, e.errors
+    late = newer(d)
+    if late:
+        return None, [dict(path="schema_version", message=late, type="version")]
     errs += [dict(e, type="server") for e in server_checks(d)]
     try:
         cfg = EngineConfig.model_validate(d)
@@ -219,4 +231,7 @@ def safe_run_file(rel: str) -> Path:
 
 
 def load_yaml_file(p: Path):
-    return yaml.safe_load(p.read_text(encoding="utf-8"))
+    try:
+        return load_yaml(read_user_text(p))
+    except (yaml.YAMLError, ValueError) as e:
+        raise InputError([dict(path="file", message=f"{p.name} cannot be read: {e}")]) from e

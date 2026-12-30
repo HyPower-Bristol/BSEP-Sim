@@ -155,7 +155,7 @@ The bolt load \(P_b\) is that of a rigid flange with \(n\) bolts on the circle \
 P_b = \frac{F}{n} + \frac{4 M}{n D}, \qquad \Delta\sigma_b = E_b \left( \epsilon_{flange} - \epsilon_{bolt} \right), \qquad \sigma_{ring} = \frac{Y M_r}{h^2 B} \tag{6}
 \]
 
-The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress \(\sigma_{ring}\) of a loose ring flange of thickness \(h\) and bore \(B\). \(M_r\) is the total bolt load times half the distance between the bolt circle and the diameter of the reaction, with the factor \(Y\) of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
+The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress \(\sigma_{ring}\) of a loose ring flange of thickness \(h\) and bore \(B\). \(M_r\) is the moment of two loads about the bolt circle, with the factor \(Y\) of ASME VIII-1 Appendix 2. The outside load \(n P_b\) pulls at the bore, half of \(D - B\) from the bolts, and the preload presses at the seal, half of \(D\) less the seal diameter from them. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
 
 ### Seal
 
@@ -175,6 +175,8 @@ The seal temperature against the limit you give. The seating load is part of the
 Not included: thermal stress at the joint, conduction into the flange, creep, oxidation, vibration, vehicle acceleration, and the bending of the shell where it meets the flange.
 
 <a id="what-comes-out"></a>
+With `bolt_angles` or `bolt_offset` set, each bolt is worked out as part of an elastic bolt group on a rigid flange. The load of bolt i is F/n + F (r_i · I⁻¹ (−c)) + M |I⁻¹ r_i|, where c is the centre of the group from the thrust axis, r_i the bolt from that centre and I the sum of r_i r_iᵀ. Even, centred bolts give F/n + 4 M/(n D). The flange ring formula assumes even spacing, so for these patterns the flange row reads NOT CHECKED. No measured bolt loads have been compared: UNVALIDATED.
+
 ## Results
 
 | Result | What to look for |
@@ -185,6 +187,7 @@ Not included: thermal stress at the joint, conduction into the flange, creep, ox
 | Side load | a sideways force while the flow is separated. UNVALIDATED |
 | Joint | wall temperature on each side, pressure step, axial force and bending |
 | Wall temperature | against the limit of the material |
+| Creep and fatigue data | for IN718, whether the wall is colder than 1,033 K. The creep, rupture and fatigue data end there. A hotter wall reads **not checked**, although its strength is held up to 1,255 K |
 | Loss change | the change in divergence, boundary-layer and kinetic loss |
 
 For IN718 the limit is 1,255 K, where the strength data end. Creep and fatigue data end at 1,033 K already. The extension check gives no warning between the two, so read a wall above 1,033 K as **not checked** for creep and life.

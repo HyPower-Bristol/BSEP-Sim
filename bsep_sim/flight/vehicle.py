@@ -12,8 +12,8 @@ Assumptions (stated, not hidden):
     acceleration, not on the pad at rest or in coast. No slosh dynamics (NASA SP-106 pendulum/spring models are not
     coupled; for a pressure-fed 3 km vehicle slosh is expected to matter at rail exit and burnout only, UNVALIDATED).
   * Pressurant gas mass and feed-line propellant are not modelled (the user lumps them into dry mass).
-  * Mass removed from tanks equals engine mass flow (checked); momentum carried by propellant moving inside feed
-    lines is neglected (see docs/models/flight.md, equations of motion).
+  * Mass removed from tanks equals engine mass flow (checked); the momentum of propellant moving inside
+    the vehicle is in the 6-DOF equations when it is steady, its rate of change is left out (see docs/models/flight.md, equations of motion).
 """
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Structural survival checks that sit beside the yield/life screen: S10 proof and burst, S11 buckling under coolant
-over-pressure, E23 throat growth, S15/H21 trapped liquid and soak-back, S13 flange bolts, S14 injector plate. SI units.
+over-pressure, E23 throat growth, S15/H21 trapped liquid and soak-back, S13 flange bolts, S14 injector plate and dome (injector/plate.py). SI units.
 (S12 creep: creep.py. S16 printed IN718: printed.py.) Docs: docs/models/structures-survival.md. All results are UNVALIDATED
 for printed IN718 chambers: no proof, burst, buckling or throat-growth test of one is held.
 
@@ -53,7 +53,7 @@ S15/H21  Trapped IPA in a closed rigid jacket: p2 = p_IPA_EoS(T2, rho0) from the
      T2 from the lumped adiabatic equalisation of one rib pitch (liner, rib, closeout, coolant in the channel): an UPPER bound on
      the coolant heating (no heat loss, no gas-side cooling). IPA only; liquid IPA only (T2 below 600 K, p below 50 MPa).
 S13  Flange bolts: load = p pi/4 D_seal^2 (+ gasket load); bolt stress vs the bolt's proof/ultimate strength; separation margin
-     if a preload stress is given. S14: clamped circular plate under uniform pressure, Roark Table 11.2 case 10a: sigma_edge =
+     if a preload stress is given. S14: injector/plate.py. Kept here to check it, clamped plate, Roark Table 11.2 case 10a: sigma_edge =
      3 p a^2 / (4 t^2), sigma_centre = 3 (1 + nu) p a^2 / (8 t^2), w_max = 3 (1 - nu^2) p a^4 / (16 E t^3).
      Inputs are optional config blocks; the default is "not set".
 """
@@ -64,12 +64,15 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from bsep_sim.props.fluids import FUEL_COOLANTS
+
 from . import allowables as al
 from . import chamber_wall as cw
 from . import checks
 from . import rupture
 from . import creep as cr
 from . import printed as pr
+from bsep_sim.injector import plate
 
 STANDARD = "NASA JSC 65828 Rev. A (2011), Table 3.3.1.6-1"
 FACTORS = {"component": (1.5, 2.5), "line_small": (1.5, 4.0), "vessel": (1.5, 2.0)}   # (proof, burst) x MDP
@@ -183,15 +186,17 @@ def sections(res):
     pgf = analysis.gas_static_pressure(res)
     t_co = res.config.structures.closeout_thickness
     out = []
-    for c in res.circuits:
+    hot = {(i, j): T for i, j, T in analysis.hot_faces(res)}          # hottest metal of the hot face, None where the section cannot be solved
+    for ic, c in enumerate(res.circuits):
         meop = circuit_meop(res.config, c["cfg"].coolant)[0]
-        for leg in c["legs"]:
+        for il, leg in enumerate(c["legs"]):
             a = leg.arrays()
+            Th = a["T_wg"] if hot[ic, il] is None else hot[ic, il]
             for i in range(len(a["x"])):
                 x = float(a["x"][i])
                 r = float(res.contour.radius(x))
                 l, h, t, _, land, _, _ = c["channels"].section(x, r)
-                out.append(Sec(x, r, l, h, t, land, t_co, float(a["T_wg"][i]), float(a["T_wc"][i]), float(a["T_b"][i]),
+                out.append(Sec(x, r, l, h, t, land, t_co, float(Th[i]), float(a["T_wc"][i]), float(a["T_b"][i]),
                                float(a["p"][i]), float(pgf(x)), meop, c["cfg"].coolant))
     return out
 
@@ -412,12 +417,12 @@ def throat_growth(res, secs, P):
 # ------------------------------------------------------------------------------------------------ S15 / H21
 def trapped_pressure(T0, p0, T2, compliance=0.0):
     """Pressure [Pa] of liquid IPA closed in at (T0, p0) and heated to T2: isochoric through the EoS; compliance [1/Pa] is the
-    volume strain per unit pressure of the container (density shrinks by compliance (p - p0)). IPA 280-600 K, <= 50 MPa: the
+    volume strain per unit pressure of the container (density shrinks by compliance (p - p0)). IPA 255-600 K, <= 50 MPa: the
     result is capped at 50 MPa (the EoS limit) and then means 'at least'."""
     from bsep_sim.props import ipa
     rho0 = ipa.state_Tp(T0, p0).rho / ipa.M
     lo, hi = p0, 50e6
-    f = lambda p: ipa.pressure(T2, rho0 * (1.0 - compliance * (p - p0))) - p      # noqa: E731
+    f = lambda p: ipa.liquid_pressure(T2, rho0 * (1.0 - compliance * (p - p0))) - p      # noqa: E731
     if f(hi) > 0:
         return hi
     for _ in range(80):
@@ -556,19 +561,9 @@ def assess(res):
         over = math.inf if f.preload_stress is None else f.bolt_proof_strength / f.preload_stress - 1.0        # tightened past the proof strength
         out["joints"]["flange"] = dict(MS=over if over < 0 else min(at["proof"]["MS_proof"], at["burst"]["MS_uts"]), overtightened=over < 0, separation=at["proof"]["separation_margin"],
                                        blank=[] if f.gasket_load is not None else ["structures.flange.gasket_load"])
-    if s.injector_plate is not None:
-        ip = s.injector_plate
-        Tpl = ip.T if ip.T is not None else T0
-        P.take()
-        blank = [f"structures.injector_plate.{k}" for k in ("T", "material") if getattr(ip, k) is None]
-        try:
-            Pl = P if ip.material in (None, cfg.liner) else Props(cfg.model_copy(update=dict(liner=ip.material)))
-            plate = {k: clamped_plate(q * meop, ip.radius, ip.thickness, Pl.E(Tpl), Pl.nu(Tpl), Pl.Sy(Tpl)) for k, q in dict(meop=1.0, proof=f_pr).items()}
-            out["optional"]["injector_plate"] = plate["meop"]
-            out["joints"]["injector_plate"] = dict(MS=plate["proof"]["MS_yield"], beyond=Pl.take(), blank=blank)
-        except ValueError as e:                                 # a plate material without strength data must not stop the other checks
-            out["joints"]["injector_plate"] = dict(MS=None, beyond=[], blank=blank, why=str(e))
+    out["joints"].update(plate.assess(res, (f_pr, f_bu), T0))
     out["props_held_above_table"] = P.held_above
+    out["supply"] = supply_check(cfg, res.circuits, meop)
     P.take()
     out["load_split"] = checks.load_split(secs, P, p_amb, T0)
     beyond["wall"] = P.take()
@@ -615,9 +610,47 @@ def creep_screen(secs, P, s):
     known = [r for r in rows if r["liner"]["fraction"] is not None and math.isfinite(r["liner"]["fraction"])]
     top = max(known, key=lambda r: r["liner"]["fraction"]) if known else None
     open_ = [r for r in rows if r["liner"]["fraction"] is None or not r["liner"]["inside"]]
-    pick = top if top is not None and (top["liner"]["fraction"] >= 1 or not open_) else next((r for r in open_ if math.isnan(r["T"])), None) or max(open_, key=lambda r: r["T"])
+    # a station that uses up its life, the spread of the tests counted, is shown before one that is only open
+    pick = top if top is not None and (top["liner"]["fraction"] * (top["liner"]["spread"] if top["liner"]["inside"] else 1.0) >= 1 or not open_) else next((r for r in open_ if math.isnan(r["T"])), None) or max(open_, key=lambda r: r["T"])
     return dict(n_fires=n, burn_time=burn, blank=blank, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
                 above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0) if in718 else 0.0, rows=rows)
+
+
+def supply_check(cfg, circuits, meop):
+    """MEOP against the pressure that the supply can put on the jacket: with a valve closed behind it, the jacket sees the full delivery pressure.
+    -> dict(supply, side, inside, relief, status, why), pressures gauge [Pa]. status is PASS (MEOP covers the supply) or NOT CHECKED, with
+    the reason in `why`. A relief valve does not close the row, because its area is not worked out here. supply is None for a coolant that the feed block does not
+    supply. Without a feed block the feed pressure has a row of its own: None, unless the relief valve would open in firing."""
+    if not circuits:
+        return None
+    p_amb, relief, feed = cfg.operating.p_amb, cfg.structures.relief_g, cfg.feed
+    inside = max(float(c["p_in"]) for c in circuits) - p_amb
+    bar = lambda p: f"{p / 1e5:.2f} bar(g)"                                                                     # noqa: E731
+    own = [c["cfg"].coolant for c in circuits if c["cfg"].coolant != "LOX" and c["cfg"].coolant not in FUEL_COOLANTS]
+    if feed is None or own:
+        supply, side = None, own[0].lower() if own else None
+    else:
+        supply, side = max(((feed.p_ox_delivery, "oxidiser") if c["cfg"].coolant == "LOX" else (feed.p_fuel_delivery, "fuel")) for c in circuits)
+        supply -= p_amb
+    out = dict(supply=supply, side=side, inside=inside, relief=relief, status="PASS", why="")
+    if relief is not None and relief <= inside:
+        return dict(out, status="NOT CHECKED", why=f"the relief valve at {bar(relief)} would open in firing, where the jacket holds {bar(inside)}")
+    if feed is None:
+        return None
+    if own:
+        low = f"the feed block does not supply the {side} in the jacket, so the pressure that a closed valve puts on it is not known"
+        fix = "Fit a relief valve that opens below the MEOP (structures.relief_g)"
+    elif meop >= supply * (1 - 1e-9):
+        return out
+    else:
+        low = f"the MEOP of {bar(meop)} is below the {bar(supply)} of the {side} supply, which a closed valve puts on the jacket"
+        fix = f"Raise structures.meop_g to {math.ceil(supply / 1e4 - 1e-9) / 10:.1f} bar(g) or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
+    if relief is None:
+        return dict(out, status="NOT CHECKED", why=f"{low}. {fix}")
+    if relief >= meop:
+        return dict(out, status="NOT CHECKED", why=f"{low}, and the relief valve opens at {bar(relief)}, not below the MEOP of {bar(meop)}")
+    return dict(out, status="NOT CHECKED", why=f"{low}. The relief valve opens at {bar(relief)}, {(meop - relief) / 1e5:.2f} bar below the MEOP. Its area is not worked out here, "
+                "and it has to pass the full flow of the supply before the jacket reaches the MEOP")
 
 
 def summary_keys(o):
@@ -650,6 +683,9 @@ def flags(o):
              f"{o['burst_pressure'] / 1e5:.1f} bar(g) at operating temperature ({o['standard']}); MS proof "
              f"{o['min_MS_proof']:.2f} ({gov_p}), MS burst {o['min_MS_burst']:.2f} ({gov_b}); first yield in proof at "
              f"{o['max_proof_pressure'] / 1e5:.0f} bar(g); transient surge not modelled; UNVALIDATED for printed IN718")
+    sup = o.get("supply")
+    if sup and sup["status"] != "PASS":
+        f.append(f"SURVIVAL: NOT CHECKED against the supply pressure: {sup['why']}")
     if o["printed"] == pr.DEFAULT:
         f.append("SURVIVAL: material is the WROUGHT table (structures.printed = wrought); printed LPBF Sy, Su and elongation "
                  "differ (bsep_sim.structures.printed): no wrought allowable is a printed allowable")

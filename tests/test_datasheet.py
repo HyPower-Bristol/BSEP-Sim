@@ -40,7 +40,7 @@ def test_every_row_has_a_status_a_limit_and_a_source(demo_ds):
     assert len(demo_ds.rows) >= 25
     for r in demo_ds.rows:
         assert r.status in D.STATUS_CLASS and r.limit and r.source and r.check
-    assert {r.status for r in demo_ds.rows} == {"input", "cross-checked", "UNVALIDATED"}      # nothing here is validated, and none is claimed so
+    assert demo_ds.rows[0].quantity == "Design checks" and {r.status for r in demo_ds.rows[1:]} == {"input", "cross-checked", "UNVALIDATED"}      # nothing here is validated, and none is claimed so
 
 
 def test_wall_temperature_with_and_without_the_silica_layer(demo_ds):
@@ -60,7 +60,7 @@ def test_c_star_efficiency_is_stated_and_marked_an_input(demo_ds):
 
 def test_printability_minimums_and_feed_margin_come_with_their_limits(demo_ds):
     ch, rib = by(demo_ds, "Smallest channel"), by(demo_ds, "Minimum rib")
-    assert ch.limit.startswith(">= 1 mm") and float(ch.value.split()[0]) == pytest.approx(1.21, abs=5e-3)
+    assert ch.limit.startswith(">= 1 mm") and float(ch.value.split()[0]) == pytest.approx(1.20, abs=5e-3)          # 1.21 configured, and drawn at that width at every depth
     assert rib.limit.startswith(">= 0.8 mm") and rib.check.startswith("inside")
     fm = by(demo_ds, "Fuel pressure margin")
     assert fm.limit.startswith(">= 0 bar") and float(fm.value.split()[0]) == pytest.approx(demo_ds.res.summary["fuel_p_margin"] / 1e5, rel=1e-3)
@@ -116,7 +116,7 @@ def test_every_number_has_the_rank_of_its_model(demo_ds):
     assert set(D.FEATURE.values()) - {""} <= set(t)
     for r in demo_ds.rows:
         assert r.rank == "-" or r.rank.split() == [t[r.rank.split()[1]]["rank"], r.rank.split()[1]], r.quantity
-    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*",      # values of the design file
+    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Design checks", "Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*",      # values of the design file
                                                                                                 "Peak hot-wall T", "Coolant Reynolds number", "Jacket pressure drop"}      # no comparison of their own
     assert by(demo_ds, "Isp, sea level, delivered").rank.endswith("E07") and by(demo_ds, "Fuel pressure margin").rank.endswith("E14")
     html = D.to_html(demo_ds)
@@ -248,3 +248,131 @@ def test_pdf_needs_nothing_beyond_the_package():
         assert not re.search(r"subprocess|weasyprint|playwright|reportlab|selenium", (ROOT / "bsep_sim/report" / f).read_text(encoding="utf-8"))
     doc = (ROOT / "docs/install.md").read_text(encoding="utf-8")
     assert "## PDF output" in doc and "bsep report CONFIG --pdf" in doc
+
+
+# --- the verdict in the first row, the limits of the design and what stands out (review of the sheet) ---------------------------------------------------------------------
+
+def _run_names(capsys, cfg, res):
+    """The names after FAILED in the output of `bsep run` for this result."""
+    from bsep_sim.report.collect import ReportData
+    capsys.readouterr()
+    cli.table_code(ReportData(cfg, res))
+    out = capsys.readouterr().out
+    return out.split("FAILED: ")[1].splitlines()[0].split("; ") if "FAILED: " in out else []
+
+
+def _design(path=DEMO, **change):
+    d = io.load(path).model_dump(mode="json")
+    for k, v in change.items():
+        d[k] = v
+    from bsep_sim.engine.config import EngineConfig
+    return EngineConfig.model_validate(d)
+
+
+def _sheet(cfg):
+    res = analyze(cfg, ipa_table=True)
+    return D.build(cfg, res=res, bare=res)
+
+
+@pytest.mark.parametrize("path, change, failed", [
+    (DEMO, dict(coating=dict(thickness=3e-4, conductivity=1.0, bond_T_limit=600.0)), "Coating bond line temperature"),
+    (ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml", {}, "Coolant CHF margin")])
+def test_a_failed_check_without_a_row_of_its_own_heads_the_sheet(tmp_path, capsys, path, change, failed):
+    """The coated demo read `inside by 487 K` and nothing on the sheet named the coating, which failed in bsep run."""
+    ds = _sheet(_design(path, **change))
+    r, names = ds.rows[0], _run_names(capsys, ds.cfg, ds.res)
+    assert r.quantity == "Design checks" and r.status == "failed" and failed in names
+    assert r.check == "FAILED: " + "; ".join(names) and r.value.startswith(f"{len(names)} failed")
+    html = D.to_html(ds)
+    assert re.search(r'<span class="st ck bad">FAILED: [^<]*' + failed, html) and '<td class="st bad">failed</td>' in html
+    assert ("coating of the design" in by(ds, "Peak hot-wall").source) == bool(change)
+    D.to_pdf(ds, tmp_path / "s.pdf")
+    assert pages(tmp_path / "s.pdf") == 1
+
+
+def test_open_checks_and_a_bare_stretch_of_wall_are_named_in_the_first_row():
+    d = io.load(DEMO).model_dump(mode="json")
+    d["cooling"][0]["x_from"] = -0.05
+    r = _sheet(_design(cooling=d["cooling"])).rows[0]
+    assert "Wall outside the cooling jacket (151 mm of the wall, x = -201 to -50 mm)" in r.source and "Not checked: Coolant side" in r.source
+    assert "Needs a decision: Hot-wall temperature (relies on layer)" in r.source and "pressure-part checks" in r.source
+    ds = _sheet(_design(cooling=None, structures=None, deposit=None, gas_side=None, transient=None, losses=None, limits=None))
+    r = ds.rows[0]
+    assert r.status == "open" and "Hot-wall temperature; Wall strength" in r.source and r.value.startswith("0 failed, 4 open")
+    assert not any("1-D march" in n for n in D.caveats(ds))                                    # nothing of a march that did not run
+
+
+def test_the_first_row_of_a_report_counts_its_start_and_stop(demo_ds):
+    from types import SimpleNamespace
+    from bsep_sim.report.collect import ReportData
+    without = D.verdict_row(ReportData(demo_ds.cfg, demo_ds.res))
+    run = SimpleNamespace(boiling_check=dict(status="FAIL", t_boil_s=5.1, text="set by the test", hold=""), summary=dict(superheat_time_s=0.0), flags=[])
+    with_ = D.verdict_row(ReportData(demo_ds.cfg, demo_ds.res, run=run))
+    assert "bulk boiling" in without.source and "bulk boiling" not in without.check and "Transient: coolant bulk boiling" in with_.check
+
+
+def test_limits_of_the_design_stand_in_their_rows_and_in_bsep_run(capsys):
+    """Throat and length read `none held` beside limits that bsep run failed, and 15.1 bar of spare pressure was held against 0 where the design asks for 20."""
+    lim = dict(throat_diameter=dict(min=0.030, unit="m"), exit_diameter=dict(max=0.08, unit="m", source="my mould"), length=dict(max=0.2, unit="m", source="my rocket"),
+               l_star=dict(min=1.5, unit="m"), fuel_p_margin=dict(min=20e5, unit="Pa", source="my spare"), ox_p_margin=dict(min=30e5, unit="Pa"))
+    ds = _sheet(_design(limits=lim))
+    got = {q: (by(ds, q).limit, by(ds, q).check) for q in ("Throat diameter", "Exit diameter", "Engine length", "Characteristic length", "Fuel pressure", "Oxidiser pressure")}
+    assert got["Throat diameter"] == (">= 30 mm", "OUTSIDE by 4.79 mm") and got["Exit diameter"] == ("<= 80 mm", "inside by 18.2 mm")          # 30 - 25.21 and 80 - 61.75
+    assert got["Engine length"] == ("<= 200 mm", "OUTSIDE by 59.8 mm") and got["Characteristic length"][1] == "OUTSIDE by 0.4 m"
+    assert got["Fuel pressure"] == (">= 20 bar", "OUTSIDE by 4.87 bar") and got["Oxidiser pressure"] == (">= 30 bar", "OUTSIDE by 6 bar")          # 20 - 15.13, and 30 - (72 - 1.2 * 40)
+    assert "limit: my rocket" in by(ds, "Engine length").source and "limit: the design file" in by(ds, "Throat").source
+    names = _run_names(capsys, ds.cfg, ds.res)
+    assert {"Fuel feed pressure", "Oxidiser feed pressure"} <= set(names) and all(n in ds.rows[0].check for n in names)
+
+
+def test_a_value_outside_its_limit_is_bold_and_red_in_the_pdf_and_the_table_ends_above_the_legend(tmp_path, monkeypatch):
+    from bsep_sim.report import pdf
+    seen, text, save = [], pdf.Pages.text, pdf.Pages.save
+    monkeypatch.setattr(pdf.Pages, "text", lambda self, x, y, s, size=7, weight="normal", color=pdf.INK, **kw: (seen.append((y, s, weight, color)), text(self, x, y, s, size, weight, color, **kw))[1])
+    ends = []
+    monkeypatch.setattr(pdf.Pages, "save", lambda self, *a: (ends.append(self.y - 0.12), save(self, *a))[1])
+    ds = _sheet(_design(coating=dict(thickness=3e-4, conductivity=1.0, bond_T_limit=600.0), limits=dict(length=dict(max=0.2, unit="m"))))
+    D.to_pdf(ds, tmp_path / "s.pdf")
+    red = [s for _, s, w, c in seen if w == "bold" and c == pdf.COLOR["bad"]]
+    assert any("OUTSIDE by 59.8 mm" in s.replace("\n", " ") for s in red) and any("FAILED:" in s for s in red) and not any("inside by" in s for s in red)
+    legend = next(y for y, s, *_ in reversed(seen) if s.startswith("Design checks: the table"))
+    assert ends[-1] <= legend
+
+
+LOSS = dict(K=0.5, bore=0.02, source="made-up")
+STATED = dict(path_fuel=dict(inlet_fitting=LOSS, inlet_manifold=LOSS, turn_in=dict(K=0.5, source="made-up"), turn_out=dict(fitting="exit"), injector_manifold=LOSS),
+              path_ox=dict(inlet_fitting=LOSS, injector_manifold=LOSS))
+
+
+@pytest.mark.parametrize("name, side", [("fuel_p_margin", "fuel"), ("ox_p_margin", "ox")])
+def test_a_least_spare_pressure_below_zero_is_refused_and_never_passes_a_short_supply(name, side):
+    """With -20 bar in the design and every loss stated, a supply that was 2.2 bar short read PASS, `inside by 17.8 bar`."""
+    from bsep_sim.report import document
+    from bsep_sim.report.collect import ReportData
+    with pytest.raises(ValueError, match=f"{name}.min = -2000000.0 Pa is below 0"):
+        _design(limits={name: dict(min=-20e5, unit="Pa")})
+    feed = io.load(DEMO).model_dump(mode="json")["feed"]
+    cfg = _design(feed={**feed, **STATED, "p_fuel_delivery": 50e5, "p_ox_delivery": 40e5})
+    cfg = cfg.model_copy(update=dict(limits={name: dict(min=-20e5, unit="Pa")}))                    # past the refusal, as a caller of the Python functions could
+    res = analyze(cfg, ipa_table=True)
+    title = "Fuel" if side == "fuel" else "Oxidiser"
+    rows = {r[0]: r for r in document.checks(ReportData(cfg, res))}
+    assert res.summary[name] < 0 and not res.summary[f"{side}_p_not_included"] and rows[f"{title} feed pressure"][3] == "FAIL"
+    assert by(D.build(cfg, res=res, bare=res), f"{title} pressure margin").check.startswith("OUTSIDE by ")
+
+
+@pytest.mark.parametrize("pc, supply, need, below", [(15.3, 18.054, 0.0, True), (15.8, 18.644, 0.0, True), (21.5, 30.37, 5.0, False)])
+def test_a_supply_exactly_at_its_limit_passes_in_spite_of_round_off(pc, supply, need, below):
+    """A supply of 1.18 times the chamber pressure, in bar as in the app: the margin of the first two is -2e-10 Pa in the computer, and read FAIL."""
+    from bsep_sim.report import document
+    from bsep_sim.report.collect import ReportData
+    demo = io.load(DEMO).model_dump(mode="json")
+    cfg = _design(cooling=None, structures=None, deposit=None, gas_side=None, transient=None, losses=None, injector=None, limits=dict(ox_p_margin=dict(min=need * 1e5, unit="Pa")),
+                  operating={**demo["operating"], "pc": pc * 1e5}, feed={**demo["feed"], **STATED, "p_ox_delivery": supply * 1e5, "dp_inj_over_pc_ox": 0.18})
+    res = analyze(cfg)
+    bare = {r["key"]: r["dp"] for r in res.feed_budget["ox"]["rows"] if r["included"]}
+    res.summary.update(ox_p_margin=supply * 1e5 - (pc * 1e5 + 0.18 * pc * 1e5), ox_p_not_included=0)        # without the made-up losses, which the stated case needs only to be judged
+    assert bare and (res.summary["ox_p_margin"] < need * 1e5) is below and res.summary["ox_p_margin"] == pytest.approx(need * 1e5, abs=1e-6)
+    assert {r[0]: r for r in document.checks(ReportData(cfg, res))}["Oxidiser feed pressure"][3] == "PASS"
+    assert by(D.build(cfg, res=res), "Oxidiser pressure margin").check.startswith("inside by 0 bar")
+    assert document.is_short(5e5 - 1.0, 5e5, 30e5) and not document.is_short(5e5 - 1e-7, 5e5, 30e5)

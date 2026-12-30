@@ -62,7 +62,7 @@ The search covers area ratios from 1.6 to 60. When the answer lies at an end of 
 
 In the app, **Use this bell** asks first when a check of the bell has failed, and names the check.
 
-Every result also carries the print check of the cooling channels on the chosen wall. It measures the real channel in 3-D and compares overhang, rib, liner and closeout with the limits of the software.
+Every result also carries the print check of the cooling channels on the chosen wall. It measures the real channel in 3-D and compares overhang, rib, channel width, liner and closeout with the limits of the software.
 
 ## Assumptions and valid range
 
@@ -123,7 +123,7 @@ The area ratio at which the exit pressure equals the air pressure is 5.52. By ha
 
 On a made-up thrust formula that costs nothing, the search was compared with trying 25,600 bells for eleven sets of limits. It came within 0.04 % of the best thrust each time. A wider limit never gives less thrust.
 
-[OpenFOAM](../verification/bell-cfd.md) gives the bell for 290 mm a gain of 1.33 % before friction, against 1.30 % from the 2-D nozzle flow.
+[OpenFOAM](../verification/bell-cfd.md) gives the bell for 290 mm a gain of 1.31 % before friction, against 1.30 % from the 2-D nozzle flow.
 
 ## Validation
 

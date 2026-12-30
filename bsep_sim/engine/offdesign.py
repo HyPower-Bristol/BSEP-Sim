@@ -40,7 +40,8 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, n2o_model, orifice_dp, orifice_flow
-from bsep_sim.textio import WORK, csv_row
+from bsep_sim.textio import WORK, csv_row, dump_json
+from bsep_sim.heat import boiling
 from bsep_sim.engine.wall_limit import bare_text, bare_wall
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
@@ -78,18 +79,17 @@ def _table_row(args):
 
 
 class IPATableWide:
-    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 280-600 K and 10-150 bar, with one more row at 278.15 K, the end of the held data (the optimiser's IPATableCoolant
+    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 255-600 K and 10-150 bar (the optimiser's IPATableCoolant
     starts at 50 bar, above a test-day jacket at low Pc). Below the critical pressure only the liquid is tabulated:
     a bulk state at or above saturation raises 'two-phase' (the march reports it as infeasible: boiling is not
     modelled); wall states above saturation are clamped to the last liquid state (Dittus-Boelter does not use them).
     Within 5 K of saturation the grid is coarse. Built once from the direct model (about 1.5 minutes, serial) and
     cached in runs/cache; same model, bilinear."""
-    T = np.arange(280.0, 601.0, 5.0)
+    T = np.arange(255.0, 601.0, 5.0)
     P = np.arange(10.0, 151.0, 5.0) * 1e5
     _K = ("rho", "h", "cp", "mu", "k")
     _A = None
     _TSAT = None
-    _COLD = None                    # the row at ipa.T_COLD, kept apart so that nothing from 280 K up changes
 
     def __init__(self):
         if IPATableWide._A is None:
@@ -100,7 +100,7 @@ class IPATableWide:
 
     @classmethod
     def _load(cls):
-        f = CACHE_DIR / "ipa_table_wide_v2.npz"
+        f = CACHE_DIR / "ipa_table_wide_v3.npz"
         if f.exists():
             z = np.load(f)
             if z["T"].shape == cls.T.shape and z["P"].shape == cls.P.shape:
@@ -112,34 +112,22 @@ class IPATableWide:
         np.savez(f, A=A, T=cls.T, P=cls.P, tsat=tsat)
         cls._A, cls._TSAT = A, tsat
 
-    def _cold(self, p):
-        """Row of the table at the lowest temperature held (props/ipa.py T_COLD), at pressure p."""
-        from bsep_sim.props import ipa
-        if IPATableWide._COLD is None:
-            f = CACHE_DIR / "ipa_table_wide_cold_v1.npy"
-            if f.exists():
-                IPATableWide._COLD = np.load(f)
-            else:
-                IPATableWide._COLD = np.array([_table_row((float(q), np.array([ipa.T_COLD]), math.inf))[0] for q in self.P])
-                CACHE_DIR.mkdir(parents=True, exist_ok=True)
-                np.save(f, IPATableWide._COLD)
-        return np.array([np.interp(p, self.P, self._COLD[:, i]) for i in range(len(self._K))])
-
     def _iso(self, p):
         if not self.P[0] <= p <= self.P[-1]:
             raise ValueError(f"IPA table covers {self.P[0] / 1e5:g}-{self.P[-1] / 1e5:g} bar, got {p / 1e5:.1f} bar")
         i = min(int((p - self.P[0]) // 5e5), len(self.P) - 2)
         a = (p - self.P[i]) / 5e5
         ts = self._TSAT[i] if a < 0.5 else self._TSAT[i + 1]
+        if math.isinf(ts) and math.isfinite(self._TSAT[i]):          # the critical pressure lies between these two isobars
+            ts = float(self.tsat(p))
         return (1 - a) * self._A[i] + a * self._A[i + 1], ts
 
     def _state(self, T, p, B):
         from bsep_sim.heat.regen import SimpleState
-        if T < self.T[0]:
-            from bsep_sim.props import ipa
-            ipa.check_cold(T)
-            b = (T - ipa.T_COLD) / (self.T[0] - ipa.T_COLD)
-            return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * self._cold(p) + b * B[0]))))
+        from bsep_sim.props import ipa
+        T = ipa.check_cold(T)
+        if T < ipa.T_MIN:
+            self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
         b = min((T - self.T[j]) / 5.0, 1.0)
         return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * B[j] + b * B[j + 1]))))
@@ -153,10 +141,8 @@ class IPATableWide:
         if h > B[-1, 1]:
             raise ValueError("two-phase: coolant enthalpy beyond the liquid range of the IPA table")
         T = float(np.interp(h, B[:, 1], self.T))
-        if h < B[0, 1]:
-            from bsep_sim.props import ipa
-            c = self._cold(p)[1]
-            T = ipa.T_COLD + (h - c) / (B[0, 1] - c) * (self.T[0] - ipa.T_COLD)
+        if h < B[0, 1] - 1.0:
+            raise ValueError(f"the coolant is colder than the property data held here, which start at {self.T[0]:g} K. Warm the fuel")
         if T >= ts - 0.3:
             raise ValueError(f"two-phase: bulk IPA reached saturation ({ts:.1f} K at {p / 1e5:.1f} bar)")
         return self._state(T, p, B)
@@ -164,15 +150,21 @@ class IPATableWide:
     @classmethod
     def tsat(cls, p):
         """Saturation temperature [K] at p (scalar or array), inf at and above the critical pressure."""
+        from bsep_sim.props import ipa
         if cls._A is None:
             cls._load()
         p = np.asarray(p, dtype=float)
         fin = np.isfinite(cls._TSAT)
-        out = np.interp(p, cls.P[fin], cls._TSAT[fin])
-        return np.where(p >= cls.P[fin][-1] + 2.5e5, np.inf, np.where(p < cls.P[0], np.nan, out))
+        out = np.interp(p, np.append(cls.P[fin], ipa.PC), np.append(cls._TSAT[fin], ipa.TC))
+        return np.where(p >= ipa.PC, np.inf, np.where(p < cls.P[0], np.nan, out))
 
 
 # --- c* and efficiency ---------------------------------------------------------------------------------------------
+
+def fired(o):
+    """The operating block of a design as a fire uses it: a fuel pressure given in Pa belongs to the design point, and a fire has its own ahead of the injector."""
+    return o.model_copy(update=dict(fuel_p="injector")) if isinstance(o.fuel_p, float) else o
+
 
 class Cstar:
     """Ideal CEA c*(Pc, O/F) for the fixed hardware and propellant states; direct CEA calls (30 ms) with a cache, or a
@@ -184,7 +176,7 @@ class Cstar:
         if ox_T is None and o.oxidizer == "N2O":                     # CEA has no default state for it: the one of the design
             ox_T, ox_p = o.ox_T, o.ox_p
         self.kw = dict(dfh_source=o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=p_amb, fuel_T=fuel_T,
-                       fuel=o.fuel, ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
+                       fuel=fired(o).fuel_spec(fuel_T), ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
         self.eps = cfg.chamber.eps if not cfg.chamber.contour_xr else None
         self._cache = {}
         self._spl = None
@@ -280,8 +272,8 @@ class FireSetting(_M):
     valve_cda_ox: float | None = Field(None, gt=0, description="m2, series throttle valve or orifice, oxidiser")
     valve_cda_fuel: float | None = Field(None, gt=0)
     # knobs
-    fuel_T: float = Field(293.15, gt=0, description="fuel supply temperature = jacket inlet, K")
-    ox_T: float | None = Field(None, gt=0, description="oxidiser temperature at the injector inlet, K (None: LOx 90.17 K)")
+    fuel_T: float | None = Field(None, gt=0, description="fuel supply temperature = jacket inlet, K (None: the one of the design)")
+    ox_T: float | None = Field(None, gt=0, description="oxidiser temperature at the injector inlet, K (None: the one of the design, or LOx at 90.17 K)")
     p_amb: float = Field(P_STD, gt=0)
     eta_cstar: float | list[tuple[float, float]] | None = Field(None, description="number, or (Pc Pa, eta) points. "
                                                                "None = inferred, else the hardware design value (flagged)")
@@ -379,10 +371,12 @@ CHUG_STATES = {0: "unconditionally stable", 1: "conditional: stable for the held
 CHUG_STATUS = {0: "ok", 1: "unvalidated", 2: "fail", 3: "unvalidated", 4: "n/a", 5: "ok"}
 CHUG = "chug (Wenzel-Szuch)"
 COOLANT_RE = "coolant side, lowest Reynolds number"
+BOIL_CHECK = "boiling at the wall, stations outside its tests"
 
 
 def _wall_caution(L):
-    """Caution level of the hot wall, K: the held one, and at least the known shortfall of the 1-D wall below the limit unless the hardware carries a 2-D offset."""
+    """Caution level of the hot wall, K, where a fire was not judged with the 2-D wall section (heat.wall_section.judge): the held one, and at least the least gap
+    of the 1-D wall below the limit unless the hardware carries a 2-D offset."""
     v = [t for t in (L.T_wg_caution, None if L.T_wg_limit is None or L.wall_2d_offset else L.T_wg_limit - ONE_D_LOW) if t is not None]
     return min(v) if v else None
 
@@ -413,19 +407,29 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 
     off = L.wall_2d_offset
     if q.get("T_wg_max") is not None:
-        caut = _wall_caution(L)
-        add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
-            value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
+        held = f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else ""
+        known = q.get("T_wall_known")                                # judged station by station with the heat that spreads sideways
+        top = q["T_wg_max"] + off if known is None else max(q["T_wg_max"] + off, known)
+        if known is not None:
+            add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution, value=top, note="; ".join(v for v in (held, q.get("wall_note", "") if L.T_wg_limit is not None else "") if v))
+            if q.get("wall_open") and out[-1].status in ("ok", "caution"):          # part of the wall comes close to the limit and has no 2-D solution
+                out[-1].status = "not checked"
+        else:
+            add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), _wall_caution(L), value=top, note="; ".join(v for v in (held, "" if off else ONE_D_NOTE) if v))
         if q.get("soot"):
             from bsep_sim.engine.analysis import SOOT_SHORT
             ck = out[-1]
             ck.note = "; ".join(v for v in (SOOT_SHORT, ck.note) if v)
             ck.status = "caution" if ck.status == "ok" else ck.status
         if L.T_wg_ceiling is not None:
-            add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=q["T_wg_max"] + off)
+            add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=top, note=q.get("wall_note", "") if L.T_wg_limit is None else "")
+            if q.get("wall_open") and out[-1].status == "ok":
+                out[-1].status = "not checked"
         if q.get("bare_wall"):
             out.append(LimitCheck(HOT_WALL_BARE, None, L.T_wg_limit, None, "K", "max", "n/a", None, None, "no cooling circuit covers it", f"{q['bare_wall']}: no temperature is worked out there"))
-        add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
+        add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""), note=q.get("wet_note", ""))
+        if q.get("wet_open") and out[-1].status == "ok":
+            out[-1].status = "not checked"
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
             add("coolant bulk margin to saturation", "tsat_margin_min", 0.0, "min", "K",
@@ -433,6 +437,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         if q.get("chf_margin_min") is not None and math.isfinite(q["chf_margin_min"]):
             add("critical heat flux margin", "chf_margin_min", L.chf_margin_min, "min", "-",
                 ls.get("chf_margin_min", ""), L.chf_margin_caution)
+            if boiling.reached(q["chf_margin_min"], L.chf_margin_min):          # a floor held at the critical heat flux has a ratio of 1 within rounding
+                out[-1].status = "fail"
+        if q.get("boil_open"):
+            out.append(LimitCheck(BOIL_CHECK, q["boil_open"], 0.0, None, "stations", "max", "n/a", None, None, "range of the boiling formula and its critical heat flux (docs/models/heat-flow-boiling.md)",
+                                  f"boiling not checked at {q['boil_open']:.0f} of {q['boil_total']:.0f} stations"))
         re = q.get("coolant_re_min")
         if re is not None:
             lim = q["coolant_re_limit"]
@@ -483,7 +492,7 @@ def not_shown(checks: list[LimitCheck]) -> list[str]:
     correlation. A limit that is not held keeps its own row and does not enter, except the hot wall."""
     if not checks:
         return ["no check was made"]
-    return [c.name for c in checks if (c.name in (HOT_WALL, HOT_WALL_BARE, CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a"))
+    return [c.name for c in checks if (c.name in (HOT_WALL, HOT_WALL_BARE, CHUG, COOLANT_RE, BOIL_CHECK) and c.status in ("unvalidated", "n/a"))
             or c.status == "not checked" or (c.status == "n/a" and c.limit is not None)]
 
 
@@ -552,6 +561,7 @@ class _Ctx:
     """Resolved inputs of one fire on one Hardware: effective values with their provenance."""
 
     def __init__(self, hw: Hardware, S: FireSetting):
+        S = settled(hw, S)
         self.hw, self.S = hw, S
         cfg = hw.config
         o = cfg.operating
@@ -605,7 +615,7 @@ class _Ctx:
         if self.water and not self.cooled:
             raise ValueError("coolant WATER needs a cooling circuit in the hardware")
         self.fj = 1.0 if self.water else (S.coolant_fraction or (cfg.cooling[0].flow_fraction if self.cooled else 1.0))
-        self.ox_p_cea = 70e5
+        self.ox_p_cea = 70e5 if o.oxidizer == "LOX" else o.ox_p
         self.cs = Cstar(cfg, S.p_amb, S.fuel_T, S.ox_T, self.ox_p_cea if S.ox_T is not None else None).bind(self.eps)
         self.rho_ox = None
         # jacket model (updated by each march)
@@ -615,6 +625,8 @@ class _Ctx:
                        rho=d.rho_fuel_inj or density(self.fuel_name, S.fuel_T, 40e5))
         if self.water or not self.cooled:
             self.jm.update(dp0=0.0, rho=density(self.fuel_name, S.fuel_T, 40e5))
+        p = hw.design.pc                                    # a fuel whose density follows the pressure is solved inside the balance, any other between its passes
+        self.light = self.direct and density(self.fuel_name, S.fuel_T, 2.0 * p) > 1.05 * density(self.fuel_name, S.fuel_T, p)
         self.silica = None
         self.jac_extra = 0.0
         self._dpf = None
@@ -647,6 +659,40 @@ class _Ctx:
             return n2o.drop(mo / self.cda_ox, self.T_ox, pc, self.n2o)
         return orifice_dp(self.cda_ox, rho or self.rho_ox or self.rho_o(1.2 * pc), mo)
 
+    @property
+    def direct(self):
+        """The fuel meets the injector at its supply temperature: no jacket, or one that is cooled by water."""
+        return self.water or not self.cooled
+
+    def inlet(self, pc, mf):
+        """(pressure ahead of the injector, density there, True) for a fuel that comes straight from its supply. A gas gets denser with that pressure and then needs less of it,
+        so the two are solved together: p - pc = (mf / CdA)^2 / (2 rho(T, p)). The left side less the right one rises with p, so there is one solution. It can lie on the vapour
+        line, where the fuel is neither gas nor liquid: the third value is then False."""
+        rho = lambda p: density(self.fuel_name, self.S.fuel_T, p)                      # noqa: E731
+        if self.S.p_jacket_out is not None or not self.cda_fuel:
+            f = self.hw.config.feed
+            p = self.S.p_jacket_out or pc * (1.0 + (f.dp_inj_over_pc_fuel if f else 0.0))
+            return p, rho(p), True
+        k = (mf / self.cda_fuel) ** 2 / 2.0
+        miss = lambda p: p - pc - k / rho(p)                 # noqa: E731
+        lo, hi = pc, pc * 1.2 + 1e4
+        while miss(hi) < 0.0:
+            lo, hi = hi, 1.5 * hi
+        for _ in range(60):                                  # halves, because the density jumps on the vapour line
+            p = 0.5 * (lo + hi)
+            try:
+                low = miss(p) < 0.0
+            except ValueError:                               # the property model has no density within a millionth of the vapour line
+                if hi - lo < 5e-6 * hi:
+                    return p, rho(hi), False
+                p *= 1.0 + 2e-6
+                low = miss(p) < 0.0
+            lo, hi = (p, hi) if low else (lo, p)
+            if hi - lo < 1e-9 * hi:
+                break
+        a, b = rho(lo), rho(hi)
+        return hi, b, b < 1.02 * a
+
     def dp_jac(self, mf):
         if self.water or not self.cooled:
             return 0.0
@@ -660,12 +706,12 @@ class _Ctx:
             if self.cda_fuel is None:
                 raise ValueError("this hardware has no fuel CdA (none designed or measured): give p_jacket_out, or "
                                  "measure the injector in cold flow and put it in the as-built block")
-            jout = pc + orifice_dp(self.cda_fuel, self.jm["rho"], mf)
+            jout, rho, _ = self.inlet(pc, mf) if self.light else (pc + orifice_dp(self.cda_fuel, self.jm["rho"], mf), self.jm["rho"], True)
             if self.orif_f:
-                jout += orifice_dp(self.orif_f, self.jm["rho"], mf)
+                jout += orifice_dp(self.orif_f, rho, mf)
         p = jout + self.dp_jac(mf) + self.k_f * mf ** 2
         if self.water or not self.cooled:           # with a fuel-cooled jacket the march holds these losses (jm dp0)
-            p += self._uncooled_path("fuel", mf, self.jm["rho"])
+            p += self._uncooled_path("fuel", mf, rho)
         return p
 
     def feed_path(self, side):
@@ -881,7 +927,7 @@ class _Ctx:
         hw, S = self.hw, self.S
         d = self.cfg0.model_dump()
         o = d["operating"]
-        o.update(pc=pc, of=of, eta_cstar=min(self.eta_val(pc), 1.05), p_amb=S.p_amb, fuel_T=S.fuel_T)
+        o.update(pc=pc, of=of, eta_cstar=min(self.eta_val(pc), 1.05), p_amb=S.p_amb, fuel_T=S.fuel_T, fuel_p=fired(self.cfg0.operating).fuel_p)
         if S.ox_T is not None:
             o.update(ox_T=S.ox_T, ox_p=self.ox_p_cea)
         d["chamber"].update(thrust=None, r_t=hw.r_t)
@@ -979,6 +1025,9 @@ def _coolant_report(res, ctx):
         f = COOLPROP[c["cfg"].coolant]
         pcrit = CP.PropsSI("Pcrit", f)
         out["T_crit"] = CP.PropsSI("Tcrit", f)
+        boils = (st["p"] < pcrit) & (st["T_b"] < out["T_crit"])
+        if boils.any():
+            tsat_margin = float(np.min(CP.PropsSI("T", "P", st["p"][boils], "Q", 0, f) - st["T_b"][boils]))
     out["p_crit"] = pcrit
     out["pcrit_margin"] = None if pcrit is None else out["p_min"] - pcrit
     out["tsat_margin_min"] = tsat_margin
@@ -988,10 +1037,16 @@ def _coolant_report(res, ctx):
         out["state"] = ("supercritical" if out["T_out"] > out["T_crit"] else
                         "compressed liquid at supercritical pressure (crosses the critical temperature)"
                         if out["T_b_max"] > out["T_crit"] else "compressed liquid at supercritical pressure")
+    elif out["T_out"] > out["T_crit"]:
+        out["state"] = "gas at the outlet: above the critical temperature, below the critical pressure"
+    elif not math.isfinite(tsat_margin):
+        out["state"] = "subcritical pressure at the outlet"
     else:
         out["state"] = f"subcritical pressure, liquid. Bulk {tsat_margin:.1f} K below saturation at its closest"
-    chf = res.summary.get("chf_margin_min")
-    out["chf_margin_min"] = float(chf) if chf is not None else math.inf
+    b = boiling.burnout(res.summary)
+    out["chf_margin_min"] = float(b["margin"]) if b is not None and b["margin"] is not None else math.inf
+    out["boil_open"] = float(res.summary.get("boil_not_checked_stations", 0.0))
+    out["boil_total"] = float(res.summary.get("boil_total_stations", 0.0))
     out["wall_boiling_flag"] = any(f.startswith("subcooled boiling") for f in res.flags)
     return out
 
@@ -1138,6 +1193,12 @@ def _propellant(ctx, mf, mo):
     return out
 
 
+def settled(hw: Hardware, setting: FireSetting) -> FireSetting:
+    """The setting with the propellant temperatures of the design where none is given."""
+    own = dict(fuel_T=hw.config.fuel_supply_T, ox_T=hw.config.operating.ox_T)
+    return setting.model_copy(update={k: v for k, v in own.items() if getattr(setting, k) is None})
+
+
 def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, fast: bool = False,
                  max_iter: int = 8, suggest_backpressure: bool = True) -> FirePrediction:
     """Predict one fire on fixed hardware. Never raises for a point the models cannot solve: the returned prediction
@@ -1145,7 +1206,7 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
     fast: drop the nozzle-loss models (boundary layer, kinetics) for speed; thrust is then divergence-corrected only."""
     t0 = time.time()
     ctx = _Ctx(hw, setting)
-    S = setting
+    setting = S = ctx.S
     pred = FirePrediction(label=S.label, mode=S.mode, ok=False, status="infeasible", setting=S.model_dump(mode="json"))
     pred.flags = list(ctx.flags)
     pred.provenance = dict(ctx.prov, hardware=hw.name, hardware_fingerprint=hw.fingerprint(), frozen_from=hw.frozen_from)
@@ -1159,6 +1220,8 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
             pred.infeasible = (f"coolant: {msg}  [the jacket reaches saturation or cannot pass this flow at this "
                                "jacket pressure. Raise the jacket outlet pressure (outlet orifice / back-pressure) "
                                "or lower the heat load]")
+        elif "colder than the property data held" in msg:
+            pred.infeasible = msg
         elif S.p_fuel_delivery is not None or S.p_ox_delivery is not None:
             raise
         else:
@@ -1177,6 +1240,7 @@ def size_outlet_orifice(hw: Hardware, setting: FireSetting, p_jacket_out: float)
     """CdA [m2] of the orifice between jacket outlet and injector that holds the jacket outlet at `p_jacket_out` (Pa abs)
     for this fire: dP_orifice = p_jacket_out - Pc - dP_inj at the fire's fuel flow, CdA = mdot / sqrt(2 rho dP).
     None if the natural jacket outlet pressure (Pc + injector dP) is already at or above it."""
+    setting = settled(hw, setting)
     if setting.pc is not None and p_jacket_out <= 1.15 * setting.pc:
         return None
     pr = predict_fire(hw, setting.model_copy(update=dict(p_jacket_out=p_jacket_out)), fast=True, suggest_backpressure=False)
@@ -1242,11 +1306,19 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
     hw, S = ctx.hw, ctx.S
     prev = None
     res = None
-    retries = 0
-    for it in range(max_iter):
+    retries = backs = 0
+    # A denser fuel at the injector needs less pressure in the jacket, and then leaves it lighter. Where that is steep (hot IPA near its critical point) the passes swing. The answer
+    # then lies between a density that came back higher and one that came back lower or let the jacket boil, and the range between them is halved
+    low = high = last = boils = None
+    for it in range(4 * max_iter):
         pc, mf, mo = ctx.algebra()
         of = mo / mf
         ctx.rho_ox = ctx.rho_o(pc + (ctx.dp_inj_ox(pc, mo, ctx.rho_o(1.2 * pc)) if ctx.cda_ox else 0.2 * pc))
+        if ctx.direct:
+            p_in, ctx.jm["rho"], one_phase = ctx.inlet(pc, mf)
+            if not one_phase:
+                raise Infeasible(f"the fuel at {S.fuel_T:.1f} K meets the injector on its vapour line, at {p_in / BAR:.1f} bar: this flow needs more pressure than that as a gas and "
+                                 "less as a liquid. A mixture of the two is not modelled")
         if S.p_jacket_out is not None:
             dp_inj_f = S.p_jacket_out - pc
             if dp_inj_f <= 0:
@@ -1259,7 +1331,14 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
         dp_orif = orifice_dp(ctx.orif_f, ctx.jm["rho"], mf) if ctx.orif_f and S.p_jacket_out is None else 0.0
         try:
             res = ctx.march(pc, of, mf, mo, dp_inj_f, dp_orif, True)
-        except (ValueError, RuntimeError):
+        except (ValueError, RuntimeError) as e:
+            if last is not None and not ctx.direct and S.p_jacket_out is None and backs < 12:
+                high, backs, boils = ctx.jm["rho"], backs + 1, e
+                low = low if low is not None and low < high else min(last, 0.98 * high)
+                if high - low < 1e-3 * high:
+                    raise
+                ctx.jm["rho"] = 0.5 * (low + high)
+                continue
             # first pass only: the fuel-density guess (design outlet state) can be far from a hot low-Pc outlet and give
             # a jacket outlet pressure that is too low; retry with lighter fuel before calling the point infeasible
             guesses = (0.3, 0.22, 0.4, 0.15)
@@ -1284,19 +1363,32 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
             cr, new = None, dict(ctx.jm)
         state = np.array([pc, mf, mo, new["rho"], new["dp0"]])
         done = prev is not None and np.all(np.abs(state - prev) <= 2e-4 * np.abs(prev) + [1.0, 1e-7, 1e-7, 0.3, 3e3])
+        change = math.inf if prev is None else max(abs(a - b) / abs(b) for a, b in zip(state, prev) if b)
+        last, got = ctx.jm["rho"], new["rho"]
+        done = done and abs(got - last) <= 1e-3 * got + 0.3
+        if not done and (backs or it >= max_iter - 1) and not ctx.direct:
+            low, high = (last, high) if got > last else (low, last)
+            if low is not None and high is not None and low >= high:          # the other values have moved since: start again
+                low = high = None
+            new["rho"] = 0.5 * (last + got) if low is None or high is None else 0.5 * (low + high)
         ctx.jm = new
         prev = state
         if done:
             break
     else:
-        pred.flags.append(f"balance not fully converged after {max_iter} passes (last change "
-                          f"{float(np.max(np.abs(state - prev) / np.abs(prev))):.2g})")
+        if boils is not None:                               # no density between the last that solves and the first that boils fits
+            raise boils
+        raise Infeasible(f"the balance did not settle in {it + 1} passes (last change {change:.2g} of the value), so no result is given")
+    if ctx.direct:
+        thin = 1.0 - density(ctx.fuel_name, S.fuel_T, pc) / ctx.jm["rho"]
+        if thin > 0.1:
+            pred.flags.append(f"NOT CHECKED: the density of the fuel falls by {100 * thin:.0f} % across the injector, and its flow is worked out with the formula for a liquid. A gas passes less, so it needs more pressure")
     if not fast:
         ctx.apply_losses(res, pc, of, mf, mo, dp_inj_f, dp_orif)
-    _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup)
+    _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast)
 
 
-def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
+def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast=False):
     from bsep_sim.engine.analysis import stations
     hw, S = ctx.hw, ctx.S
     sm = res.summary
@@ -1359,7 +1451,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     q["soot"] = float(an.soot_layer(res.config))
     pred.flags += [f for f in res.flags if f.startswith((an.SOOT, an.COLD_IPA))] + low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
     for side, v in (("fuel", fuel_sup), ("ox", ox_sup)):
-        q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if low else 0.0)
+        q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if not measured else 0.0)
     if low:
         pred.feed["jacket_dp_note"] = low[0]
     if cr is not None:
@@ -1377,7 +1469,21 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                  f"The hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
         q["bare_wall"] = bare_text(spans) if (spans := bare_wall(res.config, res.contour)) else ""
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
-                 tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
+                 tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"], boil_open=cr["boil_open"], boil_total=cr["boil_total"])
+        cap = hw.limits.T_wg_limit if hw.limits.T_wg_limit is not None else hw.limits.T_wg_ceiling          # a wall without a strength limit is still held below its ceiling
+        if cap is not None:
+            from bsep_sim.heat import wall_section
+            jd = wall_section.judge(res, cap, closeout=hw.closeout_thickness or 0.0, n=12 if fast else None)
+            pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
+            # T_wall_judged: what a map holds to the limit between fires. A fire that needed no section keeps march plus gap, which is on the safe side. A fire that is refused before every
+            # station near the limit is solved keeps the estimate too, or the values between it and the next fire read low
+            safe = jd.state == "above" or jd.coarse or (not jd.due and jd.ok)
+            q.update(T_wall_known=jd.T_wall, T_wall_judged=max(jd.reach, jd.T_wall) if safe else jd.T_wall, wall_open=float(jd.open), wall_note=jd.text())
+            pred.thermal.update(T_wall_judged=q["T_wall_judged"])
+        if hw.limits.T_wc_limit is not None:
+            from bsep_sim.heat import wall_section
+            q["T_wc_max"], q["wet_note"] = wall_section.wet_wall(res, closeout=hw.closeout_thickness or 0.0)
+            q["wet_open"] = float(bool(q["wet_note"]))
     # nozzle
     pred.nozzle = dict(separated=bool(sm.get("nozzle_separated", 0.0)), pe_over_psep=sm.get("pe_over_psep"),
                        psep_over_pa=sm.get("psep_over_pa"), eps=float(res.contour.area_ratio(res.contour.x_exit)),
@@ -1408,11 +1514,19 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     if S.cd_throat == 1.0:
         pred.flags.append("A_t Cd with Cd = 1: the c* efficiency absorbs the throat discharge coefficient (as the "
                           "reduction protocol does)")
-    pred.flags.append("CEA runs with the fuel at its supply temperature (the design analyses' convention, the "
-                      "jacket-outlet enthalpy is unused)")
+    T_design = hw.config.operating.fuel_T
+    pred.flags.append(f"CEA takes the fuel at its supply temperature of {S.fuel_T:.0f} K, so the heat that the jacket takes from the gas is not counted twice"
+                      + (f". The design takes it at {T_design:.0f} K, so c* differs between the two" if abs(T_design - S.fuel_T) > 5.0 else ""))
 
 
 # --- cold flow, tank blowdown ----------------------------------------------------------------------------------------
+
+def cold_fuel_text(hw: Hardware, T=None) -> str:
+    """ipa.COLD_NOTE with the fuel temperature of a fire (None: the one of the design), or an empty text."""
+    from bsep_sim.props import ipa
+    T = hw.config.fuel_supply_T if T is None else T
+    return f"{ipa.COLD_NOTE}. The fuel here is at {T:.1f} K" if hw.config.operating.fuel == "IPA" and T < ipa.T_MIN else ""
+
 
 def jacket_dp_text(hw: Hardware) -> str:
     """Why the jacket pressure drop predicted for this hardware can read low (channels too smooth for the roughness model), or an empty text. A measured jacket drop in
@@ -1522,7 +1636,8 @@ def tank_blowdown(hw: Hardware, setting: FireSetting, *, side="fuel", p_tank0, v
     `setting` must hold the other side only (e.g. mdot_ox, or p_ox_delivery); this side's delivery pressure is imposed
     at each point. Volumes in m3; liquid expelled up to v_end (default 85 % of the initial liquid). Time from the
     liquid volume flow mdot / rho between points (trapezoid). n: 1.0 isothermal, 1.4 adiabatic N2."""
-    rho = density(hw.config.operating.fuel if side == "fuel" else "LOX",
+    setting = settled(hw, setting)
+    rho = density(hw.config.operating.fuel if side == "fuel" else hw.config.operating.oxidizer,
                   setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
     vg0 = v_tank - v_liquid0
     if vg0 <= 0:
@@ -1563,7 +1678,8 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
     Gas used between volumes: m = p dV / (R_u T / M) (hand check, tests). The ullage is isothermal: expansion cooling of a real
     ullage (adiabatic, polytropic) needs more gas and is NOT modelled; regulator droop and lock-up are NOT modelled.
     Rows: expelled volume, time, tank and delivery pressure, bottle pressure, pressurant mass used, Pc, O/F, thrust, status."""
-    rho = density(hw.config.operating.fuel if side == "fuel" else "LOX", setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
+    setting = settled(hw, setting)
+    rho = density(hw.config.operating.fuel if side == "fuel" else hw.config.operating.oxidizer, setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
     vg0 = v_tank - v_liquid0
     if vg0 <= 0:
         raise ValueError("tank has no gas volume (v_tank <= v_liquid0)")
@@ -1611,7 +1727,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 
 # --- envelope --------------------------------------------------------------------------------------------------------
 
-NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min",
+NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wall_known", "T_wall_judged", "wall_open", "T_wc_max", "wet_open", "T_out", "tsat_margin_min", "chf_margin_min", "boil_open",
              "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit", "p_fuel_req_worst", "p_ox_req_worst", "soot")
 
 
@@ -1679,6 +1795,7 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
     key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else [])
                                  + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else [])
+                                 + (["IPA below 280 K joined at 280 K"] if cold_fuel_text(hw, base.get("fuel_T")) else [])
                                  + (["two-phase N2O injector"] if hw.config.operating.oxidizer == "N2O" else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
@@ -1773,6 +1890,9 @@ CHUG_FAIL = "chug (conditional, held lag)"
 CHUG_OPEN = "chug not shown stable"
 COOLANT_OPEN = "coolant side not checked, low Reynolds number"
 BOIL_OPEN = "boiling not resolved between grid fires"
+BOIL_UNCHECKED = "boiling at the wall not checked"
+WALL_UNSOLVED = "hot wall not solved in 2-D"
+WET_UNSOLVED = "coolant-side wall not solved in 2-D"
 
 
 def _corners(g, F, PC, OF):
@@ -1852,7 +1972,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     else:
         raise ValueError("axis must be 'pc' or 'mdot'")
     pts = np.column_stack([PC.ravel(), OF.ravel()])
-    F = {k: interp(g.fields[k], pts).reshape(PC.shape) for k in NODE_KEYS if k != "chug_state"}
+    F = {k: interp(g.fields[k], pts).reshape(PC.shape) for k in NODE_KEYS if k != "chug_state" and k in g.fields}
     cs = RGI((g.pc, g.of), np.nan_to_num(g.fields["chug_state"], nan=4.0), method="nearest")(pts).reshape(PC.shape)
     F["chug_state"] = cs
     open_boil = np.zeros(PC.shape, bool)
@@ -1882,13 +2002,21 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         v = F[key] + off_
         if lim is None or not np.isfinite(v).any():
             continue
+        judged = F.get("T_wall_judged") if key == "T_wg_max" else None
+        if judged is not None:                                         # the wall with the heat that spreads sideways, where the grid fires were judged
+            v = np.fmax(v, F["T_wall_known"])
         with np.errstate(invalid="ignore", divide="ignore"):
             u = v / lim if kind == "max" else lim / np.where(v > 0, v, np.nan)
         util[name], sources[name] = u, src
-        tol = 1e-9 * abs(lim)                                          # a map point on the limit is at the limit
+        tol = 1e-9 * abs(lim) if key != "chf_margin_min" else -boiling.ROUND * lim          # as boiling.reached. Else a map point on the limit is at the limit
         beyond = (v > lim + tol) if kind == "max" else (v < lim - tol)          # false where v is not known; a margin below a limit of 0 has no utilisation
         near = np.zeros_like(beyond)
-        if caut is not None:
+        if judged is not None:
+            has = np.isfinite(judged)
+            beyond = beyond | (has & (judged > lim + tol))
+            held = hw.limits.T_wg_caution
+            near = np.where(has, v > (np.inf if held is None else held), v > caut)
+        elif caut is not None:
             near = (v > caut) if kind == "max" else (v < caut)
         status = np.where(beyond, "fail", np.where(near & (status != "fail"), "caution", status))
         u0 = np.where(beyond, np.maximum(np.nan_to_num(u, nan=0.0), 1.0 + 1e-9), np.nan_to_num(u, nan=0.0))
@@ -1914,19 +2042,22 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
     with np.errstate(invalid="ignore"):
         slow = F["coolant_re_min"] < F["coolant_re_limit"]
-    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
+        dry_open, part_open, wet_open = (F[k] > 0 if k in F else np.zeros(PC.shape, bool) for k in ("boil_open", "wall_open", "wet_open"))
+    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (dry_open, BOIL_UNCHECKED), (part_open, WALL_UNSOLVED), (wet_open, WET_UNSOLVED), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
         here = open_ & (status != "fail")
         status = np.where(here, "unvalidated", status)
         worst_name = np.where(here, name, worst_name)
     sources[CHUG_OPEN] = "gain sum above 1, and the held lag belongs to another propellant, injector or pressure (docs/models/stability.md)"
     sources[COOLANT_OPEN] = "the lowest coolant Reynolds number is below the range of the correlation (docs/models/regen-cooling.md)"
+    sources[BOIL_UNCHECKED] = "outside the tests of the boiling formula or of its critical heat flux (docs/models/heat-flow-boiling.md)"
+    sources[WALL_UNSOLVED] = sources[WET_UNSOLVED] = "part of the wall has no 2-D solution (docs/models/heat-wall-section.md)"
     sources[BOIL_OPEN] = "grid fires on both sides of the coolant's critical pressure: add chamber pressures between them"
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
     allowed = (status == "ok") | (status == "caution")
     return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []),
                        supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER") + _boiling_on_map(hw, g),
-                       [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", jacket_dp_text(hw)] if n])
+                       [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", cold_fuel_text(hw, (g.base or {}).get("fuel_T")), jacket_dp_text(hw)] if n])
 
 
 def _boiling_on_map(hw: Hardware, g) -> list:
@@ -2219,7 +2350,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         for r in runs:
             if r.get("ok") and r.get("thermal"):
                 xs.append(r["heat_factor_used"])
-                ys.append(r["thermal"]["T_wg_max"] + L.wall_2d_offset)
+                ys.append(max(r["thermal"]["T_wg_max"] + L.wall_2d_offset, r["thermal"].get("T_wall_judged") or 0.0))
         thr_f = _interp_threshold(xs, ys, limit_wall) if (limit_wall is not None and xs) else None
         if thr_f is not None and math.isfinite(thr_f) and len(xs) >= 2:
             bf = sorted((r["heat_factor_used"], r["thermal"]["T_wc_max"]) for r in runs if r.get("ok") and r.get("thermal"))
@@ -2272,6 +2403,12 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         notes.insert(0, an.SOOT_TEXT + ".")
         for r in rows:
             r["soot_note"] = an.SOOT_SHORT
+    solved = [(f, r) for f, r in zip(fires, rows) if r["status"] != "infeasible"]
+    if solved and (cold := cold_fuel_text(hw, min(settled(hw, f).fuel_T for f, _ in solved))):
+        notes.insert(0, cold + ".")
+        for f, r in solved:
+            if x := cold_fuel_text(hw, f.fuel_T):
+                r["cold_fuel_note"] = x
     low = jacket_dp_text(hw)
     if low:
         notes.insert(0, low + ".")
@@ -2604,6 +2741,7 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     blind = predict_fire(hw, S0, startup=False)
     if not blind.ok:
         raise ValueError(f"blind prediction at the measured conditions is infeasible: {blind.infeasible}")
+    notes += [x] if (x := cold_fuel_text(hw, S0.fuel_T if blind.ok else None)) else []
     notes += [blind.feed["jacket_dp_note"]] if blind.feed.get("jacket_dp_note") else []
     eta, cs_ideal = eta_achieved(hw, m, S0.cd_throat)
     src = f"inferred from {fire_label}"
@@ -2614,9 +2752,10 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
         dp = m.p_fuel_manifold - m.pc
         if dp > 0:
             rho = blind.injector["rho_fuel"]
-            if blind.coolant and m.T_jacket_out is not None:                       # the fuel as it was measured ahead of the injector
-                rho = density(hw.config.operating.fuel, m.T_jacket_out, m.p_fuel_manifold)
-            elif blind.coolant:
+            if m.T_jacket_out is not None and blind.coolant and S0.coolant != "WATER":          # the measured state, since the predicted one has the heat load to be inferred
+                T0, share = blind.setting["fuel_T"], S0.coolant_fraction or hw.config.cooling[0].flow_fraction
+                rho = density(hw.config.operating.fuel, T0 + share * (m.T_jacket_out - T0), m.p_fuel_manifold)
+            elif blind.coolant and S0.coolant != "WATER":
                 notes.append("NOT CHECKED: the fuel temperature ahead of the injector was not measured. The fuel CdA uses the predicted one")
             inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * rho * dp)
     if hot_cda and m.p_ox_manifold is not None and m.pc is not None and blind.injector.get("rho_ox"):
@@ -2668,7 +2807,7 @@ def load_hardware(path) -> Hardware:
     from bsep_sim.engine.hardware import freeze
     p = Path(path)
     if not p.is_file():
-        raise ValueError(f"{path}: no such file")
+        raise io.ConfigError(f"{path}: no such file")
     text = p.read_text(encoding="utf-8")
     if "format: bsep-as-built-engine" in text[:2000] or '"format": "bsep-as-built-engine' in text[:2000]:
         return Hardware.load(p)
@@ -2676,10 +2815,14 @@ def load_hardware(path) -> Hardware:
 
 
 def _span(s):
-    if ":" in s and s.count(":") == 2:
-        lo, hi, n = s.split(":")
-        return list(np.linspace(float(lo), float(hi), int(n)))
-    return [float(v) for v in s.split(",")]
+    try:
+        if s.count(":") == 2:
+            lo, hi, n = s.split(":")
+            return list(np.linspace(float(lo), float(hi), int(n)))
+        return [float(v) for v in s.split(",")]
+    except ValueError:
+        from bsep_sim.engine import io
+        raise io.ConfigError(f"'{s}' is not a list of numbers (20,30,40) or a range (20:60:5)") from None
 
 
 def setting_from_args(a, p_amb=None) -> FireSetting:
@@ -2757,9 +2900,9 @@ def _print_prediction(p: FirePrediction):
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
         if ck.name == "hot wall temperature" and ck.note.startswith("a soot layer"):
             print(f"{'':16s}{ck.note.split('; ')[0]}")
-        if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
-            print(f"{'':16s}{ONE_D_NOTE}")
-        if (ck.name in (CHUG, COOLANT_RE, HOT_WALL_BARE) and ck.status != "ok" or "jacket drop can read low" in ck.note) and ck.note:
+        if ck.name == "hot wall temperature" and (ONE_D_NOTE in ck.note or p.quantities.get("wall_note")):
+            print(f"{'':16s}{p.quantities.get('wall_note') or ONE_D_NOTE}")
+        if (ck.name in (CHUG, COOLANT_RE, BOIL_CHECK, HOT_WALL_BARE) and ck.status != "ok" or "jacket drop can read low" in ck.note) and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")
     for fl in p.flags:
@@ -2768,6 +2911,7 @@ def _print_prediction(p: FirePrediction):
 
 def cli_main(a) -> int:
     from bsep_sim.cli import _write_csv, verdict_code
+    from bsep_sim.engine import io
     hw = load_hardware(a.hardware)
     if a.cmd == "extension":
         from bsep_sim.nozzle import extension as _ex
@@ -2777,6 +2921,8 @@ def cli_main(a) -> int:
         from bsep_sim.nozzle import extension as _ex
         nz = _ex.change_from_args(a)
     if a.cmd == "fire":
+        if a.json:
+            io.check_file(a.json)
         S = setting_from_args(a)
         if nz is not None:
             from bsep_sim.nozzle.extension import predict_fire_with_change
@@ -2786,7 +2932,7 @@ def cli_main(a) -> int:
         _print_prediction(p)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(p.to_dict(stations=True), indent=1), encoding="utf-8")
             print(f"\nwritten to {a.json}")
         if not p.ok:
             return 1
@@ -2866,7 +3012,7 @@ def cli_main(a) -> int:
             print("  -", fl)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(c.to_dict(), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(c.to_dict(), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         if a.save_inferred:
             Path(a.save_inferred).write_text(i.model_dump_json(indent=1), encoding="utf-8")
@@ -2875,25 +3021,28 @@ def cli_main(a) -> int:
     if a.cmd == "plan":
         pcs = _span(a.pc)
         ofs = _span(a.of)
-        off = a.of_offset
+        off, cold = a.of_offset, None if a.fuel_T_c is None else a.fuel_T_c + 273.15          # None: the fuel temperature of the design, as in `fire`
+        out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_plan")
+        written = [out.with_suffix(".csv"), out.with_suffix(".html")] + ([out.with_name(out.stem + "_traces.csv")] if a.traces else [])
+        for f in written:
+            io.check_file(f)
         fires = []
         for pc in pcs:
             plate = None
             if a.jacket_hold:
                 plate = size_outlet_orifice(hw, FireSetting(pc=pc * BAR, of=ofs[0], eta_cstar=a.eta, p_amb=a.p_amb * BAR if a.p_amb else P_STD,
-                                                            fuel_T=(a.fuel_T_c + 273.15) if a.fuel_T_c is not None else 293.15), a.jacket_hold * BAR)
-            for o, tag in ([(ofs[0], "")] if off is None else [(ofs[0], ""), (ofs[0] * (1 - off), f" ox-lean -{off:.0%}"), (ofs[0] * (1 + off), f" ox-rich +{off:.0%}")]):
+                                                            fuel_T=cold), a.jacket_hold * BAR)
+            for o, tag in [(of * k, tag) for of in ofs for k, tag in ((1.0, ""), *(() if off is None else ((1 - off, f" ox-lean -{off:.0%}"), (1 + off, f" ox-rich +{off:.0%}"))))]:
                 fires.append(FireSetting(label=f"{pc:g} bar O/F {o:.2f}{tag}", pc=pc * BAR, of=o, burn=a.burn,
                                          eta_cstar=a.eta, p_amb=a.p_amb * BAR if a.p_amb else P_STD,
-                                         fuel_T=(a.fuel_T_c + 273.15) if a.fuel_T_c is not None else 293.15,
+                                         fuel_T=cold,
                                          jacket_orifice_cda=plate or (a.jacket_orifice_mm2 * 1e-6 if a.jacket_orifice_mm2 else None)))
         pl = plan_fires(hw, fires, workers=a.workers, traces=a.traces)
-        out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_plan")
         out.parent.mkdir(parents=True, exist_ok=True)
-        print(f"written: {pl.to_csv(out.with_suffix('.csv'))}, {pl.to_html(out.with_suffix('.html'))}")
+        print(f"written: {pl.to_csv(written[0])}, {pl.to_html(written[1])}")
         if a.traces and any(t.get("ok") for t in pl.traces.values()):
-            print(f"traces: {pl.traces_csv(out.with_name(out.stem + '_traces.csv'))}")
-        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated",))}
+            print(f"traces: {pl.traces_csv(written[2])}")
+        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated", "not checked"))}
         return verdict_code(*by.values(), a.strict)
     raise ValueError(f"unknown command {a.cmd}")
 
@@ -2904,8 +3053,8 @@ def add_cli(sub):
     def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
         p.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (default 1.01325)")
-        p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC")
-        p.add_argument("--ox-T-c", type=float, default=None, help="oxidiser temperature at the injector, degC (default LOx 90.17 K)")
+        p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC (default: the design's)")
+        p.add_argument("--ox-T-c", type=float, default=None, help="oxidiser temperature at the injector, degC (default: the design's, or LOx at 90.17 K)")
         p.add_argument("--eta", type=float, default=None, help="c* efficiency (default: the hardware's design value, flagged)")
         p.add_argument("--pdms", choices=["on", "off"], default=None)
         p.add_argument("--jacket-orifice-mm2", type=float, default=None, help="outlet orifice CdA between jacket and injector, mm2")
@@ -2963,7 +3112,7 @@ def add_cli(sub):
     pl = sub.add_parser("plan", help="test plan: set-points, expected sensors, abort limits, go/stop (CSV + printable HTML)")
     common(pl)
     pl.add_argument("--pc", default="20,30,40,50,60", help="fire Pc, bar")
-    pl.add_argument("--of", default="1.5")
+    pl.add_argument("--of", default="1.5", help="fire O/F, each one at every Pc. The first one sizes the orifice of --jacket-hold")
     pl.add_argument("--of-offset", type=float, default=None, help="add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %%)")
     pl.add_argument("--burn", type=float, default=5.0)
     pl.add_argument("--strict", action="store_true", help=STRICT)

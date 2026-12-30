@@ -6,7 +6,7 @@ facts:
   Known error: Liquid methane within 18 J/mol of the value built into CEA
   Not covered: Cooling with methane and RP-1 is UNVALIDATED. Water blends cannot be used as coolants
   Used in: "[Combustion stage](../guide/combustion.md). Config `operating.fuel`, `operating.oxidizer`, `operating.fuel_water`"
-  Code: "`bsep_sim/thermochem/cea.py`, `bsep_sim/props/fluids.py`, `bsep_sim/engine/propellants.py`, `bsep_sim/thermochem/userprop.py`, `bsep_sim/optimise/propellants.py`, tests in `tests/test_propellants.py` and `tests/test_user_propellant.py`"
+  Code: "`bsep_sim/thermochem/cea.py`, `bsep_sim/props/fluids.py` (CoolProp loads at its first use, through `bsep_sim/props/lazy.py`), `bsep_sim/engine/propellants.py`, `bsep_sim/thermochem/userprop.py`, `bsep_sim/optimise/propellants.py`, tests in `tests/test_propellants.py` and `tests/test_user_propellant.py`"
 ---
 # Propellant pairs
 
@@ -43,7 +43,7 @@ H(T) = \Delta_f H^\circ + \int_{298.15}^{T} c_p \, dT + \left( H_{real} - H_{ide
 |---|---|
 | Ethanol | [@schroeder2014ethanol] |
 | N₂O | [@lemmon2006short] |
-| Methane | CoolProp. At 1 atm, which is within 0.4 % of the value at 40 bar above the critical temperature. A temperature between 111.7 K and the critical 190.6 K is refused, because methane is a gas there at 1 atm |
+| Methane | CoolProp. Above 111.7 K the enthalpy is taken at the pressure ahead of the injector, which decides whether the methane is liquid or gas. Colder methane, and gas so hot that the pressure hardly counts, is taken at 1 atm, unless you [choose another pressure](thermochem-cea.md#fuel-pressure) |
 | RP-1 | n-dodecane, and the result is marked |
 
 Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of formation and \(c_p\) the heat capacity.
@@ -125,6 +125,8 @@ The best O/F is checked against a scan in steps of 0.05, and c\* against \(\sqrt
 
 - The blend of fuel and water gives the same result as a single card with the same atoms and enthalpy, to 1 part in 10,000.
 - The methane card at its boiling point is within 18 J/mol of the one built into CEA, out of 89,233 J/mol.
+- Methane gas and supercritical methane were compared with the tables of [@johnson1972tables], which rest on another equation of state. From 190 to 200 K and up to 100 bar the enthalpy agrees within 1.5 kJ/kg and the density within 0.3 %. From 120 to 180 K, close to the vapour line, the differences reach 9 kJ/kg and 1.3 %.
+- The heat of vaporisation from 115 to 180 K agrees within 1.5 % with the slope of the vapour pressure equation in the same report. This checks the liquid.
 
 ## Validation
 

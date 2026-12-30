@@ -52,8 +52,8 @@ The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The
 
 With the jacket the software gives +0.64 % and −0.60 %, because the injector then gets heated fuel. The hand value does not cover that.
 
-!!! note "Fuel below 5 °C is refused"
-    The equation of state of IPA is stated from 280 K, which is 7 °C. The software runs down to 278.15 K, where the coldest measured density is held, flags a result below 280 K and [refuses anything colder](props-ipa.md#cold-ipa). At 278.15 K the density is 0.13 % above the measured 797.37 kg/m³.
+!!! note "Fuel below 7 °C"
+    Below 280 K the properties of IPA come from [handbook equations](props-ipa.md#cold-fuel), and the result says so. Fuel below 255 K stops with an error.
 
 ## References
 

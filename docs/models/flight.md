@@ -61,12 +61,18 @@ Above it a strip theory is used, which needs the leading edge of the fin to lie 
 The body is rigid and free to move and turn in all directions, over a flat Earth that does not rotate. With the reference point fixed in the body, the balance of forces is
 
 \[
-m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - m \, \omega \times \dot r_c - \dot m_{out} \, \omega \times (r_e - r_c) \tag{3}
+m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - 2 \, \omega \times \left( m \dot r_c + \dot m_{out} (r_e - r_c) \right) \tag{3}
 \]
 
-and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The derivation in the RocketPy documents [@ceotto2021rocketpy] leads to the same terms.
+and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The last term is the propellant on its way from the tanks to the nozzle. The program RocketPy [@ceotto2021rocketpy] has the same terms, and no turning that depends on the speed over the ground. It also has the rate of change of this last momentum, which matters for a moment at start-up and shut-down and is left out here.
 
-On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, treats it as a point that always flies into the wind.
+On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, takes about a third of the time. It treats the vehicle as a point with an axis. The axis \(e\) leaves the rail in the direction of the rail and then swings in the air flow of direction \(f\) and speed \(u\):
+
+\[
+I \, \dot \omega = \tfrac{1}{2} \rho u^2 A_{ref} C_{N\alpha} (x_{cp} - x_{cg}) \; e \times f - D \, \omega, \qquad \dot e = \omega \times e
+\]
+
+\(I\) is the pitch inertia about the centre of gravity and \(D\) the damping by the change of inertia and by the exhaust, which leaves with the sideways speed of the nozzle. Body lift adds to the first term and grows with the square of the angle. Thrust and drag act along \(e\), and the normal force across it. Roll, thrust offset, aerodynamic damping and the sideways force of the moving propellant are left out, and the slope of the normal force is held above Mach 0.6.
 
 <a id="6-fin-flutter-screen-flutterpy"></a>
 ## Fin flutter
@@ -82,7 +88,7 @@ X = \frac{39.3 \, AR_p^3}{(t/c)^3 (AR_p + 2)}, \qquad \left( \frac{V_f}{a} \righ
 <a id="7-monte-carlo-dispersionpy"></a>
 ## Spread of results
 
-`bsep_sim.flight.dispersion.monte_carlo` flies the rocket many times with inputs drawn from distributions you give. There are no default ones. Flights that fail are counted and listed. The result contains only the spread of your inputs, and the error of the model comes on top.
+`bsep_sim.flight.dispersion.monte_carlo` flies the rocket many times with inputs drawn from distributions you give. There are no default ones. On the app's page 10.6 you give a standard deviation for the wind, the rail angle, the dry mass or the thrust. Each one is drawn from a normal distribution around the value of the vehicle, independent of the others, by Latin hypercube sampling. The thrust in vacuum is scaled with the flow held, and mass and thrust change by the same share in every stage. The page gives the 5, 50 and 95 % points and the ellipse of two standard deviations of the landing points, which holds 86 % of them if they are spread normally. Flights that fail are counted and listed. The landing points are those of the top stage. The result contains only the spread of your inputs, and the error of the model comes on top.
 
 <a id="engine-history"></a>
 
@@ -123,11 +129,11 @@ The top-level blocks of a flight config are the top stage. `boosters` lists the 
 
 A device opens at once. Its opening load is X q Cd A with q just before opening, and X is an opening factor you give (1 = none). Inflation time and swinging are not modelled. The body's own drag area is its nose-first value at Mach 0.3, so a body that tumbles falls slower than shown before the first device opens. A part with no device, or whose device never opens, falls to the ground this way.
 
-`checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in. Take the numbers from the rules in force where you launch.
+`checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in, and the NAR and IREC rules read NOT CHECKED in the app because their texts are not held. Take the numbers from the rules in force where you launch.
 
 - Every limit that is set has a row. A row whose value could not be worked out reads **NOT CHECKED** with the reason, for example a descent rate when no parachute opens.
 - The descent limits apply to the top stage and to every stage that is dropped.
-- Tanks or a grain that overlap, reach outside their stage or are wider than the body fail, in every stage. The taper of the nose is not looked at.
+- Tanks or a grain that overlap, reach outside their stage or are wider than the body fail, in every stage. In the nose, the width is checked against its shape.
 - Every fin set has a flutter row. It fails outside the safe side of the chart and reads NOT CHECKED without a shear modulus. Enter it as Fin shear modulus under the fins.
 - The stage reads Pass only when at least one limit is set and every row passes. `bsep flight` returns 1 when a row fails or a limit that is set was not checked.
 
@@ -143,7 +149,7 @@ Every number must be finite, and a burn can be up to 3600 s.
 
 Two things decide the answer. O/F moves towards the ratio at which both tanks are full, against the ratio of best specific impulse. Chamber pressure costs nothing in mass by itself, so without a tank mass it runs to the end of its range. `--sigma-over-rho` adds the wall of a thin cylinder, 2 p V / (sigma / rho), at a tank pressure of 1.5 Pc unless `--tank-p-over-pc` says otherwise. Leave the tank walls out of the dry masses when you use it.
 
-For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 8.8 to 15.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
+For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 9.2 to 16.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
 
 The search flies the 3-DOF model and leaves out the cooling march and the boundary-layer and kinetic losses. `--full` runs them for every design.
 
@@ -157,6 +163,8 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
+| `3dof` leaves out roll, thrust offset and aerodynamic damping | in 16 flights with slow climbs, small fins, short rails and wind up to 20 m/s, apogee came within 1.5 % of `6dof` and the place at apogee within 0.02 km |
+| No rail in wind | the air meets the vehicle from the side. `6dof` stops above 30°, `3dof` flies on and says so |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
 
@@ -172,7 +180,8 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Free flight without air | within 1 × 10⁻⁷ m |
 | Vertical burn without air, against the rocket equation | within 1 × 10⁻⁸ m |
 | Speed off the rail | equal to the closed form |
-| Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 7 × 10⁻⁵, and four times better with half the time step |
+| Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 3 × 10⁻⁵, and 16 times better with a quarter of the time step |
+| The same flight and wind seen from a frame moving sideways at 50 m/s | same attitude within 1 × 10⁻⁷ |
 | Energy and spin in free flight for 20 s | kept within 1 × 10⁻⁸ |
 | Both flight options going straight up | same apogee within 2 × 10⁻⁵ |
 

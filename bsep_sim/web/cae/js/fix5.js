@@ -11,6 +11,9 @@
   const nf = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/a');
   FIX.nf = nf;
 
+  /* what the datasheet page says when the design changed after its sheet was built: t is the task, marked old by C.task. Null while the sheet is of the design on screen */
+  FIX.oldSheet = t => (t && t.d && t.old ? 'This sheet is old. The inputs have changed since it was built at ' + t.d.created + '. It shows the design as it was then, and so do its PDF and HTML. Build it again.' : null);
+
   /* ---------------- plain wording: no exception text in the UI ---------------- */
   FIX.plain = msg => {
     let s = String(msg == null ? '' : msg).trim(); if (!s) return 'The calculation did not finish.';
@@ -89,7 +92,8 @@
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
     if (m.refused) m = Object.assign({}, m, { t2: null, stress: null, surv: null, tf: null });      // the march has no answer: what stands is of the design before
-    const t1 = m.t1, t2 = m.t2; if (t1) {
+    const t1 = m.t1, t2 = m.t2; ((t2 && t2.print_3d) || []).forEach(r => { if (r.ok === false) { const tx = (r.unit === 'deg' ? 'Overhang ' + fmt(90 - r.value, 1) + '\u00b0 > ' + fmt(90 - r.limit, 1) + '\u00b0' : r.label + ' ' + fmt(r.value, 2) + ' ' + r.unit + ' < ' + fmt(r.limit, 2) + ' ' + r.unit) + ' on the 3-D channel'; add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+    if (t1) {
       (t1.limits || []).forEach(l => { if (l.ok === false) add(limStage(l.name), 'fail', limText(l, false)); });
       const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
       if (pr) {
@@ -108,17 +112,18 @@
       if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); if (!first.length) add('combustion', 'fail', 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
-      const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
-      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
-      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
+      const s = t2.summary, Tw = s.wall_judged_T_max != null ? s.wall_judged_T_max : s.T_wg_max, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
+      if (typeof tmax === 'number' && Tw > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(Tw) + ' > ' + FIX.T(tmax) + ' limit');
+      if (typeof tmelt === 'number' && Tw > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(Tw) + ' > ' + FIX.T(tmelt) + ' melting');
       /* limit and caution of bsep_sim.heat.boiling: the wall dries out at 1, and the formula scatters by 20 % */
-      if (typeof s.chf_margin_min === 'number' && s.chf_margin_min < 1.2) { const dry = s.chf_margin_min <= 1.000001; add('cooling', dry ? 'fail' : 'warn', 'Burnout margin ' + nf(s.chf_margin_min, 2) + (dry ? ' < 1.00, the coolant dries out at the wall' : ' < 1.20, the scatter of its formula')); }
+      const chf = Math.min(...[s.chf_margin_min, s.boil_chf_margin_min].filter(v => typeof v === 'number'));
+      if (chf < 1.2) { const dry = chf <= 1.000001; add('cooling', dry ? 'fail' : 'warn', 'Burnout margin ' + nf(chf, 2) + (dry ? ' < 1.00, the coolant dries out at the wall' : ' < 1.20, the scatter of its formula')); }
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
       if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) { const tx = 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0'; if ((t2.circuits || []).some(c => c.coolant === 'LOX')) add('cooling', 'fail', tx); add('feed', 'fail', tx); }
       /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
       if (typeof tmax !== 'number') {
         const sl = (t1 && t1.study_limits) || {}, w = (sl.limits || []).find(x => x.kind === 'wall'), only = w && sl.melting && w.limit === sl.melting.limit;
-        if (!w || only) add('cooling', 'warn', 'Hot wall NOT CHECKED: no strength limit is set or held for this liner' + (only ? ', only its melting point' : '')); else if (s.T_wg_max > w.limit && !(s.T_wg_max > tmelt)) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(w.limit) + ', ' + w.source);
+        if (!w || only) add('cooling', 'warn', 'Hot wall NOT CHECKED: no strength limit is set or held for this liner' + (only ? ', only its melting point' : '')); else if (Tw > w.limit && !(Tw > tmelt)) add('cooling', 'fail', 'Hot wall ' + FIX.T(Tw) + ' > ' + FIX.T(w.limit) + ', ' + w.source);
       }
     }
     /* pressure parts: the check list decides. Every FAIL is named in one row, and it comes first so that it is never cut from the list */
@@ -142,6 +147,11 @@
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result: ' + FIX.noScreen(m.stress.flags));
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
+    const face = m.inj && m.inj.geometry; if (face && face.checks) {      // what cannot be built fails the stage, every check by name
+      const bad = face.checks.filter(c => c.ok === false); if (bad.length) add('injector', 'fail', 'Injector cannot be built: ' + bad.map(c => c.name + ' ' + (c.unit === 'mm' ? FIX.mm(c.value, 2) : nf(c.value, 2)) + ', needs ' + (c.unit === 'mm' ? FIX.mm(c.limit, 2) : nf(c.limit, 2))).join('. '));
+    }
+    if (m.plate) m.plate.rows.filter(r => r.status === 'FAIL').forEach(r => add('injector', 'fail', r.name + ': margin ' + nf(r.value, 2) + ', needs 0'));
+    if (m.injErr) add('injector', 'warn', 'Injector NOT CHECKED: ' + m.injErr);
     if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
     return out;
   };
@@ -186,7 +196,7 @@
   /* ---------------- reasons into the state function ---------------- */
   C.surv_ = () => (C.taskData ? C.taskData('st-surv') : null);
   C.tfRows_ = () => { try { const t = C.fresh && C.fresh('tf', { case: (C.stx && C.stx.tfCase) || 'asis' }), d = C.taskData('st-tfc'); return (t && t.d && t.d.rows) || (d && d.found && d.rows) || null; } catch (e) { return null; } };
-  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ refused: !!C.coolFail(), t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
+  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ refused: !!C.coolFail(), t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), inj: C.taskData('injector'), plate: C.taskData('injplate'), injErr: (C.fresh('injector') || {}).err, stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
   C.validWhy = () => {
     const v = engine.s.valid; if (!v || v.ok) return ''; const e = (v.errors || [])[0]; if (!e) return '';
     let nm = e.path || ''; try { nm = (typeof labelOf === 'function' && labelOf(e.path)) || e.path; } catch (x) { /* label unknown */ }
@@ -267,7 +277,7 @@
     return C.waterfall(d.chain.items, 's', 1) + (note ? '<div class="hint">' + H(note) + '</div>' : '');
   };
   /* margin to the hot-wall limit, as a number */
-  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; return { margin: L - t2.summary.T_wg_max, limit: L, T: t2.summary.T_wg_max }; };
+  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T }; };
   C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
 
   engine.on('losses', () => C.pageRefresh(true));

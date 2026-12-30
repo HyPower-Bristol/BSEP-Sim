@@ -17,7 +17,8 @@ from fastapi import Request
 from bsep_sim.engine import analysis as an
 from bsep_sim.server import inputs
 
-UPLOAD_KINDS = {"contour": (".csv", ".dxf"), "hardware": (".yaml",)}
+UPLOAD_KINDS = {"contour": (".csv", ".dxf"), "hardware": (".yaml",), "stl": (".stl",)}
+KIND_MAX = {"stl": 400}                 # MB, 20 for the others
 HW_SUFFIX = ".hardware.yaml"
 ROOM_ONLY_NOTE = ("Conductivity for this condition is held at room temperature only (Wiedemann-Franz, or a single measured value): "
                   "it is used at every wall temperature, so hot-wall results for this alloy are screening values.")
@@ -75,7 +76,7 @@ def sensitivity_meta():
             outs.append(dict(name=n, label=m.label, unit=m.unit))
         except Exception:  # noqa: BLE001  a default that this build does not know is left out
             continue
-    return dict(inputs=[dict(name=i.name, label=i.label, unit=i.unit, note=i.note, integer=i.integer, absolute_step=i.absolute_step) for i in sv.INPUTS.values()],
+    return dict(inputs=[dict(name=i.name, label=i.label, unit=i.unit, note=i.note, integer=i.integer, absolute_step=i.absolute_step, can_state_error=not i.integer and i.name != "gas_scale") for i in sv.INPUTS.values()],
                 default_inputs=list(sv.DEFAULT_INPUTS), default_outputs=[o["name"] for o in outs], outputs=outs, label=sv.LABEL)
 
 
@@ -88,22 +89,84 @@ def sensitivity(cfg, p, ctx):
     if outs is not None and (not isinstance(outs, list) or not 1 <= len(outs) <= 12):
         raise inputs.InputError([dict(path="outputs", message="1 to 12 output names")])
     step = p.get("step", 0.05)
+    if p.get("stations") is not None and not (isinstance(p["stations"], int) and inputs.STATIONS[0] <= p["stations"] <= inputs.STATIONS[1]):
+        raise inputs.InputError([dict(path="stations", message=f"a whole number from {inputs.STATIONS[0]} to {inputs.STATIONS[1]}")])
     n_jobs = 1 + 2 * len(ins)
     ctx.own_progress()
-    ctx.progress(0.02, f"{n_jobs} analyses, one input at a time")
+    ctx.progress(0.02, f"at least {n_jobs} analyses, one input at a time")
 
     def prog(done, total):
         ctx.check()
         ctx.progress(0.03 + 0.95 * done / total, f"analysis {done} of {total}")
 
     try:
-        r = sv.sensitivity(cfg, inputs=ins, step=step, outputs=outs, ipa_table=bool(p.get("ipa_table", False)), workers=1, progress=prog)
+        r = sv.sensitivity(cfg, inputs=ins, step=step, outputs=outs, ipa_table=bool(p.get("ipa_table", False)), workers=1, progress=prog, ranges=bool(p.get("ranges", False)), stations=p.get("stations"))
     except ValueError as e:
         raise inputs.InputError([dict(path="inputs", message=str(e))]) from e
     d = r.to_dict()
     d["task"] = "sensitivity"
     d["tornado"] = {o: [x["input"] for x in r.tornado(o)] for o in r.outputs}
+    d["stated"] = {o: [x["input"] for x in r.tornado(o, True)] for o in r.outputs}
+    if r.ranges is not None:
+        from bsep_sim.optimise import uncertainty
+        d["uncertainty"] = uncertainty.combine(r)
     return d
+
+
+def _names(p, k, most):
+    v = p.get(k) or None
+    if v is not None and (not isinstance(v, list) or not 1 <= len(v) <= most or not all(isinstance(x, str) for x in v)):
+        raise inputs.InputError([dict(path=k, message=f"1 to {most} names")])
+    return v
+
+
+def _whole(p, k, lo, hi, default=None):
+    v = p.get(k, default)
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi):
+        raise inputs.InputError([dict(path=k, message=f"a whole number from {lo} to {hi}")])
+    return v
+
+
+def _steps(ctx):
+    ctx.own_progress()
+
+    def prog(done, total):
+        ctx.check()
+        ctx.progress(0.02 + 0.96 * done / total, f"analysis {done} of {total}")
+    return prog
+
+
+def global_sensitivity(cfg, p, ctx):
+    from bsep_sim.optimise import global_sens as gs
+    try:
+        r = gs.analyse(cfg, p.get("method", "morris"), n=_whole(p, "n", 2, 256), inputs=_names(p, "inputs", gs.MAX_CORNERS), outputs=_names(p, "outputs", 8), workers=1,
+                       stations=_whole(p, "stations", *inputs.STATIONS, default=40), progress=_steps(ctx))
+    except ValueError as e:
+        raise inputs.InputError([dict(path="inputs", message=str(e))]) from e
+    d = r.to_dict()
+    for x in d["rows"]:
+        x.update({k: None for k, v in x.items() if isinstance(v, float) and v != v})
+    return dict(task="global_sensitivity", order={o: [x["input"] for x in r.of(o)] for o in r.outputs}, **d)
+
+
+def surrogate(cfg, p, ctx):
+    """Without `model`: make a surface over `ranges` {input: [low, high]}. With `model` (what this task gave before) and `at`: read it."""
+    from bsep_sim.optimise import surrogate as su
+    from bsep_sim.server.compute import merged_limits
+    top = (merged_limits(None, cfg).get("T_wg_max") or {}).get("max")
+    try:
+        if p.get("model"):
+            s = p["model"]
+            su.check(s, cfg)
+            return dict(task="surrogate", answer=su.ask(s, {k: float(v) for k, v in (p.get("at") or {}).items()}, top))
+        rg = p.get("ranges")
+        if not isinstance(rg, dict) or not all(isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v) for v in rg.values()):
+            raise ValueError("give a low and a high value for each input")
+        s = su.build(cfg, {k: (float(a), float(b)) for k, (a, b) in rg.items()}, n=_whole(p, "n", 5, 200), holdout=_whole(p, "holdout", 5, 100, 40), stations=_whole(p, "stations", *inputs.STATIONS),
+                     workers=1, progress=_steps(ctx))
+    except (ValueError, KeyError, TypeError) as e:
+        raise inputs.InputError([dict(path="ranges", message=str(e) if isinstance(e, ValueError) else "the surface cannot be read. Make it again")]) from e
+    return dict(task="surrogate", model=s, answer=su.ask(s, {i["name"]: min(max(i["x0"], i["lo"]), i["hi"]) for i in s["inputs"]}, top))
 
 
 # --- presets ------------------------------------------------------------------------------------------------------------
@@ -173,6 +236,16 @@ def datasheet(cfg, p, ctx):
                 status_class=ds.STATUS_CLASS, check_class=ds.CHECK_CLASS)
 
 
+def safety_case(cfg, p, ctx):
+    """The design checks sorted by what is open (report/safety_case.py), as rows and as files."""
+    from bsep_sim.report import safety_case as sc
+    ctx.own_progress()
+    s = sc.build(cfg, quick=not p.get("full", False), workers=1, progress=lambda t: (ctx.check(), ctx.progress(None, t)))
+    out = inputs.RUNS / (re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60] + "_safety_case")
+    paths = sc.write(s, out)
+    return dict(sc.to_dict(s), task="safety_case", full=bool(p.get("full", False)), files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()})
+
+
 # --- contour and as-built hardware --------------------------------------------------------------------------------------
 def _upload_dir(kind):
     d = _data() / "uploads" / kind
@@ -199,8 +272,8 @@ def save_upload_kind(kind, name, data):
         raise inputs.InputError([dict(path="name", message="a " + " or ".join(UPLOAD_KINDS[kind]) + " file")])
     if not data:
         raise inputs.InputError([dict(path="body", message="the file is empty")])
-    if len(data) > 20 * 2 ** 20:
-        raise inputs.InputError([dict(path="body", message="larger than 20 MB")])
+    if len(data) > KIND_MAX.get(kind, 20) * 2 ** 20:
+        raise inputs.InputError([dict(path="body", message=f"larger than {KIND_MAX.get(kind, 20)} MB")])
     d = _upload_dir(kind)
     d.mkdir(parents=True, exist_ok=True)
     p = (d / base).resolve()
@@ -311,7 +384,7 @@ def hardware_save(cfg, p, ctx):
     try:
         for k in ("throat_diameter", "wall_thickness", "channel_width", "channel_height", "roughness_ra"):
             if ab.get(k) not in (None, ""):
-                kw[k] = _opt(ab[k])
+                kw[k] = [(_opt(x), _opt(v)) for x, v in ab[k]] if isinstance(ab[k], list) and k != "throat_diameter" else _opt(ab[k])
         for k in ("throat_source", "channel_source", "notes"):
             if ab.get(k):
                 kw[k] = str(ab[k])[:300]
@@ -345,6 +418,16 @@ def hardware_save(cfg, p, ctx):
     h.save(f)
     return dict(task="hardware_save", name="upload:" + name, path=str(f.relative_to(_data().parent)).replace("\\", "/"), throat_basis=h.throat_basis, flags=h.old_n2o_area(),
                 notes=[h.effective_cda("fuel")[1], h.effective_cda("ox")[1]], has_contour=h.config.chamber.contour_xr is not None)
+
+
+def print_fit(cfg, p, ctx):
+    from bsep_sim.engine import print_limits as pl
+    if not cfg.cooling:
+        raise inputs.InputError([dict(path="cooling", message="the design has no cooling channels")])
+    if not p.get("fit"):
+        return dict(task="print_fit", check=pl.check(cfg))
+    r = pl.fit(cfg)
+    return dict(task="print_fit", check=r["before"], after=r["after"], ok=r["ok"], note=r["note"], changes=[dict(c, text=pl.say(c)) for c in r["changes"]])
 
 
 def size_fit(cfg, p, ctx):
@@ -381,12 +464,15 @@ def exhaust(cfg, p, ctx):
     return dict(task="exhaust", **r)
 
 
-TASKS = dict(exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+TASKS = dict(global_sensitivity=global_sensitivity, surrogate=surrogate, print_fit=print_fit, exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, safety_case=safety_case, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
-                    reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
+                    reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML", safety_case="the design checks sorted by what failed and what is open",
                     exhaust="exhaust on a deflector and plume radiation",
                     side_load="nozzle side load over a start, screen and ceiling",
+                    global_sensitivity="Morris or Sobol sensitivity and the worst case over the ranges that have a source",
+                    surrogate="fast what-if: a surface fitted to the cooling march, with its held-out error",
+                    print_fit="cooling channels against the print limits of the design, and the change that meets them",
                     size_fit="thrust, area ratio and chamber pressure that meet the throat, exit and length limits",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",
                     hardware_save="freeze the design as hardware with as-built measurements and save it")
@@ -401,9 +487,26 @@ def add_routes(app, JSON, body):
     async def get_n2o(T: float):
         return JSON(n2o_state(T))
 
+    @app.get("/api/studies/limits")
+    async def get_study_limits():
+        from bsep_sim.server.tier3 import STUDY_LIMITS
+        return JSON(STUDY_LIMITS)
+
     @app.get("/api/sensitivity/meta")
     async def get_sens_meta():
         return JSON(sensitivity_meta())
+
+    @app.post("/api/design-diff")
+    async def design_diff(request: Request):
+        """{a: config, b: config} -> the inputs that differ (report/diff.py)."""
+        from bsep_sim.report import diff
+        d, got = await body(request), []
+        for k in ("a", "b"):
+            cfg, errs = inputs.validate(d.get(k) or {})
+            if cfg is None:
+                raise inputs.InputError([dict(e, path=f"{k}.{e['path']}") for e in errs])
+            got.append(cfg)
+        return JSON(dict(rows=diff.changed(*got), n=len(diff.inputs(*got))))
 
     @app.post("/api/upload/{kind}")
     async def upload_kind(kind: str, request: Request, name: str = ""):

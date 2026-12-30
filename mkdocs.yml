@@ -116,6 +116,7 @@ nav:
   - Getting started:
       - Install: install.md
       - Design an engine: guide/walkthrough.md
+      - Start your own engine: guide/own-engine.md
       - Predict a test: guide/walkthrough-test.md
   - User guide:
       - guide/index.md
@@ -136,21 +137,30 @@ nav:
           - Nozzle extension and swap: models/nozzle-extension.md
           - Contour from a file: models/contour-import.md
           - Size limits: models/size-limits.md
+          - Print limits: models/print-limits.md
           - Optimiser, trades and sweeps: models/optimise.md
           - Sensitivity, presets and datasheet: models/sensitivity-presets.md
+          - Sensitivity over stated ranges: models/global-sensitivity.md
+          - Fast what-if: models/surrogate.md
+          - Known uncertainty: models/uncertainty.md
           - Throttle map: models/engine-throttle.md
           - Rules of thumb: models/rules-of-thumb.md
       - Results:
           - Figures and animations: models/figures.md
           - Design report: models/design-report.md
+          - Safety case page: models/safety-case.md
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
+          - Print check of an STL file: models/stl-check.md
+          - Read a chamber from an STL file: models/stl-geometry.md
           - Run CFD with OpenFOAM: models/openfoam-runner.md
           - Outside CFD, FE and test results: models/outside-results.md
           - Views of a result: models/result-views.md
           - 3-D wall sector: models/structures-sector3d.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
+          - Measurements of the finished part: models/as-built.md
+          - Watch a running test: models/live-test.md
           - Test data from any logger: models/test-data.md
           - Heat flux from wall thermocouples: models/inverse-heat-flux.md
           - Camera clip on the clock of the record: models/camera-clip.md
@@ -188,6 +198,7 @@ nav:
           - Regenerative cooling march: models/regen-cooling.md
           - Supercritical oxygen coolant: models/heat-coolant-oxygen.md
           - Boiling and critical heat flux: models/heat-boiling.md
+          - Coolant that boils at the wall: models/heat-flow-boiling.md
           - Channel roughness by orientation: models/heat-roughness-orientation.md
           - Coolant in curved channels: models/heat-coolant-curvature.md
           - Hot wall from a 2-D section: models/heat-wall-section.md
@@ -201,6 +212,10 @@ nav:
       - Structures and mass:
           - Chamber wall stress and life: models/structures-chamber.md
           - Proof, burst, buckling, creep: models/structures-survival.md
+          - Bolted joints and seals: models/structures-joints.md
+          - Flaws in the hot wall: models/structures-crack.md
+          - Ratcheting: models/structures-ratcheting.md
+          - Print distortion: models/structures-print-strain.md
           - Pressure-part checks and wall sizing: models/structures-checks.md
           - Creep rupture in short fires: models/creep.md
           - Material library and other liners: models/materials.md
@@ -211,6 +226,7 @@ nav:
           - Coaxial swirl sheets: models/injector-coax-swirl.md
           - Jets and spray angle: models/injector-spray.md
           - Face layout: models/injector-layout.md
+          - Face plate and dome: models/injector-plate.md
           - Finished injectors and output: models/injector-geometry.md
           - Plain orifices, any fluid: models/injector-orifice.md
           - Orifices and N2O two-phase flow: models/injector-n2o.md
@@ -238,11 +254,14 @@ nav:
       - Hand calculations: verification/hand-calcs.md
       - "Held fires: prediction against measurement": verification/fires.md
       - Performance features: verification/performance-checks.md
+      - App features: verification/app-features.md
       - Data features: verification/data-checks.md
       - Performance and gas side:
           - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
           - Bartz against calorimeter data: verification/bartz-calorimeter.md
           - Published copper chambers: verification/copper-chamber-tests.md
+          - Copper chambers fired to failure: verification/copper-chamber-life.md
+          - Second opinions on three wall checks: verification/structures-checks.md
           - Roughness by print angle: verification/roughness-by-angle.md
           - Propellant pairs, a second solver: verification/equilibrium-second-opinion.md
           - Wall heat flux on heated air: verification/gas-wall-validation.md
@@ -252,6 +271,7 @@ nav:
           - Pictures of the CFD runs: verification/cfd-pictures.md
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
+          - Boiling water in a heated tube: verification/coolant-boiling.md
           - Printed channels: verification/printed-channel-friction.md
           - Heated ethanol tube: verification/ethanol-tube-check.md
           - Flow between channels: verification/manifold-distribution.md
@@ -272,9 +292,12 @@ nav:
       - Commands: reference/commands.md
       - Design file: reference/design-file.md
       - Python interface: models/engine-api.md
+      - Code map: reference/code-map.md
       - Transient and manifold settings: models/engine-sequence-api.md
       - Calculation server: models/live-server.md
       - File versions: models/schema.md
+      - Project files and versions: models/project-files.md
+      - Job list: models/job-list.md
       - Symbols: reference/symbols.md
       - Bibliography: reference/bibliography.md
       - Feature status: status/index.md

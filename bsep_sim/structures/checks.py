@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 
+from bsep_sim.injector import plate
 from bsep_sim.structures import chamber_wall as cw
 
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
@@ -193,7 +194,8 @@ def fatigue_row(res):
     s, sm, name = res.config.structures, res.summary, FATIGUE
     if s is None:
         return _row(name, NOT, why="the fatigue check needs a structures block", group="life")
-    life, need, T, liner = sm.get("min_life"), fires_needed(s), sm.get("T_wg_max"), str(res.config.liner)
+    T = sm.get("structures_T_hot_max", sm.get("T_wg_max"))          # with the heat that spreads sideways in the wall, where the wall screen counts it
+    life, need, liner = sm.get("min_life"), fires_needed(s), str(res.config.liner)
     limit = "" if need is None else f"at least {need:g} fires"
     no = lambda why, v=life: _row(name, NOT, v, limit, why, "life")                                          # noqa: E731
     if life is None or not math.isfinite(life):
@@ -220,6 +222,15 @@ def factor_row(o):
     return _row("Proof and burst factors", PASS if min(f) >= 1 else FAIL, min(f), f"at least 1, {std[0]:g} and {std[1]:g} in the standard", ", ".join(low), "pressure")
 
 
+def supply_row(o):
+    """The maximum expected pressure against the supply that a closed valve puts on the jacket (survival.supply_check). No row without a feed block."""
+    s = o.get("supply")
+    if s is None:
+        return []
+    limit = "" if s["supply"] is None else f"at least {s['supply'] / 1e5:.1f} bar(g), the {s['side']} supply with a valve closed behind the jacket"
+    return [_row("Maximum expected pressure covers the supply", s["status"], o["meop"] / 1e5, limit, s["why"], "pressure")]
+
+
 def checklist(o, res):
     """Every pressure-part check of a survival result `o` as PASS, FAIL or NOT CHECKED."""
     pb, b, by = o["proof_burst"], o["buckling"], o["beyond"]
@@ -227,7 +238,7 @@ def checklist(o, res):
     jacket = [v for k, v in pb.items() if not k.endswith("_header")]
     run = o["running_pressure"]
     rows = [_judge("Maximum expected pressure covers the running jacket", (o["running_meop"] if math.isfinite(run) else run) / 1e5, o["running_meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
-            factor_row(o),
+            *supply_row(o), factor_row(o),
             _margin("Jacket and closeout at proof pressure", worst(jacket, "proof"), "pressure", by["proof"]),
             _margin("Jacket and closeout at burst pressure", worst(jacket, "burst"), "pressure", by["burst"])]
     for side in ("inlet", "outlet"):
@@ -261,18 +272,36 @@ def checklist(o, res):
         rows.append(_margin("Flange stays closed at proof pressure", f["separation"], "joints", blank=gone))
     else:
         rows += [_row(n, NOT, group="joints", why="needs structures.flange") for n in ("Flange bolts at proof and burst", "Flange stays closed at proof pressure")]
-    ip = o["joints"].get("injector_plate")
-    if ip is None:
-        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why="needs structures.injector_plate"))
-    elif ip["MS"] is None:
-        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why=ip["why"]))
-    else:
-        rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"] if ip["MS"] >= 0 else ()))          # no material brings a negative margin back
+    rows += plate.rows(o["joints"])
     bare = uncooled(res)
     if bare:
         rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))
+    rows += own_rows(res)
     rows.append(_row("Pressure surge when a valve closes", NOT, group="pressure", why="not in these checks: add the surge to structures.meop_g"))
     return summarise(rows)
+
+
+def own_rows(res):
+    """Checks that a design asks for with a block of its own: every joint, the flaw and the print distortion. A block that is given is never silent."""
+    from bsep_sim.structures import crack, joints
+    s, rows = res.config.structures, []
+    if s is None:
+        return rows
+    for j in getattr(res, "joints", None) or joints.of(res):
+        bad, gone = ([r["label"].lower() for r in j["rows"] if r["status"] == k] for k in (FAIL, NOT))
+        known = [r["margin"] for r in j["rows"] if r["status"] != NOT and r["margin"] is not None]
+        rows.append(_row(f"Joint, {j['name']}", j["status"], min(known) if known and j["status"] != NOT else None, "every margin at least 0", ", ".join(bad or gone), "joints"))
+    if s.flaw is not None:
+        name, limit = "Flaw in the hot wall", "survives the fires"
+        if not getattr(res, "structures", None):
+            rows.append(_row(name, NOT, None, limit, "the wall stress screen has no result", "life"))
+        else:
+            f = crack.assess(res)
+            n = f.get("fires")
+            rows.append(_row(name, f["status"], n if n is not None and math.isfinite(n) else None, f"at least {f['n_fires']} fires" if n is not None else limit, f["why"], "life"))
+    if s.print_strain is not None:
+        rows.append(_row("Print distortion", NOT, group="wall", why="not run here, it takes about 40 s: bsep printstrain"))
+    return rows
 
 
 def uncooled(res):
@@ -304,13 +333,13 @@ def of(res):
     o = getattr(res, "survival", None)
     if o is not None:
         return o["checklist"]
-    return not_run(why_none(res))
+    return not_run(why_none(res), res)
 
 
 def why_none(res):
     """Why an engine result has no pressure-part checks: the input that is missing, or what stopped them."""
     s = res.config.structures
-    if s is None or not res.circuits:
+    if s is None or not getattr(res, "circuits", None):
         return "the checks need a cooling circuit and a structures block"
     if s.closeout_thickness is None:
         return "not given: structures.closeout_thickness"
@@ -322,9 +351,15 @@ def why_none(res):
     return "not given: structures.meop_g or a feed block"
 
 
-def not_run(why):
-    """The check list of a design whose checks could not run at all."""
-    return dict(summarise([_row("Pressure-part checks", NOT, why=why)]), verdict=NOT)
+def not_run(why, res=None):
+    """The check list of a design whose pressure-part checks could not run at all. The injector plate and dome need no wall result, so those of `res` are judged,
+    and the checks the design asks for itself are still in it."""
+    from bsep_sim.structures.survival import FACTORS
+    rows, s = [_row("Pressure-part checks", NOT, why=why)], res and res.config.structures
+    if s:
+        rows += plate.rows(plate.assess(res, (s.proof_factor or FACTORS["component"][0], s.burst_factor or FACTORS["component"][1]), s.T_start), all_=False)
+    out = summarise(rows + (own_rows(res) if res is not None else []))
+    return out if out["failed"] else dict(out, verdict=NOT)
 
 
 # ---------- command line ----------
@@ -345,7 +380,9 @@ def run_cli(a):
     if o is None:
         why = why_none(res)
         print(f"pressure parts: NOT CHECKED: {why}")
-        o = dict(checklist=not_run(why), load_split=None, sizing=None)
+        o = dict(checklist=not_run(why, res), load_split=None, sizing=None)
+        for r in o["checklist"]["rows"][1:]:
+            print(f"  {r['status']:11s} {r['name']}" + (f": {r['why']}" if r["why"] else ""))
     else:
         print_cli(o)
     if a.out:
@@ -370,6 +407,7 @@ def print_cli(o):
     for r in o["load_split"]["rows"]:
         print(f"  {r['member']:9s} {r['governs']:11s} {r['x'] * 1e3:6.1f} {r['T']:5.0f} {r['pm'] / 1e6:9.1f} {r['pb'] / 1e6:8.1f} {r['gradient'] / 1e6:9.1f} "
               f"{r['restraint'] / 1e6:10.1f} {r['sy'] / 1e6:6.0f} {r['primary_use']:14.3f} {r['range_use']:12.3f}  {REGIONS[r['region']]}")
+    plate.print_cli({k: o["joints"][k] for k in plate.NAMES if k in o["joints"]})
     print("\nwall thickness, mm")
     for r in o["sizing"]:
         given = "not given" if r["given"] is None else f"{r['given'] * 1e3:.2f}"

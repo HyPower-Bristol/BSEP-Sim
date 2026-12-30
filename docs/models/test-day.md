@@ -26,12 +26,14 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
 | T8 Stand | check a fire against the limits of a [test stand](stand.md), list the expected readings, plan a water run and get safe distances |
+| T9 Test data | read the [file of any logger](test-data.md) |
+| T10 Live | [watch a running test](live-test.md) beside its prediction |
 
 <a id="frozen-copy-in-test-mode"></a>
 <a id="as-built-hardware-in-the-app"></a>
 ## The frozen engine
 
-**Freeze as built** on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
+:app-freeze: on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
 
 You can still change the settings of the stand, the fluid temperatures, the outside pressure, the nozzle and the measurements of the part. **Fork design** turns the frozen copy back into a design.
 
@@ -45,7 +47,7 @@ You can still change the settings of the stand, the fluid temperatures, the outs
 | Liner wall, channel width and height, Ra | the wall temperature and the jacket pressure drop |
 | Jacket pressure drop against flow | scales the predicted jacket pressure drop |
 
-A blank field keeps the design value.
+A blank field keeps the design value. An inspection table fills in all of them at once, with places along the engine: see [measurements of the finished part](as-built.md).
 
 <a id="contour-import"></a>
 A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF. The throat is taken as the smallest radius, and the area ratio, contraction and L\* are worked out from the points.
@@ -203,7 +205,7 @@ IPA cannot boil above 47.6 bar. At 40 bar the jacket outlet of the demo engine i
 
 ## Cold flow
 
-A water test before the first fire finds the flow area of the injector. **T5 Cold flow** predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
+A water test before the first fire finds the flow area of the injector. :app-cold_flow: predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
 
 [Reduce a cold-flow test](injector-cold-flow.md) turns your readings into the CdA of each side.
 
@@ -237,7 +239,7 @@ No worked example with measured data is given yet, because no fire record with i
 <a id="calibration-and-the-inbox"></a>
 ## Calibration
 
-Each value found from a fire can be accepted or rejected in **T7 Calibration**. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
+Each value found from a fire can be accepted or rejected in :app-calibration:. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
 
 ## Sensors
 
@@ -284,11 +286,11 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 ## Not covered
 
 - Ignition, and the c\* efficiency, which is an input
-- Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
+- Hot spots beyond the wall between two channels. The run is 1-D, the limit check adds the heat that spreads sideways, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
 - Tank pressure falling through the burn. The [feed model](feed-system.md#burn) calculates it
-- Fuel above 600 K, below 278.15 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-ipa) the result carries a flag
+- Fuel above 600 K, below 255 K, or outside 10 to 150 bar. [Below 280 K](props-ipa.md#cold-fuel) the result carries a flag
 - A delay for chug with LOx and IPA. The chug row uses the [stability screen](stability.md#what-it-says)
 
 ## References

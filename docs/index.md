@@ -29,6 +29,7 @@ It is free software from BristolSEDS Experimental Propulsion. It runs on your ow
 Go from a fresh install to a finished design report with the demo engine.
 
 [Design walkthrough](guide/walkthrough.md)<br>
+[Start your own engine](guide/own-engine.md)<br>
 [Stage by stage](guide/index.md)
 </div>
 <div class="panel st-test" markdown>

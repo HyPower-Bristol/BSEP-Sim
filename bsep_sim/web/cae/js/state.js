@@ -12,11 +12,11 @@
     { id: 'material', n: 3, name: 'Material', accent: '--a-material', menus: ['Library', 'Assign', 'Study'] },
     { id: 'cooling', n: 4, name: 'Cooling', accent: '--a-cooling', menus: ['Coolant', 'Channels', 'Study'] },
     { id: 'structure', n: 5, name: 'Structure', accent: '--a-structure', menus: ['Loads', 'Checks', 'Study'] },
-    { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'], wip: true },
+    { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'] },
     { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'], wip: true },
-    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'], wip: true },
+    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'] },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
-    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true, wip: true },
+    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true },
     { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true, wip: true }
   ];
   const SID = {}; STAGES.forEach(s => { SID[s.id] = s; });
@@ -138,18 +138,24 @@
         else {
           const s = t2.summary || {}, lw = lim(t1, 'T_wg_max'), tmax = lw && lw.max;
           const bad = [];
+          const wl = (t2.limits || []).find(l => l.name === 'T_wg_max') || (t2.limits || []).find(l => l.name === 'T_wg_melt'), side = wl && wl.judged && wl.judged.state === 'above in the section' ? wl.judged : null;
           if (num(tmax) && num(s.T_wg_max) && s.T_wg_max > tmax) bad.push('Hot wall above ' + (typeof kd === 'function' ? kd('T', tmax, 0) + ' ' + ku('T') : Math.round(tmax) + ' K'));
-          if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax && !(s.T_wg_max > tmax)) bad.push('Hot wall above the limit in the 2-D section');
+          else if (side) bad.push('Hot wall ' + (typeof kd === 'function' ? kd('T', side.T_section, 0) + ' ' + ku('T') : Math.round(side.T_section) + ' K') + ' in the 2-D section, above ' + (wl.name === 'T_wg_melt' ? 'melting' : 'the limit'));
+          else if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax) bad.push('Hot wall above the limit in the 2-D section');
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
           if (num(s.ox_p_margin) && s.ox_p_margin < 0 && (t2.circuits || []).some(k => k.coolant === 'LOX')) bad.push('No spare oxidiser pressure');
+          const chf = Math.min(...[s.chf_margin_min, s.boil_chf_margin_min].filter(num));          // as bsep_sim.heat.boiling.burnout: critical over actual heat flux, limit 1, caution 1.2
+          if (chf <= 1.000001) bad.push('Coolant dries out at the wall: critical over actual heat flux ' + chf.toFixed(2));
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
-          if (pr && pr.within_limits === false) bad.push('Print limit');
+          if ((pr && pr.within_limits === false) || (t2.print_3d || []).some(x => x.ok === false)) bad.push('Print limit');
           r = bad.length ? st('fail', bad.join('; ')) : null;
           if (!r) {
-            const open = [], wl = (t2.limits || []).find(l => l.name === 'T_wg_max');
+            const open = [];
             if (s.soot_note) open.push('Soot layer on LOX/RP-1: the wall temperature and the heat flux can be on the unsafe side');
-            if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low');
+            if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low. It could not be solved in 2-D');
             if (s.coolant_not_checked_stations > 0) open.push('Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min));
+            if (s.boil_not_checked_stations > 0) open.push('Boiling not checked at ' + s.boil_not_checked_stations + ' stations');
+            if (chf < 1.2) open.push('Critical over actual heat flux only ' + chf.toFixed(2) + ': its formula scatters by 20 %');
             { const fm = (t2.limits || []).find(l => l.name === 'fuel_p_margin'); if (fm && fm.close) open.push('Spare fuel pressure not a clear pass: the jacket pressure drop can read low by more than it'); }
             if (!num(tmax) && t1) open.push('Hot wall not checked: no strength limit for this material');
             r = open.length ? Object.assign(st('warn', open.join('; ')), { open }) : st('pass', 'Run');
@@ -196,8 +202,9 @@
         if (!cool) r = st('off', 'Not cooled', 'Not cooled');
         else if (!cool.n_channels) r = st('need', 'No channels');
         else if (!t1) r = st('idle', 'Not run');
-        else if (pr && pr.within_limits === false) r = st('fail', 'Print limit');
+        else if ((pr && pr.within_limits === false) || ((t2 && t2.print_3d) || []).some(x => x.ok === false)) r = st('fail', 'Print limit');
         else if (pr && !(pr.checks || []).length) r = st('warn', 'No print limits, so nothing was checked');
+        else if (pr && (!(t2 && t2.print_3d) || t2.print_3d.some(x => x.ok == null)) && (pr.checks || []).some(x => ['rib_min', 'channel_min', 'roof_min', 'closeout_min'].includes(x.name))) r = st('warn', 'The printed channel is not checked yet');
         else r = st('pass', 'Printable');
         break;
       }
@@ -261,28 +268,29 @@
     { stage: 'material', kids: [T('3.1', 'Library', { sec: 'sec-library' }), T('3.2', 'Selection and condition', { sec: 'sec-inputs', input: ['liner'] }), T('3.3', 'Compare materials', { kids: [T('3.3/props', 'Property curves'), T('3.3/tables', 'Source tables'), T('3.3/design', 'This design in each'), T('3.3/best', 'Best channels for each')], sec: 'sec-matcmp' })] },
     { stage: 'cooling', kids: [T('4.1', 'Coolant', { grp: 'Inputs', sec: 'sec-inputs', input: ['cooling.0.coolant'] }), T('4.3', 'Channels', { kids: [T('4.3/w', 'Widths'), T('4.3/h', 'Depths'), T('4.3/hx', 'Spiral'), T('4.3/split', 'Split'), T('4.3/roof', 'Roof and corners'), T('4.3/limits', 'Print limits')], sec: 'sec-channels', input: ['cooling.0.n_channels'] }), T('4.13', 'Optimise the channels', { sec: 'sec-chopt' }), T('4.4', 'Manifolds and jacket', { sec: 'sec-jacket' }), T('4.9', 'Coating', { sec: 'sec-coat' }),
       T('4.2', 'Gas side', { grp: 'Results', sec: 'sec-gas' }), T('4.5', 'Steady result', { kids: [T('4.5/tw', 'Wall temperature'), T('4.5/cool', 'Coolant'), T('4.5/q', 'Heat flux'), T('4.5/p', 'Pressure')], sec: 'sec-wall' }), T('4.6', 'Start-up and shutdown', { kids: [T('4.6/up', 'Start-up'), T('4.6/down', 'Shutdown'), T('4.6/soak', 'Soak-back')], sec: 'sec-trans' }), T('4.7', 'Sweeps and sensitivity', { kids: [T('4.7/sweep', 'One input over a range'), T('4.7/sens', 'What moves the result')], sec: 'sec-sens' }), T('4.16', 'Boundary layer', { sec: 'sec-layer' }), T('4.14', 'Chamber without a jacket', { sec: 'sec-uncooled' }), T('4.8', 'Hot-wall roughness', { grp: 'Checks', sec: 'sec-rough' }), T('4.15', 'Wall near the injector', { sec: 'sec-headend' }), T('4.10', 'Screens', { sec: 'sec-screens' }), T('4.11', 'Channel fault', { sec: 'sec-fault' }), T('4.12', 'Thermocouples', { sec: 'sec-tc' })] },
-    { stage: 'structure', kids: [T('5.1', 'Loads', { sec: 'sec-loads' }), T('5.2', 'Wall stress', { kids: [T('5.2/hot', 'Hot-face stress'), T('5.2/util', 'Utilisation'), T('5.2/bree', 'Bree diagram'), T('5.2/printed', 'Printed condition')], sec: 'sec-worst' }), T('5.3', 'Wall FE', { wip: true, kids: [T('5.3/cell', 'Wall cell'), T('5.3/sector', '3-D sector'), T('5.3/window', 'Liner thickness window')], sec: 'sec-fe4' }),
-      T('5.4', 'Fires and life', { kids: [T('5.4/fires', 'Three fires'), T('5.4/life', 'Life')], sec: 'sec-lifesum' }), T('5.5', 'Pressure parts and joints', { kids: [T('5.5/list', 'All checks'), T('5.5/proof', 'Proof and burst'), T('5.5/split', 'Load split'), T('5.5/buckling', 'Buckling'), T('5.5/creep', 'Creep'), T('5.5/throat', 'Throat growth'), T('5.5/trapped', 'Trapped liquid'), T('5.5/joints', 'Joint and face plate')], sec: 'sec-margins' }), T('5.6', '3-D model', { sec: 'sec-3d' })] },
+    { stage: 'structure', kids: [T('5.1', 'Loads', { sec: 'sec-loads' }), T('5.2', 'Wall stress', { kids: [T('5.2/hot', 'Hot-face stress'), T('5.2/util', 'Utilisation'), T('5.2/bree', 'Bree diagram'), T('5.2/printed', 'Printed condition')], sec: 'sec-worst' }), T('5.3', 'Wall FE', { kids: [T('5.3/cell', 'Wall cell'), T('5.3/sector', '3-D sector'), T('5.3/window', 'Liner thickness window')], sec: 'sec-fe4' }),
+      T('5.4', 'Fires and life', { kids: [T('5.4/fires', 'Three fires'), T('5.4/life', 'Life')], sec: 'sec-lifesum' }), T('5.5', 'Pressure parts and joints', { kids: [T('5.5/list', 'All checks'), T('5.5/proof', 'Proof and burst'), T('5.5/split', 'Load split'), T('5.5/buckling', 'Buckling'), T('5.5/creep', 'Creep'), T('5.5/throat', 'Throat growth'), T('5.5/trapped', 'Trapped liquid'), T('5.5/joints', 'Joint and face plate')], sec: 'sec-margins' }), T('5.6', '3-D model', { sec: 'sec-3d' }), T('5.9', 'Bolted joints', { sec: 'sec-bolted' }), T('5.10', 'Flaw in the wall', { sec: 'sec-flaw' }), T('5.11', 'Print distortion', { sec: 'sec-pstrain' })] },
     { stage: 'injector', kids: [T('6.1', 'Elements', { grp: 'Size', sec: 'sec-els', input: c => (c.orifice_injector && !c.injector ? ['orifice_injector.n_holes_ox'] : ['injector.n_elements']) }), T('6.4', 'Element count', { sec: 'sec-sweeps' }),
       T('6.2', 'Spray and jets', { grp: 'Results', sec: 'sec-spray' }), T('6.6', 'Sheets and recess', { sec: 'sec-sheets' }), T('6.7', 'Face layout', { sec: 'sec-face' }), T('6.9', 'Gas at the wall', { sec: 'sec-wallgas' }), T('6.8', 'c* efficiency', { sec: 'sec-cstar' }),
-      T('6.3', 'Stability', { grp: 'Checks', kids: [T('6.3/chug', 'Chug'), T('6.3/hf', 'High frequency')], sec: 'sec-modes' }), T('6.12', 'Boiling at the injector', { sec: 'sec-boil' }), T('6.11', 'Face plate', { sec: 'sec-fplate' }), T('6.10', 'Cold flow', { kids: [T('6.10/water', 'Prediction'), T('6.10/test', 'From a test')], sec: 'sec-cda' }),
+      T('6.3', 'Stability', { grp: 'Checks', kids: [T('6.3/chug', 'Chug'), T('6.3/hf', 'High frequency')], sec: 'sec-modes' }), T('6.12', 'Boiling at the injector', { sec: 'sec-boil' }), T('6.11', 'Face plate', { sec: 'sec-fplate' }), T('6.13', 'Plate and dome stress', { sec: 'sec-plate' }), T('6.10', 'Cold flow', { kids: [T('6.10/water', 'Prediction'), T('6.10/test', 'From a test')], sec: 'sec-cda' }),
       T('6.5', 'Orifice calculator', { grp: 'Tools', sec: 'sec-orifice' })] },
     { stage: 'feed', kids: [T('7.1', 'Pressure budget', { grp: 'Fuel and oxidiser side', kids: [T('7.1/fuel', 'Fuel side', { input: ['feed.p_fuel_delivery'] }), T('7.1/ox', 'Oxidiser side', { input: ['feed.p_ox_delivery'] }), T('7.1/loss', 'Fittings and manifolds')], sec: 'sec-budget', input: ['feed.p_fuel_delivery'] }),
       T('7.2', 'Stand tanks', { kids: [T('7.2/fuel', 'Fuel tank'), T('7.2/ox', 'Oxidiser tank')], sec: 'sec-tanks' }), T('7.3', 'Lines and valves', { kids: [T('7.3/fuel', 'Fuel line'), T('7.3/ox', 'Oxidiser line')], sec: 'sec-lines' }),
-      T('7.4', 'Tanks and pressurant gas', { grp: 'Sizes', sec: 'sec-gas' }), T('7.8', 'Jacket ring manifold', { sec: 'sec-manifold' }),
+      T('7.4', 'Tanks and pressurant gas', { grp: 'Sizes', sec: 'sec-gas' }), T('7.8', 'Jacket ring manifold', { kids: [T('7.8/ring', 'Ports and header size')], sec: 'sec-manifold' }),
       T('7.5', 'Burn', { grp: 'Runs', sec: 'sec-burn' }), T('7.6', 'Start and stop', { kids: [T('7.6/start', 'Start'), T('7.6/stop', 'Stop')], sec: 'sec-start' }), T('7.9', 'Test sequence', { sec: 'sec-sequence' }),
       T('7.7', 'Shut-in liquid', { grp: 'Checks', sec: 'sec-trap' }), T('7.10', 'Calibrate from a fire', { sec: 'sec-feedcal' })] },
-    { stage: 'igniter', kids: [T('8.1', 'Igniter', { sec: 'sec-ign' }), T('8.2', 'Against the engine', { sec: 'sec-igeng' }), T('8.3', 'Start sequence', { sec: 'sec-igstart' })] },
+    { stage: 'igniter', kids: [T('8.1', 'Igniter', { kids: [T('8.1/size', 'Throat and orifices'), T('8.1/spark', 'Spark'), T('8.1/time', 'Time to ready')], sec: 'sec-ign' }), T('8.2', 'Against the engine', { kids: [T('8.2/heat', 'Heat and flow'), T('8.2/late', 'Late ignition')], sec: 'sec-igeng' }), T('8.3', 'Start sequence', { sec: 'sec-igstart' })] },
     { stage: 'make', kids: [T('9.1', 'Printability', { kids: [T('9.1/over', 'Overhang'), T('9.1/walls', 'Ribs, channels and liner')], sec: 'sec-print' }), T('9.2', 'Geometry', { kids: [T('9.2/draw', 'Drawing'), T('9.2/section', 'Section at a station'), T('9.2/vol', 'Areas and volumes')], sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }),
-      T('9.4', 'Mass and volume', { kids: [T('9.4/parts', 'Mass by part'), T('9.4/jacket', 'Jacket volume'), T('9.4/purge', 'Purge and fill')], sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { sec: 'sec-cad-list' })] },
-    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { sec: 'sec-veh' }), T('10.2', 'Flight', { sec: 'sec-flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' })] },
+      T('9.4', 'Mass and volume', { kids: [T('9.4/parts', 'Mass by part'), T('9.4/jacket', 'Jacket volume'), T('9.4/purge', 'Purge and fill')], sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { sec: 'sec-cad-list' }),
+      T('9.7', 'Check an STL', { sec: 'sec-stl' }), T('9.8', 'Read a chamber from an STL', { sec: 'sec-stlgeo' })] },
+    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { sec: 'sec-veh' }), T('10.2', 'Flight', { sec: 'sec-flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' }), T('10.6', 'Spread', { sec: 'sec-spread' })] },
     { stage: 'extension', kids: [T('11.1', 'Extension', { sec: 'sec-extdef' }), T('11.2', 'Thrust and separation', { sec: 'sec-extperf' }), T('11.3', 'Wall temperature', { sec: 'sec-exttemp' }), T('11.4', 'Structure and joint', { sec: 'sec-extchecks' })] }
   ];
 
   /* Test mode (FINAL.md section 5): native pages in js/test_*.js */
   const TEST = [
     T('T0', 'As-built'), T('T1', 'Predict fire'), T('T2', 'Envelope'), T('T3', 'Test plan and red lines'),
-    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand'), T('T9', 'Test data')
+    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand'), T('T9', 'Test data'), T('T10', 'Live')
   ];
   const STUDIES = [
     T('ST.opt', 'Optimise', { emb: 'optimise' }), T('ST.sweep', 'Sweeps', { emb: 'sweep' }), T('ST.sens', 'What-if sensitivity', { emb: 'sens' }), T('ST.pre', 'Resize', { emb: 'st:resize' }),

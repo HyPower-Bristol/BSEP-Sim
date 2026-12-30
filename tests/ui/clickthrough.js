@@ -245,6 +245,21 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     CAE.A.view = '2d'; CAE.renderToolbar(); CAE.drawView(); return seen;
   };
 
+  /* the 3-D sector: solved, drawn in every colour, judged, and gone with the design it was solved for. The wall cell takes the same stress fields */
+  window.__sector = async () => {
+    step = '3-D sector'; const wait = async f => { for (let i = 0; i < 900 && !f(); i++) await sleep(100); return f(); }, st = () => CAE.branchState('5.3/sector')[0], done = id => () => { const t = CAE.A.tk[id]; return t && !t.busy; }, pic = () => document.querySelector('#s3pic');
+    await CAE.openDesign('preset', 'demo_3kN_40bar'); await wait(() => engine.ready2()); CAE.openNode('5.3/sector'); await settle(); if (st() === 'pass') note('SECTOR has a verdict before it is solved');
+    document.querySelector('#s3run').click(); if (!await wait(done('st-sec3')) || !CAE.A.tk['st-sec3'].d) { note('SECTOR did not solve'); return [step]; } await settle(); if (st() !== 'pass') note('SECTOR verdict is ' + st());
+    const seen = new Set(); for (const k of ['T', 'vm', 'hoop', 'axial', 'use']) {
+      document.querySelector('[data-s3k="' + k + '"]').click(); const V = CAE.SEC3.view(), gl = V.gl; if (!gl) { note('SECTOR has no WebGL'); break; } V.draw(); const w = V.cv.width, h = V.cv.height, a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
+      let n = 0, sum = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200) { n++; sum += a[i] * 3 + a[i + 1] * 5 + a[i + 2] * 7; } if (n < 0.03 * w * h) note('SECTOR draws nothing for ' + k); seen.add(sum);
+    }
+    if (seen.size < 5) note('SECTOR looks the same in two colours');
+    document.querySelector('#s3x').value = '40'; document.querySelector('#s3run').click(); await sleep(100); await wait(done('st-sec3')); await settle(); if (st() !== 'warn') note('SECTOR at a cold place gives ' + st());
+    CAE.openNode('5.3/cell'); await wait(done('st-fe')); await settle(); const cv = () => document.querySelector('#feV').toDataURL(), was = cv(); document.querySelector('[data-fek="use"]').click(); if (cv() === was) note('WALL CELL does not change its stress field');
+    CAE.openNode('5.3/sector'); engine.edit('operating.pc', engine.cfg.operating.pc * 0.97); await sleep(300); if (!pic().hidden || st() === 'pass') note('SECTOR of the old design stays on the page'); engine.undo(); await settle(); return [step];
+  };
+
   /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */
   window.__ranges = async () => {
     const seen = [],  sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz],#page input[data-ex],#page input[data-fe],#page input[data-fo],#page input[data-fl],#page input[data-fc],#page input[data-fp],#page input[data-sz],#page input[data-xh],#page input[data-ori],#page input[data-pfc]';
@@ -438,8 +453,11 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     const answers = () => { const t = shown() + ' ' + el('#banner').innerText; if (!/NOT CHECKED: an extension/.test(t) && (/No result yet|No flight yet|Not run/.test(t) || !/\d/.test(shown()))) note('VEHICLE no result and no reason: ' + t.slice(0, 120)); };
     CAE.A.vehicleOn = false; await open('10.1'); for (let i = 0; i < 100 && !el('#vehCg'); i++) await sleep(100); if (!el('#vehCg') || !/switched off/.test(el('#vp').innerText)) note('VEHICLE picture is not the vehicle while the stage is off');
     el('#vehOn').click(); await idle(5); if (!el('#vehCg') || !/after a flight/.test(el('#vp').innerText)) note('VEHICLE picture has no centre of gravity, or does not say when the centre of pressure comes');
-    await open('10.2'); await press(120); if (!el('#vehPath') || !/apogee/.test(el('#vp').innerText)) note('VEHICLE no flight path on 10.2'); answers();
+    await open('10.2'); await press(120); if (!el('#vehPath') || !el('#vehDown') || !/apogee/.test(el('#vp').innerText)) note('VEHICLE no flight path on 10.2'); answers();
     for (const id of ['10.1', '10.3', '10.4', '10.5']) { await open(id); if (!el('#vehCg') || !el('#vehCp')) note('VEHICLE picture lacks the centre of gravity or of pressure'); if (id === '10.5') await press(240); answers(); }
+    await open('10.6'); if (!el('#bract').disabled) note('VEHICLE spread can be flown without an uncertain input'); const type = (k, v) => { const i = el('[data-fs="' + k + '"]'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+    type('wind_east', 2); type('n', 10); await settle(); await press(120); if (!el('#vehLand') || !/10 flights/.test(shown())) note('VEHICLE no landing map or table on 10.6'); answers();
+    type('wind_east', 3); await settle(); el('#bract').click(); await sleep(1500); if (!el('#brcancel')) note('VEHICLE spread cannot be cancelled'); else { el('#brcancel').click(); await idle(20); CAE.renderTree(); if (!/Not run/.test(el('#sprOut').innerText)) note('VEHICLE a cancelled spread still shows as flying'); }
     await open('11.1'); if (el('#exOn')) el('#exOn').click(); await idle(5); const dry = !(engine.cfg.cooling || []).length;
     if (!dry) { if (!/Held with a source: .*C103/.test(el('#exForm').innerText)) note('EXTENSION does not say which materials hold an emissivity'); await open('11.3'); const go = el('#banner [data-brgo]'); if (!go || go.dataset.brgo !== '11.1') note('EXTENSION 11.3 has no link to the input on 11.1'); await open('11.1'); }
     const m = el('[data-ex="material"]'); m.value = 'C103'; m.dispatchEvent(new Event('change', { bubbles: true })); await idle(5); if (!/Held for C103: .*Materion/.test(el('#exForm').innerText)) note('EXTENSION held emissivity without its source');

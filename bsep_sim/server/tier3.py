@@ -10,7 +10,9 @@ import copy
 import json
 import logging
 import math
+import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -78,7 +80,7 @@ def wall2d(cfg, p, ctx):
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         s = cfg.structures
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r, psi=float(st["psi_floor"][i]))
+        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r, psi=float(st["psi_floor"][i]), lid=float(st["boil"][i] / st["psi_floor"][i]))
         try:
             stress = prep._stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st)
         except NoData as e:
@@ -89,7 +91,9 @@ def wall2d(cfg, p, ctx):
                         march=dict(T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), q_MW_m2=float(st["q"][i]) * 1e-6, T_b=Tb),
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
                         mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
-                                  vm_MPa=None if stress is None else stress["vm"],
+                                  **({k: None for k in ("vm_MPa", "hoop_MPa", "axial_MPa", "use")} if stress is None else dict(
+                                      vm_MPa=stress["vm"], hoop_MPa=stress["hoop"], axial_MPa=stress["axial"],
+                                      use=[float(v / s) if q <= stress["T_end"] else None for v, s, q in zip(stress["vm"], stress["sy"], T)])),
                                   note="half cell about the channel centre line (x = 0), mirror for the full cell. Hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))
@@ -231,9 +235,20 @@ def stress(cfg, p, ctx):
                                 required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
 
 
+THREE_FIRES_TOOL = "bsep_sim/structures/three_fires.py"
+NO_THREE_FIRES = ("The three-fire check is not part of this version, so the wall is not checked for repeated fires. Its solver is not in this copy. The yield, shakedown, life, proof, burst, buckling and creep checks on this page do not need it.")
+
+
+def unavailable() -> dict:
+    """{task: reason} of the tasks whose code this copy does not hold. The pages show the reason in place of the run button."""
+    return {} if (prep.ROOT / THREE_FIRES_TOOL).is_file() else {"three_fires": NO_THREE_FIRES}
+
+
 def three_fires(cfg, p, ctx):
     """Three-fire survival check of an IN718 wall (structures/three_fires.py): a 2-D cyclic elastic-plastic slice at the throat and at the
     hottest station, five failure modes, a verdict per property bracket. About 2 minutes. The rows stay on disk for three_fires_cycles."""
+    if "three_fires" in unavailable():
+        raise NotAvailable(NO_THREE_FIRES)
     import pandas as pd
     from bsep_sim.server import st_tasks
     from bsep_sim.structures import three_fires as tf
@@ -552,9 +567,9 @@ def datafiles(cfg, p, ctx):
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
         for fn in files:
-            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")):
+            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")):
                 continue
-            rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT)
+            rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT).replace(os.sep, "/")
             if q in rel.lower():
                 out.append(rel)
         if len(out) >= 400:
@@ -628,7 +643,8 @@ def heat_spread(cfg, p, ctx):
             continue
         try:
             res, _, _ = compute.analyse_cooled(c2)
-            out.append(dict(label=label, T_wg_max=float(res.summary["T_wg_max"]), silica=bool(keep_dep and base.get("deposit"))))
+            jd = compute.judge_wall(res, c2, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"), n=12)          # with the heat that spreads sideways
+            out.append(dict(label=label, T_wg_max=float(res.summary["T_wg_max"]) if jd is None else jd.T_wall, silica=bool(keep_dep and base.get("deposit"))))
         except (ValueError, RuntimeError) as e:
             out.append(dict(label=label, error=str(e)[:120], silica=bool(keep_dep and base.get("deposit"))))
     return dict(task="heat_spread", cases=out)
@@ -685,6 +701,17 @@ def _study_engine(r):
     return str(n) if n else None
 
 
+def stopped_early(r):
+    """True for a saved study of the versions whose differential evolution stopped after one generation while no design was feasible
+    (they do not store the code version). It may have ended too early."""
+    d = r.designs
+    if r.info.get("method") != "de" or r.info.get("code") or not len(d) or not {"tag", "feasible"} <= set(d.columns):
+        return False
+    m = r.spec.method
+    first = d[d["tag"].astype(str).str.startswith("de")].head(max(5, m.popsize * len(r.spec.variables)))
+    return bool(len(first)) and not first["feasible"].astype(bool).any()
+
+
 def study_payload(r, name=None, mtime=None):
     """Plain-JSON view of a StudyResult for the browser: designs table, thinned front, sensitivity, configs to load."""
     import pandas as pd
@@ -710,6 +737,9 @@ def study_payload(r, name=None, mtime=None):
                 best_id = None
         thin = [i for i in thin if i not in melted]
     ids = set(thin) | ({int(best_id)} if best_id is not None else set())
+    near = info.get("closest") or {}
+    if near.get("state") == "found" and near["id"] not in melted:
+        ids.add(int(near["id"]))
     configs = {}
     for i in sorted(ids):
         try:
@@ -726,15 +756,79 @@ def study_payload(r, name=None, mtime=None):
                 objectives=[dict(metric=o.metric, sense=o.sense, case=o.case, label=o.label or o.metric, col=f"obj:{o.metric}@{o.case}") for o in sp.objectives],
                 constraints=[dict(metric=c.metric, op=c.op, limit=c.limit, label=c.label or c.metric, case=c.case, col=f"con:{c.metric}@{c.case}") for c in sp.constraints],
                 cases=list(sp.cases), designs=recs, pareto_ids=thin, n_pareto=int(len(r.pareto)), sensitivity=r.sensitivity.where(pd.notna(r.sensitivity), None).to_dict("records"),
-                verified=r.verified, configs=configs, truncated=len(df) > len(shown))
+                verified=r.verified, stopped_early=stopped_early(r), configs=configs, truncated=len(df) > len(shown))
+
+
+# a study started from the page: the most of each setting, the designs it may ask for in all, and how long and how large it may grow
+STUDY_LIMITS = dict(designs=3000, minutes=60, memory_mb=1500, variables=12, objectives=4, constraints=20, cases=5, maxiter=200, popsize=50, generations=200, samples=1000, levels=50,
+                    refine_evals=500, closest_evals=300, sweep_points=5000)
+
+
+def study_limits_check(sp):
+    """InputError that names the limit when a study asks for more than STUDY_LIMITS."""
+    from bsep_sim.optimise.study import planned
+    L, m = STUDY_LIMITS, sp.method
+    used = dict(maxiter=m.name == "de", popsize=m.name in ("de", "nsga2"), generations=m.name == "nsga2", samples=m.name == "lhs", levels=m.name == "grid", refine_evals=bool(m.refine) or m.name == "refine", closest_evals=True)
+    ask = {**{k: len(getattr(sp, k)) for k in ("variables", "objectives", "constraints", "cases")}, **{k: getattr(m, k) for k, on in used.items() if on}}
+    if m.name == "grid":
+        ask["levels"] = max([m.levels, *(v.levels or len(v.choices or ()) for v in sp.variables)])
+    over = [f"{k.replace('_', ' ')} {v}, the limit is {L[k]}" for k, v in ask.items() if v > L[k]]
+    if not over and planned(sp) > L["designs"]:
+        over = [f"{planned(sp):,} designs, the limit is {L['designs']:,}"]
+    if over:
+        raise inputs.InputError([dict(path="spec.method", message="The study is too large for the page: " + ". ".join(over) + ". Make it smaller, or run it with bsep optimise.")])
+
+
+def _memory_mb():
+    """Present memory of this process in MB, None where the system does not give it (Windows)."""
+    try:
+        with open("/proc/self/status", encoding="ascii", errors="replace") as f:
+            return next(int(x.split()[1]) / 1e3 for x in f if x.startswith("VmRSS:"))
+    except (OSError, ValueError, StopIteration):
+        pass
+    if os.name != "posix":
+        return None
+    try:                                                                        # macOS
+        r = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, encoding="ascii", errors="replace", timeout=5)
+        return int(r.stdout) / 1e3
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+class Stopper:
+    """Ends a study of the page when the user stops it, or at the time or memory limit. The memory is what the run has added since it began, so
+    an earlier task of the same process does not count. `why` holds the limit that was met."""
+
+    def __init__(self, ctx, limits=None, clock=time.monotonic, memory=_memory_mb):
+        self.ctx, self.L, self.clock, self.memory, self.t0, self.why = ctx, limits or STUDY_LIMITS, clock, memory, clock(), ""
+        self.m0 = memory()
+
+    def __call__(self):
+        if self.clock() - self.t0 > 60 * self.L["minutes"]:
+            self.why = f"the time limit of {self.L['minutes']} minutes"
+        elif self.m0 is not None and (self.memory() or 0) - self.m0 > self.L["memory_mb"]:
+            self.why = f"the memory limit of {self.L['memory_mb'] / 1000:g} GB"
+        return bool(self.why) or self.ctx.cancelled()
+
+
+def _unfinished(spec, keep=12):
+    """Where the designs of an unfinished app study are kept. The newest `keep` stay."""
+    import hashlib
+    from bsep_sim.server.workers import code_stamp
+    d = inputs.RUNS / "studies" / ".unfinished"
+    for f in sorted(d.glob("*.csv"), key=lambda q: q.stat().st_mtime, reverse=True)[keep:] if d.is_dir() else []:
+        f.unlink(missing_ok=True)
+    return d / (hashlib.sha1(f"{code_stamp()} {spec.model_dump_json()}".encode()).hexdigest()[:20] + ".csv")
 
 
 def optimise(cfg, p, ctx):
-    """Runs bsep_sim.optimise.Study on the given spec (StudySpec as JSON; base defaults to the current config). One worker,
-    not saved to disk. Returns every design tried (infeasible and failed ones with their reason), the thinned front and the
-    configs of the best and of the front points, so the browser can load one."""
+    """Runs bsep_sim.optimise.Study on the given spec (StudySpec as JSON; base defaults to the current config). One worker.
+    A stopped run is picked up again by the same study. `saved_only` gives what a stopped run has so far and runs nothing.
+    Returns every design tried (infeasible and failed ones with their reason), the thinned front and the configs of the best, the nearest
+    feasible and the front points, so the browser can load one."""
     try:
-        from bsep_sim.optimise import Study, StudySpec, Cancelled
+        from bsep_sim.optimise import Study, StudySpec
+        from bsep_sim.optimise.study import StoredDesigns, read_designs
     except ImportError as e:
         raise NotAvailable(f"optimiser not available in this build ({e})") from e
     spec = dict(p.get("spec") or {})
@@ -754,16 +848,31 @@ def optimise(cfg, p, ctx):
         msg = "; ".join(f"{' '.join(str(a) for a in z['loc'])}: {z['msg'].removeprefix('Value error, ')}" for z in errs()) if callable(errs) else str(e)
         raise inputs.InputError([dict(path="spec", message="The study set-up was refused. " + msg[:500])]) from e
 
+    study_limits_check(sp)
     ctx.own_progress()
 
     def prog(d):
-        ctx.progress(None, f"{d.get('phase', '')}: {d.get('done', 0)} designs, best {d.get('best')}")
+        ctx.progress(d["frac"], f"{d['phase']}: {d['done']} of at most {d['total']} designs, {d['n_feasible']} feasible" + ("" if d["best"] is None else f", best {d['best']:.5g}"))
         ctx.check()
 
-    st = Study(sp, workers=1, progress=prog, cancel=lambda: ctx.cancelled())
-    r = st.run()
+    # a stopped run leaves its designs in a file named after the study and the code, and the same study goes on from it
+    saved, only = _unfinished(sp), bool(p.get("saved_only"))
+    stop, note = Stopper(ctx), ""
+
+    def go(warm):
+        st = Study(sp, workers=1, progress=prog, cancel=(lambda: True) if only else stop, warm=warm, checkpoint=None if only else saved)
+        st.checkpoint_s = 0.0
+        return st.run()
+    try:
+        r = go(read_designs(saved) if saved.is_file() else None)
+    except StoredDesigns as e:
+        note = f"The designs of the stopped run could not be used, so the study began again ({str(e).removeprefix(f'{saved}: ').split('. Start again')[0]})."
+        r = go(None)
+    if r.info["status"] == "done":
+        saved.unlink(missing_ok=True)
+    r.info.update(stopped_by=stop.why, note=note)
     wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
-    return dict(task="optimise", wall_note=compute.study_wall_note(spec["base"], min(wall)) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "a design that meets the limit is solved in 2-D at every station near it, and the hottest temperature of a refused design is an ESTIMATE from some of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):
@@ -809,6 +918,9 @@ def sweep(cfg, p, ctx):
     fn = {"of": sweeps.sweep_of, "pc": sweeps.sweep_pc, "eps": sweeps.sweep_eps, "altitude": sweeps.sweep_altitude,
           "lstar": sweeps.sweep_lstar, "throat": sweeps.sweep_throat, "burn": sweeps.sweep_burn}.get(kind)
     if p.get("axes"):
+        n = math.prod(len(v) if isinstance(v, list) else 1 for v in p["axes"].values()) if isinstance(p["axes"], dict) else 0
+        if n > STUDY_LIMITS["sweep_points"]:
+            raise inputs.InputError([dict(path="axes", message=f"The sweep has {n:,} points, the limit is {STUDY_LIMITS['sweep_points']:,}. Use fewer values.")])
         return dict(task="sweep", **sweeps.sweep(cfg, p["axes"], optimum=[tuple(o) for o in p.get("optimum", [])],
                                                   columns=p.get("columns"), geometry=bool(p.get("geometry"))).to_dict())
     if fn is None:
@@ -822,7 +934,7 @@ def report(cfg, p, ctx):
     from bsep_sim.report.document import fuller, write
     name = re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60]
     out = inputs.RUNS / f"{name}_report"
-    d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), workers=1,
+    d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), sensitivity=bool(p.get("sensitivity", False)), workers=1,
               progress=lambda s: (ctx.check(), ctx.progress(None, s)))
     kept = fuller(out, d)
     if kept:            # a shorter report does not write over a fuller one, made here or on the command line
@@ -938,6 +1050,9 @@ def fixes(cfg, p, ctx):
     optimiser's own evaluator, coarse stations and tabulated IPA), and for the ones whose end reaches the limit the value that just
     reaches it, by bisection. Nothing is estimated: every number is a solved design. Side effects (ideal Isp, thrust, fuel pressure to spare)
     come from the same evaluations."""
+    from bsep_sim.engine import print_limits
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
     from bsep_sim.optimise import StudySpec
     from bsep_sim.optimise.evaluate import Problem
     from bsep_sim.optimise.spec import get_path
@@ -968,11 +1083,12 @@ def fixes(cfg, p, ctx):
     side = [m for m in ("isp_ideal_s", "thrust_N", "pressure_margin_bar") if m != metric]
     try:
         spec = StudySpec.model_validate(dict(name="fixes", base=base, variables=vs, objectives=[dict(metric=metric, sense="min" if op == "<=" else "max")], record=side,
+                                             constraints=[dict(metric=metric, op=op, limit=limit)],
                                              ipa_table=True, set={"cooling.0.n_stations": 40, "structures": None, "transient": None, "injector": None, "injector_face": None}))
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start, notes, low = pr.start(), [], []
+    start, notes, open_wall, low, dry = pr.start(), [], [], [], []
 
     def ev(over):
         ctx.check()
@@ -981,18 +1097,54 @@ def fixes(cfg, p, ctx):
         rec = pr.evaluate(v)
         if rec["status"] != "ok":
             return None
+        notes.extend((rec.get("checks") or {}).values())
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
         low.extend(rec["jacket_dp_low"][:1] if rec.get("jacket_dp_low") else [])
-        m = rec["metrics"]
-        return {k.split("@")[0]: x for k, x in m.items()}
+        out = {k.split("@")[0]: x for k, x in rec["metrics"].items()}
+        if rec.get("burnout"):          # a coolant past its critical heat flux fixes nothing
+            out["_dry"] = True
+            dry.append(rec["burnout"][1])
+        for w in (rec.get("wall") or {}).get("base", {}).values():          # the hot wall with the heat that spreads sideways
+            out["_wall"] = w
+            if w["state"].startswith("above"):
+                out[metric] = max(out[metric], w["T"])
+            elif w["state"] == "check":
+                open_wall.append(w["note"])
+        return out
 
     ctx.own_progress()
     ctx.progress(0.02, "this design")
     b0 = ev({})
     if b0 is None or metric not in b0:
         raise inputs.InputError([dict(path="target", message="the design could not be evaluated for that quantity")])
-    meets = (lambda y: y <= limit) if op == "<=" else (lambda y: y >= limit)
+    meets = lambda m: not m.get("_dry") and (m[metric] <= limit if op == "<=" else m[metric] >= limit)          # noqa: E731
+    lim_p, unprinted = print_limits.held(cfg), {}
+
+    def misses(over):
+        """Print limits that the design misses with this input changed."""
+        try:
+            c = EngineConfig.model_validate({**pr.design({**start, **over}), "limits": None})
+            q = print_limits.rows({**print_limits.measure(analyze(c, run_regen=False))}, {k: v for k, v in lim_p.items() if k != "closeout_min"})
+        except ValueError as e:
+            return {str(e)[:120]}
+        return {x["label"] for x in q if not x["ok"]}
+
+    def printable_end(path, cur, e, kind):
+        """The furthest value from `cur` towards `e` that breaks no print limit which the design itself meets."""
+        new = misses({path: e}) - was if lim_p else set()
+        if not new:
+            return e
+        good, bad = cur, e
+        for _ in range(8):
+            mid = 0.5 * (good + bad)
+            mid = float(round(mid)) if kind == "int" else mid
+            if mid in (good, bad):
+                break
+            good, bad = (good, mid) if misses({path: mid}) - was else (mid, bad)
+        unprinted[path] = sorted(misses({path: bad}) - was or new)
+        return good
+    was = misses({}) if lim_p else set()
     rows = []
     for i, v in enumerate(vs):
         ctx.progress(0.05 + 0.45 * i / len(vs), f"{v['label']}: a 10 % step and the end of its range")
@@ -1015,9 +1167,11 @@ def fixes(cfg, p, ctx):
             continue
         improves_up = (dm < 0) == (op == "<=")
         up = (pr1 > cur) == improves_up
-        e = v["high"] if up else v["low"]
+        e = printable_end(v["path"], cur, v["high"] if up else v["low"], v["kind"])
+        if v["path"] in unprinted:
+            row["print_limit"] = "range ends at a print limit: " + ", ".join(unprinted[v["path"]]).lower()
         if e == cur:
-            row["note"] = "already at the end of its allowed range"
+            row["note"] = row.get("print_limit") or "already at the end of its allowed range"
             rows.append(row)
             continue
         m = ev({v["path"]: e}) if e != pr1 else m1
@@ -1025,7 +1179,7 @@ def fixes(cfg, p, ctx):
             row["note"] = "the design could not be solved at the end of its range"
             rows.append(row)
             continue
-        row.update(ok=True, end=e, end_metric=m[metric], reaches=bool(meets(m[metric])), side={k: dict(was=b0.get(k), at_end=m.get(k)) for k in side})
+        row.update(ok=True, end=e, end_metric=m[metric], reaches=bool(meets(m)), side={k: dict(was=b0.get(k), at_end=m.get(k)) for k in side})
         rows.append(row)
     cand = sorted([r for r in rows if r["ok"] and r["reaches"]], key=lambda r: abs(r["end"] - r["current"]) / max(abs(r["current"]), 1e-12))[:2]
     for j, r in enumerate(cand):
@@ -1041,7 +1195,7 @@ def fixes(cfg, p, ctx):
             m = ev({r["path"]: mid})
             if m is None or not isinstance(m.get(metric), (int, float)):
                 break
-            if meets(m[metric]):
+            if meets(m):
                 good, gm = mid, m
             else:
                 bad = mid
@@ -1049,7 +1203,8 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=(f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=None if metric != "T_wg_max_K" or op != "<=" else ((f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + "Hot wall: every value below was judged with the heat that spreads sideways in the wall, by the 2-D wall section at some of the "
+                                                                                      "stations that come near the limit. That is an estimate: apply the change to solve all of them. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note="; ".join(dry[:1] + notes[:1]) or None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed. Nothing is extrapolated.")
 
 
@@ -1075,6 +1230,7 @@ from bsep_sim.injector import plain_orifice as _orifice  # noqa: E402  (orifice 
 from bsep_sim.injector import cstar_link as _cstar_link  # noqa: E402  (c* efficiency beside the injector)
 from bsep_sim.injector import cold_flow as _cold_flow  # noqa: E402  (cold-flow test reduction)
 from bsep_sim.injector import start as _inj_start  # noqa: E402  (start values that pass the layout checks)
+from bsep_sim.injector import plate as _inj_plate  # noqa: E402  (face plate and dome stress)
 TASKS.update(_wiring.TASKS)
 DESCRIPTIONS.update(_wiring.DESCRIPTIONS)
 TASKS.update(_orifice.TASKS)
@@ -1088,6 +1244,8 @@ DESCRIPTIONS.update(_inj_start.DESCRIPTIONS)
 from bsep_sim.heat import layer as _layer  # noqa: E402  (gas boundary layer along the wall)
 TASKS.update(_layer.TASKS)
 DESCRIPTIONS.update(_layer.DESCRIPTIONS)
+TASKS.update(_inj_plate.TASKS)
+DESCRIPTIONS.update(_inj_plate.DESCRIPTIONS)
 TASKS.update(_figures.FIG_TASKS)
 DESCRIPTIONS.update(_figures.FIG_DESCRIPTIONS)
 from bsep_sim.server import st_tasks as _st_tasks  # noqa: E402  (Structure stage of the CAE front end: survival checks, printed conditions, per-fire rows)
@@ -1115,6 +1273,8 @@ from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage
 TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
 from bsep_sim.server import manifold_tasks as _manifold_tasks  # noqa: E402  (Feed stage: shape of the ring inlet manifold)
 TASKS.update(_manifold_tasks.TASKS); DESCRIPTIONS.update(_manifold_tasks.DESCRIPTIONS)
+from bsep_sim.server import stl_tasks as _stl_tasks  # noqa: E402  (Make stage: an STL file of the user)
+TASKS.update(_stl_tasks.TASKS); DESCRIPTIONS.update(_stl_tasks.DESCRIPTIONS)
 from bsep_sim.server import outside_tasks as _outside_tasks  # noqa: E402  (outside CFD, FE and test results beside the prediction)
 TASKS.update(_outside_tasks.TASKS); DESCRIPTIONS.update(_outside_tasks.DESCRIPTIONS)
 from bsep_sim.server import igniter_tasks as _igniter_tasks  # noqa: E402  (Igniter stage: torch size, spark margin, start timing)

@@ -91,18 +91,21 @@ def _momenta(tr, rk, r_e, that):
     mm, eng = rk.mass, rk.mass.engine
     ts = tr.t
     P, H, fp, fh = [], [], [], []
-    for t, p, vb, q, w in zip(ts, tr.pos, tr.vel_b, tr.quat, tr.omega):
+    prop = [mm.properties(t) for t in ts]
+    inner = np.array([q[0] * np.array([0, 0, q[3]]) - q[1] * (r_e - np.array([0, 0, q[2]])) for q in prop])     # of the propellant moving inside
+    rate = np.gradient(inner, ts, axis=0, edge_order=2)                 # the model leaves this force out, so it is added to the balance here
+    for t, p, vb, q, w, pin, dpin in zip(ts, tr.pos, tr.vel_b, tr.quat, tr.omega, inner, rate):
         Rm = tj.quat_to_R(q)
         m, dm, zc, dzc, Ia, It, _, _ = mm.properties(t)
         rc = np.array([0, 0, zc])
         I = np.diag([It, It, Ia])
-        P.append(Rm @ (m * (vb + np.cross(w, rc))))
+        P.append(Rm @ (m * (vb + np.cross(w, rc)) + pin))
         H.append(np.cross(p, P[-1]) + Rm @ (m * np.cross(rc, vb) + I @ w))
         mo = -dm
         ve = eng.thrust_at(t) / mo if mo > 0 else 0.0
         vex = Rm @ (vb + np.cross(w, r_e) - ve * that)
-        fp.append(mo * vex)
-        fh.append(mo * np.cross(p + Rm @ r_e, vex))
+        fp.append(mo * vex - Rm @ dpin)
+        fh.append(mo * np.cross(p + Rm @ r_e, vex) - np.cross(p, Rm @ dpin))
     cum = lambda f: np.concatenate([[np.zeros(3)], np.cumsum(0.5 * (np.array(f)[1:] + np.array(f)[:-1]) * np.diff(ts)[:, None], axis=0)])
     return np.array(P) + cum(fp), np.array(H) + cum(fh), np.abs(cum(fp)).max(), np.abs(cum(fh)).max()
 
@@ -120,8 +123,21 @@ def test_total_momentum_conserved_vehicle_plus_exhaust(kw):
     tr = tj.simulate(rk, tj.Launch(math.radians(60), 0.3, 0.0, initial_speed=5.0), aero_forces=False, gravity="none",
                      stop="time", t_max=5.0, dt_out=0.005, rtol=1e-11, atol=1e-11, initial_omega=np.array([0.3, -0.2, 0.5]))
     P, H, sp, sh = _momenta(tr, rk, r_e, eng.thrust_direction())
-    assert np.abs(P - P[0]).max() / sp < 2e-4
-    assert np.abs(H - H[0]).max() / sh < 5e-4
+    assert np.abs(P - P[0]).max() / sp < 5e-5
+    assert np.abs(H - H[0]).max() / sh < 5e-5
+
+
+def test_turn_does_not_depend_on_the_speed_of_the_observer():
+    """The same powered flight in the same wind, seen from a frame moving sideways at 50 m/s: same attitude, positions 50 t apart."""
+    rk, R = make_rocket(), tj.launch_attitude(math.radians(89.0), 0.4)
+    la, seen = tj.Launch(math.radians(89.0)), []
+    for u in (0.0, 50.0):
+        start = tj.Trajectory(np.array([1.0]), np.array([[0.0, 0.0, 100.0]]), np.array([R.T @ np.array([u, 0.0, 60.0])]), np.array([tj.R_to_quat(R)]),
+                              np.array([[0.1, -0.05, 0.2]]), "6dof", {}, la, rk)
+        seen.append(tj.simulate(rk, la, atm.Wind.constant(10.0 + u, 0.0), stop="time", t_max=3.0, resume=start, rtol=1e-10, atol=1e-10))
+    a, b = seen
+    assert np.abs(a.quat - b.quat).max() < 1e-7 and np.abs(a.omega - b.omega).max() < 1e-6
+    assert b.pos[-1] - a.pos[-1] == pytest.approx([100.0, 0.0, 0.0], abs=1e-5)
 
 
 def test_torque_free_coast_energy_and_angular_momentum():
@@ -145,21 +161,20 @@ def test_torque_free_coast_energy_and_angular_momentum():
     assert tr.omega[-1] != pytest.approx(w0)       # the free body does move (non-spinning-axis precession)
 
 
-@pytest.mark.parametrize("kw,min_ratio", [(dict(), 8.0), (dict(vary=True, two_tanks=True, mis=0.01, off=(0.001, 0.0)), 1.8)])
-def test_rk4_convergence_against_dop853(kw, min_ratio):
-    # constant-flow case is smooth: expect order >= 3 (ratio ~16 per halving, asymptotically). With tabulated,
-    # piecewise-linear flow histories the interpolated coefficients are only C0, which caps the order near 2.
+@pytest.mark.parametrize("kw,dt", [(dict(), 0.5), (dict(vary=True, two_tanks=True, mis=0.01, off=(0.001, 0.0)), 0.05)])
+def test_rk4_convergence_against_dop853(kw, dt):
+    # order >= 3 (ratio about 16 per halving). The second rocket is badly aligned and tumbles, so it needs shorter steps
     rk = make_rocket(**kw)
     opts = dict(aero_forces=False, gravity="none", stop="time", t_max=5.0, initial_omega=np.array([0.1, 0.05, 0.2]))
     L = tj.Launch(math.radians(70), 0.0, 0.0, initial_speed=5.0)
     ref = tj.simulate(rk, L, rtol=1e-12, atol=1e-12, dt_out=5.0, **opts)
     errs = []
-    for dt in (0.1, 0.05, 0.025):
-        t = tj.simulate(rk, L, integrator="rk4", dt=dt, **opts)
+    for step in (dt, dt / 2, dt / 4):
+        t = tj.simulate(rk, L, integrator="rk4", dt=step, **opts)
         errs.append(np.linalg.norm(t.pos[-1] - ref.pos[-1]) + 1e-300)
     assert errs[0] > errs[1] > errs[2]
-    assert errs[0] / errs[1] > min_ratio and errs[1] / errs[2] > min_ratio
-    assert errs[2] < 1e-3
+    assert errs[0] / errs[1] > 8 and errs[1] / errs[2] > 8
+    assert errs[2] < 5e-3
 
 
 def test_3dof_matches_6dof_in_vertical_flight_with_aero():

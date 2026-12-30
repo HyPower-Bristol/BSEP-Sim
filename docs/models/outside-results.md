@@ -41,7 +41,7 @@ A script has to read the line `Result:` to tell a pass from **NOT CHECKED**.
 kind: manifold
 name: ring_medium                  # small letters, digits and _
 source: {program: OpenFOAM v2606, by: name, date: 2026-01-31}      # measured: true for a test
-design: {name: demo_3kN_40bar, key: "0459f359dce948b8"}            # from the template
+design: {name: demo_3kN_40bar, key: "39661ad081dace49"}            # from the template
 limits_set_by: name
 limits_before_run: true
 settled: true
@@ -84,7 +84,7 @@ A design with several circuits, or with legs that run back along the wall, has a
 | Kind | Quantities | Prediction |
 |---|---|---|
 | `nozzle` | mdot, thrust_vac, thrust_sl | [fast 2-D flow solver](fast-cfd.md), no boundary layer |
-| `plume` | shock_over_d and those of the nozzle | the same with its plume, indicative only |
+| `plume` | shock_over_d and those of the nozzle | the same with its plume on the `fine` mesh, about three minutes, indicative only |
 | `manifold` | lowest_over_mean, highest_over_mean, port_total | 1-D ring network with straight stubs, both momentum bounds, inlet ring of circuit 0 |
 | `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, T_hot_throat, T_cold_throat, h_wetted_throat, h_floor_throat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit by circuit, along x leg by leg |
 | `gas_side` | q_max, q_throat, and q along x | the gas side of the march, q along x leg by leg. With two legs at the throat q_throat is a range |
@@ -137,6 +137,8 @@ In all but the `.csv` files only lines that hold nothing but numbers are read, a
 
 The result as a whole fails with one failed check, and passes only when every check passed. In the registry a pass reads CROSS-CHECKED, or VALIDATED-WITH-RESIDUAL for a test, a fail reads FAILED, and anything else PENDING. The headline names who set the limits. The file is trusted for `settled` and `limits_before_run`. The suite cannot see the run. A kept record that cannot be read shows as PENDING with the reason.
 
+A WARNING below a value does not change its verdict. It says that the solver behind the prediction did not converge, or that the first shock was a close choice.
+
 A difference is no uncertainty of the model. When both sides are calculations, agreement does not show that either is right.
 
 ## In the app
@@ -149,7 +151,7 @@ Two finished OpenFOAM runs of the demo engine are kept in `data/verification/out
 
 | Record | Result | Checked against |
 |---|---|---|
-| `demo_plume` | mass flow +0.71 %, vacuum thrust +0.64 %, first shock +6.8 %, all inside. NOT CHECKED as a whole, because no mesh limit was written for the shock | `tools/compare_plume.py`, which works from the same runs on its own: +0.71, +0.64 and, seen from the other side, −6.4 % |
+| `demo_plume` | mass flow +0.12 %, vacuum thrust +0.05 %, first shock +4.0 %, all inside, with a warning that the first shock was a close choice. NOT CHECKED as a whole, because no mesh limit was written for the shock | `tools/compare_plume.py`, which works from the same runs on its own: +0.12, +0.05 and, seen from the other side, −3.9 % |
 | `demo_ring` | lowest channel flow −1.21 %, port pressure +2.57 %, both inside. FAIL, because the lowest flow changes by 0.37 % between the meshes against 0.3 % | `tools/compare_manifold_ring.py`: 0.9839 lowest flow, mesh change +0.0037, outside |
 
 The suite's own profiles, fed back as an outside result, give a difference of zero for one circuit, two circuits, up-and-back and three-pass jackets (`test_own_results_fed_back_give_zero`).

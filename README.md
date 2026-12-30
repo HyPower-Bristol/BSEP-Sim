@@ -34,23 +34,23 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 12 | 11 | 1 |
-| Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
+| Cross-cutting | 0 | 1 | 15 | 9 | 0 |
+| Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
-| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
-| Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
-| Structures and life | 0 | 5 | 4 | 7 | 1 |
-| Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
+| Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
+| Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
+| Structures and life | 0 | 7 | 5 | 6 | 0 |
+| Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **88** | **130** | **41** | **7** |
 <!-- status:end -->
 
 ## Install
@@ -153,6 +153,8 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep run` | steady analysis, writes a run folder |
 | `bsep report` | full design report in HTML and Markdown |
 | `bsep datasheet` | one-page summary in HTML and PDF |
+| `bsep safety-case` | what failed and what is still open, for a review. It gives no approval |
+| `bsep diff` | two designs side by side |
 | `bsep transient` | start-up, firing and shutdown |
 | `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
 | `bsep band` | applies the known errors on other engines to the cooling result |
@@ -162,6 +164,10 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
 | `bsep ring` | port count and header size of the jacket ring, checked with 3-D runs |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep joints` | bolts, flange thickness, joint opening and O-ring |
+| `bsep flaw` | growth of a flaw in the hot wall over the fires |
+| `bsep ratchet` | thinning of the hot wall from fire to fire |
+| `bsep printstrain` | distortion and residual stress of the printed wall |
 | `bsep materials` | property tables of liners and other metals, compared |
 | `bsep checks` | pressure-part checks, load split and wall thickness needed |
 | `bsep sector` | 3-D stress in one channel pitch, with Abaqus and CalculiX files |
@@ -174,6 +180,9 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
+| `bsep global-sensitivity` | effect of every input with a stated range, moved together, and the worst case |
+| `bsep surrogate` | fast what-if from a surface fitted to the cooling march |
+| `bsep uncertainty` | the part of the uncertainty that has a source |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |
 | `bsep throttle` | the same hardware at other chamber pressures |
@@ -184,6 +193,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
 | `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
 | `bsep size` | throat, exit and length against what can be made |
+| `bsep print-limits` | cooling channels against what the printer can make, and channels that fit |
 | `bsep nozzle` | bell with the highest thrust at sea level inside a length |
 | `bsep exhaust` | exhaust on a deflector, and plume radiation |
 | `bsep sideload` | side load of the nozzle over a start |
@@ -191,12 +201,16 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep vehicle` | reads an OpenRocket or RASAero file |
 | `bsep apogee` | searches mixture ratio, chamber pressure and area ratio for the highest apogee |
 | `bsep cad` | printable parts with their mesh checks |
+| `bsep printcheck` | checks any STL file for printing: overhang, walls, gaps and trapped powder |
+| `bsep readstl` | reads the contour and the channels of a chamber back from its STL file |
 | `bsep fire` | predicts a fire on fixed hardware |
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
+| `bsep live` | follows the file of a running test and names each channel that leaves its band |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep asbuilt` | puts an inspection table of the finished part into the hardware file |
 | `bsep heatflux` | heat flux at the hot wall from thermocouples in the wall |
 | `bsep firefilter` | flows and c* efficiency through a burn, with the noise filtered out |
 | `bsep clip` | puts a camera clip on the clock of the test record |
@@ -210,6 +224,9 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep outside` | compares results of an outside CFD, FE or test program with the prediction |
 | `bsep fires` | every value measured in a held fire beside its prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
+| `bsep project` | one file with a design, its as-built engine, test data, results and notes |
+| `bsep versions` | earlier versions of a design saved in the app |
+| `bsep jobs` | jobs of the running app: list, add, cancel, result |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
 | `bsep ui` | starts the oldest interface, which will be removed |

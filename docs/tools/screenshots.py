@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, studies, changed, walkthrough, own_engine, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -58,7 +58,6 @@ CARDS = {                                                                     # 
     "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
     "material-library": ("material", "#sec-library", None),
     "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
-    "structure-fe": ("structure", "#sec-fe", None),
     "feed-budget": ("feed", "#sec-budget", None),
     "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
     "injector-elements": ("injector", "#sec-els,#sec-spray", 510),
@@ -183,6 +182,22 @@ def walkthrough(b, url):
     b.shot(OUT / "report-shutdown.webp", "[data-shot]")
 
 
+def sector(b, url):
+    """The wall cell and the solved 3-D sector, each on its own page."""
+    open_demo(b, url)
+    stage(b, "structure")
+    b.size(1440, 1800, 2)
+    b.js("CAE.openNode('5.3/cell')")
+    b.wait("!!document.querySelector('#feV')", 60)
+    time.sleep(1.5)
+    b.shot(OUT / "structure-fe.webp", "#sec-fe")
+    b.js("CAE.openNode('5.3/sector')")
+    b.js("document.querySelector('#bract').click()")
+    b.wait("document.querySelector('#s3pic').hidden===false", 120)
+    time.sleep(1.5)
+    b.shot(OUT / "structure-sector.webp", "#s3pic")
+
+
 def studies(b, url):
     """The Studies and Results tabs: the charts and the study board."""
     open_demo(b, url)
@@ -221,11 +236,12 @@ def igniter(b, url):
     open_demo(b, url)
     stage(b, "igniter")
     b.js("document.querySelector('#igAdd').click()")
-    b.wait(SETTLED + " && /Throat/.test(document.querySelector('#igOut').innerText)")
+    b.js("CAE.selectNode('8.1')")
+    b.wait(SETTLED + " && !!document.querySelector('#igPic')")
     b.size(1440, 3000, 2)
     b.wait("!/unvalidated/.test(document.querySelector('#igOut').textContent)")          # the app turns the word into a badge a moment later
     time.sleep(1.5)
-    b.shot(OUT / "igniter.webp", "#sec-ign,#sec-igeng")
+    b.shot(OUT / "igniter.webp", "#brparts,#sec-ign")
 
 
 def extension(b, url):
@@ -260,6 +276,28 @@ def changed(b, url):
     b.size(1440, 3000, 2)
     stage(b, "cooling")
     b.shot(OUT / "cooling-of14.webp", "#sec-wall")
+
+
+def own_engine(b, url):
+    """The page about a new engine: the window with the five answers, and the wall after the changes of step 4."""
+    open_demo(b, url)
+    b.size(1440, 900, 2)
+    b.js("CAE.newEngineDialog()")
+    time.sleep(1)
+    b.js("""(()=>{for(const [k,v] of [['neName','my_engine'],['neF','2000'],['nePc','30'],['neOF','1.2']])document.querySelector('#'+k).value=v;
+            document.querySelector('.dlg').dataset.shot=1;document.activeElement.blur()})()""")
+    b.shot(OUT / "new-engine.webp", "[data-shot]")
+    b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='Create').click()")
+    b.wait("engine.cfg.name==='my_engine'")
+    b.wait(SETTLED)
+    b.js("""(async()=>{const k=['chamber','throat','exit'],s=(p,v)=>engine.edit(p,v);s('feed.dp_orifice_fuel',14e5);s('operating.of',1.1);s('cooling.0.n_channels',24);
+            s('cooling.0.helix_deg',30);k.forEach(x=>s('cooling.0.width.'+x,1.2e-3));k.forEach((x,i)=>s('cooling.0.height.'+x,[1.4e-3,1e-3,1.4e-3][i]))})()""")
+    time.sleep(2)
+    b.wait(SETTLED)
+    print("own engine", json.dumps(b.js("(s=>({T:s.T_wg_max,spare:s.fuel_p_margin}))(engine.s.t2.summary)")))
+    b.size(1440, 3000, 2)
+    stage(b, "cooling")
+    b.shot(OUT / "own-engine-cooling.webp", "#sec-wall")
 
 
 def results(b, url):
@@ -408,12 +446,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, studies, changed, walkthrough, own_engine, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

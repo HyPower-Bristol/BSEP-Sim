@@ -360,3 +360,29 @@ def test_a_transient_table_has_a_bound():
     from bsep_sim.engine import profile
     with pytest.raises(ValueError, match="longer than"):
         profile.check_columns(dict(t=[0.0, 1e9], pc=[1.0, 1.0]))
+
+
+# --- a tank in the taper of the nose (#288) ----------------------------------------------------------------------------------------------------------------------
+
+def test_a_tank_wider_than_the_nose_around_it_fails():
+    """The case of the issue: radius 0.07 m, from 0.1 to 0.9 m, in a nose 0.6 m long."""
+    c = cfg(ox_tank=dict(RAW["ox_tank"], radius=0.07, x_outlet=0.9, length=0.8))
+    r, _ = rows(c)
+    assert r["Tank layout"]["status"] == "fail" and r["Tank layout"]["note"] == "the oxidiser tank is wider than the nose around it"
+    assert fc.layout_flags(cfg()) == []
+
+
+@pytest.mark.parametrize("shape,k,front", [("cone", None, lambda f, L: f * L), ("ellipsoid", None, lambda f, L: L * (1 - math.sqrt(1 - f * f))),
+                                           ("tangent_ogive", None, lambda f, L: _ogive(f, L)), ("power", 0.5, lambda f, L: L * f * f)])
+def test_the_nose_profile_sets_how_far_forward_a_tank_may_reach(shape, k, front):
+    """By hand: where the profile has the share f of the base radius. A tank fits when its front is behind that station."""
+    f, b = 0.7, RAW["body"]
+    x = front(f, b["nose_length"])
+    at = lambda z: fc.layout_flags(cfg(body=dict(b, nose_shape=shape, nose_parameter=k), ox_tank=dict(RAW["ox_tank"], radius=f * b["radius"], x_outlet=0.9, length=0.9 - z)))
+    assert at(x + 0.01) == [] and at(x - 0.01) == ["the oxidiser tank is wider than the nose around it"]
+
+
+def _ogive(f, L):
+    R = RAW["body"]["radius"]
+    rho = (R * R + L * L) / (2 * R)
+    return L - math.sqrt(rho ** 2 - (f * R + rho - R) ** 2)

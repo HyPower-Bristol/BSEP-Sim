@@ -64,6 +64,8 @@ def text(out):
         pred = "along x" if "points" in r else "none" if "low" not in r else num(r["low"]) if r["low"] == r["high"] else f"{num(r['low'])} to {num(r['high'])}"
         diff = "-" if r["difference"] is None else f"{100 * r['difference']:+.2f} %"
         L.append(f"  {r['label']:18s} {num(r.get('value')):>12s} {pred:>25s} {diff:>11s}  {r['unit']}")
+        if r.get("warning"):
+            L.append(f"  WARNING, {r['label']}: {r['warning']}")
         if "points" in r:
             L.append(f"  {'':18s} {r['points']} points cover {100 * r['coverage']:.0f} % of x = {num(r['x_from'])} to {num(r['x_to'])} m, {100 * r['share_of_wall']:.0f} % of the calculated wall, {r['outside_range']} points outside it")
     L.append("Checks")

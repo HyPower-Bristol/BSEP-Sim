@@ -29,10 +29,18 @@
   const nameNow = () => { const id = current(); if (id === 'custom') return 'edited heat load'; if (id === 'design') return 'design heat load' + (H_.name ? ' (' + H_.name + ')' : ''); return OPTS.find(o => o.id === id).name + ', what-if'; };
   const apply = id => {
     const o = patches().find(x => x.id === id); if (!o) return; const p = o.patch;
-    engine.edit({ 'gas_side.scale': p.scale, 'gas_side.ratio_table': p.table, 'gas_side.model': p.model, deposit: p.deposit ? JSON.parse(JSON.stringify(p.deposit)) : null });
+    engine.edit({ 'gas_side.scale': p.scale, 'gas_side.ratio_table': p.table, 'gas_side.model': p.model, 'gas_side.ratio_smooth': id === 'design' && !!((engine.base || {}).gas_side || {}).ratio_smooth, deposit: p.deposit ? JSON.parse(JSON.stringify(p.deposit)) : null });
     C.log('Heat-load basis: ' + o.lab + (id === 'design' ? '' : ' (what-if)') + '.', 'k');
   };
   const makeDesign = () => { const id = current(); if (id === 'custom' || id === 'design') return; const c = patches().find(o => o.id === id); H_.patch = JSON.parse(JSON.stringify(c.patch)); H_.name = c.name; C.log('Heat-load basis ' + c.lab + ' is now the design.', 'k'); C.pageRefresh(); };
+
+  let heatLoadCache = null;
+  const fetchHeatLoads = () => {
+    if (heatLoadCache) return;
+    api('GET', '/api/heatloads').then(res => {
+      if (res && res.heat_loads) { heatLoadCache = res.heat_loads; C.pageRefresh(); }
+    }).catch(() => {});
+  };
 
   /* ---- the row ---- */
   const cell = () => {
@@ -41,12 +49,44 @@
     const tag = cur === 'design' ? '' : cur === 'custom' ? '<div class="hint hlt">Edited by hand: scale, table, model or silica layer differ from every option.</div>'
       : '<div class="hint hlt">What-if. <button class="bt sm" data-hlapply>Make this the design</button> <button class="bt sm" data-hlback>Back to design</button></div>';
     const tb = grab(engine.cfg || {}).table, un = tb && TABLE_NOTES.find(n => tb.includes(n[0])), note = un ? '<div class="hint hlt" title="' + H(tb) + '">Heat table ' + H(tb.split('/').pop()) + ': ' + H(un[1]) + '</div>' : '';
-    return '<div class="hlset">' + radios + '</div>' + note + tag;
+    let plotHtml = '';
+    if (tb) {
+      if (!heatLoadCache) {
+        fetchHeatLoads();
+        plotHtml = '<div class="hint hlt">Loading heat table data...</div>';
+      } else {
+        const hlData = heatLoadCache.find(h => h.ratio_table === tb);
+        if (hlData && hlData.x_over_rt && hlData.h_ratio) {
+          const xs = hlData.x_over_rt, ys = hlData.h_ratio, offs = hlData.off || [], sm = offs.length ? hlData.h_smooth : null;
+          const nOff = offs.length;
+          const minX = Math.min(...xs), maxX = Math.max(...xs);
+          const minY = Math.min(...ys, ...(sm || [])), maxY = Math.max(...ys, ...(sm || []));
+          const dx = maxX - minX || 1, dy = maxY - minY || 1;
+          const W = 300, H_svg = 130, pad = 15;
+          const tx = x => pad + (x - minX) / dx * (W - 2 * pad);
+          const ty = y => H_svg - pad - (y - minY) / dy * (H_svg - 2 * pad);
+          const rawPts = xs.map((x, i) => `${tx(x).toFixed(1)},${ty(ys[i]).toFixed(1)}`).join(' ');
+          const rawLine = `<polyline fill="none" stroke="currentColor" stroke-width="1" opacity="0.5" points="${rawPts}" />`;
+          const smLine = sm && sm.length === xs.length ? `<polyline fill="none" stroke="var(--s2)" stroke-width="1.5" stroke-dasharray="3,3" points="${xs.map((x, i) => `${tx(x).toFixed(1)},${ty(sm[i]).toFixed(1)}`).join(' ')}" />` : '';
+          const dots = xs.map((x, i) => {
+            const isOff = offs.includes(i);
+            return `<circle cx="${tx(x).toFixed(1)}" cy="${ty(ys[i]).toFixed(1)}" r="${isOff ? '3' : '1'}" fill="${isOff ? 'var(--crit)' : 'currentColor'}" />`;
+          }).join('');
+          const cap = nOff === 1 ? '1 point sits off its neighbours' : nOff > 1 ? nOff + ' points sit off their neighbours' : 'No point sits off its neighbours';
+          const chk = nOff > 0 ? `<label style="display:inline-flex;align-items:center;gap:4px;margin-top:4px;"><input type="checkbox" style="width:auto;margin:0" data-hl-smooth ${((engine.cfg || {}).gas_side || {}).ratio_smooth ? 'checked' : ''}> Use the smoothed line</label>` : '';
+          plotHtml = `<div style="margin-top:6px;max-width:200px;white-space:normal;text-align:left;"><div style="font-size:11px">Table over Bartz, ${minY.toFixed(2)} to ${maxY.toFixed(2)}, along x / r<sub>t</sub> ${minX.toFixed(1)} to ${maxX.toFixed(1)}</div><svg viewBox="0 0 ${W} ${H_svg}" style="width:100%;height:auto;">${rawLine}${dots}${smLine}</svg><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:2px;font-size:11px;"><span>${cap}</span>${chk}</div></div>`;
+        }
+      }
+    }
+    return '<div class="hlset">' + radios + '</div>' + note + plotHtml + tag;
   };
   const row = { k: 'hl', lab: 'Heat-load basis', wk: 'heat-load', html: cell };
   const rows = C.ROWS.cooling, i = rows.findIndex(r => r.k === 'sc'); if (i >= 0) rows.splice(i + 1, 0, row);
 
-  document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('input[data-hl]'); if (t && t.checked) { t.blur(); apply(t.dataset.hl); } });
+  document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('input[data-hl]'); if (t && t.checked) { t.blur(); apply(t.dataset.hl); return; }
+    const sm = e.target.closest && e.target.closest('input[data-hl-smooth]');
+    if (sm) { sm.blur(); engine.edit({ 'gas_side.ratio_smooth': sm.checked }); C.log(sm.checked ? 'The smoothed heat table is used.' : 'The heat table is used as given.', 'k'); }
+  });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-hlapply]')) makeDesign();
     else if (e.target.closest('[data-hlback]')) apply('design');
@@ -57,7 +97,7 @@
     if (C.cases && C.cases.transient()) return null;      // the pill then says what the case says, not the steady margin
     if (A.stage !== 'cooling' || !sg || !['pass', 'fail'].includes(sg.status)) return null;
     const t2 = engine.s.t2, L = C.limitK(); if (!t2 || !t2.summary) return null;
-    const T = t2.summary.T_wg_max, nm = nameNow(); let txt;
+    const T = C.wallT(t2), nm = nameNow(); let txt;
     if (isFinite(T) && isFinite(L) && L) { const over = T > L; txt = sg.status === 'fail' && !over && sg.why ? 'Fail: ' + sg.why : (over || sg.status === 'fail' ? 'Fail' : 'Pass') + ', ' + kd('dT', Math.abs(T - L), 0) + ' ' + ku('dT') + (over ? ' over ' : ' under ') + kd('T', L, 0) + ' ' + ku('T'); }
     else txt = sg.status === 'pass' ? 'Pass' : 'Fail: ' + String(sg.why).replace(/^FAIL: /, '');
     return txt + ' (' + nm + ')';

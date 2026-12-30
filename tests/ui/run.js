@@ -20,7 +20,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Limits', run: '__limits()' }])
   .concat([{ id: 'Ranges', run: '__ranges()' }])
   .concat(STAGES.map(s => ({ id: 'Branches ' + s, run: `__branches(['${s}'])` })))
-  .concat(['n2o', 'methane', 'lox_cooled', 'uncooled'].flatMap(e => ['combustion', 'material', 'cooling', 'structure', 'make'].map(s => ({ id: `Branches ${s} on ${e}`, run: `__branches(['${s}'], '${e}')` }))))
+  .concat(['n2o', 'methane', 'lox_cooled', 'uncooled'].flatMap(e => ['combustion', 'material', 'cooling', 'structure', 'injector', 'make'].map(s => ({ id: `Branches ${s} on ${e}`, run: `__branches(['${s}'], '${e}')` }))))
   .concat(['', 'n2o', 'uncooled'].map(e => ({ id: 'Vehicle' + (e && ' on ' + e), run: `__vehicle('${e}')` })))
   .concat([{ id: 'Links', run: '__links()' }])
   .concat([{ id: 'Access', run: '__access()' }])
@@ -28,6 +28,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Refused', run: '__refused()' }])
   .concat([{ id: 'Old results', run: '__old()' }])
   .concat([{ id: '3-D view', run: '__view3d()' }])
+  .concat([{ id: '3-D sector', run: '__sector()' }])
   .concat([0, 1, 2].map(i => ({ id: 'Injector cards', run: `__injector(${i})` })))
   .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-11', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
   .filter(j => (!only.length || only.includes(j.id)) && !(process.argv.includes('--demo') && / on (n2o|methane|lox_cooled|uncooled)$/.test(j.id)));      // --demo leaves out the other engines
