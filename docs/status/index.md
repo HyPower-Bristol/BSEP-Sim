@@ -20,21 +20,21 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 3 | 15 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 2 | 3 | 1 |
-| Cooling and thermal | 1 | 7 | 11 | 6 | 0 |
+| Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 1 | 16 | 9 | 0 |
-| Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
+| Data reduction and comparison with a fire | 0 | 7 | 5 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
-| Injector and stability | 1 | 9 | 3 | 1 | 0 |
-| Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
+| Injector and stability | 1 | 11 | 1 | 1 | 0 |
+| Learning and basic performance | 0 | 14 | 2 | 2 | 0 |
 | Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
 | Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
-| Structures and life | 0 | 7 | 5 | 6 | 0 |
-| Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
+| Structures and life | 0 | 11 | 2 | 5 | 0 |
+| Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 32 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **141** | **42** | **7** |
+| **All** | **3** | **110** | **119** | **42** | **7** |
 
 ## Learning and basic performance
 
@@ -48,15 +48,15 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | L06 | Shifting versus frozen expansion side by side | 4 Verified | test:tests/test_expansion_shifting_frozen.py::test_cea_against_cantera | 39 cases against Cantera, within 0.06 % in Isp |
 | L07 | Throat or thrust sweep (size of everything vs thrust target) | 4 Verified | test:tests/test_performance_checks.py::test_thrust_sweep_scales_with_the_throat_area | scaling with the throat area, and throat size and flow within 2 and 3 % of a perfect gas |
 | L08 | L* sweep (chamber length and volume, geometry only) | 4 Verified | handcalc:docs/verification/hand-calcs.md#Geometry<br>test:tests/test_geometry_contour.py::test_volume_analytic_sharp_corners<br>test:tests/test_geometry_contour.py::test_lstar_solver_roundtrip | geometry only |
-| L09 | Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA) | 3 Works, unchecked |  | Ideal values. The best O/F of each pair is checked against a fine scan only |
-| L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 2 Partial |  | LOx/methane, LOx/RP-1 and N2O pairs run. H2 and H2O2 only as a user-defined propellant, without cooling or swirl injector |
-| L11 | Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction) | 3 Works, unchecked |  | Ethanol or IPA with up to 50 % water, performance only. Cooling and injector sizing are refused |
-| L12 | Combustion product list (mole fractions chamber, throat, exit) | 3 Works, unchecked |  | bsep gas prints them and writes a CSV. The report and the app do not show them |
+| L09 | Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA) | 4 Verified | registry:equilibrium<br>test:tests/test_verify_performance.py::test_pair_table_ethanol_row_against_sp125 | Ideal values. A second equilibrium solver agrees on every listed pair with a known heat of formation, and the ethanol row agrees with NASA SP-125 |
+| L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 2 Partial | test:tests/test_verify_performance.py::test_ideal_performance_against_sp125 | LOx/methane, LOx/RP-1 and N2O pairs run. H2 and H2O2 only as a user-defined propellant, without cooling or swirl injector. LOx with RP-1 and H2, and H2O2 with RP-1, are within 1 % of NASA SP-125 |
+| L11 | Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction) | 4 Verified | registry:equilibrium<br>test:tests/test_verify_performance.py::test_ideal_performance_against_sp125 | Ethanol or IPA with up to 50 % water, performance only. Cooling and injector sizing are refused. Checked up to 30 % water |
+| L12 | Combustion product list (mole fractions chamber, throat, exit) | 3 Works, unchecked | test:tests/test_verify_performance.py::test_product_list_keeps_the_atoms_of_the_feed | bsep gas prints them and writes a CSV. The report and the app do not show them. The atom balance holds. No second source for the split between species |
 | L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only. Of 71 hand checks 66 line up and 5 differ for a stated reason. They cover the demo engine, the example rocket and the manifold CFD |
 | L14 | Plain-language help, glossary, guided 'new engine' wizard | 2 Partial |  | No guided wizard |
 | L15 | Unit switch (bar/psi, N/lbf, mm/in, K/C) | 4 Verified | test:tests/test_performance_checks.py::test_unit_switch_of_the_app | against the exact definitions |
 | L16 | Worked-example library with expected answers (textbook cases) | 4 Verified | test:tests/test_examples.py::test_every_example_agrees_with_its_source | 16 examples from 10 sources: bsep examples, the Results tab and the wiki |
-| L17 | 'What does this input do' one-at-a-time sensitivity | 3 Works, unchecked |  | bsep sensitivity and the Studies tab |
+| L17 | 'What does this input do' one-at-a-time sensitivity | 4 Verified | test:tests/test_sensitivity.py::test_closed_form_derivatives_line_up | bsep sensitivity and the Studies tab. The derivatives with a closed form are checked |
 | L18 | User-defined propellant: import a thermo card or enter formula, enthalpy and density | 4 Verified | test:tests/test_user_propellant.py::test_thermo_record_against_rocketceas_methanol | No cooling, swirl sizing or test-day use, and no hazard screen |
 
 ## Engine designer: sizing, contour, performance
@@ -87,53 +87,53 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | E22 | Freeze point: frozen from a chosen area ratio onward | 4 Verified | test:tests/test_thermochem_expansion.py::test_freeze_point_at_the_throat_is_ceas_own_throat_freeze | The freeze point is an input |
 | E23 | Throat area growth with wall temperature and pressure (hot throat is not the printed throat) | 4 Verified | test:tests/test_performance_checks.py::test_hot_throat_growth | elastic growth only |
 | E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 3 Works, unchecked |  | Heat sink, radiation and ablative agree with hand calculations (tests/test_heat_uncooled.py). The film-only chamber has no independent check, and the rank covers all four. UNVALIDATED: no wall temperature or char depth near this size and pressure is held |
-| E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 3 Works, unchecked |  | Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.78 to 1.30. No coupling criterion for this injector type |
+| E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_cavity_damping_against_the_exact_duct | Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.78 to 1.30. No coupling criterion for this injector type |
 
 ## Cooling and thermal
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
 | H01 | Steady regenerative march: wall temperatures, heat flux, coolant T and p along x | 5 Validated | registry:bartz_jpl<br>registry:aerojet_bartz | coolant dT pred/meas 1.31-3.10 on four 2026 engines, whose data are not in the public repository. Gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet) |
-| H02 | Coolants: IPA, LOx, water, ethanol, methane, RP-1 | 3 Works, unchecked |  | IPA and LOx property tables reproduce published tables in tests. The other four are unchecked |
+| H02 | Coolants: IPA, LOx, water, ethanol, methane, RP-1 | 2 Partial | test:tests/test_verify_cooling.py::test_saturated_density_conductivity_latent_heat_against_handbook<br>test:tests/test_verify_cooling.py::test_compressed_water_against_wasp<br>test:tests/test_verify_cooling.py::test_supercritical_methane_against_sp3074 | IPA, LOx and water agree with published tables. Methane agrees except liquid viscosity, 11 % high at 140 K and 8 % at 150 K. Ethanol is checked for density, heat capacity and saturation only. RP-1 (taken as n-dodecane) is unchecked |
 | H03 | Multi-circuit, up-and-back, multi-pass, split channels, helical | 4 Verified | handcalc:docs/verification/hand-calcs.md#Cooling<br>test:tests/test_heat_regen.py::test_helix_pressure_drop_and_bulk_temperature<br>test:tests/test_heat_regen.py::test_split_channels_match_doubled_count_and_conserve_energy<br>test:tests/test_heat_regen.py::test_interleaved_leg_strip_analytic |  |
 | H04 | Fuel film cooling | 2 Partial |  | Failed. It credits the film with too much on two measured injectors. Python only |
 | H05 | Gas radiation, and PDMS deposit as series resistance | 4 Verified | test:tests/test_heat_radiation.py::test_hand_calculation_tca_barrel<br>test:tests/test_heat_regen.py::test_deposit_series_resistance |  |
-| H06 | Choose the gas-side heat-load basis (Bartz 1957/1965, scale, CFD ratio table) | 3 Works, unchecked |  | selector. Bases validated separately (bartz_jpl) |
+| H06 | Choose the gas-side heat-load basis (Bartz 1957/1965, scale, CFD ratio table) | 4 Verified | test:tests/test_verify_cooling.py::test_gas_side_selector_by_hand | Bartz 1957, 1965, scale and ratio table by hand. Bases validated separately (bartz_jpl). The integral model is not covered |
 | H07 | Printable channel shapes (teardrop roof, fillet, Ra roughness) | 2 Partial |  | Roughness to friction reads 1.43 or 1.14 times the measured pressure drop of printed channels, by the kind of roughness. Open, read as a fail |
 | H08 | Ring-manifold flow distribution among channels | 4 Verified | registry:manifold_tests<br>registry:manifold_cfd | Flow in each branch within 1.8 % of CFD of two rings, against a limit of 1.5 %. The CFD pressure is 3.8 to 5.7 % above the model on one ring, outside its limit, and 1.9 to 3.1 % on the other. No measured flow is held |
-| H09 | One channel blocked or partly blocked, uneven flow, one channel rougher | 2 Partial |  | In the config and on the Cooling stage. A fully blocked channel is not modelled, and the header loss is left out |
+| H09 | One channel blocked or partly blocked, uneven flow, one channel rougher | 2 Partial | test:tests/test_verify_cooling.py::test_parallel_channel_split_is_exact<br>test:tests/test_verify_cooling.py::test_blocked_channel_flows_from_mass_conservation | In the config and on the Cooling stage. A fully blocked channel is not modelled, and the header loss is left out. The flow split is checked, the wall temperature of the starved channel is not |
 | H10 | Start-up, firing and shutdown transient (ramp and measured AEL profiles) | 4 Verified | registry:transient_model | T-rise pred/meas 1.15-1.91 (n=5), but the measured data are not in the public repository, so rank 5 cannot be followed. Start-up stress not covered |
-| H11 | User-drawn Pc / flow time profile (table in, wall response out) | 3 Works, unchecked |  |  |
-| H12 | Boiling, CHF and pseudo-critical (region IV) screens | 3 Works, unchecked |  |  |
-| H13 | IPA decomposition exposure along the jacket | 2 Partial |  | Exposure number only |
-| H14 | Wall-temperature inverse: 'what gas-side ratio keeps T_wg at or below X' | 3 Works, unchecked |  |  |
+| H11 | User-drawn Pc / flow time profile (table in, wall response out) | 4 Verified | test:tests/test_verify_cooling.py::test_profile_table_units_fill_and_interpolation<br>test:tests/test_verify_cooling.py::test_profile_table_reaches_the_transient | Checks the table input. The wall response is feature H10 |
+| H12 | Boiling, CHF and pseudo-critical (region IV) screens | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_chf_against_meyer_measurements<br>test:tests/test_verify_cooling.py::test_pseudocritical_point_and_region_iv | The CHF check is against the data the correlation was fitted to. The flow-boiling option is not covered |
+| H13 | IPA decomposition exposure along the jacket | 2 Partial | test:tests/test_verify_cooling.py::test_decomposition_exposure_by_hand | Exposure number only. The rate constants are not checked against their papers |
+| H14 | Wall-temperature inverse: 'what gas-side ratio keeps T_wg at or below X' | 4 Verified | test:tests/test_verify_cooling.py::test_gas_ratio_for_a_wall_temperature_by_hand |  |
 | H15 | Thermocouple placement: reading at a back-face depth vs wall T and q | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_1d_slab_hand_calc_band<br>test:tests/test_sim_extra.py::test_junction_lag_analytic |  |
 | H16 | Jacket volume, trapped coolant mass, purge time | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_purge_ideal_gas_and_validation |  |
 | H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 %. The Abaqus and MATLAB files are listed in docs/verification/abaqus-wall-cell.md |
-| H18 | Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit) | 2 Partial |  | Bond-line and surface temperature check against the user's limits |
-| H19 | Axial (meridional) conduction in the wall at the throat | 2 Partial |  | Screen is 1-2 K at the throat of a 2 kN 60 bar test case |
-| H20 | Injector face and head-end heat flux and face-plate temperature | 3 Works, unchecked |  | UNVALIDATED: the flux range comes from another propellant and pressure. The plate conduction is checked by hand |
-| H21 | Heat soak-back and coolant boil after cut-off (trapped coolant) | 3 Works, unchecked |  | UNVALIDATED: no soak-back measurement is held. Two bounds stand in for the boiling curve |
-| H22 | 3-D temperature of the liner, ribs and closeout around one channel | 3 Works, unchecked |  | Within 12 K of a finite-element solution, stated on the page and not repeated by a test |
+| H18 | Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit) | 2 Partial | test:tests/test_verify_cooling.py::test_coating_over_deposit_is_the_series_wall<br>test:tests/test_verify_cooling.py::test_bond_coat_is_part_of_the_series_wall | Bond-line and surface temperature check against the user's limits. No spall model |
+| H19 | Axial (meridional) conduction in the wall at the throat | 2 Partial | test:tests/test_verify_cooling.py::test_axial_screen_against_the_conservative_ring_equation | Screen is 1-2 K at the throat of a 2 kN 60 bar test case |
+| H20 | Injector face and head-end heat flux and face-plate temperature | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_face_plate_against_the_annular_fin | UNVALIDATED: the flux range comes from another propellant and pressure. The plate conduction is checked by hand |
+| H21 | Heat soak-back and coolant boil after cut-off (trapped coolant) | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_soak_back_end_state_by_hand | UNVALIDATED: no soak-back measurement is held. Two bounds stand in for the boiling curve |
+| H22 | 3-D temperature of the liner, ribs and closeout around one channel | 4 Verified | registry:fast_cht_sector<br>test:tests/test_verify_cooling.py::test_sector_against_an_independent_finite_element_solution | Within 6 K of a finite-element solution on a straight rectangular channel. Helix, gable and fillet are not covered |
 | H23 | Gas side and 3-D channel solved together | 3 Works, unchecked |  |  |
-| H24 | Wall heat flux from the 2-D flow at the edge of the boundary layer | 3 Works, unchecked |  | Compared with 700 points on heated air in docs/verification/gas-wall-validation.md, without a registry check |
-| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked |  | The loss at the split itself is not modelled. UNVALIDATED |
+| H24 | Wall heat flux from the 2-D flow at the edge of the boundary layer | 3 Works, unchecked | registry:fast_gas_wall<br>test:tests/test_verify_cooling.py::test_gas_wall_against_jpl_heat_flux | On two heated-air runs the median difference in wall heat flux is 9 to 11 %, the worst 47 %. No combustion gas is covered |
+| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_split_channel_pressure_drop_by_hand | The loss at the split itself is not modelled. UNVALIDATED |
 
 ## Injector and stability
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
 | I01 | Size ox-centred bi-swirl coax elements at the design point | 5 Validated | registry:swirl_cd<br>registry:swirl_angle<br>handcalc:docs/verification/hand-calcs.md#Injector | Cd over-predicted +6 to +27 % (friction model). Cone angle +18 to +29 deg |
-| I02 | Element-count scan | 3 Works, unchecked |  |  |
+| I02 | Element-count scan | 4 Verified | test:tests/test_verify_feed_injector.py::test_element_count_scan | Inviscid sizing checked. The friction discharge coefficient has no independent check |
 | I03 | Reuse an existing injector: given CdA (or geometry), what flow at this dP | 4 Verified | test:tests/test_offdesign.py::test_mode_a_flows_hand |  |
-| I04 | Change dP/Pc, see Cd, chug margin, feed margin together | 3 Works, unchecked |  |  |
+| I04 | Change dP/Pc, see Cd, chug margin, feed margin together | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_dp_over_pc_moves_cd_chug_and_feed_margin | The chug gains are checked. The feed margin is not checked independently |
 | I05 | Cold flow with water or other simulant: flow vs dP, Cd factor to propellant | 4 Verified | test:tests/test_offdesign.py::test_cold_flow_and_blowdown_hand |  |
 | I06 | Cold-flow data reduction: measured CdA vs design CdA, with tare | 4 Verified | test:tests/test_injector_cold_flow.py::test_hand_check<br>test:tests/test_injector_cold_flow.py::test_published_water_flow_of_a_swirl_element | bsep coldflow and the Test mode. One published water test reproduced |
 | I07 | Chug (low-frequency) stability screen and map over dP/Pc and lag | 4 Verified | handcalc:docs/verification/hand-calcs.md#Stability<br>test:tests/test_stability_chug.py::test_single_lag_closed_form_vs_nyquist |  |
 | I08 | Acoustic modes (1L, 1T, 2T, 1R) and quarter-wave | 4 Verified | handcalc:docs/verification/hand-calcs.md#Stability<br>test:tests/test_stability_acoustics.py::test_bessel_roots<br>test:tests/test_stability_acoustics.py::test_e4_design_modes_reproduce_team_table |  |
 | I09 | Other injector types: impinging, showerhead, pintle, single swirl, shear coax | 4 Verified | test:tests/test_injector_types.py::test_independent_hand_calculation_of_every_type<br>test:tests/test_injector_types.py::test_sp125_impinging_injector_worked_example | Sizes and mixing criteria against a separate hand calculation. No test of these types compared, spray and drop size UNVALIDATED |
 | I10 | Plain orifice sizing (any fluid, any dP, count, Cd) | 4 Verified | test:tests/test_injector_plain_orifice.py::test_huzel_and_huang_sample_calculation_4_8<br>test:tests/test_injector_plain_orifice.py::test_choked_and_subsonic_gas_against_ideal_gas | bsep orifice. Liquids and gases against a printed example and ideal gas flow |
-| I11 | Fuel temperature effect on injector flow and O/F (fuel at 5 C) | 3 Works, unchecked |  |  |
+| I11 | Fuel temperature effect on injector flow and O/F (fuel at 5 C) | 4 Verified | test:tests/test_verify_feed_injector.py::test_fuel_at_5_c_and_warm_lox | The fuel density is the software's own |
 | I12 | Injector efficiency / c* efficiency guidance from literature | 2 Partial |  | Reported values are listed. The model that predicts the efficiency failed on Engine 4 |
 | I13 | Spray angle, momentum ratio, injection velocity, film thickness | 4 Verified | test:tests/test_injector_spray.py::test_momentum_ratio_of_the_printed_examples<br>test:tests/test_injector_spray.py::test_swirl_sheet_matches_angular_momentum_from_the_inlets | Momentum ratio and velocities verified. The spray angle of merged sheets is UNVALIDATED |
 | I14 | Mixture ratio and temperature of the gas at the wall from the outer elements | 4 Verified | test:tests/test_injector_wall_mixture.py::test_ring_mixture_ratios_by_hand<br>test:tests/test_injector_wall_mixture.py::test_wall_temperature_by_hand | Heat flux ratio 0.16 low to 0.40 high on 12 published points |
@@ -143,22 +143,22 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
 | S01 | Wall stress and yield screen at every station (steady) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>handcalc:docs/verification/hand-calcs.md#Structures<br>test:tests/test_structures_wall.py::test_thin_cylinder_hoop_analytic |  |
-| S02 | Start-up stress at each transient snapshot | 3 Works, unchecked |  |  |
-| S03 | Low-cycle fatigue life of the ligament | 3 Works, unchecked |  | Within a factor of 2.3 on 12 held-out tests at 300 K. No data between 600 and 1,100 K, where a chamber wall works |
+| S02 | Start-up stress at each transient snapshot | 4 Verified | test:tests/test_verify_structures.py::test_startup_snapshot_stress_by_hand | The stress arithmetic is checked. The temperatures come from the transient (H10) |
+| S03 | Low-cycle fatigue life of the ligament | 3 Works, unchecked | test:tests/test_verify_structures.py::test_universal_slopes_against_copper_alloy_tests_at_811K | Within a factor of 2.3 on 12 held-out tests at 300 K and 1.7 on 7 copper alloy tests at 811 K. No data between 600 and 1,100 K for IN718 |
 | S04 | Three-fire cyclic elastic-plastic wall cell (limit load, creep screen, LCF, ratchet, melt) | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat<br>test:tests/test_cyclic_fea.py::test_uniaxial_kinematic_loop_matches_closed_form | No cyclic reference. 3-D vs 2-D throat Mises -15 %. The 3-D files are listed in docs/verification/abaqus-3d-sector.md |
-| S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial |  | Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Inconel 625 and stainless steel are not in the library. No fatigue or creep data for any of them |
-| S06 | Outer shell, closeout, flange and bolt sizing, burst and proof pressure | 2 Partial |  | Outer shell sizing |
-| S07 | Material browser (property curves with source and valid range) | 3 Works, unchecked |  | Library on the Material stage, with the span and source of each property |
-| S08 | 3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks | 3 Works, unchecked |  | bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d |
-| S09 | Primary versus secondary load split (burst vs thermal-strain) | 2 Partial |  | No formal primary-versus-secondary table |
+| S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial | test:tests/test_verify_structures.py::test_grcop84_conductivity_against_the_1997_measurements<br>test:tests/test_verify_structures.py::test_narloyz_strength_against_independent_tests<br>test:tests/test_verify_structures.py::test_in718_strength_and_modulus_against_a_forged_bar_at_649C | Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Extruded GRCop-84 yield reads 13 to 15 % below a NASA regression and its ultimate strength up to 16 % above at 773 K |
+| S06 | Outer shell, closeout, flange and bolt sizing, burst and proof pressure | 2 Partial | test:tests/test_verify_structures.py::test_closeout_sizing_against_lame_and_the_clamped_strip<br>test:tests/test_verify_structures.py::test_flange_bolts_and_clamped_plate_by_hand | Outer shell sizing |
+| S07 | Material browser (property curves with source and valid range) | 4 Verified | test:tests/test_verify_structures.py::test_browser_shows_the_rows_of_its_files | Library on the Material stage, with the span and source of each property. Checks that the curves are the rows of the data files |
+| S08 | 3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks | 4 Verified | test:tests/test_verify_structures.py::test_3d_sector_solver_against_the_exact_thick_cylinder | bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d |
+| S09 | Primary versus secondary load split (burst vs thermal-strain) | 4 Verified | test:tests/test_verify_structures.py::test_load_split_keeps_pressure_and_heat_apart | bsep checks lists pressure and thermal loads apart |
 | S10 | Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor | 4 Verified | test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values |  |
 | S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |
-| S12 | Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature) | 2 Partial |  | Held rupture data stop at 1173 K and 150 MPa, wrought |
-| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial | test:tests/test_structures_joints.py::test_preload_and_area_against_the_printed_tables<br>test:tests/test_structures_joints.py::test_ring_stress_against_a_numerical_plate | UNVALIDATED. Rotation of the flange, bending and fatigue of the bolts and the leak rate are not calculated. The demo config has no joint |
+| S12 | Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature) | 2 Partial | test:tests/test_verify_structures.py::test_rupture_life_is_short_of_the_bar_tests_within_its_stated_spread | Held rupture data stop at 1173 K and 150 MPa, wrought. Lives read 5 to 13 times short of IN718 bar tests at 922 K, once just outside the stated spread |
+| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial | test:tests/test_structures_joints.py::test_preload_and_area_against_the_printed_tables<br>test:tests/test_structures_joints.py::test_ring_stress_against_a_numerical_plate<br>test:tests/test_verify_structures.py::test_flange_ring_theory_against_solid_finite_elements | UNVALIDATED. Rotation of the flange, bending and fatigue of the bolts and the leak rate are not calculated. The demo config has no joint |
 | S14 | Injector face-plate and propellant dome stress under feed pressure | 4 Verified | test:tests/test_injector_plate.py::test_demo_plate_by_hand<br>test:tests/test_injector_plate.py::test_hemisphere_against_the_exact_thick_sphere | Hand calculation and CalculiX agree. UNVALIDATED: no strain or burst test of a built plate or dome. Heat and holes' local stress left out |
 | S15 | Trapped-liquid pressure rise and relief after valve closure | 4 Verified | test:tests/test_feed_transient.py::test_relief_flow_from_a_mass_and_energy_balance<br>test:tests/test_feed_transient.py::test_flashing_flux_against_the_coolprop_flash<br>handcalc:docs/verification/hand-calcs.md#Survival | No test of a shut-in line compared |
-| S16 | Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity | 3 Works, unchecked |  |  |
-| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 2 Partial | test:tests/test_structures_crack.py::test_life_against_the_closed_form | The growth data are of wrought IN718 and end at 922 K, so a printed or hotter wall reads NOT CHECKED. Pores that join up are not covered |
+| S16 | Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity | 3 Works, unchecked | test:tests/test_verify_structures.py::test_printed_heat_treated_strength_against_nasa_specimens | Heat-treated strength at room temperature agrees with NASA bars. Hot knockdowns are unchecked |
+| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 2 Partial | test:tests/test_structures_crack.py::test_life_against_the_closed_form<br>test:tests/test_verify_structures.py::test_crack_shape_factor_against_the_finite_elements | The growth data are of wrought IN718 and end at 922 K, so a printed or hotter wall reads NOT CHECKED. Pores that join up are not covered |
 | S18 | Print distortion and residual stress of the chamber wall (inherent strain) | 4 Verified | test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory<br>test:tests/test_structures_print_strain.py::test_hand_calculation | UNVALIDATED for a printed part. The strain is an input from a coupon, without it the check reads NOT CHECKED |
 
 ## CAD and manufacturing
@@ -181,7 +181,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C20 | Strength checks of the mount parts and the scalloped flange | 3 Works, unchecked |  | Hand formulas, UNVALIDATED. Chamber wall under lugs and outside ribs NOT CHECKED |
 | C14 | Body features: outside throat ribs and a scalloped flange | 3 Works, unchecked |  | View and CAD solids. Rib strength is NOT CHECKED. The CAD parts with them have not been built with PicoGK |
 | C15 | Engine mounting: lugs, struts, thrust plate, gimbal or trunnions, with static loads and a swing check | 3 Works, unchecked |  | Loads are statics only. Strength checks are feature C20 and UNVALIDATED. The CAD parts with a mount have not been built with PicoGK |
-| C16 | Isogrid and other rib patterns on the outer shell, with buckling and stress checks and a least-mass search | 3 Works, unchecked |  | UNVALIDATED. No test is held. 9 % under the handbook's worked cylinder with the knockdown the app uses. The CAD parts with ribs have not been built with PicoGK |
+| C16 | Isogrid and other rib patterns on the outer shell, with buckling and stress checks and a least-mass search | 3 Works, unchecked | test:tests/test_verify_structures.py::test_orthogrid_stresses_pocket_and_knockdown_by_hand | UNVALIDATED. No test is held. 9 % under the handbook's worked cylinder with the knockdown the app uses. The CAD parts with ribs have not been built with PicoGK |
 | C17 | Engraving: lettering, SVG logos and patterns on the body, raised or cut | 3 Works, unchecked |  | Print warnings come from workshop settings with no standard behind them. Strength is NOT CHECKED. The CAD parts with marks have not been built with PicoGK |
 | C18 | Coolant inlet and outlet fittings on the 3-D view | 3 Works, unchecked |  | Preview only. The CAD parts, mass and checks do not include them |
 | C19 | Built-in fuel outlet manifold in simple, shape-tuned and topology-optimised versions | 2 Partial |  | Preview only. The CAD parts still build the old ring and the injector has no matching holes. Wall stress and printing are NOT CHECKED. The topology version exists for the demo engine only |
@@ -193,23 +193,23 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T01 | Fixed hardware: give flows, tank or delivery pressures, or Pc and O/F, and get everything else | 4 Verified | test:tests/test_offdesign.py::test_mode_a_flows_hand<br>test:tests/test_offdesign.py::test_mode_c_pc_of_hand | hand cases. No hot-fire residual |
 | T02 | 'I have a printed chamber, what happens at O/F 1.8 and 45 bar' | 4 Verified | test:tests/test_offdesign.py::test_case13_14_printed_chamber_45_bar |  |
 | T03 | Pressures needed at the stand for a target Pc and O/F | 4 Verified | handcalc:docs/verification/hand-calcs.md#Feed |  |
-| T04 | Test envelope: map of allowed (Pc, O/F, ambient) under wall, feed, separation, chug limits | 3 Works, unchecked |  |  |
-| T05 | Test plan: sequence of cold flow, ignition, steps and shutdown with predicted traces | 3 Works, unchecked |  |  |
+| T04 | Test envelope: map of allowed (Pc, O/F, ambient) under wall, feed, separation, chug limits | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_envelope_edge_at_the_oxidiser_supply | Only the oxidiser supply edge is checked |
+| T05 | Test plan: sequence of cold flow, ignition, steps and shutdown with predicted traces | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_plan_set_points_and_red_lines | Set points checked, the predicted traces are not |
 | T06 | Compare a fire with the prediction (Pc, mdot, thrust, eta_c*, coolant dT, wall TC) | 3 Works, unchecked |  | tested against a held R2S fire record. No residual check on the comparison itself |
-| T07 | Longest fire from tank volumes (20 L of fuel) | 3 Works, unchecked |  |  |
-| T08 | Tank blowdown or regulated pressurant: Pc and O/F drifting over the burn | 3 Works, unchecked |  | bsep feed and the Feed stage. The gas side is checked in tests, the drift of Pc and O/F has no independent check |
+| T07 | Longest fire from tank volumes (20 L of fuel) | 4 Verified | test:tests/test_verify_feed_injector.py::test_longest_fire_from_the_tank_volumes |  |
+| T08 | Tank blowdown or regulated pressurant: Pc and O/F drifting over the burn | 4 Verified | test:tests/test_verify_feed_injector.py::test_blowdown_drift_of_pc_and_of | bsep feed and the Feed stage. The drift agrees with a separate solution of the tank equations without a jacket |
 | T09 | Cold flow with water, before the real fire | 4 Verified | test:tests/test_offdesign.py::test_cold_flow_and_blowdown_hand |  |
-| T10 | Fuel or oxidiser temperature different from design (fuel at 5 C, warm LOx) | 3 Works, unchecked |  |  |
+| T10 | Fuel or oxidiser temperature different from design (fuel at 5 C, warm LOx) | 4 Verified | test:tests/test_verify_feed_injector.py::test_fuel_at_5_c_and_warm_lox |  |
 | T11 | Different ambient pressure on the day (site elevation, weather) | 4 Verified | test:tests/test_offdesign.py::test_case16_and_30_ambient_pressure | thrust change vs (p0-pa)Ae hand number |
 | T12 | Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber | 4 Verified | test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula<br>test:tests/test_extension.py::test_cut_back_geometry_hand<br>test:tests/test_extension.py::test_conical_extension_geometry_hand |  |
-| T13 | Red lines and abort criteria table for the stand crew | 3 Works, unchecked |  |  |
+| T13 | Red lines and abort criteria table for the stand crew | 4 Verified | test:tests/test_verify_feed_injector.py::test_plan_set_points_and_red_lines | Limit values and gauge pressures checked |
 | T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 4 Verified | test:tests/test_stand.py::test_j1_by_hand | J1 limits from the published interface document. J2 has channel names only |
-| T15 | Ignition and start-up pressure spike, hard-start screen | 3 Works, unchecked |  | Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
+| T15 | Ignition and start-up pressure spike, hard-start screen | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_hard_start_bound | Pressure waves agree with exact solutions in tests. The hard-start pressure is called an upper bound but reads 5 % under a simple constant-volume estimate, and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
-| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 3 Works, unchecked |  | Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made |
+| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_water_run_plan | Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 3 Works, unchecked |  | The logger's file is followed in the app and by bsep live. Tried on made-up fires only, no logger of a stand has been followed |
 | T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 4 Verified | test:tests/test_stand.py::test_readings_by_hand<br>test:tests/test_stand.py::test_errors_against_random_draws | The errors of the instruments are the user's own |
-| T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked |  | Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence |
+| T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_purge_and_chill_times | Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence |
 
 ## Data reduction and comparison with a fire
 
@@ -219,13 +219,13 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | R02 | Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty | 4 Verified | test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs | synthetic data with known inputs |
 | R03 | Site ambient pressure from METAR | 4 Verified | test:tests/test_reduce.py::test_qnh_to_site_and_metar | ICAO standard atmosphere value |
 | R04 | Generic CSV or other-DAQ import with a channel map | 3 Works, unchecked |  | Text files and xlsx through a channel map, in the app and bsep testdata. Tried on made-up files only |
-| R05 | Compare a reduced fire with the prediction and show residuals | 3 Works, unchecked |  |  |
-| R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked |  |  |
-| R07 | Measured CdA from a fire or cold flow | 3 Works, unchecked |  |  |
-| R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 3 Works, unchecked |  | Checked on made-up readings only. No fire measured on a real feed system is held |
+| R05 | Compare a reduced fire with the prediction and show residuals | 4 Verified | test:tests/test_verify_feed_injector.py::test_compare_fire_residuals_and_injector_area | Checked on made-up readings |
+| R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_back_face_thermocouple_against_the_exact_slab | The back-face thermocouple route agrees with the exact slab. The coolant-rise route is unchecked |
+| R07 | Measured CdA from a fire or cold flow | 4 Verified | test:tests/test_verify_feed_injector.py::test_cold_flow_area_by_the_orifice_equation<br>test:tests/test_verify_feed_injector.py::test_compare_fire_residuals_and_injector_area | Checked on made-up readings |
+| R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 4 Verified | test:tests/test_verify_feed_injector.py::test_calibration_recovers_the_line_factor_and_orifice | Checked on made-up readings only. No fire measured on a real feed system is held |
 | R09 | Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs | 2 Partial |  | Roughness not inferred |
-| R10 | Plot time series with event markers, zoom, steady-window selection | 3 Works, unchecked |  | Events, zoom and a window to drag, on the Test data page |
-| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 3 Works, unchecked |  | CSV and xlsx with the hash, the map and the code version. A test works the results out again from each |
+| R10 | Plot time series with event markers, zoom, steady-window selection | 4 Verified | test:tests/test_verify_feed_injector.py::test_events_and_steady_window | Events, zoom and a window to drag, on the Test data page. The plot itself is not checked |
+| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 4 Verified | test:tests/test_verify_feed_injector.py::test_export_reads_back | CSV and xlsx with the hash, the map and the code version. A test works the results out again from each |
 | R12 | Thermal-camera clip timing and event markers | 3 Works, unchecked |  | In the app and as bsep clip. No clip of a real fire has been compared |
 | R13 | Batch reduce a whole campaign | 3 Works, unchecked |  |  |
 
@@ -253,7 +253,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | F03 | Dispersion Monte Carlo, landing ellipse | 4 Verified | test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance<br>test:tests/test_flight_vehicle_stage.py::test_spread_of_the_landing_point_follows_single_flights | The spread of your own inputs. No measured flight is held |
 | F04 | Fin flutter screen | 4 Verified | test:tests/test_flight_flutter.py::test_eq19_matches_extracted_table_and_worked_example |  |
 | F05 | Tank sizing from burn time and flows | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_tank_sizing_hand_numbers<br>test:tests/test_flight_vehicle_stage.py::test_tank_sizing_against_the_burn_sweep |  |
-| F06 | Import an OpenRocket or RASAero vehicle, recovery, staging, NAR and IREC checks | 2 Partial |  | Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules read NOT CHECKED because their texts are not held. No real RASAero file is held |
+| F06 | Import an OpenRocket or RASAero vehicle, recovery, staging, NAR and IREC checks | 2 Partial | test:tests/test_verify_feed_injector.py::test_two_stages_and_parachute | Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules read NOT CHECKED because their texts are not held. No real RASAero file is held |
 | F07 | Optimise engine for apogee (O/F, Pc, eps vs flight) | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_apogee_without_air_is_the_rocket_equation<br>test:tests/test_flight_vehicle_stage.py::test_best_mixture_agrees_with_a_scan_of_the_hand_formula | one engine on fixed tanks. No measured flight is held |
 | F08 | Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass | 4 Verified | test:tests/test_feed_system.py::test_sp125_bottle_example_5_2<br>test:tests/test_feed_system.py::test_sp125_venturi_and_valve_examples_7_1_and_7_2<br>test:tests/test_feed_system.py::test_regulator_area_against_ideal_choked_flow | Lines, valves, venturi, bottle and regulator against printed examples and closed forms. No built system compared |
 
