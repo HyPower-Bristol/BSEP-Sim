@@ -13,6 +13,7 @@ from bsep_sim.cad import body
 from bsep_sim.structures.isogrid import families
 
 SINK = 0.6      # mm the solid reaches into the wall, so that the union has no coincident faces
+LIFT = 0.25     # mm the view lifts the solid off the body
 ROWS = 60       # smallest number of grid points around one rib cell
 
 
@@ -33,7 +34,7 @@ def _profile(e, rise, fillet):
     """Height fraction at distance e mm outside the rib face: a concave foot of radius `fillet`, or a short slope where that is finer than the grid."""
     if fillet > rise:
         return 1 - np.sqrt(np.clip(1 - (1 - np.clip(e / fillet, 0, 1)) ** 2, 0, 1))
-    return 1 - np.clip(e / rise, 0, 1)
+    return 1 - _smooth(e / rise)
 
 
 def _nodes(spec, w, v):
@@ -72,7 +73,7 @@ def heights(P, spec, mount, u, th):
     hmm, half = spec["rib_h"] * 1e3, spec["rib_w"] * 500
     fillet = spec["fillet"] * 1e3
     du, dth = (u[-1] - u[0]) / (len(u) - 1), r.max() * 2 * np.pi / len(th)
-    rise = 1.2 * max(du, dth)                                               # a rib face spread over more than one grid step stays smooth on a slant
+    rise = 2.0 * max(du, dth)                                               # a rib face spread over more than one grid step stays smooth on a slant
     H = np.zeros(v.shape)
     if spec["pattern"] == "hex":
         # distance to the walls of hexagons one cell wide, from the nearer of two staggered rows of centres
@@ -93,7 +94,7 @@ def heights(P, spec, mount, u, th):
         h = _profile(e, rise, fillet)
         if spec["self_support"] and cv:      # printed injector face down (+u up): the side towards u = 0 gets a 45 degree underside
             under = off * cv < 0
-            h = np.where(under, np.maximum(h, 1 - np.clip(e / max(hmm * abs(cv) / g, rise), 0, 1)), h)
+            h = np.where(under, np.maximum(h, 1 - np.clip(e / max(hmm * abs(cv) / g, rise), 0, 1) if hmm * abs(cv) / g > rise else h), h)
         H = np.maximum(H, h)
     if spec["node_d"] and (nd := _nodes(spec, w, v)) is not None:
         H = np.maximum(H, _profile(np.hypot(*nd) * scale - spec["node_d"] * 500, rise, fillet))
@@ -132,7 +133,8 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     r = np.interp(u, u_w, r_w)
     slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
     T = (spec["skin"] * 1e3 + H) * slope[:, None]
-    out = r[:, None] + np.where(T < 0.1, T - 0.1, T)                        # bare wall sits just under the body, so the view does not flicker
+    # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
+    out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
     nu = len(u)
 
@@ -157,4 +159,13 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     a_, b_ = sorted((spec["start"] * P["wall"]["L"], spec["end"] * P["wall"]["L"]))
     if a_ < u0 - 0.5 and split is None or b_ > u1 + 0.5 and split is None:
         notes.append(f"Pattern runs from {u0:.0f} to {u1:.0f} mm from the injector face to clear the manifold rings.")
-    return (V, F, body.corner_normals(V, F)), vol, notes
+        t = V[F]
+    flat = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])                  # area weighted: a height field shades evenly with one normal per point
+    acc = np.zeros_like(V)
+    for k3 in range(3):
+        np.add.at(acc, F[:, k3], flat)
+    acc /= np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-30)
+    N = acc[F]
+    end = np.abs(flat[:, 2]) > 0.99 * np.linalg.norm(flat, axis=1)          # the two end faces stay sharp
+    N[end] = (flat[end] / np.maximum(np.linalg.norm(flat[end], axis=1, keepdims=True), 1e-30))[:, None, :]
+    return (V, F, N), vol, notes

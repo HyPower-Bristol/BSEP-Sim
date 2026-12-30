@@ -369,7 +369,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             iso = None
             if grid:
                 from bsep_sim.cad import isogrid as solid
-                got = solid.shell(P, grid, mount, h=0.8, hidden=False)
+                got = solid.shell(P, grid, mount, h=0.6, hidden=False)
                 if got:
                     meshes.append(("isogrid", *got[0]))
                     notes = notes + got[2]
