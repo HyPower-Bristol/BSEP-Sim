@@ -140,7 +140,10 @@ def collector_versions(config):
         flow = None
         if run:
             a = collector_case.compare(run["coarse"], run["medium"])
-            flow = dict(dp=run["medium"]["dp"], spread=run["medium"]["spread"], dead=run["medium"].get("dead"), ok=a["ok"], difference=a["difference"])
+            m2 = run["medium"]
+            flow = dict(dp=m2["dp"], dp_total=m2["dp_total"], spread=m2["spread"], dead=m2.get("dead"), difference=a["difference"],
+                        agree=all(a["difference"][k] <= a["limit"][k] for k in a["limit"]), settled=run["coarse"]["settled"] and m2["settled"],
+                        unsettled=max(run["coarse"]["halves"]["dp"], m2["halves"]["dp"]))
         out.append(dict(v, V=np.round(V, 3).ravel().tolist(), F=F.ravel().tolist(), flow=flow, passages=c.passages, bore=s["d"], volume=volume, **m))
     return dict(versions=out, dp_jacket=c0.dp_ch)
 

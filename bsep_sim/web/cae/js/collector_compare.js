@@ -20,8 +20,9 @@
   const rows = (v, dp) => {
     if (v.error) return [['Not shown', v.error]];
     const f = v.flow, bar = f ? fmt(f.dp / 1e5, 2) + ' bar, ' + fmt(100 * f.dp / dp, 0) + ' % of the jacket' : 'NOT CHECKED: no CFD for this design';
-    return [['Pressure drop', bar], ['Channel flows differ by', f ? fmt(100 * f.spread, 1) + ' %' : 'NOT CHECKED'], ['Slow part of the ring', f && f.dead != null ? fmt(100 * f.dead, 0) + ' %' : 'NOT CHECKED'],
-      ['Two mesh sizes', f ? (f.ok ? 'agree' : 'do not agree: drop differs ' + fmt(100 * f.difference.dp, 0) + ' %') : 'not run'],
+    return [['Total pressure lost', f ? fmt(f.dp_total / 1e5, 2) + ' bar' : 'NOT CHECKED'], ['Static pressure drop', bar], ['Channel flows differ by', f ? fmt(100 * f.spread, 1) + ' %' : 'NOT CHECKED'], ['Slow part of the ring', f && f.dead != null ? fmt(100 * f.dead, 0) + ' %' : 'NOT CHECKED'],
+      ['Two mesh sizes', f ? (f.agree ? 'agree' : 'do not agree: static drop differs ' + fmt(100 * f.difference.dp, 0) + ' %') : 'not run'],
+      ['Averaging settled', f ? (f.settled ? 'yes' : 'no: halves differ ' + fmt(100 * f.unsettled, 1) + ' %, limit 1 %') : 'not run'],
       ['Passages', v.passages + ' of ' + fmt(v.bore, 1) + ' mm'], ['Fluid volume', fmt(v.volume / 1e3, 1) + ' cm3'], ['Added metal, 1 mm wall', fmt(v.metal / 1e3, 1) + ' cm3'],
       ['Unsupported roof', fmt(v.roof / 100, 1) + ' cm2'], ['Wall stress', 'NOT CHECKED']];
   };

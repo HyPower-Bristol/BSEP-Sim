@@ -30,7 +30,7 @@ def test_opening_passage_by_hand():
 def test_tuned_is_the_screened_demo_shape():
     c = cc.from_config(cases.DEMO)
     t = collector.tuned(c.n, c.n * c.area * 1e6)
-    assert t["passages"] == 6 and t["bore"] == pytest.approx(6e-3, abs=2e-5) and t["side"] == pytest.approx(8e-3, abs=2e-5)
+    assert t["passages"] == 4 and t["bore"] == pytest.approx(6e-3, abs=2e-5) and t["side"] == pytest.approx(8e-3, abs=2e-5)
 
 
 def test_printable_leaves_no_metal_without_metal_below():
@@ -62,7 +62,8 @@ def test_versions_side_by_side():
     got = cfd_jobs.collector_versions(yaml.safe_load(Path(cases.DEMO).read_text(encoding="utf-8")))
     v = {x["key"]: x for x in got["versions"]}
     assert list(v) == ["simple", "tuned", "topology"] and all("error" not in x for x in v.values())
-    assert v["simple"]["flow"]["ok"] and v["topology"]["passages"] == 6
+    assert v["simple"]["flow"]["agree"] and v["simple"]["flow"]["settled"] and v["topology"]["passages"] == 6
+    assert v["topology"]["flow"]["dp_total"] < v["tuned"]["flow"]["dp_total"] < v["simple"]["flow"]["dp_total"]
     assert v["topology"]["roof"] < v["simple"]["roof"]
 
 

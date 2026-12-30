@@ -432,9 +432,9 @@ def verdict(r, agreement, target):
     lines = []
     if agreement is None:
         lines.append("NOT CHECKED: one mesh size only. Two sizes must agree before a number is relied on.")
-    elif not agreement["ok"]:
+    elif not agreement["ok"] and any(v > agreement.get("limit", AGREE)[k] for k, v in agreement.get("difference", {"dp": math.inf}).items()):
         lines.append("NOT CHECKED: the two mesh sizes do not agree, so no number here is to be relied on.")
-    elif not r["settled"]:
+    elif not (r["settled"] and agreement["ok"]):
         lines.append("NOT CHECKED: the flow had not settled.")
     lines.append(f"Channel flows differ by {100 * r['spread']:.1f} % (highest less lowest, over the mean): "
                  f"{'within' if r['spread'] <= target else 'above'} the app's {100 * target:g} % target, a choice with no source.")

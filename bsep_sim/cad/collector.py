@@ -250,7 +250,7 @@ TUNED = dict(bore=1.1663, side=1.5551, side_end=0.7776, blend=0.1944)
 def tuned(n_channels, area):
     """The shape-tuned `collector` config values for a jacket with this flow area of all channels, mm2."""
     d = math.sqrt(4.0 * area / (math.pi * PASSAGES))
-    return dict({k: round(v * d * 1e-3, 5) for k, v in TUNED.items()}, passages=6)
+    return dict({k: round(v * d * 1e-3, 5) for k, v in TUNED.items()}, passages=PASSAGES)
 
 
 def line(x0, r0, x1, r1, radius, th=0.0, bend=None, n_seg=24):

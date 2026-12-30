@@ -65,20 +65,20 @@
     if (v) t += '<div class="v3l">' + C.legBar(Math.min(...v.values), Math.max(...v.values), c.paint === 'skin' ? 'bar above the passage ends' : 'm/s') + ' Time average.</div><div class="act"><button class="bt sm" data-colzoom>Look at the ring</button></div>';
     return t;
   };
-  let comparing = false;
+  let comparing = false, compared = null;
+  const versions = async () => (compared = await cfdPost('/collector/versions', { config: engine.noFault(engine.cfg) }));
+  const use = spec => { engine.edit('collector', spec); C.afterEdit(); show(); colRender(); };
   const compare = async () => {
     if (comparing) return;
     comparing = true;
-    try { C.collectorCompare.open(await cfdPost('/collector/versions', { config: engine.noFault(engine.cfg) })); } catch (e) { cfd.key = engine.key(); cfd.err = e.message; colRender(); }
+    try { C.collectorCompare.open(await versions()); } catch (e) { cfd.key = engine.key(); cfd.err = e.message; colRender(); }
     comparing = false;
   };
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-colcompare], [data-colclose], [data-coluse]'); if (!t) return;
     if (t.dataset.colcompare !== undefined) return void compare();
-    if (t.dataset.coluse) {
-      const d = got[colUrl] && got[colUrl].d, value = t.dataset.coluse === 'tuned' ? d && d.tuned : t.dataset.coluse;
-      if (value) { engine.edit('collector', C.collector.collectorEdit(col(), 'version', value)); C.afterEdit(); show(); colRender(); }
-    }
+    const v = t.dataset.coluse && compared.versions.find(x => x.key === t.dataset.coluse);
+    if (v) use(v.settings);
     C.collectorCompare.close();
   });
   /* from behind the injector, close enough that the ring fills the view */
@@ -96,11 +96,11 @@
       + (route() === 'manifold' && !why ? cfdHtml() : '');
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
-  document.addEventListener('change', e => {
+  document.addEventListener('change', async e => {
     const k = e.target.dataset && e.target.dataset.col; if (!k) return;
     let value = e.target.value;
     if (['side', 'side_end', 'blend', 'bore'].includes(k) && value !== '') value = KIND.Lmm.from(+value);      // typed in the unit on screen
-    if (k === 'version' && value === 'tuned') value = got[colUrl] && got[colUrl].d && got[colUrl].d.tuned;
+    if (k === 'version' && value === 'tuned') value = (got[colUrl] && got[colUrl].d && got[colUrl].d.tuned) || (await versions()).versions[1].settings;
     if (value == null || value === 'own') return colRender();
     const next = C.collector.collectorEdit(col(), k, value);
     if (JSON.stringify(next) !== JSON.stringify(col())) { engine.edit('collector', next); C.afterEdit(); show(); }

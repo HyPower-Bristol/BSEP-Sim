@@ -525,6 +525,9 @@ How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the 
 | `collector.side_end` | Side midway between transfer passages, m. None = 60 % of side |  |  |
 | `collector.blend` | Blend radius where a transfer passage leaves the ring, m. None = up to 2 mm |  |  |
 | `collector.passages` | Transfer passages into the injector. None = 4 |  |  |
+| `collector.bore` | Diameter of a transfer passage where it leaves the ring, m. None = the passages carry the channel flow area |  |  |
+| `collector.angle` | Half angle at which a transfer passage opens towards the injector, deg. None = straight |  |  |
+| `collector.version` | Topology: the stored topology-optimised shape (demo engine only) in place of the settings above: `topology` |  |  |
 
 ## `gas_side`
 
