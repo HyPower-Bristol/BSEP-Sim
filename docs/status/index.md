@@ -18,7 +18,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 9 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **85** | **117** | **52** | **12** |
 
 ## Learning and basic performance
 
@@ -176,6 +176,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 2 Partial |  | Tool only |
 | C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on the parts that bsep cad builds. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
+| C14 | Strength checks of the mount parts and the scalloped flange | 3 Works, unchecked |  | Hand formulas, UNVALIDATED. Chamber wall under lugs and outside ribs NOT CHECKED |
 
 ## Test day (fixed hardware)
 

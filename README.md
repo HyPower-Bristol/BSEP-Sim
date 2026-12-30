@@ -34,7 +34,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 9 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
@@ -50,7 +50,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **85** | **116** | **52** | **12** |
+| **All** | **3** | **85** | **117** | **52** | **12** |
 <!-- status:end -->
 
 ## Install

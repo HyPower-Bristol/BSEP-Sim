@@ -265,5 +265,6 @@ H23,Cooling and thermal,Gas side and 3-D channel solved together,3,Works-uncheck
 H24,Cooling and thermal,Wall heat flux from the 2-D flow at the edge of the boundary layer,3,Works-unchecked,,"Compared with 700 points on heated air in docs/verification/gas-wall-validation.md, without a registry check"
 I14,Injector and stability,Mixture ratio and temperature of the gas at the wall from the outer elements,4,Verified,test:tests/test_injector_wall_mixture.py::test_ring_mixture_ratios_by_hand; test:tests/test_injector_wall_mixture.py::test_wall_temperature_by_hand,Heat flux ratio 0.16 low to 0.40 high on 12 published points
 C13,CAD and manufacturing,Printable parts of the cooled engine as solid meshes,3,Works-unchecked,,"bsep cad, needs PicoGK on a Mac or Windows"
+C14,CAD and manufacturing,"Strength checks of the mount parts and the scalloped flange",3,Works-unchecked,,"Hand formulas, UNVALIDATED. Chamber wall under lugs and outside ribs NOT CHECKED"
 D08,CFD and FEA,"Run, stop and read OpenFOAM cases from the software",3,Works-unchecked,,bsep cfd
 X25,Cross-cutting,Local calculation server for other programs (REST and WebSocket),3,Works-unchecked,,bsep serve

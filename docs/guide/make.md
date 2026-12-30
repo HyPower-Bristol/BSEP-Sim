@@ -104,6 +104,23 @@ STL files of the gas volume, the liner and the channels come from **CAD parts**,
 
 **CAD parts**, the last entry under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
+### Mount and flange strength
+
+**Mounting** (lugs, struts, thrust plate, gimbal or trunnions) and **Body features** (scalloped flange) show a strength check under the shape inputs. Each row reads PASS, FAIL or NOT CHECKED and updates as you edit. All of them are UNVALIDATED: they are hand formulas with no test data behind them.
+
+A row reads NOT CHECKED until it has what it needs, and the row names what is missing:
+
+| Input | Config field | Needed for |
+|---|---|---|
+| Load factor on thrust | `mount.load_factor` | optional, 1 if left alone. Cover start transients, flight loads and vibration with it |
+| Temperature of the printed lugs | `mount.temperature` | lugs and trunnion pins |
+| Actuator stall force | `mount.actuator_force` | gimbal and trunnion |
+| Strengths and modulus of the separate parts | `mount.part_yield`, `part_uts`, `part_E` | pins, struts, thrust plate, pivot head |
+| Flange temperature | `body.temperature` | scalloped flange |
+| Seal diameter and flange screws | `structures.flange`, in the design file only | scalloped flange and the screws under a gimbal |
+
+The chamber wall under the lugs, the outside ribs and the bulkhead the engine bolts to are never checked. The [method and factors](../models/cad-parts.md#mount-and-flange-strength) are on the model page.
+
 **Freeze as built** copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
 ## When a check fails

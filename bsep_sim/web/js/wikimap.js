@@ -263,6 +263,7 @@ const WIKIMAP = {
   'nozzle-ext-structure': ['models/nozzle-extension/#structural-checks', 'Extension wall materials, strength, buckling, flange and seal checks.'],
   'geo-export': ['models/geometry-export/', 'Contour and channel export as CSV and DXF.'],
   'cad-parts': ['models/cad-parts/', 'The printable parts built from the design with PicoGK, and their checks.'],
+  'mount-strength': ['models/cad-parts/#mount-and-flange-strength', 'Strength checks of the mount parts and the scalloped flange: factors, formulas, what reads NOT CHECKED. UNVALIDATED.'],
   'picogk': ['models/geometry-export/', 'PicoGK parameter files.'],
   'mass-volumes': ['models/mass-volumes/', 'Dry mass of the cooled shell, metal and jacket volume, trapped coolant, purge and fill.'],
   'mass-trapped': ['models/mass-volumes/#mass-trapped', 'Coolant trapped in a full jacket, and the hold-up while flowing at the design point.'],
