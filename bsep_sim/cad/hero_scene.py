@@ -16,7 +16,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 src, picture = Path(args[0]), args[1]
 samples = int(args[2]) if len(args) > 2 else 96
 view = args[3] if len(args) > 3 else "full"
-G = json.loads((src / "layout.json").read_text())
+G = json.loads((src / "layout.json").read_text(encoding="utf-8"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
