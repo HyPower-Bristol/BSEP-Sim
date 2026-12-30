@@ -116,6 +116,20 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 - **Cut-back and swap** compares a shorter or a different nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it. A bolt-on extension has [its own stage](extension.md).
 - **Isp against altitude** shows the gain from sea level to vacuum with this nozzle.
 
+## CFD videos
+
+Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
+
+![The CFD videos page with the start-up of the demo engine](../img/app/cfd-video.webp)
+
+- **Run:** the stored run of the demo engine, or your own. To make one: Results, Solver runs, "Start-up of the nozzle and plume of this engine". It needs OpenFOAM and takes over an hour.
+- **Start-up over time:** the time-resolved run, from still gas to full inlet pressure.
+- **Streamlines, moving slice, turned cutaway:** views of one settled flow. They move, but the flow in them does not change with time.
+- **Colour:** Mach number, pressure, temperature or speed.
+- **Save picture, Save video:** 1920 x 1080.
+
+What the run leaves out is in [CFD videos](../models/cfd-video.md).
+
 ## What each input changes
 
 Each row is one change to the demo engine. The first row is the starting point. Wall temperatures are those of the app. `bsep run` prints up to 1 K less, because the app reads the IPA properties from a table.

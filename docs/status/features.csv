@@ -280,3 +280,4 @@ H25,Cooling and thermal,Split and unsplit channels compared at one jacket pressu
 W39,Views of results,"3-D view looks (simple, metal, full render) and export of a picture or turntable video",3,Works-unchecked,,View only. A look model that the CAD parts do not build. Safari and Firefox are untested
 W40,Views of results,Path-traced picture and turntable of the finished body with Blender,3,Works-unchecked,,Needs Blender 4.0 or later. A look model that the CAD parts do not build
 X26,Cross-cutting,"Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes",3,Works-unchecked,,Grid convergence index. It judges the mesh only and says nothing about the model
+D10,CFD and FEA,"CFD videos: nozzle start-up over time and views of the settled flow, saved as picture or video",3,Works-unchecked,,"UNVALIDATED. One gas, frictionless walls, chosen pressure ramp. Stored run for the demo engine"

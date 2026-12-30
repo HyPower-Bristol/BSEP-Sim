@@ -1,0 +1,96 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""CFD videos: the start-up case, the video data made from its field pictures, the stored demo and the page's own arithmetic."""
+import base64
+import gzip
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim.cfd import cases, movie
+from bsep_sim.cfd import openfoam as of
+
+JS = Path(__file__).resolve().parents[1] / "bsep_sim" / "web" / "cae" / "js" / "cfd_video.js"
+
+
+@pytest.fixture(scope="module")
+def startup():
+    return cases.build("demo_startup")
+
+
+def test_a_start_up_begins_with_still_gas_and_ramps_the_inlet(startup):
+    ramp, end, frames = cases.STARTUP
+    assert startup.meta["kind"] == "nozzle_plume" and startup.end == pytest.approx(end, rel=1e-3)
+    assert "uniformValue table ((0 101325) (0.0008 " in startup.files["0/p"] and "(0 300)" in startup.files["0/T"]
+    assert "(0 0 0)\n(0 0 0)" in startup.files["0/U"]                     # nothing moves at the start
+    steps = round(startup.end / startup.dt)
+    assert f"writeInterval {steps // frames};" in startup.files["system/controlDict"]
+    assert cases.build_engine(cases.DEMO, "nozzle_startup").meta["startup"]["ramp"] == ramp
+
+
+def test_the_ordinary_plume_case_has_no_ramp_and_no_frames():
+    c = cases.build("demo_plume_coarse")
+    assert "startup" not in c.meta and "movie" not in c.files["system/controlDict"] and "uniformFixedValue" not in c.files["0/p"]
+
+
+def test_a_ramp_as_long_as_the_run_is_refused():
+    with pytest.raises(of.OpenFOAMError, match="ramp"):
+        cases.plume_case.from_config(cases.DEMO, 10, startup=(1e-3, 1.5e-3, 50))
+
+
+def _run(folder, case, n, p_of_frame):
+    """A finished run whose field pictures are made up: one pressure for each frame, everywhere."""
+    of.write_case(case, folder)
+    job = json.loads((folder / "job.json").read_text())
+    job.update(state="finished", time=case.end)
+    (folder / "job.json").write_text(json.dumps(job))
+    x, r = np.meshgrid(np.linspace(case.meta["x_start"], case.meta["x_exit"] + 0.4, 40), np.linspace(0.001, 0.1, 20))
+    xy = np.column_stack((x.ravel(), r.ravel(), 0 * x.ravel()))
+    for i in range(n):
+        d = folder / "postProcessing/movie" / f"{(i + 1) * 1e-4:g}"
+        d.mkdir(parents=True)
+        for name, v in (("p", [p_of_frame(i)]), ("T", [1000.0]), ("U", [300.0, 0.0, 0.0])):
+            rows = np.column_stack((xy, np.tile(v, (len(xy), 1))))
+            (d / f"{name}_cut.raw").write_text(f"# {name}  FACE_DATA {len(xy)}\n#  x y z\n" + "".join(" ".join(map(str, q)) + "\n" for q in rows))
+
+
+def test_the_video_data_holds_every_frame_and_the_mean_of_the_last(tmp_path, startup):
+    _run(tmp_path / "r", startup, 20, lambda i: 1e5 * (i + 1))
+    m = json.loads(gzip.decompress(movie.packed(tmp_path / "r")))
+    assert len(m["frames"]) == 20 and len(m["times"]) == 20
+    q = m["quantities"]["p"]
+    byte = np.frombuffer(base64.b64decode(m["steady"]["fields"]["p"]), np.uint8)[0]
+    assert np.exp(np.log(q["lo"]) + byte / 255 * np.log(q["hi"] / q["lo"])) == pytest.approx(18.5, rel=0.02)   # frames 17 to 20 bar
+    assert m["steady"]["change"] == pytest.approx(2 / 18.5, rel=1e-3)     # 19.5 against 17.5 bar: not settled, and it says so
+    fluid = np.frombuffer(base64.b64decode(m["fluid"]), np.uint8).reshape(m["nr"], m["nx"])
+    assert fluid[0, 0] == 1 and fluid[-1, 0] == 0                         # on the axis inside, above the chamber wall outside
+
+
+def test_too_few_frames_and_an_ordinary_run_are_refused(tmp_path, startup):
+    _run(tmp_path / "few", startup, 3, lambda i: 1e5)
+    with pytest.raises(of.OpenFOAMError, match="at least 10"):
+        movie.build(tmp_path / "few")
+    of.write_case(cases.build("demo_plume_coarse"), tmp_path / "plain")
+    with pytest.raises(of.OpenFOAMError, match="only a start-up"):
+        movie.build(tmp_path / "plain")
+
+
+def test_the_stored_demo_run_is_complete():
+    m = json.loads(gzip.decompress(movie.DEMO.read_bytes()))
+    assert m["state"] == "finished" and len(m["frames"]) >= 100 and m["end"] == pytest.approx(cases.STARTUP[1], rel=1e-2)
+    assert len(base64.b64decode(m["frames"][-1]["mach"])) == m["nx"] * m["nr"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_a_streamline_follows_the_flow_and_stops_at_the_edge():
+    js = f"""const P = require({json.dumps(str(JS))});
+      const n = 11, m = {{ x0: 0, x1: 1, r1: 1, nx: n, nr: n }}, s = {{ u: new Uint8Array(n * n).fill(255), v: new Uint8Array(n * n).fill(128), umax: 100, fluid: new Uint8Array(n * n).fill(1) }};
+      console.log(JSON.stringify([P.stream(m, s, 0, 0.5, 0.05), P.value({{ lo: 1, hi: 100, log: true }}, 127.5), P.velocity(m, s, 2, 0)]));"""
+    line, mid, outside = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert outside is None and mid == pytest.approx(10)
+    assert line[-1][0] == pytest.approx(1.0, abs=0.06) and line[-1][1] == pytest.approx(0.5, abs=0.02)
+    assert line[-1][2] == pytest.approx(line[-1][0] / 100, rel=0.01)      # time of flight at 100 m/s

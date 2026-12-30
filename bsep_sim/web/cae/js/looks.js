@@ -143,6 +143,28 @@
     } finally { back(); }
   };
   L.videoType = () => (window.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) : null) || null;
+  /* frames held as pictures, played into the recorder at the true frame rate */
+  const play = async (out, frames, fps, job) => {
+    const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); }, n = frames.length, type = L.videoType();
+    await draw(0);
+    const mr = new MediaRecorder(out.captureStream(fps), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
+    mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
+    const t0 = performance.now();
+    try {
+      for (let f = 0; f < n; f++) {
+        if (job.stop) throw new Stopped(); await draw(f); job.on && job.on(f + 1, n, out, 'Recording frame');
+        await new Promise(r => setTimeout(r, Math.max(0, t0 + (f + 1) * 1000 / fps - performance.now())));
+      }
+    } finally { mr.stop(); await done; }
+    return new Blob(chunks, { type: type.split(';')[0] });
+  };
+  /* a video of n frames that `render(i)` draws on `out`: all drawn first, however long that takes, then recorded */
+  L.record = async (out, n, fps, render, job = {}) => {
+    if (!L.videoType()) throw new Error('This browser cannot record video.');
+    const frames = [];
+    for (let f = 0; f < n; f++) { if (job.stop) throw new Stopped(); render(f); frames.push(await new Promise(r => out.toBlob(r, 'image/jpeg', 0.95))); job.on && job.on(f + 1, n, out, 'Rendering frame'); }
+    return play(out, frames, fps, job);
+  };
   /* one full turn. Every frame is rendered first, however long that takes, then played into the recorder at the true frame rate. */
   L.video = async (S, job = {}, o = {}) => {
     const type = L.videoType(); if (!type) throw new Error('This browser cannot record video. The 4K picture still works.');
@@ -153,18 +175,7 @@
         S.cam.yaw = yaw - TAU * f / n; out.getContext('2d').clearRect(0, 0, w, h); await still(S, out, ns, { get stop() { return job.stop; } }); legend(S, out);
         frames.push(await new Promise(r => out.toBlob(r, 'image/jpeg', 0.95))); job.on && job.on(f + 1, n, out, 'Rendering frame');
       }
-      const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); };
-      await draw(0);
-      const mr = new MediaRecorder(out.captureStream(fps), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
-      mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
-      const t0 = performance.now();
-      try {
-        for (let f = 0; f < n; f++) {
-          if (job.stop) throw new Stopped(); await draw(f); job.on && job.on(f + 1, n, out, 'Recording frame');
-          await new Promise(r => setTimeout(r, Math.max(0, t0 + (f + 1) * 1000 / fps - performance.now())));
-        }
-      } finally { mr.stop(); await done; }
-      return new Blob(chunks, { type: type.split(';')[0] });
+      return await play(out, frames, fps, job);
     } finally { back(); }
   };
 

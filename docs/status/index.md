@@ -19,7 +19,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 3 | 15 | 1 | 1 |
-| CFD and FEA | 0 | 3 | 2 | 3 | 1 |
+| CFD and FEA | 0 | 3 | 3 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 11 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 16 | 9 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 32 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **141** | **42** | **7** |
+| **All** | **3** | **88** | **142** | **42** | **7** |
 
 ## Learning and basic performance
 
@@ -305,6 +305,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 4 Verified | test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector<br>test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand | UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling |
 | D08 | Run, stop and read OpenFOAM cases from the software | 3 Works, unchecked |  | bsep cfd |
 | D09 | 3-D CFD of the built-in fuel manifold | 3 Works, unchecked |  | UNVALIDATED. Stored runs for the demo engine. The shape-tuned version did not settle on the fine mesh. The topology version did not settle and its two meshes do not agree |
+| D10 | CFD videos: nozzle start-up over time and views of the settled flow, saved as picture or video | 3 Works, unchecked |  | UNVALIDATED. One gas, frictionless walls, chosen pressure ramp. Stored run for the demo engine |
 
 ## Views of results
 

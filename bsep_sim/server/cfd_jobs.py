@@ -17,7 +17,7 @@ from fastapi import Request
 from fastapi.responses import Response
 
 from bsep_sim.cad import collector
-from bsep_sim.cfd import cases, collector_case, fields, github
+from bsep_sim.cfd import cases, collector_case, fields, github, movie
 from bsep_sim.cfd import jobs as cj
 from bsep_sim.cfd import openfoam as of
 from bsep_sim.engine.analysis import analyze
@@ -277,6 +277,17 @@ def add_routes(app, body, root=None):
             await call(fields.png, f, buf)
             return Response(buf.getvalue(), media_type="image/png")
         return f
+
+    def gz(data):
+        return Response(data, media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+    @route("GET", "/movie")
+    async def cfd_demo_movie():
+        return gz(await call(movie.DEMO.read_bytes))
+
+    @route("GET", "/jobs/{jid}/movie")
+    async def cfd_movie(jid: str):
+        return gz(await call(movie.packed, jobs.folder(jid)))
 
     @route("GET", "/jobs/{jid}/log")
     async def cfd_log(jid: str, stage: str | None = None):
