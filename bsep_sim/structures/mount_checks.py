@@ -6,16 +6,23 @@ Factors: NASA JSC 65828 Rev. A, Table 3.3.1.2-1 (protoflight: yield 1.25, ultima
 flange takes the pressurised-component factors of its Table 3.3.1.6-1 (proof 1.5, burst 2.5), as structures/survival.py does.
 Allowables: shear 0.55 and bearing 1.5 times the tensile value, the lowest of the approximations of NASA RP-1228 (Barrett 1990, Fastener Design Manual).
 Formulas: lug net section, shear-out and bearing (RP-1228), beam bending and shear, Euler column with the Johnson parabola for short ones (Bruhn 1973,
-ch. C2). Loads are statics only and shared as the page says. A missing input reads NOT CHECKED. Rows are [check, verdict, detail]. SI units unless named."""
+ch. C2). Frame bolts: ISO 273 fine clearance hole, ISO 898-1 class 8.8. Random vibration: Miles' equation (Miles 1954, J. Aero. Sci. 21) at 3 sigma.
+Wall: the closeout as a clamped strip over one channel (CR-165585 eqs 19-20, as structures/chamber_wall.py).
+Loads are statics, shared equally times mount.load_share. A missing input reads NOT CHECKED. Rows are [check, verdict, detail]. SI units unless named."""
 import math
 
 import numpy as np
 
 from bsep_sim.cad import body, mounts
+from bsep_sim.structures import chamber_wall as cw
 
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
 FS_YIELD, FS_ULT, FITTING = 1.25, 1.4, 1.15
 SHEAR, BEARING = 0.55, 1.5
+G0 = 9.80665
+BOLT_PROOF, BOLT_UTS = 580e6, 800e6      # ISO 898-1 class 8.8, up to M16
+CLEARANCE = dict(M3=3.2, M4=4.3, M5=5.3, M6=6.4, M8=8.4, M10=10.5, M12=13.0, M16=17.0)      # ISO 273 fine series hole, mm
+SHELL = "no method here for the shell bending of a channelled wall under a local load"
 
 
 def row(name, margin, detail="", missing=()):
@@ -80,6 +87,7 @@ def pressure(cfg):
 def lug_loads(P, spec, F):
     """[(axial, radial, tangential)] N at each lug eye, the largest of each over the swing, and what is missing."""
     kind, g, n = spec["type"], mounts.layout(P, spec), spec["count"]
+    F = F * spec["load_share"]
     if kind == "lugs":
         return [(F / n, 0.0, 0.0)], ()
     if kind == "struts":
@@ -93,10 +101,63 @@ def lug_loads(P, spec, F):
     return out, () if act else ("mount.actuator_force",)
 
 
+def vibration(spec):
+    """(3 sigma force N of the random vibration by Miles' equation, names of what is missing). No vibration level given: (0, ())."""
+    asd, fn, m = spec.get("vibration_asd"), spec.get("natural_frequency"), spec.get("engine_mass")
+    if not asd:
+        return 0.0, ()
+    missing = tuple(f"mount.{k}" for k in ("natural_frequency", "engine_mass") if not spec.get(k))
+    return (0.0 if missing else 3 * math.sqrt(math.pi / 2 * fn * spec["vibration_q"] * asd) * m * G0), missing
+
+
+def closeout_under(P, name, p, u0, u1):
+    """Bending of the closeout over the widest channel under a footprint from u0 to u1 mm that presses or pulls with p Pa: stress, Pa."""
+    w = P["wall"]
+    u = np.linspace(u0, u1, 50)
+    return cw.ligament_bending(p, float(np.max(np.interp(u, w["z"], w["w"]))) / 1e3, float(w["clo"]) / 1e3)[0]
+
+
+def wall_rows(P, name, p, u0, u1, printed, miss):
+    """The part of the wall check that can be done (local bending between the channel ribs) and the part that cannot."""
+    local = strength("", closeout_under(P, name, p, u0, u1), printed, 1.0, miss)
+    detail = f"; this is local bending only: add the firing stress and {SHELL}"
+    if local[1] == PASS:
+        local = ["", NOT, local[2] + detail]
+    return [[f"Closeout over the channels under the {name}", local[1], local[2]], [f"Chamber wall as a shell under the {name}", NOT, SHELL]]
+
+
+def frame_bolt(bore):
+    """(name, diameter mm, stress area m2) of the largest coarse bolt that passes a hole of `bore` m, or None."""
+    from bsep_sim.structures.joints import THREADS
+    fits = [k for k, d in CLEARANCE.items() if d <= bore * 1e3 + 0.05]
+    if not fits:
+        return None
+    d, pitch = float(fits[-1][1:]), THREADS[fits[-1]][0]
+    return fits[-1], d, math.pi / 4 * (d - 0.9382 * pitch) ** 2 / 1e6
+
+
+def vehicle_lug(spec, name, load, d, cheeks, no_load):
+    """The vehicle's side of a pin joint, a lug of the same proportions as the engine's (edge distance and side width one pin diameter): shear-out governs."""
+    t, mat = spec.get("vehicle_t"), (spec.get("vehicle_yield"), spec.get("vehicle_uts"))
+    miss = tuple(f"mount.{k}" for k in ("vehicle_t", "vehicle_yield", "vehicle_uts") if not spec.get(k)) + tuple(no_load)
+    if not (t and all(mat)):
+        return row(name, None, missing=list(miss))
+    return strength(name, load / (cheeks * d * t), mat, SHEAR, miss)
+
+
 def check_mount(P, spec, cfg, thrust):
+    """Rows for the Mounting page. thrust: N, before mount.load_factor and the vibration."""
+    vib, no_vib = vibration(spec)
+    out = _mount_rows(P, spec, cfg, thrust * spec["load_factor"] + vib)
+    if no_vib:
+        out = [[n, NOT, "needs " + ", ".join(no_vib)] if v == PASS else [n, v, d] for n, v, d in out]
+    out.append(["Fatigue of the lugs, pins and wall", NOT, "no S-N data for the printed metal and no notch factor"])
+    return out
+
+
+def _mount_rows(P, spec, cfg, F):
     """Rows for the Mounting page. thrust: N, before mount.load_factor."""
-    kind, g = spec["type"], mounts.layout(P, spec)
-    F = thrust * spec["load_factor"]
+    kind, g, share = spec["type"], mounts.layout(P, spec), spec["load_share"]
     T_print = spec.get("temperature")
     printed = printed_material(cfg, T_print)
     no_print = () if printed else ("mount.temperature inside the material data",)
@@ -121,12 +182,20 @@ def check_mount(P, spec, cfg, thrust):
         out.append(strength("Lug root on the wall", math.hypot(normal, math.sqrt(3) * (Pa + Pt) / (H * t)), printed, 1.0, miss))
         d_pin = 0.96 * bore
         out.append(strength("Pin through the lug, double shear", eye / (2 * math.pi * d_pin ** 2 / 4), part if not no_part else None, SHEAR, no_part + no_load))
-        out.append(["Chamber wall under the lugs", NOT, "no method here for a point load on the channel closeout"])
+        clamp = spec["pin_clamp"]
+        side = abs(Pt) + clamp
+        out.append(strength("Lug seating face, bearing", side / mounts.face_area(P, spec), printed, 1.0, miss))
+        out += wall_rows(P, "lugs", normal, u0, u1, printed, miss)
+        d_eye = bore if kind != "lugs" else d_pin
+        if kind == "lugs":
+            out.append(vehicle_lug(spec, "Vehicle bracket at each lug", eye, d_eye, 2, no_load))
     if kind in ("struts",) + mounts.TVC:
         force = loads[0] and math.hypot(*loads[0]) if kind == "struts" else spec.get("actuator_force")
         name = "Strut" if kind == "struts" else "Actuator rod"
         d, L = spec["rod_d"], mounts.link_length(P, spec) / 1e3
         miss = no_part + (() if force else ("mount.actuator_force",)) + (() if E else ("mount.part_E",))
+        out.append(vehicle_lug(spec, "Vehicle bracket at the far end of each " + ("strut" if kind == "struts" else "actuator"), force or 0.0, bore, 2,
+                               () if force else ("mount.actuator_force",)))
         sigma = (force or 0.0) / (math.pi * d ** 2 / 4)
         out.append(strength(name + ", direct stress", sigma, part if not no_part else None, 1.0, miss))
         margin = column(sigma, E, part[0], L, d / 4) if E and part[0] and sigma else None
@@ -136,8 +205,20 @@ def check_mount(P, spec, cfg, thrust):
         Ro = mounts.plate_radius(P, spec)
         arm = (Ro - bore * 1e3 - f["pcd"]) / 1e3
         b, t = min(1.8 * bore, 2 * math.pi * f["pcd"] / 1e3 / n), spec["plate_t"]
-        out.append(strength("Thrust plate, bending out to a frame bolt", 6 * F / n * arm / (b * t ** 2), part if not no_part else None, 1.0, no_part))
-        out.append(["Frame bolts and the bulkhead", NOT, "vehicle parts with no defined size or grade"])
+        out.append(strength("Thrust plate, bending out to a frame bolt", 6 * F * share / n * arm / (b * t ** 2), part if not no_part else None, 1.0, no_part))
+        bolt = frame_bolt(bore)
+        if bolt is None:
+            out.append(row("Frame bolts, tension", None, "no metric bolt from M3 passes the hole"))
+        else:
+            size, d, area = bolt
+            got = strength(f"Frame bolts, tension ({size} class 8.8 assumed)", F * share / n / area, (BOLT_PROOF, BOLT_UTS))
+            got[2] += "; no preload or prying"
+            out.append(got)
+            tv, mat = spec.get("vehicle_t"), (spec.get("vehicle_yield"), spec.get("vehicle_uts"))
+            miss = tuple(f"mount.{k}" for k in ("vehicle_t", "vehicle_yield", "vehicle_uts") if not spec.get(k))
+            out.append(strength("Bulkhead, bolt head pulling through", F * share / n / (math.pi * 1.6 * d / 1e3 * tv), mat, SHEAR)
+                       if tv and all(mat) else row("Bulkhead, bolt head pulling through", None, missing=list(miss)))
+        out.append(["Bulkhead in bending", NOT, "its shape and supports are the vehicle's and are not in the design"])
     if kind == "gimbal":
         f, T, d = P["flange"], spec["plate_t"], spec["pivot_d"]
         arm_r = max(T / 2, 0.003)
@@ -158,20 +239,25 @@ def check_mount(P, spec, cfg, thrust):
         out += [strength("Pivot pin, double shear", R / (2 * math.pi * d ** 2 / 4), mat, SHEAR, no_part + no_load),
                 strength("Pivot pin, bending", 32 * (R * boss / 8) / (math.pi * d ** 3), mat, 1.0, no_part + no_load),
                 strength("Pivot boss, bearing", R / (d * boss), mat, BEARING, no_part + no_load),
-                flange_bolts(P, cfg, side * spec["rise"], side, no_load)]
+                flange_bolts(P, cfg, side * spec["rise"], side, no_load, share),
+                vehicle_lug(spec, "Vehicle yoke at the pivot, each cheek", R, d, 2, no_load)]
     if kind == "trunnion":
         d = spec["pivot_d"]
         act = spec.get("actuator_force")
-        R = (F + (act or 0.0)) / 2
+        R = (F + (act or 0.0)) / 2 * share
         arm = 1.5 * d + 0.0045      # from the wall to the middle of the free end (cad/mounts.py)
         sigma, tau = 32 * R * arm / (math.pi * d ** 3), 16 * R / (3 * math.pi * d ** 2)
         miss = no_print + (() if act else ("mount.actuator_force",))
         out.append(strength("Trunnion pin, bending and shear at the wall", math.hypot(sigma, math.sqrt(3) * tau), printed, 1.0, miss))
-        out.append(["Chamber wall under the pins", NOT, "no method here for a point load on the channel closeout"])
+        lo, hi = body.limits(P)
+        u0, u1 = max(g["pivot"] - 3 * d * 1e3, lo), min(g["pivot"] + 1.5 * d * 1e3, hi)
+        H, t = (u1 - u0) / 1e3, 1.6 * d
+        out += wall_rows(P, "pin webs", 6 * R * arm / (t * H ** 2), u0, u1, printed, miss)
+        out.append(vehicle_lug(spec, "Vehicle bearing at each trunnion pin", R, d, 1, () if act else ("mount.actuator_force",)))
     return out
 
 
-def flange_bolts(P, cfg, moment, shear, no_load):
+def flange_bolts(P, cfg, moment, shear, no_load, share=1.0):
     """The flange screws under the side load of the gimbal (moment N m, shear N) on top of the pressure end load: linear tension plus shear."""
     name = "Flange screws, pressure and side load"
     p, seal, missing = pressure(cfg)
@@ -181,7 +267,8 @@ def flange_bolts(P, cfg, moment, shear, no_load):
         return row(name, None, missing=missing + list(no_load))
     s = cfg.structures
     end = (p or 0.0) * math.pi * seal ** 2 / 4 + (fl.gasket_load or 0.0)
-    pull = 2 * moment / (n * r)
+    pull = share * 2 * moment / (n * r)
+    shear = share * shear
     worst = math.inf
     for f_p, f_m, allow in ((s.proof_factor or 1.5, FS_YIELD, fl.bolt_proof_strength), (s.burst_factor or 2.5, FS_ULT, fl.bolt_uts)):
         use = (f_p * end / fl.n_bolts + f_m * FITTING * pull + f_m * FITTING * shear / n / SHEAR) / (allow * fl.bolt_stress_area)
@@ -190,8 +277,8 @@ def flange_bolts(P, cfg, moment, shear, no_load):
     return row(name, worst, "", tuple(missing) + tuple(no_load) + gasket)
 
 
-def check_body(P, spec, cfg):
-    """Rows for the Body features page: the scalloped flange under pressure, and what is not checked."""
+def check_body(P, spec, cfg, thrust=None):
+    """Rows for the Body features page: the scalloped flange under pressure and the ribs under an axial load (body.rib_load, or the thrust N)."""
     out = []
     if spec.get("scallop"):
         name = "Scalloped flange, bending at the seal"
@@ -203,16 +290,61 @@ def check_body(P, spec, cfg):
         if seal is not None:
             r, pcd, t, n = seal / 2, f["pcd"] / 1e3, f["t"] / 1e3, int(f["n"])
             if (f["R"] - body.scallop_depth(P, spec)) / 1e3 < r:
-                return [[name, FAIL, "the scallops cut inside the seal"]] + ribs_row(spec)
+                return [[name, FAIL, "the scallops cut inside the seal"]] + ribs_row(spec, cfg, thrust)
             if r >= pcd:
-                return [[name, NOT, "the seal is not inside the bolt circle"]] + ribs_row(spec)
+                return [[name, NOT, "the seal is not inside the bolt circle"]] + ribs_row(spec, cfg, thrust)
             if p is not None and mat:
                 s = cfg.structures
                 sigma = 6 * (p * math.pi * r ** 2 / n) * (pcd - r) / (2 * math.pi * r / n * t ** 2)      # one bolt's share as a cantilever to the seal
                 margin = min(mat[0] / ((s.proof_factor or 1.5) * FITTING * sigma), mat[1] / ((s.burst_factor or 2.5) * FITTING * sigma)) - 1
         out.append(row(name, margin, "", missing))
-    return out + ribs_row(spec)
+    return out + ribs_row(spec, cfg, thrust)
 
 
-def ribs_row(spec):
-    return [["Outside ribs", NOT, "no load is defined for them"]] if spec.get("ribs") else []
+def ribs_row(spec, cfg, thrust):
+    """The ribs as short struts that carry the whole axial load by themselves. Nothing defines a load for them, so it is an input."""
+    ribs = spec.get("ribs")
+    if not ribs:
+        return []
+    load = spec.get("rib_load") or thrust
+    mat = printed_material(cfg, spec.get("temperature"))
+    missing = [] if mat else ["body.temperature inside the material data"]
+    if not load:
+        missing.append("body.rib_load")
+    stress = (load or 0.0) / (ribs["count"] * ribs["height"] * ribs["width"])
+    got = strength("Outside ribs, direct stress", stress, mat, 1.0, missing) if mat and load else row("", None, missing=missing)
+    detail = got[2] + (f", all {load:.0f} N on the ribs" if load else "")
+    return [["Outside ribs, direct stress", got[1], detail], ["Outside ribs, bending along the contour and at their ends", NOT, "they follow a curved wall and no method here takes that"]]
+
+
+def check_engraving(P, spec, cfg):
+    """Rows for the Engraving page: the closeout that is left under cut marks, holding the coolant pressure. Raised marks add metal and are not counted."""
+    from bsep_sim.structures.survival import circuit_meop
+    cuts = [m for m in spec["marks"] if m["on"] and m["mode"] == "cut"]
+    if not cuts:
+        return []
+    out, wall = [], [m for m in cuts if m["place"] != "flange"]
+    if len(wall) < len(cuts):
+        out.append(["Flange with marks cut in its edge", NOT, "no method here for a groove in the flange rim"])
+    if not wall:
+        return out
+    name = "Closeout under the deepest cut, coolant pressure"
+    w, depth = P["wall"], max(m["depth"] for m in wall)
+    left = float(w["clo"]) / 1e3 - depth
+    if left <= 0:
+        return out + [[name, FAIL, "the cut goes through the closeout into the channels"]]
+    missing = []
+    try:
+        p = circuit_meop(cfg, cfg.cooling[0].coolant)[0]
+    except (ValueError, AttributeError, TypeError):
+        p, missing = None, ["structures.meop_g or a feed block"]
+    mat = printed_material(cfg, spec.get("temperature"))
+    missing += [] if mat else ["engraving.temperature inside the material data"]
+    if p is None or not mat:
+        return out + [row(name, None, missing=missing)]
+    sigma = max(cw.ligament_bending(p, c / 1e3, left)[0] + cw.thin_cylinder_hoop(p, r / 1e3, left) for c, r in zip(w["w"], w["ro"]))
+    s = cfg.structures
+    margin = min(mat[0] / ((s and s.proof_factor or 1.5) * FITTING * sigma), mat[1] / ((s and s.burst_factor or 2.5) * FITTING * sigma)) - 1
+    out.append(row(name, margin, f", {left * 1e3:.2f} mm left"))
+    out.append(["Cut marks, thermal stress and the notch at the groove", NOT, "no method here for them"])
+    return out

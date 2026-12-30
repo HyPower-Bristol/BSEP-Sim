@@ -141,6 +141,19 @@ def _face(g, size, bore, side, h):
     return body._surface(fn, (g["uc"] - reach, g["eye"] - reach, ends[0]), (g["uc"] + reach, g["eye"] + reach, ends[1]), h)
 
 
+def face_area(P, spec, n=400):
+    """Flat area of one machined seating face of a lug (_face), m2, by counting a grid."""
+    g = layout(P, spec)
+    bore = spec["bore"] * 1e3
+    size = _lug(P, spec, g)[3]
+    r, top, root = 0.82 * size["boss"], size["half"] + 0.6, size["half"] - 0.2
+    low = max(size["boss"] - (size["half"] - size["web"] / 2) / 0.8, bore / 2 + 1.3)
+    c = (np.arange(n) + 0.5) / n * 2 * r - r
+    du, da = np.meshgrid(c, c)
+    on = (np.hypot(du, da) <= r) & (body.teardrop(du, da, bore / 2) >= 0) & (-du <= low - (top - root))
+    return float(on.sum()) * (2 * r / n) ** 2 / 1e6
+
+
 def printed(P, spec, h):
     """Lugs and trunnion pins on the wall: [(name, V, F, N)] and the notes."""
     kind = spec["type"]

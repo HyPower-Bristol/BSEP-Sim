@@ -955,6 +955,15 @@ class Mount(_M):
     part_yield: float | None = Field(None, gt=0, description="yield strength of the separate steel or aluminium parts and pins at service temperature, Pa. Blank: NOT CHECKED")
     part_uts: float | None = Field(None, gt=0, description="their ultimate tensile strength, Pa")
     part_E: float | None = Field(None, gt=0, description="their Young's modulus, Pa, for buckling")
+    load_share: float = Field(1.0, ge=1, le=3, description="strength checks: load of the busiest lug, strut or screw over an equal share")
+    pin_clamp: float = Field(0.0, ge=0, le=1e6, description="clamp force of the pin bolt on the lug seating faces, N (0: a pin that does not clamp)")
+    vibration_asd: float | None = Field(None, gt=0, le=10, description="flat random vibration level, g2/Hz. Blank: covered by load_factor only")
+    natural_frequency: float | None = Field(None, gt=0, le=5000, description="lowest natural frequency of the engine on its mount, Hz")
+    vibration_q: float = Field(10.0, ge=1, le=100, description="amplification at that frequency (10 is the usual assumption)")
+    engine_mass: float | None = Field(None, gt=0, le=1e4, description="mass of the engine that shakes on the mount, kg")
+    vehicle_t: float | None = Field(None, gt=0, le=0.1, description="thickness of the vehicle's bracket, yoke cheek, bearing or bulkhead at the joint, m. Blank: NOT CHECKED")
+    vehicle_yield: float | None = Field(None, gt=0, description="yield strength of that vehicle part, Pa")
+    vehicle_uts: float | None = Field(None, gt=0, description="its ultimate tensile strength, Pa")
 
 
 class Mark(_M):
