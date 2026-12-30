@@ -5,7 +5,7 @@
    made by Blender, on Make > Pictures and video. view3d.js calls meshes(). */
 (function (C) {
   const { q, H, A } = C;
-  const NOTE = 'A look model: the blended body, lugs, ribs, flange and fittings are for pictures only. CAD parts do not build this shape, nothing on it is strength checked and no result changes.';
+  const NOTE = 'A look model: the blended body, mount, ribs, flange and fittings are for pictures only. CAD parts do not build this shape, nothing on it is strength checked and no result changes.';
   const data = (s, T) => new T(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
   const config = () => Object.assign({}, engine.cfg, { look: undefined });

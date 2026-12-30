@@ -232,6 +232,7 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
 - Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
 - The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
+- The full render (look model) draws the chosen mount: lugs and pins blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
 - NOT CHECKED: the strength of any mount part.
 
 ## Isogrid

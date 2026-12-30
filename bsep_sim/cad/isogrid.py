@@ -172,7 +172,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
 
 
 def join(d, G, x, y, z):
-    """The ribs on the full-render body (cad/hero.py): u = -z there, and the ribs die out at that body's own manifold rings and lugs."""
+    """The ribs on the full-render body (cad/hero.py): u = -z there, and the ribs die out at that body's own manifold rings and at the mount."""
     spec = G["config"].get("isogrid")
     if not spec:
         return d
@@ -189,10 +189,7 @@ def join(d, G, x, y, z):
         nth = int(min(circ / 0.4, 1600))
         th = 2 * np.pi * np.arange(nth) / nth
         r = np.interp(u, G["u"], G["ro"])
-        T = (heights(P, spec, None, u, th) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
-        for ang in (0.0, math.pi):      # the two lugs this body draws
-            turn = np.angle(np.exp(1j * (th - ang)))
-            T *= _smooth((np.hypot((u - G["lug"]["u"])[:, None], r[:, None] * turn[None, :]) - G["lug"]["eye"]) / max(spec["fade"] * 1e3, 1e-6))
+        T = (heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
         grid = G["isogrid"] = (u, np.c_[T, T[:, :1]])
     u, T = grid
     a, rho = -z, np.hypot(x, y)

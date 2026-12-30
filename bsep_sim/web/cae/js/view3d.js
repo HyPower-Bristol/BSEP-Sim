@@ -82,7 +82,7 @@
   const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP + METAL + GRAIN
     + 'void main(){if(clipped(vW))discard;vec3 n=normalize(vN);vec3 vd=uOrtho>0.5?vec3(0.0,0.0,1.0):normalize(-vE);if(dot(n,vd)<0.0)n=-n;'
     + 'vec3 base=uBase;if(vV>=0.0){float b=floor(min(vV,0.9999)*uNB);base=texture2D(uLut,vec2((b+0.5)/uNB,0.5)).rgb;}if(uFlatOn>0.5)base=uFlat;'
-    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){float rough=uRough;finish(base,n,rough);base*=mix(vec3(1.0),vec3(0.62,0.54,0.6),clamp(-vV-1.0,0.0,1.0));gl_FragColor=vec4(metal(base,n,vd,rough,uFull>0.5?lit(vW):1.0)*uAlpha,uAlpha);return;}'
+    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){float rough=uRough;finish(base,n,rough);float tn=-vV-1.0;base*=tn>0.0?mix(vec3(1.0),vec3(0.62,0.54,0.6),min(tn,1.0)):mix(vec3(1.0),vec3(1.37,1.34,1.27),min(-tn,1.0));gl_FragColor=vec4(metal(base,n,vd,rough,uFull>0.5?lit(vW):1.0)*uAlpha,uAlpha);return;}'
     + 'vec3 k=normalize(vec3(-0.45,0.62,0.64));float d=max(dot(n,k),0.0);float hemi=0.5+0.5*n.y;'
     + 'vec3 r=normalize(vec3(0.72,0.22,-0.66));float rimd=max(dot(n,r),0.0);float fres=pow(1.0-max(dot(n,vd),0.0),2.4);'
     + 'float sp=pow(max(dot(n,normalize(k+vd)),0.0),44.0);'

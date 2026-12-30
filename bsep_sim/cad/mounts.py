@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from bsep_sim.cad import body, params
+from bsep_sim.cad import body
 from bsep_sim.cad.body_shapes import lug_outline, polygon_sdf
 
 TVC = ("gimbal", "trunnion")
@@ -381,16 +381,11 @@ def report(P, spec, thrust, coflow=False, fitting=None):
 
 
 def join(d, G, x, y, z):
-    """The mount on the full-render body (cad/hero.py FEATURES): d is the body so far, z runs along the axis with 0 at the injector face and the nozzle
-    towards -z, and G["config"] is the design. Struts, actuators and screws are vehicle parts and are not drawn."""
-    mount = G["config"].mount
-    if not mount:
-        return d
-    P, spec, u = G["params"] if "params" in G else params.build_params(G["config"]), mount.model_dump(), -z
-    part = _bracket_sdf(P, spec)
-    if part:
-        d = np.minimum(d, part[1](u, x, y))
-    if spec["type"] == "plate":
+    """The printed part of the mount on the full-render body (cad/hero.py FEATURES): d is the body so far, z runs along the axis with 0 at the injector face
+    and the nozzle towards -z, and G["params"] are the CAD parameters."""
+    P, u = G["params"], -z
+    spec = P.get("mount")
+    if not spec or spec["type"] == "plate":
         return d
     g = layout(P, spec)
     bore, fillet = spec["bore"] * 1e3, spec["fillet"] * 1e3
@@ -412,14 +407,46 @@ def join(d, G, x, y, z):
         pin = spec["pivot_d"] * 1e3
         r = float(np.interp(g["pivot"], P["wall"]["z"], P["wall"]["ro"]))
         for ang in (spec["angle"], spec["angle"] + 180.0):
-            d = body.round_union(d, _capsule(u, x, y, _polar(g["pivot"], r - 2.0, ang), _polar(g["pivot"], r + 2 * pin + 6 - pin / 2, ang), pin / 2), fillet)
+            c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+            out, side = x * c + y * s, np.hypot(u - g["pivot"], -x * s + y * c)
+            shoulder = np.maximum.reduce([side - 0.85 * pin, r - 2.0 - out, out - r - pin - 3.0])
+            pin_sdf = np.maximum.reduce([side - pin / 2, r - 2.0 - out, out - r - 2.0 * pin - 6.0])      # flat ended, to be turned to size
+            d = body.round_union(d, np.minimum(shoulder, pin_sdf), fillet)
     return d
+
+
+def eyes(P, spec):
+    """[(centre, pin axis, face radius)] of the machined lug eyes in the full-render frame."""
+    if spec["type"] == "plate":
+        return []
+    g = layout(P, spec)
+    out = []
+    for ang in _angles(spec, spec["type"]):
+        c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        out.append(((g["eye"] * c, g["eye"] * s, -g["uc"]), (-s, c, 0.0), 0.82 * spec["bore"] * 1e3 + 0.4))
+    if spec["type"] == "trunnion":
+        pin = spec["pivot_d"] * 1e3
+        r = float(np.interp(g["pivot"], P["wall"]["z"], P["wall"]["ro"]))
+        for ang in (spec["angle"], spec["angle"] + 180.0):
+            c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+            end = r + 2.0 * pin + 6.0
+            out.append(((end * c, end * s, -g["pivot"]), (c, s, 0.0), pin / 2 + 0.5))
+    return out
+
+
+def render_steel(P, spec, h=0.5):
+    """The pivot head or plate, struts, actuators, pins and screws as [(V, F)] in the full-render frame, for the steel of the picture."""
+    zc0 = P["frame"]["zc0"]
+    b = bracket(P, spec, h)
+    meshes = ([b] if b else []) + vehicle(P, spec)
+    # u becomes -z: turning about x keeps the triangles' sense
+    return [((V - [0, 0, zc0]) * [1, -1, -1], F) for _, V, F, _ in meshes]
 
 
 def preview(P, spec, h=1.0):
     """Everything the 3-D view draws for the mount: [(name, V, F, N)] and the notes."""
-    out, notes = printed(P, spec, h)
-    b = bracket(P, spec, h)
+    out, notes = printed(P, spec, min(h, 0.6))      # finer than the rest of the body: the eyes and webs are looked at close up
+    b = bracket(P, spec, min(h, 0.9))
     if b:
         out.append(b)
     return out + vehicle(P, spec), notes
