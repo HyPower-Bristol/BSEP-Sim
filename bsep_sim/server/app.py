@@ -338,6 +338,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
                  ["Bending stiffness over the plain shell", f"{r['stiffness']:.1f} times"], ["Highest skin stress", f"{r['skin_stress'] / 1e6:.0f} MPa"],
                  ["Highest rib stress", f"{r['rib_stress'] / 1e6:.0f} MPa"]]
         checks = [[name, "PASS" if m >= 0 else "FAIL", "margin over 100" if m > 100 else f"margin {m:.2f}"] for name, m in r["margins"].items()]
+        if any(m["on"] and m["place"] != "flange" for m in (P.get("engraving") or {}).get("marks", [])):
+            checks.append(["Ribs left off round engraved marks", "NOT CHECKED", "the margins above are for the full pattern"])
         return rows, checks, faults
 
     @app.post("/api/isogrid/optimise")

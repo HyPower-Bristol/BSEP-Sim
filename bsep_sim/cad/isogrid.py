@@ -157,7 +157,8 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     H = heights(P, spec, mount, u, th)
     r = np.interp(u, u_w, r_w)
     slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
-    T = (spec["skin"] * 1e3 + H) * plain(P, spec, u, th) * slope[:, None]
+    keep = plain(P, spec, u, th)
+    T = (spec["skin"] * 1e3 + H) * keep * slope[:, None]
     # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
     out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
@@ -180,6 +181,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     if not hidden:
         F = F[:2 * (nu - 1) * nth]
         V = V[:m]
+        F = F[(keep.ravel()[F] > 0).all(axis=1)]      # no film over a mark: a cut or a low mark would lie under it
     notes = []
     a_, b_ = sorted((spec["start"] * P["wall"]["L"], spec["end"] * P["wall"]["L"]))
     if a_ < u0 - 0.5 and split is None or b_ > u1 + 0.5 and split is None:
