@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bsep_sim.cad import mounts, params
+from bsep_sim.cad import engraving, mounts, params
 from bsep_sim.cad.body import round_union as blend
 from bsep_sim.cad.body_shapes import mesh
 
@@ -246,6 +246,26 @@ def write_stl(path, V, F):
     Path(path).write_bytes(b"\0" * 80 + np.uint32(len(t)).tobytes() + rec.tobytes())
 
 
+def marks(P, out):
+    """The engraving of the design as engraving_raised.stl and engraving_cut.stl beside body.stl, and what was left out.
+
+    Flange-edge marks are left out: this look model has its own, thicker flange."""
+    spec = P.get("engraving") or {}
+    spec = dict(spec, marks=[m for m in spec.get("marks", []) if m["place"] != "flange"])
+    left = [f"'{m.get('text') or 'logo'}' on the flange edge" for m in (P.get("engraving") or {}).get("marks", []) if m["place"] == "flange" and m.get("on", True)]
+    built = engraving.build(P, spec)
+    for mode in ("raised", "cut"):
+        path = Path(out) / f"engraving_{mode}.stl"
+        path.unlink(missing_ok=True)      # not the lettering of an earlier design
+        parts = [(m["V"], m["F"]) for m in built if m["mode"] == mode and "error" not in m]
+        if parts:
+            V = np.concatenate([V for V, _ in parts])
+            F = np.concatenate([F + n for (_, F), n in zip(parts, np.cumsum([0] + [len(v) for v, _ in parts]))])
+            # CAD frame (injector at z = zc0, printed injector down) to this one (injector at 0, up): a half turn about x, so nothing is mirrored
+            write_stl(path, np.c_[V[:, 0], -V[:, 1], P["frame"]["zc0"] - V[:, 2]], F)
+    return left + [f"'{m['name']}': {m['error']}" for m in built if "error" in m]
+
+
 if __name__ == "__main__":
     cfg, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -261,6 +281,8 @@ if __name__ == "__main__":
     if steel:
         first = np.cumsum([0] + [len(v) for v, _ in steel])
         write_stl(out / "steel.stl", np.concatenate([v for v, _ in steel]), np.concatenate([f + n for (_, f), n in zip(steel, first)]))
+    for t in marks(P, out):
+        print("not in the render:", t)
     keep = {k: v for k, v in G.items() if k not in ("u", "ro", "flange", "config", "params")}
     (out / "layout.json").write_text(json.dumps(dict(keep, fittings=fittings(G), flange_r=P["flange"]["R"] + 7.0)), encoding="utf-8")
     print(len(V), "vertices", len(F), "triangles")

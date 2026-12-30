@@ -170,6 +170,7 @@
     '9.13': V('', 'sec-mount', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.14': V('', 'sec-iso', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.12': V('', 'sec-media', false, [['cad-parts', 'CAD parts']], 'plain'),
+    '9.15': V('', 'sec-engrave', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6': V('', 'sec-cad-list sec-cad-store', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6/*': V('', 'sec-cad-part sec-cad-view sec-cad-checks', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.7': V('', 'sec-stl', false, [['stl-check', 'Print check of a file']], 'plain'),

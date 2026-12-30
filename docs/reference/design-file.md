@@ -634,6 +634,26 @@ How the engine is held. No solver reads it and its strength is NOT CHECKED. See 
 | `mount.rod_d` | Strut or actuator diameter, m |  | `0.012` |
 | `mount.anchor_radius` | Radius of the vehicle end of each actuator, m. None = clear of the flange at full swing |  |  |
 | `mount.swing` | Largest swing of a gimbal or trunnion mount, deg each way |  | `5` |
+
+## `engraving`
+
+Lettering, logos and patterns on the body. No solver reads them. See [CAD parts](../models/cad-parts.md#engraving).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `engraving.marks[].on` | On |  | yes |
+| `engraving.marks[].text` | Lettering, if there is no `svg` |  |  |
+| `engraving.marks[].svg` | A logo or pattern as the text of an SVG file |  |  |
+| `engraving.marks[].place` | Place: `chamber`, `nozzle`, `flange` |  | `chamber` |
+| `engraving.marks[].mode` | Mode: `raised`, `cut` |  | `raised` |
+| `engraving.marks[].size` | Height of the mark, m |  | `0.012` |
+| `engraving.marks[].depth` | Height off the surface or depth into it, m |  | `0.0005` |
+| `engraving.marks[].station` | Centre along the place, 0 at the injector end |  | `0.5` |
+| `engraving.marks[].angle` | Centre about the axis, deg |  | `90` |
+| `engraving.marks[].tilt` | Turn of the mark on the surface, deg |  | `0` |
+| `engraving.marks[].copies` | Equal copies about the axis, for a pattern |  | `1` |
+| `engraving.min_stroke` | Thinnest stroke or gap the printer resolves, m (a workshop setting) |  | `0.0005` |
+| `engraving.max_depth` | Tallest raised or deepest cut mark before a warning, m (a workshop setting) |  | `0.001` |
 | `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
 ## `gas_side`

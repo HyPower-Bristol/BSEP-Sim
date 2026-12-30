@@ -189,30 +189,32 @@ def write_stl(path, meshes):
 
 
 def cad_files(P, node_kind, d, voxel):
-    """STL files the part builder adds to and cuts from this part: (add, cut), either None."""
-    from bsep_sim.cad import isogrid, mounts      # both use this module
+    """STL files the part builder adds to and cuts from this part: (add, cut), either None. Body features, mounts, isogrid and engraving share them."""
+    from bsep_sim.cad import engraving, isogrid, mounts      # all of them use this module
     spec, mount, grid = P.get("body"), P.get("mount"), P.get("isogrid")
-    if not (spec or mount or grid) or node_kind not in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
-        return None, None
-    h = max(voxel, 0.3)
-    add = cut = None
-    if node_kind != "flange":
-        split = P["wall"]["x_throat_c"] + P["frame"]["zc0"]
-        solids = (features(P, spec, h)[0] if spec else []) + (mounts.printed(P, mount, h)[0] if mount else [])
-        meshes = [(V, F) for _, V, F, _ in solids]
-        if node_kind != "assembly":      # a jacket part takes the triangles of its own half; the solid is closed again by the part builder's voxels
-            meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
-        if grid:
-            mid = None if node_kind == "assembly" else ("low" if node_kind == "jacket_chamber" else "high")
-            got = isogrid.shell(P, grid, mount, max(voxel, 0.5), split if mid else None, mid == "high")
-            if got:
-                meshes.append(got[0][:2])
-        if meshes:
-            add = d / "body_add.stl"
-            write_stl(add, meshes)
-    if spec and node_kind in ("assembly", "flange"):
-        c = scallop_cut(P, spec, h)
-        if c:
-            cut = d / "body_cut.stl"
-            write_stl(cut, [c[:2]])
-    return add, cut
+    add, cut = engraving.cad_meshes(P, node_kind)
+    if (spec or mount or grid) and node_kind in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
+        h = max(voxel, 0.3)
+        if node_kind != "flange":
+            split = P["wall"]["x_throat_c"] + P["frame"]["zc0"]
+            solids = (features(P, spec, h)[0] if spec else []) + (mounts.printed(P, mount, h)[0] if mount else [])
+            meshes = [(V, F) for _, V, F, _ in solids]
+            if node_kind != "assembly":      # a jacket part takes the triangles of its own half; the solid is closed again by the part builder's voxels
+                meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
+            if grid:
+                mid = None if node_kind == "assembly" else ("low" if node_kind == "jacket_chamber" else "high")
+                got = isogrid.shell(P, grid, mount, max(voxel, 0.5), split if mid else None, mid == "high")
+                if got:
+                    meshes.append(got[0][:2])
+            add = meshes + add
+        if spec and node_kind in ("assembly", "flange"):
+            c = scallop_cut(P, spec, h)
+            if c:
+                cut = [c[:2]] + cut
+    out = []
+    for name, meshes in (("body_add", add), ("body_cut", cut)):
+        path = d / f"{name}.stl" if meshes else None
+        if path:
+            write_stl(path, meshes)
+        out.append(path)
+    return tuple(out)

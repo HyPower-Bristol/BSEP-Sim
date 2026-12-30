@@ -41,8 +41,8 @@ def cfg():
 @needs_node
 def test_every_branch_and_part_has_a_main_action():
     tree = node(f"const S = require({json.dumps(str(JS / 'state.js'))}); console.log(JSON.stringify(S.TREE.filter(g => ['structure', 'make'].includes(g.stage)).flatMap(g => g.kids.flatMap(k => [k.id].concat((k.kids || []).map(x => x.id))))))")
-    src = SRC["br_structure.js"] + SRC["r15_joints.js"] + SRC["br_make.js"] + SRC["cad.js"] + SRC["st_stl.js"] + SRC["st_stlgeo.js"] + SRC["fittings.js"] + SRC["body.js"] + SRC["mounts.js"] + SRC["isogrid.js"] + SRC["looks.js"]
-    assert len(tree) == 48
+    src = SRC["br_structure.js"] + SRC["r15_joints.js"] + SRC["br_make.js"] + SRC["cad.js"] + SRC["st_stl.js"] + SRC["st_stlgeo.js"] + SRC["fittings.js"] + SRC["body.js"] + SRC["mounts.js"] + SRC["isogrid.js"] + SRC["engraving.js"] + SRC["looks.js"]
+    assert len(tree) == 49
     for i in tree:
         line = next(ln for ln in src.splitlines() if f"C.branch('{i}'," in ln)
         assert re.search(r"act: |\bact\b", line), i
