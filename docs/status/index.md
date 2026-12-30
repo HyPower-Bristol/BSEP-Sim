@@ -380,7 +380,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |
 | X25 | Local calculation server for other programs (REST and WebSocket) | 3 Works, unchecked |  | bsep serve |
-| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked |  | Grid convergence index. It judges the mesh only and says nothing about the model |
+| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked |  | Grid convergence index, the peak wall read between stations and the sector read at one place on every mesh. It judges the mesh only and says nothing about the model |
 
 ## tools/ scripts that should become features
 

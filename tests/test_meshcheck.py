@@ -52,3 +52,16 @@ def test_task_on_the_demo_engine():
     assert [lv["label"] for lv in m["levels"]] == ["60 stations", "120 stations", "240 stations"]
     with pytest.raises(ValueError):
         tier3.run_task("mesh_check", cfg, dict(what="cfd"))
+
+
+def test_peak_between_the_stations():
+    """A parabola has its top where it is, whatever the spacing. At the end of the profile the end value stands."""
+    for n in (7, 12, 31):
+        x = np.linspace(-1.0, 2.0, n)
+        assert meshcheck.peak(1163.0 - 40 * (x - 0.137) ** 2) == pytest.approx(1163.0, abs=1e-9)
+    assert meshcheck.peak([1.0, 2.0, 3.0]) == 3.0 and meshcheck.peak([3.0, 1.0, 1.0]) == 3.0 and meshcheck.peak([1.0, 1.0, 1.0]) == 1.0
+
+
+def test_no_band_still_says_how_far_apart_the_meshes_are():
+    r = meshcheck.gci((1.0, 2.0, 4.0), [10.0, 14.0, 6.0], 100.0)
+    assert r["verdict"] == "unclear" and "0.08 times" in r["message"]
