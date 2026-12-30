@@ -126,3 +126,11 @@ def test_the_mount_is_on_the_full_render_body(demo):
     z = np.array([-g["uc"]])
     assert hero.distance(mounted, x, y, z)[0] < 0 < hero.distance(bare, x, y, z)[0]
     assert len(mounted["eyes"]) == 2
+
+
+def test_lug_faces_print_without_support(demo):
+    faces = [(V, F) for n, V, F, _ in mounts.printed(demo, spec("lugs"), 0.3)[0] if n.startswith("mount-face")]
+    assert len(faces) == 4
+    for V, F in faces:
+        assert closed_volume(V, F) > 0
+        assert overhang(V[F].astype("float32"), bed_tol=-1e9)["significant_mm2"] == 0
