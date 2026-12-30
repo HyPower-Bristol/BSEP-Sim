@@ -22,7 +22,7 @@ Jet damping, Coriolis and thrust terms appear explicitly. m drc/dt + mdot_out (r
 body, of the propellant on its way from the tanks to the nozzle exit. Without it the turn would depend on the speed over the
 ground. Its own rate of change (start-up, shut-down) is left out.
 
-Validity guards (raise `ValidityError`): angle of attack beyond `alpha_max` (the Barrowman model assumes small
+Validity guards (raise `ValidityError`): angle of attack beyond `alpha_max` at a state of the flight (the Barrowman model assumes small
 alpha), flow reaching the tail first, altitude outside the US76 range of `atmosphere.py`, fin/body aerodynamics
 outside their Mach validity (see aero.py). Roll aerodynamics (fin cant, roll damping) are not modelled: the vehicle
 is aerodynamically roll-neutral.
@@ -209,16 +209,14 @@ class _Sim:
             ul = math.hypot(u[0], u[1])
             alpha = math.atan2(ul, u[2])
             q_dyn = 0.5 * rho * speed * speed
-            if alpha > self.alpha_max and speed > ALPHA_GUARD_MIN_SPEED and not (t > self.eng.burn_end and q_dyn < self.coast_guard_q):
-                raise ValidityError(
-                    f"t={t:.3f}s: angle of attack {math.degrees(alpha):.1f} deg exceeds alpha_max "
-                    f"{math.degrees(self.alpha_max):.1f} deg (Barrowman small-alpha model, reverse flow if > 90)")
             re = rho * speed * self.L / mu
             powered = self.eng.active(t) and self.eng.thrust_at(t) > 0
             ca = self._ca(mach, re, powered)
             fa = np.array([0.0, 0.0, -q_dyn * self.aref * ca])
             if ul > 1e-6 * speed:
-                sa = static_aero(self.rk.aero, mach, alpha, self.rk.body_lift, self.rk.allow_transonic)
+                # the model ends at 90 degrees. Beyond it are trial states of the integrator and states the guard lets through (below
+                # 3 m/s, or the turn-over at apogee), where the air force is small: `steep` judges the flight itself
+                sa = static_aero(self.rk.aero, mach, min(alpha, math.pi / 2), self.rk.body_lift, self.rk.allow_transonic)
                 fn = q_dyn * self.aref * sa.cn
                 fa[0] = -fn * u[0] / ul
                 fa[1] = -fn * u[1] / ul
@@ -259,6 +257,17 @@ class _Sim:
         dy[6:10] = _qdot(q, w)
         dy[10:13] = sol[3:]
         return dy
+
+    def steep(self, t, y):
+        """(angle of attack, whether the 6-DOF aerodynamic model no longer holds there). For states of the flight, not the
+        integrator's trial states: a long step across burnout tries velocities the vehicle never has, tail first among them."""
+        R = quat_to_R(y[6:10] / np.linalg.norm(y[6:10]))
+        zc = self.mm.properties(t)[2]
+        u = y[3:6] + _cross(y[10:13], np.array([0.0, 0.0, zc])) - R.T @ self.wind(self.la.site_altitude + y[2])
+        speed = float(np.linalg.norm(u))
+        alpha = math.atan2(math.hypot(u[0], u[1]), u[2])
+        coasting = t > self.eng.burn_end and 0.5 * self.env(y[2])[0] * speed * speed < self.coast_guard_q
+        return alpha, self.aero_forces and speed > ALPHA_GUARD_MIN_SPEED and alpha > self.alpha_max and not coasting
 
     # --- 3 DOF: point mass with an axis that swings in the air flow. No roll, thrust offset or aerodynamic damping
     def _normal(self, mach):
@@ -475,6 +484,14 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
         evs = [(g_apo, -1)]
     elif stop == "ground":
         evs = [(g_gnd, -1)]
+    if mode == "6dof":
+        def too_steep(t, y):
+            return ValidityError(
+                f"t={t:.3f}s: angle of attack {math.degrees(sim.steep(t, y)[0]):.1f} deg exceeds alpha_max "
+                f"{math.degrees(alpha_max):.1f} deg (Barrowman small-alpha model, reverse flow if > 90)")
+        if sim.steep(t_now, y0)[1]:
+            raise too_steep(t_now, y0)
+        evs.append((lambda t, y: -1.0 if sim.steep(t, y)[1] else 1.0, -1))     # last in the list
     if integrator == "dop853":
         ev_list = []
         for g, d in evs:
@@ -486,11 +503,15 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
         if sol.status == -1:
             raise RuntimeError(sol.message)
         t_end = sol.t[-1]
+        if mode == "6dof" and sol.t_events[-1].size:
+            raise too_steep(float(sol.t_events[-1][0]), sol.y_events[-1][0])
         tt = np.arange(t_now, t_end, dt_out)
         tt = np.append(tt, t_end)
         yy = sol.sol(tt).T
     else:
         tt, yy, hit = _rk4(f, t_now, y0, t_max, dt, evs)
+        if mode == "6dof" and hit is not None and hit[0] == len(evs) - 1:
+            raise too_steep(float(tt[-1]), yy[-1])
     if mode == "6dof":
         q = yy[:, 6:10]
         q = q / np.linalg.norm(q, axis=1)[:, None]
