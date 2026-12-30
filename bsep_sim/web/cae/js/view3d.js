@@ -128,6 +128,7 @@
   const FIN_PARTS = [['liner', 'Liner'], ['closeout', 'Outer wall'], ['inj', 'Injector']], FIN_KINDS = [['auto', 'From design'], ['printed', 'As printed'], ['machined', 'Machined'], ['steel', 'Steel']];
   const finishOf = (mat, group, cut, choice) => {
     if (group === 'fit') return FINISH.steel;
+    if (group === 'body') group = 'closeout';      // lugs, ribs and flange are printed with the outer wall
     if (group === 'col') return ['#3d8fc4', 0.35, 0, 0, 0];      // the fuel itself, not a metal
     const part = group === 'chan' ? 'liner' : group, kind = cut ? 'machined' : (choice && choice[part] && choice[part] !== 'auto') ? choice[part] : part === 'inj' ? 'machined' : 'printed';
     return kind === 'steel' ? FINISH.steel : FINISH[family(mat)][kind];
@@ -504,6 +505,8 @@
           if (L) want.line = Object.assign({ key: ['line', this.sceneKey, x, r0, radius].join('|'), group: 'fit' }, asIs(L));
         }
       }
+      const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
+      for (const M of (B ? B.meshes : [])) want['body-' + M.name] = { key: ['body', M.name, this.sceneKey, bodyKey].join('|'), group: 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0] };
       const F3 = man && C.FIT.paint();      // a CFD result colours the manifold, on the same banded legend as the other fields
       if (F3) { const lo = Math.min(...F3.values), hi = Math.max(...F3.values), P = [], N = [], val = [];
         for (let i = 0; i + 2 < F3.triangles.length; i += 3) { const [a, b, c] = F3.triangles.slice(i, i + 3).map(k => F3.positions.slice(3 * k, 3 * k + 3).map((v, j) => v + (j ? 0 : g.x0))), n = vnorm(vcross(vsub(b, a), vsub(c, a)));
@@ -638,7 +641,7 @@
     const gl = this.gl, g = this.g; if (!gl || this.lost || !g || !this.mainMesh) return null; const dpr = this.canvas.width / this.size()[0], cx = Math.floor(px * dpr), cy = Math.floor(this.canvas.height - py * dpr - 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pk.fbo); gl.viewport(-cx, -cy, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const P = this.P.pick, m = this.matrices(); gl.useProgram(P.p); this.setUniforms(P, m); gl.uniform1f(P.u.uX0, g.x0); gl.uniform1f(P.u.uX1, g.x1);
-    const list = this.drawList().filter(d => d.group !== 'fit' && (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
+    const list = this.drawList().filter(d => d.group !== 'fit' && d.group !== 'body' && (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
     const o = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     if (!o[3]) return null; const x = g.x0 + (o[0] * 256 + o[1]) / 65535 * (g.x1 - g.x0), ang = ((o[2] / 255 - 0.5) * 360 + 360) % 360; return { x, ang, id: o[3], list };
   };

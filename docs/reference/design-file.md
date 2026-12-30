@@ -526,6 +526,27 @@ How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the 
 | `collector.blend` | Blend radius where a transfer passage leaves the ring, m. None = up to 2 mm |  |  |
 | `collector.passages` | Transfer passages into the injector. None = 4 |  |  |
 
+## `body`
+
+Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `body.lugs.count` | Number of mounting lugs, equally spaced |  | `2` |
+| `body.lugs.station` | Bore centre, fraction of the length from the injector face |  | `0.45` |
+| `body.lugs.bore` | Bore diameter |  | `0.008` |
+| `body.lugs.thickness` | Plate thickness | m | `0.006` |
+| `body.lugs.reach` | Bore centre out from the wall |  | `0.018` |
+| `body.lugs.angle` | Angle of the first lug about the axis |  | `0` |
+| `body.ribs.count` | Number of ribs, equally spaced |  | `4` |
+| `body.ribs.start` | First end, fraction of the length from the injector face |  | `0.55` |
+| `body.ribs.end` | Second end, fraction of the length |  | `0.8` |
+| `body.ribs.height` | Height off the wall | m | `0.004` |
+| `body.ribs.width` | Thickness | m | `0.003` |
+| `body.ribs.bridge` | Straight outer edge across the throat |  | yes |
+| `body.scallop` | Depth of the flange scallops |  |  |
+| `body.fillet` | Blend radius where a lug or rib meets the wall |  | `0.003` |
+
 ## `gas_side`
 
 Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md).

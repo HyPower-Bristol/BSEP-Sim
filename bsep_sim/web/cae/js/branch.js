@@ -155,6 +155,7 @@
     '9.4/purge': V('', 'sec-mpurge', false, [['mass-purge', 'Purge'], ['mass-fill', 'Fill']], 'plain'),
     '9.5': V('', 'sec-freeze sec-frzst', false, [['frozen-copy', 'Frozen copy'], ['as-built-file', 'As-built file']], 'plain'),
     '9.7': V('', 'sec-fittings', false, [['cad-parts', 'CAD parts']], 'plain'),
+    '9.9': V('', 'sec-body', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.8': V('', 'sec-collector', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6': V('', 'sec-cad-list sec-cad-store', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6/*': V('', 'sec-cad-part sec-cad-view sec-cad-checks', false, [['cad-parts', 'CAD parts']], 'plain'),
