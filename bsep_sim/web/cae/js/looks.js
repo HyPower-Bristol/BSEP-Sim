@@ -19,7 +19,7 @@
   L.select = id => '<select class="v3sel" aria-label="Look of the 3-D view, pictures and videos" data-look="1"' + (id ? ' id="' + id + '"' : '') + '>' + NAMES.map(n => '<option value="' + n[0] + '"' + (n[0] === look() ? ' selected' : '') + '>' + n[1] + '</option>').join('') + '</select>';
 
   /* ---- light and floor of the full render ---- */
-  const VS = 'attribute vec3 aP;uniform mat4 uMVP;varying vec3 vW;void main(){vW=aP;gl_Position=uMVP*vec4(aP,1.0);}';
+  const VS = 'attribute vec3 aP;uniform mat4 uMVP;uniform vec3 uShift;varying vec3 vW;void main(){vW=aP+uShift;gl_Position=uMVP*vec4(vW,1.0);}';
   const PACK = 'vec4 pack(float z){vec4 e=fract(z*vec4(1.0,255.0,65025.0,16581375.0));return e-e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);}';
   const FSZ = 'precision highp float;varying vec3 vW;' + CLIP + PACK + 'void main(){if(clipped(vW))discard;gl_FragColor=pack(gl_FragCoord.z);}';
   const FSF = 'precision highp float;varying vec3 vW;uniform mat4 uLMVP;uniform sampler2D uSM;uniform vec2 uC;uniform float uR;uniform float uStr;'
@@ -44,7 +44,7 @@
   };
   /* uniforms of the main program, and in the full look the shadow map and the floor. Runs before the solids are drawn. */
   L.before = (S, m, list) => {
-    const gl = S.gl, P = S.P.main, on = full(); S.root.classList.toggle('v3full', on); let key = [-0.45, 0.62, 0.64], lm = null;
+    const gl = S.gl, P = S.P.main, on = full(); S.root.classList.toggle('v3full', on || !!(S.bu && S.bu.dark)); let key = [-0.45, 0.62, 0.64], lm = null;
     if (on) {
       const k = init(S), g = S.g, R = Math.max(g.rmax, ...Object.values(S.fitCache || {}).map(e => e.reach)), c = [(g.x0 + g.x1) / 2, 0, 0], W = keyDir(S);
       const r = 1.15 * Math.hypot((g.x1 - g.x0) / 2 + 30, 1.6 * R);
@@ -93,7 +93,7 @@
     x.globalAlpha = 1 / (i + 1); x.drawImage(t, 0, 0); x.globalAlpha = 1;
   };
   const backdrop = (x, w, h) => {
-    if (full()) return L.paint(x, w, h);
+    if (full() || L.dark) return L.paint(x, w, h);
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, C.cv('--body-top')); g.addColorStop(0.45, C.cv('--body-mid')); g.addColorStop(0.82, '#9fb2cc'); g.addColorStop(1, C.cv('--body-bot')); x.fillStyle = g; x.fillRect(0, 0, w, h);
   };
 

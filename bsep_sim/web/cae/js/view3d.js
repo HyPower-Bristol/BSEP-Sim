@@ -46,10 +46,10 @@
   const buf = (gl, target, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); COUNT.buffers++; return b; };
   const delBuf = (gl, b) => { if (b) { gl.deleteBuffer(b); COUNT.buffers--; } };
 
-  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;varying vec3 vO;'
-    + 'void main(){vO=aN;vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
-  const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
-    + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
+  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;uniform vec3 uShift;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;varying vec3 vO;'
+    + 'void main(){vec3 p=aP+uShift;vO=aN;vW=p;vN=mat3(uMV)*aN;vE=(uMV*vec4(p,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(p,1.0);}';
+  const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;uniform float uXLoOn;uniform float uXLo;uniform float uArc;'
+    + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;if(uXLoOn>0.5&&w.x<uXLo)return true;if(uArc>0.0&&fract(atan(w.z,w.y)/6.2831853+0.25)>uArc)return true;return false;}';
   /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
   const METAL = 'uniform float uMetal;uniform float uRough;uniform float uLamp;uniform vec3 uShade;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
     + 'float lit(vec3 w){vec3 p=(uLMVP*vec4(w,1.0)).xyz*0.5+0.5;float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/1536.0;s+=step(p.z-0.004,dot(texture2D(uSM,p.xy+o),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)));}return s/4.0;}'
@@ -548,14 +548,14 @@
           tint: full ? new Float32Array(M.positions.length / 3) : undefined, colour: full ? hero.colour : undefined };
       }
     }
-    for (const name in this.fitCache) if (!want[name] || want[name].key !== this.fitCache[name].key) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
+    for (const name in this.fitCache) if (want[name] ? want[name].key !== this.fitCache[name].key : !this.bu) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
     for (const name in want) {
       const w = want[name]; let e = this.fitCache[name];
       if (!e) {
-        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0, x0 = Infinity, x1 = -Infinity;
-        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
+        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0, x0 = Infinity, x1 = -Infinity, cy = 0, cz = 0;
+        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); cy += 3 * y / w.P.length; cz += 3 * z / w.P.length; vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
         if (w.index) ib.a = w.index, ib.n = w.index.length; else for (let i = 0; i + 2 < w.P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
-        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, x0, x1, field: !!w.val };
+        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, x0, x1, cy, cz, field: !!w.val };
         if (w.val) { e.mesh.val.set(w.val); this.pushVal(e.mesh); }
         if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; e.shade = w.shade; }
         this.needFit = true; this.invalidate();      // the view grows to hold it
@@ -570,8 +570,8 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1.16, 1.36, 1.4][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
-      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0); gl.uniform1f(u.uXOn, d.clip != null || this.st.cross ? 1 : 0); gl.uniform1f(u.uXc, d.clip != null ? d.clip : this.st.xc);
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1.16, 1.36, 1.4][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.paint ? d.paint : d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
+      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0); gl.uniform1f(u.uXOn, d.clip != null || this.st.cross ? 1 : 0); gl.uniform1f(u.uXc, d.clip != null ? d.clip : this.st.xc); gl.uniform1f(u.uXLoOn, d.lo != null ? 1 : 0); gl.uniform1f(u.uXLo, d.lo || 0); gl.uniform1f(u.uArc, d.arc != null ? d.arc : 0); gl.uniform3fv(u.uShift, d.shift || [0, 0, 0]);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
     }
@@ -591,7 +591,7 @@
     const PL = this.P.line; gl.useProgram(PL.p); this.setUniforms(PL, m); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     if (s.edges || A.wire) { gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(PL.u.uClipOn, 1); gl.uniform4f(PL.u.uCol, 0.04, 0.06, 0.1, 0.8); gl.drawArrays(gl.LINES, 0, this.nLines); }
     gl.useProgram(P.p); gl.depthMask(false); this.drawSet(P, list.filter(d => d.tr), m);   // transparent: closeout, gas
-    if (this.st.flow && this.particles) this.drawParticles(m);
+    if (this.bu) V.build.extra(this, m); else if (this.st.flow && this.particles) this.drawParticles(m);
     gl.useProgram(PL.p); if (!this.shot) { if (!this.hero() && !this.bu) this.drawCursor(PL); if (!this.bu) this.drawTC(PL, m); } gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     if (!this.shot) { this.drawTriad(m); this.updateCaption(); }
   };
@@ -652,15 +652,19 @@
     const mm = g.k.map((k, i) => g.dx * k / g.cps[i]), L = this.model && this.model.L, vmax = L ? Math.max(...L.velocity.filter(Number.isFinite)) : 10;
     return { P, NP, mm, slow: Math.max(1, vmax * 1000 * 2.5 / mm.reduce((a, v) => a + v, 0)), pos: new Float32Array(NP * 3), col: new Float32Array(NP * 3) };
   };
+  /* a point of the channel whose centre angle is ang, at station s; a and b (0 to 1) place it across the width and the height */
+  VP.chanAt = function (ang, s, a, b) {
+    const g = this.g, i = clamp(Math.floor(s), 0, g.n - 2), x = g.x[i] + (g.x[i + 1] - g.x[i]) * (s - i), E = gAt(g, s);
+    return { x, E, th: E.th + ang - E.wc / (2 * E.rin) + (E.fl * 0.5 + (a - 0.5) * E.fl * 0.55) / E.rin, rho: E.rin + E.h * (0.15 + 0.7 * b) };
+  };
   VP.stepParticles = function (dt) {
     const g = this.g; if (!g || !g.nb) return; if (!this.particles) { this.particles = this.initParticles(); if (!this.particles) return; }
     const pt = this.particles, L = this.model && this.model.L, pal = (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT).map(hex), [tlo, thi] = this.tbRange(), dir = g.flow, n = g.n;
     const vAt = x => L && L.velocity ? interp(L.x, L.velocity, x) : 10, tAt = x => L && L.T_b ? interp(L.x, L.T_b, x) : 300, move = REDUCED() ? 0 : 1;
     for (let k = 0; k < pt.NP; k++) {
       const p = pt.P[k], sg = p.sg; if (move) { const at = clamp(Math.round(p.s), 0, n - 1); p.s += dir * dt * vAt(g.x[at]) * 1000 / pt.slow / pt.mm[at]; if (dir > 0 ? p.s > sg.ib : p.s < sg.ia) p.s = dir > 0 ? sg.ia : sg.ib; }
-      const i = clamp(Math.floor(p.s), 0, n - 2), f = p.s - i, x = g.x[i] + (g.x[i + 1] - g.x[i]) * f, E = gAt(g, p.s);
-      const th = E.th + sg.ang - E.wc / (2 * E.rin) + (E.fl * 0.5 + (p.a - 0.5) * E.fl * 0.55) / E.rin, rho = E.rin + E.h * (0.15 + 0.7 * p.b);
-      pt.pos[k * 3] = x; pt.pos[k * 3 + 1] = rho * Math.cos(th); pt.pos[k * 3 + 2] = rho * Math.sin(th);
+      const c = this.chanAt(sg.ang, p.s, p.a, p.b), x = c.x;
+      pt.pos[k * 3] = x; pt.pos[k * 3 + 1] = c.rho * Math.cos(c.th); pt.pos[k * 3 + 2] = c.rho * Math.sin(c.th);
       const tt = clamp((tAt(x) - tlo) / ((thi - tlo) || 1), 0, 1) * 11, c0 = pal[Math.floor(tt)], c1 = pal[Math.min(11, Math.floor(tt) + 1)], fr = tt - Math.floor(tt);
       for (let q_ = 0; q_ < 3; q_++) pt.col[k * 3 + q_] = c0[q_] + (c1[q_] - c0[q_]) * fr;
     }

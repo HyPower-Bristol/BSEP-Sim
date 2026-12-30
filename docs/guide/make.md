@@ -181,14 +181,14 @@ With Blender 4.0 or later installed, the same page also renders a picture or a t
 
 ### Build-up animation
 
-**Play the build-up** shows the open design appearing piece by piece in the 3-D view: the gas contour, inner wall, channels, ribs, outer wall and injector plate, then the coolant flowing, then the ports, engraving, flange and mounts that the design has. It takes 30 s, with play, pause and a time slider. **Save video** records it at 1920 x 1080 in the look chosen for the view.
+**Play the build-up** puts the open design together piece by piece in the 3-D view under a moving camera. The contour is drawn and revolved, then come the inner wall, the channels one after another round the engine, ribs, outer wall and injector plate, then the coolant flowing, then the ports, engraving, flange and mounts that the design has. It takes 30 s, with play, pause and a time slider. **Save video** records it at 1920 x 1080 in the look chosen for the view.
 
 <figure markdown>
 ![Coolant running through the channels of the demo engine in the build-up animation](../img/app/make-build-up.webp)
 <figcaption>The coolant step. Colour is coolant temperature.</figcaption>
 </figure>
 
-Particle colour is the coolant temperature and particle speed follows the coolant velocity at each station, both from the cooling results. The flow is slowed by the factor written on the picture. Without cooling results the step is left out. Only the first cooling circuit is drawn. The animation shows how the parts fit together, not the order they are made in.
+The coolant is drawn as streaks on a dark background. Their colour is the coolant temperature and their speed and length follow the coolant velocity at each station, both from the cooling results. The flow is slowed by the factor written on the picture. Without cooling results the step is left out. Only the first cooling circuit is drawn. The animation shows how the parts fit together, not the order they are made in.
 
 ## Mounting
 

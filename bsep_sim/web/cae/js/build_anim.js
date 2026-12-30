@@ -1,17 +1,27 @@
 // Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
-/* The build-up animation of the 3-D view: the engine of the open design appears piece by piece, then the coolant runs through its channels, then
-   the rest is fitted. view3d.js calls apply() from drawList() and tick() from frame(); looks.js records it. Nothing here computes a result: the
-   flow takes its speed and colour from the cooling results (view3d.js stepParticles) and is left out when there are none. */
+/* The build-up animation of the 3-D view: the engine of the open design is put together piece by piece under a moving camera, then the coolant
+   runs through its channels as glowing streaks. view3d.js calls apply() from drawList(), extra() from draw() and tick() from frame(); looks.js
+   records it. Nothing here computes a result: the streaks take their speed and colour from the cooling results (view3d.js stepParticles) and are
+   left out when there are none. */
 (function (C) {
-  const { H, A, q } = C, V = C.view3d, L = V.looks, B = V.build = {};
-  const TOTAL = 30, FPS = 30, ORBIT = 0.045;
-  /* key, seconds (scaled to TOTAL over the steps this design has), label, the draws that appear in the step */
+  const { A, q } = C, V = C.view3d, L = V.looks, B = V.build = {};
+  const TOTAL = 30, FPS = 30, TAU = Math.PI * 2, D2R = Math.PI / 180;
+  /* key, seconds (scaled to TOTAL over the steps this design has), label, the draws that appear in the step, and the camera:
+     [bearing deg, elevation deg, distance as a part of the whole-engine distance, point looked at along the engine (0 injector, 1 exit, 't' throat)] */
   const STEPS = [
-    ['gas', 2.5, 'Gas contour', /^gas$/], ['liner', 3, 'Inner wall', /^hot$/], ['chan', 4, 'Cooling channels', /^chw$/], ['rib', 2.5, 'Ribs between the channels', /^rib$/],
-    ['outer', 3, 'Outer wall and channel manifolds', /^(cli|clo|man_[ab])$/], ['inj', 2, 'Injector plate', /^inj$/], ['flow', 8, 'Coolant flow', null],
-    ['ports', 2.5, 'Ports and fuel outlet', /^fit-(inlet|outlet|line|manifold)$/], ['eng', 2, 'Engraving', /^fit-eng-/], ['body', 3, 'Flange, ribs and mounts', /^fit-/], ['done', 4, 'Finished engine', null]
+    ['gas', 3, 'Gas contour', /^gas$/, [[0, 0, 0.95, 0.5], [0, 4, 0.9, 0.5], [32, 20, 0.85, 0.5]]],
+    ['liner', 2.5, 'Inner wall', /^hot$/, [[38, 22, 0.82, 0.45], [52, 24, 0.75, 0.55]]],
+    ['chan', 3.5, 'Cooling channels', /^chw$/, [[-8, 14, 0.5, 't'], [22, 20, 0.52, 't'], [40, 26, 0.8, 0.5]]],
+    ['rib', 2, 'Ribs between the channels', /^rib$/, [[40, 26, 0.6, 't'], [20, 30, 0.55, 't']]],
+    ['outer', 2.5, 'Outer wall and channel manifolds', /^(cli|clo|man_[ab])$/, [[30, 22, 0.85, 0.5], [8, 14, 0.8, 0.5]]],
+    ['inj', 2, 'Injector plate', /^inj$/, [[-62, 22, 0.55, 0.05], [-50, 16, 0.45, 0.05]]],
+    ['flow', 7, 'Coolant flow', null, [[24, 14, 0.36, 't'], [6, 12, 0.3, 't'], [-20, 18, 0.7, 0.45], [-34, 24, 0.85, 0.5]]],
+    ['ports', 2.5, 'Ports and fuel outlet', /^fit-(inlet|outlet|line|manifold)$/, [[-36, 26, 1.0, 0.35], [-16, 20, 0.88, 0.35]]],
+    ['eng', 2, 'Engraving', /^fit-eng-/, [[-6, 10, 0.42, 0.4], [14, 12, 0.36, 0.45]]],
+    ['body', 2.5, 'Flange, ribs and mounts', /^fit-/, [[30, 30, 0.95, 0.45], [52, 24, 0.82, 0.45]]],
+    ['done', 6.5, 'Finished engine', null, [[-52, 20, 0.62, 0.2], [-50, 18, 0.42, 0.08], [-18, 12, 0.42, 0.35], [20, 16, 0.55, 0.6], [38, 22, 0.95, 0.5]]]
   ];
   const stepOf = name => { const s = STEPS.find(s_ => s_[3] && s_[3].test(name)); return s ? s[0] : null; };
   const smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
@@ -23,34 +33,125 @@
     const have = new Set(solids(S).map(d => stepOf(d.name)));
     const steps = STEPS.filter(s => (s[0] === 'flow' ? results(S) : s[0] === 'done' || have.has(s[0])));
     const k = TOTAL / steps.reduce((a, s) => a + s[1], 0); let t = 0;
-    S.bu.steps = steps.map(s => ({ key: s[0], label: s[2], t0: t, t1: (t += s[1] * k) }));
+    S.bu.steps = steps.map(s => ({ key: s[0], label: s[2], cam: s[4], t0: t, t1: (t += s[1] * k) }));
   };
   const at = bu => { const i = bu.steps.findIndex(s => bu.t < s.t1); return i < 0 ? bu.steps.length - 1 : i; };
+
+  /* ---- the camera: a path through the keys of each step, eased over the joins ---- */
+  const shot = (S, s, p) => {
+    const K = s.cam, u = smooth(p) * (K.length - 1), i = Math.min(K.length - 2, Math.floor(u)), f = u - i, g = S.g;
+    const x = k => (k[3] === 't' ? g.xt : g.x0 + (g.x1 - g.x0) * k[3]), mix = (a, b) => a + (b - a) * f;
+    return [mix(K[i][0], K[i + 1][0]), mix(K[i][1], K[i + 1][1]), mix(K[i][2], K[i + 1][2]), mix(x(K[i]), x(K[i + 1]))];
+  };
+  const camera = S => {
+    const bu = S.bu, i = at(bu), now = bu.steps[i], c = S.cam, size = S.size().join('x');
+    if (bu.size !== size) { c.yaw = 30 * D2R; c.pitch = 22 * D2R; S.fit(); bu.size = size; bu.d0 = c.dist; }      // the distance that holds the whole engine
+    let v = shot(S, now, (bu.t - now.t0) / (now.t1 - now.t0));
+    if (i) { const from = shot(S, bu.steps[i - 1], 1), w = smooth((bu.t - now.t0) / 0.9); v = v.map((a, k) => from[k] + (a - from[k]) * w); }
+    c.yaw = v[0] * D2R; c.pitch = v[1] * D2R; c.dist = bu.d0 * v[2]; c.target = [v[3], S.shot ? 0 : -0.14 * c.dist * Math.tan(c.fov / 2), 0];      // on screen, clear of the bar
+  };
   const setTime = (S, t) => {
-    const bu = S.bu; bu.t = Math.max(0, Math.min(TOTAL, t)); const flow = bu.steps[at(bu)].key === 'flow';
+    const bu = S.bu; bu.t = Math.max(0, Math.min(TOTAL, t)); const now = bu.steps[at(bu)], flow = now.key === 'flow';
+    bu.dark = L.dark = flow;      // the streaks are read against a dark room in every look
     if (flow !== S.st.flow) { S.st.flow = flow; S.particles = null; }
     if (flow && !S.particles) S.stepParticles(0);
+    camera(S);
   };
 
+  /* ---- how each piece arrives ---- */
+  const arrive = (S, d, key, p, j, list) => {
+    const g = S.g, len = g.x1 - g.x0, e = smooth(p * 1.3);
+    if (key === 'gas') d.arc = Math.max(1e-4, smooth((p - 0.35) * 1.8));      // revolved from the contour drawn first
+    else if (key === 'rib' || key === 'outer' || key === 'eng') d.arc = Math.max(1e-4, smooth(p * 1.2));      // wrapped round the axis
+    else if (key === 'liner') d.clip = g.x0 - 1 + (len + 2) * e;
+    else if (key === 'chan' && p < 0.82) {      // one channel after the other round the engine, each running along its own helix
+      for (let b = 0; b < g.nb; b++) {
+        const P = S.part['chh' + b], u = smooth((p * 1.25 - 0.5 * b / g.nb) / 0.5); if (!P || !u) continue;
+        list.push(Object.assign({}, d, { name: 'chh' + b, ib: P.ibF, n: P.nF, clip: g.x0 - 1 + (len + 2) * u }, u < 1 ? { hi: 1, paint: [1, 0.55, 0.22] } : null));      // the channel being made is picked out in orange
+      }
+      return;
+    } else if (key === 'inj') { d.shift = [-(1 - e) * 0.45 * len, 0, 0]; d.alpha *= smooth(p * 4); d.tr = d.alpha < 0.99; }
+    else if (key === 'ports' || key === 'body') {      // brought in from outside, one after the other
+      const c = (S.fitCache && S.fitCache[d.name.slice(4)]) || { cy: 0, cz: 0 }, r = Math.hypot(c.cy, c.cz), u = smooth((p * 1.4 - 0.08 * j) / 0.6), far = (1 - u) * g.rmax * 1.6;
+      if (!u) return; d.shift = r > 0.15 * g.rmax ? [0, far * c.cy / r, far * c.cz / r] : [-(1 - u) * 0.35 * len, 0, 0];
+    }
+    list.push(d);
+  };
   B.apply = S => {
     const bu = S.bu, i = at(bu), now = bu.steps[i], p = (bu.t - now.t0) / (now.t1 - now.t0), g = S.g;
-    if (now.key === 'done') { const hero = S.heroDraws(); if (hero) return hero; }
+    let hero = null, edge = null;
+    if (now.key === 'done') {      // in the Full render look the finished body is wiped over the parts, from the injector to the exit
+      hero = S.heroDraws(); const u = smooth(p * 4.5); if (hero && u >= 1) return hero; if (hero) edge = g.x0 - 40 + (g.x1 - g.x0 + 80) * u;
+    }
     const order = key => bu.steps.findIndex(s => s.key === key), list = [];
-    /* in the coolant step everything else turns faint so the channels can be seen through, and comes back at its end */
+    /* in the coolant step everything else turns faint so the streaks can be seen through it, and comes back at its end */
     const ghost = now.key === 'flow' ? Math.min(smooth((bu.t - now.t0) / 0.8), smooth((now.t1 - bu.t) / 0.8)) : 0;
     const all = solids(S);
     if (all.some(d => stepOf(d.name) && order(stepOf(d.name)) < 0)) { plan(S); return B.apply(S); }      // a fitting or body piece has only now arrived from the server
+    let j = 0;
     for (const d of all) {
       const k = order(stepOf(d.name)); if (k < 0 || k > i || (d.name === 'gas' && i > k)) continue;
-      if (k === i) { const e = S.fitCache && S.fitCache[d.name.slice(4)], x0 = e ? e.x0 : g.x0 - 30, x1 = e ? e.x1 : g.x1 + 30; d.clip = x0 + (x1 - x0) * smooth(p * 1.25); }
-      if (ghost > 0) { d.alpha *= 1 - ghost * (d.name === 'chw' ? 0.8 : 0.93); d.tr = true; }
       if (d.name === 'gas') d.alpha = 0.7;
-      list.push(d);
+      if (edge != null) d.lo = edge;
+      if (ghost > 0) { d.alpha *= 1 - ghost * (d.name === 'chw' ? 0.9 : 0.96); d.tr = true; }
+      if (d.name === 'gas' && now.key === 'gas' && p < 0.36) continue;
+      if (k === i) arrive(S, d, now.key, p, j++, list); else list.push(d);
     }
-    return list;
+    return edge != null ? list.concat(hero.map(d => Object.assign(d, { clip: edge }))) : list;
   };
   B.tick = (S, dt) => {
-    const bu = S.bu; if (!bu.playing) return; S.cam.yaw -= dt * ORBIT; setTime(S, bu.t + dt); if (bu.t >= TOTAL) { bu.playing = false; S.anim = false; } show(S);
+    const bu = S.bu; if (!bu.playing) return; setTime(S, bu.t + dt); if (bu.t >= TOTAL) { bu.playing = false; S.anim = false; } show(S);
+  };
+
+  /* ---- the contour drawn before it is revolved, and the coolant streaks ---- */
+  const VS = 'attribute vec3 aP;attribute vec3 aC;uniform mat4 uMVP;varying vec3 vC;void main(){vC=aC;gl_Position=uMVP*vec4(aP,1.0);}';
+  const FS = 'precision highp float;varying vec3 vC;void main(){gl_FragColor=vec4(vC,max(vC.r,max(vC.g,vC.b))*0.7);}';
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  /* a flat strip lying on the engine along the points [x, angle, radius, half width, colour], as triangles */
+  const ribbon = (out, pts) => {
+    const v = (p, side) => { const th = p[1] + side * p[3] / p[2]; out.push(p[0], p[2] * Math.cos(th), p[2] * Math.sin(th), p[4][0], p[4][1], p[4][2]); };
+    for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; v(a, -1); v(a, 1); v(b, -1); v(a, 1); v(b, 1); v(b, -1); }
+  };
+  const strips = (S, m, data) => {
+    const gl = S.gl, bu = S.bu; if (!bu.prog) { bu.prog = V.gl.program(gl, VS, FS, ['aP', 'aC']); bu.buf = V.gl.buf(gl, gl.ARRAY_BUFFER, new Float32Array(6), gl.DYNAMIC_DRAW); }
+    gl.useProgram(bu.prog.p); gl.uniformMatrix4fv(bu.prog.u.uMVP, false, m.MVP); gl.bindBuffer(gl.ARRAY_BUFFER, bu.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+    gl.disableVertexAttribArray(2); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, data.length / 6);      // the light adds up where strips overlap
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disableVertexAttribArray(1);
+  };
+  const scale = () => (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT);
+  const streaks = (S, data) => {
+    const bu = S.bu, g = S.g, pt = S.particles, r = results(S), pal = scale().map(hex), [lo, hi] = S.tbRange(), now = bu.steps[at(bu)];
+    const fade = Math.min(smooth((bu.t - now.t0) / 0.8), smooth((now.t1 - bu.t) / 0.8));
+    const value = (k, x) => { const a = r.x, v = r[k]; let i = 1; while (i < a.length - 1 && a[i] < x) i++; const f = Math.max(0, Math.min(1, (x - a[i - 1]) / ((a[i] - a[i - 1]) || 1))); return v[i - 1] + (v[i] - v[i - 1]) * f; };
+    const colour = (x, gain) => { const t = Math.max(0, Math.min(1, (value('T_b', x) - lo) / ((hi - lo) || 1))) * (pal.length - 1), i = Math.min(pal.length - 2, Math.floor(t)), f = t - i; return pal[i].map((c, n) => (c + (pal[i + 1][n] - c) * f) * gain * fade); };
+    /* the channels themselves, faint */
+    for (let b = 0; b < g.nb; b++) {
+      const pts = []; for (let s = 0; s < g.n; s += 2) { const c = S.chanAt(TAU * b / g.nb, s, 0.5, 0.5); pts.push([c.x, c.th, c.rho, c.E.wc * 0.32, colour(c.x, 0.16)]); }
+      ribbon(data, pts);
+    }
+    /* a streak is where the coolant has been in the last 0.14 s of the film, so its length is its speed */
+    for (let k = 0; k < pt.NP; k += 2) {
+      const p = pt.P[k], at_ = Math.max(0, Math.min(g.n - 1, Math.round(p.s))), back = value('velocity', g.x[at_]) * 1000 / pt.slow * 0.14 / pt.mm[at_];
+      const core = [], halo = [];
+      for (let n = 0; n <= 5; n++) {
+        const s = Math.max(p.sg.ia, Math.min(p.sg.ib, p.s - g.flow * back * n / 5)), c = S.chanAt(p.sg.ang, s, p.a, p.b), tail = 1 - n / 5, col = colour(c.x, tail);
+        core.push([c.x, c.th, c.rho + 0.1, 0.22 * (0.4 + tail), col.map(v => v * 0.9 + 0.25 * tail * tail * fade)]); halo.push([c.x, c.th, c.rho, 0.9 * (0.3 + tail), col.map(v => v * 0.28)]);
+      }
+      ribbon(data, halo); ribbon(data, core);
+    }
+  };
+  B.extra = (S, m) => {
+    const bu = S.bu, now = bu.steps[at(bu)], g = S.g, p = (bu.t - now.t0) / (now.t1 - now.t0), data = [];
+    if (now.key === 'gas') {      // the two halves of the contour, drawn from the injector to the exit, gone once the surface is revolved
+      const u = smooth(p / 0.38), gain = 1 - smooth((p - 0.75) * 4);
+      for (const th of [0, Math.PI]) {      /* top and bottom as the opening side view sees them */
+        const pts = []; for (let i = 0; i < g.n && g.x[i] <= g.x0 + (g.x1 - g.x0) * u; i++) pts.push([g.x[i], th, g.r[i], 0.009 * S.cam.dist, [gain, 0.62 * gain, 0.25 * gain]]);
+        /* the strip is turned to face the camera: half width along the radius */
+        for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], v = (q_, s) => { const rr = q_[2] + s * q_[3] * 0.5; data.push(q_[0], rr * Math.cos(th), rr * Math.sin(th), ...q_[4]); }; v(a, -1); v(a, 1); v(b, -1); v(a, 1); v(b, 1); v(b, -1); }
+      }
+    } else if (now.key === 'flow' && S.particles && results(S)) streaks(S, data);
+    if (data.length) strips(S, m, data);
   };
 
   /* ---- what the picture says: the step, and in the coolant step what the colours and the speed stand for ---- */
@@ -63,7 +164,6 @@
     } else if (!r && S.g.nb) t.push('No cooling results yet, so the coolant flow is left out');
     return t;
   };
-  const scale = () => (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT);
   const overlay = S => out => {
     const x = out.getContext('2d'), k = out.height / 720, t = text(S), y = out.height - (20 + 22 * t.length) * k;
     x.save(); x.fillStyle = 'rgba(8,11,16,0.72)'; x.fillRect(16 * k, y - 10 * k, 640 * k, (16 + 22 * t.length) * k); x.fillStyle = '#fff'; x.textBaseline = 'top';
@@ -99,16 +199,17 @@
   /* switch the viewer to the animation; false when the geometry is not there yet */
   B.start = S => {
     if (S.bu) return true; if (!S.g || !S.mainMesh || S.job) return false;
-    const st = S.st; S.bu = { t: 0, playing: false, was: Object.assign({}, st), field: S.fieldId, alpha: st.alpha };
+    const st = S.st; S.bu = { t: 0, playing: false, was: Object.assign({}, st), field: S.fieldId, cam: Object.assign({}, S.cam, { target: [...S.cam.target] }) };
     Object.assign(st, { liner: true, chan: true, closeout: true, gas: true, inj: true, alpha: 1, axial: false, cross: false, turn: false, flow: false, edges: false });
-    S.capKey = null; S.setField('plain'); plan(S); bar(S); S.fit(); S.cam.dist *= 1.15; S.cam.target[1] -= 0.14 * S.halfH();      /* clear of the bar */ setTime(S, 0); show(S); return true;
+    S.capKey = null; S.setField('plain'); plan(S); bar(S); setTime(S, 0); show(S); return true;
   };
   B.stop = S => {
-    const bu = S.bu; if (!bu) return; if (S.job) S.job.stop = true; S.bu = null; S.anim = false; if (S.buEl) S.buEl.remove();
-    const panel = S.st.panel; Object.assign(S.st, bu.was, { panel }); S.particles = null; S.capKey = null; S.setField(bu.field); S.invalidate();
+    const bu = S.bu; if (!bu) return; if (S.job) S.job.stop = true; S.bu = null; S.anim = false; L.dark = false; if (S.buEl) S.buEl.remove();
+    if (bu.prog) { S.gl.deleteProgram(bu.prog.p); V.gl.delBuf(S.gl, bu.buf); }
+    const panel = S.st.panel; Object.assign(S.st, bu.was, { panel }); S.cam = bu.cam; S.particles = null; S.capKey = null; S.setField(bu.field); S.invalidate();
   };
   /* the design or its results changed under the animation: keep the time, take the new pieces */
-  B.refresh = S => { if (!S.bu) return; S.bu.field = S.fieldId; S.setField('plain'); plan(S); S.particles = null; S.st.flow = false; setTime(S, S.bu.t); show(S); };
+  B.refresh = S => { if (!S.bu) return; S.bu.field = S.fieldId; S.setField('plain'); plan(S); S.bu.size = null; S.particles = null; S.st.flow = false; setTime(S, S.bu.t); show(S); };
 
   /* about 30 s of 1080p, every frame rendered before it is recorded */
   B.video = async (S, job = {}, o = {}) => {
@@ -116,9 +217,9 @@
     if (!B.start(S)) throw new Error('The 3-D geometry is not ready yet.'); B.play(S, false);
     const t = S.bu.t; S.particles = null;
     try {
-      return await L.video(S, job, Object.assign({ frames: TOTAL * FPS, fps: FPS, samples: L.look() === 'full' ? 4 : 2, overlay: overlay(S),
-        frame: (f, yaw) => { if (!S.bu) throw new Error('The animation was closed.'); S.cam.yaw = yaw - ORBIT * f / FPS; setTime(S, f / FPS); if (S.st.flow) S.stepParticles(1 / FPS); } }, o));
-    } finally { if (mine) B.stop(S); else B.seek(S, t); }
+      return await L.video(S, job, Object.assign({ frames: TOTAL * FPS, fps: FPS, samples: L.look() === 'full' ? 6 : 3, overlay: overlay(S),
+        frame: f => { if (!S.bu) throw new Error('The animation was closed.'); setTime(S, f / FPS); if (S.st.flow) S.stepParticles(1 / FPS); } }, o));
+    } finally { if (mine) B.stop(S); else { S.bu.size = null; B.seek(S, t); } }
   };
 
   const viewer = e => [V.stageView(), V.resView()].find(S => S && S.root.contains(e.target));
