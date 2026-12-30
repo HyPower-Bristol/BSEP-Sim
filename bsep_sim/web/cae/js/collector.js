@@ -19,7 +19,7 @@
         return normalizeResult(spec);
       }
     } 
-    else if (key === 'side' || key === 'side_end' || key === 'blend') {
+    else if (key === 'side' || key === 'side_end' || key === 'blend' || key === 'bore') {
       if (value === '') {
         delete current[key];
       } else {
@@ -42,6 +42,12 @@
         }
       }
     } 
+    else if (key === 'angle') {
+      const num = Number(value);
+      if (value === '') delete current.angle;
+      else if (Number.isNaN(num) || num < 0 || num > 10) return normalizeResult(spec);
+      else current.angle = num;
+    }
     else if (key === 'passages') {
       if (value === '') {
         delete current.passages;
@@ -110,6 +116,8 @@
       html += `<label class="v3r"><span>Passage opposite, ${len.u()}</span><input type="number" step="any" min="0" data-col="side_end" value="${sideEndVal}" placeholder="${sideEndPlaceholder}"></label>`;
       html += `<label class="v3r"><span>Blend radius, ${len.u()}</span><input type="number" step="any" min="0" data-col="blend" value="${blendVal}" placeholder="${blendPlaceholder}"></label>`;
       html += `<label class="v3r"><span>Transfer passages</span><input type="number" min="1" max="6" data-col="passages" value="${passagesVal}" placeholder="${passagesPlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Passage diameter, ${len.u()}</span><input type="number" step="any" min="0" data-col="bore" value="${getVal('bore', formatLength)}" placeholder="${sizes && sizes.d ? formatLength(sizes.d) : ''}"></label>`;
+      html += `<label class="v3r"><span>Passage opening half angle, deg</span><input type="number" step="any" min="0" max="10" data-col="angle" value="${getVal('angle', String)}" placeholder="0"></label>`;
       html += '<div class="note">NOT CHECKED: pressure drop, printing and the CAD parts of this manifold.</div>';
     }
     return html;

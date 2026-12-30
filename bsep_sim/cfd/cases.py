@@ -36,9 +36,9 @@ def _demo_shape(ports, side, cell):
     return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
 
 
-# demo_collector_c<cell, um>[_s<side>][_e<side_end>][_b<blend>][_h<hole>][_p<passages>], sizes in 0.1 mm: any shape of the built-in
+# demo_collector_c<cell, um>[_s<side>][_e<side_end>][_b<blend>][_h<hole>][_p<passages>][_d<bore>][_a<half angle, deg>], sizes in 0.1 mm: any shape of the built-in
 # manifold can be run on GitHub by its name, without a change to this file
-COLLECTOR = re.compile(r"demo_collector_c(\d{3})(?:_s(\d+))?(?:_e(\d+))?(?:_b(\d+))?(?:_h(\d+))?(?:_p(\d))?")
+COLLECTOR = re.compile(r"demo_collector_c(\d{3})(?:_s(\d+))?(?:_e(\d+))?(?:_b(\d+))?(?:_h(\d+))?(?:_p(\d))?(?:_d(\d+))?(?:_a(\d+))?")
 
 
 @functools.lru_cache(1)
@@ -51,10 +51,11 @@ def _demo_analysis():
 
 def _demo_collector(name):
     m = COLLECTOR.fullmatch(name)
-    cell, *sizes, passages = m.groups()
+    cell, *sizes, passages, bore, angle = m.groups()
     side, side_end, blend, hole = (None if v is None else int(v) * 1e-4 for v in sizes)
     cfg, res = _demo_analysis()
-    c = collector_case.from_config(cfg, res, side=side, side_end=side_end, blend=blend, hole_d=hole, passages=passages and int(passages))
+    c = collector_case.from_config(cfg, res, side=side, side_end=side_end, blend=blend, hole_d=hole, passages=passages and int(passages),
+                                   bore=bore and int(bore) * 1e-4, angle=angle and float(angle))
     return collector_case.build(c, int(cell) * 1e-6)
 
 

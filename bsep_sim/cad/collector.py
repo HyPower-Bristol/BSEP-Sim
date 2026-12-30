@@ -20,17 +20,19 @@ BLEND = 2.0         # mm
 CORNER = 0.35       # corner radius of the ring section over its side
 
 
-def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None):
-    """The sizes in use, mm. area: flow area of all channels at the injector end, mm2. A passage carries 1/passages of it at the channel speed."""
+def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None, bore=None, angle=None):
+    """The sizes in use, mm (angle: deg). area: flow area of all channels at the injector end, mm2. Without `bore` a passage carries 1/passages of
+    it at the channel speed. angle: half angle at which a passage opens towards the injector; d_exit is its diameter there."""
     if area <= 0 or n_channels < 1:
         raise ValueError("the jacket has no flow area")
     n = passages or PASSAGES
-    d = math.sqrt(4.0 * area / (math.pi * n))
+    d = bore or math.sqrt(4.0 * area / (math.pi * n))
     side = side or 1.25 * d
     side_end = min(side_end or TAPER * side, side)
     d = min(d, side)
     flare = min(BLEND if blend is None else blend, (side - d) / 2.0)
-    return dict(side=side, side_end=side_end, blend=flare, passages=n, d=d)
+    a = angle or 0.0
+    return dict(side=side, side_end=side_end, blend=flare, passages=n, d=d, angle=a, d_exit=d + 2.0 * FLANGE_T * math.tan(math.radians(a)))
 
 
 def ring_mesh(r_in, x0, side, corner, n_theta=180, n_sec=64):
@@ -73,8 +75,9 @@ def ring_mesh(r_in, x0, side, corner, n_theta=180, n_sec=64):
     return V, F
 
 
-def passage_mesh(d, length, flare, n_seg=48, n_flare=12):
-    """Closed triangle mesh of a round passage along +x with a quarter-circle blend (fillet) flaring its entry."""
+def passage_mesh(d, length, flare, n_seg=48, n_flare=12, angle=0.0, x_cone=0.0):
+    """Closed triangle mesh of a round passage along +x with a quarter-circle blend (fillet) flaring its entry. From x_cone on it opens at
+    the half angle `angle` (deg)."""
     if d <= 0 or flare < 0 or length < flare or length <= 0:
         raise ValueError("Invalid parameters for passage_mesh geometry.")
     d = float(d)
@@ -97,6 +100,10 @@ def passage_mesh(d, length, flare, n_seg=48, n_flare=12):
         else:
             x_profile = x_flare
             r_profile = r_flare
+    if angle:
+        xs = np.union1d(x_profile, [min(x_cone, length)])
+        r_profile = np.interp(xs, x_profile, r_profile) + math.tan(math.radians(angle)) * np.maximum(xs - x_cone, 0.0)
+        x_profile = xs
     num_rings = len(x_profile)
     theta = np.linspace(0.0, 2.0 * np.pi, n_seg, endpoint=False)
     cos_t = np.cos(theta)
@@ -174,7 +181,7 @@ def fluid(r_in, x_head, area, n_channels, **over):
     parts = [solid(*ring_mesh(r_in, x_head, shape.side, CORNER * s["side"]))]
     inside = 0.25 * s["side_end"]                                                   # mm the passage starts inside the ring, so that the union has no coincident faces
     length = inside + FLANGE_T
-    V, F = passage_mesh(s["d"], length, min(s["blend"], length))
+    V, F = passage_mesh(s["d"], length, min(s["blend"], length), angle=s["angle"], x_cone=inside)
     for k in range(n):
         th = shape.offset + 2.0 * math.pi * k / n
         r = float(shape.radius(th))

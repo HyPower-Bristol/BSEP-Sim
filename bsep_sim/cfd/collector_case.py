@@ -48,6 +48,8 @@ class Collector:
     mu: float
     dp_ch: float            # channel pressure drop at the mean flow, Pa
     exponent: float         # d ln dp / d ln m of the channel
+    bore: float = None      # passage diameter at the ring, m; None = the passages carry the channel flow area
+    angle: float = 0.0      # half angle of a passage, deg
 
     def __post_init__(self):
         if min(self.n, self.r_in, self.area, self.side, self.side_end, self.passages, self.hole_d, self.mdot, self.rho, self.mu, self.dp_ch, self.exponent) <= 0 or self.blend < 0:
@@ -64,7 +66,8 @@ class Collector:
     @property
     def sizes(self):
         """Sizes in use, mm, as the preview computes them."""
-        return collector.sizes(self.n * self.area * 1e6, self.n, self.side * 1e3, self.side_end * 1e3, self.blend * 1e3, self.passages)
+        return collector.sizes(self.n * self.area * 1e6, self.n, self.side * 1e3, self.side_end * 1e3, self.blend * 1e3, self.passages,
+                               None if self.bore is None else self.bore * 1e3, self.angle)
 
     @property
     def shape(self):
@@ -111,11 +114,12 @@ def from_config(config, res=None, **over):
     if m and m.ring == "outlet" and m.side_port:
         use = dict(side=m.side_port, side_end=m.side_end or m.side_port, passages=m.ports)
     if cfg.collector:
-        use.update({k: getattr(cfg.collector, k) for k in ("side", "side_end", "blend", "passages") if getattr(cfg.collector, k) is not None})
+        use.update({k: getattr(cfg.collector, k) for k in ("side", "side_end", "blend", "passages", "bore", "angle") if getattr(cfg.collector, k) is not None})
     use.update({k: v for k, v in over.items() if v is not None and k != "hole_d"})
     mm = lambda v: None if v is None else v * 1e3  # noqa: E731
-    s = collector.sizes(c.n * c.area * 1e6, c.n, mm(use.get("side")), mm(use.get("side_end")), mm(use.get("blend")), use.get("passages"))
+    s = collector.sizes(c.n * c.area * 1e6, c.n, mm(use.get("side")), mm(use.get("side_end")), mm(use.get("blend")), use.get("passages"), mm(use.get("bore")), use.get("angle"))
     return Collector(n=c.n, r_in=c.r_wall, area=c.area, side=s["side"] / 1e3, side_end=s["side_end"] / 1e3, blend=s["blend"] / 1e3, passages=s["passages"],
+                     bore=use.get("bore"), angle=use.get("angle") or 0.0,
                      hole_d=over.get("hole_d") or math.sqrt(4 * c.area / math.pi), mdot=c.mdot, rho=c.rho, mu=c.mu, dp_ch=c.dp_ch, exponent=c.exponent)
 
 
@@ -127,7 +131,10 @@ def predict(c):
     from bsep_sim.heat.regen import colebrook
     re = c.rho * c.v_passage * c.d_passage / c.mu
     f = 64 / re if re < 2300 else colebrook(re, 0.0)
-    passage = (0.5 + 1.0 + f * collector.FLANGE_T * 1e-3 / c.d_passage) * c.q_passage
+    a2 = (c.d_passage / (c.sizes["d_exit"] * 1e-3)) ** 2       # entry area over exit area
+    # opening passage: K = 2.6 sin(half angle) (1 - A1/A2)^2 (Crane TP-410, gradual enlargement), then the lost exit head
+    k_cone = 2.6 * math.sin(math.radians(c.angle)) * (1.0 - a2) ** 2
+    passage = (0.5 + f * collector.FLANGE_T * 1e-3 / c.d_passage + k_cone + a2 * a2) * c.q_passage
     ring, rows = fm.Ring(c.shape, c.circuit), []
     for g in (0.0, 1.0):
         m0 = np.full(c.n, c.mdot / c.n)
@@ -143,7 +150,8 @@ def solid(c):
     """(V mm, F, patch name per face): the preview's fluid volume joined with the holes from the channels."""
     import manifold3d as m3
     s = c.sizes
-    V, F, _, _ = collector.fluid(c.r_in * 1e3, 0.0, c.n * c.area * 1e6, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"], passages=c.passages)
+    V, F, _, _ = collector.fluid(c.r_in * 1e3, 0.0, c.n * c.area * 1e6, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"], passages=c.passages,
+                                bore=s["d"], angle=s["angle"])
     man = lambda V, F: m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, np.float64), tri_verts=np.asarray(F, np.uint64)))
     d, length, r0 = c.hole_d * 1e3, HOLE_LEN * c.hole_d * 1e3, (c.r_in - HOLE_LEN * c.hole_d) * 1e3
     parts, axes = [man(V, F)], []
@@ -395,7 +403,8 @@ def compare(a, b):
 
 def same_shape(a, b):
     """Whether two runs (ring dicts) are of the same manifold and flow."""
-    return a.keys() == b.keys() and all(math.isclose(a[k], b[k], rel_tol=2e-3, abs_tol=1e-9) for k in a)
+    a, b = ({"bore": None, "angle": 0.0, **d} for d in (a, b))        # runs stored before these settings
+    return a.keys() == b.keys() and all(a[k] == b[k] if a[k] is None or b[k] is None else math.isclose(a[k], b[k], rel_tol=2e-3, abs_tol=1e-9) for k in a)
 
 
 def verdict(r, agreement, target):

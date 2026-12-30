@@ -237,13 +237,14 @@ def create_app(workers=2, warm=True) -> FastAPI:
 
     @app.get("/api/collector")
     def collector_mesh(r_in: float, x_head: float, area: float, n_channels: int, side: float | None = None, side_end: float | None = None,
-                       blend: float | None = None, passages: int | None = None, stl: bool = False):
-        """The built-in manifold's inner fluid volume (mm in, mm out; side, side_end and blend in mm)."""
+                       blend: float | None = None, passages: int | None = None, bore: float | None = None, angle: float | None = None, stl: bool = False):
+        """The built-in manifold's inner fluid volume (mm in, mm out; side, side_end, blend and bore in mm, angle in deg)."""
         try:
-            if not (0 < r_in < 2000 and abs(x_head) < 1e4 and 0 < area < 1e6 and 0 < n_channels < 5000 and all(v is None or 0 <= v <= 50 for v in (side, side_end, blend))
+            if not (0 < r_in < 2000 and abs(x_head) < 1e4 and 0 < area < 1e6 and 0 < n_channels < 5000 and all(v is None or 0 <= v <= 50 for v in (side, side_end, blend, bore))
+                    and (angle is None or 0 <= angle <= 10) and bore != 0
                     and (passages is None or 1 <= passages <= 6) and side != 0 and side_end != 0):
                 raise ValueError("a size is out of range")
-            V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, side=side, side_end=side_end, blend=blend, passages=passages)
+            V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, side=side, side_end=side_end, blend=blend, passages=passages, bore=bore, angle=angle)
         except ImportError:
             return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
         except ValueError as e:
