@@ -32,7 +32,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Structures and life | 0 | 7 | 5 | 6 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 32 | 5 | 3 |
+| Views of results | 0 | 0 | 33 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
 | **All** | **3** | **88** | **141** | **42** | **7** |
 
@@ -350,6 +350,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W38 | Print and light/dark, colour-blind-safe lines and heat ramp | 2 Partial |  | Colour-blind safety not audited |
 | W39 | 3-D view looks (simple, metal, full render) and export of a picture or turntable video | 3 Works, unchecked |  | View only. A look model that the CAD parts do not build. Safari and Firefox are untested |
 | W40 | Path-traced picture and turntable of the finished body with Blender | 3 Works, unchecked |  | Needs Blender 4.0 or later. A look model that the CAD parts do not build |
+| W41 | Build-up animation of the engine with coolant flow from the cooling results, played in the 3-D view and saved as video | 3 Works, unchecked |  | First cooling circuit only. Flow is slowed by a stated factor. Safari and Firefox are untested |
 
 ## Cross-cutting
 

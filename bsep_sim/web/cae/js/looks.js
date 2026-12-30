@@ -44,7 +44,7 @@
   };
   /* uniforms of the main program, and in the full look the shadow map and the floor. Runs before the solids are drawn. */
   L.before = (S, m, list) => {
-    const gl = S.gl, P = S.P.main, on = full(); let key = [-0.45, 0.62, 0.64], lm = null;
+    const gl = S.gl, P = S.P.main, on = full(); S.root.classList.toggle('v3full', on); let key = [-0.45, 0.62, 0.64], lm = null;
     if (on) {
       const k = init(S), g = S.g, R = Math.max(g.rmax, ...Object.values(S.fitCache || {}).map(e => e.reach)), c = [(g.x0 + g.x1) / 2, 0, 0], W = keyDir(S);
       const r = 1.15 * Math.hypot((g.x1 - g.x0) / 2 + 30, 1.6 * R);
@@ -150,7 +150,7 @@
     try {      // the view stays held while recording: a redraw on screen would stall the recorder
       const yaw = S.cam.yaw;
       for (let f = 0; f < n; f++) {
-        S.cam.yaw = yaw - TAU * f / n; out.getContext('2d').clearRect(0, 0, w, h); await still(S, out, ns, { get stop() { return job.stop; } }); legend(S, out);
+        if (o.frame) o.frame(f, yaw); else S.cam.yaw = yaw - TAU * f / n; out.getContext('2d').clearRect(0, 0, w, h); await still(S, out, ns, { get stop() { return job.stop; } }); legend(S, out); if (o.overlay) o.overlay(out);
         frames.push(await new Promise(r => out.toBlob(r, 'image/jpeg', 0.95))); job.on && job.on(f + 1, n, out, 'Rendering frame');
       }
       const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); };
@@ -179,9 +179,10 @@
     p.innerHTML = '<div class="v3h">Picture and video</div><label class="v3r"><span>Look</span>' + L.select() + '</label>'
       + sel('focus', 'Focus blur', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']]) + sel('framing', 'Framing', [['fit', 'Whole engine'], ['screen', 'As on screen']])
       + '<label class="v3l"><input type="checkbox" data-exo="whole"' + (L.opt.whole ? ' checked' : '') + '> Without the cuts</label>'
-      + '<div class="v3g"><button class="v3b" data-ex="png">4K picture</button><button class="v3b" data-ex="video"' + (type ? '' : ' disabled') + '>1080p turntable</button><button class="v3b" data-ex="stop" hidden>Cancel</button></div>'
+      + '<div class="v3g"><button class="v3b" data-ex="png">4K picture</button><button class="v3b" data-ex="video"' + (type ? '' : ' disabled') + '>1080p turntable</button><button class="v3b" data-ex="build"' + (type && V.build ? '' : ' disabled') + '>Build-up video</button><button class="v3b" data-ex="stop" hidden>Cancel</button></div>'
+      + '<div class="v3g"><button class="v3b" data-bu="open">Play the build-up</button></div>'
       + '<canvas class="v3prev" width="320" height="180" hidden></canvas><progress class="v3prog" max="1" value="0" hidden></progress>'
-      + '<div class="v3note" role="status">' + (type ? 'Video is ' + (/mp4/.test(type) ? 'MP4' : 'WebM, the format this browser can write') + ', 8 s. Keep this window in front while it records.' : 'This browser cannot record video.') + ' Focus blur is used in the full render of the Plain view only.</div>';
+      + '<div class="v3note" role="status">' + (type ? 'Video is ' + (/mp4/.test(type) ? 'MP4' : 'WebM, the format this browser can write') + ', 8 s for the turntable and 30 s for the build-up. Keep this window in front while it records.' : 'This browser cannot record video.') + ' Focus blur is used in the full render of the Plain view only.</div>';
   };
   const run = async (S, kind) => {
     if (S.job || !S.g) return; const p = S.exp, note = q('.v3note', p), bar = q('.v3prog', p), prev = q('.v3prev', p), job = S.job = { stop: false };
@@ -192,14 +193,14 @@
       if (performance.now() - last > 100 || i === n) { last = performance.now(); prev.getContext('2d').drawImage(canvas, 0, 0, 320, 180); }
     };
     try {
-      const blob = await (kind === 'png' ? L.picture(S, job) : L.video(S, job)), name = fileName(kind === 'png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm');
+      const blob = await (kind === 'png' ? L.picture(S, job) : kind === 'build' ? V.build.video(S, job) : L.video(S, job)), name = fileName(kind === 'png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm').replace(/(?=\.\w+$)/, kind === 'build' ? '_buildup' : '');
       saveBlob(blob, name); L.last = blob; note.textContent = 'Saved ' + name + ', ' + (blob.size / 1e6).toFixed(1) + ' MB';
     } catch (e) { note.textContent = e instanceof Stopped ? 'Cancelled. Nothing was saved.' : 'Not saved: ' + e.message; }
     S.job = null; busy(false); const v = q('[data-ex="video"]', p); if (v && !L.videoType()) v.disabled = true;
   };
   /* from the Make stage: bring up the 3-D view with the panel open */
   const openPanel = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const S = V.stageView(); if (S) L.panel(S, true); return S; };
-  C.MEDIA = { html: () => C.card('sec-media', '', 'Pictures and video', 'the look of the 3-D view, and export', '<label class="v3r"><span>Look</span>' + L.select('mediaLook') + '</label><div class="act"><button class="bt sm def" id="mediaOpen">Export a picture or video</button></div><div class="hint">One 4K picture or a 1080p turntable of the open design, as the Plain view shows it or coloured by the field chosen there. The look is saved with the design.</div>' + (C.HERO ? C.HERO.html() : '')) };
+  C.MEDIA = { html: () => C.card('sec-media', '', 'Pictures and video', 'the look of the 3-D view, and export', '<label class="v3r"><span>Look</span>' + L.select('mediaLook') + '</label><div class="act"><button class="bt sm def" id="mediaOpen">Export a picture or video</button><button class="bt sm" id="mediaBuild">Play the build-up</button></div><div class="hint">One 4K picture or a 1080p turntable of the open design, as the Plain view shows it or coloured by the field chosen there. The build-up shows the engine appearing piece by piece with the coolant flowing through it, and saves as a 30 s video from its own bar. The look is saved with the design.</div>' + (C.HERO ? C.HERO.html() : '')) };
   C.branch('9.12', { act: { label: 'Export a picture or video', run: openPanel }, key: () => NAMES.find(n => n[0] === look())[1].toLowerCase(), st: () => ['idle', ''] });
   document.addEventListener('click', e => {
     if (e.target.closest('#mediaOpen')) return void openPanel();

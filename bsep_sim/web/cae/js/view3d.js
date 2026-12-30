@@ -477,15 +477,16 @@
   /* ================================================================ drawing ================================================================ */
   VP.invalidate = function () { if (V.looks) V.looks.stop(this); if (this.dirty || !this.alive) return; this.dirty = true; requestAnimationFrame(t => this.frame(t)); };
   VP.frame = function (t) {
-    this.dirty = false; if (!this.alive || !this.root.isConnected || this.shot) return; if (this.needFit) this.fit(); const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0.016; this.lastT = t;
+    this.dirty = false; if (!this.alive || !this.root.isConnected || this.shot) return; if (this.needFit && !this.bu) this.fit(); const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0.016; this.lastT = t;
     if (this.st.turn && !REDUCED()) { this.cam.yaw -= dt * 0.5; this.lod(); }
+    if (this.bu) V.build.tick(this, dt);
     if (this.st.flow) this.stepParticles(dt);
     this.draw(); this.stats.frames++; if (!this.stats.t0) this.stats.t0 = t; if (t - this.stats.t0 > 1000) { this.stats.fps = Math.round(this.stats.frames * 1000 / (t - this.stats.t0)); this.stats.frames = 0; this.stats.t0 = t; }
     if (this.rec) this.recFrame();
     const moving = (this.st.turn && !REDUCED()) || (this.st.flow && !REDUCED()) || this.rec || this.anim; this.lastT = moving ? t : 0; if (moving) this.invalidate(); else if (V.looks) V.looks.idle(this);
   };
   const partVisible = (S, p) => {
-    const s = S.st; if (p.group === 'gas' && S.gasOnly) return true; if (!s[p.group]) return false; if (p.name === 'rib') return !(s.closeout && s.alpha >= 0.98) || S.chanOnly; if (p.name === 'cli' && !s.closeout) return false; return true;
+    const s = S.st; if (p.group === 'gas' && S.gasOnly) return true; if (!s[p.group]) return false; if (p.name === 'rib' && !S.bu) return !(s.closeout && s.alpha >= 0.98) || S.chanOnly; if (p.name === 'cli' && !s.closeout) return false; return true;
   };
   VP.setUniforms = function (P, m) {
     const gl = this.gl, s = this.st, u = P.u, al = s.ang * D2R;
@@ -495,14 +496,17 @@
   };
   VP.bindMesh = function (mesh) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vval); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0); };
   VP.drawList = function () {  // [{mesh, ib, n, base, id, alpha, group}]
+    if (this.bu) return V.build.apply(this);
+    return this.heroDraws() || this.partDraws().concat(this.fitDraws());
+  };
+  VP.partDraws = function () {      // the engine's own parts and cut faces
     const L = [], s = this.st, coarse = performance.now() < this.lodUntil, wire = A.wire, a = wire ? 0.13 : 1;
     const fc = this.faultCh;
     for (const nm in this.part) { const p = this.part[nm]; if (!partVisible(this, p)) continue; if (/^chh\d+$/.test(nm) && +nm.slice(3) !== fc) continue; const tr = (p.group === 'closeout' && (s.alpha < 0.98)) || (p.group === 'gas' && !this.gasOnly) || (this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib')); let alpha = p.group === 'gas' ? (this.gasOnly ? 1 : 0.3) : p.group === 'closeout' ? s.alpha : 1; const ghost = this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib'); if (ghost) alpha = Math.min(alpha, 0.16);
       L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group, whole: p.group === 'gas' && this.gasOnly }); }      // a field of the gas is drawn on the whole gas body, inside the cut wall
     const mapk = { liner: 'liner', rib: 'liner', cl: 'shell', gas: 'coolant' }, SUBS = ['liner', 'rib', 'cl', 'gas'];
     for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
-    const hero = this.heroDraws();
-    return hero || L.concat(this.fitDraws());
+    return L;
   };
   /* the Full render look of the plain view draws the finished body (js/hero.js) in place of the engine's parts and caps */
   VP.hero = function () { return !!(C.HERO && V.looks && V.looks.look() === 'full' && this.shiny() && !this.F && this.g); };
@@ -567,7 +571,7 @@
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
       if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1.16, 1.36, 1.4][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
-      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
+      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0); gl.uniform1f(u.uXOn, d.clip != null || this.st.cross ? 1 : 0); gl.uniform1f(u.uXc, d.clip != null ? d.clip : this.st.xc);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
     }
@@ -588,7 +592,7 @@
     if (s.edges || A.wire) { gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(PL.u.uClipOn, 1); gl.uniform4f(PL.u.uCol, 0.04, 0.06, 0.1, 0.8); gl.drawArrays(gl.LINES, 0, this.nLines); }
     gl.useProgram(P.p); gl.depthMask(false); this.drawSet(P, list.filter(d => d.tr), m);   // transparent: closeout, gas
     if (this.st.flow && this.particles) this.drawParticles(m);
-    gl.useProgram(PL.p); if (!this.shot) { if (!this.hero()) this.drawCursor(PL); this.drawTC(PL, m); } gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+    gl.useProgram(PL.p); if (!this.shot) { if (!this.hero() && !this.bu) this.drawCursor(PL); if (!this.bu) this.drawTC(PL, m); } gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     if (!this.shot) { this.drawTriad(m); this.updateCaption(); }
   };
   VP.drawShadow = function (m) {
@@ -629,7 +633,7 @@
   };
   VP.updateCaption = function () {
     const o = this.opts, F = this.F, s = this.st, t = [];
-    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero()) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
+    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero() && !this.bu) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
     t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (F && F.id === 'press' && this.model && this.model.pressNote && !o.test) { t[1] += ', ' + ku('P') + '(abs)'; t.push(...this.model.pressNote); }
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
@@ -644,14 +648,16 @@
     for (let b = 0; b < g.nb; b++) { let i = 0; while (i < n) { if (g.br[i] >= 2) { let j = i; while (j + 1 < n && g.br[j + 1] >= 2) j++; if (j > i) segs.push({ ang: TAU * (b + 0.5) / g.nb, ia: i, ib: j }); i = j + 1; } else i++; } }
     const tot = segs.reduce((a, s_) => a + (s_.ib - s_.ia), 0), P = [];
     for (let k = 0; k < NP; k++) { let u = Math.random() * tot, sg = segs[0]; for (const s_ of segs) { if (u < s_.ib - s_.ia) { sg = s_; break; } u -= s_.ib - s_.ia; } P.push({ sg, s: sg.ia + u, a: Math.random(), b: Math.random() }); }
-    return { P, NP, pos: new Float32Array(NP * 3), col: new Float32Array(NP * 3) };
+    /* mm of channel per station (the channel winds at the helix angle up the sloping wall), and how much the flow is slowed so that the fastest coolant takes about 2.5 s from end to end */
+    const mm = g.k.map((k, i) => g.dx * k / g.cps[i]), L = this.model && this.model.L, vmax = L ? Math.max(...L.velocity.filter(Number.isFinite)) : 10;
+    return { P, NP, mm, slow: Math.max(1, vmax * 1000 * 2.5 / mm.reduce((a, v) => a + v, 0)), pos: new Float32Array(NP * 3), col: new Float32Array(NP * 3) };
   };
   VP.stepParticles = function (dt) {
     const g = this.g; if (!g || !g.nb) return; if (!this.particles) { this.particles = this.initParticles(); if (!this.particles) return; }
     const pt = this.particles, L = this.model && this.model.L, pal = (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT).map(hex), [tlo, thi] = this.tbRange(), dir = g.flow, n = g.n;
     const vAt = x => L && L.velocity ? interp(L.x, L.velocity, x) : 10, tAt = x => L && L.T_b ? interp(L.x, L.T_b, x) : 300, move = REDUCED() ? 0 : 1;
     for (let k = 0; k < pt.NP; k++) {
-      const p = pt.P[k], sg = p.sg; if (move) { p.s += dir * dt * vAt(g.x[clamp(Math.round(p.s), 0, n - 1)]) * 4; if (dir > 0 ? p.s > sg.ib : p.s < sg.ia) p.s = dir > 0 ? sg.ia : sg.ib; }
+      const p = pt.P[k], sg = p.sg; if (move) { const at = clamp(Math.round(p.s), 0, n - 1); p.s += dir * dt * vAt(g.x[at]) * 1000 / pt.slow / pt.mm[at]; if (dir > 0 ? p.s > sg.ib : p.s < sg.ia) p.s = dir > 0 ? sg.ia : sg.ib; }
       const i = clamp(Math.floor(p.s), 0, n - 2), f = p.s - i, x = g.x[i] + (g.x[i + 1] - g.x[i]) * f, E = gAt(g, p.s);
       const th = E.th + sg.ang - E.wc / (2 * E.rin) + (E.fl * 0.5 + (p.a - 0.5) * E.fl * 0.55) / E.rin, rho = E.rin + E.h * (0.15 + 0.7 * p.b);
       pt.pos[k * 3] = x; pt.pos[k * 3 + 1] = rho * Math.cos(th); pt.pos[k * 3 + 2] = rho * Math.sin(th);
@@ -837,7 +843,7 @@
     const st = A.stage, f = A.field[st]; if (S.stageSeen !== st + '|' + f) { S.stageSeen = st + '|' + f; S.override = null; }
     const fid = S.override || f; S.fieldList = fieldChoices(m, st);
     S.opts.setField = id => { S.override = id; S.setField(id, C.model || m); S.invalidate(); };
-    S.setField(fid, m); if (S.g) { if (S.st.follow && A.cursor != null) { S.st.xc = clamp(A.cursor, S.g.x0, S.g.x1); S.capKey = null; } S.invalidate(); }
+    S.setField(fid, m); if (S.bu) V.build.refresh(S); if (S.g) { if (S.st.follow && A.cursor != null) { S.st.xc = clamp(A.cursor, S.g.x0, S.g.x1); S.capKey = null; } S.invalidate(); }
     if (S.st.panel) { const sel = q('.v3sel', S.panel); if (sel) sel.innerHTML = S.fieldList.map(a => '<option value="' + a[0] + '"' + (a[0] === fid ? ' selected' : '') + '>' + H(a[1]) + '</option>').join(''); else S.buildPanel(); }
     S.updateBar(); return true;
   };

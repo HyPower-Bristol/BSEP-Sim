@@ -46,3 +46,8 @@
 .v3root .v3prev{display:block;width:320px;height:180px;margin-top:6px;background:#04060a}
 .v3root .v3prog{width:100%}
 .v3root [hidden]{display:none}
+.v3root .v3panel.v3bu{left:50%;right:auto;top:auto;bottom:8px;transform:translateX(-50%);width:min(520px,94%);z-index:7}
+.v3bu .v3bu-l{white-space:pre-line;margin-bottom:4px}
+.v3bu .v3bu-s{height:6px;margin-bottom:4px}
+.v3bu .v3g{display:flex;gap:6px;align-items:center}
+.v3bu input{flex:1}
