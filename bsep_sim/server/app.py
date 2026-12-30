@@ -417,7 +417,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             from bsep_sim.engine.config import Engraving, EngineConfig
             cfg = dict(d["config"])
             spec = Engraving.model_validate(cfg.pop("engraving") or {}).model_dump()
-            P = _body_params(cfg, cad_params, EngineConfig)
+            P = _eng_params(cfg, cad_params, EngineConfig)
             body_spec = cfg.get("body")
             rows = feat.build(dict(P, body=body_spec) if body_spec else P, spec, h=0.2, skin=True)
             zc0 = P["frame"]["zc0"]

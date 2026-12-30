@@ -103,7 +103,7 @@
   const cmpTask = run => C.task('cool-layouts', 'cae_layouts', {}, { run, label: 'Split against not split', stage: 'cooling' });
   const drawCmp = () => {
     const h = q('#cspCmp'), t = cmpTask(false), d = t && !t.old && t.d;
-    if (!d) { put(h, t && t.busy ? busyNote(t) : t && !t.old && t.err ? wait(t) : '<div class="hint">Compare runs the other layout with the same throat section and matches its jacket pressure drop by the channel depth away from the throat.</div>'); return; }
+    if (!d) { put(h, t && t.busy ? C.busyNote(t) : t && !t.old && t.err ? wait(t) : '<div class="hint">Compare runs the other layout with the same throat section and matches its jacket pressure drop by the channel depth away from the throat.</div>'); return; }
     const a = d.design, b = d.other, cols = b ? [a, b] : [a], name = r => (r.split ? 'Split' : 'Not split'), row = (n, f) => '<tr><td>' + n + '</td>' + cols.map(r => '<td class="n">' + f(r) + '</td>').join('') + '</tr>';
     const print = r => { const v = (c, x) => (c.unit === 'deg' ? fmt(x, 0) + '°' : mm(x) + ' ' + umm()), bad = r.checks.filter(c => c.ok === false).map(c => H(c.label) + ' ' + v(c, c.value) + ', limit ' + v(c, c.min)), miss = 4 - d.limits_set.length; return bad.length ? GL.fail + '<span>not met: ' + bad.join(', ') + '</span>' : miss || r.problems ? GL.warn + '<span>' + (r.problems ? 'no channel fits at some stations' : miss + ' of 4 limits not set, NOT CHECKED') + '</span>' : GL.pass + '<span>met</span>'; };
     put(h, (d.matched ? '' : '<div class="banner bad">' + GL.fail + '<span>The pressure drops could not be matched, so the two are not a like for like comparison. ' + H(d.reason) + '</span></div>')

@@ -190,7 +190,7 @@ def cae_layouts(cfg, p, ctx):
     def row(c, out):
         k = c.cooling[0]
         res = compute.analyse_cooled(c)[0]
-        xs, cols, problems = compute._section_arrays(res, k, 200)
+        xs, cols, problems = compute.section_arrays(res, k, 200)
         nums = layout_numbers(xs, cols["area"], cols["n_channels"], cols["rib"], cols["width"])
         pr = compute._printability(k, xs, cols, lim, problems)
         return dict(split=k.split_outside is not None, T_wg_max_K=float(out["summary"]["T_wg_max"]), u_max_m_s=float(out["summary"]["u_max"]),

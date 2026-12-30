@@ -18,7 +18,7 @@ moved:
 ---
 # Printable CAD parts
 
-**CAD parts** is the last entry under [Make](../guide/make.md). It draws the open design as solid parts and checks each mesh for the faults that spoil a print. No result of the simulation changes.
+**CAD parts** is a page under [Make](../guide/make.md). It draws the open design as solid parts and checks each mesh for the faults that spoil a print. No result of the simulation changes.
 
 There are two ways to get a solid. The STL files of the design surfaces need no extra software and hold the gas volume, the liner and the channels. The printable parts add the closeout, manifolds, flange and injector plates.
 
@@ -276,7 +276,7 @@ Make > Pictures and video (and the box in the 3-D view) sets the look: simple vi
 
 ### The finished body and the Blender render
 
-In the full render look the Plain 3-D view draws the finished body: one blended surface with manifold rings, scalloped flange, bosses, two lugs, ribs and two fittings (`cad/hero.py`), in the colour of the liner's metal. It is redrawn after each design change, in a few seconds. It is a look model: CAD parts do not build this shape, nothing on it is strength checked and no result changes.
+In the full render look the Plain 3-D view draws the finished body: one blended surface with manifold rings, scalloped flange, bosses, the chosen mount, ribs and two fittings (`cad/hero.py`), in the colour of the liner's metal. It is redrawn after each design change, in a few seconds. It is a look model: CAD parts do not build this shape, nothing on it is strength checked and no result changes.
 
 Make > Pictures and video also renders the same body with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
 

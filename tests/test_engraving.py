@@ -109,7 +109,7 @@ def test_print_limits_and_the_wall_left_under_a_cut(P):
 
 
 def test_cad_files_join_the_body_features(cfg, tmp_path):
-    both = EngineConfig.model_validate(dict(cfg.model_dump(), body=dict(lugs={}), engraving=spec(
+    both = EngineConfig.model_validate(dict(cfg.model_dump(), mount={}, engraving=spec(
         dict(text="UP"), dict(text="LOW", place="nozzle", mode="cut"), dict(text="RIM", place="flange", size=0.006, mode="cut"))))
     P = params.build_params(both)
     size = lambda f: 0 if f is None else f.stat().st_size

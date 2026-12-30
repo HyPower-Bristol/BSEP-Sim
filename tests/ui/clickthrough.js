@@ -207,7 +207,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
         const p = n.parentElement, raw = n.textContent.replace(/\s+/g, ' ').trim(), t = raw.replace(/\S*_\S*/g, '').replace(/\d+kN \d+bar/g, '').replace(/[WJ]\/\([^)]*K\)/g, '').replace(/Case bar/g, '').replace(/h K-type|type K/g, ''); if (!t || !p.getClientRects().length || p.closest('script,style,textarea,details:not([open]) > :not(summary),.rec,.tm-src')) continue;
-        if (/\d-\d+ K\b|evaluated\)|bar IN718|mark on each bar|bore or K|, in mm$|20 mm tall/.test(raw)) continue;      /* the range and the words of a source, a loss factor K, the unit of a CAD file */
+        if (/\b4K (picture|or )|4K picture|\d-\d+ K\b|evaluated\)|bar IN718|mark on each bar|bore or K|, in mm$|20 mm tall/.test(raw)) continue;      /* the range and the words of a source, a loss factor K, the unit of a CAD file */
         const m = /(^|[\s\d(,])(mm|µm|bar(\((abs|g)\))?|kg\/s|K|N)(?![\w²³/(-])/.exec(t); if (!m || names.test(raw)) continue;
         const key = step + m[2] + ' | ' + raw.slice(Math.max(0, m.index - 60), m.index + 60); if (!found[key]) { found[key] = 1; note('UNIT ' + key.slice(step.length)); }
       }

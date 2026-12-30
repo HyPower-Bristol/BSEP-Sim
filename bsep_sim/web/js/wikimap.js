@@ -298,6 +298,15 @@ const WIKIMAP = {
   'tc-inverse': ['models/thermocouple/#inverse', 'Hot-wall temperature and heat flux from one reading or a pair of readings.'],
   'tc-lag': ['models/thermocouple/#junction-lag', 'Junction response lag with the response time tau, which you give.'],
   'profile-table': ['models/engine-sequence-api/#user-drawn-profile-profile-table', 'Your own pressure and flow table for the transient: columns, missing-column rule and CSV.'],
+  'make-fittings': ['guide/make/#fittings', 'Coolant inlet and outlet fittings on the 3-D view. Preview only.'],
+  'make-outlet': ['guide/make/#fuel-outlet', 'Outside port or built-in manifold for the fuel. Preview, CFD UNVALIDATED.'],
+  'make-body': ['guide/make/#body-features', 'Throat ribs and a scalloped flange. Strength NOT CHECKED.'],
+  'make-media': ['guide/make/#pictures-and-video', 'Looks of the 3-D view, pictures, videos and the Blender render.'],
+  'make-mounting': ['guide/make/#mounting', 'Lugs, struts, thrust plate, gimbal or trunnions, with static loads. Strength NOT CHECKED.'],
+  'make-isogrid': ['guide/make/#isogrid', 'Rib patterns on the outer shell and their checks. UNVALIDATED.'],
+  'make-engraving': ['guide/make/#engraving', 'Lettering, logos and patterns on the body. Strength NOT CHECKED.'],
+  'split-compare': ['guide/cooling/#split-against-not-split', 'Split and unsplit channels at one jacket pressure drop.'],
+  'mesh-check': ['guide/cooling/#check-the-mesh', 'A result on three meshes and whether it settles. Judges the mesh only.'],
 };
 const WIKI_RULES = [
   [/liner|roughness|material and condition/i, 'liner'], [/silica|without the layer|bare wall/i, 'silica'], [/hot[- ]wall|wall temperature|peak wall/i, 'wall-temp'], [/strength limit|wall limit|limit of the held/i, 'wall-limit'],

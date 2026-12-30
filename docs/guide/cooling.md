@@ -100,6 +100,21 @@ The values are for the demo engine. Design to the first one, and check the engin
 
 On every engine fire it was compared with, the model predicted more coolant heating than was measured. Four engines from 2026 gave a factor of 1.3 to 3.1. This suggests that the wall is cooler than predicted, but no one has measured a hot-wall temperature to confirm it. Treat the prediction as UNVALIDATED and do not spend the margin before a fire has shown it. The evidence is on [Regenerative cooling](../models/regen-cooling.md#validation).
 
+### Split against not split
+
+**Channels > Split** can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The loss at the split itself is not modelled, so the comparison is UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
+
+![The split and unsplit channels side by side at one jacket pressure drop](../img/app/cooling-split.webp)
+
+### Check the mesh
+
+**Check the mesh** under the wall temperature chart runs the cooling march with half, the same and twice the number of stations. It reports the peak hot wall, jacket pressure drop and coolant outlet temperature as settled, converging, unclear or not settling, using a grid convergence index (Celik and others, J. Fluids Eng. 130, 078001, 2008). It judges the mesh only and says nothing about whether the model is right.
+
+<figure markdown>
+![The mesh check of the demo engine's cooling run on 60, 120 and 240 stations](../img/app/cooling-mesh-check.webp)
+<figcaption>On the demo engine the pressure drop and outlet temperature settle. The peak wall temperature reads Unclear, although its last change is 0.5 K.</figcaption>
+</figure>
+
 ## When a check fails
 
 ### Hot wall over its limit

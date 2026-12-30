@@ -158,7 +158,8 @@ CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coa
 # what a form asks for with each kind: the mesh number, its usual value, and whether the length of the run is a number of iterations
 ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),
                  "manifold_ring_time": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=None),
-                 "nozzle_plume": dict(cells="cells across the exit radius", cells_across=plume_case.JUDGED // 2, iterations=None)}
+                 "nozzle_plume": dict(cells="cells across the exit radius", cells_across=plume_case.JUDGED // 2, iterations=None),
+                 "collector": dict(cells="cells across the passage", cells_across=CELLS_ACROSS, iterations=None)}
 
 
 def build(name):
