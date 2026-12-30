@@ -194,7 +194,7 @@ def cae_layouts(cfg, p, ctx):
         nums = layout_numbers(xs, cols["area"], cols["n_channels"], cols["rib"], cols["width"])
         pr = compute._printability(k, xs, cols, lim, problems)
         return dict(split=k.split_outside is not None, T_wg_max_K=float(out["summary"]["T_wg_max"]), u_max_m_s=float(out["summary"]["u_max"]),
-                    dp_Pa=float(out["circuits"][0]["dp"]), T_out_K=float(out["circuits"][0]["T_out"]), **nums,
+                    dp_Pa=float(out["circuits"][0]["dp"]), dp_split_Pa=float(sum(dp for leg in res.circuits[0]["legs"] for _, dp in leg.splits)), T_out_K=float(out["circuits"][0]["T_out"]), **nums,
                     checks=pr["checks"], problems=len(problems),
                     patch={"cooling.0.split_outside": None if k.split_outside is None else list(k.split_outside),
                            "cooling.0.height": k.height.model_dump(mode="json")})

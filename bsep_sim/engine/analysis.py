@@ -1089,6 +1089,11 @@ def _regen(res: EngineResult):
         tag = f"c{i}_{c['cfg'].coolant}"
         res.summary.update({f"{tag}_p_in": c["p_in"], f"{tag}_p_out": c["p_out"], f"{tag}_dp": c["p_in"] - c["p_out"],
                             f"{tag}_T_out": c["T_out"], f"{tag}_Q": c["Q"], f"{tag}_mdot": c["mdot"]})
+        steps = [dp for leg in c["legs"] for _, dp in leg.splits]
+        if steps:
+            res.summary[f"{tag}_dp_split"] = sum(steps)
+            res.flags.append(f"CHANNEL SPLIT AND MERGE: {sum(steps) / 1e5:.3g} bar of circuit {i + 1}'s pressure drop is lost where the channels split and merge "
+                             "(sudden change of flow area, GFSSP v6 Eqs 38-41). A tapered rib loses less. UNVALIDATED for channels")
     _manifolds(res)
     if f is not None:
         _budget(res)

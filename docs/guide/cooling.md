@@ -102,7 +102,7 @@ On every engine fire it was compared with, the model predicted more coolant heat
 
 ### Split against not split
 
-**Channels > Split** can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The loss at the split itself is not modelled, so the comparison is UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
+**Channels > Split** can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The pressure lost where the channels split and merge is counted and has its own row. It takes a sudden change of flow area, so a tapered rib loses less, and it has not been compared with a measured channel: UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
 
 ![The split and unsplit channels side by side at one jacket pressure drop](../img/app/cooling-split.webp)
 

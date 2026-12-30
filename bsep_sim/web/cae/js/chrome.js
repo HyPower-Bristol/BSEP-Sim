@@ -280,5 +280,5 @@
   };
   window.wikiOpen = id => C.helpOpen(id);
   window.wikiBack = () => { const p = q('#helpp'); if (p) p.remove(); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = q('#helpp'); if (p) p.remove(); C.closeMenus(); } const mod = e.ctrlKey || e.metaKey; if (mod && e.key === 's') { e.preventDefault(); C.save(); } if (mod && e.key === 'z' && !(e.target.tagName === 'INPUT')) { e.preventDefault(); e.shiftKey ? C.redo() : C.undo(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = q('#helpp'); if (p) p.remove(); C.closeMenus(); } const mod = e.ctrlKey || e.metaKey; if (mod && e.key === 's') { e.preventDefault(); C.save(); } if (mod && e.key.toLowerCase() === 'z' && !(e.target.tagName === 'INPUT')) { e.preventDefault(); e.shiftKey ? C.redo() : C.undo(); } });
 })(CAE);

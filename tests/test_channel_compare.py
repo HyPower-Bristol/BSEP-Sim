@@ -66,7 +66,9 @@ def test_each_layout_alone_gives_the_numbers_of_the_comparison(demo):
     a, b = d["design"], d["other"]
     assert d["matched"] and not a["split"] and b["split"] and b["channels_max"] == 2 * a["channels_max"]
     assert b["dp_Pa"] == pytest.approx(a["dp_Pa"], rel=0.01) and b["area_throat_mm2"] == pytest.approx(a["area_throat_mm2"], rel=1e-3)
-    assert any(c["ok"] is False for c in b["checks"])          # the print limits can fail
+    assert a["dp_split_Pa"] == 0 and 0 < b["dp_split_Pa"] < 0.15 * b["dp_Pa"]
+    size = lambda row: next(c["value"] for c in row["checks"] if c["name"] == "channel_min")
+    assert size(b) < size(a)                                   # the print limits are judged on the split layout itself
     for row in (a, b):
         q = demo.model_dump()
         q["cooling"][0].update(split_outside=row["patch"]["cooling.0.split_outside"], height=row["patch"]["cooling.0.height"])

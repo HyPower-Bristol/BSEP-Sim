@@ -117,7 +117,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H22 | 3-D temperature of the liner, ribs and closeout around one channel | 3 Works, unchecked |  | Within 12 K of a finite-element solution, stated on the page and not repeated by a test |
 | H23 | Gas side and 3-D channel solved together | 3 Works, unchecked |  |  |
 | H24 | Wall heat flux from the 2-D flow at the edge of the boundary layer | 3 Works, unchecked |  | Compared with 700 points on heated air in docs/verification/gas-wall-validation.md, without a registry check |
-| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked |  | The loss at the split itself is not modelled. UNVALIDATED |
+| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked |  | Split and merge loss by GFSSP v6 Eqs 38-41 (test:tests/test_heat_regen.py::test_march_takes_one_loss_per_split_and_merge). UNVALIDATED against a measured channel |
 
 ## Injector and stability
 
