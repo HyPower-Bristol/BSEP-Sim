@@ -338,7 +338,7 @@ def read(folder):
                yplus_max=yplus, drift=drift, wall_heat=heat, energy_open=open_by, usable=bool(usable), face_change_99=float(np.percentile(change, 99)), settled=bool(settled),
                x=[float(v) for v in x], q=[float(v) for v in mean], T_wall=[float(v) for v in late[-1][5]],
                p_over_p0=[float(v) for v in late[-1][4] / meta["gas"]["p0"]], march=meta.get("march", {}))
-    res["not_checked"] = ". ".join(why) + ". No gas radiation and no roughness. UNVALIDATED: on one JPL nozzle run it reads 0.6 to 0.8 of the measured heat flux at and after the throat"
+    res["not_checked"] = ". ".join(why) + ". Do not design with this heat flux. No gas radiation and no roughness. UNVALIDATED: on one JPL nozzle run it reads 0.6 to 0.8 of the measured heat flux at and after the throat"
     res["checks"] = {
         "settled": dict(value=max(drift.values()) if finite else None, limit=SETTLED, ok=bool(settled), status="pass" if settled else "fail"),
         "energy": dict(value=open_by, limit=BALANCE, ok=bool(usable), status="pass" if usable else "fail"),

@@ -78,7 +78,7 @@ def fake_run(folder, case, dp, swing=0.0):
     for name, value in (("feed", lambda i: dp / p["rho"] * (1 + swing * (i % 2))), ("exit", lambda i: 0.0), ("flow", lambda i: q)):
         d = folder / "postProcessing" / name / "0"
         d.mkdir(parents=True)
-        (d / "surfaceFieldValue.dat").write_text("".join(f"{10 * i}\t{value(i):.12g}\n" for i in range(1, 101)))
+        (d / "surfaceFieldValue.dat").write_text("".join(f"{10 * i}\t{value(i):.12g}\n" for i in range(1, 101)), encoding="utf-8")
     job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     job.update(state="finished", time=1000.0, nprocs=1, solver_seconds=1.0)
     (folder / "job.json").write_text(json.dumps(job), encoding="utf-8")
