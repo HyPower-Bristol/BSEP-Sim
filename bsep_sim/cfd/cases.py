@@ -108,7 +108,7 @@ CASES = {
     "jet_mach20_minmod": lambda: plume_case.build_jet(MACH20, 30, limiter="Minmod"),
     **{f"jet_mach{m}_laminar": (lambda j=j: plume_case.build_jet(j, 30, turbulence=False)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30))},
     "demo_plume_coarse": lambda: _demo_plume(30),
-    "demo_startup": lambda: _demo_plume(24, startup=STARTUP),
+    "demo_startup": lambda: _demo_plume(20, startup=STARTUP),
     "demo_plume_medium": lambda: _demo_plume(44),
     "demo_bell_coarse": lambda: _demo_plume(30, **BELL),
     "demo_bell_medium": lambda: _demo_plume(44, **BELL),
@@ -163,7 +163,7 @@ CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coa
 ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),
                  "manifold_ring_time": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=None),
                  "nozzle_plume": dict(cells="cells across the exit radius", cells_across=plume_case.JUDGED // 2, iterations=None),
-                 "nozzle_startup": dict(cells="cells across the exit radius", cells_across=24, iterations=None),
+                 "nozzle_startup": dict(cells="cells across the exit radius", cells_across=20, iterations=None),
                  "collector": dict(cells="cells across the passage", cells_across=CELLS_ACROSS, iterations=None)}
 
 

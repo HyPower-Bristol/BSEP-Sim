@@ -286,8 +286,8 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
     """A thrust chamber and its plume. `cells`: across the exit radius, the same number across the throat. The chamber starts three
     radii ahead of the convergent, as in the fast solver. The run lasts `passes` times the passage of 10 exit diameters at the exit speed.
 
-    startup: (ramp seconds, run seconds, frames) makes a start-up run instead. The gas is still and at ambient pressure everywhere, the inlet
-    pressure and temperature rise in a straight line over the ramp, and `frames` field pictures are written for a video."""
+    startup: (ramp seconds, run seconds, frames) makes a start-up run instead. The gas is still and at ambient pressure everywhere, the total
+    pressure at the inlet rises in a straight line over the ramp to p0, and `frames` field pictures are written for a video."""
     from bsep_sim.cfd import euler2d
     x0, xe = euler2d._x_start(contour), float(contour.x_exit)
     wall = lambda x: float(contour.radius(x))  # noqa: E731
@@ -335,8 +335,12 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
         ramp, end, frames = startup
         if not 0 < ramp < 0.5 * end or not 10 <= frames <= 400:
             raise of.OpenFOAMError("a start-up needs a ramp shorter than half the run, and 10 to 400 frames")
-        table = lambda a, b: f"type uniformFixedValue; uniformValue table ((0 {a:.9g}) ({ramp:.9g} {b:.9g})); value uniform {a:.9g};"  # noqa: E731
-        inlet.update(p=table(p_amb, init[0][0]), T=table(T_AMB, T[0]))
+        # A reservoir behind the inlet: total pressure ramped up to p0, total temperature T0. A set static pressure, as the settled plume
+        # case uses, rang in the chamber during the start-up and ended in a negative temperature (demo engine, 0.74 ms).
+        both = f"gamma {gamma:.9g}; psi thermo:psi; U U; phi phi;"
+        inlet.update(p=f"type uniformTotalPressure; p0 table ((0 {p_amb:.9g}) ({ramp:.9g} {p0:.9g})); {both} rho none; value uniform {p_amb:.9g};",
+                     T=f"type totalTemperature; T0 uniform {T0:.9g}; {both} value uniform {T_AMB:.9g};",
+                     U="type pressureInletOutletVelocity; value uniform (0 0 0);")
         init = (np.full_like(x, p_amb), np.full_like(x, T_AMB), 0 * x, 0 * x)
         extra = "\n" + _movie_plane(max(1, round(end / dt) // frames))
     meta = dict(kind="nozzle_plume", gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, p_amb=p_amb), cells_across=2 * cells, x_exit=xe, d_exit=d, r_throat=rt,

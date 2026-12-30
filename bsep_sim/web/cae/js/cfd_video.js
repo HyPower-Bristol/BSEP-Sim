@@ -11,6 +11,9 @@
   const LUT = Array.from({ length: 256 }, (_, i) => { const t = i / 255 * (STOPS.length - 1), k = Math.min(STOPS.length - 2, t | 0), f = t - k; return STOPS[k].map((v, c) => Math.round(v + (STOPS[k + 1][c] - v) * f)); });
   const P = {
     bytes, LUT,
+    /* the frames of the start-up video in order: those before SLOW seconds are shown three times as long */
+    SLOW: 1.5e-3,
+    schedule: times => times.flatMap((t, i) => (t <= P.SLOW ? [i, i, i] : [i])),
     /* the value of byte b of a quantity */
     value: (q, b) => (q.log ? Math.exp(Math.log(q.lo) + b / 255 * Math.log(q.hi / q.lo)) : q.lo + b / 255 * (q.hi - q.lo)),
     /* velocity of the settled flow at (x, r) in m/s, or null outside the fluid */
@@ -43,7 +46,7 @@
     try {
       const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'); if (src !== S.src) return;
       const fluid = bytes(m.fluid), dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bytes(v)]));
-      m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.cache = new Map(); m.lines = null; S.movie = m;
+      m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.play = P.schedule(m.times); m.cache = new Map(); m.lines = null; S.movie = m;
     } catch (e) { if (src === S.src) S.err = e.message; }
     draw();
   };
@@ -79,12 +82,12 @@
     g.strokeStyle = DIM; g.lineWidth = 1; g.strokeRect(x, y, w, h); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath();
     for (let i = 0; i <= 100; i++) { const u = i / 100 * T; g[i ? 'lineTo' : 'moveTo'](x + w * i / 100, y + h - h * p(u) / m.gas.p0); } g.stroke();
     g.fillStyle = '#f0b429'; g.beginPath(); g.arc(x + w * t / T, y + h - h * p(t) / m.gas.p0, 6, 0, TAU); g.fill();
-    text(g, 'Inlet pressure set, ' + (p(t) / 1e5).toFixed(1) + ' of ' + (m.gas.p0 / 1e5).toFixed(1) + ' bar', x, y - 8, 18);
+    text(g, 'Total pressure behind the inlet, ' + (p(t) / 1e5).toFixed(1) + ' of ' + (m.gas.p0 / 1e5).toFixed(1) + ' bar', x, y - 8, 18);
   };
   /* streamlines, from seeds across the chamber and in the still gas, once */
   const lines = m => {
     if (m.lines) return m.lines; const ds = (m.x1 - m.x0) / m.nx * 0.7, out = [], xa = m.x0 + ds, ra = m.wall.r[0];
-    for (let k = 0; k < 14; k++) out.push(P.stream(m, m.flow, xa, ra * (k + 0.5) / 14.5, ds));
+    for (let k = 0; k < 8; k++) out.push(P.stream(m, m.flow, xa, ra * (k + 0.6) / 8.6, ds));
     for (let k = 0; k < 5; k++) out.push(P.stream(m, m.flow, m.x_exit + ds, m.d_exit * (0.65 + 0.18 * k), ds));
     return (m.lines = out.filter(l => l.length > 5));
   };
@@ -95,7 +98,7 @@
     /* the words go on last, over the drawing */
     const words = () => {
       text(g, VIEWS[view], 40, 58, 36);
-      text(g, view === 'time' ? 'Time-resolved run. ' + (m.times[f] * 1e3).toFixed(2) + ' ms after the inlet pressure starts to rise. Ramp ' + (m.ramp * 1e3).toFixed(1) + ' ms, chosen, not a valve model.'
+      text(g, view === 'time' ? 'Time-resolved run. ' + (m.times[f] * 1e3).toFixed(2) + ' ms after the inlet pressure starts to rise. Ramp ' + (m.ramp * 1e3).toFixed(1) + ' ms, chosen, not a valve model. The first ' + P.SLOW * 1e3 + ' ms run 3 times slower.'
         : 'One settled solution (mean of ' + (m.steady.t_from * 1e3).toFixed(2) + ' to ' + (m.steady.t_to * 1e3).toFixed(2) + ' ms, halves differ ' + (m.steady.change * 100).toFixed(1) + ' % in pressure). Motion here is not change in time.', 40, 98, 22, DIM);
       text(g, 'UNVALIDATED. ' + m.cells.toLocaleString('en-GB') + ' cells, one gas, frictionless walls.', W - 40, 58, 22, '#f0b429', 'right');
       legend(g, m, key, 40, 940, 760, 24);
@@ -105,12 +108,12 @@
   const body = (g, m, view, key, phase, f, box) => {
     if (view === 'time') { section(g, m, key, f, box); chamberHistory(g, m, m.times[f], 1340, 930, 540, 90); return; }
     if (view === 'stream') {
-      const v = section(g, m, key, -1, box), all = lines(m), period = Math.max(...all.slice(0, 14).map(l => l[l.length - 1][2])) || 1;
-      for (const sign of [1, -1]) for (const l of all) {
+      const v = section(g, m, key, -1, box), all = lines(m), period = Math.max(...all.slice(0, 8).map(l => l[l.length - 1][2])) || 1;
+      for (const sign of [1, -1]) for (const [n0, l] of all.entries()) {
         g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.2; g.beginPath(); l.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](v.X(p[0]), v.Y(sign * p[1]))); g.stroke();
         /* marks spaced equally in time of flight, so they run fast where the gas is fast */
-        const T = l[l.length - 1][2], gap = period / 14, slide = (phase * 6 % 1) * gap; let i = 1; g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.beginPath();
-        for (let t = slide; t < T; t += gap) { while (l[i][2] < t) i++; const a = l[i - 1], b = l[i], dx = v.X(b[0]) - v.X(a[0]), dy = v.Y(sign * b[1]) - v.Y(sign * a[1]), n = Math.hypot(dx, dy) || 1; g.moveTo(v.X(a[0]), v.Y(sign * a[1])); g.lineTo(v.X(a[0]) + dx / n * 14, v.Y(sign * a[1]) + dy / n * 14); }
+        const T = l[l.length - 1][2], gap = period / 14, slide = ((phase * 4 + n0 * 0.618) % 1) * gap; let i = 1, last = -1e9; g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.beginPath();
+        for (let t = slide; t < T; t += gap) { while (l[i][2] < t) i++; const a = l[i - 1], b = l[i], dx = v.X(b[0]) - v.X(a[0]), dy = v.Y(sign * b[1]) - v.Y(sign * a[1]), n = Math.hypot(dx, dy) || 1; if (v.X(a[0]) - last < 55) continue; last = v.X(a[0]); g.moveTo(v.X(a[0]), v.Y(sign * a[1])); g.lineTo(v.X(a[0]) + dx / n * 14, v.Y(sign * a[1]) + dy / n * 14); }
         g.stroke();
       }
       return;
@@ -118,19 +121,19 @@
     if (view === 'slice') {
       const v = section(g, m, key, -1, { x: 40, y: 150, w: 1180, h: 720 }), x = m.x0 + (m.x1 - m.x0) * (0.5 - 0.48 * Math.cos(TAU * phase)), i = Math.round((x - m.x0) / (m.x1 - m.x0) * (m.nx - 1)), a = m.S[key];
       g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(v.X(x), v.y0 - 10); g.lineTo(v.X(x), v.y0 + v.h + 10); g.stroke();
-      const cx = 1570, cy = 470, Rp = 360, ring = Rp / (m.nr - 1);
+      const cx = 1590, cy = 505, Rp = 290, ring = Rp / (m.nr - 1);
       for (let j = m.nr - 1; j >= 0; j--) { const k = j * m.nx + i; g.fillStyle = m.fluidB[k] ? 'rgb(' + LUT[a[k]] + ')' : BG; g.beginPath(); g.arc(cx, cy, ring * (j + 0.5), 0, TAU); g.fill(); }
       let jw = 0; while (jw < m.nr - 1 && m.fluidB[(jw + 1) * m.nx + i]) jw++;
       if (x <= m.x_exit) { g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, ring * (jw + 0.5), 0, TAU); g.stroke(); }
-      text(g, 'Cross-section at x = ' + (x * 1e3).toFixed(0) + ' mm from the throat', cx, 130 + 30, 22, INK, 'center');
-      text(g, 'On the axis: ' + num3(P.value(m.quantities[key], a[i])) + ' ' + m.quantities[key].unit, cx, 800, 22, INK, 'center');
+      text(g, 'Cross-section at x = ' + (x * 1e3).toFixed(0) + ' mm from the throat', cx, 175, 22, INK, 'center');
+      text(g, 'On the axis: ' + num3(P.value(m.quantities[key], a[i])) + ' ' + m.quantities[key].unit, cx, 840, 22, INK, 'center');
       return;
     }
     turned(g, m, key, -1, phase);
   };
   /* a cutaway of the flow turned about the upright axis: the two faces of a removed quarter carry the field, and the wall of the nozzle is a shaded shell */
   const turned = (g, m, key, f, phase) => {
-    const yaw = -0.6 + TAU * phase, pitch = 0.38, xm = m.x0 + (m.x1 - m.x0) * 0.42, s = 1350 / (m.x1 - m.x0), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const yaw = -0.6 + TAU * phase, pitch = 0.38, xm = m.x0 + (m.x1 - m.x0) * 0.42, s = 1200 / (m.x1 - m.x0), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     /* x along the engine axis, y up, z towards the viewer at yaw 0 */
     const at = (x, y, z) => { const X = (x - xm) * cy + z * sy, Z = -(x - xm) * sy + z * cy; return [960 + X * s, 520 - (y * cp - Z * sp) * s, Z * cp + y * sp]; };
     const face = (ay, az) => {                                                       /* the half plane along (ay, az) from the axis, as the image under an affine map */
@@ -151,8 +154,8 @@
   };
 
   /* ---- the page ---- */
-  const frames = m => (S.view === 'time' ? m.F.length : 240), fps = () => (S.view === 'time' ? 20 : 30);
-  const at = (cv, m, i) => paint(cv, m, S.view, S.q, i / frames(m), S.view === 'time' ? i : -1);
+  const frames = m => (S.view === 'time' ? m.play.length : 240), fps = () => (S.view === 'time' ? 20 : 30);
+  const at = (cv, m, i) => paint(cv, m, S.view, S.q, i / frames(m), S.view === 'time' ? m.play[i] : -1);
   const preview = () => { const cv = q('#cvCanvas'), m = S.movie; if (cv && m) { at(cv, m, Math.min(S.frame, frames(m) - 1)); const s = q('#cvSlider'); if (s) s.value = S.frame; } };
   let timer = 0;
   const play = v => {

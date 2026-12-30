@@ -21,7 +21,7 @@ from scipy.spatial import cKDTree
 from . import fields
 from . import openfoam as of
 
-NX, NR = 300, 96
+NX, NR = 240, 80
 LENGTH, WIDTH = 5.0, 1.5    # picture behind the exit and out from the axis, exit diameters
 SETTLED_PART = 0.2          # the last fifth of the frames make the settled flow
 DEMO = Path(__file__).resolve().parents[2] / "data/verification/plume_startup/demo.json.gz"

@@ -25,7 +25,7 @@ def startup():
 def test_a_start_up_begins_with_still_gas_and_ramps_the_inlet(startup):
     ramp, end, frames = cases.STARTUP
     assert startup.meta["kind"] == "nozzle_plume" and startup.end == pytest.approx(end, rel=1e-3)
-    assert "uniformValue table ((0 101325) (0.0008 " in startup.files["0/p"] and "(0 300)" in startup.files["0/T"]
+    assert "p0 table ((0 101325) (0.0008 4000000))" in startup.files["0/p"] and "type totalTemperature; T0 uniform" in startup.files["0/T"]
     assert "(0 0 0)\n(0 0 0)" in startup.files["0/U"]                     # nothing moves at the start
     steps = round(startup.end / startup.dt)
     assert f"writeInterval {steps // frames};" in startup.files["system/controlDict"]
@@ -34,7 +34,7 @@ def test_a_start_up_begins_with_still_gas_and_ramps_the_inlet(startup):
 
 def test_the_ordinary_plume_case_has_no_ramp_and_no_frames():
     c = cases.build("demo_plume_coarse")
-    assert "startup" not in c.meta and "movie" not in c.files["system/controlDict"] and "uniformFixedValue" not in c.files["0/p"]
+    assert "startup" not in c.meta and "movie" not in c.files["system/controlDict"] and "uniformTotalPressure" not in c.files["0/p"]
 
 
 def test_a_ramp_as_long_as_the_run_is_refused():
@@ -94,3 +94,9 @@ def test_a_streamline_follows_the_flow_and_stops_at_the_edge():
     assert outside is None and mid == pytest.approx(10)
     assert line[-1][0] == pytest.approx(1.0, abs=0.06) and line[-1][1] == pytest.approx(0.5, abs=0.02)
     assert line[-1][2] == pytest.approx(line[-1][0] / 100, rel=0.01)      # time of flight at 100 m/s
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_start_of_the_video_runs_slower():
+    js = f"console.log(JSON.stringify(require({json.dumps(str(JS))}).schedule([1e-4, 1.5e-3, 1.6e-3])));"
+    assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout) == [0, 0, 0, 1, 1, 1, 2]
