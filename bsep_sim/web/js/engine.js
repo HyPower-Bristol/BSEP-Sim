@@ -18,7 +18,8 @@ const engine = (() => {
   };
   let ws = null, retry = 0;
   const emit = (e, d) => (L[e] || []).forEach(f => { try { f(d) } catch (x) { console.error(e, x) } });
-  const key = () => JSON.stringify([E.cfg, E.states]);
+  const key = () => JSON.stringify([E.cfg && Object.assign({}, E.cfg, { look: undefined }), E.states]);      // the look changes no result
+  const whole = () => JSON.stringify([E.cfg, E.states]);
   /* a design with a channel_fault block would run the multi-minute what-if inside every tier-2 march; live recalculations and tasks go without it (only the cae_fault task runs it, from its own parameters) */
   const noFault = c => { c = JSON.parse(JSON.stringify(c)); delete c.channel_fault; return c };
   const normalise = c => { c = clone(c); if (c.cooling && !Array.isArray(c.cooling)) c.cooling = [c.cooling]; return c };
@@ -67,11 +68,11 @@ const engine = (() => {
     on(e, f) { (L[e] = L[e] || []).push(f) }, get s() { return E }, key, connect, cur, emit,
     get cfg() { return E.cfg }, get states() { return E.states }, get base() { return E.base },
     noFault, body() { return { config: clone(E.cfg), states: clone(E.states) } },
-    dirty() { return E.saved !== null && key() !== E.saved },
+    dirty() { return E.saved !== null && whole() !== E.saved },
     stale1() { return E.v1 !== E.v }, stale2() { return E.v2 !== E.v }, blocked() { return !E.valid.ok && E.valid.v === E.v },
     ready2() { return E.v2 === E.v && !!E.t2 },
     get(path) { return getPath(E.cfg, path) },
-    load(cfg, src) { E.cfg = normalise(cfg); if ((E.cfg.cooling || []).length && !E.cfg.liner) { E.cfg.liner = 'IN718'; log('info', 'The design names no liner. It is worked with IN718, and its limit is the one shown.') } E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = key(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
+    load(cfg, src) { E.cfg = normalise(cfg); if ((E.cfg.cooling || []).length && !E.cfg.liner) { E.cfg.liner = 'IN718'; log('info', 'The design names no liner. It is worked with IN718, and its limit is the one shown.') } E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = whole(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell. Otherwise Isp has no shape loss and says so.') }
@@ -88,6 +89,7 @@ const engine = (() => {
       for (const p of ks) setPath(E.cfg, p, clone(ch[p]));
       send({ patch: clone(ch), states: clone(E.states) }); emit('edit', ks)
     },
+    display(path, val) { pushUndo(path); setPath(E.cfg, path, val); emit('look') },      // a setting of the picture only: undone and saved like any other, nothing is worked out again
     setCore(k, si) {                                                // a core quantity typed by the user
       if (!isNum(si) || si <= 0) return;
       const explicit = Object.keys(E.states).length > 0 || !CORE[k].path;
@@ -117,8 +119,8 @@ const engine = (() => {
     },
     cancel(name) { const p = E.tasks[name]; if (p) { delete E.tasks[name]; p.reject(Object.assign(new Error('cancelled'), { superseded: true })) } if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cancel', task: name })); delete E.tprog[name] },
     async resolved() { const r = await api('POST', '/api/validate', api_.body()); if (!r.ok) throw new ApiError(r.errors.map(e => e.message).join('; ')); return r.config },
-    async save(name) { const cfg = await api_.resolved(); cfg.name = name; await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name }; E.saved = key(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
-    markSaved(src) { E.src = src; E.saved = key(); emit('saved') }
+    async save(name) { const cfg = await api_.resolved(); cfg.name = name; await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name }; E.saved = whole(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
+    markSaved(src) { E.src = src; E.saved = whole(); emit('saved') }
   };
   return api_;
 })();

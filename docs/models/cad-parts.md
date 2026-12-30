@@ -223,6 +223,10 @@ Make > Body features adds mounting lugs, outside ribs and a scalloped flange (co
 - Joints at the manifold rings are not blended.
 - NOT CHECKED: the strength of lugs, ribs and the scalloped flange. No solver result changes.
 
+## Looks, pictures and video
+
+Make > Pictures and video (and the box in the 3-D view) sets the look: simple view, metal (the default) or full render with studio light, a dark background, soft shadows and focus blur. It is saved with the design (config `look`) and changes no result. A coloured field keeps the same colours in every look and is not blurred. Export writes a 3840 x 2160 PNG or an 8 s, 1920 x 1080 turntable in the video format the browser can record (MP4 or WebM). Keep the window in front while it records.
+
 ## Fuel outlet on the 3-D view
 
 `bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).

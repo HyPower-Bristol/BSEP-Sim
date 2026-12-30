@@ -795,6 +795,7 @@ class EngineConfig(_M):
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
     collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
     body: Body | None = Field(None, description="mounting lugs, outside ribs and a scalloped flange (off by default)")
+    look: Literal["simple", "metal", "full"] | None = Field(None, description="look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it")
     gas_side: GasSide | None = None
     transient: Transient | None = None
     injector: Injector | None = None
