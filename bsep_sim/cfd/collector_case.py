@@ -222,6 +222,11 @@ def build(c, cell=CELL_COARSE, name="collector"):
     t = c.shape.offset + 0.011
     r = c.r_in + 0.5 * float(c.shape.side(t))
     inside = (0.5 * float(c.shape.side(t)) + 0.13 * cell, r * math.cos(t), r * math.sin(t))
+    keep = "locationInMesh ({:.9g} {:.9g} {:.9g});".format(*inside)
+    if c.version == "topology":      # one branched part per passage, not joined to each other: a point just inside each passage end
+        t = c.shape.offset + 2 * math.pi * np.arange(c.passages) / c.passages + 0.004
+        x, r = -collector.FLANGE_T * 1e-3 + 1.6 * cell, c.r_in + 0.5 * c.side + 0.13 * cell
+        keep = "locationsInMesh (" + " ".join(f"(({x:.9g} {r * math.cos(a):.9g} {r * math.sin(a):.9g}) part{k})" for k, a in enumerate(t)) + ");"
     regions = " ".join(f"{p} {{ name {p}; }}" for p in patches)
     snappy = of.foam_header("snappyHexMeshDict") + f"""castellatedMesh true; snap true; addLayers false;
 geometry {{ fluid {{ type triSurfaceMesh; file "fluid.stl"; regions {{ {regions} }} }} }}
@@ -231,7 +236,7 @@ castellatedMeshControls
   features (); allowFreeStandingZoneFaces false;
   refinementSurfaces {{ fluid {{ level (2 2); regions {{ {" ".join(f'{p} {{ level (2 2); patchInfo {{ type {"wall" if p == "walls" else "patch"}; }} }}' for p in patches)} }} }} }}
   refinementRegions {{ fluid {{ mode inside; levels ((1e15 2)); }} }}
-  locationInMesh ({inside[0]:.9g} {inside[1]:.9g} {inside[2]:.9g});
+  {keep}
 }}
 snapControls {{ nSmoothPatch 3; tolerance 2.0; nSolveIter 50; nRelaxIter 5; nFeatureSnapIter 10; implicitFeatureSnap true; explicitFeatureSnap false; multiRegionFeatureSnap false; }}
 addLayersControls {{ }}
