@@ -65,7 +65,7 @@ FIELD = {
     "deposit.thickness": "thickness of the deposit, published values are 30 to 140 µm", "deposit.conductivity": "conductivity of the deposit, 0.62 for porous silica",
     "coating.thickness": "thickness of the coating",
     "fittings.inlet.size": "tube and thread size, inches", "fittings.inlet.thread": "male thread form", "fittings.inlet.file": "your own STL or STEP model in the fittings folder. Empty draws the plain shape", "fittings.inlet.flip": "turns a model end for end",
-    "fittings.outlet.size": "tube and thread size, inches", "fittings.outlet.thread": "male thread form", "fittings.outlet.file": "your own STL or STEP model in the fittings folder. Empty draws the plain shape", "fittings.outlet.flip": "turns a model end for end", "coating.conductivity": "conductivity of the coating",
+    "fittings.outlet.size": "tube and thread size, inches", "fittings.outlet.thread": "male thread form", "fittings.outlet.file": "your own STL or STEP model in the fittings folder. Empty draws the plain shape", "fittings.outlet.flip": "turns a model end for end", "body.lugs.count": "number of mounting lugs, equally spaced", "body.lugs.station": "bore centre, fraction of the length from the injector face", "body.lugs.bore": "bore diameter", "body.lugs.thickness": "plate thickness", "body.lugs.reach": "bore centre out from the wall", "body.lugs.angle": "angle of the first lug about the axis", "body.ribs.count": "number of ribs, equally spaced", "body.ribs.start": "first end, fraction of the length from the injector face", "body.ribs.end": "second end, fraction of the length", "body.ribs.height": "height off the wall", "body.ribs.width": "thickness", "body.ribs.bridge": "straight outer edge across the throat", "body.scallop": "depth of the flange scallops", "body.fillet": "blend radius where a lug or rib meets the wall", "coating.conductivity": "conductivity of the coating",
     "injector_face.thickness": "thickness of the plate between the fuel gallery and the chamber", "uncooled.conductivity": "conductivity of a material that is not in the library, with cp and density",
     "transient.re_turb": "Reynolds number above which the coolant is fully turbulent", "injector.layout.seals[].name": "name of the seal",
     "inlet_count": "number of tangential inlets", "orifice_injector.n_holes_ox": "number of oxidiser holes", "orifice_injector.n_holes_fuel": "number of fuel holes",
@@ -81,7 +81,11 @@ PLACE = {"chamber": "at the chamber", "throat": "at the throat", "exit": "at the
          "points": "as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m"}
 UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
+    "collector": "How the fuel leaves the jacket, drawn on the 3-D view. No solver reads it.",
     "fittings": "Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).",
+    "body": "Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).",
+    "body.lugs": "Mounting lugs.",
+    "body.ribs": "Outside ribs.",
     "fittings.inlet": "The coolant inlet fitting.",
     "fittings.outlet": "The coolant outlet fitting.",
     "igniter": "The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).",

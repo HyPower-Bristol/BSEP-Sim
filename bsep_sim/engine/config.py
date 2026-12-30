@@ -749,6 +749,32 @@ class Collector(_M):
         return self
 
 
+class BodyLugs(_M):
+    count: int = Field(2, ge=1, le=4)
+    station: float = Field(0.45, ge=0.05, le=0.9, description="bore centre, as a fraction of the length from the injector face")
+    bore: float = Field(0.008, ge=0.003, le=0.03, description="bore diameter, m")
+    thickness: float = Field(0.006, ge=0.003, le=0.02, description="plate thickness, m")
+    reach: float = Field(0.018, ge=0.008, le=0.06, description="bore centre out from the wall, m")
+    angle: float = Field(0.0, ge=0, le=360, description="angle of the first lug about the axis, deg")
+
+
+class BodyRibs(_M):
+    count: int = Field(4, ge=1, le=24)
+    start: float = Field(0.55, ge=0, le=0.95, description="first end, as a fraction of the length from the injector face")
+    end: float = Field(0.8, ge=0.05, le=1, description="second end, as a fraction of the length")
+    height: float = Field(0.004, ge=0.001, le=0.02, description="height off the wall, m")
+    width: float = Field(0.003, ge=0.0015, le=0.01, description="thickness, m")
+    bridge: bool = Field(True, description="straight outer edge across the throat")
+
+
+class Body(_M):
+    """Outside features of the body, in the preview and the CAD parts. No solver reads them and their strength is NOT CHECKED."""
+    lugs: BodyLugs | None = None
+    ribs: BodyRibs | None = None
+    scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
+    fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a lug or rib meets the wall, m")
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -768,6 +794,7 @@ class EngineConfig(_M):
     screens: Screens | None = None
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
     collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
+    body: Body | None = Field(None, description="mounting lugs, outside ribs and a scalloped flange (off by default)")
     gas_side: GasSide | None = None
     transient: Transient | None = None
     injector: Injector | None = None

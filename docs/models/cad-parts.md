@@ -212,3 +212,15 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 ## Fittings on the 3-D view
 
 `bsep_sim/cad/fittings.py` draws the coolant inlet and outlet fittings chosen in Make > Fittings (config block `fittings`, off by default). The plain shape comes from the standard NPT and BSPP thread sizes, and its other proportions are our own. A user's maker models (STL or STEP) are read from `~/.bsep-sim/fittings`, or the folder named by `BSEP_FITTINGS_DIR`. This is a preview: the CAD parts, mass, checks and solvers do not include the fittings.
+
+## Body features
+
+Make > Body features adds mounting lugs, outside ribs and a scalloped flange (config `body`, everything off by default). `cad/body.py` makes each one as a signed distance, blends lugs and ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
+
+- A lug bore is a teardrop pointed up the build direction, so that it prints without support. Drill it to size.
+- Lugs and ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was moved or shortened.
+- Scallop depth is limited so that it does not reach the head ring.
+- Joints at the manifold rings are not blended.
+- NOT CHECKED: the strength of lugs, ribs and the scalloped flange. No solver result changes.
+
+The built-in fuel manifold shown in the same view is made by `cad/collector.py`.
