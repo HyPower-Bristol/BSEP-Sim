@@ -292,9 +292,9 @@ def create_app(workers=2, warm=True) -> FastAPI:
     def body_design(d):
         from bsep_sim.cad import params as cad_params
         from bsep_sim.engine.analysis import analyze
-        from bsep_sim.engine.config import Body, EngineConfig, Isogrid, Mount
+        from bsep_sim.engine.config import Body, EngineConfig, Engraving, Isogrid, Mount
         cfg = dict(d["config"])
-        cfg.pop("engraving", None)
+        marks = cfg.pop("engraving", None)
         spec, mount, grid = cfg.pop("body", None), cfg.pop("mount", None), cfg.pop("isogrid", None)
         grid = None if grid is None else Isogrid.model_validate(grid).model_dump()
         spec = Body.model_validate(spec or {}).model_dump()
@@ -306,6 +306,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
                 body_params.clear()
             c = EngineConfig.model_validate(cfg)
             got = body_params[key] = (cad_params.build_params(c), float(analyze(c, run_regen=False).thrust), c)
+        if grid and marks:      # the pattern leaves the marks bare
+            got = (dict(got[0], engraving=Engraving.model_validate(marks).model_dump()), *got[1:])
         return spec, mount, grid, got
 
     def grid_shell(grid, P, thrust, cfg):

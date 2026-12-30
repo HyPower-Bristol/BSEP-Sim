@@ -108,6 +108,18 @@ def test_ribs_fade_at_the_mount_lugs_and_halves_split(engine):
     assert low[:, 2].max() <= split + 1e-6
 
 
+def test_ribs_and_skin_leave_engraved_marks_bare(engine):
+    from bsep_sim.engine.config import Engraving
+    marked = dict(engine, engraving=Engraving(marks=[dict(text="UP", copies=2), dict(text="RIM", place="flange"), dict(text="OFF", on=False, angle=0)]).model_dump())
+    spec = Isogrid(skin=0.001).model_dump()
+    u = np.linspace(*solid.extent(engine, spec), 200)
+    th = np.radians([90.0, 270.0, 0.0])
+    keep = solid.plain(marked, spec, u, th)
+    assert (keep[:, :2].min(axis=0) == 0).all() and (keep[:, 2] == 1).all() and keep[0].min() > 0.99
+    assert (solid.plain(engine, spec, u, th) == 1).all()
+    assert solid.shell(marked, spec, h=2.0)[1] < solid.shell(engine, spec, h=2.0)[1]
+
+
 def test_cad_parts_get_the_ribs(engine, tmp_path):
     P = dict(engine, isogrid=Isogrid().model_dump())
     add, cut = body.cad_files(P, "assembly", tmp_path, 1.5)
