@@ -77,7 +77,7 @@
     const route = safeSpec.route === 'manifold' ? 'manifold' : 'port';
     const formatLength = (val) => {
       if (val === null || val === undefined || isNaN(val)) return '';
-      return (Number(val) * 1000).toFixed(2);
+      return +KIND.Lmm.to(Number(val) * 1000).toFixed(4);
     };
     const formatInt = (val) => {
       if (val === null || val === undefined || isNaN(val)) return '';
@@ -105,9 +105,9 @@
       const blendPlaceholder = getPlaceholder('blend', formatLength);
       const passagesVal = getVal('passages', formatInt);
       const passagesPlaceholder = getPlaceholder('passages', formatInt);
-      html += `<label class="v3r"><span>Passage at outlet, mm</span><input type="number" step="any" min="0" data-col="side" value="${sideVal}" placeholder="${sidePlaceholder}"></label>`;
-      html += `<label class="v3r"><span>Passage opposite, mm</span><input type="number" step="any" min="0" data-col="side_end" value="${sideEndVal}" placeholder="${sideEndPlaceholder}"></label>`;
-      html += `<label class="v3r"><span>Blend radius, mm</span><input type="number" step="any" min="0" data-col="blend" value="${blendVal}" placeholder="${blendPlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Passage at outlet, ${KIND.Lmm.u()}</span><input type="number" step="any" min="0" data-col="side" value="${sideVal}" placeholder="${sidePlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Passage opposite, ${KIND.Lmm.u()}</span><input type="number" step="any" min="0" data-col="side_end" value="${sideEndVal}" placeholder="${sideEndPlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Blend radius, ${KIND.Lmm.u()}</span><input type="number" step="any" min="0" data-col="blend" value="${blendVal}" placeholder="${blendPlaceholder}"></label>`;
       html += `<label class="v3r"><span>Transfer passages</span><input type="number" min="1" max="6" data-col="passages" value="${passagesVal}" placeholder="${passagesPlaceholder}"></label>`;
       html += '<div class="note">NOT CHECKED: pressure drop, printing and the CAD parts of this manifold.</div>';
     }

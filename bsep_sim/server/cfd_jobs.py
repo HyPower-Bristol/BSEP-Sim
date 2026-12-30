@@ -8,13 +8,15 @@ import asyncio
 import functools
 import io
 import json
+from pathlib import Path
 
 from fastapi import Request
 from fastapi.responses import Response
 
-from bsep_sim.cfd import cases, fields, github
+from bsep_sim.cfd import cases, collector_case, fields, github
 from bsep_sim.cfd import jobs as cj
 from bsep_sim.cfd import openfoam as of
+from bsep_sim.feed.spec import ManifoldShape
 from bsep_sim.server import inputs
 from bsep_sim.server.jsonio import clean
 
@@ -64,6 +66,38 @@ def verdict(folder):
         n["total"] += 1
         n["open" if not number or c.get("status") not in ("pass", "fail") else "passed" if c["status"] == "pass" else "failed"] += 1
     return dict(n, not_checked=r.get("not_checked"))
+
+
+STORED = Path(__file__).resolve().parents[2] / "data/verification/collector_cfd/result.json"
+
+
+def collector_result(jobs, ring, target):
+    """The 3-D result for this manifold: the stored demo run or a finished run on this computer, newest first, else None."""
+    if STORED.is_file():
+        s = json.loads(STORED.read_text(encoding="utf-8"))
+        if collector_case.same_shape(s["medium"]["ring"], ring):
+            r = dict(s["medium"], settled=s["medium"]["settled"] and s["coarse"]["settled"])
+            a = collector_case.compare(s["coarse"], s["medium"])
+            return dict(source="stored demo run, two mesh sizes", result=r, agreement=a, verdict=collector_case.verdict(r, a, target))
+    done, running = [], None
+    for j in jobs.list():
+        if not j["id"].startswith("collector-"):
+            continue
+        if j["state"] != "finished":
+            running = running or (j["id"] if j["state"] in ("starting", "running") else None)
+            continue
+        try:
+            r = cases.read(jobs.folder(j["id"]))
+        except (of.OpenFOAMError, OSError, ValueError, KeyError):
+            continue
+        if collector_case.same_shape(r["ring"], ring):
+            done.append(r)
+    if not done:
+        return dict(result=None, running=running)
+    r = max(done, key=lambda x: x["cells"])          # the finest, checked against the next coarser size of the same shape
+    other = next((x for x in sorted(done, key=lambda x: -x["cells"]) if x["cells"] < 0.6 * r["cells"]), None)
+    a = collector_case.compare(other, r) if other else None
+    return dict(source="run on this computer", result=r, agreement=a, running=running, verdict=collector_case.verdict(r, a, target))
 
 
 def add_routes(app, body, root=None):
@@ -127,6 +161,14 @@ def add_routes(app, body, root=None):
     @route("POST", "/predict")
     async def cfd_predict(request: Request):
         return await call(jobs.predict, **_source(await body(request)))
+
+    @route("POST", "/collector")
+    async def cfd_collector(request: Request):
+        d = await body(request)
+        src = _source(dict(config=d.get("config"), kind="collector"))
+        ring = (await call(jobs.predict, **src))["prediction"]["ring"]
+        spec = src["config"].get("manifold_shape") or {}
+        return await call(collector_result, jobs, ring, spec.get("target", ManifoldShape.model_fields["target"].default))
 
     @route("GET", "/jobs")
     async def cfd_jobs():

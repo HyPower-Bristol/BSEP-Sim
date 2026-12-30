@@ -218,7 +218,7 @@ def predict_case(case):
     if case.meta["kind"] in ("jet", "nozzle_plume"):
         return plume_case.predict(case)
     if case.meta["kind"] == "collector":
-        return collector_case.predict(collector_case.Collector(**case.meta["ring"]))
+        return dict(ring=case.meta["ring"], **collector_case.predict(collector_case.Collector(**case.meta["ring"])))
     ring = manifold_case.RingCase(**case.meta["ring"])
     return dict(ring=case.meta["ring"], q_stub=ring.q_stub, q_port=ring.q_port, cases=manifold_case.predict(ring))
 

@@ -30,6 +30,42 @@
     return get(colUrl, colUrl, done);
   };
   const line = (x0, r0, x1, radius, done) => { const u = '/api/outlet-line?' + new URLSearchParams({ x0: x0.toFixed(2), r0: r0.toFixed(2), x1: x1.toFixed(2), r1: 0, radius: radius.toFixed(2) }); return get(u, u, done); };
+  /* 3-D CFD of the manifold (server/cfd_jobs.py): the result for this design, and what colours the preview */
+  const cfd = { key: '', d: null, err: '', busy: '', paint: '' };
+  const cfdNow = () => (cfd.key === engine.key() ? cfd : null);
+  const paint = () => { const c = cfdNow(), v = c && c.paint && c.d && c.d.result && c.d.result.view; return v ? Object.assign({ name: c.paint }, v[c.paint]) : null; };
+  const cfdPost = (u, b) => api('POST', '/api/cfd' + u, b);
+  const cfdRun = async (what) => {
+    Object.assign(cfd, { key: engine.key(), d: what === 'load' ? null : cfd.d, err: '', busy: what === 'load' ? 'Looking for a result for this design' : 'Writing the case', paint: '' }); colRender(); C.drawView();
+    const config = engine.noFault(engine.cfg);
+    try {
+      if (what === 'run') { const j = await cfdPost('/jobs', { config, kind: 'collector' }); cfd.err = j.not_started || ''; }
+      cfd.d = await cfdPost('/collector', { config });
+      if (cfd.d.result && cfd.d.result.view) cfd.paint = 'skin';
+    } catch (e) { cfd.err = e.message; }
+    cfd.busy = ''; colRender(); show();
+  };
+  const cfdHtml = () => {
+    const c = cfdNow(), d = c && c.d, r = d && d.result;
+    let t = '<div class="v3h">Flow check, 3-D CFD</div><div class="act"><button class="bt sm" data-colcfd="load"' + (c && c.busy ? ' disabled' : '') + '>Check the flow</button>';
+    if (d && !r && !d.running) t += '<button class="bt sm def" data-colcfd="run">Run on this computer</button>';
+    t += '</div>';
+    if (c && c.busy) return t + '<div class="note">' + H(c.busy) + '</div>';
+    if (c && c.err) t += '<div class="note">Not run: ' + H(c.err) + '</div>';
+    if (!d) return t + (cfd.d && !c ? '<div class="note">The design has changed since the last check.</div>' : '');
+    if (d.running) t += '<div class="note">A run is going on. Follow it under Results, Solver runs, then check again.</div>';
+    if (!r) return t + (d.running ? '' : '<div class="note">No 3-D result for this shape yet. A run needs OpenFOAM and takes about ten minutes or more.</div>');
+    t += d.verdict.map(x => '<div class="note">' + H(x) + '</div>').join('') + '<div class="v3l">Source: ' + H(d.source) + '</div>';
+    if (!r.view) return t;
+    const v = r.view[c.paint];
+    t += '<label class="v3r"><span>Colour in 3-D</span><select class="v3sel" data-colpaint>' + [['', 'Off'], ['skin', 'Wall pressure'], ['cut', 'Speed, middle cut']].map(o => '<option value="' + o[0] + '"' + (o[0] === c.paint ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>';
+    if (v) t += '<div class="v3l">' + C.legBar(Math.min(...v.values), Math.max(...v.values), c.paint === 'skin' ? 'bar above the passage ends' : 'm/s') + ' Time average.</div><div class="act"><button class="bt sm" data-colzoom>Look at the ring</button></div>';
+    return t;
+  };
+  /* from behind the injector, close enough that the ring fills the view */
+  const zoom = () => { const v = C.view3d && C.view3d.stageView(); if (!v || !v.g) return; const g = v.g, R = g.rout[0] * 1.3; v.cam.yaw = -1.2; v.cam.pitch = 0.3; v.fit(); v.cam.target = [g.x0, 0, 0]; v.cam.dist = R / Math.tan(v.cam.fov / 2) / 0.93; v.invalidate(); };
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-colcfd], [data-colzoom]'); if (t) { if (t.dataset.colcfd) cfdRun(t.dataset.colcfd); else zoom(); } });
+  document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.colpaint !== undefined) { cfd.paint = e.target.value; colRender(); show(); } });
   const colRender = () => {
     const box = q('#colBox'); if (!box) return;
     const e = route() === 'manifold' ? got[colUrl] : null, d = e && e.d, s = d && d.sizes, why = route() === 'manifold' ? colWhy || (e && e.err) : '';
@@ -37,12 +73,13 @@
     box.innerHTML = html + (why ? '<div class="note">Not shown: ' + H(why) + '</div>' : '')
       + (d && !why ? '<div class="v3l">Fluid volume ' + fmt(d.volume_mm3 / 1e3, 2) + ' mL</div><div class="act"><a class="bt sm" href="' + colUrl + '&stl=true" download>Save the fluid volume, STL</a></div>' : '')
       + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
-        : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings and a line takes the fuel from it to the injector. NOT CHECKED: the pressure drop of the line.') + '</div>';
+        : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings and a line takes the fuel from it to the injector. NOT CHECKED: the pressure drop of the line.') + '</div>'
+      + (route() === 'manifold' && !why ? cfdHtml() : '');
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   document.addEventListener('change', e => {
     const k = e.target.dataset && e.target.dataset.col; if (!k) return;
-    const next = C.collector.collectorEdit(col(), k, e.target.value);
+    const next = C.collector.collectorEdit(col(), k, ['side', 'side_end', 'blend'].includes(k) && e.target.value !== '' ? KIND.Lmm.from(+e.target.value) : e.target.value);      // typed in the unit on screen
     if (JSON.stringify(next) !== JSON.stringify(col())) { engine.edit('collector', next); C.afterEdit(); show(); }
     colRender();
   });
@@ -80,5 +117,5 @@
   const chosen = () => ['inlet', 'outlet'].filter(spec).length;
   C.branch('9.7', { act: { label: 'Show in 3-D', run: () => { C.setView('3d'); const v = C.view3d.stageView(); if (v) { v.setCheck('axial', false); v.fit(); } }, off: () => (chosen() ? '' : 'Choose a size first') }, key: () => chosen() + ' of 2 chosen', st: () => ['idle', ''] });
   C.branch('9.8', { act: { label: 'Show in 3-D', run: () => { show(); const v = C.view3d.stageView(); if (v) v.fit(); } }, key: () => (route() === 'manifold' ? 'built-in manifold' : 'outside port'), st: () => ['idle', ''] });
-  C.FIT = { mesh, key, manifold, line, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', '', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', '', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
+  C.FIT = { mesh, key, manifold, line, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', '', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', '', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
 })(CAE);

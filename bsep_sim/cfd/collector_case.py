@@ -393,6 +393,34 @@ def compare(a, b):
     return dict(difference=d, limit=AGREE, ok=bool(a["settled"] and b["settled"] and all(d[k] <= AGREE[k] for k in AGREE)))
 
 
+def same_shape(a, b):
+    """Whether two runs (ring dicts) are of the same manifold and flow."""
+    return a.keys() == b.keys() and all(math.isclose(a[k], b[k], rel_tol=2e-3, abs_tol=1e-9) for k in a)
+
+
+def verdict(r, agreement, target):
+    """The plain reading of one result, as lines of text. agreement: compare() of two mesh sizes, or None. target: the app's largest
+    channel flow spread (ManifoldShape.target)."""
+    c = Collector(**r["ring"])
+    lines = []
+    if agreement is None:
+        lines.append("NOT CHECKED: one mesh size only. Two sizes must agree before a number is relied on.")
+    elif not agreement["ok"]:
+        lines.append("NOT CHECKED: the two mesh sizes do not agree, so no number here is to be relied on.")
+    elif not r["settled"]:
+        lines.append("NOT CHECKED: the flow had not settled.")
+    lines.append(f"Channel flows differ by {100 * r['spread']:.1f} % (highest less lowest, over the mean): "
+                 f"{'within' if r['spread'] <= target else 'above'} the app's {100 * target:g} % target, a choice with no source.")
+    passage = predict(c)["passage"]
+    lines.append(f"{r['dp'] / 1e5:.2f} bar from the channels to the injector end of the passages, {100 * r['dp'] / c.dp_ch:.0f} % of the jacket's own drop. "
+                 f"The passages run at {c.v_passage:.0f} m/s, and by hand they alone take {passage / 1e5:.2f} bar."
+                 + (" The passages, not the ring, are where this shape loses pressure." if passage > 0.5 * r["dp"] else ""))
+    if "dead" in r:
+        lines.append(f"{100 * r['dead']:.0f} % of the ring moves slower than {100 * DEAD:g} % of the passage speed.")
+    lines.append("UNVALIDATED: no measurement exists. Wall strength, print and the injector beyond the passages are NOT CHECKED.")
+    return lines
+
+
 def monitor(folder, points=400):
     c = Collector(**of.status(folder)["meta"]["ring"])
     h = [of.history(folder, f"ps{j}") for j in range(c.n)]
