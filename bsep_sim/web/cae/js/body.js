@@ -23,7 +23,7 @@
   const render = () => {
     const box = q('#bodyBox'); if (!box) return;
     const e = spec() ? got[now] : null;
-    box.innerHTML = C.body.bodyHtml(spec(), KIND.Lmm)
+    box.innerHTML = C.body.bodyHtml(spec(), KIND.Lmm, KIND.T)
       + (e && !e.d && !e.err ? '<div class="note">Drawing. The first time takes a few seconds.</div>' : '')
       + (e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
       + (e && e.d ? e.d.notes.map(t => '<div class="note">' + H(t) + '</div>').join('') : '')
@@ -35,6 +35,7 @@
     const k = e.target.dataset && e.target.dataset.body; if (!k) return;
     let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     if (/^(ribs\.(height|width)|scallop\.depth|fillet)$/.test(k) && v !== '') v = KIND.Lmm.from(Number(v)) * 1000;      // shown in the unit in use, edited in mm
+    if (k === 'temperature' && v !== '') v = KIND.T.from(Number(v));
     const next = C.body.bodyEdit(spec(), k, v);
     if (JSON.stringify(next) !== JSON.stringify(spec())) { engine.edit('body', next); C.afterEdit(); if (next) show(); else C.drawView(); }
     render();

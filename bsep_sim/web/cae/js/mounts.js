@@ -26,7 +26,7 @@
     plate_t: ['Plate thickness', 4, 25, 'mm'], plate_radius: ['Plate radius (blank: from the flange)', 20, 300, 'mm'], swing: ['Swing each way', 0, 15, 'deg'],
     rise: ['Height above the flange', 20, 300, 'mm'], frame_radius: ['Frame ring radius', 20, 500, 'mm'], pivot_d: ['Pivot pin diameter', 4, 30, 'mm'], rod_d: ['Strut or actuator diameter', 4, 50, 'mm'],
     anchor_radius: ['Actuator vehicle end radius (blank: clear of the flange)', 20, 500, 'mm'],
-    load_factor: ['Load factor on thrust', 1, 20, 'x'], temperature: ['Temperature of the printed lugs', 200, 1500, 'K'], actuator_force: ['Actuator stall force', 1, 100000, 'N'],
+    load_factor: ['Load factor on thrust', 1, 20, 'x'], temperature: ['Temperature of the printed lugs', 200, 1500, 'T'], actuator_force: ['Actuator stall force', 1, 100000, 'F'],
     part_yield: ['Separate parts and pins: yield strength', 10, 3000, 'MPa'], part_uts: ['Separate parts and pins: ultimate strength', 10, 3000, 'MPa'], part_E: ['Separate parts: Young\u2019s modulus', 1, 450, 'GPa'] };
   const PA = { MPa: 1e6, GPa: 1e9 };
   /* what the strength checks need, after the shape of each kind */
@@ -37,8 +37,9 @@
   const LABEL = { trunnion: { station: 'Pivot position along the engine', rise: 'Actuator vehicle end above the flange' }, gimbal: { station: 'Actuator lug position', rise: 'Pivot height above the flange' },
     struts: { rise: 'Frame ring height above the flange' }, plate: { bore: 'Frame bolt hole diameter', angle: 'Angle of the first frame bolt' } };
 
-  function mountHtml(mount, len) {
-    const L = len || { u: () => 'mm', to: v => v * 1000 }, type = mount ? mount.type : '';
+  function mountHtml(mount, len, kinds) {
+    const L = len || { u: () => 'mm', to: v => v * 1000 };
+    const K = kinds || { T: { u: () => 'K', to: v => v }, F: { u: () => 'N', to: v => v } }, type = mount ? mount.type : '';
     let t = '<div class="mnts" role="radiogroup" aria-label="Kind of mount">' + TYPES.map(([id, name, art]) => '<button class="mnt" role="radio" data-mount-type="' + id + '" aria-checked="' + (id === type) + '"><svg viewBox="0 0 64 60" aria-hidden="true">' + ENGINE + art + '</svg><span>' + name + '</span></button>').join('') + '</div>';
     t += '<div class="note">' + TYPES.find(x => x[0] === type)[3] + '</div>';
     if (!mount) return t;
@@ -47,8 +48,9 @@
     if (COUNT[type]) t += row(COUNT[type][3], input('count', fmt(mount.count), COUNT[type][1], COUNT[type][2]));
     for (const key of (SHOWN[type] + ' ' + NEEDS[type]).split(' ')) {
       const [label, lo, hi, unit] = FIELDS[key], v = mount[key], show = x => (unit === 'mm' ? fmt(L.to(x / 1000)) : x);
-      const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit === '%' ? fmt(v * 100) : fmt(v / (PA[unit] || 1));
-      t += row(((LABEL[type] || {})[key] || label) + ', ' + (unit === 'mm' ? L.u() : unit === 'x' ? 'times' : unit), input(key, value, show(lo), show(hi)));
+      const lim = x => (K[unit] ? fmt(K[unit].to(x)) : show(x));
+      const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit === '%' ? fmt(v * 100) : K[unit] ? fmt(K[unit].to(v)) : fmt(v / (PA[unit] || 1));
+      t += row(((LABEL[type] || {})[key] || label) + ', ' + (unit === 'mm' ? L.u() : unit === 'x' ? 'times' : K[unit] ? K[unit].u() : unit), input(key, value, lim(lo), lim(hi)));
     }
     return t;
   }
@@ -75,7 +77,7 @@
     const box = q('#mountBox'); if (!box) return;
     const e = spec() || engine.cfg.body ? C.BODY.state() : null, d = e && e.d;
     C.keepFocus(box, () => {
-      box.innerHTML = mountHtml(spec(), KIND.Lmm)
+      box.innerHTML = mountHtml(spec(), KIND.Lmm, { T: KIND.T, F: KIND.F })
         + (spec() && e && !d && !e.err ? '<div class="note">Drawing. The first time takes a few seconds.</div>' : '')
         + (spec() && e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
         + (spec() && d && d.rows.length ? '<table class="dt"><tbody>' + d.rows.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '')
@@ -99,6 +101,8 @@
   document.addEventListener('change', e => {
     const k = e.target.dataset && e.target.dataset.mount; if (!k) return;
     let v = e.target.value;
+    const unit = FIELDS[k] && FIELDS[k][3];
+    if ((unit === 'T' || unit === 'F') && v !== '') v = KIND[unit].from(Number(v));
     if (FIELDS[k] && FIELDS[k][3] === 'mm' && v !== '') v = KIND.Lmm.from(Number(v)) * 1000;      // shown in the unit in use, edited in mm
     apply(mountEdit(spec(), k, v));
   });
