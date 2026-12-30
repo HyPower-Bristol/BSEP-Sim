@@ -128,6 +128,7 @@
   const FIN_PARTS = [['liner', 'Liner'], ['closeout', 'Outer wall'], ['inj', 'Injector']], FIN_KINDS = [['auto', 'From design'], ['printed', 'As printed'], ['machined', 'Machined'], ['steel', 'Steel']];
   const finishOf = (mat, group, cut, choice) => {
     if (group === 'fit') return FINISH.steel;
+    if (group === 'col') return ['#3d8fc4', 0.35, 0, 0, 0];      // the fuel itself, not a metal
     const part = group === 'chan' ? 'liner' : group, kind = cut ? 'machined' : (choice && choice[part] && choice[part] !== 'auto') ? choice[part] : part === 'inj' ? 'machined' : 'printed';
     return kind === 'steel' ? FINISH.steel : FINISH[family(mat)][kind];
   };
@@ -489,23 +490,33 @@
   };
   /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: radial on a boss at the manifold end that port belongs to */
   VP.fitDraws = function () {
-    const F = engine.cfg && engine.cfg.fittings, g = this.g, gl = this.gl, out = []; if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {};
-    for (const port in this.fitCache) if (!(F && F[port])) { const e = this.fitCache[port]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[port]; this.needFit = true; this.invalidate(); }
-    if (!F || !this.shiny()) return out;
-    for (const port of ['inlet', 'outlet']) {
-      const spec = F[port]; if (!spec) continue; const M = C.FIT.mesh(spec, () => this.invalidate()); if (!M) continue;
-      const head = (port === 'outlet') === (g.flow < 0), key = [port, this.sceneKey, C.FIT.key(spec)].join('|'); let e = this.fitCache[port];
-      if (!e || e.key !== key) {
-        if (e) { this.disposeMesh(e.mesh); delBuf(gl, e.ib); }
-        const x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
-        const vb = new VB(M.positions.length / 3 + 16), ib = new IB(), P = M.positions, N = M.normals;      // mesh (u, a, b): u radial, a along the axis
-        const turn = v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c];
-        for (let i = 0; i < P.length; i += 3) { const p = turn([P[i], P[i + 1], P[i + 2]]), n = turn([N[i], N[i + 1], N[i + 2]]); vb.add(x + p[0], rho * c + p[1], rho * s + p[2], n[0], n[1], n[2], g.sOf(x), 0, 3); }
-        for (let i = 0; i + 2 < P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
-        e = this.fitCache[port] = { key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach: rho + M.u_max_mm };
+    const F = (engine.cfg && engine.cfg.fittings) || {}, K = (engine.cfg && engine.cfg.collector) || {}, man = K.route === 'manifold', g = this.g, gl = this.gl, out = [], want = {};
+    if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
+    /* a mesh whose positions are already in view coordinates */
+    const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
+    if (this.shiny()) {
+      for (const port of ['inlet', 'outlet']) {
+        const spec = F[port]; if (!spec || (port === 'outlet' && man)) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
+        const head = (port === 'outlet') === (g.flow < 0), x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
+        want[port] = { key: [port, this.sceneKey, C.FIT.key(spec)].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c], shift: [x, rho * c, rho * s] };      // mesh (u, a, b): u radial, a along the axis
+        if (port === 'outlet') {      // the outside port: a pipe from the fitting to behind the injector
+          const radius = 12.7 * ({ '1/4': 0.25, '3/8': 0.375, '1/2': 0.5, '3/4': 0.75 })[spec.size], r0 = rho + M.u_max_mm, L = C.FIT.line(x, r0, g.x0 - 22 - 2.5 * radius, radius, redraw);
+          if (L) want.line = Object.assign({ key: ['line', this.sceneKey, x, r0, radius].join('|'), group: 'fit' }, asIs(L));
+        }
+      }
+      if (man) { const M = C.FIT.manifold(g, redraw); if (M) want.manifold = Object.assign({ key: ['manifold', this.sceneKey, JSON.stringify(M.sizes)].join('|'), group: 'col' }, asIs(M)); }
+    }
+    for (const name in this.fitCache) if (!want[name] || want[name].key !== this.fitCache[name].key) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
+    for (const name in want) {
+      const w = want[name]; let e = this.fitCache[name];
+      if (!e) {
+        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0;
+        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
+        for (let i = 0; i + 2 < w.P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
+        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach };
         this.needFit = true; this.invalidate();      // the view grows to hold it
       }
-      out.push({ mesh: e.mesh, ib: e.ib, n: e.n, base: 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + port, group: 'fit', whole: true });
+      out.push({ mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, whole: true });
     }
     return out;
   };
