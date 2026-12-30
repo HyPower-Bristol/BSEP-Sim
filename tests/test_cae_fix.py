@@ -121,7 +121,7 @@ def test_new_engine_route_is_registered_and_answers():
     from bsep_sim.server.app import create_app
     with TestClient(create_app(workers=1)) as c:
         r = c.post("/api/cae/new_engine", json=dict(name="zz", oxidizer="N2O", fuel="ETHANOL", thrust_N=1500, pc_bar=25, of=3.0, cooled=False))
-        assert r.status_code == 200 and r.json()["config"]["name"] == "zz"
+        assert r.status_code == 200 and r.json()["config"]["name"] == "zz", r.text
         r = c.post("/api/cae/new_engine", json=dict(name="zz", oxidizer="N2O", fuel="ETHANOL", thrust_N=-5, pc_bar=25, of=3.0))
         assert r.status_code == 422 and r.json()["error"]["errors"][0]["path"] == "thrust_N"
 

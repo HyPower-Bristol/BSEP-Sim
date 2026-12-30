@@ -74,11 +74,10 @@
           }).join('');
           const cap = nOff === 1 ? '1 point sits off its neighbours' : nOff > 1 ? nOff + ' points sit off their neighbours' : 'No point sits off its neighbours';
           const chk = nOff > 0 ? `<label style="display:inline-flex;align-items:center;gap:4px;margin-top:4px;"><input type="checkbox" style="width:auto;margin:0" data-hl-smooth ${((engine.cfg || {}).gas_side || {}).ratio_smooth ? 'checked' : ''}> Use the smoothed line</label>` : '';
-          plotHtml = `<div style="margin-top:6px;"><div style="font-size:11px">Table over Bartz, ${minY.toFixed(2)} to ${maxY.toFixed(2)}, along x / r<sub>t</sub> ${minX.toFixed(1)} to ${maxX.toFixed(1)}</div><svg viewBox="0 0 ${W} ${H_svg}" style="width:100%;height:auto;">${rawLine}${dots}${smLine}</svg><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:2px;font-size:11px;"><span>${cap}</span>${chk}</div></div>`;
+          plotHtml = `<div style="margin-top:6px;max-width:200px;white-space:normal;text-align:left;"><div style="font-size:11px">Table over Bartz, ${minY.toFixed(2)} to ${maxY.toFixed(2)}, along x / r<sub>t</sub> ${minX.toFixed(1)} to ${maxX.toFixed(1)}</div><svg viewBox="0 0 ${W} ${H_svg}" style="width:100%;height:auto;">${rawLine}${dots}${smLine}</svg><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:2px;font-size:11px;"><span>${cap}</span>${chk}</div></div>`;
         }
       }
     }
-    return '<div class="hlset">' + radios + '</div>' + note + plotHtml + tag;
     return '<div class="hlset">' + radios + '</div>' + note + plotHtml + tag;
   };
   const row = { k: 'hl', lab: 'Heat-load basis', wk: 'heat-load', html: cell };
