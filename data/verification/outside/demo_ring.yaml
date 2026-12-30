@@ -3,8 +3,8 @@
 kind: manifold
 name: demo_ring
 source: {program: OpenFOAM v2606 pimpleFoam, date: 2026-12-22}
-# The design had key 0459f359dce948b8 when this ran. Since then only structures.meop_g changed, from 60 to 72 bar, which no gas or coolant flow reads
-design: {name: demo_3kN_40bar, key: "39661ad081dace49"}
+# The design had key 0459f359dce948b8 when this ran. Since then only structures.meop_g (60 to 72 bar) and injector.rbar_in_fuel (1.0 to 1.1) changed, which no flow in the inlet ring reads
+design: {name: demo_3kN_40bar, key: "5f7bceedac9cf964"}
 settled: true
 limits_before_run: true
 limits_set_by: plan of docs/verification/manifold-cfd-results.md
