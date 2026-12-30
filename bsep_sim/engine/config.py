@@ -573,6 +573,11 @@ class Coating(_M):
     bond_T_limit: float | None = Field(None, gt=0, description="bond-line temperature limit, K (user's, none assumed)")
     surface_T_limit: float | None = Field(None, gt=0, description="coating surface temperature limit, K (user's, none assumed)")
 
+    @property
+    def resistance(self) -> float:
+        """Coating and bond coat in series, m^2 K/W."""
+        return self.thickness / self.conductivity + (self.bond_thickness / self.bond_conductivity if self.bond_thickness > 0 else 0.0)
+
     @model_validator(mode="after")
     def _bond(self):
         if self.bond_thickness > 0 and self.bond_conductivity is None:

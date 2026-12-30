@@ -1026,7 +1026,7 @@ def _regen(res: EngineResult):
     if cfg.coating is not None:
         from bsep_sim.heat.deposit import DepositGas
         cg = cfg.coating
-        gas = DepositGas(gas, cg.thickness, cg.conductivity)
+        gas = DepositGas(gas, cg.resistance * cg.conductivity, cg.conductivity)   # bond coat included
         res.coating_gas = gas
         res.flags.append(f"TBC coating: {cg.thickness * 1e6:.0f} um at k {cg.conductivity:.2f} W/(m K) as a series layer on the metal "
                          "(under any deposit); UNVALIDATED; no coating stress, spall or delamination model, not in the wall stress model")
@@ -1112,7 +1112,7 @@ def _gas_surface_profile(res, circuits):
     """(x, T_s) of the gas-side surface from marched circuits: T_wg + q R for the deposit and coating layers on the metal."""
     cfg = res.config
     r_ser = (cfg.deposit.thickness / cfg.deposit.conductivity if cfg.deposit is not None else 0.0) + \
-        (cfg.coating.thickness / cfg.coating.conductivity if cfg.coating is not None else 0.0)
+        (cfg.coating.resistance if cfg.coating is not None else 0.0)
     xs = {}
     for c in circuits:
         leg = c["legs"][0]
