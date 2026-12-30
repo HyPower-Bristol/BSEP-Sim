@@ -85,6 +85,14 @@
   const zoom = () => { const v = C.view3d && C.view3d.stageView(); if (!v || !v.g) return; const g = v.g, R = g.rout[0] * 1.3; v.cam.yaw = -1.2; v.cam.pitch = 0.3; v.fit(); v.cam.target = [g.x0, 0, 0]; v.cam.dist = R / Math.tan(v.cam.fov / 2) / 0.93; v.invalidate(); };
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-colcfd], [data-colzoom]'); if (t) { if (t.dataset.colcfd) cfdRun(t.dataset.colcfd); else zoom(); } });
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.colpaint !== undefined) { cfd.paint = e.target.value; colRender(); show(); } });
+  const strength = {};
+  /* strength rows of the manifold shell, asked once per design */
+  const checks = () => {
+    const k = engine.key(); if (k in strength) return strength[k];
+    strength[k] = [];
+    api('POST', '/api/collector/check', { config: engine.noFault(engine.cfg) }).then(d => { strength[k] = d.rows; colRender(); }, e => { strength[k] = [['Manifold shell, coolant pressure', 'NOT CHECKED', e.message]]; colRender(); });
+    return strength[k];
+  };
   const colRender = () => {
     const box = q('#colBox'); if (!box) return;
     const e = route() === 'manifold' ? got[colUrl] : null, d = e && e.d, s = d && d.sizes, why = route() === 'manifold' ? colWhy || (e && e.err) : '';
@@ -93,7 +101,7 @@
       + (d && !why ? '<div class="v3l">Fluid volume ' + fmt(d.volume_mm3 / 1e3, 2) + ' mL</div><div class="act"><a class="bt sm" href="' + colUrl + '&stl=true" download>Save the fluid volume, STL</a></div>' : '')
       + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
         : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings and a line takes the fuel from it to the injector. NOT CHECKED: the pressure drop of the line.') + '</div>'
-      + (route() === 'manifold' && !why ? cfdHtml() : '');
+      + (route() === 'manifold' && !why ? C.checkTable(checks()) + cfdHtml() : '');
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   document.addEventListener('change', async e => {
@@ -101,6 +109,7 @@
     let value = e.target.value;
     if (['side', 'side_end', 'blend', 'bore'].includes(k) && value !== '') value = KIND.Lmm.from(+value) * 1000;      // typed in the unit on screen
     if (k === 'version' && value === 'tuned') value = (got[colUrl] && got[colUrl].d && got[colUrl].d.tuned) || (await versions()).versions[1].settings;
+    if (k === 'temperature' && value !== '') value = KIND.T.from(+value);
     if (value == null || value === 'own') return colRender();
     const next = C.collector.collectorEdit(col(), k, value);
     if (JSON.stringify(next) !== JSON.stringify(col())) { engine.edit('collector', next); C.afterEdit(); show(); }

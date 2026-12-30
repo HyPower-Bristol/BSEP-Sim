@@ -879,6 +879,7 @@ class Collector(_M):
     angle: float | None = Field(None, ge=0, le=10, description="half angle at which a transfer passage opens towards the injector, deg. None = straight")
 
     version: Literal["topology"] | None = Field(None, description="topology: the stored topology-optimised shape (demo engine only) in place of the settings above")
+    temperature: float | None = Field(None, gt=0, le=1500, description="temperature of the manifold shell for its strength check, K. Blank: NOT CHECKED")
 
     @model_validator(mode="after")
     def _taper(self):
@@ -902,6 +903,7 @@ class Body(_M):
     scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
     fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
     temperature: float | None = Field(None, gt=0, le=1500, description="flange temperature for its strength check, K. Blank: NOT CHECKED")
+    rib_load: float | None = Field(None, gt=0, le=1e6, description="axial load the outside ribs are checked to carry by themselves, N. Blank: the thrust")
 
 
 class Isogrid(_M):
@@ -961,6 +963,8 @@ class Mount(_M):
     natural_frequency: float | None = Field(None, gt=0, le=5000, description="lowest natural frequency of the engine on its mount, Hz")
     vibration_q: float = Field(10.0, ge=1, le=100, description="amplification at that frequency (10 is the usual assumption)")
     engine_mass: float | None = Field(None, gt=0, le=1e4, description="mass of the engine that shakes on the mount, kg")
+    bolt_proof: float | None = Field(None, gt=0, description="proof strength of the frame bolts of a thrust plate, Pa (class 8.8: 580 MPa). Blank: NOT CHECKED")
+    bolt_uts: float | None = Field(None, gt=0, description="their tensile strength, Pa (class 8.8: 800 MPa)")
     vehicle_t: float | None = Field(None, gt=0, le=0.1, description="thickness of the vehicle's bracket, yoke cheek, bearing or bulkhead at the joint, m. Blank: NOT CHECKED")
     vehicle_yield: float | None = Field(None, gt=0, description="yield strength of that vehicle part, Pa")
     vehicle_uts: float | None = Field(None, gt=0, description="its ultimate tensile strength, Pa")
@@ -990,6 +994,7 @@ class Engraving(_M):
     """Lettering, logos and patterns on the outside of the body, in the preview, the CAD parts and the full render. No solver reads them."""
     marks: list[Mark] = Field(default_factory=list, max_length=8)
     min_stroke: float = Field(0.0005, ge=0.0001, le=0.003, description="thinnest stroke or gap the printer resolves, m (a workshop setting)")
+    temperature: float | None = Field(None, gt=0, le=1500, description="temperature of the wall under cut marks for its strength check, K. Blank: NOT CHECKED")
     max_depth: float = Field(0.001, ge=0.0002, le=0.002, description="tallest raised or deepest cut mark before a warning, m (a workshop setting)")
 
 

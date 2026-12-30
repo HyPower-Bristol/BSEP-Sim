@@ -7,7 +7,8 @@ function fmt(val) {
   return Number(Math.round(val + 'e6') + 'e-6');
 }
 
-function bodyHtml(body, len, temp) {
+function bodyHtml(body, len, temp, force) {
+  const F = force || { u: () => 'N', to: v => v };
   const T = temp || { u: () => 'K', to: v => v };
   const L = len || { u: () => 'mm', to: v => v * 1000 };      // the length unit in use: the app's KIND.Lmm, from metres
   const row = (label, key, m, min, max) => '<label class="v3r"><span>' + label + ', ' + L.u() + '</span><input class="v3sel" type="number" data-body="' + key + '" value="' + fmt(L.to(m)) + '" min="' + fmt(L.to(min / 1000)) + '" max="' + fmt(L.to(max / 1000)) + '" step="any"></label>';
@@ -27,16 +28,17 @@ function bodyHtml(body, len, temp) {
     html += '<label class="v3r"><span>To, %</span><input class="v3sel" type="number" data-body="ribs.end" value="' + fmt(ribs.end * 100) + '" min="5" max="100" step="1"></label>';
     html += row('Height', 'ribs.height', ribs.height, 1, 20);
     html += row('Width', 'ribs.width', ribs.width, 1.5, 10);
+    html += '<label class="v3r"><span>Load for the rib check, ' + F.u() + ' (blank: the thrust)</span><input class="v3sel" type="number" data-body="rib_load" value="' + (body.rib_load ? fmt(F.to(body.rib_load)) : '') + '" min="0" step="any"></label>';
     html += '<label class="v3r"><span>Straight outer edge</span><input type="checkbox" data-body="ribs.bridge"' + (ribs.bridge ? ' checked' : '') + '></label>';
   }
 
   // Flange scallops
   html += '<div class="v3h">Flange scallops</div>';
   html += '<label class="v3l"><input type="checkbox" data-body="scallop.on"' + (scallop !== null ? ' checked' : '') + '> On</label>';
-  if (scallop !== null) {
-    html += row('Depth', 'scallop.depth', scallop, 1, 15);
+  if (scallop !== null) html += row('Depth', 'scallop.depth', scallop, 1, 15);
+  if (ribs || scallop !== null) {
     const t = body.temperature ? fmt(T.to(body.temperature)) : '';
-    html += '<label class="v3r"><span>Flange temperature for the check, ' + T.u() + '</span><input class="v3sel" type="number" data-body="temperature" value="' + t + '" step="any"></label>';
+    html += '<label class="v3r"><span>Temperature for the checks, ' + T.u() + '</span><input class="v3sel" type="number" data-body="temperature" value="' + t + '" step="any"></label>';
   }
 
   // Fillet radius row (shown only when at least one feature is on)
@@ -57,13 +59,16 @@ function bodyEdit(body, key, value) {
   let fillet = body && body.fillet !== undefined ? body.fillet : DEFAULT_FILLET;
 
   let temperature = body && body.temperature ? body.temperature : null;
-  const result = () => (temperature === null ? { ribs, scallop, fillet } : { ribs, scallop, fillet, temperature });
+  let ribLoad = body && body.rib_load ? body.rib_load : null;
+  const result = () => Object.assign({ ribs, scallop, fillet }, temperature === null ? {} : { temperature }, ribLoad === null ? {} : { rib_load: ribLoad });
 
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
 
-  if (key === 'temperature') {
+  if (key === 'rib_load') {
+    ribLoad = String(value).trim() !== '' && Number.isFinite(Number(value)) ? clamp(Number(value), 1, 1e6) : null;
+  } else if (key === 'temperature') {
     temperature = String(value).trim() !== '' && Number.isFinite(Number(value)) ? clamp(Number(value), 200, 1500) : null;
   } else if (key === 'ribs.on') {
     ribs = value ? (ribs ? ribs : { ...DEFAULT_RIBS }) : null;

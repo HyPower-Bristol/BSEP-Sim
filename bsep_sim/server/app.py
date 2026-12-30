@@ -414,6 +414,22 @@ def create_app(workers=2, warm=True) -> FastAPI:
         except Exception as e:      # an engine that cannot be drawn says why on the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 
+    @app.post("/api/collector/check")
+    def collector_check(d: dict):
+        """Strength rows of the built-in manifold's shell (structures/mount_checks.py, UNVALIDATED)."""
+        try:
+            from bsep_sim.cad import params as cad_params
+            from bsep_sim.engine.config import EngineConfig
+            from bsep_sim.structures import mount_checks
+            cfg = EngineConfig.model_validate({k: v for k, v in d["config"].items() if k not in ("body", "engraving", "mount", "isogrid")})
+            spec = cfg.collector.model_dump() if cfg.collector and cfg.collector.route == "manifold" else None
+            if not spec:
+                return JSON(dict(rows=[]))
+            P = None if spec["version"] == "topology" else _eng_params(d["config"], cad_params, EngineConfig)
+            return JSON(dict(rows=mount_checks.check_manifold(P, spec, cfg)))
+        except Exception as e:
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
     @app.post("/api/engraving")
     def engraving_mesh(d: dict):
         """Preview solids of config `engraving`, in the view frame of /api/body. A cut is drawn as a dark film: the view does not subtract it."""
@@ -426,13 +442,15 @@ def create_app(workers=2, warm=True) -> FastAPI:
             P = _eng_params(cfg, cad_params, EngineConfig)
             body_spec = cfg.get("body")
             rows = feat.build(dict(P, body=body_spec) if body_spec else P, spec, h=0.2, skin=True)
+            from bsep_sim.structures import mount_checks
+            checks = mount_checks.check_engraving(P, spec, EngineConfig.model_validate({k: v for k, v in cfg.items() if k not in ("body", "mount", "isogrid")}))
             zc0 = P["frame"]["zc0"]
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
             for m in rows:
                 if "V" in m:
                     V, F, N = m.pop("V"), m.pop("F"), m.pop("N")
                     m.update(positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]]))
-            return JSON(dict(marks=rows))
+            return JSON(dict(marks=rows, checks=checks))
         except Exception as e:      # an engine that cannot be drawn says why on the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 

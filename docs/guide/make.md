@@ -113,12 +113,12 @@ These pages add to the outside of the engine or change how it is drawn. Each is 
 | Page | Adds | In the CAD parts | Strength |
 |---|---|---|---|
 | [Fittings](#fittings) | coolant inlet and outlet fittings | no | NOT CHECKED |
-| [Fuel outlet](#fuel-outlet) | the way the fuel reaches the injector | no | NOT CHECKED |
-| [Body features](#body-features) | throat ribs, scalloped flange | yes | flange [checked](#mount-and-flange-strength), ribs NOT CHECKED |
+| [Fuel outlet](#fuel-outlet) | the way the fuel reaches the injector | no | [partly checked](#mount-and-flange-strength), UNVALIDATED |
+| [Body features](#body-features) | throat ribs, scalloped flange | yes | [checked](#mount-and-flange-strength), UNVALIDATED |
 | [Pictures and video](#pictures-and-video) | looks and exports | no | not used |
 | [Mounting](#mounting) | lugs, struts, thrust plate, gimbal, trunnions | lugs and pins | [checked](#mount-and-flange-strength), UNVALIDATED |
 | [Isogrid](#isogrid) | rib patterns on the outer shell | yes | checked in Functional mode, UNVALIDATED |
-| [Engraving](#engraving) | lettering, logos, patterns | yes | NOT CHECKED |
+| [Engraving](#engraving) | lettering, logos, patterns | yes | [partly checked](#mount-and-flange-strength), UNVALIDATED |
 
 The CAD parts with these features have not been built and checked with PicoGK, which runs only on a Mac or Windows. Open the 3-D view to see a feature. The pictures below show the demo engine.
 
@@ -219,21 +219,26 @@ A gimbal or trunnion mount also checks the actuators against the flange and ring
 
 ## Mount and flange strength
 
-**Mounting** (lugs, struts, thrust plate, gimbal or trunnions) and **Body features** (scalloped flange) show a strength check under the shape inputs. Each row reads PASS, FAIL or NOT CHECKED and updates as you edit. All of them are UNVALIDATED: they are hand formulas with no test data behind them.
+**Mounting**, **Body features**, **Engraving** and **Fuel outlet** (built-in manifold) show strength checks under their inputs. Each row reads PASS, FAIL or NOT CHECKED and updates as you edit. All of them are UNVALIDATED: they are hand formulas with no test data behind them.
 
 A row reads NOT CHECKED until it has what it needs, and the row names what is missing:
 
 | Input | Config field | Needed for |
 |---|---|---|
-| Load factor on thrust | `mount.load_factor` | optional, 1 if left alone. Cover start transients, flight loads and vibration with it |
-| Temperature of the printed lugs | `mount.temperature` | lugs and trunnion pins |
+| Load factor on thrust, busiest lug over an equal share | `mount.load_factor`, `load_share` | optional, 1 if left alone |
+| Random vibration level, natural frequency, engine mass | `mount.vibration_asd`, `natural_frequency`, `engine_mass` | optional, adds a 3 sigma load by Miles' equation |
+| Pin bolt clamp | `mount.pin_clamp` | optional, lug seating faces |
+| Temperature of the printed lugs | `mount.temperature` | lugs, seating faces, wall and trunnion pins |
 | Actuator stall force | `mount.actuator_force` | gimbal and trunnion |
 | Strengths and modulus of the separate parts | `mount.part_yield`, `part_uts`, `part_E` | pins, struts, thrust plate, pivot head |
-| Flange temperature | `body.temperature` | scalloped flange |
-| Seal diameter and flange screws | `structures.flange`, in the design file only | scalloped flange and the screws under a gimbal |
+| Vehicle bracket or bulkhead thickness and strengths | `mount.vehicle_t`, `vehicle_yield`, `vehicle_uts` | the vehicle's side of each joint |
+| Frame bolt strengths | `mount.bolt_proof`, `bolt_uts` | thrust plate (class 8.8 is 580 and 800 MPa) |
+| Temperature for the body checks, rib load | `body.temperature`, `rib_load` | scalloped flange and ribs (rib load blank: the thrust) |
+| Seal diameter and flange screws | `structures.flange`, under Structure, Bolted joint and face plate | scalloped flange and the screws under a gimbal |
+| Wall temperature under cut marks | `engraving.temperature` | cut marks |
+| Manifold shell temperature | `collector.temperature` | built-in manifold |
 
-The chamber wall under the lugs, the outside ribs and the bulkhead the engine bolts to are never checked. The [method and factors](../models/cad-parts.md#mount-and-flange-strength) are on the model page.
-
+Never passed: the chamber wall under lugs as a whole (only its bending between the channel ribs can be worked out, and can only fail), bending of the bulkhead and of the ribs, fatigue, marks cut in the flange rim and the topology manifold. The [method and factors](../models/cad-parts.md#mount-and-flange-strength) are on the model page.
 
 ## When a check fails
 

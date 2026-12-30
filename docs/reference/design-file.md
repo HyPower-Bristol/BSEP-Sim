@@ -569,6 +569,7 @@ How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the 
 | `collector.bore` | Diameter of a transfer passage where it leaves the ring, m. None = the passages carry the channel flow area |  |  |
 | `collector.angle` | Half angle at which a transfer passage opens towards the injector, deg. None = straight |  |  |
 | `collector.version` | Topology: the stored topology-optimised shape (demo engine only) in place of the settings above: `topology` |  |  |
+| `collector.temperature` | Temperature of the manifold shell for its strength check, K. Blank: NOT CHECKED |  |  |
 
 ## `body`
 
@@ -585,6 +586,7 @@ Outside features of the body. No solver reads them. The scalloped flange has a s
 | `body.scallop` | Depth of the flange scallops |  |  |
 | `body.fillet` | Blend radius where a rib meets the wall |  | `0.003` |
 | `body.temperature` | Flange temperature for its strength check, K. Blank: NOT CHECKED |  |  |
+| `body.rib_load` | Axial load the outside ribs are checked to carry by themselves, N. Blank: the thrust |  |  |
 
 ## `isogrid`
 
@@ -644,6 +646,17 @@ How the engine is held. No solver reads it. Its strength checks are UNVALIDATED.
 | `mount.part_yield` | Yield strength of the separate steel or aluminium parts and pins at service temperature, Pa. Blank: NOT CHECKED |  |  |
 | `mount.part_uts` | Their ultimate tensile strength, Pa |  |  |
 | `mount.part_E` | Their Young's modulus, Pa, for buckling |  |  |
+| `mount.load_share` | Strength checks: load of the busiest lug, strut or screw over an equal share |  | `1` |
+| `mount.pin_clamp` | Clamp force of the pin bolt on the lug seating faces, N (0: a pin that does not clamp) |  | `0` |
+| `mount.vibration_asd` | Flat random vibration level, g2/Hz. Blank: covered by load_factor only |  |  |
+| `mount.natural_frequency` | Lowest natural frequency of the engine on its mount, Hz |  |  |
+| `mount.vibration_q` | Amplification at that frequency (10 is the usual assumption) |  | `10` |
+| `mount.engine_mass` | Mass of the engine that shakes on the mount, kg |  |  |
+| `mount.bolt_proof` | Proof strength of the frame bolts of a thrust plate, Pa (class 8.8: 580 MPa). Blank: NOT CHECKED |  |  |
+| `mount.bolt_uts` | Their tensile strength, Pa (class 8.8: 800 MPa) |  |  |
+| `mount.vehicle_t` | Thickness of the vehicle's bracket, yoke cheek, bearing or bulkhead at the joint, m. Blank: NOT CHECKED |  |  |
+| `mount.vehicle_yield` | Yield strength of that vehicle part, Pa |  |  |
+| `mount.vehicle_uts` | Its ultimate tensile strength, Pa |  |  |
 
 ## `engraving`
 
@@ -663,6 +676,7 @@ Lettering, logos and patterns on the body. No solver reads them. See [CAD parts]
 | `engraving.marks[].tilt` | Turn of the mark on the surface, deg |  | `0` |
 | `engraving.marks[].copies` | Equal copies about the axis, for a pattern |  | `1` |
 | `engraving.min_stroke` | Thinnest stroke or gap the printer resolves, m (a workshop setting) |  | `0.0005` |
+| `engraving.temperature` | Temperature of the wall under cut marks for its strength check, K. Blank: NOT CHECKED |  |  |
 | `engraving.max_depth` | Tallest raised or deepest cut mark before a warning, m (a workshop setting) |  | `0.001` |
 | `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 

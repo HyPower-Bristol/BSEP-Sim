@@ -22,6 +22,7 @@
     const next = Object.assign({ min_stroke: 0.0005, max_depth: 0.001 }, block, { marks: ((block && block.marks) || []).map(m => Object.assign({}, m)) });
     const [a, field] = key.split('.'), m = next.marks[Number(a)];
     if (key === 'add') { if (next.marks.length < MAX) next.marks.push(Object.assign({}, BASE, value)); }
+    else if (key === 'temperature') next.temperature = value !== '' && Number.isFinite(Number(value)) ? clamp(Number(value), 200, 1500) : null;
     else if (key in SHOP) { if (Number.isFinite(Number(value)) && value !== '') next[key] = clamp(Number(value), SHOP[key][1], SHOP[key][2]) / 1000; }
     else if (!m) return block || null;
     else if (field === 'remove') next.marks.splice(Number(a), 1);
@@ -35,7 +36,8 @@
     return next.marks.length ? next : null;
   }
 
-  function html(block, len, rows) {
+  function html(block, len, rows, temp) {
+    const T = temp || { u: () => 'K', to: v => v };
     const L = len || { u: () => 'mm', to: v => v * 1000 };
     const sel = (key, v, list) => '<select class="v3sel" data-eng="' + key + '">' + list.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
     const box = (label, key, v, min, max, step) => '<label class="v3r"><span>' + label + '</span><input class="v3sel" type="number" data-eng="' + key + '" value="' + v + '" min="' + min + '" max="' + max + '" step="' + step + '"></label>';
@@ -57,6 +59,7 @@
     });
     const full = block && block.marks.length >= MAX;
     out += '<div class="act"><button class="bt sm" data-engdo="text"' + (full ? ' disabled' : '') + '>Add text</button><label class="bt sm">Load an SVG logo or pattern<input type="file" data-engfile accept=".svg,image/svg+xml" hidden' + (full ? ' disabled' : '') + '></label><button class="bt sm" data-engdo="pattern"' + (full ? ' disabled' : '') + '>Add a chevron pattern</button></div>';
+    if (block && block.marks.some(m => m.mode === 'cut')) out += box('Wall temperature for the cut check, ' + T.u(), 'temperature', block.temperature ? num(T.to(block.temperature)) : '', '', '', 'any');
     if (block) for (const k in SHOP) out += box(SHOP[k][0] + ', ' + L.u(), k, num(L.to(block[k])), num(L.to(SHOP[k][1] / 1000)), num(L.to(SHOP[k][2] / 1000)), 'any');
     return out;
   }
@@ -66,7 +69,7 @@
   const { q, H, A } = C, got = {};
   const spec = () => engine.cfg.engraving || null;
   const floats = s => new Float32Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
-  let now = '', message = '', shown = null;
+  let now = '', message = '', shown = null, checks = [];
   /* the meshes of the design as it stands, or null while they load (then `done` runs) and when they cannot be made */
   const meshes = done => {
     if (!spec()) return null;
@@ -75,7 +78,7 @@
     const keys = Object.keys(got); if (keys.length > 5) keys.forEach(k => delete got[k]);
     const n = got[now] = { d: null, err: null };
     fetch('/api/engraving', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"config":' + now + '}' }).then(r => r.json()).then(d => {
-      if (d.error) n.err = d.error; else n.d = d.marks.map(m => m.positions ? Object.assign(m, { positions: floats(m.positions), normals: floats(m.normals) }) : m);
+      if (d.error) n.err = d.error; else n.d = d.marks.map(m => m.positions ? Object.assign(m, { positions: floats(m.positions), normals: floats(m.normals) }) : m), n.checks = d.checks;
     }, err => { n.err = String(err); }).then(() => { render(); done && done(); });
     render();
     return null;
@@ -83,12 +86,13 @@
   const render = () => {
     const el = q('#engBox'); if (!el) return;
     const e = spec() ? got[now] : null;
-    if (e && e.d) shown = e.d;      // the last warnings stay up while the next drawing loads, so the page does not jump
-    el.innerHTML = html(spec(), KIND.Lmm, spec() ? (e && e.d) || shown : null)
+    if (e && e.d) shown = e.d, checks = e.checks || [];      // the last warnings stay up while the next drawing loads, so the page does not jump
+    el.innerHTML = html(spec(), KIND.Lmm, spec() ? (e && e.d) || shown : null, KIND.T)
+      + (spec() ? C.checkTable(checks) : '')
       + (e && !e.d && !e.err ? '<div class="note">Drawing.</div>' : '')
       + (e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
       + (message ? '<div class="note">' + H(message) + '</div>' : '')
-      + '<div class="note">Preview in the Plain 3-D view, where a cut shows as dark lettering on the surface. The CAD parts (Engine assembly, Flange or a jacket) raise or cut it for real. No result changes. The print limits are workshop settings with no standard behind them. NOT CHECKED: strength.</div>';
+      + '<div class="note">Preview in the Plain 3-D view, where a cut shows as dark lettering on the surface. The CAD parts (Engine assembly, Flange or a jacket) raise or cut it for real. No result changes. The print limits are workshop settings with no standard behind them. The strength check covers cut marks under coolant pressure, UNVALIDATED.</div>';
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   /* turns the camera to a mark: in the view, angle 0 is +y and 90 is +z */
@@ -115,6 +119,7 @@
     }
     const k = d.eng; if (!k) return;
     let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (k === 'temperature' && v !== '') v = KIND.T.from(Number(v));
     if ((/\.(size|depth)$/.test(k) || k in SHOP) && v !== '') v = KIND.Lmm.from(Number(v)) * 1000;      // shown in the unit in use, edited in mm
     apply(k, v);
   });

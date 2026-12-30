@@ -6,7 +6,7 @@ Factors: NASA JSC 65828 Rev. A, Table 3.3.1.2-1 (protoflight: yield 1.25, ultima
 flange takes the pressurised-component factors of its Table 3.3.1.6-1 (proof 1.5, burst 2.5), as structures/survival.py does.
 Allowables: shear 0.55 and bearing 1.5 times the tensile value, the lowest of the approximations of NASA RP-1228 (Barrett 1990, Fastener Design Manual).
 Formulas: lug net section, shear-out and bearing (RP-1228), beam bending and shear, Euler column with the Johnson parabola for short ones (Bruhn 1973,
-ch. C2). Frame bolts: ISO 273 fine clearance hole, ISO 898-1 class 8.8. Random vibration: Miles' equation (Miles 1954, J. Aero. Sci. 21) at 3 sigma.
+ch. C2). Frame bolts: the largest size for an ISO 273 fine clearance hole, strengths from the design. Random vibration: Miles' equation (Miles 1954, J. Aero. Sci. 21) at 3 sigma.
 Wall: the closeout as a clamped strip over one channel (CR-165585 eqs 19-20, as structures/chamber_wall.py).
 Loads are statics, shared equally times mount.load_share. A missing input reads NOT CHECKED. Rows are [check, verdict, detail]. SI units unless named."""
 import math
@@ -20,7 +20,6 @@ PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
 FS_YIELD, FS_ULT, FITTING = 1.25, 1.4, 1.15
 SHEAR, BEARING = 0.55, 1.5
 G0 = 9.80665
-BOLT_PROOF, BOLT_UTS = 580e6, 800e6      # ISO 898-1 class 8.8, up to M16
 CLEARANCE = dict(M3=3.2, M4=4.3, M5=5.3, M6=6.4, M8=8.4, M10=10.5, M12=13.0, M16=17.0)      # ISO 273 fine series hole, mm
 SHELL = "no method here for the shell bending of a channelled wall under a local load"
 
@@ -78,7 +77,7 @@ def pressure(cfg):
     except (ValueError, AttributeError, TypeError):
         missing.append("structures.meop_g or a feed block")
     if s is None or s.flange is None:
-        missing.append("structures.flange (design file)")
+        missing.append("the flange sizes (Structure, Bolted joint and face plate)")
     else:
         seal = s.flange.seal_diameter
     return p, seal, missing
@@ -120,7 +119,7 @@ def closeout_under(P, name, p, u0, u1):
 def wall_rows(P, name, p, u0, u1, printed, miss):
     """The part of the wall check that can be done (local bending between the channel ribs) and the part that cannot."""
     local = strength("", closeout_under(P, name, p, u0, u1), printed, 1.0, miss)
-    detail = f"; this is local bending only: add the firing stress and {SHELL}"
+    detail = ", local bending only. The firing stress and the shell bending of the wall are not added"
     if local[1] == PASS:
         local = ["", NOT, local[2] + detail]
     return [[f"Closeout over the channels under the {name}", local[1], local[2]], [f"Chamber wall as a shell under the {name}", NOT, SHELL]]
@@ -128,12 +127,12 @@ def wall_rows(P, name, p, u0, u1, printed, miss):
 
 def frame_bolt(bore):
     """(name, diameter mm, stress area m2) of the largest coarse bolt that passes a hole of `bore` m, or None."""
-    from bsep_sim.structures.joints import THREADS
+    from bsep_sim.structures.joints import PITCH, tensile_area
     fits = [k for k, d in CLEARANCE.items() if d <= bore * 1e3 + 0.05]
     if not fits:
         return None
-    d, pitch = float(fits[-1][1:]), THREADS[fits[-1]][0]
-    return fits[-1], d, math.pi / 4 * (d - 0.9382 * pitch) ** 2 / 1e6
+    d = float(fits[-1][1:])
+    return fits[-1], d, tensile_area(d / 1e3, PITCH[fits[-1]])
 
 
 def vehicle_lug(spec, name, load, d, cheeks, no_load):
@@ -184,7 +183,10 @@ def _mount_rows(P, spec, cfg, F):
         out.append(strength("Pin through the lug, double shear", eye / (2 * math.pi * d_pin ** 2 / 4), part if not no_part else None, SHEAR, no_part + no_load))
         clamp = spec["pin_clamp"]
         side = abs(Pt) + clamp
-        out.append(strength("Lug seating face, bearing", side / mounts.face_area(P, spec), printed, 1.0, miss))
+        face = strength("Lug seating face, bearing", side / mounts.face_area(P, spec), printed, 1.0, miss)
+        if not side:
+            face[2] = "no side load on it and no clamp given (mount.pin_clamp)"
+        out.append(face)
         out += wall_rows(P, "lugs", normal, u0, u1, printed, miss)
         d_eye = bore if kind != "lugs" else d_pin
         if kind == "lugs":
@@ -211,8 +213,11 @@ def _mount_rows(P, spec, cfg, F):
             out.append(row("Frame bolts, tension", None, "no metric bolt from M3 passes the hole"))
         else:
             size, d, area = bolt
-            got = strength(f"Frame bolts, tension ({size} class 8.8 assumed)", F * share / n / area, (BOLT_PROOF, BOLT_UTS))
-            got[2] += "; no preload or prying"
+            grade = (spec.get("bolt_proof"), spec.get("bolt_uts"))
+            miss = tuple(f"mount.{k}" for k in ("bolt_proof", "bolt_uts") if not spec.get(k))
+            got = (strength(f"Frame bolts ({size}), tension", F * share / n / area, grade) if not miss
+                   else row(f"Frame bolts ({size}), tension", None, missing=list(miss)))
+            got[2] += ", no preload or prying"
             out.append(got)
             tv, mat = spec.get("vehicle_t"), (spec.get("vehicle_yield"), spec.get("vehicle_uts"))
             miss = tuple(f"mount.{k}" for k in ("vehicle_t", "vehicle_yield", "vehicle_uts") if not spec.get(k))
@@ -348,3 +353,31 @@ def check_engraving(P, spec, cfg):
     out.append(row(name, margin, f", {left * 1e3:.2f} mm left"))
     out.append(["Cut marks, thermal stress and the notch at the groove", NOT, "no method here for them"])
     return out
+
+
+def check_manifold(P, spec, cfg):
+    """Rows for the Fuel outlet page: the shell of the built-in manifold (cad/collector.py section) under the coolant MEOP. P: the CAD parameters,
+    None for the topology version, which has no CAD part. Each flat side is a strip over its width with at most the pinned moment p l^2/8 (no corner
+    moment raises it), plus the pull of the pressure on the sides next to it, p H / 2 t."""
+    from bsep_sim.cad.collector import ROOF
+    from bsep_sim.structures.survival import circuit_meop
+    name = "Manifold shell, coolant pressure"
+    if spec["version"] == "topology":
+        return [[name, NOT, "the topology-optimised surface has no CAD part and no method here takes its shape"]]
+    missing = []
+    try:
+        p = circuit_meop(cfg, cfg.cooling[0].coolant)[0]
+    except (ValueError, AttributeError, TypeError):
+        p, missing = None, ["structures.meop_g or a feed block"]
+    mat = printed_material(cfg, spec.get("temperature"))
+    missing += [] if mat else ["collector.temperature inside the material data"]
+    if p is None or not mat:
+        return [row(name, None, missing=missing)]
+    m = P["manifold"]
+    s, t, tan = max(m["side"], m["side_end"]), m["wall"], math.tan(math.radians(ROOF))
+    span, H = max(s, s / math.cos(math.radians(ROOF))), s * (1 + tan / 2)      # the roof is the widest side, the face on the chamber the tallest
+    sigma = 0.75 * p * (span / t) ** 2 + p * H / (2 * t)
+    s_ = cfg.structures
+    margin = min(mat[0] / ((s_ and s_.proof_factor or 1.5) * FITTING * sigma), mat[1] / ((s_ and s_.burst_factor or 2.5) * FITTING * sigma)) - 1
+    return [row(name, margin, f", roof {span:.1f} mm wide, wall {t:.1f} mm"),
+            ["Chamber wall inside the ring, and the holes of the transfer passages", NOT, "no method here for them"]]
