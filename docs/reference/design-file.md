@@ -499,6 +499,21 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 | `screens.head_end` | Wall heat flux near the injector from a chamber measured with LOx/ethanol and GOx/ethanol, beside the march |  | no |
 | `screens.wall_section` | Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the march |  | no |
 
+## `fittings`
+
+Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `fittings.inlet.size` | Tube and thread size, inches: `1/4`, `3/8`, `1/2`, `3/4` |  | **Needed** |
+| `fittings.inlet.thread` | Male thread form: `NPT`, `BSPP` |  | `NPT` |
+| `fittings.inlet.file` | Your own STL or STEP model in the fittings folder. Empty draws the plain shape |  |  |
+| `fittings.inlet.flip` | Turns a model end for end |  | no |
+| `fittings.outlet.size` | Tube and thread size, inches: `1/4`, `3/8`, `1/2`, `3/4` |  | **Needed** |
+| `fittings.outlet.thread` | Male thread form: `NPT`, `BSPP` |  | `NPT` |
+| `fittings.outlet.file` | Your own STL or STEP model in the fittings folder. Empty draws the plain shape |  |  |
+| `fittings.outlet.flip` | Turns a model end for end |  | no |
+
 ## `gas_side`
 
 Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md).

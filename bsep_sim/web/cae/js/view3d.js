@@ -127,6 +127,7 @@
   const family = mat => /^(cu|grcop|grx|ofhc|c1\d|narloy)/i.test(mat || '') ? (/^grx/i.test(mat) ? 'nickel' : 'copper') : /^al/i.test(mat || '') ? 'aluminium' : /^ti/i.test(mat || '') ? 'titanium' : 'nickel';
   const FIN_PARTS = [['liner', 'Liner'], ['closeout', 'Outer wall'], ['inj', 'Injector']], FIN_KINDS = [['auto', 'From design'], ['printed', 'As printed'], ['machined', 'Machined'], ['steel', 'Steel']];
   const finishOf = (mat, group, cut, choice) => {
+    if (group === 'fit') return FINISH.steel;
     const part = group === 'chan' ? 'liner' : group, kind = cut ? 'machined' : (choice && choice[part] && choice[part] !== 'auto') ? choice[part] : part === 'inj' ? 'machined' : 'printed';
     return kind === 'steel' ? FINISH.steel : FINISH[family(mat)][kind];
   };
@@ -377,7 +378,7 @@
   /* ---- scene lifetime ---- */
   VP.disposeMesh = function (m) { if (!m) return; const gl = this.gl; delBuf(gl, m.vbo); delBuf(gl, m.vval); (m.ibs || []).forEach(b => delBuf(gl, b)); COUNT.meshes--; };
   VP.disposeScene = function () {
-    const gl = this.gl; if (!gl) return; Object.values(this.part).forEach(p => { delBuf(gl, p.ibF); delBuf(gl, p.ibC); }); this.disposeMesh(this.mainMesh); this.mainMesh = null; this.part = {};
+    const gl = this.gl; if (!gl) return; Object.values(this.fitCache || {}).forEach(e => { this.disposeMesh(e.mesh); delBuf(gl, e.ib); }); this.fitCache = {}; Object.values(this.part).forEach(p => { delBuf(gl, p.ibF); delBuf(gl, p.ibC); }); this.disposeMesh(this.mainMesh); this.mainMesh = null; this.part = {};
     this.disposeCaps(); delBuf(gl, this.lineBuf); this.lineBuf = null; delBuf(gl, this.shadowBuf); this.shadowBuf = null; delBuf(gl, this.ptBuf); this.ptBuf = null; delBuf(gl, this.tcBuf); this.tcBuf = null; this.nLines = 0;
   };
   VP.disposeCaps = function () { const gl = this.gl; if (!gl) return; for (const k of ['axial', 'cross']) { const c = this.caps[k]; if (c) { this.disposeMesh(c.mesh); Object.values(c.ibs).forEach(b => delBuf(gl, b.buf)); } } this.caps = {}; };
@@ -439,8 +440,8 @@
   VP.halfH = function () { return this.cam.dist * Math.tan(this.cam.fov / 2); };
   VP.fit = function () {
     const g = this.g; if (!g) return; const { b, r, u } = this.basis(), [W, Hh] = this.size(); if (W < 50 || Hh < 50) { this.needFit = true; return; } this.needFit = false; const asp = W / Hh, c = this.cam, ctr = [(g.x0 + g.x1) / 2, 0, 0], ty = Math.tan(c.fov / 2) * 0.93, tx = ty * asp; let d = 1;
-    c.target = ctr;
-    for (const x of [g.x0 - 22, g.x1]) for (const y of [-g.rmax, g.rmax]) for (const z of [-g.rmax, g.rmax]) { const p = vsub([x, y, z], ctr), px = vdot(p, r), py = vdot(p, u), pz = vdot(p, b); d = Math.max(d, c.ortho ? Math.max(Math.abs(py) / ty, Math.abs(px) / tx) : Math.max(Math.abs(px) / tx + pz, Math.abs(py) / ty + pz)); }
+    c.target = ctr; const R = Math.max(g.rmax, ...Object.values(this.fitCache || {}).map(e => e.reach));
+    for (const x of [g.x0 - 22, g.x1]) for (const y of [-R, R]) for (const z of [-g.rmax, g.rmax]) { const p = vsub([x, y, z], ctr), px = vdot(p, r), py = vdot(p, u), pz = vdot(p, b); d = Math.max(d, c.ortho ? Math.max(Math.abs(py) / ty, Math.abs(px) / tx) : Math.max(Math.abs(px) / tx + pz, Math.abs(py) / ty + pz)); }
     c.dist = d; this.invalidate();
   };
   VP.setView = function (name) { const v = VIEWS[name] || VIEWS.iso; this.cam.yaw = v[0] * D2R; this.cam.pitch = v[1] * D2R; this.fit(); this.updateBar(); };
@@ -484,7 +485,29 @@
       L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group, whole: p.group === 'gas' && this.gasOnly }); }      // a field of the gas is drawn on the whole gas body, inside the cut wall
     const mapk = { liner: 'liner', rib: 'liner', cl: 'shell', gas: 'coolant' }, SUBS = ['liner', 'rib', 'cl', 'gas'];
     for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
-    return L;
+    return L.concat(this.fitDraws());
+  };
+  /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: radial on a boss at the manifold end that port belongs to */
+  VP.fitDraws = function () {
+    const F = engine.cfg && engine.cfg.fittings, g = this.g, gl = this.gl, out = []; if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {};
+    for (const port in this.fitCache) if (!(F && F[port])) { const e = this.fitCache[port]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[port]; this.needFit = true; this.invalidate(); }
+    if (!F || !this.shiny()) return out;
+    for (const port of ['inlet', 'outlet']) {
+      const spec = F[port]; if (!spec) continue; const M = C.FIT.mesh(spec, () => this.invalidate()); if (!M) continue;
+      const head = (port === 'outlet') === (g.flow < 0), key = [port, this.sceneKey, C.FIT.key(spec)].join('|'); let e = this.fitCache[port];
+      if (!e || e.key !== key) {
+        if (e) { this.disposeMesh(e.mesh); delBuf(gl, e.ib); }
+        const x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
+        const vb = new VB(M.positions.length / 3 + 16), ib = new IB(), P = M.positions, N = M.normals;      // mesh (u, a, b): u radial, a along the axis
+        const turn = v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c];
+        for (let i = 0; i < P.length; i += 3) { const p = turn([P[i], P[i + 1], P[i + 2]]), n = turn([N[i], N[i + 1], N[i + 2]]); vb.add(x + p[0], rho * c + p[1], rho * s + p[2], n[0], n[1], n[2], g.sOf(x), 0, 3); }
+        for (let i = 0; i + 2 < P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
+        e = this.fitCache[port] = { key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach: rho + M.u_max_mm };
+        this.needFit = true; this.invalidate();      // the view grows to hold it
+      }
+      out.push({ mesh: e.mesh, ib: e.ib, n: e.n, base: 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + port, group: 'fit', whole: true });
+    }
+    return out;
   };
   VP.shiny = function () { return this.mode === 'plain' && !this.opts.test && !A.wire; };
   VP.drawSet = function (P, list, m, pick) {
@@ -598,7 +621,7 @@
     const gl = this.gl, g = this.g; if (!gl || this.lost || !g || !this.mainMesh) return null; const dpr = this.canvas.width / this.size()[0], cx = Math.floor(px * dpr), cy = Math.floor(this.canvas.height - py * dpr - 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pk.fbo); gl.viewport(-cx, -cy, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const P = this.P.pick, m = this.matrices(); gl.useProgram(P.p); this.setUniforms(P, m); gl.uniform1f(P.u.uX0, g.x0); gl.uniform1f(P.u.uX1, g.x1);
-    const list = this.drawList().filter(d => (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
+    const list = this.drawList().filter(d => d.group !== 'fit' && (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
     const o = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     if (!o[3]) return null; const x = g.x0 + (o[0] * 256 + o[1]) / 65535 * (g.x1 - g.x0), ang = ((o[2] / 255 - 0.5) * 360 + 360) % 360; return { x, ang, id: o[3], list };
   };
