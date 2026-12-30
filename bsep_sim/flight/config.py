@@ -503,6 +503,14 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         flags.append(f"engine: {cfg.engine.history.source or 'user history'}")
     if cfg.drag is not None:
         flags.append("drag from the table given")
+    if out.get("static_margin_min", 0.0) < 0:
+        flags.append(f"static margin falls to {out['static_margin_min']:.1f} calibres. Below 0 the vehicle is not stable and can turn over")
+    if cfg.mode == "3dof":
+        fast = dg["airspeed"] > tj.ALPHA_GUARD_MIN_SPEED
+        held = fast & ((full.t <= ph[-1].t_burnout) | (q >= COAST_GUARD_Q))
+        steep, turned = (np.degrees(dg["alpha"][k].max(initial=0.0)) for k in (held, fast & ~held))
+        if steep > 30.0:
+            flags.append(f"3dof: the air meets the vehicle at up to {steep:.0f} degrees. Above 30 degrees the aerodynamic model no longer holds")
     if turned > 30.0:
         flags.append(f"angle of attack passes 30 degrees near apogee, below {COAST_GUARD_Q:g} Pa of dynamic pressure, where the aerodynamic model no longer holds and the air force is small")
     if len(ph) > 1:
@@ -585,16 +593,13 @@ def _margins(p, t, mach):
 
 
 def never_lifted(cfg: FlightConfig, f: Flown) -> str | None:
-    """Why the vehicle stayed on the pad, or None when it rose more than its own length."""
-    if f.summary["apogee_m"] > cfg.tail:
+    """Why the vehicle stayed on the pad, or None when it moved more than its own length."""
+    move = float(np.linalg.norm(f.trajectory.pos, axis=1).max())
+    if move > cfg.tail:
         return None
-    la, start = cfg.launch, "the vehicle never lifted off: "
-    if cfg.mode == "3dof" and la.rail_length == 0 and (la.wind_east or la.wind_north):
-        calm = cfg.model_copy(update=dict(launch=la.model_copy(update=dict(wind_east=0.0, wind_north=0.0))))
-        if simulate_flight(calm, descent=False, rtol=1e-6).summary["apogee_m"] > cfg.tail:
-            return start + ("the 3dof model turns the thrust into the air that flows past the vehicle, and with wind and no launch rail that is "
-                            "sideways at the start, so give the length of the launch rail")
-    return start + "the thrust is too low for its weight"
+    if move == 0:
+        return "the vehicle never lifted off: the upward part of the thrust is below its weight"
+    return "the vehicle never lifted off: it moved less than its own length. Give it more thrust, a longer burn, a launch rail or a steeper elevation"
 
 
 def _vz_end(tr):

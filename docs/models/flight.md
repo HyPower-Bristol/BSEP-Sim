@@ -61,12 +61,18 @@ Above it a strip theory is used, which needs the leading edge of the fin to lie 
 The body is rigid and free to move and turn in all directions, over a flat Earth that does not rotate. With the reference point fixed in the body, the balance of forces is
 
 \[
-m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - m \, \omega \times \dot r_c - \dot m_{out} \, \omega \times (r_e - r_c) \tag{3}
+m \left( \dot V + \omega \times V \right) - m \, r_c \times \dot \omega = F - m \, \omega \times (\omega \times r_c) - 2 \, \omega \times \left( m \dot r_c + \dot m_{out} (r_e - r_c) \right) \tag{3}
 \]
 
-and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The derivation in the RocketPy documents [@ceotto2021rocketpy] leads to the same terms.
+and that of moments has the same terms with their arms. \(V\) and \(\omega\) are the speed and the turning rate, \(r_c\) the centre of mass, \(r_e\) the nozzle exit and \(F\) the outside forces with thrust. The last term is the propellant on its way from the tanks to the nozzle. The program RocketPy [@ceotto2021rocketpy] has the same terms, and no turning that depends on the speed over the ground. It also has the rate of change of this last momentum, which matters for a moment at start-up and shut-down and is left out here.
 
-On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, treats it as a point that always flies into the wind.
+On the rail the rocket moves along a line until it has covered the rail length. A simpler option, `3dof`, takes about a third of the time. It treats the vehicle as a point with an axis. The axis \(e\) leaves the rail in the direction of the rail and then swings in the air flow of direction \(f\) and speed \(u\):
+
+\[
+I \, \dot \omega = \tfrac{1}{2} \rho u^2 A_{ref} C_{N\alpha} (x_{cp} - x_{cg}) \; e \times f - D \, \omega, \qquad \dot e = \omega \times e
+\]
+
+\(I\) is the pitch inertia about the centre of gravity and \(D\) the damping by the change of inertia and by the exhaust, which leaves with the sideways speed of the nozzle. Body lift adds to the first term and grows with the square of the angle. Thrust and drag act along \(e\), and the normal force across it. Roll, thrust offset, aerodynamic damping and the sideways force of the moving propellant are left out, and the slope of the normal force is held above Mach 0.6.
 
 <a id="6-fin-flutter-screen-flutterpy"></a>
 ## Fin flutter
@@ -143,7 +149,7 @@ Every number must be finite, and a burn can be up to 3600 s.
 
 Two things decide the answer. O/F moves towards the ratio at which both tanks are full, against the ratio of best specific impulse. Chamber pressure costs nothing in mass by itself, so without a tank mass it runs to the end of its range. `--sigma-over-rho` adds the wall of a thin cylinder, 2 p V / (sigma / rho), at a tank pressure of 1.5 Pc unless `--tank-p-over-pc` says otherwise. Leave the tank walls out of the dry masses when you use it.
 
-For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 8.8 to 15.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
+For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 9.2 to 16.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
 
 The search flies the 3-DOF model and leaves out the cooling march and the boundary-layer and kinetic losses. `--full` runs them for every design.
 
@@ -157,7 +163,8 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
-| `3dof` points the thrust into the air that flows past the vehicle | with wind and no launch rail that is sideways at the start. The app then says that the vehicle never lifted off. With a very short rail the apogee comes out too low, so give the real length of the rail or use `6dof` |
+| `3dof` leaves out roll, thrust offset and aerodynamic damping | in 16 flights with slow climbs, small fins, short rails and wind up to 20 m/s, apogee came within 1.5 % of `6dof` and the place at apogee within 0.02 km |
+| No rail in wind | the air meets the vehicle from the side. `6dof` stops above 30°, `3dof` flies on and says so |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
 
@@ -173,7 +180,8 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Free flight without air | within 1 × 10⁻⁷ m |
 | Vertical burn without air, against the rocket equation | within 1 × 10⁻⁸ m |
 | Speed off the rail | equal to the closed form |
-| Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 7 × 10⁻⁵, and four times better with half the time step |
+| Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 3 × 10⁻⁵, and 16 times better with a quarter of the time step |
+| The same flight and wind seen from a frame moving sideways at 50 m/s | same attitude within 1 × 10⁻⁷ |
 | Energy and spin in free flight for 20 s | kept within 1 × 10⁻⁸ |
 | Both flight options going straight up | same apogee within 2 × 10⁻⁵ |
 
