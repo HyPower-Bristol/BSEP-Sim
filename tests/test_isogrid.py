@@ -203,3 +203,19 @@ def test_handbook_worked_cylinder():
     share = E_ * t / (1 - NU ** 2) / A[0, 0]
     assert mech.pocket(spec, t, E_, 2 * h / math.sqrt(3)) / share == pytest.approx(load, rel=0.02)
     assert mech.ISO_CRIPPLING * E_ * t * (A[0, 0] * (1 - NU ** 2) / (E_ * t)) * (b / d) ** 2 == pytest.approx(load, rel=0.02)
+
+
+def test_full_render_ribs_leave_marks_bare_on_their_own_side(engine):
+    from bsep_sim.cad import engraving, hero
+    from bsep_sim.engine.config import Engraving
+    cfg = dict(liner="IN718", isogrid=dict(SPEC))
+    marked = dict(engine, engraving=dict(marks=[dict(text="UP", angle=90.0)]))
+    marked["engraving"] = Engraving.model_validate(marked["engraving"]).model_dump()
+    G, plain = hero.layout(marked, cfg), hero.layout(engine, cfg)
+    V = engraving.build(marked, marked["engraving"], h=0.5)[0]["V"]
+    u = np.full(40, float(V[:, 2].mean() - marked["frame"]["zc0"]))
+    for side, bare in ((-90.0, True), (90.0, False)):      # CAD angle 90 is the body frame's -90
+        th = np.radians(side + np.linspace(-4.0, 4.0, 40))
+        r = np.interp(u, G["u"], G["ro"]) + 1.0
+        lost = hero.distance(G, r * np.cos(th), r * np.sin(th), -u) - hero.distance(plain, r * np.cos(th), r * np.sin(th), -u)
+        assert (lost.max() > 0.1) == bare

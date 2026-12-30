@@ -461,7 +461,7 @@ def join(d, G, x, y, z):
     r_in = float(np.interp(outline[:, 0], P["wall"]["z"], P["wall"]["ro"]).min()) - 2.0
     for ang in _angles(spec, spec["type"]):
         c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-        a, b = x * c + y * s, -x * s + y * c
+        a, b = x * c - y * s, -x * s - y * c
         near = (u > outline[:, 0].min() - fillet) & (u < outline[:, 0].max() + fillet) & (a > r_in) & (a < outline[:, 1].max() + fillet) & (np.abs(b) < thick / 2 + fillet)
         if not near.any():
             continue
@@ -476,7 +476,7 @@ def join(d, G, x, y, z):
         r = float(np.interp(g["pivot"], P["wall"]["z"], P["wall"]["ro"]))
         for ang in (spec["angle"], spec["angle"] + 180.0):
             c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-            out, side = x * c + y * s, np.hypot(u - g["pivot"], -x * s + y * c)
+            out, side = x * c - y * s, np.hypot(u - g["pivot"], -x * s - y * c)
             shoulder = np.maximum.reduce([side - 0.85 * pin, r - 2.0 - out, out - r - pin - 3.0])
             pin_sdf = np.maximum.reduce([side - pin / 2, r - 2.0 - out, out - r - 2.0 * pin - 6.0])      # flat ended, to be turned to size
             d = body.round_union(d, np.minimum(shoulder, pin_sdf), fillet)
@@ -491,14 +491,14 @@ def eyes(P, spec):
     out = []
     for ang in _angles(spec, spec["type"]):
         c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-        out.append(((g["eye"] * c, g["eye"] * s, -g["uc"]), (-s, c, 0.0), 0.82 * spec["bore"] * 1e3 + 0.4))
+        out.append(((g["eye"] * c, -g["eye"] * s, -g["uc"]), (-s, -c, 0.0), 0.82 * spec["bore"] * 1e3 + 0.4))
     if spec["type"] == "trunnion":
         pin = spec["pivot_d"] * 1e3
         r = float(np.interp(g["pivot"], P["wall"]["z"], P["wall"]["ro"]))
         for ang in (spec["angle"], spec["angle"] + 180.0):
             c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
             end = r + 2.0 * pin + 6.0
-            out.append(((end * c, end * s, -g["pivot"]), (c, s, 0.0), pin / 2 + 0.5))
+            out.append(((end * c, -end * s, -g["pivot"]), (c, -s, 0.0), pin / 2 + 0.5))
     return out
 
 

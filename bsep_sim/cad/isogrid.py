@@ -260,7 +260,7 @@ def join(d, G, x, y, z):
     if not near.any():
         return d
     i = np.clip((a[near] - u[0]) / (u[1] - u[0]), 0, len(u) - 1.001)
-    j = np.mod(np.arctan2(y[near], x[near]), 2 * np.pi) / (2 * np.pi) * (T.shape[1] - 1)
+    j = np.mod(np.arctan2(-y[near], x[near]), 2 * np.pi) / (2 * np.pi) * (T.shape[1] - 1)      # the body's y is the CAD parts' -y
     j = np.clip(j, 0, T.shape[1] - 1.001)
     ii, jj = i.astype(int), j.astype(int)
     fi, fj = i - ii, j - jj
