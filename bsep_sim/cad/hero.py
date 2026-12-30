@@ -57,24 +57,26 @@ def distance(G, x, y, z):
     R = np.interp(u, G["u"], G["ro"])
     d = np.maximum.reduce([rho - R, -u, u - G["L"]])
     for m in (G["head"], G["exit"]):
-        d = blend(d, np.hypot((u - m["u"]) / 1.15, rho - m["r"]) - m["a"], 0.55 * m["a"])
+        d = blend(d, np.hypot((u - m["u"]) / 1.15, rho - m["r"]) - m["a"], 1.5 * m["a"])      # one sweep from the wall into the ring
 
     # flange: a thick scalloped disc with through holes
     f = G["flange"]
     t, n, Rf = G["tf"], 2 * int(f["n"]), f["R"] + 7.0
     wave = np.cos(n * (th - math.radians(f["phase"])))
-    fl = np.maximum.reduce([-u - 1.0, u - t + 0.4, rho - (Rf - 4.5 * (1.0 - wave))]) - 0.4
+    fl = np.maximum.reduce([-u - 1.0, u - t + 0.9, rho - (Rf - 0.5 - 4.5 * (1.0 - wave))]) - 0.9
     d = blend(d, fl, 3.0)
 
-    # rows of small ribs running off each manifold ring onto the wall
+    # thin curved blades running off each manifold ring and out into the wall
+    shell = d
     for m, way in ((G["head"], 1.0), (G["exit"], -1.0)):
-        n_rib = 40
-        arc = (np.mod(th, 2 * math.pi / n_rib) - math.pi / n_rib) * rho
-        s = way * (u - m["u"]) - m["a"] * 0.8
-        long = 1.34 * m["a"]
-        high = 0.26 * m["a"] * np.clip(1.0 - s / long, 0.0, 1.0)
-        rib = np.maximum.reduce([rho - (R + high), R - 2.0 - rho, np.abs(arc) - 0.75, -s - 6.0, s - long + 1.0])
-        d = blend(d, rib, 0.6)
+        n_rib, a = 42, m["a"]
+        s = way * (u - m["u"]) - 1.2 * a
+        long = 1.15 * a
+        along = np.clip(s / long, 0.0, 1.0)
+        turn = th + 0.22 * along ** 2
+        arc = (np.mod(turn, 2 * math.pi / n_rib) - math.pi / n_rib) * rho
+        rib = np.maximum.reduce([shell - 0.24 * a * (1.0 - along) ** 0.7, np.abs(arc) - 0.55, -s - 0.15 * a, s - long])
+        d = blend(d, rib, 0.35)
 
     # long fins across the throat, on the straight line from chamber to exit
     ua, ub = max(G["ut"] - 2.6 * G["Rc"], G["head"]["u"] + 0.9 * G["head"]["a"]), G["L"] - G["exit"]["a"] * 1.6
@@ -97,12 +99,14 @@ def distance(G, x, y, z):
             nu, nr = r1 - r0, u0 - u1
             sgn = math.copysign(1.0, nu * (pts[(i + 2) % 3][0] - u0) + nr * (pts[(i + 2) % 3][1] - r0))
             tri = np.maximum(tri, -sgn * (nu * (u - u0) + nr * (out - r0)) / math.hypot(nu, nr))
-        ring = np.hypot(u - uc, out - reach) - eye
-        web = np.minimum(tri, ring)
-        lug = np.maximum(web, np.abs(side) - 3.2) - 0.3
-        d = blend(d, lug, 3.0)
-        d = blend(d, np.maximum(ring, np.abs(side) - 6.0) - 0.4, 1.0)      # the thick eye
-        d = np.maximum(d, -np.maximum(np.hypot(u - uc, out - reach) - 0.46 * eye, np.abs(side) - 9.0))
+        rad = np.hypot(u - uc, out - reach)
+        half = 2.2 + 2.6 * np.clip(1.0 - (rad - eye) / (1.2 * G["Rc"]), 0.0, 1.0)      # the web thickens towards the eye
+        web = np.maximum(np.minimum(tri, rad - eye), np.abs(side) - half) - 0.3
+        d = blend(d, web, 3.0)
+        rnd = 0.3 * eye      # a rounded eye, a little thicker than the web under it
+        p, q = rad - (eye - rnd), np.abs(side) - (6.2 - rnd)
+        d = blend(d, np.hypot(np.maximum(p, 0), np.maximum(q, 0)) + np.minimum(np.maximum(p, q), 0) - rnd, 2.0)
+        d = np.maximum(d, -np.maximum(rad - 0.44 * eye, np.abs(side) - 9.0))
 
     # bosses under the two fittings, facing -y, then their bores
     b = G["boss"]
@@ -198,18 +202,16 @@ def _noise(p, cell):
 
 
 def faced(G, centre, normal):
-    """Which triangles are flange faces, spot faces or lug eyes, as hero_scene.py picks them."""
+    """Which triangles are flange faces or spot faces, as hero_scene.py picks them."""
     x, y, z = centre.T
-    _, ny, nz = (normal / np.maximum(np.linalg.norm(normal, axis=1), 1e-20)[:, None]).T
-    lug = G["lug"]
+    nz = normal[:, 2] / np.maximum(np.linalg.norm(normal, axis=1), 1e-20)
     flange = (-z < G["tf"] + 0.3) & (np.abs(nz) > 0.985) & (np.hypot(x, y) > G["Rc"] + 2.0)
-    eye = (np.hypot(-z - lug["u"], np.abs(x) - lug["reach"]) < lug["eye"]) & (np.abs(ny) > 0.985)
-    return flange | eye
+    return flange
 
 
 def view_mesh(P, config=None, h=1.5):
     """What the app's live view draws: [dict(name, finish, positions, normals, tint, index)] with x = distance from the injector face.
-    The same field as the full render, smoothed the same way. `tint` (0..1) darkens crevices and blotches."""
+    The same field as the full render, smoothed the same way. `tint` darkens crevices and blotches (up to 1) and brightens sharp edges (down to -0.9)."""
     from scipy.sparse import coo_matrix
 
     G = layout(P, config)
@@ -229,7 +231,12 @@ def view_mesh(P, config=None, h=1.5):
         p = V + step * N
         shade += weight * np.clip(1.0 - distance(G, p[:, 0], p[:, 1], p[:, 2]) / step, 0.0, 1.0)
     blotch = 0.65 * _noise(V, 22.0) + 0.35 * _noise(V, 7.0)
-    tint = np.clip(0.8 * shade + np.clip((0.62 - blotch) / 0.34, 0.0, 1.0) * 0.6, 0.0, 1.0)
+    mean = V
+    for _ in range(3):      # how far a point stands out of its neighbourhood, as edges() in hero_scene.py
+        mean = A @ mean / np.maximum(degree, 1)[:, None]
+    edge = np.clip(np.einsum("ij,ij->i", V - mean, N) / 0.22, -1.0, 1.0)
+    # positive darkens (crevices, joints, blotches), negative brightens a sharp edge
+    tint = np.clip(0.8 * shade + np.clip((0.62 - blotch) / 0.34, 0.0, 1.0) * 0.6 + np.maximum(-edge, 0.0), 0.0, 1.0) - 0.9 * np.maximum(edge, 0.0)
     turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: hero (x, y, z) to the view's (axis, cross, cross)
     bright = faced(G, V[F].mean(axis=1), face)      # the faces a shop would machine
     meshes = [dict(name=name, finish=name, positions=turn(V), normals=turn(N), tint=tint * dim, index=F[pick])
