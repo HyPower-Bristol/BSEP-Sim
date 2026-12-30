@@ -195,23 +195,26 @@ def write_stl(path, meshes):
 
 
 def cad_files(P, node_kind, d, voxel):
-    """STL files the part builder adds to and cuts from this part: (add, cut), either None."""
+    """STL files the part builder adds to and cuts from this part: (add, cut), either None. Body features and engraving share them."""
+    from bsep_sim.cad import engraving      # it imports this module
     spec = P.get("body")
-    if not spec or node_kind not in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
-        return None, None
-    h = max(voxel, 0.3)
-    add = cut = None
-    if node_kind != "flange":
-        split = P["wall"]["x_throat_c"] + P["frame"]["zc0"]
-        meshes = [(V, F) for _, V, F, _ in features(P, spec, h)[0]]
-        if node_kind != "assembly":      # a jacket part takes the triangles of its own half; the solid is closed again by the part builder's voxels
-            meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
-        if meshes:
-            add = d / "body_add.stl"
-            write_stl(add, meshes)
-    if node_kind in ("assembly", "flange"):
-        c = scallop_cut(P, spec, h)
-        if c:
-            cut = d / "body_cut.stl"
-            write_stl(cut, [c[:2]])
-    return add, cut
+    add, cut = engraving.cad_meshes(P, node_kind)
+    if spec and node_kind in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
+        h = max(voxel, 0.3)
+        if node_kind != "flange":
+            split = P["wall"]["x_throat_c"] + P["frame"]["zc0"]
+            meshes = [(V, F) for _, V, F, _ in features(P, spec, h)[0]]
+            if node_kind != "assembly":      # a jacket part takes the triangles of its own half; the solid is closed again by the part builder's voxels
+                meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
+            add = meshes + add
+        if node_kind in ("assembly", "flange"):
+            c = scallop_cut(P, spec, h)
+            if c:
+                cut = [c[:2]] + cut
+    out = []
+    for name, meshes in (("body_add", add), ("body_cut", cut)):
+        path = d / f"{name}.stl" if meshes else None
+        if path:
+            write_stl(path, meshes)
+        out.append(path)
+    return tuple(out)

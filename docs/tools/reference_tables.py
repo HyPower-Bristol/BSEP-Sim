@@ -83,6 +83,8 @@ UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
     "fittings": "Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).",
     "body": "Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).",
+    "engraving": "Lettering, logos and patterns on the body. No solver reads them. See [CAD parts](../models/cad-parts.md#engraving).",
+    "engraving.marks": "One entry for each mark, up to 8.",
     "body.lugs": "Mounting lugs.",
     "body.ribs": "Outside ribs.",
     "fittings.inlet": "The coolant inlet fitting.",

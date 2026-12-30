@@ -546,6 +546,26 @@ Outside features of the body. No solver reads them and their strength is NOT CHE
 | `body.ribs.bridge` | Straight outer edge across the throat |  | yes |
 | `body.scallop` | Depth of the flange scallops |  |  |
 | `body.fillet` | Blend radius where a lug or rib meets the wall |  | `0.003` |
+
+## `engraving`
+
+Lettering, logos and patterns on the body. No solver reads them. See [CAD parts](../models/cad-parts.md#engraving).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `engraving.marks[].on` | On |  | yes |
+| `engraving.marks[].text` | Lettering, if there is no `svg` |  |  |
+| `engraving.marks[].svg` | A logo or pattern as the text of an SVG file |  |  |
+| `engraving.marks[].place` | Place: `chamber`, `nozzle`, `flange` |  | `chamber` |
+| `engraving.marks[].mode` | Mode: `raised`, `cut` |  | `raised` |
+| `engraving.marks[].size` | Height of the mark, m |  | `0.012` |
+| `engraving.marks[].depth` | Height off the surface or depth into it, m |  | `0.0005` |
+| `engraving.marks[].station` | Centre along the place, 0 at the injector end |  | `0.5` |
+| `engraving.marks[].angle` | Centre about the axis, deg |  | `90` |
+| `engraving.marks[].tilt` | Turn of the mark on the surface, deg |  | `0` |
+| `engraving.marks[].copies` | Equal copies about the axis, for a pattern |  | `1` |
+| `engraving.min_stroke` | Thinnest stroke or gap the printer resolves, m (a workshop setting) |  | `0.0005` |
+| `engraving.max_depth` | Tallest raised or deepest cut mark before a warning, m (a workshop setting) |  | `0.001` |
 | `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
 ## `gas_side`

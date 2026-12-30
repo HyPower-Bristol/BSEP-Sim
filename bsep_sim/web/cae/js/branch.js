@@ -156,6 +156,7 @@
     '9.5': V('', 'sec-freeze sec-frzst', false, [['frozen-copy', 'Frozen copy'], ['as-built-file', 'As-built file']], 'plain'),
     '9.7': V('', 'sec-fittings', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.9': V('', 'sec-body', false, [['cad-parts', 'CAD parts']], 'plain'),
+    '9.11': V('', 'sec-engrave', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.8': V('', 'sec-collector', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.10': V('', 'sec-media', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6': V('', 'sec-cad-list sec-cad-store', false, [['cad-parts', 'CAD parts']], 'plain'),

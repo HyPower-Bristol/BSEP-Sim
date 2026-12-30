@@ -263,7 +263,17 @@ def create_app(workers=2, warm=True) -> FastAPI:
             return JSON(dict(error=str(e)), status_code=400)
         return JSON(_tris(V, F))
 
-    body_params = {}      # config without `body` -> CAD parameters: they take seconds and the features do not change them
+    body_params = {}      # config without `body` and `engraving` -> CAD parameters: they take seconds and neither changes them
+
+    def _body_params(cfg, cad_params, EngineConfig):
+        cfg = {k: v for k, v in cfg.items() if k not in ("body", "engraving")}
+        key = json.dumps(cfg, sort_keys=True)
+        P = body_params.get(key)
+        if P is None:
+            if len(body_params) > 7:
+                body_params.clear()
+            P = body_params[key] = cad_params.build_params(EngineConfig.model_validate(cfg))
+        return P
 
     @app.post("/api/body")
     def body_mesh(d: dict):
@@ -274,18 +284,35 @@ def create_app(workers=2, warm=True) -> FastAPI:
             from bsep_sim.engine.config import Body, EngineConfig
             cfg = dict(d["config"])
             spec = Body.model_validate(cfg.pop("body") or {}).model_dump()
-            key = json.dumps(cfg, sort_keys=True)
-            P = body_params.get(key)
-            if P is None:
-                if len(body_params) > 7:
-                    body_params.clear()
-                P = body_params[key] = cad_params.build_params(EngineConfig.model_validate(cfg))
+            P = _body_params(cfg, cad_params, EngineConfig)
             meshes, notes = feat.preview(P, spec, h=1.0)
             zc0 = P["frame"]["zc0"]
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
             return JSON(dict(notes=notes, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
+        except Exception as e:      # an engine that cannot be drawn says why on the page
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.post("/api/engraving")
+    def engraving_mesh(d: dict):
+        """Preview solids of config `engraving`, in the view frame of /api/body. A cut is drawn as a dark film: the view does not subtract it."""
+        try:
+            from bsep_sim.cad import engraving as feat
+            from bsep_sim.cad import params as cad_params
+            from bsep_sim.engine.config import Engraving, EngineConfig
+            cfg = dict(d["config"])
+            spec = Engraving.model_validate(cfg.pop("engraving") or {}).model_dump()
+            P = _body_params(cfg, cad_params, EngineConfig)
+            body_spec = cfg.get("body")
+            rows = feat.build(dict(P, body=body_spec) if body_spec else P, spec, h=0.2, skin=True)
+            zc0 = P["frame"]["zc0"]
+            b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
+            for m in rows:
+                if "V" in m:
+                    V, F, N = m.pop("V"), m.pop("F"), m.pop("N")
+                    m.update(positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]]))
+            return JSON(dict(marks=rows))
         except Exception as e:      # an engine that cannot be drawn says why on the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 

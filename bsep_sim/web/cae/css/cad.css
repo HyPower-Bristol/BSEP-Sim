@@ -20,3 +20,8 @@ table.q.cad-c td{vertical-align:top}table.q.cad-c .hint{padding:0;white-space:no
 #bodyBox .v3h{font-weight:bold;margin:6px 0 3px}
 #bodyBox .v3l{display:inline-block;margin-right:16px}
 #bodyBox .v3r input[type=number]{width:64px}
+#engBox .v3r{display:inline-flex;gap:6px;align-items:center;margin:0 16px 4px 0}
+#engBox .v3r input[type=number]{width:64px}
+#engBox .v3h{font-weight:bold;margin:6px 0 3px}
+#engBox .v3l{display:inline-block;margin-right:16px}
+#engBox .eng-warn{color:var(--bad-ink)}

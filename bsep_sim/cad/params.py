@@ -436,6 +436,8 @@ def build_params(cfg, **over):
     )
     if cfgo.body and (cfgo.body.lugs or cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
         out["body"] = cfgo.body.model_dump()
+    if cfgo.engraving and any(m.on for m in cfgo.engraving.marks):
+        out["engraving"] = cfgo.engraving.model_dump()
     return out
 
 

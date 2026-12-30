@@ -38,6 +38,7 @@ from bsep_sim.cad import params as _params
 from bsep_sim.cad import walls as _walls
 from bsep_sim.cad import body as _body
 from bsep_sim.cad import body_shapes as _shapes
+from bsep_sim.cad import engraving as _engraving
 
 TIP_ROOM = 0.4                # mm either side of the drawn tip of a divider within which the mesh may first show the channel as divided
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
@@ -87,6 +88,7 @@ def _key(P, node, voxel, window):
     """(parameter blob, hash, build folder) of one build: a change of any parameter or of the generator source gives a new folder."""
     blob = json.dumps(P, separators=(",", ":")).encode()
     drawn = b"".join(Path(m.__file__).read_bytes() for m in (_body, _shapes)) if P.get("body") else b""      # features drawn in Python are part of the mesh
+    drawn += Path(_engraving.__file__).read_bytes() if P.get("engraving") else b""
     phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode() + drawn).hexdigest()[:10]
     d = OUT / _stamp(P["name"], phash, node, voxel, window)
     if d.resolve().parent != OUT.resolve():
@@ -97,7 +99,7 @@ def _key(P, node, voxel, window):
 def checker_hash():
     """Changes with the check code, so a result made by an older version of the checks is never shown."""
     h = hashlib.sha256()
-    for m in (_body, _shapes, _checks, _flow, _injector, _plates, _walls):
+    for m in (_body, _shapes, _engraving, _checks, _flow, _injector, _plates, _walls):
         h.update(Path(m.__file__).read_bytes())
     h.update(Path(__file__).read_bytes())
     return h.hexdigest()[:10]
@@ -317,8 +319,10 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
                 out["checks"][i] = _checks.row(c["name"], v, c["limit"], v <= c["limit"], c["note"] + f". Plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock")
     rows, sizes = size_rows(P, node, rep["stl"], voxel, window, ctx)
     out["checks"] += rows
-    if add or cut:
+    if (add or cut) and P.get("body"):
         out["checks"].append(_checks.row("lugs, ribs and scallops: strength", None, None, None, "no load on these features is calculated"))
+    if P.get("engraving") and (add or cut):
+        out["checks"] += [_checks.row(f"engraving '{name}': print limits", None, None, ok, why) for name, ok, why in _engraving.check_rows(P)]
     if sizes:
         out["sizes"] = sizes
     if node.kind == "assembly":

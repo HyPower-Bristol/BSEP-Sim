@@ -223,6 +223,16 @@ Make > Body features adds mounting lugs, outside ribs and a scalloped flange (co
 - Joints at the manifold rings are not blended.
 - NOT CHECKED: the strength of lugs, ribs and the scalloped flange. No solver result changes.
 
+## Engraving
+
+Make > Engraving puts lettering, SVG logos and patterns on the chamber wall, the cone above the exit ring or the flange rim, raised or cut (config `engraving`, off by default). `cad/engraving.py` takes the exact outline, triangulates it on a fine grid with the edge crossings placed on the outline, extrudes it and wraps it onto the wall: along the wall by arc length, around it by the circumference at that height. There are no voxel steps in the preview, and widths are kept round the curve. The top of a letter points towards the injector face, so the engine reads upright with the injector up.
+
+- The 3-D view draws raised marks as solids and cuts as a dark film. The Engine assembly, Flange and jacket parts unite or subtract the solids for real, at the voxel size of the build.
+- The full render (`cad/hero.py`, `cad/hero_scene.py`) shows marks on the chamber and nozzle. It has its own flange, so flange marks are left out of it and it says so.
+- The page and the part check warn when a stroke or gap is thinner than `min_stroke`, a mark is deeper than `max_depth`, it runs off its surface, or a cut leaves less than the minimum wall over the cooling channels. `min_stroke` and `max_depth` are workshop settings with no standard behind them.
+- Only filled shapes and strokes of an SVG are read: no text elements, gradients, clips or `use`.
+- NOT CHECKED: the strength of a marked wall. No solver result changes.
+
 ## Looks, pictures and video
 
 Make > Pictures and video (and the box in the 3-D view) sets the look: simple view, metal (the default) or full render with studio light, a dark background, soft shadows and focus blur. It is saved with the design (config `look`) and changes no result. A coloured field keeps the same colours in every look and is not blurred. Export writes a 3840 x 2160 PNG or an 8 s, 1920 x 1080 turntable in the video format the browser can record (MP4 or WebM). Keep the window in front while it records.

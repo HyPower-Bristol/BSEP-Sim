@@ -15,7 +15,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 src, picture = Path(args[0]), args[1]
 samples = int(args[2]) if len(args) > 2 else 96
 view = args[3] if len(args) > 3 else "full"
-G = json.loads((src / "layout.json").read_text())
+G = json.loads((src / "layout.json").read_text(encoding="utf-8"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
@@ -84,6 +84,20 @@ smooth = body.modifiers.new("smooth", "SMOOTH")      # takes the grid steps out 
 smooth.factor, smooth.iterations = 0.6, 8
 for p in body.data.polygons:
     p.use_smooth = True
+
+# engraving: raised marks are united with the body and cut ones taken out of it, after the smoothing so that their edges stay sharp
+for name, operation in (("engraving_raised.stl", "UNION"), ("engraving_cut.stl", "DIFFERENCE")):
+    if not (src / name).exists():
+        continue
+    bpy.ops.wm.stl_import(filepath=str(src / name))
+    tool = bpy.context.selected_objects[0]
+    tool.data.materials.clear()
+    tool.data.materials.append(copper)
+    tool.hide_render = True
+    boolean = body.modifiers.new(name, "BOOLEAN")
+    boolean.operation, boolean.object = operation, tool
+    solvers = [s.identifier for s in boolean.bl_rna.properties["solver"].enum_items]
+    boolean.solver = "MANIFOLD" if "MANIFOLD" in solvers else "EXACT"
 
 
 def solid(sides, radius, y0, y1, x, z, mat, bevel=0.6, bore=0.0):
@@ -167,11 +181,15 @@ cam.clip_end = 5000
 
 scene.render.engine = "CYCLES"
 prefs = bpy.context.preferences.addons["cycles"].preferences
-prefs.compute_device_type = "METAL"
-prefs.get_devices()
-for d in prefs.devices:
-    d.use = True
-scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "GPU", samples, True
+try:
+    prefs.compute_device_type = "METAL"
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = True
+    scene.cycles.device = "GPU"
+except TypeError:      # no Metal outside macOS
+    scene.cycles.device = "CPU"
+scene.cycles.samples, scene.cycles.use_denoising = samples, True
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
 scene.render.filepath = picture
