@@ -101,7 +101,7 @@ def test_api(demo):
     cfg["fittings"] = dict(inlet=dict(size="1/2"), outlet=dict(size="1/2"))
     with TestClient(create_app(workers=1, warm=False), base_url="http://127.0.0.1") as c:
         d = c.post("/api/body", json=dict(config=cfg)).json()
-        assert {"mount-gimbal", "flange", "ref-actuator1"} <= {m["name"] for m in d["meshes"]} and d["rows"]
+        assert {"mount-gimbal", "flange", "ref-bar1"} <= {m["name"] for m in d["meshes"]} and d["rows"]
         r = c.post("/api/body", json=dict(config=cfg, stl=True))
         assert r.status_code == 200 and len(r.content) > 1000
         cfg["mount"] = dict(type="lugs")
