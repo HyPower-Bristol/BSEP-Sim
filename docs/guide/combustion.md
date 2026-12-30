@@ -27,6 +27,19 @@ This stage sets the operating point. Everything else in the design follows from 
 | Oxidiser | `operating.oxidizer` | LOx | LOx or nitrous oxide. Nitrous oxide needs its tank temperature |
 | Fuel inlet T | `operating.fuel_T` | 293.15 K | Temperature of the fuel used for its enthalpy |
 
+### The pages of this stage
+
+Each branch of the model tree has its own inputs, picture and main action.
+
+| Branch | What it shows | Main action |
+|---|---|---|
+| Propellants: Fuel, Oxidiser | density, boiling and critical point, heat capacity and viscosity of every held propellant | goes to the comparison |
+| Propellants: Compare pairs | the held pairs at this pressure and area ratio, each at its best mixture ratio, and a button that takes one | compares every pair |
+| Operating point | where the design lies on the curve of specific impulse, and where the losses go | sets the best mixture ratio |
+| Gas properties | the gas along the engine, over the mixture ratio, and its composition | saves the values |
+| Sweeps | one input over a range. You can add, copy and rename sweeps | new sweep |
+| Operating window | the mixture ratios this cooling jacket allows, and a button that takes the best of them | runs the jacket curves |
+
 ### Choosing the c\* efficiency
 
 This one number has a large effect. It scales the specific impulse directly, and its square scales the gas temperature that heats the wall. On the demo engine:

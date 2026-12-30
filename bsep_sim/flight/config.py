@@ -487,6 +487,7 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         for t in np.linspace(r.t[0], min(p.t_burnout, r.t[-1]), 9) if p.t_burnout > r.t[0] else []:
             margins.append(tj.static_margin(p.rocket, float(t), max(0.05, float(np.interp(t, r.t, dgs[i]["mach"])))))
     if margins:
+        margins.append(out["static_margin_0"])          # lift-off is part of the way to burnout
         out.update(static_margin_min=float(min(margins)), static_margin_max=float(max(margins)))
     turned, flutter = np.degrees(dg["alpha"].max()), []
     events.append(dict(name="apogee", t=out["t_apogee"], altitude=out["apogee_m"], speed=float(speed[-1])))

@@ -158,10 +158,10 @@ def test_assess_demo(engine):
     RT = G.R_U / (engine.perf.mw_chamber * 1e-3) * engine.perf.tc
     m = (engine.config.operating.pc - engine.config.operating.p_amb) * d["volume"] / (g * RT)
     assert d["delay_limit"] == pytest.approx(m / engine.mdot, rel=0.03)
-    assert any("HARD START" in f for f in o["flags"]) and any("UNVALIDATED for IPA" in f for f in o["flags"])
+    assert not any("HARD START" in f for f in o["flags"]) and any("UNVALIDATED for IPA" in f for f in o["flags"])
     assert o["published"][0]["share_lo"] == pytest.approx(0.067 / 45)
-    fine = M.assess(engine, stage().model_copy(update=dict(delay=0.0005)))
-    assert not any("HARD START" in f for f in fine["flags"])
+    slow = M.assess(engine, stage().model_copy(update=dict(delay=0.01)))
+    assert any("HARD START" in f for f in slow["flags"])
 
 
 def test_flags_and_other_igniters(engine):
@@ -252,7 +252,41 @@ def test_cli_with_the_engine_start(tmp_path, capsys):
     assert main(["igniter", str(DEMO), "--example", "--start", "--feed-example", "-o", str(tmp_path)]) == 0
     w = json.loads((tmp_path / "igniter.json").read_text(encoding="utf-8"))["start"]["times"]
     assert w["ready"] < w["both_arrive"] < w["t_ignition"] < w["t_unchoke"] < w["t_90"] < w["off"]
-    assert w["t_ignition"] - w["both_arrive"] == pytest.approx(0.010, abs=0.001) and "TIMING" in capsys.readouterr().out
+    assert w["t_ignition"] - w["both_arrive"] == pytest.approx(6.0e-4, abs=1.0e-4) and "TIMING" in capsys.readouterr().out
+
+
+def test_late_ignition_at_full_flow_by_hand():
+    """Demo engine: m = pc At / c* = 40e5 x 499.1e-6 / (0.93 x 1622.3) = 1.323 kg/s at O/F 1.2, where all of it burns. 10 ms collect 13.2 g, and
+    p = p_amb + m g (G c*)^2 / V with g 1.2213, G 0.6526, the ideal c* and V 549.1 cm3 gives 331 bar. The demo torch takes 0.6 ms: 0.79 g and 20.8 bar."""
+    from bsep_sim.feed.verdict import FAILED
+    res = design_point(io.load(DEMO))
+    m = 40e5 * 499.1e-6 / (0.93 * 1622.3)
+    g = 1.2213
+    G_ = math.sqrt(g) * (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1)))
+    bound = lambda kg: 101325.0 + kg * g * (G_ * 1622.3) ** 2 / 549.1e-6                     # noqa: E731
+    a, b = (M.assess(res, IgniterStage(**{**EXAMPLE, "delay": d})) for d in (0.010, EXAMPLE["delay"]))
+    assert m * 0.010 == pytest.approx(0.0132, abs=5e-5) and a["delay"]["mass"] == pytest.approx(m * 0.010, rel=2e-3)
+    assert a["delay"]["p_bound"] == pytest.approx(bound(m * 0.010), rel=5e-3) and a["delay"]["p_bound"] == pytest.approx(331e5, rel=2e-3)
+    assert any(f.startswith("HARD START: 10.0 ms at full flow collects 13.2 g") for f in a["flags"])
+    assert b["delay"]["mass"] == pytest.approx(m * 6e-4, rel=2e-3) and b["delay"]["p_bound"] == pytest.approx(20.8e5, rel=0.01)
+    assert not any(f.startswith(FAILED) for f in b["flags"])
+
+
+@pytest.mark.slow
+def test_the_demo_feed_system_and_the_demo_torch_start_without_a_hard_start():
+    """What the two buttons of the app put into the design, run together. The torch at 10 bar is still on when the engine passes 5.6 bar, and that stays flagged."""
+    from bsep_sim.engine.hardware import freeze
+    from bsep_sim.feed.example import EXAMPLE as FEED
+    from bsep_sim.feed.spec import FeedSystem
+    from bsep_sim.server.compute import analyse_cooled
+    r, w = M.start(freeze(analyse_cooled(io.load(DEMO))[0]), FeedSystem(**FEED), IgniterStage(**EXAMPLE))
+    s = r.summary
+    assert s["screened"] and s["p_bound"] < 0.75 * s["pc_steady"] and w["ready"] < min(w["arrives"].values())
+    assert not any("hard start" in f.lower() or f.startswith("START") for f in r.flags)
+    assert [f[:40] for f in r.flags if f.startswith("TIMING")] == ["TIMING: the engine pressure passes 5.6 b"]
+    assert 0 < w["t_unchoke"] - w["t_ignition"] < 1.0e-3 and w["off"] > w["t_unchoke"]             # no torch valve shuts in that time
+    js = (ROOT / "bsep_sim/web/cae/js/st_igniter.js").read_text(encoding="utf-8")
+    assert "w.off > w.t_unchoke" in js and "By then the torch has to be off, purged, or at a pressure that stays above the engine." in js
 
 
 @pytest.mark.slow
@@ -264,9 +298,9 @@ def test_a_late_or_short_igniter_is_flagged():
     hw, fs = freeze(analyse_cooled(io.load(DEMO))[0]), FeedSystem(**FEED)
     r, w = M.start(hw, fs, stage(ox_open=0.2, fuel_open=0.2, spark_on=0.2, off=0.5))
     assert w["lead"] < 0 and any("after both propellants" in f for f in r.flags) and w["t_ignition"] >= w["ready"]
-    r, _ = M.start(hw, fs, stage(off=0.1))
+    r, _ = M.start(hw, fs, stage(off=0.05))
     assert any(f.startswith("NOT CHECKED: the torch wall") for f in r.flags)
-    for dev, word in ((dict(spark_energy=1e-3), "NOT CHECKED spark"), (dict(fill_ox=None), "NOT CHECKED: no volume is entered for the torch oxygen"), (dict(fuel_open=0.1), "TIMING: the igniter is ready at 128 ms")):
+    for dev, word in ((dict(spark_energy=1e-3), "NOT CHECKED spark"), (dict(fill_ox=None), "NOT CHECKED: no volume is entered for the torch oxygen"), (dict(fuel_open=0.2), "TIMING: the igniter is ready at 228 ms")):
         assert any(f.startswith(word) for f in M.start(hw, fs, stage(**dev))[0].flags), word
-    r, _ = M.start(hw, fs, stage(off=0.1))
+    r, _ = M.start(hw, fs, stage(off=0.05))
     assert any("off before the engine lights" in f for f in r.flags)

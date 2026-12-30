@@ -28,6 +28,20 @@ The hot face of a chamber usually yields in every fire. What decides its life is
 
 The result is the plastic strain in each fire, the strain that remains, the residual stress and the thinning of the liner.
 
+## Three-fire check
+
+The app runs the section through three fires at the throat and at the hottest station, for both treatments of the data above 1,255 K and for both hardening laws. Each fire is the start, burn and stop of the transient block, then 300 s of soak. The coolant film, the pressures and the gas side come from that transient. The code is `bsep_sim/structures/three_fires.py`.
+
+| Check | Survives | Fails | Basis |
+|---|---|---|---|
+| Limit load | the wall carries more than the pressure | less | plastic collapse of the section, at the hottest moment and at the end of the burn |
+| Creep | below 10 % of the life used | 100 % | a test at 900 °C and 25 MPa that had not broken after 117.4 h (Chen, Dong and Yao 2021). Above 900 °C it is extrapolated |
+| Fatigue | below 10 % | 100 % | the lowest of the universal slopes and the 300 K test curve of NASA TN D-7532 |
+| Ratchet and ductility | below 50 % of the ductility | 100 % | plastic strain added up over the fires against the strain at fracture |
+| Melting, as built | below 1,383 K | from 1,438 K | calculated and cited starts of melting of the Laves phase (Zhao 2020) |
+
+Between the two columns the answer is "cannot say". A wall survives only when every check does, at both stations and for both treatments. The corner of the rib root is left out, because its strain has no limit as the mesh gets finer.
+
 ## Checks
 
 **One element.** Strained by ±1 % with linear hardening, the stress is ±454.5 MPa on every leg, equal to the exact value.
@@ -50,7 +64,8 @@ The result is the plastic strain in each fire, the strain that remains, the resi
 
 ## Limits
 
-- No creep and no effect of strain rate.
+- The metal does not creep in the model and has no effect of strain rate. The three-fire check estimates creep life beside it.
+- The start and stop of a fire are assumed shapes, unless a table of the design gives them.
 - Printed metal is weaker and less ductile than the wrought data.
 - The section is straight, so differences of temperature along the channel are missing.
 - Chambers of copper alloys have been fired until they cracked, and the results are [published](external-benchmarks.md#chambers-fired-to-failure). The model has not been run on them.

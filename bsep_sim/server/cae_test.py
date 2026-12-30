@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
 
 from bsep_sim.server import inputs
 
@@ -97,6 +98,25 @@ def list_frozen() -> dict:
             rows.append(dict(file=f.name, name=f.stem, sha256=None, created=None, damaged=True))
     rows.sort(key=lambda r: r.get("created") or "", reverse=True)
     return dict(frozen=rows)
+
+
+def check_frozen(cfg) -> None:
+    """A design is frozen to be built, so it has to work out: a cooled one needs a cooling result, with channels that fit."""
+    from bsep_sim.server import compute
+    if not isinstance(cfg, dict) or not cfg:
+        return          # save_frozen names what is missing
+    c, errs = inputs.validate(cfg)
+    if c is None:
+        raise inputs.InputError(errs)
+    try:
+        if c.cooling is None:
+            compute.tier1(c)
+        else:
+            compute.analyse_cooled(c)
+    except inputs.InputError:
+        raise
+    except Exception as e:  # noqa: BLE001 - the reason is given in the words of the model
+        raise inputs.InputError([dict(path="config", message="not frozen, the design has no result: " + str(e)[:240])]) from e
 
 
 def save_frozen(b: dict) -> dict:
@@ -220,7 +240,9 @@ def add_routes(app, JSON) -> None:
 
     @app.post("/api/cae/frozen")
     async def frozen_save(request: Request):
-        return JSON(save_frozen(await body(request)))
+        b = await body(request)
+        await run_in_threadpool(check_frozen, b.get("config"))
+        return JSON(save_frozen(b))
 
     @app.get("/api/cae/frozen/{file}")
     async def frozen_get(file: str):

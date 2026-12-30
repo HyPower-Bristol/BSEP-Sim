@@ -373,3 +373,43 @@ def test_server_tasks():
         tier3.run_task("flight", cfg, dict(flight=fl, thrust=dict(mode="schedule", rows=[[0, 1]])))
     with pytest.raises(inputs.InputError):
         tier3.run_task("flight_apogee", cfg, dict(flight=fl, of=[2, 1]))
+
+
+def test_the_picture_of_the_vehicle_has_the_centres_of_the_flight_model():
+    """C.liftoffPoints works them out from the masses and the static margin of a flight. The flight model gives both directly."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    import yaml
+
+    from bsep_sim.flight import config as fc
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    c = yaml.safe_load((root / "configs/flight_example.yaml").read_text(encoding="utf-8"))
+    src = (root / "bsep_sim/web/cae/js/st_vehicle.js").read_text(encoding="utf-8")
+    fn = re.search(r"  C\.liftoffPoints = .*?\n  \};\n", src, re.S)[0]
+    rocket = fc.phases(fc.FlightConfig.model_validate(c))[0].rocket
+    e = c["engine"]
+    used = dict(ox=e["mdot"] * e["of"] / (1 + e["of"]) * e["burn_time"], fuel=e["mdot"] / (1 + e["of"]) * e["burn_time"])
+    margin = 5.0
+    d = dict(tanks={k: dict(mass=used[k], radius=c[f"{k}_tank"]["radius"]) for k in used}, summary=dict(liftoff_mass=rocket.mass.properties(0.0)[0], static_margin_0=margin))
+    cases = [[c, d], [c, {**d, "summary": {**d["summary"], "liftoff_mass": 60.0}}], [{**c, "boosters": [{}]}, d], [c, None]]
+    out = subprocess.run([node, "-e", "const C={},isNum=v=>typeof v==='number'&&isFinite(v);" + fn + f"console.log(JSON.stringify({json.dumps(cases)}.map(a=>C.liftoffPoints(...a))))"],
+                         capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    got, heavy, staged, none = json.loads(out)
+    assert got["cg"] == pytest.approx(rocket.mass.cg_station(0.0), rel=1e-6) and got["cp"] - got["cg"] == pytest.approx(margin * rocket.aero.reference_diameter, rel=1e-6)
+    assert heavy is staged is none is None          # masses that do not add up give no point
+
+
+def test_the_vehicle_and_extension_pages_say_why_there_is_no_result():
+    from pathlib import Path
+    js = Path(__file__).resolve().parents[1] / "bsep_sim/web/cae/js"
+    v, x = ((js / n).read_text(encoding="utf-8") for n in ("st_vehicle.js", "st_extension.js"))
+    assert "if (A.stage !== 'vehicle' || A.mode === 'test'" in v and "The vehicle is switched off" in v and "'after a flight'" in v          # never the engine on these pages
+    assert "NOT CHECKED: an extension is worked out on a chamber with a cooling jacket" in x and "status: 'warn', why: dry()" in x
+    assert "e.source.replace" in x and "Held with a source: " in x

@@ -91,7 +91,7 @@
   };
 
   /* ---- engine events ---- */
-  engine.on('tier1', () => { record(['combustion', 'nozzle', 'material', 'injector', 'make']); C.pageRefresh(); });
+  engine.on('tier1', () => { record(['combustion', 'nozzle', 'material', 'injector', 'make'].concat(C.coolNone && C.coolNone() ? ['feed'] : [])); C.pageRefresh(); });      /* without a jacket no cooling run follows that would record Feed */
   engine.on('tier2', () => { if (engine.s.t2stage === 'full' || engine.ready2()) { record(['cooling', 'feed']); } C.pageRefresh(); });
   engine.on('validation', () => C.pageRefresh());
   C.serverMessage = () => { const e = engine.s.serverError; return e && e.message ? String(e.message).replace(/^[A-Za-z]*(Error|Unavailable): /, '') : ''; };
@@ -114,11 +114,12 @@
 
   /* ---- boot ---- */
   (async () => {
+    if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));      /* the scripts after this one take part in the first result */
     A.vpH = Math.max(300, +ls.get('VpH', 300) || 300); C.initLog(); C.buildPage(); C.setPrompt('');
     try { await loadSchema(); } catch (e) { q('#body').innerHTML = '<div class="banner bad">The calculation server is not reachable: ' + H(e.message) + '</div>'; return; }
     try { A.materials = (await api('GET', '/api/materials')).materials; for (const m of A.materials) CHOICE_WORDS[m.name] = m.description; } catch (e) { C.log('Materials list: ' + e.message, 'w'); }
     engine.connect();
-    const h = location.hash.replace(/%3A/gi, ':'), g = k => (new RegExp(k + '=([\\w.:-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
+    const h = location.hash.replace(/%3A/gi, ':').replace(/%2F/gi, '/'), g = k => (new RegExp(k + '=([\\w.:/-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
     const want = g('preset') ? ['preset', g('preset')] : g('design') ? ['design', g('design')] : last.length === 2 ? last : ['preset', 'demo_3kN_40bar'];
     let known = null; try { known = { preset: (await api('GET', '/api/presets')).presets.map(x => x.name), design: (await api('GET', '/api/designs')).designs.map(x => x.name) }; } catch (e) { }
     const listed = ([k, n]) => !known || (known[k] || []).includes(n);

@@ -80,7 +80,7 @@
 
   /* ---- chamber outline and nozzle contour with dimensions ---- */
   const contour = part => host => {
-    const m = C.model; if (!m) return wait(host); const W = svgW(host), Hh = 170, pad = { l: 40, r: 44, t: 24, b: 30 }, cfg = engine.cfg.chamber || {};
+    const m = C.model; if (!m) return wait(host); const W = svgW(host), Hh = 170, pad = { l: 60, r: 60, t: 24, b: 30 }, cfg = engine.cfg.chamber || {};
     const sx = (W - pad.l - pad.r) / (m.xmax - m.xmin), sy = (Hh - pad.t - pad.b) / (2 * Math.max(...m.cr)), sc = Math.min(sx, sy * 1.0), cy = Hh / 2, X = x => pad.l + (x - m.xmin) * sc, Y = r => cy - r * sc;
     const seg = (a, b) => m.cx.map((x, i) => [x, m.cr[i]]).filter(p => p[0] >= a && p[0] <= b);
     const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
@@ -89,7 +89,7 @@
     g += '<path d="' + path(hi) + '" fill="none" stroke="' + acc + '" stroke-width="3"/><path d="' + path(hi.map(p => [p[0], -p[1]])) + '" fill="none" stroke="' + acc + '" stroke-width="3"/>';
     g += '<path d="M' + X(m.xmin) + ' ' + cy + 'H' + X(m.xmax) + '" stroke="' + cv('--axis') + '" stroke-dasharray="10 3 2 3"/><path d="M' + X(m.xt) + ' ' + Y(m.rmax || Math.max(...m.cr)) + 'V' + Y(-(m.rmax || Math.max(...m.cr))) + '" stroke="' + cv('--axis') + '" stroke-dasharray="3 3"/>';
     const rc = m.rAt(m.xmin), re = m.rAt(m.xmax), dim = (x, r, t, a) => '<path d="M' + x + ' ' + Y(r) + 'V' + Y(-r) + '" stroke="' + ink2 + '"/>' + tx(x + (a === 'end' ? -4 : 4), cy + 4, t, a, 'tick');
-    g += dim(X(m.xmin) - 6, rc, 'Ø' + fmt(2 * rc, 1), 'end') + dim(X(m.xmax) + 6, re, 'Ø' + fmt(2 * re, 1), 'start') + tx(X(m.xt), Y(-m.rt) + 16, 'Ø' + fmt(2 * m.rt, 2) + ' throat', 'middle', 'lab');
+    g += dim(X(m.xmin) - 6, rc, 'Ø' + fmt(2 * rc, 1), 'end') + dim(X(m.xmax) + 6, re, 'Ø' + fmt(2 * re, 1), 'start') + '<g style="paint-order:stroke;stroke:#fff;stroke-width:5px">' + tx(X(m.xt), Y(-m.rt) + 20, 'Ø' + fmt(2 * m.rt, 2) + ' throat', 'middle', 'lab') + '</g>';
     g += '<path d="M' + X(m.xmin) + ' ' + (Hh - 14) + 'H' + X(m.xmax) + '" stroke="' + ink2 + '"/>' + tx((X(m.xmin) + X(m.xmax)) / 2, Hh - 3, 'L ' + C.mmT(m.xmax - m.xmin, 0), 'middle', 'tick');
     const t1 = T1(), perf = t1 && t1.perf, a = [];
     if (ch) { if (cfg.l_star != null) a.push('L* ' + fmt(cfg.l_star, 2) + ' m'); if (cfg.contraction != null) a.push('contraction ' + fmt(cfg.contraction, 2)); if (cfg.theta_conv_deg != null) a.push('convergent ' + fmt(cfg.theta_conv_deg, 0) + '°'); }
@@ -97,7 +97,7 @@
     g += tx(W / 2, 14, a.join(', '), 'middle', 'lab');
     host.innerHTML = wrap(W, Hh, g);
   };
-  V.register({ id: 'chamber', title: 'Chamber outline', keys: /^nozzle:chamber\.(l_star|contraction|theta_conv_deg)/, draw: contour('chamber') });
+  V.register({ id: 'chamber', title: 'Chamber outline', keys: /^nozzle:chamber\.(l_star|contraction|theta_conv_deg|r_cu_over_rt)/, draw: contour('chamber') });
   V.register({ id: 'nozzle', title: 'Nozzle contour', keys: /^nozzle:/, draw: contour('nozzle') });
 
   /* ---- liner properties against temperature (GET /api/materials/{liner}/curves): each curve inside its own held span, the liner's limit, caution and melting marked, the hot-wall peak as a line ---- */
@@ -119,7 +119,7 @@
       const hi = Math.max(...[L.melt && L.melt.value, peak, ...all.map(k => cs[k].span[1])].filter(v => isFinite(v))) * 1.03, lo = Math.min(...all.map(k => cs[k].span[0]), 300);
       const kT = v => kd('T', v, 0) + ' ' + ku('T'), TX = v => KIND.T.to(v), marks = [['Peak ' + (peak != null ? kT(peak) : ''), peak, '--ink', null, 1.5], ['Limit ' + (L.T_wg_limit && L.T_wg_limit.value ? kT(L.T_wg_limit.value) : ''), L.T_wg_limit && L.T_wg_limit.value, '--crit', '5 4', 1.4], ['Caution ' + (L.T_wg_caution && L.T_wg_caution.value ? kT(L.T_wg_caution.value) : ''), L.T_wg_caution && L.T_wg_caution.value, '--s4', '5 4', 1.4], ['Melting ' + (L.melt && L.melt.value ? kT(L.melt.value) : ''), L.melt && L.melt.value, '--s5', null, 1.4]].filter(m => m[1] != null && isFinite(m[1]));
       host.innerHTML = '<div class="legend">' + marks.map(m => '<span><i style="background:' + cv(m[2]) + '"></i>' + H(m[0]) + '</span>').join('') + '</div>' + V.matPanels.map((p, i) => '<div class="sub2">' + H(p[1].map(k => V.matName[k]).join(' and ')) + '</div><div id="mc' + i + '"></div>').join('')
-        + '<div class="hint" style="padding:0">' + H((engine.cfg.liner || '').replace(/_/g, ' ')) + '. Each curve covers the span its data cover.' + (L.T_wg_limit && L.T_wg_limit.value ? '' : ' No hot-wall limit held.') + (d.missing && d.missing.length ? ' Not held: ' + H(d.missing.join(', ')) + '.' : '') + '</div>';
+        + '<div class="hint" style="padding:0">' + H(C.matName(engine.cfg.liner || '')) + '. Each curve covers the span its data cover.' + (L.T_wg_limit && L.T_wg_limit.value ? '' : ' No hot-wall limit held.') + (d.missing && d.missing.length ? ' Not held: ' + H(d.missing.join(', ')) + '.' : '') + '</div>';
       V.matPanels.forEach((p, i) => {
         const hostc = q('#mc' + i, host), ks = p[1].filter(k => cs[k] && cs[k].span[1] - cs[k].span[0] > 1e-6); if (!ks.length) { hostc.innerHTML = '<div class="hint" style="padding:2px 0">Not held for this liner.</div>'; return; }
         const ys = ks.flatMap(k => cs[k].v), y0 = p[0] === 'strength' || p[0] === 'k' || p[0] === 'E' ? 0 : Math.min(...ys), y1 = Math.max(...ys) * 1.06;
@@ -134,9 +134,9 @@
   V.register({
     id: 'feed', title: 'Pressure budget', keys: /^(feed:|injector:feed\.)/,
     draw(host) {
-      const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), jdp = t2 && t2.summary ? t2.summary.jacket_dp : null, pc = t.perf.pc;
+      const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), cl = ((engine.cfg.cooling || [])[0] || {}).coolant, oxS = cl === (engine.cfg.operating.oxidizer || 'LOX'), jdp = t2 && t2.summary && engine.ready2() && cl !== 'WATER' ? t2.summary.jacket_dp : null, pc = t.perf.pc;
       host.innerHTML = '<div class="sub2">Fuel side</div><div id="cvwf1"></div><div class="sub2">Oxidiser side</div><div id="cvwf2"></div>';
-      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, jdp, pc, C.supplyBudget('fuel')).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, null, pc, C.supplyBudget('ox')).items, { unit: ku('P') + ' abs', h: 150 });
+      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, oxS ? null : jdp, pc, C.supplyBudget('fuel')).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, oxS ? jdp : null, pc, C.supplyBudget('ox')).items, { unit: ku('P') + ' abs', h: 150 });
     }
   });
 
@@ -153,7 +153,7 @@
   V.register({
     id: 'perf', title: 'Isp against O/F', keys: /^combustion:(core\.(pc|of|thrust|d_t|mdot)|operating\.)/,
     draw(host) {
-      const t = C.task('sw-of', 'sweep', { name: 'of' }, { run: true, label: 'O/F sweep', stage: 'combustion' }); if (!t || !t.d) return wait(host);
+      const t = C.swOf(); if (!t || !t.d || !t.d.optimum) return wait(host);      /* the one O/F sweep of the app: a second one with a span of its own would push it out, and each would start the other again */
       const ps = engine.cfg.operating.pc / 1e5, ser = C.sweepSeries(t.d, 'of', 'isp_amb_eff', C.SCOL).find(s => Math.abs(s.k - ps) < 0.5) || C.sweepSeries(t.d, 'of', 'isp_amb_eff', C.SCOL)[0]; if (!ser || !T1()) return wait(host);      // no result yet: a design has just been opened
       const p = T1().perf; host.innerHTML = '<div id="cvch"></div>';
       C.chart(q('#cvch', host), { h: 160, series: [{ n: C.barT(ser.k, 0, '(abs)'), c: '--s1', x: ser.x, y: ser.y, w: 2 }], unit: 's', dec: 0, xlab: 'O/F', right: 60, mark: { x: p.of, y: p.isp_sl, label: fmt(p.isp_sl, 1) + ' s' }, tipTitle: x => 'O/F ' + fmt(x, 2) });

@@ -254,7 +254,11 @@ def hw():
 
 
 def system(**ev):
+    """The demo system with a hard start: valves of 50 ms, the fuel 100 ms after the LOx, 10 ms to burning. The values of `ev` go over these."""
     d = copy.deepcopy(EXAMPLE)
+    d["start"]["fuel"].update(open_at=0.10, open_time=0.05)
+    d["start"]["ox"].update(open_at=0.0, open_time=0.05)
+    d["start"]["ignition_delay"] = 0.01
     for k, v in ev.items():
         d["start"][k].update(v) if isinstance(v, dict) else d["start"].update({k: v})
     return FeedSystem(**d)
@@ -273,6 +277,25 @@ def test_start_reaches_the_steady_engine_and_does_not_hang_on_the_grid(hw):
     assert s["lead"] > 0 and s["p_bound"] > s["pc_steady"] and any("hard start" in f for f in a.flags)
     late = X.run(hw, system(duration=0.05), "start")
     assert late.summary["t_ignition"] is None and any("does not light" in f for f in late.flags)
+
+
+@pytest.mark.slow
+def test_the_demo_start_collects_little_before_it_lights(hw):
+    """By hand: the design flow is 0.72 kg/s of LOx with 17.5 bar left for injector and line. Into an empty chamber 57 bar are left, so sqrt(57 / 17.5) = 1.8 times as
+    much can enter, 1.3 g/ms. In the 0.6 ms delay that is at most 0.8 g, and at the fuel-rich limit O/F 0.7 it burns with 0.8 / 0.7 g of fuel, 1.9 g in all."""
+    def go(ox=None):
+        d = copy.deepcopy(EXAMPLE)
+        d["start"]["ox"].update(ox or {})
+        r = X.run(hw, FeedSystem(**d), "start")
+        return r, r.summary, [f for f in r.flags if f.startswith("START")]
+    r, s, bad = go()
+    assert s["screened"] and not bad and s["p_bound"] < 0.75 * s["pc_steady"] and -1.3e-3 < s["lead"] < 0
+    assert s["t_ignition"] - s["sides"]["ox"]["arrives"] == pytest.approx(6.0e-4, abs=1.0e-4)
+    assert 0.4e-3 < s["held_ox"] < 0.8e-3 and s["burns"] == pytest.approx(s["held_ox"] * (1 + 1 / 0.7), rel=1e-6) and s["burns"] < 1.9e-3 < s["mass_at_pc"]
+    _, early, bad = go(dict(open_at=0.006))         # fuel 4 ms first: the fuel that waits is flagged, the bound stays
+    assert early["p_bound"] == pytest.approx(s["p_bound"], rel=0.05) and early["held_fuel"] > 1.5 * s["held_fuel"] and any("IPA collects" in f for f in bad)
+    _, late, bad = go(dict(open_at=0.0))            # LOx 2 ms first: a hard start
+    assert late["p_bound"] > 2 * s["pc_steady"] and any("hard start" in f for f in bad)
 
 
 @pytest.mark.slow

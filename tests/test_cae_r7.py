@@ -86,6 +86,6 @@ def test_channel_fault_block_is_not_sent_with_live_runs():
     out = json.loads(_node(m.rstrip(";") + ";console.log(JSON.stringify([noFault({a:1,channel_fault:{flow_loss:[0.1]}}),noFault({a:2})]));"))
     assert out == [{"a": 1}, {"a": 2}]
     assert "config: noFault(E.cfg)" in eng and "m.config = noFault(m.config)" in eng
-    assert "engine.noFault(engine.cfg)" in _js("studies.js") and "engine.noFault(" in _js("results.js")
+    assert "engine.noFault((run && run.cfg0) || engine.cfg)" in _js("studies.js") and "engine.noFault(" in _js("results.js")
     # the saved design and the exports keep the block: body() and resolved() send the full config
     assert "body() { return { config: clone(E.cfg)" in eng

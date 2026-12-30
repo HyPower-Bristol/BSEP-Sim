@@ -4,7 +4,6 @@
 /* BSEP-Sim/CAE, cooling: thickness of the gas boundary layer drawn on the wall, and the acceleration of the flow (task layer, bsep_sim.heat.layer). Docs: docs/models/heat-layer.md. */
 (function (C) {
   const { q, H, GL, card, emptyMsg, busyNote } = C, ST = C.STAGE, cfg = () => engine.cfg || {};
-  const g = C.STATE.TREE.find(x => x.stage === 'cooling'); if (g && !g.kids.some(k => k.id === '4.16')) g.kids.push({ id: '4.16', label: 'Boundary layer', sec: 'sec-layer' });
   const layer = () => {
     const host = q('#layerBody'); if (!host) return;
     if (!(cfg().cooling || []).length) { host.innerHTML = '<div class="hint">Needs a cooling circuit for the wall temperatures.</div>'; return; }
@@ -20,6 +19,8 @@
     C.chart(q('#layer-r'), { h: 190, series: [{ n: 'Wall', c: '--s2', x, y: d.r.map(L) }].concat(names.map((n, k) => ({ n, c: col[k], x, y: by(k) })).filter(s => s.y.some(v => v != null))), ylo: 0, unit: ku('Lmm'), dec: 2, sync: true, tipTitle: tip });
     C.chart(q('#layer-K'), { h: 110, series: [{ n: 'K, millionths', c: '--s1', x, y: d.K.map(v => 1e6 * Math.max(v, 0)) }].concat(d.limits.map(v => ({ n: fmt(1e6 * v, 1), c: '--s7', x: [x[0], x[x.length - 1]], y: [1e6 * v, 1e6 * v], dash: '5 4' }))), ylo: 0, unit: '', dec: 1, xlab: 'x, ' + ku('Lmm') + ' from throat', sync: true, tipTitle: tip });
   };
+  C.branch('4.16', { act: { label: 'Save as CSV', run: () => { const d = C.taskData('layer'); saveText(csvOf(['x_m', 'r_m', 'thickness_m', 'K'], d.x.map((v, i) => [v, d.r[i], d.delta[i], d.K[i]])), 'boundary-layer.csv'); }, off: () => (C.taskData('layer') ? '' : 'No result yet') },
+    key: () => { const d = C.taskData('layer'), v = d && d.summary.delta_throat; return v == null ? '' : kd('Lmm', v, 3) + ' ' + ku('Lmm'); } });
   C.CARDS = Object.assign(C.CARDS || {}, { layer });          // tests/cae_cards.js runs it by name
   setTimeout(() => {
     const S = ST.cooling, h0 = S.html, u0 = S.update;

@@ -15,7 +15,6 @@
     const s = e.target.closest && e.target.closest('select[data-r14]'); if (!s) return;
     engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { head_end: s.value === 'on' })); C.log('Edited wall near the injector: ' + s.value); s.blur(); C.afterEdit();
   });
-  const g = C.STATE.TREE.find(x => x.stage === 'cooling'); if (g && !g.kids.some(k => k.id === '4.15')) g.kids.push({ id: '4.15', label: 'Wall near the injector', sec: 'sec-headend' });
 
   const headend = () => {
     const host = q('#headendBody'); if (!host) return;
@@ -33,6 +32,8 @@
     const M = a => a.map(v => (v == null ? null : v / 1e6)), sr = (n, c, y, dash) => ({ n, c, x: h.x_mm, y: M(y), dash });
     C.chart(q('#headend-x'), { h: 150, series: [sr('March', '--s2', h.q_march), sr('Triplet', '--s1', h.triplet[1]), sr('Platelet', '--s3', h.platelet[1]), sr('Gaseous oxygen, highest', '--s4', h.gox[2], true)], ylo: 0, unit: 'MW/m²', dec: 2, xlab: 'x, mm from throat', sync: true, tipTitle: v => 'x ' + fmt(v, 1) + ' mm' });
   };
+  C.branch('4.15', { act: { get label() { return on() ? 'Switch the check off' : 'Switch the check on'; }, run: () => { engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { head_end: !on() })); C.noteChange(); }, off: () => (cfg().cooling ? '' : 'Needs a cooling circuit') },
+    key: () => { const d = on() && C.taskData('headend'), v = d && d.head && d.summary.head_worst_over_march; return v ? fmt(v, 2) + ' × march' : on() ? '' : 'off'; } });
   C.CARDS = Object.assign(C.CARDS || {}, { headend });          // tests/cae_cards.js runs it by name
 
   setTimeout(() => {

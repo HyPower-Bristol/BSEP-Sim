@@ -8,7 +8,7 @@
   const { q, qa, H, A, GL, CHIPG, wk, cap } = C;
   const S = A.ms8 = { mdot: null, p: null, T: null, nv: null, fillQ: null, extras: [] };
   const COL = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7'];
-  const TID = 'r8-mass';
+  const TID = 'r8-mass', PN = p => (p === 'closeout' ? 'outer wall' : p);
 
   const params = () => {
     const o = {}, ex = S.extras.filter(e => e.name.trim() && e.val > 0).map(e => (e.basis === 'cm3' ? { name: e.name.trim(), volume_cm3: e.val } : { name: e.name.trim(), mass_kg: e.val }));
@@ -23,8 +23,8 @@
   const bar = (parts, tot, W) => {
     const ink = C.cv('--ink'), surf = C.cv('--surf'), Hh = 34; let x = 0, g = '';
     parts.forEach((p, i) => {
-      const w = Math.max(1, p.mass_kg / tot * (W - 2)), lab = w > 70 ? p.part + ' ' + fmt(p.mass_kg, 3) + ' kg' : '';
-      g += '<rect x="' + (1 + x).toFixed(1) + '" y="4" width="' + w.toFixed(1) + '" height="' + Hh + '" fill="' + C.cv(COL[i % COL.length]) + '" stroke="' + surf + '" stroke-width="1.5"><title>' + H(p.part) + ': ' + fmt(p.mass_kg, 3) + ' kg, ' + fmt(p.mass_kg / tot * 100, 1) + ' %</title></rect>';
+      const w = Math.max(1, p.mass_kg / tot * (W - 2)), lab = w > 70 ? PN(p.part) + ' ' + fmt(p.mass_kg, 3) + ' kg' : '';
+      g += '<rect x="' + (1 + x).toFixed(1) + '" y="4" width="' + w.toFixed(1) + '" height="' + Hh + '" fill="' + C.cv(COL[i % COL.length]) + '" stroke="' + surf + '" stroke-width="1.5"><title>' + H(PN(p.part)) + ': ' + fmt(p.mass_kg, 3) + ' kg, ' + fmt(p.mass_kg / tot * 100, 1) + ' %</title></rect>';
       if (lab) g += '<text x="' + (1 + x + 6).toFixed(1) + '" y="25" class="lab strong" fill="#fff">' + H(lab) + '</text>';
       x += w;
     });
@@ -45,19 +45,22 @@
     + '</table><div class="act"><button class="bt sm" id="msAdd">Add a part</button><span class="hint">A part given by volume takes the liner density. Give its mass to use another material.</span></div>';
 
   C.massR8 = {
-    params, trapped() { const t = go(), d = t && t.d; if (!d) return { busy: !!(t && t.busy), err: t && t.err }; const c = d.circuits[0]; return { g: d.summary.trapped_coolant_cold_g, mL: d.summary.jacket_volume_mL, coolant: c.coolant, T: c.T_in, p_bar: c.p_in / 1e5, rho: c.density_inlet, design_g: d.summary.trapped_coolant_design_g }; },
+    params, go, again() { delete A.tk[TID]; go(); C.massR8.render(); }, data() { const t = A.tk[TID]; return t && t.d && t.key.startsWith(engine.key()) ? t.d : null; }, busy: () => !!(A.tk[TID] && A.tk[TID].busy),
+    addPart() { S.extras.push({ name: '', val: 0, basis: 'kg' }); const b = q('#msX'); if (b) b.innerHTML = extrasHTML(); const n = q('#msX tr:last-child input'); if (n) n.focus(); }, trapped() { const t = go(), d = t && t.d; if (!d) return { busy: !!(t && t.busy), err: t && t.err }; const c = d.circuits[0]; return { g: d.summary.trapped_coolant_cold_g, mL: d.summary.jacket_volume_mL, coolant: c.coolant, T: c.T_in, p_bar: c.p_in / 1e5, rho: c.density_inlet, design_g: d.summary.trapped_coolant_design_g }; },
     render() {
       const box = q('#massBox'); if (!box) return;
-      if (!box.dataset.built) { box.dataset.built = '1'; box.innerHTML = '<div id="msBar"></div><div id="msParts"></div><div id="msVol"></div><div id="msIn"></div><div id="msX"></div><div id="msRes"></div><div id="msHand"></div><div class="hint" id="msFlags"></div>'; q('#msIn').innerHTML = inputsHTML(); q('#msX').innerHTML = extrasHTML(); }
-      const t = go(); if (!t) { q('#msBar').innerHTML = '<div class="empty">The design needs a cooling circuit.</div>'; return; }
-      if (!t.d) { q('#msBar').innerHTML = t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="empty">Calculating, about 2 s</div>'; return; }
+      if (!box.dataset.built) { box.dataset.built = '1'; box.innerHTML = '<div id="msBar"></div><div id="msSum"></div>'; q('#msIn').innerHTML = inputsHTML(); q('#msX').innerHTML = extrasHTML(); }
+      if (!['#massBox', '#msParts', '#msVol', '#msRes'].some(x => (q(x) || {}).parentElement && q(x).parentElement.offsetParent)) return;      /* only while one of its cards is on the screen */
+      const t = go(), say = h => ['#msBar', '#msParts', '#msVol', '#msRes'].forEach(x => { q(x).innerHTML = h; }); if (!t) { say('<div class="empty">The design needs a cooling circuit.</div>'); return; }
+      if (!t.d) { say(t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : C.waitBox('Calculating', 'lines')); return; }
       const d = t.d, s = d.summary, parts = d.parts, tot = s.mass_dry_kg, W = Math.max(280, (q('#msBar').clientWidth || 560) - 8);
+      q('#msSum').innerHTML = tbl('In one look', [row('Metal volume', fmt(s.metal_volume_cm3, 1), 'cm³', 'mass-volumes'), row('Jacket volume', fmt(s.jacket_volume_mL, 1), 'mL', 'mass-volumes'), row('Coolant held in the jacket, cold', fmt(s.trapped_coolant_cold_g, 1), 'g', 'mass-trapped'), row('Time to fill the jacket at the design flow', fmt(s.jacket_fill_time_s, 3), 's', 'mass-fill')]) + '<div class="hint">A lower bound: rings, ports, fittings, bolts, seals and the injector body are not in the geometry. Add them under Mass by part.</div>';
       q('#msBar').innerHTML = '<div class="ms-tot"><span>' + wk('mass-volumes', 'Dry mass, cooled shell, lower bound') + '</span><b>' + fmt(tot, 3) + '</b><u>kg</u></div>' + bar(parts, tot, W);
       const has = n => parts.some(p => p.part === n), shell = ['liner', 'ribs', 'closeout'];
-      const pr = parts.map((p, i) => '<tr><td class="sy"><i class="ms-sw" style="background:' + C.cv(COL[i % COL.length]) + '"></i>' + H(p.part) + '</td><td class="v">' + H(String(p.material).replace(/_/g, ' ')) + '</td><td class="v"><b>' + (isNum(p.volume_cm3) ? fmt(p.volume_cm3, 1) : '-') + '</b><u>cm³</u></td><td class="v"><b>' + fmt(p.mass_kg, 3) + '</b><u>kg</u></td><td class="v"><b>' + fmt(p.mass_kg / tot * 100, 1) + '</b><u>%</u></td></tr>').join('');
-      const miss = [['closeout', 'no closeout thickness in the config'], ['injector plate', 'no injector plate in the config']].filter(m => !has(m[0])).map(m => '<tr class="ms-miss"><td class="sy">' + H(m[0]) + '</td><td class="v" colspan="4">not counted: ' + H(m[1]) + '</td></tr>').join('');
+      const pr = parts.map((p, i) => '<tr><td class="sy"><i class="ms-sw" style="background:' + C.cv(COL[i % COL.length]) + '"></i>' + H(PN(p.part)) + '</td><td class="v">' + H(String(p.material).replace(/_/g, ' ')) + '</td><td class="v"><b>' + (isNum(p.volume_cm3) ? fmt(p.volume_cm3, 1) : '-') + '</b><u>cm³</u></td><td class="v"><b>' + fmt(p.mass_kg, 3) + '</b><u>kg</u></td><td class="v"><b>' + fmt(p.mass_kg / tot * 100, 1) + '</b><u>%</u></td></tr>').join('');
+      const miss = [['closeout', 'no outer wall thickness in the design'], ['injector plate', 'no injector plate in the design']].filter(m => !has(m[0])).map(m => '<tr class="ms-miss"><td class="sy">' + H(PN(m[0])) + '</td><td class="v" colspan="4">not counted: ' + H(m[1]) + '</td></tr>').join('');
       q('#msParts').innerHTML = '<table class="q"><tr class="gh"><th>Part</th><th style="text-align:right">Material</th><th style="text-align:right">Metal volume</th><th style="text-align:right">Mass</th><th style="text-align:right">Share</th></tr>' + pr + miss + '<tr class="ms-sum"><td class="sy">' + wk('mass-volumes', 'Total') + '</td><td></td><td class="v"><b>' + fmt(s.metal_volume_cm3, 1) + '</b><u>cm³</u></td><td class="v"><b>' + fmt(tot, 3) + '</b><u>kg</u></td><td class="v"><b>100</b><u>%</u></td></tr></table>'
-        + '<div class="hint">Shell (liner, ribs, closeout) ' + fmt(s.mass_shell_kg, 3) + ' kg. Rings, ports, fittings, bolts, seals and the injector body are not in the geometry. Add them below.</div>';
+        + '<div class="hint">Liner, ribs and outer wall ' + fmt(s.mass_shell_kg, 3) + ' kg. Rings, ports, fittings, bolts, seals and the injector body are not in the geometry. Add them below.</div>';
       const circ = d.circuits;
       q('#msVol').innerHTML = tbl('Jacket volume and trapped coolant', [row('Metal volume, all parts', fmt(s.metal_volume_cm3, 1), 'cm³', 'mass-volumes')].concat(circ.map(c => row('Jacket volume, circuit ' + (c.circuit + 1) + ' (' + H(c.coolant) + ', ' + c.n_channels + ' channels, x ' + fmt(c.x_from_mm, 0) + ' to ' + C.mmT(c.x_to_mm, 0) + ')', fmt(c.jacket_volume_mL, 1), 'mL', 'mass-volumes')),
         circ.map(c => row('Trapped ' + H(c.coolant) + ', jacket full at ' + kd('T', c.T_in, 0) + ' ' + ku('T') + ', ' + kd('P', c.p_in, 1) + ' ' + ku('P') + '(abs)', fmt(c.trapped_cold_g, 1), 'g', 'mass-trapped')),
@@ -84,7 +87,7 @@
     deb();
   });
   document.addEventListener('click', e => {
-    if (e.target.closest('#msAdd')) { S.extras.push({ name: '', val: 0, basis: 'kg' }); const b = q('#msX'); if (b) b.innerHTML = extrasHTML(); const n = q('#msX tr:last-child input'); if (n) n.focus(); }
+    if (e.target.closest('#msAdd')) C.massR8.addPart();
     const d = e.target.closest('[data-xdel]'); if (d) { S.extras.splice(+d.dataset.xdel, 1); const b = q('#msX'); if (b) b.innerHTML = extrasHTML(); deb(); }
   });
 })(CAE);

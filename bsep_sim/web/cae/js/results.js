@@ -42,8 +42,8 @@
     return { html: card('rc-stack', 'fig-stacked', 'Cause and effect along the engine', 'one cursor across every panel. Hover any chart', stackHosts('stk', P.length), csvBtn('stations')), draw: () => drawStack('stk', P) };
   };
   const figCharts = () => {
-    const t = task('fig-cooling', 'fig_cooling', {}), d = t && t.d, out = [];
-    if (!d) return [{ html: card('rc-fig', 'fig-coolant-margin', 'Gas side, heat split, coolant margin and jacket flow', '', '<div class="hint">' + (t && t.err ? H(t.err) : 'The station columns are being worked out') + '</div>' + taskBox(t, 'Station columns')) }];
+    const t = C.coolNone() ? null : task('fig-cooling', 'fig_cooling', {}), d = t && t.d, out = [];
+    if (!d) return [{ html: card('rc-fig', 'fig-coolant-margin', 'Gas side, heat split, coolant margin and jacket flow', '', '<div class="hint">' + (C.coolNone() ? C.coolWait('') : t && t.err ? H(t.err) : 'The station columns are being worked out') + '</div>' + taskBox(t, 'Station columns')) }];
     const L = d.legs[0], x = nz(L.x_mm), nzl = d.nozzle, mk = (k, f) => ({ x, y: nz(L[k]).map(f || (v => v)) });
     const mkS = (k, n, c, f, dash) => Object.assign({ n, c, dash, w: 1.9 }, mk(k, f));
     // coolant margin
@@ -274,6 +274,7 @@
     const st = window.scrollY; C.clearCharts(); C.onCursor(C.natCursor); let p; try { p = PG[id](); } catch (e) { console.error(e); p = { html: '<div class="banner bad">' + GL.fail + '<span>' + H(e.message) + '</span></div>' }; }
     C.keepFocus(nat, () => { nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; }); wire(nat); if (p.wire) p.wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
   };
+  C.resRender = () => render();
   const dbRender = (() => { let t; return () => { clearTimeout(t); t = setTimeout(render, 140); }; })();
   const segs = (root, sel, f) => qa('[' + sel + ']', root).forEach(sg => qa('button', sg).forEach(b => b.onclick = () => f(b.dataset.v)));
   const wire = root => {
@@ -303,7 +304,7 @@
   Object.keys(PG).forEach(register);
   /* more pages of this tab from other files (result_views.js): id, title, page() -> { html, draw, wire }, the stage whose field the viewport shows */
   C.resPage = (id, title, page, stage) => { PG[id] = page; TITLES[id] = title; SHOWS[id] = stage; register(id); };
-  C.resKit = { task, taskBox, legendBar, dt, kv_, needCool, cool, lutAt, render, xr };
+  C.resKit = { heat, task, taskBox, legendBar, dt, kv_, needCool, cool, lutAt, render, xr };
   ST.RESULTS.length = 0;
   [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify'], ['R.6e', 'Worked examples', 'r:examples']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));

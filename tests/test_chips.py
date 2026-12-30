@@ -147,7 +147,8 @@ RANGE = {
     "operating.fuel_T": ("combustion", [283.0, 293.15, 303.0], "T_wg"),
     "chamber.eps": ("nozzle", [4.0, 6.0, 8.0], "isp"), "chamber.l_star": ("nozzle", [1.0, 1.1, 1.2], "length"), "chamber.contraction": ("nozzle", [5.0, 6.0, 7.0], "length"),
     "operating.p_amb": ("nozzle", [8e4, 101325.0], "isp"), "operating.freeze_eps": ("nozzle", [1.5, 3.0], "isp"), "chamber.divergent": ("nozzle", ["parabola", "tic"], "T_wg"), "chamber.theta_n_deg": ("nozzle", [22.0, 26.0], "T_wg"),
-    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"), "chamber.alpha_deg": ("nozzle", [12.0, 18.0], "length"),
+    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"),
+    "chamber.alpha_deg": ("nozzle", [12.0, 15.0, 18.0], "length"), "chamber.r_cu_over_rt": ("nozzle", [0.5, 1.0, 2.0], "length"), "chamber.r1_over_rt": ("nozzle", [1.0, 1.5, 2.0], "cd"), "chamber.r2_over_rt": ("nozzle", [0.4, 0.8, 1.2], "length"),
     "liner": ("material", ["IN718_wrought_Haynes", "AlSi10Mg_LPBF_asbuilt_0deg"], "T_wg"),
     "cooling.0.T_in": ("cooling", [283.0, 293.15, 303.0], "T_wg"), "cooling.0.n_channels": ("cooling", [20, 24, 28], "jacket_dp"), "cooling.0.helix_deg": ("cooling", [20.0, 30.0], "T_wg"),
     "cooling.0.wall.throat": ("cooling", [0.8e-3, 1.0e-3], "T_wg"), "deposit.thickness": ("cooling", [2e-5, 3e-5], "T_wg"), "cooling.0.ra": ("cooling", [8e-6, 1.2e-5], "jacket_dp"),
@@ -171,7 +172,7 @@ ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0},        # the p
         "chamber.alpha_deg": {"chamber.divergent": "cone", "chamber.alpha_deg": 15.0}}
 RANGE["cooling.0.build"] = ("make", ["nozzle_up", "nozzle_down"], "rib_tip")
 # one other choice of these two cannot run on the demo engine: the row says why (N2O needs a tank temperature, a coolant other than the fuel its own supply)
-CHOICE_WITH_REASON = {"operating.oxidizer": ["LOX", "N2O"], "cooling.0.coolant": ["IPA", "WATER"]}
+CHOICE_WITH_REASON = {"cooling.0.coolant": ["IPA", "WATER"]}
 FREE_TEXT = {"structures.tensile_condition", "structures.modulus_condition", "structures.expansion_condition"}       # no list of options, so the chip offers Fixed only
 
 
@@ -190,7 +191,7 @@ def rows_offering_range():
 
 
 def test_every_input_offering_range_is_covered():
-    assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
+    assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | {"operating.oxidizer"} | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
 
 
 def test_a_label_that_changes_no_result_offers_no_range():
@@ -226,6 +227,12 @@ def test_range_gives_a_result_per_value(path):
 def test_range_over_a_choice_that_cannot_run_gives_the_reason(path):
     out = tier3.run_task("st_range", demo(), dict(paths=[path], values=CHOICE_WITH_REASON[path], stage="combustion"))
     assert out["rows"][0]["isp"] > 0 and len(out["rows"][1]["error"]) > 10
+
+
+def test_range_over_the_oxidiser_takes_what_goes_with_it():
+    """N2O needs its tank temperature and an injector the model holds for it: the Range sets both."""
+    rows = tier3.run_task("st_range", demo(), dict(paths=["operating.oxidizer"], values=["LOX", "N2O"], stage="combustion"))["rows"]
+    assert all("error" not in r and r["isp"] > 0 for r in rows) and rows[0]["isp"] > rows[1]["isp"]
 
 
 def test_range_numbers_match_the_pages():
@@ -325,7 +332,7 @@ def test_a_refused_march_drops_the_fails_of_the_design_before():
     assert now["cooling"] and now["structure"] and refused == {}
 
 
-@pytest.mark.parametrize("preset,also,says", [("example_2kN_30bar_lox_methane", {}, "111.7 K outside the tabulated range"), ("demo_3kN_40bar", {"structures": None}, "no structures block")])
+@pytest.mark.parametrize("preset,also,says", [("example_2kN_30bar_lox_methane", {}, "K outside the tabulated range"), ("demo_3kN_40bar", {"structures": None}, "no structures block")])
 def test_range_on_structure_gives_the_reason_when_the_wall_screen_did_not_run(preset, also, says):
     """Every column was dropped and the page said that no result depends on the input."""
     out = tier3.run_task("st_range", demo(also, preset), dict(paths=["operating.pc"], values=[2.5e6, 3.0e6], stage="structure"))

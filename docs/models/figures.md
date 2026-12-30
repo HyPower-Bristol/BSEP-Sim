@@ -127,7 +127,7 @@ Stress and yield strength at the throat against liner thickness. A thicker liner
 <a id="fig-printability"></a>
 ### Printability along the engine
 
-Roof angle, rib, channel and liner size against their limits, and how much of the roof is at each angle. The [Make stage](../guide/make.md) explains them.
+Overhang, rib, channel and liner size against their limits, and how much of the roof is at each overhang. The [Make stage](../guide/make.md) explains them.
 
 <a id="fig-xs-strip"></a>
 ### Three stations side by side

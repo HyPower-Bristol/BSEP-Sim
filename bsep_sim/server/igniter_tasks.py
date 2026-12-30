@@ -38,6 +38,8 @@ def igniter_start(cfg, p, ctx):
     st = _stage(cfg)
     if cfg.feed_system is None:
         raise ValueError("this design has no feed_system block")
+    if cfg.cooling is None:
+        raise ValueError("the start follows the fuel through the cooling jacket, and this engine has none")
     ctx.progress(0.02, "cooling march")
     ctx.own_progress()
     hw = freeze(compute.analyse_cooled(cfg)[0])

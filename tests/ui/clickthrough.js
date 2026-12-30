@@ -14,7 +14,7 @@
   const ce = console.error.bind(console);
   console.error = (...a) => { note(a.map(x => x && x.stack ? x.stack.split('\n').slice(0, 3).join(' | ') : x).join(' ')); ce(...a); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const unshown = () => engine.s.serverError && CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr');
+  const unshown = () => engine.s.serverError && CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr, #nocool');
   const settle = async () => { await sleep(420); for (let i = 0; i < 40; i++) { if (engine.s.v1 === engine.s.v || !engine.s.valid.ok || engine.s.serverError) break; await sleep(100); } await sleep(80);
     for (let i = 0; i < 20 && unshown(); i++) await sleep(50); };      // an error that has just come in has one second to reach the page
   const look = () => {
@@ -23,6 +23,7 @@
     if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
     const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
+    const pg = document.querySelector('#page'); if (pg && pg.scrollWidth > pg.clientWidth + 1) note('WIDE page, ' + (pg.scrollWidth - pg.clientWidth) + ' px past its edge');
     CAE.markRanks(); ranked();
     /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
     const er = engine.s.serverError;
@@ -31,7 +32,7 @@
   /* every card and result row has its validation rank, on its own line or on the card it stands in, and a dash where it says it was not checked */
   const ranked = () => {
     const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
-    document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
+    document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.closest('#brparts') && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
     document.querySelectorAll('#page .rk').forEach(b => { const h = b.closest('tr, .cap'); if (h && seen(b) && /^\d$/.test(b.textContent) && (/(?<![a-z])(not (checked|run|assessed|available|calculated|stated)|no (data|result)|n\/a)(?![a-z])/i.test(h.innerText) || (h.matches('tr') && h.querySelector('td.v b') && /^(-|none|missing)?$/.test(h.querySelector('td.v b').textContent.trim())) || (h.matches('.cap') && h.parentElement.querySelector('.empty') && !h.parentElement.querySelector('table, canvas') && ![...h.parentElement.querySelectorAll('svg')].some(x => x.clientWidth > 60)))) note('RANK beside a result that was not checked: ' + name(h)); });
     document.querySelectorAll('#page table.q tr').forEach(t => {
       if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
@@ -96,7 +97,8 @@
         ok.click(); await settle(); done.states++;
         if (CAE.rowState(r) !== st) note('CHIP shows ' + CAE.rowState(r));
         const held = CAE.A.vars[key];
-        if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
+        const flip = kind && KIND[kind].flip ? { min: 'max', max: 'min' } : {};      /* the overhang from vertical is held as an angle from horizontal, so the ends change places */
+        if (held) typed.forEach(([k, v]) => { const y = held[flip[k] || k], x = kind ? KIND[kind].to(y) : y; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
         if (st === 'range') {
           const task = () => CAE.A.tk['range:' + key];
           for (let i = 0; i < 1800 && !(task() && (task().d || task().err)); i++) await sleep(100);
@@ -136,18 +138,17 @@
         step = name + ' tree: ' + label;
         (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
         if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
-          if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
+          if (!location.hash.endsWith('node=' + encodeURIComponent(CAE.STATE.slug(id)))) note('ADDRESS is ' + location.hash);
 if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
           if (window.scrollY > 0) note('BRANCH does not open at the top');
           let empty = blankCards(); for (let i = 0; i < 80 && (empty.length || document.querySelector('#body .skelw')); i++) { await sleep(100); empty = blankCards(); }
           if (empty.length && !document.querySelector('.skelw')) note('BRANCH shows a card with only its title: ' + empty);
-          const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
+          const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length && CAE.A.stage !== 'injector') note('BRANCH names inputs that do not exist: ' + gone);      /* the injector has the inputs of its element type only */
         }
         if (/^r:\d+\.\d+$/.test(id) && CAE.BRANCH_VIEW[id.slice(2)]) {
-          const h = [...document.querySelectorAll('.rsec')].find(x => x.dataset.kids.split(' ').includes(id.slice(2))), y = h && h.getBoundingClientRect().top;
-          if (!h && CAE.state.stages[CAE.A.stage].status === 'off') { /* an optional stage that is off has its switch only */ } else if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
+          if (!document.querySelector('#brbar') || !document.querySelector('#brbar').innerText.includes(CAE.STATE.num(id.slice(2)))) note('RESULTS branch has no page of its own');
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
-          if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
+          if (!location.hash.endsWith('node=' + encodeURIComponent('r:' + CAE.STATE.slug(id.slice(2))))) note('ADDRESS is ' + location.hash);
         }
         /* rows of the material, make and test pages open the wiki; a list of files or parts to pick from and the second line of a form are none */
         if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list,tr[data-cadsel]') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
@@ -206,6 +207,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
         const p = n.parentElement, raw = n.textContent.replace(/\s+/g, ' ').trim(), t = raw.replace(/\S*_\S*/g, '').replace(/\d+kN \d+bar/g, '').replace(/[WJ]\/\([^)]*K\)/g, '').replace(/Case bar/g, '').replace(/h K-type|type K/g, ''); if (!t || !p.getClientRects().length || p.closest('script,style,textarea,details:not([open]) > :not(summary),.rec,.tm-src')) continue;
+        if (/\d-\d+ K\b|evaluated\)|bar IN718|mark on each bar|bore or K|, in mm$|20 mm tall/.test(raw)) continue;      /* the range and the words of a source, a loss factor K, the unit of a CAD file */
         const m = /(^|[\s\d(,])(mm|µm|bar(\((abs|g)\))?|kg\/s|K|N)(?![\w²³/(-])/.exec(t); if (!m || names.test(raw)) continue;
         const key = step + m[2] + ' | ' + raw.slice(Math.max(0, m.index - 60), m.index + 60); if (!found[key]) { found[key] = 1; note('UNIT ' + key.slice(step.length)); }
       }
@@ -214,7 +216,8 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     CAE.setTab('model'); CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id));
     for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { step = 'units: ' + st.id; seen.push('Units: ' + st.id); CAE.gotoStage(st.id); await settle(); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan();
       /* a chart beside its table: the print limits read the same in both, so a heading and its curve cannot be in two units */
-      if (st.id === 'make') { const lab = [...document.querySelectorAll('#ch-chw text, #ch-lin text')].map(e => (/^Limit ([\d.]+)/.exec(e.textContent) || [])[1]).filter(Boolean).map(Number), tab = [...document.querySelectorAll('#results tr[data-res] td.s')].map(e => parseFloat(e.textContent.replace(/[^\d.]*/, ''))); if (lab.length !== 2 || !lab.every(v => tab.some(w => Math.abs(v - w) < 0.02 * w))) note('UNIT the print limits read ' + lab + ' on the charts and ' + tab + ' in the table'); }
+      for (const id of CAE.STATE.TREE.filter(g => g.stage === st.id).flatMap(g => g.kids.flatMap(k => [k].concat(CAE.STATE.partsOf(k)))).map(k => k.id)) { step = 'units: ' + id; await CAE.openNode(id); await settle(); for (let i = 0; i < 200 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(150); scan(); } step = 'units: ' + st.id;      /* and every branch of the stage */
+      if (st.id === 'make') { await CAE.openNode('9.1/walls'); await sleep(600); const lab = [...document.querySelectorAll('#ch-chw text, #ch-lin text')].map(e => (/^Limit ([\d.]+)/.exec(e.textContent) || [])[1]).filter(Boolean).map(Number), tab = [...document.querySelectorAll('#results tr[data-res] td.s')].map(e => parseFloat(e.textContent.replace(/[^\d.]*/, ''))); if (lab.length !== 2 || !lab.every(v => tab.some(w => Math.abs(v - w) < 0.02 * w))) note('UNIT the print limits read ' + lab + ' on the charts and ' + tab + ' in the table'); }
     }
     for (const n of CAE.STATE.RESULTS.concat(CAE.STATE.STUDIES)) { step = 'units: ' + n.label; seen.push('Units: ' + n.label); CAE.A.tab = /^R/.test(n.id) ? 'results' : 'studies'; CAE.selectNode(n.id); await sleep(500); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan(); }
     CAE.setTab('model'); await CAE.setMode('design'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
@@ -222,7 +225,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     Object.keys(was).forEach(k => setUnit(k, was[k]));
     /* the switch while a result page is open: the page is drawn again, and the control in use keeps the focus */
     CAE.setTab('model'); await CAE.setMode('design'); setUnit('p', 'bar'); setUnit('t', 'K'); setUnit('l', 'mm'); CAE.pageRefresh(true);
-    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); for (let i = 0; i < 300 && !engine.ready2(); i++) await sleep(100); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; if (!/psi/.test(t) || /\bbar\b/.test(t)) note('UNIT the open page keeps bar: ' + (engine.ready2() ? 'ready ' : 'no march ') + t.slice(0, 120).replace(/\n/g, ' ') + ' | ' + ((/.{0,30}\bbar\b.{0,20}/.exec(t) || [])[0] || 'no psi')); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
+    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); for (let i = 0; i < 300 && !engine.ready2(); i++) await sleep(100); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; const kb = /.{0,50}\bbar\b.{0,30}/.exec(t.replace(/\s+/g, ' ')); if (!/psi/.test(t) || kb) note('UNIT the open page keeps bar: ' + (kb ? kb[0] : 'no psi')); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
     { const x = document.querySelector('#rv-x'); if (x) { x.focus(); x.selectedIndex = (x.selectedIndex + 1) % x.options.length; x.onchange(); await sleep(200); if (document.activeElement.id !== 'rv-x') note('FOCUS is lost when the map is drawn again'); } }
     return seen;
   };
@@ -252,7 +255,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
         const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || Object.values(el.dataset).join(' ') }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
         el.focus(); el.value = bad; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
         if (!el.classList.contains('bad') || !document.querySelector('#page .ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
-        el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
+        el.blur(); await sleep(15); const key = JSON.stringify(el.dataset), now = [...document.querySelectorAll(sel)].find(x => x === el || !el.isConnected && JSON.stringify(x.dataset) === key);      /* a card that arrives late moves the places */ if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
       }
       seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration|Test data/.test(name)) note('RANGE found no field');
     };
@@ -271,7 +274,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     const page = async name => {
       step = 'links: ' + name; await settle(); await sleep(900); let n = 0; const none = new Set();
       document.querySelectorAll('#content tr').forEach(t => {
-        const f = t.cells[0]; if (!shown(t) || t.querySelector('th') || !f || !f.textContent.trim()) return; n++;
+        const f = t.cells[0]; if (!shown(t) || t.querySelector('th') || !f || !f.textContent.trim() || t.cells.length === 1 && f.classList.contains('hint')) return; n++;      /* a note belongs to the row above it */
         const card = t.closest('.xyt'); if (!t.querySelector('[data-wkgo]') && !(card && card.querySelector('.cap [data-wkgo]')) && !t.closest('table').querySelector('tr.gh [data-wkgo],th [data-wkgo]')) none.add(f.textContent.trim().slice(0, 60));
       });
       seen.push('Links: ' + name + ', ' + n + ' rows'); none.forEach(x => note('LINK none in row ' + x));
@@ -362,7 +365,87 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     CAE.A.vars = {}; await CAE.openDesign('preset', 'demo_3kN_40bar'); await settle(); return seen;
   };
 
+  /* results that outlive their design: an old study is not offered, a refused design shows no numbers, Undo brings the results back, a jacket for the old throat is dropped */
+  window.__old = async () => {
+    const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return !!f(); }, q = x => document.querySelector(x), text = x => (q(x) || { innerText: '' }).innerText;
+    const quiet = async () => { await settle(); await sleep(500); await wait(() => !Object.values(CAE.A.tk).some(t => t.busy) && !CAE.study.runs.some(r => r.status === 'Running') && (engine.ready2() || engine.s.serverError || CAE.coolNone()), 200); await sleep(500); };
+    const open_ = async id => { await CAE.openNode(id); await quiet(); }, fresh = async () => { await CAE.openDesign('preset', 'demo_3kN_40bar'); await quiet(); }, change = async (p, v) => { engine.edit(p, v); CAE.noteChange(); await quiet(); }, undo = async () => { engine.undo(); CAE.noteChange(); await quiet(); };
+    const dry = async () => { const c = JSON.parse(JSON.stringify(engine.cfg)); ['cooling', 'liner', 'structures', 'transient'].forEach(k => delete c[k]); engine.load(c, engine.s.src); await quiet(); };
+    step = 'old optimiser result'; await fresh(); await open_('4.13'); CAE.brOf('4.13').act.run(); await quiet(); const use = () => q('#coBest [data-use]');
+    if (!use() || use().disabled || q('.oldrun')) note('OLD a fresh result cannot be used');
+    await change('operating.pc', 55e5); if (!use() || !use().disabled || !q('.oldrun')) note('OLD a result of 40 bar is offered at 55 bar');
+    await undo(); if (use().disabled || q('.oldrun')) note('OLD the result is not back after Undo');
+    step = 'typed on over the range'; await open_('1.2'); const box = q('#inpcol input[data-core="pc"]'); if (box) { const pc = engine.cfg.operating.pc; box.focus(); ['90', '900', '9000', '90000'].forEach(v => { box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(900); if (engine.cfg.operating.pc !== pc) note('OLD a refused value was taken: ' + engine.cfg.operating.pc); if (!q('#page .ferr')) note('OLD no reason under the field'); box.blur(); await quiet(); if (!q('#page .ferr')) note('OLD the reason goes when the field is left'); } else note('OLD no field for the pressure');
+    step = 'refused design'; await open_('4.6'); CAE.brOf('4.6').act.run(); await quiet(); const had = !!(CAE.A.tk['cs-tr'] && CAE.A.tk['cs-tr'].d); if (!had) note('OLD no start-up result to begin with');
+    await change('cooling.0.width.throat', 0.0036); for (const id of ['4.4', '4.5', '4.6', '4.3/w', '4.5/wall']) { await open_(id); const t = text('#page'); if (/on its way|\brunning\b/i.test(t)) note('OLD ' + id + ' waits for a run that does not come'); if (/\d under [\d,]+ (K|°C)/.test(t)) note('OLD ' + id + ' judges a wall that has no result'); const long = /.{0,40}\d{7,}.{0,20}/.exec(t + text('.msg')); if (long) note('OLD ' + id + ' prints long digits in ' + [...document.querySelectorAll('#page *, .msg *')].filter(e => !e.children.length && /\d{7,}/.test(e.textContent)).map(e => '#' + (e.closest('[id]') || {}).id + ' .' + e.className).slice(0, 2) + ': ' + long[0]); }
+    if (/All stages current/.test(text('#ctx'))) note('OLD the header says that all stages are current'); if (CAE.model && CAE.model.L) note('OLD the picture keeps the wall temperatures'); if (CAE.branchState('4.3/w')[0] !== 'fail') note('OLD Widths has no mark'); if (CAE.state.stages.combustion.status === 'fail') note('OLD Combustion fails for a channel width');
+    const cards = () => [...document.querySelectorAll('#body .xyt, #body .panelbox')].filter(e => e.offsetParent).map(e => e.id);
+    for (const id of ['7.1', '7.1/fuel', '7.2', '5.2/hot', '5.5', '6.9', '9.4', '9.5', 'r:4.5', 'r:7.1', 'cooling', 'feed']) { await open_(id); if (cards().length) note('OLD ' + id + ' shows results of a refused design: ' + cards()); if (!/No cooling result/.test(text('#banner'))) note('OLD ' + id + ' gives no reason'); if (/[+-]?\d+\.\d bar/.test([...document.querySelectorAll('#tree .n')].map(n => n.innerText).join(' '))) note('OLD the tree shows a spare pressure on ' + id); }
+    await open_('9.5'); if (!q('#bract').disabled) note('OLD a refused design can be frozen'); const fz = CAE.A.frozen; await CAE.freeze(); if (CAE.A.frozen !== fz) note('OLD a refused design was frozen');
+    const r = await fetch('/api/cae/frozen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: engine.cfg, name: 'refused' }) }); if (r.ok) note('OLD the server froze a refused design');
+    await undo(); await open_('4.6'); if (!(CAE.A.tk['cs-tr'] && CAE.A.tk['cs-tr'].d)) note('OLD start-up is not back after Undo'); if (CAE.state.count) note('OLD stale after Undo: ' + CAE.state.stale);
+    step = 'added jacket and Undo'; await dry(); await open_('4.5'); q('#bract').click(); await quiet(); await quiet(); if (CAE.coolNone()) note('OLD no jacket was added'); await undo(); if (!CAE.coolNone()) note('OLD Undo left the jacket'); if (CAE.state.stages.feed.status === 'stale' || CAE.state.count) note('OLD Undo leaves a stale stage'); await open_('material'); CAE.A.field.material = 'wall_t'; CAE.drawView(); if (/\d{3}/.test(text('.legend'))) note('OLD a wall temperature scale without a jacket');
+    step = 'jacket for the throat before'; await open_('4.5'); q('#bract').click(); await sleep(300); await change('chamber.thrust', 4500); await quiet(); if (!CAE.coolNone()) note('OLD the jacket of the old throat went in'); else if (!q('#cstLate')) note('OLD the dropped jacket is not said');
+    await fresh(); return window.__errs;
+  };
+
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
+  /* every branch and part of the model tree: it opens with its own content and address, an input of it moves a result, its main action does something, and no two pages are the same */
+  window.__branches = async (stages, engine_) => {
+    /* other engines than the demo: what a page takes for granted shows on them */
+    if (engine_) { const [preset, change] = { n2o: ['example_2kN_30bar_n2o_ipa'], methane: ['example_2kN_30bar_lox_methane'], lox_cooled: ['demo_3kN_40bar', { 'cooling.0.coolant': 'LOX', 'cooling.0.T_in': 90.17 }], uncooled: ['demo_3kN_40bar', 'uncooled'] }[engine_]; await CAE.openDesign('preset', preset); if (change === 'uncooled') { const c = JSON.parse(JSON.stringify(engine.cfg)); ['cooling', 'liner', 'structures', 'transient'].forEach(k => delete c[k]); engine.load(c, engine.src); } else if (change) engine.edit(change); if (change !== 'uncooled') engine.edit('structures', Object.assign(CAE.structStart(), engine.cfg.structures, { skip_life_without_ra: true })); await settle(); for (let i = 0; i < 200 && !(engine.ready2() || engine.s.serverError || change === 'uncooled'); i++) await sleep(100); }
+    const ST = CAE.STATE, el = s => document.querySelector(s), seen = [], pages = {}, base = JSON.stringify(engine.cfg), src = engine.src, busy = () => Object.values(CAE.A.tk).some(t => t && t.busy) || CAE.study.runs.some(r => r.status === 'Running') || !!(CAE.A.win && CAE.A.win.busy);
+    const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return f(); }, quiet = async s => { await settle(); await sleep(250); let ok = true; for (let i = 0, calm = 0; i < 12 && calm < 2; i++) { ok = await wait(() => !busy(), s || 150); await sleep(450); calm = busy() || [...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent) && i < 8 ? 0 : calm + 1; } return ok; };      /* one result can start the next */
+    const body = () => { const c = el('#body').cloneNode(true), vis = [...el('#body').querySelectorAll('*')], cp = [...c.querySelectorAll('*')]; vis.forEach((v, i) => { if (v.matches('.xyt,.panelbox') && !v.offsetParent) cp[i].dataset.gone = '1'; }); c.querySelectorAll('[data-gone]').forEach(x => x.remove()); const p = el('#brparts'); return (c.innerHTML + (p ? p.innerHTML : '')).replace(/\s+/g, ' '); };
+    const text = () => [...el('#body').querySelectorAll('.xyt,.panelbox')].filter(e => e.offsetParent).map(e => e.innerText).join(' ').replace(/\s+/g, ' ').trim(), back = async id => { if (JSON.stringify(engine.cfg) !== base || Object.keys(CAE.A.vars).length) { CAE.A.vars = {}; engine.load(JSON.parse(base), src); await settle(); } if (CAE.A.node !== id || CAE.A.emb) { CAE.setTab('model'); CAE.selectNode(id); } await quiet(); };
+    let files = 0; ['saveText', 'saveBlob', 'download'].forEach(f => { window[f] = () => { files++; return Promise.resolve(); }; }); window.prompt = () => null; window.confirm = () => true;
+    for (const g of ST.TREE.filter(x => stages.includes(x.stage))) for (const k of g.kids) for (const [x, nth] of [[k, 0]].concat(ST.partsOf(k).map((p, i) => [p, i]))) {
+      const id = x.id, off = () => (CAE.branchState(id) || [])[0] === 'idle'; step = 'branch ' + ST.num(id) + ' ' + x.label; seen.push(step); await back(id);
+      if (CAE.A.emb) { look(); continue; }      /* a page of its own */
+      const bar = el('#brbar'); if (!bar || !bar.innerText.includes(ST.num(id))) { note('BRANCH has no bar with its number'); continue; } if (!el('#brfoot button')) note('BRANCH has no way on');
+      if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
+      await wait(() => !/Waiting for the/.test(text()) && ![...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent), 90);      /* the cooling march is no job of the list */
+      const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); { const w = [...document.querySelectorAll('#body .skelw')].find(e => e.offsetParent); if (w) note('BRANCH still waits after its runs have ended: ' + ((w.closest('[id^="sec-"]') || {}).id || '') + ' ' + w.innerText.trim()); }
+      const shut = (() => { const a = CAE.brOf(id).act; const w = /^5/.test(id) && CAE.stress_ && CAE.stress_(); return /NOT CHECKED/.test(t) && !!(a && a.off && a.off()) || !!(w && w.summary && !w.summary.structures_ok && /NOT CHECKED|No result/i.test(t)); })();      /* a page that says why this engine has no result here */
+      if (!shut && (t.length > 60 || !parts)) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
+      look(); if (shut || nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
+      /* one input of the page moves a result */
+      let worked = false;
+      const n0 = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0).length; let moved = !n0;
+      for (let i = 0, ran = false; i < n0 && !moved; i++) {
+        worked = ran; const f = [...document.querySelectorAll('#inpcol table.q[data-inp] input,#body input.chv')].filter(e => e.offsetParent && !e.disabled && !/checkbox|radio/.test(e.type) && Number.isFinite(parseFloat(e.value.replace(/,/g, ''))) && parseFloat(e.value) !== 0)[i]; if (!f) break;
+        const was = body(), v = parseFloat(f.value.replace(/,/g, '')), whole = Number.isInteger(v) && v > 1 && v < 500 && f.closest('tr[data-r="n"]'); f.focus(); f.value = String(whole ? v + 2 : +(v * 0.9).toPrecision(5)); ['input', 'change'].forEach(e => f.dispatchEvent(new Event(e, { bubbles: true }))); f.blur(); await quiet(); moved = (JSON.stringify(engine.cfg) !== base || !!f.closest('#body') || !document.contains(f)) && body() !== was; look(); await back(id);
+        const a = CAE.brOf(id).act; if (!moved && !ran && i === n0 - 1 && a && a.busy && !(a.off && a.off()) && (!a.cancel || id === '4.11')) { ran = true; i = -1; a.run(); await quiet(); }      /* a result that is worked out on request */
+      }
+      if (!moved) note('BRANCH none of its ' + n0 + ' inputs moves its results');
+      /* the main action */
+      if (worked) continue; { const a = CAE.brOf(id).act; if (a && a.busy) await wait(() => !a.busy(), 90); CAE.branchBar(); } const b = el('#bract'); if (!b) { if (!off()) note('BRANCH has no main action'); continue; } if (b.disabled) { if (!b.title && !(b.nextElementSibling || {}).innerText) note('BRANCH main action is off without a reason'); continue; }
+      const was = body(), wn = CAE.A.node, wt = CAE.A.tab, wc = JSON.stringify(engine.cfg), wj = CAE.A.jobSeq, wf = files, wm = CAE.A.mode, wl = (el('.log,#msgs,#msg') || {}).innerText; b.click(); await sleep(400); if (busy() && !(await wait(() => !busy(), 90))) { const c = el('#brcancel'); if (c) { c.click(); if (!(await wait(() => !busy(), 60))) note('BRANCH main action does not stop when it is cancelled'); } else note('BRANCH main action runs longer than 90 s and cannot be cancelled: ' + Object.keys(CAE.A.tk).filter(i => CAE.A.tk[i] && CAE.A.tk[i].busy).join(', ')); }
+      const same = () => body() === was && CAE.A.node === wn && CAE.A.tab === wt && JSON.stringify(engine.cfg) === wc && CAE.A.jobSeq === wj && files === wf && CAE.A.mode === wm && !el('.dlg') && !el('dialog[open]'); await wait(() => !same(), 30); await settle(); await sleep(300); if (same()) note('BRANCH main action "' + b.innerText + '" does nothing');
+      look(); document.querySelectorAll('.dlg,.modal').forEach(d => { const c = [...d.querySelectorAll('button')].find(z => /Cancel|Close/.test(z.innerText)); if (c) c.click(); }); if (CAE.A.mode !== wm) CAE.setMode(wm); await back(id);
+    }
+    /* the keys of the tree, and Back */
+    step = 'branches: tree keys'; const row = () => el('#tree .n[tabindex="0"],.tree .n[tabindex="0"]'); CAE.setTab('model'); CAE.selectNode('1.1'); await settle(); const h0 = location.hash; CAE.selectNode('1.1/fuel'); await settle(); if (location.hash === h0) note('TREE a part has no address of its own'); history.back(); await sleep(900); if (CAE.A.node !== '1.1') note('TREE Back leads to ' + CAE.A.node); if (!row()) note('TREE no row takes the keyboard');
+    return seen;
+  };
+
+  /* the vehicle and the extension worked through on one engine: the example flies, an extension of a material with a held emissivity is evaluated, and every branch
+     shows a result or the reason why there is none. The picture of the Vehicle stage is the vehicle, and the flight path on 10.2 */
+  window.__vehicle = async engine_ => {
+    if (engine_) await window.__branches([], engine_); const el = s => document.querySelector(s), seen = [], idle = async s => { await sleep(400); for (let i = 0; i < s * 10 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await settle(); await sleep(300); };
+    const open = async id => { step = (engine_ || 'demo') + ': branch ' + id; seen.push('Vehicle: ' + step); CAE.setTab('model'); CAE.selectNode(id); await sleep(700); }, shown = () => [...document.querySelectorAll('#body .xyt')].filter(e => e.offsetParent).map(e => e.innerText).join(' ').replace(/\s+/g, ' ');
+    const press = async s => { const b = el('#bract'); if (!b) { note('VEHICLE has no main action'); return; } if (b.disabled) { if (!/NOT CHECKED/.test(shown() + el('#banner').innerText)) note('VEHICLE main action is off without a reason on the page'); return; } b.click(); await idle(s); look(); };
+    const answers = () => { const t = shown() + ' ' + el('#banner').innerText; if (!/NOT CHECKED: an extension/.test(t) && (/No result yet|No flight yet|Not run/.test(t) || !/\d/.test(shown()))) note('VEHICLE no result and no reason: ' + t.slice(0, 120)); };
+    CAE.A.vehicleOn = false; await open('10.1'); for (let i = 0; i < 100 && !el('#vehCg'); i++) await sleep(100); if (!el('#vehCg') || !/switched off/.test(el('#vp').innerText)) note('VEHICLE picture is not the vehicle while the stage is off');
+    el('#vehOn').click(); await idle(5); if (!el('#vehCg') || !/after a flight/.test(el('#vp').innerText)) note('VEHICLE picture has no centre of gravity, or does not say when the centre of pressure comes');
+    await open('10.2'); await press(120); if (!el('#vehPath') || !/apogee/.test(el('#vp').innerText)) note('VEHICLE no flight path on 10.2'); answers();
+    for (const id of ['10.1', '10.3', '10.4', '10.5']) { await open(id); if (!el('#vehCg') || !el('#vehCp')) note('VEHICLE picture lacks the centre of gravity or of pressure'); if (id === '10.5') await press(240); answers(); }
+    await open('11.1'); if (el('#exOn')) el('#exOn').click(); await idle(5); const dry = !(engine.cfg.cooling || []).length;
+    if (!dry) { if (!/Held with a source: .*C103/.test(el('#exForm').innerText)) note('EXTENSION does not say which materials hold an emissivity'); await open('11.3'); const go = el('#banner [data-brgo]'); if (!go || go.dataset.brgo !== '11.1') note('EXTENSION 11.3 has no link to the input on 11.1'); await open('11.1'); }
+    const m = el('[data-ex="material"]'); m.value = 'C103'; m.dispatchEvent(new Event('change', { bubbles: true })); await idle(5); if (!/Held for C103: .*Materion/.test(el('#exForm').innerText)) note('EXTENSION held emissivity without its source');
+    await press(120); for (const id of ['11.1', '11.2', '11.3', '11.4']) { await open(id); look(); answers(); } return seen;
+  };
+
   window.__menus = async stages => {
     const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
     const dialogs = () => { const m = document.querySelector('#modal'); if (m) CAE.closeDialog(); const h = document.querySelector('#drawer'); if (h && !h.hidden && CAE.helpClose) CAE.helpClose(); };

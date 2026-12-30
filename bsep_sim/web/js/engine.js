@@ -58,7 +58,7 @@ const engine = (() => {
     else if (m.type === 'tier2') { E.t2 = m.data; E.v2 = m.stage === 'full' ? m.v : -2; E.t2stage = m.stage; E.lat.t2 = dt; if (m.stage === 'full') E.frac = 1; emit('tier2') }
     else if (m.type === 'hand') { E.hand = m.data; E.vh = m.v; emit('hand') }
     else if (m.type === 'losses') { E.losses = m.data; E.vl = m.v; emit('losses') }
-    else if (m.type === 'error') { E.serverError = m.error; emit('servererror') }
+    else if (m.type === 'error') { E.serverError = m.error; E.errWhere = m.where; if (m.where === 'tier2') { E.t2 = E.hand = E.losses = null; E.v2 = -1 } emit('servererror') }      // the cooling result of the design before belongs to nothing on the screen
     else if (m.type === 'stale') return;
   }
   const pushUndo = path => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
@@ -71,11 +71,17 @@ const engine = (() => {
     stale1() { return E.v1 !== E.v }, stale2() { return E.v2 !== E.v }, blocked() { return !E.valid.ok && E.valid.v === E.v },
     ready2() { return E.v2 === E.v && !!E.t2 },
     get(path) { return getPath(E.cfg, path) },
-    load(cfg, src) { E.cfg = normalise(cfg); E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = key(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
+    load(cfg, src) { E.cfg = normalise(cfg); if ((E.cfg.cooling || []).length && !E.cfg.liner) { E.cfg.liner = 'IN718'; log('info', 'The design names no liner. It is worked with IN718, and its limit is the one shown.') } E.states = {}; E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = key(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: {} }); emit('load') },
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell. Otherwise Isp has no shape loss and says so.') }
-      if ('operating.fuel' in ch) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.coolant'; if (k.coolant === E.cfg.operating.fuel && ch['operating.fuel'] !== k.coolant && !(p in ch)) { ch[p] = ch['operating.fuel']; log('info', 'The circuit is cooled by the fuel, so the coolant follows it.') } });
+      /* a change of propellant takes its temperature and the circuit it cools with it. The design file may leave the propellants out: LOx and IPA */
+      { const o = E.cfg.operating || {}, f0 = o.fuel || 'IPA', x0 = o.oxidizer || 'LOX', f1 = ch['operating.fuel'] || f0, x1 = ch['operating.oxidizer'] || x0, cold = f => (f === 'METHANE' ? 111 : 293.15), say = [];
+        if (f1 !== f0 && !('operating.fuel_T' in ch)) ch['operating.fuel_T'] = cold(f1);
+        if (x1 !== x0 && !('operating.ox_T' in ch)) { ch['operating.ox_T'] = x1 === 'N2O' ? 288.15 : null; if (x1 === 'N2O') say.push('N2O is taken at 288 K') }
+        if (f1 !== f0 || x1 !== x0) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.'; if (k.coolant && k.coolant !== 'WATER' && k.coolant !== f1 && k.coolant !== x1 && !(p + 'coolant' in ch)) { ch[p + 'coolant'] = f1; ch[p + 'T_in'] = cold(f1); say.push('the circuit is cooled by the new fuel') } });
+        if ((f1 !== f0 || x1 !== x0) && E.cfg.injector && !('injector' in ch) && !('orifice_injector' in ch) && (x1 !== 'LOX' || !['IPA', 'ETHANOL'].includes(f1))) { const n = 4 * (E.cfg.injector.n_elements || 6); ch.injector = null; ch.orifice_injector = { n_holes_ox: n, n_holes_fuel: n, cd_ox: 0.66, cd_fuel: 0.66, cd_source: 'Dyer 2007, sharp-edged holes' }; say.push(n + ' plain holes a side take the place of the swirl elements, which the model holds for LOx with IPA or ethanol') }
+        if (say.length) log('info', say.join(', ').replace(/^./, c => c.toUpperCase()) + '.') }
       if ('deposit.thickness' in ch && !ch['deposit.thickness']) { delete ch['deposit.thickness']; ch.deposit = null }      // 0 or blank: no silica layer
       const ks = Object.keys(ch); if (!ks.length) return;
       if (!noUndo) pushUndo(ks.join('|'));
@@ -109,7 +115,7 @@ const engine = (() => {
         ws.send(JSON.stringify({ type: 'run', v: E.v, task: name, params: params || {}, config: noFault(E.cfg), states: clone(E.states) })); emit('taskprog', name)
       })
     },
-    cancel(name) { const p = E.tasks[name]; if (p) { delete E.tasks[name]; p.reject(Object.assign(new Error('cancelled'), { superseded: true })) } if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cancel' })); delete E.tprog[name] },
+    cancel(name) { const p = E.tasks[name]; if (p) { delete E.tasks[name]; p.reject(Object.assign(new Error('cancelled'), { superseded: true })) } if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cancel', task: name })); delete E.tprog[name] },
     async resolved() { const r = await api('POST', '/api/validate', api_.body()); if (!r.ok) throw new ApiError(r.errors.map(e => e.message).join('; ')); return r.config },
     async save(name) { const cfg = await api_.resolved(); cfg.name = name; await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name }; E.saved = key(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
     markSaved(src) { E.src = src; E.saved = key(); emit('saved') }

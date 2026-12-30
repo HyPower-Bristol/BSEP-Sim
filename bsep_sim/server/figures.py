@@ -177,7 +177,7 @@ def fig_stress(cfg, p, ctx):
         raise ValueError("the structures screen gave no stations for this liner (no data for it)")
     return dict(task="fig_stress", stations=_stress_cols(rows), required_cycles=cfg.structures.required_cycles, required_sf_yield=cfg.structures.required_sf_yield,
                 flags=[f for f in r.flags if f.startswith("STRUCTURES")][:6],
-                bree_note="Bree boundaries as coded in tools/three_fires.py (Bree 1967): elastic Y = 1 - X. Shakedown limit Y = 2 for X <= 0.5. Ratchet Y = 1/X (X <= 0.5), 4 (1 - X) above. "
+                bree_note="Bree boundaries (Bree 1967): elastic Y = 1 - X. Shakedown limit Y = 2 for X <= 0.5. Ratchet Y = 1/X (X <= 0.5), 4 (1 - X) above. "
                           "X and Y use the pressure hoop and thermal-gradient stress only. The closeout mismatch is not in them.")
 
 

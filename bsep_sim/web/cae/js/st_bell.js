@@ -14,7 +14,7 @@
   const pill = s => '<span class="st-pill">' + (s === 'pass' ? GL_('pass') + 'Pass' : s === 'FAIL' ? GL_('fail') + 'Fail' : GL_('idle') + 'NOT CHECKED') + '</span>', GL_ = k => GL[k] || ''
   const SHOW = k => (k.startsWith('T_') ? [v => kd('T', v, 0), ku('T')] : k === 'q_max' ? [v => fmt(v / 1e6, 2), 'MW/m²'] : k === 'Q_jacket' ? [v => fmt(v / 1e3, 1), 'kW'] : k.endsWith('_dp') ? [v => fmt(KIND.P.to(v), 2), ku('P')] : [v => fmt(v, 3), '']);
   const B = C.bellCard = {
-    html: () => card('sec-bell', W, 'Bell inside a length', 'most thrust at sea level, unvalidated', '<div id="blForm"></div><div class="act"><button class="bt sm" id="blRun">Find the bell</button><button class="bt sm def" id="blUse" hidden>Use this bell</button></div><div id="blOut"></div><div class="two" id="blCh" hidden><div id="ch-blr"></div><div id="ch-blt"></div></div><div id="ch-blp"></div>'),
+    html: () => card('sec-bellfit', W, 'Bell inside a length', 'most thrust at sea level, unvalidated', '<div id="blForm"></div><div class="act"><button class="bt sm" id="blRun">Find the bell</button><button class="bt sm def" id="blUse" hidden>Use this bell</button></div><div id="blOut"></div><div class="two" id="blCh" hidden><div id="ch-blr"></div><div id="ch-blt"></div></div><div id="ch-blp"></div>'),
     draw() {
       const f = q('#blForm'), o = q('#blOut'), ch = q('#blCh'); if (!f) return; const v = V(), k = (engine.cfg.chamber || {});
       if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt">' + F.map(([n, lab, l]) => '<tr><td class="sy">' + wk(W, lab) + '</td><td class="n"><input data-bl="' + n + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="' + (own(l) != null ? sig(KIND.Lmm.to(own(l)), 6) : n === 'max_length' ? 'required' : 'none') + '" value="' + (v[n] == null ? '' : sig(KIND.Lmm.to(v[n]), 6)) + '"></td><td>' + ku('Lmm') + '</td></tr>').join('')
@@ -39,6 +39,8 @@
       if (d.flow) C.chart(q('#ch-blp'), { h: 160, series: [['Now', '--ink2', d.flow.wall.start], ['Best bell', '--s1', d.flow.wall.best]].map(([n, col, w]) => { const i = w.x.findIndex(x => x >= 0); return { n, c: col, x: mm(w.x.slice(i)), y: w.p_over_pc.slice(i).map(y => KIND.P.to(y * engine.cfg.operating.pc)) }; }), unit: ku('P') + '(abs)', xlab: 'wall pressure, x from the throat, ' + ku('Lmm'), ylo: 0, dec: 2, tipTitle: x => 'x ' + fmt(x, 1) + ' ' + ku('Lmm') });
     }
   };
+  C.branch('2.2/fit', { about: () => 'The bell with the most thrust at sea level inside a length and an exit', act: { label: 'Find the bell', doing: 'Looking', run: () => q('#blRun').click(), busy: () => !!(A.tk[W] && A.tk[W].busy), off: () => ((engine.cfg.chamber || {}).contour_xr ? 'The contour comes from a file' : V().max_length == null && own('length') == null ? 'Give the largest length first' : '') },
+    key: () => { const d = C.taskData(W); return d && d.best ? 'ε ' + fmt(d.best.eps, 2) : ''; } });
   document.addEventListener('change', e => {
     const el = e.target, n = el.dataset && el.dataset.bl; if (el.id === 'blFlow') { V().flow = el.checked; B.draw(); return; } if (!n) return;
     const s = el.value.trim(), x = num(s); if (s !== '' && !(isNum(x) && x > 0)) { el.classList.add('bad'); return; }

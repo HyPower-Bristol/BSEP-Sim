@@ -69,11 +69,12 @@ def assess_stations(res, channels, contour, p_gas, *, T_start=al.T_REF, closeout
                report life as NaN (LCF not assessable) instead of raising
     t_closeout closeout thickness [m]: adds the closeout-restraint membrane to the yield screen (chamber_wall.py);
                None leaves it out (non-conservative at the hot face)
-    Returns list[StationMargin]. Raises (with the station x) outside any property table unless allow_extrapolation."""
+    Returns list[StationMargin]. Raises outside any property table unless allow_extrapolation, with the x of the
+    station that lies furthest outside."""
     rows = []
     n = len(res.x)
     pg = np.broadcast_to(np.asarray(p_gas, float), (n,)) if not callable(p_gas) else np.array([p_gas(x) for x in res.x])
-    ae = allow_extrapolation
+    ae, failed = allow_extrapolation, []
     for i in range(n):
         x = res.x[i]
         try:
@@ -109,10 +110,18 @@ def assess_stations(res, channels, contour, p_gas, *, T_start=al.T_REF, closeout
                                    dT_lig=Twg - Twc, nu=nu, n=n_h, eps_mismatch=eps_mm, fatigue_curve=curve,
                                    scan_continued=False)
         except ValueError as e:
-            raise ValueError(f"station x = {x*1e3:.2f} mm: {e}") from e
+            try:          # the mean of the wall is looked up first. The hot face is the temperature to name when it is outside too
+                al.tensile(float(res.T_wg[i]), tensile_condition, ae)
+            except ValueError as face:
+                e = face
+            failed.append((x, e))
+            continue
         ext = not (MUS_SPAN[0] <= lig.life_cycles <= MUS_SPAN[1])
         rows.append(StationMargin(x, Twg, Twc, res.p[i] - pg[i], ws, ws.sf_yield, ws.sf_yield_tube, ws.sf_rib,
                                   eps_mm, shake, lig, lig.life_cycles, lig.mode, ext))
+    if failed:
+        x, e = max(failed, key=lambda f: getattr(f[1], "beyond", 0.0))
+        raise ValueError(f"station x = {x*1e3:.2f} mm: {e}") from e
     return rows
 
 

@@ -41,7 +41,7 @@ def test_wiki_ids_resolve_to_docs_anchors():
 
 
 def test_tree_and_cards_are_wired():
-    assert "sec-mass" in _js("state.js") and "Thermocouple planning" in _js("state.js")
+    assert "sec-mass" in _js("state.js") and "Thermocouples" in _js("state.js")
     assert "id=\"massBox\"" in _js("st_make.js") and "id=\"tcCool\"" in _js("stages2.js") and "id=\"tcT3\"" in _js("test_plan.js")
     assert "'T1.6', 'Profile', 'sec-prof'" in _js("test_mode.js")
     plan = _js("test_plan.js")

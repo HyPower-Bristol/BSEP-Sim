@@ -35,6 +35,23 @@ This stage works out how hot the wall gets when the fuel flows through channels 
 | Gas-side scale | `gas_side.scale` | 1 | Multiplies the gas-side coefficient. Leave at 1 unless a fire gives a reason |
 | Hot-wall limit | `limits.T_wg_max` | 1255 K | Where the held strength data for the liner end |
 
+### The pages of this stage
+
+Each branch of the model tree has its own inputs, picture and main action.
+
+| Branch | What it shows | Main action |
+|---|---|---|
+| Coolant | this jacket with each coolant | takes the coolest wall within the limits |
+| Channels: Widths, Depths, Spiral | the dimension along the engine as points to drag or type, with the print limit drawn in | optimises the channels |
+| Channels: Split, Roof and corners, Print limits | twice the channels away from the throat, the true section, and what the printer can make | |
+| Optimise the channels | each channel input held, optimised or limited, with the material and the coolant held | optimises |
+| Manifolds and jacket | layout, flow direction, pressures and flow in one channel | sizes the ring manifold |
+| Coating, Hot-wall roughness, Screens | the design with and without | switches it on or off |
+| Gas side | the heat flux split, and the hot wall if the heat load is off | saves the values |
+| Steady result | wall temperature, coolant, heat flux and pressure along the engine | saves the values |
+| Start-up and shutdown | wall and coolant over time | runs both |
+| Sweeps and sensitivity | one input over a range, and what moves the hot wall most | runs them |
+
 ### Choosing the heat-load basis
 
 The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**.

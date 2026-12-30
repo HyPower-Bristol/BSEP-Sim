@@ -23,13 +23,13 @@
     host.innerHTML = mx.svg(W, Ht, s);
   }
   const M = C.sequenceCard = {
-    html: () => card('sec-sequence', 'sequence', 'Test sequence', 'purge, chill-down, start, stop and purge, seconds from the start command', '<div id="sqIn"></div><div class="act"><button class="bt sm def" id="sqRun">Run the sequence</button></div><div class="two" id="sqCh" hidden><div id="sq-a"></div><div id="sq-b"></div><div id="sq-c"></div></div><div id="sqOut"></div>'),
+    html: () => card('sec-sequence', 'sequence', 'Test sequence', 'purge, chill-down, start, stop and purge, seconds from the start command', '<div id="sqIn"></div><div class="act"><button class="bt sm def mainact" id="sqRun">Run the sequence</button></div><div class="two" id="sqCh" hidden><div id="sq-a"></div><div id="sq-b"></div><div id="sq-c"></div></div><div id="sqOut"></div>'),
     draw() {
-      const i = q('#sqIn'), o = q('#sqOut'), ch = q('#sqCh'), b = q('#sqRun'); if (!i) return; const fs = engine.cfg.feed_system, g = fs && fs.sequence, t = A.tk['feed-sequence'], a = document.activeElement;
+      const i = q('#sqIn'), o = q('#sqOut'), ch = q('#sqCh'), b = q('#sqRun'); if (!i) return; const fs = engine.cfg.feed_system, g = fs && fs.sequence, t = A.tk['feed-sequence'], a = document.activeElement; C.needCard('sec-sequence', !fs); if (!C.cardShown('sec-sequence')) return;
       const off = h => { i.innerHTML = h; o.innerHTML = ''; ch.hidden = b.hidden = true; };
-      if (!fs) return off(C.needFeed('Needs a feed system with valve times.'));
-      if (!fs.start) return off('<div class="empty">Needs a feed system with valve times.</div>');
-      if (!g) return off('<div class="act"><button class="bt sm def" id="sqAdd">Add a sequence</button></div>');
+      if (!fs) return off(C.needFeed('sec-sequence')); const box = (lead, b_) => off(mx.startBox(lead, ['Purge, chill-down, start, stop and purge against time', 'Shortest chill-down and the propellant it takes', 'Which propellant arrives first'], b_));
+      if (!fs.start) return box('With valve times this page shows', '<button class="bt sm def mainact" data-fs="times">Add valve times</button>');
+      if (!g) return box('With a sequence in the design this page shows', '<button class="bt sm def mainact" id="sqAdd">Add a sequence</button>');
       b.hidden = false; const c = g.chill;
       if (!(a && a.closest('#sqIn') && a.dataset.fp)) {
         const F = P + 'purge_fuel.', O = P + 'purge_ox.', row = (l, f, k) => [l, g.purge_fuel ? inp(F + f, k) : '-', g.purge_ox ? inp(O + f, k) : '-'];
@@ -51,8 +51,10 @@
     }
   };
   document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.fp; if (f && f.startsWith('feed_system.')) M.draw(); });
-  document.addEventListener('click', async e => {
-    if (e.target.closest('#sqAdd')) { try { engine.edit('feed_system.sequence', (await engine.run('feed_example', {})).system.sequence); C.noteChange(); M.draw(); } catch (er) { C.log(er.message, 'e'); } }
-    if (e.target.closest('#sqRun')) { C.task('feed-sequence', 'feed_sequence', {}, { run: true, label: 'Sequence', stage: 'feed' }); M.draw(); }
-  });
+  const sys = () => engine.cfg.feed_system, add = async k => { try { const d = (await engine.run('feed_example', {})).system; if (k) engine.edit('feed_system.' + k, d[k]); else engine.edit('feed_system', d); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } };
+  C.addFeedPart = add;      /* a part of the demo feed system: '' for all of it, start for the valve times */
+  const run = () => { C.task('feed-sequence', 'feed_sequence', {}, { run: true, label: 'Sequence', stage: 'feed' }); M.draw(); };
+  document.addEventListener('click', e => { if (e.target.closest('#sqAdd')) add('sequence'); if (e.target.closest('#sqRun')) run(); });
+  C.branch('7.9', { act: C.actOr(() => sys() && sys().start && sys().sequence, { get label() { return !sys() ? 'Start from the demo system' : !sys().start ? 'Add valve times' : 'Add a sequence'; }, run: () => add(!sys() ? '' : !sys().start ? 'start' : 'sequence') },
+    { label: 'Run the sequence', doing: 'Running', run, busy: () => !!(A.tk['feed-sequence'] && A.tk['feed-sequence'].busy) }), key: () => { const d = sys() && C.taskData('feed-sequence'); return d && d.chill && d.chill.needed ? 'chill ' + fmt(d.chill.time_min, 0) + ' s' : ''; }, st: C.runState(['feed-sequence'], sys) });
 })(CAE);

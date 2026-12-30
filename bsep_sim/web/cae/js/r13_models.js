@@ -11,9 +11,6 @@
   const flags = d => ((d && d.flags) || []).map(f => '<div class="flg">' + GL.warn + '<span>' + H(C.unitText(f)) + '</span></div>').join('');
   const wait = t => (t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t));
   const chem = s => H(s).replace(/\d+/g, n => '<sub>' + n + '</sub>');
-  const kid = (stage, id, label, sec) => { const g = C.STATE.TREE.find(x => x.stage === stage); if (g && !g.kids.some(k => k.id === id)) g.kids.push({ id, label, sec }); };
-  kid('combustion', '1.6', 'Combustion products', 'sec-products'); kid('nozzle', '2.8', 'Chamber Mach and freeze point', 'sec-expand'); kid('nozzle', '2.9', 'Sizing checks', 'sec-rules');
-  kid('cooling', '4.13', 'Soak-back', 'sec-soak'); kid('cooling', '4.14', 'No jacket', 'sec-uncooled'); kid('injector', '6.10', 'Face plate', 'sec-fplate');
 
   /* ---- inputs ---- */
   const faOn = () => !!op().finite_area, fc = () => cfg().injector_face || null;
@@ -142,6 +139,20 @@
   document.addEventListener('click', e => { if (e.target.closest('#soak-run')) runSoak(); if (e.target.closest('#unc-run')) runUnc(); });
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.r13; if (k && k !== 'concept') IN[k] = e.target.value; });
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.r13 === 'concept') { IN.concept = e.target.value; fill(); q('#uncForm').innerHTML = uncForm(); } });
+
+  /* ---- the tree entries of these cards ---- */
+  const got = id => (C.taskData && C.taskData(id)) || null, busy = id => () => !!(A.tk[id] && A.tk[id].busy), run_ = id => { const t = A.tk[id]; return t && t.d && !old(t, id === 'soak' ? 'soakP' : 'uncP') ? t.d : null; }, stale = id => { const t = A.tk[id]; return t && t.d && old(t, id === 'soak' ? 'soakP' : 'uncP') ? ['stale', 'Inputs changed since this run'] : null; };
+  const flip = (is, name, run) => ({ get label() { return is() ? 'Switch ' + name + ' off' : 'Switch ' + name + ' on'; }, run: () => { run(is() ? 'off' : 'on'); C.noteChange(); } });
+  C.branch('2.8', { act: flip(faOn, 'the finite-area chamber', v => OP.sets['gas.fa'](v)), key: () => { const d = got('gasprod'); return d ? 'M ' + fmt(d.finite_area.mach, 3) : ''; } });
+  C.branch('2.9', { act: { label: 'Save as CSV', run: () => saveText(csvOf(['check', 'value', 'low', 'high', 'unit', 'status', 'source'], got('rules').rows.map(r => [r.check, r.value, r.low, r.high, r.unit, r.status, r.source])), 'sizing-checks.csv'), off: () => (got('rules') ? '' : 'Calculating') },
+    key: () => { const d = got('rules'), n = d ? d.rows.filter(r => /^(below|above)$/.test(r.status)).length : 0; return d ? (n ? n + ' outside' : 'inside') : ''; } });
+  C.branch('4.6/soak', { act: { label: 'Run soak-back', doing: 'Running', run: runSoak, busy: busy('soak') }, about: () => 'Coolant left in the jacket after cut-off, and the wall it cools', st: () => stale('soak'),
+    key: () => { const d = run_('soak'), v = d && d.bounds.fast.summary.dry_start_s; return !d ? '' : v == null ? 'stays wet' : 'dry ' + fmt(v, 1) + ' s'; } });
+  C.branch('4.14', { act: { label: 'Run the plain wall', doing: 'Running', run: runUnc, busy: busy('uncooled') }, key: () => { const d = run_('uncooled'), v = d && d.summary.unc_T_max; return v == null ? '' : T(v) + ' ' + KU(); },
+    st: () => { const d = run_('uncooled'), w = d && d.verdict; return !w ? stale('uncooled') : w.status === 'pass' ? ['pass', 'Below the limit'] : w.status === 'fail' ? ['fail', C.unitText(w.why || (w.basis === 'melting' ? 'Melts' : 'Over the limit'))] : ['warn', C.unitText(w.why || 'Not checked')]; } });
+  C.branch('6.11', { act: Object.assign(flip(() => !!fc(), 'the face plate check', v => OP.sets['face.on'](v)), { off: () => (!cfg().feed ? 'Needs feed pressures' : !(cfg().injector || cfg().orifice_injector) ? 'No injector' : '') }),
+    key: () => { const d = fc() && got('fplate'), v = d && d.summary.face_mid_T_max; return v == null ? '' : T(v) + ' ' + KU(); },
+    st: () => { const d = fc() && got('fplate'); if (!d) return null; const v = d.cases.map(c => (d.verdicts || {})[c]).filter(Boolean), n = v.filter(x => x.status === 'fail').length; return n ? ['fail', 'The hot face is over its limit in ' + n + ' of ' + d.cases.length + ' cases'] : v.length === d.cases.length && v.every(x => x.status === 'pass') ? ['pass', 'Within the limit in every case'] : ['warn', 'Not checked in every case']; } });
 
   C.CARDS = Object.assign(C.CARDS || {}, { products, expand, rules, fplate: plate, soak, uncooled });          // tests/cae_cards.js runs them by name
 

@@ -232,37 +232,21 @@ def stress(cfg, p, ctx):
 
 
 def three_fires(cfg, p, ctx):
-    """Three-fire survival check of the IN718 wall (tools/three_fires.py, structures/cyclic.py): a 2-D cyclic elastic-plastic
-    slice at the throat and at the hottest station, five failure modes, a verdict per property bracket. Takes about 2 minutes per
-    case per core. A 2-D slice cannot see the 3-D hot spot past the throat; the docs page says what that costs."""
-    import sys
-    import yaml
-    _need_cooling(cfg)
-    if cfg.structures is None:
-        raise ValueError("no structures block in the config")
-    tools = str(prep.ROOT / "tools")
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    try:
-        import three_fires as tf
-    except ImportError as e:
-        raise NotAvailable(f"three-fire check not available in this build ({e})") from e
-    import hashlib
+    """Three-fire survival check of an IN718 wall (structures/three_fires.py): a 2-D cyclic elastic-plastic slice at the throat and at the
+    hottest station, five failure modes, a verdict per property bracket. About 2 minutes. The rows stay on disk for three_fires_cycles."""
+    import pandas as pd
+    from bsep_sim.server import st_tasks
+    from bsep_sim.structures import three_fires as tf
     case = p.get("case", "asis")
-    if case not in ("asis", "gas2.3x", "JPLmed", "JPLhigh", "JPLmed+PDMS", "JPLhigh+PDMS"):
-        raise inputs.InputError([dict(path="case", message="one of asis, gas2.3x, JPLmed, JPLhigh, JPLmed+PDMS, JPLhigh+PDMS")])
-    body = yaml.safe_dump(cfg.model_dump(mode="json"), sort_keys=False)
-    tag = hashlib.sha1(body.encode()).hexdigest()[:10]
-    inputs.RUNS.mkdir(exist_ok=True)
-    cfgp, out = inputs.RUNS / f"threefire_{tag}.yaml", inputs.RUNS / f"threefire_{tag}_{case}.csv"
-    cfgp.write_text(body, encoding="utf-8")
-    ctx.progress(0.05, f"three fires, case {case}: about 2 minutes")
-    df = tf.main([str(cfgp), "--case", case, "--station", "throat", "hottest", "--fires", "3", "--out", str(out.relative_to(prep.ROOT))])
-    cols = ["case", "station", "x_mm", "bracket", "T_hot_face_steady_K", "T_peak_K", "a_verdict", "b_verdict", "c_verdict", "d_verdict", "e_verdict_asbuilt", "e_verdict_homog",
-            "overall_asbuilt", "overall_homog", "c_damage_max", "d_exhaustion"]
-    return dict(task="three_fires", case=case, rows=df[[c for c in cols if c in df.columns]].to_dict("records"), file=str(out.relative_to(prep.ROOT)),
-                limits=["a limit load, b creep, c low-cycle fatigue, d ratchet and ductility, e melting",
-                        "A 2-D slice cannot see the 3-D hot spot past the throat (docs/models/structures-chamber.md): this verdict covers the 2-D slice only."])
+    if case not in tf.CASES:
+        raise inputs.InputError([dict(path="case", message="one of " + ", ".join(tf.CASES))])
+    rows, per, notes = tf.run(cfg, case, progress=ctx.progress)
+    out = st_tasks.three_fires_file(cfg, case)
+    out.parent.mkdir(exist_ok=True)
+    pd.DataFrame(per).to_csv(out.with_name(out.stem + "_perfire.csv"), index=False)
+    df = pd.DataFrame(rows)
+    df.to_csv(out, index=False)
+    return dict(task="three_fires", case=case, rows=df.to_dict("records"), file=out.name, limits=notes + ["A 2-D slice cannot see the 3-D hot spot past the throat (docs/models/structures-chamber.md): this verdict covers the 2-D slice only"])
 
 
 def fire(cfg, p, ctx):
@@ -1142,6 +1126,8 @@ TASKS.update(_nozzle_tasks.TASKS); DESCRIPTIONS.update(_nozzle_tasks.DESCRIPTION
 from bsep_sim.server import testdata_tasks as _testdata_tasks  # noqa: E402  (test data of any logger: channel map, steady window, export)
 TASKS.update(_testdata_tasks.TASKS); DESCRIPTIONS.update(_testdata_tasks.DESCRIPTIONS)
 
+from bsep_sim.server import propellant_tasks as _propellant_tasks  # noqa: E402  (data of the held propellants)
+TASKS.update(_propellant_tasks.TASKS); DESCRIPTIONS.update(_propellant_tasks.DESCRIPTIONS)
 from bsep_sim.server import result_view_tasks as _result_view_tasks  # noqa: E402  (wall map, heat balance, cooling circuit, map over two inputs)
 TASKS.update(_result_view_tasks.TASKS); DESCRIPTIONS.update(_result_view_tasks.DESCRIPTIONS)
 

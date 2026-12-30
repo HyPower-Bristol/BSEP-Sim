@@ -34,26 +34,33 @@
   const stageOfRow = r => Object.keys(C.ROWS).find(s => C.ROWS[s].includes(r));
   const rowByKey = key => { for (const s in C.ROWS) { const r = C.ROWS[s].find(x => rowKey(x) === key); if (r) return r; } return null; };
   const METRIC_OF = { 'limit:T_wg_max': 'T_wg_max_K', 'solved:fuel_p_margin': 'pressure_margin_bar', 'solved:jacket_dp': 'jacket_dp_bar' };
-  C.varOf = r => A.vars[rowKey(r)] || null;
+  C.varOf = r => { const v = A.vars[rowKey(r)] || null; return v && v.state === 'range' && !C.canRange(r) ? null : v; };      /* a Range set before a profile of points came has nothing to move */
   C.chipEff = (r, e0) => { const v = C.varOf(r); return v ? { state: v.state, spec: v } : e0; };
+  C.hasPoints = r => { const f = ((engine.cfg.cooling || [])[0] || {})[r.vkey.split('.').pop()]; return !!(f && f.points && f.points.length); };
+  C.canRange = r => !!r.core || C.rowAllowed(r).includes('range');
   C.rowAllowed = r => {
     if (r.core) return null;
+    if (r.stRow) return C.hasPoints(r) ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* a size at the chamber, throat or exit. A profile of points has no such size to move */
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
+    if (r.acts && !r.acts()) return ['fixed'];      /* no result follows it in this design */
     if (r.type === 'choice') return C.choicesFor(r).length > 1 && !r.noVar ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
-    if (r.solved) return ['solve', 'limit', 'target'];
+    if (r.solved) return r.perf ? ['solve', 'limit'] : ['solve', 'limit', 'target'];      /* perf: no study solves for it, so no Target */
     return r.noVar ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* noVar: no result follows it */
   };
   /* project print limits held as floors on a Range: the liner and the roof angle are variables, so their limits bound the span */
   const FLOOR = { 'cooling.0.wall.throat': 'liner_min', 'cooling.0.roof_overhang_deg': 'roof_min' };
   const floorOf = path => { const k = FLOOR[path], l = k && engine.s.t1 && engine.s.t1.limit_defs && engine.s.t1.limit_defs[k]; return l && l.min != null ? l.min : null; };
   const withFloor = (r, d) => { const fl = floorOf(r.path || (r.multi && r.multi[1])); return d && fl != null ? [Math.max(d[0], fl), Math.max(d[1], fl * 1.05)] : d; };
+  /* where a Range starts on an input that is not set or is zero */
+  const SPAN = { 'cooling.0.p_in': () => { const pc = (engine.cfg.operating || {}).pc; return pc ? [1.4 * pc, 2 * pc] : null; }, 'cooling.0.roof_gable_deg': () => [20, 45], 'cooling.0.corner_fillet': () => [1e-4, 3e-4] };
   const defRange = r => {
-    const cur = +C.rowVal(r); if (!isFinite(cur) || cur === 0) return null;
+    if (SPAN[r.path] && !C.rowVal(r)) return SPAN[r.path]();
+    const held = C.rowVal(r), cur = +(held == null ? (r.def != null ? r.def : r.seed) : held); if (!isFinite(cur) || cur === 0) return null;      /* def: the value that is used while nothing is typed. seed: where a Range starts when there is none */
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
     if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
-    if (r.int) return [Math.max(1, Math.round(cur * 0.6)), Math.round(cur * 1.4)];
+    if (r.int) { const lo = Math.max(1, Math.round(cur * 0.6)); return [lo, Math.max(lo + 1, Math.round(cur * 1.4))]; }      /* one element ranges to two */
     return withFloor(r, [cur * 0.8, cur * 1.2]);
   };
   const kindFor = r => (r.core ? ({ thrust: 'F', d_t: 'Lmm', pc: 'P', mdot: 'M', pe: 'P' }[r.core] || '') : C.rowKind(r));
@@ -62,18 +69,22 @@
   /* shown under the value: the input stays editable, the chip's span or aim is added */
   C.varCell = r => {
     const v = C.varOf(r); if (!v) return ''; const u = H(unitOf(r)), f = x => fmtv(r, x), note = t => '<i class="now">' + t + '</i>';
-    if (v.state === 'range') return note(r.type === 'choice' ? 'range: ' + (v.choices ? v.choices.length + ' choices' : 'all choices') : 'range ' + f(v.min) + ' to ' + f(v.max) + ' ' + u);
+    if (v.state === 'range') return note(r.type === 'choice' ? 'range: ' + (v.choices ? v.choices.length + ' choices' : 'all choices') : 'range ' + C.chipSpan(r, v) + ' ' + u);
     if (v.state === 'target') return note('aim ' + f(v.value) + ' ' + u);
-    if (v.state === 'limit') return note('limit ' + (v.min != null ? (v.max != null ? f(v.min) + ' to ' + f(v.max) : 'at least ' + f(v.min)) : 'up to ' + f(v.max)) + ' ' + u);
+    if (v.state === 'limit') return note('limit ' + C.chipSpan(r, v) + ' ' + u);
     return '';
   };
+  /* the ends of a Range or a Limit as they are read on the screen: a kind that flips (overhang) shows its highest held value first */
+  const flips = r => !!(KIND[kindFor(r)] || {}).flip, ends = (r, v) => (flips(r) ? [v.max, v.min] : [v.min, v.max]);
+  C.chipSpan = (r, v) => { const [a, b] = ends(r, v), f = x => fmtv(r, x); return a != null ? (b != null ? f(a) + ' to ' + f(b) : 'at least ' + f(a)) : 'up to ' + f(b); };
   C.rowKeyOf = rowKey; C.rowKindOf = kindFor; C.rowUnitOf = unitOf; C.chipText = fmtv;
   C.chipExtra = (r, s, sp, kk, u) => {
+    if (r.core && s === 'target') { const v = sp.value != null ? sp.value : +C.rowVal(r); return '<span style="margin-left:auto"><input type="text" data-mm="value" style="width:70px" value="' + (isFinite(v) ? sig(kk ? KIND[kk].to(v) : v, 5) : '') + '"> ' + H(u) + '</span>'; }
     if (r.core && s !== 'range') return null;      /* a core quantity offers its Range span here, like every other input */
     if (r.asLimit) return '<span></span>';
     const inp = (nm, val) => '<input type="text" data-mm="' + nm + '" style="width:70px" value="' + H(val == null ? '' : sig(kk ? KIND[kk].to(val) : val, 4)) + '">';
-    if (s === 'range') { if (r.type === 'choice') return '<span style="margin-left:auto;color:#666">all choices</span>'; const R = C.rowRange && C.rowRange(r), d = (defRange(r) || []).map(v => (R ? Math.min(R[1], Math.max(R[0], v)) : v)); return '<span style="margin-left:auto">' + inp('min', sp.min != null ? sp.min : d[0]) + ' to ' + inp('max', sp.max != null ? sp.max : d[1]) + ' ' + H(u) + '</span>'; }
-    if (s === 'limit') return '<span style="margin-left:auto">' + inp('min', sp.min) + ' to ' + inp('max', sp.max) + ' ' + H(u) + '</span>';
+    if (s === 'range') { if (r.type === 'choice') return '<span style="margin-left:auto;color:#666">all choices</span>'; const R = C.rowRange && C.rowRange(r), d = (defRange(r) || []).map(v => (R ? Math.min(R[1], Math.max(R[0], v)) : v)); return '<span style="margin-left:auto">' + ((e) => inp('min', e[0]) + ' to ' + inp('max', e[1]))(ends(r, { min: sp.min != null ? sp.min : d[0], max: sp.max != null ? sp.max : d[1] })) + ' ' + H(u) + '</span>'; }
+    if (s === 'limit') return '<span style="margin-left:auto">' + inp('min', ends(r, sp)[0]) + ' to ' + inp('max', ends(r, sp)[1]) + ' ' + H(u) + '</span>';
     if (s === 'target') return '<span style="margin-left:auto">' + inp('value', sp.value) + ' ' + H(u) + '</span>';
     return '';
   };
@@ -84,7 +95,7 @@
     if (r.core && st !== 'range') { delete A.vars[key]; return false; }
     if (r.core && engine.states[r.core] && engine.states[r.core].state !== 'fixed') engine.setQ(r.core, null);      /* a Range starts from the value held now */
     const on = q('input[name=st]:checked', root), rad = (on && on.closest('.rad')) || root;      /* the boxes beside the state picked: Range and Limit each have their own pair */
-    const mn = q('[data-mm=min]', rad), mx = q('[data-mm=max]', rad), vl = q('[data-mm=value]', rad), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
+    const mn = q(flips(r) ? '[data-mm=max]' : '[data-mm=min]', rad), mx = q(flips(r) ? '[data-mm=min]' : '[data-mm=max]', rad), vl = q('[data-mm=value]', rad), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
     if (st === 'fixed' || (r.solved && st === 'solve')) { delete A.vars[key]; C.log(strip(r.lab) + ': ' + CHIPW_(st)); return !!(r.limit || r.solved); }
     if (st === 'solve') { delete A.vars[key]; return false; }
     const spec = { state: st, stage: stageOfRow(r), k: r.k, core: r.core || null };
@@ -93,7 +104,7 @@
     } else if (st === 'limit') { spec.min = mn ? cvt(mn.value) : null; spec.max = mx ? cvt(mx.value) : null; if (spec.min == null && spec.max == null) { delete A.vars[key]; return true; } }
     else if (st === 'target') { spec.value = vl ? cvt(vl.value) : null; if (spec.value == null) { C.log('Target needs a value.', 'w'); return true; } }
     else return false;
-    A.vars[key] = spec; C.log(strip(r.lab) + ': ' + CHIPW_(st) + (st === 'range' && r.type !== 'choice' ? ' ' + fmtv(r, spec.min) + ' to ' + fmtv(r, spec.max) : st === 'target' ? ' ' + fmtv(r, spec.value) : '')); return true;
+    A.vars[key] = spec; C.log(strip(r.lab) + ': ' + CHIPW_(st) + (st === 'range' && r.type !== 'choice' ? ' ' + C.chipSpan(r, spec) : st === 'target' ? ' ' + fmtv(r, spec.value) : '')); return true;
   };
   const CHIPW_ = s => C.CHIPW[s] || s;
 
@@ -101,9 +112,9 @@
   C.studyVars = () => {
     const out = [];
     for (const key in A.vars) {
-      const v = A.vars[key]; if (v.state !== 'range') continue; const r = rowByKey(key); if (!r) continue;
-      const path = r.core ? CORE[r.core].path : r.path || r.multi[1];
-      out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.choicesFor(r).map(c => c[0])) : null, row: r, core: r.core || null });
+      const v = A.vars[key]; if (v.state !== 'range') continue; const r = rowByKey(key); if (!r || !C.canRange(r)) continue;
+      const path = r.core ? CORE[r.core].path : r.path || (r.multi && r.multi[1]) || r.rp;
+      out.push({ key, stage: v.stage || stageOfRow(r), path, label: strip(r.lab), kind: kindFor(r), unit: unitOf(r), lo: v.min, hi: v.max, n: v.n || 5, int: !!r.int, choice: r.type === 'choice' ? (v.choices || C.rangeChoices(r).map(c => c[0])) : null, row: r, core: r.core || null });
     }
     return out.sort((a, b) => STG.indexOf(a.stage) - STG.indexOf(b.stage));
   };
@@ -152,7 +163,7 @@
     if (engine.cfg.feed && engine.cfg.feed.mdot_fuel_max != null && !L.some(x => x.metric === 'mdot_fuel_margin_kg_s')) L.push({ metric: 'mdot_fuel_margin_kg_s', op: '>=', limit: 0, source: 'Feed block: the stand fuel flow limit' });
     return L; };
   /* limits held for the design that are not solver constraints: floors on a Range, and the Structure checks on the chosen design */
-  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; if (ld.liner_min) out.push(['Liner thickness at least ' + C.mmT(ld.liner_min.min * 1e3, 2), 'floor of the Range', ld.liner_min.source]); if (ld.roof_min) out.push(['Roof angle at least ' + fmt(ld.roof_min.min, 0) + '\u00b0', 'floor of the Range', ld.roof_min.source]); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
+  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; if (ld.liner_min) out.push(['Liner thickness at least ' + C.mmT(ld.liner_min.min * 1e3, 2), 'floor of the Range', ld.liner_min.source]); if (ld.roof_min) out.push(['Overhang up to ' + fmt(90 - ld.roof_min.min, 0) + '\u00b0', 'floor of the Range', ld.roof_min.source]); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
   const specFor = (vars, method, goals, base) => {
     const sz = SIZE[S.size], m = method === 'grid' ? { name: 'grid', levels: sz.grid } : method === 'nsga2' ? { name: 'nsga2', popsize: sz.nsga2[0], generations: sz.nsga2[1] } : { name: 'de', popsize: sz.de[0], maxiter: sz.de[1] };
     const spec = { name: 'cae_study', description: 'Study started from BSEP-Sim/CAE on ' + (engine.cfg.name || 'the design'), variables: vars.map(v => v.choice ? { path: v.path, kind: 'choice', choices: v.choice, label: v.label } : { path: v.path, low: Math.max(v.lo, floorOf(v.path) == null ? -Infinity : floorOf(v.path)), high: Math.max(v.hi, floorOf(v.path) == null ? -Infinity : floorOf(v.path) * 1.05), kind: v.int ? 'int' : 'float', label: v.label, unit: v.unit, scale: 1 }),
@@ -160,11 +171,11 @@
     if (base) spec.base = base; return spec;
   };
   const designsEstimate = () => { const sz = SIZE[S.size]; return S.method === 'pareto' ? sz.nsga2[0] * sz.nsga2[1] : S.method === 'optimise' ? sz.de[0] * sz.de[1] : S.method === 'sweep' ? Math.pow(sz.grid, Math.min(4, activeVars().length || 1)) : null; };
-  const newRun = (label, task, stage) => { const r = { id: ++S.seq, label, task, stage, status: 'Running', t0: Date.now(), frac: null, msg: '', result: null, err: null, ac: null }; S.runs.unshift(r); if (S.runs.length > 12) S.runs.pop(); return r; };
+  const newRun = (label, task, stage) => { const r = { id: ++S.seq, label, task, stage, status: 'Running', t0: Date.now(), frac: null, msg: '', result: null, err: null, ac: null, from: S.from || null }; S.runs.unshift(r); if (S.runs.length > 12) S.runs.pop(); return r; };
   const finish = (run, status, msg) => { run.status = status; run.t1 = Date.now(); if (msg) run.err = msg; if (run.job) C.jobEnd(run.job, status === 'Completed' ? 'Completed' : 'Aborted', msg || ''); S.sel = status === 'Completed' ? run.id : S.sel; C.log(status === 'Completed' ? 'The job "' + run.label + '" has completed successfully.' : 'The job "' + run.label + '" ' + (status === 'Cancelled' ? 'was cancelled.' : 'failed: ' + (msg || '')), status === 'Completed' ? 'k' : 'w'); render(); };
   const startJob = run => { run.job = C.jobStart(run.label, run.stage, () => cancelRun(run), run.task, () => (run.frac != null ? run.frac : (engine.s.tprog[run.task] || {}).frac)); C.log('The job "' + run.label + '" has been submitted for analysis.'); };
   const cancelRun = run => { run.cancelled = true; try { engine.cancel(run.task); } catch (e) { } if (run.ac) run.ac.abort(); };
-  const rest = async (name, params, run) => { run.ac = new AbortController(); const r = await fetch('/api/task/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: engine.noFault(engine.cfg), states: clone(engine.states), params }), signal: run.ac.signal }); const d = await r.json(); if (!r.ok) throw new Error((d.error && d.error.message) || 'The task failed'); return d; };
+  const rest = async (name, params, run) => { run.ac = new AbortController(); const r = await fetch('/api/task/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: engine.noFault((run && run.cfg0) || engine.cfg), states: clone(engine.states), params }), signal: run.ac.signal }); const d = await r.json(); if (!r.ok) throw new Error((d.error && d.error.message) || 'The task failed'); return d; };
   const stageOfRun = () => (STG.find(s => S.board[s] !== 'hold') || 'cooling');
   const go = async () => {
     const method = S.method, vars = activeVars().filter(v => ['materials', 'best'].includes(method) || v.path !== 'liner'), label = (METHODS.find(m => m[0] === method) || [0, method])[1];
@@ -185,6 +196,22 @@
       else if (method === 'solve') await runSolve(run, vars);
     } catch (e) { if (run.cancelled || (e && (e.superseded || e.name === 'AbortError'))) finish(run, 'Cancelled'); else { run.err = CAE_FIX.plain(e.message); finish(run, 'Failed', run.err); } }
   };
+  /* a study started from a branch page: the board, the goals and the method are set as on the Studies tab, so the same run is listed there. Its result is drawn on the page */
+  C.studyRun = (node, method, o) => {
+    S.method = method; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); Object.assign(S.board, o.board || {}); if (o.goals) S.goals = o.goals.map(g => Object.assign({}, g)); if (o.size) S.size = o.size; S.from = node; S.msg = '';
+    const p = go(); S.from = null; if (S.msg) S.pageMsg = { node, t: S.msg }; else S.pageMsg = null; return p;
+  };
+  C.studyOf = node => S.runs.find(r => r.from === node) || null;
+  C.studyMsg = node => (S.pageMsg && S.pageMsg.node === node ? S.pageMsg.t : '');
+  C.studyCancel = node => { const r = C.studyOf(node); if (r) cancelRun(r); };
+  C.studyLimits = () => limitsNow(); C.studyLabel = n => mlabel(n); C.studyValue = (n, v) => mval(n, v); C.studyMetrics = () => { if (!A.metrics) loadMetrics(); return metricsList(); };
+  /* the designs a search works out: population x inputs for the start and each round, and the check of each round. The time is that of the last runs here */
+  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), k_ = z => (z.de[0] * n + 1) * (z.de[1] + 1); return { now: S.size, rate: r, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, k_(z)])) }; }; C.studySetSize = v => { S.size = v; };
+  C.studyView = (host, run, head) => { const v = resultView(run); host.innerHTML = (head || '') + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
+  C.setChip = (stage, k, state, o) => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
+    const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
+    const d = defRange(r) || [], sp = Object.assign({ min: state === 'range' ? d[0] : null, max: state === 'range' ? d[1] : null }, old && old.state === state ? { min: old.min, max: old.max } : {}, o || {}); if (state === 'range' && !(sp.max > sp.min)) return false; A.vars[key] = { state, stage, k: r.k, core: r.core || null, min: sp.min, max: sp.max, n: 5 }; return true;
+  };
   const FASTAX = { 'operating.of': 'of', 'operating.pc': 'pc', 'chamber.eps': 'eps', 'chamber.l_star': 'l_star' };
   const lin = (lo, hi, n) => Array.from({ length: n }, (_, i) => lo + (hi - lo) * i / Math.max(1, n - 1));
   const runSweep = async (run, vars) => {
@@ -199,7 +226,7 @@
   };
   const runOpt = async (run, vars, method) => {
     run.task = 'optimise'; startJob(run);
-    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
+    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; if (r.info && r.info.n_designs > 5 && r.info.elapsed_s > 0) try { localStorage.setItem('bsepCaeDesignS', (r.info.elapsed_s / r.info.n_designs).toFixed(3)); } catch (e) { /* private window */ } S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
   };
   const matChoices = vars => { const v = vars.find(x => x.path === 'liner' && x.choice); const all = (A.materials || []).filter(m => m.thermal_complete).map(m => m.name); return v && v.choice.length ? v.choice.filter(n => all.includes(n)) : all; };
   const runBest = async (run, vars) => {
@@ -207,7 +234,7 @@
     const items = []; run.result = { kind: 'best', items, vars: vs };
     for (let i = 0; i < names.length; i++) {
       if (run.cancelled) throw new Error('cancelled'); run.frac = i / names.length; run.msg = names[i];
-      const base = clone(engine.cfg); base.liner = names[i]; if (base.cooling && !Array.isArray(base.cooling)) base.cooling = [base.cooling];
+      const base = clone(run.cfg0); base.liner = names[i]; if (base.cooling && !Array.isArray(base.cooling)) base.cooling = [base.cooling];
       try { const r = await engine.run('optimise', { spec: specFor(vs, 'de', S.goals.slice(0, 1), base) }); items.push({ liner: names[i], r }); } catch (e) { if (e && e.superseded) throw e; items.push({ liner: names[i], err: e.message }); }
       render();
     }
@@ -267,13 +294,13 @@
   const fnum = (v, d) => (v == null || !isFinite(v) ? '-' : fmt(v, d == null ? dig(v) : d));
   const tf = ts => { const st = ts.length > 1 ? Math.abs(ts[1] - ts[0]) : 1, d = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st))); return v => fmt(v, d); };
   const scatter = (host, o) => {
-    const W = host.clientWidth; if (W < 120) return; const Hh = o.h || 250, m = { l: 62, r: 14, t: 12, b: 38 }, pts = o.pts.filter(p => isFinite(p.x) && isFinite(p.y));
+    const W = host.clientWidth; if (W < 120) return; const Hh = o.h || 250, m = { l: 62, r: 14, t: 26, b: 38 }, pts = o.pts.filter(p => isFinite(p.x) && isFinite(p.y));
     if (!pts.length) { host.innerHTML = '<div class="empty">No design has a value for these goals.</div>'; return; }
     let x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x)), y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)); const px = (x1 - x0) * 0.06 || 1, py = (y1 - y0) * 0.08 || 1; x0 -= px; x1 += px; y0 -= py; y1 += py;
     const sx = x => m.l + (x - x0) / (x1 - x0) * (W - m.l - m.r), sy = y => m.t + (1 - (y - y0) / (y1 - y0)) * (Hh - m.t - m.b), ink = cv('--ink2'), grid = cv('--grid'), ax = cv('--axis'); let g = '';
     const ty = niceTicks(y0, y1, 4), fy = tf(ty); ty.forEach(t => { if (t < y0 || t > y1) return; g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + sy(t) + '" y2="' + sy(t) + '" stroke="' + grid + '"/><text x="' + (m.l - 7) + '" y="' + (sy(t) + 4) + '" text-anchor="end" class="tick" fill="' + ink + '">' + fy(t) + '</text>'; });
     const tx = niceTicks(x0, x1, 5), fx = tf(tx); tx.forEach(t => { if (t < x0 || t > x1) return; g += '<line x1="' + sx(t) + '" x2="' + sx(t) + '" y1="' + (Hh - m.b) + '" y2="' + (Hh - m.b + 4) + '" stroke="' + ax + '"/><text x="' + sx(t) + '" y="' + (Hh - m.b + 16) + '" text-anchor="middle" class="tick" fill="' + ink + '">' + fx(t) + '</text>'; });
-    g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + (Hh - m.b) + '" y2="' + (Hh - m.b) + '" stroke="' + ax + '"/><text x="' + (m.l + (W - m.l - m.r) / 2) + '" y="' + (Hh - 4) + '" text-anchor="middle" class="unit" fill="' + ink + '">' + H(o.xlab) + '</text><text x="12" y="' + (m.t + 4) + '" class="unit" fill="' + ink + '">' + H(o.ylab) + '</text>';
+    g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + (Hh - m.b) + '" y2="' + (Hh - m.b) + '" stroke="' + ax + '"/><text x="' + (m.l + (W - m.l - m.r) / 2) + '" y="' + (Hh - 4) + '" text-anchor="middle" class="unit" fill="' + ink + '">' + H(o.xlab) + '</text><text x="12" y="12" class="unit" fill="' + ink + '">' + H(o.ylab) + '</text>';
     const front = pts.filter(p => p.front).sort((a, b) => a.x - b.x); if (front.length > 1) g += '<path d="' + front.map((p, i) => (i ? 'L' : 'M') + sx(p.x).toFixed(1) + ',' + sy(p.y).toFixed(1)).join('') + '" fill="none" stroke="' + cv('--k1') + '" stroke-width="1.5"/>';
     pts.forEach(p => { const c = p.feasible ? cv('--k1') : cv('--crit'), r = p.front || p.best ? 5.5 : 3.4; g += '<circle data-pt="' + p.id + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="' + r + '" fill="' + (p.feasible ? (p.front ? c : cv('--surf')) : 'none') + '" stroke="' + c + '" stroke-width="' + (p.sel ? 3 : 1.4) + '" style="cursor:pointer"><title>Design ' + p.id + '</title></circle>'; if (p.sel) g += '<circle cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="9" fill="none" stroke="' + cv('--ink') + '" stroke-width="1.4"/>'; });
     host.innerHTML = SVG(W, Hh, g); qa('[data-pt]', host).forEach(c => { c.onclick = () => o.onpick(+c.dataset.pt); });
@@ -283,6 +310,8 @@
 
   /* ================================================================== result views ================================================================== */
   const useBtn = (id, txt, dis) => '<button class="bt def" data-use="' + id + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
+  /* 'T_wg_max_K 1692.7 <= 1255 violated' in words */
+  const why_ = t => CAE_FIX.plain(String(t).replace(/([A-Za-z]\w+) (-?[\d.]+(?:e[-+]?\d+)?) (<=|>=) (-?[\d.]+(?:e[-+]?\d+)?)( violated)?/g, (z, m, v, op, l) => mlabel(m) + ' ' + fnum(mval(m, +v), 2) + (op === '<=' ? ' over the ' : ' under the ') + fnum(mval(m, +l), 2) + ' limit'));
   const resOpt = (run, r, vars) => {
     const foreign = !!(r.engine && r.engine !== engine.cfg.name), o = r.objectives, info = r.info, dsg = r.designs, sel = dsg.find(d => d.id === S.dsel) || null, front = new Set(r.pareto_ids), two = o.length > 1;
     const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)]].concat(info.n_not_checked ? [['Limits met, not checked', fmt(info.n_not_checked)]] : [], [['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.elapsed_s || 0, 0) + ' s']]).map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
@@ -292,10 +321,10 @@
     if (sel) {
       const cfgd = r.configs[String(sel.id)], vrows = r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return [H(v.label), fv ? dispV(fv, sel[v.path]) : fnum(sel[v.path]), H(fv ? fv.unit : v.unit || '')]; }),
         orow = o.map(g => [H(mlabel(g.metric)), fnum(mval(g.metric, sel[g.col])), g.sense === 'min' ? 'lowest' : 'highest']), crow = r.constraints.map(c => { const val = sel[c.col], ok = c.op === '>=' ? val >= c.limit : val <= c.limit; return [H(mlabel(c.metric)), (c.op === '>=' ? 'at least ' : 'at most ') + fnum(mval(c.metric, c.limit), 2), fnum(mval(c.metric, val), 2), ok ? 'Within' : 'Violated']; });
-      h += '<div class="xyt">' + cap('study-pareto', 'Design ' + sel.id + (sel.id === r.best_id ? ', best' : '') + (sel.feasible ? (sel.status === 'not checked' ? ', limits met but not a clear pass' : '') : ', infeasible')) + '<div class="cbd">' + (sel.feasible ? (sel.status === 'not checked' ? '<div class="banner stl">' + GL.warn + '<span>' + H(sel.reason) + '</span></div>' : '') : '<div class="banner bad">' + GL.fail + '<span>' + H(CAE_FIX.plain(sel.reason || 'A limit is violated')) + '</span></div>') + '<div class="two">' + dtable([['Variable'], ['Value', 1], ['']], vrows.map(c => ({ cells: c }))) + dtable([['Goal'], ['Value', 1], ['Wanted']], orow.map(c => ({ cells: c }))) + '</div>' + (crow.length ? dtable([['Limit'], ['Required', 1], ['Value', 1], ['State']], crow.map(c => ({ cells: c, cls: c[3] === 'Violated' ? 'bad' : '' }))) : '') + '<div class="act">' + useBtn(sel.id, 'Use this design', !cfgd || cfgd.error || foreign) + '<button class="bt sm" data-ghost="' + sel.id + '">Show on the engine</button><button class="bt sm" data-ghostx="1">Clear the ghost</button>' + (S.useErr ? '<div class="banner bad" style="flex:1 0 100%">' + GL.fail + '<span>' + H(S.useErr) + '</span></div>' : '') + (foreign ? '<span class="hint">This study ran on engine ' + H(r.engine) + '. Its designs are not offered for the open engine.</span>' : '') + (!cfgd ? '<span class="hint">Only the best design and the front points carry a full design.</span>' : '') + '</div></div></div>';
+      h += '<div class="xyt">' + cap('study-pareto', 'Design ' + sel.id + (sel.id === r.best_id ? ', best' : '') + (sel.feasible ? (sel.status === 'not checked' ? ', limits met but not a clear pass' : '') : ', infeasible')) + '<div class="cbd">' + (sel.feasible ? (sel.status === 'not checked' ? '<div class="banner stl">' + GL.warn + '<span>' + H(sel.reason) + '</span></div>' : '') : '<div class="banner bad">' + GL.fail + '<span>' + H(why_(sel.reason || 'A limit is violated')) + '</span></div>') + '<div class="two">' + dtable([['Variable'], ['Value', 1], ['']], vrows.map(c => ({ cells: c }))) + dtable([['Goal'], ['Value', 1], ['Wanted']], orow.map(c => ({ cells: c }))) + '</div>' + (crow.length ? dtable([['Limit'], ['Required', 1], ['Value', 1], ['State']], crow.map(c => ({ cells: c, cls: c[3] === 'Violated' ? 'bad' : '' }))) : '') + '<div class="act">' + useBtn(sel.id, 'Use this design', !cfgd || cfgd.error || foreign) + '<button class="bt sm" data-ghost="' + sel.id + '">Show on the engine</button><button class="bt sm" data-ghostx="1">Clear the ghost</button>' + (S.useErr ? '<div class="banner bad" style="flex:1 0 100%">' + GL.fail + '<span>' + H(S.useErr) + '</span></div>' : '') + (foreign ? '<span class="hint">This study ran on engine ' + H(r.engine) + '. Its designs are not offered for the open engine.</span>' : '') + (!cfgd ? '<span class="hint">Only the best design and the front points carry a full design.</span>' : '') + '</div></div></div>';
     } else h += '<div class="xyt"><div class="cbd"><div class="empty">' + (info.n_ok || info.n_not_checked ? 'Click a design in the chart.' : 'No design met every limit. The closest designs are listed below.') + '</div></div></div>';
-    const bad = dsg.filter(d => !d.feasible).slice(0, 40); if (bad.length) h += '<div class="xyt">' + cap('study-pareto', 'Infeasible designs', 'kept with the reason') + '<div class="cbd">' + dtable([['Design', 1], ['Reason']], bad.map(d => ({ cells: [d.id, H(CAE_FIX.plain(d.reason || d.status || ''))] }))) + '</div></div>';
-    if ((r.sensitivity || []).length) h += '<div class="xyt">' + cap('sens-table', 'Sensitivity', 'one step of each variable') + '<div class="cbd">' + dtable([['Variable'], ['Goal'], ['Swing', 1]], r.sensitivity.map(s => ({ cells: [H(s.label || s.variable), H(String(s.objective).split('@')[0]), fnum(s.swing, 2)] }))) + '</div></div>';
+    const bad = dsg.filter(d => !d.feasible).slice(0, 40); if (bad.length) h += '<div class="xyt">' + cap('study-pareto', 'Infeasible designs', 'kept with the reason') + '<div class="cbd">' + dtable([['Design', 1], ['Reason']], bad.map(d => ({ cells: [d.id, H(why_(d.reason || d.status || ''))] }))) + '</div></div>';
+    if ((r.sensitivity || []).length) h += '<div class="xyt">' + cap('sens-table', 'Sensitivity', 'one step of each variable') + '<div class="cbd">' + dtable([['Variable'], ['Goal'], ['Swing', 1]], r.sensitivity.map(s => { const g = String(s.objective).split('@')[0]; return { cells: [H(s.label || s.variable), H(mlabel(g)), fnum(mval(g, s.swing) - mval(g, 0), 2)] }; })) + '</div></div>';
     return { html: h, after: () => {
       const host = q('#st-scat'); if (!host) return; const x0 = o[0].col, y0 = two ? o[1].col : null;
       const pos = v => isFinite(v) && v > 0, pts = dsg.filter(d => pos(d[x0]) && (!y0 || pos(d[y0]))).map(d => ({ id: d.id, x: y0 ? mval(o[0].metric, d[x0]) : d.id, y: y0 ? mval(o[1].metric, d[y0]) : mval(o[0].metric, d[x0]), feasible: d.feasible, front: front.has(d.id), best: d.id === r.best_id, sel: d.id === S.dsel }));
@@ -314,9 +343,9 @@
   };
   const resWhat = (run, d) => {
     const outs = Object.keys(d.outputs); S.wo = S.wo && outs.includes(S.wo) ? S.wo : outs[0]; const rows = d.rows.filter(r => r.output === S.wo && isFinite(r.swing)).sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing)), o = d.outputs[S.wo];
-    const lo = Math.min(...rows.map(r => Math.min(r.y_lo, r.y_hi, r.y0))), hi = Math.max(...rows.map(r => Math.max(r.y_lo, r.y_hi, r.y0))), span = hi - lo || 1, W = 560, rowH = 26, L = 190, Rr = 20, sxv = y => L + (y - lo) / span * (W - L - Rr);
+    const all_ = rows.flatMap(r => [r.y_lo, r.y_hi, r.y0]).filter(isNum), lo = Math.min(...all_), hi = Math.max(...all_), span = hi - lo || 1, W = 560, rowH = 26, L = 240, Rr = 70, sxv = y => L + (y - lo) / span * (W - L - Rr);
     let g = '<line x1="' + sxv(rows[0] ? rows[0].y0 : lo) + '" x2="' + sxv(rows[0] ? rows[0].y0 : lo) + '" y1="0" y2="' + (rows.length * rowH + 8) + '" stroke="' + cv('--ink2') + '" stroke-dasharray="3 3"/>';
-    rows.forEach((r, i) => { const y = 6 + i * rowH, a = Math.min(r.y_lo, r.y_hi), b = Math.max(r.y_lo, r.y_hi), hiNeg = r.y_hi < r.y0; g += '<text x="' + (L - 8) + '" y="' + (y + 14) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(r.input_label.replace(/ \(.*/, '')) + '</text>'
+    rows.forEach((r0, i) => { const r = Object.assign({}, r0, { y_lo: isNum(r0.y_lo) ? r0.y_lo : r0.y0, y_hi: isNum(r0.y_hi) ? r0.y_hi : r0.y0 }); const y = 6 + i * rowH, a = Math.min(r.y_lo, r.y_hi), b = Math.max(r.y_lo, r.y_hi), hiNeg = r.y_hi < r.y0; g += '<text x="' + (L - 8) + '" y="' + (y + 14) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(r.input_label.replace(/ \(.*/, '')) + '</text>'
       + '<rect x="' + sxv(Math.min(r.y0, r.y_lo)) + '" y="' + y + '" width="' + Math.max(1, Math.abs(sxv(r.y_lo) - sxv(r.y0))) + '" height="18" fill="' + cv('--k1') + '"><title>input at ' + fnum(r.x_lo, 3) + ' ' + H(r.input_unit) + ': ' + fnum(r.y_lo, 2) + '</title></rect><rect x="' + sxv(Math.min(r.y0, r.y_hi)) + '" y="' + y + '" width="' + Math.max(1, Math.abs(sxv(r.y_hi) - sxv(r.y0))) + '" height="18" fill="' + cv('--k2') + '"><title>input at ' + fnum(r.x_hi, 3) + ' ' + H(r.input_unit) + ': ' + fnum(r.y_hi, 2) + '</title></rect><text x="' + (sxv(b) + 5) + '" y="' + (y + 13) + '" class="lab" fill="' + cv('--ink2') + '">' + fnum(r.y_hi, 1) + '</text><text x="' + (sxv(a) - 5) + '" y="' + (y + 13) + '" text-anchor="end" class="lab" fill="' + cv('--ink2') + '">' + fnum(r.y_lo, 1) + '</text>'; });
     const h = '<div class="xyt">' + cap('sens-tornado', 'Tornado: ' + H(o.label), 'each input moved by ' + (d.rows[0] ? H(d.rows[0].step) : '') + ', the others held', '<select id="st-wo">' + outs.map(k => '<option value="' + k + '"' + (k === S.wo ? ' selected' : '') + '>' + H(d.outputs[k].label) + '</option>').join('') + '</select>') + '<div class="cbd"><div class="key2"><span><i class="kf"></i>input lower</span><span><i class="kg"></i>input higher</span><span>centre ' + fnum(d.base[S.wo], 2) + ' ' + H(o.unit === '-' ? '' : o.unit) + '</span></div>' + SVG(W, rows.length * rowH + 12, g) + '</div></div>'
       + '<div class="xyt">' + cap('sens-table', 'Derivatives', 'what-if steps') + '<div class="cbd scrolly">' + dtable([['Input'], ['Low', 1], ['y low', 1], ['y centre', 1], ['y high', 1], ['dy/dx', 1]], rows.map(r => ({ cells: [H(r.input_label.replace(/ \(.*/, '')), fnum(r.x_lo, 3), fnum(r.y_lo, 2), fnum(r.y0, 2), fnum(r.y_hi, 2), fnum(r.dydx, 3)] }))) + (d.notes || []).filter(n => /^jacket pressure drop/i.test(n)).map(n => '<div class="hint">' + H(n) + '</div>').join('') + '</div></div>';
@@ -324,14 +353,14 @@
   };
   const resMat = (run, d) => {
     const rows = d.rows.slice().sort((a, b) => (a.T_wg_max_K == null ? 1e9 : a.T_wg_max_K) - (b.T_wg_max_K == null ? 1e9 : b.T_wg_max_K)), ok = rows.filter(r => !r.error), hi = Math.max(...ok.map(r => Math.max(r.T_wg_max_K || 0, r.limit_K || 0))) * 1.05, W = 560, L = 225, Rr = 12, sxv = v => L + v / hi * (W - L - Rr);
-    let g = ''; ok.forEach((r, i) => { const y = 4 + i * 28, c = r.feasible === false ? cv('--crit') : r.feasible ? cv('--k3') : cv('--axis'); g += '<text x="' + (L - 8) + '" y="' + (y + 15) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(r.liner.replace(/_/g, ' ')) + '</text><rect x="' + L + '" y="' + y + '" width="' + Math.max(1, sxv(r.T_wg_max_K) - L) + '" height="20" fill="' + c + '" opacity=".85"/><text x="' + (sxv(r.T_wg_max_K) + 5) + '" y="' + (y + 15) + '" class="lab" fill="' + cv('--ink2') + '">' + fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T') + '</text>' + (r.limit_K ? '<line x1="' + sxv(r.limit_K) + '" x2="' + sxv(r.limit_K) + '" y1="' + (y - 2) + '" y2="' + (y + 22) + '" stroke="' + cv('--ink') + '" stroke-width="2"/>' : ''); });
+    let g = ''; ok.forEach((r, i) => { const y = 4 + i * 28, c = r.feasible === false ? cv('--crit') : r.feasible ? cv('--k3') : cv('--axis'); g += '<text x="' + (L - 8) + '" y="' + (y + 15) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(C.matName(r.liner)) + '</text><rect x="' + L + '" y="' + y + '" width="' + Math.max(1, sxv(r.T_wg_max_K) - L) + '" height="20" fill="' + c + '" opacity=".85"/><text x="' + (sxv(r.T_wg_max_K) + 5) + '" y="' + (y + 15) + '" class="lab" fill="' + cv('--ink2') + '">' + fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T') + '</text>' + (r.limit_K ? '<line x1="' + sxv(r.limit_K) + '" x2="' + sxv(r.limit_K) + '" y1="' + (y - 2) + '" y2="' + (y + 22) + '" stroke="' + cv('--ink') + '" stroke-width="2"/>' : ''); });
     const word = r => r.error ? 'Not solved' : r.feasible === true ? (r.wall_close ? 'Within, but not a clear pass' : 'Within the limit') : r.feasible === false ? (r.wall_margin_K != null && r.wall_margin_K < 0 ? 'Above the limit' : 'Fuel pressure too low') : r.limit_K == null ? 'NOT CHECKED: no limit held' : 'NOT CHECKED: no fuel pressure';
     const h = '<div class="xyt">' + cap('study-materials', 'Hot wall by liner material', 'same design, one cooling march each. Tick is the limit') + '<div class="cbd">' + SVG(W, ok.length * 28 + 8, g) + '<div class="key2"><span><i class="kg3"></i>within limit</span><span><i class="kx"></i>above limit</span><span><i class="kn"></i>no limit held</span></div></div></div>'
-      + '<div class="xyt">' + cap('liner-registry', 'Liners', d.basis ? '' : '') + '<div class="cbd scrolly">' + dtable([['Material'], ['Hot wall', 1], ['Limit', 1], ['Margin', 1], ['To melting', 1], ['Spare fuel p', 1], ['Jacket Δp', 1], ['State'], ['']], rows.map(r => ({ cls: r.liner === d.current ? 'sel' : '', cells: r.error ? [H(r.liner), '', '', '', '', '', '', H(CAE_FIX.plain(r.error)), ''] : [H(r.liner.replace(/_/g, ' ')) + (r.liner === d.current ? ' <em>(current)</em>' : ''), fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T'), r.limit_K ? fmt(KIND.T.to(r.limit_K), 0) : '<span title="' + H(r.strength_basis || 'no source held') + '">none held</span>', r.wall_margin_K == null ? '-' : C.dT(r.wall_margin_K, 0), C.dT(r.melt_margin_K, 0), C.barT(r.pressure_margin_bar, 1) + (r.pressure_margin_bar >= 0 && (r.fuel_not_included || []).length ? '<div class="hint" title="' + H(C.supplyLeft({ missing: r.fuel_not_included })) + '">not checked</div>' : ''), C.barT(r.jacket_dp_bar, 1), word(r), r.liner === d.current ? '' : '<button class="bt sm" data-liner="' + H(r.liner) + '">Use</button>'] }))) + '<div class="hint">' + H(d.basis || '') + ' No held strength limit: not feasible.' + (d.coolant_note ? ' ' + H(d.coolant_note) : '') + (d.jacket_dp_note ? ' ' + H(d.jacket_dp_note) : '') + (d.wall_1d_note ? ' ' + H(d.wall_1d_note) : '') + '</div></div></div>';
+      + '<div class="xyt">' + cap('liner-registry', 'Liners', d.basis ? '' : '') + '<div class="cbd scrolly">' + dtable([['Material'], ['Hot wall', 1], ['Limit', 1], ['Margin', 1], ['To melting', 1], ['Spare fuel p', 1], ['Jacket Δp', 1], ['State'], ['']], rows.map(r => ({ cls: r.liner === d.current ? 'sel' : '', cells: r.error ? [H(r.liner), '', '', '', '', '', '', H(CAE_FIX.plain(r.error)), ''] : [H(C.matName(r.liner)) + (r.liner === d.current ? ' <em>(current)</em>' : ''), fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T'), r.limit_K ? fmt(KIND.T.to(r.limit_K), 0) : '<span title="' + H(r.strength_basis || 'no source held') + '">none held</span>', r.wall_margin_K == null ? '-' : C.dT(r.wall_margin_K, 0), C.dT(r.melt_margin_K, 0), C.barT(r.pressure_margin_bar, 1) + (r.pressure_margin_bar >= 0 && (r.fuel_not_included || []).length ? '<div class="hint" title="' + H(C.supplyLeft({ missing: r.fuel_not_included })) + '">not checked</div>' : ''), C.barT(r.jacket_dp_bar, 1), word(r), r.liner === d.current ? '' : '<button class="bt sm" data-liner="' + H(r.liner) + '">Use</button>'] }))) + '<div class="hint">' + H(d.basis || '') + ' No held strength limit: not feasible.' + (d.coolant_note ? ' ' + H(d.coolant_note) : '') + (d.jacket_dp_note ? ' ' + H(d.jacket_dp_note) : '') + (d.wall_1d_note ? ' ' + H(d.wall_1d_note) : '') + '</div></div></div>';
     return { html: h };
   };
   const resBest = (run, items, vars) => {
-    const cells = items.map((it, i) => { if (it.err) return { cells: [H(it.liner.replace(/_/g, ' ')), '', '', '', H(it.err.slice(0, 80)), ''] }; const r = it.r, b = r.designs.find(d => d.id === r.best_id), o = r.objectives[0]; return { cells: [H(it.liner.replace(/_/g, ' ')), b ? fnum(b[o.col], 1) : '-', b ? (b.status === 'not checked' ? 'Limits met, not checked' : b.feasible ? 'Feasible' : 'Infeasible') : 'None', r.info.n_designs, b ? r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return H(v.label.split(' ')[0]) + ' ' + (fv ? dispV(fv, b[v.path]) : fnum(b[v.path])); }).join(', ') : '', r.best_id != null && r.configs[String(r.best_id)] ? '<button class="bt sm" data-usebest="' + i + '">Use</button>' : ''] }; });
+    const cells = items.map((it, i) => { if (it.err) return { cells: [H(C.matName(it.liner)), '', '', '', H(it.err.slice(0, 80)), ''] }; const r = it.r, b = r.designs.find(d => d.id === r.best_id), o = r.objectives[0]; return { cells: [H(C.matName(it.liner)), b ? fnum(b[o.col], 1) : '-', b ? (b.status === 'not checked' ? 'Limits met, not checked' : b.feasible ? 'Feasible' : 'Infeasible') : 'None', r.info.n_designs, b ? r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return H(v.label.split(' ')[0]) + ' ' + (fv ? dispV(fv, b[v.path]) : fnum(b[v.path])); }).join(', ') : '', r.best_id != null && r.configs[String(r.best_id)] ? '<button class="bt sm" data-usebest="' + i + '">Use</button>' : ''] }; });
     return { html: '<div class="xyt">' + cap('study-materials', 'Best cooling per material', 'goal: ' + H(run.goals[0] ? mlabel(run.goals[0].metric) : '')) + '<div class="cbd">' + dtable([['Material'], ['Goal', 1], ['Best design'], ['Designs', 1], ['Variables'], ['']], cells) + '<div class="hint">One optimiser run per liner, each against its own limit.</div></div></div>' };
   };
   const resMap = (run, d, pcs, ofs) => {
@@ -349,7 +378,15 @@
     const eq = d.values ? Object.keys(d.values).map(k => '<div class="ro"><span>' + H(mlabel(k)) + '</span><b>' + fnum(mval(k, d.values[k]), 2) + '</b></div>').join('') : '';
     return { html: '<div class="xyt">' + cap('study-solve', 'Solved: ' + H(v.label)) + '<div class="cbd">' + (ok ? '<div class="bigv"><b>' + disp + '</b><u>' + H(v.unit || '') + '</u></div>' + eq + '<div class="hint">' + H(d.dof && d.dof.message || '') + 'The solver varied ' + H(v.label) + ' between its Range limits until the Target was met.</div><div class="act"><button class="bt def" data-usesolve="1">Use this value</button></div>' : '<div class="banner bad">' + GL.fail + '<span>The Target is not reachable inside the Range of ' + H(v.label) + '.</span></div>') + '</div></div>' };
   };
-  const resultView = run => {
+  /* the design a run started from against the open one. What the run itself moved does not count, so its result stays usable after Use */
+  const bare_ = (cfg, drop) => {
+    const c = clone(cfg || {}); if (c.cooling && !Array.isArray(c.cooling)) c.cooling = [c.cooling]; drop.forEach(p => { const k = p.split('.'), last = k.pop(), o = k.reduce((a, x) => (a == null ? a : a[x]), c); if (o && typeof o === 'object') delete o[last]; });
+    const tidy = v => (Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((a, k) => { const x = tidy(v[k]); if (x != null && !(typeof x === 'object' && !Array.isArray(x) && !Object.keys(x).length)) a[k] = x; return a; }, {}) : v); return JSON.stringify(tidy(c));
+  };
+  C.runOld = run => { if (!run || !run.cfg0) return false; const drop = (run.vars || []).map(v => v.path).concat(['name', 'notes'], run.method === 'optimise' || run.method === 'pareto' ? ['structures', 'transient', 'injector'] : [], ['best', 'materials'].includes(run.method) ? ['liner'] : [], run.method === 'solve' && run.result && run.result.v ? [run.result.v.path] : []); return bare_(run.cfg0, drop) !== bare_(engine.cfg, drop); };
+  const OLDRUN = '<div class="banner stl oldrun">' + GL.warn + '<span>Old: the design has changed since this run, so its results cannot be used. Run it again.</span></div>';
+  const resultView = run => { const v = resultOf(run); if (v.html && C.runOld(run)) v.html = OLDRUN + v.html; return v; };
+  const resultOf = run => {
     if (!run.result) return { html: '' }; const x = run.result;
     if (x.kind === 'opt') return resOpt(run, x.r, x.vars);
     if (x.kind === 'sweep') return resSweep(run, x.d, x.vars);
@@ -401,7 +438,7 @@
     const rows = []; for (const key in A.vars) { const v = A.vars[key], r = rowByKey(key); if (!r) continue; rows.push({ key, v, r }); }
     const t = rows.length ? '<table class="dt"><thead><tr><th>Stage</th><th>Quantity</th><th>Chip</th><th>Value</th><th>Feeds</th><th></th></tr></thead><tbody>' + rows.map(({ key, v, r }) => '<tr><td>' + H(sname(v.stage || stageOfRow(r))) + '</td><td>' + H(strip(r.lab)) + '</td><td>' + H(C.CHIPW[v.state]) + '</td><td>' + (C.varCell(r) || '').replace(/<b>|<\/b>|<u>/g, '').replace(/<\/u>/g, '') + '</td><td>' + (v.state === 'range' ? 'Sweep, optimiser and map variables' : v.state === 'target' ? 'Solve to a target, ranked goal' : 'Limit of every study') + '</td><td><button class="bt sm" data-vclear="' + key + '">Clear</button> <button class="bt sm" data-goto="' + (v.stage || stageOfRow(r)) + '">Open stage</button></td></tr>').join('') + '</tbody></table>' : '<div class="empty">No Range, Limit or Target chip is set. Click a chip in any input table.</div>';
     const clr = rows.length ? '<div class="act"><button class="bt sm" id="vclearall">Clear all chips</button><span class="hint" style="padding:0">Range chips from a study stay on the input tables until cleared.</span></div>' : '';
-    return '<div class="xyt">' + cap('chip-states', 'Range, Target and Limit chips', 'what each chip feeds') + '<div class="cbd">' + t + '<div class="hint">Range: Study board variables. Limit: study limit. Target: aim of Solve to a target.</div>' + clr + '</div></div>' + versionsCard();
+    return '<div class="xyt">' + cap('chip-states', 'Range, Target and Limit chips', 'what each chip feeds') + '<div class="cbd">' + (rows.length ? C.chipCount() : '') + t + '<div class="hint">Range: Study board variables. Limit: study limit. Target: aim of Solve to a target.</div>' + clr + '</div></div>' + versionsCard();
   };
 
   /* ---- the coupling object ---- */
@@ -470,7 +507,7 @@
   /* render the open Studies page into #nat, keeping the scroll */
   let busyRender = false;
   const render = () => {
-    const id = pid(); if (!id) return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (A.tab !== 'studies') return;
+    if (C.branchStudy) C.branchStudy(); const id = pid(); if (!id) return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (A.tab !== 'studies') return;
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && ae.type !== 'radio' && ae.type !== 'checkbox') return;
     const st = c.scrollTop; C.clearCharts(); C.onCursor(cursorGlobal_); nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + PAGES_[id]() + '</div>'; wire(nat);
     const run = S.runs.find(r => r.id === S.sel), host = q('#st-res');
@@ -507,17 +544,18 @@
     qa('[data-svopen]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await engine.run('studies', { name: b.dataset.svopen }); const run = newRun('Saved study ' + b.dataset.svopen, 'studies', 'cooling'); run.method = 'saved'; run.status = 'Completed'; run.t1 = Date.now(); run.result = { kind: 'opt', r, vars: (r.variables || []).map(v => ({ path: v.path, label: v.label, unit: v.unit, kind: '', int: v.kind === 'int' })) }; S.sel = run.id; S.dsel = r.best_id; } catch (e) { C.log(e.message, 'e'); } render(); });
   };
   const wireRes = (root, run) => {
+    if (C.runOld(run)) qa('[data-use],[data-usebest],[data-usesolve],[data-applymap],[data-liner],[data-ghost]', root).forEach(b => { b.disabled = true; b.title = 'The design has changed since this run'; });
     qa('[data-use]', root).forEach(b => b.onclick = async () => { const r = run.result.r, cfg = r.configs[b.dataset.use]; if (cfg && !cfg.error) { if (await usePatchChecked(CAE_FIX.studyPatch(cfg, (r.variables || []).map(v => v.path)), 'Design ' + b.dataset.use + ' of "' + run.label + '"', 'study')) S.used = run.id; } });
     qa('[data-ghost]', root).forEach(b => b.onclick = () => { const cfg = run.result.r.configs[b.dataset.ghost]; if (cfg && !cfg.error) ghost(cfg, 'design ' + b.dataset.ghost); });
     qa('[data-ghostx]', root).forEach(b => b.onclick = () => { A.ghost = null; C.drawView(); });
-    qa('[data-liner]', root).forEach(b => b.onclick = () => usePatch({ liner: b.dataset.liner }, 'Liner ' + b.dataset.liner.replace(/_/g, ' '), 'material compare'));
-    qa('[data-usebest]', root).forEach(b => b.onclick = () => { const it = run.result.items[+b.dataset.usebest], cfg = it.r.configs[String(it.r.best_id)]; if (cfg && !cfg.error) usePatchChecked(CAE_FIX.studyPatch(cfg, (it.r.variables || []).map(v => v.path), { liner: it.liner }), 'Best cooling for ' + it.liner.replace(/_/g, ' '), 'best per material'); });
+    qa('[data-liner]', root).forEach(b => b.onclick = () => usePatch({ liner: b.dataset.liner }, 'Liner ' + C.matName(b.dataset.liner), 'material compare'));
+    qa('[data-usebest]', root).forEach(b => b.onclick = () => { const it = run.result.items[+b.dataset.usebest], cfg = it.r.configs[String(it.r.best_id)]; if (cfg && !cfg.error) usePatchChecked(CAE_FIX.studyPatch(cfg, (it.r.variables || []).map(v => v.path), { liner: it.liner }), 'Best cooling for ' + C.matName(it.liner), 'best per material'); });
     qa('[data-applymap]', root).forEach(b => b.onclick = () => { const p = run.best; if (p) usePatch({ 'operating.pc': Math.round(p.pc_bar * 1e5), 'operating.of': +p.of.toFixed(4) }, 'Cooling limits O/F and p_c: ' + C.barT(p.pc_bar, 1) + ', O/F ' + fmt(p.of, 2), 'coupling'); });
     qa('[data-usesolve]', root).forEach(b => b.onclick = () => { const x = run.result, patch = Object.assign({}, x.d.config_patch || {}); const d = x.d.design || {}; for (const k in d) patch[k] = d[k]; if (Object.keys(patch).length) usePatchChecked(patch, 'Solved ' + x.v.label, 'solve'); });
   };
 
   /* progress bars and clocks without a re-render */
-  setInterval(() => { if (!pid() || A.tab !== 'studies') return; S.runs.forEach(r => { const i = q('[data-prog="' + r.id + '"]'); if (!i) return; const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; i.style.width = Math.round((p == null ? 0.1 : p) * 100) + '%'; const tr = i.closest('tr'); if (tr) { const em = tr.querySelector('em'); const m = (engine.s.tprog[r.task] || {}).msg; if (r.status === 'Running' && m && em) em.textContent = ' ' + m; const tt = tr.querySelector('td.n'); if (tt) tt.textContent = (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s'; } }); }, 700);
+  setInterval(() => { if (C.branchStudy && S.runs.some(r => r.from && r.status === 'Running')) C.branchStudy(); if (!pid() || A.tab !== 'studies') return; S.runs.forEach(r => { const i = q('[data-prog="' + r.id + '"]'); if (!i) return; const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; i.style.width = Math.round((p == null ? 0.1 : p) * 100) + '%'; const tr = i.closest('tr'); if (tr) { const em = tr.querySelector('em'); const m = (engine.s.tprog[r.task] || {}).msg; if (r.status === 'Running' && m && em) em.textContent = ' ' + m; const tt = tr.querySelector('td.n'); if (tt) tt.textContent = (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s'; } }); }, 700);
 
   /* ================================================================== registration ================================================================== */
   const NATIVE_ST = new Set(Object.keys(PAGES_));

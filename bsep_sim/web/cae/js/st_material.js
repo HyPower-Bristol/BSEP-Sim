@@ -1,9 +1,9 @@
 // Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
-/* BSEP-Sim/CAE: stage 3 Material. Replaces the round-1 page of stages2.js (same section ids).
+/* BSEP-Sim/CAE: stage 3 Material. The library with its preview and the comparison of source tables, beside the cards of br_material.js.
    Picker: every liner with its values at one temperature, a preview with source and span of each property, then a button that assigns it.
-   Compare: up to six liners or source tables on one property. What-if: this design with other liners (task st_materials).
+   Compare: up to six liners or source tables on one property.
    Data: GET /api/material-library, /liners?T=, /compare?ids=&prop= (materials/library.py). */
 (function (C) {
   const { q, qa, H, SY, GL, A, wk, rTable, card, skeleton, inspector, emptyMsg, T1_ } = C, ST = C.STAGE;
@@ -54,22 +54,13 @@
     tb.innerHTML = '<table class="q"><tr class="gh"><th></th><th>Material</th><th>Held, ' + ku('T') + '</th><th style="text-align:right">Points</th><th>Source</th></tr>' + d.series.map(s => '<tr><td><i style="display:inline-block;width:12px;height:12px;background:' + C.cv(color(s.id)) + '"></i></td><td class="sy" style="width:auto">' + H(nice(s.label)) + '</td><td>' + (s.T.length > 1 ? kd('T', s.T[0], 0) + ' to ' + kd('T', s.T[s.T.length - 1], 0) : kd('T', s.T[0], 0) + ' only') + '</td><td class="v">' + s.T.length + '</td><td class="hint rec" style="white-space:normal">' + (s.borrowed ? '<b>Borrowed:</b> ' + H(s.borrowed) + '. ' : '') + H(s.source) + '</td></tr>').join('') + '</table>'
       + (d.missing.length ? '<div class="hint">Not held: ' + H(d.missing.map(m => nice(m.replace(/^\w+:/, ''))).join(', ')) + '.</div>' : '');
   }
-  function whatif() {
-    const host = q('#mwOut'), t = A.tk.matwhat; if (!host) return;
-    if (!t || (!t.busy && !t.err && !t.d)) { host.innerHTML = '<div class="hint">Not run. Each liner takes one cooling march of a few seconds.</div>'; return; }
-    if (!t.d) { host.innerHTML = t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('One cooling march for each liner'); return; }
-    const n = (v, d) => (isNum(v) ? fmt(v, d) : '-'), K = v => (isNum(v) ? kd('T', v, 0) : '-');
-    host.innerHTML = '<table class="q"><tr class="gh"><th>Liner</th><th style="text-align:right">Hot wall, ' + ku('T') + '</th><th style="text-align:right">Limit</th><th style="text-align:right">Yield factor</th><th style="text-align:right">Shakedown ratio</th><th>Wall temperature</th><th>Stress screen</th></tr>'
-      + t.d.rows.map(r => '<tr' + (r.liner === t.d.current ? ' style="background:var(--band)"' : '') + '><td class="sy" style="width:auto">' + H(nice(r.liner)) + '</td>' + (r.error ? '<td colspan="6">NOT CHECKED: ' + H(r.error) + '</td>' : '<td class="v">' + K(r.T_wg_max_K) + '</td><td class="v">' + K(r.limit_K) + '</td><td class="v">' + n(r.min_sf_yield, 2) + '</td><td class="v">' + n(r.max_shakedown_ratio, 2) + '</td><td>' + (r.wall_margin_K == null ? 'NOT CHECKED: no limit held' : (r.wall_margin_K >= 0 ? GL.pass + ' within' : GL.fail + ' above')) + '</td><td style="white-space:normal">' + (/^NOT CHECKED/.test(r.stress_state) ? '' : (r.stress_ok ? GL.pass : GL.warn) + ' ') + H(r.stress_state) + '</td>') + '</tr>').join('') + '</table><div class="hint">' + H(t.d.basis) + ' Unvalidated for every liner.</div>';
-  }
 
   ST.material = Object.assign({}, old, {
     html: () => skeleton(
       card('sec-assign', 'liner', 'Assigned materials', 'what each part is made of', '<div id="assignTbl"></div>')
       + card('sec-library', 'material-library', 'Library', 'select a liner to preview it, then use it', '<div class="act"><label>Find <input class="txt" id="mlFind" value="' + H(M.find) + '" placeholder="name or condition" style="width:130px"></label><label>Alloy <select id="mlFam"></select></label><label><input type="checkbox" id="mlFull"' + (M.full ? ' checked' : '') + '> with strength data</label><label>Values at <input class="txt" id="mlT" inputmode="decimal" style="width:56px"> <span id="mlTu"></span></label></div><div id="libTbl" style="max-height:330px;overflow:auto"></div>')
       + card('sec-preview', 'material-library', 'Preview', 'each property with its source and the temperatures it is held for', '<div id="mlPrev"></div>')
-      + card('sec-compare', 'material-compare', 'Compare', 'one property of two or more materials, at the held points only', '<div id="mcBox"></div><div id="ch-mcmp"></div><div id="mcTbl"></div>')
-      + card('sec-whatif', 'material-whatif', 'Other liners in this design', 'the same channels and firing, each liner in turn', '<div class="act"><button class="bt sm def" id="mwRun">Run the liners with strength data</button><button class="bt sm" id="mwCmp">Run the compared liners</button><span class="hint" id="mwMsg"></span></div><div id="mwOut"></div>'),
+      + card('sec-compare', 'material-compare', 'Compare', 'one property of two or more materials, at the held points only', '<div id="mcBox"></div><div id="ch-mcmp"></div><div id="mcTbl"></div>') + C.BM.html(),
       inspector() + '<div class="panelbox"><div id="results"></div></div>'),
     update() {
       const lib = q('#libTbl'); const keep = lib && lib.scrollTop; old.update.call(this); this.fill(); if (lib && keep) lib.scrollTop = keep;          /* the round-1 update fills the banner, the assignment and the selected liner */
@@ -86,12 +77,10 @@
         q('#mcBox').innerHTML = compareBox(lib.d);
         if (M.cmp.length) { const c = get('/api/material-library/compare?ids=' + M.cmp.map(encodeURIComponent).join(',') + '&prop=' + encodeURIComponent(M.prop)); if (c.d) compareChart(c.d); else { q('#ch-mcmp').innerHTML = wait(c, 'the curves'); q('#mcTbl').innerHTML = ''; } } else { q('#ch-mcmp').innerHTML = ''; q('#ch-mcmp').className = ''; q('#mcTbl').innerHTML = ''; }
       } else q('#mcBox').innerHTML = wait(lib, 'the library');
-      whatif();
     }
   });
   const max = () => { const l = cache['/api/material-library']; return l && l.d ? l.d.max_compare : 6; };
   const addCmp = id => { if (!id || M.cmp.includes(id)) return; if (M.cmp.length >= max()) { C.log('The comparison holds ' + max() + ' materials. Remove one first.', 'w'); return; } M.cmp.push(id); };
-  const runWhat = liners => { q('#mwMsg').textContent = ''; delete A.tk.matwhat; C.task('matwhat', 'st_materials', { liners }, { run: true, label: 'Other liners in this design', stage: 'material' }); ST.material.fill(); };
   document.addEventListener('click', e => {
     if (A.stage !== 'material') return; const t = e.target, cb = t.closest('[data-mcmp]');
     if (cb) { e.stopPropagation(); if (cb.checked) addCmp(cb.dataset.mcmp); else M.cmp = M.cmp.filter(x => x !== cb.dataset.mcmp); ST.material.fill(); return; }
@@ -99,11 +88,6 @@
     if (t.closest('#matUse') && M.pick) { engine.edit('liner', M.pick); C.log('Liner assigned: ' + M.pick); C.noteChange(); return; }
     const a = t.closest('[data-mcmpadd]'); if (a) { addCmp(a.dataset.mcmpadd); ST.material.fill(); return; }
     const d = t.closest('[data-mcdel]'); if (d) { M.cmp = M.cmp.filter(x => x !== d.dataset.mcdel); ST.material.fill(); return; }
-    if (t.closest('#mwRun') || t.closest('#mwCmp')) {
-      const li = cache['/api/material-library/liners?T=' + temp()], msg = q('#mwMsg'); if (!(engine.cfg.cooling || []).length) { msg.textContent = 'This needs a cooling circuit.'; return; }
-      const names = t.closest('#mwRun') ? (li && li.d ? li.d.liners.filter(c => !c.structural_missing.length).map(c => c.liner) : []) : M.cmp.filter(x => x.startsWith('liner:')).map(x => x.slice(6));
-      if (!names.length) { msg.textContent = 'Tick at least one liner in the library first.'; return; } runWhat(names);
-    }
   });
   document.addEventListener('change', e => {
     const t = e.target; if (A.stage !== 'material') return;
@@ -111,5 +95,8 @@
     else if (t.id === 'mlT') { const v = Number(t.value); M.T = t.value.trim() && Number.isFinite(v) ? Math.round(KIND.T.from(v)) : null; if (isNum(M.T) && !(M.T > 0 && M.T < 3000)) M.T = null; } else return;
     ST.material.fill();
   });
+  const shown_ = () => { const c = M.cmp.length && cache['/api/material-library/compare?ids=' + M.cmp.map(encodeURIComponent).join(',') + '&prop=' + encodeURIComponent(M.prop)]; return c && c.d; };
+  C.branch('3.3/tables', { about: () => 'The tables as read from their sources, beside the liners made from them', key: () => (M.cmp.length ? M.cmp.length + ' chosen' : ''), act: { get label() { return M.cmp.length ? 'Save as CSV' : 'Start with the liner of this design'; },
+    run: () => { const d = shown_(); if (!M.cmp.length) { addCmp('liner:' + (engine.cfg.liner || 'IN718')); ST.material.fill(); } else if (d) saveText(csvOf(['material', 'T_K', d.prop + (d.unit ? ', ' + d.unit : '')], d.series.flatMap(s => s.T.map((T, i) => [s.label, T, s.v[i]]))), 'materials_' + d.prop + '.csv'); }, off: () => (M.cmp.length && !shown_() ? 'Loading' : '') } });
   document.addEventListener('input', e => { if (e.target.id === 'mlFind') { M.find = e.target.value; ST.material.fill(); } });
 })(CAE);

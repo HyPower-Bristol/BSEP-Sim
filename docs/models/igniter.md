@@ -70,7 +70,7 @@ A flow share below the lowest of these is flagged. Whether an igniter lights a g
 <a id="delay"></a>
 ## Late ignition
 
-Propellant that enters before the engine lights can burn at once. The bound \(p = p_{amb} + m\,\gamma\,(\Gamma c^*)^2 / V\) is the one on the [feed start page](feed-transient.md#hard-start). The page gives the mass collected at full flow in the entered delay and the delay that keeps the bound at the pressure limit. The limit is the steady chamber pressure unless one is entered. With no delay entered, or a delay of 0, the check is reported as not run.
+Propellant that enters before the engine lights can burn at once. The bound \(p = p_{amb} + m\,\gamma\,(\Gamma c^*)^2 / V\) is the one on the [feed start page](feed-transient.md#hard-start). The page gives the mass collected at full flow in the entered delay and the delay that keeps the bound at the pressure limit. The limit is the steady chamber pressure unless one is entered. With no delay entered, or a delay of 0, the check is reported as not run. The demo engine burns 1.32 kg/s, so 10 ms collect 13.2 g and the bound is 331 bar. The made-up 0.6 ms of the demo torch collect 0.79 g and give 21 bar. The flow into an empty chamber is higher than the design flow, so the [start run](#start) can still find a hard start.
 
 <a id="start"></a>
 ## Start sequence
@@ -83,6 +83,8 @@ Propellant that enters before the engine lights can burn at once. The bound \(p 
 | Ready | plus 3 time constants of the hot chamber |
 
 Three time constants reach 95 %. The time constant is \(V / (A_t\, \Gamma^2 c^*)\). The stage badge shows the igniter's own checks: Not run until they have run for the inputs as they are, a fail with its first failed check, and Part checked while anything is listed as NOT CHECKED. A fail stays until the same run is repeated and passes, or an input changes. The start run lights the igniter when it is ready and uses the [feed transient](feed-transient.md#start). It flags an igniter that is late, one that stops before the engine lights, and a torch that is still on when the engine pressure passes the value that unchokes its throat.
+
+In the demo start the engine lights at 132.5 ms and passes 5.6 bar at 133.0 ms. A torch shut between the two clears the flag in the calculation. That window of 0.5 ms moves by 0.7 ms when the LOx valve opens 0.6 ms later, so the demo keeps its torch on and the flag stands. A check valve in the torch lines or a purge is not modelled. A torch whose pressure stays above the engine does not have the problem.
 
 ## Checks
 

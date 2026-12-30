@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+from pathlib import Path
 
 import numpy as np
 
@@ -104,7 +105,7 @@ def survival(cfg, p, ctx):
     if sv is None:
         from bsep_sim.structures.checks import not_run, why_none
         why = why_none(r)
-        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why))
+        return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why), screen=[f for f in r.flags if f.startswith("STRUCTURES: no ")][:1])
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
 
@@ -141,23 +142,29 @@ def survival_printed(cfg, p, ctx):
     return dict(task="survival_printed", rows=rows, coverage=pr.coverage(), current=cfg.structures.printed)
 
 
+def three_fires_file(cfg, case):
+    """Where the rows of a run are kept. The name carries a hash of the whole config and of the model code, so a file belongs to one design."""
+    import yaml
+    from bsep_sim.structures import cyclic, three_fires
+    body = yaml.safe_dump(cfg.model_dump(mode="json"), sort_keys=False).encode() + b"".join(Path(m.__file__).read_bytes() for m in (cyclic, three_fires))
+    return inputs.RUNS / f"threefire_{hashlib.sha1(body).hexdigest()[:10]}_{case}.csv"
+
+
 def three_fires_cycles(cfg, p, ctx):
     """What the last three_fires run of this design and case left on disk: the verdict rows and the per-fire rows (plastic range, fatigue
-    damage, ratchet drift, cumulative ductility exhaustion per station, bracket, probe and fire). The file name carries a hash of the
-    whole config, so a file found here belongs to exactly this design. Empty when no run exists."""
+    damage, ratchet drift, cumulative ductility exhaustion per station, bracket, probe and fire). Empty when no run exists. `why` says
+    what stops the check for this design, None when it can run."""
     import pandas as pd
-    import yaml
+    from bsep_sim.structures import three_fires as tf
     case = p.get("case", "asis")
-    body = yaml.safe_dump(cfg.model_dump(mode="json"), sort_keys=False)
-    tag = hashlib.sha1(body.encode()).hexdigest()[:10]
-    f = inputs.RUNS / f"threefire_{tag}_{case}.csv"
-    g = inputs.RUNS / f"threefire_{tag}_{case}_perfire.csv"
-    if not f.is_file():
-        return dict(task="three_fires_cycles", case=case, found=False, rows=[], perfire=[])
-    vcols = ["case", "station", "x_mm", "bracket", "T_hot_face_steady_K", "T_peak_K", "a_verdict", "b_verdict", "c_verdict", "d_verdict", "e_verdict_asbuilt",
-             "e_verdict_homog", "overall_asbuilt", "overall_homog", "c_damage_max", "d_exhaustion"]
-    df = pd.read_csv(f)
-    out = dict(task="three_fires_cycles", case=case, found=True, file=str(f.relative_to(prep.ROOT)), rows=df[[c for c in vcols if c in df.columns]].to_dict("records"), perfire=[])
+    if case not in tf.CASES:
+        raise inputs.InputError([dict(path="case", message="one of " + ", ".join(tf.CASES))])
+    f = three_fires_file(cfg, case)
+    g = f.with_name(f.stem + "_perfire.csv")
+    out = dict(task="three_fires_cycles", case=case, found=f.is_file(), why=tf.why_not(cfg), rows=[], perfire=[])
+    if not out["found"]:
+        return out
+    out.update(file=f.name, rows=pd.read_csv(f).to_dict("records"))
     if g.is_file():
         pf = pd.read_csv(g)
         keep = [c for c in ("station", "bracket", "hardening", "probe", "fire", "converged", "T_peak_K", "dEps_p_eq_pct", "total_range_pct", "D_LCF_fire",

@@ -51,15 +51,18 @@
     });
     if (cfg.unit) { const long_ = String(cfg.unit).length * 6.2 > m.l - 8; svg.appendChild(el('text', { x: long_ ? 2 : m.l - 8, y: 11, 'text-anchor': long_ ? 'start' : 'end', class: 'unit', fill: ink2 }, cfg.unit)); }
     const xs1 = xc ? xc.f(1) : 1, xt = cfg.xticks || niceTicks(xlo * xs1, xhi * xs1, Math.max(3, Math.round((W - m.l - m.r) / 90))).map(t => t / xs1);
+    /* enough decimals that neighbouring ticks read differently */
+    const gap = xt.length > 1 ? Math.abs(xt[1] - xt[0]) * xs1 : 1, xd = Math.max(Math.abs(xhi - xlo) * xs1 < 10 ? 1 : 0, gap > 0 ? Math.min(4, [0, 1, 2, 3].find(d => Math.abs(gap * 10 ** d - Math.round(gap * 10 ** d)) < 1e-6 * 10 ** d + 1e-9) ?? 4) : 0);
     if (cfg.xlab) {
-      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t * xs1, Math.abs(xhi - xlo) * xs1 < 10 ? 1 : 0))); });
+      xt.forEach(t => { if (t < xlo - 1e-9 || t > xhi + 1e-9) return; svg.appendChild(el('line', { x1: sx(t), x2: sx(t), y1: hh - m.b, y2: hh - m.b + 4, stroke: axis })); svg.appendChild(el('text', { x: sx(t), y: hh - 19, 'text-anchor': 'middle', class: 'tick', fill: ink2 }, cfg.xfmt ? cfg.xfmt(t) : fmt(t * xs1, xd))); });
       svg.appendChild(el('text', { x: m.l + (W - m.l - m.r) / 2, y: hh - 3, 'text-anchor': 'middle', class: 'unit', fill: ink2 }, cfg.xlab));
     }
     svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: hh - m.b, y2: hh - m.b, stroke: axis, 'shape-rendering': 'crispEdges' }));
     if (cfg.shade) { const s = cfg.shade, x0 = sx(Math.max(xlo, s.x0 == null ? xlo : s.x0)), x1 = sx(Math.min(xhi, s.x1 == null ? xhi : s.x1)); svg.appendChild(el('rect', { x: x0, y: sy(s.y1 == null ? yhi : s.y1), width: Math.max(0, x1 - x0), height: Math.abs(sy(s.y0 == null ? ylo : s.y0) - sy(s.y1 == null ? yhi : s.y1)), fill: cv(s.c || '--crit'), opacity: s.op || 0.08 })); }
     if (cfg.limit && isFinite(cfg.limit.y)) { const y = sy(cfg.limit.y); svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: cv('--crit'), 'stroke-width': 1.25, 'stroke-dasharray': '5 4' })); svg.appendChild(el('text', { x: W - m.r - 6, y: y - 6, 'text-anchor': 'end', class: 'lab', fill: ink2 }, cfg.limit.label || 'Limit')); }
     if (cfg.vline && cfg.vline.x != null) { const x = sx(cfg.vline.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv('--crit'), 'stroke-width': 1.25, 'stroke-dasharray': '5 4' })); svg.appendChild(el('text', { x: x + 6, y: hh - m.b - 8, class: 'lab', fill: ink2 }, cfg.vline.label || '')); }
-    (cfg.vlines || []).forEach((l, i) => { const x = sx(l.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv(l.c || '--ink2'), 'stroke-width': 1.1, 'stroke-dasharray': '3 3' })); if (l.label) svg.appendChild(el('text', { x: x + (x > W - m.r - 90 ? -4 : 4), y: m.t + 10 + 13 * (i % 3), 'text-anchor': x > W - m.r - 90 ? 'end' : 'start', class: 'lab', fill: ink2 }, l.label)); });
+    (cfg.vlines || []).forEach((l, i) => { const x = sx(l.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv(l.c || '--ink2'), 'stroke-width': 1.1, 'stroke-dasharray': '3 3' })); });
+    (cfg.vlines || []).forEach((l, i) => { const x = sx(l.x); if (l.label) svg.appendChild(el('text', { 'paint-order': 'stroke', stroke: surf, 'stroke-width': 3, x: x + (x > W - m.r - 90 ? -4 : 4), y: m.t + 10 + 13 * (i % 3), 'text-anchor': x > W - m.r - 90 ? 'end' : 'start', class: 'lab', fill: ink2 }, l.label)); });
     const labPos = (x, t) => { const w = String(t == null ? '' : t).length * 6.4 / 2 + 2; return x - w < m.l + 2 ? { x: m.l + 4, 'text-anchor': 'start' } : x + w > W - m.r ? { x: W - m.r - 2, 'text-anchor': 'end' } : { x, 'text-anchor': 'middle' }; };
     const ends = [];
     cfg.series.forEach(s => {

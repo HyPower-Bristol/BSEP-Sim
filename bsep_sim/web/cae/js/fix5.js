@@ -68,11 +68,12 @@
   };
 
   /* ---------------- reasons: every Fail and Check says which limit, value against limit ---------------- */
-  const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Roof angle', l_star: 'L*' };
+  const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Overhang', l_star: 'L*' };
   /* a number with its unit. The app replaces these with the units on the screen. */
   Object.assign(FIX, { T: v => nf(v, 0) + ' K', mm: (v, dp) => nf(v, dp) + ' mm', bar: (v, dp) => nf(v, dp) + ' bar' });
   const limStage = n => (n === 'l_star' ? 'nozzle' : /^T_wg|^fuel_p/.test(n) ? 'cooling' : 'make');
   const limText = (l, printLimit) => {
+    if (l.name === 'roof_min') l = Object.assign({}, l, { value: 90 - l.value, max: typeof l.min === 'number' ? 90 - l.min : null, min: typeof l.max === 'number' ? 90 - l.max : null });      // held from horizontal, shown from vertical
     const mm = l.unit === 'm' && l.name !== 'l_star', k = mm ? 1000 : 1, u = mm ? 'mm' : l.unit === 'deg' ? '°' : l.unit || '', dp = mm ? 2 : l.unit === 'deg' ? 0 : l.name === 'l_star' ? 3 : 2;
     const below = typeof l.min === 'number' && l.value < l.min; const lim = below ? l.min : l.max;
     const lim0 = below ? l.min : l.max; while (dp < 6 && nf(l.value * k, dp) === nf(lim0 * k, dp)) dp++;   // a failing value must not print equal to its limit
@@ -104,14 +105,16 @@
         if (f.mdot_ok === false) add('feed', 'fail', nm + ' flow ' + nf(f.mdot, 3) + ' kg/s > ' + nf(f.mdot_max, 3) + ' kg/s stand limit');
         if (k === 'ox' && typeof f.available_for_jacket === 'number' && f.available_for_jacket < 0 && !(t2 && t2.summary && typeof t2.summary.ox_p_margin === 'number')) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(f.available_for_jacket / 1e5, 1) + ' < 0');
       });
-      if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
+      if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); if (!first.length) add('combustion', 'fail', 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
       const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
       if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
       if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
+      /* limit and caution of bsep_sim.heat.boiling: the wall dries out at 1, and the formula scatters by 20 % */
+      if (typeof s.chf_margin_min === 'number' && s.chf_margin_min < 1.2) { const dry = s.chf_margin_min <= 1.000001; add('cooling', dry ? 'fail' : 'warn', 'Burnout margin ' + nf(s.chf_margin_min, 2) + (dry ? ' < 1.00, the coolant dries out at the wall' : ' < 1.20, the scatter of its formula')); }
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
-      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0');
+      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) { const tx = 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0'; if ((t2.circuits || []).some(c => c.coolant === 'LOX')) add('cooling', 'fail', tx); add('feed', 'fail', tx); }
       /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
       if (typeof tmax !== 'number') {
         const sl = (t1 && t1.study_limits) || {}, w = (sl.limits || []).find(x => x.kind === 'wall'), only = w && sl.melting && w.limit === sl.melting.limit;
@@ -122,7 +125,7 @@
     const sv = m.surv, ck = sv && sv.checklist;
     if (ck) {
       const low = t => t.charAt(0).toLowerCase() + t.slice(1), bad = ck.rows.filter(r => r.status === 'FAIL'), open = ck.rows.filter(r => r.status !== 'FAIL' && r.status !== 'PASS');
-      if (bad.length) add('structure', 'fail', 'FAIL: ' + bad.map(r => low(r.name) + (typeof r.value === 'number' ? ' ' + nf(r.value, 2) : '') + (r.limit ? ' (' + r.limit + ')' : '')).join(', '));
+      if (bad.length) add('structure', 'fail', bad.map((r, i) => (i ? low(r.name) : r.name) + (typeof r.value === 'number' ? ' ' + nf(r.value, 2) : '') + (r.limit ? ' (' + r.limit + ')' : '')).join(', '));
       if (sv.assessed === false) add('structure', 'warn', 'Pressure parts NOT CHECKED: ' + sv.why);
       else if (open.length) add('structure', 'warn', open.length + ' pressure-part checks NOT CHECKED: ' + open.map(r => low(r.name)).join(', '));
     } else if (sv && sv.assessed) {                       /* a result without a check list: its margins can fail, never pass */
@@ -136,14 +139,23 @@
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
       const ft = m.stress.fatigue; if (ft && ft.status === 'FAIL' && !(ck && ck.rows.some(r => r.name === ft.name))) add('structure', 'fail', 'Life ' + nf(ft.value, 0) + ' fires (' + ft.limit + ')');
       if (sd.structures_beyond_data) add('structure', 'warn', 'Wall screen NOT CHECKED: a property is used beyond its data');
-      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
+      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result: ' + FIX.noScreen(m.stress.flags));
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
     if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
     return out;
   };
+  /* why the wall screen gave no result, in one line */
+  FIX.noData = flags => { const g = /T = ([\d.]+) K outside the (?:table span|tabulated range) ([\d.]+)-([\d.]+) K/.exec((flags || []).find(x => /no allowable data|no data for/.test(x)) || ''); return g ? { T: +g[1], lo: +g[2], hi: +g[3] } : null; };
+  FIX.noScreen = flags => {
+    const f = (flags || []).find(x => /no allowable data|no data for/.test(x)) || '', g = FIX.noData(flags);
+    return /no reduction of area/.test(f) ? 'the strength table holds no reduction of area, which the fatigue life needs' : g ? 'the strength tables run from ' + FIX.T(g.lo) + ' to ' + FIX.T(g.hi) + ', and the wall is at ' + FIX.T(g.T) : 'the wall is outside the material tables';
+  };
+  /* what a start size of a jacket does not keep, after its wall temperature. T prints a temperature */
+  FIX.jacketWhy = (d, T) => (d.limit_K && d.T_wg_max_K > d.limit_K ? ', over its limit of ' + T(d.limit_K) : '') + (d.burnout === 'FAIL' ? ', and the coolant dries out at the wall (' + d.burnout_text.replace(/:.*/, '') + ')' : '');
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
+    if (!g) { g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = ([-\d.e+]+) m/i.exec(s); if (g) g[3] = String(+g[3] * 1000); }
     if (g) return 'Channel width ' + FIX.mm(+g[1] * 1000, 2) + ' > ' + FIX.mm(+g[2] * 1000, 2) + ' pitch at x = ' + FIX.mm(+g[3], 1);
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
@@ -181,8 +193,17 @@
     return (nm ? nm + ': ' : '') + (/unknown field/.test(e.message) ? 'not a field of this engine' : FIX.plain(e.message).replace(/\.$/, ''));
   };
   /* the server refused the cooling march (two-phase coolant, no solution): its reason replaces every "running" and "waiting" text */
-  C.coolFail = () => { const er = engine.s.serverError; return er && !engine.ready2() && er.message ? String(er.message) : ''; };
+  /* a message of the server without its long digits */
+  C.shortMsg = t => { const m = String(t).replace(/^Cooling channels do not fit: (?=channel width)/, ''), p = FIX.problem(m); return (p !== m.charAt(0).toUpperCase() + m.slice(1) ? p : m).replace(/-?\d+\.\d{5,}(e[-+]?\d+)?/g, d => String(+(+d).toPrecision(4))); };
+  const sm0 = C.serverMessage; C.serverMessage = () => { const m = sm0(); return m && C.shortMsg(m); };
+  C.coolFail = () => { const er = engine.s.serverError; return er && !engine.ready2() && er.message ? C.shortMsg(er.message) : ''; };
+  /* Enter in a field redraws the table it stands in: the keyboard stays in that field */
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (e.key !== 'Enter' || t.tagName !== 'INPUT' || !t.closest('#page')) return; const ds = Object.entries(t.dataset).filter(([k]) => !['t', 'why', 'badv', 'was'].includes(k)), sel = t.id ? '#' + CSS.escape(t.id) : ds.length ? '#page input' + ds.map(([k, v]) => '[data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '="' + CSS.escape(v) + '"]').join('') : ''; if (!sel) return;
+    const back = () => { const a = document.activeElement; if (a && a !== document.body) return; const n = q(sel); if (n && n.offsetParent) n.focus({ preventScroll: true }); }; [60, 400, 1200, 2500].forEach(ms => setTimeout(back, ms));
+  });
   C.coolNone = () => !((engine.cfg || {}).cooling || []).length;
+  C.coolBox = () => (C.coolFail() ? '<div class="empty">' + C.coolWait('') + '</div>' : C.waitBox('The cooling run is on its way'));
   C.coolWait = text => { if (C.coolNone()) return 'No cooling circuit.'; const m = C.coolFail(); return m ? 'No cooling result: ' + H(m) : text; };
   const cs0 = C.computeState;
   C.computeState = () => {
@@ -202,11 +223,13 @@
   const ban0 = C.banner;
   C.banner = () => {
     let h = ban0(); const st = C.state && C.state.stages[A.stage]; if (!st) return h;
-    const rs = (st.reasons || []).filter(x => x.st === 'fail'), ws = (st.reasons || []).filter(x => x.st === 'warn');
-    if (st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
+    const k = C.nodeNow && C.nodeNow(), own = x => !k || C.aboutBranch(k.id, x), all = (st.reasons || []).filter(x => x.st === 'fail'), rs = all.filter(own), ws = (st.reasons || []).filter(x => x.st === 'warn' && own(x));
+    const shut = C.gated(k ? k.id : A.stage); if (shut && !h.includes('No cooling result')) h = '<div class="banner bad">' + GL.fail + '<span>' + H(shut) + '</span></div>' + h;      /* the page of a refused design says so in place of its results */
+    if (!shut && st.status === 'fail' && all.length && !rs.length && !C.noResult(k.id)) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '');      /* the page of a branch says what is about itself */
+    if (!shut && st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
     if (['pass', 'warn'].includes(st.status) && ws.length) h += '<div class="banner">' + GL.warn + '<span>' + ws.map(x => H(x.text)).join('<br>') + '</span></div>';
-    if (st.status === 'off' && A.stage !== 'vehicle') h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
-    h += C.linerNote_(); return h;
+    if (st.status === 'off' && !q('#sec-cstart') && ['cooling', 'structure', 'make'].includes(A.stage)) h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
+    if (!k || !/^(5\.6|9\.[2-9])/.test(k.id)) h += C.linerNote_(); return h;
   };
 
   /* ---------------- non-IN718 liner: note, own data names ---------------- */
@@ -218,7 +241,7 @@
   /* rows for the Data panel: the liner's own condition and source for yield, modulus and expansion */
   C.linerDataRows = () => {
     const L = engine.cfg && engine.cfg.liner, m = (A.materials || []).find(x => x.name === L); if (!m || isIN718(L)) return null;
-    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
+    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || C.matName(m.name)) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
     return [nm('yield', 'Yield and tensile'), nm('E', 'Modulus'), nm('thermal_strain', 'Expansion')];
   };
 
@@ -280,7 +303,7 @@
     const t = e.target; if (!t || !t.closest) return;
     const mi = t.closest('#menubar .mi'); if (mi) { const all = qa('#menubar .mi'), i = all.indexOf(mi); if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); mi.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); const first = q('#popmenu div:not(.hd)'); if (first) first.focus(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; all.forEach(x => { x.tabIndex = -1; }); n.tabIndex = 0; n.focus(); } return; }
     const pm = t.closest('#popmenu'); if (pm) { const items = qa('div:not(.hd):not(.dis)', pm), i = items.indexOf(t); if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } else if (e.key === 'Escape') { C.closeMenus(); const o = q('#menubar .mi.open, #menubar .mi[aria-expanded=true]'); if (o) o.focus(); } return; }
-    const tn = t.closest('#tree .n'); if (tn) { const all = qa('#tree .n'), i = all.indexOf(tn); if (e.key === 'ArrowDown') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.min(all.length - 1, i + 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.max(0, i - 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tn.click(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ex = tn.querySelector('[data-ex]'); if (ex && !ex.classList.contains('no') && (e.key === 'ArrowRight') === ex.classList.contains('p')) ex.click(); } return; }
+    const tn = t.closest('#tree .n'); if (tn) { const all = qa('#tree .n'), i = all.indexOf(tn); if (e.key === 'ArrowDown') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.min(all.length - 1, i + 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.max(0, i - 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tn.click(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ex = tn.querySelector('[data-ex]'); const has = ex && !ex.classList.contains('no'), shut = has && ex.classList.contains('p'), right = e.key === 'ArrowRight', to = x => { if (!x) return; all.forEach(y => { y.tabIndex = -1; }); x.tabIndex = 0; x.focus(); }; e.preventDefault(); if (has && right === shut) ex.click(); else if (right && has) to(all[i + 1]); else if (!right) { const pad = parseFloat(tn.style.paddingLeft); to(all.slice(0, i).reverse().find(x => parseFloat(x.style.paddingLeft) < pad)); } } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const x = all[e.key === 'Home' ? 0 : all.length - 1]; all.forEach(y => { y.tabIndex = -1; }); x.tabIndex = 0; x.focus(); } return; }
     if (t.id === 'helpq' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }
   });
   /* focus stays in an open dialog */
@@ -305,6 +328,9 @@
       if (el.value.trim() === '') continue; const v = FIX.checkNumber(el.value, { int: !!r.int }); el.classList.toggle('bad', false);
       const e = !v.ok ? v.msg : outside(r, kk && KIND[kk] ? KIND[kk].from(v.v) : v.v, kk, unit); if (e) { el.classList.add('bad'); el.focus(); return e; }
     }
+    if (rad && r.type !== 'choice') { const [a, b] = qa('[data-mm]', rad); if (a && b) { if (a.value.trim() === '' || b.value.trim() === '') { (a.value.trim() === '' ? a : b).focus(); return 'Give the lowest and the highest value.'; } if (!(num(b.value) > num(a.value))) { b.focus(); return 'The highest value must lie above the lowest.'; } } }
+    const bx = on && qa('[data-mm]', on.closest('.rad')); if (on && on.value === 'limit' && bx.length === 2 && bx.every(x => x.value.trim() === '')) { bx[0].focus(); return 'Give a lowest or a highest value.'; }
+    if (on && on.value === 'target' && bx.length === 1 && !isNum(num(bx[0].value))) { bx[0].focus(); return 'Give the value to aim at.'; }
     return '';
   };
   const check = el => {
@@ -337,7 +363,19 @@
     const m = form(el) ? C.formError(el) : check(el); msgRow(el, m); el.dataset.why = m || ''; if (!m && form(el)) el.dataset.was = el.value; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w');
+    /* the reason stays under the field until something is typed in it or the design changes */
+    const k = el.closest('tr').dataset.r, why = (el.dataset.why || '').replace(/^[^:]*: /, ''); if (k) refused = { k, inp: el.closest('table.q').dataset.inp, key: engine.key(), text: '"' + el.value + '" was refused. ' + why.charAt(0).toUpperCase() + why.slice(1) }; setTimeout(C.refreshInputs, 0); } });
+  /* a result that comes in redraws the inputs, so the reason is put back after each redraw */
+  let refused = null;
+  const sayRefused = () => {
+    if (!refused) return; if (engine.key() !== refused.key) { refused = null; return; }
+    const n = q('#content table.q[data-inp="' + CSS.escape(refused.inp) + '"] tr[data-r="' + CSS.escape(refused.k) + '"] input'); if (!n || n === document.activeElement || n.closest('tr').nextElementSibling?.classList.contains('ferr')) return;
+    msgRow(n, refused.text); n.classList.remove('bad'); n.removeAttribute('aria-invalid');
+  };
+  document.addEventListener('input', e => { const tr = refused && e.target.closest && e.target.closest('#content table.q[data-inp] tr[data-r]'); if (tr && tr.dataset.r === refused.k) refused = null; }, true);
+  const ri0 = C.refreshInputs; C.refreshInputs = (...a) => { const r = ri0(...a); sayRefused(); return r; };
+  const fi0 = C.fillInspector; C.fillInspector = (...a) => { const r = fi0(...a); sayRefused(); return r; };
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {
@@ -378,9 +416,9 @@
   };
   const rows = C.ROWS.cooling, at = rows.findIndex(r => r.k === 'hx') + 1;
   rows.splice(at, 0, dimRow('wth', 'Width, throat', 'width', 'throat'), dimRow('wch', 'Width, chamber', 'width', 'chamber'), dimRow('wex', 'Width, exit', 'width', 'exit'), dimRow('hth', 'Height, throat', 'height', 'throat'), dimRow('hch', 'Height, chamber', 'height', 'chamber'), dimRow('hex', 'Height, exit', 'height', 'exit'), ribRow,
-    { k: 'roof', lab: 'Roof angle', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
-  const mk = C.ROWS.make; if (mk) { const o = mk.find(r => r.k === 'ov'); if (o) o.lab = 'Roof angle, design'; mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Roof angle, print limit', limit: 'roof_min', kind: '', unit: '°', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
-  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => ((engine.cfg.liner || 'none').replace(/_/g, ' ')) + ' (same as the liner)', wk: 'liner' });
+    { k: 'roof', lab: 'Largest overhang', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', seed: 60, opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
+  const mk = C.ROWS.make; if (mk) { mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Overhang, print limit', limit: 'roof_min', kind: 'Ov', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
+  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => (C.matName(engine.cfg.liner || 'none')) + ' (same as the liner)', wk: 'liner' });
   CHIPG.assumed = CHIPG.fixed; CHIPW.assumed = 'Assumed'; CHIPG.warn = '<svg viewBox="0 0 12 12" class="sg"><path d="M6 1.6 11 10.4H1Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 4.8v2.6M6 8.7v.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>'; CHIPW.warn = 'Check';
   /* profile rows: height and width along x */
   [['hprof', 'Height profile', 'height'], ['wprof', 'Width profile', 'width']].forEach(([k, lab, f]) => rows.splice(rows.findIndex(r => r.k === 'rib'), 0, { k, lab, wk: 'channels', vkey: CH + f, prof: f, text: () => { const st = ((engine.cfg.cooling || [])[0] || {})[f]; return st && st.points ? st.points.length + ' points along x' : 'chamber, throat, exit'; } }));
@@ -417,9 +455,16 @@
         if (!F.ok) return err('Thrust: ' + F.msg); if (!pc.ok) return err('Chamber pressure: ' + pc.msg); if (!of.ok) return err('O/F: ' + of.msg);
         const [ox, fuel] = q('#nePair', root).value.split('|'); q('#neErr', root).textContent = 'Sizing the engine, a few seconds.';
         fetch('/api/cae/new_engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, oxidizer: ox, fuel, thrust_N: KIND.F.from(F.v), pc_bar: KIND.P.from(pc.v) / 1e5, of: of.v, cooled: q('#neCool', root).value === '1' }) })
-          .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+          .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(async ({ ok, j }) => {
             if (!ok) { const e = ((j.error || {}).errors || [])[0] || {}; q('#neErr', root).textContent = (e.path ? e.path + ': ' : '') + FIX.plain(e.message || (j.error || {}).message); return; }
-            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v) + ' ' + ku('F') + ', ' + fmt(pc.v) + ' ' + ku('P') + '.', 'k'); C.gotoStage('combustion');
+            let note = '';
+            if ((j.config.cooling || []).length) {
+              q('#neErr', root).textContent = 'Checking the cooling jacket, about 10 s.'; const r = await fetch('/api/task/jacket_check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: j.config, states: {}, params: {} }) }), d = await r.json(); if (!root.isConnected) return; const T = v => kd('T', v, 0) + ' ' + ku('T');
+              if (!r.ok || !d.ok) { const bad = 'No start size of a jacket keeps its limits at O/F ' + fmt(of.v, 2) + (d.T_wg_max_K ? ': the coolest wall is ' + T(d.T_wg_max_K) + FIX.jacketWhy(d, T) : d.error ? ': ' + FIX.plain(d.error) : '');
+                if (d.of_ok) { q('#neOF', root).value = d.of_ok; q('#neErr', root).textContent = bad + '. At O/F ' + fmt(d.of_ok, 2) + ' one does, with a wall of ' + T(d.of_T_K) + '. That O/F is entered: press Create.'; } else { q('#neCool', root).value = '0'; q('#neErr', root).textContent = bad + ', nor at a lower O/F. Change the pressure or the thrust, or press Create for an engine without a jacket.'; } return; }
+              if (d.patch) { Object.assign(j.config, d.patch); note = ' The jacket of the example did not hold, so its channels were sized for this throat: ' + d.patch.cooling[0].n_channels + ' channels, wall ' + T(d.T_wg_max_K) + '.'; }
+            }
+            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v) + ' ' + ku('F') + ', ' + fmt(pc.v) + ' ' + ku('P') + '.' + note, 'k'); C.gotoStage('combustion');
           }).catch(e => { q('#neErr', root).textContent = FIX.plain(e.message); });
         return false;
       }

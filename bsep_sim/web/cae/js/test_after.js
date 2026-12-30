@@ -6,7 +6,7 @@
    Uncertainty is shown only when a held-out residual or a source-stated measurement error exists; otherwise the label is UNVALIDATED. */
 (function (C) {
   const { q, qa, H, GL, A, SY, wk } = C, TM = C.TM, dg = TM.dg;
-  const AFCH = { pc: ['Chamber pressure', 1], p_jacket_in: ['Jacket inlet pressure'], T_jacket_in: ['Jacket inlet temperature'], p_jacket_out: ['Jacket outlet pressure'], T_jacket_out: ['Jacket outlet temperature'], mdot_ox: ['LOx flow', 1], mdot_fuel: ['Fuel flow', 1], thrust: ['Thrust'] };
+  const AFCH = { pc: ['Chamber pressure', 1], p_jacket_in: ['Jacket inlet pressure'], T_jacket_in: ['Jacket inlet temperature'], p_jacket_out: ['Jacket outlet pressure'], T_jacket_out: ['Jacket outlet temperature'], mdot_ox: [C.oxName() + ' flow', 1], mdot_fuel: ['Fuel flow', 1], thrust: ['Thrust'] };
   const CH0 = { pc: 'PTX101', p_jacket_in: 'PTX104', T_jacket_in: 'TCX101', p_jacket_out: 'PTX105', T_jacket_out: 'TCX106', mdot_ox: 'M801', mdot_fuel: 'M730', thrust: 'LC190' };
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pretty = s => String(s).replace(/[_-]+/g, ' ').replace(/^\w/, c => c.toUpperCase());
@@ -95,7 +95,8 @@
         const pv = r => (r && isNum(r.predicted) ? (kind === 'P' ? KIND.P.to(r.predicted * 1e5) : kind === 'T' ? KIND.T.to(r.predicted) : KIND.F.to(r.predicted)) : null);
         const series = [{ n: 'Measured', c: '--s2', x, y }], bv = pv(b), pov = pv(p); if (bv != null) series.push({ n: 'Before the fire', c: '--s1', x: [x[0], x[x.length - 1]], y: [bv, bv], dash: '6 4', w: 1.4 }); if (pov != null && (bv == null || Math.abs(pov - bv) > 1e-9 * Math.abs(bv))) series.push({ n: 'Inferred values', c: '--s3', x: [x[0], x[x.length - 1]], y: [pov, pov], dash: '2 3', w: 1.6 });
         const all = y.concat([bv, pov].filter(v => v != null)), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.1 || 1;
-        C.chart(host, { h: 150, series, unit: ku(kind), xlo: x[0], xhi: x[x.length - 1], ylo: lo - pd, yhi: hi + pd, xlab: 'Time, s', dec: kind === 'P' ? 1 : 0, ml: 64, right: 118, vline: { x: T, label: '' }, vlines: (d.trace.events || []).filter(e => e.t >= x[0] && e.t <= x[x.length - 1] && !/^Steady window/.test(e.name)).map(e => ({ x: e.t, label: k === 'pc' && !/^90 %/.test(e.name) ? e.name.split(',')[0] : '' })), shade: w ? { x0: w[0], x1: w[1], c: '--s3', op: 0.1 } : null, tipTitle: t_ => 't ' + fmt(t_, 2) + ' s' });
+        C.chart(host, { h: 150, series, unit: ku(kind), xlo: x[0], xhi: x[x.length - 1], ylo: lo - pd, yhi: hi + (k === 'pc' ? 5 : 1) * pd,      /* the names of the events stand above the curve */
+          xlab: 'Time, s', dec: kind === 'P' ? 1 : 0, ml: 64, right: 118, vline: { x: T, label: '' }, vlines: (d.trace.events || []).filter(e => e.t >= x[0] && e.t <= x[x.length - 1] && !/^Steady window/.test(e.name)).map(e => ({ x: e.t, label: k === 'pc' && !/^90 %/.test(e.name) ? e.name.split(',')[0] : '' })), shade: w ? { x0: w[0], x1: w[1], c: '--s3', op: 0.1 } : null, tipTitle: t_ => 't ' + fmt(t_, 2) + ' s' });
         const i = C.nearestIdx(x, T); rd.push(lab + ' ' + fmt(y[i], kind === 'P' ? 1 : 0) + ' ' + ku(kind)); });
       const r = q('#afRd'); if (r) r.textContent = 't ' + fmt(T, 2) + ' s   ' + rd.join('   ');
     }
@@ -129,7 +130,7 @@
     if (isNum(inf.eta_cstar)) items.push({ kind: 'eta_cstar', label: SY.cs + ' efficiency', labelPlain: 'c* efficiency', value: inf.eta_cstar, before: b.eta_cstar, residual: pct(bl('chamber pressure')) ? 'chamber pressure ' + pct(bl('chamber pressure')) : '' });
     if (isNum(inf.heat_factor)) items.push({ kind: 'heat_factor', label: 'Gas-side heat-load factor', labelPlain: 'Gas-side heat-load factor', value: inf.heat_factor, before: 1, residual: pct(bl('coolant temperature rise')) ? 'coolant rise ' + pct(bl('coolant temperature rise')) : '' });
     if (isNum(inf.cda_fuel)) items.push({ kind: 'cda_fuel', label: 'Fuel injector CdA', labelPlain: 'Fuel injector CdA', value: inf.cda_fuel, before: bi.cda_fuel, unit: 'mm²', residual: pct(bl('jacket dP (inlet - outlet sensors)')) ? 'jacket dP ' + pct(bl('jacket dP (inlet - outlet sensors)')) : '' });
-    if (isNum(inf.cda_ox)) items.push({ kind: 'cda_ox', label: 'LOx injector CdA', labelPlain: 'LOx injector CdA', value: inf.cda_ox, before: bi.cda_ox, unit: 'mm²', residual: '' });
+    if (isNum(inf.cda_ox)) items.push({ kind: 'cda_ox', label: C.oxName() + ' injector CdA', labelPlain: C.oxName() + ' injector CdA', value: inf.cda_ox, before: bi.cda_ox, unit: 'mm²', residual: '' });
     items.forEach(it => { it.file = file; it.source = src; it.status = 'pending'; it.uncertainty = 'UNVALIDATED'; TM.cal[it.kind] = it; });
   };
   TM.nodes.T7 = {
@@ -153,9 +154,9 @@
       C.log('Calibration: ' + it.labelPlain + ' ' + it.status + (it.status === 'accepted' ? '. The next prediction in T1 uses ' + fmt(it.value, 4) + ' (inferred from ' + String(it.file).split('/').pop() + ')' : '') + '.', 'k'); TM.nodes.T7.update(); C.renderTree(); return; }
     if (e.target.closest('#t7Send')) {
       const acc = Object.values(TM.cal).filter(i => i.status === 'accepted'), m = q('#t7Msg'); if (!acc.length) return;
-      try { const r = await api('POST', '/api/cae/calibration', { items: acc.map(i => ({ kind: i.kind, value: i.value, before: isNum(i.before) ? i.before : null, label: i.labelPlain, unit: i.unit || '', source_file: i.file, source: i.source, uncertainty: i.uncertainty, residual: i.residual, frozen: (A.frozen || {}).file })) }); await TM.refreshInbox(); m.textContent = r.items.length + ' sent.'; C.log(r.items.length + ' calibration item(s) sent to the Calibration inbox in Design.', 'k'); TM.nodes.T7.update(); }
+      try { const r = await api('POST', '/api/cae/calibration', { items: acc.map(i => ({ kind: i.kind, value: i.value, before: isNum(i.before) ? i.before : null, label: i.labelPlain, unit: i.unit || '', source_file: i.file, source: i.source, uncertainty: i.uncertainty, residual: i.residual, frozen: (A.frozen || {}).file })) }); await TM.refreshInbox(true); m.textContent = r.items.length + ' sent.'; C.log(r.items.length + ' calibration item(s) sent to the Calibration inbox in Design.', 'k'); TM.nodes.T7.update(); }
       catch (er) { m.textContent = ''; C.log('Send to Design: ' + er.message, 'e'); }
     }
   };
-  TM.nodes.T7.after = () => { TM.refreshInbox().then(() => TM.nodes.T7.update()); };
+  TM.nodes.T7.after = () => { TM.refreshInbox(true).then(() => TM.nodes.T7.update()); };
 })(CAE);

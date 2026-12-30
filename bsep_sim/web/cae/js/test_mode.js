@@ -113,8 +113,11 @@
   const fmtWhen = s => (s ? String(s).slice(0, 16).replace('T', ' ') : '');
   const toFrozen = (s, cfg, states) => ({ file: s.file, name: s.name, hash: s.sha256, when: fmtWhen(s.created), cfg, states: states || {}, as_built: s.as_built || {}, hw: s.hardware || null, as_built_updated: s.as_built_updated });
   C.freeze = () => { if (TM.freezing) return TM.freezing; TM.freezing = freeze0().finally(() => { TM.freezing = null; }); return TM.freezing; };
+  /* a design without a result is not one to build */
+  C.freezeOff = () => { if (!engine.s.t1) return 'Calculating'; const m = C.coolFail(); if (m) return 'No cooling result: ' + m; return !C.coolNone() && !engine.ready2() ? 'Waiting for the cooling run' : ''; };
   const freeze0 = async () => {
     if (A.mode === 'test') { C.log('Test mode already works on a frozen copy.', 'w'); return null; }
+    if (C.freezeOff()) { C.log('Not frozen: ' + C.freezeOff() + '.', 'e'); return null; }
     let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate. The unresolved copy was frozen (' + e.message + ').', 'w'); }
     try {
       const r = await api('POST', '/api/cae/frozen', { config: cfg, states: {}, name: cfg.name || 'engine', source: (engine.s.src && engine.s.src.name) || '', as_built: {} });
@@ -205,9 +208,9 @@
     abRow('throat_diameter', 'Throat diameter', 'discharge', { kind: 'Lmm', dp: 5 }), abRow('wall_thickness', 'Liner wall at the throat', 'liner', { kind: 'Lmm', dp: 4 }),
     abRow('channel_width', 'Channel width at the throat', 'channels', { kind: 'Lmm', dp: 4 }), abRow('channel_height', 'Channel height at the throat', 'channels', { kind: 'Lmm', dp: 4 }),
     abRow('roughness_ra', 'Roughness Ra', 'liner', { kind: 'Lum', dp: 3 }),
-    abRow('cda_fuel', 'Fuel injector CdA', 'injector', { scale: 1e6, unit: 'mm²', dp: 4 }), abRow('cda_ox', 'LOx injector CdA', 'injector', { scale: 1e6, unit: 'mm²', dp: 4 }),
+    abRow('cda_fuel', 'Fuel injector CdA', 'injector', { scale: 1e6, unit: 'mm²', dp: 4 }), abRow('cda_ox', C.oxName() + ' injector CdA', 'injector', { scale: 1e6, unit: 'mm²', dp: 4 }),
     abRow('cda_fluid', 'CdA measured with', 'cold-flow', { sel: [['WATER', 'Water'], ['IPA', 'IPA'], ['LOX', 'LOx']], get: () => AB().cda_fluid || 'WATER', set: v => { AB().cda_fluid = v; TM.abDirty = true; TM.abMark(); }, opt: false }),
-    abRow('tank_fuel_L', 'Fuel tank volume', 'stand-limits', { unit: 'L', dp: 4 }), abRow('tank_ox_L', 'LOx tank volume', 'stand-limits', { unit: 'L', dp: 4 })
+    abRow('tank_fuel_L', 'Fuel tank volume', 'stand-limits', { unit: 'L', dp: 4 }), abRow('tank_ox_L', C.oxName() + ' tank volume', 'stand-limits', { unit: 'L', dp: 4 })
   ];
   TM.abMark = () => { const b = q('#abSave'); if (b) { b.classList.add('def'); } const m = q('#abMsg'); if (m) m.textContent = 'Not recorded yet.'; };
   const devCell = (d, a, sc) => (isNum(a) && isNum(d) && d !== 0 ? (a / d - 1 >= 0 ? '+' : '') + fmt((a / d - 1) * 100, 1) + ' %' : '');
@@ -227,8 +230,8 @@
       const T = q('#abTbl'); if (T) T.innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th style="text-align:right">Design</th><th style="text-align:right">As built</th><th style="text-align:right">Deviation</th></tr>'
         + row('Throat diameter, ' + ku('Lmm'), 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, ' + ku('Lmm'), 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width, ' + ku('Lmm'), 'channel_width', g('channel_width', mm), gv('channel_width', mm))
         + row('Channel height, ' + ku('Lmm'), 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, ' + ku('Lum'), 'roughness_ra', g('roughness_ra', um), gv('roughness_ra', um))
-        + row('Fuel CdA, mm²', 'cda_fuel', g('cda_fuel', v => fmt(v * 1e6, 3)), gv('cda_fuel', v => fmt(v * 1e6, 3))) + row('LOx CdA, mm²', 'cda_ox', g('cda_ox', v => fmt(v * 1e6, 3)), gv('cda_ox', v => fmt(v * 1e6, 3)))
-        + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row('LOx tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
+        + row('Fuel CdA, mm²', 'cda_fuel', g('cda_fuel', v => fmt(v * 1e6, 3)), gv('cda_fuel', v => fmt(v * 1e6, 3))) + row(C.oxName() + ' CdA, mm²', 'cda_ox', g('cda_ox', v => fmt(v * 1e6, 3)), gv('cda_ox', v => fmt(v * 1e6, 3)))
+        + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row(C.oxName() + ' tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
         + '<div class="hint">Design CdA appears after Predict fire has run. ' + (A.frozen.hw ? 'Predictions use the saved hardware file ' + H(A.frozen.hw) + '.' : 'No hardware file saved yet: predictions use the frozen design values.') + (A.frozen.as_built_updated ? ' Recorded ' + H(fmtWhen(A.frozen.as_built_updated)) + '.' : '') + '</div>';
       const cm = TM.ct; const ch = q('#abCh'), ct = q('#abCT');
       if (cm && ch) { ch.innerHTML = '<div id="abCchart"></div>'; ct.innerHTML = TM.ro('Read from the file', [['Throat radius', fmt(cm.r_t * 1e3, 3), 'mm', 'contour-import', 'solve'], ['Area ratio', fmt(cm.eps, 3), '', 'contour-import', 'solve'], ['Contraction', fmt(cm.contraction, 3), '', 'contour-import', 'solve'], ['L*', fmt(cm.l_star, 3), 'm', 'contour-import', 'solve']]) + '<div class="hint">' + H(cm.note || '') + '</div><div class="act"><button class="bt sm" id="abUseC">' + (TM.useContour ? 'Using this contour in the record' : 'Use this contour in the record') + '</button></div>'; C.chart(q('#abCchart'), { h: 130, series: [{ n: 'Contour', c: '--s1', x: cm.x_mm, y: cm.r_mm }], unit: 'mm', xlab: 'x, mm', dec: 1, right: 20, tipTitle: x => 'x ' + C.mmT(x, 1) }); }
@@ -268,7 +271,8 @@
   const CALSTAGE = { eta_cstar: 'combustion', heat_factor: 'cooling', cda_fuel: 'injector', cda_ox: 'injector' };
   const CALROW = { eta_cstar: ['combustion', 'eta'], heat_factor: ['cooling', 'sc'] };
   C.unitForms.push(() => { const n = A.mode === 'test' && TM.nodes[A.node]; if (n && n.fillIn) n.fillIn(); });
-  TM.refreshInbox = async () => { try { TM.inbox = (await api('GET', '/api/cae/calibration')).items; } catch (e) { TM.inbox = []; } };
+  let read = false;      /* once, and again after a change */
+  TM.refreshInbox = async force => { if (read && !force) return; read = true; try { TM.inbox = (await api('GET', '/api/cae/calibration')).items; } catch (e) { TM.inbox = []; read = false; } };
   TM.afterDesign = () => {
     const c = q('#content'); if (!c || A.mode !== 'design') return;
     TM.refreshInbox().then(() => { TM.drawInbox(); TM.tagInferred(); C.renderTree(); });
@@ -291,7 +295,7 @@
         else if (it.kind === 'heat_factor') { const s0 = (engine.cfg.gas_side || {}).scale; engine.edit('gas_side.scale', +((s0 == null ? 1 : s0) * it.value).toFixed(4)); TM.infTag('gas_side.scale', it); }
         else C.log('CdA ' + it.label + ' recorded as a reference. The Injector stage sizes CdA from the elements, so no input changes.', 'w');
       }
-      await api('POST', '/api/cae/calibration/' + it.id + '/' + b.dataset.calb); C.log('Calibration item ' + it.label + ': ' + b.dataset.calb + 'ed from ' + it.source_file + '.', 'k'); await TM.refreshInbox(); TM.drawInbox(); C.renderTree(); TM.tagInferred();
+      await api('POST', '/api/cae/calibration/' + it.id + '/' + b.dataset.calb); C.log('Calibration item ' + it.label + ': ' + b.dataset.calb + 'ed from ' + it.source_file + '.', 'k'); await TM.refreshInbox(true); TM.drawInbox(); C.renderTree(); TM.tagInferred();
     } catch (er) { C.log('Calibration: ' + er.message, 'e'); }
   });
   A.inferred = A.inferred || {};

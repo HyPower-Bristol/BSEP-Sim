@@ -34,7 +34,7 @@ vm.runInContext(`(() => { const C = window.CAE, J = __J, O = __out; let cfg = J.
     return C.A.tk[id] = r === undefined ? { key, name, busy: true, d: null, err: null } : r.error ? { key, name, busy: false, d: null, err: r.error } : { key, name, busy: false, d: r, err: null }; }; })()`, w);
 loading = false;
 later.splice(0).forEach(f => { try { f(); } catch (e) { /* start-up of the page itself */ } });
-const target = (id, more) => Object.assign({ id, dataset: {}, closest: s => (s === '#' + id ? {} : null), getAttribute: () => '', blur() { } }, more);
+const target = (id, more) => Object.assign({ id, dataset: {}, classList: { contains: () => false }, matches: () => false, closest: s => (s === '#' + id ? {} : null), getAttribute: () => '', blur() { } }, more);
 const fire = (n, t) => (on[n] || []).forEach(f => f({ target: t, preventDefault() { }, stopPropagation() { }, key: '' }));
 (J.steps || []).forEach(s => {
   if (s.card) { const f = w.CAE.CARDS && w.CAE.CARDS[s.card]; if (!f) throw new Error('no card ' + s.card); f(); }

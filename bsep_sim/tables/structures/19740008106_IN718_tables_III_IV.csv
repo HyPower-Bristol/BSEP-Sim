@@ -1,0 +1,32 @@
+# source: NASA TN D-7532 (NTRS 19740008106), Nachtigall 1974, "Strain-cycling fatigue behavior of ten structural metals tested in liquid helium (4 K), in liquid nitrogen (78 K), and in ambient air (300 K)"
+# table III (PDF p18, printed p16) mechanical properties of Inconel 718 and table IV (PDF p20, printed p18) fatigue data, Inconel 718 rows only
+# transcription method: table, checked against page image (300 dpi crops): yes
+# material: Inconel 718 bar 2.54 cm dia, solution annealed 1340 K (1950 F)/1 h, aged 1000 K (1350 F)/9 h, furnace cooled to 920 K (1200 F), held to 19 h total age. Wrought.
+# table III columns: temperature_K, Su_MPa, E_GPa, D (= ln(100/(100-RA))), poisson, Sy_MPa (0.2 pct offset); averages of two or three tests
+# table IV: longitudinal total strain range (fraction) vs cycles to failure Nf, strain-controlled, hourglass specimens, diametral extensometer; (a) load-cycled long-life tests omitted
+section,temperature_K,Su_MPa,E_GPa,D,poisson,Sy_MPa
+III,300,1304.0,204.1,0.50,0.308,1110.1
+III,78,1514.8,212.3,0.51,0.307,1285.2
+III,4,1848.5,210.9,0.35,0.297,1372.1
+section,temperature_K,Nf,d_eps_total_long
+IV,300,61,0.0853
+IV,300,61,0.0852
+IV,300,292,0.0446
+IV,300,303,0.0445
+IV,300,1080,0.0202
+IV,300,1460,0.0200
+IV,300,4000,0.0115
+IV,300,4000,0.0115
+IV,300,4790,0.0115
+IV,300,5830,0.0094
+IV,300,24440,0.0072
+IV,300,86370,0.0070
+IV,78,81,0.0860
+IV,78,283,0.0459
+IV,78,2240,0.0189
+IV,78,10130,0.0126
+IV,78,167720,0.0078
+IV,4,104,0.0866
+IV,4,442,0.0464
+IV,4,2790,0.0219
+IV,4,50680,0.0120

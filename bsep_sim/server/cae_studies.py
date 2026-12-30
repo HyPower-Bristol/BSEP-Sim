@@ -5,6 +5,7 @@
   st_materials  the same design with each liner material, one cooling march each (hot wall, its limit, melting, margins)
   st_opmap      the fixed hardware at a grid of chamber pressure and O/F (the "Cooling limits O/F and p_c" coupling)
   st_range      one input over the span of its Range chip
+  st_nozzle     the gas side of the nozzle for a list of changed designs: a sweep of one input, an altitude, or other contours side by side
 
 All reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
 """
@@ -143,11 +144,277 @@ def st_materials(cfg, p, ctx):
         both = (wall, row["fuel_margin_ok"])
         row["feasible"] = False if False in both else None if None in both else True
         row.update(_stress(c2, res))
+        row.update(_wall_screen(c2, ctx))
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
                 coolant_note=_coolant_note(rows), jacket_dp_note=_jacket_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K"), cfg),
                 basis="Each row is a full cooling march of this design with only the liner material changed. Limits come from the registry entry of that material. "
                       "The yield screen adds the stress of the closeout restraint and the wall gradient at the hot face.")
+
+
+def _wall_screen(cfg, ctx):
+    """Yield factor and life of the wall for one liner, with the words of the screen where it has no value. None is filled in."""
+    if cfg.structures is None:
+        return dict(sf_yield=None, life=None, stress_note="The design has no structures block.")
+    from bsep_sim.server import tier3
+    try:
+        r = tier3.stress(cfg, {}, _Quiet(ctx))
+    except Exception as e:  # noqa: BLE001 - the thermal row stands without the screen
+        return dict(sf_yield=None, life=None, stress_note=str(e)[:200])
+    s, ok = r["summary"], r["summary"].get("structures_ok") != 0.0
+    num = lambda v: None if v is None or v != v else float(v)  # noqa: E731
+    life = next((f.split(":", 1)[-1].strip() for f in r["flags"] if "life not assessed" in f or "life needs" in f), None)
+    return dict(sf_yield=num(s.get("min_sf_yield")) if ok else None, life=num(s.get("min_life")) if ok else None, stress_note=None if ok else _screen_reason(r["flags"]), life_note=life)
+
+
+def _burnout(s):
+    """The critical heat flux check of a cooling run, as the columns of a result. Both are None when nothing boils."""
+    from bsep_sim.heat import boiling
+    b = boiling.burnout(s)
+    return dict(burnout=b and b["status"], burnout_text=b and b["text"])
+
+
+def _holds(s, limit):
+    """Whether a jacket keeps its limits: the hot wall, the spare fuel pressure, and a coolant that does not dry out at the wall."""
+    spare = s.get("fuel_p_margin")
+    return bool((limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0) and _burnout(s)["burnout"] != "FAIL")
+
+
+def jacket_start(cfg, p, ctx):
+    """A cooling jacket to start from on an engine that has none: straight channels fed by the fuel, sized for this throat. A few depths and widths are
+    tried and the coolest wall that keeps the limits is taken, or the coolest that has a solution. It is a first guess to work on."""
+    from bsep_sim.engine.config import Cooling
+    if cfg.cooling is not None:
+        raise inputs.InputError([dict(path="cooling", message="the engine has a cooling jacket already")])
+    fuel = cfg.operating.fuel
+    if getattr(cfg.operating, "fuel_water", None):
+        raise inputs.InputError([dict(path="operating.fuel_water", message="the fuel holds water, and no properties of that blend as a coolant are held")])
+    if fuel not in COOLANT_T:
+        raise inputs.InputError([dict(path="operating.fuel", message="no coolant properties are held for this fuel, so it cannot cool a jacket")])
+    ctx.own_progress()
+    liner, d_t, wall, rib = cfg.liner or "IN718_wrought_Haynes", compute.tier1(cfg)["geometry"]["d_t"], 0.8e-3, 1.0e-3
+    tried, why = [], ""
+    sizes = [(w, h) for w in (1.0e-3, 1.4e-3) for h in (1.0e-3, 1.5e-3, 2.2e-3)]
+    for i, (w, h) in enumerate(sizes):
+        ctx.check()
+        ctx.progress(i / len(sizes), f"size {i + 1} of {len(sizes)}")
+        n = max(6, 2 * int(3.14159 * (d_t + 2 * wall) / (w + rib) / 2))
+        circuit = dict(coolant=fuel, n_channels=n, width=dict(chamber=1.4 * w, throat=w, exit=1.4 * w), height=dict(chamber=1.4 * h, throat=h, exit=1.4 * h), wall=dict(chamber=wall, throat=wall, exit=wall),
+                       T_in=COOLANT_T[fuel], ra=1.0e-5, n_stations=120)
+        if cfg.feed is None:          # the march needs a pressure at one end
+            circuit["p_in"] = 1.6 * cfg.operating.pc
+        Cooling(**circuit)
+        patch = dict(cooling=[circuit], liner=liner)
+        c2, err = _variant(cfg, dict(cooling=[dict(circuit, n_stations=60)], liner=liner))
+        if c2 is None:
+            why = why or err
+            continue
+        try:
+            s = compute.analyse_cooled(c2)[0].summary
+        except Exception as e:  # noqa: BLE001 - a size without a solution is left out
+            why = why or str(e)[:200]
+            continue
+        lims = compute.merged_limits(None, c2)
+        limit, melt = ((lims.get(k) or {}).get("max") for k in ("T_wg_max", "T_wg_melt"))
+        melt = melt or (compute.melting_data(c2.liner) or [None])[0]
+        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and s["T_wg_max"] > melt, T_wg_max_K=float(s["T_wg_max"]), ok=_holds(s, limit), limit_K=limit, **_burnout(s)))
+    if not tried:
+        raise inputs.InputError([dict(path="cooling", message=f"no start size of a jacket has a solution on this engine: {why}")])
+    best = min(tried, key=lambda t: (not t["ok"], t["T_wg_max_K"]))
+    return dict(task="jacket_start", liner=liner, liner_set=cfg.liner is None, tried=len(sizes), **best)
+
+
+def jacket_check(cfg, p, ctx):
+    """Whether the jacket of a new engine keeps its limits. When it does not, the sizes of jacket_start are tried in its place."""
+    if cfg.cooling is None:
+        return dict(task="jacket_check", ok=True, patch=None)
+    ctx.own_progress()
+    now, why = None, ""
+    try:
+        c2 = cfg.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in cfg.cooling]))
+        s, lims = compute.analyse_cooled(c2)[0].summary, compute.merged_limits(None, c2)
+        limit, spare = (lims.get("T_wg_max") or {}).get("max"), s.get("fuel_p_margin")
+        now = dict(T_wg_max_K=float(s["T_wg_max"]), limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5,
+                   ok=_holds(s, limit), **_burnout(s))
+        if now["ok"]:
+            return dict(task="jacket_check", patch=None, before=now, **now)
+    except Exception as e:  # noqa: BLE001 - a jacket without a solution is replaced
+        why = str(e)[:200]
+    bare = cfg.model_copy(update=dict(cooling=None))
+    try:
+        d = jacket_start(bare, p, ctx)
+    except inputs.InputError as e:
+        return dict(task="jacket_check", ok=False, patch=None, before=now, error=str(e)[:240] or why)
+    out = dict(d, task="jacket_check", before=now, why=why)
+    if not d["ok"]:          # the highest O/F below the one asked for at which one of the sizes holds
+        for step in (0.9, 0.8, 0.7, 0.6):
+            ctx.check()
+            of = round(cfg.operating.of * step, 2)
+            c2 = _variant(bare, {"operating.of": of})[0]
+            try:
+                low = jacket_start(c2, p, ctx) if c2 is not None else None
+            except inputs.InputError:
+                continue
+            if low and low["ok"]:
+                return dict(out, of_ok=of, of_T_K=low["T_wg_max_K"])
+    return out
+
+
+# what a screen of the cooling run adds to its summary
+_SCREENS = ("wall2d_T_wg_max", "axial_T_peak_1d", "axial_T_peak_screen", "ipa_decomp_conv_bulk", "ipa_decomp_conv_wall_film", "tbc_T_surface_max", "tbc_T_bond_max", "gas_rough_F_max")
+
+
+def st_variants(cfg, p, ctx):
+    """The design as it is and with each patch of p["variants"] ([{label, patch}], at most 8), one cooling march each."""
+    vs = p.get("variants")
+    if not isinstance(vs, list) or not 1 <= len(vs) <= 8 or not all(isinstance(v, dict) and isinstance(v.get("patch"), dict) and isinstance(v.get("label"), str) for v in vs):
+        raise inputs.InputError([dict(path="variants", message="1 to 8 entries with a label and a patch")])
+    if cfg.cooling is None:
+        raise inputs.InputError([dict(path="cooling", message="this comparison needs a cooling circuit")])
+    ctx.own_progress()
+    rows = []
+    for i, v in enumerate([dict(label="This design", patch={})] + vs):
+        ctx.check()
+        ctx.progress(i / (len(vs) + 1), v["label"][:80])
+        c2, err = _variant(cfg, v["patch"])
+        row = dict(label=v["label"][:80])
+        if c2 is None:
+            rows.append(dict(row, error=err))
+            continue
+        try:
+            res = compute.analyse_cooled(c2)[0]
+        except Exception as e:  # noqa: BLE001 - a variant that has no solution is shown as such
+            rows.append(dict(row, error=str(e)[:200]))
+            continue
+        if c2.screens is not None and c2.screens.wall_section:          # the server solves the section after the march
+            row["wall2d_T_wg_max"] = compute.tier2(c2)["summary"].get("wall2d_T_wg_max")
+        rows.append(dict(row, **_metrics(res), limit_K=(compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"),
+                         **{k: float(res.summary[k]) for k in _SCREENS if res.summary.get(k) is not None}))
+    return dict(task="st_variants", rows=rows)
+
+
+def pair_patch(cfg, fuel, ox):
+    """What a change of propellants needs besides their names, so that the design still works out: the temperature of each liquid, and a circuit
+    cooled by a propellant that is no longer there takes the fuel. Returns the patch and what it did, in words."""
+    from bsep_sim.optimise.propellants import N2O_T
+    o, say = cfg.operating, []
+    patch = {"operating.fuel": fuel, "operating.oxidizer": ox}
+    fT = COOLANT_T[fuel]
+    if fuel != o.fuel:
+        patch["operating.fuel_T"] = fT
+    if ox != o.oxidizer:
+        patch["operating.ox_T"] = N2O_T if ox == "N2O" else None
+        if ox == "N2O":
+            say.append(f"N2O at {N2O_T:.0f} K")
+    for i, k in enumerate(cfg.cooling or []):
+        gone = k.coolant == o.fuel and fuel != o.fuel or k.coolant in ("LOX", "IPA", "ETHANOL", "METHANE", "RP1") and k.coolant not in (fuel, ox)
+        if gone:
+            patch.update({f"cooling.{i}.coolant": fuel, f"cooling.{i}.T_in": fT})
+            say.append(f"{fuel} cools the jacket from {fT:.0f} K")
+    if cfg.injector is not None and (ox != "LOX" or fuel not in ("IPA", "ETHANOL")):          # the swirl model is coded for LOX with IPA or ethanol
+        n = 4 * cfg.injector.n_elements
+        patch.update({"injector": None, "orifice_injector": dict(n_holes_ox=n, n_holes_fuel=n, cd_ox=0.66, cd_fuel=0.66, cd_source="Dyer 2007, sharp-edged holes")})
+        say.append(f"{n} plain holes a side in place of the swirl elements")
+    return patch, say
+
+
+# shares of the best O/F tried in turn, until the jacket keeps the wall under its limit
+_OF_STEPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42)
+
+
+def _pair_at(cfg, patch, ox):
+    """One propellant patch: specific impulse, hot wall, spare pressure of the side that cools, and ok when no limit is passed."""
+    c2, err = _variant(cfg, patch)
+    out = dict(patch=patch, of=patch["operating.of"], ok=False)
+    if c2 is None:
+        return dict(out, error=err)
+    try:
+        out["isp"] = float(compute.tier1(c2)["perf"]["isp_sl"])
+        if c2.cooling is None:
+            return dict(out, ok=True)
+        c2 = c2.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in c2.cooling]))
+        res = compute.analyse_cooled(c2)[0]
+    except Exception as e:  # noqa: BLE001 - a point the jacket cannot work at is shown as such
+        return dict(out, error=str(e)[:240])
+    s, limit = res.summary, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max")
+    spare = s.get("ox_p_margin" if c2.cooling[0].coolant == ox else "fuel_p_margin")
+    return dict(out, T_wg_max_K=float(s["T_wg_max"]), spare_bar=None if spare is None else float(spare) / 1e5, limit_K=limit,
+                ok=(limit is None or s["T_wg_max"] <= limit) and (spare is None or spare >= 0))
+
+
+def st_pairs(cfg, p, ctx):
+    """The design with each propellant pair of p["pairs"] ([[ "LOX/IPA", O/F], ...]), one cooling march each: what a click on Use would give."""
+    pairs = p.get("pairs")
+    if not isinstance(pairs, list) or not 1 <= len(pairs) <= 10 or not all(isinstance(x, list) and len(x) == 2 and str(x[0]).count("/") == 1 and isinstance(x[1], (int, float)) and x[1] > 0 for x in pairs):
+        raise inputs.InputError([dict(path="pairs", message="1 to 10 pairs with an O/F each")])
+    from bsep_sim.thermochem import cea
+    ctx.own_progress()
+    rows = []
+    for i, (pair, of) in enumerate(pairs):
+        ctx.check()
+        ctx.progress(i / len(pairs), f"pair {i + 1} of {len(pairs)}: {pair}")
+        ox, fuel = pair.split("/")
+        if ox not in cea.OXIDIZERS or fuel not in cea.FUELS:
+            raise inputs.InputError([dict(path="pairs", message=f"{pair}: not a held pair")])
+        patch, say = pair_patch(cfg, fuel, ox)
+        row = dict(pair=pair, changes=say, patch=dict(patch, **{"operating.of": round(float(of), 3)}))
+        for step in _OF_STEPS if cfg.cooling is not None else (1.0,):
+            ctx.check()
+            got = _pair_at(cfg, dict(patch, **{"operating.of": round(float(of) * step, 3)}), ox)
+            if step == 1.0 or got.get("ok"):
+                row = dict(row, error=None)
+                row.update(got)
+            if got.get("ok"):
+                break
+        if row.get("ok") and cfg.cooling is not None and cfg.structures is not None:          # what the Structure stage would then say
+            c2 = _variant(cfg, row["patch"])[0]
+            row["structure"] = _wall_screen(c2, ctx)["stress_note"] if c2 is not None else None
+        rows.append(row)
+    return dict(task="st_pairs", rows=rows, cooled=cfg.cooling is not None)
+
+
+# inlet temperature a coolant that is not a propellant of the design is taken at, K: room temperature, or near the boiling point at 1 atm
+COOLANT_T = dict(IPA=293.15, ETHANOL=293.15, WATER=293.15, RP1=293.15, METHANE=111.0, LOX=90.17)          # methane below its boiling point at 1 atm, 111.67 K
+
+
+def st_coolants(cfg, p, ctx):
+    """The jacket of the design with each coolant, one cooling march each. A propellant keeps its own flow. Any other coolant gets the flow and the inlet pressure
+    of the present one, which makes the rows comparable and needs a supply of its own."""
+    if cfg.cooling is None:
+        raise inputs.InputError([dict(path="cooling", message="a coolant comparison needs a cooling circuit")])
+    from bsep_sim.thermochem import cea
+    ctx.own_progress()
+    now, o = cfg.cooling[0].coolant, cfg.operating
+    base = compute.analyse_cooled(cfg)[0]
+    s = base.summary
+    mdot, p_in = float(s[f"c0_{now}_mdot"]), float(s[f"c0_{now}_p_in"])
+    rows = []
+    for i, nm in enumerate(COOLANT_T):
+        ctx.check()
+        ctx.progress(i / len(COOLANT_T), f"coolant {i + 1} of {len(COOLANT_T)}: {nm}")
+        prop = nm == o.fuel or nm == o.oxidizer
+        patch = {"cooling.0.coolant": nm}
+        if nm != now:
+            patch.update({"cooling.0.T_in": float((o.fuel_T if nm == o.fuel else o.ox_T if nm == o.oxidizer else None) or COOLANT_T[nm]),
+                          "cooling.0.mdot": None if prop else mdot, "cooling.0.p_in": None if prop else p_in})
+        c2, err = _variant(cfg, patch) if prop or nm == "WATER" else (None, "Cools the jacket only when it is the fuel")
+        row = dict(coolant=nm, supply="fuel" if nm == o.fuel else "oxidiser" if nm == o.oxidizer else "own", T_in_K=c2.cooling[0].T_in if c2 else None, patch=patch)
+        if c2 is None:
+            rows.append(dict(row, error=err))
+            continue
+        try:
+            res = compute.analyse_cooled(c2)[0]
+        except Exception as e:  # noqa: BLE001 - a coolant that has no solution is shown as such
+            rows.append(dict(row, error=str(e)[:200]))
+            continue
+        row.update(_metrics(res), limit_K=(compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max"))
+        if nm == o.oxidizer:          # the spare pressure of the side that feeds the jacket
+            row["pressure_margin_bar"] = None if res.summary.get("ox_p_margin") is None else float(res.summary["ox_p_margin"]) / 1e5
+        elif not prop:
+            row["pressure_margin_bar"] = None
+        rows.append(row)
+    return dict(task="st_coolants", rows=rows, current=now, mdot=mdot, p_in=p_in, coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K"), cfg),
+                not_held=[f for f in cea.OXIDIZERS if f not in COOLANT_T])
 
 
 def st_opmap(cfg, p, ctx):
@@ -186,7 +453,7 @@ _COOL = [("T_wg", "Hot wall", "T", None), ("jacket_dp", "Jacket pressure drop", 
 _SIZE = [("isp", "Sea-level Isp, 1-D", "s", 1), ("d_t", "Throat diameter", "Lmm", 2), ("mdot", "Total flow", "M", 3)]
 RANGE_COLUMNS = dict(
     combustion=_SIZE + _COOL,
-    nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1)] + _COOL,
+    nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1), ("d_e", "Exit diameter", "Lmm", 1), ("sep", "Exit p / separation p", "", 2), ("cd", "Throat Cd", "", 4)] + _COOL,
     material=_COOL + [("sf_yield", "Yield factor", "", 3)],
     cooling=_COOL + [("T_out", "Coolant outlet", "T", None)],
     structure=_COOL[:1] + [("sf_yield", "Yield factor", "", 3), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
@@ -232,7 +499,7 @@ def _range_row(cfg, stage, ctx):
     """The RANGE_COLUMNS values of one design, in SI (deg for angles). None where the design cannot give one."""
     t1 = compute.tier1(cfg)
     perf, geo, fd = t1["perf"], t1["geometry"], t1.get("feed") or {}
-    row = dict(notes=_missing(cfg, stage), isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"])
+    row = dict(notes=_missing(cfg, stage), isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"], d_e=geo["d_e"], sep=perf["pe_over_psep"], cd=perf["cd_throat"])
     for k, name in (("fuel", "fuel_flow_spare"), ("ox", "ox_flow_spare")):
         f = fd.get(k) or {}
         row[name] = None if f.get("mdot_max") is None else f["mdot_max"] - f["mdot"]
@@ -339,8 +606,10 @@ def st_range(cfg, p, ctx):
         ctx.check()
         ctx.progress(i / len(values), f"point {i + 1} of {len(values)}")
         patch = {path: x for path in paths}
-        if "operating.fuel" in paths:          # a circuit cooled by the fuel carries the fuel that is burnt
-            patch.update({f"cooling.{j}.coolant": x for j, k in enumerate(cfg.cooling or []) if k.coolant == cfg.operating.fuel})
+        if "operating.fuel" in paths or "operating.oxidizer" in paths:          # the temperatures and the coolant go with the propellants
+            patch.update(pair_patch(cfg, *((x, cfg.operating.oxidizer) if "operating.fuel" in paths else (cfg.operating.fuel, x)))[0])
+        if "chamber.divergent" in paths:
+            patch = shape_patch(cfg, x)
         c2, err = _variant(cfg, patch)
         if c2 is None:
             rows.append(dict(x=x, error=err))
@@ -358,6 +627,88 @@ def st_range(cfg, p, ctx):
                 throat_held=cfg.chamber.r_t is not None)
 
 
-TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range)
-DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
-                    st_range="one input over its Range: the results of its stage at each value")
+_SHAPE = ("chamber.eps", "chamber.l_frac", "chamber.theta_n_deg", "chamber.theta_e_deg", "chamber.r2_over_rt", "chamber.divergent", "chamber.alpha_deg")
+
+
+def shape_patch(cfg, shape):
+    """What a nozzle shape needs besides its name, where the design does not hold it: a 15 degree cone, a bell of 80 % length, angles from Rao's
+    chart when only one is held, and throat radii the method of characteristics can start from."""
+    c, out = cfg.chamber, {"chamber.divergent": shape}
+    if shape == "cone":
+        if c.alpha_deg is None:
+            out["chamber.alpha_deg"] = 15.0
+        return out
+    if c.l_frac is None:
+        out["chamber.l_frac"] = 0.8
+    if shape == "parabola" and (c.theta_n_deg is None) != (c.theta_e_deg is None):
+        out.update({"chamber.theta_n_deg": None, "chamber.theta_e_deg": None})
+    if shape in ("tic", "toc"):
+        if not c.r2_over_rt > 0:
+            out["chamber.r2_over_rt"] = 0.382
+        if c.r1_over_rt < 0.6:
+            out["chamber.r1_over_rt"] = 1.5
+    return out
+
+
+def _nozzle_row(cfg, march, contour):
+    """Gas-side results of one design in SI (angles in deg, residence time in s), from the first tier, so a number here is the one the pages show."""
+    import math
+
+    from bsep_sim.nozzle import performance
+    from bsep_sim.stability.chug import gas_residence_time_gamma
+    t1 = compute.tier1(cfg.model_copy(update=dict(cooling=None, feed=None)))
+    p, g, c = t1["perf"], t1["geometry"], cfg.chamber
+    lam, isp_div = p["lambda_div"], p["isp_sl_div"]
+    if p["separated"]:
+        isp_div = None      # the divergence loss is worked out for a nozzle that flows full
+    x, r = g["contour_x_mm"], g["contour_r_mm"]
+    area = 2 * math.pi * sum(0.5 * (r[i] + r[i + 1]) * math.hypot(x[i + 1] - x[i], r[i + 1] - r[i]) for i in range(len(x) - 1)) * 1e-6
+    psep = p["pe_over_psep"]
+    row = dict(isp=p["isp_sl"], isp_div=isp_div, isp_vac=p["isp_vac_ideal"] * p["eta_cstar"], cf=p["cf_amb"], cf_vac=p["cf_vac"], pe=p["pe"], pe_over_pa=p["pe_over_pamb"],
+               sep=psep if psep is not None and math.isfinite(psep) else None, separated=p["separated"], lam=lam, cd=p["cd_throat"], eps=p["eps"], thrust=p["thrust"], mdot=p["mdot"],
+               d_t=g["d_t"], d_e=g["d_e"], d_c=g["d_c"], length=g["length"], l_chamber=-g["x_injector"], l_div=g["x_exit"], v_chamber=g["v_chamber"], area=area,
+               t_res=gas_residence_time_gamma(g["l_star"], p["cstar"], p["gamma"]), theta_n=p["bell_theta_n_deg"] or p["moc_theta_arc_deg"], theta_e=p["bell_theta_e_deg"] or p["moc_theta_exit_deg"])
+    if march and cfg.cooling is not None:
+        m = _metrics(compute.analyse_cooled(cfg)[0])
+        row.update(T_wg=m["T_wg_max_K"], q=None if m["q_max_MW_m2"] is None else 1e6 * m["q_max_MW_m2"])
+    if contour:
+        k = max(1, len(x) // 240)
+        i = sorted(set(range(0, len(x), k)) | {len(x) - 1, min(range(len(r)), key=lambda j: r[j])})
+        row["contour"] = dict(x_mm=[float(x[j]) for j in i], r_mm=[float(r[j]) for j in i])
+    return row
+
+
+def st_nozzle(cfg, p, ctx):
+    """The nozzle of the open design with a few inputs changed, one row for each item. p: items = [{x, patch}] with paths of the operating and
+    chamber blocks, or {x, alt} for an altitude in m on the throat of the design; march (hot wall too); contour (the wall of each)."""
+    items = p.get("items")
+    if not isinstance(items, list) or not 1 <= len(items) <= 40 or not all(isinstance(i, dict) for i in items):
+        raise inputs.InputError([dict(path="items", message="1 to 40 designs")])
+    ctx.own_progress()
+    rows, r_t = [], None
+    for n, it in enumerate(items):
+        ctx.check()
+        ctx.progress(n / len(items), f"point {n + 1} of {len(items)}")
+        x, patch, alt = it.get("x"), dict(it.get("patch") or {}), it.get("alt")
+        if not all(isinstance(k, str) and k.startswith(("chamber.", "operating.")) for k in patch):
+            raise inputs.InputError([dict(path="items", message="only inputs of the operating point and the chamber")])
+        if "chamber.divergent" in patch:
+            patch = {**shape_patch(cfg, patch["chamber.divergent"]), **patch}
+        if cfg.chamber.lambda_div is not None and any(k in _SHAPE for k in patch):
+            patch.setdefault("chamber.lambda_div", None)      # it was given for the bell of the design
+        try:
+            if alt is not None:
+                from bsep_sim.flight import atmosphere
+                if r_t is None:
+                    r_t = compute.tier1(cfg.model_copy(update=dict(cooling=None, feed=None)))["geometry"]["r_t"]
+                patch.update({"chamber.thrust": None, "chamber.r_t": r_t, "operating.p_amb": atmosphere.pressure(float(alt))})
+            c2, err = _variant(cfg, patch)
+            rows.append(dict(x=x, error=err) if c2 is None else dict(x=x, **_nozzle_row(c2, bool(p.get("march")), bool(p.get("contour")))))
+        except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
+            rows.append(dict(x=x, error=str(e)[:300]))
+    return dict(task="st_nozzle", rows=rows, throat_held=cfg.chamber.r_t is not None)
+
+
+TASKS = dict(st_materials=st_materials, st_coolants=st_coolants, st_variants=st_variants, st_pairs=st_pairs, jacket_start=jacket_start, jacket_check=jacket_check, st_opmap=st_opmap, st_range=st_range, st_nozzle=st_nozzle)
+DESCRIPTIONS = dict(jacket_start="a cooling jacket to start from on an engine that has none", jacket_check="whether the jacket of a new engine keeps its limits, or a start size that does", st_pairs="the design with each propellant pair and its cooling", st_variants="the design beside variants of it: hot wall, outlet, pressure drop", st_materials="the design with each liner material: hot wall, its limit, margins, yield factor and life", st_coolants="the jacket with each coolant: hot wall, outlet, pressure drop", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
+                    st_range="one input over its Range: the results of its stage at each value", st_nozzle="the nozzle with a few inputs changed: size, thrust coefficient, exit pressure, separation, contour")

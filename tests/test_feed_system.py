@@ -300,6 +300,28 @@ def test_venturi_sets_the_lox_flow_in_the_burn(demo):
     assert b.series["mdot_ox"][-1] == pytest.approx(hand, rel=2e-3)
 
 
+def test_a_burn_time_far_past_the_liquid_ends_when_the_tank_is_empty(demo):
+    """The longest fire on a stand tank can be 249.6 s, while the fuel here lasts (5.0 - 0.15) L x 781 kg/m3 / 0.60 kg/s = 6.3 s."""
+    fs = FeedSystem(**EXAMPLE)
+    a, b = (S.burn(demo[1], fs, d) for d in (249.6, 8.0))
+    assert a.summary["burn"] == pytest.approx(4.85e-3 * 781.0 / 0.60, rel=0.01) and a.summary["burn"] == pytest.approx(b.summary["burn"], rel=1e-6)
+    assert any(f.startswith("FEED: the burn stops at 6.3") and f.endswith("of 249.6 s: fuel used up") for f in a.flags)
+    assert a.summary["p_bottle_end"] == pytest.approx(b.summary["p_bottle_end"], rel=1e-6)
+    assert next(c for c in a.checks if c["quantity"] == "Bottle pressure at the end")["ratio"] == pytest.approx(1.0, abs=2e-3)
+
+
+def test_a_nearly_full_tank_does_not_break_the_gas_balance(demo):
+    """5 mL of gas over 5.995 L of fuel: one step of a 5 s burn takes 19 times that. The end state, worked out without steps, agrees."""
+    d = example()
+    d["fuel"]["tank"]["liquid"] = 5.995e-3
+    fs = FeedSystem(**d)
+    b = S.burn(demo[1], fs, 5.0)
+    assert b.summary["burn"] == 5.0 and b.summary["regulated_until"] is None
+    assert next(c for c in b.checks if c["quantity"] == "Bottle pressure at the end")["ratio"] == pytest.approx(1.0, abs=2e-3)
+    vol = dict(fuel=3.9e-3, ox=3.2e-3)
+    assert S.bottle_volume_needed(fs, vol) == pytest.approx(S.bottle_volume_needed(FeedSystem(**EXAMPLE), vol), rel=0.01)
+
+
 @pytest.mark.slow
 def test_small_bottle_and_empty_tank_end_the_burn(demo):
     b = S.burn(demo[1], FeedSystem(**example(bottle=dict(volume=2.5e-3, p=300e5))), 20.0)

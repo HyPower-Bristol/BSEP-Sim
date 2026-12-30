@@ -856,14 +856,15 @@ def test_a_built_part_offers_its_generator_parameters(tmp_path, monkeypatch):
 # ---- the overhang view under Make -----------------------------------------------------------------------------------------------------------------------------
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_overhang_view_shows_bad_angles_hot():
-    """The colour scale of the Make view runs from 90 deg (a vertical face, the coldest band) to the print limit (the hottest band), and flatter faces stay hottest."""
+    """The colour scale of the Make view runs from 0 (a vertical wall, the coldest band) to the print limit (the hottest band), and flatter faces stay hottest.
+    The overhang is from vertical, so a limit held as 35 deg from horizontal is 55."""
     src = (ROOT / "bsep_sim" / "web" / "cae" / "js" / "view.js").read_text(encoding="utf-8")
     fn = next(ln for ln in src.splitlines() if ln.strip().startswith("C.overhangRange"))
     band = next(ln for ln in src.splitlines() if ln.strip().startswith("const band = "))
     code = ("const C={},NB=()=>12,palN=n=>Array.from({length:n},(_,i)=>i);" + fn + band +
             "const m={ranges:{roof:C.overhangRange({checks:[{name:'roof_min',min:35}]})}};"
-            "console.log(JSON.stringify([m.ranges.roof,[90,60,45,35,20].map(a=>band('roof',a,m)),C.overhangRange(null)]))")
+            "console.log(JSON.stringify([m.ranges.roof,[0,30,45,55,70].map(a=>band('roof',a,m)),C.overhangRange(null)]))")
     out = subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     rng, bands, none = json.loads(out)
-    # 12 bands over 55 deg: 60 deg is 30/55 of the way (band 6), 45 deg 45/55 (band 9)
-    assert rng == [90, 35] and bands == [0, 6, 9, 11, 11] and none == [90, 35]
+    # 12 bands over 55 deg: 30 deg is 30/55 of the way (band 6), 45 deg 45/55 (band 9)
+    assert rng == [0, 55] and bands == [0, 6, 9, 11, 11] and none == [0, 55]

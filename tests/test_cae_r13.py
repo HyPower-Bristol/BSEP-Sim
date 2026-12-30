@@ -34,21 +34,20 @@ def test_scripts_parse(f):
 
 
 def test_cards_are_on_their_pages_and_in_the_tree():
-    m, html = _js("r13_models.js"), (ROOT / "bsep_sim/web/cae/index.html").read_text(encoding="utf-8")
+    m, view, html = _js("r13_models.js"), _js("branch.js"), (ROOT / "bsep_sim/web/cae/index.html").read_text(encoding="utf-8")
     assert html.index("opts.js") < html.index("r13_models.js") < html.index("main.js")
     for stage, secs in (("combustion", ["sec-products"]), ("nozzle", ["sec-expand", "sec-rules"]), ("injector", ["sec-fplate"]), ("cooling", ["sec-soak", "sec-uncooled"])):
         body = next(ln for ln in m.splitlines() if ln.strip().startswith(f"mount('{stage}'"))
         for s in secs:
-            assert f"card('{s}'" in body and re.search(rf"kid\('{stage}', '[\d.]+', '[^']+', '{s}'\)", m), s
+            assert f"card('{s}'" in body and f"'{s}'," in view, s          # a branch of the tree shows it
     o = _js("opts.js")
     assert "'cooling.0.curvature'" in o and "supercritical_regime" in o and "C.faceRows" in _js("st_inj.js")
 
 
 def test_tree_numbers_are_free():
-    """A number that another script already uses would drop the entry from the tree without a word."""
-    mine = re.findall(r"kid\('\w+', '([\d.]+)'", _js("r13_models.js"))
-    other = {n for f in JS.glob("*.js") if f.name != "r13_models.js" for n in re.findall(r"(?:T\(|id: )'(\d+\.\d+)'", f.read_text(encoding="utf-8"))}
-    assert len(mine) == len(set(mine)) == 6 and not set(mine) & other
+    """A number that is used twice would drop an entry from the tree without a word."""
+    ids = re.findall(r"T\('(\d+\.\d+)'", _js("state.js")) + [n for f in JS.glob("*.js") for n in re.findall(r"\{ id: '(\d+\.\d+)', label:", f.read_text(encoding="utf-8"))]
+    assert len(ids) == len(set(ids))
 
 
 def test_wiki_links_of_the_cards_resolve():

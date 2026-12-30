@@ -142,7 +142,7 @@ def test_command_line(tmp_path, capsys):
 def test_page_previews_before_it_assigns():
     s = (JS / "st_material.js").read_text(encoding="utf-8")
     pick = s[s.index("closest('tr[data-mpick]')"):]
-    assert "engine.edit" not in pick[:pick.index("return;")] and "#matUse" in s and "NOT CHECKED: no limit held" in s
+    assert "engine.edit" not in pick[:pick.index("return;")] and "#matUse" in s and "NOT CHECKED: no limit held" in (JS.parents[2] / "server/cae_studies.py").read_text(encoding="utf-8")
 
 
 def test_narloy_specific_heat_against_its_grid_lines():

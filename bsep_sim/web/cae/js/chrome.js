@@ -21,8 +21,9 @@
     C.dialog('Open model', '<div class="dbody" style="margin-top:10px"><table><tr><th>Name</th><th>Kind</th></tr>' + rows + '</table></div>', [['Cancel', 'cancel']]).addEventListener('click', e => { const r = e.target.closest('tr.pick'); if (r) { C.closeDialog(); C.openDesign(r.dataset.k, r.dataset.n).catch(x => C.log(x.message, 'e')); } });
   };
   C.saveDialog = () => {
-    const src = engine.s.src || {}, nm = src.kind === 'design' ? src.name : (engine.cfg.name || 'design') + '_copy';
-    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,59}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
+    const src = engine.s.src || {}, nm = src.kind === 'design' ? src.name : src.kind === 'new' && engine.cfg.name ? engine.cfg.name : (engine.cfg.name || 'design') + '_copy';      /* an engine made here keeps its name. An example is saved as a copy */
+    let taken = [], asked = ''; api('GET', '/api/designs').then(d => { taken = (d.designs || d || []).map(x => x.name || x); }, () => { });
+    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div><div class="em" id="svErr" role="alert" style="margin:0 14px 6px"></div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,59}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } if (taken.includes(n) && asked !== n && !(src.kind === 'design' && src.name === n)) { asked = n; q('#svErr', m).textContent = 'A saved design has this name. Press OK again to replace it, or give another name.'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
   };
   C.save = () => { const s = engine.s.src || {}; if (s.kind === 'design') engine.save(s.name).then(() => { C.log('Model saved: ' + s.name, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); else C.saveDialog(); };
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
@@ -94,7 +95,7 @@
       ({ New: () => C.newEngineDialog(), Open: C.openDialog, Save: C.save, Print: () => window.print(), Shaded: () => { A.wire = false; C.renderToolbar(); C.drawView(); }, Wireframe: () => { A.wire = true; C.renderToolbar(); C.drawView(); }, Pan: () => { A.tool = A.tool === 'pan' ? null : 'pan'; C.renderToolbar(); }, Rotate: () => { A.tool = A.tool === 'rot' ? null : 'rot'; C.renderToolbar(); }, Zoom: () => { if (A.view === '3d' && C.view3d) { C.view3d.zoom(1 / 1.3); return; } A.vz.k = Math.min(8, A.vz.k * 1.3); C.drawView(); }, Fit: C.fitView, Select: () => { A.tool = null; C.renderToolbar(); }, 'Job manager': C.toggleJobs, Undo: C.undo, Redo: C.redo, 'Colour code': () => C.setCmap(A.cmap === 'rainbow' ? 'perceptual' : 'rainbow') }[a] || (() => { }))();
     });
     const cs = q('#cmapsel'); cs.onclick = e => { const r = cs.getBoundingClientRect(); C.menuAt(r.left, r.bottom, [sa('Abaqus rainbow', () => C.setCmap('rainbow')), sa('Perceptual', () => C.setCmap('perceptual'))]); };
-    const us = q('#unitsel'); us.onclick = () => { const r = us.getBoundingClientRect(); C.menuAt(r.left, r.bottom, [sa('bar, K, mm', () => { setUnit('p', 'bar'); setUnit('t', 'K'); setUnit('l', 'mm'); C.renderToolbar(); C.pageRefresh(true); }), sa('psi, °C, in', () => { setUnit('p', 'psi'); setUnit('t', 'C'); setUnit('l', 'in'); C.renderToolbar(); C.pageRefresh(true); })]); };
+    const us = q('#unitsel'); us.onclick = () => { const r = us.getBoundingClientRect(); C.menuAt(r.left, r.bottom, [sa('bar, K, mm', () => { setUnit('p', 'bar'); setUnit('t', 'K'); setUnit('l', 'mm'); C.renderToolbar(); C.pageRefresh(true); }), sa('atm, K, mm', () => { setUnit('p', 'atm'); setUnit('t', 'K'); setUnit('l', 'mm'); C.renderToolbar(); C.pageRefresh(true); }), sa('psi, °C, in', () => { setUnit('p', 'psi'); setUnit('t', 'C'); setUnit('l', 'in'); C.renderToolbar(); C.pageRefresh(true); })]); };
   };
   window.redrawAll = () => { try { C.pageRefresh(true); } catch (e) { } };     // core.js calls this after a unit change
 
@@ -109,7 +110,7 @@
     q('#ctx').innerHTML = '<label>Module:<span class="sel mod" id="modsel">' + H(test ? cur.id + '  ' + cur.label : cur.n + '  ' + cur.name) + '</span></label><label>Model:<span class="sel" id="modelsel" style="min-width:150px">' + H(nm) + '</span></label><label>Case:<span class="sel" id="casesel">' + H(A.cs) + '</span></label>'
       + '<div class="seg" id="modeseg"><button data-m="design" class="' + (!test ? 'on' : '') + '">Design</button><button data-m="test" class="' + (test ? 'on' : '') + '">Test</button></div>'
       + '<span class="pill" title="' + H(((sg.reasons || []).filter(x => x.st === sg.status).map(x => x.text).join('; ')) || sg.why || '') + '">' + GL[fails.length ? 'warn' : sg.status] + '<span>' + (C.heatHead && C.heatHead(sg) ? H(C.heatHead(sg)) : sg.word + (sg.status === 'stale' && sg.cause ? ': ' + H(sg.cause.label) : sg.status === 'need' ? ': ' + H((sg.why || '').replace(/^Needs /, '')) : (sg.status === 'fail' || sg.status === 'warn') && sg.why ? ': ' + H(sg.why) : '')) + (fails.length ? '. ' + H(fails.map(x => x.name).join(', ')) + (fails.length > 1 ? ' fail' : ' fails') : '') + '</span></span><span class="sp"></span>'
-      + (test ? '' : (n ? '<button class="bt sm" id="rerun" title="Run the stale stages" style="display:flex;align-items:center;gap:6px"><span style="width:13px;height:13px;display:flex">' + GL.stale + '</span>' + n + ' stale, run</button>' : '<span style="color:#1d7a2e">All stages current</span>'))
+      + (test ? '' : (C.coolFail() ? '<span id="nocool" style="color:var(--crit)">' + (engine.s.errWhere === 'tier2' ? 'No cooling result' : 'Not calculated') + '</span>' : n ? '<button class="bt sm" id="rerun" title="Run the stale stages" style="display:flex;align-items:center;gap:6px"><span style="width:13px;height:13px;display:flex">' + GL.stale + '</span>' + n + ' stale, run</button>' : '<span style="color:#1d7a2e">All stages current</span>'))
       + (nx ? '<button class="bt sm def" id="nextbtn" style="min-width:150px">Next: ' + H(stageName(nx)) + '</button>' : '');
     q('#modsel').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); C.menuAt(r.left, r.bottom, test ? ST.TEST.map(t => ({ t: t.id + '  ' + t.label, f: () => C.selectNode(t.id), cur: t.id === A.node })) : ST.STAGES.map(s => ({ t: s.n + '  ' + s.name + (s.coming ? '  (Coming)' : '') + '  [' + S.stages[s.id].word + ']', f: () => C.gotoStage(s.id), cur: s.id === sid }))); };
     q('#modelsel').onclick = () => C.openDialog();
@@ -120,15 +121,19 @@
 
   /* ---------------- dock ---------------- */
   const META = {
-    '1.1': () => ((engine.cfg.operating || {}).oxidizer || 'LOx') + ' / ' + ((engine.cfg.operating || {}).fuel || 'IPA'), '1.2': () => T1() ? kd('P', T1().perf.pc, 0) + ' ' + ku('P') + ', ' + fmt(T1().perf.of, 2) : '', '1.3': () => T1() ? 'T_c ' + kd('T', T1().perf.tc, 0) + ' ' + ku('T') : '', '2.1': () => T1() ? 'ε ' + fmt(T1().perf.eps, 1) : '', '2.2': () => T1() ? fmt(T1().geometry.length * 1e3, 0) + ' mm' : '', '3.2': () => (engine.cfg.liner || '').replace(/_.*/, ''),
+    '1.1': () => ((engine.cfg.operating || {}).oxidizer || 'LOx') + ' / ' + ((engine.cfg.operating || {}).fuel || 'IPA'), '1.2': () => T1() ? kd('P', T1().perf.pc, 0) + ' ' + ku('P') : '', '1.3': () => T1() ? kd('T', T1().perf.tc, 0) + ' ' + ku('T') : '', '2.1': () => T1() ? 'ε ' + fmt(T1().perf.eps, 1) : '', '2.2': () => T1() ? fmt(T1().geometry.length * 1e3, 0) + ' mm' : '', '3.2': () => (engine.cfg.liner || '').replace(/_.*/, ''),
     '4.1': () => ((engine.cfg.cooling || [])[0] || {}).coolant || '', '4.3': () => { const s = T1() && T1().circuits[0] && T1().circuits[0].sections; if (!s) return ''; const lo = Math.min(...s.n_channels), hi = Math.max(...s.n_channels); return lo === hi ? String(lo) : lo + ' to ' + hi; }, '4.5': () => T2() ? kd('T', T2().summary.T_wg_max, 0) + ' ' + ku('T') : '', '5.2': () => C.stress_() ? 'SF ' + fmt(C.stress_().summary.min_sf_yield, 2) : '', '6.1': () => String((engine.cfg.injector || {}).n_elements || ''), '7.1': () => T1() ? kd('P', T1().feed.fuel.delivery, 0) + ' ' + ku('P') : '', '9.1': () => T1() && T1().circuits[0] ? fmt(T1().circuits[0].printability.min_roof_deg, 0) + '°' : ''
   };
   C.stress_ = () => { const t = A.tk.stress; return t && t.d ? t.d : null; };
-  const nodeSt = (node, stage, S) => {
-    if (node.coming) return 'coming'; if (node.input && node.input.some(p => { const v = cfgVal(p); return v === undefined || v === null || v === ''; })) return 'need';
-    const sg = S.stages[stage].status; if (['stale', 'running'].includes(sg)) return sg; if (node.input) return null; if (['fail', 'warn'].includes(sg) && node.sec && /wall|stress|checks|print|fires|ratio/.test(node.sec)) return sg; return null;
+  const row = (o) => '<div class="n' + (o.sel ? ' sel' : '') + (o.here ? ' here' : '') + (o.dim ? ' dimm' : '') + (o.u ? ' u' : '') + (o.acc ? ' acc' : '') + '" data-id="' + o.id + '" tabindex="' + (o.sel ? 0 : -1) + '" title="' + H(String(o.t).replace(/<[^>]*>/g, '') + (o.why ? '\n' + o.why : '')) + '" style="padding-left:' + (4 + o.d * 14) + 'px' + (o.acc ? ';--rc:var(' + o.acc + ')' : '') + '"><span class="ex ' + (o.has ? (o.open ? '' : 'p') : 'no') + '" data-ex></span><span class="ni">' + ico(o.ico) + '</span><span class="nw"><span class="nt">' + o.t + '</span>' + (o.meta ? '<span class="nm">' + H(o.meta) + '</span>' : '') + '</span>' + (o.st ? '<span class="ns" title="' + H(C.STATE.WORD[o.st] + (o.why ? ': ' + o.why : '')) + '">' + GL[o.st] + '</span>' : '') + '</div>';
+  /* a branch and, when it is open, its parts. pre is 'r:' under Results */
+  C.branchRows = (k, s, pre, icon) => {
+    const parts = ST.partsOf(k), has = parts.length > 0, inside = String(A.node || '').startsWith(pre + k.id + '/'), open = has && (A.open.has(pre + k.id) || (inside && !A.shut)), line = (x, d) => {
+      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' || (C.noResult && (C.noResult(x.id) || C.gated(x.id))) ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : x.wip ? 'in progress' : '';
+      return row({ id: pre + x.id, t: ST.num(x.id) + '  ' + x.label, ico: icon(x), d, has: d === 2 && has, open, sel: A.node === pre + x.id, acc: A.node === pre + x.id ? s.accent : '', dim: x.coming || st === 'idle', meta, st: st === 'idle' ? null : st, u: st === 'stale', why });
+    };
+    return line(k, 2) + (open ? parts.map(x => line(x, 3)).join('') : '');
   };
-  const row = (o) => '<div class="n' + (o.sel ? ' sel' : '') + (o.here ? ' here' : '') + (o.dim ? ' dimm' : '') + (o.u ? ' u' : '') + (o.acc ? ' acc' : '') + '" data-id="' + o.id + '" title="' + H(o.why || '') + '" style="padding-left:' + (4 + o.d * 14) + 'px' + (o.acc ? ';--rc:var(' + o.acc + ')' : '') + '"><span class="ex ' + (o.has ? (o.open ? '' : 'p') : 'no') + '" data-ex></span><span class="ni">' + ico(o.ico) + '</span><span class="nt" title="' + H(String(o.t).replace(/<[^>]*>/g, '')) + '">' + o.t + '</span>' + '' + (o.meta ? '<span class="nm">' + H(o.meta) + '</span>' : '') + (o.st ? '<span class="ns" title="' + C.STATE.WORD[o.st] + '">' + GL[o.st] + '</span>' : '') + '</div>';
   C.renderTree = () => {
     const S = C.state, tree = q('#tree'); let h = '';
     qa('.tabs button').forEach(b => b.classList.toggle('on', b.id === 'tab' + A.tab[0].toUpperCase() + A.tab.slice(1)));
@@ -139,8 +144,8 @@
       h += row({ id: 'root', t: H(((engine.cfg || {}).name || 'model')), ico: 'box', d: 0, has: 1, open: 1 });
       ST.TREE.forEach(g => {
         const s = ST.SID[g.stage], sg = S.stages[g.stage], open = A.open.has(g.stage) || (g.stage === A.stage && !A.collapsed), cur = g.stage === A.stage;
-        h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur ? s.accent : '', u: sg.status === 'stale', st: sg.status, why: sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
-        if (open) g.kids.forEach(k => { const st = nodeSt(k, g.stage, S); h += row({ id: k.id, t: k.id + '  ' + k.label, ico: k.input ? 'edit' : k.emb ? 'out' : k.coming ? 'info' : 'xy', d: 2, sel: A.node === k.id, acc: A.node === k.id ? ST.SID[g.stage].accent : '', dim: k.coming, meta: META[k.id] ? META[k.id]() : '', st, u: st === 'stale', why: st === 'fail' || st === 'warn' || st === 'need' ? (S.stages[g.stage].why || '') : '' }); });
+        const shown_ = C.stageShown ? C.stageShown(g, sg) : [sg.status, sg.why || '']; h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur && A.node === g.stage ? s.accent : '', meta: s.wip ? 'in progress' : '', u: sg.status === 'stale', st: shown_[0], why: shown_[0] !== sg.status ? shown_[1] : sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
+        if (open) g.kids.forEach(k => { if (k.grp) h += '<div class="ngrp" role="presentation">' + H(k.grp) + '</div>'; h += C.branchRows(k, s, '', x => (k.input ? 'edit' : k.emb ? 'out' : 'xy')); });
       });
     } else if (A.tab === 'model') {
       h += row({ id: 'troot', t: H(((engine.cfg || {}).name || 'model') + ' (frozen)'), ico: 'bc', d: 0, has: 1, open: 1 });
@@ -151,13 +156,15 @@
       if (A.tab === 'results') h += C.resultRows(row, S);
       list.forEach(k => { h += row({ id: k.id, t: k.label, ico: A.tab === 'studies' ? 'resp' : 'xy', d: 1, sel: A.node === k.id }); });
     }
-    tree.innerHTML = h;
+    if (tree._h === h) return; tree._h = h; C.keepFocus(tree, () => { tree.innerHTML = h; }); const on = q('.n.sel', tree); if (on && A._seen !== A.node) { A._seen = A.node; const r = on.getBoundingClientRect(), t = tree.getBoundingClientRect(); if (r.top < t.top) tree.scrollTop -= t.top - r.top; else if (r.bottom > t.bottom) tree.scrollTop += r.bottom - t.bottom; }      /* the tree alone: scrollIntoView moves the page as well */
+    try { localStorage.setItem('bsepCaeOpen', JSON.stringify([...A.open])); } catch (e) { /* private window */ }
   };
-  const nodeOf = id => { for (const g of ST.TREE) { if (g.stage === id) return { stage: g.stage }; const k = g.kids.find(x => x.id === id); if (k) return Object.assign({ stage: g.stage }, k); } return ST.TEST.concat(ST.STUDIES, ST.RESULTS).find(x => x.id === id) || null; };
-  C.nodeOf = nodeOf;
+  try { JSON.parse(localStorage.getItem('bsepCaeOpen') || '[]').forEach(x => A.open.add(x)); } catch (e) { /* nothing stored */ }
+  const nodeOf = id => { for (const g of ST.TREE) { if (g.stage === id) return { stage: g.stage }; const k = g.kids.find(x => x.id === id); if (k) return Object.assign({ stage: g.stage }, k); } { const f = ST.find(id); if (f) return Object.assign({ stage: f.stage }, f.p); } return ST.TEST.concat(ST.STUDIES, ST.RESULTS).find(x => x.id === id) || null; };
+  C.nodeOf = nodeOf; const inputs_ = nd => (typeof nd.input === 'function' ? nd.input(engine.cfg) : nd.input);      /* the input can depend on the design: elements or plain holes */
   C.selectNode = id => {
     if (/^r:/.test(id)) { C.openResult(id.slice(2)); return; }
-    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false;
+    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const r = /^r:/.test(id) ? 'r:' : '', f = ST.find(id.replace(/^r:/, '')); if (f && ST.partsOf(f.k).length) A.open.add(r + f.k.id); }
     if (A.mode === 'test' || n.stage && !ST.TREE.some(g => g.stage === id) && A.tab !== 'model' && !n.sec && n.emb) { C.openEmbed(n.emb, id); return; }
     if (n.coming) { C.gotoStage(n.stage || A.stage, null, null, id); C.log(n.label + ': model not built (Coming).', 'w'); return; }
     if (A.tab !== 'model') { if (n.emb) C.openEmbed(n.emb, id); else if (n.stage) { A.tab = 'model'; C.gotoStage(n.stage, n.sec); } return; }
@@ -166,15 +173,15 @@
   };
   q('#tree').addEventListener('click', e => {
     const n = e.target.closest('.n'); if (!n) return; const id = n.dataset.id;
-    if (e.target.closest('[data-ex]')) { const id = n.dataset.id.replace(/^r:/, ''); if (ST.SID[id]) { const op = A.open.has(id) || (id === A.stage && !A.collapsed); if (op) { A.open.delete(id); if (id === A.stage) A.collapsed = true; } else { A.open.add(id); A.collapsed = false; } C.renderTree(); } return; }
-    if (id === 'root' || id === 'troot' || id === 'sroot' || id === 'rroot') return;
+    if (e.target.closest('[data-ex]')) { const id = n.dataset.id.replace(/^r:/, ''); if (ST.SID[id]) { const op = A.open.has(id) || (id === A.stage && !A.collapsed); if (op) { A.open.delete(id); if (id === A.stage) A.collapsed = true; } else { A.open.add(id); A.collapsed = false; } C.renderTree(); } else { const k = n.dataset.id; if (n.querySelector('.ex.p')) { A.open.add(k); A.shut = false; } else { A.open.delete(k); A.shut = true; } C.renderTree(); } return; }
+    A.shut = false; if (id === 'root' || id === 'troot' || id === 'sroot' || id === 'rroot') return;
     if (ST.SID[id] && A.mode === 'design') { C.gotoStage(id); return; } C.selectNode(id);
   });
-  q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
+  q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === inputs_(nd)[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
   q('#tree').addEventListener('contextmenu', e => {
     const n = e.target.closest('.n'); if (!n) return; e.preventDefault(); const id = n.dataset.id, nd = nodeOf(id.replace(/^r:/, '')), isSt = !!ST.SID[id];
     const items = isSt ? [{ hd: stageName(id) }, { t: 'Open', f: () => C.gotoStage(id) }, { t: 'Run stage', f: () => C.runStage(id) }, 0, { t: 'Wiki', f: () => C.helpOpen({ combustion: 'perf', nozzle: 'contour', material: 'liner', cooling: 'wall-temp', structure: 'stress', injector: 'injector', feed: 'feed', make: 'channels', igniter: 'igniter', vehicle: 'flight', extension: 'nozzle-ext' }[id] || 'perf') }]
-      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }, nd && nd.input ? { t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } } : 0, { t: 'Wiki', f: () => C.helpOpen('perf') }].filter(x => x !== 0 || true);
+      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }].concat(C.nodeMenu ? C.nodeMenu(id.replace(/^r:/, '')) : [], nd && nd.input ? [{ t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === inputs_(nd)[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } }] : []);
     C.menuAt(e.clientX, e.clientY, items, 'ctxm');
   });
   C.setTab = t => { if (A.mode === 'test' && t !== 'model') return; A.tab = t; A.node = null; C.renderTree(); if (t === 'studies') C.selectNode(ST.STUDIES[0].id); else if (t === 'results') C.openResult(A.stage); };
