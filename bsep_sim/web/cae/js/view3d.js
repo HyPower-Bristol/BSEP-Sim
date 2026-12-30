@@ -509,7 +509,7 @@
         }
       }
       const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
-      for (const M of (B ? B.meshes : [])) want['body-' + M.name] = { key: ['body', M.name, this.sceneKey, bodyKey].join('|'), group: 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0] };
+      for (const M of (B ? B.meshes : [])) want['body-' + M.name] = { key: ['body', M.name, this.sceneKey, bodyKey].join('|'), group: /^(ref-|mount-(plate|gimbal))/.test(M.name) ? 'fit' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0] };
       const F3 = man && C.FIT.paint();      // a CFD result colours the manifold, on the same banded legend as the other fields
       if (F3) { const lo = Math.min(...F3.values), hi = Math.max(...F3.values), P = [], N = [], val = [];
         for (let i = 0; i + 2 < F3.triangles.length; i += 3) { const [a, b, c] = F3.triangles.slice(i, i + 3).map(k => F3.positions.slice(3 * k, 3 * k + 3).map((v, j) => v + (j ? 0 : g.x0))), n = vnorm(vcross(vsub(b, a), vsub(c, a)));

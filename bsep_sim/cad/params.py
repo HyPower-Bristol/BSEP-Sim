@@ -434,8 +434,10 @@ def build_params(cfg, **over):
         flange=flange,
         parts=parts, injector=inj, injector_note=inj_note, defaults=p,
     )
-    if cfgo.body and (cfgo.body.lugs or cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
+    if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
         out["body"] = cfgo.body.model_dump()
+    if cfgo.mount:
+        out["mount"] = cfgo.mount.model_dump()
     return out
 
 

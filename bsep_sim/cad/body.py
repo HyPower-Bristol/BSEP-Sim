@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Outside body features (config `body`): mounting lugs, ribs and a scalloped flange, with blends where they meet the body.
+"""Outside body features (config `body`): ribs and a scalloped flange, with blends where they meet the body. Mounting lugs are in cad/mounts.py.
 
 The preview and the CAD parts use the same solids. Frame of every mesh: mm, (x, y, z) with z the engine axis as in the CAD parts, injector face at z = frame.zc0.
 Inside this file `u` is the distance from the injector face along the axis and `a`, `b` are radial and tangential. Strength is NOT CHECKED."""
@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from bsep_sim.cad.body_shapes import lug_outline, mesh, notch_sdf, polygon_sdf, rib_outline
+from bsep_sim.cad.body_shapes import mesh, notch_sdf, polygon_sdf, rib_outline
 
 OVERLAP = 0.6       # mm a feature reaches into the wall it stands on, so that the union has no coincident faces
 RING_ROOM = 1.5     # mm kept clear of the manifold rings
@@ -107,21 +107,9 @@ def features(P, spec, h):
     lo, hi = limits(P)
     keep = (u_w >= lo) & (u_w <= hi)
     fillet = spec["fillet"] * 1e3
-    if hi - lo < 10 and (spec.get("lugs") or spec.get("ribs")):
-        return out, ["No room for lugs or ribs between the manifold rings."]
+    if hi - lo < 10 and spec.get("ribs"):
+        return out, ["No room for ribs between the manifold rings."]
     lift = lambda V: V + [0, 0, zc0]
-    lg = spec.get("lugs")
-    if lg:
-        bore, thick, reach = lg["bore"] * 1e3, lg["thickness"] * 1e3, max(lg["reach"] * 1e3, lg["bore"] * 1e3 + 2)
-        margin = bore + fillet
-        uc = float(np.clip(lg["station"] * L, lo + margin, max(hi - margin, lo + margin)))
-        if abs(uc - lg["station"] * L) > 0.5:
-            notes.append(f"Lugs moved to {uc:.0f} mm from the injector face to clear the manifold rings.")
-        outline = lug_outline(u_w[keep], r_w[keep], uc, bore, reach)
-        one = _plate(P, outline, thick, fillet, h, hole=(uc, float(np.interp(uc, u_w, r_w)) + reach, bore / 2))
-        for k in range(lg["count"]):
-            V, F, N = _placed(one, lg["angle"] + 360.0 * k / lg["count"])
-            out.append((f"lug{k + 1}", lift(V), F, N))
     rb = spec.get("ribs")
     if rb:
         ua, ub = max(rb["start"] * L, lo + fillet), min(rb["end"] * L, hi - fillet)
@@ -196,20 +184,22 @@ def write_stl(path, meshes):
 
 def cad_files(P, node_kind, d, voxel):
     """STL files the part builder adds to and cuts from this part: (add, cut), either None."""
-    spec = P.get("body")
-    if not spec or node_kind not in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
+    from bsep_sim.cad import mounts      # it draws its lugs with this module
+    spec, mount = P.get("body"), P.get("mount")
+    if not (spec or mount) or node_kind not in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
         return None, None
     h = max(voxel, 0.3)
     add = cut = None
     if node_kind != "flange":
         split = P["wall"]["x_throat_c"] + P["frame"]["zc0"]
-        meshes = [(V, F) for _, V, F, _ in features(P, spec, h)[0]]
+        solids = (features(P, spec, h)[0] if spec else []) + (mounts.printed(P, mount, h)[0] if mount else [])
+        meshes = [(V, F) for _, V, F, _ in solids]
         if node_kind != "assembly":      # a jacket part takes the triangles of its own half; the solid is closed again by the part builder's voxels
             meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
         if meshes:
             add = d / "body_add.stl"
             write_stl(add, meshes)
-    if node_kind in ("assembly", "flange"):
+    if spec and node_kind in ("assembly", "flange"):
         c = scallop_cut(P, spec, h)
         if c:
             cut = d / "body_cut.stl"

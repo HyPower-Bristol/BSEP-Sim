@@ -749,15 +749,6 @@ class Collector(_M):
         return self
 
 
-class BodyLugs(_M):
-    count: int = Field(2, ge=1, le=4)
-    station: float = Field(0.45, ge=0.05, le=0.9, description="bore centre, as a fraction of the length from the injector face")
-    bore: float = Field(0.008, ge=0.003, le=0.03, description="bore diameter, m")
-    thickness: float = Field(0.006, ge=0.003, le=0.02, description="plate thickness, m")
-    reach: float = Field(0.018, ge=0.008, le=0.06, description="bore centre out from the wall, m")
-    angle: float = Field(0.0, ge=0, le=360, description="angle of the first lug about the axis, deg")
-
-
 class BodyRibs(_M):
     count: int = Field(4, ge=1, le=24)
     start: float = Field(0.55, ge=0, le=0.95, description="first end, as a fraction of the length from the injector face")
@@ -769,10 +760,30 @@ class BodyRibs(_M):
 
 class Body(_M):
     """Outside features of the body, in the preview and the CAD parts. No solver reads them and their strength is NOT CHECKED."""
-    lugs: BodyLugs | None = None
     ribs: BodyRibs | None = None
     scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
-    fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a lug or rib meets the wall, m")
+    fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
+
+
+class Mount(_M):
+    """How the engine is held. No solver reads it and its strength is NOT CHECKED."""
+    type: Literal["lugs", "struts", "plate", "gimbal", "trunnion"] = Field("lugs", description="kind of mount")
+    station: float = Field(0.45, ge=0.05, le=0.9, description="lug bore centre, or the pivot of a trunnion, as a fraction of the length from the injector face")
+    actuator_station: float = Field(0.25, ge=0.05, le=0.9, description="actuator lug of a trunnion mount, as a fraction of the length")
+    angle: float = Field(45.0, ge=0, le=360, description="angle of the first lug, pin or frame hole about the axis, deg")
+    count: int = Field(2, ge=1, le=12, description="lugs, struts or frame bolts")
+    bore: float = Field(0.008, ge=0.003, le=0.03, description="lug bore or frame hole diameter, m")
+    lug_t: float = Field(0.006, ge=0.003, le=0.02, description="lug plate thickness, m")
+    reach: float = Field(0.018, ge=0.008, le=0.06, description="lug bore centre out from the wall, m")
+    fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a lug meets the wall, m")
+    plate_t: float = Field(0.008, ge=0.004, le=0.025, description="thickness of the thrust plate or gimbal ring, m")
+    plate_radius: float | None = Field(None, gt=0, le=0.3, description="outer radius of the thrust plate, m. None = from the flange")
+    rise: float = Field(0.05, ge=0.02, le=0.3, description="height above the flange of the gimbal pivot and of the vehicle ends of struts and actuators, m")
+    frame_radius: float = Field(0.09, ge=0.02, le=0.5, description="radius of the vehicle ring the struts go to, m")
+    pivot_d: float = Field(0.01, ge=0.004, le=0.03, description="pivot pin diameter, m")
+    rod_d: float = Field(0.012, ge=0.004, le=0.05, description="strut or actuator diameter, m")
+    anchor_radius: float | None = Field(None, gt=0, le=0.5, description="radius of the vehicle end of each actuator, m. None = clear of the flange at full swing")
+    swing: float = Field(5.0, ge=0, le=15, description="largest swing of a gimbal or trunnion mount, deg each way")
 
 
 class EngineConfig(_M):
@@ -794,7 +805,8 @@ class EngineConfig(_M):
     screens: Screens | None = None
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
     collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
-    body: Body | None = Field(None, description="mounting lugs, outside ribs and a scalloped flange (off by default)")
+    body: Body | None = Field(None, description="outside ribs and a scalloped flange (off by default)")
+    mount: Mount | None = Field(None, description="how the engine is held: lugs, struts, plate, gimbal or trunnion (off by default)")
     look: Literal["simple", "metal", "full"] | None = Field(None, description="look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it")
     gas_side: GasSide | None = None
     transient: Transient | None = None

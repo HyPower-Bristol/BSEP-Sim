@@ -532,12 +532,6 @@ Outside features of the body. No solver reads them and their strength is NOT CHE
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `body.lugs.count` | Number of mounting lugs, equally spaced |  | `2` |
-| `body.lugs.station` | Bore centre, fraction of the length from the injector face |  | `0.45` |
-| `body.lugs.bore` | Bore diameter |  | `0.008` |
-| `body.lugs.thickness` | Plate thickness | m | `0.006` |
-| `body.lugs.reach` | Bore centre out from the wall |  | `0.018` |
-| `body.lugs.angle` | Angle of the first lug about the axis |  | `0` |
 | `body.ribs.count` | Number of ribs, equally spaced |  | `4` |
 | `body.ribs.start` | First end, fraction of the length from the injector face |  | `0.55` |
 | `body.ribs.end` | Second end, fraction of the length |  | `0.8` |
@@ -545,7 +539,31 @@ Outside features of the body. No solver reads them and their strength is NOT CHE
 | `body.ribs.width` | Thickness | m | `0.003` |
 | `body.ribs.bridge` | Straight outer edge across the throat |  | yes |
 | `body.scallop` | Depth of the flange scallops |  |  |
-| `body.fillet` | Blend radius where a lug or rib meets the wall |  | `0.003` |
+| `body.fillet` | Blend radius where a rib meets the wall |  | `0.003` |
+
+## `mount`
+
+How the engine is held. No solver reads it and its strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#mounting).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `mount.type` | Kind of mount: `lugs`, `struts`, `plate`, `gimbal`, `trunnion` |  | `lugs` |
+| `mount.station` | Lug bore centre, or the pivot of a trunnion, as a fraction of the length from the injector face |  | `0.45` |
+| `mount.actuator_station` | Actuator lug of a trunnion mount, as a fraction of the length |  | `0.25` |
+| `mount.angle` | Angle of the first lug, pin or frame hole about the axis, deg |  | `45` |
+| `mount.count` | Lugs, struts or frame bolts |  | `2` |
+| `mount.bore` | Lug bore or frame hole diameter, m |  | `0.008` |
+| `mount.lug_t` | Lug plate thickness, m |  | `0.006` |
+| `mount.reach` | Lug bore centre out from the wall, m |  | `0.018` |
+| `mount.fillet` | Blend radius where a lug meets the wall, m |  | `0.003` |
+| `mount.plate_t` | Thickness of the thrust plate or gimbal ring, m |  | `0.008` |
+| `mount.plate_radius` | Outer radius of the thrust plate, m. None = from the flange |  |  |
+| `mount.rise` | Height above the flange of the gimbal pivot and of the vehicle ends of struts and actuators, m |  | `0.05` |
+| `mount.frame_radius` | Radius of the vehicle ring the struts go to, m |  | `0.09` |
+| `mount.pivot_d` | Pivot pin diameter, m |  | `0.01` |
+| `mount.rod_d` | Strut or actuator diameter, m |  | `0.012` |
+| `mount.anchor_radius` | Radius of the vehicle end of each actuator, m. None = clear of the flange at full swing |  |  |
+| `mount.swing` | Largest swing of a gimbal or trunnion mount, deg each way |  | `5` |
 | `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
 ## `gas_side`

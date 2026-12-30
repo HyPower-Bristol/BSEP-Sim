@@ -215,13 +215,24 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 
 ## Body features
 
-Make > Body features adds mounting lugs, outside ribs and a scalloped flange (config `body`, everything off by default). `cad/body.py` makes each one as a signed distance, blends lugs and ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
+Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
 
-- A lug bore is a teardrop pointed up the build direction, so that it prints without support. Drill it to size.
-- Lugs and ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was moved or shortened.
+- Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
 - Scallop depth is limited so that it does not reach the head ring.
 - Joints at the manifold rings are not blended.
-- NOT CHECKED: the strength of lugs, ribs and the scalloped flange. No solver result changes.
+- NOT CHECKED: the strength of the ribs and the scalloped flange. No solver result changes.
+
+## Mounting
+
+Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it.
+
+- Lugs, strut pads, actuator lugs and trunnion pins stand on the wall between the manifold rings. The Engine assembly and jacket parts include them. A lug bore is a teardrop pointed up the build direction. Drill it to size.
+- The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
+- Struts, the frame ring and actuators belong to the vehicle. They are drawn for reference and never exported.
+- Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
+- Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
+- The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
+- NOT CHECKED: the strength of any mount part.
 
 ## Looks, pictures and video
 

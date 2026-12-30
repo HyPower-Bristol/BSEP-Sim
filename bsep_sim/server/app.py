@@ -13,6 +13,7 @@ import copy
 import csv
 import io
 import json
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -263,27 +264,60 @@ def create_app(workers=2, warm=True) -> FastAPI:
             return JSON(dict(error=str(e)), status_code=400)
         return JSON(_tris(V, F))
 
-    body_params = {}      # config without `body` -> CAD parameters: they take seconds and the features do not change them
+    body_params = {}      # config without `body` and `mount` -> CAD parameters and thrust: they take seconds and the features do not change them
+
+    def body_design(d):
+        from bsep_sim.cad import params as cad_params
+        from bsep_sim.engine.analysis import analyze
+        from bsep_sim.engine.config import Body, EngineConfig, Mount
+        cfg = dict(d["config"])
+        spec, mount = cfg.pop("body", None), cfg.pop("mount", None)
+        spec = Body.model_validate(spec or {}).model_dump()
+        mount = Mount.model_validate(mount).model_dump() if mount else None
+        key = json.dumps(cfg, sort_keys=True)
+        got = body_params.get(key)
+        if got is None:
+            if len(body_params) > 7:
+                body_params.clear()
+            c = EngineConfig.model_validate(cfg)
+            got = body_params[key] = (cad_params.build_params(c), float(analyze(c, run_regen=False).thrust), c)
+        return spec, mount, got
 
     @app.post("/api/body")
     def body_mesh(d: dict):
-        """Preview solids of config `body`, in the view frame: x = distance from the injector face, then the two CAD cross axes (mm)."""
+        """Preview solids of config `body` and `mount`, in the view frame: x = distance from the injector face, then the two CAD cross axes (mm).
+        With `stl`, the mount's separate part as a finer STL file."""
         try:
             from bsep_sim.cad import body as feat
-            from bsep_sim.cad import params as cad_params
-            from bsep_sim.engine.config import Body, EngineConfig
-            cfg = dict(d["config"])
-            spec = Body.model_validate(cfg.pop("body") or {}).model_dump()
-            key = json.dumps(cfg, sort_keys=True)
-            P = body_params.get(key)
-            if P is None:
-                if len(body_params) > 7:
-                    body_params.clear()
-                P = body_params[key] = cad_params.build_params(EngineConfig.model_validate(cfg))
+            from bsep_sim.cad import fittings, mounts
+            spec, mount, (P, thrust, cfg) = body_design(d)
+            if d.get("stl"):
+                part = mounts.bracket(P, mount, 0.7) if mount else None
+                if not part:
+                    return JSON(dict(error="this mount has no separate part"), status_code=400)
+                with tempfile.TemporaryDirectory() as tmp:
+                    f = Path(tmp) / "mount.stl"
+                    feat.write_stl(f, [part[1:3]])
+                    return Response(f.read_bytes(), media_type="model/stl")
             meshes, notes = feat.preview(P, spec, h=1.0)
+            rows = []
+            if mount:
+                more, why = mounts.preview(P, mount, h=1.0)
+                if mounts.bracket_type(mount) and not spec.get("scallop"):
+                    meshes.append(("flange", *feat._flange(P, dict(scallop=0), 1.0, True)))      # so that the bracket is not drawn in mid air
+                fit = {}
+                for port in ("inlet", "outlet"):
+                    f = getattr(cfg.fittings, port) if cfg.fittings else None
+                    if f:
+                        m = fittings.mesh(f.size, f.thread, f.file, f.flip)
+                        pipe = 12.7 * {"1/4": 0.25, "3/8": 0.375, "1/2": 0.5, "3/4": 0.75}[f.size] if not (cfg.collector and cfg.collector.route == "manifold") else None
+                        if not (port == "outlet" and pipe is None):
+                            fit[port] = (m["u_max_mm"], m["radius_mm"], pipe)
+                rows = mounts.report(P, mount, thrust, coflow=bool(cfg.cooling) and cfg.cooling[0].direction == "co", fitting=fit)
+                meshes, notes = meshes + more, notes + why
             zc0 = P["frame"]["zc0"]
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
-            return JSON(dict(notes=notes, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+            return JSON(dict(notes=notes, rows=rows, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
         except Exception as e:      # an engine that cannot be drawn says why on the page

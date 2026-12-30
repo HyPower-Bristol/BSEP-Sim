@@ -38,6 +38,7 @@ from bsep_sim.cad import params as _params
 from bsep_sim.cad import walls as _walls
 from bsep_sim.cad import body as _body
 from bsep_sim.cad import body_shapes as _shapes
+from bsep_sim.cad import mounts as _mounts
 
 TIP_ROOM = 0.4                # mm either side of the drawn tip of a divider within which the mesh may first show the channel as divided
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
@@ -86,7 +87,7 @@ def _stamp(cfg_name, phash, node, voxel, window):
 def _key(P, node, voxel, window):
     """(parameter blob, hash, build folder) of one build: a change of any parameter or of the generator source gives a new folder."""
     blob = json.dumps(P, separators=(",", ":")).encode()
-    drawn = b"".join(Path(m.__file__).read_bytes() for m in (_body, _shapes)) if P.get("body") else b""      # features drawn in Python are part of the mesh
+    drawn = b"".join(Path(m.__file__).read_bytes() for m in (_body, _shapes, _mounts)) if P.get("body") or P.get("mount") else b""      # features drawn in Python are part of the mesh
     phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode() + drawn).hexdigest()[:10]
     d = OUT / _stamp(P["name"], phash, node, voxel, window)
     if d.resolve().parent != OUT.resolve():
@@ -97,7 +98,7 @@ def _key(P, node, voxel, window):
 def checker_hash():
     """Changes with the check code, so a result made by an older version of the checks is never shown."""
     h = hashlib.sha256()
-    for m in (_body, _shapes, _checks, _flow, _injector, _plates, _walls):
+    for m in (_body, _shapes, _mounts, _checks, _flow, _injector, _plates, _walls):
         h.update(Path(m.__file__).read_bytes())
     h.update(Path(__file__).read_bytes())
     return h.hexdigest()[:10]
@@ -318,7 +319,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     rows, sizes = size_rows(P, node, rep["stl"], voxel, window, ctx)
     out["checks"] += rows
     if add or cut:
-        out["checks"].append(_checks.row("lugs, ribs and scallops: strength", None, None, None, "no load on these features is calculated"))
+        out["checks"].append(_checks.row("mount, ribs and scallops: strength", None, None, None, "no stress in these features is calculated"))
     if sizes:
         out["sizes"] = sizes
     if node.kind == "assembly":
