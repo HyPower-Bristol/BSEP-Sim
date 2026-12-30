@@ -122,7 +122,40 @@ def test_the_mount_is_on_the_full_render_body(demo):
     from bsep_sim.cad import hero
     bare, mounted = hero.layout(demo), hero.layout(dict(demo, mount=spec("lugs")))
     g = mounts.layout(demo, spec("lugs"))
-    x = y = np.array([g["eye"] - 5.5, ]) / math.sqrt(2)      # beside the bore, in the eye of the lug at 45 degrees
+    x = np.array([g["eye"] - 5.5, ]) / math.sqrt(2)      # beside the bore, in the eye of the lug at 45 degrees
+    y = -x                                               # the body's y is the CAD parts' -y
     z = np.array([-g["uc"]])
     assert hero.distance(mounted, x, y, z)[0] < 0 < hero.distance(bare, x, y, z)[0]
     assert len(mounted["eyes"]) == 2
+
+
+def test_lug_faces_print_without_support(demo):
+    faces = [(V, F) for n, V, F, _ in mounts.printed(demo, spec("lugs"), 0.3)[0] if n.startswith("mount-face")]
+    assert len(faces) == 4
+    for V, F in faces:
+        assert closed_volume(V, F) > 0
+        assert overhang(V[F].astype("float32"), bed_tol=-1e9)["significant_mm2"] == 0
+
+
+@pytest.mark.parametrize("bore, lug_t", [(0.008, 0.012), (0.003, 0.016), (0.004, 0.02), (0.03, 0.003)])
+def test_lug_faces_ring_the_pin_on_thick_lugs_and_small_bores(demo, bore, lug_t):
+    s = spec("lugs", bore=bore, lug_t=lug_t)
+    uc = mounts.layout(demo, s)["uc"] + demo["frame"]["zc0"]
+    faces = [(V, F) for n, V, F, _ in mounts.printed(demo, s, 0.3)[0] if n.startswith("mount-face")]
+    assert len(faces) == 4
+    for V, F in faces:
+        assert len(F) and closed_volume(V, F) > 0
+        assert V[:, 2].min() < uc - bore * 500 - 0.3      # metal below the pin
+
+
+def test_full_render_lugs_sit_where_the_pins_do(demo):
+    from bsep_sim.cad import hero
+    one = dict(spec("lugs"), angle=30.0, count=1)
+    g = mounts.layout(demo, one)
+    bare, mounted = hero.layout(demo), hero.layout(dict(demo, mount=one))
+    r, c, s = g["eye"] + one["bore"] * 500 + 1.0, math.cos(math.radians(30.0)), math.sin(math.radians(30.0))
+    x, y, z = np.array([r * c]), np.array([-r * s]), np.array([-g["uc"]])      # just outside the bore, at the CAD angle in the body's frame
+    assert hero.distance(mounted, x, y, z)[0] < 0 < hero.distance(bare, x, y, z)[0]
+    assert hero.distance(mounted, x, -y, z)[0] > 0
+    eye = mounts.eyes(demo, one)[0][0]
+    assert math.isclose(eye[0], g["eye"] * c) and math.isclose(eye[1], -g["eye"] * s)

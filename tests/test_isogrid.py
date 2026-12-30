@@ -108,6 +108,40 @@ def test_ribs_fade_at_the_mount_lugs_and_halves_split(engine):
     assert low[:, 2].max() <= split + 1e-6
 
 
+def test_ribs_and_skin_leave_engraved_marks_bare(engine):
+    from bsep_sim.engine.config import Engraving
+    marked = dict(engine, engraving=Engraving(marks=[dict(text="UP", copies=2), dict(text="RIM", place="flange"), dict(text="OFF", on=False, angle=0)]).model_dump())
+    spec = Isogrid(skin=0.001).model_dump()
+    u = np.linspace(*solid.extent(engine, spec), 200)
+    th = np.radians([90.0, 270.0, 0.0])
+    keep = solid.plain(marked, spec, u, th)
+    assert (keep[:, :2].min(axis=0) == 0).all() and (keep[:, 2] == 1).all() and keep[0].min() > 0.99
+    assert (solid.plain(engine, spec, u, th) == 1).all()
+    assert solid.shell(marked, spec, h=2.0)[1] < solid.shell(engine, spec, h=2.0)[1]
+
+
+def test_view_leaves_marks_open_and_margins_say_so():
+    pytest.importorskip("fastapi")
+    import base64
+
+    from fastapi.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    client = TestClient(create_app())
+    cfg = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+
+    def got(**over):
+        d = client.post("/api/body", json=dict(config=dict(cfg, isogrid={}, **over))).json()
+        tri = np.frombuffer(base64.b64decode(d["meshes"][-1]["positions"]), "<f4").reshape(-1, 3, 3).mean(axis=1)
+        return tri, [c[:2] for c in d["iso"]["checks"]]
+
+    row = ["Ribs left off round engraved marks", "NOT CHECKED"]
+    bare, checks = got()
+    marked, marked_checks = got(engraving=dict(marks=[dict(text="UP")]))
+    assert len(marked) < len(bare) and row not in checks and row in marked_checks
+    assert row not in got(engraving=dict(marks=[dict(text="RIM", place="flange")]))[1]
+
+
 def test_cad_parts_get_the_ribs(engine, tmp_path):
     P = dict(engine, isogrid=Isogrid().model_dump())
     add, cut = body.cad_files(P, "assembly", tmp_path, 1.5)
@@ -169,3 +203,34 @@ def test_handbook_worked_cylinder():
     share = E_ * t / (1 - NU ** 2) / A[0, 0]
     assert mech.pocket(spec, t, E_, 2 * h / math.sqrt(3)) / share == pytest.approx(load, rel=0.02)
     assert mech.ISO_CRIPPLING * E_ * t * (A[0, 0] * (1 - NU ** 2) / (E_ * t)) * (b / d) ** 2 == pytest.approx(load, rel=0.02)
+
+
+def test_full_render_ribs_leave_marks_bare_on_their_own_side(engine):
+    from bsep_sim.cad import engraving, hero
+    from bsep_sim.engine.config import Engraving
+    cfg = dict(liner="IN718", isogrid=dict(SPEC))
+    marked = dict(engine, engraving=dict(marks=[dict(text="UP", angle=90.0)]))
+    marked["engraving"] = Engraving.model_validate(marked["engraving"]).model_dump()
+    G, plain = hero.layout(marked, cfg), hero.layout(engine, cfg)
+    V = engraving.build(marked, marked["engraving"], h=0.5)[0]["V"]
+    u = np.full(40, float(V[:, 2].mean() - marked["frame"]["zc0"]))
+    for side, bare in ((-90.0, True), (90.0, False)):      # CAD angle 90 is the body frame's -90
+        th = np.radians(side + np.linspace(-4.0, 4.0, 40))
+        r = np.interp(u, G["u"], G["ro"]) + 1.0
+        lost = hero.distance(G, r * np.cos(th), r * np.sin(th), -u) - hero.distance(plain, r * np.cos(th), r * np.sin(th), -u)
+        assert (lost.max() > 0.1) == bare
+
+
+def test_the_live_view_ribs_leave_marks_bare_on_their_own_side(engine):
+    from bsep_sim.cad import engraving, hero, isogrid
+    from bsep_sim.engine.config import Engraving
+    marked = dict(engine, engraving=Engraving.model_validate(dict(marks=[dict(text="UP", angle=60.0)])).model_dump())
+    G = hero.layout(marked, dict(liner="IN718", isogrid=dict(SPEC)))
+    V, _, N, _ = isogrid.view(G, 0.6)
+    at = float(engraving.build(marked, marked["engraving"], h=0.5)[0]["V"][:, 2].mean() - marked["frame"]["zc0"])
+    rho, th = np.hypot(V[:, 0], V[:, 1]), np.degrees(np.arctan2(V[:, 1], V[:, 0]))
+    ring = np.abs(-V[:, 2] - at) < 1.0
+    height = rho - np.interp(-V[:, 2], G["u"], G["ro"])
+    assert height[ring & (np.abs(th + 60.0) < 4)].max() < 0.05 < height[ring & (np.abs(th - 60.0) < 4)].max()      # CAD angle 60 is the body frame's -60
+    raised = height > 0.05
+    assert np.mean(np.sum(N[raised, :2] * V[raised, :2], axis=1) > 0) > 0.6
