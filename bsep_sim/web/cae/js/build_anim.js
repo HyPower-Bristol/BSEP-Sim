@@ -13,15 +13,15 @@
   const STEPS = [
     ['gas', 3, 'Gas contour', /^gas$/, [[0, 0, 0.95, 0.5], [0, 4, 0.9, 0.5], [32, 20, 0.85, 0.5]]],
     ['liner', 2.5, 'Inner wall', /^hot$/, [[38, 22, 0.82, 0.45], [52, 24, 0.75, 0.55]]],
-    ['chan', 3.5, 'Cooling channels', /^chw$/, [[-8, 14, 0.5, 't'], [22, 20, 0.52, 't'], [40, 26, 0.8, 0.5]]],
-    ['rib', 2, 'Ribs between the channels', /^rib$/, [[40, 26, 0.6, 't'], [20, 30, 0.55, 't']]],
+    ['chan', 3.5, 'Cooling channels', /^chw$/, [[-10, 14, 0.82, 0.5], [18, 20, 0.76, 0.5], [40, 26, 0.82, 0.5]]],
+    ['rib', 2, 'Ribs between the channels', /^rib$/, [[40, 26, 0.8, 0.5], [20, 30, 0.78, 0.5]]],
     ['outer', 2.5, 'Outer wall and channel manifolds', /^(cli|clo|man_[ab])$/, [[30, 22, 0.85, 0.5], [8, 14, 0.8, 0.5]]],
     ['inj', 2, 'Injector plate', /^inj$/, [[-62, 22, 0.55, 0.05], [-50, 16, 0.45, 0.05]]],
-    ['flow', 7, 'Coolant flow', null, [[24, 14, 0.36, 't'], [6, 12, 0.3, 't'], [-20, 18, 0.7, 0.45], [-34, 24, 0.85, 0.5]]],
+    ['flow', 7, 'Coolant flow', null, [[24, 14, 0.78, 0.5], [6, 12, 0.76, 0.5], [-20, 18, 0.8, 0.5], [-34, 24, 0.85, 0.5]]],
     ['ports', 2.5, 'Ports and fuel outlet', /^fit-(inlet|outlet|line|manifold)$/, [[-36, 26, 1.0, 0.35], [-16, 20, 0.88, 0.35]]],
     ['eng', 2, 'Engraving', /^fit-eng-/, [[-6, 10, 0.42, 0.4], [14, 12, 0.36, 0.45]]],
     ['body', 2.5, 'Flange, ribs and mounts', /^fit-/, [[30, 30, 0.95, 0.45], [52, 24, 0.82, 0.45]]],
-    ['done', 6.5, 'Finished engine', null, [[-52, 20, 0.62, 0.2], [-50, 18, 0.42, 0.08], [-18, 12, 0.42, 0.35], [20, 16, 0.55, 0.6], [38, 22, 0.95, 0.5]]]
+    ['done', 6.5, 'Finished engine', null, [[-52, 20, 0.62, 0.2], [-50, 18, 0.58, 0.12], [-18, 12, 0.62, 0.4], [20, 16, 0.55, 0.6], [38, 22, 0.95, 0.5]]]
   ];
   const stepOf = name => { const s = STEPS.find(s_ => s_[3] && s_[3].test(name)); return s ? s[0] : null; };
   const smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
