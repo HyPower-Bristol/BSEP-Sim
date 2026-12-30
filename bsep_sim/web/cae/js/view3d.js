@@ -500,7 +500,7 @@
         const head = (port === 'outlet') === (g.flow < 0), x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
         want[port] = { key: [port, this.sceneKey, C.FIT.key(spec)].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c], shift: [x, rho * c, rho * s] };      // mesh (u, a, b): u radial, a along the axis
         if (port === 'outlet') {      // the outside port: a pipe from the fitting to behind the injector
-          const radius = 12.7 * ({ '1/4': 0.25, '3/8': 0.375, '1/2': 0.5, '3/4': 0.75 })[spec.size], r0 = rho + M.u_max_mm, L = C.FIT.line(x, r0, g.x0 - 22 - 2.5 * radius, radius, redraw);
+          const radius = 12.7 * ({ '1/4': 0.25, '3/8': 0.375, '1/2': 0.5, '3/4': 0.75 })[spec.size], r0 = rho + M.u_max_mm, L = C.FIT.line(x, r0, g.x0 - 22 - radius, radius, redraw);
           if (L) want.line = Object.assign({ key: ['line', this.sceneKey, x, r0, radius].join('|'), group: 'fit' }, asIs(L));
         }
       }

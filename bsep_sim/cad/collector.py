@@ -188,7 +188,7 @@ def fluid(r_in, x_head, area, n_channels, **over):
 
 def line(x0, r0, x1, r1, radius, th=0.0, bend=None, n_seg=24):
     """(V, F) of a round pipe along line_path in the half plane at angle th."""
-    path = line_path(x0, r0, x1, r1, bend or 2.5 * radius, n=12)
+    path = line_path(x0, r0, x1, r1, bend or max(min(2.5 * radius, abs(x1 - x0) / 2.0), radius), n=12)
     path = path[np.r_[True, np.linalg.norm(np.diff(path, axis=0), axis=1) > 1e-6]]
     d = np.diff(path, axis=0)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
