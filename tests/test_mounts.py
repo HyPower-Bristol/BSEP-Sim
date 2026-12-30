@@ -134,3 +134,14 @@ def test_lug_faces_print_without_support(demo):
     for V, F in faces:
         assert closed_volume(V, F) > 0
         assert overhang(V[F].astype("float32"), bed_tol=-1e9)["significant_mm2"] == 0
+
+
+@pytest.mark.parametrize("bore, lug_t", [(0.008, 0.012), (0.003, 0.016), (0.004, 0.02), (0.03, 0.003)])
+def test_lug_faces_ring_the_pin_on_thick_lugs_and_small_bores(demo, bore, lug_t):
+    s = spec("lugs", bore=bore, lug_t=lug_t)
+    uc = mounts.layout(demo, s)["uc"] + demo["frame"]["zc0"]
+    faces = [(V, F) for n, V, F, _ in mounts.printed(demo, s, 0.3)[0] if n.startswith("mount-face")]
+    assert len(faces) == 4
+    for V, F in faces:
+        assert len(F) and closed_volume(V, F) > 0
+        assert V[:, 2].min() < uc - bore * 500 - 0.3      # metal below the pin

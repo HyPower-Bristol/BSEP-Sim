@@ -120,9 +120,10 @@ def _lug(P, spec, g):
 
 def _face(g, size, bore, side, h):
     """The proud face on one side of a lug eye, in (u, a, b). Its edges are 45 degree chamfers and its bore a teardrop, so that it prints without support,
-    and it is cut off flat below, where the eye is still growing to its full thickness and would leave it overhanging."""
+    and it is cut off flat below the bore, where the eye is still growing to its full thickness and would leave it overhanging. The cut never comes
+    nearer to the bore than leaves a ring round the pin, so on a thick lug or a small bore a short ledge remains."""
     r, top, root = 0.82 * size["boss"], size["half"] + 0.6, size["half"] - 0.2
-    low = size["boss"] - (size["half"] - size["web"] / 2) / 0.8      # mm below the eye centre down to which the eye is full thickness, as in _lug
+    low = max(size["boss"] - (size["half"] - size["web"] / 2) / 0.8, bore / 2 + 1.3)      # mm below the eye centre: the eye is full thickness to the first (_lug), the second keeps 0.5 mm round the pin
 
     def fn(u, a, b):
         du, da, out = u - g["uc"], a - g["eye"], side * b
