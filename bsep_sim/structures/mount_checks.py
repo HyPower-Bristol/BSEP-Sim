@@ -71,7 +71,7 @@ def pressure(cfg):
     except (ValueError, AttributeError, TypeError):
         missing.append("structures.meop_g or a feed block")
     if s is None or s.flange is None:
-        missing.append("structures.flange")
+        missing.append("structures.flange (design file)")
     else:
         seal = s.flange.seal_diameter
     return p, seal, missing

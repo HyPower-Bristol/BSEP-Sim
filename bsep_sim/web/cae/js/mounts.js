@@ -27,7 +27,7 @@
     rise: ['Height above the flange', 20, 300, 'mm'], frame_radius: ['Frame ring radius', 20, 500, 'mm'], pivot_d: ['Pivot pin diameter', 4, 30, 'mm'], rod_d: ['Strut or actuator diameter', 4, 50, 'mm'],
     anchor_radius: ['Actuator vehicle end radius (blank: clear of the flange)', 20, 500, 'mm'],
     load_factor: ['Load factor on thrust', 1, 20, 'x'], temperature: ['Temperature of the printed lugs', 200, 1500, 'K'], actuator_force: ['Actuator stall force', 1, 100000, 'N'],
-    part_yield: ['Steel part yield strength', 10, 3000, 'MPa'], part_uts: ['Steel part ultimate strength', 10, 3000, 'MPa'], part_E: ['Steel part Young\u2019s modulus', 1, 450, 'GPa'] };
+    part_yield: ['Separate parts and pins: yield strength', 10, 3000, 'MPa'], part_uts: ['Separate parts and pins: ultimate strength', 10, 3000, 'MPa'], part_E: ['Separate parts: Young\u2019s modulus', 1, 450, 'GPa'] };
   const PA = { MPa: 1e6, GPa: 1e9 };
   /* what the strength checks need, after the shape of each kind */
   const NEEDS = { lugs: 'load_factor temperature part_yield part_uts', struts: 'load_factor temperature part_yield part_uts part_E', plate: 'load_factor part_yield part_uts',
