@@ -36,7 +36,7 @@
     const host = q('#pstrainBody'); if (!host) return;
     if (!cfg().cooling || !cfg().structures) { host.innerHTML = '<div class="hint">Needs a cooling and a structures block.</div>'; return; }
     const f = q('#pstrainForm'), now = JSON.stringify([ps(), ku('Lmm')]);
-    if (f && IN.seed !== now) { IN.seed = now; Object.assign(IN, shown()); f.innerHTML = '<div class="act">' + field('strain', 'Inherent strain in the layer, %', 'not given') + field('tol', 'Tolerance of the bore, ' + ku('Lmm'), 'not given') + '<button class="bt sm" id="pstrain-set">Use</button><button class="bt sm def" id="pstrain-run">Run</button><span class="hint" id="pstrain-msg"></span></div>'; }
+    if (f && IN.seed !== now) { IN.seed = now; Object.assign(IN, shown()); f.innerHTML = '<div class="act">' + field('strain', 'Inherent strain in the layer, %', 'not given') + field('tol', 'Tolerance of the bore, ' + ku('Lmm'), 'not given') + '<button class="bt sm" id="pstrain-set">Use</button><button class="bt sm def mainact" id="pstrain-run">Run</button><span class="hint" id="pstrain-msg"></span></div>'; }
     const t = C.A.tk['st-pstrain'], d = t && t.d, no = ps().strain == null ? 'No strain measured on your machine is given, so the numbers are an estimate and nothing is judged' : ps().tolerance == null ? 'No tolerance is given' : '';
     const head = s => (d && !no ? chip(s) : chip('NOT CHECKED')) + (no ? '<div class="hint">' + no + '.</div>' : '');
     if (!d) { host.innerHTML = head() + (t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t ? busyNote(t) : '<div class="hint">Not run. About 40 s.</div>'); return; }

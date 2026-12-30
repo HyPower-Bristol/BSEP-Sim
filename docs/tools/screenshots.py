@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, own_engine, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, studies, changed, walkthrough, own_engine, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -58,7 +58,6 @@ CARDS = {                                                                     # 
     "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
     "material-library": ("material", "#sec-library", None),
     "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
-    "structure-fe": ("structure", "#sec-fe", None),
     "feed-budget": ("feed", "#sec-budget", None),
     "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
     "injector-elements": ("injector", "#sec-els,#sec-spray", 510),
@@ -181,6 +180,22 @@ def walkthrough(b, url):
     b.js("""[...document.querySelectorAll('table')][0].querySelectorAll('tr').forEach(r=>{
         if(/^(Fuel feed|Oxidiser feed|Transient|Start-up)/.test(r.innerText.trim()))r.dataset.shot=1})""")
     b.shot(OUT / "report-shutdown.webp", "[data-shot]")
+
+
+def sector(b, url):
+    """The wall cell and the solved 3-D sector, each on its own page."""
+    open_demo(b, url)
+    stage(b, "structure")
+    b.size(1440, 1800, 2)
+    b.js("CAE.openNode('5.3/cell')")
+    b.wait("!!document.querySelector('#feV')", 60)
+    time.sleep(1.5)
+    b.shot(OUT / "structure-fe.webp", "#sec-fe")
+    b.js("CAE.openNode('5.3/sector')")
+    b.js("document.querySelector('#bract').click()")
+    b.wait("document.querySelector('#s3pic').hidden===false", 120)
+    time.sleep(1.5)
+    b.shot(OUT / "structure-sector.webp", "#s3pic")
 
 
 def studies(b, url):
@@ -430,12 +445,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, own_engine, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, studies, changed, walkthrough, own_engine, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

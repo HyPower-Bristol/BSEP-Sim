@@ -165,6 +165,40 @@ def test_server_and_command_line(tmp_path, capsys):
     assert "against the 2-D cell" in text and (tmp_path / "d/stress.inp").is_file()
 
 
+def test_the_picture_is_the_closed_outside_of_the_sector(res, solved):
+    """Every quad runs round its four corners, and every edge belongs to two quads."""
+    u = sec.surface(solved, res)
+    p, q = np.array(u["p"]), np.array(u["quads"])
+    a, b, c, d = (p[q[:, i]] for i in range(4))
+    assert (np.sum(np.cross(b - a, c - b) * np.cross(c - b, d - c), axis=1) > 0).all()
+    edges = np.sort(np.concatenate([q[:, [i, (i + 1) % 4]] for i in range(4)]), axis=1)
+    assert set(np.unique(edges, axis=0, return_counts=True)[1]) == {2}
+    s = solved["sector"]
+    vertices = s.mesh.p[:, np.unique(s.mesh.facets[:, s.mesh.boundary_facets()])]
+    assert len(p) == vertices.shape[1] and max(u["T"]) == pytest.approx(solved["T_max"], abs=0.01)
+    assert np.ptp(p[:, 0]) == pytest.approx(np.ptp(vertices[0]) * 1e3, abs=1e-3) and p[:, 2].max() < 1.0      # the hot face is on top
+    r = {r["point"]: r for r in solved["rows"]}["hot_channel"]
+    j = int(np.argmin(np.linalg.norm(p, axis=1)))                                                             # the middle of the hot face over the channel
+    assert u["T"][j] == pytest.approx(r["T"], abs=0.01) and u["vm"][j] == pytest.approx(r["vm"] / 1e6, abs=0.01)
+    assert u["hoop"][j] == pytest.approx(r["hoop"] / 1e6, abs=0.01) and u["use"][j] == pytest.approx(r["use"], rel=1e-3)
+
+
+def test_the_picture_gives_no_strength_outside_the_data(res, solved):
+    hot = dict(solved, T_vertex=solved["T_vertex"] + 300.0)
+    u = sec.surface(hot, res)
+    none = [t for t, v in zip(u["T"], u["use"]) if v is None]
+    assert none and len(none) < len(u["use"]) and min(none) > max(t for t, v in zip(u["T"], u["use"]) if v is not None) - 1e-6
+
+
+def test_the_server_takes_the_finer_mesh(monkeypatch, res, solved):
+    seen = []
+    monkeypatch.setattr(sec, "solve", lambda r, x, **kw: seen.append(kw) or solved)
+    for fine in (False, True):
+        d = st_tasks.TASKS["sector3d"](res.config, dict(fine=fine), tier3.Ctx())
+        assert d["fine"] is fine and len(d["surface"]["p"]) == len(d["surface"]["use"])
+    assert seen == [{}, sec.FINE]
+
+
 def test_a_liner_without_strength_data_is_refused(res):
     cfg = res.config.model_copy(update=dict(liner="GRCop42_LPBF_HIP"))
     r = analysis.analyze(cfg)

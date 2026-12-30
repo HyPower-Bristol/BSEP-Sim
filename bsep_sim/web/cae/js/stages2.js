@@ -36,14 +36,14 @@
   function drawMesh(cvs, mesh, field, lo, hi) {
     const x = mesh.x_mm, y = mesh.depth_mm, tri = mesh.triangles, vals = mesh[field], W = cvs.width, Hh = cvs.height, g = cvs.getContext('2d'); g.clearRect(0, 0, W, Hh);
     const xm = Math.max(...x), ym = Math.max(...y), sc = Math.min((W - 10) / (2 * xm), (Hh - 10) / ym), ox = W / 2, oy = 5, nb = C.NB(), cm = C.palN(nb);
-    const col = v => cm[Math.max(0, Math.min(nb - 1, Math.floor((v - lo) / (hi - lo || 1) * nb)))];
+    const col = v => (v == null ? C.cv('--ink3') : cm[Math.max(0, Math.min(nb - 1, Math.floor((v - lo) / (hi - lo || 1) * nb)))]);
     for (const sgn of [1, -1]) for (let i = 0; i < tri.length; i++) {
-      const t = tri[i], v = (vals[t[0]] + vals[t[1]] + vals[t[2]]) / 3; g.fillStyle = col(v); g.strokeStyle = g.fillStyle; g.lineWidth = 0.4; g.beginPath();
+      const t = tri[i], v = t.some(k => vals[k] == null) ? null : (vals[t[0]] + vals[t[1]] + vals[t[2]]) / 3; g.fillStyle = col(v); g.strokeStyle = g.fillStyle; g.lineWidth = 0.4; g.beginPath();
       g.moveTo(ox + sgn * x[t[0]] * sc, oy + y[t[0]] * sc); g.lineTo(ox + sgn * x[t[1]] * sc, oy + y[t[1]] * sc); g.lineTo(ox + sgn * x[t[2]] * sc, oy + y[t[2]] * sc); g.closePath(); g.fill(); g.stroke();
     }
   }
   C.drawMesh = drawMesh;
-  const legBar = (lo, hi, unit) => { if (unit === 'K') { lo = KIND.T.to(lo); hi = KIND.T.to(hi); unit = ku('T'); } const c = C.palN(C.NB()); return '<span class="lgb"><b>' + fmt(lo, 0) + '</b><span class="sw">' + c.map(k => '<i style="background:' + k + '"></i>').join('') + '</span><b>' + fmt(hi, 0) + '</b><em>' + unit + '</em></span>'; };
+  const legBar = (lo, hi, unit, dec) => { if (unit === 'K') { lo = KIND.T.to(lo); hi = KIND.T.to(hi); unit = ku('T'); } const c = C.palN(C.NB()); return '<span class="lgb"><b>' + fmt(lo, dec || 0) + '</b><span class="sw">' + c.map(k => '<i style="background:' + k + '"></i>').join('') + '</span><b>' + fmt(hi, dec || 0) + '</b><em>' + unit + '</em></span>'; };
   C.legBar = legBar;
   const leg0 = () => { const t2 = T2_(); return t2 && t2.circuits && t2.circuits[0] && t2.circuits[0].legs && t2.circuits[0].legs[0]; };
 

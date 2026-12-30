@@ -91,7 +91,9 @@ def wall2d(cfg, p, ctx):
                         march=dict(T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), q_MW_m2=float(st["q"][i]) * 1e-6, T_b=Tb),
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
                         mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
-                                  vm_MPa=None if stress is None else stress["vm"],
+                                  **({k: None for k in ("vm_MPa", "hoop_MPa", "axial_MPa", "use")} if stress is None else dict(
+                                      vm_MPa=stress["vm"], hoop_MPa=stress["hoop"], axial_MPa=stress["axial"],
+                                      use=[float(v / s) if q <= stress["T_end"] else None for v, s, q in zip(stress["vm"], stress["sy"], T)])),
                                   note="half cell about the channel centre line (x = 0), mirror for the full cell. Hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))

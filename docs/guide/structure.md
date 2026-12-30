@@ -119,7 +119,14 @@ The **Bree diagram** shows for every station whether the wall stays elastic, set
 <figcaption>Wall FE solves conduction and stress in the section at the hottest station.</figcaption>
 </figure>
 
-The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference.
+The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference. The second picture switches between von Mises, hoop and axial stress and stress over yield. Grey marks a place hotter than the strength data, which is NOT CHECKED.
+
+<figure markdown>
+![One channel pitch of the wall in 3-D, coloured by von Mises stress, hot face on top](../img/app/structure-sector.webp)
+<figcaption>The 3-D sector of the demo engine at its hottest station.</figcaption>
+</figure>
+
+**3-D sector** solves one channel pitch with its helix, at the hottest station or at a place you give. Drag the picture to turn it and choose the colour above it. It peaks at 1,203 K on the demo engine. The page compares it with the section and judges the peak against the hot-wall limit. A finer mesh takes about five times as long and moves the hot-face stress by about 1 %. The stress is elastic, so a value above yield only measures the strain. The [model page](../models/structures-sector3d.md) has the checks and the limits.
 
 ### Printed material
 

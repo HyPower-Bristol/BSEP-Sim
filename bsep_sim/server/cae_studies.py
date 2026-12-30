@@ -193,12 +193,17 @@ def _burnout(s):
     return dict(burnout=b and b["status"], burnout_text=b and b["text"])
 
 
-def _held(res, cfg, limit, spare):
-    """The hottest wall known [K] and whether the jacket keeps its limits: the hot wall with the heat that spreads sideways in it, the spare pressure [Pa]
-    of the side that cools, and a coolant that does not dry out at the wall."""
-    j, s = _judge(res, cfg, limit), res.summary
-    return dict(T_wg_max_K=float(s["T_wg_max"] if j["wall_T_K"] is None else j["wall_T_K"]),
-                ok=bool(j["wall_ok"] is not False and (spare is None or spare >= 0) and _burnout(s)["burnout"] != "FAIL"), **_burnout(s))
+def _wall_T(res, cfg, limit):
+    """Hottest wall known, with the heat that spreads sideways where a limit is held to judge it against, and whether part of it could not be solved in 2-D."""
+    j = compute.judge_wall(res, cfg, limit, n=12)
+    return (float(res.summary["T_wg_max"]), False) if j is None else (float(j.T_wall), bool(j.open))
+
+
+def _holds(s, T, limit, open_, side="fuel"):
+    """Whether a jacket keeps its limits: its hottest wall T, the spare pressure of the side that cools, and a coolant that does not dry out at the wall. A wall
+    that is not checked (open_) does not."""
+    spare = s.get(f"{side}_p_margin")
+    return bool((limit is None or T <= limit) and not open_ and (spare is None or spare >= 0) and _burnout(s)["burnout"] != "FAIL")
 
 
 def jacket_start(cfg, p, ctx):
@@ -238,8 +243,8 @@ def jacket_start(cfg, p, ctx):
         lims = compute.merged_limits(None, c2)
         limit, melt = ((lims.get(k) or {}).get("max") for k in ("T_wg_max", "T_wg_melt"))
         melt = melt or (compute.melting_data(c2.liner) or [None])[0]
-        got = _held(res, c2, limit, res.summary.get("fuel_p_margin"))
-        tried.append(dict(got, patch=patch, melt_K=melt, melts=melt is not None and got["T_wg_max_K"] > melt, limit_K=limit))
+        s, (T, open_) = res.summary, _wall_T(res, c2, limit)
+        tried.append(dict(patch=patch, melt_K=melt, melts=melt is not None and T > melt, T_wg_max_K=T, wall_open=open_, ok=_holds(s, T, limit, open_), limit_K=limit, **_burnout(s)))
     if not tried:
         raise inputs.InputError([dict(path="cooling", message=f"no start size of a jacket has a solution on this engine: {why}")])
     best = min(tried, key=lambda t: (not t["ok"], t["T_wg_max_K"]))
@@ -256,7 +261,9 @@ def jacket_check(cfg, p, ctx):
         c2 = cfg.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in cfg.cooling]))
         res, lims = compute.analyse_cooled(c2)[0], compute.merged_limits(None, c2)
         limit, spare = (lims.get("T_wg_max") or {}).get("max"), res.summary.get("fuel_p_margin")
-        now = dict(_held(res, c2, limit, spare), limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5)
+        s, (T, open_) = res.summary, _wall_T(res, c2, limit)
+        now = dict(T_wg_max_K=T, limit_K=limit, spare_bar=None if spare is None else float(spare) / 1e5,
+                   wall_open=open_, ok=_holds(s, T, limit, open_), **_burnout(s))
         if now["ok"]:
             return dict(task="jacket_check", patch=None, before=now, **now)
     except Exception as e:  # noqa: BLE001 - a jacket without a solution is replaced
@@ -359,8 +366,11 @@ def _pair_at(cfg, patch, ox):
     except Exception as e:  # noqa: BLE001 - a point the jacket cannot work at is shown as such
         return dict(out, error=str(e)[:240])
     s, limit = res.summary, (compute.merged_limits(None, c2).get("T_wg_max") or {}).get("max")
-    spare = s.get("ox_p_margin" if c2.cooling[0].coolant == ox else "fuel_p_margin")
-    return dict(out, **_held(res, c2, limit, spare), spare_bar=None if spare is None else float(spare) / 1e5, limit_K=limit)
+    T, open_ = _wall_T(res, c2, limit)
+    side = "ox" if c2.cooling[0].coolant == ox else "fuel"
+    spare = s.get(f"{side}_p_margin")
+    return dict(out, T_wg_max_K=T, spare_bar=None if spare is None else float(spare) / 1e5, limit_K=limit,
+                wall_open=open_, ok=_holds(s, T, limit, open_, side), **_burnout(s))
 
 
 def st_pairs(cfg, p, ctx):
