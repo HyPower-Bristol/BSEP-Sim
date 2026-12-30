@@ -54,7 +54,23 @@ def metal(name, colour, rough, grain=0.0, mottle=None, layers=0.0):
         mix.inputs["Factor"].default_value = 0.75
         t.links.new(ramp.outputs["Color"], mix.inputs["A"])
         t.links.new(ao.outputs["Color"], mix.inputs["B"])
-        t.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+        rim = t.nodes.new("ShaderNodeAttribute")      # -1 in a joint, 0 on a flat, 1 on a sharp edge (see edges())
+        rim.attribute_name = "edge"
+        tone = t.nodes.new("ShaderNodeValToRGB")
+        stops = tone.color_ramp.elements
+        stops[0].position, stops[0].color = 0.25, (0.45, 0.40, 0.42, 1)
+        stops[1].position, stops[1].color = 0.85, (2.0, 1.9, 1.7, 1)
+        stops.new(0.5).color = (1.0, 1.0, 1.0, 1)
+        half = t.nodes.new("ShaderNodeMapRange")
+        half.inputs["From Min"].default_value, half.inputs["From Max"].default_value = -1.0, 1.0
+        t.links.new(rim.outputs["Fac"], half.inputs["Value"])
+        t.links.new(half.outputs["Result"], tone.inputs["Fac"])
+        edged = t.nodes.new("ShaderNodeMix")
+        edged.data_type, edged.blend_type = "RGBA", "MULTIPLY"
+        edged.inputs["Factor"].default_value = 1.0
+        t.links.new(mix.outputs["Result"], edged.inputs["A"])
+        t.links.new(tone.outputs["Color"], edged.inputs["B"])
+        t.links.new(edged.outputs["Result"], bsdf.inputs["Base Color"])
     if grain:
         height = noise(2.2, 3.0)
         if layers:
@@ -89,27 +105,44 @@ body = bpy.context.selected_objects[0]
 body.data.materials.clear()
 body.data.materials.append(copper)
 smooth = body.modifiers.new("smooth", "SMOOTH")      # takes the grid steps out of the surface
-smooth.factor, smooth.iterations = 0.6, 3
+smooth.factor, smooth.iterations = 0.55, 7
 for p in body.data.polygons:
     p.use_smooth = True
 
 
 def machined(mesh):
-    """Gives the flat faces that a shop would machine the bright material: flange faces, spot faces and lug eyes."""
+    """Gives the flat faces that a shop would machine the bright material: flange faces and spot faces."""
     n = len(mesh.polygons)
     c, nr = np.empty(3 * n), np.empty(3 * n)
     mesh.polygons.foreach_get("center", c)
     mesh.polygons.foreach_get("normal", nr)
     x, y, z = c.reshape(-1, 3).T
-    _, ny, nz = nr.reshape(-1, 3).T
-    lug = G["lug"]
+    nz = nr.reshape(-1, 3)[:, 2]
     flange = (-z < G["tf"] + 0.3) & (np.abs(nz) > 0.985) & (np.hypot(x, y) > G["Rc"] + 2.0)
-    eye = (np.hypot(-z - lug["u"], np.abs(x) - lug["reach"]) < lug["eye"]) & (np.abs(ny) > 0.985)
     mesh.materials.append(faced)
-    mesh.polygons.foreach_set("material_index", (flange | eye).astype(np.int32))
+    mesh.polygons.foreach_set("material_index", flange.astype(np.int32))
+
+
+
+
+def edges(mesh, passes=30, full=0.22):
+    """How far each point stands out of (or sits below) its neighbourhood, as the attribute "edge"."""
+    n = len(mesh.vertices)
+    p, nr, e = np.empty(3 * n), np.empty(3 * n), np.empty(2 * len(mesh.edges), dtype=np.int32)
+    mesh.vertices.foreach_get("co", p)
+    mesh.vertices.foreach_get("normal", nr)
+    mesh.edges.foreach_get("vertices", e)
+    p, nr, (i, j) = p.reshape(-1, 3), nr.reshape(-1, 3), e.reshape(-1, 2).T
+    count = np.bincount(i, minlength=n) + np.bincount(j, minlength=n)
+    q = p
+    for _ in range(passes):
+        q = np.stack([np.bincount(i, q[j, k], n) + np.bincount(j, q[i, k], n) for k in range(3)], axis=1) / np.maximum(count, 1)[:, None]
+    value = np.clip(np.einsum("ij,ij->i", p - q, nr) / full, -1.0, 1.0)
+    mesh.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", value.astype(np.float32))
 
 
 machined(body.data)
+edges(body.data)
 
 
 def solid(sides, radius, y0, y1, x, z, mat, bevel=0.6, bore=0.0):
