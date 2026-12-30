@@ -227,6 +227,12 @@ Make > Body features adds mounting lugs, outside ribs and a scalloped flange (co
 
 Make > Pictures and video (and the box in the 3-D view) sets the look: simple view, metal (the default) or full render with studio light, a dark background, soft shadows and focus blur. It is saved with the design (config `look`) and changes no result. A coloured field keeps the same colours in every look and is not blurred. Export writes a 3840 x 2160 PNG or an 8 s, 1920 x 1080 turntable in the video format the browser can record (MP4 or WebM). Keep the window in front while it records.
 
+### The finished body and the Blender render
+
+In the full render look the Plain 3-D view draws the finished body: one blended surface with manifold rings, scalloped flange, bosses, two lugs, ribs and two fittings (`cad/hero.py`), in the colour of the liner's metal. It is redrawn after each design change, in a few seconds. It is a look model: CAD parts do not build this shape, nothing on it is strength checked and no result changes.
+
+Make > Pictures and video also renders the same body with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
+
 ## Fuel outlet on the 3-D view
 
 `bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).

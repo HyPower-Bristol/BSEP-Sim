@@ -108,6 +108,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
         if warm:        # in the background: the first tier 1 request waits for it in the same thread, and a close during start-up does not
             asyncio.get_running_loop().run_in_executor(st.fast, _warm).add_done_callback(lambda f: f.cancelled() or not f.exception() or print(f"warm-up failed: {f.exception()}", flush=True))
         yield
+        from bsep_sim.server import render_tasks
+        render_tasks.cancel()
         st.pool.shutdown()
         st.fast.shutdown(wait=False, cancel_futures=True)
 
@@ -572,6 +574,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
     cfd_jobs.add_routes(app, body)
     from bsep_sim.server import cad_tasks
     cad_tasks.add_routes(app)
+    from bsep_sim.server import render_tasks
+    render_tasks.add_routes(app, JSON)
     return app
 
 

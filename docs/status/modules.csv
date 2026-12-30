@@ -8,6 +8,8 @@ cad/collector.py,test_collector.py,cad-parts.md,test:tests/test_collector.py::te
 cad/compare.py,,,,alpha
 cad/fittings.py,test_fittings.py,cad-parts.md,no-numbers,
 cad/flow.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_raster_volume_and_a_leak_that_a_watertight_check_misses,
+cad/hero.py,test_hero.py,cad-parts.md,no-numbers,
+cad/hero_scene.py,test_hero.py,cad-parts.md,no-numbers,
 cad/injector.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_heights_follow_the_injector_output,
 cad/params.py,test_cad.py,,test:tests/test_cad.py::test_split_nose_position_by_hand,alpha
 cad/plates.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_built_plate_matches_the_block_and_the_hand_volume,
@@ -202,6 +204,7 @@ server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha
 server/propellant_tasks.py,test_propellant_data.py,propellants.md,test:tests/test_propellant_data.py::test_values_against_published_ones,
 server/quantities.py,test_server.py,live-server.md,,alpha
+server/render_tasks.py,test_hero.py,cad-parts.md,no-numbers,
 server/result_view_tasks.py,test_result_views.py,result-views.md,test:tests/test_result_views.py::test_tasks_answer_in_the_units_of_the_app,
 server/schema.py,test_server.py,,no-numbers,alpha
 server/sim_extra.py,test_cae_r8.py,,,alpha
