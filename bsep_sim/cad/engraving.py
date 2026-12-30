@@ -408,10 +408,10 @@ def warnings(P, mark, spec, x, y, d, h):
     r = stroke / 2 - h / 4
     if r > 0:
         for region, what in ((inside, "strokes"), (~inside, "gaps between strokes")):
-            core = ndimage.distance_transform_edt(region) * h > r
+            core = ndimage.distance_transform_edt(region) * h - h / 2 > r
             opened = ndimage.distance_transform_edt(~core) * h <= r + h / 4 if core.any() else core
             thin, n = ndimage.label(region & ~opened)
-            if n and np.bincount(thin.ravel())[1:].max() * h * h > stroke * stroke:
+            if n and np.bincount(thin.ravel())[1:].max() * h * h > 3 * stroke * stroke:      # not the tip of a sharp corner
                 out.append(f"Some {what} are thinner than {stroke:.2f} mm: make the mark larger.")
     u, rad, (lo, hi) = surface(P, mark["place"])
     s = np.r_[0.0, np.cumsum(np.hypot(np.diff(u), np.diff(rad)))]
