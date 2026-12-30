@@ -169,3 +169,44 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     end = np.abs(flat[:, 2]) > 0.99 * np.linalg.norm(flat, axis=1)          # the two end faces stay sharp
     N[end] = (flat[end] / np.maximum(np.linalg.norm(flat[end], axis=1, keepdims=True), 1e-30))[:, None, :]
     return (V, F, N), vol, notes
+
+
+def join(d, G, x, y, z):
+    """The ribs on the full-render body (cad/hero.py): u = -z there, and the ribs die out at that body's own manifold rings and lugs."""
+    spec = G["config"].get("isogrid")
+    if not spec:
+        return d
+    P = G["params"]
+    grid = G.get("isogrid")
+    if grid is None:
+        u0, u1 = extent(P, spec)
+        u0, u1 = max(u0, G["head"]["u"] + G["head"]["a"]), min(u1, G["exit"]["u"] - G["exit"]["a"])
+        if u1 - u0 < 5:
+            return d
+        spec = dict(spec, start=u0 / P["wall"]["L"], end=u1 / P["wall"]["L"])
+        u = np.linspace(u0, u1, int((u1 - u0) / 0.4) + 2)
+        circ = 2 * math.pi * float(max(P["wall"]["ro"]))
+        nth = int(min(circ / 0.4, 1600))
+        th = 2 * np.pi * np.arange(nth) / nth
+        r = np.interp(u, G["u"], G["ro"])
+        T = (heights(P, spec, None, u, th) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
+        for ang in (0.0, math.pi):      # the two lugs this body draws
+            turn = np.angle(np.exp(1j * (th - ang)))
+            T *= _smooth((np.hypot((u - G["lug"]["u"])[:, None], r[:, None] * turn[None, :]) - G["lug"]["eye"]) / max(spec["fade"] * 1e3, 1e-6))
+        grid = G["isogrid"] = (u, np.c_[T, T[:, :1]])
+    u, T = grid
+    a, rho = -z, np.hypot(x, y)
+    near = (a >= u[0]) & (a <= u[-1])
+    if not near.any():
+        return d
+    i = np.clip((a[near] - u[0]) / (u[1] - u[0]), 0, len(u) - 1.001)
+    j = np.mod(np.arctan2(y[near], x[near]), 2 * np.pi) / (2 * np.pi) * (T.shape[1] - 1)
+    j = np.clip(j, 0, T.shape[1] - 1.001)
+    ii, jj = i.astype(int), j.astype(int)
+    fi, fj = i - ii, j - jj
+    top = (T[ii, jj] * (1 - fi) * (1 - fj) + T[ii + 1, jj] * fi * (1 - fj) + T[ii, jj + 1] * (1 - fi) * fj + T[ii + 1, jj + 1] * fi * fj)
+    R = np.interp(a[near], G["u"], G["ro"])
+    ribs = np.maximum(rho[near] - (R + top), R - 1.5 - rho[near])
+    out = d.copy()
+    out[near] = np.where(top > 0.05, np.minimum(d[near], ribs), d[near])
+    return out

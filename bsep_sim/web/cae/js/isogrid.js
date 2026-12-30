@@ -72,7 +72,7 @@
       if (mine && mine.d) t += table(['', 'Cells', 'Rib t, mm', 'Rib h, mm', 'Skin, mm', 'Added, g, smeared', 'Stiffness', 'Checks'], [['By hand', ...mine.d.now], ['Least mass', ...mine.d.found]])
         + '<div class="act"><button class="bt sm" data-iso-use>Use the least-mass sizes</button></div>';
     }
-    if (s) t += '<div class="note">Preview in the Plain 3-D view, and in its Metal look. The ribs are added to the Engine assembly and jacket parts built under CAD parts. They are not in the Blender full render yet. The liner and channels are not counted as carrying any load. No result changes.</div>';
+    if (s) t += '<div class="note">Preview in the Plain 3-D view, and in its Metal look. The ribs are added to the Engine assembly and jacket parts built under CAD parts. The Full render look and the Blender pictures show them on the finished body, a look model, where thin ribs come out softer. The liner and channels are not counted as carrying any load. No result changes.</div>';
     C.keepFocus(box, () => { box.innerHTML = t; });
   };
   const apply = next => {

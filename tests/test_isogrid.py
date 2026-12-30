@@ -142,3 +142,15 @@ def test_card_edits():
     assert (s["rib_w"], s["start"], s["axial_load"], s["cells"], s["pattern"]) == (0.002, 0.1, 5000, 80, "iso")
     assert off is None and blank["axial_load"] is None and 'data-iso="rib_h"' in html
     assert defaults == SPEC and Isogrid.model_validate(s)
+
+
+def test_full_render_body_takes_the_ribs(engine):
+    from bsep_sim.cad import hero
+    cfg = dict(liner="IN718", isogrid=Isogrid().model_dump())
+    G, bare = hero.layout(engine, cfg), hero.layout(engine, dict(liner="IN718"))
+    u = np.linspace(80, 120, 200)
+    R = np.interp(u, G["u"], G["ro"])
+    th = np.linspace(0.3, 2.8, 200)
+    x, y = (R + 1.5) * np.cos(th), (R + 1.5) * np.sin(th)
+    with_ribs, plain = hero.distance(G, x, y, -u), hero.distance(bare, x, y, -u)
+    assert (with_ribs < 0).sum() > (plain < 0).sum() and (with_ribs <= plain + 1e-9).all()

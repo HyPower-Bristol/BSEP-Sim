@@ -1,6 +1,8 @@
 """Run inside Blender: renders the body written by hero.py with its two fittings.
 
-    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [close-up: fitting|lug]
+    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|fitting|lug|turn] [width height] [frames]
+
+The view `turn` writes an MP4 of one turn of the camera and lights round the engine.
 """
 
 import json
@@ -16,6 +18,8 @@ args = sys.argv[sys.argv.index("--") + 1:]
 src, picture = Path(args[0]), args[1]
 samples = int(args[2]) if len(args) > 2 else 96
 view = args[3] if len(args) > 3 else "full"
+size = (int(args[4]), int(args[5])) if len(args) > 5 else None
+frames = int(args[6]) if len(args) > 6 else 192
 G = json.loads((src / "layout.json").read_text(encoding="utf-8"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -75,8 +79,8 @@ def metal(name, colour, rough, grain=0.0, mottle=None, layers=0.0):
     return m
 
 
-copper = metal("printed copper", (0.40, 0.125, 0.085), 0.47, grain=0.5, mottle=(0.20, 0.052, 0.045), layers=0.9)
-faced = metal("machined copper", (0.66, 0.28, 0.18), 0.34, grain=0.03)
+copper = metal("printed metal", tuple(G["colour"]), 0.47, grain=0.5, mottle=tuple(G["mottle"]), layers=0.9)
+faced = metal("machined metal", tuple(min(1.6 * c, 0.9) for c in G["colour"]), 0.34, grain=0.03)
 steel = metal("machined steel", (0.60, 0.61, 0.63), 0.24, grain=0.06)
 washer = metal("washer", (0.85, 0.42, 0.22), 0.22)
 
@@ -120,30 +124,20 @@ def solid(sides, radius, y0, y1, x, z, mat, bevel=0.6, bore=0.0):
         cut = o.modifiers.new("bore", "BOOLEAN")
         cut.operation, cut.object = "DIFFERENCE", cutter
     b = o.modifiers.new("chamfer", "BEVEL")
-    b.width, b.segments, b.limit_method, b.angle_limit = bevel, 3, "ANGLE", math.radians(35)
+    b.width, b.segments, b.limit_method, b.angle_limit = min(bevel, (y1 - y0) / 3), 3, "ANGLE", math.radians(35)
     for p in o.data.polygons:
         p.use_smooth = True
-    o.data.set_sharp_from_angle(angle=math.radians(35))
+    if hasattr(o.data, "set_sharp_from_angle"):
+        o.data.set_sharp_from_angle(angle=math.radians(35))
+    else:      # Blender 4.0
+        o.data.use_auto_smooth, o.data.auto_smooth_angle = True, math.radians(35)
     return o
 
 
-def fitting(z, out, r):
-    """A tube fitting standing on a boss face at distance `out`: seal washer, thread, hex, shoulder, nut, tube stub."""
-    solid(64, 1.06 * r, out - 0.2, out + 2.0, 0, z, washer, 0.4)
-    y = out + 2.0
-    solid(64, 0.70 * r, y, y + 6.0, 0, z, steel, 0.2)
-    for i in range(5):
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.70 * r, minor_radius=0.45, major_segments=96, location=(0, -(y + 0.8 + 1.15 * i), z), rotation=(math.pi / 2, 0, 0))
-        bpy.context.object.data.materials.append(steel)
-    y += 6.0
-    for sides, radius, length in ((6, 1.14, 8.0), (64, 0.82, 2.2), (6, 1.02, 9.0), (64, 0.66, 4.0)):
-        solid(sides, radius * r, y, y + length, 0, z, steel, 0.9 if sides == 6 else 0.5, bore=0.4 * r if radius == 0.66 else 0.0)
-        y += length
-
+for sides, radius, y0, y1, z, finish, bore in G["fittings"]:
+    solid(sides, radius, y0, y1, 0, z, washer if finish == "washer" else steel, 0.9 if sides == 6 else 0.4, bore)
 
 b = G["boss"]
-fitting(-G["head"]["u"], b["head_out"], b["r"])
-fitting(-G["exit"]["u"], b["exit_out"], 0.72 * b["r"])
 
 world = bpy.data.worlds.new("dark")
 scene.world = world
@@ -204,6 +198,11 @@ if view == "full":
     direction, cam.lens = Vector((0.10, -1, -0.16)), 85
     scene.render.resolution_x, scene.render.resolution_y = 900, 1300
     target, dist = frame(direction.normalized(), cam.lens, 900 / 1300)
+elif view == "turn":
+    direction, cam.lens = Vector((0.10, -1, -0.16)), 85
+    scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
+    target, dist = frame(direction.normalized(), cam.lens, 1920 / 1080, margin=1.2)
+    target = Vector((0, 0, target.z))      # the camera goes round the axis
 else:
     if view == "fitting":
         target, direction, dist = Vector((0, -b["head_out"], -G["head"]["u"])), Vector((0.75, -1, 0.55)), 190.0
@@ -212,6 +211,8 @@ else:
     cam.lens = 85
     cam.dof.use_dof, cam.dof.focus_distance, cam.dof.aperture_fstop = True, dist, 0.12
     scene.render.resolution_x, scene.render.resolution_y = 1100, 800
+if size:
+    scene.render.resolution_x, scene.render.resolution_y = size
 camera.location = target + direction.normalized() * dist
 camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
 cam.clip_end = 5000
@@ -219,7 +220,7 @@ cam.clip_end = 5000
 scene.render.engine = "CYCLES"
 prefs = bpy.context.preferences.addons["cycles"].preferences
 device = "CPU"
-for kind in ("METAL", "OPTIX", "CUDA", "HIP"):      # the first graphics card Blender knows, else the processor
+for kind in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):      # the first graphics card Blender knows, else the processor
     try:
         prefs.compute_device_type = kind
     except TypeError:
@@ -230,8 +231,41 @@ for kind in ("METAL", "OPTIX", "CUDA", "HIP"):      # the first graphics card Bl
             d.use = True
         device = "GPU"
         break
-scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = device, samples, True
-scene.view_settings.view_transform = "AgX"
-scene.view_settings.look = "AgX - Medium High Contrast"
+scene.cycles.device = device
+scene.cycles.samples = samples
+try:
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.use_denoising = True
+except TypeError:      # a build without the denoiser: more grain, same picture
+    scene.cycles.use_denoising = False
+scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+try:
+    scene.view_settings.look = "AgX - Medium High Contrast"
+except TypeError:
+    scene.view_settings.look = "Medium High Contrast"
 scene.render.filepath = picture
-bpy.ops.render.render(write_still=True)
+if view == "turn":
+    # the camera and the lights go round, so the grain stays on the engine
+    pivot = bpy.data.objects.new("pivot", None)
+    scene.collection.objects.link(pivot)
+    pivot.location = mid
+    bpy.context.view_layer.update()
+    for o in list(scene.collection.objects):
+        if o.type in ("LIGHT", "CAMERA"):
+            o.parent = pivot
+            o.matrix_parent_inverse = pivot.matrix_world.inverted()
+    scene.frame_start, scene.frame_end, scene.render.fps = 1, frames, 24
+
+    def turn(s, *_):
+        pivot.rotation_euler = (0, 0, 2 * math.pi * (s.frame_current - 1) / frames)
+
+    bpy.app.handlers.frame_change_pre.append(turn)
+    image = scene.render.image_settings
+    if hasattr(image, "media_type"):      # Blender 5
+        image.media_type = "VIDEO"
+    image.file_format = "FFMPEG"
+    scene.render.ffmpeg.format, scene.render.ffmpeg.codec = "MPEG4", "H264"
+    scene.render.ffmpeg.constant_rate_factor = "HIGH"
+    bpy.ops.render.render(animation=True)
+else:
+    bpy.ops.render.render(write_still=True)

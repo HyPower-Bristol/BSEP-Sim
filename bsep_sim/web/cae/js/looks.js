@@ -199,7 +199,7 @@
   };
   /* from the Make stage: bring up the 3-D view with the panel open */
   const openPanel = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const S = V.stageView(); if (S) L.panel(S, true); return S; };
-  C.MEDIA = { html: () => C.card('sec-media', '', 'Pictures and video', 'the look of the 3-D view, and export', '<label class="v3r"><span>Look</span>' + L.select('mediaLook') + '</label><div class="act"><button class="bt sm def" id="mediaOpen">Export a picture or video</button></div><div class="hint">One 4K picture or a 1080p turntable of the open design, as the Plain view shows it or coloured by the field chosen there. The look is saved with the design.</div>') };
+  C.MEDIA = { html: () => C.card('sec-media', '', 'Pictures and video', 'the look of the 3-D view, and export', '<label class="v3r"><span>Look</span>' + L.select('mediaLook') + '</label><div class="act"><button class="bt sm def" id="mediaOpen">Export a picture or video</button></div><div class="hint">One 4K picture or a 1080p turntable of the open design, as the Plain view shows it or coloured by the field chosen there. The look is saved with the design.</div>' + (C.HERO ? C.HERO.html() : '')) };
   C.branch('9.10', { act: { label: 'Export a picture or video', run: openPanel }, key: () => NAMES.find(n => n[0] === look())[1].toLowerCase(), st: () => ['idle', ''] });
   document.addEventListener('click', e => {
     if (e.target.closest('#mediaOpen')) return void openPanel();
