@@ -528,7 +528,7 @@ How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the 
 
 ## `body`
 
-Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).
+Outside features of the body. No solver reads them. The scalloped flange has a strength check, the ribs have none. See [CAD parts](../models/cad-parts.md#body-features).
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
@@ -540,6 +540,7 @@ Outside features of the body. No solver reads them and their strength is NOT CHE
 | `body.ribs.bridge` | Straight outer edge across the throat |  | yes |
 | `body.scallop` | Depth of the flange scallops |  |  |
 | `body.fillet` | Blend radius where a rib meets the wall |  | `0.003` |
+| `body.temperature` | Flange temperature for its strength check, K. Blank: NOT CHECKED |  |  |
 
 ## `isogrid`
 
@@ -572,7 +573,7 @@ A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/
 
 ## `mount`
 
-How the engine is held. No solver reads it and its strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#mounting).
+How the engine is held. No solver reads it. Its strength checks are UNVALIDATED. See [CAD parts](../models/cad-parts.md#mounting).
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
@@ -593,6 +594,12 @@ How the engine is held. No solver reads it and its strength is NOT CHECKED. See 
 | `mount.rod_d` | Strut or actuator diameter, m |  | `0.012` |
 | `mount.anchor_radius` | Radius of the vehicle end of each actuator, m. None = clear of the flange at full swing |  |  |
 | `mount.swing` | Largest swing of a gimbal or trunnion mount, deg each way |  | `5` |
+| `mount.load_factor` | Strength checks: factor on the thrust for the start transient or flight loads. Safety factors come on top |  | `1` |
+| `mount.temperature` | Temperature of the printed lugs and pins, K. Blank: their strength is NOT CHECKED |  |  |
+| `mount.actuator_force` | Largest force an actuator can push, N (its stall force). Blank: what it loads is NOT CHECKED |  |  |
+| `mount.part_yield` | Yield strength of the separate steel or aluminium parts and pins at service temperature, Pa. Blank: NOT CHECKED |  |  |
+| `mount.part_uts` | Their ultimate tensile strength, Pa |  |  |
+| `mount.part_E` | Their Young's modulus, Pa, for buckling |  |  |
 | `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
 ## `gas_side`

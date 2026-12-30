@@ -233,6 +233,7 @@ structures/creep.py,test_structures_survival.py,,test:tests/test_structures_surv
 structures/cyclic.py,test_cyclic_fea.py,structures-survival.md,test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat,alpha
 structures/isogrid.py,test_isogrid.py,cad-parts.md,test:tests/test_isogrid.py::test_isogrid_stiffness_is_the_handbook_closed_form,
 structures/life.py,test_structures_life.py,engine-api.md,test:tests/test_structures_life.py::test_example_I_OFHC_appendix_A,alpha
+structures/mount_checks.py,test_mount_checks.py,cad-parts.md,test:tests/test_mount_checks.py::test_pin_shear_is_the_hand_value,
 structures/printed.py,test_structures_survival.py,structures-survival.md,,alpha
 structures/rupture.py,test_structures_checks.py,creep.md,test:tests/test_structures_checks.py::test_in718_relation_against_ruptures_not_used_in_it,
 structures/sector3d.py,test_structures_sector3d.py,structures-sector3d.md,test:tests/test_structures_sector3d.py::test_hoop_force_balances_the_gas_pressure,
