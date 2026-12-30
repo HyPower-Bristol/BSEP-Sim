@@ -190,6 +190,8 @@ def _prism(sides, r, y0, y1, z, bore):
             end = [(0.0, way, 0.0)] * 2
             quad([pt(a0, r, inner), pt(a1, r, inner), pt(a1, r - c, y), pt(a0, r - c, y)], [side[0], side[1], end[1], end[0]])
             quad([pt(a0, bore, y), pt(a1, bore, y), pt(a1, r - c, y), pt(a0, r - c, y)], [(0.0, way, 0.0)] * 4)
+    for a0, a1 in zip(a, a[1:]) if bore else ():      # the floor of the bore, dark: seen as a hole rather than a plug
+        quad([pt(a0, 0.0, y0 + 0.05), pt(a1, 0.0, y0 + 0.05), pt(a1, bore, y0 + 0.05), pt(a0, bore, y0 + 0.05)], [(0.0, -1.0, 0.0)] * 4, 1.0)
     return np.array(tri), np.array(nrm), np.array(tint)
 
 
@@ -286,9 +288,22 @@ def view_mesh(P, config=None, h=1.5):
     degree = np.asarray(A.sum(axis=1)).ravel()
     for _ in range(3):
         V = V + 0.6 * (A @ V / np.maximum(degree, 1)[:, None] - V)
+    if h <= 2:      # back onto the true surface: the grid leaves stair steps on a thin rim, and the smoothing rounds its edges away
+        d = distance(G, V[:, 0], V[:, 1], V[:, 2], view=True)
+        e = 0.05
+        g = np.stack([distance(G, *(V + e * axis).T, view=True) - d for axis in np.eye(3)], axis=1) / e
+        step = d[:, None] * g / np.maximum(np.einsum("ij,ij->i", g, g), 0.25)[:, None]
+        V = V - step * np.minimum(1.0, 0.5 * h / np.maximum(np.linalg.norm(step, axis=1), 1e-12))[:, None]
     face = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
-    N = np.stack([sum(np.bincount(F[:, k], weights=face[:, d], minlength=n) for k in range(3)) for d in range(3)], axis=1)
-    N /= np.maximum(np.linalg.norm(N, axis=1), 1e-20)[:, None]
+    bright = faced(G, V[F].mean(axis=1), face)      # the faces a shop would machine
+
+    def normals(weight):
+        N = np.stack([sum(np.bincount(F[:, k], weights=face[:, d] * weight, minlength=n) for k in range(3)) for d in range(3)], axis=1)
+        return N / np.maximum(np.linalg.norm(N, axis=1), 1e-20)[:, None]
+
+    N = normals(np.ones(len(F)))
+    crisp = normals(~bright)      # the printed surface keeps its own normals up to the edge of a machined face
+    crisp = np.where(np.any(crisp != 0, axis=1)[:, None], crisp, N)
     shade = np.zeros(n)
     for step, weight in ((2.0, 0.4), (4.0, 0.3), (6.0, 0.2), (9.0, 0.1)):      # open air closer than `step` means a crevice
         p = V + step * N
@@ -301,9 +316,7 @@ def view_mesh(P, config=None, h=1.5):
     # positive darkens (crevices, joints, blotches), negative brightens a sharp edge
     tint = np.clip(0.8 * shade + np.clip((0.62 - blotch) / 0.34, 0.0, 1.0) * 0.6 + np.maximum(-edge, 0.0), 0.0, 1.0) - 0.9 * np.maximum(edge, 0.0)
     turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: hero (x, y, z) to the view's (axis, cross, cross)
-    bright = faced(G, V[F].mean(axis=1), face)      # the faces a shop would machine
-    meshes = [dict(name=name, finish=name, positions=turn(V), normals=turn(N), tint=tint * dim, index=F[pick])
-              for name, pick, dim in (("body", ~bright, 1.0), ("faced", bright, 0.0))]
+    meshes = [dict(name="body", finish="body", positions=turn(V), normals=turn(crisp), tint=tint, index=F[~bright])]
     def loose(name, finish, T, TN, tone):
         """A mesh of separate triangles, (n, 3, 3) corners and normals. Corners that agree are sent once: a third of the bytes or less."""
         rows = np.ascontiguousarray(np.c_[T.reshape(-1, 3), TN.reshape(-1, 3), np.ravel(tone)], np.float32) + 0.0      # -0.0 is 0.0
@@ -311,6 +324,8 @@ def view_mesh(P, config=None, h=1.5):
         rows = rows[first]
         meshes.append(dict(name=name, finish=finish, positions=turn(rows[:, :3]), normals=turn(rows[:, 3:6]), tint=rows[:, 6], index=index.reshape(-1, 3)))
 
+    flat = face[bright] / np.maximum(np.linalg.norm(face[bright], axis=1, keepdims=True), 1e-20)
+    loose("faced", "faced", V[F[bright]], np.repeat(flat[:, None, :], 3, axis=1), np.zeros((len(flat), 3)))
     for k, (Vb, Fb, tone) in enumerate(blades(G)):
         loose(f"blades{k}", "body", Vb[Fb], corner_normals(Vb, Fb), tone)
     grid = isogrid.view(G, 1.2 if h > 2 else 0.6)

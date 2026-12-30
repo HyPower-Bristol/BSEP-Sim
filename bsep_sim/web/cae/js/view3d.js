@@ -51,7 +51,7 @@
   const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
     + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
   /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
-  const METAL = 'uniform float uMetal;uniform float uRough;uniform vec3 uShade;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
+  const METAL = 'uniform float uMetal;uniform float uRough;uniform float uLamp;uniform vec3 uShade;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
     + 'float lit(vec3 w){vec3 p=(uLMVP*vec4(w,1.0)).xyz*0.5+0.5;float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/1536.0;s+=step(p.z-0.004,dot(texture2D(uSM,p.xy+o),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)));}return s/4.0;}'
     + 'float soft(float x,float c,float w){float d=(x-c)/w;return exp(-d*d);}'
     + 'vec3 studio(vec3 r,float rough){float b=rough*0.3;vec3 c=mix(vec3(0.05,0.06,0.09),vec3(0.30,0.36,0.46),smoothstep(-0.7-b,0.7+b,r.y));'
@@ -60,14 +60,14 @@
     + 'c+=vec3(0.7,0.65,0.6)*soft(r.x,-0.72,0.14+b)*smoothstep(-0.2,0.5,r.y+0.3);'                  // side box
     + 'c+=vec3(0.7,0.85,1.1)*soft(r.x,0.9,0.12+b);return c;}'
     /* polished steel in the full render: a dark room with hard-edged lamps all round, so that every facet and chamfer reads apart */
-    + 'vec3 lamps(vec3 r,float rough){float w=rough*0.25;vec3 c=mix(vec3(0.006,0.008,0.012),vec3(0.07,0.085,0.12),smoothstep(-0.2,0.9,r.y));'
+    + 'vec3 lamps(vec3 r,float rough){float w=rough*0.25;vec3 c=mix(vec3(0.012,0.012,0.014),vec3(0.085,0.09,0.11),smoothstep(-0.2,0.9,r.y));'
     + 'c+=vec3(1.5,1.4,1.3)*soft(r.x,-0.52,0.11+w)+vec3(0.6,0.75,1.0)*soft(r.x,0.68,0.08+w)+vec3(1.3,1.3,1.35)*soft(r.y,0.78,0.12+w);'
     + 'c+=vec3(0.5,0.45,0.42)*soft(r.y,-0.6,0.1+w)+vec3(1.0,1.0,1.05)*soft(r.z,0.95,0.2+w)*(0.75+r.x+r.y);return c;}'
     + 'vec3 metal(vec3 albedo,vec3 n,vec3 v,float rough,float sh){vec3 f0=pow(albedo,vec3(2.2))*0.82;float a=rough*rough,a2=a*a;vec3 l=normalize(uKey);vec3 h=normalize(v+l);'
     + 'float nv=max(dot(n,v),1e-3),nl=max(dot(n,l),0.0),nh=max(dot(n,h),0.0);vec3 F=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0);'
     + 'float dd=nh*nh*(a2-1.0)+1.0,k=(rough+1.0)*(rough+1.0)/8.0;vec3 spec=F*(a2/(dd*dd))*nl/(4.0*(nv*(1.0-k)+k)*(nl*(1.0-k)+k));'
-    + 'vec3 Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);Fe*=mix(vec3(1.0),albedo,0.75*uFull);vec3 c=min(spec,vec3(4.0))*0.5*sh+mix(studio(reflect(-v,n),rough),lamps(reflect(-v,n),rough),uFull*clamp((0.55-rough)/0.25,0.0,1.0))*Fe*(1.0-0.45*uFull*(1.0-sh))+f0*0.05;'
-    + 'c=c*(1.0-0.33*uFull)+uFull*(f0*nl*nl*sh*0.3*smoothstep(0.25,0.5,rough)+vec3(0.35,0.5,0.8)*pow(1.0-nv,3.0)*0.08);'
+    + 'vec3 Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);Fe*=mix(vec3(1.0),albedo,0.75*uFull);vec3 c=min(spec,vec3(4.0))*0.5*sh+mix(studio(reflect(-v,n),rough),lamps(normalize(reflect(-v,n)+0.2*uLamp*sin(vW.zxy*0.4+vec3(0.0,2.0,4.0))),rough),uFull*uLamp)*Fe*(1.0-0.45*uFull*(1.0-sh))+f0*0.05;'
+    + 'c=c*(1.0-0.33*uFull)+uFull*(f0*0.2*smoothstep(0.25,0.5,rough)*step(uLamp,0.01)*smoothstep(0.0,0.25,f0.r-f0.g)+f0*nl*nl*sh*0.3*smoothstep(0.25,0.5,rough)+vec3(0.35,0.5,0.8)*pow(1.0-nv,3.0)*0.08);'
     + 'c=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0);return pow(c,vec3(1.0/2.2));}';
   /* surface texture of a finish, in object millimetres (x is the engine axis and the build direction): grain, print layers as rings of constant x, turning
      marks as rings round the axis on end faces. Each detail fades out as it nears the pixel size uPx. uFin = grain, layer, tool strength. */
@@ -558,7 +558,7 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour), 0.47, 0.4, 0.35, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1.16, 1.36, 1.4][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);

@@ -22,10 +22,10 @@
   const VS = 'attribute vec3 aP;uniform mat4 uMVP;varying vec3 vW;void main(){vW=aP;gl_Position=uMVP*vec4(aP,1.0);}';
   const PACK = 'vec4 pack(float z){vec4 e=fract(z*vec4(1.0,255.0,65025.0,16581375.0));return e-e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);}';
   const FSZ = 'precision highp float;varying vec3 vW;' + CLIP + PACK + 'void main(){if(clipped(vW))discard;gl_FragColor=pack(gl_FragCoord.z);}';
-  const FSF = 'precision highp float;varying vec3 vW;uniform mat4 uLMVP;uniform sampler2D uSM;uniform vec2 uC;uniform float uR;'
-    + 'void main(){vec3 p=(uLMVP*vec4(vW,1.0)).xyz*0.5+0.5;float lit=1.0;if(p.x>0.0&&p.x<1.0&&p.y>0.0&&p.y<1.0){float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/1024.0;'
+  const FSF = 'precision highp float;varying vec3 vW;uniform mat4 uLMVP;uniform sampler2D uSM;uniform vec2 uC;uniform float uR;uniform float uStr;'
+    + 'void main(){vec3 p=(uLMVP*vec4(vW,1.0)).xyz*0.5+0.5;float lit=1.0;if(p.x>0.0&&p.x<1.0&&p.y>0.0&&p.y<1.0){float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/256.0;'
     + 's+=step(p.z-0.003,dot(texture2D(uSM,p.xy+o),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)));}lit=s/4.0;}'
-    + 'float d=length((vW.xz-uC)/uR),pool=smoothstep(1.0,0.1,d);gl_FragColor=vec4(vec3(0.12,0.145,0.195)*lit,pool*(0.75+0.2*(1.0-lit)));}';
+    + 'float d=length((vW.xz-uC)/uR),pool=smoothstep(1.0,0.1,d);gl_FragColor=vec4(vec3(0.12,0.145,0.195)*(0.55+0.45*lit),pool*(0.75+0.1*(1.0-lit))*uStr);}';
   const SIZE = 2048;
   const init = S => {
     const gl = S.gl; if (S.lk && S.lk.gl === gl) return S.lk;
@@ -59,7 +59,7 @@
         gl.useProgram(k.floor.p); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
         gl.bindBuffer(gl.ARRAY_BUFFER, k.quad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array([c[0] - h, y, -h, c[0] + h, y, -h, c[0] - h, y, h, c[0] + h, y, h]));
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-        gl.uniformMatrix4fv(k.floor.u.uMVP, false, m.MVP); gl.uniformMatrix4fv(k.floor.u.uLMVP, false, lm); gl.uniform1i(k.floor.u.uSM, 1); gl.uniform2f(k.floor.u.uC, c[0], 0); gl.uniform1f(k.floor.u.uR, 0.75 * (g.x1 - g.x0) + 2 * R);
+        gl.uniformMatrix4fv(k.floor.u.uMVP, false, m.MVP); gl.uniformMatrix4fv(k.floor.u.uLMVP, false, lm); gl.uniform1i(k.floor.u.uSM, 1); gl.uniform2f(k.floor.u.uC, c[0], 0); gl.uniform1f(k.floor.u.uR, 0.75 * (g.x1 - g.x0) + 2 * R); gl.uniform1f(k.floor.u.uStr, Math.max(0, Math.min(1, (S.cam.pitch - 0.08) / 0.3)));      // seen nearly edge on, the floor would be a dark bar
         gl.depthMask(false); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.depthMask(true);
       }
     }

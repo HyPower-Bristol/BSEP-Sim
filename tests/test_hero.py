@@ -159,7 +159,8 @@ def test_blades_and_fittings_are_closed_and_face_out():
         assert np.hypot(V[:, 0], V[:, 1]).min() > G["Rt"] - 1.0
     for bore in (0.0, 3.0):
         T, N, tone = hero._prism(6, 10.0, 0.0, 8.0, 0.0, bore)
-        assert closed(np.arange(3 * len(T)).reshape(-1, 3), T.reshape(-1, 3)) and N.shape == T.shape and tone.shape == T.shape[:2]
+        shell = T[~np.all(np.isclose(T[..., 1], -0.05), axis=1)]      # without the dark floor laid inside the bore
+        assert closed(np.arange(3 * len(shell)).reshape(-1, 3), shell.reshape(-1, 3)) and N.shape == T.shape and tone.shape == T.shape[:2]
         assert np.allclose(np.linalg.norm(N, axis=2), 1.0)
 
 
