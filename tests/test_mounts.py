@@ -113,6 +113,6 @@ def test_card_rows_and_edits():
     code = f"const M = require({json.dumps(str(JS))}); const g = M.mountEdit(null, 'type', 'gimbal'), s = M.mountEdit(g, 'type', 'struts');" \
         "console.log(JSON.stringify([g, s.count, M.mountEdit(g, 'swing', '40').swing, M.mountEdit(g, 'station', '30').station, M.mountEdit(g, 'bore', '12').bore," \
         "M.mountEdit(g, 'anchor_radius', '').anchor_radius, M.mountEdit(g, 'type', ''), M.mountEdit(g, 'bore', 'x').bore, M.TYPES.every(t => !t[0] || Boolean(M.mountHtml(M.mountEdit(null, 'type', t[0]))))]))"
-    g, count, swing, station, bore, anchor, off, kept, drawn = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+    g, count, swing, station, bore, anchor, off, kept, drawn = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert Mount.model_validate(g).type == "gimbal" and count == 4 and swing == 15 and station == 0.3 and bore == 0.012 and anchor is None and off is None and kept == 0.008 and drawn
     assert Mount.model_validate(g).model_dump() == Mount(type="gimbal").model_dump()      # the page starts from the defaults of the config
