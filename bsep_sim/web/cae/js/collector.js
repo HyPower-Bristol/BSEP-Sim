@@ -135,7 +135,7 @@
       html += `<label class="v3r"><span>Transfer passages</span><input type="number" min="1" max="6" data-col="passages" value="${passagesVal}" placeholder="${passagesPlaceholder}"></label>`;
       html += `<label class="v3r"><span>Passage diameter, ${len.u()}</span><input type="number" step="any" min="0" data-col="bore" value="${getVal('bore', formatLength)}" placeholder="${sizes && sizes.d ? formatLength(sizes.d) : ''}"></label>`;
       html += `<label class="v3r"><span>Passage opening half angle, deg</span><input type="number" step="any" min="0" max="10" data-col="angle" value="${getVal('angle', String)}" placeholder="0"></label>`;
-      if (sizes && sizes.d) html += `<div class="note">CAD parts: this ring under a pointed roof, so it prints, and ${sizes.passages} passages of ${formatLength(sizes.d / 1000)} ${len.u()} through the flange. The injector face plate takes a hole at each, and needs a seal inside and outside them.</div>`;
+      if (sizes && sizes.d) html += `<div class="note">CAD parts: this ring under a pointed roof, so it prints, and ${sizes.passages} passages of ${formatLength(sizes.d)} ${len.u()} through the flange. The injector face plate takes a hole at each, and needs a seal inside and outside them.</div>`;
       html += '<div class="note">NOT CHECKED: pressure drop and strength of this manifold. The CFD results are for the square section, not the roofed one.</div>';
     }
     return html;
