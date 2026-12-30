@@ -86,7 +86,7 @@ jobs:
       - name: Set up
         if: steps.go.outputs.go == 'yes'
         run: |
-          pip install -q -e .
+          pip install -q -e ".[cad]"
           mkdir -p run
           if [ "$PART" = 2 ]; then tar -C run --zstd -xf restart/case.tar.zst && rm -r restart; fi
           docker run -d --name foam -v "$PWD/run:$PWD/run" --entrypoint sleep "$IMAGE" infinity

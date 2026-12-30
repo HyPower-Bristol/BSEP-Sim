@@ -29,6 +29,8 @@
       if (typeof r.f_re === 'number') out.push(['Friction factor times Reynolds number', r.f_re, r.f_re_exact, '']);
       if (typeof r.porous_error === 'number') out.push(['Drop of the porous block over the exact one', 1 + r.porous_error, 1, '']);
       if (p) { out.push(['Lowest stub flow over the mean', r.min_over_mean, both('min_over_mean'), ''], ['Highest stub flow over the mean', r.max_over_mean, both('max_over_mean'), ''], ['Inlet pressure, total', r.port_total, both('port_total'), 'P'], ['Pressure from the ring to the exit', r.node_minus_exit_static, both('node_minus_exit_static'), 'P']); }
+      const h = r.prediction && r.prediction.cases;      /* the built-in fuel manifold: the app's ring model and the passage by hand */
+      if (r.hole_pressure && h) { const range = k => [Math.min(...h.map(c => c[k])), Math.max(...h.map(c => c[k]))]; out.push(['Pressure from the channels to the passage ends', r.dp, range('dp'), 'P'], ['Channel flow spread over the mean', r.spread, range('spread'), '']); }
       return out.filter(x => typeof x[1] === 'number');
     },
     /* the checks of a run: { label, value, limit, st } with st pass, fail, warn (NOT CHECKED) or idle (no limit is held) */
