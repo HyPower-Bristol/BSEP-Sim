@@ -8,11 +8,12 @@ import asyncio
 import functools
 import io
 import json
+import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
-
+import yaml
 from fastapi import Request
 from fastapi.responses import Response
 
@@ -281,6 +282,16 @@ def add_routes(app, body, root=None):
     @route("GET", "/jobs/{jid}/log")
     async def cfd_log(jid: str, stage: str | None = None):
         return await call(jobs.log, jid, stage)
+
+    @route("GET", "/jobs/{jid}/outside.zip")
+    async def cfd_outside(jid: str):
+        doc, tables = await call(cases.outside_result, jobs.folder(jid))
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("result.yaml", doc if isinstance(doc, str) else yaml.safe_dump(doc, sort_keys=False))
+            for name, text in tables.items():
+                z.writestr(name, text)
+        return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{jid}-result.zip"'})
 
     @route("GET", "/jobs/{jid}/case.zip")
     async def cfd_pack(jid: str):

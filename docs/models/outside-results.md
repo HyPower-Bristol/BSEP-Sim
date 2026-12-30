@@ -4,7 +4,7 @@ facts:
   features: [D04]
   Gives: The difference between an outside CFD, FE or test result and the prediction for the same engine
   Not covered: It does not judge the outside result itself
-  Code: "`bsep_sim/validation/outside.py` and `outside_cli.py`, safe table cells in `bsep_sim/validation/cells.py`, the app task in `bsep_sim/server/outside_tasks.py`, tests in `tests/test_outside_results.py` and `tests/test_outside_strict.py`"
+  Code: "`bsep_sim/validation/outside.py` and `outside_cli.py`, safe table cells in `bsep_sim/validation/cells.py`, the app task in `bsep_sim/server/outside_tasks.py` and page in `bsep_sim/web/cae/js/outside.js`, tests in `tests/test_outside_results.py`, `tests/test_outside_strict.py` and `tests/test_outside_app.py`"
 ---
 # Outside CFD, FE and test results
 
@@ -143,7 +143,9 @@ A difference is no uncertainty of the model. When both sides are calculations, a
 
 ## In the app
 
-The app has no page for outside results yet, so use the command. The server has two tasks ready for one. `outside_form` gives kinds, quantities, units, the design with its key, and example files for it. `outside_compare` takes `{result, tables, record}`, where `tables` holds the text of the files chosen in the browser. It reads no path on the computer. A kept record of the same name is never replaced from the app.
+**Results, Whole engine, Outside results** does the same as the command for the design on screen. It downloads the example file, takes the result file and its tables from the browser, shows every check with its reason, draws each quantity along x against the prediction, and downloads the report. **Keep for the registry** records the comparison, and never replaces a kept record of the same name.
+
+The page sends the text of the files to `POST /api/upload/outside` (at most 20 MB together). No path on the computer is read for a name in a result file. A table named with a folder, such as `runs/wall.csv`, is matched to the chosen file `wall.csv` when only one named table has that name. YAML aliases are refused in the app.
 
 ## Independent check
 

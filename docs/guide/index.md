@@ -38,6 +38,20 @@ New users should start with the [design walkthrough](walkthrough.md). [Start you
 
 A pass compares a model with a limit. It says nothing about how accurate the model is. The [validation overview](../verification/index.md) does that.
 
+## Compare an outside result
+
+**Results, Whole engine, Outside results** puts the numbers of a CFD or FE program, or of a test, beside the prediction for the design on screen.
+
+1. Pick the kind and download the example file. It carries the key of this design.
+2. Fill in the values or name the tables, the limits, who set them and whether they were written before the run.
+3. Choose the result file together with its tables.
+
+Each check reads **pass**, **FAIL** or **NOT CHECKED** with the reason. A quantity along the wall is drawn against the prediction with the difference below it. The report can be downloaded, and **Keep for the registry** adds the comparison to the [verification registry](../verification/registry.md). The rules and the file format are in [Outside CFD, FE and test results](../models/outside-results.md).
+
+![The Outside results page with a failed pressure drop check and the hot wall of an example file against the prediction](../img/app/outside-results.webp)
+
+The card **Compare with a curve from another tool** under Results, Charts lays a two-column CSV over the result and gives the largest and mean difference. It judges nothing.
+
 ## Other parts of the app
 
 - [The app](../ui.md) describes the window, the menus, saving and units.

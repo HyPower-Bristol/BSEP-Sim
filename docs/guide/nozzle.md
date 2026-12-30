@@ -54,6 +54,7 @@ Each branch of the model tree has its own inputs, picture and main action.
 | Performance and losses | every loss from ideal to delivered | works the losses out again |
 | Altitude and throttle design | specific impulse and thrust over altitude, and this hardware at lower chamber pressures | runs the throttle points |
 | Flow field | the two-dimensional gas flow beside the one-dimensional values, the field inside the nozzle, and the exhaust on a deflector | runs the flow solver |
+| Plume | the exhaust and its shock diamonds over altitude and chamber pressure, [indicative only](#plume) | computes the plume points |
 | Sweeps | one input over a range against thrust coefficient, exit pressure, size and separation margin. You can add, copy and rename sweeps | new sweep |
 | Cut-back and swap | the cut or the new divergent part drawn on the wall, thrust and separation | works out the change |
 
@@ -115,6 +116,33 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 - **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock.
 - **Cut-back and swap** compares a shorter or a different nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it. A bolt-on extension has [its own stage](extension.md).
 - **Isp against altitude** shows the gain from sea level to vacuum with this nozzle.
+
+<a id="plume"></a>
+
+## Plume over altitude and chamber pressure
+
+**Flow field > Plume** draws the exhaust behind the nozzle with one slider for altitude and one for chamber pressure. The picture is **UNVALIDATED and indicative only**. Use it to see how the plume changes, not to place a shock.
+
+<figure markdown>
+![Pressure in the demo engine and its plume at sea level and 40 bar, with a chain of high and low pressure behind the exit](../img/app/nozzle-plume.webp)
+<figcaption>The demo engine at sea level and 40 bar, pressure.</figcaption>
+</figure>
+
+**Compute the plume points** solves every combination of the listed altitudes and chamber pressures with the fast [2-D solver](../models/fast-cfd.md), 12 points at the start settings and about 40 s each. The point on the sliders is solved first and **Stop** ends the run. A solved point is kept until the design changes or the page is reloaded, so the sliders then only draw.
+
+| What moves | How |
+|---|---|
+| Altitude | the outside pressure of the [US Standard Atmosphere 1976](../models/flight.md). Up to 10, 20, 40 or 86 km |
+| Chamber pressure | from 20, 40 or 60 % of the design value to 100 %. Throat, contour, O/F and c* efficiency are held |
+
+Read these before you read the picture.
+
+- The [shock positions failed their check](../verification/plume-cfd.md#larger-block). No rocket plume was measured.
+- The solver is inviscid, takes the outside air as exhaust gas at 300 K and often does not settle. The table under the picture says for each point whether it converged, and the flags of the solver are listed.
+- Where the nozzle separates, at a low chamber pressure or altitude, this frictionless picture does not show the separation correctly. The 1-D separation check is stated beside each point. At a very low outside pressure that check reads NOT CHECKED.
+- A point with a chamber pressure at or below the outside pressure has no solution and shows the error.
+- The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 3 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
+- The colour scale is the same for all solved points. It leaves out the highest 1 % of the values.
 
 ## What each input changes
 

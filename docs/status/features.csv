@@ -160,8 +160,8 @@ M10,Design modes (fixed / solved / range / target / limit),"Plain-language messa
 M11,Design modes (fixed / solved / range / target / limit),"Solve for any one quantity (what Pc gives 1800 N, what throat gives 1.0 kg/s, what dP/Pc gives margin 5 bar)",4,Verified,test:tests/test_optimise.py::test_case2_inverse_gives_the_thrust; test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc,
 D01,CFD and FEA,"Fast axisymmetric gas flow (Mach, T, p, speed), fast and fine quality, cached",4,Verified,handcalc:docs/verification/hand-calcs.md#Flow field (2-D Euler); test:tests/test_cfd_euler2d.py::test_taylor_maccoll_cone_surface_and_shock_angle; test:tests/test_cfd_euler2d.py::test_conical_source_flow_second_order,plume not checked
 D02,CFD and FEA,Exhaust plume with shock diamonds,2,Partial,,"Indicative only, per the doc"
-D03,CFD and FEA,"Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM",2,Partial,,bsep cfd writes ring manifold and duct cases. The others are tools only
-D04,CFD and FEA,"Ingest CFD/FE results and compare to the prediction, registry row",2,Partial,,"A CSV curve can be laid over the result under Results, Charts. It gives no difference and no registry row"
+D03,CFD and FEA,"Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM",2,Partial,test:tests/test_cfd_gas_case.py; test:tests/test_cfd_coolant_case.py; test:tests/test_cfd_orifice_case.py,"bsep cfd and Solver runs write ring manifold, duct, nozzle, gas side, coolant channel and plain injector passage cases. UNVALIDATED. Swirl and pintle elements need a two-phase case"
+D04,CFD and FEA,"Ingest CFD/FE results and compare to the prediction, registry row",3,Works-unchecked,test:tests/test_outside_results.py; test:tests/test_outside_app.py,"Results, Outside results and bsep outside: difference and pass, FAIL or NOT CHECKED against the stated limit, registry row"
 D05,CFD and FEA,Three-fire FEA as a design check,4,Verified,registry:abaqus_3d; test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat,same as S04
 D06,CFD and FEA,"Injector VOF and SPH, full plume DDES",1,Not-built,,The 3-D CFD of manifolds is row D08
 W01,Views of results,"Contour, true scale, mirrored",3,Works-unchecked,,view only
@@ -197,7 +197,7 @@ W30,Views of results,Hand-check tables,3,Works-unchecked,,view only
 W31,Views of results,"Flags sorted by severity (violated, UNVALIDATED, extrapolated)",3,Works-unchecked,,view only
 W32,Views of results,Data table behind every plot with CSV download,3,Works-unchecked,,view only
 W33,Views of results,Animation: wall temperature along x versus time through start-up and shutdown,3,Works-unchecked,,view only
-W34,Views of results,Animation: plume and shock-diamond change with Pc or altitude (slider on cached solutions),1,Not-built,,
+W34,Views of results,Animation: plume and shock-diamond change with Pc or altitude (slider on cached solutions),3,Works-unchecked,test:tests/test_server_plume_view.py,"View only. UNVALIDATED, the plume is D02 (indicative)"
 W35,Views of results,Prediction against all held fires scatter (R2S-26 residuals),2,Partial,,No scatter of prediction against all held fires
 W36,Views of results,Sensitivity tornado,3,Works-unchecked,,view only
 W37,Views of results,"Engine dashboard (hybrid UI: inputs left, KPIs, wall curve, flags, hand check)",3,Works-unchecked,,view only
@@ -230,7 +230,7 @@ K04,tools/ scripts that should become features,Survival searches and optimisers,
 K05,tools/ scripts that should become features,Performance and trade studies,3,Works-unchecked,,
 K06,tools/ scripts that should become features,Test planning,3,Works-unchecked,,
 K07,tools/ scripts that should become features,Three-fire checks,4,Verified,registry:abaqus_3d; test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat,same as S04
-K08,tools/ scripts that should become features,"CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*)",2,Partial,,partly built
+K08,tools/ scripts that should become features,"CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*)",2,Partial,,"Gas side, coolant and injector cases are built from the app. The compare and hand-calculation scripts are still tools only"
 K09,tools/ scripts that should become features,"Data reduction of hot fires (reduce_campaign, r2s25/26 reducers, h5_index)",2,Partial,,partly built
 K10,tools/ scripts that should become features,CAD parameter export,3,Works-unchecked,,"bsep cad --params, same as C03"
 E21,"Engine designer: sizing, contour, performance",Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number,4,Verified,test:tests/test_thermochem_expansion.py::test_finite_area_combustor_momentum; test:tests/test_thermochem_expansion.py::test_engine_options,Off by default. Not used by the transient

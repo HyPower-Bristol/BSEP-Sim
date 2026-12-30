@@ -12,7 +12,7 @@ from dataclasses import replace
 
 from bsep_sim.textio import EXAMPLES
 
-from . import collector_case, duct_case, fields, manifold_case, plume_case
+from . import collector_case, coolant_case, duct_case, fields, gas_case, manifold_case, orifice_case, plume_case
 from . import openfoam as of
 
 SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two ports, 7.052 mm, rounded up to 0.05 mm
@@ -153,13 +153,34 @@ TITLES = {
 ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
                 "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved",
                 "nozzle_plume": "Nozzle and plume of this engine",
-                "collector": "Built-in fuel manifold of this engine"}
+                "collector": "Built-in fuel manifold of this engine",
+                "gas_side": "Gas side of this engine", "coolant": "One cooling channel of this engine",
+                "injector_ox": "Oxidiser injector passage of this engine", "injector_fuel": "Fuel injector passage of this engine"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 # what a form asks for with each kind: the mesh number, its usual value, and whether the length of the run is a number of iterations
 ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),
                  "manifold_ring_time": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=None),
                  "nozzle_plume": dict(cells="cells across the exit radius", cells_across=plume_case.JUDGED // 2, iterations=None),
-                 "collector": dict(cells="cells across the passage", cells_across=CELLS_ACROSS, iterations=None)}
+                 "collector": dict(cells="cells across the passage", cells_across=CELLS_ACROSS, iterations=None),
+                 "gas_side": dict(cells="cells across the radius", cells_across=48, iterations=gas_case.ITERATIONS),
+                 "coolant": dict(cells="cells across the channel", cells_across=8, iterations=coolant_case.ITERATIONS),
+                 "injector_ox": dict(cells="cells across the hole or gap", cells_across=18, iterations=None),
+                 "injector_fuel": dict(cells="cells across the hole or gap", cells_across=18, iterations=None)}
+
+
+def _demo_orifice():
+    from bsep_sim.engine import io
+    cfg = io.load(DEMO)
+    d = cfg.model_dump(mode="json", exclude_defaults=True)
+    d.pop("injector")           # the demo's swirl injector needs a two-phase run, so plain holes stand in for it
+    cfg = type(cfg).model_validate(dict(d, orifice_injector=dict(n_holes_ox=12, n_holes_fuel=12, cd_ox=0.75, cd_fuel=0.75)))
+    return orifice_case.from_config(cfg, 12, "ox")
+
+
+CASES.update(demo_gas_side_coarse=lambda: gas_case.from_config(DEMO, 40), demo_coolant_coarse=lambda: coolant_case.from_config(DEMO, 8),
+             demo_orifice_coarse=_demo_orifice)
+TITLES.update(demo_gas_side_coarse="Gas side of the demo engine, coarse mesh", demo_coolant_coarse="One cooling channel of the demo engine, coarse mesh",
+              demo_orifice_coarse="One oxidiser hole of a plain-hole injector for the demo engine, coarse mesh")
 
 
 def build(name):
@@ -180,11 +201,17 @@ def build_engine(config, kind="manifold_ring", cells_across=None, iterations=Non
     if kind not in ENGINE_KINDS:
         raise of.OpenFOAMError(f"unknown kind {kind!r}. Known: {', '.join(ENGINE_KINDS)}")
     cells_across = ENGINE_INPUTS[kind]["cells_across"] if cells_across is None else cells_across
-    iterations = ITERATIONS if iterations is None else iterations
+    iterations = ENGINE_INPUTS[kind]["iterations"] or ITERATIONS if iterations is None else iterations
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     if kind == "nozzle_plume":
         return plume_case.from_config(config, cells_across)
+    if kind == "gas_side":
+        return gas_case.from_config(config, cells_across, int(iterations))
+    if kind == "coolant":
+        return coolant_case.from_config(config, cells_across, int(iterations))
+    if kind.startswith("injector_"):
+        return orifice_case.from_config(config, cells_across, kind.split("_")[1])
     if kind == "collector":
         c = collector_case.from_config(config)
         return collector_case.build(c, c.side / cells_across)
@@ -195,7 +222,8 @@ def build_engine(config, kind="manifold_ring", cells_across=None, iterations=Non
 
 
 _KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case,
-          "jet": plume_case, "nozzle_plume": plume_case, "collector": collector_case}
+          "jet": plume_case, "nozzle_plume": plume_case, "collector": collector_case,
+          "gas_side": gas_case, "coolant": coolant_case, "injector": orifice_case}
 
 
 def _module(folder):
@@ -222,16 +250,24 @@ def field(folder, plane):
     ps, rho = _module(folder).planes(folder)
     for p in ps:
         if p.name == plane:
-            return fields.load(folder, p, rho, absolute=_module(folder) is plume_case)
+            return fields.load(folder, p, rho, absolute=_module(folder) in (plume_case, gas_case))
     raise of.OpenFOAMError(f"unknown plane {plane!r}. Known: {', '.join(p.name for p in ps)}")
+
+
+def outside_result(folder):
+    """(document, {table name: text}) of a gas side, coolant or injector run, for Results > Outside results."""
+    m = _module(folder)
+    if m not in (gas_case, coolant_case, orifice_case):
+        raise of.OpenFOAMError("only gas side, coolant and injector runs give a result file")
+    return m.outside_result(folder)
 
 
 def predict_case(case):
     """The 1-D or exact answer for a built case, available before the run."""
     if case.meta["kind"] == "duct":
         return dict(f_re=duct_case.exact_f_re(), porous_dp_pa=0.5 * duct_case.RHO * duct_case.F_POR * duct_case.U ** 2 * duct_case.L_POR)
-    if case.meta["kind"] in ("jet", "nozzle_plume"):
-        return plume_case.predict(case)
+    if case.meta["kind"] in ("jet", "nozzle_plume", "gas_side", "coolant", "injector"):
+        return _KINDS[case.meta["kind"]].predict(case)
     if case.meta["kind"] == "collector":
         return dict(ring=case.meta["ring"], **collector_case.predict(collector_case.Collector(**case.meta["ring"])))
     ring = manifold_case.RingCase(**case.meta["ring"])

@@ -34,6 +34,7 @@
     '2.4': V('eps pam', 'sec-alt sec-throttle', false, [['throttle', 'Throttle'], ['separation', 'Separation']], 'wall_p'),
     '2.5': V('eps div', 'sec-flow', false, [['cfd-gas', 'Flow field']], 'mach'),
     '2.5/in': V('eps div lf', 'sec-flowin', false, [['cfd-gas', 'Flow field'], ['flow-lines', 'Streamlines']], 'mach'),
+    '2.5/plume': V('', 'sec-plume', false, [['plume-cfd', 'Plume check'], ['cfd-gas', 'Flow field']], 'mach'),
     '2.5/out': V('', 'sec-exhaust', false, [['exhaust-loads', 'Exhaust on the stand']], 'wall_p'),
     '2.6': V('eps ls', 'sec-sweeps', false, [['sweep', 'Sweeps']], 'mach'),
     '2.6/*': V('eps ls contr lf', 'sec-nzswp', false, [['sweep', 'Sweeps']], 'mach'),

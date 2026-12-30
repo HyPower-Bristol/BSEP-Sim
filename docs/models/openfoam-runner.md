@@ -64,6 +64,20 @@ The limits of 1 % are those of the medium mesh in [Nozzle and plume CFD](../veri
 
 A nozzle that separates also reads **NOT CHECKED**, because frictionless walls cannot show it. So does an engine for vacuum, where the software cannot say whether the flow separates. The shocks of the plume are not judged. This compares two calculations, and no measurement is in it.
 
+### Gas side, one cooling channel, one injector passage
+
+`--kind gas_side`, `coolant`, `injector_ox` and `injector_fuel` build a case of an engine file, here or under Results, Solver runs. All four are UNVALIDATED: none has been compared with a measurement or another code.
+
+| Kind | What it solves | Set beside it | What to know |
+|---|---|---|---|
+| `gas_side` | axisymmetric k-omega SST gas flow from the injector face to the exit, wall held at the gas-side surface temperature of the 1-D cooling march | mass flow and heat flux of the march | the viscous work is the dissipation part only, so the energy balance does not close. On the demo engine the throat heat flux comes out far below the march, so do not use it as a heat flux yet |
+| `coolant` | conjugate heat transfer of one channel pitch, unrolled | hot-wall temperature, pressure drop, outlet temperature and heat of the march | a gabled or filleted section becomes a rectangle of equal area, the walls are smooth, split channels are refused |
+| `injector_ox`, `injector_fuel` | single-phase flow through one round hole or annulus | pressure drop and discharge coefficient of the sizing | swirl and pintle elements are refused, they need a two-phase run |
+
+A finished run of these kinds offers a result file (`result.yaml` and its tables) for [Outside results](outside-results.md). It holds no limits, so every value reads NOT CHECKED until you set one before a run.
+
+Code: `bsep_sim/cfd/gas_case.py` (`cfd/gas_case.py`), `cfd/coolant_case.py`, `cfd/orifice_case.py`.
+
 ### Stop and carry on
 
 ```bash
