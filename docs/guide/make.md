@@ -155,7 +155,9 @@ The CAD parts with these features have not been built and checked with PicoGK, w
 | Two mesh sizes agree | yes | yes | no |
 | Averaging settled | yes | no | no |
 
-All three are UNVALIDATED. Wall stress is NOT CHECKED, the CAD parts still build the old ring and the injector has no matching holes. The method and the full numbers are on [Fuel manifold CFD](../verification/collector-cfd.md).
+The CAD parts build the choice you make here. The outside port is a tapped boss beside the chamber. The built-in manifold has a pointed roof so that it prints, and passages through the flange, and the injector face plate gets a hole at each. The plate needs a seal inside and outside those holes. The topology-optimised shape cannot be printed. See [the CAD parts page](../models/cad-parts.md#fuel-outlet).
+
+All three are UNVALIDATED. Wall stress is NOT CHECKED and the CFD was run without the printed roof. The method and the full numbers are on [Fuel manifold CFD](../verification/collector-cfd.md).
 
 ## Body features
 

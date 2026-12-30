@@ -54,6 +54,26 @@ jobs:
       - name: Every part of the demo engine at its default voxel size
         if: ${{ !cancelled() }}
         run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part all --json parts.json
+      - name: The built-in fuel manifold, both printable versions, and the face plate that takes its fuel
+        if: ${{ !cancelled() }}
+        run: |
+          python - <<'EOF'
+          import yaml
+          def write(name, base, seals=None, **collector):
+              d = yaml.safe_load(open(f"configs/{base}.yaml", encoding="utf-8"))
+              d["collector"] = dict(route="manifold", **collector)
+              if seals:
+                  d["injector"]["layout"]["seals"] = seals
+              yaml.safe_dump(d, open(f"{name}.yaml", "w", encoding="utf-8"))
+          write("manifold_simple", "demo_3kN_40bar")
+          write("manifold_tuned", "demo_3kN_40bar", bore=0.006, side=0.008, side_end=0.004, blend=0.001, passages=4)
+          write("manifold_injector", "example_3kN_40bar_injector_cad", seals=[
+              dict(name="chamber", mean_diameter=0.067, width=0.0025, depth=0.002), dict(name="outer", mean_diameter=0.0856, width=0.0015, depth=0.0015)])
+          EOF
+          status=0
+          for v in simple tuned; do python -m bsep_sim.cli cad manifold_$v.yaml --part head_ring flange assembly --json manifold_$v.json || status=1; done
+          python -m bsep_sim.cli cad manifold_injector.yaml --part injector_face injector_posts --json manifold_injector.json || status=1
+          exit $status
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         if: always()
         with:

@@ -1,0 +1,124 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The fuel outlet in the CAD parts (bsep_sim.cad.outlet): the outside port and the built-in manifold, with the holes it needs in the injector face plate."""
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim.cad import body, checks, collector, injector, outlet, params, plates
+
+ROOT = Path(__file__).resolve().parents[1]
+SEALS = [dict(name="chamber", mean_diameter=0.067, width=0.0025, depth=0.002), dict(name="outer", mean_diameter=0.0856, width=0.0015, depth=0.0015)]
+
+
+def build(name="demo_3kN_40bar", seals=None, over=None, **coll):
+    cfg, _ = params.load_config(ROOT / "configs" / f"{name}.yaml")
+    d = cfg.model_dump(exclude_none=True)
+    if coll:
+        d["collector"] = coll
+    if seals:
+        d["injector"]["layout"]["seals"] = seals
+    return params.build_params(type(cfg).model_validate(d), **(over or {}))
+
+
+def test_section_by_hand():
+    # side 4 mm: outer side 4 (1 - tan50/2) and area 4 x 4, as the square section
+    s, t = 4.0, math.tan(math.radians(50.0))
+    h = s * (1.0 - 0.5 * t)
+    assert s * h + 0.5 * s * s * t == pytest.approx(s * s)
+    (_, v0), (u1, _), (_, v2), (_, v3) = collector.section(s)
+    assert (v0, u1) == (0.0, s) and v2 == pytest.approx(h) and (v3 - v2) / (s + 0.2) == pytest.approx(t)
+
+
+def test_outside_port_stands_beside_the_chamber_and_leaves_the_flange_whole():
+    P = build()
+    head, q = P["parts"]["head_ring"], P["parts"]["head_ring"]["port"]
+    assert "manifold" not in P and P["flange"]["voids"] == []
+    assert q["centre_r"] - q["r"] >= P["wall"]["ro"][0] and q["axis"] == [0.0, 0.0, 1.0]
+    assert q["centre_r"] - P["defaults"]["inlet_tap_d"] / 2 >= P["wall"]["ro"][0] + P["defaults"]["ring_wall"] - 1e-3
+    assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass"]
+
+
+@pytest.mark.parametrize("coll", [dict(), dict(passages=1), dict(passages=6, angle=5.0), dict(bore=0.006, side=0.008, side_end=0.004, passages=4)])
+def test_manifold_meshes_print_and_line_up(coll):
+    m3 = pytest.importorskip("manifold3d")
+    P = build(route="manifold", **coll)
+    m, zc0 = P["manifold"], P["frame"]["zc0"]
+    add, cut = outlet.meshes(P, "assembly")
+    assert [len(add), len(cut)] == [1, 1] and outlet.meshes(P, "flange")[0] == [] and outlet.meshes(P, "exit_ring") == ([], [])
+    mk = lambda V, F: m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, float), tri_verts=np.asarray(F, np.uint64)))
+    fluid = mk(*cut[0])
+    assert fluid.status() == m3.Error.NoError and len(fluid.decompose()) == 1
+    # every passage comes out of the flange face, where it is drawn
+    holes = fluid.slice(0.0).to_polygons()
+    assert len(holes) == m["passages"]
+    mid = [np.asarray(h).mean(0) for h in holes]
+    for a in m["angles_deg"]:
+        want = m["r_pass"] * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+        assert min(np.linalg.norm(c - want) for c in mid) < 0.05
+    # flange, chamber wall and shell less the fluid: one body with no unsupported roof round the ring
+    f, ro = P["flange"], P["wall"]["ro"][0]
+    body = (m3.Manifold.cylinder(zc0, f["R"], f["R"], 360) + m3.Manifold.cylinder(30.0, ro, ro, 360) + mk(*add[0])) - fluid
+    mesh = body.to_mesh64()
+    T = np.asarray(mesh.vert_properties)[:, :3][np.asarray(mesh.tri_verts, np.int64)]
+    assert len(body.decompose()) == 1 and checks.overhang(T, 45.0, z_from=zc0 + 0.1)["significant_mm2"] == 0.0
+    assert all(r["ok"] for r in outlet.rows(P, "flange"))
+    assert outlet.top(P) >= collector.section(m["side"], m["wall"])[3][1]
+
+
+def test_topology_shape_is_refused_as_not_printable():
+    with pytest.raises(params.CadInputError, match="not printed"):
+        build(route="manifold", version="topology")
+
+
+def test_face_plate_refuses_a_groove_across_the_feed_holes():
+    P = build("example_3kN_40bar_injector_cad", route="manifold")
+    assert P["injector"] is None and "seal chamber" in P["injector_note"]
+
+
+def test_face_plate_takes_the_fuel():
+    m3 = pytest.importorskip("manifold3d")
+    P = build("example_3kN_40bar_injector_cad", seals=SEALS, route="manifold")
+    d, m = P["injector"], P["manifold"]
+    f = d["feed"]
+    assert len(f["holes"]) == m["passages"] and all(s["ok"] for s in f["seals"])
+    for (x, y), a in zip(f["holes"], m["angles_deg"]):      # turned over about x: the same x, the opposite y
+        assert (x, y) == pytest.approx((m["r_pass"] * math.cos(math.radians(a)), -m["r_pass"] * math.sin(math.radians(a))))
+    assert f["width"] * (d["T"] - d["fuel"]["floor"]) >= math.pi * f["r"] ** 2 - 1e-9
+    cut = None
+    for V, F in injector.feed_meshes(d):
+        one = m3.Manifold(m3.Mesh64(vert_properties=V, tri_verts=np.asarray(F, np.uint64)))
+        assert one.status() == m3.Error.NoError and one.volume() > 0
+        cut = one if cut is None else cut + one
+    # the meshes cut from the plate are what the plate's own check draws
+    for z in (0.5, d["T"] - 0.5):
+        for x, y in f["holes"]:
+            D = plates.Drawn(d, np.array([x, 0.7 * x]), np.array([y, 0.7 * y]))
+            hit = D.feed(z) < 0
+            assert hit[0] and hit[1] == (z > d["fuel"]["floor"])
+    assert len(cut.slice(0.5).to_polygons()) == m["passages"]
+
+
+def test_face_plate_without_outer_seal_fails_that_check():
+    P = build("example_3kN_40bar_injector_cad", seals=SEALS[:1], route="manifold")
+    assert [s["ok"] for s in P["injector"]["feed"]["seals"]] == [True, False]
+
+
+def test_generator_knows_every_top_level_parameter():
+    # Known.cs stops a build on a key it does not list, and the features drawn in Python are written at the top level
+    known = (ROOT / "bsep_sim/cad/picogk/Known.cs").read_text(encoding="utf-8")
+    root = known.split('Keys(root, "", "')[1].split('"')[0].split()
+    assert set(build(route="manifold")) <= set(root)
+    assert {"body", "isogrid", "mount", "engraving", "manifold"} <= set(root)
+
+
+def test_scallops_leave_the_flange_under_the_boss():
+    P = build()
+    head = P["parts"]["head_ring"]
+    (x, y), r = head["port"]["plug"][:2], head["solids"][0]["r"]
+    spec = dict(ribs=None, scallop=0.015, fillet=0.003, temperature=None)
+    V, _, _ = body.scallop_cut(P, spec, 0.6)
+    in_flange = V[(V[:, 2] > 0.5) & (V[:, 2] < P["frame"]["zc0"] - 0.5)]
+    assert body.scallop_depth(P, spec) > 5.0 and np.hypot(in_flange[:, 0] - x, in_flange[:, 1] - y).min() >= r

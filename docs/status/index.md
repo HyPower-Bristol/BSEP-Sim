@@ -18,7 +18,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 15 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 16 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 2 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 11 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 16 | 9 | 0 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 32 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **141** | **42** | **7** |
+| **All** | **3** | **88** | **142** | **41** | **7** |
 
 ## Learning and basic performance
 
@@ -184,7 +184,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C16 | Isogrid and other rib patterns on the outer shell, with buckling and stress checks and a least-mass search | 3 Works, unchecked |  | UNVALIDATED. No test is held. 9 % under the handbook's worked cylinder with the knockdown the app uses. The CAD parts with ribs have not been built with PicoGK |
 | C17 | Engraving: lettering, SVG logos and patterns on the body, raised or cut | 3 Works, unchecked |  | Print warnings come from workshop settings with no standard behind them. Strength is NOT CHECKED. The CAD parts with marks have not been built with PicoGK |
 | C18 | Coolant inlet and outlet fittings on the 3-D view | 3 Works, unchecked |  | Preview only. The CAD parts, mass and checks do not include them |
-| C19 | Built-in fuel outlet manifold in simple, shape-tuned and topology-optimised versions | 2 Partial |  | Preview only. The CAD parts still build the old ring and the injector has no matching holes. Wall stress and printing are NOT CHECKED. The topology version exists for the demo engine only |
+| C19 | Built-in fuel outlet manifold in simple, shape-tuned and topology-optimised versions | 3 Works, unchecked |  | UNVALIDATED. The simple and shape-tuned versions are in the CAD parts, with passages through the flange and holes in the injector face plate. The topology version cannot be printed and exists for the demo engine only. Wall stress, pressure drop and sealing are NOT CHECKED |
 
 ## Test day (fixed hardware)
 

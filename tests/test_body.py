@@ -57,7 +57,8 @@ def test_features_are_closed_stay_between_the_rings_and_cut_clear_of_the_ring(de
         if name != "flange":
             u = V[:, 2] - demo["frame"]["zc0"]
             assert u.min() >= lo - 1.5 and u.max() <= hi + 1.5, name
-    R, ring = demo["flange"]["R"], demo["parts"]["head_ring"]["bbox"][3]
+    f = demo["flange"]
+    R, ring = f["R"], f["pcd"] - f["bolt_d"] / 2 - 1.5      # the radius the bolt circle was set round. The outlet's boss has its own keep-out
     assert R - body.scallop_depth(demo, dict(SPEC, scallop=0.015)) >= ring + 1.5 - 1e-9
 
 

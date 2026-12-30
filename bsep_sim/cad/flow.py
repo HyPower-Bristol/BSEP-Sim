@@ -71,7 +71,8 @@ def coolant_check(stl, P, step=0.5):
     del metal
     head, exit_ = P["parts"]["head_ring"], P["parts"]["exit_ring"]
     for g in (head, exit_):
-        _plug(free, org, step, g["port"])
+        for c in g["port"].get("plugs", [g["port"]["plug"]]):      # the built-in manifold leaves by several passages
+            _plug(free, org, step, dict(g["port"], plug=c))
     cell = lambda p: tuple(((np.asarray(p, float) - org) / step).astype(int)[::-1])
     lab, _ = ndimage.label(free)
     ring_cell = lambda g: cell(_ring_point(g, zc0))
@@ -81,7 +82,7 @@ def coolant_check(stl, P, step=0.5):
     for layer in lab:                                         # a layer at a time: counting the whole grid at once takes four times its memory
         size += np.bincount(layer.ravel(), minlength=len(size))
     size[[0, a, b, out]] = 0
-    plugs = [int(lab[cell(np.array(g["port"]["plug"]) + s * 1.6 * np.array(g["port"]["axis"]))]) for g in (head, exit_) for s in (-1, 1)]
+    plugs = [int(lab[cell(np.array(c) + s * 1.6 * np.array(g["port"]["axis"]))]) for g in (head, exit_) for c in g["port"].get("plugs", [g["port"]["plug"]]) for s in (-1, 1)]
     size[plugs] = 0                                           # the bore on the far side of a plug
     r["stranded_mm3"] = round(float(size[size >= 8].sum()) * step ** 3, 2)
     if not r["sealed"]:

@@ -330,9 +330,10 @@ def vehicle(P, spec):
 def obstacles(P, coflow, fitting):
     """What a swinging actuator could hit. `fitting` maps inlet or outlet to (length out, radius, pipe radius or None).
     Returns [(name, start, end, radius)] bars and [(name, u_lo, u_hi, radius)] discs about the axis."""
+    from bsep_sim.cad import outlet
     f, zc0 = P["flange"], P["frame"]["zc0"]
     head, ex = P["parts"]["head_ring"], P["parts"]["exit_ring"]
-    discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, max(v[1] for v in head["shell"]), head["bbox"][3]),
+    discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, outlet.top(P), head["bbox"][3]),
              ("exit manifold ring", ex["bbox"][2] - zc0, ex["bbox"][5] - zc0, ex["bbox"][4])]
     bars = []
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
