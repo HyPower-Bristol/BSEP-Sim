@@ -85,6 +85,8 @@ BLOCK = {
     "body": "Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).",
     "isogrid": "A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/cad-parts.md#isogrid).",
     "mount": "How the engine is held. No solver reads it and its strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#mounting).",
+    "engraving": "Lettering, logos and patterns on the body. No solver reads them. See [CAD parts](../models/cad-parts.md#engraving).",
+    "engraving.marks": "One entry for each mark, up to 8.",
     "body.ribs": "Outside ribs.",
     "fittings.inlet": "The coolant inlet fitting.",
     "fittings.outlet": "The coolant outlet fitting.",

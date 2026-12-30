@@ -440,6 +440,8 @@ def build_params(cfg, **over):
         out["isogrid"] = cfgo.isogrid.model_dump()
     if cfgo.mount:
         out["mount"] = cfgo.mount.model_dump()
+    if cfgo.engraving and any(m.on for m in cfgo.engraving.marks):
+        out["engraving"] = cfgo.engraving.model_dump()
     return out
 
 

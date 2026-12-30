@@ -109,6 +109,20 @@ smooth.factor, smooth.iterations = 0.55, 7
 for p in body.data.polygons:
     p.use_smooth = True
 
+# engraving: raised marks are united with the body and cut ones taken out of it, after the smoothing so that their edges stay sharp
+for name, operation in (("engraving_raised.stl", "UNION"), ("engraving_cut.stl", "DIFFERENCE")):
+    if not (src / name).exists():
+        continue
+    bpy.ops.wm.stl_import(filepath=str(src / name))
+    tool = bpy.context.selected_objects[0]
+    tool.data.materials.clear()
+    tool.data.materials.append(copper)
+    tool.hide_render = True
+    boolean = body.modifiers.new(name, "BOOLEAN")
+    boolean.operation, boolean.object = operation, tool
+    solvers = [s.identifier for s in boolean.bl_rna.properties["solver"].enum_items]
+    boolean.solver = "MANIFOLD" if "MANIFOLD" in solvers else "EXACT"
+
 
 def machined(mesh):
     """Gives the flat faces that a shop would machine the bright material: flange faces and spot faces."""

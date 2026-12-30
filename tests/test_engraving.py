@@ -1,0 +1,162 @@
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim.cad import body, engraving, hero, params
+from bsep_sim.engine.config import Engraving, EngineConfig
+from bsep_sim.engine.io import load as load_config
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+RING = '<svg><circle cx="50" cy="50" r="40" fill="none" stroke="black" stroke-width="8"/><path d="M50 22 L76 70 H24 Z"/></svg>'
+
+
+@pytest.fixture(scope="module")
+def cfg():
+    return load_config(DEMO)
+
+
+@pytest.fixture(scope="module")
+def P(cfg):
+    return params.build_params(cfg)
+
+
+def spec(*marks, **kw):
+    return Engraving(marks=list(marks), **kw).model_dump()
+
+
+def closed(V, F):
+    """Every edge is shared by two faces that run it in opposite directions."""
+    E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    _, n = np.unique(np.sort(E, axis=1), axis=0, return_counts=True)
+    return (n == 2).all() and len(np.unique(E, axis=0)) == len(E)
+
+
+def volume(V, F):
+    return np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6
+
+
+@pytest.mark.parametrize("mark", [dict(text="Ag8 %", size=0.012), dict(svg=RING, size=0.03, mode="cut", copies=3),
+                                  dict(text="No. 7", place="flange", size=0.006, mode="cut"), dict(text="X", place="nozzle", tilt=35)])
+def test_marks_are_closed_solids(P, mark):
+    [m] = engraving.build(P, spec(mark), h=0.2)
+    assert "error" not in m
+    assert closed(m["V"], m["F"]) and volume(m["V"], m["F"]) > 0
+
+
+def test_a_mark_keeps_its_size_and_depth_on_the_curve(P):
+    [m] = engraving.build(P, spec(dict(text="H", size=0.02, depth=0.001, angle=0)), h=0.2)
+    V = m["V"]
+    radius = np.hypot(V[:, 0], V[:, 1])
+    R = P["wall"]["ro"][0]
+    assert radius.max() == pytest.approx(R + 1.0, abs=0.01) and radius.min() == pytest.approx(R - engraving.OVERLAP, abs=0.01)
+    assert np.ptp(V[:, 2]) == pytest.approx(20.0, abs=0.05)
+
+
+def test_text_reads_from_outside_with_the_injector_up(P):
+    # an L: its foot is further from the injector face than its top, and runs to the reader's right (towards smaller angles)
+    [m] = engraving.build(P, spec(dict(text="L", size=0.02, angle=0)), h=0.2)
+    u, th = m["V"][:, 2], np.arctan2(m["V"][:, 1], m["V"][:, 0])
+    foot, top = u > u.max() - 1, u < u.min() + 5
+    assert th[foot].min() < th[top].min() - 0.05 and th[foot].max() == pytest.approx(th[top].max(), abs=0.01)
+
+
+def test_off_and_empty_draw_nothing(cfg, P):
+    assert engraving.build(P, spec(dict(text="A", on=False))) == []
+    off = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(text="A", on=False))))
+    assert "engraving" not in params.build_params(off)
+
+
+def test_config_round_trip_and_refusals(cfg):
+    one = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(svg=RING))))
+    assert EngineConfig.model_validate(one.model_dump()).engraving == one.engraving
+    for bad in (dict(), dict(text=""), dict(text="A", size=1.0), dict(text="A", copies=0)):
+        with pytest.raises(ValueError):
+            Engraving(marks=[bad])
+
+
+@pytest.mark.parametrize("svg", ["<svg/>", "not xml", '<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg>&a;</svg>', '<svg><path d="M0 0 B 3 4"/></svg>',
+                                 '<svg><path d="M0 0 H9"/></svg>', '<svg><path d="M0 0 L1e99 1e99 L0 5 Z"/></svg>'])
+def test_an_unusable_svg_says_so(P, svg):
+    [m] = engraving.build(P, spec(dict(svg=svg)))
+    assert m["error"] and "V" not in m
+
+
+def test_svg_paths_arcs_and_transforms():
+    svg = '<svg><g transform="translate(10 0) scale(2)"><path d="M0 0a5 5 0 0110 0q-5 9-10 0z"/><rect width="3" height="4"/></g></svg>'
+    fills, _ = engraving.svg_shapes(svg)
+    pts = np.vstack(fills)
+    assert pts[:, 0].min() == pytest.approx(10) and pts[:, 0].max() == pytest.approx(30)
+    assert pts[:, 1].max() == pytest.approx(10, abs=0.05)      # the arc rises 5, doubled, y flipped
+
+
+def test_print_limits_and_the_wall_left_under_a_cut(P):
+    def said(**mark):
+        return " ".join(engraving.build(P, spec(dict(text="BSEP", **mark)), h=0.2)[0]["warnings"])
+
+    assert said(size=0.012, mode="cut", depth=0.0005) == ""
+    deep = said(size=0.012, mode="cut", depth=0.0009)      # 1.5 mm closeout, 0.8 mm minimum wall
+    assert "0.60 mm over the cooling channels" in deep
+    assert "over the cooling" not in said(size=0.012, mode="raised", depth=0.0009)
+    assert "depth limit" in said(size=0.012, depth=0.0015)
+    assert "strokes are thinner" in said(size=0.002)
+    assert "runs off it" in said(size=0.012, place="flange")
+    assert "overlaps itself" in said(size=0.012, copies=20)
+
+
+def test_cad_files_join_the_body_features(cfg, tmp_path):
+    both = EngineConfig.model_validate(dict(cfg.model_dump(), mount=dict(type="lugs"), engraving=spec(
+        dict(text="UP"), dict(text="LOW", place="nozzle", mode="cut"), dict(text="RIM", place="flange", size=0.006, mode="cut"))))
+    P = params.build_params(both)
+    size = lambda f: 0 if f is None else f.stat().st_size
+    got = {}
+    for kind in ("assembly", "flange", "jacket_chamber", "jacket_nozzle", "plate"):
+        d = tmp_path / kind
+        d.mkdir()
+        got[kind] = [size(f) for f in body.cad_files(P, kind, d, 0.3)]
+    add, cut = got["assembly"]
+    assert add > 0 and cut > 0
+    assert got["flange"][0] == 0 and 0 < got["flange"][1] < cut
+    assert got["jacket_chamber"][0] == add and got["jacket_chamber"][1] > 0      # the lugs, the chamber text and the cone above the throat
+    assert got["jacket_nozzle"] == [0, 0]
+    assert got["plate"] == [0, 0]
+    assert [r[1] for r in engraving.check_rows(P)][:2] == [True, True]
+
+
+def test_the_render_gets_the_lettering_unmirrored(cfg, tmp_path):
+    marked = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(text="L", size=0.02), dict(text="R", place="flange", size=0.006))))
+    P = params.build_params(marked)
+    left = hero.marks(P, tmp_path)
+    assert left == ["'R' on the flange edge"]
+    rec = np.fromfile(tmp_path / "engraving_raised.stl", dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")], offset=84)
+    V = rec["v"].reshape(-1, 3)
+    F = np.arange(len(V)).reshape(-1, 3)
+    assert volume(V, F) > 0      # a turn, not a mirror
+    assert V[:, 2].max() < 0 and V[:, 1].mean() < 0      # injector up, facing the camera
+    assert not (tmp_path / "engraving_cut.stl").exists()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_the_page_edits():
+    js = ROOT / "bsep_sim" / "web" / "cae" / "js" / "engraving.js"
+    code = """
+    const E = require(%r), out = [];
+    let b = E.edit(null, 'add', { text: '<A>' });
+    out.push(b.marks.length, b.marks[0].angle);
+    b = E.edit(b, '0.size', '500'); out.push(b.marks[0].size);
+    b = E.edit(b, '0.depth', ''); out.push(b.marks[0].depth);
+    b = E.edit(b, '0.station', '25'); out.push(b.marks[0].station);
+    b = E.edit(b, '0.text', '  '); out.push(b.marks[0].text);
+    for (let i = 0; i < 12; i++) b = E.edit(b, 'add', { text: 'x' });
+    out.push(b.marks.length, E.html(b, null, [{ index: 0, warnings: ['<w>'] }]).includes('&lt;A&gt;'), E.html(b).includes('<A>'));
+    while (b) b = E.edit(b, '0.remove');
+    out.push(b);
+    console.log(JSON.stringify(out));
+    """ % str(js)
+    got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert got == [1, 90, 0.08, 0.0005, 0.25, "<A>", 8, True, False, None]
+    assert Engraving.model_validate({"marks": []}).marks == []
