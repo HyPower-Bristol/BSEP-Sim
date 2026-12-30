@@ -7,6 +7,7 @@ using PicoGK;
 // bsepcad --params P.json --part NAME --out DIR --voxel 0.1 [--window a,b] [--tag finish]
 //   parts: coupon_ring, plate, jacket_chamber, jacket_nozzle, head_ring, exit_ring, flange, injector_face, injector_posts, assembly
 string paramsPath = "", part = "", outDir = "out", tag = "", withParts = "", addStl = "", cutStl = ""; float voxel = 0.2f; float wlo = 0.01f, whi = 20.01f;
+float[]? clip = null;      // --clip z0,z1: build only between two heights
 for (int i = 0; i < args.Length; i++)
 {
     switch (args[i])
