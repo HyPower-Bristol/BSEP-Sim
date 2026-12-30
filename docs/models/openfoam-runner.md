@@ -103,6 +103,8 @@ A finished run of these kinds offers a result file (`result.yaml` and its tables
 
 Code: `bsep_sim/cfd/gas_case.py` (`cfd/gas_case.py`), `cfd/coolant_case.py`, `cfd/orifice_case.py`.
 
+On OpenFOAM 2606 the coolant case of the demo engine settles with its energy balance 13 % open. Such a run reads NOT USABLE and gives no result file.
+
 ### Stop and carry on
 
 ```bash

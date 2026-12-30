@@ -513,7 +513,7 @@ def read(folder):
     elif not settled:
         why = "the run did not settle"
     elif abs(b["hot_against_coolant_rise"]) > 0.02 or abs(b["mass_flow"]) > 0.001:
-        why = "the energy or mass balance does not close"
+        why = "the energy or mass balance does not close, so these figures are NOT USABLE"
     prop = meta["properties"]
     unchecked = ["no comparison with measurement or another code", "one mesh only", meta["section"], "coolant inlet is uniform, not developed",
                  f"coolant properties at {prop['pressure'] / 1e5:.1f} bar everywhere", "y+ is not reported, wall functions valid at any y+ are used",
@@ -583,6 +583,8 @@ def planes(folder):
 def outside_result(folder):
     """(result document, {table name: text}) that bsep_sim.validation.outside.parse takes. No limits are set, so every value reads NOT CHECKED."""
     r = read(folder)
+    if "NOT USABLE" in (r["not_checked"] or ""):
+        raise of.OpenFOAMError("the energy or mass balance of this run is open, so its figures are NOT USABLE")
     meta = of.status(folder)["meta"]
     circuit = {"circuit": meta["circuit"]} if meta["circuits"] > 1 else {}
     values = {k: dict(value=r[k], unit=u, **circuit) for k, u in (("T_hot_max", "K"), ("dp", "Pa"), ("T_out", "K"), ("heat", "W"))}
