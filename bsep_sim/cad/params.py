@@ -436,6 +436,8 @@ def build_params(cfg, **over):
     )
     if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
         out["body"] = cfgo.body.model_dump()
+    if cfgo.isogrid:
+        out["isogrid"] = cfgo.isogrid.model_dump()
     if cfgo.mount:
         out["mount"] = cfgo.mount.model_dump()
     return out

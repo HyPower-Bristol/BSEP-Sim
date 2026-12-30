@@ -269,9 +269,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
     def body_design(d):
         from bsep_sim.cad import params as cad_params
         from bsep_sim.engine.analysis import analyze
-        from bsep_sim.engine.config import Body, EngineConfig, Mount
+        from bsep_sim.engine.config import Body, EngineConfig, Isogrid, Mount
         cfg = dict(d["config"])
-        spec, mount = cfg.pop("body", None), cfg.pop("mount", None)
+        spec, mount, grid = cfg.pop("body", None), cfg.pop("mount", None), cfg.pop("isogrid", None)
+        grid = None if grid is None else Isogrid.model_validate(grid).model_dump()
         spec = Body.model_validate(spec or {}).model_dump()
         mount = Mount.model_validate(mount).model_dump() if mount else None
         key = json.dumps(cfg, sort_keys=True)
@@ -281,7 +282,57 @@ def create_app(workers=2, warm=True) -> FastAPI:
                 body_params.clear()
             c = EngineConfig.model_validate(cfg)
             got = body_params[key] = (cad_params.build_params(c), float(analyze(c, run_regen=False).thrust), c)
-        return spec, mount, got
+        return spec, mount, grid, got
+
+    def grid_shell(grid, P, thrust, cfg):
+        """What structures/isogrid.analyse needs about the shell under the pattern."""
+        from bsep_sim.cad import isogrid as solid
+        from bsep_sim.materials import liner
+        from bsep_sim.structures import allowables as al
+        u0, u1 = solid.extent(P, grid)
+        near = [r for u, r in zip(P["wall"]["z"], P["wall"]["ro"]) if u0 <= u <= u1]
+        ten, mod, _ = al.liner_conditions(cfg.liner, cfg.structures, ("wrought_SM_T19", "wrought_SM_T4", "wrought_SM_T5"))
+        return dict(R=max(near) / 1e3, L=(u1 - u0) / 1e3, t0=P["wall"]["clo"] / 1e3, thrust=thrust, rho=liner.thermal_mass(cfg.liner)[1],
+                    E=al.youngs_modulus(grid["temperature"], mod, True), Sy=al.yield_strength(grid["temperature"], ten, True))
+
+    def grid_report(grid, shell, P, volume):
+        """Rows and check lines for the page."""
+        from bsep_sim.structures import isogrid as mech
+        kg = volume * 1e-9 * shell["rho"]
+        rows = [["Cell width at the widest point", f"{2 * np.pi * shell['R'] / grid['cells'] * 1e3:.1f} mm"],
+                ["Mass added", f"{kg * 1e3:.0f} g"]]
+        faults = mech.print_faults(grid, P["defaults"]["min_wall"] / 1e3)
+        if grid["mode"] == "look":
+            return rows, [], faults
+        if grid["pattern"] == "hex" or grid["twist"]:
+            why = "hexagons" if grid["pattern"] == "hex" else "a spiralled pattern"
+            return rows, [["Buckling and stress", "NOT CHECKED", f"no smeared-rib method here for {why}"]], faults
+        r = mech.analyse(grid, shell)
+        rows += [["Compression checked, with the factor", f"{r['N'] / 1e3:.0f} kN/m"], ["Whole shell buckles at", f"{r['Ncr'] / 1e3:.0f} kN/m"], ["The same shell with no ribs buckles at", f"{mech.plain_buckling(shell['t0'], shell['R'], shell['E']) / 1e3:.0f} kN/m"],
+                 ["Bending stiffness over the plain shell", f"{r['stiffness']:.1f} times"], ["Highest skin stress", f"{r['skin_stress'] / 1e6:.0f} MPa"],
+                 ["Highest rib stress", f"{r['rib_stress'] / 1e6:.0f} MPa"]]
+        checks = [[name, "PASS" if m >= 0 else "FAIL", "margin over 100" if m > 100 else f"margin {m:.2f}"] for name, m in r["margins"].items()]
+        return rows, checks, faults
+
+    @app.post("/api/isogrid/optimise")
+    def isogrid_optimise(d: dict):
+        """The lightest pattern that passes the checks, beside the one set by hand."""
+        try:
+            from bsep_sim.structures import isogrid as mech
+            _, _, grid, (P, thrust, cfg) = body_design(d)
+            if not grid or grid["mode"] != "functional" or grid["pattern"] == "hex" or grid["twist"]:
+                return JSON(dict(error="the search needs a functional pattern that is not hexagonal or spiralled"), status_code=400)
+            shell = grid_shell(grid, P, thrust, cfg)
+            got = mech.optimise(grid, shell, P["defaults"]["min_wall"] / 1e3)
+            if not got:
+                return JSON(dict(error="no rib size on the search grid passes every check at this load and stiffness"), status_code=400)
+            best, r = got
+            now = mech.analyse(grid, shell)
+            show = lambda s, a: [s["cells"], f"{s['rib_w'] * 1e3:g}", f"{s['rib_h'] * 1e3:g}", f"{s['skin'] * 1e3:g}", f"{a['mass'] * 1e3:.0f}",
+                                 f"{a['stiffness']:.1f}", "PASS" if min(a["margins"].values()) >= 0 else "FAIL"]
+            return JSON(dict(best={k: best[k] for k in ("cells", "rib_w", "rib_h", "skin")}, now=show(grid, now), found=show(best, r)))
+        except Exception as e:
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 
     @app.post("/api/body")
     def body_mesh(d: dict):
@@ -290,7 +341,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
         try:
             from bsep_sim.cad import body as feat
             from bsep_sim.cad import fittings, mounts
-            spec, mount, (P, thrust, cfg) = body_design(d)
+            spec, mount, grid, (P, thrust, cfg) = body_design(d)
             if d.get("stl"):
                 part = mounts.bracket(P, mount, 0.7) if mount else None
                 if not part:
@@ -315,9 +366,19 @@ def create_app(workers=2, warm=True) -> FastAPI:
                             fit[port] = (m["u_max_mm"], m["radius_mm"], pipe)
                 rows = mounts.report(P, mount, thrust, coflow=bool(cfg.cooling) and cfg.cooling[0].direction == "co", fitting=fit)
                 meshes, notes = meshes + more, notes + why
+            iso = None
+            if grid:
+                from bsep_sim.cad import isogrid as solid
+                got = solid.shell(P, grid, mount, h=0.8, hidden=False)
+                if got:
+                    meshes.append(("isogrid", *got[0]))
+                    notes = notes + got[2]
+                    iso = dict(zip(("rows", "checks", "faults"), grid_report(grid, grid_shell(grid, P, thrust, cfg), P, got[1])))
+                else:
+                    notes.append("No room for a rib pattern between the manifold rings in the chosen range.")
             zc0 = P["frame"]["zc0"]
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
-            return JSON(dict(notes=notes, rows=rows, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+            return JSON(dict(notes=notes, rows=rows, iso=iso, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
         except Exception as e:      # an engine that cannot be drawn says why on the page

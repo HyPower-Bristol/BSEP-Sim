@@ -541,6 +541,35 @@ Outside features of the body. No solver reads them and their strength is NOT CHE
 | `body.scallop` | Depth of the flange scallops |  |  |
 | `body.fillet` | Blend radius where a rib meets the wall |  | `0.003` |
 
+## `isogrid`
+
+A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/cad-parts.md#isogrid).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `isogrid.mode` | Look: appearance only, NOT CHECKED. functional: mass, buckling and stress of the ribbed shell: `look`, `functional` |  | `functional` |
+| `isogrid.pattern` | Triangles, rectangles, diamonds or hexagons (hexagons are a look only): `iso`, `ortho`, `diamond`, `hex` |  | `iso` |
+| `isogrid.cells` | Cells around the engine. A cell's width follows the wall radius, so the throat cells are smaller |  | `24` |
+| `isogrid.aspect` | Rectangles: cell length along the engine over its width |  | `1` |
+| `isogrid.angle` | Diamonds: angle of the ribs from the engine axis, deg |  | `45` |
+| `isogrid.twist` | Pattern spiralled about the axis, deg |  | `0` |
+| `isogrid.rib_w` | Rib thickness, m |  | `0.0015` |
+| `isogrid.rib_h` | Rib height above the skin, m |  | `0.003` |
+| `isogrid.skin` | Skin added on top of the channel closeout, m |  | `0` |
+| `isogrid.fillet` | Blend radius at the foot of a rib, m |  | `0.0008` |
+| `isogrid.node_d` | Diameter of a round boss where ribs cross, m. 0 is none |  | `0` |
+| `isogrid.self_support` | 45 degree underside on ribs that would overhang when printed injector face down |  | yes |
+| `isogrid.start` | First end of the pattern, fraction of the length from the injector face |  | `0.05` |
+| `isogrid.end` | Second end, fraction of the length |  | `0.95` |
+| `isogrid.throat_gap` | Length left plain each side of the throat, fraction of the engine length |  | `0` |
+| `isogrid.fade` | Distance over which ribs die out at the ends, the throat gap and the mount lugs, m |  | `0.008` |
+| `isogrid.axial_load` | Compression along the engine, N. Blank: the thrust |  |  |
+| `isogrid.moment` | Bending moment on the shell, N m |  | `0` |
+| `isogrid.pressure` | Internal pressure the shell alone is asked to hold, Pa. 0: left to the liner and channel ribs |  | `0` |
+| `isogrid.temperature` | Shell temperature for stiffness and yield, K |  | `400` |
+| `isogrid.safety` | Factor on every load |  | `1.5` |
+| `isogrid.stiffness` | Least mass search: bending stiffness wanted, times the plain shell |  | `2` |
+
 ## `mount`
 
 How the engine is held. No solver reads it and its strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#mounting).

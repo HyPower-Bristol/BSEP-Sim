@@ -32,6 +32,11 @@ def _surface(fn, lo, hi, h):
             face[k] = end
             f[tuple(face)] = np.maximum(f[tuple(face)], 0.25 * h)
     V, F = mesh(f, o, h)
+    return V, F, corner_normals(V, F)
+
+
+def corner_normals(V, F):
+    """One normal per triangle corner, smooth except at sharp edges."""
     t = V[F]
     flat = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-30)
@@ -42,7 +47,7 @@ def _surface(fn, lo, hi, h):
     N = acc[F]
     sharp = np.einsum("ijk,ik->ij", N, flat) < 0.8
     N[sharp] = np.repeat(flat[:, None, :], 3, axis=1)[sharp]
-    return V, F, N
+    return N
 
 
 def _placed(local, angle):
@@ -184,9 +189,9 @@ def write_stl(path, meshes):
 
 def cad_files(P, node_kind, d, voxel):
     """STL files the part builder adds to and cuts from this part: (add, cut), either None."""
-    from bsep_sim.cad import mounts      # it draws its lugs with this module
-    spec, mount = P.get("body"), P.get("mount")
-    if not (spec or mount) or node_kind not in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
+    from bsep_sim.cad import isogrid, mounts      # both use this module
+    spec, mount, grid = P.get("body"), P.get("mount"), P.get("isogrid")
+    if not (spec or mount or grid) or node_kind not in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
         return None, None
     h = max(voxel, 0.3)
     add = cut = None
@@ -196,6 +201,11 @@ def cad_files(P, node_kind, d, voxel):
         meshes = [(V, F) for _, V, F, _ in solids]
         if node_kind != "assembly":      # a jacket part takes the triangles of its own half; the solid is closed again by the part builder's voxels
             meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
+        if grid:
+            mid = None if node_kind == "assembly" else ("low" if node_kind == "jacket_chamber" else "high")
+            got = isogrid.shell(P, grid, mount, max(voxel, 0.5), split if mid else None, mid == "high")
+            if got:
+                meshes.append(got[0][:2])
         if meshes:
             add = d / "body_add.stl"
             write_stl(add, meshes)

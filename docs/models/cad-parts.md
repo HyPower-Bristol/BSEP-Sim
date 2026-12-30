@@ -234,6 +234,20 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
 - NOT CHECKED: the strength of any mount part.
 
+## Isogrid
+
+Make > Isogrid puts a rib pattern on the outer shell (config `isogrid`, off by default): triangles, rectangles, diamonds or hexagons. `cad/isogrid.py` draws it as added material on the channel closeout, which is never cut into. The ribs die out at the ends of the chosen range, at the throat gap and at mount lugs, and stay between the manifold rings. The Engine assembly and jacket parts include them. They are not in the Blender full render.
+
+Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks the ribbed shell (`structures/isogrid.py`), UNVALIDATED:
+
+- Each rib family is smeared into the skin as a bar off its mid-surface, with Poisson's ratio 1/3. For triangles this equals the closed forms of the Isogrid Design Handbook (NASA CR-124075): with \(\alpha = bd/th\), \(\delta = d/t\), membrane stiffness \(Et(1+\alpha)/(1-\nu^2)\) and bending stiffness \(Et^3\beta^2/(12(1-\nu^2)(1+\alpha))\), \(\beta^2 = 3\alpha(1+\delta)^2 + (1+\alpha)(1+\alpha\delta^2)\). The match is to these forms as recalled, checked by a separate derivation in the tests. The handbook itself and a worked example in it have not been checked.
+- Whole-shell buckling: Donnell equations of a simply supported cylinder at the widest radius under the pattern, times the NASA SP-8007 knockdown. Axial load \(F/2\pi R + M/\pi R^2\), times the factor. Internal pressure is not allowed to relieve it.
+- Skin pocket: simply supported triangle or rectangle. A diamond pocket is taken as a square of the rib spacing.
+- Rib crippling: \(0.425\,\pi^2 E/(12(1-\nu^2))\,(b/d)^2\), one long edge free.
+- Yield: skin (von Mises) and rib stress against IN718 or liner yield at the stated shell temperature.
+- The liner, channel lands and cooling loads are not counted. Spiralled and hexagonal patterns are not checked.
+- Find the least mass searches cells, rib thickness, rib height and added skin for the lightest design that passes every check, keeps the wanted bending stiffness and prints (rib at least the print wall limit, height at most 6 times thickness).
+
 ## Looks, pictures and video
 
 Make > Pictures and video (and the box in the 3-D view) sets the look: simple view, metal (the default) or full render with studio light, a dark background, soft shadows and focus blur. It is saved with the design (config `look`) and changes no result. A coloured field keeps the same colours in every look and is not blurred. Export writes a 3840 x 2160 PNG or an 8 s, 1920 x 1080 turntable in the video format the browser can record (MP4 or WebM). Keep the window in front while it records.

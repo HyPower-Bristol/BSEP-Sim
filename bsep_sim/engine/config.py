@@ -765,6 +765,32 @@ class Body(_M):
     fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
 
 
+class Isogrid(_M):
+    """A rib pattern on the outer shell, outside the channel closeout, which is never cut into. No solver reads it."""
+    mode: Literal["look", "functional"] = Field("functional", description="look: appearance only, NOT CHECKED. functional: mass, buckling and stress of the ribbed shell")
+    pattern: Literal["iso", "ortho", "diamond", "hex"] = Field("iso", description="triangles, rectangles, diamonds or hexagons (hexagons are a look only)")
+    cells: int = Field(24, ge=6, le=80, description="cells around the engine. A cell's width follows the wall radius, so the throat cells are smaller")
+    aspect: float = Field(1.0, ge=0.4, le=3, description="rectangles: cell length along the engine over its width")
+    angle: float = Field(45.0, ge=20, le=70, description="diamonds: angle of the ribs from the engine axis, deg")
+    twist: float = Field(0.0, ge=-45, le=45, description="pattern spiralled about the axis, deg")
+    rib_w: float = Field(0.0015, ge=0.0008, le=0.008, description="rib thickness, m")
+    rib_h: float = Field(0.003, ge=0.0005, le=0.012, description="rib height above the skin, m")
+    skin: float = Field(0.0, ge=0, le=0.005, description="skin added on top of the channel closeout, m")
+    fillet: float = Field(0.0008, ge=0, le=0.004, description="blend radius at the foot of a rib, m")
+    node_d: float = Field(0.0, ge=0, le=0.012, description="diameter of a round boss where ribs cross, m. 0 is none")
+    self_support: bool = Field(True, description="45 degree underside on ribs that would overhang when printed injector face down")
+    start: float = Field(0.05, ge=0, le=1, description="first end of the pattern, fraction of the length from the injector face")
+    end: float = Field(0.95, ge=0, le=1, description="second end, fraction of the length")
+    throat_gap: float = Field(0.0, ge=0, le=0.4, description="length left plain each side of the throat, fraction of the engine length")
+    fade: float = Field(0.008, ge=0, le=0.05, description="distance over which ribs die out at the ends, the throat gap and the mount lugs, m")
+    axial_load: float | None = Field(None, gt=0, le=1e7, description="compression along the engine, N. Blank: the thrust")
+    moment: float = Field(0.0, ge=0, le=1e6, description="bending moment on the shell, N m")
+    pressure: float = Field(0.0, ge=0, le=3e7, description="internal pressure the shell alone is asked to hold, Pa. 0: left to the liner and channel ribs")
+    temperature: float = Field(400.0, ge=250, le=1200, description="shell temperature for stiffness and yield, K")
+    safety: float = Field(1.5, ge=1, le=4, description="factor on every load")
+    stiffness: float = Field(2.0, ge=1, le=50, description="least mass search: bending stiffness wanted, times the plain shell")
+
+
 class Mount(_M):
     """How the engine is held. No solver reads it and its strength is NOT CHECKED."""
     type: Literal["lugs", "struts", "plate", "gimbal", "trunnion"] = Field("lugs", description="kind of mount")
@@ -806,6 +832,7 @@ class EngineConfig(_M):
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
     collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
     body: Body | None = Field(None, description="outside ribs and a scalloped flange (off by default)")
+    isogrid: Isogrid | None = Field(None, description="rib pattern on the outer shell (off by default)")
     mount: Mount | None = Field(None, description="how the engine is held: lugs, struts, plate, gimbal or trunnion (off by default)")
     look: Literal["simple", "metal", "full"] | None = Field(None, description="look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it")
     gas_side: GasSide | None = None

@@ -9,14 +9,14 @@
   let now = '';
   /* the meshes of the design as it stands, or null while they load (then `done` runs) and when they cannot be made */
   const meshes = done => {
-    if (!spec() && !engine.cfg.mount) return null;
+    if (!spec() && !engine.cfg.mount && !engine.cfg.isogrid) return null;
     now = JSON.stringify(engine.cfg);
     const e = got[now]; if (e) return e.d;
     const keys = Object.keys(got); if (keys.length > 5) keys.forEach(k => delete got[k]);
     const n = got[now] = { d: null, err: null };
     fetch('/api/body', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"config":' + now + '}' }).then(r => r.json()).then(d => {
       if (d.error) n.err = d.error; else n.d = Object.assign(d, { meshes: d.meshes.map(m => ({ name: m.name, positions: floats(m.positions), normals: floats(m.normals) })) });
-    }, err => { n.err = String(err); }).then(() => { render(); if (C.MOUNT) C.MOUNT.render(); done && done(); });
+    }, err => { n.err = String(err); }).then(() => { render(); if (C.MOUNT) C.MOUNT.render(); if (C.ISO) C.ISO.render(); done && done(); });
     render();
     return null;
   };
@@ -40,5 +40,5 @@
   });
   const chosen = () => ['ribs', 'scallop'].filter(k => spec() && spec()[k]).length;
   C.branch('9.9', { act: { label: 'Show in 3-D', run: () => { show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (chosen() ? '' : 'Switch a feature on first') }, key: () => chosen() + ' of 2 on', st: () => ['idle', ''] });
-  C.BODY = { meshes, show, state: () => got[now], render: () => { if (spec() || engine.cfg.mount) meshes(() => C.view3d && C.view3d.stageView() && C.view3d.stageView().invalidate()); render(); }, html: () => C.card('sec-body', '', 'Body features', 'throat supports and a scalloped flange', '<div id="bodyBox"></div>') };
+  C.BODY = { meshes, show, state: () => got[now], render: () => { if (spec() || engine.cfg.mount || engine.cfg.isogrid) meshes(() => C.view3d && C.view3d.stageView() && C.view3d.stageView().invalidate()); render(); }, html: () => C.card('sec-body', '', 'Body features', 'throat supports and a scalloped flange', '<div id="bodyBox"></div>') };
 })(CAE);
