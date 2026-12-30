@@ -7,7 +7,8 @@ function fmt(val) {
   return Number(Math.round(val + 'e6') + 'e-6');
 }
 
-function bodyHtml(body, len) {
+function bodyHtml(body, len, temp) {
+  const T = temp || { u: () => 'K', to: v => v };
   const L = len || { u: () => 'mm', to: v => v * 1000 };      // the length unit in use: the app's KIND.Lmm, from metres
   const row = (label, key, m, min, max) => '<label class="v3r"><span>' + label + ', ' + L.u() + '</span><input class="v3sel" type="number" data-body="' + key + '" value="' + fmt(L.to(m)) + '" min="' + fmt(L.to(min / 1000)) + '" max="' + fmt(L.to(max / 1000)) + '" step="any"></label>';
   const ribs = body && body.ribs ? body.ribs : null;
@@ -34,6 +35,8 @@ function bodyHtml(body, len) {
   html += '<label class="v3l"><input type="checkbox" data-body="scallop.on"' + (scallop !== null ? ' checked' : '') + '> On</label>';
   if (scallop !== null) {
     html += row('Depth', 'scallop.depth', scallop, 1, 15);
+    const t = body.temperature ? fmt(T.to(body.temperature)) : '';
+    html += '<label class="v3r"><span>Flange temperature for the check, ' + T.u() + '</span><input class="v3sel" type="number" data-body="temperature" value="' + t + '" step="any"></label>';
   }
 
   // Fillet radius row (shown only when at least one feature is on)
@@ -53,11 +56,16 @@ function bodyEdit(body, key, value) {
   let scallop = body && body.scallop !== null && body.scallop !== undefined ? body.scallop : null;
   let fillet = body && body.fillet !== undefined ? body.fillet : DEFAULT_FILLET;
 
+  let temperature = body && body.temperature ? body.temperature : null;
+  const result = () => (temperature === null ? { ribs, scallop, fillet } : { ribs, scallop, fillet, temperature });
+
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
 
-  if (key === 'ribs.on') {
+  if (key === 'temperature') {
+    temperature = String(value).trim() !== '' && Number.isFinite(Number(value)) ? clamp(Number(value), 200, 1500) : null;
+  } else if (key === 'ribs.on') {
     ribs = value ? (ribs ? ribs : { ...DEFAULT_RIBS }) : null;
   } else if (key === 'scallop.on') {
     scallop = value ? (scallop !== null ? scallop : DEFAULT_SCALLOP) : null;
@@ -70,7 +78,7 @@ function bodyEdit(body, key, value) {
     const num = isNum ? Number(value) : NaN;
     if (!Number.isFinite(num)) {
       if (!ribs && scallop === null) return null;
-      return { ribs, scallop, fillet };
+      return result();
     }
 
     if (key === 'ribs.count') {
@@ -104,7 +112,7 @@ function bodyEdit(body, key, value) {
     return null;
   }
 
-  return { ribs, scallop, fillet };
+  return result();
 }
 
 if (typeof window !== 'undefined') window.CAE = window.CAE || {};

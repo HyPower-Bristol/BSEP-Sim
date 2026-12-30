@@ -231,7 +231,7 @@ Make > Body features adds outside ribs (throat supports) and a scalloped flange 
 - Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
 - Scallop depth is limited so that it does not reach the head ring.
 - Joints at the manifold rings are not blended.
-- NOT CHECKED: the strength of the ribs and the scalloped flange. No solver result changes.
+- The outside ribs are NOT CHECKED for strength: no load is defined for them. The scalloped flange is checked under Mount and flange strength. No solver result changes.
 
 ## Mounting
 
@@ -244,7 +244,19 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
 - The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
 - The full render (look model) draws the chosen mount: lugs and pins blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
-- NOT CHECKED: the strength of any mount part.
+- The strength of the mount parts is checked by `structures/mount_checks.py`, below.
+
+### Mount and flange strength
+
+`structures/mount_checks.py`, UNVALIDATED: hand formulas with no test data. The Mounting and Body features pages show each as PASS, FAIL or NOT CHECKED. A missing input never passes, but a failure still shows.
+
+- Factors: NASA JSC 65828 Rev. A (NTRS 20110023499, a draft without final approval), protoflight metallic structure, yield 1.25 and ultimate 1.4 (Table 3.3.1.2-1), times the fitting factor 1.15 (3.3.1.11). Pressure on the flange takes proof 1.5 and burst 2.5 (Table 3.3.1.6-1, or the design's `structures.proof_factor` and `burst_factor`).
+- Allowables: shear 0.55 and bearing 1.5 times the tensile value, the lowest of the approximations of NASA RP-1228 (Barrett 1990, Fastener Design Manual, NTRS 19900009424). No lug stress concentration or efficiency factor is applied.
+- Columns: Euler with pinned ends, Johnson's parabola for short ones (Bruhn 1973, Analysis and Design of Flight Vehicle Structures, ch. C2). Other stresses are direct and beam stresses, combined as von Mises.
+- Loads: statics only, shared equally, times `mount.load_factor`. The gimbal pivot also takes the side load thrust x sin(swing) on both axes plus the actuator force. `mount.actuator_force` is the actuator's stall force.
+- Materials: printed lugs and pins use the liner's data at `mount.temperature` (the flange at `body.temperature`), with the printed ratio of `structures.printed`. Separate parts and pins use `mount.part_yield`, `part_uts` and `part_E`.
+- Flange and its screws need `structures.flange` and a pressure (`structures.meop_g` or a feed block).
+- NOT CHECKED: the chamber wall under lugs and pins, the frame bolts and bulkhead of a thrust plate, outside ribs, fatigue, vibration and the CAD shape as built.
 
 ## Isogrid
 

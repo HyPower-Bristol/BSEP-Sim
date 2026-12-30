@@ -263,6 +263,7 @@ structures/isogrid.py,test_isogrid.py,cad-parts.md,test:tests/test_isogrid.py::t
 structures/joints.py,test_structures_joints.py,structures-joints.md,test:tests/test_structures_joints.py::test_plate_stiffness_against_finite_elements,
 structures/life.py,test_structures_life.py,engine-api.md,test:tests/test_structures_life.py::test_example_I_OFHC_appendix_A,alpha
 structures/print_strain.py,test_structures_print_strain.py,structures-print-strain.md,test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory,
+structures/mount_checks.py,test_mount_checks.py,cad-parts.md,test:tests/test_mount_checks.py::test_pin_shear_is_the_hand_value,
 structures/printed.py,test_structures_survival.py,structures-survival.md,,alpha
 structures/ratchet.py,test_structures_ratchet.py,structures-ratcheting.md,test:tests/test_structures_ratchet.py::test_the_return_map_ratchets_as_the_closed_form,
 structures/rupture.py,test_structures_checks.py,creep.md,test:tests/test_structures_checks.py::test_in718_relation_against_ruptures_not_used_in_it,

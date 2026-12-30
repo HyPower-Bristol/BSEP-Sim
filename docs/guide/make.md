@@ -114,9 +114,9 @@ These pages add to the outside of the engine or change how it is drawn. Each is 
 |---|---|---|---|
 | [Fittings](#fittings) | coolant inlet and outlet fittings | no | NOT CHECKED |
 | [Fuel outlet](#fuel-outlet) | the way the fuel reaches the injector | no | NOT CHECKED |
-| [Body features](#body-features) | throat ribs, scalloped flange | yes | NOT CHECKED |
+| [Body features](#body-features) | throat ribs, scalloped flange | yes | flange [checked](#mount-and-flange-strength), ribs NOT CHECKED |
 | [Pictures and video](#pictures-and-video) | looks and exports | no | not used |
-| [Mounting](#mounting) | lugs, struts, thrust plate, gimbal, trunnions | lugs and pins | NOT CHECKED |
+| [Mounting](#mounting) | lugs, struts, thrust plate, gimbal, trunnions | lugs and pins | [checked](#mount-and-flange-strength), UNVALIDATED |
 | [Isogrid](#isogrid) | rib patterns on the outer shell | yes | checked in Functional mode, UNVALIDATED |
 | [Engraving](#engraving) | lettering, logos, patterns | yes | NOT CHECKED |
 
@@ -166,7 +166,7 @@ All three are UNVALIDATED. Wall stress is NOT CHECKED, the CAD parts still build
 <figcaption>Four ribs and a scalloped flange with the default sizes.</figcaption>
 </figure>
 
-Strength is NOT CHECKED.
+The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength check](#mount-and-flange-strength).
 
 ## Pictures and video
 
@@ -196,7 +196,7 @@ With Blender 4.0 or later installed, the same page also renders a picture or a t
 <figcaption>A gimbal mount. The card gives the loads and the room needed to swing.</figcaption>
 </figure>
 
-A gimbal or trunnion mount also checks the actuators against the flange and rings over the whole swing. The thrust plate and the pivot head can be saved as STL. Equal sharing of load is assumed, with no friction, inertia, thrust offset or vibration. The strength of every mount part is NOT CHECKED. The rules are on the [CAD parts page](../models/cad-parts.md#mounting).
+A gimbal or trunnion mount also checks the actuators against the flange and rings over the whole swing. The thrust plate and the pivot head can be saved as STL. Equal sharing of load is assumed, with no friction, inertia, thrust offset or vibration. The mount parts have [strength checks](#mount-and-flange-strength), UNVALIDATED. The rules are on the [CAD parts page](../models/cad-parts.md#mounting).
 
 ## Isogrid
 
@@ -214,6 +214,24 @@ A gimbal or trunnion mount also checks the actuators against the flange and ring
 **Engraving** puts text, an SVG logo or a pattern on the chamber wall, the nozzle cone or the flange rim, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. The full render leaves out marks on the flange. Strength is NOT CHECKED. See [Engraving](../models/cad-parts.md#engraving).
 
 ![Lettering cut into the chamber wall, with the warning on the wall left under it](../img/app/make-engraving.webp)
+
+## Mount and flange strength
+
+**Mounting** (lugs, struts, thrust plate, gimbal or trunnions) and **Body features** (scalloped flange) show a strength check under the shape inputs. Each row reads PASS, FAIL or NOT CHECKED and updates as you edit. All of them are UNVALIDATED: they are hand formulas with no test data behind them.
+
+A row reads NOT CHECKED until it has what it needs, and the row names what is missing:
+
+| Input | Config field | Needed for |
+|---|---|---|
+| Load factor on thrust | `mount.load_factor` | optional, 1 if left alone. Cover start transients, flight loads and vibration with it |
+| Temperature of the printed lugs | `mount.temperature` | lugs and trunnion pins |
+| Actuator stall force | `mount.actuator_force` | gimbal and trunnion |
+| Strengths and modulus of the separate parts | `mount.part_yield`, `part_uts`, `part_E` | pins, struts, thrust plate, pivot head |
+| Flange temperature | `body.temperature` | scalloped flange |
+| Seal diameter and flange screws | `structures.flange`, in the design file only | scalloped flange and the screws under a gimbal |
+
+The chamber wall under the lugs, the outside ribs and the bulkhead the engine bolts to are never checked. The [method and factors](../models/cad-parts.md#mount-and-flange-strength) are on the model page.
+
 
 ## When a check fails
 

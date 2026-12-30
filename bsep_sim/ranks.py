@@ -27,7 +27,7 @@ _BY_FEATURE = {
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "C14": "make-body", "C15": "make-mounting", "C16": "make-isogrid", "C17": "make-engraving", "C18": "make-fittings", "C19": "make-outlet", "W39": "make-media",
-    "H25": "split-compare", "X26": "mesh-check",
+    "C20": "mount-strength", "H25": "split-compare", "X26": "mesh-check",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S13": "st-joints", "S14": "injector-plate", "S15": "st-trapped", "S16": "st-printed", "S17": "st-flaw", "S18": "st-pstrain", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability print-limits",
     "C11": "stl-geometry", "C12": "stl-check", "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",

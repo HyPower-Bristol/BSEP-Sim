@@ -18,7 +18,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 14 | 1 | 1 |
+| CAD and manufacturing | 0 | 3 | 15 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 2 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 11 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 16 | 9 | 0 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 32 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **140** | **42** | **7** |
+| **All** | **3** | **88** | **141** | **42** | **7** |
 
 ## Learning and basic performance
 
@@ -178,8 +178,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 3 Works, unchecked |  | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
 | C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
-| C14 | Body features: outside throat ribs and a scalloped flange | 3 Works, unchecked |  | View and CAD solids. Strength is NOT CHECKED. The CAD parts with them have not been built with PicoGK |
-| C15 | Engine mounting: lugs, struts, thrust plate, gimbal or trunnions, with static loads and a swing check | 3 Works, unchecked |  | Loads are statics only. Strength of the mount parts is NOT CHECKED. The CAD parts with a mount have not been built with PicoGK |
+| C20 | Strength checks of the mount parts and the scalloped flange | 3 Works, unchecked |  | Hand formulas, UNVALIDATED. Chamber wall under lugs and outside ribs NOT CHECKED |
+| C14 | Body features: outside throat ribs and a scalloped flange | 3 Works, unchecked |  | View and CAD solids. Rib strength is NOT CHECKED. The CAD parts with them have not been built with PicoGK |
+| C15 | Engine mounting: lugs, struts, thrust plate, gimbal or trunnions, with static loads and a swing check | 3 Works, unchecked |  | Loads are statics only. Strength checks are feature C20 and UNVALIDATED. The CAD parts with a mount have not been built with PicoGK |
 | C16 | Isogrid and other rib patterns on the outer shell, with buckling and stress checks and a least-mass search | 3 Works, unchecked |  | UNVALIDATED. No test is held. 9 % under the handbook's worked cylinder with the knockdown the app uses. The CAD parts with ribs have not been built with PicoGK |
 | C17 | Engraving: lettering, SVG logos and patterns on the body, raised or cut | 3 Works, unchecked |  | Print warnings come from workshop settings with no standard behind them. Strength is NOT CHECKED. The CAD parts with marks have not been built with PicoGK |
 | C18 | Coolant inlet and outlet fittings on the 3-D view | 3 Works, unchecked |  | Preview only. The CAD parts, mass and checks do not include them |

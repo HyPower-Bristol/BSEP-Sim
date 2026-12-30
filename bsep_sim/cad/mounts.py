@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """How the engine is held (config `mount`): side lugs, strut pads, a fixed thrust plate, a head-end gimbal or trunnion pins, with the loads that follow from
-statics alone and the room needed to swing. Strength is NOT CHECKED.
+statics alone and the room needed to swing. Strength is checked in structures/mount_checks.py.
 
 Three kinds of mesh: `printed` (lugs and pins on the wall, part of the body), `bracket` (a separate part bolted to the flange) and `vehicle` (struts and
 actuators, drawn for reference only). Meshes are in mm with (x, y, z) and z the engine axis, as in cad/body.py. Inside this file u is the distance from the
@@ -354,6 +354,49 @@ def _gaps(P, spec, g, bars, discs):
                     if gap < found.get(name, (math.inf,))[0]:
                         found[name] = (gap, n + 1, name)
     return sorted(found.values())
+
+
+def _links(P, spec):
+    """[(lug eye, vehicle end)] of each strut or actuator, mm in (u, a, b), with the engine at rest."""
+    g = layout(P, spec)
+    top = -P["flange"]["t"] - spec["rise"] * 1e3
+    out = []
+    for ang in _angles(spec, spec["type"]):
+        eye = _polar(g["uc"], g["eye"], ang)
+        if spec["type"] == "struts":
+            out.append((eye, _polar(top, max(spec["frame_radius"] * 1e3, P["flange"]["R"] + spec["rod_d"] * 500), ang)))
+        else:
+            out.append((eye, _polar(g["pivot"] if spec["type"] == "gimbal" else top, g["anchor_r"], ang)))
+    return out
+
+
+def _swung(P, spec):
+    """[(lug eye, vehicle end as seen from the engine)] over the whole swing, for every actuator."""
+    g, d = layout(P, spec), spec["swing"]
+    steps = [-d, -d / 2, 0.0, d / 2, d]
+    two = spec["type"] == "gimbal"
+    out = []
+    for eye, anchor in _links(P, spec):
+        for a1 in steps:
+            for a2 in (steps if two else [0.0]):
+                q = _turn(anchor, g["pivot"], spec["angle"], -a1)
+                out.append((eye, _turn(q, g["pivot"], spec["angle"] + 90.0, -a2) if two else q))
+    return out
+
+
+def link_length(P, spec):
+    """Longest distance between the pins of a strut or actuator, mm."""
+    return max(float(np.linalg.norm(q - p)) for p, q in (_links(P, spec) if spec["type"] == "struts" else _swung(P, spec)))
+
+
+def actuator_directions(P, spec):
+    """Unit force directions (axial, radial, tangential) at the actuator lugs over the swing."""
+    out = []
+    for eye, q in _swung(P, spec):
+        d = (q - eye) / np.linalg.norm(q - eye)
+        r = np.r_[0.0, eye[1:]] / np.linalg.norm(eye[1:])
+        out.append((d[0], d @ r, d @ np.cross([1.0, 0, 0], r)))
+    return np.array(out)
 
 
 def report(P, spec, thrust, coflow=False, fitting=None):

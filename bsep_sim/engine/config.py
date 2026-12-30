@@ -897,10 +897,11 @@ class BodyRibs(_M):
 
 
 class Body(_M):
-    """Outside features of the body, in the preview and the CAD parts. No solver reads them and their strength is NOT CHECKED."""
+    """Outside features of the body, in the preview and the CAD parts. No solver reads them."""
     ribs: BodyRibs | None = None
     scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
     fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
+    temperature: float | None = Field(None, gt=0, le=1500, description="flange temperature for its strength check, K. Blank: NOT CHECKED")
 
 
 class Isogrid(_M):
@@ -930,7 +931,7 @@ class Isogrid(_M):
 
 
 class Mount(_M):
-    """How the engine is held. No solver reads it and its strength is NOT CHECKED."""
+    """How the engine is held. No solver reads it. Its strength is checked on the page (structures/mount_checks.py, UNVALIDATED)."""
     type: Literal["lugs", "struts", "plate", "gimbal", "trunnion"] = Field("lugs", description="kind of mount")
     station: float = Field(0.45, ge=0.05, le=0.9, description="lug bore centre, or the pivot of a trunnion, as a fraction of the length from the injector face")
     actuator_station: float = Field(0.25, ge=0.05, le=0.9, description="actuator lug of a trunnion mount, as a fraction of the length")
@@ -948,6 +949,12 @@ class Mount(_M):
     rod_d: float = Field(0.012, ge=0.004, le=0.05, description="strut or actuator diameter, m")
     anchor_radius: float | None = Field(None, gt=0, le=0.5, description="radius of the vehicle end of each actuator, m. None = clear of the flange at full swing")
     swing: float = Field(5.0, ge=0, le=15, description="largest swing of a gimbal or trunnion mount, deg each way")
+    load_factor: float = Field(1.0, ge=1, le=20, description="strength checks: factor on the thrust for the start transient or flight loads. Safety factors come on top")
+    temperature: float | None = Field(None, gt=0, le=1500, description="temperature of the printed lugs and pins, K. Blank: their strength is NOT CHECKED")
+    actuator_force: float | None = Field(None, gt=0, le=1e6, description="largest force an actuator can push, N (its stall force). Blank: what it loads is NOT CHECKED")
+    part_yield: float | None = Field(None, gt=0, description="yield strength of the separate steel or aluminium parts and pins at service temperature, Pa. Blank: NOT CHECKED")
+    part_uts: float | None = Field(None, gt=0, description="their ultimate tensile strength, Pa")
+    part_E: float | None = Field(None, gt=0, description="their Young's modulus, Pa, for buckling")
 
 
 class Mark(_M):
