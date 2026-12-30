@@ -1,7 +1,8 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Hot-gas side of an engine for OpenFOAM: 2-D axisymmetric wedge along the contour (throat at x = 0), rhoPimpleFoam with local time
-stepping, k-omega SST resolved to the wall, SI units. UNVALIDATED.
+stepping, k-omega SST resolved to the wall, SI units. Not validated: on run 262 of JPL TR 32-415 it reads 0.6 to 0.8 of the measured heat
+flux at and after the throat, and 1.0 to 1.4 of it before (tools/gas_side_jpl_cfd.py).
 
 Gas as the gas side of the 1-D march takes it: CEA chamber transport with frozen composition, constant cp and Pr, mu = mu0 (T/T0)^0.6
 (Bartz 1957), T0 = Tc eta_c*^2. OpenFOAM offers polynomial transport only beside the Peng-Robinson equation of state, so that one is used
@@ -9,9 +10,10 @@ with critical constants that make it the perfect gas. Inlet at the injector face
 outlet at the nozzle exit, wall held at the temperature of the surface the gas touches in the 1-D cooling march (metal plus any deposit
 or coating). Numerics as in data/verification/gas_side_study. No gas radiation, no roughness, no combustion.
 
-The viscous work is the dissipation part only (fvOption viscousDissipation), because the whole term div(tau.U) needs a compiled source.
-The inner boundary layer is right with it, the outer one gets too much heat: the energy balance does not close, by 24 % of the wall heat
-on the demo engine. Without any term the demo throat heat flux comes out negative.
+The energy equation of rhoPimpleFoam has no viscous work. Its divergence, div(muEff grad K) with K = |U|^2 / 2 (the boundary layer form of
+div(tau.U)), is built each step by function objects and put in the solver's dpdt field, which the solver is told not to write itself
+(`dpdt no`). K is copied with zero gradient at the walls so that no work crosses them. It works in v1912 without compiling anything. read()
+compares the enthalpy the gas loses between inlet and outlet with the heat into the wall, and calls the heat flux NOT USABLE if they differ.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ ITERATIONS = 6000           # the demo engine is settled by about 4000
 SAMPLES = 60                # of the wall heat flux over a run
 CORE = 0.7                  # share of the radius with uniform cells, the rest grows toward the wall
 FIRST_CELL = 6e-7 / 0.0126  # first cell over the local radius, 0.6 um at a 12.6 mm throat. y+ of a run is reported, not assumed
+BALANCE = 0.05              # largest difference between enthalpy lost and wall heat, over the wall heat
 SETTLED = 0.01              # largest change from the third to the fourth quarter of a run
 KINDS = dict(front="wedge", back="wedge", inlet="patch", wall="wall", outlet="patch")
 
@@ -62,6 +65,16 @@ def _mu_fit(mu0, T0):
     return np.polynomial.Polynomial.fit(T, mu, 7, w=1 / mu).convert().coef
 
 
+def _work():
+    """Function objects that leave div(muEff grad K) in dpdt, which the energy equation of the next step adds. Their order matters."""
+    fo = "libs (fieldFunctionObjects); executeControl timeStep; writeControl none; log false;"
+    return (f"  kWall {{ type zeroGradient; {fo} fields (K); result kWall; }}\n"
+            f"  gradK {{ type grad; {fo} field kWall; result gradKWall; }}\n"
+            f"  muEff {{ type turbulenceFields; {fo} fields (muEff); }}\n"
+            f"  workFlux {{ type flux; {fo} field gradKWall; rho turbulenceProperties:muEff; result workFlux; }}\n"
+            f"  work {{ type div; {fo} field workFlux; result dpdt; }}\n")
+
+
 def _pictures():
     """fields.surfaces, with the plane also spelled out the way v1912 needs it."""
     plane = "planeType pointAndNormal; pointAndNormalDict { point (0 0 0); normal (0 0 1); }"
@@ -89,7 +102,7 @@ def build(contour, p0, T0, gamma, R, mu0, pr, wall_T, cells_across, iterations=I
     a = max(0.5 * x0, -4 * rt)
     parts = [(x0, a, 5 * d_t, 5 * d_t), (a, 0.0, 5 * d_t, d_t), (0.0, xe, d_t, 3 * d_t)]
     m = _Mesh()
-    faces_x = []
+    faces_x, faces_A = [], []
     for i, (xa, xb, da, db) in enumerate(parts):
         nx, gx = _axial(xa, xb, da, db)
         xs = [float(v) for v in np.linspace(xa, xb, 200)]
@@ -100,6 +113,8 @@ def build(contour, p0, T0, gamma, R, mu0, pr, wall_T, cells_across, iterations=I
         s = np.r_[0.0, np.cumsum(np.hypot(np.diff(xs), np.diff([wall(v) for v in xs])))]
         node = np.interp(_spread(nx, gx) * s[-1], s, xs)
         faces_x.extend(0.5 * (node[1:] + node[:-1]))
+        rn = np.array([wall(v) for v in node])
+        faces_A.extend(math.pi * (rn[1:] + rn[:-1]) * np.hypot(np.diff(node), np.diff(rn)))
     faces_x = np.array(faces_x)
     faces_T = np.interp(faces_x, tx, tw)
 
@@ -129,12 +144,14 @@ def build(contour, p0, T0, gamma, R, mu0, pr, wall_T, cells_across, iterations=I
     scal = lambda v: [f"{q:.7g}" for q in v]  # noqa: E731
     fluxes = "".join(f"  {n} {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl timeStep; writeInterval {every}; log false; writeFields false; "
                      f"regionType patch; name {n}; operation sum; fields (phi); }}\n" for n in ("inlet", "outlet"))
+    fluxes += "".join(f"  h_{n} {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl timeStep; writeInterval {every}; log false; writeFields false; "
+                      f"regionType patch; name {n}; operation weightedSum; weightField phi; fields (h K); }}\n" for n in ("inlet", "outlet"))
     files = {
         "system/blockMeshDict": m.text(KINDS),
         "system/controlDict": of.foam_header("controlDict")
         + f"application rhoPimpleFoam;\nstartFrom latestTime;\nstartTime 0;\nstopAt endTime;\nendTime {iterations};\ndeltaT 1;\n"
           f"writeControl timeStep;\nwriteInterval {max(1, iterations // 6)};\npurgeWrite 2;\nwriteFormat binary;\nwritePrecision 9;\ntimeFormat general;\n"
-          "timePrecision 9;\nrunTimeModifiable true;\nfunctions\n{\n" + fluxes
+          "timePrecision 9;\nrunTimeModifiable true;\nfunctions\n{\n" + _work() + fluxes
         + f"  heat {{ type wallHeatFlux; libs (fieldFunctionObjects); patches (wall); writeControl writeTime; log false; }}\n"
           f"  yPlus {{ type yPlus; libs (fieldFunctionObjects); writeControl writeTime; log false; }}\n"
           f"  wallRaw {{ type surfaces; libs (sampling); writeControl timeStep; writeInterval {every}; surfaceFormat raw; interpolationScheme cell;\n"
@@ -170,9 +187,8 @@ PIMPLE
   momentumPredictor yes; transonic yes; nOuterCorrectors 1; nCorrectors 4; nNonOrthogonalCorrectors 0;
   maxCo 0.2; rDeltaTSmoothingCoeff 0.1; rDeltaTDampingCoeff 0.05; maxDeltaT 1e-3;
 """ + f"  pMin {0.002 * p0:.6g}; pMax {1.3 * p0:.6g};\n}}\n" + 'relaxationFactors { equations { "(p|rho).*" 1; "(U|h|k|omega).*" 0.7; } }\n',
-        "system/fvOptions": of.foam_header("fvOptions")
-        + "viscousWork { type viscousDissipation; active true; viscousDissipationCoeffs { fields (h); rho rho; } }\n",
-        "constant/thermophysicalProperties": of.foam_header("thermophysicalProperties") + f"""thermoType {{ type hePsiThermo; mixture pureMixture; transport polynomial;
+        "constant/thermophysicalProperties": of.foam_header("thermophysicalProperties") + f"""dpdt no;
+thermoType {{ type hePsiThermo; mixture pureMixture; transport polynomial;
   thermo hPolynomial; equationOfState PengRobinsonGas; specie specie; energy sensibleEnthalpy; }}
 mixture
 {{
@@ -204,7 +220,7 @@ mixture
     stages = [of.Stage(["blockMesh"]), of.Stage(["checkMesh"]), of.Stage(["decomposePar"]), of.Stage(["rhoPimpleFoam"], parallel=True, solver=True)]
     xw = np.linspace(x0, xe, 300)
     meta = dict(kind="gas_side", x_from=x0 + wall(x0), gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, mu0=mu0, pr=pr), cells_across=cells_across, r_throat=rt, x_exit=xe,
-                wall_x=[float(v) for v in faces_x], wall_T=[float(v) for v in faces_T], contour_x=[float(v) for v in xw],
+                wall_x=[float(v) for v in faces_x], wall_area=[float(v) for v in faces_A], wall_T=[float(v) for v in faces_T], contour_x=[float(v) for v in xw],
                 contour_r=[wall(v) for v in xw], **(meta or {}))
     return of.Case(name, files, stages, m.cells, float(iterations), 1.0, passes=4.0, meta=meta)
 
@@ -259,6 +275,20 @@ def _flow(folder, patch, times):
     return np.abs(np.interp(times, a[:, 0], a[:, 1])) * 2 * math.pi / math.sin(WEDGE)
 
 
+def _balance(folder, times, q, area):
+    """(wall heat in W, |enthalpy lost by the gas / wall heat - 1|) at the last sample, or (heat, None) without the enthalpy fluxes."""
+    heat = float(q[-1] @ np.asarray(area))
+    try:
+        lost = 0.0
+        for n in ("inlet", "outlet"):
+            a = np.array(of.history(folder, "h_" + n))
+            lost -= float(np.interp(times[-1], a[:, 0], a[:, 1] + a[:, 2]))
+    except of.OpenFOAMError:
+        return heat, None
+    lost *= 2 * math.pi / math.sin(WEDGE)
+    return heat, abs(lost / heat - 1) if heat else math.inf
+
+
 def read(folder):
     """Heat flux along the wall (mean of the last half of the samples), mass flow, y+. `not_checked` says why nothing is judged."""
     job = of.status(folder)
@@ -290,6 +320,11 @@ def read(folder):
     settled = finite and len(late) >= 10 and all(v < SETTLED for v in drift.values()) and balance < 0.005 and float(np.percentile(change, 99)) < 0.02
     if not settled:
         why.append("the run is not settled")
+    heat, open_by = _balance(folder, t, q, meta["wall_area"]) if len(meta.get("wall_area", ())) == len(x) else (None, None)
+    usable = open_by is not None and open_by < BALANCE
+    if not usable:
+        why.append("the energy balance was not written, so the heat flux is NOT USABLE" if open_by is None else
+                   f"the gas loses a different amount of heat than the wall takes, by {100 * open_by:.0f} %, so the heat flux is NOT USABLE")
     if not yplus < 1:
         why.append(f"y+ is {yplus:.2f}, the wall is resolved only below 1")
     top = float(x[after][mean[after].argmax()])
@@ -300,12 +335,13 @@ def read(folder):
                solver_seconds=job["solver_seconds"], nprocs=job["nprocs"], mdot=float(mdot_out.mean()), mdot_inlet=float(mdot_in.mean()),
                mdot_1d=mdot_1d(meta), mdot_balance=balance, q_throat=float(thr.mean()), q_max=float(mean[after].max()), x_q_max=top, x_from=meta["x_from"],
                q_inlet_max=float(mean.max()),
-               yplus_max=yplus, drift=drift, face_change_99=float(np.percentile(change, 99)), settled=bool(settled),
+               yplus_max=yplus, drift=drift, wall_heat=heat, energy_open=open_by, usable=bool(usable), face_change_99=float(np.percentile(change, 99)), settled=bool(settled),
                x=[float(v) for v in x], q=[float(v) for v in mean], T_wall=[float(v) for v in late[-1][5]],
                p_over_p0=[float(v) for v in late[-1][4] / meta["gas"]["p0"]], march=meta.get("march", {}))
-    res["not_checked"] = ". ".join(why) + ". No gas radiation and no roughness. Viscous work: dissipation part only. UNVALIDATED"
+    res["not_checked"] = ". ".join(why) + ". No gas radiation and no roughness. UNVALIDATED: on one JPL nozzle run it reads 0.6 to 0.8 of the measured heat flux at and after the throat"
     res["checks"] = {
         "settled": dict(value=max(drift.values()) if finite else None, limit=SETTLED, ok=bool(settled), status="pass" if settled else "fail"),
+        "energy": dict(value=open_by, limit=BALANCE, ok=bool(usable), status="pass" if usable else "fail"),
         "yplus": dict(value=yplus, limit=1.0, ok=yplus < 1, status="pass" if yplus < 1 else "fail"),
         "mesh_change": dict(value=None, limit=None, ok=None, status="NOT CHECKED", why="one run is one mesh. Run again with more cells across and compare")}
     return res
@@ -338,8 +374,10 @@ def outside_result(folder):
     name = "gas_side_" + str(r["cells_across"])
     values = dict(q=dict(file="gas_side_q.csv", x_column="x", x_unit="m", column="q", unit="W/m2", x_from=used[0][0], x_to=used[-1][0]),
                   q_max=dict(value=r["q_max"], unit="W/m2"), q_throat=dict(value=r["q_throat"], unit="W/m2"))
+    if not r["usable"]:
+        raise of.OpenFOAMError("the energy balance of this run is open, so its heat flux is NOT USABLE")
     doc = dict(kind="gas_side", name=name, design=design, settled=r["settled"], values=values,
                source=dict(program="OpenFOAM rhoPimpleFoam, k-omega SST", date=datetime.date.fromtimestamp(job["updated"]).isoformat()),
                note=f"Highest heat flux at x = {1e3 * r['x_q_max']:.1f} mm, {r['cells']} cells, y+ {r['yplus_max']:.2f}. No gas radiation, no roughness, "
-                    "dissipation part of the viscous work only, one mesh. q_max is taken from one chamber radius behind the injector face. UNVALIDATED")
+                    "one mesh. q_max is taken from one chamber radius behind the injector face. UNVALIDATED")
     return doc, {"gas_side_q.csv": table}

@@ -352,9 +352,7 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
         "0/solid/p": _field("p", "1 -1 -2 0 0 0 0", f"{P_OUT:g}", {'"(hotWall|outerWall|ends|solid_to_fluid)"': calc, **cyc}),
     }
     stages = [of.Stage(["blockMesh", "-region", "fluid"]), of.Stage(["blockMesh", "-region", "solid"]), of.Stage(["checkMesh", "-region", "fluid"]),
-              of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["decomposePar", "-allRegions"]),
-              of.Stage(["chtMultiRegionSimpleFoam"], parallel=True, solver=True),
-              of.Stage(["reconstructPar", "-allRegions"])]
+              of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["chtMultiRegionSimpleFoam"], solver=True)]      # one process: the joined pitch sides do not survive a split
 
     from bsep_sim.validation.outside import design_of
     x = np.asarray(leg["x"], float)

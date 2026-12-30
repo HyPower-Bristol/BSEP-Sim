@@ -66,13 +66,38 @@ A nozzle that separates also reads **NOT CHECKED**, because frictionless walls c
 
 ### Gas side, one cooling channel, one injector passage
 
-`--kind gas_side`, `coolant`, `injector_ox` and `injector_fuel` build a case of an engine file, here or under Results, Solver runs. All four are UNVALIDATED: none has been compared with a measurement or another code.
+`--kind gas_side`, `coolant`, `injector_ox` and `injector_fuel` build a case of an engine file, here or under Results, Solver runs. All four are UNVALIDATED. Only `gas_side` has been compared with a measurement, on one nozzle run (below).
 
 | Kind | What it solves | Set beside it | What to know |
 |---|---|---|---|
-| `gas_side` | axisymmetric k-omega SST gas flow from the injector face to the exit, wall held at the gas-side surface temperature of the 1-D cooling march | mass flow and heat flux of the march | the viscous work is the dissipation part only, so the energy balance does not close. On the demo engine the throat heat flux comes out far below the march, so do not use it as a heat flux yet |
+| `gas_side` | axisymmetric k-omega SST gas flow from the injector face to the exit, wall held at the gas-side surface temperature of the 1-D cooling march | mass flow and heat flux of the march | the heat flux reads low at and after the throat, see below. The wall temperature is taken from the march and is not solved for, so the two heat fluxes are not like for like |
 | `coolant` | conjugate heat transfer of one channel pitch, unrolled | hot-wall temperature, pressure drop, outlet temperature and heat of the march | a gabled or filleted section becomes a rectangle of equal area, the walls are smooth, split channels are refused |
 | `injector_ox`, `injector_fuel` | single-phase flow through one round hole or annulus | pressure drop and discharge coefficient of the sizing | swirl and pintle elements are refused, they need a two-phase run |
+
+#### Gas side: energy equation and measurement
+
+The solver has no viscous work of its own. Function objects add div(muEff grad(U^2/2)), its boundary layer form, to the energy equation each step (v1912 ran it, v2606 has not been tried). A run compares the enthalpy the gas loses between inlet and outlet with the heat into the wall. On the demo engine they differ by 0.1 %. Above 5 % the heat flux is marked NOT USABLE and no result file is written. With an adiabatic wall on the demo engine (24 cells across) the total temperature outside the boundary layer stays within 1 K of the inlet's.
+
+Run 262 of JPL TR 32-415 (heated air, 5.2 bar, 843 K, cooled wall, 18 in cooled approach), `python3 tools/gas_side_jpl_cfd.py run262 262`, 48 cells across, 2026-12-30:
+
+| Where (A/A*) | CFD over measured heat flux | Bartz over measured |
+|---|---:|---:|
+| 6.4 to 1.9, before the throat | 1.00 to 1.43 | 1.3 to 2.1 |
+| 1.5 to 1.02, before the throat | 0.73 to 0.76 | 1.5 to 1.8 |
+| throat | 0.67 | 1.8 |
+| 1.02 to 2.1, after the throat | 0.58 to 0.83 | 1.6 to 2.1 |
+
+Mass flow is 1.180 kg/s against 1.160 measured. The momentum thickness 1.25 in before the nozzle is 1.8 mm against 1.5 mm measured. y+ is 0.97. 72 cells across changes no station by more than 0.02 in CFD over measured. The wall temperature is the measured one and nothing was fitted. Air viscosity is Sutherland's at the total temperature with the case's T^0.6, and Pr is 0.70.
+
+The demo engine at the throat, 48 cells across (72 gives 0.86 with the march's wall):
+
+| Wall temperature | CFD | 1-D march (Bartz) |
+|---|---:|---:|
+| that of the march, 1573 K at the throat | 0.85 MW/m2 | 10.16 MW/m2 |
+| 1573 K everywhere | 3.3 MW/m2 | |
+| 1163 K everywhere | 7.0 MW/m2 | |
+
+The march's wall is hottest at the throat, and the gas that arrives there has been cooled by the colder wall upstream. So the CFD reads far less with that wall than with an even one. Coupling the wall temperature to the CFD has not been done.
 
 A finished run of these kinds offers a result file (`result.yaml` and its tables) for [Outside results](outside-results.md). It holds no limits, so every value reads NOT CHECKED until you set one before a run.
 

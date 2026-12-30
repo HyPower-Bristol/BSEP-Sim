@@ -121,7 +121,7 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 
 ## Plume over altitude and chamber pressure
 
-**Flow field > Plume** draws the exhaust behind the nozzle with one slider for altitude and one for chamber pressure. The picture is **UNVALIDATED and indicative only**. Use it to see how the plume changes, not to place a shock.
+**Flow field > Plume** draws the exhaust behind the nozzle with one slider for altitude and one for chamber pressure. The picture is **UNVALIDATED and indicative only**. Use it to see how the plume changes. Shock places are too rough to read off it.
 
 <figure markdown>
 ![Pressure in the demo engine and its plume at sea level and 40 bar, with a chain of high and low pressure behind the exit](../img/app/nozzle-plume.webp)

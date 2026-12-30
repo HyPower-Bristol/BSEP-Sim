@@ -79,9 +79,9 @@ def fake_run(folder, case, dp, swing=0.0):
         d = folder / "postProcessing" / name / "0"
         d.mkdir(parents=True)
         (d / "surfaceFieldValue.dat").write_text("".join(f"{10 * i}\t{value(i):.12g}\n" for i in range(1, 101)))
-    job = json.loads((folder / "job.json").read_text())
+    job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     job.update(state="finished", time=1000.0, nprocs=1, solver_seconds=1.0)
-    (folder / "job.json").write_text(json.dumps(job))
+    (folder / "job.json").write_text(json.dumps(job), encoding="utf-8")
 
 
 def test_read_monitor_and_outside_result(hole, tmp_path):

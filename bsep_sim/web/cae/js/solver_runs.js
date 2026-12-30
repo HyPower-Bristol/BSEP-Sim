@@ -35,7 +35,7 @@
       if (r.hole_pressure && h) { const range = k => [Math.min(...h.map(c => c[k])), Math.max(...h.map(c => c[k]))]; out.push(['Pressure from the channels to the passage ends', r.dp, range('dp'), 'P'], ['Channel flow spread over the mean', r.spread, range('spread'), '']); }
       const m = r.march || {};      /* gas side and coolant runs, beside the 1-D march */
       if (typeof r.q_throat === 'number') out.push(['Mass flow', r.mdot, r.mdot_1d, 'M'], ['Heat flux at the throat, MW/m\u00b2', r.q_throat / 1e6, m.q_throat / 1e6, ''], ['Highest heat flux, MW/m\u00b2', r.q_max / 1e6, m.q_max / 1e6, '']);
-      if (typeof r.T_hot_max === 'number') out.push(['Highest hot-wall temperature, K', r.T_hot_max, m.T_hot_max, ''], ['Coolant pressure drop', r.dp, m.dp, 'P'], ['Coolant outlet temperature, K', r.T_out, m.T_out, ''], ['Heat of the circuit, kW', r.heat / 1e3, m.heat / 1e3, '']);
+      if (typeof r.T_hot_max === 'number') out.push(['Highest hot-wall temperature', r.T_hot_max, m.T_hot_max, 'T'], ['Coolant pressure drop', r.dp, m.dp, 'P'], ['Coolant outlet temperature', r.T_out, m.T_out, 'T'], ['Heat of the circuit, kW', r.heat / 1e3, m.heat / 1e3, '']);
       if (typeof r.dp_pa === 'number') out.push(['Pressure drop of the passage', r.dp_pa, r.sizing_dp_pa, 'P'], ['Discharge coefficient on the open area', r.cd_flow_area, r.sizing_cd_flow_area, '']);
       return out.filter(x => typeof x[1] === 'number');
     },
@@ -68,7 +68,7 @@
   const when = s => { if (!s) return ''; const d = new Date(s * 1000), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
   const glyph = g => GL[g] || GL.idle, title = n => { const c = (S.cases || []).find(x => x.name === n); const k = ((S.over || {}).engine_kinds || []).find(x => x.kind === n); return c ? c.title : k ? k.title : P.words(n); };
   const row = cells => '<tr>' + cells.map((c, i) => '<td class="' + (i === 0 ? 'sy' : i === cells.length - 1 && cells.length > 3 ? 'tm-st' : 'v') + '">' + c + '</td>').join('') + '</tr>';
-  const press = v => C.valueText(v / 1e5, 3, 'bar'), val = (v, k) => (Array.isArray(v) ? (Math.abs(v[0] - v[1]) < 1e-3 * Math.abs(v[1] || 1) ? val(v[0], k) : val(v[0], k).replace(k === 'P' ? /\s\S+$/ : /$^/, '') + ' to ' + val(v[1], k)) : typeof v !== 'number' ? '-' : k === 'P' ? press(v) : k === 'M' ? kd('M', v, 4) + ' ' + ku('M') : k === 'F' ? kd('F', v, 0) + ' ' + ku('F') : fmt(v, 4));
+  const press = v => C.valueText(v / 1e5, 3, 'bar'), val = (v, k) => (Array.isArray(v) ? (Math.abs(v[0] - v[1]) < 1e-3 * Math.abs(v[1] || 1) ? val(v[0], k) : val(v[0], k).replace(k === 'P' ? /\s\S+$/ : /$^/, '') + ' to ' + val(v[1], k)) : typeof v !== 'number' ? '-' : k === 'P' ? press(v) : k === 'M' ? kd('M', v, 4) + ' ' + ku('M') : k === 'T' ? kd('T', v, 0) + ' ' + ku('T') : k === 'F' ? kd('F', v, 0) + ' ' + ku('F') : fmt(v, 4));
 
   /* ---- the run on the screen ---- */
   const headHTML = () => {

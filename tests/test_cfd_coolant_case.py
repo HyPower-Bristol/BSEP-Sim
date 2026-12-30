@@ -111,7 +111,7 @@ def fake_run(case, folder, Tf=900.0, state="finished", writes=5):
     """A run folder with fields of one uniform hot-face temperature and coolant that leaves with exactly the heat the face gives."""
     m = case.meta
     of.write_case(case, folder)
-    job = json.loads((folder / "job.json").read_text())
+    job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     job.update(state=state, time=case.end)
     of._save(folder, job)
     s, _, area = cc._hot_grid(m)
@@ -132,7 +132,7 @@ def fake_run(case, folder, Tf=900.0, state="finished", writes=5):
             for patch, v in patches.items():
                 value = f"nonuniform List<scalar> {s.size}{{{v}}}" if patch == "hotWall" else f"uniform {v!r}"
                 body += f"\n    {patch}\n    {{\n        type calculated;\n        value {value};\n    }}"
-            (d / region / name).write_text(f"internalField uniform 0;\nboundaryField\n{{{body}\n}}\n")
+            (d / region / name).write_text(f"internalField uniform 0;\nboundaryField\n{{{body}\n}}\n", encoding="utf-8")
     return Q, T_out
 
 
@@ -164,8 +164,8 @@ def test_section_pictures(case, tmp_path):
     nx, _, nw, _, nh, _ = case.meta["counts"]
     n = (len(case.meta["s"]) - 1) * nx * nw * nh
     d = tmp_path / "p" / "500" / "fluid"
-    (d / "p").write_text(f"internalField nonuniform List<scalar> {n}{{2e5}};\nboundaryField\n{{\n}}\n")
-    (d / "U").write_text(f"internalField nonuniform List<vector> {n}{{(5 0 0)}};\nboundaryField\n{{\n}}\n")
+    (d / "p").write_text(f"internalField nonuniform List<scalar> {n}{{2e5}};\nboundaryField\n{{\n}}\n", encoding="utf-8")
+    (d / "U").write_text(f"internalField nonuniform List<vector> {n}{{(5 0 0)}};\nboundaryField\n{{\n}}\n", encoding="utf-8")
     ps, rho = cc.planes(tmp_path / "p")
     f = cc.fields.load(tmp_path / "p", ps[1], rho)
     assert len(f["x"]) == nw * nh and len(f["triangles"]) and f["speed"] == pytest.approx(5) and f["p"] == pytest.approx(2)

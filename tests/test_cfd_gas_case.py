@@ -43,7 +43,14 @@ def test_case(case):
     assert int(wall[1]) == len(m["wall_x"]) == len(wall[2].split())
     assert (np.diff(m["wall_x"]) > 0).all()
     assert m["wall_x"][0] > -0.2007 and m["wall_x"][-1] < 0.0591
-    assert "viscousDissipation" in case.files["system/fvOptions"]
+    # the viscous work goes into the energy equation through dpdt, which the solver must not write itself
+    assert "system/fvOptions" not in case.files and "dpdt no;" in case.files["constant/thermophysicalProperties"]
+    control = case.files["system/controlDict"]
+    assert re.search(r"work \{ type div; [^}]*field workFlux; result dpdt; \}", control)
+    assert control.index("kWall {") < control.index("gradK {") < control.index("muEff {") < control.index("workFlux {") < control.index("work {")
+    assert len(m["wall_area"]) == len(m["wall_x"])
+    x = np.linspace(-0.2007, 0.0591, 4000)
+    assert sum(m["wall_area"]) == pytest.approx(2 * math.pi * np.trapezoid(np.interp(x, m["contour_x"], m["contour_r"]), x), rel=0.05)
     p = g.predict(case)
     assert p["mdot_1d"] == pytest.approx(1.327, rel=0.01)
     assert p["q_max"] == pytest.approx(m["march"]["q_max"]) and p["q_throat"] > 5e6
@@ -87,7 +94,7 @@ def test_no_cooling_circuit():
         g.from_config(cfg.model_copy(update=dict(cooling=[])), 16)
 
 
-def fake_run(tmp_path, case, samples=40, state="finished", drift=0.0, yplus=0.6):
+def fake_run(tmp_path, case, samples=40, state="finished", drift=0.0, yplus=0.6, leak=0.0):
     """A case folder with the files a run writes. q is a bump at the throat over a flat value, with a high first face."""
     of.write_case(case, tmp_path)
     x = np.array(case.meta["wall_x"])
@@ -104,6 +111,13 @@ def fake_run(tmp_path, case, samples=40, state="finished", drift=0.0, yplus=0.6)
         d = tmp_path / "postProcessing" / patch / "0"
         d.mkdir(parents=True)
         (d / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n" + "".join(f"{10 * (i + 1)}\t{sign * flux:.12g}\n" for i in range(samples)), encoding="utf-8")
+    # the gas loses the heat the wall takes, and `leak` of it besides
+    wedge = 2 * math.pi / math.sin(math.radians(5))
+    heat = (q * (1 + drift * (samples - 1) / samples)) @ np.array(case.meta["wall_area"])
+    for patch, v in (("inlet", -(1e6 + heat * (1 + leak) / wedge)), ("outlet", 1e6)):
+        d = tmp_path / "postProcessing" / ("h_" + patch) / "0"
+        d.mkdir(parents=True)
+        (d / "surfaceFieldValue.dat").write_text("# Time sum(h) sum(K)\n" + "".join(f"{10 * (i + 1)}\t{v:.15g}\t0\n" for i in range(samples)), encoding="utf-8")
     job = json.loads((tmp_path / "job.json").read_text(encoding="utf-8"))
     job.update(state=state, time=10.0 * samples, nprocs=1)
     (tmp_path / "job.json").write_text(json.dumps(job), encoding="utf-8")
@@ -117,6 +131,7 @@ def test_read_and_outside(tmp_path, case):
     assert r["q_throat"] == pytest.approx(3e6, rel=0.01) and r["q_max"] == pytest.approx(3e6, rel=0.01)
     assert r["q_inlet_max"] == 9e6 and r["x_q_max"] == pytest.approx(0, abs=2e-3)
     assert "one mesh only" in r["not_checked"] and "settled" not in r["not_checked"]
+    assert r["usable"] and r["energy_open"] < 1e-6 and r["checks"]["energy"]["status"] == "pass"
     mon = g.monitor(folder, 10)
     assert len(mon["iteration"]) == 10 and mon["series"][0]["values"][-1] == pytest.approx(3.0, rel=0.01)
 
@@ -136,6 +151,15 @@ def test_read_and_outside(tmp_path, case):
 def test_read_says_what_was_not_checked(tmp_path, case, kw, say):
     r = g.read(fake_run(tmp_path, case, **kw))
     assert say in r["not_checked"]
+
+
+def test_open_energy_balance_is_not_usable(tmp_path, case):
+    folder = fake_run(tmp_path, case, leak=0.24)
+    r = g.read(folder)
+    assert not r["usable"] and r["energy_open"] == pytest.approx(0.24) and r["checks"]["energy"]["status"] == "fail"
+    assert "by 24 %" in r["not_checked"] and "NOT USABLE" in r["not_checked"]
+    with pytest.raises(of.OpenFOAMError, match="NOT USABLE"):
+        g.outside_result(folder)
 
 
 def test_read_without_results(tmp_path, case):
