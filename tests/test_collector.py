@@ -92,3 +92,14 @@ console.log(JSON.stringify([m,s,k.collectorEdit(s,'side','-1'),k.collectorEdit(m
     assert m == {"route": "manifold"} and s == {"route": "manifold", "side": 0.006} and bad == s and back is None
     assert 'value="6.00"' in shown and "NOT CHECKED" in shown
     assert "<input" not in plain
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_page_lengths_with_the_unit_switch():
+    """KIND.Lmm of the app converts from metres: the card must show 6.00 for 0.006 m, and the edit must be given mm."""
+    js = """const vm=require('vm'),fs=require('fs'),C={};
+vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),{CAE:C,KIND:{Lmm:{to:v=>v*1000,u:()=>'mm'}}});
+console.log(C.collector.collectorHtml({route:'manifold',side:0.006},null));"""
+    out = subprocess.run(["node", "-e", js, str(ROOT / "bsep_sim/web/cae/js/collector.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert 'value="6.00"' in out
+    assert "KIND.Lmm.from(+e.target.value) * 1000" in (ROOT / "bsep_sim/web/cae/js/fittings.js").read_text(encoding="utf-8")

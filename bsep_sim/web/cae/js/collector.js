@@ -73,12 +73,12 @@
     return copy;
   }
   function collectorHtml(spec, sizes) {
-    const len = typeof KIND === 'undefined' ? { to: v => v, u: () => 'mm' } : KIND.Lmm;      // the unit switch of the app, mm without it
+    const len = typeof KIND === 'undefined' ? { to: v => v * 1000, u: () => 'mm' } : KIND.Lmm;      // the unit switch of the app, from metres
     const safeSpec = spec || {};
     const route = safeSpec.route === 'manifold' ? 'manifold' : 'port';
     const formatLength = (val) => {
       if (val === null || val === undefined || isNaN(val)) return '';
-      return len.to(Number(val) * 1000).toFixed(len.u() === 'in' ? 4 : 2);
+      return len.to(Number(val)).toFixed(len.u() === 'in' ? 4 : 2);
     };
     const formatInt = (val) => {
       if (val === null || val === undefined || isNaN(val)) return '';

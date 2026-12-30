@@ -79,7 +79,7 @@
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   document.addEventListener('change', e => {
     const k = e.target.dataset && e.target.dataset.col; if (!k) return;
-    const next = C.collector.collectorEdit(col(), k, ['side', 'side_end', 'blend'].includes(k) && e.target.value !== '' ? KIND.Lmm.from(+e.target.value) : e.target.value);      // typed in the unit on screen
+    const next = C.collector.collectorEdit(col(), k, ['side', 'side_end', 'blend'].includes(k) && e.target.value !== '' ? KIND.Lmm.from(+e.target.value) * 1000 : e.target.value);      // typed in the unit on screen
     if (JSON.stringify(next) !== JSON.stringify(col())) { engine.edit('collector', next); C.afterEdit(); show(); }
     colRender();
   });
