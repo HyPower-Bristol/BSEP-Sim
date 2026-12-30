@@ -734,6 +734,21 @@ class Fittings(_M):
     outlet: FittingPort | None = None
 
 
+class Collector(_M):
+    """How the fuel leaves the cooling jacket, shown on the 3-D view. Display only: no solver reads it."""
+    route: Literal["port", "manifold"] = "port"
+    side: float | None = Field(None, gt=0, le=0.05, description="side of the ring passage at a transfer passage, m. None = from the channel flow area")
+    side_end: float | None = Field(None, gt=0, le=0.05, description="side midway between transfer passages, m. None = 60 % of side")
+    blend: float | None = Field(None, ge=0, le=0.02, description="blend radius where a transfer passage leaves the ring, m. None = up to 2 mm")
+    passages: int | None = Field(None, ge=1, le=6, description="transfer passages into the injector. None = 4")
+
+    @model_validator(mode="after")
+    def _taper(self):
+        if self.side and self.side_end and self.side_end > self.side:
+            raise ValueError("the ring is widest at its transfer passages: side_end must not be above side")
+        return self
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -752,6 +767,7 @@ class EngineConfig(_M):
     channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
     screens: Screens | None = None
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
+    collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
     gas_side: GasSide | None = None
     transient: Transient | None = None
     injector: Injector | None = None

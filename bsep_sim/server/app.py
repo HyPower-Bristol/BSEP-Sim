@@ -17,12 +17,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse
 
+import numpy as np
 import yaml
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from bsep_sim import ranks
-from bsep_sim.cad import fittings
+from bsep_sim.cad import collector, fittings
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server.jsonio import clean, dumps
 from bsep_sim.server.workers import JobError, Pool, code_stamp
@@ -33,6 +34,14 @@ STATIC = Path(__file__).parent / "static"
 WEB = Path(__file__).resolve().parents[1] / "web"
 PREVIEW_STATIONS = 40
 PREVIEW_FROM = 100          # full run at or above this many stations gets a coarse preview first
+
+
+def _tris(V, F):
+    """Positions and flat normals of every triangle corner, as the 3-D view reads them."""
+    t = V[F]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    return dict(positions=np.round(t.ravel(), 3).tolist(), normals=np.round(np.repeat(n, 3, axis=0).ravel(), 3).tolist())
 
 
 class JSON(Response):
@@ -225,6 +234,33 @@ def create_app(workers=2, warm=True) -> FastAPI:
             return JSON(fittings.mesh(size, thread, file or None, flip))
         except Exception as e:      # a user's own CAD file can fail in gmsh or trimesh in many ways: the message reaches the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.get("/api/collector")
+    def collector_mesh(r_in: float, x_head: float, area: float, n_channels: int, side: float | None = None, side_end: float | None = None,
+                       blend: float | None = None, passages: int | None = None, stl: bool = False):
+        """The built-in manifold's inner fluid volume (mm in, mm out; side, side_end and blend in mm)."""
+        try:
+            if not (0 < r_in < 2000 and abs(x_head) < 1e4 and 0 < area < 1e6 and 0 < n_channels < 5000 and all(v is None or 0 <= v <= 50 for v in (side, side_end, blend))
+                    and (passages is None or 1 <= passages <= 6) and side != 0 and side_end != 0):
+                raise ValueError("a size is out of range")
+            V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, side=side, side_end=side_end, blend=blend, passages=passages)
+        except ImportError:
+            return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
+        except ValueError as e:
+            return JSON(dict(error=str(e)), status_code=400)
+        if stl:
+            return Response(collector.stl(V, F), media_type="model/stl", headers={"Content-Disposition": "attachment; filename=manifold_fluid_volume.stl"})
+        return JSON(dict(_tris(V, F), sizes=used, volume_mm3=volume))
+
+    @app.get("/api/outlet-line")
+    def outlet_line(x0: float, r0: float, x1: float, r1: float, radius: float):
+        try:
+            if not (0 < radius <= 50 and all(abs(v) < 1e4 for v in (x0, r0, x1, r1))):
+                raise ValueError("a size is out of range")
+            V, F = collector.line(x0, r0, x1, r1, radius)
+        except ValueError as e:
+            return JSON(dict(error=str(e)), status_code=400)
+        return JSON(_tris(V, F))
 
     @app.get("/api/presets")
     async def presets():
