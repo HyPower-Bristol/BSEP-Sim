@@ -21,8 +21,11 @@
     const why = g.flow < 0 ? '' : 'The coolant of this design leaves the jacket at the nozzle end, so there is no manifold at the injector';      // runs every frame: the card is redrawn on a change only
     if (why !== colWhy) { colWhy = why; colRender(); } if (why) return null;
     const p = { r_in: g.rout[0].toFixed(3), x_head: g.x0.toFixed(3), area: (g.nb * g.br[0] * g.wc[0] * (g.cps[0] || 1) * g.h[0]).toFixed(2), n_channels: g.nb * g.br[0] }, c = col() || {};
-    for (const k of ['side', 'side_end', 'blend']) if (c[k] != null) p[k] = +(c[k] * 1e3).toFixed(4);
-    if (c.passages) p.passages = c.passages;
+    const m = engine.cfg.manifold_shape, ring = m && m.ring === 'outlet' && m.side_port ? { side: m.side_port, side_end: m.side_end || m.side_port, passages: m.ports } : {};      // the outlet ring of Feed > Jacket ring manifold
+    const use = Object.assign({}, ring, c);
+    for (const k of ['side', 'side_end', 'blend']) if (use[k] != null) p[k] = +(use[k] * 1e3).toFixed(4);
+    if (p.side_end > p.side) p.side_end = p.side;
+    if (use.passages) p.passages = use.passages;
     colUrl = '/api/collector?' + new URLSearchParams(p);
     return get(colUrl, colUrl, done);
   };
@@ -33,7 +36,7 @@
     const html = C.collector.collectorHtml(col(), s ? { side: s.side / 1e3, side_end: s.side_end / 1e3, blend: s.blend / 1e3, passages: s.passages } : null);
     box.innerHTML = html + (why ? '<div class="note">Not shown: ' + H(why) + '</div>' : '')
       + (d && !why ? '<div class="v3l">Fluid volume ' + fmt(d.volume_mm3 / 1e3, 2) + ' mL</div><div class="act"><a class="bt sm" href="' + colUrl + '&stl=true" download>Save the fluid volume, STL</a></div>' : '')
-      + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. The ring for even channel flow is sized under Feed, Jacket ring manifold.'
+      + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
         : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings and a line takes the fuel from it to the injector. NOT CHECKED: the pressure drop of the line.') + '</div>';
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
