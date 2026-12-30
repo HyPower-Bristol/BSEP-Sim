@@ -695,6 +695,17 @@ def delivered_losses(cfg, res=None):
 
 
 # --- convergence ----------------------------------------------------------------------------------------------------
+def march_row(cfg: EngineConfig, n, options=None):
+    """The results of one march at n stations per circuit."""
+    c = cfg.model_copy(deep=True)
+    for k in c.cooling:
+        k.n_stations = n
+    r = tier2(c, dict(options or {}, hand_checks=False, print_3d=False))
+    s = r["summary"]
+    return dict(n_stations=n, T_wg_max=s["T_wg_max"], T_wg_max_x_mm=s["T_wg_max_x_mm"], T_wc_max=s["T_wc_max"], dp=s["jacket_dp"],
+                coolant_T_out=s["coolant_T_out"], Q_jacket=s["Q_jacket"], march_ms=r["timing_ms"]["march"])
+
+
 def convergence(cfg: EngineConfig, n=None, options=None, tol=None, progress=None):
     """Run the march at N and 2N stations (N/2 and N when 2N is over the limit) and report the change in peak wall
     temperature and jacket pressure drop. Defaults for 'enough': peak wall within 1 K, pressure drop within 0.5 %."""
@@ -707,13 +718,7 @@ def convergence(cfg: EngineConfig, n=None, options=None, tol=None, progress=None
     for m in (lo, hi):
         if progress:
             progress(f"march at {m} stations")
-        c = cfg.model_copy(deep=True)
-        for k in c.cooling:
-            k.n_stations = m
-        r = tier2(c, dict(options or {}, hand_checks=False, print_3d=False))
-        s = r["summary"]
-        rows.append(dict(n_stations=m, T_wg_max=s["T_wg_max"], T_wg_max_x_mm=s["T_wg_max_x_mm"], T_wc_max=s["T_wc_max"], dp=s["jacket_dp"],
-                         coolant_T_out=s["coolant_T_out"], Q_jacket=s["Q_jacket"], march_ms=r["timing_ms"]["march"]))
+        rows.append(march_row(cfg, m, options))
     a, b = rows
     d = dict(dT_wg_max=b["T_wg_max"] - a["T_wg_max"], ddp=b["dp"] - a["dp"], ddp_rel=(b["dp"] - a["dp"]) / a["dp"],
              dT_out=b["coolant_T_out"] - a["coolant_T_out"], dQ_rel=(b["Q_jacket"] - a["Q_jacket"]) / a["Q_jacket"])
