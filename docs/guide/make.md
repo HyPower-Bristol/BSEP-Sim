@@ -246,3 +246,9 @@ cooling:
   roof_gable_deg: 0.0
   corner_fillet: 0.0             # m
 ```
+
+## The Full render look
+
+Choose **Full render** from the list at the top of the 3-D view, in the Plain colour, to see the engine as a finished part with its manifold rings, ribs, flange, fittings and any mount. After a change the view first shows a coarse shape, then replaces it with the fine one a few seconds later. It is a picture of the design only: the CAD parts do not build this shape and nothing in it is strength checked.
+
+For a path-traced picture or a turntable video, use **Pictures and video** on this stage. That needs Blender on the computer running the app.

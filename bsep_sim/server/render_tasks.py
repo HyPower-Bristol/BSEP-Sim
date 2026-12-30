@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The full render in the app: the blended look body (bsep_sim/cad/hero.py) for the live view, and pictures and turntable videos of it made by Blender.
 
-  POST /api/render/body   {config}                 the meshes the 3-D view draws
+  POST /api/render/body   {config, draft}          the meshes the 3-D view draws, coarse and quick with `draft`
   GET  /api/render                                 {blender, how, job}
   POST /api/render        {config, kind}           start a render (kind still or turntable); one at a time
   POST /api/render/cancel                          stop it
@@ -62,23 +62,23 @@ def check(config):
     return cfg
 
 
-_cache: dict[str, dict] = {}      # config without its look -> the reply of /api/render/body
+_cache: dict[str, dict] = {}      # config without its look, and draft or not, -> the reply of /api/render/body
 _lock = threading.Lock()
 
 
-def body(config):
+def body(config, draft=False):
     from bsep_sim.cad import hero, params
 
     config = {k: v for k, v in config.items() if k != "look"}
-    key = json.dumps(config, sort_keys=True)
+    key = json.dumps([config, draft], sort_keys=True)
     with _lock:      # one at a time: a second request for the same design waits and takes the first one's answer
         if key not in _cache:
             cfg = check(config)
-            G, meshes = hero.view_mesh(params.build_params(cfg), cfg.model_dump(mode="json"))
+            G, meshes = hero.view_mesh(params.build_params(cfg), cfg.model_dump(mode="json"), 3.0 if draft else 1.5)
             b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a, t).tobytes()).decode()
-            if len(_cache) > 3:
+            if len(_cache) > 7:
                 _cache.clear()
-            _cache[key] = dict(colour=list(G["colour"]), meshes=[dict(name=m["name"], finish=m["finish"], positions=b64(m["positions"], "<f4"), normals=b64(m["normals"], "<f4"),
+            _cache[key] = dict(colour=list(G["colour"]), mottle=list(G["mottle"]), meshes=[dict(name=m["name"], finish=m["finish"], positions=b64(m["positions"], "<f4"), normals=b64(m["normals"], "<f4"),
                                                                       tint=b64(m["tint"], "<f4"), index=b64(m["index"], "<u4")) for m in meshes])
         return _cache[key]
 
@@ -196,7 +196,7 @@ def add_routes(app, JSON):
 
     @app.post("/api/render/body")
     def render_body(d: dict):
-        return answer(body, d.get("config") or {})
+        return answer(body, d.get("config") or {}, bool(d.get("draft")))
 
     @app.get("/api/render")
     def render_status():

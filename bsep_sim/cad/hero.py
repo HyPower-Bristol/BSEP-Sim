@@ -21,6 +21,7 @@ from bsep_sim.cad import engraving, mounts, params
 from bsep_sim.cad.body import round_union as blend
 from bsep_sim.cad.body_shapes import mesh
 
+BLADES, BLADE_TWIST = 42, 0.22      # thin curved ribs round each manifold ring
 FEATURES: tuple[str, ...] = ("mounts", "isogrid")      # module names under bsep_sim.cad that join the body
 # base colour (linear RGB) of the full render by the liner's metal, and the colour of its darker blotches
 METALS = dict(copper=((0.40, 0.125, 0.085), (0.20, 0.052, 0.045)), nickel=((0.39, 0.37, 0.33), (0.17, 0.16, 0.14)),
@@ -51,13 +52,21 @@ def layout(P, config=None):
                 boss=dict(r=br, head_out=Rc + 1.35 * a, exit_out=Re + 1.3 * ae))
 
 
-def distance(G, x, y, z):
-    """Signed distance (approximate) at points; z runs along the axis with 0 at the injector face and the nozzle towards -z."""
-    u, rho, th = -z, np.hypot(x, y), np.arctan2(y, x)
+def shell(G, u, rho):
+    """The wall with the two manifold rings swept into it, before anything else joins (axisymmetric)."""
     R = np.interp(u, G["u"], G["ro"])
     d = np.maximum.reduce([rho - R, -u, u - G["L"]])
     for m in (G["head"], G["exit"]):
         d = blend(d, np.hypot((u - m["u"]) / 1.15, rho - m["r"]) - m["a"], 1.5 * m["a"])      # one sweep from the wall into the ring
+    return d
+
+
+def distance(G, x, y, z, view=False):
+    """Signed distance (approximate) at points; z runs along the axis with 0 at the injector face and the nozzle towards -z.
+    With `view`, the thin ribs (blades and isogrid) are left out: the live view draws them as their own meshes, which stay crisp."""
+    u, rho, th = -z, np.hypot(x, y), np.arctan2(y, x)
+    R = np.interp(u, G["u"], G["ro"])
+    d = shell(G, u, rho)
 
     # flange: a thick scalloped disc with through holes
     f = G["flange"]
@@ -67,15 +76,15 @@ def distance(G, x, y, z):
     d = blend(d, fl, 3.0)
 
     # thin curved blades running off each manifold ring and out into the wall
-    shell = d
-    for m, way in ((G["head"], 1.0), (G["exit"], -1.0)):
-        n_rib, a = 42, m["a"]
+    base = d
+    for m, way in () if view else ((G["head"], 1.0), (G["exit"], -1.0)):
+        a = m["a"]
         s = way * (u - m["u"]) - 1.2 * a
         long = 1.15 * a
         along = np.clip(s / long, 0.0, 1.0)
-        turn = th + 0.22 * along ** 2
-        arc = (np.mod(turn, 2 * math.pi / n_rib) - math.pi / n_rib) * rho
-        rib = np.maximum.reduce([shell - 0.24 * a * (1.0 - along) ** 0.7, np.abs(arc) - 0.55, -s - 0.15 * a, s - long])
+        turn = th + BLADE_TWIST * along ** 2
+        arc = (np.mod(turn, 2 * math.pi / BLADES) - math.pi / BLADES) * rho
+        rib = np.maximum.reduce([base - 0.24 * a * (1.0 - along) ** 0.7, np.abs(arc) - 0.55, -s - 0.15 * a, s - long])
         d = blend(d, rib, 0.35)
 
     # long fins across the throat, on the straight line from chamber to exit
@@ -97,6 +106,8 @@ def distance(G, x, y, z):
         d = np.maximum(d, -np.maximum.reduce([rad - 0.62 * b["r"], -y - top - 5.0, y + top - 12.0]))
 
     for name in FEATURES:
+        if view and name == "isogrid":
+            continue
         d = importlib.import_module("bsep_sim.cad." + name).join(d, G, x, y, z)
 
     # nozzle and chamber bore, flange holes
@@ -110,8 +121,9 @@ def distance(G, x, y, z):
     return d
 
 
-def surface(P, h=0.45, config=None):
-    """(vertices, faces) of the body."""
+def surface(P, h=0.45, config=None, view=False):
+    """(vertices, faces) of the body. With `view` (no thin ribs, so the field is close to a true distance) only the points near the surface are
+    worked out at full resolution, found on a grid four times coarser."""
     G = layout(P, config)
     reach = max(G["flange"]["R"] + 10.0, G["boss"]["head_out"] + 4.0, 2.0 * G["Rc"] + 6.0)
     lo = np.array([-reach, -max(G["flange"]["R"] + 10.0, G["boss"]["head_out"] + 4.0), -G["L"] - 4.0])
@@ -119,9 +131,19 @@ def surface(P, h=0.45, config=None):
     axes = [np.arange(lo[k], hi[k] + h, h) for k in range(3)]
     field = np.empty([len(a) for a in axes], dtype=np.float32)
     X, Y = np.meshgrid(axes[0], axes[1], indexing="ij")
-    for k0 in range(0, len(axes[2]), 32):
-        zs = axes[2][k0:k0 + 32]
-        field[:, :, k0:k0 + 32] = distance(G, X[..., None] * np.ones(len(zs)), Y[..., None] * np.ones(len(zs)), np.ones((*X.shape, 1)) * zs)
+    if view:
+        c = [a[::4] for a in axes]
+        rough = distance(G, *np.meshgrid(*c, indexing="ij"), view=True).astype(np.float32)
+        rough = rough[np.ix_(*[np.minimum((np.arange(len(a)) + 2) // 4, len(b) - 1) for a, b in zip(axes, c)])]      # the nearest coarse point
+        field[:] = rough
+        at = np.nonzero(np.abs(rough) < 4.5 * h)      # the coarse point is at most 3.5 h away
+        for k0 in range(0, len(at[0]), 200000):
+            i, j, k = (a[k0:k0 + 200000] for a in at)
+            field[i, j, k] = distance(G, axes[0][i], axes[1][j], axes[2][k], view=True)
+    else:
+        for k0 in range(0, len(axes[2]), 32):
+            zs = axes[2][k0:k0 + 32]
+            field[:, :, k0:k0 + 32] = distance(G, X[..., None] * np.ones(len(zs)), Y[..., None] * np.ones(len(zs)), np.ones((*X.shape, 1)) * zs)
     for k in range(3):
         for end in (0, -1):
             face = [slice(None)] * 3
@@ -146,23 +168,78 @@ def fittings(G):
 
 
 def _prism(sides, r, y0, y1, z, bore):
-    """Triangles and corner normals, shape (n, 3, 3), of a prism along -y, with a hole of radius `bore`."""
+    """Triangles, corner normals (both (n, 3, 3)) and corner tint of a prism along -y with chamfered ends and a hole of radius `bore`."""
     a = 2 * math.pi * np.arange(sides + 1) / sides
-    tri, nrm = [], []
+    c = min(0.8 if sides == 6 else 0.35, (y1 - y0) / 3, (r - bore) / 3)      # the chamfer, which catches the light
+    tri, nrm, tint = [], [], []
 
-    def quad(p, n):
+    def quad(p, n, t=0.0):
         for i in ((0, 1, 2), (0, 2, 3)):
             tri.append([p[k] for k in i])
             nrm.append([n[k] for k in i])
+            tint.append([t] * 3)
 
     pt = lambda ang, rad, y: (rad * math.sin(ang), -y, z + rad * math.cos(ang))
     for a0, a1 in zip(a, a[1:]):
-        for rad, sign in ((r, 1.0), (bore, -1.0))[:2 if bore else 1]:
-            ns = [(sign * math.sin(t), 0.0, sign * math.cos(t)) for t in ((a0, a1) if sides > 12 else ((a0 + a1) / 2,) * 2)]
-            quad([pt(a0, rad, y0), pt(a1, rad, y0), pt(a1, rad, y1), pt(a0, rad, y1)], [ns[0], ns[1], ns[1], ns[0]])
-        for y, way in ((y0, 1.0), (y1, -1.0)):
-            quad([pt(a0, bore, y), pt(a1, bore, y), pt(a1, r, y), pt(a0, r, y)], [(0.0, way, 0.0)] * 4)
-    return np.array(tri), np.array(nrm)
+        side = [(math.sin(t), 0.0, math.cos(t)) for t in ((a0, a1) if sides > 12 else ((a0 + a1) / 2,) * 2)]
+        quad([pt(a0, r, y0 + c), pt(a1, r, y0 + c), pt(a1, r, y1 - c), pt(a0, r, y1 - c)], [side[0], side[1], side[1], side[0]])
+        if bore:
+            inside = [(-math.sin(t), 0.0, -math.cos(t)) for t in (a0, a1)]
+            quad([pt(a0, bore, y0), pt(a1, bore, y0), pt(a1, bore, y1), pt(a0, bore, y1)], [inside[0], inside[1], inside[1], inside[0]], 1.0)
+        for y, inner, way in ((y0, y0 + c, 1.0), (y1, y1 - c, -1.0)):
+            end = [(0.0, way, 0.0)] * 2
+            quad([pt(a0, r, inner), pt(a1, r, inner), pt(a1, r - c, y), pt(a0, r - c, y)], [side[0], side[1], end[1], end[0]])
+            quad([pt(a0, bore, y), pt(a1, bore, y), pt(a1, r - c, y), pt(a0, r - c, y)], [(0.0, way, 0.0)] * 4)
+    for a0, a1 in zip(a, a[1:]) if bore else ():      # the floor of the bore, dark: seen as a hole rather than a plug
+        quad([pt(a0, 0.0, y0 + 0.05), pt(a1, 0.0, y0 + 0.05), pt(a1, bore, y0 + 0.05), pt(a0, bore, y0 + 0.05)], [(0.0, -1.0, 0.0)] * 4, 1.0)
+    return np.array(tri), np.array(nrm), np.array(tint)
+
+
+def blades(G, stations=40):
+    """[(vertices, faces, corner tint)] of the thin curved ribs round the two manifold rings, as swept blades with a rounded crest and a flared root."""
+    out = []
+    for m, way in ((G["head"], 1.0), (G["exit"], -1.0)):
+        a, long = m["a"], 1.15 * m["a"]
+        s = np.linspace(-0.15 * a, long, stations)
+        u = m["u"] + way * (s + 1.2 * a)
+        u = np.clip(u, 0.0, G["L"])
+        along = np.clip(s / long, 0.0, 1.0)
+        rho = np.interp(u, G["u"], G["ro"])[:, None] - 1.0 + np.arange(0.0, m["r"] + m["a"] - G["Rt"] + 8.0, 0.1)
+        d = shell(G, u[:, None] * np.ones(rho.shape[1]), rho)
+        last = np.clip(rho.shape[1] - 1 - np.argmax(d[:, ::-1] <= 0, axis=1), 0, rho.shape[1] - 2)      # the outermost point inside
+        i = np.arange(stations)
+        d0, d1 = d[i, last], d[i, last + 1]
+        foot = rho[i, last] + 0.1 * np.clip(-d0 / np.where(d1 == d0, 1.0, d1 - d0), 0.0, 1.0)
+        e = 0.05
+        nu = shell(G, u + e, foot) - shell(G, u - e, foot)
+        nr = shell(G, u, foot + e) - shell(G, u, foot - e)
+        size = np.maximum(np.hypot(nu, nr), 1e-12)
+        nu, nr = nu / size, nr / size
+        high = np.maximum(0.24 * a * (1.0 - along) ** 0.7, 0.05)
+        c = np.minimum(0.3, 0.5 * high)
+        # (across the rib, out from the wall, tint): a dark flared root and a bright crest
+        section = [(-0.9, -0.5, 1.0), (-0.55, 0.25, 0.7), (-0.55, high - c, 0.15), (-0.3, high, -0.3),
+                   (0.3, high, -0.3), (0.55, high - c, 0.15), (0.55, 0.25, 0.7), (0.9, -0.5, 1.0)]
+        w = np.array([q[0] for q in section])[None, :]
+        t = np.stack([np.minimum(np.broadcast_to(q[1], stations), high) for q in section], axis=1)
+        pu, pr = u[:, None] + t * nu[:, None], foot[:, None] + t * nr[:, None]
+        k = len(section)
+        row = (np.arange(stations - 1) * k)[:, None]
+        here, on = row + np.arange(k), row + (np.arange(k) + 1) % k      # round the section, its underside closing it
+        F = np.concatenate([np.stack([here, here + k, on + k], axis=-1), np.stack([here, on + k, on], axis=-1)]).reshape(-1, 3)
+        caps = np.array([[0, j + 1, j] for j in range(1, k - 1)])
+        F = np.concatenate([F, caps, caps[:, ::-1] + (stations - 1) * k])
+        V = []
+        for n in range(BLADES):
+            th = (n + 0.5) * 2 * math.pi / BLADES - BLADE_TWIST * along[:, None] ** 2 + w / pr
+            V.append(np.stack([pr * np.cos(th), pr * np.sin(th), -pu], axis=-1).reshape(-1, 3))
+        P0 = V[0][F]
+        if np.sum(np.einsum("ij,ij->i", P0[:, 0], np.cross(P0[:, 1], P0[:, 2]))) < 0:
+            F = F[:, ::-1]
+        tone = np.tile(np.tile([q[2] for q in section], stations), BLADES)
+        F = np.concatenate([F + n * stations * k for n in range(BLADES)])
+        out.append((np.concatenate(V), F, tone[F]))
+    return out
 
 
 def _noise(p, cell):
@@ -196,11 +273,14 @@ def faced(G, centre, normal):
 
 def view_mesh(P, config=None, h=1.5):
     """What the app's live view draws: [dict(name, finish, positions, normals, tint, index)] with x = distance from the injector face.
-    The same field as the full render, smoothed the same way. `tint` darkens crevices and blotches (up to 1) and brightens sharp edges (down to -0.9)."""
+    The same field as the full render, smoothed the same way, with the thin ribs as their own meshes. `tint` darkens crevices and blotches (up to 1) and brightens sharp edges (down to -0.9)."""
     from scipy.sparse import coo_matrix
 
+    from bsep_sim.cad import isogrid
+    from bsep_sim.cad.body import corner_normals
+
     G = layout(P, config)
-    V, F = surface(P, h, config)
+    V, F = surface(P, h, config, view=True)
     n = len(V)
     edges = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     A = coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), shape=(n, n)).tocsr()
@@ -208,13 +288,26 @@ def view_mesh(P, config=None, h=1.5):
     degree = np.asarray(A.sum(axis=1)).ravel()
     for _ in range(3):
         V = V + 0.6 * (A @ V / np.maximum(degree, 1)[:, None] - V)
+    if h <= 2:      # back onto the true surface: the grid leaves stair steps on a thin rim, and the smoothing rounds its edges away
+        d = distance(G, V[:, 0], V[:, 1], V[:, 2], view=True)
+        e = 0.05
+        g = np.stack([distance(G, *(V + e * axis).T, view=True) - d for axis in np.eye(3)], axis=1) / e
+        step = d[:, None] * g / np.maximum(np.einsum("ij,ij->i", g, g), 0.25)[:, None]
+        V = V - step * np.minimum(1.0, 0.5 * h / np.maximum(np.linalg.norm(step, axis=1), 1e-12))[:, None]
     face = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
-    N = np.stack([sum(np.bincount(F[:, k], weights=face[:, d], minlength=n) for k in range(3)) for d in range(3)], axis=1)
-    N /= np.maximum(np.linalg.norm(N, axis=1), 1e-20)[:, None]
+    bright = faced(G, V[F].mean(axis=1), face)      # the faces a shop would machine
+
+    def normals(weight):
+        N = np.stack([sum(np.bincount(F[:, k], weights=face[:, d] * weight, minlength=n) for k in range(3)) for d in range(3)], axis=1)
+        return N / np.maximum(np.linalg.norm(N, axis=1), 1e-20)[:, None]
+
+    N = normals(np.ones(len(F)))
+    crisp = normals(~bright)      # the printed surface keeps its own normals up to the edge of a machined face
+    crisp = np.where(np.any(crisp != 0, axis=1)[:, None], crisp, N)
     shade = np.zeros(n)
     for step, weight in ((2.0, 0.4), (4.0, 0.3), (6.0, 0.2), (9.0, 0.1)):      # open air closer than `step` means a crevice
         p = V + step * N
-        shade += weight * np.clip(1.0 - distance(G, p[:, 0], p[:, 1], p[:, 2]) / step, 0.0, 1.0)
+        shade += weight * np.clip(1.0 - distance(G, p[:, 0], p[:, 1], p[:, 2], view=True) / step, 0.0, 1.0)
     blotch = 0.65 * _noise(V, 22.0) + 0.35 * _noise(V, 7.0)
     mean = V
     for _ in range(3):      # how far a point stands out of its neighbourhood, as edges() in hero_scene.py
@@ -223,19 +316,27 @@ def view_mesh(P, config=None, h=1.5):
     # positive darkens (crevices, joints, blotches), negative brightens a sharp edge
     tint = np.clip(0.8 * shade + np.clip((0.62 - blotch) / 0.34, 0.0, 1.0) * 0.6 + np.maximum(-edge, 0.0), 0.0, 1.0) - 0.9 * np.maximum(edge, 0.0)
     turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: hero (x, y, z) to the view's (axis, cross, cross)
-    bright = faced(G, V[F].mean(axis=1), face)      # the faces a shop would machine
-    meshes = [dict(name=name, finish=name, positions=turn(V), normals=turn(N), tint=tint * dim, index=F[pick])
-              for name, pick, dim in (("body", ~bright, 1.0), ("faced", bright, 0.0))]
+    meshes = [dict(name="body", finish="body", positions=turn(V), normals=turn(crisp), tint=tint, index=F[~bright])]
+    def loose(name, finish, T, TN, tone):
+        """A mesh of separate triangles, (n, 3, 3) corners and normals. Corners that agree are sent once: a third of the bytes or less."""
+        rows = np.ascontiguousarray(np.c_[T.reshape(-1, 3), TN.reshape(-1, 3), np.ravel(tone)], np.float32) + 0.0      # -0.0 is 0.0
+        _, first, index = np.unique(rows.view([("row", "V28")])["row"].ravel(), return_index=True, return_inverse=True)
+        rows = rows[first]
+        meshes.append(dict(name=name, finish=finish, positions=turn(rows[:, :3]), normals=turn(rows[:, 3:6]), tint=rows[:, 6], index=index.reshape(-1, 3)))
+
+    flat = face[bright] / np.maximum(np.linalg.norm(face[bright], axis=1, keepdims=True), 1e-20)
+    loose("faced", "faced", V[F[bright]], np.repeat(flat[:, None, :], 3, axis=1), np.zeros((len(flat), 3)))
+    for k, (Vb, Fb, tone) in enumerate(blades(G)):
+        loose(f"blades{k}", "body", Vb[Fb], corner_normals(Vb, Fb), tone)
+    grid = isogrid.view(G, 1.2 if h > 2 else 0.6)
+    if grid:
+        Vi, Fi, Ni, tone = grid
+        meshes.append(dict(name="isogrid", finish="body", positions=turn(Vi), normals=turn(Ni), tint=tone, index=Fi))
     for finish in ("washer", "steel"):
         parts = [_prism(s, r, y0, y1, z, bore) for s, r, y0, y1, z, kind, bore in fittings(G) if kind == finish]
-        T, TN = np.concatenate([t for t, _ in parts]).reshape(-1, 3), np.concatenate([m for _, m in parts]).reshape(-1, 3)
-        meshes.append(dict(name=finish, finish=finish, positions=turn(T), normals=turn(TN), tint=np.zeros(len(T)), index=np.arange(len(T)).reshape(-1, 3)))
-    for k, (Vs, Fs) in enumerate(mounts.render_steel(P, P["mount"], 1.0) if P.get("mount") else []):
-        T = Vs[Fs]
-        flat = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-        flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-20)
-        TN = np.repeat(flat[:, None, :], 3, axis=1).reshape(-1, 3)
-        meshes.append(dict(name=f"mount{k}", finish="steel", positions=turn(T.reshape(-1, 3)), normals=turn(TN), tint=np.zeros(3 * len(T)), index=np.arange(3 * len(T)).reshape(-1, 3)))
+        loose(finish, finish, *(np.concatenate([p[k] for p in parts]) for k in range(3)))
+    for k, (Vs, Fs, Ns) in enumerate(mounts.render_steel(P, P["mount"], 1.6 if h > 2 else 0.8) if P.get("mount") else []):
+        loose(f"mount{k}", "blast", Vs[Fs], Ns, np.zeros(3 * len(Fs)))
     return G, meshes
 
 
@@ -276,7 +377,7 @@ if __name__ == "__main__":
     G = layout(P, config)
     V, F = surface(P, config=config)
     write_stl(out / "body.stl", V, F)
-    steel = mounts.render_steel(P, P["mount"]) if P.get("mount") else []
+    steel = [m[:2] for m in mounts.render_steel(P, P["mount"])] if P.get("mount") else []
     (out / "steel.stl").unlink(missing_ok=True)
     if steel:
         first = np.cumsum([0] + [len(v) for v, _ in steel])
