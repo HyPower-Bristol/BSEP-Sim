@@ -116,3 +116,13 @@ def test_card_rows_and_edits():
     g, count, swing, station, bore, anchor, off, kept, drawn = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert Mount.model_validate(g).type == "gimbal" and count == 4 and swing == 15 and station == 0.3 and bore == 0.012 and anchor is None and off is None and kept == 0.008 and drawn
     assert Mount.model_validate(g).model_dump() == Mount(type="gimbal").model_dump()      # the page starts from the defaults of the config
+
+
+def test_the_mount_is_on_the_full_render_body(demo):
+    from bsep_sim.cad import hero
+    bare, mounted = hero.layout(demo), hero.layout(dict(demo, mount=spec("lugs")))
+    g = mounts.layout(demo, spec("lugs"))
+    x = y = np.array([g["eye"] - 5.5, ]) / math.sqrt(2)      # beside the bore, in the eye of the lug at 45 degrees
+    z = np.array([-g["uc"]])
+    assert hero.distance(mounted, x, y, z)[0] < 0 < hero.distance(bare, x, y, z)[0]
+    assert len(mounted["eyes"]) == 2
