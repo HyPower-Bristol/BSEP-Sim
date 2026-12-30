@@ -416,8 +416,8 @@ def compare(a, b):
 
 def same_shape(a, b):
     """Whether two runs (ring dicts) are of the same manifold and flow."""
-    a, b = ({"bore": None, "angle": 0.0, **d} for d in (a, b))        # runs stored before these settings
-    return a.keys() == b.keys() and all(a[k] == b[k] if a[k] is None or b[k] is None else math.isclose(a[k], b[k], rel_tol=2e-3, abs_tol=1e-9) for k in a)
+    a, b = ({"bore": None, "angle": 0.0, "version": "", **d} for d in (a, b))        # runs stored before these settings
+    return a.keys() == b.keys() and all(a[k] == b[k] if isinstance(a[k], str) or a[k] is None or b[k] is None else math.isclose(a[k], b[k], rel_tol=2e-3, abs_tol=1e-9) for k in a)
 
 
 def verdict(r, agreement, target):
