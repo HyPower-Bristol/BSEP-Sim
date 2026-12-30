@@ -516,7 +516,8 @@
     if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
     /* a mesh whose positions are already in view coordinates */
     const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
-    if (hero) for (const M of hero.meshes) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
+    const solid = hero && hero.meshes.some(M => /^body-/.test(M.name));      // the solid engine brings its own raised engraving, and the two walls of the build-up
+    if (hero) for (const M of hero.meshes) if (M.finish !== 'cut' && !/^build-/.test(M.name)) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
     else if (this.shiny()) {
       for (const port of ['inlet', 'outlet']) {
         const spec = F[port]; if (!spec || (port === 'outlet' && man)) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
@@ -538,7 +539,7 @@
     }
     if (hero || this.shiny()) {      /* engraving, on the engine's own parts and on the finished body of the Full render look */
       const E = C.ENGRAVE && C.ENGRAVE.meshes(redraw), engKey = E ? JSON.stringify(engine.cfg) : '';
-      for (const M of (E || [])) if (M.positions) {
+      for (const M of (E || [])) if (M.positions && !(solid && M.mode !== 'cut')) {
         const cut = M.mode === 'cut', full = hero && !cut;
         want['eng-' + M.index] = { key: ['eng', M.index, this.sceneKey, engKey, hero ? hero.key : ''].join('|'), group: cut ? 'engcut' : full ? 'hero-body' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0],
           tint: full ? new Float32Array(M.positions.length / 3) : undefined, colour: full ? hero.colour : undefined };

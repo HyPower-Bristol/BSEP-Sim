@@ -15,7 +15,7 @@
   let last = null, err = null, timer = 0, busy = null;
   /* the meshes of the design as it stands, or the last ones while new ones are drawn (then `done` runs); null before the first.
      A change is drawn twice: a coarse body at once, then the fine one. */
-  const read = d => (d.error ? d : { colour: d.colour, mottle: d.mottle, meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
+  const read = d => (d.error ? d : { colour: d.colour, mottle: d.mottle, notes: d.notes || [], meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
   const fetchBody = (key, draft, done) => post('/api/render/body', { config: JSON.parse(key), draft }).catch(e => ({ error: String(e) })).then(r => {
     if (draft && busy !== key) return;      // the design has moved on: no point in the fine one
     const keys = Object.keys(got); if (keys.length > 3 && !got[key]) keys.forEach(k => delete got[k]);
@@ -36,7 +36,7 @@
     return last;
   };
   /* one line for the caption of the view */
-  const caption = () => (err ? 'Finished body not shown: ' + err : busy ? 'Finished body: drawing' + (last ? ' the change' : ', a few seconds') : 'Finished body, a look model (not the CAD parts)');
+  const caption = () => (err ? 'Finished body not shown: ' + err : busy ? 'Finished body: drawing ' + (last && last.draft ? 'the detail, about a minute' : last ? 'the change' : 'a draft, a few seconds') : 'Finished body, a look model (not the CAD parts)' + (last ? last.notes.map(n => '\n' + n).join('') : ''));
 
   /* ---- renders ---- */
   let st = null, poll = 0, failed = null;

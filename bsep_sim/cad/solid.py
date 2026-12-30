@@ -13,14 +13,9 @@ import numpy as np
 
 from bsep_sim.cad import body, engraving, mounts
 
-INSTALL = "The solid model needs build123d: pip install 'bsep-sim[solid]'"
+INSTALL = "The detailed engine needs one more package, so the simpler body is shown: pip install 'bsep-sim[solid]'"
 RING_RIB_PITCH = 5.6     # mm round the wall between two ring ribs, when the design gives no number
 THREAD = dict(pitch=1.814, depth=1.0)      # G 1/2, ISO 228-1: 14 threads per inch
-
-
-def available():
-    from importlib.util import find_spec
-    return find_spec("build123d") is not None
 
 
 def _at(u, r):
@@ -479,7 +474,7 @@ class Model:
         cut = cavities(E) + bolt_holes(E)
         for p in self.ports:
             tip, d = p["face"], p["d"]
-            cut += [_cylinder(tip + d, tip - d * p["depth"], p["tap"]), _cylinder(p["root"], tip - d * (p["depth"] - 0.5), min(p["bore"], p["tap"] - 1)),
+            cut += [_cylinder(tip + d, tip - d * p["depth"], p["tap"]), _cylinder(p["root"] + 0.22 * p["R"] * d, tip - d * (p["depth"] - 0.5), min(p["bore"], p["tap"] - 1)),
                     _cylinder(tip + 0.01 * d, tip - d * 1.6, p["tap"] + 1.6, p["tap"])]
         if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
             g, r = mounts.layout(P, P["mount"]), P["mount"]["bore"] * 500
@@ -643,8 +638,8 @@ def _marked(W, F, n):
     return merge(out)
 
 
-def marks(E):
-    """[(name, mode, mesh)] of the engraving that is on. What cannot be drawn is left out with a note."""
+def marks(E, coarse=1.0):
+    """[(name, mode, mesh)] of the engraving that is on, `coarse` times the finest step. What cannot be drawn is left out with a note."""
     spec, out = E.P.get("engraving") or {}, []
     for k, mark in enumerate(spec.get("marks") or []):
         if not mark.get("on", True):
@@ -655,7 +650,7 @@ def marks(E):
             continue
         try:
             step = min(engraving._grid_step(mark, spec, 0.12), mark["size"] * 1e3 / 110)
-            x, y, d = engraving.field(*engraving.shapes(mark, spec.get("data")), max(step, 0.05))
+            x, y, d = engraving.field(*engraving.shapes(mark, spec.get("data")), coarse * (1.0 if coarse == 1.0 else max(1.0, (mark["copies"] / 16) ** 0.5)) * max(step, 0.05))
         except ValueError as e:
             E.notes.append(f"'{name}' is not drawn: {e}")
             continue
@@ -682,8 +677,10 @@ def triangles(shape, tol=0.02, angle=0.2):
     from nanocct.BRep import BRep_Tool
     from nanocct.BRepLib import BRepLib_ToolTriangulatedShape
     from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+    from nanocct.BRepTools import BRepTools
     from nanocct.TopAbs import TopAbs_Orientation
     from nanocct.TopLoc import TopLoc_Location
+    BRepTools.Clean_s(shape.wrapped)      # or a finer mesh from before stays
     BRepMesh_IncrementalMesh(shape.wrapped, tol, False, angle, True)
     out = []
     for f in shape.faces():
@@ -852,7 +849,7 @@ def outward(mesh):
     return V, N, F
 
 
-def finish(M, f, V, N):
+def finish(M, V, N):
     """(axis point, direction) of the tool that cuts a machined face of the outside, or None for a printed one."""
     E = M.E
     flat = np.abs(N[:, 2]).min() > 0.9999
@@ -885,29 +882,53 @@ def finish(M, f, V, N):
     return None
 
 
-def collect(M, tol=0.03, angle=0.25):
+def stage(M, V):
+    """Which piece of the build-up a face of the finished engine belongs to: wall, flange, fins, lugs or ports."""
+    E = M.E
+    r, u, a = np.hypot(V[:, 0], V[:, 1]), -V[:, 2], np.arctan2(V[:, 1], V[:, 0])
+    if u.min() < -0.01 and r.max() > E.rg[0] + 0.05:
+        return "flange"
+    if (r - E.outside(u)).max() < 0.05:
+        return "wall"
+    aside = lambda angles, wide: any((np.abs(r * np.sin(a - k)) < wide).all() and (np.cos(a - k) > 0).all() for k in angles)
+    if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
+        g = mounts.layout(E.P, E.P["mount"])
+        if abs(u.mean() - g["uc"]) < 3.2 * g["reach"] and u.max() < E.ut and aside(lugs_at(E), 12.0):
+            return "lugs"
+    if aside(fins(E, E.fin_start)[1], 6.0):
+        return "fins"
+    for p in M.ports:
+        q = V - p["face"]
+        if np.linalg.norm(q - np.outer(q @ p["d"], p["d"]), axis=1).max() < 2.2 * p["land"]:
+            return "ports"
+    return "wall"
+
+
+def collect(M, tol=0.03, angle=0.25, coarse=1.0, pieces=False):
     """{name: dict(kind, V, N, F, turn)} of everything the pictures and the 3-D view draw. `turn` is the way the tool ran on a machined face, as long as
-    the distance from its axis."""
-    E, out = M.E, {}
-    for part, shape in (("body", M.whole),):
-        sets = {}
-        for f, V, N, F in triangles(shape, tol, angle):
-            cut = finish(M, f, V, N) if part == "body" else None
-            if cut:
-                turn = np.cross(cut[1], V - cut[0])      # as long as the distance from the axis, mm
-            sets.setdefault("faced" if cut else "printed", []).append((V, N, F, turn if cut else None))
-        for kind, sheets in sets.items():
-            V, N, F = merge(sheets)
-            out[part if kind == "printed" else f"{part}-{kind}"] = dict(kind=kind, V=V, N=N, F=F, turn=np.concatenate([s[3] for s in sheets]) if kind == "faced" else None)
-    more = {"channel-ribs": channel_ribs(E)}
+    the distance from its axis. The body comes in the pieces of the build-up (see stage): together they are the one solid.
+    `coarse` widens the steps of the ribs and the engraving. `pieces` adds the two closed walls as they stand before the rest is on (build-inner, build-outer). They are not part of the finished picture."""
+    E, out, sets = M.E, {}, {}
+    for _, V, N, F in triangles(M.whole, tol, angle):
+        cut = finish(M, V, N)
+        turn = np.cross(cut[1], V - cut[0]) if cut else None      # as long as the distance from the axis, mm
+        sets.setdefault((stage(M, V), "faced" if cut else "printed"), []).append((V, N, F, turn))
+    for (piece, kind), sheets in sets.items():
+        V, N, F = merge([s[:3] for s in sheets])
+        out[f"body-{piece}" if kind == "printed" else f"body-{piece}-{kind}"] = dict(kind=kind, V=V, N=N, F=F, turn=np.concatenate([s[3] for s in sheets]) if kind == "faced" else None)
+    if pieces:
+        for name, shape in (("build-inner", M.inner), ("build-outer", M.stages["wall"])):
+            V, N, F = merge([t[1:] for t in triangles(shape, tol, angle)])
+            out[name] = dict(kind="printed", V=V, N=N, F=F, turn=None)
+    more = {"channel-ribs": channel_ribs(E, 0.8 * min(coarse, 2.0))}
     for name, ring, n in zip(("ring-ribs-head", "ring-ribs-exit"), (E.head, E.exit), E.ring_ribs):
-        got = ring_ribs(E, ring, n, skip=_taken(E, ring))
+        got = ring_ribs(E, ring, n, n=int(60 / min(coarse, 2.0)), skip=_taken(E, ring))
         if got:
             more[name] = outward(got)
-    for k, (_, mode, mesh) in enumerate(marks(E)):
+    for k, (_, mode, mesh) in enumerate(marks(E, coarse)):
         more[f"mark{k}-{mode}"] = mesh
     for name, (V, N, F) in more.items():
-        out[name] = dict(kind="printed", V=V, N=N, F=F, turn=None)
+        out[name] = dict(kind="cut" if name.endswith("-cut") else "printed", V=V, N=N, F=F, turn=None)
     for p in M.ports:
         d = p["d"]
         turn = lambda V: np.cross(d, V - p["face"])
@@ -919,6 +940,42 @@ def collect(M, tol=0.03, angle=0.25):
             V, N, F = merge([t[1:] for t in triangles(shape, tol, angle)])
             out[f"fit-{p['name']}-{name}"] = dict(kind=kind, V=V, N=N, F=F, turn=turn(V))
     return out
+
+
+def crevices(meshes, reach=9.0, near=40, points=90000):
+    """How closed in each vertex is, 0 open to 1 deep in a corner, per mesh: the share of the sky that nearby surface takes, summed over a scatter of surface points."""
+    from scipy.spatial import cKDTree
+    c, n, area = [], [], []
+    for V, N, F in meshes:
+        x = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+        size = np.linalg.norm(x, axis=1)
+        c.append(V[F].mean(axis=1)), n.append(x / np.maximum(size, 1e-12)[:, None]), area.append(size / 2)
+    c, n, area = np.concatenate(c), np.concatenate(n), np.concatenate(area)
+    pick = np.random.default_rng(0).choice(len(c), points, p=area / area.sum())      # each point stands for the same area
+    tree, n, each = cKDTree(c[pick]), n[pick], area.sum() / points
+    out = []
+    for V, N, _ in meshes:
+        dist, at = tree.query(V, near, distance_upper_bound=reach, workers=-1)
+        far = at == len(n)
+        at = np.where(far, 0, at)
+        way = tree.data[at] - V[:, None]
+        way /= np.maximum(np.where(far, 1.0, dist), 1e-6)[..., None]
+        up = np.clip(np.einsum("ijk,ik->ij", way, N), 0, 1)
+        facing = np.clip(-np.einsum("ijk,ijk->ij", way, n[at]), 0, 1)
+        out.append(np.clip((np.where(far, 0.0, up * facing * each / (math.pi * np.maximum(dist, 1.0) ** 2))).sum(axis=1) * 1.6, 0, 1))
+    return out
+
+
+def view(P, config=None):
+    """What the app's live view draws, as hero.view_mesh: ([dict(name, finish, positions, normals, tint, index)], notes) with x = distance from the injector face.
+    `tint` darkens crevices. The two meshes build-* are for the build-up alone."""
+    M = Model(P, config)
+    made = collect(M, 0.08, 0.35, 2.5, pieces=True)
+    shown = [k for k in made if not k.startswith("build-")]
+    shade = dict(zip(shown, crevices([(made[k]["V"], made[k]["N"], made[k]["F"]) for k in shown])))
+    turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: this frame (x, y, z) to the view's (axis, cross, cross)
+    finish = dict(printed="body", faced="faced", steel="steel", tube="steel", washer="washer", cut="cut")
+    return [dict(name=k, finish=finish[m["kind"]], positions=turn(m["V"]), normals=turn(m["N"]), tint=0.85 * shade.get(k, np.zeros(len(m["V"]))), index=m["F"]) for k, m in made.items()], M.notes
 
 
 def write_npz(path, meshes, **more):

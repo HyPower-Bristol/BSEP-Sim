@@ -1,11 +1,10 @@
-"""Run inside Blender: renders the body written by hero.py with its two fittings.
+"""Run inside Blender: renders the engine written by hero.py (engine.npz) with its fittings.
 
-    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|fitting|lug|turn] [width height] [frames]
+    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|beauty|fitting|lug|turn] [width height] [frames]
 
 The view `turn` writes an MP4 of one turn of the camera and lights round the engine.
 """
 
-import json
 import math
 import sys
 from pathlib import Path
@@ -20,284 +19,236 @@ samples = int(args[2]) if len(args) > 2 else 96
 view = args[3] if len(args) > 3 else "full"
 size = (int(args[4]), int(args[5])) if len(args) > 5 else None
 frames = int(args[6]) if len(args) > 6 else 192
-G = json.loads((src / "layout.json").read_text(encoding="utf-8"))
+D = np.load(src / "engine.npz")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
+FINE = 230.0      # mm from the eye beyond which the grain and tool marks fade into roughness
 
 
-def metal(name, colour, rough, grain=0.0, mottle=None, layers=0.0):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    t = m.node_tree
-    bsdf = t.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (*colour, 1)
-    bsdf.inputs["Metallic"].default_value = 1.0
-    bsdf.inputs["Roughness"].default_value = rough
-    pos = t.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+class Metal:
+    """A material and short ways to wire its nodes: a value or a socket goes in, a socket comes out."""
 
-    def noise(scale, detail):
-        n = t.nodes.new("ShaderNodeTexNoise")
-        n.inputs["Scale"].default_value = scale
-        n.inputs["Detail"].default_value = detail
-        t.links.new(pos, n.inputs["Vector"])
-        return n.outputs["Fac"]
+    def __init__(self, name):
+        self.m = bpy.data.materials.new(name)
+        self.m.use_nodes = True
+        self.tree = self.m.node_tree
+        self.shader = self.tree.nodes["Principled BSDF"]
+        self.pos = self.tree.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+        ray = self.node("LightPath").outputs
+        self.eye = ray["Is Camera Ray"]
+        self.seen = self.node("Clamp", {0: self.math("DIVIDE", FINE, self.math("ADD", ray["Ray Length"], 1.0))}).outputs[0]
 
-    if mottle:      # blotches of a darker tone, and dark crevices where blends meet
-        ramp = t.nodes.new("ShaderNodeValToRGB")
-        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.34, (*mottle, 1)
-        ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.68, (*colour, 1)
-        t.links.new(noise(0.05, 8.0), ramp.inputs["Fac"])
-        ao = t.nodes.new("ShaderNodeAmbientOcclusion")
-        ao.inputs["Distance"].default_value = 9.0
-        mix = t.nodes.new("ShaderNodeMix")
-        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
-        mix.inputs["Factor"].default_value = 0.75
-        t.links.new(ramp.outputs["Color"], mix.inputs["A"])
-        t.links.new(ao.outputs["Color"], mix.inputs["B"])
-        rim = t.nodes.new("ShaderNodeAttribute")      # -1 in a joint, 0 on a flat, 1 on a sharp edge (see edges())
-        rim.attribute_name = "edge"
-        tone = t.nodes.new("ShaderNodeValToRGB")
-        stops = tone.color_ramp.elements
-        stops[0].position, stops[0].color = 0.25, (0.45, 0.40, 0.42, 1)
-        stops[1].position, stops[1].color = 0.85, (2.0, 1.9, 1.7, 1)
-        stops.new(0.5).color = (1.0, 1.0, 1.0, 1)
-        half = t.nodes.new("ShaderNodeMapRange")
-        half.inputs["From Min"].default_value, half.inputs["From Max"].default_value = -1.0, 1.0
-        t.links.new(rim.outputs["Fac"], half.inputs["Value"])
-        t.links.new(half.outputs["Result"], tone.inputs["Fac"])
-        edged = t.nodes.new("ShaderNodeMix")
-        edged.data_type, edged.blend_type = "RGBA", "MULTIPLY"
-        edged.inputs["Factor"].default_value = 1.0
-        t.links.new(mix.outputs["Result"], edged.inputs["A"])
-        t.links.new(tone.outputs["Color"], edged.inputs["B"])
-        t.links.new(edged.outputs["Result"], bsdf.inputs["Base Color"])
-    if grain:
-        height = noise(2.2, 3.0)
-        if layers:
-            wave = t.nodes.new("ShaderNodeTexWave")
-            wave.bands_direction = "Z"
-            wave.inputs["Scale"].default_value = layers
-            wave.inputs["Distortion"].default_value = 3.0       # uneven layers, as a real print
-            wave.inputs["Detail"].default_value = 3.0
-            wave.inputs["Detail Scale"].default_value = 0.3
-            t.links.new(pos, wave.inputs["Vector"])
-            add = t.nodes.new("ShaderNodeMath")
-            add.operation = "MULTIPLY_ADD"
-            add.inputs[1].default_value = 0.18
-            t.links.new(wave.outputs["Fac"], add.inputs[0])
-            t.links.new(height, add.inputs[2])
-            height = add.outputs[0]
-        bump = t.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = grain
-        bump.inputs["Distance"].default_value = 0.35
-        t.links.new(height, bump.inputs["Height"])
-        t.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return m
+    def wire(self, value, socket):
+        if hasattr(value, "links") and hasattr(value, "node"):
+            self.tree.links.new(value, socket)
+        else:
+            socket.default_value = value
+
+    def node(self, kind, inputs=None, **settings):
+        n = self.tree.nodes.new("ShaderNode" + kind)
+        for k, v in settings.items():
+            setattr(n, k, v)
+        for k, v in (inputs or {}).items():
+            self.wire(v, n.inputs[k])
+        return n
+
+    def math(self, how, a, b=0.0, c=0.0):
+        return self.node("Math", {0: a, 1: b, 2: c}, operation=how).outputs[0]
+
+    def noise(self, scale, detail=3.0, rough=0.5, at=None, warp=0.0):
+        return self.node("TexNoise", {"Scale": scale, "Detail": detail, "Roughness": rough, "Vector": at or self.pos, "Distortion": warp}).outputs[0]
+
+    def ramp(self, f, stops):
+        r = self.node("ValToRGB", {"Fac": f})
+        e = r.color_ramp.elements
+        while len(e) < len(stops):
+            e.new(0.5)
+        for q, (p, c) in zip(e, stops):
+            q.position, q.color = p, (*c, 1)
+        return r.outputs["Color"]
+
+    def mix(self, how, f, a, b):
+        x = self.node("Mix", data_type="RGBA", blend_type=how)
+        for i, v in ((0, f), (6, a), (7, b)):
+            self.wire(v, x.inputs[i])
+        return x.outputs[2]
+
+    def bump(self, height, normal):
+        self.wire(self.node("Bump", {"Strength": 1.0, "Distance": 1.0, "Height": height, "Normal": normal}).outputs[0], self.shader.inputs["Normal"])
 
 
-copper = metal("printed metal", tuple(G["colour"]), 0.47, grain=0.5, mottle=tuple(G["mottle"]), layers=0.9)
-faced = metal("machined metal", tuple(min(1.6 * c, 0.9) for c in G["colour"]), 0.34, grain=0.03)
-steel = metal("machined steel", (0.60, 0.61, 0.63), 0.24, grain=0.06)
-washer = metal("washer", (0.85, 0.42, 0.22), 0.22)
-
-bpy.ops.wm.stl_import(filepath=str(src / "body.stl"))
-body = bpy.context.selected_objects[0]
-body.data.materials.clear()
-body.data.materials.append(copper)
-smooth = body.modifiers.new("smooth", "SMOOTH")      # takes the grid steps out of the surface
-smooth.factor, smooth.iterations = 0.55, 7
-for p in body.data.polygons:
-    p.use_smooth = True
-
-# engraving: raised marks are united with the body and cut ones taken out of it, after the smoothing so that their edges stay sharp
-for name, operation in (("engraving_raised.stl", "UNION"), ("engraving_cut.stl", "DIFFERENCE")):
-    if not (src / name).exists():
-        continue
-    bpy.ops.wm.stl_import(filepath=str(src / name))
-    tool = bpy.context.selected_objects[0]
-    tool.data.materials.clear()
-    tool.data.materials.append(copper)
-    tool.hide_render = True
-    boolean = body.modifiers.new(name, "BOOLEAN")
-    boolean.operation, boolean.object = operation, tool
-    solvers = [s.identifier for s in boolean.bl_rna.properties["solver"].enum_items]
-    boolean.solver = "MANIFOLD" if "MANIFOLD" in solvers else "EXACT"
-
-
-def machined(mesh):
-    """Gives the flat faces that a shop would machine the bright material: flange faces and spot faces."""
-    n = len(mesh.polygons)
-    c, nr = np.empty(3 * n), np.empty(3 * n)
-    mesh.polygons.foreach_get("center", c)
-    mesh.polygons.foreach_get("normal", nr)
-    x, y, z = c.reshape(-1, 3).T
-    _, _, nz = nr.reshape(-1, 3).T
-    flange = (-z < G["tf"] + 0.3) & (np.abs(nz) > 0.985) & (np.hypot(x, y) > G["Rc"] + 2.0)
-    eye = np.zeros(n, bool)
-    for centre, axis, radius in G["eyes"]:      # the machined faces of the mount
-        rel = np.c_[x, y, z] - centre
-        along = rel @ axis
-        eye |= (np.abs(along) < 12.0) & (np.linalg.norm(rel - np.outer(along, axis), axis=1) < radius) & (np.abs(nr.reshape(-1, 3) @ axis) > 0.985)
-    mesh.materials.append(faced)
-    mesh.polygons.foreach_set("material_index", flange.astype(np.int32))
+def printed(name, colour, rough=0.43):
+    """Metal as it leaves the printer: two sizes of real grain and faint layers, soft edges, dark corners, gentle changes of tone."""
+    k = Metal(name)
+    dark, warm = ([min(1.0, f * c) for f, c in zip(by, colour)] for by in ((0.70, 0.59, 0.60), (1.22, 1.38, 1.38)))
+    c = k.ramp(k.noise(0.018, 2, 0.45), [(0.33, dark), (0.52, colour), (0.70, warm)])
+    mid = k.noise(0.16, 3, 0.5)
+    c = k.mix("MULTIPLY", 0.5, c, k.ramp(mid, [(0.25, (0.86, 0.83, 0.83)), (0.75, (1.08, 1.07, 1.06))]))
+    c = k.mix("MULTIPLY", 0.38, c, k.ramp(k.noise(0.05, 5, 0.62, warp=0.8), [(0.36, (0.62, 0.52, 0.52)), (0.50, (1, 1, 1)), (0.66, (1.16, 1.16, 1.17))]))
+    grain = k.math("MULTIPLY_ADD", k.noise(5.0, 2, 0.5), 0.45, k.math("MULTIPLY", k.noise(2.0, 3, 0.5), 0.75))
+    c = k.mix("MULTIPLY", k.math("MULTIPLY", k.seen, 0.45), c, k.ramp(grain, [(0.42, (0.60, 0.55, 0.55)), (0.70, (1.12, 1.1, 1.09))]))
+    soft = k.node("Bevel", {"Radius": 0.35}, samples=4).outputs[0]
+    ao = k.node("AmbientOcclusion", {"Distance": 7.0}, samples=4).outputs["AO"]
+    c = k.mix("MULTIPLY", 0.85, c, k.ramp(ao, [(0.3, (0.20, 0.13, 0.13)), (0.95, (1, 1, 1))]))
+    dot = k.node("VectorMath", {0: soft, 1: k.node("NewGeometry").outputs["Normal"]}, operation="DOT_PRODUCT").outputs["Value"]
+    worn = k.node("Clamp", {0: k.math("MULTIPLY", k.math("MULTIPLY", k.math("SUBTRACT", 1.0, dot), 4.0), ao)}).outputs[0]
+    c = k.mix("MIX", k.math("MULTIPLY", worn, 0.30), c, (*[min(1.0, 1.35 * x) for x in warm], 1))
+    k.wire(c, k.shader.inputs["Base Color"])
+    k.shader.inputs["Metallic"].default_value = 0.92
+    k.wire(k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
+    z = k.node("SeparateXYZ", {0: k.pos}).outputs["Z"]
+    layers = k.noise(1.0, 2, 0.5, at=k.node("CombineXYZ", {"Z": k.math("MULTIPLY", z, 3.0)}).outputs[0])
+    k.bump(k.math("MULTIPLY", k.math("ADD", grain, k.math("MULTIPLY", layers, 0.35)), k.math("MULTIPLY", k.seen, 0.07)), soft)      # mm
+    # reflections see a plain metal of the same tone: the picture is the same and renders several times faster
+    plain = k.node("BsdfPrincipled", {"Base Color": (*colour, 1), "Metallic": 0.92, "Roughness": rough + 0.05})
+    both = k.node("MixShader", {0: k.eye, 1: plain.outputs[0], 2: k.shader.outputs[0]})
+    k.wire(both.outputs[0], k.tree.nodes["Material Output"].inputs[0])
+    return k.m
 
 
+def turned(name, colour, rough, metallic=1.0):
+    """Cut by a tool: fine grooves along the attribute `turn`, so that highlights stretch across them."""
+    k = Metal(name)
+    for socket, v in (("Metallic", metallic), ("Base Color", (*colour, 1)), ("Anisotropic", 0.75)):
+        k.shader.inputs[socket].default_value = v
+    k.wire(k.node("Attribute", attribute_name="turn").outputs["Vector"], k.shader.inputs["Tangent"])
+    radius = k.node("Attribute", attribute_name="radius").outputs["Fac"]
+    grooves = k.noise(1.0, 3, 0.75, at=k.node("CombineXYZ", {"X": k.math("MULTIPLY", radius, 3.2)}).outputs[0])
+    k.bump(k.math("MULTIPLY", grooves, k.math("MULTIPLY", k.seen, 0.022)), k.node("Bevel", {"Radius": 0.2}, samples=4).outputs[0])
+    k.wire(k.math("MULTIPLY_ADD", grooves, 0.16, rough - 0.08), k.shader.inputs["Roughness"])
+    return k.m
 
 
-def edges(mesh, passes=30, full=0.22):
-    """How far each point stands out of (or sits below) its neighbourhood, as the attribute "edge"."""
-    n = len(mesh.vertices)
-    p, nr, e = np.empty(3 * n), np.empty(3 * n), np.empty(2 * len(mesh.edges), dtype=np.int32)
-    mesh.vertices.foreach_get("co", p)
-    mesh.vertices.foreach_get("normal", nr)
-    mesh.edges.foreach_get("vertices", e)
-    p, nr, (i, j) = p.reshape(-1, 3), nr.reshape(-1, 3), e.reshape(-1, 2).T
-    count = np.bincount(i, minlength=n) + np.bincount(j, minlength=n)
-    q = p
-    for _ in range(passes):
-        q = np.stack([np.bincount(i, q[j, k], n) + np.bincount(j, q[i, k], n) for k in range(3)], axis=1) / np.maximum(count, 1)[:, None]
-    value = np.clip(np.einsum("ij,ij->i", p - q, nr) / full, -1.0, 1.0)
-    mesh.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", value.astype(np.float32))
+COLOUR = [float(c) for c in D["colour"]]
+METALS = dict(printed=printed("printed metal", COLOUR), faced=turned("machined metal", [min(0.92, f * c) for f, c in zip((1.80, 2.70, 2.85), COLOUR)] if COLOUR[0] > 2 * COLOUR[1] else [min(0.9, 1.6 * c) for c in COLOUR], 0.30),
+              steel=turned("machined steel", (0.64, 0.65, 0.68), 0.32, 0.86), tube=turned("tube", (0.58, 0.59, 0.62), 0.34, 0.86), washer=turned("washer", (0.87, 0.52, 0.30), 0.24))
+METALS["cut"] = METALS["printed"]
 
 
-machined(body.data)
-if (src / "steel.stl").exists():
-    bpy.ops.wm.stl_import(filepath=str(src / "steel.stl"))
-    part = bpy.context.selected_objects[0]
-    part.data.materials.clear()
-    part.data.materials.append(metal("bead blasted steel", (0.52, 0.53, 0.55), 0.46, grain=0.15))
-    for p in part.data.polygons:
-        p.use_smooth = True
-    if hasattr(part.data, "set_sharp_from_angle"):
-        part.data.set_sharp_from_angle(angle=math.radians(35))
-    else:      # Blender 4.0
-        part.data.use_auto_smooth, part.data.auto_smooth_angle = True, math.radians(35)
-edges(body.data)
-
-
-def solid(sides, radius, y0, y1, x, z, mat, bevel=0.6, bore=0.0):
-    """A prism along -y from y0 to y1 (distances out from the axis)."""
-    bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=radius, depth=y1 - y0, location=(x, -(y0 + y1) / 2, z), rotation=(math.pi / 2, 0, 0))
-    o = bpy.context.object
-    o.data.materials.append(mat)
-    if bore:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=bore, depth=(y1 - y0) + 4, location=o.location, rotation=o.rotation_euler)
-        cutter = bpy.context.object
-        cutter.hide_render = True
-        cut = o.modifiers.new("bore", "BOOLEAN")
-        cut.operation, cut.object = "DIFFERENCE", cutter
-    b = o.modifiers.new("chamfer", "BEVEL")
-    b.width, b.segments, b.limit_method, b.angle_limit = min(bevel, (y1 - y0) / 3), 3, "ANGLE", math.radians(35)
-    for p in o.data.polygons:
-        p.use_smooth = True
-    if hasattr(o.data, "set_sharp_from_angle"):
-        o.data.set_sharp_from_angle(angle=math.radians(35))
-    else:      # Blender 4.0
-        o.data.use_auto_smooth, o.data.auto_smooth_angle = True, math.radians(35)
+def draw(name):
+    """One mesh of the file as an object, with the normals of the true surface."""
+    V, N, F = (D[f"{name}_{c}"] for c in "VNF")
+    mesh = bpy.data.meshes.new(name)
+    mesh.vertices.add(len(V))
+    mesh.vertices.foreach_set("co", V.ravel())
+    mesh.loops.add(3 * len(F))
+    mesh.loops.foreach_set("vertex_index", F.ravel())
+    mesh.polygons.add(len(F))
+    mesh.polygons.foreach_set("loop_start", np.arange(0, 3 * len(F), 3, dtype=np.int32))
+    mesh.update(calc_edges=True)
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+    mesh.normals_split_custom_set_from_vertices(N)
+    if f"{name}_turn" in D:
+        mesh.attributes.new("turn", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", D[f"{name}_turn"].ravel())
+        mesh.attributes.new("radius", "FLOAT", "POINT").data.foreach_set("value", D[f"{name}_radius"])
+    o = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(o)
+    mesh.materials.append(METALS[str(D[f"{name}_kind"])])
     return o
 
 
-for sides, radius, y0, y1, z, finish, bore in G["fittings"]:
-    solid(sides, radius, y0, y1, 0, z, washer if finish == "washer" else steel, 0.9 if sides == 6 else 0.4, bore)
+names = [str(n) for n in D["names"]]
+parts = {n: draw(n) for n in names}
+cutters = [parts[n] for n in names if str(D[f"{n}_kind"]) == "cut"]
+if cutters:      # cut engraving: taken out of the printed body, which has to be one closed mesh for that
+    bpy.ops.object.select_all(action="DESELECT")
+    pieces = [o for n, o in parts.items() if n == "body" or n.startswith("body-")]
+    for o in pieces:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = body = pieces[0]
+    if len(pieces) > 1:
+        bpy.ops.object.join()
+    weld = body.modifiers.new("weld", "WELD")
+    weld.merge_threshold = 1e-3
+    for tool in cutters:
+        tool.hide_render = tool.hide_viewport = True
+        cut = body.modifiers.new("engraving", "BOOLEAN")
+        cut.operation, cut.object = "DIFFERENCE", tool
+        solvers = [s.identifier for s in cut.bl_rna.properties["solver"].enum_items]
+        cut.solver = "MANIFOLD" if "MANIFOLD" in solvers else "EXACT"
 
-b = G["boss"]
-
-world = bpy.data.worlds.new("dark")
-scene.world = world
+# a soft pool of dark blue behind the engine, black towards the corners. Reflections see a soft sky instead
+world = scene.world = bpy.data.worlds.new("dark")
 world.use_nodes = True
-wt = world.node_tree
-back = wt.nodes["Background"]
-# a soft pool of dark blue behind the engine, black towards the corners
-window = wt.nodes.new("ShaderNodeTexCoord").outputs["Window"]
-away = wt.nodes.new("ShaderNodeVectorMath")
-away.operation = "DISTANCE"
-away.inputs[1].default_value = (0.5, 0.58, 0.0)
-wt.links.new(window, away.inputs[0])
-ramp = wt.nodes.new("ShaderNodeValToRGB")
-ramp.color_ramp.interpolation = "EASE"
-ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.05, (0.0095, 0.015, 0.026, 1)
-ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.75, (0.0009, 0.0012, 0.002, 1)
-wt.links.new(away.outputs["Value"], ramp.inputs["Fac"])
-# the camera sees that backdrop. Reflections see it too, plus a soft ceiling, so that a flat face turned upwards has something to mirror
-up = wt.nodes.new("ShaderNodeSeparateXYZ")
-wt.links.new(wt.nodes.new("ShaderNodeTexCoord").outputs["Generated"], up.inputs[0])
-ceiling = wt.nodes.new("ShaderNodeValToRGB")
-ceiling.color_ramp.elements[0].position, ceiling.color_ramp.elements[0].color = 0.35, (0.0, 0.0, 0.0, 1)
-ceiling.color_ramp.elements[1].position, ceiling.color_ramp.elements[1].color = 1.0, (0.22, 0.24, 0.28, 1)
-wt.links.new(up.outputs["Z"], ceiling.inputs["Fac"])
-seen = wt.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"]
-hide = wt.nodes.new("ShaderNodeMix")
-hide.data_type = "RGBA"
-wt.links.new(seen, hide.inputs["Factor"])
-wt.links.new(ceiling.outputs["Color"], hide.inputs["A"])
-total = wt.nodes.new("ShaderNodeMix")
-total.data_type, total.blend_type = "RGBA", "ADD"
-total.inputs["Factor"].default_value = 1.0
-wt.links.new(ramp.outputs["Color"], total.inputs["A"])
-hide.inputs["B"].default_value = (0.0, 0.0, 0.0, 1)
-wt.links.new(hide.outputs["Result"], total.inputs["B"])
-wt.links.new(total.outputs["Result"], back.inputs["Color"])
-
-L = G["L"]
-mid = Vector((0, 0, -L / 2))
+nodes, link = world.node_tree.nodes, world.node_tree.links.new
 
 
-def light(pos, energy, size, colour):
-    lamp = bpy.data.lights.new("area", "AREA")
-    lamp.energy, lamp.size, lamp.color = energy, size, colour
-    o = bpy.data.objects.new("area", lamp)
-    scene.collection.objects.link(o)
-    o.location = mid + Vector(pos)
-    o.rotation_euler = (mid - o.location).to_track_quat("-Z", "Y").to_euler()
+def shades(value, low, high, ease="LINEAR"):
+    r = nodes.new("ShaderNodeValToRGB")
+    r.color_ramp.interpolation = ease
+    for q, (p, c) in zip(r.color_ramp.elements, (low, high)):
+        q.position, q.color = p, (*c, 1)
+    link(value, r.inputs[0])
+    return r.outputs[0]
 
 
-light((-300, -340, 190), 3.0e6, 220, (1.0, 0.92, 0.90))     # key
-light((330, 110, 60), 2.0e6, 110, (0.70, 0.80, 1.0))         # rim, right
-light((-290, 230, -30), 0.9e6, 110, (0.95, 0.74, 0.70))      # rim, left
-light((180, -420, -100), 0.7e6, 340, (0.78, 0.84, 1.0))     # fill
-light((-60, -330, -330), 0.6e6, 90, (1.0, 0.86, 0.80))       # low, catches the faced underside of the flange
-light((40, -120, 420), 0.9e6, 260, (0.90, 0.93, 1.0))        # overhead, or the back of a thrust plate renders black
+where = nodes.new("ShaderNodeTexCoord").outputs
+away = nodes.new("ShaderNodeVectorMath")
+away.operation, away.inputs[1].default_value = "DISTANCE", (0.5, 0.55, 0.0)
+link(where["Window"], away.inputs[0])
+up = nodes.new("ShaderNodeSeparateXYZ")
+link(where["Generated"], up.inputs[0])
+pick = nodes.new("ShaderNodeMix")
+pick.data_type = "RGBA"
+link(nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], pick.inputs[0])
+link(shades(up.outputs["Z"], (0.3, (0.004, 0.005, 0.007)), (1.0, (0.12, 0.135, 0.16))), pick.inputs[6])
+link(shades(away.outputs["Value"], (0.05, (0.0075, 0.0125, 0.022)), (0.75, (0.0008, 0.0011, 0.0018)), "EASE"), pick.inputs[7])
+link(pick.outputs[2], nodes["Background"].inputs["Color"])
 
-def frame(direction, lens, aspect, margin=1.07):
-    """(target, distance) that keeps every part of the engine and its fittings in a tall picture."""
-    bpy.context.view_layer.update()
-    pts = np.array([o.matrix_world @ Vector(c) for o in scene.objects if o.type == "MESH" and not o.hide_render for c in o.bound_box])
-    side = np.array(direction.cross(Vector((0, 0, 1))).normalized())
-    up = np.cross(side, np.array(direction))
-    up = up if up[2] > 0 else -up
-    r, v, w = pts @ side, pts @ up, pts @ np.array(direction)
-    centre = (r.min() + r.max()) / 2 * side + (v.min() + v.max()) / 2 * up
-    tv = 18.0 / lens      # half the 36 mm sensor on the long side
-    need = w + margin * np.maximum(np.abs(v - (v.min() + v.max()) / 2) / tv, np.abs(r - (r.min() + r.max()) / 2) / (tv * aspect))
-    return Vector(centre), float(need.max())
+points = np.concatenate([D[f"{n}_V"] for n in names])
+low, high = points.min(axis=0), points.max(axis=0)
+mid = Vector([0.0, 0.0, float(low[2] + high[2]) / 2])
 
 
+def frame(direction, right, above, lens, aspect, margin=1.07):
+    """(target, distance) that keeps every part of the engine and its fittings in the picture."""
+    r, v, w = (points @ np.array(q) for q in (right, above, direction))
+    a, b = (r.min() + r.max()) / 2, (v.min() + v.max()) / 2
+    wide, tall = (18.0 / lens * k for k in ((1.0, 1.0 / aspect) if aspect > 1 else (aspect, 1.0)))      # half the 36 mm sensor on the long side
+    need = margin * np.maximum(np.abs(v - b) / tall, np.abs(r - a) / wide) - w
+    return right * float(a) + above * float(b), float(need.max())
+
+
+# view: way the camera looks, roll in degrees, picture size. Close-ups: what they look at, how far away, aperture
+POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), 90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)),
+             fitting=((-0.60, 0.75, -0.42), 0, (1100, 800)), lug=((-0.45, 0.85, -0.30), 0, (1100, 800)))
+way, roll, shape = POSES[view]
+scene.render.resolution_x, scene.render.resolution_y = size or shape
+aspect = scene.render.resolution_x / scene.render.resolution_y
+way = Vector(way).normalized()
+right = way.cross(Vector((0, 0, 1))).normalized()
+above = right.cross(way)
+q = math.radians(roll)
+right, above = right * math.cos(q) + above * math.sin(q), above * math.cos(q) - right * math.sin(q)
 cam = bpy.data.cameras.new("cam")
 camera = bpy.data.objects.new("cam", cam)
 scene.collection.objects.link(camera)
 scene.camera = camera
-if view == "full":
-    direction, cam.lens = Vector((0.10, -1, -0.16)), 85
-    scene.render.resolution_x, scene.render.resolution_y = 900, 1300
-    target, dist = frame(direction.normalized(), cam.lens, 900 / 1300)
-elif view == "turn":
-    direction, cam.lens = Vector((0.10, -1, -0.16)), 85
-    scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
-    target, dist = frame(direction.normalized(), cam.lens, 1920 / 1080, margin=1.2)
-    target = Vector((0, 0, target.z))      # the camera goes round the axis
+cam.lens, cam.clip_start, cam.clip_end = 85, 0.5, 1e5
+if view in ("fitting", "lug"):
+    near = [n for n in names if n.startswith("fit-outlet" if view == "fitting" else "body-lugs")] or [n for n in names if n.startswith(("fit-", "steel"))] or names
+    P = np.concatenate([D[f"{n}_V"] for n in near])
+    P = P[P[:, 1] <= np.median(P[:, 1])] if view == "lug" else P
+    target, dist = Vector(P.mean(axis=0).tolist()), 6.5 * float(np.linalg.norm(np.ptp(P, axis=0))) / 2
+    cam.dof.use_dof, cam.dof.focus_distance, cam.dof.aperture_fstop = True, dist, 4.0
 else:
-    if view == "fitting":
-        target, direction, dist = Vector((0, -b["head_out"], -G["head"]["u"])), Vector((0.75, -1, 0.55)), 190.0
-    else:
-        target, direction, dist = Vector((G["Rc"], 0, -(G["ut"] - 2.6 * G["Rc"]))), Vector((0.55, -1, 0.3)), 300.0
-    cam.lens = 85
-    cam.dof.use_dof, cam.dof.focus_distance, cam.dof.aperture_fstop = True, dist, 0.12
-    scene.render.resolution_x, scene.render.resolution_y = 1100, 800
-if size:
-    scene.render.resolution_x, scene.render.resolution_y = size
-camera.location = target + direction.normalized() * dist
+    target, dist = frame(way, right, above, cam.lens, aspect, 1.2 if view == "turn" else 1.07)
+    if view == "turn":
+        target = Vector((0, 0, target.z))      # the camera goes round the axis
+camera.location = target - way * dist
 camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
-cam.clip_end = 5000
+camera.rotation_euler.rotate_axis("Z", q)
+reach = max(0.9 * dist, 60.0)
+
+# (right, up, towards the camera, strength, width and height, colour), in units of `reach`
+for x, y, z, energy, (w, h), colour in ((-0.9, 1.0, 0.5, 14, (0.9, 0.5), (1.0, 0.95, 0.9)), (1.2, 0.5, -0.6, 16, (0.25, 1.4), (0.75, 0.86, 1.0)), (-1.3, -0.2, -0.5, 8, (0.25, 1.2), (1.0, 0.8, 0.72)),
+                                        (0.2, -1.0, 0.6, 11, (1.6, 0.6), (0.85, 0.9, 1.0)), (0.5, 0.25, 1.1, 3.0, (1.5, 0.35), (0.95, 0.97, 1.0))):
+    lamp = bpy.data.lights.new("area", "AREA")
+    lamp.shape, lamp.size, lamp.size_y, lamp.energy, lamp.color = "RECTANGLE", w * reach, h * reach, energy * reach ** 2, colour
+    o = bpy.data.objects.new("area", lamp)
+    scene.collection.objects.link(o)
+    o.location = target + (right * x + above * y - way * z) * reach
+    o.rotation_euler = (target - o.location).to_track_quat("-Z", "Y").to_euler()
 
 scene.render.engine = "CYCLES"
 prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -314,7 +265,7 @@ for kind in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):      # the first graphi
         device = "GPU"
         break
 scene.cycles.device = device
-scene.cycles.samples = samples
+scene.cycles.samples, scene.cycles.max_bounces = samples, 6
 try:
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.use_denoising = True

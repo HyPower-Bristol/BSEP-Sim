@@ -78,7 +78,7 @@ def body(config, draft=False):
             b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a, t).tobytes()).decode()
             if len(_cache) > 7:
                 _cache.clear()
-            _cache[key] = dict(colour=list(G["colour"]), mottle=list(G["mottle"]), meshes=[dict(name=m["name"], finish=m["finish"], positions=b64(m["positions"], "<f4"), normals=b64(m["normals"], "<f4"),
+            _cache[key] = dict(colour=list(G["colour"]), mottle=list(G["mottle"]), notes=G.get("notes", []), meshes=[dict(name=m["name"], finish=m["finish"], positions=b64(m["positions"], "<f4"), normals=b64(m["normals"], "<f4"),
                                                                       tint=b64(m["tint"], "<f4"), index=b64(m["index"], "<u4")) for m in meshes])
         return _cache[key]
 

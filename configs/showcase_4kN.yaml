@@ -1,0 +1,155 @@
+# Showcase engine (made up, not a team design): the 4 kN LOx/IPA engine of the pictures and the build-up animation, a short wide chamber
+# in GRCop-42 with lugs, twelve bolts and engraving. It shows what the solid model of the full render can draw. It has not been
+# optimised, and nothing decorative on it is strength checked.
+# Units are SI throughout (Pa, K, m, N, kg/s).
+schema_version: 2
+name: showcase_4kN
+operating:
+  pc: 4.0e6
+  of: 1.2
+  eta_cstar: 0.93
+chamber:
+  thrust: 4000.0
+  eps: 6.0
+  contraction: 7.5
+  l_star: 1.15
+  theta_conv_deg: 35.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.8
+  divergent: parabola
+  theta_n_deg: 24.0
+  theta_e_deg: 9.0
+  l_frac: 0.85
+cooling:
+- coolant: IPA
+  n_channels: 24
+  layout: single
+  direction: counter
+  x_from: injector
+  x_to: exit
+  width:
+    chamber: 0.002
+    throat: 0.0014
+    exit: 0.0024
+  height:
+    chamber: 0.002
+    throat: 0.0014
+    exit: 0.002
+  wall:
+    chamber: 0.0008
+    throat: 0.0008
+    exit: 0.0008
+  helix_deg: 30.0
+  p_in: null
+  T_in: 293.15
+  correlation: dittus_boelter
+  n_stations: 120
+  ra: 1.0e-05
+feed:
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2
+  dp_lines_fuel: 1.5e5
+  p_fuel_delivery: 7.2e6
+  p_ox_delivery: 7.2e6
+structures:
+  skip_life_without_ra: true
+  closeout_thickness: 0.0015
+  meop_g: 6000000.0
+liner: GRCop42_LPBF_HIP
+gas_side:
+  scale: 1.0
+  radiation: true
+deposit:
+  thickness: 2.5e-05
+  conductivity: 0.62
+injector:
+  n_elements: 6
+  t_post: 0.0005
+transient:
+  profile: ramp
+  burn: 5.0
+  n_stations: 40
+losses: {}
+mount:
+  type: lugs
+  station: 0.36
+  angle: 45.0
+  count: 2
+  bore: 0.009
+  lug_t: 0.006
+  reach: 0.024
+body:
+  flange_t: 0.015
+  bolts: 12
+engraving:
+  marks:
+  - mode: raised
+    depth: 0.0006
+    copies: 1
+    text: BSEP-SIM
+    place: chamber
+    size: 0.012
+    station: 0.5
+    angle: 118
+    tilt: 90.0
+  - mode: raised
+    depth: 0.0006
+    copies: 1
+    art: contour
+    place: chamber
+    size: 0.011
+    station: 0.5
+    angle: 92
+    tilt: 90.0
+  - mode: raised
+    depth: 0.0005
+    copies: 1
+    art: plate
+    place: chamber
+    size: 0.026
+    station: 0.5
+    angle: 190
+    tilt: 90.0
+  - mode: raised
+    depth: 0.0005
+    copies: 1
+    art: streams
+    place: chamber
+    size: 0.048
+    station: 0.5
+    angle: 275
+    tilt: 90.0
+  - mode: raised
+    depth: 0.0005
+    copies: 1
+    art: bridge
+    place: chamber
+    size: 0.03
+    station: 0.5
+    angle: 40
+    tilt: 90.0
+  - mode: raised
+    depth: 0.0005
+    copies: 48
+    art: band
+    place: flange
+    size: 0.0085
+    angle: 0
+    station: 0.5
+  - mode: raised
+    depth: 0.0005
+    copies: 1
+    text: BSEP-SIM   4 kN   LOX / IPA   40 BAR
+    place: exit
+    size: 0.0045
+    angle: 90
+    station: 0.5
+  - mode: raised
+    depth: 0.0004
+    copies: 1
+    art: rosette
+    place: lug
+    size: 0.014
+    angle: 0
+    station: 0.4
