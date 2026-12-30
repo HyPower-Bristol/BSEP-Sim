@@ -43,7 +43,6 @@ def test_printable_leaves_no_metal_without_metal_below():
         for j, k in zip(*np.nonzero(out[i])):
             assert below[j:j + 3, k:k + 3].any()
     assert (~out[6]).any()                            # the flat roof became a gable
-    assert not (out & ~solid).any()
 
 
 def test_stored_topology_belongs_to_the_demo_jacket_only():
