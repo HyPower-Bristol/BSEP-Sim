@@ -73,11 +73,12 @@
     return copy;
   }
   function collectorHtml(spec, sizes) {
+    const len = typeof KIND === 'undefined' ? { to: v => v, u: () => 'mm' } : KIND.Lmm;      // the unit switch of the app, mm without it
     const safeSpec = spec || {};
     const route = safeSpec.route === 'manifold' ? 'manifold' : 'port';
     const formatLength = (val) => {
       if (val === null || val === undefined || isNaN(val)) return '';
-      return +KIND.Lmm.to(Number(val) * 1000).toFixed(4);
+      return len.to(Number(val) * 1000).toFixed(len.u() === 'in' ? 4 : 2);
     };
     const formatInt = (val) => {
       if (val === null || val === undefined || isNaN(val)) return '';
@@ -105,9 +106,9 @@
       const blendPlaceholder = getPlaceholder('blend', formatLength);
       const passagesVal = getVal('passages', formatInt);
       const passagesPlaceholder = getPlaceholder('passages', formatInt);
-      html += `<label class="v3r"><span>Passage at outlet, ${KIND.Lmm.u()}</span><input type="number" step="any" min="0" data-col="side" value="${sideVal}" placeholder="${sidePlaceholder}"></label>`;
-      html += `<label class="v3r"><span>Passage opposite, ${KIND.Lmm.u()}</span><input type="number" step="any" min="0" data-col="side_end" value="${sideEndVal}" placeholder="${sideEndPlaceholder}"></label>`;
-      html += `<label class="v3r"><span>Blend radius, ${KIND.Lmm.u()}</span><input type="number" step="any" min="0" data-col="blend" value="${blendVal}" placeholder="${blendPlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Passage at outlet, ${len.u()}</span><input type="number" step="any" min="0" data-col="side" value="${sideVal}" placeholder="${sidePlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Passage opposite, ${len.u()}</span><input type="number" step="any" min="0" data-col="side_end" value="${sideEndVal}" placeholder="${sideEndPlaceholder}"></label>`;
+      html += `<label class="v3r"><span>Blend radius, ${len.u()}</span><input type="number" step="any" min="0" data-col="blend" value="${blendVal}" placeholder="${blendPlaceholder}"></label>`;
       html += `<label class="v3r"><span>Transfer passages</span><input type="number" min="1" max="6" data-col="passages" value="${passagesVal}" placeholder="${passagesPlaceholder}"></label>`;
       html += '<div class="note">NOT CHECKED: pressure drop, printing and the CAD parts of this manifold.</div>';
     }
