@@ -2,6 +2,7 @@ module,test,page,check,since
 cad/build.py,,,no-numbers,alpha
 cad/cache.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_cache_removes_the_oldest_builds_and_nothing_else,
 cad/checks.py,test_cad.py,,test:tests/test_cad.py::test_overhang_on_known_shapes,alpha
+cad/collector.py,test_collector.py,cad-parts.md,test:tests/test_collector.py::test_sizes_by_hand,
 cad/compare.py,,,,alpha
 cad/fittings.py,test_fittings.py,cad-parts.md,no-numbers,
 cad/flow.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_raster_volume_and_a_leak_that_a_watertight_check_misses,
@@ -14,6 +15,7 @@ cad/tree.py,test_cad.py,,no-numbers,alpha
 cad/walls.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_a_defect_one_voxel_layer_long_is_found,
 cfd/cases.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
 cfd/cht_sector.py,test_cfd_cht_sector.py,fast-cht-sector.md,test:tests/test_cfd_cht_sector.py::test_pack_hand_checks,alpha
+cfd/collector_case.py,test_collector_cfd.py,cad-parts.md,test:tests/test_collector_cfd.py::test_hand_numbers,
 cfd/coupled.py,test_cfd_cht_sector.py,fast-coupled.md,,alpha
 cfd/duct_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_square_duct_series,
 cfd/euler2d.py,test_cfd_euler2d.py,fast-cfd.md,test:tests/test_cfd_euler2d.py::test_cd_matches_toroidal_series_inviscid_R4,alpha

@@ -507,7 +507,12 @@
           if (L) want.line = Object.assign({ key: ['line', this.sceneKey, x, r0, radius].join('|'), group: 'fit' }, asIs(L));
         }
       }
-      if (man) { const M = C.FIT.manifold(g, redraw); if (M) want.manifold = Object.assign({ key: ['manifold', this.sceneKey, JSON.stringify(M.sizes)].join('|'), group: 'col' }, asIs(M)); }
+      const F3 = man && C.FIT.paint();      // a CFD result colours the manifold, on the same banded legend as the other fields
+      if (F3) { const lo = Math.min(...F3.values), hi = Math.max(...F3.values), P = [], N = [], val = [];
+        for (let i = 0; i + 2 < F3.triangles.length; i += 3) { const [a, b, c] = F3.triangles.slice(i, i + 3).map(k => F3.positions.slice(3 * k, 3 * k + 3).map((v, j) => v + (j ? 0 : g.x0))), n = vnorm(vcross(vsub(b, a), vsub(c, a)));
+          for (let k = 0; k < 3; k++) { P.push(...[a, b, c][k]); N.push(...n); val.push((F3.values[F3.triangles[i + k]] - lo) / (hi - lo || 1)); } }
+        want.manifold = { key: ['paint', this.sceneKey, F3.name, lo, hi].join('|'), group: 'col', P, N, val, turn: v => v, shift: [0, 0, 0] }; }
+      else if (man) { const M = C.FIT.manifold(g, redraw); if (M) want.manifold = Object.assign({ key: ['manifold', this.sceneKey, JSON.stringify(M.sizes)].join('|'), group: 'col' }, asIs(M)); }
     }
     for (const name in this.fitCache) if (!want[name] || want[name].key !== this.fitCache[name].key) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
     for (const name in want) {
@@ -516,10 +521,11 @@
         const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0;
         for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
         for (let i = 0; i + 2 < w.P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
-        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach };
+        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, field: !!w.val };
+        if (w.val) { e.mesh.val.set(w.val); this.pushVal(e.mesh); }
         this.needFit = true; this.invalidate();      // the view grows to hold it
       }
-      out.push({ mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, whole: true });
+      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, whole: true });
     }
     return out;
   };
@@ -529,7 +535,7 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) ? 1 : 0); if (this.metal(d)) { const f = finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);

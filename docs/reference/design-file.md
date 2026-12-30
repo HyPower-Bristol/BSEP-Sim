@@ -514,6 +514,19 @@ Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/
 | `fittings.outlet.file` | Your own STL or STEP model in the fittings folder. Empty draws the plain shape |  |  |
 | `fittings.outlet.flip` | Turns a model end for end |  | no |
 
+## `collector`
+
+How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet-on-the-3-d-view).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `collector.route` | Route: `port`, `manifold` |  | `port` |
+| `collector.side` | Side of the ring passage at a transfer passage, m. None = from the channel flow area |  |  |
+| `collector.side_end` | Side midway between transfer passages, m. None = 60 % of side |  |  |
+| `collector.blend` | Blend radius where a transfer passage leaves the ring, m. None = up to 2 mm |  |  |
+| `collector.passages` | Transfer passages into the injector. None = 4 |  |  |
+| `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
+
 ## `gas_side`
 
 Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md).
