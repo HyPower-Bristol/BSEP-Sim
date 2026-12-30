@@ -107,7 +107,7 @@ class Job:
         """One child process of the job. Raises on failure, returns quietly once cancelled."""
         if self.state != "running":
             return
-        self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         if self.state != "running":
             self.proc.kill()
         tail = []

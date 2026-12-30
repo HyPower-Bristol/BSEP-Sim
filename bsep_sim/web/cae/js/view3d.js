@@ -131,6 +131,7 @@
   const FIN_PARTS = [['liner', 'Liner'], ['closeout', 'Outer wall'], ['inj', 'Injector']], FIN_KINDS = [['auto', 'From design'], ['printed', 'As printed'], ['machined', 'Machined'], ['steel', 'Steel']];
   const finishOf = (mat, group, cut, choice) => {
     if (group === 'fit' || group === 'hero-steel') return FINISH.steel;
+    if (group === 'hero-faced') return ['faced', 0.34, 0.05, 0, 0.5];
     if (group === 'hero-washer') return ['#edad79', 0.22, 0.05, 0, 0];
     if (group === 'body') group = 'closeout';      // lugs, ribs and flange are printed with the outer wall
     if (group === 'col') return ['#3d8fc4', 0.35, 0, 0, 0];      // the fuel itself, not a metal
@@ -549,7 +550,7 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour), 0.42, 0.55, 1, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour), 0.47, 0.5, 1, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
