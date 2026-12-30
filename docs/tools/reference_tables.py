@@ -64,7 +64,9 @@ FIELD = {
     "feed_system.fires[].fuel.mdot": "mass flow", "feed_system.fires[].ox.mdot": "mass flow",
     "injector.layout.seals[].width": "width of the groove",
     "deposit.thickness": "thickness of the deposit, published values are 30 to 140 µm", "deposit.conductivity": "conductivity of the deposit, 0.62 for porous silica",
-    "coating.thickness": "thickness of the coating", "coating.conductivity": "conductivity of the coating",
+    "coating.thickness": "thickness of the coating",
+    "fittings.inlet.size": "tube and thread size, inches", "fittings.inlet.thread": "male thread form", "fittings.inlet.file": "your own STL or STEP model in the fittings folder. Empty draws the plain shape", "fittings.inlet.flip": "turns a model end for end",
+    "fittings.outlet.size": "tube and thread size, inches", "fittings.outlet.thread": "male thread form", "fittings.outlet.file": "your own STL or STEP model in the fittings folder. Empty draws the plain shape", "fittings.outlet.flip": "turns a model end for end", "body.ribs.count": "number of ribs, equally spaced", "body.ribs.start": "first end, fraction of the length from the injector face", "body.ribs.end": "second end, fraction of the length", "body.ribs.height": "height off the wall", "body.ribs.width": "thickness", "body.ribs.bridge": "straight outer edge across the throat", "body.scallop": "depth of the flange scallops", "body.fillet": "blend radius where a rib meets the wall", "coating.conductivity": "conductivity of the coating",
     "injector_face.thickness": "thickness of the plate between the fuel gallery and the chamber", "uncooled.conductivity": "conductivity of a material that is not in the library, with cp and density",
     "transient.re_turb": "Reynolds number above which the coolant is fully turbulent", "injector.layout.seals[].name": "name of the seal",
     "inlet_count": "number of tangential inlets", "orifice_injector.n_holes_ox": "number of oxidiser holes", "orifice_injector.n_holes_fuel": "number of fuel holes",
@@ -80,6 +82,14 @@ PLACE = {"chamber": "at the chamber", "throat": "at the throat", "exit": "at the
          "points": "as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m"}
 UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
+    "fittings": "Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).",
+    "body": "Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).",
+    "isogrid": "A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/cad-parts.md#isogrid).",
+    "mount": "How the engine is held. No solver reads it and its strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#mounting).",
+    "body.ribs": "Outside ribs.",
+    "fittings.inlet": "The coolant inlet fitting.",
+    "fittings.outlet": "The coolant outlet fitting.",
+    "collector": "How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet-on-the-3-d-view).",
     "igniter": "The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).",
     "manifold_shape": "Ports and size limits of the ring that feeds the jacket. See [Jacket manifold shape](../models/manifold-shape.md).",
     "injector_face": "The plate between the fuel gallery and the chamber. See [Injector face](../models/heat-injector-face.md).",

@@ -855,6 +855,97 @@ def check_limits(limits):
     return limits
 
 
+class FittingPort(_M):
+    size: Literal["1/4", "3/8", "1/2", "3/4"] = Field(description="tube and thread size, inches")
+    thread: Literal["NPT", "BSPP"] = "NPT"
+    file: str | None = Field(None, description="maker STL or STEP file name in the local fittings folder, or None for the plain shape")
+    flip: bool = False
+
+
+class Fittings(_M):
+    """Fittings shown on the 3-D view. Display only: no solver reads them."""
+    inlet: FittingPort | None = None
+    outlet: FittingPort | None = None
+
+
+class Collector(_M):
+    """How the fuel leaves the cooling jacket, shown on the 3-D view. Display only: no solver reads it."""
+    route: Literal["port", "manifold"] = "port"
+    side: float | None = Field(None, gt=0, le=0.05, description="side of the ring passage at a transfer passage, m. None = from the channel flow area")
+    side_end: float | None = Field(None, gt=0, le=0.05, description="side midway between transfer passages, m. None = 60 % of side")
+    blend: float | None = Field(None, ge=0, le=0.02, description="blend radius where a transfer passage leaves the ring, m. None = up to 2 mm")
+    passages: int | None = Field(None, ge=1, le=6, description="transfer passages into the injector. None = 4")
+
+    @model_validator(mode="after")
+    def _taper(self):
+        if self.side and self.side_end and self.side_end > self.side:
+            raise ValueError("the ring is widest at its transfer passages: side_end must not be above side")
+        return self
+
+
+class BodyRibs(_M):
+    count: int = Field(4, ge=1, le=24)
+    start: float = Field(0.55, ge=0, le=0.95, description="first end, as a fraction of the length from the injector face")
+    end: float = Field(0.8, ge=0.05, le=1, description="second end, as a fraction of the length")
+    height: float = Field(0.004, ge=0.001, le=0.02, description="height off the wall, m")
+    width: float = Field(0.003, ge=0.0015, le=0.01, description="thickness, m")
+    bridge: bool = Field(True, description="straight outer edge across the throat")
+
+
+class Body(_M):
+    """Outside features of the body, in the preview and the CAD parts. No solver reads them and their strength is NOT CHECKED."""
+    ribs: BodyRibs | None = None
+    scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
+    fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
+
+
+class Isogrid(_M):
+    """A rib pattern on the outer shell, outside the channel closeout, which is never cut into. No solver reads it."""
+    mode: Literal["look", "functional"] = Field("functional", description="look: appearance only, NOT CHECKED. functional: mass, buckling and stress of the ribbed shell")
+    pattern: Literal["iso", "ortho", "diamond", "hex"] = Field("iso", description="triangles, rectangles, diamonds or hexagons (hexagons are a look only)")
+    cells: int = Field(24, ge=6, le=80, description="cells around the engine. A cell's width follows the wall radius, so the throat cells are smaller")
+    aspect: float = Field(1.0, ge=0.4, le=3, description="rectangles: cell length along the engine over its width")
+    angle: float = Field(45.0, ge=20, le=70, description="diamonds: angle of the ribs from the engine axis, deg")
+    twist: float = Field(0.0, ge=-45, le=45, description="pattern spiralled about the axis, deg")
+    rib_w: float = Field(0.0015, ge=0.0008, le=0.008, description="rib thickness, m")
+    rib_h: float = Field(0.003, ge=0.0005, le=0.012, description="rib height above the skin, m")
+    skin: float = Field(0.0, ge=0, le=0.005, description="skin added on top of the channel closeout, m")
+    fillet: float = Field(0.0008, ge=0, le=0.004, description="blend radius at the foot of a rib, m")
+    node_d: float = Field(0.0, ge=0, le=0.012, description="diameter of a round boss where ribs cross, m. 0 is none")
+    self_support: bool = Field(True, description="45 degree underside on ribs that would overhang when printed injector face down")
+    start: float = Field(0.05, ge=0, le=1, description="first end of the pattern, fraction of the length from the injector face")
+    end: float = Field(0.95, ge=0, le=1, description="second end, fraction of the length")
+    throat_gap: float = Field(0.0, ge=0, le=0.4, description="length left plain each side of the throat, fraction of the engine length")
+    fade: float = Field(0.008, ge=0, le=0.05, description="distance over which ribs die out at the ends, the throat gap and the mount lugs, m")
+    axial_load: float | None = Field(None, gt=0, le=1e7, description="compression along the engine, N. Blank: the thrust")
+    moment: float = Field(0.0, ge=0, le=1e6, description="bending moment on the shell, N m")
+    pressure: float = Field(0.0, ge=0, le=3e7, description="internal pressure the shell alone is asked to hold, Pa. 0: left to the liner and channel ribs")
+    temperature: float = Field(400.0, ge=250, le=1200, description="shell temperature for stiffness and yield, K")
+    safety: float = Field(1.5, ge=1, le=4, description="factor on every load")
+    stiffness: float = Field(2.0, ge=1, le=50, description="least mass search: bending stiffness wanted, times the plain shell")
+
+
+class Mount(_M):
+    """How the engine is held. No solver reads it and its strength is NOT CHECKED."""
+    type: Literal["lugs", "struts", "plate", "gimbal", "trunnion"] = Field("lugs", description="kind of mount")
+    station: float = Field(0.45, ge=0.05, le=0.9, description="lug bore centre, or the pivot of a trunnion, as a fraction of the length from the injector face")
+    actuator_station: float = Field(0.25, ge=0.05, le=0.9, description="actuator lug of a trunnion mount, as a fraction of the length")
+    angle: float = Field(45.0, ge=0, le=360, description="angle of the first lug, pin or frame hole about the axis, deg")
+    count: int = Field(2, ge=1, le=12, description="lugs, struts or frame bolts")
+    bore: float = Field(0.008, ge=0.003, le=0.03, description="lug bore or frame hole diameter, m")
+    lug_t: float = Field(0.006, ge=0.003, le=0.02, description="lug plate thickness, m")
+    reach: float = Field(0.018, ge=0.008, le=0.06, description="lug bore centre out from the wall, m")
+    fillet: float = Field(0.005, ge=0, le=0.01, description="blend radius where a lug meets the wall, m")
+    plate_t: float = Field(0.008, ge=0.004, le=0.025, description="thickness of the thrust plate or gimbal ring, m")
+    plate_radius: float | None = Field(None, gt=0, le=0.3, description="outer radius of the thrust plate, m. None = from the flange")
+    rise: float = Field(0.05, ge=0.02, le=0.3, description="height above the flange of the gimbal pivot and of the vehicle ends of struts and actuators, m")
+    frame_radius: float = Field(0.09, ge=0.02, le=0.5, description="radius of the vehicle ring the struts go to, m")
+    pivot_d: float = Field(0.01, ge=0.004, le=0.03, description="pivot pin diameter, m")
+    rod_d: float = Field(0.012, ge=0.004, le=0.05, description="strut or actuator diameter, m")
+    anchor_radius: float | None = Field(None, gt=0, le=0.5, description="radius of the vehicle end of each actuator, m. None = clear of the flange at full swing")
+    swing: float = Field(5.0, ge=0, le=15, description="largest swing of a gimbal or trunnion mount, deg each way")
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -872,6 +963,12 @@ class EngineConfig(_M):
     coating: Coating | None = Field(None, description="thermal-barrier coating layer with bond-line check (off by default)")
     channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
     screens: Screens | None = None
+    fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
+    collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
+    body: Body | None = Field(None, description="outside ribs and a scalloped flange (off by default)")
+    isogrid: Isogrid | None = Field(None, description="rib pattern on the outer shell (off by default)")
+    mount: Mount | None = Field(None, description="how the engine is held: lugs, struts, plate, gimbal or trunnion (off by default)")
+    look: Literal["simple", "metal", "full"] | None = Field(None, description="look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it")
     gas_side: GasSide | None = None
     transient: Transient | None = None
     injector: Injector | None = None

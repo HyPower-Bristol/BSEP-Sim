@@ -898,7 +898,7 @@ def _handcalc(a):
         return EXIT_CONFIG
     from bsep_sim.textio import read_user_text
     data, skipped = yaml.safe_load(read_user_text(p)) if p.suffix in (".yaml", ".yml") else json.loads(read_user_text(p)), []
-    if isinstance(data, dict) and "body" in data:
+    if isinstance(data, dict) and "body" in data and "operating" not in data:      # an engine design has a `body` block too
         from bsep_sim.flight.config import FlightConfig
         try:
             checks = hc.flight_checks(io.load(p, FlightConfig))

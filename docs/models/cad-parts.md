@@ -219,3 +219,68 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 
 - STEP files. Voxels give a mesh
 - Overhangs on the skirt of the head manifold and on channel roofs just above the throat can fail on some designs
+
+## Fittings on the 3-D view
+
+`bsep_sim/cad/fittings.py` draws the coolant inlet and outlet fittings chosen in Make > Fittings (config block `fittings`, off by default). The plain shape comes from the standard NPT and BSPP thread sizes, and its other proportions are our own. A user's maker models (STL or STEP) are read from `~/.bsep-sim/fittings`, or the folder named by `BSEP_FITTINGS_DIR`. This is a preview: the CAD parts, mass, checks and solvers do not include the fittings.
+
+## Body features
+
+Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
+
+- Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
+- Scallop depth is limited so that it does not reach the head ring.
+- Joints at the manifold rings are not blended.
+- NOT CHECKED: the strength of the ribs and the scalloped flange. No solver result changes.
+
+## Mounting
+
+Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it.
+
+- Lugs, strut pads, actuator lugs and trunnion pins stand on the wall between the manifold rings. The Engine assembly and jacket parts include them. A lug bore is a teardrop pointed up the build direction. Drill it to size.
+- The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
+- Struts, the frame ring and actuators belong to the vehicle. They are drawn for reference and never exported.
+- Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
+- Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
+- The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
+- The full render (look model) draws the chosen mount: lugs and pins blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
+- NOT CHECKED: the strength of any mount part.
+
+## Isogrid
+
+Make > Isogrid puts a rib pattern on the outer shell (config `isogrid`, off by default): triangles, rectangles, diamonds or hexagons. `cad/isogrid.py` draws it as added material on the channel closeout, which is never cut into. The ribs die out at the ends of the chosen range, at the throat gap and at mount lugs, and stay between the manifold rings. The Engine assembly and jacket parts include them. The Full render look and the Blender pictures show them on its finished body, which is a look model.
+
+Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks the ribbed shell (`structures/isogrid.py`), UNVALIDATED:
+
+- Each rib family is smeared into the skin as a bar off its mid-surface, with Poisson's ratio 1/3. For triangles this equals the closed forms of the Isogrid Design Handbook (NASA CR-124075): with \(\alpha = bd/th\), \(\delta = d/t\), membrane stiffness \(Et(1+\alpha)/(1-\nu^2)\) and bending stiffness \(Et^3\beta^2/(12(1-\nu^2)(1+\alpha))\), \(\beta^2 = 3\alpha(1+\delta)^2 + (1+\alpha)(1+\alpha\delta^2)\). The tests also repeat the handbook's worked cylinder (section 4.2.3, example 1: radius 48 in, 2099 lb/in) within 2.5 %, with its knockdown of 0.65. The app uses the SP-8007 knockdown and reaches 1909 lb/in on the same cylinder, 9 % under.
+- Whole-shell buckling: Donnell equations of a simply supported cylinder at the widest radius under the pattern, times the NASA SP-8007 knockdown. Axial load \(F/2\pi R + M/\pi R^2\), times the factor. Internal pressure is not allowed to relieve it.
+- Skin pocket: for triangles \(10.2\,Et(1+\alpha)(t/h)^2\) (handbook). Rectangles are simply supported plates, and a diamond pocket is taken as a square of the rib spacing.
+- Rib crippling: for triangles \(0.616\,Et(1+\alpha)(b/d)^2\) (handbook). Other patterns use a strip with one long edge free, \(0.425\,\pi^2 E/(12(1-\nu^2))\,(b/d)^2\).
+- Yield: skin (von Mises) and rib stress against IN718 or liner yield at the stated shell temperature.
+- The liner, channel lands and cooling loads are not counted. Spiralled and hexagonal patterns are not checked.
+- Find the least mass searches cells, rib thickness, rib height and added skin for the lightest design that passes every check, keeps the wanted bending stiffness and prints (rib at least the print wall limit, height at most 6 times thickness).
+
+## Looks, pictures and video
+
+Make > Pictures and video (and the box in the 3-D view) sets the look: simple view, metal (the default) or full render with studio light, a dark background, soft shadows and focus blur. It is saved with the design (config `look`) and changes no result. A coloured field keeps the same colours in every look and is not blurred. Export writes a 3840 x 2160 PNG or an 8 s, 1920 x 1080 turntable in the video format the browser can record (MP4 or WebM). Keep the window in front while it records.
+
+### The finished body and the Blender render
+
+In the full render look the Plain 3-D view draws the finished body: one blended surface with manifold rings, scalloped flange, bosses, two lugs, ribs and two fittings (`cad/hero.py`), in the colour of the liner's metal. It is redrawn after each design change, in a few seconds. It is a look model: CAD parts do not build this shape, nothing on it is strength checked and no result changes.
+
+Make > Pictures and video also renders the same body with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
+
+## Fuel outlet on the 3-D view
+
+`bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+
+`bsep_sim/cfd/collector_case.py` runs the built-in manifold in 3-D. See [Fuel manifold CFD](../verification/collector-cfd.md).
+
+## Presentation picture
+
+`cad/hero.py` writes one blended surface of the whole engine from a design (manifold rings, scalloped flange, bosses, lugs, ribs), and
+`cad/hero_scene.py` renders it in Blender with its two fittings. It is a look model for pictures. It is not a printable part, and none of its
+added features has a strength check.
+
+    python -m bsep_sim.cad.hero configs/demo_3kN_40bar.yaml out_dir
+    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png 64

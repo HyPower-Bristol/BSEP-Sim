@@ -82,3 +82,20 @@ def test_geom3d_needs_a_cooling_circuit(server):
     cfg.pop("cooling", None)
     code, j = call(server, "POST", "/api/task/geom3d", dict(config=cfg))
     assert code >= 400
+
+
+def test_metal_shading_never_touches_result_colours():
+    js = _js("view3d.js")
+    assert "if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5)" in js          # a vertex with a value keeps the result shading
+    assert "this.mode === 'plain' && !this.opts.test && !A.wire" in js
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_finish_follows_the_material_and_the_choice():
+    js = ("global.window=global;global.CAE={A:{}};require(process.argv[1]);const f=CAE.view3d._build.finishOf;"
+          "const c=m=>f(m,'liner')[0];console.log(JSON.stringify([c('CuCrZr_wrought_SAA')===c('GRCop42_LPBF_HIP'),c('NARloyZ_wrought_STA')===c('OFHC_wrought'),"
+          "c('IN718_wrought_Haynes')!==c('CuCrZr_wrought_SAA'),f('IN718','inj')[1]<f('IN718','liner')[1],f('IN718','liner',1)[1]===f('IN718','inj')[1],"
+          "f('IN718','chan',0,{liner:'machined'})[1]===f('IN718','inj')[1],f('IN718','closeout',0,{closeout:'steel'})[0]!==c('IN718')]));")
+    r = subprocess.run(["node", "-e", js, str(CAE / "js" / "view3d.js")], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "[true,true,true,true,true,true,true]"

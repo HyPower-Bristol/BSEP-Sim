@@ -7,21 +7,25 @@ Local only: refuses requests whose Host or Origin is not 127.0.0.1 / localhost /
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import copy
 import csv
 import io
 import json
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse
 
+import numpy as np
 import yaml
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from bsep_sim import ranks
+from bsep_sim.cad import collector, fittings
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server import job_list
 from bsep_sim.server.job_list import JobList
@@ -34,6 +38,14 @@ STATIC = Path(__file__).parent / "static"
 WEB = Path(__file__).resolve().parents[1] / "web"
 PREVIEW_STATIONS = 40
 PREVIEW_FROM = 100          # full run at or above this many stations gets a coarse preview first
+
+
+def _tris(V, F):
+    """Positions and flat normals of every triangle corner, as the 3-D view reads them."""
+    t = V[F]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+    return dict(positions=np.round(t.ravel(), 3).tolist(), normals=np.round(np.repeat(n, 3, axis=0).ravel(), 3).tolist())
 
 
 class JSON(Response):
@@ -102,6 +114,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
         if warm:        # in the background: the first tier 1 request waits for it in the same thread, and a close during start-up does not
             asyncio.get_running_loop().run_in_executor(st.fast, _warm).add_done_callback(lambda f: f.cancelled() or not f.exception() or print(f"warm-up failed: {f.exception()}", flush=True))
         yield
+        from bsep_sim.server import render_tasks
+        render_tasks.cancel()
         st.pool.shutdown()
         st.fast.shutdown(wait=False, cancel_futures=True)
 
@@ -219,6 +233,164 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return JSON(dict(sweeps=catalog.SWEEPS))
 
     # ---- presets and designs ---------------------------------------------------------------------------------------
+    @app.get("/api/fitting-files")
+    def fitting_files():
+        return JSON(dict(folder=str(fittings.folder()), files=fittings.files()))
+
+    @app.get("/api/fitting")
+    def fitting(size: str, thread: str, file: str | None = None, flip: bool = False):
+        try:
+            return JSON(fittings.mesh(size, thread, file or None, flip))
+        except Exception as e:      # a user's own CAD file can fail in gmsh or trimesh in many ways: the message reaches the page
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.get("/api/collector")
+    def collector_mesh(r_in: float, x_head: float, area: float, n_channels: int, side: float | None = None, side_end: float | None = None,
+                       blend: float | None = None, passages: int | None = None, stl: bool = False):
+        """The built-in manifold's inner fluid volume (mm in, mm out; side, side_end and blend in mm)."""
+        try:
+            if not (0 < r_in < 2000 and abs(x_head) < 1e4 and 0 < area < 1e6 and 0 < n_channels < 5000 and all(v is None or 0 <= v <= 50 for v in (side, side_end, blend))
+                    and (passages is None or 1 <= passages <= 6) and side != 0 and side_end != 0):
+                raise ValueError("a size is out of range")
+            V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, side=side, side_end=side_end, blend=blend, passages=passages)
+        except ImportError:
+            return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
+        except ValueError as e:
+            return JSON(dict(error=str(e)), status_code=400)
+        if stl:
+            return Response(collector.stl(V, F), media_type="model/stl", headers={"Content-Disposition": "attachment; filename=manifold_fluid_volume.stl"})
+        return JSON(dict(_tris(V, F), sizes=used, volume_mm3=volume))
+
+    @app.get("/api/outlet-line")
+    def outlet_line(x0: float, r0: float, x1: float, r1: float, radius: float):
+        try:
+            if not (0 < radius <= 50 and all(abs(v) < 1e4 for v in (x0, r0, x1, r1))):
+                raise ValueError("a size is out of range")
+            V, F = collector.line(x0, r0, x1, r1, radius)
+        except ValueError as e:
+            return JSON(dict(error=str(e)), status_code=400)
+        return JSON(_tris(V, F))
+
+    body_params = {}      # config without `body` and `mount` -> CAD parameters and thrust: they take seconds and the features do not change them
+
+    def body_design(d):
+        from bsep_sim.cad import params as cad_params
+        from bsep_sim.engine.analysis import analyze
+        from bsep_sim.engine.config import Body, EngineConfig, Isogrid, Mount
+        cfg = dict(d["config"])
+        spec, mount, grid = cfg.pop("body", None), cfg.pop("mount", None), cfg.pop("isogrid", None)
+        grid = None if grid is None else Isogrid.model_validate(grid).model_dump()
+        spec = Body.model_validate(spec or {}).model_dump()
+        mount = Mount.model_validate(mount).model_dump() if mount else None
+        key = json.dumps(cfg, sort_keys=True)
+        got = body_params.get(key)
+        if got is None:
+            if len(body_params) > 7:
+                body_params.clear()
+            c = EngineConfig.model_validate(cfg)
+            got = body_params[key] = (cad_params.build_params(c), float(analyze(c, run_regen=False).thrust), c)
+        return spec, mount, grid, got
+
+    def grid_shell(grid, P, thrust, cfg):
+        """What structures/isogrid.analyse needs about the shell under the pattern."""
+        from bsep_sim.cad import isogrid as solid
+        from bsep_sim.materials import liner
+        from bsep_sim.structures import allowables as al
+        u0, u1 = solid.extent(P, grid)
+        near = [r for u, r in zip(P["wall"]["z"], P["wall"]["ro"]) if u0 <= u <= u1]
+        ten, mod, _ = al.liner_conditions(cfg.liner, cfg.structures, ("wrought_SM_T19", "wrought_SM_T4", "wrought_SM_T5"))
+        return dict(R=max(near) / 1e3, L=(u1 - u0) / 1e3, t0=P["wall"]["clo"] / 1e3, thrust=thrust, rho=liner.thermal_mass(cfg.liner)[1],
+                    E=al.youngs_modulus(grid["temperature"], mod, True), Sy=al.yield_strength(grid["temperature"], ten, True))
+
+    def grid_report(grid, shell, P, volume):
+        """Rows and check lines for the page."""
+        from bsep_sim.structures import isogrid as mech
+        kg = volume * 1e-9 * shell["rho"]
+        rows = [["Cell width at the widest point", f"{2 * np.pi * shell['R'] / grid['cells'] * 1e3:.1f} mm"],
+                ["Mass added", f"{kg * 1e3:.0f} g"]]
+        faults = mech.print_faults(grid, P["defaults"]["min_wall"] / 1e3)
+        if grid["mode"] == "look":
+            return rows, [], faults
+        if grid["pattern"] == "hex" or grid["twist"]:
+            why = "hexagons" if grid["pattern"] == "hex" else "a spiralled pattern"
+            return rows, [["Buckling and stress", "NOT CHECKED", f"no smeared-rib method here for {why}"]], faults
+        r = mech.analyse(grid, shell)
+        rows += [["Compression checked, with the factor", f"{r['N'] / 1e3:.0f} kN/m"], ["Whole shell buckles at", f"{r['Ncr'] / 1e3:.0f} kN/m"], ["The same shell with no ribs buckles at", f"{mech.plain_buckling(shell['t0'], shell['R'], shell['E']) / 1e3:.0f} kN/m"],
+                 ["Bending stiffness over the plain shell", f"{r['stiffness']:.1f} times"], ["Highest skin stress", f"{r['skin_stress'] / 1e6:.0f} MPa"],
+                 ["Highest rib stress", f"{r['rib_stress'] / 1e6:.0f} MPa"]]
+        checks = [[name, "PASS" if m >= 0 else "FAIL", "margin over 100" if m > 100 else f"margin {m:.2f}"] for name, m in r["margins"].items()]
+        return rows, checks, faults
+
+    @app.post("/api/isogrid/optimise")
+    def isogrid_optimise(d: dict):
+        """The lightest pattern that passes the checks, beside the one set by hand."""
+        try:
+            from bsep_sim.structures import isogrid as mech
+            _, _, grid, (P, thrust, cfg) = body_design(d)
+            if not grid or grid["mode"] != "functional" or grid["pattern"] == "hex" or grid["twist"]:
+                return JSON(dict(error="the search needs a functional pattern that is not hexagonal or spiralled"), status_code=400)
+            shell = grid_shell(grid, P, thrust, cfg)
+            got = mech.optimise(grid, shell, P["defaults"]["min_wall"] / 1e3)
+            if not got:
+                return JSON(dict(error="no rib size on the search grid passes every check at this load and stiffness"), status_code=400)
+            best, r = got
+            now = mech.analyse(grid, shell)
+            show = lambda s, a: [s["cells"], f"{s['rib_w'] * 1e3:g}", f"{s['rib_h'] * 1e3:g}", f"{s['skin'] * 1e3:g}", f"{a['mass'] * 1e3:.0f}",
+                                 f"{a['stiffness']:.1f}", "PASS" if min(a["margins"].values()) >= 0 else "FAIL"]
+            return JSON(dict(best={k: best[k] for k in ("cells", "rib_w", "rib_h", "skin")}, now=show(grid, now), found=show(best, r)))
+        except Exception as e:
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.post("/api/body")
+    def body_mesh(d: dict):
+        """Preview solids of config `body` and `mount`, in the view frame: x = distance from the injector face, then the two CAD cross axes (mm).
+        With `stl`, the mount's separate part as a finer STL file."""
+        try:
+            from bsep_sim.cad import body as feat
+            from bsep_sim.cad import fittings, mounts
+            spec, mount, grid, (P, thrust, cfg) = body_design(d)
+            if d.get("stl"):
+                part = mounts.bracket(P, mount, 0.7) if mount else None
+                if not part:
+                    return JSON(dict(error="this mount has no separate part"), status_code=400)
+                with tempfile.TemporaryDirectory() as tmp:
+                    f = Path(tmp) / "mount.stl"
+                    feat.write_stl(f, [part[1:3]])
+                    return Response(f.read_bytes(), media_type="model/stl")
+            meshes, notes = feat.preview(P, spec, h=1.0)
+            rows = []
+            if mount:
+                more, why = mounts.preview(P, mount, h=1.0)
+                if mounts.bracket_type(mount) and not spec.get("scallop"):
+                    meshes.append(("flange", *feat._flange(P, dict(scallop=0), 1.0, True)))      # so that the bracket is not drawn in mid air
+                fit = {}
+                for port in ("inlet", "outlet"):
+                    f = getattr(cfg.fittings, port) if cfg.fittings else None
+                    if f:
+                        m = fittings.mesh(f.size, f.thread, f.file, f.flip)
+                        pipe = 12.7 * {"1/4": 0.25, "3/8": 0.375, "1/2": 0.5, "3/4": 0.75}[f.size] if not (cfg.collector and cfg.collector.route == "manifold") else None
+                        if not (port == "outlet" and pipe is None):
+                            fit[port] = (m["u_max_mm"], m["radius_mm"], pipe)
+                rows = mounts.report(P, mount, thrust, coflow=bool(cfg.cooling) and cfg.cooling[0].direction == "co", fitting=fit)
+                meshes, notes = meshes + more, notes + why
+            iso = None
+            if grid:
+                from bsep_sim.cad import isogrid as solid
+                got = solid.shell(P, grid, mount, h=0.6, hidden=False)
+                if got:
+                    meshes.append(("isogrid", *got[0]))
+                    notes = notes + got[2]
+                    iso = dict(zip(("rows", "checks", "faults"), grid_report(grid, grid_shell(grid, P, thrust, cfg), P, got[1])))
+                else:
+                    notes.append("No room for a rib pattern between the manifold rings in the chosen range.")
+            zc0 = P["frame"]["zc0"]
+            b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
+            return JSON(dict(notes=notes, rows=rows, iso=iso, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+        except ImportError as e:
+            return JSON(dict(error=str(e)), status_code=400)
+        except Exception as e:      # an engine that cannot be drawn says why on the page
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
     @app.get("/api/presets")
     async def presets():
         return JSON(dict(presets=store.list_presets()))
@@ -506,6 +678,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
     cfd_jobs.add_routes(app, body)
     from bsep_sim.server import cad_tasks
     cad_tasks.add_routes(app)
+    from bsep_sim.server import render_tasks
+    render_tasks.add_routes(app, JSON)
     return app
 
 

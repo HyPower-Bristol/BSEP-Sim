@@ -6,11 +6,13 @@ only, because GitHub runs are public) and ones built from an engine config, whic
 from __future__ import annotations
 
 import functools
+import importlib.util
+import re
 from dataclasses import replace
 
 from bsep_sim.textio import EXAMPLES
 
-from . import duct_case, fields, manifold_case, plume_case
+from . import collector_case, duct_case, fields, manifold_case, plume_case
 from . import openfoam as of
 
 SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two ports, 7.052 mm, rounded up to 0.05 mm
@@ -32,6 +34,28 @@ def _demo_shape(ports, side, cell):
     c = _demo()
     side = side or c.side
     return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
+
+
+# demo_collector_c<cell, um>[_s<side>][_e<side_end>][_b<blend>][_h<hole>][_p<passages>], sizes in 0.1 mm: any shape of the built-in
+# manifold can be run on GitHub by its name, without a change to this file
+COLLECTOR = re.compile(r"demo_collector_c(\d{3})(?:_s(\d+))?(?:_e(\d+))?(?:_b(\d+))?(?:_h(\d+))?(?:_p(\d))?")
+
+
+@functools.lru_cache(1)
+def _demo_analysis():
+    from bsep_sim.engine import io
+    from bsep_sim.engine.analysis import analyze
+    cfg = io.load(DEMO)
+    return cfg, analyze(cfg)
+
+
+def _demo_collector(name):
+    m = COLLECTOR.fullmatch(name)
+    cell, *sizes, passages = m.groups()
+    side, side_end, blend, hole = (None if v is None else int(v) * 1e-4 for v in sizes)
+    cfg, res = _demo_analysis()
+    c = collector_case.from_config(cfg, res, side=side, side_end=side_end, blend=blend, hole_d=hole, passages=passages and int(passages))
+    return collector_case.build(c, int(cell) * 1e-6)
 
 
 # the bell that `bsep nozzle` gives the demo engine for a limit of 290 mm (data/verification/nozzle_optimise/demo_length_290.json)
@@ -83,6 +107,9 @@ CASES = {
     "demo_bell_coarse": lambda: _demo_plume(30, **BELL),
     "demo_bell_medium": lambda: _demo_plume(44, **BELL),
 }
+if importlib.util.find_spec("manifold3d"):          # the [cad] extra
+    for _n, _cell in (("coarse", collector_case.CELL_COARSE), ("medium", collector_case.CELL_MEDIUM)):
+        CASES[f"demo_collector_{_n}"] = lambda cell=_cell: _demo_collector(f"demo_collector_c{round(cell * 1e6)}")
 TITLES = {
     "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
     "duct_fine": "Square duct and porous block, exact answers, 32 cells across",
@@ -111,6 +138,8 @@ TITLES = {
     "jet_mach20_domain": "Free air jet, exit Mach number 2.0, domain twice as long and wide, coarse mesh",
     "jet_mach20_minmod": "Free air jet, exit Mach number 2.0, more smearing scheme, coarse mesh",
     **{f"jet_mach{m}_laminar": f"Free air jet, exit Mach number {m[0]}.{m[1]}, without turbulence model, coarse mesh" for m in ("20", "25", "30")},
+    "demo_collector_coarse": "Built-in fuel manifold of the demo engine, coarse mesh",
+    "demo_collector_medium": "Built-in fuel manifold of the demo engine, medium mesh",
     "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
     "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
     "demo_bell_coarse": "Demo engine with the bell for a length of 290 mm, coarse mesh",
@@ -118,7 +147,8 @@ TITLES = {
 }
 ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
                 "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved",
-                "nozzle_plume": "Nozzle and plume of this engine"}
+                "nozzle_plume": "Nozzle and plume of this engine",
+                "collector": "Built-in fuel manifold of this engine"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 # what a form asks for with each kind: the mesh number, its usual value, and whether the length of the run is a number of iterations
 ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),
@@ -127,6 +157,10 @@ ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_acro
 
 
 def build(name):
+    if name not in CASES and COLLECTOR.fullmatch(name):
+        case = _demo_collector(name)
+        case.name = name
+        return case
     if name not in CASES:
         raise of.OpenFOAMError(f"unknown case {name!r}. Known: {', '.join(CASES)}")
     case = CASES[name]()
@@ -145,6 +179,9 @@ def build_engine(config, kind="manifold_ring", cells_across=None, iterations=Non
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     if kind == "nozzle_plume":
         return plume_case.from_config(config, cells_across)
+    if kind == "collector":
+        c = collector_case.from_config(config)
+        return collector_case.build(c, c.side / cells_across)
     ring = manifold_case.from_config(config)
     if kind == "manifold_ring_time":
         return manifold_case.build_time(ring, ring.side / cells_across)
@@ -152,7 +189,7 @@ def build_engine(config, kind="manifold_ring", cells_across=None, iterations=Non
 
 
 _KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case,
-          "jet": plume_case, "nozzle_plume": plume_case}
+          "jet": plume_case, "nozzle_plume": plume_case, "collector": collector_case}
 
 
 def _module(folder):
@@ -189,6 +226,8 @@ def predict_case(case):
         return dict(f_re=duct_case.exact_f_re(), porous_dp_pa=0.5 * duct_case.RHO * duct_case.F_POR * duct_case.U ** 2 * duct_case.L_POR)
     if case.meta["kind"] in ("jet", "nozzle_plume"):
         return plume_case.predict(case)
+    if case.meta["kind"] == "collector":
+        return dict(ring=case.meta["ring"], **collector_case.predict(collector_case.Collector(**case.meta["ring"])))
     ring = manifold_case.RingCase(**case.meta["ring"])
     return dict(ring=case.meta["ring"], q_stub=ring.q_stub, q_port=ring.q_port, cases=manifold_case.predict(ring))
 

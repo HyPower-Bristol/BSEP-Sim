@@ -1,0 +1,171 @@
+"""The rib pattern on the outer shell: its stiffness against the Isogrid Design Handbook closed forms (NASA CR-124075), its buckling against the classical
+cylinder, and the drawn solid."""
+import json
+import math
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from bsep_sim.cad import body, isogrid as solid, params
+from bsep_sim.engine.config import EngineConfig, Isogrid
+from bsep_sim.structures import isogrid as mech
+
+ROOT = Path(__file__).parents[1]
+E, NU = 70e9, 1 / 3
+SPEC = Isogrid().model_dump()
+SHELL = dict(R=0.5, L=1.0, t0=0.001, E=E, Sy=400e6, rho=2700.0, thrust=1e5)
+
+
+@pytest.fixture(scope="module")
+def engine():
+    return params.build_params(EngineConfig.model_validate(yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))))
+
+
+@pytest.mark.parametrize("t, b, d, h", [(0.001, 0.001, 0.008, 0.03), (0.002, 0.0015, 0.004, 0.015), (0.0015, 0.003, 0.012, 0.06)])
+def test_isogrid_stiffness_is_the_handbook_closed_form(t, b, d, h):
+    """CR-124075: alpha = b d / (t h), delta = d / t, beta^2 = 3 alpha (1 + delta)^2 + (1 + alpha)(1 + alpha delta^2),
+    membrane stiffness E t (1 + alpha) / (1 - nu^2), bending E t^3 beta^2 / (12 (1 - nu^2) (1 + alpha))."""
+    width = 2 * h / math.sqrt(3)
+    spec = dict(SPEC, rib_w=b, rib_h=d)
+    A, B, D = mech.stiffness(spec, t, E, width)
+    alpha, delta = b * d / (t * h), d / t
+    beta2 = 3 * alpha * (1 + delta) ** 2 + (1 + alpha) * (1 + alpha * delta ** 2)
+    K = E * t * (1 + alpha) / (1 - NU ** 2)
+    Db = E * t ** 3 * beta2 / (12 * (1 - NU ** 2) * (1 + alpha))
+    Dn = mech.neutral_bending(A, B, D)
+    for i, j, f in ((0, 0, 1.0), (1, 1, 1.0), (0, 1, NU), (2, 2, (1 - NU) / 2)):
+        assert A[i, j] == pytest.approx(K * f, rel=1e-9)
+        assert Dn[i, j] == pytest.approx(Db * f, rel=1e-9)
+
+
+def test_plain_cylinder_buckles_at_the_classical_load():
+    """Without ribs: N = E t^2 / (R sqrt(3 (1 - nu^2))), Timoshenko & Gere."""
+    t, R = 0.002, 0.2
+    A, B, D = mech.stiffness(dict(SPEC, rib_h=0.0), t, E, 0.02)
+    assert mech.buckling(A, B, D, R, 0.4) == pytest.approx(E * t ** 2 / (R * math.sqrt(3 * (1 - NU ** 2))), rel=0.02)
+
+
+def test_isogrid_cylinder_is_near_the_handbook_load():
+    """The handbook's general instability load is 0.612 E t^2 beta / R before knockdown, ribs' offset aside. Outside ribs may carry somewhat more."""
+    A, B, D = mech.stiffness(dict(SPEC, rib_w=0.001, rib_h=0.006), 0.001, E, 2 * math.pi * 0.5 / 120)
+    h = 2 * math.pi * 0.5 / 120 * math.sqrt(3) / 2
+    alpha, delta = 0.001 * 0.006 / (0.001 * h), 6.0
+    beta = math.sqrt(3 * alpha * (1 + delta) ** 2 + (1 + alpha) * (1 + alpha * delta ** 2))
+    closed = 0.612 * E * 0.001 ** 2 * beta / 0.5
+    assert 0.97 < mech.buckling(A, B, D, 0.5, 1.0) / closed < 1.35
+
+
+def test_margins_fail_and_pass_with_the_load():
+    ok = mech.analyse(dict(SPEC, axial_load=1e3), SHELL)
+    bad = mech.analyse(dict(SPEC, axial_load=1e7), SHELL)
+    assert min(ok["margins"].values()) > 0 > min(bad["margins"].values())
+    assert mech.analyse(dict(SPEC, pressure=5e6), SHELL)["skin_stress"] > ok["skin_stress"]
+
+
+@pytest.mark.parametrize("pattern", ["iso", "ortho", "diamond"])
+def test_least_mass_passes_and_is_no_heavier_than_a_passing_hand_design(pattern):
+    spec = dict(SPEC, pattern=pattern, rib_h=0.006, cells=40)
+    best, r = mech.optimise(spec, SHELL, 0.001)
+    hand = mech.analyse(spec, SHELL)
+    assert min(r["margins"].values()) >= 0 and r["stiffness"] >= spec["stiffness"] and best["rib_w"] >= 0.001
+    if min(hand["margins"].values()) >= 0 and hand["stiffness"] >= spec["stiffness"]:
+        assert r["mass"] <= hand["mass"]
+
+
+def test_nothing_on_the_grid_gives_none():
+    assert mech.optimise(dict(SPEC, axial_load=1e7, moment=1e6), SHELL, 0.001) is None
+
+
+@pytest.mark.parametrize("extra", [dict(pattern="iso", node_d=0.004), dict(pattern="ortho", twist=20.0), dict(pattern="diamond", skin=0.001, throat_gap=0.05),
+                                   dict(pattern="hex", self_support=False, fillet=0.0)])
+def test_every_pattern_draws_a_closed_solid_outside_the_wall(engine, extra):
+    spec = Isogrid(**extra).model_dump()
+    (V, F, N), volume, _ = solid.shell(engine, spec, h=1.5)
+    edges = np.sort(np.stack([F, np.roll(F, -1, 1)], -1).reshape(-1, 2), 1)
+    assert (np.unique(edges, axis=0, return_counts=True)[1] == 2).all()
+    assert np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() > 0      # faces outwards
+    u = V[:, 2] - engine["frame"]["zc0"]
+    wall = np.interp(u, engine["wall"]["z"], engine["wall"]["ro"])
+    assert (np.hypot(V[:, 0], V[:, 1]) - wall).min() >= -solid.SINK - 1e-6 and volume > 0 and np.isfinite(N).all()
+
+
+def test_ribs_fade_at_the_mount_lugs_and_halves_split(engine):
+    from bsep_sim.cad import mounts
+    from bsep_sim.engine.config import Mount
+    mount, spec = Mount().model_dump(), Isogrid().model_dump()
+    g = mounts.layout(engine, mount)
+    u, th = np.linspace(*solid.extent(engine, spec), 120), np.radians(mounts._angles(mount, "lugs"))
+    full = solid.heights(engine, spec, None, u, th)
+    clear = solid.heights(engine, spec, mount, u, th)
+    i = int(np.argmin(abs(u - g["uc"])))
+    assert (clear[i] == 0).all() and full[i - 8:i + 9].max() > 0
+    split = engine["wall"]["x_throat_c"] + engine["frame"]["zc0"]
+    low = solid.shell(engine, spec, h=2.0, split=split)[0][0]
+    assert low[:, 2].max() <= split + 1e-6
+
+
+def test_cad_parts_get_the_ribs(engine, tmp_path):
+    P = dict(engine, isogrid=Isogrid().model_dump())
+    add, cut = body.cad_files(P, "assembly", tmp_path, 1.5)
+    assert add.stat().st_size > 100_000 and cut is None
+
+
+def test_look_and_functional_over_the_api():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    client = TestClient(create_app())
+    cfg = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    for mode, checked in (("look", False), ("functional", True)):
+        d = client.post("/api/body", json=dict(config=dict(cfg, isogrid=dict(mode=mode)))).json()
+        assert [m["name"] for m in d["meshes"]] == ["isogrid"] and bool(d["iso"]["checks"]) == checked
+    got = client.post("/api/isogrid/optimise", json=dict(config=dict(cfg, isogrid={}))).json()
+    assert got["found"][-1] == "PASS"
+    assert client.post("/api/isogrid/optimise", json=dict(config=dict(cfg, isogrid=dict(mode="look")))).status_code == 400
+
+
+def test_card_edits():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    js = ROOT / "bsep_sim/web/cae/js/isogrid.js"
+    script = f"""const m = require({json.dumps(str(js))});
+    let s = m.isoEdit(null, 'mode', 'functional');
+    s = m.isoEdit(s, 'rib_w', '2'); s = m.isoEdit(s, 'start', '10'); s = m.isoEdit(s, 'axial_load', '5'); s = m.isoEdit(s, 'cells', '999'); s = m.isoEdit(s, 'pattern', 'x');
+    console.log(JSON.stringify([s, m.isoEdit(s, 'mode', ''), m.isoEdit(s, 'axial_load', ''), m.DEFAULTS, m.isoHtml(s)]));"""
+    s, off, blank, defaults, html = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+    assert (s["rib_w"], s["start"], s["axial_load"], s["cells"], s["pattern"]) == (0.002, 0.1, 5000, 80, "iso")
+    assert off is None and blank["axial_load"] is None and 'data-iso="rib_h"' in html
+    assert defaults == SPEC and Isogrid.model_validate(s)
+
+
+def test_full_render_body_takes_the_ribs(engine):
+    from bsep_sim.cad import hero
+    cfg = dict(liner="IN718", isogrid=Isogrid().model_dump())
+    G, bare = hero.layout(engine, cfg), hero.layout(engine, dict(liner="IN718"))
+    u = np.linspace(80, 120, 200)
+    R = np.interp(u, G["u"], G["ro"])
+    th = np.linspace(0.3, 2.8, 200)
+    x, y = (R + 1.5) * np.cos(th), (R + 1.5) * np.sin(th)
+    with_ribs, plain = hero.distance(G, x, y, -u), hero.distance(bare, x, y, -u)
+    assert (with_ribs < 0).sum() > (plain < 0).sum() and (with_ribs <= plain + 1e-9).all()
+
+
+def test_handbook_worked_cylinder():
+    """CR-124075 section 4.2.3, example 1: R 48 in, E 11e6 psi, 300 000 lb compression with 8e6 lb in bending, so 2099 lb/in. Its design (t 0.0388 in,
+    d 0.524 in, b 0.0415 in, h 2.00 in) reaches that load in general instability (knockdown 0.65), skin buckling and rib crippling together."""
+    inch, psi = 0.0254, 6894.757
+    R, E_, t, d, b, h = 48 * inch, 11e6 * psi, 0.0388 * inch, 0.524 * inch, 0.0415 * inch, 2.00 * inch
+    load = 2099 * psi * inch
+    spec = dict(SPEC, rib_w=b, rib_h=d)
+    A, B, D = mech.stiffness(spec, t, E_, 2 * h / math.sqrt(3))
+    Dn = mech.neutral_bending(A, B, D)
+    assert 0.65 * 2 * math.sqrt(Dn[0, 0] * A[0, 0] * (1 - NU ** 2)) / R == pytest.approx(load, rel=0.025)      # its b, d, h are rounded
+    share = E_ * t / (1 - NU ** 2) / A[0, 0]
+    assert mech.pocket(spec, t, E_, 2 * h / math.sqrt(3)) / share == pytest.approx(load, rel=0.02)
+    assert mech.ISO_CRIPPLING * E_ * t * (A[0, 0] * (1 - NU ** 2) / (E_ * t)) * (b / d) ** 2 == pytest.approx(load, rel=0.02)
