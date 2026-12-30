@@ -173,6 +173,7 @@
     '10.3': V('', 'sec-vehengine', false, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']], 'plain'),
     '10.4': V('', 'sec-vehlimits', false, [['flight-stages', 'Recovery and limits']], 'plain'),
     '10.5': V('', 'sec-apogee', false, [['flight-apogee', 'Highest apogee']], 'plain'),
+    '10.6': V('', 'sec-spread', false, [['flight-spread', 'Spread of results']], 'plain'),
     '11.1': Object.assign(V('', 'sec-extdef sec-extnotes', true, [['nozzle-ext', 'Extension and swap']], 'plain'), { form: 1 }),      /* form: a table of its own stands in the input column */
     '11.2': V('', 'sec-extperf', false, [['nozzle-ext', 'Extension and swap']]),
     '11.3': V('', 'sec-exttemp', false, [['nozzle-ext-structure', 'Wall and joint']]),

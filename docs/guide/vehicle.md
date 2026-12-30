@@ -22,7 +22,7 @@ This stage flies a rocket with the engine you designed. It is optional and start
 3. Change the airframe to yours.
 4. Press **Fly**. The answer takes about 15 seconds.
 
-The inputs of the vehicle are in the column on the right. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
+The inputs of the vehicle are in the column on the right. Your browser keeps them. **Save the vehicle** writes them to a file, with the engine and tanks of the vehicle table. An engine design is not in that file. Give it to `bsep flight` with `--engine`. **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
 ## The vehicle
 
@@ -42,15 +42,19 @@ The inputs of the vehicle are in the column on the right. The flutter check read
 
 ## An airframe from OpenRocket or RASAero
 
-**Open a vehicle file** reads the airframe from an `.ork` or `.CDX1` file. The motors in the file are not taken. [Vehicle files](../models/vehicle-import.md) lists what is read and what is left out.
+**Open a vehicle file** reads the airframe from an `.ork` or `.CDX1` file, or a whole vehicle that you saved here or wrote for `bsep flight` (`.json`, `.yaml`). The motors in the file are not taken. [Vehicle files](../models/vehicle-import.md) lists what is read and what is left out.
 
 ## Stages, parachutes and limits
 
-Lower stages, parachutes and your own limits can be added to the vehicle. Each limit gives a row that passes, fails or reads **NOT CHECKED** with the reason. No launch site's rule is built in. The [flight page](../models/flight.md#staging-and-recovery) describes the descent.
+Lower stages, parachutes and your own limits can be added to the vehicle. Each limit gives a row that passes, fails or reads **NOT CHECKED** with the reason. No launch site's rule is built in, and the NAR and IREC rules read **NOT CHECKED**. The [flight page](../models/flight.md#staging-and-recovery) describes the descent.
 
 ## The engine that flies highest
 
 **Highest apogee** searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Give a tank material as well, or the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
+
+## Spread of the flight
+
+**Spread** flies the vehicle many times with uncertain inputs. Enter a standard deviation for the wind, the rail angle, the dry mass or the thrust, and leave the others blank. The page shows the range of apogee, speed and static margin, and a map of the landing points. With lower stages the map holds the top stage only. A flight takes 1 to 4 seconds. The range holds only the spread of your inputs. The [error of the model](../models/flight.md#validation) comes on top.
 
 ## Results
 
@@ -115,4 +119,4 @@ trajectory, diagnostics, summary, flags = fly(cfg)
 print(summary["apogee_m"])
 ```
 
-The spread of results for uncertain inputs is in [`bsep_sim.flight.dispersion`](../models/flight.md#7-monte-carlo-dispersionpy). A check on fin flutter runs when `fins.shear_modulus_psi` is given.
+From Python the spread of results is in [`bsep_sim.flight.dispersion`](../models/flight.md#7-monte-carlo-dispersionpy). A check on fin flutter runs when `fins.shear_modulus_psi` is given.

@@ -82,7 +82,7 @@ X = \frac{39.3 \, AR_p^3}{(t/c)^3 (AR_p + 2)}, \qquad \left( \frac{V_f}{a} \righ
 <a id="7-monte-carlo-dispersionpy"></a>
 ## Spread of results
 
-`bsep_sim.flight.dispersion.monte_carlo` flies the rocket many times with inputs drawn from distributions you give. There are no default ones. Flights that fail are counted and listed. The result contains only the spread of your inputs, and the error of the model comes on top.
+`bsep_sim.flight.dispersion.monte_carlo` flies the rocket many times with inputs drawn from distributions you give. There are no default ones. On the app's page 10.6 you give a standard deviation for the wind, the rail angle, the dry mass or the thrust. Each one is drawn from a normal distribution around the value of the vehicle, independent of the others, by Latin hypercube sampling. The thrust in vacuum is scaled with the flow held, and mass and thrust change by the same share in every stage. The page gives the 5, 50 and 95 % points and the ellipse of two standard deviations of the landing points, which holds 86 % of them if they are spread normally. Flights that fail are counted and listed. The landing points are those of the top stage. The result contains only the spread of your inputs, and the error of the model comes on top.
 
 <a id="engine-history"></a>
 
@@ -123,7 +123,7 @@ The top-level blocks of a flight config are the top stage. `boosters` lists the 
 
 A device opens at once. Its opening load is X q Cd A with q just before opening, and X is an opening factor you give (1 = none). Inflation time and swinging are not modelled. The body's own drag area is its nose-first value at Mach 0.3, so a body that tumbles falls slower than shown before the first device opens. A part with no device, or whose device never opens, falls to the ground this way.
 
-`checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in. Take the numbers from the rules in force where you launch.
+`checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in, and the NAR and IREC rules read NOT CHECKED in the app because their texts are not held. Take the numbers from the rules in force where you launch.
 
 - Every limit that is set has a row. A row whose value could not be worked out reads **NOT CHECKED** with the reason, for example a descent rate when no parachute opens.
 - The descent limits apply to the top stage and to every stage that is dropped.
@@ -157,6 +157,7 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
+| `3dof` points the thrust into the air that flows past the vehicle | with wind and no launch rail that is sideways at the start. The app then says that the vehicle never lifted off. With a very short rail the apogee comes out too low, so give the real length of the rail or use `6dof` |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
 | No roll | |
 

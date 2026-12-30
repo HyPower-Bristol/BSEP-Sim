@@ -16,7 +16,7 @@
     { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'], wip: true },
     { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'] },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
-    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true, wip: true },
+    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true },
     { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true, wip: true }
   ];
   const SID = {}; STAGES.forEach(s => { SID[s.id] = s; });
@@ -283,7 +283,7 @@
     { stage: 'make', kids: [T('9.1', 'Printability', { kids: [T('9.1/over', 'Overhang'), T('9.1/walls', 'Ribs, channels and liner')], sec: 'sec-print' }), T('9.2', 'Geometry', { kids: [T('9.2/draw', 'Drawing'), T('9.2/section', 'Section at a station'), T('9.2/vol', 'Areas and volumes')], sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }),
       T('9.4', 'Mass and volume', { kids: [T('9.4/parts', 'Mass by part'), T('9.4/jacket', 'Jacket volume'), T('9.4/purge', 'Purge and fill')], sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { sec: 'sec-cad-list' }),
       T('9.7', 'Check an STL', { sec: 'sec-stl' }), T('9.8', 'Read a chamber from an STL', { sec: 'sec-stlgeo' })] },
-    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { sec: 'sec-veh' }), T('10.2', 'Flight', { sec: 'sec-flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' })] },
+    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { sec: 'sec-veh' }), T('10.2', 'Flight', { sec: 'sec-flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' }), T('10.6', 'Spread', { sec: 'sec-spread' })] },
     { stage: 'extension', kids: [T('11.1', 'Extension', { sec: 'sec-extdef' }), T('11.2', 'Thrust and separation', { sec: 'sec-extperf' }), T('11.3', 'Wall temperature', { sec: 'sec-exttemp' }), T('11.4', 'Structure and joint', { sec: 'sec-extchecks' })] }
   ];
 
