@@ -74,5 +74,5 @@ def test_card_rows_and_edits():
     js = ROOT / "bsep_sim" / "web" / "cae" / "js" / "body_card.js"
     code = f"global.window = {{CAE: {{}}}}; const m = {{exports: null}}; new Function('module', 'window', require('fs').readFileSync({json.dumps(str(js))}, 'utf8'))(m, window);" \
         "const B = m.exports, on = B.bodyEdit(null, 'ribs.on', true); console.log(JSON.stringify([on, B.bodyEdit(on, 'ribs.height', '12').ribs.height, B.bodyEdit(on, 'ribs.on', false), B.bodyHtml(on).includes('value=\"4\"')]))"
-    on, bore, off, shown = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+    on, bore, off, shown = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert Body.model_validate(on).ribs.count == 4 and bore == 0.012 and off is None and shown
