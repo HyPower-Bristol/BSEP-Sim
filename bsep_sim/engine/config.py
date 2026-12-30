@@ -875,6 +875,10 @@ class Collector(_M):
     side_end: float | None = Field(None, gt=0, le=0.05, description="side midway between transfer passages, m. None = 60 % of side")
     blend: float | None = Field(None, ge=0, le=0.02, description="blend radius where a transfer passage leaves the ring, m. None = up to 2 mm")
     passages: int | None = Field(None, ge=1, le=6, description="transfer passages into the injector. None = 4")
+    bore: float | None = Field(None, gt=0, le=0.03, description="diameter of a transfer passage where it leaves the ring, m. None = the passages carry the channel flow area")
+    angle: float | None = Field(None, ge=0, le=10, description="half angle at which a transfer passage opens towards the injector, deg. None = straight")
+
+    version: Literal["topology"] | None = Field(None, description="topology: the stored topology-optimised shape (demo engine only) in place of the settings above")
 
     @model_validator(mode="after")
     def _taper(self):

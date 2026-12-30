@@ -25,7 +25,10 @@
     const use = Object.assign({}, ring, c);
     for (const k of ['side', 'side_end', 'blend']) if (use[k] != null) p[k] = +(use[k] * 1e3).toFixed(4);
     if (p.side_end > p.side) p.side_end = p.side;
+    for (const k of ['bore']) if (use[k] != null) p[k] = +(use[k] * 1e3).toFixed(4);
+    if (use.angle) p.angle = use.angle;
     if (use.passages) p.passages = use.passages;
+    if (use.version) p.version = use.version;
     colUrl = '/api/collector?' + new URLSearchParams(p);
     return get(colUrl, colUrl, done);
   };
@@ -62,6 +65,22 @@
     if (v) t += '<div class="v3l">' + C.legBar(Math.min(...v.values), Math.max(...v.values), c.paint === 'skin' ? 'bar above the passage ends' : 'm/s') + ' Time average.</div><div class="act"><button class="bt sm" data-colzoom>Look at the ring</button></div>';
     return t;
   };
+  let comparing = false, compared = null;
+  const versions = async () => (compared = await cfdPost('/collector/versions', { config: engine.noFault(engine.cfg) }));
+  const use = spec => { engine.edit('collector', spec); C.afterEdit(); show(); colRender(); };
+  const compare = async () => {
+    if (comparing) return;
+    comparing = true;
+    try { C.collectorCompare.open(await versions()); } catch (e) { cfd.key = engine.key(); cfd.err = e.message; colRender(); }
+    comparing = false;
+  };
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-colcompare], [data-colclose], [data-coluse]'); if (!t) return;
+    if (t.dataset.colcompare !== undefined) return void compare();
+    const v = t.dataset.coluse && compared.versions.find(x => x.key === t.dataset.coluse);
+    if (v) use(v.settings);
+    C.collectorCompare.close();
+  });
   /* from behind the injector, close enough that the ring fills the view */
   const zoom = () => { const v = C.view3d && C.view3d.stageView(); if (!v || !v.g) return; const g = v.g, R = g.rout[0] * 1.3; v.cam.yaw = -1.2; v.cam.pitch = 0.3; v.fit(); v.cam.target = [g.x0, 0, 0]; v.cam.dist = R / Math.tan(v.cam.fov / 2) / 0.93; v.invalidate(); };
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-colcfd], [data-colzoom]'); if (t) { if (t.dataset.colcfd) cfdRun(t.dataset.colcfd); else zoom(); } });
@@ -69,7 +88,7 @@
   const colRender = () => {
     const box = q('#colBox'); if (!box) return;
     const e = route() === 'manifold' ? got[colUrl] : null, d = e && e.d, s = d && d.sizes, why = route() === 'manifold' ? colWhy || (e && e.err) : '';
-    const html = C.collector.collectorHtml(col(), s ? { side: s.side / 1e3, side_end: s.side_end / 1e3, blend: s.blend / 1e3, passages: s.passages } : null);
+    const html = C.collector.collectorHtml(col(), s ? { side: s.side / 1e3, side_end: s.side_end / 1e3, blend: s.blend / 1e3, passages: s.passages } : null, d && d.tuned);
     box.innerHTML = html + (why ? '<div class="note">Not shown: ' + H(why) + '</div>' : '')
       + (d && !why ? '<div class="v3l">Fluid volume ' + fmt(d.volume_mm3 / 1e3, 2) + ' mL</div><div class="act"><a class="bt sm" href="' + colUrl + '&stl=true" download>Save the fluid volume, STL</a></div>' : '')
       + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
@@ -77,9 +96,13 @@
       + (route() === 'manifold' && !why ? cfdHtml() : '');
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
-  document.addEventListener('change', e => {
+  document.addEventListener('change', async e => {
     const k = e.target.dataset && e.target.dataset.col; if (!k) return;
-    const next = C.collector.collectorEdit(col(), k, ['side', 'side_end', 'blend'].includes(k) && e.target.value !== '' ? KIND.Lmm.from(+e.target.value) * 1000 : e.target.value);      // typed in the unit on screen
+    let value = e.target.value;
+    if (['side', 'side_end', 'blend', 'bore'].includes(k) && value !== '') value = KIND.Lmm.from(+value) * 1000;      // typed in the unit on screen
+    if (k === 'version' && value === 'tuned') value = (got[colUrl] && got[colUrl].d && got[colUrl].d.tuned) || (await versions()).versions[1].settings;
+    if (value == null || value === 'own') return colRender();
+    const next = C.collector.collectorEdit(col(), k, value);
     if (JSON.stringify(next) !== JSON.stringify(col())) { engine.edit('collector', next); C.afterEdit(); show(); }
     colRender();
   });

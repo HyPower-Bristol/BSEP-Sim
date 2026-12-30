@@ -86,9 +86,11 @@ def test_endpoints():
 def test_page_part():
     js = """const vm=require('vm'),fs=require('fs'),C={};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),{CAE:C});
 const k=C.collector, m=k.collectorEdit(null,'route','manifold'), s=k.collectorEdit(m,'side','6');
-console.log(JSON.stringify([m,s,k.collectorEdit(s,'side','-1'),k.collectorEdit(m,'route','port'),k.collectorHtml(s,null),k.collectorHtml(null,null)]));"""
+console.log(JSON.stringify([m,s,k.collectorEdit(s,'side','-1'),k.collectorEdit(m,'route','port'),k.collectorHtml(s,null),k.collectorHtml(null,null),
+k.collectorEdit(s,'version','topology'),k.collectorEdit(s,'version','simple'),k.versionOf(s,null)]));"""
     out = subprocess.run(["node", "-e", js, str(ROOT / "bsep_sim/web/cae/js/collector.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout
-    m, s, bad, back, shown, plain = json.loads(out)
+    m, s, bad, back, shown, plain, topo, simple, own = json.loads(out)
+    assert topo == {"route": "manifold", "version": "topology"} and simple == m and own == "own"
     assert m == {"route": "manifold"} and s == {"route": "manifold", "side": 0.006} and bad == s and back is None
     assert 'value="6.00"' in shown and "NOT CHECKED" in shown
     assert "<input" not in plain
@@ -102,4 +104,4 @@ vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),{CAE:C,KIND:{Lmm:{to:
 console.log(C.collector.collectorHtml({route:'manifold',side:0.006},null));"""
     out = subprocess.run(["node", "-e", js, str(ROOT / "bsep_sim/web/cae/js/collector.js")], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert 'value="6.00"' in out
-    assert "KIND.Lmm.from(+e.target.value) * 1000" in (ROOT / "bsep_sim/web/cae/js/fittings.js").read_text(encoding="utf-8")
+    assert "KIND.Lmm.from(+value) * 1000" in (ROOT / "bsep_sim/web/cae/js/fittings.js").read_text(encoding="utf-8")

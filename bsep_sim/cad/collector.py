@@ -8,6 +8,7 @@ port: the line from an outlet fitting to behind the injector."""
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -18,19 +19,22 @@ PASSAGES = 4
 TAPER = 0.6
 BLEND = 2.0         # mm
 CORNER = 0.35       # corner radius of the ring section over its side
+TOPOLOGY = Path(__file__).resolve().parents[2] / "data/verification/collector_cfd/topology.npz"   # demo engine only
 
 
-def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None):
-    """The sizes in use, mm. area: flow area of all channels at the injector end, mm2. A passage carries 1/passages of it at the channel speed."""
+def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None, bore=None, angle=None):
+    """The sizes in use, mm (angle: deg). area: flow area of all channels at the injector end, mm2. Without `bore` a passage carries 1/passages of
+    it at the channel speed. angle: half angle at which a passage opens towards the injector; d_exit is its diameter there."""
     if area <= 0 or n_channels < 1:
         raise ValueError("the jacket has no flow area")
     n = passages or PASSAGES
-    d = math.sqrt(4.0 * area / (math.pi * n))
+    d = bore or math.sqrt(4.0 * area / (math.pi * n))
     side = side or 1.25 * d
     side_end = min(side_end or TAPER * side, side)
     d = min(d, side)
     flare = min(BLEND if blend is None else blend, (side - d) / 2.0)
-    return dict(side=side, side_end=side_end, blend=flare, passages=n, d=d)
+    a = angle or 0.0
+    return dict(side=side, side_end=side_end, blend=flare, passages=n, d=d, angle=a, d_exit=d + 2.0 * FLANGE_T * math.tan(math.radians(a)))
 
 
 def ring_mesh(r_in, x0, side, corner, n_theta=180, n_sec=64):
@@ -73,8 +77,9 @@ def ring_mesh(r_in, x0, side, corner, n_theta=180, n_sec=64):
     return V, F
 
 
-def passage_mesh(d, length, flare, n_seg=48, n_flare=12):
-    """Closed triangle mesh of a round passage along +x with a quarter-circle blend (fillet) flaring its entry."""
+def passage_mesh(d, length, flare, n_seg=48, n_flare=12, angle=0.0, x_cone=0.0):
+    """Closed triangle mesh of a round passage along +x with a quarter-circle blend (fillet) flaring its entry. From x_cone on it opens at
+    the half angle `angle` (deg)."""
     if d <= 0 or flare < 0 or length < flare or length <= 0:
         raise ValueError("Invalid parameters for passage_mesh geometry.")
     d = float(d)
@@ -97,6 +102,10 @@ def passage_mesh(d, length, flare, n_seg=48, n_flare=12):
         else:
             x_profile = x_flare
             r_profile = r_flare
+    if angle:
+        xs = np.union1d(x_profile, [min(x_cone, length)])
+        r_profile = np.interp(xs, x_profile, r_profile) + math.tan(math.radians(angle)) * np.maximum(xs - x_cone, 0.0)
+        x_profile = xs
     num_rings = len(x_profile)
     theta = np.linspace(0.0, 2.0 * np.pi, n_seg, endpoint=False)
     cos_t = np.cos(theta)
@@ -174,7 +183,7 @@ def fluid(r_in, x_head, area, n_channels, **over):
     parts = [solid(*ring_mesh(r_in, x_head, shape.side, CORNER * s["side"]))]
     inside = 0.25 * s["side_end"]                                                   # mm the passage starts inside the ring, so that the union has no coincident faces
     length = inside + FLANGE_T
-    V, F = passage_mesh(s["d"], length, min(s["blend"], length))
+    V, F = passage_mesh(s["d"], length, min(s["blend"], length), angle=s["angle"], x_cone=inside)
     for k in range(n):
         th = shape.offset + 2.0 * math.pi * k / n
         r = float(shape.radius(th))
@@ -184,6 +193,64 @@ def fluid(r_in, x_head, area, n_channels, **over):
     u = m3.Manifold.batch_boolean(parts, m3.OpType.Add)
     mesh = u.to_mesh64()
     return np.asarray(mesh.vert_properties)[:, :3], np.asarray(mesh.tri_verts, np.int64), s, float(u.volume())
+
+
+def topology(path=TOPOLOGY):
+    """(V, F, stored values) of the whole ring of a topology-optimised fluid volume (tools/collector_topology.py, mm), stored as the
+    sector of one passage."""
+    import manifold3d as m3
+    z = np.load(path)
+    n, n_ch = int(z["passages"]), int(z["n_channels"])
+    V, F = z["V"] * 1e-3, z["F"]
+    parts = []
+    for k in range(n):
+        th = port_offset(n_ch, n) + 2.0 * math.pi * k / n
+        W = np.column_stack([V[:, 0], V[:, 1] * math.cos(th) - V[:, 2] * math.sin(th), V[:, 1] * math.sin(th) + V[:, 2] * math.cos(th)])
+        parts.append(m3.Manifold(m3.Mesh64(vert_properties=W, tri_verts=np.asarray(F, np.uint64))))
+    u = m3.Manifold.batch_boolean(parts, m3.OpType.Add)
+    mesh = u.to_mesh64()
+    return np.asarray(mesh.vert_properties)[:, :3], np.asarray(mesh.tri_verts, np.int64), {k: z[k].item() for k in z.files if z[k].ndim == 0}
+
+
+def topology_at(r_in, x_head, n_channels):
+    """The stored topology-optimised ring placed on a jacket, like fluid(). Raises ValueError for any other jacket than the one it was made for."""
+    V, F, made = topology()
+    if made["n_channels"] != n_channels or abs(made["r_in"] - r_in) > 1.0:
+        raise ValueError("the topology-optimised shape was made for the demo engine's jacket. Another design needs its own run of tools/collector_topology.py")
+    r = np.hypot(V[:, 1], V[:, 2])
+    V = V * np.column_stack([np.ones(len(V)), *[1.0 + (r_in - made["r_in"]) / r] * 2])      # the preview's jacket radius can differ by the closeout
+    t = V[F]
+    volume = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6)
+    return V + [x_head, 0.0, 0.0], F, dict(passages=made["passages"], d=made["d_out"]), volume
+
+
+ROOF_DEG = 40.0     # a cavity roof flatter than this from the build plate counts as unsupported (the printed limit is 45, 5 deg tolerance)
+SHELL = 1.0         # mm, wall round the ring for the metal estimate, as cad.params shell minimum
+
+
+def measures(V, F, r_in, x_head):
+    """Metal and print figures of a fluid volume, mm: the metal of a SHELL wall round the ring less the flange metal its passages take away
+    (mm3), and the area of cavity roof flatter than ROOF_DEG, building from the injector towards the nozzle (mm2). Not sized for pressure."""
+    import manifold3d as m3
+    t = V[F]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    a = np.linalg.norm(n, axis=1) / 2
+    n = n / np.maximum(2 * a, 1e-30)[:, None]
+    mid = t.mean(1)
+    ring = (mid[:, 0] > x_head + 0.05) & (np.hypot(mid[:, 1], mid[:, 2]) > r_in + 0.05)
+    body = m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, np.float64), tri_verts=np.asarray(F, np.uint64)))
+    flange = body.trim_by_plane((-1.0, 0.0, 0.0), -x_head).volume()
+    return dict(metal=float(a[ring].sum() * SHELL - flange), roof=float(a[(n[:, 0] > math.cos(math.radians(ROOF_DEG))) & (mid[:, 0] > x_head + 0.05)].sum()))
+
+
+# the settings the CFD screen chose, as multiples of the automatic passage diameter of four passages (demo engine: side 8, bore 6 mm)
+TUNED = dict(bore=1.1663, side=1.5551, side_end=0.7776, blend=0.1944)
+
+
+def tuned(n_channels, area):
+    """The shape-tuned `collector` config values for a jacket with this flow area of all channels, mm2."""
+    d = math.sqrt(4.0 * area / (math.pi * PASSAGES))
+    return dict({k: round(v * d * 1e-3, 5) for k, v in TUNED.items()}, passages=PASSAGES)
 
 
 def line(x0, r0, x1, r1, radius, th=0.0, bend=None, n_seg=24):
