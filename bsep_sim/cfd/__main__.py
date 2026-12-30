@@ -154,7 +154,7 @@ def main(argv=None, prog="bsep cfd"):
         else:
             r = cases.read(a.folder)
             if a.short:
-                print(json.dumps(_short(_plain({k: v for k, v in r.items() if k != "prediction"})), separators=(",", ":")))
+                print(json.dumps(_short(_plain({k: v for k, v in r.items() if k not in ("prediction", "view")})), separators=(",", ":")))
             else:
                 _show(r)
     except (of.OpenFOAMError, ValueError, OSError) as e:

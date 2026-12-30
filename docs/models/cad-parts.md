@@ -223,4 +223,8 @@ Make > Body features adds mounting lugs, outside ribs and a scalloped flange (co
 - Joints at the manifold rings are not blended.
 - NOT CHECKED: the strength of lugs, ribs and the scalloped flange. No solver result changes.
 
-The built-in fuel manifold shown in the same view is made by `cad/collector.py`.
+## Fuel outlet on the 3-D view
+
+`bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+
+`bsep_sim/cfd/collector_case.py` runs the built-in manifold in 3-D. See [Fuel manifold CFD](../verification/collector-cfd.md).

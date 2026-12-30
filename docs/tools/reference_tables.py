@@ -81,13 +81,13 @@ PLACE = {"chamber": "at the chamber", "throat": "at the throat", "exit": "at the
          "points": "as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m"}
 UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
-    "collector": "How the fuel leaves the jacket, drawn on the 3-D view. No solver reads it.",
     "fittings": "Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).",
     "body": "Outside features of the body. No solver reads them and their strength is NOT CHECKED. See [CAD parts](../models/cad-parts.md#body-features).",
     "body.lugs": "Mounting lugs.",
     "body.ribs": "Outside ribs.",
     "fittings.inlet": "The coolant inlet fitting.",
     "fittings.outlet": "The coolant outlet fitting.",
+    "collector": "How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet-on-the-3-d-view).",
     "igniter": "The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).",
     "manifold_shape": "Ports and size limits of the ring that feeds the jacket. See [Jacket manifold shape](../models/manifold-shape.md).",
     "injector_face": "The plate between the fuel gallery and the chamber. See [Injector face](../models/heat-injector-face.md).",
