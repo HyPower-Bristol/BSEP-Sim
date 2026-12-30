@@ -283,13 +283,16 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return got
 
     def body_design(d):
-        from bsep_sim.engine.config import Body, Isogrid, Mount
+        from bsep_sim.engine.config import Body, Engraving, Isogrid, Mount
         cfg = d["config"]
         spec, mount, grid = cfg.get("body"), cfg.get("mount"), cfg.get("isogrid")
         grid = None if grid is None else Isogrid.model_validate(grid).model_dump()
         spec = Body.model_validate(spec or {}).model_dump()
         mount = Mount.model_validate(mount).model_dump() if mount else None
-        return spec, mount, grid, cad_design(cfg)
+        P, thrust, c = cad_design(cfg)
+        if grid and cfg.get("engraving"):      # the pattern leaves the marks bare
+            P = dict(P, engraving=Engraving.model_validate(cfg["engraving"]).model_dump())
+        return spec, mount, grid, (P, thrust, c)
 
     def grid_shell(grid, P, thrust, cfg):
         """What structures/isogrid.analyse needs about the shell under the pattern."""

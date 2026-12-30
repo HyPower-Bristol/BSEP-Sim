@@ -15,6 +15,7 @@ from bsep_sim.structures.isogrid import families
 SINK = 0.6      # mm the solid reaches into the wall, so that the union has no coincident faces
 LIFT = 0.25     # mm the view lifts the solid off the body
 ROWS = 60       # smallest number of grid points around one rib cell
+MARK_GAP = 1.0  # mm of bare wall round an engraved mark before the pattern starts to rise
 
 
 def extent(P, spec):
@@ -115,6 +116,30 @@ def heights(P, spec, mount, u, th):
     return H
 
 
+def plain(P, spec, u, th):
+    """Factor on skin and ribs over the grid u x th: 0 under an engraved mark, so that the pattern neither buries it nor roofs over a cut."""
+    keep = np.ones((len(u), len(th)))
+    marks = (P.get("engraving") or {}).get("marks", [])
+    if not any(m["on"] and m["place"] != "flange" for m in marks):
+        return keep
+    from bsep_sim.cad import engraving
+    fade = max(spec["fade"] * 1e3, 1e-6)
+    r = np.interp(u, P["wall"]["z"], P["wall"]["ro"])[:, None]
+    for row in engraving.build(P, dict(P["engraving"], marks=[m for m in marks if m["place"] != "flange"]), h=0.25):
+        if "error" in row:
+            continue
+        mark = [m for m in marks if m["place"] != "flange"][row["index"]]
+        for c, V in enumerate(np.split(row["V"], mark["copies"])):
+            mid = math.radians(mark["angle"] + 360.0 * c / mark["copies"])
+            a = np.angle(np.exp(1j * (np.arctan2(V[:, 1], V[:, 0]) - mid)))
+            z = V[:, 2] - P["frame"]["zc0"]
+            d = np.angle(np.exp(1j * (th - mid)))
+            arc = r * np.maximum(np.maximum(a.min() - d, d - a.max()), 0)[None, :]
+            du = np.maximum(np.maximum(z.min() - u, u - z.max()), 0)[:, None]
+            keep *= _smooth((np.hypot(du, arc) - MARK_GAP) / fade)
+    return keep
+
+
 def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     """((V, F, N), volume mm3, notes) of the pattern solid, or None when there is no room. `split` (mm along z) keeps one side, for the jacket halves.
     Without `hidden`, only the outer face, for the view: the rest is inside the body."""
@@ -132,7 +157,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     H = heights(P, spec, mount, u, th)
     r = np.interp(u, u_w, r_w)
     slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
-    T = (spec["skin"] * 1e3 + H) * slope[:, None]
+    T = (spec["skin"] * 1e3 + H) * plain(P, spec, u, th) * slope[:, None]
     # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
     out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
@@ -189,7 +214,7 @@ def join(d, G, x, y, z):
         nth = int(min(circ / 0.4, 1600))
         th = 2 * np.pi * np.arange(nth) / nth
         r = np.interp(u, G["u"], G["ro"])
-        T = (heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
+        T = (heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3) * plain(P, spec, u, th) * np.hypot(1.0, np.gradient(r, u))[:, None]
         grid = G["isogrid"] = (u, np.c_[T, T[:, :1]])
     u, T = grid
     a, rho = -z, np.hypot(x, y)
