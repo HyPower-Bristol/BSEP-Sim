@@ -353,7 +353,8 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
     }
     stages = [of.Stage(["blockMesh", "-region", "fluid"]), of.Stage(["blockMesh", "-region", "solid"]), of.Stage(["checkMesh", "-region", "fluid"]),
               of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["decomposePar", "-allRegions"]),
-              of.Stage(["chtMultiRegionSimpleFoam"], parallel=True, solver=True)]
+              of.Stage(["chtMultiRegionSimpleFoam"], parallel=True, solver=True),
+              of.Stage(["reconstructPar", "-allRegions"])]
 
     from bsep_sim.validation.outside import design_of
     x = np.asarray(leg["x"], float)
