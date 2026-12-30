@@ -176,6 +176,10 @@ A `deposit` layer adds a series resistance under the Bartz coefficient, so the w
 
 The coolant heating of four regeneratively cooled engines gives a separate check of the whole march. See [Regenerative cooling](regen-cooling.md#validation).
 
+## Points that sit off their neighbours
+
+`heat/pointcheck.py` marks a point of a heat table that lies further from the straight line between its neighbours than 15 % of the value on that line and four times the median miss of the table. The two thresholds are choices and are UNVALIDATED. The table is used as given. `gas_side.ratio_smooth` replaces the marked points by the line, and the run's flags say so.
+
 ## References
 
 <!-- references -->

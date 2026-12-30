@@ -547,6 +547,7 @@ class GasSide(_M):
     an extrapolation away from that engine's pressure, size and mixture (flagged). None of these is a fit."""
     scale: float = Field(1.0, gt=0, description="multiplier on Bartz (1 = as published, 0.247 = the 2.3x case)")
     ratio_table: str | None = Field(None, description="CSV path relative to the repository: CFD/Bartz ratio along x/r_t")
+    ratio_smooth: bool = Field(False, description="use the table with the points that sit off their neighbours replaced by the line between them (bsep_sim.heat.pointcheck); the raw table is the default")
     radiation: bool = Field(False, description="add H2O and CO2 gas radiation to the wall heat flux "
                             "(Kirchberger et al. 2008 correlation, bsep_sim.heat.radiation); off by default, UNVALIDATED")
     roughness: GasRoughness | None = Field(None, description="rough hot wall (off by default); UNVALIDATED for combustion gas")
@@ -824,7 +825,7 @@ class StatedError(_M):
 
 
 # design limits by name, with the side each one needs ("either": a minimum, a maximum or both)
-LIMIT_SIDES = {"T_wg_max": "max", "T_wg_melt": "max", "fuel_p_margin": "min", "ox_p_margin": "min", "l_star": "either", "liner_min": "min", "channel_min": "min", "rib_min": "min", "roof_min": "min", "closeout_min": "min",
+LIMIT_SIDES = {"T_wg_max": "max", "T_wg_melt": "max", "fuel_p_margin": "min", "ox_p_margin": "min", "l_star": "either", "liner_min": "min", "channel_min": "min", "rib_min": "min", "rib_max": "max", "roof_min": "min", "closeout_min": "min",
                "print_height": "max", "throat_diameter": "min", "exit_diameter": "max", "length": "max"}
 
 

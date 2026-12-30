@@ -527,6 +527,8 @@ class ExtGas:
             C *= cfg.gas_side.scale
             if cfg.gas_side.ratio_table:
                 label, *ratio = an.gas_side_ratio(cfg.gas_side.ratio_table)
+                if cfg.gas_side.ratio_smooth:
+                    ratio[1] = an.smooth_points(*ratio)
                 xr_end = float(ratio[0][-1])
                 self.flags.append(f"gas side on the extension: ratio table '{label}' ends at x/r_t {xr_end:.1f}. Its end value is "
                                   "held beyond (UNVALIDATED extrapolation)")

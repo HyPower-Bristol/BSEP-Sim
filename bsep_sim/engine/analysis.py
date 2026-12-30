@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from bsep_sim.heat.pointcheck import off_points, smooth_points
 from bsep_sim.engine import wall_limit
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
@@ -943,6 +944,15 @@ def _regen(res: EngineResult):
         if cfg.gas_side.ratio_table:
             label, *ratio = gas_side_ratio(cfg.gas_side.ratio_table)
             res.flags.append(f"GAS SIDE from ratio table '{label}', carried to this engine by x/r_t: UNVALIDATED off the engine it was run for")
+            off = off_points(*ratio)
+            if off:
+                at = ", ".join(f"{ratio[0][i]:.2f}" for i in off)
+                if cfg.gas_side.ratio_smooth:
+                    ratio[1] = smooth_points(*ratio)
+                    res.flags.append(f"GAS SIDE table SMOOTHED as chosen: the values at x/r_t {at} are replaced by the line between their neighbours, UNVALIDATED")
+                    label += ", smoothed"
+                else:
+                    res.flags.append(f"GAS SIDE table has points that sit off their neighbours at x/r_t {at}. The table is used as given")
         if cfg.gas_side.scale != 1.0:
             label += f" x{cfg.gas_side.scale:g}"
             res.flags.append(f"GAS SIDE x{cfg.gas_side.scale:g} on {'the integral model' if cfg.gas_side.model == 'integral' else 'Bartz'}: an assumption about the injector and near-wall gas, UNVALIDATED for this engine")

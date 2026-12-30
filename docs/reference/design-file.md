@@ -548,6 +548,7 @@ Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md
 |---|---|---|---|
 | `gas_side.scale` | Multiplies the heat flux of the Bartz equation. 1 leaves it as published |  | `1` |
 | `gas_side.ratio_table` | Heat-load table. CSV path relative to the repository: CFD/Bartz ratio along x/r_t |  |  |
+| `gas_side.ratio_smooth` | Use the table with the points that sit off their neighbours replaced by the line between them. The raw table is the default |  | no |
 | `gas_side.radiation` | Add H2O and CO2 gas radiation to the wall heat flux (Kirchberger et al. 2008 correlation). Off by default, UNVALIDATED |  | no |
 | `gas_side.roughness.ks` | Equivalent sand-grain roughness ks, m |  |  |
 | `gas_side.roughness.k_rms` | Rms roughness height, m (ks by Flack-Schultz Eq 27) |  |  |

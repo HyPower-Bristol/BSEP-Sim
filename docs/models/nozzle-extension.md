@@ -175,6 +175,8 @@ The seal temperature against the limit you give. The seating load is part of the
 Not included: thermal stress at the joint, conduction into the flange, creep, oxidation, vibration, vehicle acceleration, and the bending of the shell where it meets the flange.
 
 <a id="what-comes-out"></a>
+With `bolt_angles` or `bolt_offset` set, each bolt is worked out as part of an elastic bolt group on a rigid flange. The load of bolt i is F/n + F (r_i · I⁻¹ (−c)) + M |I⁻¹ r_i|, where c is the centre of the group from the thrust axis, r_i the bolt from that centre and I the sum of r_i r_iᵀ. Even, centred bolts give F/n + 4 M/(n D). The flange ring formula assumes even spacing, so for these patterns the flange row reads NOT CHECKED. No measured bolt loads have been compared: UNVALIDATED.
+
 ## Results
 
 | Result | What to look for |
