@@ -93,7 +93,7 @@
     },
     update() {
       rowsMake(); q('#banner').innerHTML = C.banner(); C.fillInspector('make'); const t = T1_(), m = C.model, c0 = sec();
-      C.MK.update(); if (C.CADP) C.CADP.render(); if (C.FIT) C.FIT.render(); if (C.BODY) C.BODY.render(); if (C.ENGRAVE) C.ENGRAVE.render();
+      C.MK.update(); if (C.CADP) C.CADP.render(); if (C.FIT) C.FIT.render(); if (C.BODY) C.BODY.render(); if (C.HERO) C.HERO.render(); if (C.ENGRAVE) C.ENGRAVE.render();
       if (!t || !m || !m.S || !c0) { const w = emptyMsg(t ? 'No channels' : 'Calculating'); ['#prnBars', '#ch-roof', '#ch-rib', '#roofHist', '#st-helix', '#st-count', '#geoTbl', '#secStrip'].forEach(x => { const e = q(x); if (e) e.innerHTML = w; }); if (t && m) this.geo(t, null); if (C.massR8) C.massR8.render(); return; }      /* no jacket: the gas side still has its dimensions */
       const pr = c0.printability, S = m.S, xr = [m.xmin, m.xmax];
       const lim = (n, k) => { const v = (A.vars || {})['limit:' + n], l = v && v.state === 'limit' && v.min != null ? v : chk(pr, n); return l && l.min != null ? l.min * (k || 1) : null; }, L = KIND.Lmm.to, rb = lim('rib_min', L(1)), rc = lim('channel_min', L(1)), rn = lim('liner_min', L(1)), O = C.overhangLimit(pr), rt = c0.sections.rib_tip_mm ? sortSec(c0.sections) : null;
