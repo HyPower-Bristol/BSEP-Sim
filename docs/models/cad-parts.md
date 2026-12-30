@@ -212,3 +212,7 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 ## Fittings on the 3-D view
 
 `bsep_sim/cad/fittings.py` draws the coolant inlet and outlet fittings chosen in Make > Fittings (config block `fittings`, off by default). The plain shape comes from the standard NPT and BSPP thread sizes, and its other proportions are our own. A user's maker models (STL or STEP) are read from `~/.bsep-sim/fittings`, or the folder named by `BSEP_FITTINGS_DIR`. This is a preview: the CAD parts, mass, checks and solvers do not include the fittings.
+
+## Looks, pictures and video
+
+Make > Pictures and video (and the box in the 3-D view) sets the look: simple view, metal (the default) or full render with studio light, a dark background, soft shadows and focus blur. It is saved with the design (config `look`) and changes no result. A coloured field keeps the same colours in every look and is not blurred. Export writes a 3840 x 2160 PNG or an 8 s, 1920 x 1080 turntable in the video format the browser can record (MP4 or WebM). Keep the window in front while it records.
