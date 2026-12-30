@@ -525,7 +525,6 @@ How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the 
 | `collector.side_end` | Side midway between transfer passages, m. None = 60 % of side |  |  |
 | `collector.blend` | Blend radius where a transfer passage leaves the ring, m. None = up to 2 mm |  |  |
 | `collector.passages` | Transfer passages into the injector. None = 4 |  |  |
-| `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
 ## `body`
 
@@ -547,6 +546,7 @@ Outside features of the body. No solver reads them and their strength is NOT CHE
 | `body.ribs.bridge` | Straight outer edge across the throat |  | yes |
 | `body.scallop` | Depth of the flange scallops |  |  |
 | `body.fillet` | Blend radius where a lug or rib meets the wall |  | `0.003` |
+| `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
 ## `gas_side`
 
