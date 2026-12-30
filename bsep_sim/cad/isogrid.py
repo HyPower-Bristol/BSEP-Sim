@@ -159,7 +159,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     a_, b_ = sorted((spec["start"] * P["wall"]["L"], spec["end"] * P["wall"]["L"]))
     if a_ < u0 - 0.5 and split is None or b_ > u1 + 0.5 and split is None:
         notes.append(f"Pattern runs from {u0:.0f} to {u1:.0f} mm from the injector face to clear the manifold rings.")
-        t = V[F]
+    t = V[F]
     flat = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])                  # area weighted: a height field shades evenly with one normal per point
     acc = np.zeros_like(V)
     for k3 in range(3):
