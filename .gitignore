@@ -39,6 +39,7 @@ data/external/*
 data/**/*.pdf
 data/**/*.h5
 data/**/*.npz
+!data/verification/collector_cfd/topology.npz
 data/**/full.jsonl
 data/**/papers/
 

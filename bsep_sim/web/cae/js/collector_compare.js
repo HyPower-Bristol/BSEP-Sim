@@ -28,7 +28,7 @@
   const open = d => {
     const box = document.createElement('div');
     box.id = 'colCompare';
-    box.style.cssText = 'position:fixed;inset:5%;z-index:50;background:var(--bg,#111);border:1px solid #666;border-radius:8px;display:flex;flex-direction:column;padding:10px;overflow:auto';
+    box.style.cssText = 'position:fixed;inset:5%;z-index:50;background:var(--surf);color:var(--ink);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;padding:10px;overflow:auto';
     const cols = 'display:grid;grid-template-columns:repeat(' + d.versions.length + ',1fr);gap:8px';
     box.innerHTML = '<div style="display:flex;justify-content:space-between"><b>Fuel manifold versions</b><button class="bt sm" data-colclose>Close</button></div>'
       + '<div style="' + cols + '">' + d.versions.map(v => '<b>' + H(v.name) + '</b>').join('') + '</div>'

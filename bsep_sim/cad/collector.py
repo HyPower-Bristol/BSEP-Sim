@@ -215,8 +215,10 @@ def topology(path=TOPOLOGY):
 def topology_at(r_in, x_head, n_channels):
     """The stored topology-optimised ring placed on a jacket, like fluid(). Raises ValueError for any other jacket than the one it was made for."""
     V, F, made = topology()
-    if made["n_channels"] != n_channels or abs(made["r_in"] - r_in) > 0.01:
+    if made["n_channels"] != n_channels or abs(made["r_in"] - r_in) > 1.0:
         raise ValueError("the topology-optimised shape was made for the demo engine's jacket. Another design needs its own run of tools/collector_topology.py")
+    r = np.hypot(V[:, 1], V[:, 2])
+    V = V * np.column_stack([np.ones(len(V)), *[1.0 + (r_in - made["r_in"]) / r] * 2])      # the preview's jacket radius can differ by the closeout
     t = V[F]
     volume = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6)
     return V + [x_head, 0.0, 0.0], F, dict(passages=made["passages"], d=made["d_out"]), volume
