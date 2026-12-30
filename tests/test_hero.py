@@ -10,6 +10,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from bsep_sim.cad import hero, params
+from bsep_sim.engine.config import Isogrid
 from bsep_sim.server import render_tasks
 from bsep_sim.server.app import create_app
 CONFIG = "configs/demo_3kN_40bar.yaml"
@@ -32,7 +33,7 @@ def test_the_live_view_gets_the_same_body_along_its_axis():
     P = params.params_json(CONFIG)
     G, meshes = hero.view_mesh(P, {"liner": "GRCop42_wrought_extruded"}, h=3.0)
     assert G["colour"] == hero.METALS["copper"][0]
-    assert [m["name"] for m in meshes] == ["body", "faced", "washer", "steel"]
+    assert [m["name"] for m in meshes] == ["body", "faced", "blades0", "blades1", "washer", "steel"]
     for m in meshes:
         assert len(m["index"]) and m["index"].max() < len(m["positions"]) == len(m["normals"]) == len(m["tint"])
         assert np.allclose(np.linalg.norm(m["normals"], axis=1), 1.0, atol=1e-3)
@@ -125,3 +126,55 @@ def test_the_scene_renders(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["blender", "--", str(tmp_path), str(tmp_path / "out.png"), "1"])
     import bsep_sim.cad.hero_scene  # noqa: F401  renders on import
     assert (tmp_path / "out.png").stat().st_size > 1000
+
+
+def closed(F, V):
+    """Every edge of the triangles belongs to exactly two, corners matched by position (seams and ends repeat points)."""
+    _, at = np.unique(np.round(V, 5), axis=0, return_inverse=True)
+    F = at.ravel()[F]
+    edges = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    return np.all(np.unique(edges, axis=0, return_counts=True)[1] % 2 == 0)
+
+
+def test_working_only_near_the_surface_gives_the_same_body(monkeypatch):
+    P = params.params_json(CONFIG)
+
+    def volume(V, F):
+        return np.sum(np.einsum("ij,ij->i", V[F][:, 0], np.cross(V[F][:, 1], V[F][:, 2]))) / 6
+
+    V, F = hero.surface(P, 3.0, view=True)
+    assert closed(F, V)
+    full = hero.distance      # the same field worked out at every point
+    monkeypatch.setattr(hero, "distance", lambda G, x, y, z, view=False: full(G, x, y, z, view=True))
+    W, E = hero.surface(P, 3.0)
+    assert len(E) == len(F) and volume(V, F) == pytest.approx(volume(W, E), rel=1e-3)
+
+
+def test_blades_and_fittings_are_closed_and_face_out():
+    G = hero.layout(params.params_json(CONFIG))
+    for V, F, tone in hero.blades(G):
+        assert closed(F, V) and tone.shape == F.shape
+        assert np.sum(np.einsum("ij,ij->i", V[F][:, 0], np.cross(V[F][:, 1], V[F][:, 2]))) > 0
+        assert np.hypot(V[:, 0], V[:, 1]).min() > G["Rt"] - 1.0
+    for bore in (0.0, 3.0):
+        T, N, tone = hero._prism(6, 10.0, 0.0, 8.0, 0.0, bore)
+        assert closed(np.arange(3 * len(T)).reshape(-1, 3), T.reshape(-1, 3)) and N.shape == T.shape and tone.shape == T.shape[:2]
+        assert np.allclose(np.linalg.norm(N, axis=2), 1.0)
+
+
+def test_the_live_view_draws_isogrid_ribs_as_their_own_mesh():
+    P = params.params_json(CONFIG)
+    spec = Isogrid().model_dump(mode="json")
+    G, meshes = hero.view_mesh(P, {"isogrid": spec}, h=3.0)
+    m = next(m for m in meshes if m["name"] == "isogrid")
+    assert m["index"].max() < len(m["positions"]) == len(m["normals"]) == len(m["tint"])
+    rho = np.hypot(m["positions"][:, 1], m["positions"][:, 2])
+    R = np.interp(m["positions"][:, 0], G["u"], G["ro"])
+    assert (rho - R).max() > (spec["skin"] + spec["rib_h"]) * 1e3 - 0.3
+
+
+def test_a_draft_body_is_coarser(monkeypatch):
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    sizes = [len(render_tasks.body(config(), draft)["meshes"][0]["index"]) for draft in (True, False)]
+    assert sizes[0] < 0.5 * sizes[1]

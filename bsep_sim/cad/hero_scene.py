@@ -204,7 +204,25 @@ ramp.color_ramp.interpolation = "EASE"
 ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.05, (0.0095, 0.015, 0.026, 1)
 ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.75, (0.0009, 0.0012, 0.002, 1)
 wt.links.new(away.outputs["Value"], ramp.inputs["Fac"])
-wt.links.new(ramp.outputs["Color"], back.inputs["Color"])
+# the camera sees that backdrop. Reflections see it too, plus a soft ceiling, so that a flat face turned upwards has something to mirror
+up = wt.nodes.new("ShaderNodeSeparateXYZ")
+wt.links.new(wt.nodes.new("ShaderNodeTexCoord").outputs["Generated"], up.inputs[0])
+ceiling = wt.nodes.new("ShaderNodeValToRGB")
+ceiling.color_ramp.elements[0].position, ceiling.color_ramp.elements[0].color = 0.35, (0.0, 0.0, 0.0, 1)
+ceiling.color_ramp.elements[1].position, ceiling.color_ramp.elements[1].color = 1.0, (0.22, 0.24, 0.28, 1)
+wt.links.new(up.outputs["Z"], ceiling.inputs["Fac"])
+seen = wt.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"]
+hide = wt.nodes.new("ShaderNodeMix")
+hide.data_type = "RGBA"
+wt.links.new(seen, hide.inputs["Factor"])
+wt.links.new(ceiling.outputs["Color"], hide.inputs["A"])
+total = wt.nodes.new("ShaderNodeMix")
+total.data_type, total.blend_type = "RGBA", "ADD"
+total.inputs["Factor"].default_value = 1.0
+wt.links.new(ramp.outputs["Color"], total.inputs["A"])
+hide.inputs["B"].default_value = (0.0, 0.0, 0.0, 1)
+wt.links.new(hide.outputs["Result"], total.inputs["B"])
+wt.links.new(total.outputs["Result"], back.inputs["Color"])
 
 L = G["L"]
 mid = Vector((0, 0, -L / 2))
@@ -224,6 +242,7 @@ light((330, 110, 60), 2.0e6, 110, (0.70, 0.80, 1.0))         # rim, right
 light((-290, 230, -30), 0.9e6, 110, (0.95, 0.74, 0.70))      # rim, left
 light((180, -420, -100), 0.7e6, 340, (0.78, 0.84, 1.0))     # fill
 light((-60, -330, -330), 0.6e6, 90, (1.0, 0.86, 0.80))       # low, catches the faced underside of the flange
+light((40, -120, 420), 0.9e6, 260, (0.90, 0.93, 1.0))        # overhead, or the back of a thrust plate renders black
 
 def frame(direction, lens, aspect, margin=1.07):
     """(target, distance) that keeps every part of the engine and its fittings in a tall picture."""

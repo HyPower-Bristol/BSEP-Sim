@@ -51,7 +51,7 @@
   const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
     + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
   /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
-  const METAL = 'uniform float uMetal;uniform float uRough;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
+  const METAL = 'uniform float uMetal;uniform float uRough;uniform vec3 uShade;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
     + 'float lit(vec3 w){vec3 p=(uLMVP*vec4(w,1.0)).xyz*0.5+0.5;float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/1536.0;s+=step(p.z-0.004,dot(texture2D(uSM,p.xy+o),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)));}return s/4.0;}'
     + 'float soft(float x,float c,float w){float d=(x-c)/w;return exp(-d*d);}'
     + 'vec3 studio(vec3 r,float rough){float b=rough*0.3;vec3 c=mix(vec3(0.05,0.06,0.09),vec3(0.30,0.36,0.46),smoothstep(-0.7-b,0.7+b,r.y));'
@@ -59,11 +59,15 @@
     + 'c+=vec3(0.55,0.62,0.75)*soft(r.y,-0.42,0.07+b);'                                             // strip below, so the underside keeps a line
     + 'c+=vec3(0.7,0.65,0.6)*soft(r.x,-0.72,0.14+b)*smoothstep(-0.2,0.5,r.y+0.3);'                  // side box
     + 'c+=vec3(0.7,0.85,1.1)*soft(r.x,0.9,0.12+b);return c;}'
+    /* polished steel in the full render: a dark room with hard-edged lamps all round, so that every facet and chamfer reads apart */
+    + 'vec3 lamps(vec3 r,float rough){float w=rough*0.25;vec3 c=mix(vec3(0.006,0.008,0.012),vec3(0.07,0.085,0.12),smoothstep(-0.2,0.9,r.y));'
+    + 'c+=vec3(1.5,1.4,1.3)*soft(r.x,-0.52,0.11+w)+vec3(0.6,0.75,1.0)*soft(r.x,0.68,0.08+w)+vec3(1.3,1.3,1.35)*soft(r.y,0.78,0.12+w);'
+    + 'c+=vec3(0.5,0.45,0.42)*soft(r.y,-0.6,0.1+w)+vec3(1.0,1.0,1.05)*soft(r.z,0.95,0.2+w)*(0.75+r.x+r.y);return c;}'
     + 'vec3 metal(vec3 albedo,vec3 n,vec3 v,float rough,float sh){vec3 f0=pow(albedo,vec3(2.2))*0.82;float a=rough*rough,a2=a*a;vec3 l=normalize(uKey);vec3 h=normalize(v+l);'
     + 'float nv=max(dot(n,v),1e-3),nl=max(dot(n,l),0.0),nh=max(dot(n,h),0.0);vec3 F=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0);'
     + 'float dd=nh*nh*(a2-1.0)+1.0,k=(rough+1.0)*(rough+1.0)/8.0;vec3 spec=F*(a2/(dd*dd))*nl/(4.0*(nv*(1.0-k)+k)*(nl*(1.0-k)+k));'
-    + 'vec3 Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);vec3 c=min(spec,vec3(4.0))*0.5*sh+studio(reflect(-v,n),rough)*Fe*(1.0-0.45*uFull*(1.0-sh))+f0*0.05;'
-    + 'c=c*(1.0-0.2*uFull)+uFull*(f0*nl*nl*sh*0.5+vec3(0.35,0.5,0.8)*pow(1.0-nv,3.0)*0.2);'
+    + 'vec3 Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);Fe*=mix(vec3(1.0),albedo,0.75*uFull);vec3 c=min(spec,vec3(4.0))*0.5*sh+mix(studio(reflect(-v,n),rough),lamps(reflect(-v,n),rough),uFull*clamp((0.55-rough)/0.25,0.0,1.0))*Fe*(1.0-0.45*uFull*(1.0-sh))+f0*0.05;'
+    + 'c=c*(1.0-0.33*uFull)+uFull*(f0*nl*nl*sh*0.3*smoothstep(0.25,0.5,rough)+vec3(0.35,0.5,0.8)*pow(1.0-nv,3.0)*0.08);'
     + 'c=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0);return pow(c,vec3(1.0/2.2));}';
   /* surface texture of a finish, in object millimetres (x is the engine axis and the build direction): grain, print layers as rings of constant x, turning
      marks as rings round the axis on end faces. Each detail fades out as it nears the pixel size uPx. uFin = grain, layer, tool strength. */
@@ -82,7 +86,7 @@
   const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP + METAL + GRAIN
     + 'void main(){if(clipped(vW))discard;vec3 n=normalize(vN);vec3 vd=uOrtho>0.5?vec3(0.0,0.0,1.0):normalize(-vE);if(dot(n,vd)<0.0)n=-n;'
     + 'vec3 base=uBase;if(vV>=0.0){float b=floor(min(vV,0.9999)*uNB);base=texture2D(uLut,vec2((b+0.5)/uNB,0.5)).rgb;}if(uFlatOn>0.5)base=uFlat;'
-    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){float rough=uRough;finish(base,n,rough);float tn=-vV-1.0;base*=tn>0.0?mix(vec3(1.0),vec3(0.62,0.54,0.6),min(tn,1.0)):mix(vec3(1.0),vec3(1.37,1.34,1.27),min(-tn,1.0));gl_FragColor=vec4(metal(base,n,vd,rough,uFull>0.5?lit(vW):1.0)*uAlpha,uAlpha);return;}'
+    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){float rough=uRough;finish(base,n,rough);float tn=-vV-1.0;base*=tn>0.0?mix(vec3(1.0),uShade,min(tn,1.0)):mix(vec3(1.0),vec3(1.37,1.34,1.27),min(-tn,1.0));gl_FragColor=vec4(metal(base,n,vd,rough,uFull>0.5?lit(vW):1.0)*uAlpha,uAlpha);return;}'
     + 'vec3 k=normalize(vec3(-0.45,0.62,0.64));float d=max(dot(n,k),0.0);float hemi=0.5+0.5*n.y;'
     + 'vec3 r=normalize(vec3(0.72,0.22,-0.66));float rimd=max(dot(n,r),0.0);float fres=pow(1.0-max(dot(n,vd),0.0),2.4);'
     + 'float sp=pow(max(dot(n,normalize(k+vd)),0.0),44.0);'
@@ -132,6 +136,7 @@
   const finishOf = (mat, group, cut, choice) => {
     if (group === 'fit' || group === 'hero-steel') return FINISH.steel;
     if (group === 'mach') return FINISH[family(mat)].machined;      // faces of the mount machined after printing
+    if (group === 'hero-blast') return ['#c6c9d0', 0.46, 0.2, 0, 0];      // the bead blasted mount hardware of the full render
     if (group === 'hero-faced') return ['faced', 0.34, 0.05, 0, 0.5];
     if (group === 'hero-washer') return ['#edad79', 0.22, 0.05, 0, 0];
     if (group === 'body') group = 'closeout';      // lugs, ribs and flange are printed with the outer wall
@@ -450,7 +455,9 @@
   VP.fit = function () {
     const g = this.g; if (!g) return; const { b, r, u } = this.basis(), [W, Hh] = this.size(); if (W < 50 || Hh < 50) { this.needFit = true; return; } this.needFit = false; const asp = W / Hh, c = this.cam, ctr = [(g.x0 + g.x1) / 2, 0, 0], ty = Math.tan(c.fov / 2) * 0.93, tx = ty * asp; let d = 1;
     c.target = ctr; const R = Math.max(g.rmax, ...Object.values(this.fitCache || {}).map(e => e.reach));
-    for (const x of [g.x0 - 22, g.x1]) for (const y of [-R, R]) for (const z of [-g.rmax, g.rmax]) { const p = vsub([x, y, z], ctr), px = vdot(p, r), py = vdot(p, u), pz = vdot(p, b); d = Math.max(d, c.ortho ? Math.max(Math.abs(py) / ty, Math.abs(px) / tx) : Math.max(Math.abs(px) / tx + pz, Math.abs(py) / ty + pz)); }
+    const F_ = Object.values(this.fitCache || {}), x0 = Math.min(g.x0 - 22, ...F_.map(e => e.x0)), x1 = Math.max(g.x1, ...F_.map(e => e.x1));
+    c.target = [(x0 + x1) / 2, 0, 0]; ctr[0] = c.target[0];
+    for (const x of [x0, x1]) for (const y of [-R, R]) for (const z of [-g.rmax, g.rmax]) { const p = vsub([x, y, z], ctr), px = vdot(p, r), py = vdot(p, u), pz = vdot(p, b); d = Math.max(d, c.ortho ? Math.max(Math.abs(py) / ty, Math.abs(px) / tx) : Math.max(Math.abs(px) / tx + pz, Math.abs(py) / ty + pz)); }
     c.dist = d; this.invalidate();
   };
   VP.setView = function (name) { const v = VIEWS[name] || VIEWS.iso; this.cam.yaw = v[0] * D2R; this.cam.pitch = v[1] * D2R; this.fit(); this.updateBar(); };
@@ -509,7 +516,7 @@
     if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
     /* a mesh whose positions are already in view coordinates */
     const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
-    if (hero) for (const M of hero.meshes) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, turn: p => p, shift: [this.g.x0, 0, 0] };
+    if (hero) for (const M of hero.meshes) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
     else if (this.shiny()) {
       for (const port of ['inlet', 'outlet']) {
         const spec = F[port]; if (!spec || (port === 'outlet' && man)) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
@@ -533,15 +540,15 @@
     for (const name in want) {
       const w = want[name]; let e = this.fitCache[name];
       if (!e) {
-        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0;
-        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
+        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0, x0 = Infinity, x1 = -Infinity;
+        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
         if (w.index) ib.a = w.index, ib.n = w.index.length; else for (let i = 0; i + 2 < w.P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
-        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, field: !!w.val };
+        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, x0, x1, field: !!w.val };
         if (w.val) { e.mesh.val.set(w.val); this.pushVal(e.mesh); }
-        if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; }
+        if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; e.shade = w.shade; }
         this.needFit = true; this.invalidate();      // the view grows to hold it
       }
-      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, whole: true });
+      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, shade: e.shade, whole: true });
     }
     return out;
   };
@@ -551,7 +558,7 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour), 0.47, 0.5, 1, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour), 0.47, 0.4, 0.35, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);

@@ -171,27 +171,62 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     return (V, F, N), vol, notes
 
 
-def join(d, G, x, y, z):
-    """The ribs on the full-render body (cad/hero.py): u = -z there, and the ribs die out at that body's own manifold rings and at the mount."""
+def _raised(G, step):
+    """(u, T): the height of skin and ribs over the body's wall at stations u (mm) and round the axis, or None. The ribs die out at the body's own
+    manifold rings and at the mount. T's last column repeats the first."""
     spec = G["config"].get("isogrid")
     if not spec:
-        return d
+        return None
     P = G["params"]
-    grid = G.get("isogrid")
-    if grid is None:
-        u0, u1 = extent(P, spec)
-        u0, u1 = max(u0, G["head"]["u"] + G["head"]["a"]), min(u1, G["exit"]["u"] - G["exit"]["a"])
-        if u1 - u0 < 5:
-            return d
-        spec = dict(spec, start=u0 / P["wall"]["L"], end=u1 / P["wall"]["L"])
-        u = np.linspace(u0, u1, int((u1 - u0) / 0.4) + 2)
-        circ = 2 * math.pi * float(max(P["wall"]["ro"]))
-        nth = int(min(circ / 0.4, 1600))
-        th = 2 * np.pi * np.arange(nth) / nth
-        r = np.interp(u, G["u"], G["ro"])
-        T = (heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
-        grid = G["isogrid"] = (u, np.c_[T, T[:, :1]])
-    u, T = grid
+    u0, u1 = extent(P, spec)
+    u0, u1 = max(u0, G["head"]["u"] + G["head"]["a"]), min(u1, G["exit"]["u"] - G["exit"]["a"])
+    if u1 - u0 < 5:
+        return None
+    spec = dict(spec, start=u0 / P["wall"]["L"], end=u1 / P["wall"]["L"])
+    u = np.linspace(u0, u1, int((u1 - u0) / step) + 2)
+    nth = int(min(2 * math.pi * float(max(P["wall"]["ro"])) / step, 1600))
+    r = np.interp(u, G["u"], G["ro"])
+    T = (heights(P, spec, P.get("mount"), u, 2 * np.pi * np.arange(nth) / nth) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
+    return u, np.c_[T, T[:, :1]]
+
+
+def view(G, step=0.6):
+    """The ribs as their own mesh for the live view, sharper than the body's grid can draw them: (V, F, N, tint) in the full-render frame, or None."""
+    made = _raised(G, step)
+    if not made:
+        return None
+    u, T = made
+    T = np.vstack([np.zeros(T.shape[1]), T, np.zeros(T.shape[1])])      # the edge walls down to the body
+    u = np.r_[u[0], u, u[-1]]
+    n, m = T.shape
+    rho = np.interp(u, G["u"], G["ro"])[:, None] + np.where(T > 0.05, T, -0.6)
+    th = 2 * np.pi * np.arange(m) / (m - 1)
+    V = np.stack([rho * np.cos(th), rho * np.sin(th), np.broadcast_to(-u[:, None], rho.shape)], axis=-1)
+    du, dt = np.gradient(V, axis=0), np.roll(V[:, :-1], -1, axis=1) - np.roll(V[:, :-1], 1, axis=1)
+    N = np.cross(dt, du[:, :-1])
+    N = np.concatenate([N, N[:, :1]], axis=1)
+    N /= np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-12)
+    out = V.copy()
+    out[..., 2] = 0.0
+    if np.sum(N * out) < 0:
+        N = -N
+    base = (np.arange(n - 1) * m)[:, None] + np.arange(m - 1)
+    raised = np.maximum.reduce([T[:-1, :-1], T[1:, :-1], T[:-1, 1:], T[1:, 1:]]) > 0.05
+    a = base[raised]
+    F = np.concatenate([np.stack([a, a + m, a + m + 1], axis=1), np.stack([a, a + m + 1, a + 1], axis=1)])
+    low, high = float(G["config"]["isogrid"]["skin"]) * 1e3, float(T.max())
+    tint = 0.45 - 0.85 * np.clip((T - low) / max(high - low, 0.1), 0.0, 1.0)      # dark pockets, bright rib tops
+    return V.reshape(-1, 3), F, N.reshape(-1, 3), tint.ravel()
+
+
+def join(d, G, x, y, z):
+    """The ribs on the full-render body (cad/hero.py): u = -z there."""
+    if not G["config"].get("isogrid"):
+        return d
+    made = G.get("isogrid") or _raised(G, 0.4)
+    if not made:
+        return d
+    u, T = G["isogrid"] = made
     a, rho = -z, np.hypot(x, y)
     near = (a >= u[0]) & (a <= u[-1])
     if not near.any():

@@ -13,17 +13,24 @@
   /* ---- the body of the live view ---- */
   const got = {};
   let last = null, err = null, timer = 0, busy = null;
-  /* the meshes of the design as it stands, or the last ones while new ones are drawn (then `done` runs); null before the first */
+  /* the meshes of the design as it stands, or the last ones while new ones are drawn (then `done` runs); null before the first.
+     A change is drawn twice: a coarse body at once, then the fine one. */
+  const read = d => (d.error ? d : { colour: d.colour, mottle: d.mottle, meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
+  const fetchBody = (key, draft, done) => post('/api/render/body', { config: JSON.parse(key), draft }).catch(e => ({ error: String(e) })).then(r => {
+    if (draft && busy !== key) return;      // the design has moved on: no point in the fine one
+    const keys = Object.keys(got); if (keys.length > 3 && !got[key]) keys.forEach(k => delete got[k]);
+    got[key] = Object.assign(read(r), { key: key + (draft ? ' draft' : ''), draft: draft && !r.error });
+    if (!draft && busy === key) busy = null;
+    if (draft && r.error) busy = null;
+    render(); done && done();
+    if (got[key] && got[key].draft) return fetchBody(key, false, done);
+  });
   const meshes = done => {
-    const key = JSON.stringify(config());
-    if (got[key]) { err = got[key].error || null; if (!err) last = got[key]; return err ? null : last; }
+    const key = JSON.stringify(config()), have = got[key];
+    if (have) { err = have.error || null; if (!err) last = have; if (!have.draft) return err ? null : last; }
     if (busy !== key) {
       clearTimeout(timer); busy = key;
-      timer = setTimeout(() => post('/api/render/body', { config: JSON.parse(key) }).catch(e => ({ error: String(e) })).then(d => {
-        const keys = Object.keys(got); if (keys.length > 3) keys.forEach(k => delete got[k]);
-        got[key] = d.error ? d : { key, colour: d.colour, meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) };
-        if (busy === key) busy = null; render(); done && done();
-      }), 400);
+      timer = setTimeout(() => fetchBody(key, !got[key], done), 150);
       render();
     }
     return last;

@@ -6,6 +6,7 @@ statics alone and the room needed to swing. Strength is NOT CHECKED.
 Three kinds of mesh: `printed` (lugs and pins on the wall, part of the body), `bracket` (a separate part bolted to the flange) and `vehicle` (struts and
 actuators, drawn for reference only). Meshes are in mm with (x, y, z) and z the engine axis, as in cad/body.py. Inside this file u is the distance from the
 injector face, towards the nozzle exit, and a, b are the cross axes."""
+import functools
 import math
 
 import numpy as np
@@ -58,7 +59,7 @@ def layout(P, spec):
     return out
 
 
-def _rod(p, q, r, n=24, r_in=0.0):
+def _rod(p, q, r, n=24, r_in=0.0, chamfer=False):
     """(V, F, N) of a closed round bar from p to q, any frame. With `r_in` it is a tube. Six sides or fewer make a flat faced bar (a hex head)."""
     p, q = np.asarray(p, float), np.asarray(q, float)
     d = (q - p) / np.linalg.norm(q - p)
@@ -74,6 +75,12 @@ def _rod(p, q, r, n=24, r_in=0.0):
         F = np.vstack([side(0, n), side(3 * n, 2 * n), side(2 * n, 0), side(n, 3 * n)])
         radial = np.vstack([out, out, -out, -out])
         N = np.concatenate([radial[F[:4 * n]], np.tile(-d, (2 * n, 3, 1)), np.tile(d, (2 * n, 3, 1))])
+    elif chamfer:
+        c = min(0.8, 0.12 * r, 0.3 * float(np.linalg.norm(q - p)))
+        V = np.vstack([p + (r - c) * out, p + c * d + r * out, q - c * d + r * out, q + (r - c) * out, p, q])
+        F = np.vstack([side(0, n), side(n, 2 * n), side(2 * n, 3 * n), np.c_[np.full(n, 4 * n), j, i], np.c_[np.full(n, 4 * n + 1), i + 3 * n, j + 3 * n]])
+        normal = np.vstack([np.tile(-d, (n, 1)), out, out, np.tile(d, (n, 1))])      # rounded over the chamfers
+        N = np.concatenate([normal[F[:6 * n]], np.tile(-d, (n, 3, 1)), np.tile(d, (n, 3, 1))])
     else:
         V = np.vstack([p + r * out, q + r * out, p, q])
         F = np.vstack([side(0, n), np.c_[np.full(n, 2 * n), j, i], np.c_[np.full(n, 2 * n + 1), i + n, j + n]])
@@ -236,12 +243,15 @@ def bracket(P, spec, h):
     return name, V, F, N
 
 
+_turned = functools.partial(_rod, chamfer=True)      # for the parts that are only looked at
+
+
 def _joint(c, side, half, pin, name, zc0):
     """A pin with hex heads through an eye at c, `side` along the pin."""
     head = half + 4.5
-    out = [(f"ref-pin{name}", *_xyz(_rod(c - side * head, c + side * head, 0.48 * pin, 20), zc0))]
+    out = [(f"ref-pin{name}", *_xyz(_turned(c - side * head, c + side * head, 0.48 * pin, 20), zc0))]
     for j, s in enumerate((1.0, -1.0)):
-        out.append((f"ref-head{name}{'ab'[j]}", *_xyz(_rod(c + side * s * head, c + side * s * (head + 0.6 * pin), 0.9 * pin, 6), zc0)))
+        out.append((f"ref-head{name}{'ab'[j]}", *_xyz(_turned(c + side * s * head, c + side * s * (head + 0.6 * pin), 0.9 * pin, 6), zc0)))
     return out
 
 
@@ -252,12 +262,12 @@ def _link(c, end, side, size, rod, name, zc0):
     out = []
     for j, s in enumerate((1.0, -1.0)):
         at = c + side * s * (half + 1.6)
-        out.append((f"ref-ear{name}{'ab'[j]}", *_xyz(_rod(c + side * s * half, c + side * s * (half + 3.2), 0.8 * size["boss"], 24, r_in=0.48 * size["pin"]), zc0)))
-        out.append((f"ref-arm{name}{'ab'[j]}", *_xyz(_rod(at + d * 0.55 * size["boss"], at + d * reach, 0.45 * rod + 1.0, 16), zc0)))
-    out.append((f"ref-yoke{name}", *_xyz(_rod(c + d * reach - side * (half + 3.2), c + d * reach + side * (half + 3.2), 0.75 * rod, 24), zc0)))
-    out.append((f"ref-bar{name}", *_xyz(_rod(c + d * reach, end, rod), zc0)))
+        out.append((f"ref-ear{name}{'ab'[j]}", *_xyz(_turned(c + side * s * half, c + side * s * (half + 3.2), 0.8 * size["boss"], 24, r_in=0.48 * size["pin"]), zc0)))
+        out.append((f"ref-arm{name}{'ab'[j]}", *_xyz(_turned(at + d * 0.55 * size["boss"], at + d * reach, 0.45 * rod + 1.0, 16), zc0)))
+    out.append((f"ref-yoke{name}", *_xyz(_turned(c + d * reach - side * (half + 3.2), c + d * reach + side * (half + 3.2), 0.75 * rod, 24), zc0)))
+    out.append((f"ref-bar{name}", *_xyz(_turned(c + d * reach, end, rod), zc0)))
     for j, at in enumerate((reach + 0.5 * rod, float(np.linalg.norm(end - c)) - 1.6 * rod)):
-        out.append((f"ref-nut{name}{'ab'[j]}", *_xyz(_rod(c + d * at, c + d * (at + 1.1 * rod), 1.45 * rod, 6), zc0)))
+        out.append((f"ref-nut{name}{'ab'[j]}", *_xyz(_turned(c + d * at, c + d * (at + 1.1 * rod), 1.45 * rod, 6), zc0)))
     return out
 
 
@@ -271,7 +281,7 @@ def vehicle(P, spec):
         top = -f["t"] - spec["plate_t"] * 1e3
         for k in range(int(f["n"])):
             ang = f["phase"] + 360.0 * k / f["n"]
-            out.append((f"ref-bolt{k + 1}", *_xyz(_rod(_polar(top - 0.6 * f["bolt_d"], f["pcd"], ang), _polar(top, f["pcd"], ang), 0.82 * f["bolt_d"], 6), zc0)))
+            out.append((f"ref-bolt{k + 1}", *_xyz(_turned(_polar(top - 0.6 * f["bolt_d"], f["pcd"], ang), _polar(top, f["pcd"], ang), 0.82 * f["bolt_d"], 6), zc0)))
     if kind == "gimbal":
         out += _joint(_polar(g["pivot"], 0.0, 0.0), _polar(0.0, 1.0, spec["angle"]), 1.2 * spec["pivot_d"] * 1e3, spec["pivot_d"] * 1e3, "0", zc0)
     if kind not in ("struts",) + TVC:
@@ -285,7 +295,7 @@ def vehicle(P, spec):
         end = _polar(top, R, ang) if kind == "struts" else _polar(g["pivot"] if kind == "gimbal" else top, g["anchor_r"], ang)
         out += _joint(eye, side, size["half"] + 0.8, bore, str(k + 1), zc0) + _link(eye, end, side, size, rod, str(k + 1), zc0)
     if kind == "struts":
-        out.append(("ref-ring", *_xyz(_rod((top - 1.6 * rod, 0, 0), (top + 0.4 * rod, 0, 0), R + 1.6 * rod, 96, r_in=R - 1.6 * rod), zc0)))
+        out.append(("ref-ring", *_xyz(_turned((top - 1.6 * rod, 0, 0), (top + 0.4 * rod, 0, 0), R + 1.6 * rod, 96, r_in=R - 1.6 * rod), zc0)))
     return out
 
 
@@ -435,12 +445,12 @@ def eyes(P, spec):
 
 
 def render_steel(P, spec, h=0.5):
-    """The pivot head or plate, struts, actuators, pins and screws as [(V, F)] in the full-render frame, for the steel of the picture."""
+    """The pivot head or plate, struts, actuators, pins and screws as [(V, F, corner normals)] in the full-render frame, for the steel of the picture."""
     zc0 = P["frame"]["zc0"]
     b = bracket(P, spec, h)
     meshes = ([b] if b else []) + vehicle(P, spec)
     # u becomes -z: turning about x keeps the triangles' sense
-    return [((V - [0, 0, zc0]) * [1, -1, -1], F) for _, V, F, _ in meshes]
+    return [((V - [0, 0, zc0]) * [1, -1, -1], F, N * [1, -1, -1]) for _, V, F, N in meshes]
 
 
 def preview(P, spec, h=1.0):
