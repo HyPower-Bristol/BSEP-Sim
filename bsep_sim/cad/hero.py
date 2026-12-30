@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bsep_sim.cad import params
+from bsep_sim.cad import mounts, params
 from bsep_sim.cad.body import round_union as blend
 from bsep_sim.cad.body_shapes import mesh
 
@@ -66,24 +66,27 @@ def distance(G, x, y, z):
         fin = np.maximum.reduce([np.abs(side) - 1.1, out - line, (R - 2.0) - out, ua - u, u - ub]) - 0.2
         d = blend(d, fin, 1.6)
 
-    # two mounting lugs: a triangular web with a round eye
-    uc, reach, eye = G["lug"]["u"], G["lug"]["reach"], G["lug"]["eye"]
-    for sign in (1.0, -1.0):
-        out, side = sign * x, y
-        tri = np.full(u.shape, -1e3)
-        ua, ub = max(uc - 1.5 * G["Rc"], G["head"]["u"]), uc + 0.75 * G["Rc"]
-        pts = [(ua, np.interp(ua, G["u"], G["ro"]) - 3.0), (uc, reach + 0.7 * eye), (ub, np.interp(ub, G["u"], G["ro"]) - 3.0)]      # the web's foot follows the wall
-        for i in range(3):
-            (u0, r0), (u1, r1) = pts[i], pts[(i + 1) % 3]
-            nu, nr = r1 - r0, u0 - u1
-            sgn = math.copysign(1.0, nu * (pts[(i + 2) % 3][0] - u0) + nr * (pts[(i + 2) % 3][1] - r0))
-            tri = np.maximum(tri, -sgn * (nu * (u - u0) + nr * (out - r0)) / math.hypot(nu, nr))
-        ring = np.hypot(u - uc, out - reach) - eye
-        web = np.minimum(tri, ring)
-        lug = np.maximum(web, np.abs(side) - 3.2) - 0.3
-        d = blend(d, lug, 3.0)
-        d = blend(d, np.maximum(ring, np.abs(side) - 6.0) - 0.4, 1.0)      # the thick eye
-        d = np.maximum(d, -np.maximum(np.hypot(u - uc, out - reach) - 0.46 * eye, np.abs(side) - 9.0))
+    if G.get("mount"):      # the design's own mount (Make > Mounting) takes the place of the two standard lugs
+        d = mounts.join(d, G, x, y, z)
+    else:
+        # two mounting lugs: a triangular web with a round eye
+        uc, reach, eye = G["lug"]["u"], G["lug"]["reach"], G["lug"]["eye"]
+        for sign in (1.0, -1.0):
+            out, side = sign * x, y
+            tri = np.full(u.shape, -1e3)
+            ua, ub = max(uc - 1.5 * G["Rc"], G["head"]["u"]), uc + 0.75 * G["Rc"]
+            pts = [(ua, np.interp(ua, G["u"], G["ro"]) - 3.0), (uc, reach + 0.7 * eye), (ub, np.interp(ub, G["u"], G["ro"]) - 3.0)]      # the web's foot follows the wall
+            for i in range(3):
+                (u0, r0), (u1, r1) = pts[i], pts[(i + 1) % 3]
+                nu, nr = r1 - r0, u0 - u1
+                sgn = math.copysign(1.0, nu * (pts[(i + 2) % 3][0] - u0) + nr * (pts[(i + 2) % 3][1] - r0))
+                tri = np.maximum(tri, -sgn * (nu * (u - u0) + nr * (out - r0)) / math.hypot(nu, nr))
+            ring = np.hypot(u - uc, out - reach) - eye
+            web = np.minimum(tri, ring)
+            lug = np.maximum(web, np.abs(side) - 3.2) - 0.3
+            d = blend(d, lug, 3.0)
+            d = blend(d, np.maximum(ring, np.abs(side) - 6.0) - 0.4, 1.0)      # the thick eye
+            d = np.maximum(d, -np.maximum(np.hypot(u - uc, out - reach) - 0.46 * eye, np.abs(side) - 9.0))
 
     # bosses under the two fittings, facing -y, then their bores
     b = G["boss"]
@@ -107,7 +110,7 @@ def distance(G, x, y, z):
 
 def surface(P, h=0.45):
     """(vertices, faces) of the body."""
-    G = layout(P)
+    G = dict(layout(P), params=P, mount=P.get("mount"))
     reach = max(G["flange"]["R"] + 10.0, G["boss"]["head_out"] + 4.0, 2.0 * G["Rc"] + 6.0)
     lo = np.array([-reach, -max(G["flange"]["R"] + 10.0, G["boss"]["head_out"] + 4.0), -G["L"] - 4.0])
     hi = np.array([reach, G["flange"]["R"] + 10.0, 4.0])
@@ -139,5 +142,10 @@ if __name__ == "__main__":
     G = layout(P)
     V, F = surface(P)
     write_stl(out / "body.stl", V, F)
+    if P.get("mount"):
+        steel = mounts.render_steel(P, P["mount"])
+        if steel:
+            write_stl(out / "steel.stl", np.concatenate([V for V, _ in steel]), np.concatenate([F + n for (_, F), n in zip(steel, np.cumsum([0] + [len(V) for V, _ in steel]))]))
+        G = dict(G, eyes=mounts.eyes(P, P["mount"]))
     (out / "layout.json").write_text(json.dumps({k: v for k, v in G.items() if k not in ("u", "ro", "flange")} | dict(flange_r=P["flange"]["R"] + 7.0)), encoding="utf-8")
     print(len(V), "vertices", len(F), "triangles")

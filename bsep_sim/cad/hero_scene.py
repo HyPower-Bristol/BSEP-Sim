@@ -101,11 +101,22 @@ def machined(mesh):
     lug = G["lug"]
     flange = (-z < G["tf"] + 0.3) & (np.abs(nz) > 0.985) & (np.hypot(x, y) > G["Rc"] + 2.0)
     eye = (np.hypot(-z - lug["u"], np.abs(x) - lug["reach"]) < lug["eye"]) & (np.abs(ny) > 0.985)
+    if "eyes" in G:      # the lugs of the design's own mount
+        eye = np.zeros(n, bool)
+        for centre, axis, radius in G["eyes"]:
+            rel = np.c_[x, y, z] - centre
+            along = rel @ axis
+            eye |= (np.linalg.norm(rel - np.outer(along, axis), axis=1) < radius) & (np.abs(nr.reshape(-1, 3) @ axis) > 0.985)
     mesh.materials.append(faced)
     mesh.polygons.foreach_set("material_index", (flange | eye).astype(np.int32))
 
 
 machined(body.data)
+if (src / "steel.stl").exists():
+    bpy.ops.wm.stl_import(filepath=str(src / "steel.stl"))
+    part = bpy.context.selected_objects[0]
+    part.data.materials.clear()
+    part.data.materials.append(steel)
 
 
 def solid(sides, radius, y0, y1, x, z, mat, bevel=0.6, bore=0.0):

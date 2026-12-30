@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from bsep_sim.cad import body, params
+from bsep_sim.cad import body
 from bsep_sim.cad.body_shapes import lug_outline, polygon_sdf
 
 TVC = ("gimbal", "trunnion")
@@ -381,16 +381,10 @@ def report(P, spec, thrust, coflow=False, fitting=None):
 
 
 def join(d, G, x, y, z):
-    """The mount on the full-render body (cad/hero.py FEATURES): d is the body so far, z runs along the axis with 0 at the injector face and the nozzle
-    towards -z, and G["config"] is the design. Struts, actuators and screws are vehicle parts and are not drawn."""
-    mount = G["config"].mount
-    if not mount:
-        return d
-    P, spec, u = G["params"] if "params" in G else params.build_params(G["config"]), mount.model_dump(), -z
-    part = _bracket_sdf(P, spec)
-    if part:
-        d = np.minimum(d, part[1](u, x, y))
-    if spec["type"] == "plate":
+    """The printed part of the mount on the full-render body (cad/hero.py): d is the body so far, z runs along the axis with 0 at the injector face and the
+    nozzle towards -z, G["params"] are the CAD parameters and G["mount"] the config block."""
+    spec, P, u = G["mount"], G["params"], -z
+    if not spec or spec["type"] == "plate":
         return d
     g = layout(P, spec)
     bore, fillet = spec["bore"] * 1e3, spec["fillet"] * 1e3
@@ -416,10 +410,31 @@ def join(d, G, x, y, z):
     return d
 
 
+def eyes(P, spec):
+    """[(centre, pin axis, face radius)] of the machined lug eyes in the full-render frame."""
+    if spec["type"] == "plate":
+        return []
+    g = layout(P, spec)
+    out = []
+    for ang in _angles(spec, spec["type"]):
+        c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        out.append(((g["eye"] * c, g["eye"] * s, -g["uc"]), (-s, c, 0.0), 0.82 * spec["bore"] * 1e3 + 0.4))
+    return out
+
+
+def render_steel(P, spec, h=0.5):
+    """The pivot head or plate, struts, actuators, pins and screws as [(V, F)] in the full-render frame, for the steel of the picture."""
+    zc0 = P["frame"]["zc0"]
+    b = bracket(P, spec, h)
+    meshes = ([b] if b else []) + vehicle(P, spec)
+    # u becomes -z: turning about x keeps the triangles' sense
+    return [((V - [0, 0, zc0]) * [1, -1, -1], F) for _, V, F, _ in meshes]
+
+
 def preview(P, spec, h=1.0):
     """Everything the 3-D view draws for the mount: [(name, V, F, N)] and the notes."""
-    out, notes = printed(P, spec, h)
-    b = bracket(P, spec, h)
+    out, notes = printed(P, spec, min(h, 0.6))      # finer than the rest of the body: the eyes and webs are looked at close up
+    b = bracket(P, spec, min(h, 0.9))
     if b:
         out.append(b)
     return out + vehicle(P, spec), notes
