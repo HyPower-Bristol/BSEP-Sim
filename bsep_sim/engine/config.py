@@ -744,6 +744,8 @@ class Collector(_M):
     bore: float | None = Field(None, gt=0, le=0.03, description="diameter of a transfer passage where it leaves the ring, m. None = the passages carry the channel flow area")
     angle: float | None = Field(None, ge=0, le=10, description="half angle at which a transfer passage opens towards the injector, deg. None = straight")
 
+    version: Literal["topology"] | None = Field(None, description="topology: the stored topology-optimised shape (demo engine only) in place of the settings above")
+
     @model_validator(mode="after")
     def _taper(self):
         if self.side and self.side_end and self.side_end > self.side:

@@ -36,6 +36,7 @@ def _demo_shape(ports, side, cell):
     return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
 
 
+# demo_collector_topology_c<cell, um> is the topology-optimised shape
 # demo_collector_c<cell, um>[_s<side>][_e<side_end>][_b<blend>][_h<hole>][_p<passages>][_d<bore>][_a<half angle, deg>], sizes in 0.1 mm: any shape of the built-in
 # manifold can be run on GitHub by its name, without a change to this file
 COLLECTOR = re.compile(r"demo_collector_c(\d{3})(?:_s(\d+))?(?:_e(\d+))?(?:_b(\d+))?(?:_h(\d+))?(?:_p(\d))?(?:_d(\d+))?(?:_a(\d+))?")
@@ -50,6 +51,9 @@ def _demo_analysis():
 
 
 def _demo_collector(name):
+    if name.startswith("demo_collector_topology_c"):
+        cfg, res = _demo_analysis()
+        return collector_case.build(collector_case.from_config(cfg, res, version="topology"), int(name.rsplit("c", 1)[1]) * 1e-6)
     m = COLLECTOR.fullmatch(name)
     cell, *sizes, passages, bore, angle = m.groups()
     side, side_end, blend, hole = (None if v is None else int(v) * 1e-4 for v in sizes)
@@ -153,7 +157,7 @@ CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coa
 
 
 def build(name):
-    if name not in CASES and COLLECTOR.fullmatch(name):
+    if name not in CASES and (COLLECTOR.fullmatch(name) or re.fullmatch(r"demo_collector_topology_c\d{3}", name)):
         case = _demo_collector(name)
         case.name = name
         return case

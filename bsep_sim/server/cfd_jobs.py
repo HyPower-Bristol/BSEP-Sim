@@ -8,14 +8,22 @@ import asyncio
 import functools
 import io
 import json
+from dataclasses import asdict
 from pathlib import Path
+
+import numpy as np
 
 from fastapi import Request
 from fastapi.responses import Response
 
+from bsep_sim.cad import collector
 from bsep_sim.cfd import cases, collector_case, fields, github
 from bsep_sim.cfd import jobs as cj
 from bsep_sim.cfd import openfoam as of
+from bsep_sim.engine.analysis import analyze
+from bsep_sim.engine.config import Collector as CollectorSpec
+from bsep_sim.engine.config import EngineConfig
+from bsep_sim.feed import manifold as fm
 from bsep_sim.feed.spec import ManifoldShape
 from bsep_sim.server import inputs
 from bsep_sim.server.jsonio import clean
@@ -69,12 +77,19 @@ def verdict(folder):
 
 
 STORED = Path(__file__).resolve().parents[2] / "data/verification/collector_cfd/result.json"
+VERSIONS = STORED.with_name("versions.json")      # the shape-tuned and topology-optimised versions of the demo engine
+NAMES = dict(simple="Simple", tuned="Shape-tuned", topology="Topology optimised")
+
+
+def stored_runs():
+    """Each stored run of two mesh sizes."""
+    runs = [json.loads(STORED.read_text(encoding="utf-8"))] if STORED.is_file() else []
+    return runs + (list(json.loads(VERSIONS.read_text(encoding="utf-8")).values()) if VERSIONS.is_file() else [])
 
 
 def collector_result(jobs, ring, target):
     """The 3-D result for this manifold: the stored demo run or a finished run on this computer, newest first, else None."""
-    if STORED.is_file():
-        s = json.loads(STORED.read_text(encoding="utf-8"))
+    for s in stored_runs():
         if collector_case.same_shape(s["medium"]["ring"], ring):
             r = dict(s["medium"], settled=s["medium"]["settled"] and s["coarse"]["settled"])
             a = collector_case.compare(s["coarse"], s["medium"])
@@ -98,6 +113,36 @@ def collector_result(jobs, ring, target):
     other = next((x for x in sorted(done, key=lambda x: -x["cells"]) if x["cells"] < 0.6 * r["cells"]), None)
     a = collector_case.compare(other, r) if other else None
     return dict(source="run on this computer", result=r, agreement=a, running=running, verdict=collector_case.verdict(r, a, target))
+
+
+def collector_versions(config):
+    """The simple, shape-tuned and topology-optimised manifold of an engine config side by side: each shape (mm) and its figures."""
+    base = EngineConfig.model_validate(config)
+    res = analyze(base)
+    c0 = fm.circuit(res, inlet=False)
+    area, out = c0.n * c0.area * 1e6, []
+    for key, name in NAMES.items():
+        spec = dict(route="manifold", **(collector.tuned(c0.n, area) if key == "tuned" else dict(version="topology") if key == "topology" else {}))
+        v = dict(key=key, name=name, settings=spec)
+        try:
+            cfg = base.model_copy(update=dict(collector=CollectorSpec(**spec), manifold_shape=None))
+            c = collector_case.from_config(cfg, res)
+            s = c.sizes
+            if key == "topology":
+                V, F, _, volume = collector.topology_at(c.r_in * 1e3, 0.0, c.n)
+            else:
+                V, F, _, volume = collector.fluid(c.r_in * 1e3, 0.0, area, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"], passages=c.passages, bore=s["d"])
+        except ValueError as e:
+            out.append(dict(v, error=str(e)))
+            continue
+        m = collector.measures(V, F, c.r_in * 1e3, 0.0)
+        run = next((r for r in stored_runs() if collector_case.same_shape(r["medium"]["ring"], asdict(c))), None)
+        flow = None
+        if run:
+            a = collector_case.compare(run["coarse"], run["medium"])
+            flow = dict(dp=run["medium"]["dp"], spread=run["medium"]["spread"], dead=run["medium"].get("dead"), ok=a["ok"], difference=a["difference"])
+        out.append(dict(v, V=np.round(V, 3).ravel().tolist(), F=F.ravel().tolist(), flow=flow, passages=c.passages, bore=s["d"], volume=volume, **m))
+    return dict(versions=out, dp_jacket=c0.dp_ch)
 
 
 def add_routes(app, body, root=None):
@@ -161,6 +206,12 @@ def add_routes(app, body, root=None):
     @route("POST", "/predict")
     async def cfd_predict(request: Request):
         return await call(jobs.predict, **_source(await body(request)))
+
+    @route("POST", "/collector/versions")
+    async def cfd_versions(request: Request):
+        d = await body(request)
+        src = _source(dict(config=d.get("config"), kind="collector"))
+        return await call(collector_versions, src["config"])
 
     @route("POST", "/collector")
     async def cfd_collector(request: Request):

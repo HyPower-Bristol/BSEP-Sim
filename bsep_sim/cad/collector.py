@@ -8,6 +8,7 @@ port: the line from an outlet fitting to behind the injector."""
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -18,6 +19,7 @@ PASSAGES = 4
 TAPER = 0.6
 BLEND = 2.0         # mm
 CORNER = 0.35       # corner radius of the ring section over its side
+TOPOLOGY = Path(__file__).resolve().parents[2] / "data/verification/collector_cfd/topology.npz"   # demo engine only
 
 
 def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None, bore=None, angle=None):
@@ -191,6 +193,62 @@ def fluid(r_in, x_head, area, n_channels, **over):
     u = m3.Manifold.batch_boolean(parts, m3.OpType.Add)
     mesh = u.to_mesh64()
     return np.asarray(mesh.vert_properties)[:, :3], np.asarray(mesh.tri_verts, np.int64), s, float(u.volume())
+
+
+def topology(path=TOPOLOGY):
+    """(V, F, stored values) of the whole ring of a topology-optimised fluid volume (tools/collector_topology.py, mm), stored as the
+    sector of one passage."""
+    import manifold3d as m3
+    z = np.load(path)
+    n, n_ch = int(z["passages"]), int(z["n_channels"])
+    V, F = z["V"] * 1e-3, z["F"]
+    parts = []
+    for k in range(n):
+        th = port_offset(n_ch, n) + 2.0 * math.pi * k / n
+        W = np.column_stack([V[:, 0], V[:, 1] * math.cos(th) - V[:, 2] * math.sin(th), V[:, 1] * math.sin(th) + V[:, 2] * math.cos(th)])
+        parts.append(m3.Manifold(m3.Mesh64(vert_properties=W, tri_verts=np.asarray(F, np.uint64))))
+    u = m3.Manifold.batch_boolean(parts, m3.OpType.Add)
+    mesh = u.to_mesh64()
+    return np.asarray(mesh.vert_properties)[:, :3], np.asarray(mesh.tri_verts, np.int64), {k: z[k].item() for k in z.files if z[k].ndim == 0}
+
+
+def topology_at(r_in, x_head, n_channels):
+    """The stored topology-optimised ring placed on a jacket, like fluid(). Raises ValueError for any other jacket than the one it was made for."""
+    V, F, made = topology()
+    if made["n_channels"] != n_channels or abs(made["r_in"] - r_in) > 0.01:
+        raise ValueError("the topology-optimised shape was made for the demo engine's jacket. Another design needs its own run of tools/collector_topology.py")
+    t = V[F]
+    volume = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6)
+    return V + [x_head, 0.0, 0.0], F, dict(passages=made["passages"], d=made["d_out"]), volume
+
+
+ROOF_DEG = 40.0     # a cavity roof flatter than this from the build plate counts as unsupported (the printed limit is 45, 5 deg tolerance)
+SHELL = 1.0         # mm, wall round the ring for the metal estimate, as cad.params shell minimum
+
+
+def measures(V, F, r_in, x_head):
+    """Metal and print figures of a fluid volume, mm: the metal of a SHELL wall round the ring less the flange metal its passages take away
+    (mm3), and the area of cavity roof flatter than ROOF_DEG, building from the injector towards the nozzle (mm2). Not sized for pressure."""
+    import manifold3d as m3
+    t = V[F]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    a = np.linalg.norm(n, axis=1) / 2
+    n = n / np.maximum(2 * a, 1e-30)[:, None]
+    mid = t.mean(1)
+    ring = (mid[:, 0] > x_head + 0.05) & (np.hypot(mid[:, 1], mid[:, 2]) > r_in + 0.05)
+    body = m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, np.float64), tri_verts=np.asarray(F, np.uint64)))
+    flange = body.trim_by_plane((-1.0, 0.0, 0.0), -x_head).volume()
+    return dict(metal=float(a[ring].sum() * SHELL - flange), roof=float(a[(n[:, 0] > math.cos(math.radians(ROOF_DEG))) & (mid[:, 0] > x_head + 0.05)].sum()))
+
+
+# the settings the CFD screen chose, as multiples of the automatic passage diameter of four passages (demo engine: side 8, bore 6 mm)
+TUNED = dict(bore=1.1663, side=1.5551, side_end=0.7776, blend=0.1944)
+
+
+def tuned(n_channels, area):
+    """The shape-tuned `collector` config values for a jacket with this flow area of all channels, mm2."""
+    d = math.sqrt(4.0 * area / (math.pi * PASSAGES))
+    return dict({k: round(v * d * 1e-3, 5) for k, v in TUNED.items()}, passages=6)
 
 
 def line(x0, r0, x1, r1, radius, th=0.0, bend=None, n_seg=24):

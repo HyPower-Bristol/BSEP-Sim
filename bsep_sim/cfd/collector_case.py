@@ -50,6 +50,7 @@ class Collector:
     exponent: float         # d ln dp / d ln m of the channel
     bore: float = None      # passage diameter at the ring, m; None = the passages carry the channel flow area
     angle: float = 0.0      # half angle of a passage, deg
+    version: str = ""       # "topology": the stored topology-optimised shape; side, passages and bore are its envelope and outlet
 
     def __post_init__(self):
         if min(self.n, self.r_in, self.area, self.side, self.side_end, self.passages, self.hole_d, self.mdot, self.rho, self.mu, self.dp_ch, self.exponent) <= 0 or self.blend < 0:
@@ -116,10 +117,14 @@ def from_config(config, res=None, **over):
     if cfg.collector:
         use.update({k: getattr(cfg.collector, k) for k in ("side", "side_end", "blend", "passages", "bore", "angle") if getattr(cfg.collector, k) is not None})
     use.update({k: v for k, v in over.items() if v is not None and k != "hole_d"})
+    version = use.pop("version", None) or (cfg.collector.version if cfg.collector else None) or ""
+    if version == "topology":
+        made = collector.topology()[2]
+        use = dict(side=8e-3, side_end=8e-3, blend=0.0, passages=made["passages"], bore=made["d_out"] * 1e-3)
     mm = lambda v: None if v is None else v * 1e3  # noqa: E731
     s = collector.sizes(c.n * c.area * 1e6, c.n, mm(use.get("side")), mm(use.get("side_end")), mm(use.get("blend")), use.get("passages"), mm(use.get("bore")), use.get("angle"))
     return Collector(n=c.n, r_in=c.r_wall, area=c.area, side=s["side"] / 1e3, side_end=s["side_end"] / 1e3, blend=s["blend"] / 1e3, passages=s["passages"],
-                     bore=use.get("bore"), angle=use.get("angle") or 0.0,
+                     bore=use.get("bore"), angle=use.get("angle") or 0.0, version=version,
                      hole_d=over.get("hole_d") or math.sqrt(4 * c.area / math.pi), mdot=c.mdot, rho=c.rho, mu=c.mu, dp_ch=c.dp_ch, exponent=c.exponent)
 
 
@@ -150,16 +155,23 @@ def solid(c):
     """(V mm, F, patch name per face): the preview's fluid volume joined with the holes from the channels."""
     import manifold3d as m3
     s = c.sizes
-    V, F, _, _ = collector.fluid(c.r_in * 1e3, 0.0, c.n * c.area * 1e6, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"], passages=c.passages,
-                                bore=s["d"], angle=s["angle"])
+    topo = c.version == "topology"
+    if topo:
+        V, F, made = collector.topology()
+        if made["n_channels"] != c.n or abs(made["r_in"] - c.r_in * 1e3) > 0.01:
+            raise ValueError("the topology-optimised shape was made for another jacket (the demo engine's)")
+    else:
+        V, F, _, _ = collector.fluid(c.r_in * 1e3, 0.0, c.n * c.area * 1e6, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"], passages=c.passages,
+                                     bore=s["d"], angle=s["angle"])
     man = lambda V, F: m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, np.float64), tri_verts=np.asarray(F, np.uint64)))
     d, length, r0 = c.hole_d * 1e3, HOLE_LEN * c.hole_d * 1e3, (c.r_in - HOLE_LEN * c.hole_d) * 1e3
     parts, axes = [man(V, F)], []
     for j in range(c.n):
         t = 2 * math.pi * j / c.n
-        side = float(c.shape.side(t)) * 1e3
+        side = 2 * made["hole_x"] if topo else float(c.shape.side(t)) * 1e3
+        deeper = 0.8 if topo else 0.0      # mm past the wall, into the optimised volume
         er, ex = np.array([0.0, math.cos(t), math.sin(t)]), np.array([1.0, 0.0, 0.0])
-        P, G = collector.passage_mesh(d, length + 0.3 * side, 0.0, n_seg=32)
+        P, G = collector.passage_mesh(d, length + (deeper if topo else 0.3 * side), 0.0, n_seg=32)
         parts.append(man(P[:, :1] * er + P[:, 1:2] * ex + P[:, 2:] * np.cross(er, ex) + r0 * er + 0.5 * side * ex, G))
         axes.append((er, 0.5 * side))
     mesh = m3.Manifold.batch_boolean(parts, m3.OpType.Add).to_mesh64()
@@ -368,7 +380,8 @@ def read(folder):
         ring &= C_[:, 0] >= 0.0                                                  # not the passages
         r["dead"] = float(vol[ring & (speed < DEAD * c.v_passage)].sum() / vol[ring].sum())
         r["cells"] = len(vol)
-        r["view"] = view(c, C_, speed, p)
+        if c.version != "topology":
+            r["view"] = view(c, C_, speed, p)
     return r
 
 
@@ -421,8 +434,8 @@ def verdict(r, agreement, target):
     lines.append(f"Channel flows differ by {100 * r['spread']:.1f} % (highest less lowest, over the mean): "
                  f"{'within' if r['spread'] <= target else 'above'} the app's {100 * target:g} % target, a choice with no source.")
     passage = predict(c)["passage"]
-    lines.append(f"{r['dp'] / 1e5:.2f} bar from the channels to the injector end of the passages, {100 * r['dp'] / c.dp_ch:.0f} % of the jacket's own drop. "
-                 f"The passages run at {c.v_passage:.0f} m/s, and by hand they alone take {passage / 1e5:.2f} bar."
+    drop = f"{r['dp'] / 1e5:.2f} bar from the channels to the injector end of the passages, {100 * r['dp'] / c.dp_ch:.0f} % of the jacket's own drop. "
+    lines.append(drop if c.version == "topology" else drop + f"The passages run at {c.v_passage:.0f} m/s, and by hand they alone take {passage / 1e5:.2f} bar."
                  + (" Most of this shape's pressure loss is in the passages." if passage > 0.5 * r["dp"] else ""))
     if "dead" in r:
         lines.append(f"{100 * r['dead']:.0f} % of the ring moves slower than {100 * DEAD:g} % of the passage speed.")

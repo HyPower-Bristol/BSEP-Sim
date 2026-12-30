@@ -42,6 +42,12 @@
         }
       }
     } 
+    else if (key === 'version') {
+      // value: 'simple', 'topology', or the shape-tuned settings
+      for (const k of ['side', 'side_end', 'blend', 'passages', 'bore', 'angle', 'version']) delete current[k];
+      if (value === 'topology') current.version = value;
+      else if (value !== 'simple') Object.assign(current, value);
+    }
     else if (key === 'angle') {
       const num = Number(value);
       if (value === '') delete current.angle;
@@ -78,7 +84,13 @@
     }
     return copy;
   }
-  function collectorHtml(spec, sizes) {
+  function versionOf(spec, tuned) {
+    const s = spec || {}, keys = ['side', 'side_end', 'blend', 'passages', 'bore', 'angle'].filter(k => s[k] != null);
+    if (s.version === 'topology') return 'topology';
+    if (!keys.length) return 'simple';
+    return tuned && keys.length === Object.keys(tuned).length && keys.every(k => Math.abs(s[k] - tuned[k]) < 1e-6) ? 'tuned' : 'own';
+  }
+  function collectorHtml(spec, sizes, tuned) {
     const len = typeof KIND === 'undefined' ? { to: v => v, u: () => 'mm' } : KIND.Lmm;      // the unit switch of the app, mm without it
     const safeSpec = spec || {};
     const route = safeSpec.route === 'manifold' ? 'manifold' : 'port';
@@ -104,6 +116,11 @@
     };
     let html = `<label class="v3r"><span>Fuel leaves by</span><select class="v3sel" data-col="route"><option value="port"${route === 'port' ? ' selected' : ''}>Outside port and fitting</option><option value="manifold"${route === 'manifold' ? ' selected' : ''}>Built-in manifold</option></select></label>`;
     if (route === 'manifold') {
+      const now = versionOf(spec, tuned);
+      html += '<label class="v3r"><span>Version</span><select class="v3sel" data-col="version">' + [['simple', 'Simple'], ['tuned', 'Shape-tuned'], ['topology', 'Topology optimised (demo engine)']]
+        .concat(now === 'own' ? [['own', 'Your own sizes']] : []).map(o => `<option value="${o[0]}"${o[0] === now ? ' selected' : ''}>${o[1]}</option>`).join('') + '</select></label>';
+      html += '<div class="act"><button class="bt sm" data-colcompare>Compare the versions in 3-D</button></div>';
+      if (now === 'topology') return html;
       const sideVal = getVal('side', formatLength);
       const sidePlaceholder = getPlaceholder('side', formatLength);
       const sideEndVal = getVal('side_end', formatLength);
@@ -122,5 +139,5 @@
     }
     return html;
   }
-  C.collector = { collectorEdit, collectorHtml };
+  C.collector = { collectorEdit, collectorHtml, versionOf };
 })(CAE);
