@@ -212,3 +212,9 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 ## Fittings on the 3-D view
 
 `bsep_sim/cad/fittings.py` draws the coolant inlet and outlet fittings chosen in Make > Fittings (config block `fittings`, off by default). The plain shape comes from the standard NPT and BSPP thread sizes, and its other proportions are our own. A user's maker models (STL or STEP) are read from `~/.bsep-sim/fittings`, or the folder named by `BSEP_FITTINGS_DIR`. This is a preview: the CAD parts, mass, checks and solvers do not include the fittings.
+
+## Fuel outlet on the 3-D view
+
+`bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+
+`bsep_sim/cfd/collector_case.py` runs the built-in manifold in 3-D. See [Fuel manifold CFD](../verification/collector-cfd.md).

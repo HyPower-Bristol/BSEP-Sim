@@ -84,6 +84,7 @@ BLOCK = {
     "fittings": "Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).",
     "fittings.inlet": "The coolant inlet fitting.",
     "fittings.outlet": "The coolant outlet fitting.",
+    "collector": "How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet-on-the-3-d-view).",
     "igniter": "The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).",
     "manifold_shape": "Ports and size limits of the ring that feeds the jacket. See [Jacket manifold shape](../models/manifold-shape.md).",
     "injector_face": "The plate between the fuel gallery and the chamber. See [Injector face](../models/heat-injector-face.md).",

@@ -414,7 +414,7 @@ def verdict(r, agreement, target):
     passage = predict(c)["passage"]
     lines.append(f"{r['dp'] / 1e5:.2f} bar from the channels to the injector end of the passages, {100 * r['dp'] / c.dp_ch:.0f} % of the jacket's own drop. "
                  f"The passages run at {c.v_passage:.0f} m/s, and by hand they alone take {passage / 1e5:.2f} bar."
-                 + (" The passages, not the ring, are where this shape loses pressure." if passage > 0.5 * r["dp"] else ""))
+                 + (" Most of this shape's pressure loss is in the passages." if passage > 0.5 * r["dp"] else ""))
     if "dead" in r:
         lines.append(f"{100 * r['dead']:.0f} % of the ring moves slower than {100 * DEAD:g} % of the passage speed.")
     lines.append("UNVALIDATED: no measurement exists. Wall strength, print and the injector beyond the passages are NOT CHECKED.")
