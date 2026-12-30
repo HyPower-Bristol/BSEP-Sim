@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from scipy import ndimage
 
-from bsep_sim.cad import body
+from bsep_sim.cad import artwork, body
 
 OVERLAP = 0.4           # mm a raised mark reaches into the wall, and a cut reaches out of it, so that no faces coincide
 MAX_POINTS = 20000      # outline points of one mark
@@ -230,9 +230,15 @@ def svg_shapes(svg):
     return fills, strokes
 
 
-def shapes(mark):
-    """(polygons, strokes) scaled so that the mark is `size` high, turned by `tilt` and centred on 0, mm."""
-    fills, strokes = text_shapes(mark["text"]) if mark.get("text") else svg_shapes(mark.get("svg") or "")
+RENDER_ONLY = ("exit", "lug")      # places that only the full render draws (cad/solid.py)
+
+
+def shapes(mark, data=None):
+    """(polygons, strokes) scaled so that the mark is `size` high, turned by `tilt` and centred on 0, mm. data: the rows of a data plate."""
+    if mark.get("art"):
+        fills, strokes = artwork.draw(mark["art"], data, text_shapes)
+    else:
+        fills, strokes = text_shapes(mark["text"]) if mark.get("text") else svg_shapes(mark.get("svg") or "")
     if not fills and not strokes:
         raise ValueError("nothing to draw: no filled or stroked shape")
     if sum(map(len, fills)) + sum(len(p) for p, _ in strokes) > MAX_POINTS:
@@ -434,7 +440,7 @@ def warnings(P, mark, spec, x, y, d, h):
 
 
 def label(mark, k):
-    return mark.get("text") or f"logo {k + 1}"
+    return mark.get("text") or artwork.NAMES.get(mark.get("art")) or f"logo {k + 1}"
 
 
 def build(P, spec, h=0.12, skin=False):
@@ -447,9 +453,12 @@ def build(P, spec, h=0.12, skin=False):
             continue
         row = dict(index=k, name=label(mark, k), mode=mark["mode"], place=mark["place"], warnings=[])
         out.append(row)
+        if mark["place"] in RENDER_ONLY:
+            row["warnings"] = ["Drawn in the full render only. The CAD parts leave it out."]
+            continue
         try:
             step = _grid_step(mark, spec, h)
-            x, y, d = field(*shapes(mark), step)
+            x, y, d = field(*shapes(mark, spec.get("data")), step)
             points, F2, rim = flat_mesh(x, y, d)
             if not len(F2):
                 raise ValueError("the drawing is too fine to show at this size")
@@ -489,6 +498,8 @@ def cad_meshes(P, node_kind):
     for m in build(P, spec):
         if "error" in m:
             raise ValueError(f"engraving '{m['name']}': {m['error']}")
+        if "V" not in m:
+            continue
         if node_kind == "flange" and m["place"] != "flange":
             continue
         if node_kind.startswith("jacket") and (m["place"] == "flange" or (m["V"][:, 2].mean() < split) != (node_kind == "jacket_chamber")):

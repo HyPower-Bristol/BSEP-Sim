@@ -25,6 +25,7 @@ import numpy as np
 
 from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import outlet as _outlet
+from bsep_sim.cad.artwork import plate_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 1
@@ -378,6 +379,11 @@ def build_params(cfg, **over):
     if why:
         raise CadInputError("this engine cannot be drawn: " + "; ".join(why))
     p = dict(DEFAULTS, **over)
+    for key, value in (("flange_t", cfgo.body and cfgo.body.flange_t and 1e3 * cfgo.body.flange_t), ("bolt_n", cfgo.body and cfgo.body.bolts)):
+        if value and key not in over:
+            p[key] = value
+            if key == "bolt_n" and "bolt_phase" not in over:
+                p["bolt_phase"] = 180.0 / value      # the outlet at 0 deg stands between two bolts
     res = analyze(cfgo, run_regen=False)
     tab = wall_tables(cfgo, res)
     flT = p["flange_t"]
@@ -468,7 +474,7 @@ def build_params(cfg, **over):
     )
     if manifold:
         out["manifold"] = manifold
-    if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
+    if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop or cfgo.body.ring_ribs is not None):      # only then, so that the hash of a build without them does not move
         out["body"] = cfgo.body.model_dump()
     if cfgo.isogrid:
         out["isogrid"] = cfgo.isogrid.model_dump()
@@ -476,6 +482,8 @@ def build_params(cfg, **over):
         out["mount"] = cfgo.mount.model_dump()
     if cfgo.engraving and any(m.on for m in cfgo.engraving.marks):
         out["engraving"] = cfgo.engraving.model_dump()
+        if any(m.art == "plate" for m in cfgo.engraving.marks):
+            out["engraving"]["data"] = plate_rows(cfgo)
     return out
 
 

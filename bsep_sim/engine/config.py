@@ -902,6 +902,9 @@ class Body(_M):
     scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
     fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
     temperature: float | None = Field(None, gt=0, le=1500, description="flange temperature for its strength check, K. Blank: NOT CHECKED")
+    flange_t: float | None = Field(None, ge=0.004, le=0.03, description="flange thickness, m. None = 8 mm")
+    bolts: int | None = Field(None, ge=4, le=36, description="flange bolts. None = 6")
+    ring_ribs: int | None = Field(None, ge=0, le=120, description="thin ribs round each manifold ring in the full render (a look, not in the CAD parts). None = by the size of the wall, 0 = none")
 
 
 class Isogrid(_M):
@@ -961,25 +964,26 @@ class Mark(_M):
     on: bool = True
     text: str | None = Field(None, min_length=1, max_length=40, description="lettering, if there is no `svg`")
     svg: str | None = Field(None, max_length=60000, description="a logo or pattern as the text of an SVG file")
-    place: Literal["chamber", "nozzle", "flange"] = "chamber"
+    art: Literal["streams", "band", "bridge", "plate", "contour", "rosette"] | None = Field(None, description="our own artwork (cad/artwork.py) in place of `text` and `svg`. plate: the numbers of this design")
+    place: Literal["chamber", "nozzle", "flange", "exit", "lug"] = Field("chamber", description="exit (the nozzle end face) and lug: full render only, not in the CAD parts")
     mode: Literal["raised", "cut"] = "raised"
     size: float = Field(0.012, ge=0.002, le=0.08, description="height of the mark, m")
     depth: float = Field(0.0005, ge=0.0001, le=0.002, description="height off the surface or depth into it, m")
     station: float = Field(0.5, ge=0, le=1, description="centre along the place, 0 at the injector end")
     angle: float = Field(90.0, ge=0, le=360, description="centre about the axis, deg")
     tilt: float = Field(0.0, ge=-180, le=180, description="turn of the mark on the surface, deg")
-    copies: int = Field(1, ge=1, le=24, description="equal copies about the axis, for a pattern")
+    copies: int = Field(1, ge=1, le=48, description="equal copies about the axis, for a pattern")
 
     @model_validator(mode="after")
     def _drawn(self):
-        if not self.text and not self.svg:
-            raise ValueError("a mark needs `text` or `svg`")
+        if not self.text and not self.svg and not self.art:
+            raise ValueError("a mark needs `text`, `svg` or `art`")
         return self
 
 
 class Engraving(_M):
     """Lettering, logos and patterns on the outside of the body, in the preview, the CAD parts and the full render. No solver reads them."""
-    marks: list[Mark] = Field(default_factory=list, max_length=8)
+    marks: list[Mark] = Field(default_factory=list, max_length=20)
     min_stroke: float = Field(0.0005, ge=0.0001, le=0.003, description="thinnest stroke or gap the printer resolves, m (a workshop setting)")
     max_depth: float = Field(0.001, ge=0.0002, le=0.002, description="tallest raised or deepest cut mark before a warning, m (a workshop setting)")
 
