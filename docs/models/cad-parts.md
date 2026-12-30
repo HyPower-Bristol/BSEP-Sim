@@ -213,7 +213,7 @@ The volumes of the three surface files agree with integrals along the contour wi
 
 ## Code
 
-In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (where the coolant space leads), `cad/surfaces.py` (STL from the design surfaces), `cad/walls.py` (thinnest metal and narrowest channel), `cad/injector.py` (drawing of the injector plates) and `cad/plates.py` (their checks).
+In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (where the coolant space leads), `cad/surfaces.py` (STL from the design surfaces), `cad/walls.py` (thinnest metal and narrowest channel), `cad/outlet.py` (the fuel outlet), `cad/injector.py` (drawing of the injector plates) and `cad/plates.py` (their checks).
 
 ## Not covered
 
@@ -292,9 +292,37 @@ In the full render look the Plain 3-D view draws the finished body: one blended 
 
 Make > Pictures and video also renders the same body with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
 
-## Fuel outlet on the 3-D view
+## Fuel outlet
 
-`bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+How the fuel leaves the cooling jacket is the config block `collector`, chosen under Make > Fuel outlet. `bsep_sim/cad/outlet.py` draws it in the CAD parts and `bsep_sim/cad/collector.py` draws the manifold's fluid volume, for the parts and the 3-D view.
+
+### Outside port
+
+A tapped boss stands on the head ring, beside the chamber, and faces the nozzle. It has the thread sizes of the inlet boss. Its bore is upright on the build plate, so it prints without support, and nothing is bored through the flange. The boss sits between two flange bolts. A check row gives the room left for the bolt heads. The 3-D view still draws the outlet fitting pointing outward, not along the boss.
+
+### Built-in manifold
+
+A tapered ring with round transfer passages through the flange into the injector. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+
+The ring's section has a flat floor, an upright outer side and a roof that falls outward at 50 degrees from the horizontal, so nothing is bridged. A section of side \(s\) has the area \(s^2\), as the square section of the same side that the CFD was run on. The CFD was not run again with the roof. The metal round the ring is the same thickness as round the other rings, 1.1 mm.
+
+The injector face plate takes a bore from its hot face at each passage, and a gallery, open at the back, that runs in to its fuel manifold. The plate is turned over onto the flange about the x axis, so a passage at angle \(a\) of the chamber is at \(-a\) on the plate. The plates are not drawn when a passage crosses a seal groove, a port or the flange bolts. The message says which and what to change. A seal is needed inside and outside the passages, and a check row fails when one is missing:
+
+```yaml
+injector:
+  layout:
+    seals:
+    - {name: chamber, mean_diameter: 67.0e-3, width: 2.5e-3, depth: 2.0e-3}
+    - {name: outer, mean_diameter: 85.6e-3, width: 1.5e-3, depth: 1.5e-3}
+collector:
+  route: manifold
+```
+
+Those sizes are for `configs/example_3kN_40bar_injector_cad.yaml`. Another engine needs its own.
+
+Check rows give the flange metal between a passage and the chamber bore, the nearest bolt hole, the next passage and the rim. These are worked from the dimensions. The topology-optimised shape is not printed, because hundreds of square millimetres of its roof are flatter than 40 degrees.
+
+Pressure drop, wall stress and the seals themselves are NOT CHECKED.
 
 `bsep_sim/cfd/collector_case.py` runs the built-in manifold in 3-D. See [Fuel manifold CFD](../verification/collector-cfd.md).
 

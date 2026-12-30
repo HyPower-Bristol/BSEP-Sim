@@ -256,7 +256,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             if version == "topology":
                 V, F, used, volume = collector.topology_at(r_in, x_head, n_channels)
             else:
-                V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, side=side, side_end=side_end, blend=blend, passages=passages, bore=bore, angle=angle)
+                V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, printable=True, side=side, side_end=side_end, blend=blend, passages=passages, bore=bore, angle=angle)
         except ImportError:
             return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
         except ValueError as e:

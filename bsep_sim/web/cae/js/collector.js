@@ -120,7 +120,7 @@
       html += '<label class="v3r"><span>Version</span><select class="v3sel" data-col="version">' + [['simple', 'Simple'], ['tuned', 'Shape-tuned'], ['topology', 'Topology optimised (demo engine)']]
         .concat(now === 'own' ? [['own', 'Your own sizes']] : []).map(o => `<option value="${o[0]}"${o[0] === now ? ' selected' : ''}>${o[1]}</option>`).join('') + '</select></label>';
       html += '<div class="act"><button class="bt sm" data-colcompare>Compare the versions in 3-D</button></div>';
-      if (now === 'topology') return html;
+      if (now === 'topology') return html + '<div class="note">This shape cannot be printed: much of its roof is too flat. The CAD parts refuse it.</div>';
       const sideVal = getVal('side', formatLength);
       const sidePlaceholder = getPlaceholder('side', formatLength);
       const sideEndVal = getVal('side_end', formatLength);
@@ -135,7 +135,8 @@
       html += `<label class="v3r"><span>Transfer passages</span><input type="number" min="1" max="6" data-col="passages" value="${passagesVal}" placeholder="${passagesPlaceholder}"></label>`;
       html += `<label class="v3r"><span>Passage diameter, ${len.u()}</span><input type="number" step="any" min="0" data-col="bore" value="${getVal('bore', formatLength)}" placeholder="${sizes && sizes.d ? formatLength(sizes.d) : ''}"></label>`;
       html += `<label class="v3r"><span>Passage opening half angle, deg</span><input type="number" step="any" min="0" max="10" data-col="angle" value="${getVal('angle', String)}" placeholder="0"></label>`;
-      html += '<div class="note">NOT CHECKED: pressure drop, printing and the CAD parts of this manifold.</div>';
+      if (sizes && sizes.d) html += `<div class="note">CAD parts: this ring under a pointed roof, so it prints, and ${sizes.passages} passages of ${formatLength(sizes.d / 1000)} ${len.u()} through the flange. The injector face plate takes a hole at each, and needs a seal inside and outside them.</div>`;
+      html += '<div class="note">NOT CHECKED: pressure drop and strength of this manifold. The CFD results are for the square section, not the roofed one.</div>';
     }
     return html;
   }

@@ -60,9 +60,10 @@ def _placed(local, angle):
 
 def limits(P):
     """(u_lo, u_hi) between the two manifold rings: features stay inside, so that no passage is filled."""
+    from bsep_sim.cad import outlet
     zc0 = P["frame"]["zc0"]
     head, ex = P["parts"]["head_ring"], P["parts"]["exit_ring"]
-    lo = max(v[1] for v in head["shell"]) + RING_ROOM
+    lo = outlet.top(P) + RING_ROOM
     hi = ex["bbox"][2] - zc0 - RING_ROOM
     return lo, min(hi, P["wall"]["L"])
 
@@ -135,7 +136,9 @@ def features(P, spec, h):
 def scallop_depth(P, spec):
     """The depth cut, mm: never into the head ring."""
     want = (spec.get("scallop") or 0) * 1e3
-    return min(want, max(P["flange"]["R"] - P["parts"]["head_ring"]["bbox"][3] - 1.5, 0.0))
+    f = P["flange"]
+    ring = f["pcd"] - f["bolt_d"] / 2 - 1.5      # the radius the bolt circle was set round (cad.params)
+    return min(want, max(f["R"] - ring - 1.5, 0.0))
 
 
 def _flange(P, spec, h, disc):
@@ -147,6 +150,10 @@ def _flange(P, spec, h, disc):
 
     def fn(u, a, b):
         cut = notch_sdf(u, a, b, t, R, depth, n, f["phase"]) if depth > 0 else np.full(u.shape, 1e3)
+        head = P["parts"]["head_ring"]
+        if head["port"].get("z_face"):      # no notch under the outside port's boss, which stands on the flange
+            x, y = head["port"]["plug"][:2]
+            cut = np.maximum(cut, head["solids"][0]["r"] + 0.5 - np.hypot(a - x, b - y))
         if not disc:
             return cut
         rho = np.hypot(a, b)
@@ -190,9 +197,13 @@ def write_stl(path, meshes):
 
 def cad_files(P, node_kind, d, voxel):
     """STL files the part builder adds to and cuts from this part: (add, cut), either None. Body features, mounts, isogrid and engraving share them."""
-    from bsep_sim.cad import engraving, isogrid, mounts      # all of them use this module
+    from bsep_sim.cad import engraving, injector, isogrid, mounts, outlet      # engraving, isogrid and mounts use this module
     spec, mount, grid = P.get("body"), P.get("mount"), P.get("isogrid")
     add, cut = engraving.cad_meshes(P, node_kind)
+    m_add, m_cut = outlet.meshes(P, node_kind)
+    add, cut = add + m_add, cut + m_cut
+    if node_kind == "injector_face" and P.get("injector"):
+        cut = cut + injector.feed_meshes(P["injector"])
     if (spec or mount or grid) and node_kind in ("assembly", "flange", "jacket_chamber", "jacket_nozzle"):
         h = max(voxel, 0.3)
         if node_kind != "flange":

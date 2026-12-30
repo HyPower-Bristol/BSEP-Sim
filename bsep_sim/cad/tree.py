@@ -7,9 +7,9 @@ a node's `needs` lists what its own build assumes about the others (shared param
                     plate         flat plate: disc with centre bore and bolt circle
   engine            chamber       jacket from the injector face to the throat: channels, the n -> 2n split if the config has one, hot-wall finish tag
                     nozzle        jacket from the throat to the exit plane
-                    head_ring     outlet manifold at the injector end (collects every channel), outlet bore through the flange
+                    head_ring     outlet manifold at the injector end (collects every channel): an outside port, or the built-in manifold (cad/outlet.py)
                     exit_ring     inlet manifold at the nozzle end (feeds every channel), inclined tapped inlet boss
-                    flange        chamber flange: disc, piston bore, bolt circle, outlet bore
+                    flange        chamber flange: disc, piston bore, bolt circle, manifold passages
                     assembly      the five bodies above carved together
   injector          face, posts   two machined plates of a coaxial swirl injector, an initial design from the injector output (injector.py)
 The compiled kernel goes to BSEP_CAD_BUILD (default ~/picogk-builds/bsep). Full-resolution meshes and their result JSON go to
@@ -35,6 +35,8 @@ from bsep_sim.cad import flow as _flow
 from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import plates as _plates
 from bsep_sim.cad import params as _params
+from bsep_sim.cad import collector as _collector
+from bsep_sim.cad import outlet as _outlet
 from bsep_sim.cad import walls as _walls
 from bsep_sim.cad import body as _body
 from bsep_sim.cad import body_shapes as _shapes
@@ -66,9 +68,9 @@ NODES = [
     Node("plate", "simple", "Flat plate", "plate", 0.1, "disc with centre bore and bolt circle (the flange blank)"),
     Node("chamber", "engine", "Chamber jacket", "jacket_chamber", 0.2, "injector face to throat: liner, channels, their split if the config has one, finished hot-wall tag", tag="finish"),
     Node("nozzle", "engine", "Nozzle jacket", "jacket_nozzle", 0.2, "throat to exit plane: liner and channels", support=("jacket_chamber",)),
-    Node("head_ring", "engine", "Head manifold", "head_ring", 0.2, "outlet ring at the injector end and its bore through the flange", support=("flange", "jacket_chamber")),
+    Node("head_ring", "engine", "Head manifold", "head_ring", 0.2, "outlet ring at the injector end, with its outside port or its passages into the injector", support=("flange", "jacket_chamber")),
     Node("exit_ring", "engine", "Inlet manifold", "exit_ring", 0.2, "inlet ring at the nozzle end and the inclined tapped boss", support=("jacket_nozzle",)),
-    Node("flange", "engine", "Flange", "flange", 0.15, "chamber flange: disc, piston bore, bolt circle, outlet bore"),
+    Node("flange", "engine", "Flange", "flange", 0.15, "chamber flange: disc, piston bore, bolt circle, manifold passages"),
     Node("injector_face", "injector", "Injector face plate", "injector_face", 0.1, "initial design: fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector output", machined=True),
     Node("injector_posts", "injector", "LOx post plate", "injector_posts", 0.1, "initial design: LOx posts, swirl stages and manifold, drawn from the injector output", machined=True),
     Node("assembly", "engine", "Engine assembly", "assembly", 0.25, "all printed bodies carved together. Height and fit checks"),
@@ -93,6 +95,7 @@ def _key(P, node, voxel, window):
     drawn = b"".join(Path(m.__file__).read_bytes() for m in (_body, _shapes, _mounts)) if P.get("body") or P.get("mount") else b""
     drawn += b"".join(Path(m.__file__).read_bytes() for m in (_body, _isogrid, _smear)) if P.get("isogrid") else b""      # features drawn in Python are part of the mesh
     drawn += Path(_engraving.__file__).read_bytes() if P.get("engraving") else b""
+    drawn += b"".join(Path(m.__file__).read_bytes() for m in (_collector, _outlet)) if P.get("manifold") else b""
     phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode() + drawn).hexdigest()[:10]
     d = OUT / _stamp(P["name"], phash, node, voxel, window)
     if d.resolve().parent != OUT.resolve():
@@ -103,7 +106,7 @@ def _key(P, node, voxel, window):
 def checker_hash():
     """Changes with the check code, so a result made by an older version of the checks is never shown."""
     h = hashlib.sha256()
-    for m in (_body, _shapes, _mounts, _isogrid, _smear, _engraving, _checks, _flow, _injector, _plates, _walls):
+    for m in (_body, _shapes, _mounts, _isogrid, _smear, _engraving, _collector, _outlet, _checks, _flow, _injector, _plates, _walls):
         h.update(Path(m.__file__).read_bytes())
     h.update(Path(__file__).read_bytes())
     return h.hexdigest()[:10]
@@ -343,6 +346,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
                             open_=[k for k, q in ((node.kind, rep), (_plates.MATE[node.kind], mate)) if q.get("topology", {}).get("watertight") is False])
         out["status"] = P["injector"]["status"]
         out["checks"] += rows
+    out["checks"] += _outlet.rows(P, node.kind)
     wr = wall_row(P, node)
     if wr:
         out["checks"].append(wr)

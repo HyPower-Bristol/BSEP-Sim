@@ -869,7 +869,7 @@ class Fittings(_M):
 
 
 class Collector(_M):
-    """How the fuel leaves the cooling jacket, shown on the 3-D view. Display only: no solver reads it."""
+    """How the fuel leaves the cooling jacket, in the 3-D view and the CAD parts. No solver reads it."""
     route: Literal["port", "manifold"] = "port"
     side: float | None = Field(None, gt=0, le=0.05, description="side of the ring passage at a transfer passage, m. None = from the channel flow area")
     side_end: float | None = Field(None, gt=0, le=0.05, description="side midway between transfer passages, m. None = 60 % of side")
@@ -1002,7 +1002,7 @@ class EngineConfig(_M):
     channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
     screens: Screens | None = None
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
-    collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
+    collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, in the 3-D view and the CAD parts")
     body: Body | None = Field(None, description="outside ribs and a scalloped flange (off by default)")
     isogrid: Isogrid | None = Field(None, description="rib pattern on the outer shell (off by default)")
     mount: Mount | None = Field(None, description="how the engine is held: lugs, struts, plate, gimbal or trunnion (off by default)")
