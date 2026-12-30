@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -56,11 +57,13 @@ def metal(name, colour, rough, grain=0.0, mottle=None, layers=0.0):
             wave = t.nodes.new("ShaderNodeTexWave")
             wave.bands_direction = "Z"
             wave.inputs["Scale"].default_value = layers
-            wave.inputs["Distortion"].default_value = 0.6
+            wave.inputs["Distortion"].default_value = 3.0       # uneven layers, as a real print
+            wave.inputs["Detail"].default_value = 3.0
+            wave.inputs["Detail Scale"].default_value = 0.3
             t.links.new(pos, wave.inputs["Vector"])
             add = t.nodes.new("ShaderNodeMath")
             add.operation = "MULTIPLY_ADD"
-            add.inputs[1].default_value = 0.3
+            add.inputs[1].default_value = 0.18
             t.links.new(wave.outputs["Fac"], add.inputs[0])
             t.links.new(height, add.inputs[2])
             height = add.outputs[0]
@@ -72,7 +75,8 @@ def metal(name, colour, rough, grain=0.0, mottle=None, layers=0.0):
     return m
 
 
-copper = metal("printed copper", (0.62, 0.245, 0.125), 0.42, grain=0.55, mottle=(0.27, 0.085, 0.052), layers=0.9)
+copper = metal("printed copper", (0.40, 0.125, 0.085), 0.47, grain=0.5, mottle=(0.20, 0.052, 0.045), layers=0.9)
+faced = metal("machined copper", (0.66, 0.28, 0.18), 0.34, grain=0.03)
 steel = metal("machined steel", (0.60, 0.61, 0.63), 0.24, grain=0.06)
 washer = metal("washer", (0.85, 0.42, 0.22), 0.22)
 
@@ -81,9 +85,27 @@ body = bpy.context.selected_objects[0]
 body.data.materials.clear()
 body.data.materials.append(copper)
 smooth = body.modifiers.new("smooth", "SMOOTH")      # takes the grid steps out of the surface
-smooth.factor, smooth.iterations = 0.6, 8
+smooth.factor, smooth.iterations = 0.6, 3
 for p in body.data.polygons:
     p.use_smooth = True
+
+
+def machined(mesh):
+    """Gives the flat faces that a shop would machine the bright material: flange faces, spot faces and lug eyes."""
+    n = len(mesh.polygons)
+    c, nr = np.empty(3 * n), np.empty(3 * n)
+    mesh.polygons.foreach_get("center", c)
+    mesh.polygons.foreach_get("normal", nr)
+    x, y, z = c.reshape(-1, 3).T
+    _, ny, nz = nr.reshape(-1, 3).T
+    lug = G["lug"]
+    flange = (-z < G["tf"] + 0.3) & (np.abs(nz) > 0.985) & (np.hypot(x, y) > G["Rc"] + 2.0)
+    eye = (np.hypot(-z - lug["u"], np.abs(x) - lug["reach"]) < lug["eye"]) & (np.abs(ny) > 0.985)
+    mesh.materials.append(faced)
+    mesh.polygons.foreach_set("material_index", (flange | eye).astype(np.int32))
+
+
+machined(body.data)
 
 
 def solid(sides, radius, y0, y1, x, z, mat, bevel=0.6, bore=0.0):
@@ -126,7 +148,20 @@ fitting(-G["exit"]["u"], b["exit_out"], 0.72 * b["r"])
 world = bpy.data.worlds.new("dark")
 scene.world = world
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.004, 0.0055, 0.009, 1)
+wt = world.node_tree
+back = wt.nodes["Background"]
+# a soft pool of dark blue behind the engine, black towards the corners
+window = wt.nodes.new("ShaderNodeTexCoord").outputs["Window"]
+away = wt.nodes.new("ShaderNodeVectorMath")
+away.operation = "DISTANCE"
+away.inputs[1].default_value = (0.5, 0.58, 0.0)
+wt.links.new(window, away.inputs[0])
+ramp = wt.nodes.new("ShaderNodeValToRGB")
+ramp.color_ramp.interpolation = "EASE"
+ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.05, (0.0095, 0.015, 0.026, 1)
+ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.75, (0.0009, 0.0012, 0.002, 1)
+wt.links.new(away.outputs["Value"], ramp.inputs["Fac"])
+wt.links.new(ramp.outputs["Color"], back.inputs["Color"])
 
 L = G["L"]
 mid = Vector((0, 0, -L / 2))
@@ -141,18 +176,34 @@ def light(pos, energy, size, colour):
     o.rotation_euler = (mid - o.location).to_track_quat("-Z", "Y").to_euler()
 
 
-light((-340, -300, 170), 2.6e6, 130, (1.0, 0.93, 0.86))      # key
-light((330, 90, 60), 3.2e6, 80, (0.72, 0.83, 1.0))           # rim, right
-light((-260, 250, -40), 1.4e6, 80, (1.0, 0.78, 0.62))        # rim, left
-light((140, -420, -120), 0.35e6, 300, (0.85, 0.9, 1.0))      # fill
+light((-300, -340, 190), 3.0e6, 220, (1.0, 0.92, 0.90))     # key
+light((330, 110, 60), 2.0e6, 110, (0.70, 0.80, 1.0))         # rim, right
+light((-290, 230, -30), 0.9e6, 110, (0.95, 0.74, 0.70))      # rim, left
+light((180, -420, -100), 0.7e6, 340, (0.78, 0.84, 1.0))     # fill
+light((-60, -330, -330), 0.6e6, 90, (1.0, 0.86, 0.80))       # low, catches the faced underside of the flange
+
+def frame(direction, lens, aspect, margin=1.07):
+    """(target, distance) that keeps every part of the engine and its fittings in a tall picture."""
+    bpy.context.view_layer.update()
+    pts = np.array([o.matrix_world @ Vector(c) for o in scene.objects if o.type == "MESH" and not o.hide_render for c in o.bound_box])
+    side = np.array(direction.cross(Vector((0, 0, 1))).normalized())
+    up = np.cross(side, np.array(direction))
+    up = up if up[2] > 0 else -up
+    r, v, w = pts @ side, pts @ up, pts @ np.array(direction)
+    centre = (r.min() + r.max()) / 2 * side + (v.min() + v.max()) / 2 * up
+    tv = 18.0 / lens      # half the 36 mm sensor on the long side
+    need = w + margin * np.maximum(np.abs(v - (v.min() + v.max()) / 2) / tv, np.abs(r - (r.min() + r.max()) / 2) / (tv * aspect))
+    return Vector(centre), float(need.max())
+
 
 cam = bpy.data.cameras.new("cam")
 camera = bpy.data.objects.new("cam", cam)
 scene.collection.objects.link(camera)
 scene.camera = camera
 if view == "full":
-    target, direction, dist, cam.lens = mid, Vector((0.12, -1, 0.10)), 2.62 * L, 85
+    direction, cam.lens = Vector((0.10, -1, -0.16)), 85
     scene.render.resolution_x, scene.render.resolution_y = 900, 1300
+    target, dist = frame(direction.normalized(), cam.lens, 900 / 1300)
 else:
     if view == "fitting":
         target, direction, dist = Vector((0, -b["head_out"], -G["head"]["u"])), Vector((0.75, -1, 0.55)), 190.0
@@ -167,11 +218,19 @@ cam.clip_end = 5000
 
 scene.render.engine = "CYCLES"
 prefs = bpy.context.preferences.addons["cycles"].preferences
-prefs.compute_device_type = "METAL"
-prefs.get_devices()
-for d in prefs.devices:
-    d.use = True
-scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "GPU", samples, True
+device = "CPU"
+for kind in ("METAL", "OPTIX", "CUDA", "HIP"):      # the first graphics card Blender knows, else the processor
+    try:
+        prefs.compute_device_type = kind
+    except TypeError:
+        continue
+    prefs.get_devices()
+    if any(d.type == kind for d in prefs.devices):
+        for d in prefs.devices:
+            d.use = True
+        device = "GPU"
+        break
+scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = device, samples, True
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
 scene.render.filepath = picture
