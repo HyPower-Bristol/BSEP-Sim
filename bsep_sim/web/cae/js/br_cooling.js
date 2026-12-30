@@ -98,7 +98,31 @@
     put(q('#cspF'), '<div class="act"><div class="seg" id="spSeg"><button data-v="0" class="' + (sp ? '' : 'on') + '">Same channels all the way</button><button data-v="1" class="' + (sp ? 'on' : '') + '"' + (single ? '' : ' disabled title="A split needs the single pass layout"') + '>Twice the channels away from the throat</button></div></div>' + (sp ? '<table class="dt" style="max-width:460px"><tbody><tr><td>Split upstream of x</td><td class="n"><input class="chv" data-chs="0" value="' + fmt(L(sp[0] * rt * 1e-3), d) + '" inputmode="decimal" aria-label="Upstream split"> ' + umm() + '</td></tr><tr><td>Split downstream of x</td><td class="n"><input class="chv" data-chs="1" value="' + fmt(L(sp[1] * rt * 1e-3), d) + '" inputmode="decimal" aria-label="Downstream split"> ' + umm() + '</td></tr></tbody></table>' : '') + '<div class="hint">The channel count of the design is the one at the throat' + (single ? '.' : '. A split needs the single pass layout.') + '</div>');
     along(q('#cspC0'), [{ n: 'Channels', c: '--s1', x: S.x, y: S.n }], { unit: 'channels', dec: 0, right: 100 }); along(q('#cspC1'), [{ n: 'Rib', c: '--s3', x: S.x, y: S.rib.map(v => L(v * 1e-3)) }], Object.assign({ unit: 'Rib, ' + umm(), dec: 1, right: 100 }, limLine('rib_min', L)));
     along(q('#cspC2'), [{ n: 'Flow area', c: '--s7', x: S.x, y: S.x.map((x, i) => S.n[i] * S.wid[i] * S.h[i]) }], { unit: 'width x height of all channels, mm²', dec: 0, right: 100, xlab: 'x, ' + umm() + ' from the throat' });
+    drawCmp();
   };
+  const cmpTask = run => C.task('cool-layouts', 'cae_layouts', {}, { run, label: 'Split against not split', stage: 'cooling' });
+  const drawCmp = () => {
+    const h = q('#cspCmp'), t = cmpTask(false), d = t && !t.old && t.d;
+    if (!d) { put(h, t && t.busy ? busyNote(t) : t && !t.old && t.err ? wait(t) : '<div class="hint">Compare runs the other layout with the same throat section and matches its jacket pressure drop by the channel depth away from the throat.</div>'); return; }
+    const a = d.design, b = d.other, cols = b ? [a, b] : [a], name = r => (r.split ? 'Split' : 'Not split'), row = (n, f) => '<tr><td>' + n + '</td>' + cols.map(r => '<td class="n">' + f(r) + '</td>').join('') + '</tr>';
+    const print = r => { const v = (c, x) => (c.unit === 'deg' ? fmt(x, 0) + '°' : mm(x) + ' ' + umm()), bad = r.checks.filter(c => c.ok === false).map(c => H(c.label) + ' ' + v(c, c.value) + ', limit ' + v(c, c.min)), miss = 4 - d.limits_set.length; return bad.length ? GL.fail + '<span>not met: ' + bad.join(', ') + '</span>' : miss || r.problems ? GL.warn + '<span>' + (r.problems ? 'no channel fits at some stations' : miss + ' of 4 limits not set, NOT CHECKED') + '</span>' : GL.pass + '<span>met</span>'; };
+    put(h, (d.matched ? '' : '<div class="banner bad">' + GL.fail + '<span>The pressure drops could not be matched, so the two are not a like for like comparison. ' + H(d.reason) + '</span></div>')
+      + '<table class="dt" style="max-width:640px"><thead><tr><th></th>' + cols.map(r => '<th class="n">' + name(r) + (r === a ? ' (design)' : '') + '</th>').join('') + '</tr></thead><tbody>'
+      + row('Channels at the throat and most', r => r.channels_throat + ' and ' + r.channels_max)
+      + row('Depth away from the throat', r => '× ' + fmt(r.depth_factor, 2))
+      + row('Jacket pressure drop, ' + ku('P'), r => kd('P', r.dp_Pa, 2))
+      + row('Peak hot wall, ' + ku('T'), r => kd('T', r.T_wg_max_K, 0) + (d.limit_K && r.T_wg_max_K > d.limit_K ? ' ' + GL.fail : ''))
+      + row('Coolant outlet, ' + ku('T'), r => kd('T', r.T_out_K, 0))
+      + row('Peak coolant speed, m/s', r => fmt(r.u_max_m_s, 1))
+      + row('Flow area at the throat, mm²', r => fmt(r.area_throat_mm2, 1))
+      + row('Largest flow area, mm²', r => fmt(r.area_max_mm2, 1))
+      + row('Smallest rib, ' + umm(), r => mm(r.min_rib_mm * 1e-3))
+      + row('Smallest width, ' + umm(), r => mm(r.min_width_mm * 1e-3))
+      + row('Print limits', print)
+      + '</tbody></table><div class="hint">Split between x / throat radius ' + fmt(d.span[0], 2) + ' and ' + fmt(d.span[1], 2) + ', from ' + H(d.span_from) + '. ' + d.runs + ' cooling runs. Loss at the split itself is not modelled.</div>'
+      + '<div class="act">' + (b ? '<button class="bt sm" data-layuse>Use the ' + name(b).toLowerCase() + ' layout</button>' : '') + '<button class="bt sm" data-laycsv>Save channels as CSV</button></div>');
+  };
+  document.addEventListener('click', e => { const t = A.tk['cool-layouts'], b = t && t.d && t.d.other; if (e.target.closest('[data-layuse]') && b) edit(b.patch, (b.split ? 'Split' : 'Unsplit') + ' channels taken from the comparison (one undoable edit).'); if (e.target.closest('[data-laycsv]')) secCsv(); });
 
   /* ---- roof and fillets ---- */
   const secs = host => { const mk = C.mkViz, c = mk && mk.sec(); if (!host || !c) return; const s = mk.sortSec(c.sections), n = s.x_mm.length, ci = c0(), co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, ix = [0, mk.idxNear(s.x_mm, 0), n - 1], W = Math.max(150, Math.floor(((host.clientWidth || 640) - 8) / (host.clientWidth < 500 ? 1 : 3))); host.innerHTML = ix.map((i, k) => '<div class="secp">' + mk.sectionSVG(s, i, ['Injector end', 'Throat', 'Exit end'][k], W, 180, co, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3) + '</div>').join(''); };
@@ -229,7 +253,7 @@
     draw,
     html: () => C.coolStart.html() + card('sec-ccmp', 'coolant-props', 'Coolants in this jacket', 'one cooling run each', '<div id="ccC"></div><div id="ccT"></div>')
       + ed('sec-chw', 'Width along the engine', 'channels', '', '<div id="chwC1"></div><div id="chwC2"></div>') + ed('sec-chh', 'Depth along the engine', 'channels', '', '<div id="chhC1"></div><div id="chhC2"></div>') + ed('sec-chx', 'Spiral along the engine', 'channels', '', '<div id="chxLen"></div><div id="chxC1"></div>')
-      + card('sec-csp', 'channels', 'Split', '', '<div id="cspTop"></div><div id="cspF"></div><div id="cspC0"></div><div id="cspC1"></div><div id="cspC2"></div>') + card('sec-crf', 'channels', 'Roof and corners', 'true shape', '<div id="crfTop"></div><div class="secs" id="crfS"></div><div id="crfC"></div>')
+      + card('sec-csp', 'channels', 'Split', '', '<div id="cspTop"></div><div id="cspF"></div><div id="cspC0"></div><div id="cspC1"></div><div id="cspC2"></div><div id="cspCmp"></div>') + card('sec-crf', 'channels', 'Roof and corners', 'true shape', '<div id="crfTop"></div><div class="secs" id="crfS"></div><div id="crfC"></div>')
       + card('sec-plim', 'print-limits', 'Print limits', 'what the printer can make', '<div id="cplT"></div><div class="act"><button class="bt sm" id="plFit">Fit the channels</button><button class="bt sm" id="plTyp">Set the usual limits</button></div><div id="plOut"></div><div id="cplC1"></div><div id="cplC2"></div><div id="cplC3"></div>')
       + card('sec-chopt', 'optimise', 'Channels to optimise', 'material and coolant held', '<div id="coT"></div><div id="coG"></div><div id="coR"></div>')
       + card('sec-lay', 'cooling-layout', 'Way of the coolant', '', '<div id="layD"></div><div id="layT"></div>') + card('sec-gsb', 'heat-load', 'If the heat load is off', '', '<div id="gsC"></div><div id="gsT"></div>')
@@ -286,7 +310,7 @@
   C.branch('4.3/w', { about: () => 'Along the engine, dragged or typed, against the print limit', key: () => (minOf('wid') == null ? '' : mm(minOf('wid')) + ' ' + umm()), st: () => low(minOf('wid'), 'channel_min'), act: toOpt });
   C.branch('4.3/h', { about: () => 'The same for the depth, with the coolant velocity', key: () => (minOf('h') == null ? '' : mm(minOf('h')) + ' ' + umm()), st: () => low(minOf('h'), 'channel_min'), act: toOpt });
   C.branch('4.3/hx', { about: () => 'One angle or a table along the engine', key: () => (c0().helix_points ? 'varies' : fmt(c0().helix_deg || 0, 0) + '°'), act: toOpt });
-  C.branch('4.3/split', { about: () => 'Twice the channels in the chamber and the exit', key: () => (c0().split_outside ? 'on' : 'off'), act: { label: 'Save as CSV', run: secCsv } });
+  C.branch('4.3/split', { about: () => 'Twice the channels in the chamber and the exit', key: () => (c0().split_outside ? 'on' : 'off'), act: { label: 'Compare split and not split', doing: 'Comparing', busy: busy('cool-layouts'), cancel: () => engine.cancel('cae_layouts'), run: () => { delete A.tk['cool-layouts']; cmpTask(true); draw(); }, off: () => none() || (c0().layout && c0().layout !== 'single' ? 'A split needs the single pass layout' : '') } });
   C.branch('4.3/roof', { about: () => 'Gable, overhang and corner radius on the true section', act: { label: 'Save as CSV', run: secCsv } });
   C.branch('4.3/limits', { about: () => 'Smallest channel, rib and liner and the roof', st: () => { const t = T1(), p = t && t.circuits && t.circuits[0] && t.circuits[0].printability; if (!p || C.coolFail()) return null; const miss = PL.filter(x => lim(x[0]) == null).length; const solid = T2() && engine.ready2() ? T2().print_3d : null; return p.within_limits === false || (solid || []).some(r => r.ok === false) ? ['fail', 'A print limit is not met'] : miss ? ['warn', miss + ' of ' + PL.length + ' limits are not set'] : !solid || solid.some(r => r.ok == null) ? ['warn', 'The printed channel is not checked yet'] : ['pass', 'Every print limit is met']; }, act: toOpt });
   C.branch('4.13', { key: () => { const n = C.studyVars().filter(v => v.stage === 'cooling').length; return n ? n + ' free' : ''; }, act: { label: 'Optimise', doing: 'Optimising', run: runOpt, busy: () => { const r = C.studyOf('4.13'); return !!(r && r.status === 'Running'); }, cancel: () => C.studyCancel('4.13'), off: none } });

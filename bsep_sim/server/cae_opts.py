@@ -15,7 +15,11 @@ import math
 
 import numpy as np
 
+from bsep_sim.engine import analysis as an
+from bsep_sim.heat.layouts import layout_numbers, match_scale, outside_points
+from bsep_sim.optimise.macros import apply_macros
 from bsep_sim.server import compute, inputs
+from bsep_sim.server.jsonio import clean
 
 KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_", "sc_", "face_", "head_", "boil_")
 FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault", "coolant curvature", "supercritical regime", "injector face", "wall near injector:", "boiling circuit")
@@ -146,9 +150,78 @@ def cae_fault(cfg, p, ctx):
                 basis="Ideal headers, no inter-channel conduction (upper bound on the starved channel), no deterioration model for near-pseudo-critical coolant. UNVALIDATED.")
 
 
-TASKS = dict(opts_results=opts_results, cae_fault=cae_fault)
+def cae_layouts(cfg, p, ctx):
+    """The design's channels against the same channels with the split switched the other way, at the same throat section and the same jacket
+    pressure drop: the other layout's channel depth outside the split span is scaled until its drop matches."""
+    if cfg.cooling is None or cfg.cooling[0].layout != "single":
+        raise inputs.InputError([dict(path="cooling.0.layout", message="a split needs a single pass cooling circuit")])
+    ctx.own_progress()
+    ctx.progress(0.05, "Running the design as it is")
+    k0 = cfg.cooling[0]
+    lim = compute.merged_limits(None, cfg)
+    res0 = compute.analyse_cooled(cfg)[0]
+    con = res0.contour
+    span, span_from = k0.split_outside, "the design"
+    if span is None:
+        rib = (lim.get("rib_min") or {}).get("min") or compute.LPBF_IN718_LIMITS["rib_min"]["min"]
+        try:
+            d = cfg.model_dump()
+            apply_macros(d, {"split": {"min_rib": rib}}, {})
+        except ValueError as e:
+            raise inputs.InputError([dict(path="cooling.0.n_channels", message=f"no split fits: {e}")]) from e
+        span, span_from = tuple(d["cooling"][0]["split_outside"]), f"a rib of at least {rib * 1e3:.2f} mm after the split"
+        if span[0] * con.r_t <= con.x_injector and span[1] * con.r_t >= con.x_exit:
+            raise inputs.InputError([dict(path="cooling.0.n_channels", message=f"nowhere on this engine is wide enough to split with {span_from}")])
+    other_split = None if k0.split_outside else span
+    depth = an.build_channels(k0, con).height
+    runs = {}
+
+    def other(k):
+        kw = dict(split_outside=other_split)
+        if k != 1.0:
+            pts = outside_points(depth, con.x_injector, con.x_exit, con.r_t, span, k)
+            kw["height"] = k0.height.model_validate(dict(k0.height.model_dump(), points=pts))
+        return cfg.model_copy(update=dict(cooling=[k0.model_copy(update=kw), *cfg.cooling[1:]]))
+
+    def run(c):
+        out = compute.tier2(c, dict(hand_checks=False))
+        return c, out
+
+    def row(c, out):
+        k = c.cooling[0]
+        res = compute.analyse_cooled(c)[0]
+        xs, cols, problems = compute._section_arrays(res, k, 200)
+        nums = layout_numbers(xs, cols["area"], cols["n_channels"], cols["rib"], cols["width"])
+        pr = compute._printability(k, xs, cols, lim, problems)
+        return dict(split=k.split_outside is not None, T_wg_max_K=float(out["summary"]["T_wg_max"]), u_max_m_s=float(out["summary"]["u_max"]),
+                    dp_Pa=float(out["circuits"][0]["dp"]), T_out_K=float(out["circuits"][0]["T_out"]), **nums,
+                    checks=pr["checks"], problems=len(problems),
+                    patch={"cooling.0.split_outside": None if k.split_outside is None else list(k.split_outside),
+                           "cooling.0.height": k.height.model_dump(mode="json")})
+
+    mine = row(*run(cfg))
+    n = [0]
+
+    def dp(k):
+        ctx.check()
+        n[0] += 1
+        ctx.progress(min(0.9, 0.15 + 0.07 * n[0]), "Matching the pressure drop, run %d" % n[0])
+        runs[k] = run(other(k))
+        return float(runs[k][1]["circuits"][0]["dp"])
+
+    m = match_scale(dp, mine["dp_Pa"])
+    theirs = None
+    if m["k"] is not None:
+        theirs = dict(row(*runs[m["k"]]), depth_factor=m["k"])
+    return clean(dict(task="cae_layouts", span=list(span), span_from=span_from, matched=m["matched"], reason=m["reason"], runs=n[0] + 1,
+                      limit_K=(lim.get("T_wg_max") or {}).get("max"), limits_set=sorted(k for k in PRINT_LIMITS if k in lim), design=dict(mine, depth_factor=1.0), other=theirs))
+
+
+PRINT_LIMITS = ("rib_min", "liner_min", "channel_min", "roof_min")
+TASKS = dict(opts_results=opts_results, cae_fault=cae_fault, cae_layouts=cae_layouts)
 DESCRIPTIONS = dict(opts_results="hot-wall roughness, coating and survival-screen results with profiles along x",
-                    cae_fault="channel-fault what-if: one blocked, partly blocked or rougher channel (a few seconds)")
+                    cae_fault="channel-fault what-if: one blocked, partly blocked or rougher channel (a few seconds)",
+                    cae_layouts="cooling channels split against not split at the same jacket pressure drop (under a minute)")
 
 
 def uncooled_chamber(cfg, p, ctx):
