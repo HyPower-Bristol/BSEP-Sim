@@ -10,6 +10,10 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 
+LEFT_OUT = "Start-up and shutdown were not calculated for this report"          # the user asked for a report without them
+BAND_LEFT_OUT = "not run for this report"
+
+
 @dataclass
 class ReportData:
     cfg: object
@@ -92,7 +96,7 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
 
     fut, pool, th_fut = None, None, None
     if not transient:
-        d.transient_note = "Start-up and shutdown were not calculated for this report"
+        d.transient_note = LEFT_OUT
     elif cfg.cooling is None:
         d.transient_note = "not run: no cooling block"
     else:
@@ -110,7 +114,7 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
         fut = pool.submit(_transient_job, res, tc)
 
     if not band:
-        d.band_note = "not run for this report"
+        d.band_note = BAND_LEFT_OUT
     elif cfg.cooling is None:
         d.band_note = "not run: no cooling block"
     else:

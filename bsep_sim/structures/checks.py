@@ -221,6 +221,15 @@ def factor_row(o):
     return _row("Proof and burst factors", PASS if min(f) >= 1 else FAIL, min(f), f"at least 1, {std[0]:g} and {std[1]:g} in the standard", ", ".join(low), "pressure")
 
 
+def supply_row(o):
+    """The maximum expected pressure against the supply that a closed valve puts on the jacket (survival.supply_check). No row without a feed block."""
+    s = o.get("supply")
+    if s is None:
+        return []
+    limit = "" if s["supply"] is None else f"at least {s['supply'] / 1e5:.1f} bar(g), the {s['side']} supply with a valve closed behind the jacket"
+    return [_row("Maximum expected pressure covers the supply", s["status"], o["meop"] / 1e5, limit, s["why"], "pressure")]
+
+
 def checklist(o, res):
     """Every pressure-part check of a survival result `o` as PASS, FAIL or NOT CHECKED."""
     pb, b, by = o["proof_burst"], o["buckling"], o["beyond"]
@@ -228,7 +237,7 @@ def checklist(o, res):
     jacket = [v for k, v in pb.items() if not k.endswith("_header")]
     run = o["running_pressure"]
     rows = [_judge("Maximum expected pressure covers the running jacket", (o["running_meop"] if math.isfinite(run) else run) / 1e5, o["running_meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
-            factor_row(o),
+            *supply_row(o), factor_row(o),
             _margin("Jacket and closeout at proof pressure", worst(jacket, "proof"), "pressure", by["proof"]),
             _margin("Jacket and closeout at burst pressure", worst(jacket, "burst"), "pressure", by["burst"])]
     for side in ("inlet", "outlet"):

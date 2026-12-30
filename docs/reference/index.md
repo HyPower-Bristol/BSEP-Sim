@@ -8,6 +8,8 @@
 | [Code map](code-map.md) | where each part of the software lives in the repository |
 | [Transient and manifold settings](../models/engine-sequence-api.md) | start-up, shutdown and ring manifolds |
 | [Calculation server](../models/live-server.md) | connect your own program to the server behind the app |
+| [Project files and versions](../models/project-files.md) | send a design with all that belongs to it, and go back to an earlier state |
+| [Job list](../models/job-list.md) | long calculations that go on while you work |
 | [File versions](../models/schema.md) | bring an old design file up to date |
 | [Symbols](symbols.md) | symbols and abbreviations in this manual and in the app |
 | [Bibliography](bibliography.md) | sources cited in this manual |
@@ -32,6 +34,8 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep run` | steady analysis, writes a run folder |
 | `bsep report` | full design report in HTML and Markdown |
 | `bsep datasheet` | one-page summary in HTML and PDF |
+| `bsep safety-case` | what failed and what is still open, for a review. It gives no approval |
+| `bsep diff` | two designs side by side |
 | `bsep transient` | start-up, firing and shutdown |
 | `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
 | `bsep band` | applies the known errors on other engines to the cooling result |
@@ -100,6 +104,9 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep outside` | compares results of an outside CFD, FE or test program with the prediction |
 | `bsep fires` | every value measured in a held fire beside its prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
+| `bsep project` | one file with a design, its as-built engine, test data, results and notes |
+| `bsep versions` | earlier versions of a design saved in the app |
+| `bsep jobs` | jobs of the running app: list, add, cancel, result |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
 | `bsep ui` | starts the oldest interface, which will be removed |

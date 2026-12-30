@@ -158,10 +158,12 @@ def explain(c, left=()) -> list[str]:
     if c["state"] == "found":
         out.append(f"feasible design closest to the starting one: id {c['id']}, " + ", ".join(f"{x['label']} {_g(x['start'])} to {_g(x['value'])}" for x in c["changes"]) + (f". NOT CHECKED: {', '.join(c['unchecked'])} ({c['open']})" if c.get("unchecked") else ""))
     else:
-        out.append("closest to feasible: " + (f"id {c['id']}, " + ", ".join(f"{x['label']} {x['value']:.5g}, needs {x['op']} {x['limit']:g}" for x in c["short"]) if c["id"] is not None else "every design failed"))
+        out.append("closest to feasible: " + (f"id {c['id']}, " + ", ".join(f"{x['label']} {x['value']:.5g}, needs {x['op']} {x['limit']:g}" for x in c["short"]) + (f", {c['burnt']}" if c.get("burnt") else "") if c["id"] is not None else "every design failed"))
     for x in c["limits"]:
         if x["n_violated"]:
             out.append(f"  limit {x['label']} {x['op']} {x['limit']:g}: {x['n_violated']} of {x['n']} designs outside" + ("" if x["n_violated"] < x["n"] else f". No design tried meets it, the best is {x['best']:.5g}"))
+    if c.get("burnout"):
+        out.append(f"  coolant at its critical heat flux: {c['burnout']} of {c['limits'][0]['n']} designs")
     return out
 
 
@@ -171,7 +173,7 @@ def _g(v):
 
 COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study", "basis")
 TEXT = {c: str for c in ("hash", "tag", "code", "study")}          # a hash such as 1234567e8901 is not a number
-BASIS = ("not_checked", "wall", "burnout", "life", "soot", "dp_add", "jacket_dp_low")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
+BASIS = ("checks", "not_checked", "wall", "burnout", "life", "soot", "dp_add", "jacket_dp_low")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
 
 
@@ -406,10 +408,11 @@ class Study:
         rows, C, s = [r for r in self.rows if r["status"] != "failed"], self.spec.constraints, self.problem.start()
         if not C or not self.rows:
             return None
-        col, cost = lambda c: f"con:{c.metric}@{c.case}", lambda c, v: v - c.limit if c.op == "<=" else c.limit - v
+        value = lambda c, r: self.problem.held_to(self.cache[r["hash"]], c, r[f"con:{c.metric}@{c.case}"])          # noqa: E731  the wall as the 2-D section has it
+        cost = lambda c, v: v - c.limit if c.op == "<=" else c.limit - v
         bad = lambda c, v: cost(c, v) > 1e-9 * max(1.0, abs(c.limit))
-        out = dict(limits=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, n=len(rows), n_violated=sum(bad(c, r[col(c)]) for r in rows),
-                                best=min((r[col(c)] for r in rows if r[col(c)] == r[col(c)]), key=lambda v: cost(c, v), default=None)) for c in C], changes=[], short=[], id=None, distance=None)
+        out = dict(limits=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, n=len(rows), n_violated=sum(bad(c, value(c, r)) for r in rows),
+                                best=min((x for x in (value(c, r) for r in rows) if x == x), key=lambda v: cost(c, v), default=None)) for c in C], burnout=sum(bool(self.cache[r["hash"]].get("burnout")) for r in rows), changes=[], short=[], id=None, distance=None)
         rest = lambda r: dict(unchecked=self.problem.unchecked(self.cache[r["hash"]]), open=r["reason"]) if r["status"] == "not checked" else dict(unchecked=[], open="")  # noqa: E731
         if self.rows[0]["feasible"]:
             return dict(out, state="feasible", id=0, distance=0.0, **rest(self.rows[0]))
@@ -419,7 +422,7 @@ class Study:
                         changes=[dict(path=v.path, label=v.title, unit=v.unit, start=s[v.path], value=n[v.path]) for v in self.spec.variables if n[v.path] != s[v.path]])
         if rows:
             r = min(rows, key=lambda q: q["violation"])
-            out.update(id=r["id"], distance=self.distance(r), short=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, value=r[col(c)]) for c in C if bad(c, r[col(c)])])
+            out.update(id=r["id"], distance=self.distance(r), short=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, value=value(c, r)) for c in C if bad(c, value(c, r))], burnt=(self.cache[r["hash"]].get("burnout") or [0, ""])[1])
         return dict(out, state="none")
 
     def _tick(self):

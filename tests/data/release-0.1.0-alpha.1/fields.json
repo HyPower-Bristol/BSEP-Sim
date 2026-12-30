@@ -1,0 +1,2956 @@
+{
+"config": {
+"chamber": {
+"required": true
+},
+"chamber.alpha_deg": {
+"default": null,
+"required": false
+},
+"chamber.contour_xr": {
+"default": null,
+"required": false
+},
+"chamber.contraction": {
+"exclusiveMinimum": 1,
+"required": true,
+"type": "number"
+},
+"chamber.divergent": {
+"default": "parabola",
+"enum": [
+"parabola",
+"cone",
+"tic"
+],
+"required": false,
+"type": "string"
+},
+"chamber.eps": {
+"exclusiveMinimum": 1,
+"required": true,
+"type": "number"
+},
+"chamber.l_frac": {
+"default": null,
+"exclusiveMinimum": 0,
+"maximum": 1.2,
+"required": false
+},
+"chamber.l_star": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"chamber.lambda_div": {
+"default": null,
+"exclusiveMinimum": 0,
+"maximum": 1.0,
+"required": false
+},
+"chamber.moc_gamma": {
+"default": null,
+"exclusiveMaximum": 1.7,
+"exclusiveMinimum": 1.0,
+"required": false
+},
+"chamber.r1_over_rt": {
+"minimum": 0,
+"required": true,
+"type": "number"
+},
+"chamber.r2_over_rt": {
+"minimum": 0,
+"required": true,
+"type": "number"
+},
+"chamber.r_cu_over_rt": {
+"minimum": 0,
+"required": true,
+"type": "number"
+},
+"chamber.r_t": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"chamber.theta_conv_deg": {
+"exclusiveMaximum": 90,
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"chamber.theta_e_deg": {
+"default": null,
+"required": false
+},
+"chamber.theta_n_deg": {
+"default": null,
+"required": false
+},
+"chamber.thrust": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"channel_fault": {
+"default": null,
+"required": false
+},
+"channel_fault.circuit": {
+"default": 0,
+"minimum": 0,
+"required": false,
+"type": "integer"
+},
+"channel_fault.flow_loss": {
+"required": false,
+"type": "array"
+},
+"channel_fault.ra": {
+"required": false,
+"type": "array"
+},
+"coating": {
+"default": null,
+"required": false
+},
+"coating.bond_T_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"coating.bond_conductivity": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"coating.bond_thickness": {
+"default": 0.0,
+"maximum": 0.0005,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"coating.conductivity": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"coating.surface_T_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"coating.thickness": {
+"exclusiveMinimum": 0,
+"maximum": 0.001,
+"required": true,
+"type": "number"
+},
+"cooling": {
+"default": null,
+"required": false
+},
+"cooling[].T_in": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].build": {
+"default": "nozzle_up",
+"enum": [
+"nozzle_up",
+"nozzle_down"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].coolant": {
+"enum": [
+"IPA",
+"LOX",
+"WATER",
+"ETHANOL",
+"METHANE",
+"RP1"
+],
+"required": true,
+"type": "string"
+},
+"cooling[].corner_fillet": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].correlation": {
+"default": "dittus_boelter",
+"enum": [
+"dittus_boelter",
+"spencer_rousar"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].direction": {
+"default": "counter",
+"enum": [
+"counter",
+"co"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].flow_fraction": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"maximum": 1.0,
+"required": false,
+"type": "number"
+},
+"cooling[].height": {
+"required": true
+},
+"cooling[].height.chamber": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].height.exit": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].height.points": {
+"default": null,
+"required": false
+},
+"cooling[].height.throat": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].helix_deg": {
+"default": 0.0,
+"exclusiveMaximum": 80,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].helix_points": {
+"default": null,
+"required": false
+},
+"cooling[].layout": {
+"default": "single",
+"enum": [
+"single",
+"up_and_back",
+"multi_pass"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].manifold": {
+"default": null,
+"required": false
+},
+"cooling[].manifold.K_in": {
+"default": 0.5,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].manifold.K_out": {
+"default": 1.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].manifold.gammas": {
+"default": [
+0.0,
+1.0
+],
+"required": false,
+"type": "array"
+},
+"cooling[].manifold.inlet_area": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].manifold.inlet_dh": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cooling[].manifold.outlet_area": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].manifold.outlet_dh": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cooling[].manifold.port_offset_deg": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"cooling[].manifold.ports_in": {
+"default": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"cooling[].manifold.ports_out": {
+"default": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"cooling[].manifold.roughness": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].mdot": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cooling[].n_channels": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "integer"
+},
+"cooling[].n_stations": {
+"default": 150,
+"minimum": 20,
+"required": false,
+"type": "integer"
+},
+"cooling[].p_in": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cooling[].passes": {
+"default": 3,
+"maximum": 6,
+"minimum": 2,
+"required": false,
+"type": "integer"
+},
+"cooling[].ra": {
+"default": null,
+"maximum": 5e-05,
+"minimum": 0,
+"required": false
+},
+"cooling[].roof_gable_deg": {
+"default": 0.0,
+"exclusiveMaximum": 60,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].roof_helix_at": {
+"default": "liner",
+"enum": [
+"liner",
+"closeout"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].roof_overhang_deg": {
+"default": null,
+"exclusiveMaximum": 80,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cooling[].roof_overhang_points": {
+"default": null,
+"required": false
+},
+"cooling[].roof_shape": {
+"default": "gable",
+"enum": [
+"gable",
+"parallelogram"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].roughness": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"cooling[].roughness_orientation": {
+"default": null,
+"required": false
+},
+"cooling[].roughness_orientation.curve": {
+"default": "composite",
+"enum": [
+"composite",
+"stimpson2016",
+"raeymaekers2025_2c",
+"kasperovich2021_lsm",
+"kasperovich2021_lsm_opt"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].roughness_orientation.mix": {
+"default": "ra",
+"enum": [
+"ra",
+"ks",
+"f"
+],
+"required": false,
+"type": "string"
+},
+"cooling[].roughness_orientation.points": {
+"default": null,
+"required": false
+},
+"cooling[].split_outside": {
+"default": null,
+"required": false
+},
+"cooling[].wall": {
+"required": true
+},
+"cooling[].wall.chamber": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].wall.exit": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].wall.points": {
+"default": null,
+"required": false
+},
+"cooling[].wall.throat": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].width": {
+"required": true
+},
+"cooling[].width.chamber": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].width.exit": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].width.points": {
+"default": null,
+"required": false
+},
+"cooling[].width.throat": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cooling[].x_from": {
+"default": "injector",
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"cooling[].x_to": {
+"default": "exit",
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"deposit": {
+"default": null,
+"required": false
+},
+"deposit.conductivity": {
+"default": 0.62,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"deposit.thickness": {
+"exclusiveMinimum": 0,
+"maximum": 0.001,
+"required": true,
+"type": "number"
+},
+"feed": {
+"default": null,
+"required": false
+},
+"feed.dp_inj_over_pc_fuel": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"feed.dp_inj_over_pc_ox": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"feed.dp_lines_fuel": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"feed.dp_lines_ox": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"feed.dp_orifice_fuel": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"feed.dp_orifice_ox": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"feed.mdot_fuel_max": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"feed.mdot_ox_max": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"feed.p_fuel_delivery": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"feed.p_ox_delivery": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"film": {
+"default": null,
+"required": false
+},
+"film.delta": {
+"default": 1.0,
+"required": false,
+"type": "number"
+},
+"film.fraction": {
+"exclusiveMaximum": 0.5,
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"film.performance_penalty": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"film.psi_l": {
+"default": 0.04,
+"required": false,
+"type": "number"
+},
+"film.psi_m_inj": {
+"default": 3.5,
+"required": false,
+"type": "number"
+},
+"film.slot_height": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"film.state": {
+"default": "gas",
+"enum": [
+"gas",
+"liquid"
+],
+"required": false,
+"type": "string"
+},
+"film.t_inj": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"film.u_c": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"film.x_injection": {
+"default": "injector",
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"gas_side": {
+"default": null,
+"required": false
+},
+"gas_side.integral_cf": {
+"default": "adiabatic",
+"enum": [
+"adiabatic",
+"film"
+],
+"required": false,
+"type": "string"
+},
+"gas_side.integral_n": {
+"default": 0.1,
+"maximum": 0.25,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"gas_side.integral_re_theta0": {
+"default": 425.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"gas_side.model": {
+"default": "bartz",
+"enum": [
+"bartz",
+"integral"
+],
+"required": false,
+"type": "string"
+},
+"gas_side.radiation": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"gas_side.ratio_table": {
+"default": null,
+"required": false
+},
+"gas_side.roughness": {
+"default": null,
+"required": false
+},
+"gas_side.roughness.finished_from": {
+"default": null,
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"gas_side.roughness.finished_to": {
+"default": null,
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"gas_side.roughness.k_rms": {
+"default": null,
+"maximum": 0.0002,
+"minimum": 0,
+"required": false
+},
+"gas_side.roughness.ks": {
+"default": null,
+"maximum": 0.0005,
+"minimum": 0,
+"required": false
+},
+"gas_side.roughness.ra": {
+"default": null,
+"maximum": 0.0001,
+"minimum": 0,
+"required": false
+},
+"gas_side.roughness.skewness": {
+"default": 0.0,
+"exclusiveMinimum": -1,
+"required": false,
+"type": "number"
+},
+"gas_side.roughness.smooth_below": {
+"default": "nikuradse_5",
+"enum": [
+"nikuradse_5",
+"boldman_20",
+"none"
+],
+"required": false,
+"type": "string"
+},
+"gas_side.scale": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"gas_side_constant": {
+"default": "bartz_1957",
+"enum": [
+"bartz_1957",
+"bartz_1965"
+],
+"required": false,
+"type": "string"
+},
+"injector": {
+"default": null,
+"required": false
+},
+"injector.cone_ox_deg": {
+"default": 120.7,
+"exclusiveMaximum": 180,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"injector.n_elements": {
+"minimum": 1,
+"required": true,
+"type": "integer"
+},
+"injector.n_inlets_fuel": {
+"default": 3,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"injector.n_inlets_ox": {
+"default": 2,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"injector.rbar_in_fuel": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"injector.rbar_in_ox": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"injector.resize_to_friction": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"injector.t_post": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"limits": {
+"default": null,
+"required": false
+},
+"limits_profile": {
+"default": null,
+"required": false
+},
+"liner": {
+"default": "IN718",
+"enum": [
+"IN718",
+"IN718_wrought_Haynes",
+"AlSi10Mg_LPBF_asbuilt_0deg",
+"AlSi10Mg_LPBF_asbuilt_90deg",
+"AlSi10Mg_LPBF_annealed500C",
+"AlSi10Mg_LPBF_stressrelief270C_RT",
+"CuCrZr_LPBF_asbuilt_RT",
+"CuCrZr_LPBF_solution_aged_RT",
+"CuCrZr_LPBF_direct_aged_RT",
+"CuCrZr_wrought_SAA",
+"GRCop42_LPBF_HIP",
+"GRCop84_wrought",
+"Haynes282_wrought_twostepaged",
+"Haynes230_wrought_solutionannealed",
+"OFHC_wrought"
+],
+"required": false,
+"type": "string"
+},
+"losses": {
+"default": null,
+"required": false
+},
+"losses.boundary_layer": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"losses.kinetics": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"losses.t_wall_over_t0": {
+"default": null,
+"exclusiveMaximum": 1,
+"exclusiveMinimum": 0,
+"required": false
+},
+"name": {
+"required": true,
+"type": "string"
+},
+"operating": {
+"required": true
+},
+"operating.eta_cstar": {
+"exclusiveMinimum": 0,
+"maximum": 1.05,
+"required": true,
+"type": "number"
+},
+"operating.frozen": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"operating.fuel": {
+"default": "IPA",
+"enum": [
+"IPA",
+"ETHANOL",
+"METHANE",
+"RP1"
+],
+"required": false,
+"type": "string"
+},
+"operating.fuel_T": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"operating.fuel_water": {
+"default": 0.0,
+"exclusiveMaximum": 0.5,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"operating.ipa_dfh_source": {
+"default": "chao_rossini_1965",
+"enum": [
+"chao_rossini_1965",
+"snelson_skinner_1961",
+"parks_1950"
+],
+"required": false,
+"type": "string"
+},
+"operating.of": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"operating.ox_T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"operating.ox_p": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"operating.oxidizer": {
+"default": "LOX",
+"enum": [
+"LOX",
+"N2O"
+],
+"required": false,
+"type": "string"
+},
+"operating.p_amb": {
+"default": 101325.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"operating.pc": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"orifice_injector": {
+"default": null,
+"required": false
+},
+"orifice_injector.cd_fuel": {
+"exclusiveMinimum": 0,
+"maximum": 1,
+"required": true,
+"type": "number"
+},
+"orifice_injector.cd_ox": {
+"exclusiveMinimum": 0,
+"maximum": 1,
+"required": true,
+"type": "number"
+},
+"orifice_injector.n2o_model": {
+"default": "nhne",
+"enum": [
+"nhne",
+"spi",
+"hem"
+],
+"required": false,
+"type": "string"
+},
+"orifice_injector.n_holes_fuel": {
+"minimum": 1,
+"required": true,
+"type": "integer"
+},
+"orifice_injector.n_holes_ox": {
+"minimum": 1,
+"required": true,
+"type": "integer"
+},
+"schema_version": {
+"default": 1,
+"maximum": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"screens": {
+"default": null,
+"required": false
+},
+"screens.axial_conduction": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"screens.ipa_decomposition": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"structures": {
+"default": null,
+"required": false
+},
+"structures.RA_pct": {
+"default": null,
+"exclusiveMinimum": 0,
+"maximum": 100,
+"required": false
+},
+"structures.T_start": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"structures.burn_time": {
+"default": 5.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"structures.burst_factor": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.closeout_thickness": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.expansion_condition": {
+"default": "wrought_SM_T5",
+"required": false,
+"type": "string"
+},
+"structures.flange": {
+"default": null,
+"required": false
+},
+"structures.flange.bolt_proof_strength": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"structures.flange.bolt_stress_area": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"structures.flange.bolt_uts": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"structures.flange.gasket_load": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"structures.flange.n_bolts": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "integer"
+},
+"structures.flange.preload_stress": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.flange.seal_diameter": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"structures.header_wall": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.injector_plate": {
+"default": null,
+"required": false
+},
+"structures.injector_plate.T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.injector_plate.radius": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"structures.injector_plate.thickness": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"structures.meop_g": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.modulus_condition": {
+"default": "wrought_SM_T4",
+"required": false,
+"type": "string"
+},
+"structures.n_fires": {
+"default": 3,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"structures.printed": {
+"default": "wrought",
+"enum": [
+"wrought",
+"lpbf_HIP_HT_Sufiiarov2022",
+"lpbf_STDA_Li2024",
+"lpbf_ST_Li2024",
+"lpbf_AB_Li2024"
+],
+"required": false,
+"type": "string"
+},
+"structures.proof_factor": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.required_cycles": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.required_sf_yield": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"structures.skip_life_without_ra": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"structures.tensile_condition": {
+"default": "wrought_SM_T19",
+"required": false,
+"type": "string"
+},
+"transient": {
+"default": null,
+"required": false
+},
+"transient.ael_file": {
+"default": null,
+"required": false
+},
+"transient.burn": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"transient.channels": {
+"default": {
+"fuel_mdot": "M730",
+"inj_p": "PTX105",
+"ox_mdot": "M801",
+"pc": "PTX101"
+},
+"required": false,
+"type": "object"
+},
+"transient.closeout_thickness": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"transient.fuel_lag": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"transient.n_liner": {
+"default": 5,
+"minimum": 2,
+"required": false,
+"type": "integer"
+},
+"transient.n_stations": {
+"default": 40,
+"minimum": 10,
+"required": false,
+"type": "integer"
+},
+"transient.ox_lead": {
+"default": 0.5,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"transient.p_hold": {
+"default": 101325.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"transient.pc_ramp": {
+"default": 0.25,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"transient.profile": {
+"default": "ramp",
+"enum": [
+"ramp",
+"ael",
+"table"
+],
+"required": false,
+"type": "string"
+},
+"transient.re_turb": {
+"default": 10000.0,
+"exclusiveMinimum": 2300,
+"required": false,
+"type": "number"
+},
+"transient.shutdown_ramp": {
+"default": 0.1,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"transient.t_after": {
+"default": 6.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"transient.table": {
+"default": null,
+"required": false
+},
+"transient.table_file": {
+"default": null,
+"required": false
+}
+},
+"hardware": {
+"as_built": {
+"required": false
+},
+"as_built.cda_fuel": {
+"default": null,
+"required": false
+},
+"as_built.cda_fuel.T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"as_built.cda_fuel.dp": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"as_built.cda_fuel.fluid": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.cda_fuel.kind": {
+"default": "designed",
+"required": false,
+"type": "string"
+},
+"as_built.cda_fuel.source": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.cda_fuel.value": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"as_built.cda_ox": {
+"default": null,
+"required": false
+},
+"as_built.cda_ox.T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"as_built.cda_ox.dp": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"as_built.cda_ox.fluid": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.cda_ox.kind": {
+"default": "designed",
+"required": false,
+"type": "string"
+},
+"as_built.cda_ox.source": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.cda_ox.value": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"as_built.cda_water_to_propellant": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"as_built.channel_circuit": {
+"default": 0,
+"minimum": 0,
+"required": false,
+"type": "integer"
+},
+"as_built.channel_height": {
+"default": null,
+"required": false
+},
+"as_built.channel_source": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.channel_width": {
+"default": null,
+"required": false
+},
+"as_built.jacket_dp": {
+"required": false,
+"type": "array"
+},
+"as_built.jacket_dp[].T": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"as_built.jacket_dp[].dp": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"as_built.jacket_dp[].fluid": {
+"default": "WATER",
+"required": false,
+"type": "string"
+},
+"as_built.jacket_dp[].mdot": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"as_built.jacket_dp[].p": {
+"default": 200000.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"as_built.notes": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.roughness_ra": {
+"default": null,
+"required": false
+},
+"as_built.throat_diameter": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"as_built.throat_source": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"as_built.wall_thickness": {
+"default": null,
+"required": false
+},
+"cda_fuel": {
+"default": null,
+"required": false
+},
+"cda_fuel.T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cda_fuel.dp": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cda_fuel.fluid": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"cda_fuel.kind": {
+"default": "designed",
+"required": false,
+"type": "string"
+},
+"cda_fuel.source": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"cda_fuel.value": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"cda_ox": {
+"default": null,
+"required": false
+},
+"cda_ox.T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cda_ox.dp": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"cda_ox.fluid": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"cda_ox.kind": {
+"default": "designed",
+"required": false,
+"type": "string"
+},
+"cda_ox.source": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"cda_ox.value": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"closeout_thickness": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config": {
+"required": true
+},
+"config.chamber": {
+"required": true
+},
+"config.chamber.alpha_deg": {
+"default": null,
+"required": false
+},
+"config.chamber.contour_xr": {
+"default": null,
+"required": false
+},
+"config.chamber.contraction": {
+"exclusiveMinimum": 1,
+"required": true,
+"type": "number"
+},
+"config.chamber.divergent": {
+"default": "parabola",
+"enum": [
+"parabola",
+"cone",
+"tic"
+],
+"required": false,
+"type": "string"
+},
+"config.chamber.eps": {
+"exclusiveMinimum": 1,
+"required": true,
+"type": "number"
+},
+"config.chamber.l_frac": {
+"default": null,
+"exclusiveMinimum": 0,
+"maximum": 1.2,
+"required": false
+},
+"config.chamber.l_star": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.chamber.lambda_div": {
+"default": null,
+"exclusiveMinimum": 0,
+"maximum": 1.0,
+"required": false
+},
+"config.chamber.moc_gamma": {
+"default": null,
+"exclusiveMaximum": 1.7,
+"exclusiveMinimum": 1.0,
+"required": false
+},
+"config.chamber.r1_over_rt": {
+"minimum": 0,
+"required": true,
+"type": "number"
+},
+"config.chamber.r2_over_rt": {
+"minimum": 0,
+"required": true,
+"type": "number"
+},
+"config.chamber.r_cu_over_rt": {
+"minimum": 0,
+"required": true,
+"type": "number"
+},
+"config.chamber.r_t": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.chamber.theta_conv_deg": {
+"exclusiveMaximum": 90,
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.chamber.theta_e_deg": {
+"default": null,
+"required": false
+},
+"config.chamber.theta_n_deg": {
+"default": null,
+"required": false
+},
+"config.chamber.thrust": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.channel_fault": {
+"default": null,
+"required": false
+},
+"config.channel_fault.circuit": {
+"default": 0,
+"minimum": 0,
+"required": false,
+"type": "integer"
+},
+"config.channel_fault.flow_loss": {
+"required": false,
+"type": "array"
+},
+"config.channel_fault.ra": {
+"required": false,
+"type": "array"
+},
+"config.coating": {
+"default": null,
+"required": false
+},
+"config.coating.bond_T_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.coating.bond_conductivity": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.coating.bond_thickness": {
+"default": 0.0,
+"maximum": 0.0005,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.coating.conductivity": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.coating.surface_T_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.coating.thickness": {
+"exclusiveMinimum": 0,
+"maximum": 0.001,
+"required": true,
+"type": "number"
+},
+"config.cooling": {
+"default": null,
+"required": false
+},
+"config.cooling[].T_in": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].build": {
+"default": "nozzle_up",
+"enum": [
+"nozzle_up",
+"nozzle_down"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].coolant": {
+"enum": [
+"IPA",
+"LOX",
+"WATER",
+"ETHANOL",
+"METHANE",
+"RP1"
+],
+"required": true,
+"type": "string"
+},
+"config.cooling[].corner_fillet": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].correlation": {
+"default": "dittus_boelter",
+"enum": [
+"dittus_boelter",
+"spencer_rousar"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].direction": {
+"default": "counter",
+"enum": [
+"counter",
+"co"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].flow_fraction": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"maximum": 1.0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].height": {
+"required": true
+},
+"config.cooling[].height.chamber": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].height.exit": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].height.points": {
+"default": null,
+"required": false
+},
+"config.cooling[].height.throat": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].helix_deg": {
+"default": 0.0,
+"exclusiveMaximum": 80,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].helix_points": {
+"default": null,
+"required": false
+},
+"config.cooling[].layout": {
+"default": "single",
+"enum": [
+"single",
+"up_and_back",
+"multi_pass"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].manifold": {
+"default": null,
+"required": false
+},
+"config.cooling[].manifold.K_in": {
+"default": 0.5,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].manifold.K_out": {
+"default": 1.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].manifold.gammas": {
+"default": [
+0.0,
+1.0
+],
+"required": false,
+"type": "array"
+},
+"config.cooling[].manifold.inlet_area": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].manifold.inlet_dh": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.cooling[].manifold.outlet_area": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].manifold.outlet_dh": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.cooling[].manifold.port_offset_deg": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].manifold.ports_in": {
+"default": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"config.cooling[].manifold.ports_out": {
+"default": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"config.cooling[].manifold.roughness": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].mdot": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.cooling[].n_channels": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "integer"
+},
+"config.cooling[].n_stations": {
+"default": 150,
+"minimum": 20,
+"required": false,
+"type": "integer"
+},
+"config.cooling[].p_in": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.cooling[].passes": {
+"default": 3,
+"maximum": 6,
+"minimum": 2,
+"required": false,
+"type": "integer"
+},
+"config.cooling[].ra": {
+"default": null,
+"maximum": 5e-05,
+"minimum": 0,
+"required": false
+},
+"config.cooling[].roof_gable_deg": {
+"default": 0.0,
+"exclusiveMaximum": 60,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].roof_helix_at": {
+"default": "liner",
+"enum": [
+"liner",
+"closeout"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].roof_overhang_deg": {
+"default": null,
+"exclusiveMaximum": 80,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.cooling[].roof_overhang_points": {
+"default": null,
+"required": false
+},
+"config.cooling[].roof_shape": {
+"default": "gable",
+"enum": [
+"gable",
+"parallelogram"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].roughness": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.cooling[].roughness_orientation": {
+"default": null,
+"required": false
+},
+"config.cooling[].roughness_orientation.curve": {
+"default": "composite",
+"enum": [
+"composite",
+"stimpson2016",
+"raeymaekers2025_2c",
+"kasperovich2021_lsm",
+"kasperovich2021_lsm_opt"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].roughness_orientation.mix": {
+"default": "ra",
+"enum": [
+"ra",
+"ks",
+"f"
+],
+"required": false,
+"type": "string"
+},
+"config.cooling[].roughness_orientation.points": {
+"default": null,
+"required": false
+},
+"config.cooling[].split_outside": {
+"default": null,
+"required": false
+},
+"config.cooling[].wall": {
+"required": true
+},
+"config.cooling[].wall.chamber": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].wall.exit": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].wall.points": {
+"default": null,
+"required": false
+},
+"config.cooling[].wall.throat": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].width": {
+"required": true
+},
+"config.cooling[].width.chamber": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].width.exit": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].width.points": {
+"default": null,
+"required": false
+},
+"config.cooling[].width.throat": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.cooling[].x_from": {
+"default": "injector",
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"config.cooling[].x_to": {
+"default": "exit",
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"config.deposit": {
+"default": null,
+"required": false
+},
+"config.deposit.conductivity": {
+"default": 0.62,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.deposit.thickness": {
+"exclusiveMinimum": 0,
+"maximum": 0.001,
+"required": true,
+"type": "number"
+},
+"config.feed": {
+"default": null,
+"required": false
+},
+"config.feed.dp_inj_over_pc_fuel": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.feed.dp_inj_over_pc_ox": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.feed.dp_lines_fuel": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.feed.dp_lines_ox": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.feed.dp_orifice_fuel": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.feed.dp_orifice_ox": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.feed.mdot_fuel_max": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.feed.mdot_ox_max": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.feed.p_fuel_delivery": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.feed.p_ox_delivery": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.film": {
+"default": null,
+"required": false
+},
+"config.film.delta": {
+"default": 1.0,
+"required": false,
+"type": "number"
+},
+"config.film.fraction": {
+"exclusiveMaximum": 0.5,
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.film.performance_penalty": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"config.film.psi_l": {
+"default": 0.04,
+"required": false,
+"type": "number"
+},
+"config.film.psi_m_inj": {
+"default": 3.5,
+"required": false,
+"type": "number"
+},
+"config.film.slot_height": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.film.state": {
+"default": "gas",
+"enum": [
+"gas",
+"liquid"
+],
+"required": false,
+"type": "string"
+},
+"config.film.t_inj": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.film.u_c": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.film.x_injection": {
+"default": "injector",
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"config.gas_side": {
+"default": null,
+"required": false
+},
+"config.gas_side.integral_cf": {
+"default": "adiabatic",
+"enum": [
+"adiabatic",
+"film"
+],
+"required": false,
+"type": "string"
+},
+"config.gas_side.integral_n": {
+"default": 0.1,
+"maximum": 0.25,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.gas_side.integral_re_theta0": {
+"default": 425.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.gas_side.model": {
+"default": "bartz",
+"enum": [
+"bartz",
+"integral"
+],
+"required": false,
+"type": "string"
+},
+"config.gas_side.radiation": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"config.gas_side.ratio_table": {
+"default": null,
+"required": false
+},
+"config.gas_side.roughness": {
+"default": null,
+"required": false
+},
+"config.gas_side.roughness.finished_from": {
+"default": null,
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"config.gas_side.roughness.finished_to": {
+"default": null,
+"enum": [
+"injector",
+"throat",
+"exit"
+],
+"required": false
+},
+"config.gas_side.roughness.k_rms": {
+"default": null,
+"maximum": 0.0002,
+"minimum": 0,
+"required": false
+},
+"config.gas_side.roughness.ks": {
+"default": null,
+"maximum": 0.0005,
+"minimum": 0,
+"required": false
+},
+"config.gas_side.roughness.ra": {
+"default": null,
+"maximum": 0.0001,
+"minimum": 0,
+"required": false
+},
+"config.gas_side.roughness.skewness": {
+"default": 0.0,
+"exclusiveMinimum": -1,
+"required": false,
+"type": "number"
+},
+"config.gas_side.roughness.smooth_below": {
+"default": "nikuradse_5",
+"enum": [
+"nikuradse_5",
+"boldman_20",
+"none"
+],
+"required": false,
+"type": "string"
+},
+"config.gas_side.scale": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.gas_side_constant": {
+"default": "bartz_1957",
+"enum": [
+"bartz_1957",
+"bartz_1965"
+],
+"required": false,
+"type": "string"
+},
+"config.injector": {
+"default": null,
+"required": false
+},
+"config.injector.cone_ox_deg": {
+"default": 120.7,
+"exclusiveMaximum": 180,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.injector.n_elements": {
+"minimum": 1,
+"required": true,
+"type": "integer"
+},
+"config.injector.n_inlets_fuel": {
+"default": 3,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"config.injector.n_inlets_ox": {
+"default": 2,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"config.injector.rbar_in_fuel": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.injector.rbar_in_ox": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.injector.resize_to_friction": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"config.injector.t_post": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.limits": {
+"default": null,
+"required": false
+},
+"config.limits_profile": {
+"default": null,
+"required": false
+},
+"config.liner": {
+"default": "IN718",
+"enum": [
+"IN718",
+"IN718_wrought_Haynes",
+"AlSi10Mg_LPBF_asbuilt_0deg",
+"AlSi10Mg_LPBF_asbuilt_90deg",
+"AlSi10Mg_LPBF_annealed500C",
+"AlSi10Mg_LPBF_stressrelief270C_RT",
+"CuCrZr_LPBF_asbuilt_RT",
+"CuCrZr_LPBF_solution_aged_RT",
+"CuCrZr_LPBF_direct_aged_RT",
+"CuCrZr_wrought_SAA",
+"GRCop42_LPBF_HIP",
+"GRCop84_wrought",
+"Haynes282_wrought_twostepaged",
+"Haynes230_wrought_solutionannealed",
+"OFHC_wrought"
+],
+"required": false,
+"type": "string"
+},
+"config.losses": {
+"default": null,
+"required": false
+},
+"config.losses.boundary_layer": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"config.losses.kinetics": {
+"default": true,
+"required": false,
+"type": "boolean"
+},
+"config.losses.t_wall_over_t0": {
+"default": null,
+"exclusiveMaximum": 1,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.name": {
+"required": true,
+"type": "string"
+},
+"config.operating": {
+"required": true
+},
+"config.operating.eta_cstar": {
+"exclusiveMinimum": 0,
+"maximum": 1.05,
+"required": true,
+"type": "number"
+},
+"config.operating.frozen": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"config.operating.fuel": {
+"default": "IPA",
+"enum": [
+"IPA",
+"ETHANOL",
+"METHANE",
+"RP1"
+],
+"required": false,
+"type": "string"
+},
+"config.operating.fuel_T": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.operating.fuel_water": {
+"default": 0.0,
+"exclusiveMaximum": 0.5,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.operating.ipa_dfh_source": {
+"default": "chao_rossini_1965",
+"enum": [
+"chao_rossini_1965",
+"snelson_skinner_1961",
+"parks_1950"
+],
+"required": false,
+"type": "string"
+},
+"config.operating.of": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.operating.ox_T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.operating.ox_p": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.operating.oxidizer": {
+"default": "LOX",
+"enum": [
+"LOX",
+"N2O"
+],
+"required": false,
+"type": "string"
+},
+"config.operating.p_amb": {
+"default": 101325.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.operating.pc": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.orifice_injector": {
+"default": null,
+"required": false
+},
+"config.orifice_injector.cd_fuel": {
+"exclusiveMinimum": 0,
+"maximum": 1,
+"required": true,
+"type": "number"
+},
+"config.orifice_injector.cd_ox": {
+"exclusiveMinimum": 0,
+"maximum": 1,
+"required": true,
+"type": "number"
+},
+"config.orifice_injector.n2o_model": {
+"default": "nhne",
+"enum": [
+"nhne",
+"spi",
+"hem"
+],
+"required": false,
+"type": "string"
+},
+"config.orifice_injector.n_holes_fuel": {
+"minimum": 1,
+"required": true,
+"type": "integer"
+},
+"config.orifice_injector.n_holes_ox": {
+"minimum": 1,
+"required": true,
+"type": "integer"
+},
+"config.schema_version": {
+"default": 1,
+"maximum": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"config.screens": {
+"default": null,
+"required": false
+},
+"config.screens.axial_conduction": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"config.screens.ipa_decomposition": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"config.structures": {
+"default": null,
+"required": false
+},
+"config.structures.RA_pct": {
+"default": null,
+"exclusiveMinimum": 0,
+"maximum": 100,
+"required": false
+},
+"config.structures.T_start": {
+"default": 293.15,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.structures.burn_time": {
+"default": 5.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.structures.burst_factor": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.closeout_thickness": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.expansion_condition": {
+"default": "wrought_SM_T5",
+"required": false,
+"type": "string"
+},
+"config.structures.flange": {
+"default": null,
+"required": false
+},
+"config.structures.flange.bolt_proof_strength": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.structures.flange.bolt_stress_area": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.structures.flange.bolt_uts": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.structures.flange.gasket_load": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.structures.flange.n_bolts": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "integer"
+},
+"config.structures.flange.preload_stress": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.flange.seal_diameter": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.structures.header_wall": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.injector_plate": {
+"default": null,
+"required": false
+},
+"config.structures.injector_plate.T": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.injector_plate.radius": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.structures.injector_plate.thickness": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"config.structures.meop_g": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.modulus_condition": {
+"default": "wrought_SM_T4",
+"required": false,
+"type": "string"
+},
+"config.structures.n_fires": {
+"default": 3,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"config.structures.printed": {
+"default": "wrought",
+"enum": [
+"wrought",
+"lpbf_HIP_HT_Sufiiarov2022",
+"lpbf_STDA_Li2024",
+"lpbf_ST_Li2024",
+"lpbf_AB_Li2024"
+],
+"required": false,
+"type": "string"
+},
+"config.structures.proof_factor": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.required_cycles": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.required_sf_yield": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.structures.skip_life_without_ra": {
+"default": false,
+"required": false,
+"type": "boolean"
+},
+"config.structures.tensile_condition": {
+"default": "wrought_SM_T19",
+"required": false,
+"type": "string"
+},
+"config.transient": {
+"default": null,
+"required": false
+},
+"config.transient.ael_file": {
+"default": null,
+"required": false
+},
+"config.transient.burn": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.transient.channels": {
+"default": {
+"fuel_mdot": "M730",
+"inj_p": "PTX105",
+"ox_mdot": "M801",
+"pc": "PTX101"
+},
+"required": false,
+"type": "object"
+},
+"config.transient.closeout_thickness": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"config.transient.fuel_lag": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.transient.n_liner": {
+"default": 5,
+"minimum": 2,
+"required": false,
+"type": "integer"
+},
+"config.transient.n_stations": {
+"default": 40,
+"minimum": 10,
+"required": false,
+"type": "integer"
+},
+"config.transient.ox_lead": {
+"default": 0.5,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"config.transient.p_hold": {
+"default": 101325.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.transient.pc_ramp": {
+"default": 0.25,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.transient.profile": {
+"default": "ramp",
+"enum": [
+"ramp",
+"ael",
+"table"
+],
+"required": false,
+"type": "string"
+},
+"config.transient.re_turb": {
+"default": 10000.0,
+"exclusiveMinimum": 2300,
+"required": false,
+"type": "number"
+},
+"config.transient.shutdown_ramp": {
+"default": 0.1,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.transient.t_after": {
+"default": 6.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"config.transient.table": {
+"default": null,
+"required": false
+},
+"config.transient.table_file": {
+"default": null,
+"required": false
+},
+"design": {
+"required": true
+},
+"design.T_jacket_out": {
+"default": null,
+"required": false
+},
+"design.dp_jacket": {
+"default": null,
+"required": false
+},
+"design.dp_lines_fuel": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"design.dp_lines_ox": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"design.dp_orifice_fuel": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"design.dp_orifice_ox": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"design.eta_cstar": {
+"required": true,
+"type": "number"
+},
+"design.mdot_fuel": {
+"required": true,
+"type": "number"
+},
+"design.mdot_ox": {
+"required": true,
+"type": "number"
+},
+"design.of": {
+"required": true,
+"type": "number"
+},
+"design.p_jacket_out": {
+"default": null,
+"required": false
+},
+"design.pc": {
+"required": true,
+"type": "number"
+},
+"design.rho_fuel_inj": {
+"default": null,
+"required": false
+},
+"design.rho_ox_inj": {
+"default": null,
+"required": false
+},
+"design.thrust": {
+"default": null,
+"required": false
+},
+"format": {
+"default": "bsep-as-built-engine/1",
+"required": false,
+"type": "string"
+},
+"frozen_from": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"k_lines_fuel": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"k_lines_ox": {
+"default": 0.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"limits": {
+"required": false
+},
+"limits.T_coolant_out_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"limits.T_wc_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"limits.T_wg_caution": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"limits.T_wg_limit": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"limits.chf_margin_caution": {
+"default": 1.2,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"limits.chf_margin_min": {
+"default": 1.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"limits.pc_max": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"limits.separation_margin": {
+"default": 1.2,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"limits.source": {
+"required": false,
+"type": "object"
+},
+"limits.wall_2d_offset": {
+"default": 0.0,
+"required": false,
+"type": "number"
+},
+"name": {
+"required": true,
+"type": "string"
+},
+"notes": {
+"default": "",
+"required": false,
+"type": "string"
+},
+"orifice_cda_fuel": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"orifice_cda_ox": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"r_t": {
+"exclusiveMinimum": 0,
+"required": true,
+"type": "number"
+},
+"schema_version": {
+"default": 1,
+"maximum": 1,
+"minimum": 1,
+"required": false,
+"type": "integer"
+},
+"silica_conductivity": {
+"default": 0.62,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"silica_thickness": {
+"default": null,
+"exclusiveMinimum": 0,
+"required": false
+},
+"stand": {
+"required": false
+},
+"stand.fuel_start_stop_kg": {
+"default": 1.0,
+"minimum": 0,
+"required": false,
+"type": "number"
+},
+"stand.fuel_tank_L": {
+"default": 11.5,
+"exclusiveMinimum": 0,
+"required": false
+},
+"stand.mdot_fuel_max": {
+"default": 1.4,
+"exclusiveMinimum": 0,
+"required": false
+},
+"stand.mdot_ox_max": {
+"default": 3.0,
+"exclusiveMinimum": 0,
+"required": false
+},
+"stand.name": {
+"default": "AEL J1 (ICD AEDN-1904 issue 2)",
+"required": false,
+"type": "string"
+},
+"stand.ox_tank_L": {
+"default": 157.0,
+"exclusiveMinimum": 0,
+"required": false
+},
+"stand.p_fuel_max": {
+"default": 9101325.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"stand.p_ox_max": {
+"default": 9101325.0,
+"exclusiveMinimum": 0,
+"required": false,
+"type": "number"
+},
+"stand.source": {
+"required": false,
+"type": "object"
+},
+"stand.thrust_max": {
+"default": 10000.0,
+"exclusiveMinimum": 0,
+"required": false
+}
+},
+"what": "Every field of the design file (EngineConfig) and of the as-built engine file (Hardware) in release 0.1.0-alpha.1, with its default and its range, read from the JSON schema of that release"
+}

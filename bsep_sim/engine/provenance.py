@@ -8,7 +8,10 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
+import ntpath
 import platform
+import posixpath
+import re
 import subprocess
 from datetime import datetime, timezone
 from importlib import metadata
@@ -89,12 +92,23 @@ def input_files(cfg) -> dict:
     return out
 
 
+def shown_config(cfg) -> dict:
+    """The design with every default filled in, as a report or a run folder shows it: a full path of this computer is cut to the name of the file."""
+    def cut(o):
+        if isinstance(o, dict):
+            return {k: cut(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [cut(v) for v in o]
+        return ntpath.basename(o) if isinstance(o, str) and (posixpath.isabs(o) or re.match(r"[A-Za-z]:[\\/]|\\\\", o)) else o
+    return cut(json.loads(cfg.model_dump_json()))
+
+
 def manifest(cfg) -> dict:
     code, conf = code_version(), json.loads(cfg.model_dump_json())
     return dict(created=datetime.now(timezone.utc).isoformat(), python=platform.python_version(), git=code["git"], code=dict(code),
                 packages={n: _version(n) for n in PACKAGES}, data=dict(data_version()),
                 config_sha256=_sha(json.dumps(conf, sort_keys=True, separators=(",", ":")).encode()), input_files=input_files(cfg),
-                config=conf)
+                config=shown_config(cfg))
 
 
 def registry_status(rows=None) -> dict:

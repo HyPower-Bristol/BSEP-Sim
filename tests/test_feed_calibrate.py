@@ -215,14 +215,14 @@ def test_cli_tasks_and_a_reduced_fire(tmp_path, capsys):
     o = tier3.TASKS["feed_calibrate"](type(cfg)(**{**cfg.model_dump(), "feed_system": {**copy.deepcopy(EXAMPLE), "fires": fires}}), {}, Ctx())
     assert set(o["sides"]) == {"fuel", "ox"} and o["sides"]["ox"]["held_out"] > 0 and o["verdict"] == "fail" and o["why"].startswith("FEED")
     (tmp_path / "f.yaml").write_text(yaml.safe_dump(dict(fires=FIRES)), encoding="utf-8")
-    assert main(["feed", str(DEMO), "--example", "--calibrate", str(tmp_path / "f.yaml"), "-o", str(tmp_path)]) == 0
+    assert main(["feed", str(DEMO), "--example", "--calibrate", str(tmp_path / "f.yaml"), "-o", str(tmp_path)]) == 3          # its feed misses the pressure after the calibration
     new = FeedSystem(**yaml.safe_load((tmp_path / "feed_system_calibrated.yaml").read_text(encoding="utf-8"))["feed_system"])
     assert new.ox.line_factor == pytest.approx(o["sides"]["ox"]["factor"]) and json.loads((tmp_path / "feed_calibration.json").read_text(encoding="utf-8"))["checks"]
     t = np.arange(0, 5, 0.1)
     rows = ["t_s,pc[a],lox_mdot[b],fuel_mdot[c],fuel_deliv_p[d],lox_deliv_p[e]"] + [f"{x:.1f},39,0.72,0.6,54.2,46.0" for x in t]
     (tmp_path / "fire.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     a = ["feed", str(DEMO), "--example", "--fire-csv", str(tmp_path / "fire.csv"), "-o", str(tmp_path)]
-    assert main(a + ["--p-amb", "1.0", "--tank-fuel", "56.5"]) == 0
+    assert main(a + ["--p-amb", "1.0", "--tank-fuel", "56.5"]) == 3
     r = json.loads((tmp_path / "feed_calibration.json").read_text(encoding="utf-8"))["sides"]
     assert set(r) == {"fuel"} and r["fuel"]["source"] == "fire (0.6 kg/s)" and r["fuel"]["rows"][0]["mdot"] == pytest.approx(0.6)
     assert "NOT CHECKED" in capsys.readouterr().out

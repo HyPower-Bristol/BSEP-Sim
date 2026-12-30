@@ -209,10 +209,10 @@ def test_command_line_hand_calculation_and_card(res, tmp_path, capsys):
     assert len(rows) == 1 and rows[0].status == "lines up", rows[0].ratio
     f = tmp_path / "d.yaml"
     f.write_text(yaml.safe_dump(design(flaw=dict(depth=5e-5))), encoding="utf-8")
-    assert cli.main(["flaw", str(f)]) == 0
+    assert cli.main(["flaw", str(f)]) == 0 and cli.main(["flaw", str(f), "--strict"]) == 3
     out = capsys.readouterr().out
     assert "NOT CHECKED" in out and "survives 3 fires" in out and "UNVALIDATED" in out
-    assert cli.main(["flaw", str(f), "--fires", "500"]) == 1 and "FAIL" in capsys.readouterr().out
+    assert cli.main(["flaw", str(f), "--fires", "500"]) == 3 and "FAIL" in capsys.readouterr().out
     d = json.loads(json.dumps(st_tasks.flaw(cfg, {}, Ctx())))
     assert d["status"] == "NOT CHECKED" and d["fires"] > 3
     if shutil.which("node") is None:

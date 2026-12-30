@@ -324,12 +324,14 @@ def first_fires(res, o, fires=3):
 
 
 def add_cli(sub):
+    from bsep_sim.cli import STRICT
     p = sub.add_parser("printstrain", help="distortion and residual stress of the printed wall by the inherent-strain method (docs/models/structures-print-strain.md)")
     p.add_argument("config", help="design file with cooling and structures.closeout_thickness")
     p.add_argument("--strain", type=float, default=None, help="inherent strain in the plane of a layer, negative for shrinking, such as -0.003 (default structures.print_strain.strain)")
     p.add_argument("--along", type=float, default=None, help="inherent strain along the print (default structures.print_strain.along, 0)")
     p.add_argument("--tolerance", type=float, default=None, help="largest movement of the bore that you accept, mm")
     p.add_argument("--fires", type=int, default=0, help="also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s)")
+    p.add_argument("--strict", action="store_true", help=STRICT)
 
 
 def run_cli(a, cfg):
@@ -349,4 +351,5 @@ def run_cli(a, cfg):
         for r in q["rows"]:
             print(f"    {r['stress']:<8} the residual stress: " + ", ".join(f"fire {p['fire']} {100 * p['range']:.3f} %" for p in r["per_fire"]) + ("" if r["ok"] else ", did not converge"))
     print("UNVALIDATED: no measured distortion of a printed chamber is held")
-    return 1 if o["status"] == FAIL else 0
+    from bsep_sim.cli import verdict_code
+    return verdict_code(*(["print distortion"] if o["status"] == s else [] for s in (FAIL, NOT)), a.strict)

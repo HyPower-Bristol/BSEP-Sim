@@ -3,6 +3,7 @@
 """Faults found by running every command of the installed program on the demo and example engines, without trusting any of it."""
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -71,7 +72,7 @@ def test_an_engine_without_cooling_gets_a_datasheet_and_a_plain_answer_for_the_r
     assert "this design has no cooling circuit" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], ""), ("trimesh", ["printcheck", "part.stl"], "pip install trimesh rtree"), ("nicegui", ["ui"], "pip install nicegui")])
+@pytest.mark.parametrize("package, args, says", [("shapely", ["cad", DEMO], ""), ("shapely", ["cad", DEMO, "--params", os.devnull], "pip install trimesh shapely"), ("trimesh", ["printcheck", "part.stl"], "pip install trimesh rtree"), ("nicegui", ["ui"], "pip install nicegui")])
 def test_a_package_that_the_wheel_does_not_bring_is_named(tmp_path, monkeypatch, capsys, package, args, says):
     """pip installs the wheel without the packages of the optional groups. These commands ended in a traceback. The list of CAD parts needs none of them."""
     (tmp_path / "part.stl").write_text("solid a\nendsolid a\n", encoding="utf-8")
@@ -139,8 +140,8 @@ def test_studies_are_written_where_the_program_is_started(tmp_path):
 def test_files_of_an_earlier_run_do_not_stay_beside_the_new_ones(tmp_path):
     """The feed folder kept the burn of an older design, and the export folder the channels and solids of one with a jacket."""
     out = tmp_path / "x"
-    assert cli.main(["feed", DEMO, "--example", "--burn", "0.5", "-o", str(out)]) == 0 and (out / "feed_burn.csv").is_file()
-    assert cli.main(["feed", DEMO, "--example", "--no-march", "-o", str(out)]) == 0
+    assert cli.main(["feed", DEMO, "--example", "--burn", "0.5", "-o", str(out)]) == 3 and (out / "feed_burn.csv").is_file()
+    assert cli.main(["feed", DEMO, "--example", "--no-march", "-o", str(out)]) == 3
     assert {f.name for f in out.iterdir()} == {"feed.json"}
     (out / "notes.stl").write_text("mine", encoding="utf-8")
     assert cli.main(["export", DEMO, "-o", str(out)]) == 0 and {"channels_c0.csv", "channels.stl"} <= {f.name for f in out.iterdir()}

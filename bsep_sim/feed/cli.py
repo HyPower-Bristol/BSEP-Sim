@@ -108,8 +108,9 @@ def load_fires(a):
 def _calibrate(a, cfg, fs):
     import yaml
 
-    from bsep_sim.cli import _flags
+    from bsep_sim.cli import _flags, flag_code
     from bsep_sim.feed import calibrate as K
+    from bsep_sim.feed.verdict import FAILED
     from bsep_sim.report.document import _json_default
     from bsep_sim.server.compute import analyse_cooled
     fires = load_fires(a)
@@ -139,13 +140,14 @@ def _calibrate(a, cfg, fs):
     (out / "feed_calibration.json").write_text(dump_json(o, indent=1, default=_json_default), encoding="utf-8")
     (out / "feed_system_calibrated.yaml").write_text(yaml.safe_dump(dict(feed_system=o["system"]), sort_keys=False, allow_unicode=True), encoding="utf-8")
     print(f"\nwritten to {out}")
-    return 0
+    return flag_code(o["flags"], a.strict, FAILED)
 
 
 def cli_main(a, cfg):
-    from bsep_sim.cli import _flags, _table, _write_csv
+    from bsep_sim.cli import _flags, _table, _write_csv, flag_code
     from bsep_sim.engine.hardware import freeze
     from bsep_sim.feed import system as S
+    from bsep_sim.feed.verdict import FAILED
     from bsep_sim.report.document import _json_default
     from bsep_sim.server.compute import analyse_cooled
     fs = load_system(cfg, a.system, a.example, a.gas_model)
@@ -213,4 +215,4 @@ def cli_main(a, cfg):
     _flags(list(dict.fromkeys(flags)))
     (out / "feed.json").write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
-    return 0
+    return flag_code(flags, a.strict, FAILED)

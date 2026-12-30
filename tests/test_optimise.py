@@ -833,14 +833,13 @@ def test_an_unchecked_start_does_not_meet_every_limit(tmp_path):
     assert ok.info["closest"]["unchecked"] == [] and "the starting design meets every limit" in ok.summary() and "NOT CHECKED" not in fg.study(ok)
 
 
-@pytest.mark.parametrize("wall", [dict(RA_pct=30.0), dict(RA_pct=30.0, printed="lpbf_AB_Li2024"), {}])
+@pytest.mark.parametrize("wall", [{}, dict(printed="lpbf_AB_Li2024"), dict(RA_pct=None)])
 def test_a_life_that_cannot_be_assessed_does_not_meet_its_limit(tmp_path, wall):
     """With a reduction of area the formula gives a life at any temperature. No data stand behind it above 1033 K or for a printed wall, and the analysis says so."""
-    from bsep_sim.engine import io
-    d = io.load(ROOT / DEMO).model_dump(mode="json")
-    d["structures"].update(wall)
+    from test_false_passes import sound
+    d = sound(**{f"structures__{k}": v for k, v in wall.items()}).model_dump(mode="json")
     s = StudySpec.model_validate(dict(name="l", base=d, ipa_table=True, set={"cooling.0.n_stations": 40, "losses": None, "transient": None, "injector": None},
-                                      variables=[dict(path="operating.of", low=1.19, high=1.21)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+                                      variables=[dict(path="operating.of", low=0.94, high=0.96)], objectives=[dict(metric="isp_ideal_s", sense="max")],
                                       constraints=[dict(metric="life_fires", op=">=", limit=100, label="wall life")], method=dict(name="grid", levels=2)))
     r = run_study(s, tmp_path / "s", workers=1)
     assert r.info["n_ok"] == 0 and r.info["n_not_checked"] == r.info["n_designs"] >= 2 and "wall life" in r.info["closest"]["unchecked"]
@@ -873,7 +872,7 @@ def _limited(metric, op, limit, value, params=None, **rec):
 
 
 @pytest.mark.parametrize("metric, op, limit, value, params", [
-    ("jacket_dp_bar", "<=", 10.0, 9.0, None), ("pressure_margin_bar", ">=", 0.0, 1.0, None), ("summary:fuel_p_margin", ">=", 0.0, 1e5, None), ("summary:fuel_p_required", "<=", 60e5, 59e5, None),
+    ("jacket_dp_bar", "<=", 10.0, 9.0, None), ("pressure_margin_bar", ">=", 0.0, 1.0, None), ("summary:fuel_p_required", "<=", 60e5, 59e5, None),
     ("summary:c0_IPA_dp", "<=", 10e5, 9e5, None), ("pressure_margin_stacked_bar", ">=", 0.0, 2.5, {"pressure_margin_stacked_bar": dict(dp_factor=1.3, manifold_bar=0.0, injector_cd_bar=0.0)})])
 def test_a_pressure_limit_met_by_less_than_the_drop_can_read_low_is_not_checked(metric, op, limit, value, params):
     assert _limited(metric, op, limit, value, params, dp_add={"fuel": 2.0}) == ("not checked", [metric])
@@ -882,18 +881,23 @@ def test_a_pressure_limit_met_by_less_than_the_drop_can_read_low_is_not_checked(
     assert _limited(metric, op, limit, far, params, dp_add={"fuel": 2.0})[0] == "ok"
 
 
-@pytest.mark.parametrize("metric, limit, value", [("life_fires", 100.0, 500.0), ("min_sf_yield", 1.0, 2.0), ("summary:min_life", 100.0, 500.0), ("summary:min_sf_yield", 1.0, 2.0)])
+@pytest.mark.parametrize("metric, limit, value", [("life_fires", 100.0, 500.0), ("min_sf_yield", 1.0, 2.0), ("summary:min_sf_yield_tube", 1.0, 2.0)])
 def test_a_wall_limit_under_a_soot_layer_is_not_checked(metric, limit, value):
     assert _limited(metric, ">=", limit, value, soot="soot text") == ("not checked", [metric])
 
 
-def test_a_summary_wall_temperature_gets_the_checks_of_the_metric():
+@pytest.mark.parametrize("metric", ["summary:T_wg_max", "summary:min_life", "summary:min_sf_yield", "summary:fuel_p_margin"])
+def test_a_limit_on_a_summary_value_with_a_metric_of_its_own_is_refused(metric):
+    with pytest.raises(ValueError, match="leaves out the checks"):
+        Constraint(metric=metric, op="<=", limit=1.0)
+
+
+def test_a_wall_temperature_and_a_life_that_are_open_are_not_checked():
     """A wall that could not be solved in 2-D, one that is clear, and a life with no number."""
-    judged = lambda state: {"base": {"1200": dict(state=state, T=1195.0, note="close")}}                      # noqa: E731
-    for m in ("T_wg_max_K", "summary:T_wg_max"):
-        assert _limited(m, "<=", 1200.0, 1190.0, wall=judged("check")) == ("not checked", [m])
-        assert _limited(m, "<=", 1200.0, 1190.0, wall=judged("clear")) == ("ok", [])
-    assert _limited("summary:min_life", ">=", 100.0, math.nan, life="no data") == ("not checked", ["summary:min_life"])
+    judged = lambda state: {"base": {"T_wg_max_K 1200": dict(state=state, T=1195.0, note="close")}}          # noqa: E731
+    assert _limited("T_wg_max_K", "<=", 1200.0, 1190.0, wall=judged("check")) == ("not checked", ["T_wg_max_K"])
+    assert _limited("T_wg_max_K", "<=", 1200.0, 1190.0, wall=judged("clear")) == ("ok", [])
+    assert _limited("life_fires", ">=", 100.0, math.nan, life="no data") == ("not checked", ["life_fires"])
 
 
 def test_every_summary_value_with_a_twin_equals_the_metric():

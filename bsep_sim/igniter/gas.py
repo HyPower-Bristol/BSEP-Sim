@@ -7,7 +7,7 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 
 from bsep_sim.thermochem import cea
 

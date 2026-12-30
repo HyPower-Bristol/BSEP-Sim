@@ -194,6 +194,14 @@ def test_bottle_volume_needed_ends_at_the_limit():
     assert g.bottle.p == pytest.approx(66.5 * BAR, rel=2e-3)              # 57.5 - 1.0 droop + 10 across the regulator
 
 
+def test_a_burn_far_longer_than_the_tanks_ends_with_a_volume():
+    """`bsep feed --burn 500` never ended: one step took the tank gas to a solid, and no bottle was ever large enough."""
+    fs = FeedSystem(**EXAMPLE)
+    one, ten = (S.bottle_volume_needed(fs, dict(fuel=k * 0.02, ox=k * 0.017)) for k in (1, 10))
+    assert one == pytest.approx(0.0204, rel=0.2) and 9 < ten / one < 11
+    assert S.bottle_volume_needed(fs, dict(fuel=0.0, ox=0.0)) >= 0
+
+
 def test_bottle_volume_needed_is_not_floored():
     """A large droop and a short burn need almost no gas: the answer may be far below the ideal-gas volume."""
     d = example()
@@ -257,15 +265,17 @@ def test_regulated_burn_holds_the_engine(demo):
 
 @pytest.mark.slow
 def test_helium_burn_at_another_ambient_pressure(demo):
-    """Helium runs to the end with its end-state check, and the thrust at the design Pc is the design thrust at the design's own p_amb."""
+    """Helium runs to the end with its end-state check, and the thrust is that of `bsep fire` at the same chamber pressure, not the ideal one of the design."""
     hw = demo[1]
     b = S.burn(hw, FeedSystem(**example(gas="HE")), 5.0, steps=10)
     r = {c["quantity"]: c["ratio"] for c in b.checks}
     assert r["Bottle pressure at the end"] == pytest.approx(1.0, abs=5e-3)
-    d, pa = hw.design, hw.config.operating.p_amb
-    Ae = hw.throat_area * hw.config.chamber.eps
-    cf_vac = (d.thrust + pa * Ae) / (d.pc * hw.throat_area)
-    assert b.series["thrust"][-1] == pytest.approx(cf_vac * b.series["pc"][-1] * hw.throat_area - pa * Ae, rel=1e-9)
+    from bsep_sim.engine.offdesign import FireSetting, predict_fire
+    d, s = hw.design, b.series
+    fire = predict_fire(hw, FireSetting(pc=float(s["pc"][0]), of=float(s["of"][0])), fast=True).performance["thrust"]
+    assert s["thrust"][0] == pytest.approx(fire, rel=2e-3) and fire < 0.99 * d.thrust * s["pc"][0] / d.pc          # the losses are in it
+    pa, Ae = hw.config.operating.p_amb, hw.throat_area * hw.config.chamber.eps
+    assert (s["thrust"][-1] + pa * Ae) / s["pc"][-1] == pytest.approx((s["thrust"][0] + pa * Ae) / s["pc"][0], rel=1e-9)
     assert any("DESIGN ASSUMPTION" in f for f in b.flags)
     low = hw.model_copy(update=dict(config=hw.config.model_copy(update=dict(operating=hw.config.operating.model_copy(update=dict(p_amb=8e4))))))
     assert S.EngineLoad(low).S.p_amb == 8e4
@@ -333,7 +343,7 @@ def test_small_bottle_and_empty_tank_end_the_burn(demo):
 def test_cli_and_server_tasks(demo, tmp_path, capsys):
     from bsep_sim.cli import main
     from bsep_sim.server import tier3
-    assert main(["feed", str(DEMO), "--example", "--burn", "2", "-o", str(tmp_path)]) == 0
+    assert main(["feed", str(DEMO), "--example", "--burn", "2", "-o", str(tmp_path)]) == 3
     out = json.loads((tmp_path / "feed.json").read_text(encoding="utf-8"))
     assert out["burn"]["summary"]["end"] == "burn time reached" and (tmp_path / "feed_burn.csv").is_file()
     assert "tank pressure needed" in capsys.readouterr().out

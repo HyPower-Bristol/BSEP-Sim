@@ -107,6 +107,10 @@ class Constraint(_M):
     def _check(self):
         if self.op not in OPS:
             raise ValueError(f"constraint {self.metric}: op must be >= or <=, got {self.op!r}")
+        from bsep_sim.optimise.metrics import RAW
+        named = RAW.get(self.metric.removeprefix("summary:")) if self.metric.startswith("summary:") else None
+        if named:
+            raise ValueError(f"constraint {self.metric}: use {named}. A limit on the raw value leaves out the checks that belong to it")
         return self
 
 

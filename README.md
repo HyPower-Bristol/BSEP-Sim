@@ -37,20 +37,20 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 12 | 11 | 1 |
+| Cross-cutting | 0 | 1 | 15 | 9 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
-| Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
+| Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **87** | **125** | **46** | **8** |
+| **All** | **3** | **87** | **129** | **43** | **7** |
 <!-- status:end -->
 
 ## Install
@@ -153,6 +153,8 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep run` | steady analysis, writes a run folder |
 | `bsep report` | full design report in HTML and Markdown |
 | `bsep datasheet` | one-page summary in HTML and PDF |
+| `bsep safety-case` | what failed and what is still open, for a review. It gives no approval |
+| `bsep diff` | two designs side by side |
 | `bsep transient` | start-up, firing and shutdown |
 | `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
 | `bsep band` | applies the known errors on other engines to the cooling result |
@@ -222,6 +224,9 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep outside` | compares results of an outside CFD, FE or test program with the prediction |
 | `bsep fires` | every value measured in a held fire beside its prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
+| `bsep project` | one file with a design, its as-built engine, test data, results and notes |
+| `bsep versions` | earlier versions of a design saved in the app |
+| `bsep jobs` | jobs of the running app: list, add, cancel, result |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
 | `bsep ui` | starts the oldest interface, which will be removed |

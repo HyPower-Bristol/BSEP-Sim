@@ -3,7 +3,7 @@
 # the sized 9.3 mm ends inside the 12 mm face plate and the two plates would not fit together. The inlets are a little longer than the sized
 # ones, which leave the smallest web (1 mm) of wall round the swirl chambers.
 # Units are SI throughout (Pa, K, m, N, kg/s).
-schema_version: 1
+schema_version: 2
 name: example_3kN_40bar_injector_cad
 operating:
   pc: 4.0e6
@@ -50,7 +50,7 @@ structures:
   modulus_condition: wrought_SM_T4
   skip_life_without_ra: true
   closeout_thickness: 1.5e-3
-  meop_g: 6.0e6
+  meop_g: 7.2e6              # the fuel supply of 72 bar, which a closed valve puts on the jacket
 liner: IN718_wrought_Haynes
 gas_side:
   scale: 1.0

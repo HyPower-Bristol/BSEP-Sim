@@ -148,6 +148,7 @@ nav:
       - Results:
           - Figures and animations: models/figures.md
           - Design report: models/design-report.md
+          - Safety case page: models/safety-case.md
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
           - Print check of an STL file: models/stl-check.md
@@ -252,6 +253,7 @@ nav:
       - Hand calculations: verification/hand-calcs.md
       - "Held fires: prediction against measurement": verification/fires.md
       - Performance features: verification/performance-checks.md
+      - App features: verification/app-features.md
       - Data features: verification/data-checks.md
       - Performance and gas side:
           - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
@@ -293,6 +295,8 @@ nav:
       - Transient and manifold settings: models/engine-sequence-api.md
       - Calculation server: models/live-server.md
       - File versions: models/schema.md
+      - Project files and versions: models/project-files.md
+      - Job list: models/job-list.md
       - Symbols: reference/symbols.md
       - Bibliography: reference/bibliography.md
       - Feature status: status/index.md

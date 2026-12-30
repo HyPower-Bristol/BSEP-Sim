@@ -137,6 +137,10 @@ def same(name):
     return next(((n, f) for p, n, f in SAME if p.fullmatch(k)), (name, 1.0)) if k != name else (name, 1.0)
 
 
+RAW = dict(T_wg_max="T_wg_max_K", T_wc_max="T_wc_max_K", q_max="q_max_MW_m2", Q_jacket="Q_jacket_kW", u_max="u_max_m_s", fuel_p_margin="pressure_margin_bar", ox_p_margin="ox_pressure_margin_bar",
+           min_sf_yield="min_sf_yield", max_melan_hot="max_melan_hot", max_shakedown_ratio="max_shakedown_ratio", min_life="life_fires")          # summary keys whose limits carry checks under the name of the metric
+
+
 def get(name):
     if name in METRICS:
         return METRICS[name]

@@ -1,0 +1,60 @@
+# Worked example (not a team design): 2 kN LOx/methane at 30 bar, methane regen (CoolProp Methane), plain-orifice injector. UNVALIDATED cooling (docs/models/propellants.md).
+chamber:
+  contraction: 6.0
+  divergent: parabola
+  eps: 5.0
+  l_frac: 0.85
+  l_star: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.382
+  r_cu_over_rt: 1.0
+  theta_conv_deg: 30.0
+  theta_e_deg: 12.0
+  theta_n_deg: 22.0
+  thrust: 2000.0
+cooling:
+- T_in: 111.7
+  coolant: METHANE
+  direction: counter
+  height:
+    chamber: 0.0015
+    exit: 0.0015
+    throat: 0.001
+  layout: single
+  n_channels: 32
+  n_stations: 60
+  p_in: null
+  wall:
+    chamber: 0.0008
+    exit: 0.0008
+    throat: 0.0008
+  width:
+    chamber: 0.001
+    exit: 0.001
+    throat: 0.001
+  x_from: injector
+  x_to: exit
+feed:
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2
+  p_fuel_delivery: 6000000.0
+  p_ox_delivery: 6000000.0
+name: example_2kN_30bar_lox_methane
+operating:
+  eta_cstar: 0.9
+  fuel: METHANE
+  of: 3.0
+  oxidizer: LOX
+  pc: 3000000.0
+  fuel_T: 460.0
+structures:
+  closeout_thickness: 0.001
+transient:
+  burn: 4.0
+  n_stations: 30
+  profile: ramp
+orifice_injector:
+  n_holes_ox: 24
+  n_holes_fuel: 24
+  cd_ox: 0.7
+  cd_fuel: 0.7

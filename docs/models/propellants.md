@@ -6,7 +6,7 @@ facts:
   Known error: Liquid methane within 18 J/mol of the value built into CEA
   Not covered: Cooling with methane and RP-1 is UNVALIDATED. Water blends cannot be used as coolants
   Used in: "[Combustion stage](../guide/combustion.md). Config `operating.fuel`, `operating.oxidizer`, `operating.fuel_water`"
-  Code: "`bsep_sim/thermochem/cea.py`, `bsep_sim/props/fluids.py`, `bsep_sim/engine/propellants.py`, `bsep_sim/thermochem/userprop.py`, `bsep_sim/optimise/propellants.py`, tests in `tests/test_propellants.py` and `tests/test_user_propellant.py`"
+  Code: "`bsep_sim/thermochem/cea.py`, `bsep_sim/props/fluids.py` (CoolProp loads at its first use, through `bsep_sim/props/lazy.py`), `bsep_sim/engine/propellants.py`, `bsep_sim/thermochem/userprop.py`, `bsep_sim/optimise/propellants.py`, tests in `tests/test_propellants.py` and `tests/test_user_propellant.py`"
 ---
 # Propellant pairs
 

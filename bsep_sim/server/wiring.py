@@ -236,6 +236,16 @@ def datasheet(cfg, p, ctx):
                 status_class=ds.STATUS_CLASS, check_class=ds.CHECK_CLASS)
 
 
+def safety_case(cfg, p, ctx):
+    """The design checks sorted by what is open (report/safety_case.py), as rows and as files."""
+    from bsep_sim.report import safety_case as sc
+    ctx.own_progress()
+    s = sc.build(cfg, quick=not p.get("full", False), workers=1, progress=lambda t: (ctx.check(), ctx.progress(None, t)))
+    out = inputs.RUNS / (re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60] + "_safety_case")
+    paths = sc.write(s, out)
+    return dict(sc.to_dict(s), task="safety_case", full=bool(p.get("full", False)), files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()})
+
+
 # --- contour and as-built hardware --------------------------------------------------------------------------------------
 def _upload_dir(kind):
     d = _data() / "uploads" / kind
@@ -454,10 +464,10 @@ def exhaust(cfg, p, ctx):
     return dict(task="exhaust", **r)
 
 
-TASKS = dict(global_sensitivity=global_sensitivity, surrogate=surrogate, print_fit=print_fit, exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+TASKS = dict(global_sensitivity=global_sensitivity, surrogate=surrogate, print_fit=print_fit, exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, safety_case=safety_case, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
-                    reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
+                    reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML", safety_case="the design checks sorted by what failed and what is open",
                     exhaust="exhaust on a deflector and plume radiation",
                     side_load="nozzle side load over a start, screen and ceiling",
                     global_sensitivity="Morris or Sobol sensitivity and the worst case over the ranges that have a source",
@@ -485,6 +495,18 @@ def add_routes(app, JSON, body):
     @app.get("/api/sensitivity/meta")
     async def get_sens_meta():
         return JSON(sensitivity_meta())
+
+    @app.post("/api/design-diff")
+    async def design_diff(request: Request):
+        """{a: config, b: config} -> the inputs that differ (report/diff.py)."""
+        from bsep_sim.report import diff
+        d, got = await body(request), []
+        for k in ("a", "b"):
+            cfg, errs = inputs.validate(d.get(k) or {})
+            if cfg is None:
+                raise inputs.InputError([dict(e, path=f"{k}.{e['path']}") for e in errs])
+            got.append(cfg)
+        return JSON(dict(rows=diff.changed(*got), n=len(diff.inputs(*got))))
 
     @app.post("/api/upload/{kind}")
     async def upload_kind(kind: str, request: Request, name: str = ""):

@@ -11,7 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
-from bsep_sim.textio import csv_cell, dump_json, read_user_text
+from bsep_sim.textio import csv_cell, dump_json, load_json, load_yaml, read_user_text
 
 
 class ConfigError(ValueError):
@@ -44,8 +44,8 @@ def load(path, model=EngineConfig):
     except ValueError as e:
         raise ConfigError(str(e)) from e
     try:
-        data = yaml.safe_load(text) if p.suffix in (".yaml", ".yml") else json.loads(text)
-    except (yaml.YAMLError, json.JSONDecodeError) as e:
+        data = load_yaml(text) if p.suffix in (".yaml", ".yml") else load_json(text)
+    except (yaml.YAMLError, ValueError) as e:
         raise ConfigError(f"{path}: not valid {'YAML' if p.suffix in ('.yaml', '.yml') else 'JSON'}: {e}") from e
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: expected a mapping of config blocks at the top level, got {type(data).__name__}")
@@ -74,8 +74,19 @@ def check_folder(out, *inside) -> None:
         if f.is_symlink() or f.is_junction():
             raise ConfigError(f"the output folder {f} is a link to {f.resolve()}. Files of an earlier run are removed before new ones are written, "
                               "and nothing is removed behind a link: name the folder itself or choose another one")
+        for q in (f, *f.parents):
+            if q.exists() and not q.is_dir():
+                raise ConfigError(f"the output folder {f} is a file" if q == f else f"the output folder {f} cannot be made: {q} is a file")
+
+
+def check_file(out) -> None:
+    """Raise ConfigError when the file `out` cannot be written: a folder has its name, or a file has the name of one of its folders."""
+    out = Path(out)
+    if out.is_dir():
+        raise ConfigError(f"the output file {out} is a folder")
+    for f in out.parents:
         if f.exists() and not f.is_dir():
-            raise ConfigError(f"the output folder {f} is a file")
+            raise ConfigError(f"the output file {out} cannot be written: {f} is a file")
 
 
 def clear(folder, names) -> list[str]:

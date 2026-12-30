@@ -108,9 +108,10 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | Studies | Cooling limits O/F and p<sub>c</sub> | see which operating points the wall allows |
 | Studies | Resize | scale the design to another thrust |
 | Results | Charts, Heatmaps, 3-D wall | look at every quantity along the engine. See [Figures](models/figures.md) |
-| Results | Compare designs | put two designs side by side |
+| Results | Compare designs | put two designs side by side, with every input that differs |
 | Results | What-if sensitivity | see which inputs matter for the design on screen, and the [known uncertainty](models/uncertainty.md) |
 | Results | Report, Datasheet | write the design up. See [Design report](models/design-report.md) |
+| Results | Safety case | collect what failed and what is still open for a review. It [gives no approval](models/safety-case.md) |
 | Studies | Saved studies | open a study that was run from the command line |
 | Results | CFD cross-checks | see results of other programs beside this one |
 | Results | Hand checks, Verification | see how the numbers were checked |
@@ -130,6 +131,9 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
 | File, Export data zip | downloads the design, the contour, channel and station tables, and the summary |
+| File, Versions | lists the earlier states of a saved design and goes back to one. See [Project files and versions](models/project-files.md) |
+| File, Save as project file | one zip with the design, the as-built engine, test data and notes |
+| Tools, Jobs | long calculations that go on while you work. See [Job list](models/job-list.md) |
 
 The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, and mm and inches.
 

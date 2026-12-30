@@ -82,6 +82,8 @@ The states are `fixed`, `solve`, `target`, `limit` and `range`. Too many or too 
 
 The limit belongs to a material. The limit of the design applies when it is stricter than the one held for the liner. Otherwise the held one applies (`T_wg_limit` in the material registry) and the result says so.
 
+The three-fire check (`three_fires`) needs a script, `three_fires.py`, that is not in the public repository. Without it the task answers `not_available` with the reason, the `hello` message lists it under `unavailable`, and both apps show "Not checked" in place of the run button.
+
 | Held for the liner | `limits.T_wg_max` of the design | Limit used |
 |---|---|---|
 | Yes | at or below the held one | the design's own |

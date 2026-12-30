@@ -140,7 +140,7 @@ def test_sized_closeout_just_passes(res):
     hoop = need["hoop at burst"]
     P, secs = sv.Props(res.config), sv.sections(res)
     s = min(secs, key=lambda q: abs(q.x - hoop["x"]))
-    assert hoop["needed"] == pytest.approx(o["burst_pressure"] * (s.r + s.t + s.h) / (P.Su(s.Tb) - o["burst_pressure"] / 2)) == pytest.approx(0.382e-3, abs=1e-6)
+    assert hoop["needed"] == pytest.approx(o["burst_pressure"] * (s.r + s.t + s.h) / (P.Su(s.Tb) - o["burst_pressure"] / 2)) == pytest.approx(0.459e-3, abs=1e-6)
     for q in secs:
         q.t_co = max(r["needed"] for r in o["sizing"])
     pb = sv.proof_burst(secs, P, meop=o["meop"], proof_f=o["proof_factor"], burst_f=o["burst_factor"], p_amb=res.config.operating.p_amb, T_start=293.15)
@@ -156,6 +156,7 @@ WALL = ["Collapse of the wall while firing, pressure stress", "Shakedown, therma
 MANIFOLD = ["Inlet manifold at proof and burst", "Outlet manifold at proof and burst"]
 JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure"]
 FACTORS = "Proof and burst factors"
+SUPPLY = "Maximum expected pressure covers the supply"
 LCF, SURGE = "Low-cycle fatigue", "Pressure surge when a valve closes"
 FLANGE = dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=20.1e-6, bolt_proof_strength=640e6, bolt_uts=800e6)
 FIRES = dict(n_fires=3, burn_time=5.0)
@@ -172,10 +173,10 @@ def _why(o, name):
 def test_what_did_not_run_is_named(res):
     o = res.survival
     st = _status(o)
-    assert set(st) == {FACTORS, *JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
+    assert set(st) == {FACTORS, SUPPLY, *JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
     for n in (*MANIFOLD, *JOINTS, CREEP, LCF, SURGE):
         assert st[n] == ck.NOT and n in o["checklist"]["not_checked"] and _why(o, n)
-    assert all(st[n] == ck.PASS for n in (FACTORS, *JACKET, *BUCKLING, WALL[0]))
+    assert all(st[n] == ck.PASS for n in (FACTORS, SUPPLY, *JACKET, *BUCKLING, WALL[0]))
     assert st[WALL[2]] == ck.NOT and "restraint of the closeout" in _why(o, WALL[2])                         # with the wall of the run alone it passed
     assert st[WALL[1]] == ck.FAIL and o["checklist"]["verdict"] == ck.FAIL
     assert any(f.startswith("SURVIVAL: NOT CHECKED: inlet manifold") for f in res.flags)
@@ -194,14 +195,14 @@ def test_blank_fires_or_burn_time_leave_creep_unchecked(res):
 
 
 def test_flange_needs_its_seal_load_and_preload():
-    """60 bar on an 80 mm seal: 30.16 kN. Per bolt at proof 187.6 MPa and at burst 312.6 MPa, so the least margin is 800 / 312.6 - 1 = 1.56."""
+    """72 bar on an 80 mm seal: 36.19 kN. Per bolt at proof 225.1 MPa and at burst 375.1 MPa, so the least margin is 800 / 375.1 - 1 = 1.13."""
     o = _run(flange=FLANGE).survival
     st = _status(o)
     assert st[JOINTS[0]] == st[JOINTS[1]] == ck.NOT and "gasket_load" in _why(o, JOINTS[0]) and "preload_stress" in _why(o, JOINTS[1])
     o = _run(flange=dict(FLANGE, gasket_load=0.0, preload_stress=400e6)).survival
     rows = {r["name"]: r for r in o["checklist"]["rows"]}
-    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
-    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 72e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 72e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
     weak = _status(_run(flange=dict(FLANGE, n_bolts=3)).survival)
     assert weak[JOINTS[0]] == ck.FAIL                                                                   # a seal load could only make it worse
 

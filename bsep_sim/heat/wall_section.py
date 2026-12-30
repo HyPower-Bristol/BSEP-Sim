@@ -268,7 +268,7 @@ class Judged:
     x_from_mm: float | None = None     # span of the stations that were due
     x_to_mm: float | None = None
     why: str = ""
-    coarse: bool = False               # only some of the due stations were solved: an estimate for sweeps, no verdict
+    coarse: bool = False               # above the limit with only some of the due stations solved: the verdict holds, its hottest temperature is an estimate
     x_solved_mm: list = field(default_factory=list)
     T_solved: list = field(default_factory=list)
 
@@ -283,9 +283,6 @@ class Judged:
     def text(self):
         if self.state == "above":
             return f"the run alone gives {self.T_run:.0f} K, above the limit of {self.limit:.0f} K"
-        if not self.due and self.coarse:
-            return (f"ESTIMATE, not solved in 2-D: the run gives {self.T_run:.0f} K, and with an estimate for the heat that spreads sideways in the wall it reaches {self.reach:.0f} K, more than "
-                    f"{ESTIMATE_ERROR:.0f} K under the limit of {self.limit:.0f} K")
         if not self.due:
             return (f"the run gives {self.T_run:.0f} K and leaves out the heat that spreads sideways in the wall. With an estimate for that at every station, at least {ONE_D_LOW:.0f} K, "
                     f"it reaches {self.reach:.0f} K, more than {ESTIMATE_ERROR:.0f} K under the limit of {self.limit:.0f} K. "
@@ -314,8 +311,9 @@ class Judged:
 
 def judge(res, limit, closeout=None, circuits=None, n=None):
     """Hold the hot wall of a finished march to `limit` [K]. Each station gets the estimated gap, never under ONE_D_LOW. The estimate only picks the stations:
-    the section is solved at every station whose march plus gap comes within ESTIMATE_ERROR of the limit, and where that is highest if none does. n: solve no
-    more than about n of them, for sweeps of many designs. The result is then marked `coarse`, an estimate. circuits: other marches of the same engine, such as
+    the section is solved at every station whose march plus gap comes within ESTIMATE_ERROR of the limit, and where that is highest if none does. n: solve
+    about n of them first, for sweeps of many designs. A wall that is above the limit at one of those is refused there and marked `coarse`, because its hottest
+    point is an estimate. Any other wall is solved at every station that is due, so it is never cleared on some of them. circuits: other marches of the same engine, such as
     a starved channel."""
     clo = closeout_of(res.config) if closeout is None else closeout
     legs = [(i, c, _march(res, c, leg, clo)) for i, c in enumerate(res.circuits if circuits is None else circuits) for leg in c["legs"]]
@@ -330,12 +328,24 @@ def judge(res, limit, closeout=None, circuits=None, n=None):
     if out.due:
         xs = np.concatenate([st["x"][d] for _, _, st, d in due]) * 1e3
         out.x_from_mm, out.x_to_mm = float(xs.min()), float(xs.max())
-    elif n is not None:
-        out.coarse = True
-        return out
     else:                                                                    # the estimate never clears a wall alone
         due = [(i, c, st, np.array([int(np.argmax(st["T_wg"] + st["gap"]))])) for i, c, st in legs]
-    why = []
+    why, hot = [], False
+
+    def solve_at(i, c, st, picks):
+        nonlocal hot
+        for j in picks:
+            x = float(st["x"][j])
+            try:
+                T = solved(res, c, i, x, st, clo)["T_max"]
+            except (RuntimeError, ValueError) as e:
+                why.append(f"circuit {i + 1} at x = {x * 1e3:.0f} mm: {e}")
+                continue
+            hot |= T > limit
+            out.x_solved_mm.append(x * 1e3)
+            out.T_solved.append(T)
+
+    left = []
     for i, c, st, d in due:
         if not len(d):
             continue
@@ -345,16 +355,12 @@ def judge(res, limit, closeout=None, circuits=None, n=None):
             continue
         top = st["T_wg"] + st["gap"]
         pick = set(d.tolist()) if n is None or len(d) <= n else set(d[np.unique(np.linspace(0, len(d) - 1, n).round().astype(int))].tolist()) | {int(d[np.argmax(top[d])]), int(d[np.argmax(st["T_wg"][d])])}
-        out.coarse |= len(pick) < len(d)
-        for j in sorted(pick):
-            x = float(st["x"][j])
-            try:
-                T = solved(res, c, i, x, st, clo)["T_max"]
-            except (RuntimeError, ValueError) as e:
-                why.append(f"circuit {i + 1} at x = {x * 1e3:.0f} mm: {e}")
-                continue
-            out.x_solved_mm.append(x * 1e3)
-            out.T_solved.append(T)
+        solve_at(i, c, st, sorted(pick))
+        left.append((i, c, st, sorted(set(d.tolist()) - pick)))
+    out.coarse = hot and any(rest for *_, rest in left)
+    if not hot:                                                              # some of the stations cannot clear a wall: the hottest one may lie between them
+        for i, c, st, rest in left:
+            solve_at(i, c, st, rest)
     out.solved = len(out.T_solved)
     if out.solved:
         j = int(np.argmax(out.T_solved))
@@ -396,6 +402,20 @@ def wet_flux_ratio(res, circuit, i, leg, stations, closeout=None):
             return None
         out[int(j)] = max(1.0, float((T - a["T_b"][j]) / max(a["T_wc"][j] - a["T_b"][j], 1e-9)))
     return out
+
+
+def wet_wall(res, closeout=None):
+    """(hottest coolant-side wall of a finished march [K], why part of it is not known): the section at every station, since the corner beside a rib is hotter than the
+    one temperature of the march. A circuit that the section cannot solve keeps the temperature of the march, which can only read low."""
+    T, why = 0.0, []
+    for i, c in enumerate(res.circuits):
+        for leg in c["legs"]:
+            a = leg.arrays()
+            wet = wet_flux_ratio(res, c, i, leg, range(len(a["x"])), closeout=closeout)
+            if wet is None:
+                why.append(f"circuit {i + 1}: {why_not(c) or 'the 2-D wall section has no solution at some stations'}")
+            T = max([T, float(a["T_wc"].max())] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for k, r in (wet or {}).items()])
+    return T, "; ".join(dict.fromkeys(why))
 
 
 def record(res, j, limit_is=""):

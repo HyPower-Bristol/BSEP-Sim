@@ -1602,7 +1602,7 @@ def _survival(res):
         out.append(_mk(S, "Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station)", "dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0)",
                        {"T0, p0": f"{T0:.1f} K, {p0 / 1e5:.1f} bar abs", "beta/kappa_T": _v(dpdT / 1e5, "bar/K"), "target": _v(p_t / 1e5, "bar abs")},
                        (p_t - p0) / dpdT, t_["heating_to_reach"]["MEOP"], "K",
-                       "Within 3 %: a 0.6 K step is linear in p. The identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
+                       "Within 3 %: a step of 1.8 K is close to linear in p. The identity uses the same equation of state through different derivatives.", (0.97, 1.03)))
     # 6. rupture time at the printed Chen 900 C point
     from bsep_sim.structures import creep as cr
     out.append(_mk(S, "Rupture time at 900 C, 75 MPa (printed test)", "Chen, Dong, Yao 2021: wrought IN718 ruptured at 8.3 h",
@@ -2364,13 +2364,25 @@ def manifold_cfd_checks(folder=None) -> list[HandCheck]:
     return out
 
 
-def _load_cfd_module():
+CFD_TOOL = "tools/handcalc_cfd.py"
+CFD_GROUPS = ("Gas-side CFD", "Coolant CFD", "Wall FE")          # worked out by CFD_TOOL, which is not in the public repository
+
+
+def cfd_checks() -> tuple[list[HandCheck], list[str]]:
+    """(hand checks of the CFD and FE result files, what could not be checked and why). The manifold CFD is checked by the code here. The
+    other groups need a script that is not in the public repository, and join in when a copy is there."""
     import importlib.util
-    path = _root() / "tools/handcalc_cfd.py"
-    spec = importlib.util.spec_from_file_location("handcalc_cfd", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    out = manifold_cfd_checks()
+    left = [] if out else ["Manifold CFD: its result files are in the repository (data/verification/manifold_cfd) and not in an installed copy"]
+    path = _root() / CFD_TOOL
+    if path.is_file():
+        spec = importlib.util.spec_from_file_location("handcalc_cfd", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out += [k for k in mod.cfd_checks() if k.sim != "Manifold CFD"]
+    else:
+        left += [f"{g}: the script {CFD_TOOL} is not in the public repository" for g in CFD_GROUPS]
+    return out, left
 
 
 def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
@@ -2401,9 +2413,7 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
     fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text(encoding="utf-8")))
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
-    out += [("data/verification", k) for k in manifold_cfd_checks()]
-    if (root / "tools/handcalc_cfd.py").is_file():             # not in the public repository
-        out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
+    out += [("data/verification", k) for k in cfd_checks()[0]]
     return out
 
 
@@ -2454,8 +2464,8 @@ The page is generated, so change `bsep_sim/validation/handcalc.py` and not this 
 """
 
 
-def render(items) -> str:
-    """Markdown page from collect()'s output."""
+def render(items, left=()) -> str:
+    """Markdown page from collect()'s output. left: the groups that could not be checked, with the reason."""
     checks = [c for _, c in items]
     n = summarise(checks)
     groups = {}
@@ -2480,7 +2490,8 @@ def render(items) -> str:
         L += ["<details><summary>Inputs and expected closeness</summary>", ""]
         L += [f"- {name(lab, c)}. {_cell(c.expected)} Inputs: " + _cell(", ".join(f"{k} = {v}" for k, v in c.inputs.items())) + "." for lab, c in rows]
         L += ["", "</details>", ""]
-    return "\n".join(L) + "\n" + PAGE_FOOT
+    foot = PAGE_FOOT if not left else PAGE_FOOT.replace("## Write this page", "\n".join(f"- **Not checked.** {x}" for x in left) + "\n\n## Write this page")
+    return "\n".join(L) + "\n" + foot
 
 
 def _why(c):
@@ -2492,7 +2503,7 @@ def write(path="docs/verification/hand-calcs.md", **kw):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else _root() / p
-    p.write_text(render(collect(**kw)), encoding="utf-8")
+    p.write_text(render(collect(**kw), cfd_checks()[1]), encoding="utf-8")
     return p
 
 

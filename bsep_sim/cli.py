@@ -6,6 +6,8 @@ functions as the UI and the Python API.
   check      validate a config and say what it will compute
   run        steady analysis -> run folder
   report     full design report (HTML + Markdown + data; --pdf adds a PDF, --datasheet the one-page sheet) -> report folder
+  diff       two designs side by side: inputs that differ and the main results
+  safety-case  the design checks sorted by what failed and what is open, for a review by people (docs/models/safety-case.md)
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
   uncertainty  known part of the uncertainty: stated measurement errors and held residuals only (docs/models/uncertainty.md)
@@ -101,6 +103,14 @@ def table_code(d, strict=False, where=None) -> int:
     if k["not_run"]:
         print("Not run here: " + "; ".join(names("not_run")))
     return code
+
+
+def flag_code(flags, strict=False, failed=()) -> int:
+    """verdict_code of a command whose checks are lines of text. failed: how a line of a failed check starts. A line with NOT CHECKED in it is open."""
+    short = lambda f: f.split(". ")[0].rstrip(".")                                                           # noqa: E731
+    open_ = [f for f in dict.fromkeys(flags) if "NOT CHECKED" in f]
+    bad = [f for f in dict.fromkeys(flags) if f not in open_ and f.startswith(tuple(failed) or "\0")]
+    return verdict_code([short(f) for f in bad], [short(f).replace("NOT CHECKED: ", "").replace("NOT CHECKED ", "") for f in open_], strict)
 
 
 def _verify(rest):
@@ -437,6 +447,7 @@ def parser():
     p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4, text and tables vector, figures 300 dpi)")
     p.add_argument("--datasheet", action="store_true", help="also write the one-page datasheet, datasheet.html and datasheet.pdf")
     p.add_argument("--quick", action="store_true", help="skip the residual band, the transient and the what-if sensitivity")
+    p.add_argument("--zip", action="store_true", help="also write the report folder as one zip to send, without folders of this computer in it")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
     p.add_argument("--strict", action="store_true", help=STRICT_TABLE)
@@ -524,6 +535,16 @@ def parser():
     _add_materials(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
+    df = sub.add_parser("diff", help="two designs side by side: every input that differs, and the main results")
+    df.add_argument("config", help="design A")
+    df.add_argument("other", help="design B")
+    df.add_argument("-o", "--out", default=None, help="folder for design_diff.html and .md (default: print only)")
+    sc = sub.add_parser("safety-case", help="the design checks sorted by what failed and what is still open, for a review by people (gives no approval)")
+    sc.add_argument("config")
+    sc.add_argument("-o", "--out", default=None, help="folder (default runs/<name>_safety_case)")
+    sc.add_argument("--quick", action="store_true", help="leave out the residual band and the transient. Their rows read NOT CHECKED")
+    sc.add_argument("--strict", action="store_true", help=STRICT_TABLE)
+    sc.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem. Writes .pdf and .html (default runs/<name>_datasheet.pdf)")
@@ -605,7 +626,7 @@ def parser():
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
     h.add_argument("--transient", action="store_true", help="also run the config transient block and check it")
-    h.add_argument("--cfd", action="store_true", help="also check the OpenFOAM/FE data files (tools/handcalc_cfd.py)")
+    h.add_argument("--cfd", action="store_true", help="also check the CFD and FE result files of the repository, and say which of them cannot be checked")
     ru = sub.add_parser("rules", help="sizing checks against published rules of thumb: injector drop, L*, stay time, contraction, angles, coolant Re")
     ru.add_argument("config")
     ru.add_argument("--no-jacket", action="store_true", help="skip the cooling march (and its rows)")
@@ -688,6 +709,10 @@ def parser():
     _add_testday(sub)
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
+    from bsep_sim.project.cli import add_cli as _add_project
+    _add_project(sub)
+    from bsep_sim.server.job_list import add_cli as _add_jobs
+    _add_jobs(sub)
     ex = sub.add_parser("examples", help="worked examples from books and reports, with the printed answer beside the program's own")
     ex.add_argument("id", nargs="?", help="one example, in full. Left out, all are listed")
     ex.add_argument("--csv", help="write every answer to this file")
@@ -707,6 +732,8 @@ def parser():
     dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
     dk.add_argument("--page", default="/cae/", help="page to open, /old for the older app (default /cae/)")
     dk.add_argument("--workers", type=int, default=2)
+    for name in ("size", "uncooled", "feed", "manifold", "igniter", "stand", "water", "hazard", "extension"):
+        sub.choices[name].add_argument("--strict", action="store_true", help=STRICT)
     return ap
 
 
@@ -892,11 +919,13 @@ def _handcalc(a):
             from bsep_sim.engine.config import Transient
             try:
                 checks += hc.transient_checks(res, transient(res, cfg.transient or Transient(closeout_thickness=1e-3)))
+                skipped = res.handcalc_skipped
             except ValueError as e:                 # the steady checks stay
                 res.handcalc_skipped = [*res.handcalc_skipped, f"start and stop: {e}"]
             skipped = res.handcalc_skipped
     if a.cfd:
-        checks += hc._load_cfd_module().cfd_checks()
+        more, left = hc.cfd_checks()
+        checks, skipped = checks + more, [*skipped, *left]
     rows = hc.to_rows(checks)
     _table(rows, ["sim", "quantity", "hand", "sim_value", "unit", "ratio", "status"], fmt=".4g")
     n = hc.summarise(checks)
@@ -982,7 +1011,7 @@ def _main(argv=None):
             return 0
         print("\n".join(f"- {c}" for c in changes))
         print(diff, end="")
-        print(f"\nwritten ({a.file}.bak keeps the original)" if written else "\nnot written (add --write)")
+        print("\nwritten" if written else "\nnot written (add --write)")
         return 0
     if a.cmd in ("fire", "envelope", "compare-fire", "plan", "extension"):
         from bsep_sim.engine.offdesign import cli_main
@@ -1030,6 +1059,27 @@ def _main(argv=None):
             if a.debug:
                 raise
             return _stop(a.cmd, e)
+    if a.cmd == "jobs":
+        from bsep_sim.server.job_list import cli_main as _jobs
+        try:
+            return _jobs(a)
+        except (ValueError, RuntimeError, OSError) as e:
+            if a.debug:
+                raise
+            print(f"bsep jobs: {e}", file=sys.stderr)
+            return EXIT_MODEL if isinstance(e, RuntimeError) else EXIT_CONFIG
+    if a.cmd in ("project", "versions"):
+        from bsep_sim.engine.io import ConfigError
+        from bsep_sim.project.cli import cli_main as _project
+        from bsep_sim.project.bundle import ProjectError
+        from bsep_sim.server.inputs import InputError
+        try:
+            return _project(a)
+        except (ValueError, RuntimeError, OSError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {e}", file=sys.stderr)
+            return EXIT_CONFIG if isinstance(e, (ConfigError, ProjectError, InputError, OSError)) else EXIT_MODEL
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":
@@ -1075,6 +1125,9 @@ def _main(argv=None):
         if a.cmd in RESULT_FOLDERS:
             end, inside = RESULT_FOLDERS[a.cmd]
             io.check_folder(a.out or f"runs/{cfg.name}{end}", *inside)
+        for k in RESULT_FILES.get(a.cmd, ()):
+            if getattr(a, k):
+                io.check_file(getattr(a, k))
     except io.ConfigError as e:
         print(f"bsep {a.cmd}: {e}", file=sys.stderr)
         return EXIT_CONFIG
@@ -1086,7 +1139,9 @@ def _main(argv=None):
         return _stop(a.cmd, e)
 
 
-RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ())}     # end of the default name, folders inside
+RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ()),
+                  "feed": ("_feed", ()), "manifold": ("_manifold", ()), "igniter": ("_igniter", ())}     # end of the default name, folders inside
+RESULT_FILES = {"joints": ("out",), "nozzle": ("out", "save")}     # the options that name a file
 
 
 def _dispatch(a, cfg):
@@ -1111,7 +1166,7 @@ def _dispatch(a, cfg):
             fmts += ("pdf",)
         bad = set(fmts) - {"html", "md", "pdf"}
         if bad or not fmts:
-            raise ValueError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
+            raise io.ConfigError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
         d = build(cfg, config_path=a.config, band=not (a.quick or a.no_band),
                   transient=not (a.quick or a.no_transient), sensitivity=not (a.quick or a.no_sensitivity), workers=a.workers,
                   progress=lambda s: print(f"  {s}", flush=True))
@@ -1122,7 +1177,46 @@ def _dispatch(a, cfg):
             print(f"\ndatasheet: {sheet['html']}\n           {sheet['pdf']}")
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
+        if a.zip:
+            from bsep_sim.project import bundle
+            folder = Path(paths["data"]).parent
+            z = folder.with_name(folder.name + ".zip")
+            try:
+                z.write_bytes(bundle.zip_folder(folder))
+                print(f"zip:    {z}")
+            except (bundle.ProjectError, OSError) as e:          # the report itself is written, so its checks still count
+                print(f"bsep report: no zip was written: {e}", file=sys.stderr)
+                return table_code(d, a.strict) or EXIT_CONFIG
         return table_code(d, a.strict)
+    elif a.cmd == "diff":
+        from bsep_sim.report import diff as df
+        b = io.load(a.other)
+        ra, rb = _analyze(cfg), _analyze(b)
+        rows = df.changed(cfg, b)
+        print(f"A: {cfg.name}\nB: {b.name}\n\n{len(rows)} inputs differ")
+        _table([dict(input=r["path"], A=r["a"], B=r["b"]) for r in rows], fmt=".7g") if rows else None
+        print("\nresults, difference is B less A")
+        _table([dict(quantity=q, unit=u, A="-" if x is None else x, B="-" if y is None else y, difference="-" if z is None else z) for q, u, x, y, z in df.results(ra, rb)], fmt=".5g")
+        for side, r in (("A", ra), ("B", rb)):
+            rows = df.open_checks(r)
+            print("\n" + df.headline(f"{side}, {r.config.name}", rows))
+            _table([dict(state=x["state"], check=x["check"], result=x["result"], limit=x["criterion"]) for x in rows]) if rows else None
+        if a.out:
+            print("".join(f"\n{k + ':':6s}{v}" for k, v in df.write(cfg, b, ra, rb, a.out, (a.config, a.other)).items()))
+    elif a.cmd == "safety-case":
+        from bsep_sim.report import safety_case as sc
+        from bsep_sim.report.document import DECIDE
+        s = sc.build(cfg, config_path=a.config, quick=a.quick, workers=a.workers, progress=lambda t: print(f"  {t}", flush=True))
+        paths = sc.write(s, a.out or f"runs/{cfg.name}_safety_case")
+        print(f"\n{sc.STATEMENT}\n\n{s.headline()}")
+        for state, title in sc.STATES.items():
+            print(f"\n{title} ({len(s.of(state))})")
+            for r in s.of(state):
+                print(f"  {r['check']}: {r['result']}. {r['criterion']}")
+        print("\nNo check in the program\n" + "\n".join(f"  {x}: {why}" for x, why in sc.OUTSIDE))
+        print("".join(f"\n{k + ':':6s}{v}" for k, v in paths.items()))
+        return verdict_code([r["check"] for r in s.of(sc.FAILED)], [r["check"] for r in s.of(sc.OPEN) if r["status"] != "NOT RUN"], a.strict,
+                            [f"{r['check']} ({r['status']})" for r in s.rows if r["status"] in DECIDE and r["section"] != "Verification"])
     elif a.cmd == "datasheet":
         from bsep_sim.report import datasheet as _ds
         ds = _ds.build(cfg, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True))
@@ -1252,6 +1346,7 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), unc.profile(res))
             print(f"written to {a.out}")
+        return flag_code([f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))], a.strict, unc.FAILS)
     elif a.cmd == "ring":
         from bsep_sim.optimise.ring_cli import cli_main as _ring
         return _ring(a, cfg)
@@ -1478,6 +1573,7 @@ def _dispatch(a, cfg):
             print(f"  {x['label']:<24} {x['value'] * 1e3:9.2f} mm   {'at least' if x['side'] == 'min' else 'at most '} {x['limit'] * 1e3:9.2f} mm   {'fits' if x['ok'] else 'DOES NOT FIT'}")
         for t in sl.advice(r):
             print("  " + t)
+        return verdict_code([x["label"] for x in r["rows"] if not x["ok"]], [], a.strict)
     elif a.cmd == "export":
         from bsep_sim.engine.analysis import _where, build_channels
         from bsep_sim.geometry import export

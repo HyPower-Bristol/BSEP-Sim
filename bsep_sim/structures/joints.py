@@ -273,15 +273,18 @@ def flags(joints):
 
 
 def add_cli(sub):
+    from bsep_sim.cli import STRICT
     p = sub.add_parser("joints", help="bolts, flange thickness, joint separation and O-ring of the chamber joints (docs/models/structures-joints.md)")
     p.add_argument("config", help="design file with a structures.joints list")
     p.add_argument("-o", "--out", default=None, help="also write the checks as CSV")
+    p.add_argument("--strict", action="store_true", help=STRICT)
 
 
 def run_cli(a, cfg):
     from bsep_sim.engine.analysis import analyze
     if cfg.structures is None or not cfg.structures.joints:
-        raise ValueError("the design has no structures.joints list")
+        from bsep_sim.engine.io import ConfigError
+        raise ConfigError("the design has no structures.joints list")
     out = of(analyze(cfg.model_copy(update=dict(transient=None, losses=None)), run_regen=False))
     for j in out:
         print(f"\n{j['name']}: {j['status']}" + ("" if j["pressure"] is None else f"\n  pressure {j['pressure'] / 1e5:.1f} bar gauge ({j['basis']})"))
@@ -294,9 +297,12 @@ def run_cli(a, cfg):
     print("\nUNVALIDATED: no joint test is held")
     if a.out:
         import csv
+        from pathlib import Path
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         with open(a.out, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["joint", "check", "status", "margin", "value", "limit", "unit", "why"])
             w.writerows([j["name"], r["label"], r["status"], r["margin"], r["value"], r["limit"], r["unit"], r["why"]] for j in out for r in j["rows"])
         print(f"written to {a.out}")
-    return 1 if any(j["status"] == FAIL for j in out) else 0
+    from bsep_sim.cli import verdict_code
+    return verdict_code(*([f"{j['name']}: {r['label']}" for j in out for r in j["rows"] if r["status"] == s] for s in (FAIL, NOT)), a.strict)

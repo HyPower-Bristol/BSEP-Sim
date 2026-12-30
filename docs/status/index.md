@@ -21,20 +21,20 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 12 | 11 | 1 |
+| Cross-cutting | 0 | 1 | 15 | 9 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 9 | 3 | 1 | 0 |
 | Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
-| Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
+| Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
 | Structures and life | 0 | 6 | 4 | 8 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **87** | **125** | **46** | **8** |
+| **All** | **3** | **87** | **129** | **43** | **7** |
 
 ## Learning and basic performance
 
@@ -229,11 +229,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | V02 | PDF report | 3 Works, unchecked |  | bsep report --pdf, drawn with matplotlib so nothing else is installed |
 | V03 | One-page datasheet (headline numbers, limits, status per number) | 3 Works, unchecked |  | bsep datasheet writes HTML and PDF |
 | V04 | Verification table: every check with status and doc page | 3 Works, unchecked |  | view only |
-| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | view only |
+| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | bsep diff and Compare designs under Results |
 | V06 | Figure export: SVG for slides, PNG, and the data as CSV | 3 Works, unchecked |  | view only |
 | V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 3 Works, unchecked |  | manifest.json of every written run, and the last section of the report |
 | V08 | Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags | 2 Partial |  | No per-number label on every value |
-| V09 | Safety case page assembled from results | 2 Partial |  | partly built |
+| V09 | Safety case page assembled from results | 3 Works, unchecked |  | bsep safety-case and a page under Results. It lists what failed and what is open, and gives no approval |
 | V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 4 Verified | test:tests/test_stand.py::test_distances_against_the_printed_tables | Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED |
 
 ## Vehicle and flight
@@ -348,8 +348,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X02 | Propellant choice and property source visible and swappable | 2 Partial |  | IPA, ethanol, methane, RP-1, LOx, N2O, water in the fuel, and a user-defined propellant. Only the enthalpy source of IPA can be swapped |
 | X03 | Save and load a design (YAML/JSON), presets list | 3 Works, unchecked |  |  |
 | X04 | Schema version and migration of old files | 3 Works, unchecked |  | schema_version and bsep migrate |
-| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 1 Not built |  | No bundle with measured data and notes |
-| X06 | Version history of a design and diff of two versions | 2 Partial |  | Versions are listed under Studies and compared under Results. Only a used study result makes a version, and the list lasts until another design is opened |
+| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 3 Works, unchecked |  | bsep project and the app write and open one zip, searched for private folders and passwords |
+| X06 | Version history of a design and diff of two versions | 3 Works, unchecked |  | Every save in the app is kept, compared and put back. bsep versions does the same in a terminal |
 | X07 | Undo and redo of edits | 3 Works, unchecked |  |  |
 | X08 | Share: self-contained report HTML, zip of project, read-only link | 2 Partial |  | No read-only link |
 | X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | STL and xlsx are read too. No STEP or RPA project |
@@ -361,7 +361,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
 | X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
 | X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked |  |  |
-| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | The Job Manager lists and cancels jobs. No notification when a job ends |
+| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 3 Works, unchecked |  | Tools, Jobs in the app, and bsep jobs |
 | X19 | Console script `bsep` installed, one-command start for new users | 3 Works, unchecked |  | The CI install job runs it in a fresh environment |
 | X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build |
 | X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 3 Works, unchecked |  | docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink |

@@ -41,7 +41,7 @@ A script has to read the line `Result:` to tell a pass from **NOT CHECKED**.
 kind: manifold
 name: ring_medium                  # small letters, digits and _
 source: {program: OpenFOAM v2606, by: name, date: 2026-01-31}      # measured: true for a test
-design: {name: demo_3kN_40bar, key: "0459f359dce948b8"}            # from the template
+design: {name: demo_3kN_40bar, key: "39661ad081dace49"}            # from the template
 limits_set_by: name
 limits_before_run: true
 settled: true

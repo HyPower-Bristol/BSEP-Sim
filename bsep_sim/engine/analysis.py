@@ -1942,7 +1942,7 @@ def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
     if t_cut is None:
         out["text"] = "No boiling up to the end of the profile, which has no cut-off, so the coolant left in the jacket afterwards is not covered"
         return out
-    window = f"The run ends {t_end - t_cut:.1f} s after cut-off"
+    window = f"The run ends {t_end - t_cut:{'.1f' if t_end - t_cut >= 0.1 else '.2g'}} s after cut-off"
     if r.stopped:
         early = t_end < t_cut
         out["before_cutoff"] = "NOT CHECKED" if early else "PASS"

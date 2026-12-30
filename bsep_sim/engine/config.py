@@ -454,6 +454,8 @@ class Structures(_M):
     required_cycles: float | None = Field(None, gt=0)
     meop_g: float | None = Field(None, gt=0, description="survival checks: max expected operating pressure of the jacket, Pa "
                                  "gauge. None = feed.p_fuel_delivery - ambient (zero-flow delivery pressure)")
+    relief_g: float | None = Field(None, gt=0, description="opening pressure of a relief valve on the cooling jacket, Pa gauge. Needed when meop_g is below "
+                                   "the supply pressure. Its area is not worked out")
     proof_factor: float | None = Field(None, gt=0, description="proof factor x MEOP. None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1)")
     burst_factor: float | None = Field(None, gt=0, description="design burst factor x MEOP. None = 2.5 (same table, pressure components)")
     printed: Literal["wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024"] = Field(
@@ -771,6 +773,10 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
+LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material", "note")          # of one entry of EngineConfig.limits
+ALLOWANCE = "allowance"          # of limits.print_height: what is printed outside the gas path, m
+
+
 NO_SOURCE = re.compile(r"\W*((no|without|un)[ -]?(known|source|sourced|reference)?|none( known| given| held)?|unknown|(a |my |our |best |rough |educated )*(guess|guessed|guesstimate|estimate|estimated|assumption|assumed)|"
                        r"not (known|given|stated|available)|n/?a|tb[cd]|todo|to do|xxx+|source|sources?|test|tests?|experience|engineering judge?ment|judge?ment|rule of thumb|[\W\d_]*)\W*")
 
@@ -789,15 +795,12 @@ class StatedError(_M):
         if NO_SOURCE.fullmatch(self.source.strip().lower()):
             raise ValueError(f"{self.input}: {self.source!r} is not a source. Name the data sheet, the certificate or the report that states the error, or leave the entry out")
         if self.input not in INPUTS:
-            raise ValueError(f"unknown input '{self.input}'; choose from {', '.join(INPUTS)}")
+            raise ValueError(f"unknown input '{self.input}'. Choose from {', '.join(INPUTS)}")
         if INPUTS[self.input].integer:
             raise ValueError(f"{self.input} is a count and has no measurement error")
         if self.input == "gas_scale":
             raise ValueError("gas_scale is the multiplier of the gas-side model. Its error is that of the model, which comes from the held residuals, and a stated measurement error does not replace it")
         return self
-
-
-LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")          # of one entry of EngineConfig.limits
 
 
 # design limits by name, with the side each one needs ("either": a minimum, a maximum or both)
@@ -869,12 +872,6 @@ class EngineConfig(_M):
         "bartz_1957", description="Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615); "
                                   "published alternatives, neither tuned (docs/models/heat-gas-side.md)")
 
-    @property
-    def fuel_supply_T(self) -> float:
-        """Temperature at which the fuel reaches the engine, K: the inlet of the jacket that it cools, else its injection temperature."""
-        k = next((k for k in self.cooling or [] if k.coolant == self.operating.fuel), None)
-        return float(k.T_in if k is not None else self.operating.fuel_T)
-
     @field_validator("limits")
     @classmethod
     def _limit_numbers(cls, v):
@@ -885,10 +882,11 @@ class EngineConfig(_M):
             if e is not None and not isinstance(e, dict):
                 raise ValueError(f"{name}: {e!r} is no limit. Give the number and what it is, for example {name}: {{max: 900}}, or null to remove a limit")
             e = dict(e) if isinstance(e, dict) else e
-            odd = [k for k in e if k not in LIMIT_KEYS] if isinstance(e, dict) else []
+            known = LIMIT_KEYS + ((ALLOWANCE,) if name == "print_height" else ())
+            odd = [k for k in e if k not in known] if isinstance(e, dict) else []
             if odd:
-                raise ValueError(f"{name}: unknown key {', '.join(map(repr, odd))}, one of {', '.join(LIMIT_KEYS)}")
-            for k in ("min", "max") if isinstance(e, dict) else ():
+                raise ValueError(f"{name}: unknown key {', '.join(map(repr, odd))}, one of {', '.join(known)}")
+            for k in ("min", "max", ALLOWANCE) if isinstance(e, dict) else ():
                 x = e.get(k)
                 if x is None:
                     continue
@@ -913,6 +911,12 @@ class EngineConfig(_M):
                 raise ValueError(f"unknown limits profile {v!r}, one of {', '.join(sorted(PROFILES))}")
         return v
 
+    @property
+    def fuel_supply_T(self) -> float:
+        """Temperature at which the fuel reaches the engine, K: the inlet of the jacket that it cools, else its injection temperature."""
+        k = next((k for k in self.cooling or [] if k.coolant == self.operating.fuel), None)
+        return float(k.T_in if k is not None else self.operating.fuel_T)
+
     @model_validator(mode="before")
     @classmethod
     def _one_circuit(cls, d):
@@ -928,16 +932,16 @@ class EngineConfig(_M):
         return check_limits(v)
 
     @model_validator(mode="after")
-    def _injector_inlet(self):
-        self.operating = self.operating.model_copy()          # another engine may be built from the same object
-        self.operating._inj_over_pc = 1.0 + self.feed.dp_inj_over_pc_fuel if self.feed is not None else 1.0
-        return self
-
-    @model_validator(mode="after")
     def _one_error_each(self):
         n = [e.input for e in self.stated_errors or []]
         if len(set(n)) != len(n):
             raise ValueError("stated_errors: " + ", ".join(sorted({x for x in n if n.count(x) > 1})) + " is listed more than once")
+        return self
+
+    @model_validator(mode="after")
+    def _injector_inlet(self):
+        self.operating = self.operating.model_copy()          # another engine may be built from the same object
+        self.operating._inj_over_pc = 1.0 + self.feed.dp_inj_over_pc_fuel if self.feed is not None else 1.0
         return self
 
     @model_validator(mode="after")

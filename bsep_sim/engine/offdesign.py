@@ -412,8 +412,8 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         top = q["T_wg_max"] + off if known is None else max(q["T_wg_max"] + off, known)
         if known is not None:
             add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution, value=top, note="; ".join(v for v in (held, q.get("wall_note", "") if L.T_wg_limit is not None else "") if v))
-            if q.get("wall_open") and out[-1].status == "ok":
-                out[-1].status = "caution"
+            if q.get("wall_open") and out[-1].status in ("ok", "caution"):          # part of the wall comes close to the limit and has no 2-D solution
+                out[-1].status = "not checked"
         else:
             add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), _wall_caution(L), value=top, note="; ".join(v for v in (held, "" if off else ONE_D_NOTE) if v))
         if q.get("soot"):
@@ -423,9 +423,13 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
             ck.status = "caution" if ck.status == "ok" else ck.status
         if L.T_wg_ceiling is not None:
             add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=top, note=q.get("wall_note", "") if L.T_wg_limit is None else "")
+            if q.get("wall_open") and out[-1].status == "ok":
+                out[-1].status = "not checked"
         if q.get("bare_wall"):
             out.append(LimitCheck(HOT_WALL_BARE, None, L.T_wg_limit, None, "K", "max", "n/a", None, None, "no cooling circuit covers it", f"{q['bare_wall']}: no temperature is worked out there"))
-        add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
+        add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""), note=q.get("wet_note", ""))
+        if q.get("wet_open") and out[-1].status == "ok":
+            out[-1].status = "not checked"
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
             add("coolant bulk margin to saturation", "tsat_margin_min", 0.0, "min", "K",
@@ -1471,17 +1475,15 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup, fast
             from bsep_sim.heat import wall_section
             jd = wall_section.judge(res, cap, closeout=hw.closeout_thickness or 0.0, n=12 if fast else None)
             pred.thermal.update(T_wall_known=jd.T_wall, x_T_wall_known=jd.x_wall_mm / 1e3, wall_judged=jd.payload())
-            if hw.limits.T_wc_limit is not None:
-                try:                                                       # the hottest wetted point of the section, which can be above the run's
-                    wet = [wall_section.wet_flux_ratio(res, c, i, leg, range(0, len(leg.x), max(1, len(leg.x) // 20)), closeout=hw.closeout_thickness or 0.0)
-                           for i, c in enumerate(res.circuits) for leg in c["legs"]]
-                    if all(w is not None for w in wet):
-                        legs = [leg.arrays() for c in res.circuits for leg in c["legs"]]
-                        q["T_wc_max"] = max([q["T_wc_max"]] + [float(a["T_b"][k] + r * (a["T_wc"][k] - a["T_b"][k])) for w, a in zip(wet, legs) for k, r in w.items()])
-                except (RuntimeError, ValueError):
-                    pass
-            # T_wall_judged: what a map holds to the limit between fires. A fire that needed no section keeps march plus gap, which is on the safe side
-            q.update(T_wall_known=jd.T_wall, T_wall_judged=jd.reach if not jd.due and jd.ok else jd.T_wall, wall_open=float(jd.open), wall_note=jd.text())
+            # T_wall_judged: what a map holds to the limit between fires. A fire that needed no section keeps march plus gap, which is on the safe side. A fire that is refused before every
+            # station near the limit is solved keeps the estimate too, or the values between it and the next fire read low
+            safe = jd.state == "above" or jd.coarse or (not jd.due and jd.ok)
+            q.update(T_wall_known=jd.T_wall, T_wall_judged=max(jd.reach, jd.T_wall) if safe else jd.T_wall, wall_open=float(jd.open), wall_note=jd.text())
+            pred.thermal.update(T_wall_judged=q["T_wall_judged"])
+        if hw.limits.T_wc_limit is not None:
+            from bsep_sim.heat import wall_section
+            q["T_wc_max"], q["wet_note"] = wall_section.wet_wall(res, closeout=hw.closeout_thickness or 0.0)
+            q["wet_open"] = float(bool(q["wet_note"]))
     # nozzle
     pred.nozzle = dict(separated=bool(sm.get("nozzle_separated", 0.0)), pe_over_psep=sm.get("pe_over_psep"),
                        psep_over_pa=sm.get("psep_over_pa"), eps=float(res.contour.area_ratio(res.contour.x_exit)),
@@ -1725,7 +1727,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 
 # --- envelope --------------------------------------------------------------------------------------------------------
 
-NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wall_known", "T_wall_judged", "wall_open", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min", "boil_open",
+NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wall_known", "T_wall_judged", "wall_open", "T_wc_max", "wet_open", "T_out", "tsat_margin_min", "chf_margin_min", "boil_open",
              "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit", "p_fuel_req_worst", "p_ox_req_worst", "soot")
 
 
@@ -1889,6 +1891,8 @@ CHUG_OPEN = "chug not shown stable"
 COOLANT_OPEN = "coolant side not checked, low Reynolds number"
 BOIL_OPEN = "boiling not resolved between grid fires"
 BOIL_UNCHECKED = "boiling at the wall not checked"
+WALL_UNSOLVED = "hot wall not solved in 2-D"
+WET_UNSOLVED = "coolant-side wall not solved in 2-D"
 
 
 def _corners(g, F, PC, OF):
@@ -2011,7 +2015,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
             has = np.isfinite(judged)
             beyond = beyond | (has & (judged > lim + tol))
             held = hw.limits.T_wg_caution
-            near = np.where(has, (v > (np.inf if held is None else held)) | (F["wall_open"] > 0), v > caut)
+            near = np.where(has, v > (np.inf if held is None else held), v > caut)
         elif caut is not None:
             near = (v > caut) if kind == "max" else (v < caut)
         status = np.where(beyond, "fail", np.where(near & (status != "fail"), "caution", status))
@@ -2038,14 +2042,15 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
     with np.errstate(invalid="ignore"):
         slow = F["coolant_re_min"] < F["coolant_re_limit"]
-        dry_open = F["boil_open"] > 0 if "boil_open" in F else np.zeros(PC.shape, bool)
-    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (dry_open, BOIL_UNCHECKED), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
+        dry_open, part_open, wet_open = (F[k] > 0 if k in F else np.zeros(PC.shape, bool) for k in ("boil_open", "wall_open", "wet_open"))
+    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (dry_open, BOIL_UNCHECKED), (part_open, WALL_UNSOLVED), (wet_open, WET_UNSOLVED), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
         here = open_ & (status != "fail")
         status = np.where(here, "unvalidated", status)
         worst_name = np.where(here, name, worst_name)
     sources[CHUG_OPEN] = "gain sum above 1, and the held lag belongs to another propellant, injector or pressure (docs/models/stability.md)"
     sources[COOLANT_OPEN] = "the lowest coolant Reynolds number is below the range of the correlation (docs/models/regen-cooling.md)"
     sources[BOIL_UNCHECKED] = "outside the tests of the boiling formula or of its critical heat flux (docs/models/heat-flow-boiling.md)"
+    sources[WALL_UNSOLVED] = sources[WET_UNSOLVED] = "part of the wall has no 2-D solution (docs/models/heat-wall-section.md)"
     sources[BOIL_OPEN] = "grid fires on both sides of the coolant's critical pressure: add chamber pressures between them"
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
@@ -2345,7 +2350,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         for r in runs:
             if r.get("ok") and r.get("thermal"):
                 xs.append(r["heat_factor_used"])
-                ys.append(max(r["thermal"]["T_wg_max"] + L.wall_2d_offset, r["thermal"].get("T_wall_known") or 0.0))
+                ys.append(max(r["thermal"]["T_wg_max"] + L.wall_2d_offset, r["thermal"].get("T_wall_judged") or 0.0))
         thr_f = _interp_threshold(xs, ys, limit_wall) if (limit_wall is not None and xs) else None
         if thr_f is not None and math.isfinite(thr_f) and len(xs) >= 2:
             bf = sorted((r["heat_factor_used"], r["thermal"]["T_wc_max"]) for r in runs if r.get("ok") and r.get("thermal"))
@@ -2810,10 +2815,14 @@ def load_hardware(path) -> Hardware:
 
 
 def _span(s):
-    if ":" in s and s.count(":") == 2:
-        lo, hi, n = s.split(":")
-        return list(np.linspace(float(lo), float(hi), int(n)))
-    return [float(v) for v in s.split(",")]
+    try:
+        if s.count(":") == 2:
+            lo, hi, n = s.split(":")
+            return list(np.linspace(float(lo), float(hi), int(n)))
+        return [float(v) for v in s.split(",")]
+    except ValueError:
+        from bsep_sim.engine import io
+        raise io.ConfigError(f"'{s}' is not a list of numbers (20,30,40) or a range (20:60:5)") from None
 
 
 def setting_from_args(a, p_amb=None) -> FireSetting:
@@ -2902,6 +2911,7 @@ def _print_prediction(p: FirePrediction):
 
 def cli_main(a) -> int:
     from bsep_sim.cli import _write_csv, verdict_code
+    from bsep_sim.engine import io
     hw = load_hardware(a.hardware)
     if a.cmd == "extension":
         from bsep_sim.nozzle import extension as _ex
@@ -2911,6 +2921,8 @@ def cli_main(a) -> int:
         from bsep_sim.nozzle import extension as _ex
         nz = _ex.change_from_args(a)
     if a.cmd == "fire":
+        if a.json:
+            io.check_file(a.json)
         S = setting_from_args(a)
         if nz is not None:
             from bsep_sim.nozzle.extension import predict_fire_with_change
@@ -3010,6 +3022,10 @@ def cli_main(a) -> int:
         pcs = _span(a.pc)
         ofs = _span(a.of)
         off, cold = a.of_offset, None if a.fuel_T_c is None else a.fuel_T_c + 273.15          # None: the fuel temperature of the design, as in `fire`
+        out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_plan")
+        written = [out.with_suffix(".csv"), out.with_suffix(".html")] + ([out.with_name(out.stem + "_traces.csv")] if a.traces else [])
+        for f in written:
+            io.check_file(f)
         fires = []
         for pc in pcs:
             plate = None
@@ -3022,11 +3038,10 @@ def cli_main(a) -> int:
                                          fuel_T=cold,
                                          jacket_orifice_cda=plate or (a.jacket_orifice_mm2 * 1e-6 if a.jacket_orifice_mm2 else None)))
         pl = plan_fires(hw, fires, workers=a.workers, traces=a.traces)
-        out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_plan")
         out.parent.mkdir(parents=True, exist_ok=True)
-        print(f"written: {pl.to_csv(out.with_suffix('.csv'))}, {pl.to_html(out.with_suffix('.html'))}")
+        print(f"written: {pl.to_csv(written[0])}, {pl.to_html(written[1])}")
         if a.traces and any(t.get("ok") for t in pl.traces.values()):
-            print(f"traces: {pl.traces_csv(out.with_name(out.stem + '_traces.csv'))}")
+            print(f"traces: {pl.traces_csv(written[2])}")
         by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated", "not checked"))}
         return verdict_code(*by.values(), a.strict)
     raise ValueError(f"unknown command {a.cmd}")

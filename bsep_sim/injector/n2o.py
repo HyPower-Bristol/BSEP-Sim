@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from functools import lru_cache
 
-import CoolProp.CoolProp as CP
+from bsep_sim.props.lazy import CP
 from scipy.optimize import brentq, minimize_scalar
 
 from bsep_sim.props import n2o

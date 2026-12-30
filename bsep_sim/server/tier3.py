@@ -233,9 +233,20 @@ def stress(cfg, p, ctx):
                                 required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
 
 
+THREE_FIRES_TOOL = "bsep_sim/structures/three_fires.py"
+NO_THREE_FIRES = ("The three-fire check is not part of this version, so the wall is not checked for repeated fires. Its solver is not in this copy. The yield, shakedown, life, proof, burst, buckling and creep checks on this page do not need it.")
+
+
+def unavailable() -> dict:
+    """{task: reason} of the tasks whose code this copy does not hold. The pages show the reason in place of the run button."""
+    return {} if (prep.ROOT / THREE_FIRES_TOOL).is_file() else {"three_fires": NO_THREE_FIRES}
+
+
 def three_fires(cfg, p, ctx):
     """Three-fire survival check of an IN718 wall (structures/three_fires.py): a 2-D cyclic elastic-plastic slice at the throat and at the
     hottest station, five failure modes, a verdict per property bracket. About 2 minutes. The rows stay on disk for three_fires_cycles."""
+    if "three_fires" in unavailable():
+        raise NotAvailable(NO_THREE_FIRES)
     import pandas as pd
     from bsep_sim.server import st_tasks
     from bsep_sim.structures import three_fires as tf
@@ -859,7 +870,7 @@ def optimise(cfg, p, ctx):
         saved.unlink(missing_ok=True)
     r.info.update(stopped_by=stop.why, note=note)
     wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
-    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "the hot wall of each design is an ESTIMATE from some of its stations, open a design to solve all of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    return dict(task="optimise", wall_note="; ".join(v for v in (compute.study_wall_note(spec["base"], min(wall)), "a design that meets the limit is solved in 2-D at every station near it, and the hottest temperature of a refused design is an ESTIMATE from some of them") if v) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):
@@ -1075,7 +1086,7 @@ def fixes(cfg, p, ctx):
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start, notes, open_wall, low = pr.start(), [], [], []
+    start, notes, open_wall, low, dry = pr.start(), [], [], [], []
 
     def ev(over):
         ctx.check()
@@ -1084,12 +1095,14 @@ def fixes(cfg, p, ctx):
         rec = pr.evaluate(v)
         if rec["status"] != "ok":
             return None
+        notes.extend((rec.get("checks") or {}).values())
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
         low.extend(rec["jacket_dp_low"][:1] if rec.get("jacket_dp_low") else [])
-        if rec.get("burnout"):
-            notes.append(rec["burnout"][1])
         out = {k.split("@")[0]: x for k, x in rec["metrics"].items()}
+        if rec.get("burnout"):          # a coolant past its critical heat flux fixes nothing
+            out["_dry"] = True
+            dry.append(rec["burnout"][1])
         for w in (rec.get("wall") or {}).get("base", {}).values():          # the hot wall with the heat that spreads sideways
             out["_wall"] = w
             if w["state"].startswith("above"):
@@ -1103,7 +1116,7 @@ def fixes(cfg, p, ctx):
     b0 = ev({})
     if b0 is None or metric not in b0:
         raise inputs.InputError([dict(path="target", message="the design could not be evaluated for that quantity")])
-    meets = (lambda y: y <= limit) if op == "<=" else (lambda y: y >= limit)
+    meets = lambda m: not m.get("_dry") and (m[metric] <= limit if op == "<=" else m[metric] >= limit)          # noqa: E731
     lim_p, unprinted = print_limits.held(cfg), {}
 
     def misses(over):
@@ -1164,7 +1177,7 @@ def fixes(cfg, p, ctx):
             row["note"] = "the design could not be solved at the end of its range"
             rows.append(row)
             continue
-        row.update(ok=True, end=e, end_metric=m[metric], reaches=bool(meets(m[metric])), side={k: dict(was=b0.get(k), at_end=m.get(k)) for k in side})
+        row.update(ok=True, end=e, end_metric=m[metric], reaches=bool(meets(m)), side={k: dict(was=b0.get(k), at_end=m.get(k)) for k in side})
         rows.append(row)
     cand = sorted([r for r in rows if r["ok"] and r["reaches"]], key=lambda r: abs(r["end"] - r["current"]) / max(abs(r["current"]), 1e-12))[:2]
     for j, r in enumerate(cand):
@@ -1180,7 +1193,7 @@ def fixes(cfg, p, ctx):
             m = ev({r["path"]: mid})
             if m is None or not isinstance(m.get(metric), (int, float)):
                 break
-            if meets(m[metric]):
+            if meets(m):
                 good, gm = mid, m
             else:
                 bad = mid
@@ -1189,7 +1202,7 @@ def fixes(cfg, p, ctx):
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
     return dict(task="fixes", wall_1d_note=None if metric != "T_wg_max_K" or op != "<=" else ((f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + "Hot wall: every value below was judged with the heat that spreads sideways in the wall, by the 2-D wall section at some of the "
-                                                                                      "stations that come near the limit. That is an estimate: apply the change to solve all of them. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+                                                                                      "stations that come near the limit. That is an estimate: apply the change to solve all of them. A value that just reaches the limit has no margin left." + (f" Not a clear pass: {open_wall[0]}." if open_wall else "")), coolant_note="; ".join(dry[:1] + notes[:1]) or None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed. Nothing is extrapolated.")
 
 

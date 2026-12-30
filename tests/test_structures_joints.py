@@ -236,17 +236,17 @@ def test_engine_command_line_and_hand_calculation(design, tmp_path, capsys):
     assert len(rows) == 3 and all(r.status == "lines up" for r in rows), [(r.quantity, r.ratio) for r in rows]
     f = tmp_path / "d.yaml"
     f.write_text(yaml.safe_dump(design), encoding="utf-8")
-    assert cli.main(["joints", str(f), "-o", str(tmp_path / "j.csv")]) == 0
+    assert cli.main(["joints", str(f), "-o", str(tmp_path / "j.csv")]) == 0 and cli.main(["joints", str(f), "--strict"]) == 3
     out = capsys.readouterr().out
     assert "injector to chamber: PASS" in out and "smallest that passes" in out and "UNVALIDATED" in out and "Flange ring" in (tmp_path / "j.csv").read_text(encoding="utf-8")
     design2 = {**design, "structures": {**design["structures"], "joints": [dict(BASE, thickness=0.003)]}}
     f.write_text(yaml.safe_dump(design2), encoding="utf-8")
-    assert cli.main(["joints", str(f)]) == 1 and "FAIL" in capsys.readouterr().out
+    assert cli.main(["joints", str(f)]) == 3 and "FAIL" in capsys.readouterr().out
 
 
 def test_a_given_maximum_below_the_feed_does_not_count(design):
-    """The demo gives 60 bar for the jacket and its feed can deliver 72 bar absolute. A joint at 60 bar read a margin of 3.34 against opening, and 2.67 at the pressure it can see."""
-    cfg = EngineConfig.model_validate(design)
+    """The design gives 60 bar for the jacket and its feed can deliver 72 bar absolute. A joint at 60 bar read a margin of 3.34 against opening, and 2.67 at the pressure it can see."""
+    cfg = EngineConfig.model_validate({**design, "structures": dict(design["structures"], meop_g=6e6)})
     feed = cfg.feed.p_fuel_delivery - cfg.operating.p_amb
     assert cfg.structures.meop_g < feed and analysis.analyze(cfg).joints[0]["pressure"] == pytest.approx(feed)
     high = analysis.analyze(EngineConfig.model_validate({**design, "structures": dict(design["structures"], meop_g=9e6)})).joints[0]

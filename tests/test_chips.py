@@ -183,7 +183,7 @@ def rows_offering_range():
         text = f.read_text(encoding="utf-8")
         out |= {p for p, o in re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
         for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
-            if "asLimit" in row or "get:" in row or "pick:" in row or "plain:" in row or ("type: 'choice'" in row and "noVar" in row):
+            if any(w in row for w in ("asLimit", "get:", "pick:", "plain:", "noVar")):
                 continue
             multi = re.search(r"multi: \['[\w.]+', '([\w.]+)'", row)
             out.add(multi.group(1) if multi else re.search(r"path: '([\w.]+)'", row).group(1))
@@ -366,7 +366,7 @@ def test_saving_keeps_the_chips():
     src = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
     handler = src[src.index("  engine.on('load', ") + len("  engine.on('load', "):]
     handler = handler[:handler.index("\n\n")].rstrip().removesuffix(");")
-    save = re.search(r"async save\(name\) \{.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
+    save = re.search(r"async save\(name, over\) \{.*?\n.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
     out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler};
       const E = {{cfg: {{}}}}, clone = x => x, normalise = x => x, key = () => '', send = () => 0, api = async () => 0, emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{}}), {save}}};
       (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const kept = Object.keys(A.vars).length; load(); console.log(JSON.stringify([kept, Object.keys(A.vars).length, seen])); }})();""")

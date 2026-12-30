@@ -72,7 +72,7 @@ def shape(o, summary):
     srt = sorted(rows, key=lambda r: r["x"])
     st = o["throat_station"]
     out = dict(
-        standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], proof_factor=o["proof_factor"],
+        standard=o["standard"], printed=o["printed"], meop_bar=o["meop"] * 1e-5, meop_basis=o["meop_basis"], supply_bar=(o["supply"] or {}).get("supply") and o["supply"]["supply"] * 1e-5, proof_factor=o["proof_factor"],
         burst_factor=o["burst_factor"], proof_bar=o["proof_pressure"] * 1e-5, burst_bar=o["burst_pressure"] * 1e-5,
         first_yield_bar=o["max_proof_pressure"] * 1e-5, min_MS_proof=o["min_MS_proof"], min_MS_burst=o["min_MS_burst"],
         members=_members(o["proof_burst"], o["beyond"]), beyond=o["beyond"],

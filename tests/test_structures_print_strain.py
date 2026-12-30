@@ -199,6 +199,6 @@ def test_command_line_task_and_first_fires(capsys):
             pass
     d = json.loads(json.dumps(st_tasks.print_strain(design(strain=-0.003, tolerance=1e-4), {}, Ctx())))
     assert d["status"] == "FAIL" and "more than the 0.100 mm" in d["why"] and set(d["stress"]) == {"throat", "hottest"} and d["stress"]["throat"]["wet"]["axial"] < 0
-    assert cli.main(["printstrain", "configs/demo_3kN_40bar.yaml", "--fires", "2"]) == 0
+    assert cli.main(["printstrain", "configs/demo_3kN_40bar.yaml", "--fires", "2"]) == 0 and cli.main(["printstrain", "configs/demo_3kN_40bar.yaml", "--strict"]) == 3
     t = capsys.readouterr().out
     assert "NOT CHECKED" in t and "UNVALIDATED" in t and "with     the residual stress" in t and "did not converge" not in t

@@ -3,7 +3,7 @@
 """Engine messages as a reader should see them: no code names, no capitals for emphasis. The meaning and every warning stay."""
 import re
 
-KEEP = {"NASA", "PDMS", "LPBF", "IPSA", "NSGA", "EPDM", "JANAF", "NIST", "ASTM", "RPA", "AFRL", "DLR", "LCF", "AEDN"}
+KEEP = {"BSEP", "NASA", "PDMS", "LPBF", "IPSA", "NSGA", "EPDM", "JANAF", "NIST", "ASTM", "RPA", "AFRL", "DLR", "LCF", "AEDN"}
 NAMES = [(r"`", ""), (r"\bcstar_hand_ratio\b", "the hand-check column"), (r"\bt_post\b", "post thickness"), (r"\bn_theta\b", "number of angular points"),
          (r" \(NaN\)", ""), (r"\bbsep_sim\.heat\.radiation\b", "the radiation model"), (r"\s*\(--no-band\)", " (not requested)"),
          (r"\bwrought_Haynes_plate\b", "wrought plate (Haynes)"), (r"\bwrought_Haynes\b", "wrought (Haynes)"), (r"\bwrought_SM_T5\b", "wrought (Special Metals)"),
