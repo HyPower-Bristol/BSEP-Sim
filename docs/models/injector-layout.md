@@ -14,7 +14,7 @@ moved:
 ---
 # Injector face layout
 
-The elements have to fit on the face with metal between them. The layout places them and checks every gap. A layout that fails is marked as one that cannot be built, with the input that would fix it.
+The elements have to fit on the face with metal between them. The layout places them and checks every gap. A layout that fails is marked as one that cannot be built, with the input that would fix it. It also fails the Injector stage and the design report, which name every check that failed. An injector that could not be sized reads **NOT CHECKED** in both.
 
 ## Use in the software
 
@@ -92,7 +92,7 @@ The other [types](injector-types.md) use the same checks for the face, ports and
 
 ### The demo engine
 
-The demo engine fails the check of the fuel inlets by 0.10 mm. With `rbar_in_fuel: 1.1` it passes them all, as the [injector guide](../guide/injector.md#the-fuel-inlets-cut-into-the-lox-post) shows.
+The demo engine passes every check with `rbar_in_fuel: 1.1`. The fuel air core then clears the LOx post by 0.07 mm, which is thin for a printed part. With a ratio of 1 the fuel inlets cut 0.10 mm into the post, as the [injector guide](../guide/injector.md#the-fuel-inlets-cut-into-the-lox-post) shows.
 
 <a id="not-covered"></a>
 ## Not covered

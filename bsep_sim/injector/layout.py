@@ -351,7 +351,7 @@ def element_checks(kind, el, lay):
              for h in p["holes"]]
     gap = hole_web(holes)
     if gap is not None:
-        checks.append(_check("web between the holes of an element", gap, web, "larger free_length_over_d, spacing or "
+        checks.append(_check("web between the holes of an element", gap, web, "larger injector.element.free_length_over_d, spacing or "
                              "included angle, or fewer elements"))
     names = dict(ox="oxidiser", fuel="fuel")
     for k, p in parts.items():

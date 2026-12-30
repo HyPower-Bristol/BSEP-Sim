@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 
+from bsep_sim.injector import plate
 from bsep_sim.structures import chamber_wall as cw
 
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
@@ -271,13 +272,7 @@ def checklist(o, res):
         rows.append(_margin("Flange stays closed at proof pressure", f["separation"], "joints", blank=gone))
     else:
         rows += [_row(n, NOT, group="joints", why="needs structures.flange") for n in ("Flange bolts at proof and burst", "Flange stays closed at proof pressure")]
-    ip = o["joints"].get("injector_plate")
-    if ip is None:
-        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why="needs structures.injector_plate"))
-    elif ip["MS"] is None:
-        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why=ip["why"]))
-    else:
-        rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"] if ip["MS"] >= 0 else ()))          # no material brings a negative margin back
+    rows += plate.rows(o["joints"])
     bare = uncooled(res)
     if bare:
         rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))
@@ -357,8 +352,13 @@ def why_none(res):
 
 
 def not_run(why, res=None):
-    """The check list of a design whose pressure-part checks could not run at all. The checks it asks for itself are still in it."""
-    out = summarise([_row("Pressure-part checks", NOT, why=why)] + (own_rows(res) if res is not None else []))
+    """The check list of a design whose pressure-part checks could not run at all. The injector plate and dome need no wall result, so those of `res` are judged,
+    and the checks the design asks for itself are still in it."""
+    from bsep_sim.structures.survival import FACTORS
+    rows, s = [_row("Pressure-part checks", NOT, why=why)], res and res.config.structures
+    if s:
+        rows += plate.rows(plate.assess(res, (s.proof_factor or FACTORS["component"][0], s.burst_factor or FACTORS["component"][1]), s.T_start), all_=False)
+    out = summarise(rows + (own_rows(res) if res is not None else []))
     return out if out["failed"] else dict(out, verdict=NOT)
 
 
@@ -382,7 +382,7 @@ def run_cli(a):
         print(f"pressure parts: NOT CHECKED: {why}")
         o = dict(checklist=not_run(why, res), load_split=None, sizing=None)
         for r in o["checklist"]["rows"][1:]:
-            print(f"  {r['status']:11s} {r['name']}{'  (' + r['why'] + ')' if r['why'] else ''}")
+            print(f"  {r['status']:11s} {r['name']}" + (f": {r['why']}" if r["why"] else ""))
     else:
         print_cli(o)
     if a.out:
@@ -407,6 +407,7 @@ def print_cli(o):
     for r in o["load_split"]["rows"]:
         print(f"  {r['member']:9s} {r['governs']:11s} {r['x'] * 1e3:6.1f} {r['T']:5.0f} {r['pm'] / 1e6:9.1f} {r['pb'] / 1e6:8.1f} {r['gradient'] / 1e6:9.1f} "
               f"{r['restraint'] / 1e6:10.1f} {r['sy'] / 1e6:6.0f} {r['primary_use']:14.3f} {r['range_use']:12.3f}  {REGIONS[r['region']]}")
+    plate.print_cli({k: o["joints"][k] for k in plate.NAMES if k in o["joints"]})
     print("\nwall thickness, mm")
     for r in o["sizing"]:
         given = "not given" if r["given"] is None else f"{r['given'] * 1e3:.2f}"

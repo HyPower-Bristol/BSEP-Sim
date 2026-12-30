@@ -377,6 +377,8 @@ def checks(d):
     if cfg.structures is None or res.regen is None:
         why, st = ("the design has no structures block", "NOT CHECKED") if cfg.structures is None else ("it needs the cooling march", "NOT RUN" if cfg.cooling is not None else "NOT CHECKED")
         add("Wall strength", "-", f"{why}: yield, life, proof, burst and buckling have no result", st, "Structures")
+        if cfg.cooling is None and cfg.structures is not None:                       # the injector plate and dome need no jacket
+            rows.extend(part_rows(res)[2:])
     if cfg.structures is not None and res.regen is not None:
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
@@ -468,6 +470,14 @@ def checks(d):
         for b in (d.injector.get("boiling") or {}).values():
             add(f"Boiling at the injector, {b['fluid']}", "-" if b["p_vap"] is None else f"vapour pressure {num(b['p_vap'] / 1e5, 3)} bar", f"below the chamber pressure, {num(b['pc'] / 1e5, 3)} bar",
                 "PASS" if b["state"] == "liquid" else "INFO" if b["ok"] else "NOT CHECKED", "Injector")
+        g = d.injector.get("geometry") or {}
+        if g.get("checks"):
+            bad = [c for c in g["checks"] if not c["ok"]]
+            said = "; ".join(f"{c['name']} {num(c['value'], 3)} {c['unit']}, needs {num(c['limit'], 3)}" for c in bad)
+            left = ". Not given: " + ", ".join(g["incomplete"]) if g.get("incomplete") else ""
+            add("Injector face can be built", (said or f"{len(g['checks'])} checks pass") + left, "every layout check that has its inputs", "FAIL" if bad else "PASS", "Injector")
+        else:
+            add("Injector face can be built", "no layout is held for this injector", "every layout check that has its inputs", "NOT CHECKED", "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "< 1, stable for every delay",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
@@ -586,7 +596,7 @@ def layout(d) -> Doc:
     topics = {"Performance": "separation", "Cooling": "wall-temp", "Residual band": "wall-temp", "Structures": "stress", "Feed": "feed", "Transient": "transient",
               "Injector": "injector", "Verification": "registry", "Design limits": "limit-defs"}
     doc.table(["check", "result", "criterion", "status", "section"], rows, status_col=3,
-              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else "injector-boiling" if r[0].startswith("Boiling at the injector") else "feed" if r[0].startswith("Fuel margin") else topics[r[4]] for r in rows])
+              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else "injector-boiling" if r[0].startswith("Boiling at the injector") else "injector-layout" if r[0] == "Injector face can be built" else "feed" if r[0].startswith("Fuel margin") else topics[r[4]] for r in rows])
 
     doc.h("Performance", "performance")
     perf_t = ["limit-defs"] * 3 + (["delivered"] * 2 if "isp_sl_delivered" in sm else []) + ["perf"] * 2

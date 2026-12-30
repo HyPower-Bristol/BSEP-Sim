@@ -129,7 +129,7 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 | :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
 
 !!! note "Not checked"
-    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the card for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
+    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. The injector passes its layout checks, but one gap is only 0.07 mm. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) has the details.
 
 ## 7. Start and stop
 
@@ -246,11 +246,9 @@ A real design would not end with a FAIL that nobody has decided on. The shakedow
 
 A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, because the calculation goes on until the coolant cannot get hotter, and the shakedown is the only FAIL left. `bsep report` therefore still ends with exit code 3. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
 
-!!! warning "This engine still cannot be made"
-    The table in the report has no row for the face layout of the injector. Step 6 showed that the fuel inlets cut into the LOx post, so this injector cannot be built. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them. Always look at the Injector stage as well as the report.
+Four things are open.
 
-Three more things are open.
-
+- **The injector.** Every layout check passes, but the fuel air core clears the LOx post by only 0.07 mm. That is thin for a printed part. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows what widens it.
 - **The 20 bar.** The calculation assumes that something holds this pressure at the jacket outlet after the fire. It does not say what, and that hardware is not designed here. A relief valve alone does not do it. The outlet is at about 48 bar during the fire, so a valve set to 20 bar would be open through every fire. After the fire the jacket drains through the injector.
 - **How many fires the chamber takes.** Life reads **Not assessed**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
 - **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.

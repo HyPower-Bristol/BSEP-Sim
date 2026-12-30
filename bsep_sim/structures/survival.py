@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Structural survival checks that sit beside the yield/life screen: S10 proof and burst, S11 buckling under coolant
-over-pressure, E23 throat growth, S15/H21 trapped liquid and soak-back, S13 flange bolts, S14 injector plate. SI units.
+over-pressure, E23 throat growth, S15/H21 trapped liquid and soak-back, S13 flange bolts, S14 injector plate and dome (injector/plate.py). SI units.
 (S12 creep: creep.py. S16 printed IN718: printed.py.) Docs: docs/models/structures-survival.md. All results are UNVALIDATED
 for printed IN718 chambers: no proof, burst, buckling or throat-growth test of one is held.
 
@@ -53,7 +53,7 @@ S15/H21  Trapped IPA in a closed rigid jacket: p2 = p_IPA_EoS(T2, rho0) from the
      T2 from the lumped adiabatic equalisation of one rib pitch (liner, rib, closeout, coolant in the channel): an UPPER bound on
      the coolant heating (no heat loss, no gas-side cooling). IPA only; liquid IPA only (T2 below 600 K, p below 50 MPa).
 S13  Flange bolts: load = p pi/4 D_seal^2 (+ gasket load); bolt stress vs the bolt's proof/ultimate strength; separation margin
-     if a preload stress is given. S14: clamped circular plate under uniform pressure, Roark Table 11.2 case 10a: sigma_edge =
+     if a preload stress is given. S14: injector/plate.py. Kept here to check it, clamped plate, Roark Table 11.2 case 10a: sigma_edge =
      3 p a^2 / (4 t^2), sigma_centre = 3 (1 + nu) p a^2 / (8 t^2), w_max = 3 (1 - nu^2) p a^4 / (16 E t^3).
      Inputs are optional config blocks; the default is "not set".
 """
@@ -72,6 +72,7 @@ from . import checks
 from . import rupture
 from . import creep as cr
 from . import printed as pr
+from bsep_sim.injector import plate
 
 STANDARD = "NASA JSC 65828 Rev. A (2011), Table 3.3.1.6-1"
 FACTORS = {"component": (1.5, 2.5), "line_small": (1.5, 4.0), "vessel": (1.5, 2.0)}   # (proof, burst) x MDP
@@ -560,18 +561,7 @@ def assess(res):
         over = math.inf if f.preload_stress is None else f.bolt_proof_strength / f.preload_stress - 1.0        # tightened past the proof strength
         out["joints"]["flange"] = dict(MS=over if over < 0 else min(at["proof"]["MS_proof"], at["burst"]["MS_uts"]), overtightened=over < 0, separation=at["proof"]["separation_margin"],
                                        blank=[] if f.gasket_load is not None else ["structures.flange.gasket_load"])
-    if s.injector_plate is not None:
-        ip = s.injector_plate
-        Tpl = ip.T if ip.T is not None else T0
-        P.take()
-        blank = [f"structures.injector_plate.{k}" for k in ("T", "material") if getattr(ip, k) is None]
-        try:
-            Pl = P if ip.material in (None, cfg.liner) else Props(cfg.model_copy(update=dict(liner=ip.material)))
-            plate = {k: clamped_plate(q * meop, ip.radius, ip.thickness, Pl.E(Tpl), Pl.nu(Tpl), Pl.Sy(Tpl)) for k, q in dict(meop=1.0, proof=f_pr).items()}
-            out["optional"]["injector_plate"] = plate["meop"]
-            out["joints"]["injector_plate"] = dict(MS=plate["proof"]["MS_yield"], beyond=Pl.take(), blank=blank)
-        except ValueError as e:                                 # a plate material without strength data must not stop the other checks
-            out["joints"]["injector_plate"] = dict(MS=None, beyond=[], blank=blank, why=str(e))
+    out["joints"].update(plate.assess(res, (f_pr, f_bu), T0))
     out["props_held_above_table"] = P.held_above
     out["supply"] = supply_check(cfg, res.circuits, meop)
     P.take()

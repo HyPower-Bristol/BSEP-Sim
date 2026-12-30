@@ -1011,7 +1011,7 @@ BOLTS = dict(seal_diameter=0.09, n_bolts=2, bolt_stress_area=1e-6, bolt_proof_st
     (dict(coating=dict(COAT, surface_T_limit=900.0)), "Coating surface temperature", "FAIL"),
     (dict(gas_side__scale=0.2), "Heat load", "REVIEW"),
     (dict(structures__injector_plate=dict(radius=0.06, thickness=0.0005, T=300.0)), "Injector plate at proof pressure", "FAIL"),
-    (dict(structures__injector_plate=dict(radius=0.06, thickness=0.02, T=300.0, material="IN718_wrought_Haynes")), "Injector plate at proof pressure", "PASS"),
+    (dict(structures__injector_plate=dict(radius=0.06, thickness=0.017, T=300.0, material="IN718_wrought_Haynes")), "Injector plate at proof pressure", "PASS"),
     (dict(structures__flange=BOLTS), "Flange bolts at proof and burst", "FAIL"),
     (dict(structures__header_wall=1e-4), "Inlet manifold at proof and burst", "NOT CHECKED"),
     (dict(structures__burn_time=500.0, structures__n_fires=1000), "Creep rupture of the hot face", "FAIL"),

@@ -170,6 +170,12 @@ def same_meop(old, new):
         old.structures.meop_g = new.structures.meop_g
 
 
+def same_inlet(old, new):
+    """The demo engine's fuel inlets moved out to a radius ratio of 1.1 since the release, to clear the LOx post."""
+    assert (old.injector.rbar_in_fuel, new.injector.rbar_in_fuel) == (1.0, 1.1)
+    old.injector.rbar_in_fuel = new.injector.rbar_in_fuel
+
+
 @pytest.mark.parametrize("name", ["demo_3kN_40bar", "e4_like"])
 def test_a_release_file_gives_the_results_of_its_migrated_copy(name):
     old, new = (io.load(d / f"{name}.yaml") for d in (RELEASE, ROOT / "configs"))
@@ -184,6 +190,7 @@ def test_a_release_hardware_file_opens(capsys):
     assert "schema_version 1 -> 2" in err and "config.schema_version 1 -> 2" in err
     now = Hardware.load(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml")
     same_meop(h.config, now.config)
+    same_inlet(h.config, now.config)
     assert h == now
 
 
