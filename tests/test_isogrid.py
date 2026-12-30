@@ -219,3 +219,18 @@ def test_full_render_ribs_leave_marks_bare_on_their_own_side(engine):
         r = np.interp(u, G["u"], G["ro"]) + 1.0
         lost = hero.distance(G, r * np.cos(th), r * np.sin(th), -u) - hero.distance(plain, r * np.cos(th), r * np.sin(th), -u)
         assert (lost.max() > 0.1) == bare
+
+
+def test_the_live_view_ribs_leave_marks_bare_on_their_own_side(engine):
+    from bsep_sim.cad import engraving, hero, isogrid
+    from bsep_sim.engine.config import Engraving
+    marked = dict(engine, engraving=Engraving.model_validate(dict(marks=[dict(text="UP", angle=60.0)])).model_dump())
+    G = hero.layout(marked, dict(liner="IN718", isogrid=dict(SPEC)))
+    V, _, N, _ = isogrid.view(G, 0.6)
+    at = float(engraving.build(marked, marked["engraving"], h=0.5)[0]["V"][:, 2].mean() - marked["frame"]["zc0"])
+    rho, th = np.hypot(V[:, 0], V[:, 1]), np.degrees(np.arctan2(V[:, 1], V[:, 0]))
+    ring = np.abs(-V[:, 2] - at) < 1.0
+    height = rho - np.interp(-V[:, 2], G["u"], G["ro"])
+    assert height[ring & (np.abs(th + 60.0) < 4)].max() < 0.05 < height[ring & (np.abs(th - 60.0) < 4)].max()      # CAD angle 60 is the body frame's -60
+    raised = height > 0.05
+    assert np.mean(np.sum(N[raised, :2] * V[raised, :2], axis=1) > 0) > 0.6

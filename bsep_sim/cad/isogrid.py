@@ -229,7 +229,7 @@ def view(G, step=0.6):
     n, m = T.shape
     rho = np.interp(u, G["u"], G["ro"])[:, None] + np.where(T > 0.05, T, -0.6)
     th = 2 * np.pi * np.arange(m) / (m - 1)
-    V = np.stack([rho * np.cos(th), rho * np.sin(th), np.broadcast_to(-u[:, None], rho.shape)], axis=-1)
+    V = np.stack([rho * np.cos(th), -rho * np.sin(th), np.broadcast_to(-u[:, None], rho.shape)], axis=-1)      # the body's y is the CAD parts' -y
     du, dt = np.gradient(V, axis=0), np.roll(V[:, :-1], -1, axis=1) - np.roll(V[:, :-1], 1, axis=1)
     N = np.cross(dt, du[:, :-1])
     N = np.concatenate([N, N[:, :1]], axis=1)
@@ -241,7 +241,7 @@ def view(G, step=0.6):
     base = (np.arange(n - 1) * m)[:, None] + np.arange(m - 1)
     raised = np.maximum.reduce([T[:-1, :-1], T[1:, :-1], T[:-1, 1:], T[1:, 1:]]) > 0.05
     a = base[raised]
-    F = np.concatenate([np.stack([a, a + m, a + m + 1], axis=1), np.stack([a, a + m + 1, a + 1], axis=1)])
+    F = np.concatenate([np.stack([a, a + m + 1, a + m], axis=1), np.stack([a, a + 1, a + m + 1], axis=1)])
     low, high = float(G["config"]["isogrid"]["skin"]) * 1e3, float(T.max())
     tint = 0.45 - 0.85 * np.clip((T - low) / max(high - low, 0.1), 0.0, 1.0)      # dark pockets, bright rib tops
     return V.reshape(-1, 3), F, N.reshape(-1, 3), tint.ravel()
