@@ -68,6 +68,12 @@ def limits(P):
     return lo, min(hi, P["wall"]["L"])
 
 
+def teardrop(du, da, r):
+    """Distance to a bore of radius r pointed up the build direction (+u), so that its roof prints without support."""
+    tip = np.maximum(r / math.sqrt(2) - du, (du + np.abs(da)) / math.sqrt(2) - r)      # the two 45 degree roof faces
+    return np.minimum(np.hypot(du, da) - r, tip)
+
+
 def _plate(P, outline, thick, fillet, h, hole=None, solid=None):
     """One flat feature standing on the wall: `outline` (u, radius) extruded to `thick`, optionally bored. The bore (u, radius, r) is a teardrop pointed up the
     build direction (+u), so that its roof prints without support; drill it out to size. `solid`(u, a, b) replaces the flat plate with a shaped one that
@@ -88,9 +94,7 @@ def _plate(P, outline, thick, fillet, h, hole=None, solid=None):
         feat = solid(u, a, b) if solid else np.maximum(polygon_sdf(outline, u2, a2)[:, :, None], np.abs(b) - thick / 2)
         bore = None
         if hole:
-            du, da, r = u - hole[0], a - hole[1], hole[2]
-            tip = np.maximum(r / math.sqrt(2) - du, (du + np.abs(da)) / math.sqrt(2) - r)      # the two 45 degree roof faces
-            bore = np.minimum(np.hypot(du, da) - r, tip)
+            bore = teardrop(u - hole[0], a - hole[1], hole[2])
             feat = np.maximum(feat, -bore)
         f = round_union(body, feat, fillet)
         f = np.maximum(f, -(body + OVERLAP))

@@ -15,6 +15,7 @@ from bsep_sim.structures.isogrid import families
 SINK = 0.6      # mm the solid reaches into the wall, so that the union has no coincident faces
 LIFT = 0.25     # mm the view lifts the solid off the body
 ROWS = 60       # smallest number of grid points around one rib cell
+MARK_GAP = 1.0  # mm of bare wall round an engraved mark before the pattern starts to rise
 
 
 def extent(P, spec):
@@ -115,6 +116,30 @@ def heights(P, spec, mount, u, th):
     return H
 
 
+def plain(P, spec, u, th):
+    """Factor on skin and ribs over the grid u x th: 0 under an engraved mark, so that the pattern neither buries it nor roofs over a cut."""
+    keep = np.ones((len(u), len(th)))
+    marks = (P.get("engraving") or {}).get("marks", [])
+    if not any(m["on"] and m["place"] != "flange" for m in marks):
+        return keep
+    from bsep_sim.cad import engraving
+    fade = max(spec["fade"] * 1e3, 1e-6)
+    r = np.interp(u, P["wall"]["z"], P["wall"]["ro"])[:, None]
+    for row in engraving.build(P, dict(P["engraving"], marks=[m for m in marks if m["place"] != "flange"]), h=0.25):
+        if "error" in row:
+            continue
+        mark = [m for m in marks if m["place"] != "flange"][row["index"]]
+        for c, V in enumerate(np.split(row["V"], mark["copies"])):
+            mid = math.radians(mark["angle"] + 360.0 * c / mark["copies"])
+            a = np.angle(np.exp(1j * (np.arctan2(V[:, 1], V[:, 0]) - mid)))
+            z = V[:, 2] - P["frame"]["zc0"]
+            d = np.angle(np.exp(1j * (th - mid)))
+            arc = r * np.maximum(np.maximum(a.min() - d, d - a.max()), 0)[None, :]
+            du = np.maximum(np.maximum(z.min() - u, u - z.max()), 0)[:, None]
+            keep *= _smooth((np.hypot(du, arc) - MARK_GAP) / fade)
+    return keep
+
+
 def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     """((V, F, N), volume mm3, notes) of the pattern solid, or None when there is no room. `split` (mm along z) keeps one side, for the jacket halves.
     Without `hidden`, only the outer face, for the view: the rest is inside the body."""
@@ -132,7 +157,8 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     H = heights(P, spec, mount, u, th)
     r = np.interp(u, u_w, r_w)
     slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
-    T = (spec["skin"] * 1e3 + H) * slope[:, None]
+    keep = plain(P, spec, u, th)
+    T = (spec["skin"] * 1e3 + H) * keep * slope[:, None]
     # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
     out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
@@ -155,6 +181,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     if not hidden:
         F = F[:2 * (nu - 1) * nth]
         V = V[:m]
+        F = F[(keep.ravel()[F] > 0).all(axis=1)]      # no film over a mark: a cut or a low mark would lie under it
     notes = []
     a_, b_ = sorted((spec["start"] * P["wall"]["L"], spec["end"] * P["wall"]["L"]))
     if a_ < u0 - 0.5 and split is None or b_ > u1 + 0.5 and split is None:
@@ -186,7 +213,8 @@ def _raised(G, step):
     u = np.linspace(u0, u1, int((u1 - u0) / step) + 2)
     nth = int(min(2 * math.pi * float(max(P["wall"]["ro"])) / step, 1600))
     r = np.interp(u, G["u"], G["ro"])
-    T = (heights(P, spec, P.get("mount"), u, 2 * np.pi * np.arange(nth) / nth) + spec["skin"] * 1e3) * np.hypot(1.0, np.gradient(r, u))[:, None]
+    th = 2 * np.pi * np.arange(nth) / nth
+    T = (heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3) * plain(P, spec, u, th) * np.hypot(1.0, np.gradient(r, u))[:, None]
     return u, np.c_[T, T[:, :1]]
 
 
@@ -201,7 +229,7 @@ def view(G, step=0.6):
     n, m = T.shape
     rho = np.interp(u, G["u"], G["ro"])[:, None] + np.where(T > 0.05, T, -0.6)
     th = 2 * np.pi * np.arange(m) / (m - 1)
-    V = np.stack([rho * np.cos(th), rho * np.sin(th), np.broadcast_to(-u[:, None], rho.shape)], axis=-1)
+    V = np.stack([rho * np.cos(th), -rho * np.sin(th), np.broadcast_to(-u[:, None], rho.shape)], axis=-1)      # the body's y is the CAD parts' -y
     du, dt = np.gradient(V, axis=0), np.roll(V[:, :-1], -1, axis=1) - np.roll(V[:, :-1], 1, axis=1)
     N = np.cross(dt, du[:, :-1])
     N = np.concatenate([N, N[:, :1]], axis=1)
@@ -213,7 +241,7 @@ def view(G, step=0.6):
     base = (np.arange(n - 1) * m)[:, None] + np.arange(m - 1)
     raised = np.maximum.reduce([T[:-1, :-1], T[1:, :-1], T[:-1, 1:], T[1:, 1:]]) > 0.05
     a = base[raised]
-    F = np.concatenate([np.stack([a, a + m, a + m + 1], axis=1), np.stack([a, a + m + 1, a + 1], axis=1)])
+    F = np.concatenate([np.stack([a, a + m + 1, a + m], axis=1), np.stack([a, a + 1, a + m + 1], axis=1)])
     low, high = float(G["config"]["isogrid"]["skin"]) * 1e3, float(T.max())
     tint = 0.45 - 0.85 * np.clip((T - low) / max(high - low, 0.1), 0.0, 1.0)      # dark pockets, bright rib tops
     return V.reshape(-1, 3), F, N.reshape(-1, 3), tint.ravel()
@@ -232,7 +260,7 @@ def join(d, G, x, y, z):
     if not near.any():
         return d
     i = np.clip((a[near] - u[0]) / (u[1] - u[0]), 0, len(u) - 1.001)
-    j = np.mod(np.arctan2(y[near], x[near]), 2 * np.pi) / (2 * np.pi) * (T.shape[1] - 1)
+    j = np.mod(np.arctan2(-y[near], x[near]), 2 * np.pi) / (2 * np.pi) * (T.shape[1] - 1)      # the body's y is the CAD parts' -y
     j = np.clip(j, 0, T.shape[1] - 1.001)
     ii, jj = i.astype(int), j.astype(int)
     fi, fj = i - ii, j - jj
