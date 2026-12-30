@@ -47,7 +47,7 @@ The ignition limit is a pressure times chamber bore against core O/F:
 - Methane: a calculated curve (Figure 31, printed page 52), UNVALIDATED. The report found the same calculation too low for ethanol.
 - Hydrogen: no limit is held.
 
-Some tests of the source failed to light at up to 1.9 times the 50 mJ curve (Figure 51), so a margin below 1.9 is flagged.
+Some tests of the source failed to light at up to 1.9 times the 50 mJ curve (Figure 51), so a margin below 1.9 is flagged. That factor belongs to 50 mJ sparks in chambers of 3.8 and 7.6 mm. An ethanol torch outside them is flagged too.
 
 <a id="engine"></a>
 ## Against the engine

@@ -236,11 +236,12 @@ def igniter(b, url):
     open_demo(b, url)
     stage(b, "igniter")
     b.js("document.querySelector('#igAdd').click()")
-    b.wait(SETTLED + " && /Throat/.test(document.querySelector('#igOut').innerText)")
+    b.js("CAE.selectNode('8.1')")
+    b.wait(SETTLED + " && !!document.querySelector('#igPic')")
     b.size(1440, 3000, 2)
     b.wait("!/unvalidated/.test(document.querySelector('#igOut').textContent)")          # the app turns the word into a badge a moment later
     time.sleep(1.5)
-    b.shot(OUT / "igniter.webp", "#sec-ign,#sec-igeng")
+    b.shot(OUT / "igniter.webp", "#brparts,#sec-ign")
 
 
 def extension(b, url):
