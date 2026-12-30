@@ -58,14 +58,14 @@ def run_engine(cfg_path, scale):
     return res, captured[0]
 
 
-def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40):
+def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40, ny_c=8):
     half_p = 0.5 * (w + b)
     if b <= 0:                        # verification case: liner strip only, coolant on the whole floor (exact 1-D)
         return MeshQuad1.init_tensor(np.linspace(0, half_p, nx // 2 + 1), np.linspace(0, t, ny_l + 1)), half_p
     xs = np.unique(np.concatenate([np.linspace(0, 0.5 * w, nx // 2 + 1), np.linspace(0.5 * w, half_p, nx // 2 + 1)]))
     ys = [np.linspace(0, t, ny_l + 1), np.linspace(t, t + h, ny_r + 1)[1:]]
     if closeout:
-        ys.append(np.linspace(t + h, t + h + closeout, 9)[1:])
+        ys.append(np.linspace(t + h, t + h + closeout, ny_c + 1)[1:])
     ys = np.concatenate(ys)
     m = MeshQuad1.init_tensor(xs, ys)
     cx, cy = m.p[:, m.t].mean(axis=1)
@@ -73,12 +73,13 @@ def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40):
     return m.remove_elements(np.nonzero(~keep)[0]), half_p
 
 
-def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None, psi=1.0):
+def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None, psi=1.0, mesh=()):
     """r: radius of the hot face. With it the cell is a sector of the ring, solved in ring coordinates: x is the arc at the channel floor (radius r + t), lengths
     across scale with J = (r + y)/(r + t), and the channel walls are parallel in space (docs/models/heat-wall-section.md). The mesh returned is the unrolled one,
     with the temperatures on its nodes. Without r the cell is flat, as in docs/verification/wall-2d-conduction.md: its hot face is (r + t)/r too wide.
+    mesh: (nx, ny_l, ny_r, ny_c) elements of mesh_halfcell, its defaults when empty.
     psi: factor on hc at the channel floor of a curved channel, 1/psi on the closeout face (bsep_sim.heat.curvature)."""
-    m, half_p = mesh_halfcell(w, b, t, h, closeout)
+    m, half_p = mesh_halfcell(w, b, t, h, closeout, *mesh)
     flat, J0 = m, 1.0 if r is None else r / (r + t)
     J = (lambda y: 1.0 + 0.0 * y) if r is None else (lambda y: (r + y) / (r + t))
     eps = 1e-12

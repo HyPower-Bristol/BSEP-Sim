@@ -191,6 +191,7 @@ server/jobs.py,test_server.py,,,alpha
 server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/manifold_tasks.py,test_optimise_ring.py,manifold-optimise.md,no-numbers,
 server/materials_curves.py,test_materials_curves.py,,,alpha
+server/meshcheck.py,test_meshcheck.py,live-server.md,test:tests/test_meshcheck.py::test_trapezoid_integral_settles_on_the_known_value,
 server/nozzle_tasks.py,test_optimise_nozzle.py,nozzle-optimise.md,no-numbers,
 server/outside_tasks.py,test_outside_results.py,outside-results.md,no-numbers,
 server/perf.py,test_server.py,,,alpha

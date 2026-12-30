@@ -117,6 +117,11 @@ A wrong input gives status 422 with the field and the reason. Values that are no
 
 `POST /api/convergence` runs the march with your number of stations and with twice as many. It reports the change of the peak wall temperature and of the pressure drop, and whether they stay within 1 K and 0.5 %.
 
+<a id="mesh-check"></a>
+### Does the number settle on a finer mesh?
+
+The app's "Check the mesh" button runs the task `mesh_check` (`bsep_sim/server/meshcheck.py`): the cooling run at half, one and two times the station count, the FE wall cell on three meshes, or the 3-D sector on three meshes. Each value is judged with the grid convergence index of Celik, Ghia, Roache, Freitas, Coleman and Raad, J. Fluids Eng. 130 (2008) 078001. It settles when the error band of the finest mesh is within 1 K, 0.5 % of a pressure drop or 2 % of a stress. Growth of the change, a value that goes up and down, or an observed order outside 0.5 to 4 is never a pass. These limits are choices. The check says nothing about whether the model is right. The CFD runs are not covered: their mesh pairs are in `docs/verification/`.
+
 <a id="limits-and-defaults-that-are-not-model-results"></a>
 ## Default limits
 

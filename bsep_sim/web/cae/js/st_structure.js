@@ -62,8 +62,8 @@
     + card('sec-bree', 'fig-bree', 'Bree diagram', 'every station. Pressure stress over yield across, thermal stress over yield up', '<div id="ch-bree"></div>', '<span class="hint" style="padding:0">injector end light, exit dark, throat ringed</span>')
     + card('sec-window', 'fig-thick-window', 'Liner thickness window', 'stress and yield at the throat against liner thickness', '<div id="ch-win"></div>')
     + card('sec-printed', 'st-printed', 'Printed IN718 condition', 'pick a row to use it. Strength ratios to the wrought table', '<div id="printedBody"></div>')
-    + card('sec-fe', 'fig-xs-strip', 'Wall cell', 'half a channel, temperature and von Mises', '<div id="feBody"></div>')
-    + C.STR.fe4() + card('sec-sector', 'sector-3d', '3-D sector', 'one channel pitch with its helix, beside the 2-D cell', '<div class="act"><label>x from the throat, ' + ku('Lmm') + ' <input class="txt" id="s3x" placeholder="hottest" inputmode="decimal" style="width:64px"></label><button class="bt sm def mainact" id="s3run">Solve the sector</button><label>Input files for <select id="s3solver"><option value="abaqus">Abaqus</option><option value="calculix">CalculiX</option></select></label><button class="bt sm" id="s3decks">Solve and save the files</button><span class="hint" id="s3msg"></span></div><div id="s3out"></div><div id="ch-s3"></div>')
+    + card('sec-fe', 'fig-xs-strip', 'Wall cell', 'half a channel, temperature and von Mises', '<div id="feBody"></div><div class="meshchk" data-mesh="wall"></div>')
+    + C.STR.fe4() + card('sec-sector', 'sector-3d', '3-D sector', 'one channel pitch with its helix, beside the 2-D cell', '<div class="act"><label>x from the throat, ' + ku('Lmm') + ' <input class="txt" id="s3x" placeholder="hottest" inputmode="decimal" style="width:64px"></label><button class="bt sm def mainact" id="s3run">Solve the sector</button><label>Input files for <select id="s3solver"><option value="abaqus">Abaqus</option><option value="calculix">CalculiX</option></select></label><button class="bt sm" id="s3decks">Solve and save the files</button><span class="hint" id="s3msg"></span></div><div id="s3out"></div><div id="ch-s3"></div><div class="meshchk" data-mesh="sector"></div>')
     + C.STR.lifeSum() + card('sec-fires', 'three-fires', 'Three fires', 'cyclic elastic-plastic slice, three fires of 5 s, about 2 min', '<div id="tfBody"></div>')
     + chartCard('sec-tf1', 'three-fires', 'Plastic strain range per fire', 'hot face, each station and property bracket', 'tf-c1') + chartCard('sec-tf2', 'three-fires', 'Ductility used, running total', '1 is used up', 'tf-c2')
     + card('sec-life', 'fig-fatigue', 'Life against requirement', 'fires to failure along the engine', '<div id="ch-life"></div>')
@@ -111,7 +111,7 @@
       }, 500);
       this.side(t);
       const k = kindCase();
-      if (k === 'design') { this.glance(t); this.charts(t, f); this.window(); this.survival(); this.printed(); this.fe(); this.tf(); this.sector(); if (q('#tf-c1') && q('#tf-c1').offsetParent) this.tfCharts(); C.STR.draw(t, f && f.d ? f.d : null); }
+      if (k === 'design') { this.glance(t); this.charts(t, f); this.window(); this.survival(); this.printed(); this.fe(); this.tf(); this.sector(); if (C.meshDraw) C.meshDraw(); if (q('#tf-c1') && q('#tf-c1').offsetParent) this.tfCharts(); C.STR.draw(t, f && f.d ? f.d : null); }
       else if (k === 'fires') { this.glance(t); this.tf(); this.tfCharts(); }
       else this.caseCharts();
     },
