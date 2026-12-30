@@ -242,3 +242,12 @@ Make > Pictures and video (and the box in the 3-D view) sets the look: simple vi
 `bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
 
 `bsep_sim/cfd/collector_case.py` runs the built-in manifold in 3-D. See [Fuel manifold CFD](../verification/collector-cfd.md).
+
+## Presentation picture
+
+`cad/hero.py` writes one blended surface of the whole engine from a design (manifold rings, scalloped flange, bosses, lugs, ribs), and
+`cad/hero_scene.py` renders it in Blender with its two fittings. It is a look model for pictures. It is not a printable part, and none of its
+added features has a strength check.
+
+    python -m bsep_sim.cad.hero configs/demo_3kN_40bar.yaml out_dir
+    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png 64
