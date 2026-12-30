@@ -67,9 +67,10 @@ def limits(P):
     return lo, min(hi, P["wall"]["L"])
 
 
-def _plate(P, outline, thick, fillet, h, hole=None):
+def _plate(P, outline, thick, fillet, h, hole=None, solid=None):
     """One flat feature standing on the wall: `outline` (u, radius) extruded to `thick`, optionally bored. The bore (u, radius, r) is a teardrop pointed up the
-    build direction (+u), so that its roof prints without support; drill it out to size."""
+    build direction (+u), so that its roof prints without support; drill it out to size. `solid`(u, a, b) replaces the flat plate with a shaped one that
+    stays within `thick` across."""
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
     pick = np.unique(np.r_[0:len(u_w):20, len(u_w) - 1])
     far = 50.0
@@ -83,7 +84,7 @@ def _plate(P, outline, thick, fillet, h, hole=None):
         rr = np.arange(rho.min(), rho.max() + h, h)
         table = polygon_sdf(body_poly, *np.meshgrid(u[:, 0, 0], rr, indexing="ij"))
         body = np.stack([np.interp(rho[i], rr, table[i]) for i in range(len(table))])
-        feat = np.maximum(polygon_sdf(outline, u2, a2)[:, :, None], np.abs(b) - thick / 2)
+        feat = solid(u, a, b) if solid else np.maximum(polygon_sdf(outline, u2, a2)[:, :, None], np.abs(b) - thick / 2)
         bore = None
         if hole:
             du, da, r = u - hole[0], a - hole[1], hole[2]

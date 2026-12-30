@@ -584,7 +584,7 @@ How the engine is held. No solver reads it and its strength is NOT CHECKED. See 
 | `mount.bore` | Lug bore or frame hole diameter, m |  | `0.008` |
 | `mount.lug_t` | Lug plate thickness, m |  | `0.006` |
 | `mount.reach` | Lug bore centre out from the wall, m |  | `0.018` |
-| `mount.fillet` | Blend radius where a lug meets the wall, m |  | `0.003` |
+| `mount.fillet` | Blend radius where a lug meets the wall, m |  | `0.005` |
 | `mount.plate_t` | Thickness of the thrust plate or gimbal ring, m |  | `0.008` |
 | `mount.plate_radius` | Outer radius of the thrust plate, m. None = from the flange |  |  |
 | `mount.rise` | Height above the flange of the gimbal pivot and of the vehicle ends of struts and actuators, m |  | `0.05` |

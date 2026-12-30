@@ -801,7 +801,7 @@ class Mount(_M):
     bore: float = Field(0.008, ge=0.003, le=0.03, description="lug bore or frame hole diameter, m")
     lug_t: float = Field(0.006, ge=0.003, le=0.02, description="lug plate thickness, m")
     reach: float = Field(0.018, ge=0.008, le=0.06, description="lug bore centre out from the wall, m")
-    fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a lug meets the wall, m")
+    fillet: float = Field(0.005, ge=0, le=0.01, description="blend radius where a lug meets the wall, m")
     plate_t: float = Field(0.008, ge=0.004, le=0.025, description="thickness of the thrust plate or gimbal ring, m")
     plate_radius: float | None = Field(None, gt=0, le=0.3, description="outer radius of the thrust plate, m. None = from the flange")
     rise: float = Field(0.05, ge=0.02, le=0.3, description="height above the flange of the gimbal pivot and of the vehicle ends of struts and actuators, m")

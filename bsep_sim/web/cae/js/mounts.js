@@ -15,7 +15,7 @@
     ['plate', 'Thrust plate', line('M10 10H54M14 6V14M50 6V14'), 'A flat plate on the back of the flange that bolts to a bulkhead. A separate machined part. The engine does not move.'],
     ['gimbal', 'Gimbal', eye(32, 5) + line('M22 14L30 7M42 14L34 7M42 32L52 30L52 4'), 'A pivot above the injector and two actuators at right angles steer the engine (thrust vector control). The pivot head is a separate part. The oxidiser feed has to pass round it.'],
     ['trunnion', 'Trunnions', eye(17, 25) + eye(47, 25) + line('M22 25H20M42 25H44M42 19L54 16V4'), 'Two pins on opposite sides of the chamber and one actuator steer the engine about one axis. A second axis needs an outer ring on the vehicle, which is not drawn.']];
-  const DEFAULTS = { type: 'lugs', station: 0.45, actuator_station: 0.25, angle: 45, count: 2, bore: 0.008, lug_t: 0.006, reach: 0.018, fillet: 0.003, plate_t: 0.008, plate_radius: null,
+  const DEFAULTS = { type: 'lugs', station: 0.45, actuator_station: 0.25, angle: 45, count: 2, bore: 0.008, lug_t: 0.006, reach: 0.018, fillet: 0.005, plate_t: 0.008, plate_radius: null,
     rise: 0.05, frame_radius: 0.09, pivot_d: 0.01, rod_d: 0.012, anchor_radius: null, swing: 5 };
   const COUNT = { lugs: [2, 1, 4, 'Lugs'], struts: [4, 3, 8, 'Struts'], plate: [6, 3, 12, 'Frame bolts'] };
   /* [key, label, smallest, largest, unit]: unit 'mm' is stored in metres, '%' as a fraction */
