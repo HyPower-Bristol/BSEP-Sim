@@ -122,7 +122,22 @@ def _lug(P, spec, g):
         eye = np.maximum(np.hypot(u - g["uc"], a - g["eye"]) - bore, np.abs(b) - wide)
         return body.round_union(plate, eye, 2.0)
 
-    return outline, max(root, 2 * eye_half), solid, dict(boss=bore, half=eye_half)
+    return outline, max(root, 2 * eye_half), solid, dict(boss=bore, half=eye_half, web=web)
+
+
+def _face(g, size, bore, side, h):
+    """The proud face on one side of a lug eye, in (u, a, b). Its edges are 45 degree chamfers and its bore a teardrop, so that it prints without support,
+    and it is cut off flat below, where the eye is still growing to its full thickness and would leave it overhanging."""
+    r, top, root = 0.82 * size["boss"], size["half"] + 0.6, size["half"] - 0.2
+    low = size["boss"] - (size["half"] - size["web"] / 2) / 0.8      # mm below the eye centre down to which the eye is full thickness, as in _lug
+
+    def fn(u, a, b):
+        du, da, out = u - g["uc"], a - g["eye"], side * b
+        ring = np.maximum(np.hypot(du, da) - (r + top - out), -body.teardrop(du, da, bore / 2))
+        return np.maximum.reduce([ring, -du - (low - (out - root)), out - top, root - out])
+
+    reach, ends = r + 0.8, sorted((side * root, side * top))
+    return body._surface(fn, (g["uc"] - reach, g["eye"] - reach, ends[0]), (g["uc"] + reach, g["eye"] + reach, ends[1]), h)
 
 
 def printed(P, spec, h):
@@ -144,9 +159,8 @@ def printed(P, spec, h):
         V, F, N = body._placed(one, ang)
         out.append((f"mount-lug{k + 1}", V + [0, 0, zc0], F, N))
         for j, s in enumerate((1.0, -1.0)):      # the faces the pin joint sits on, machined after printing
-            c, side = _polar(g["uc"], g["eye"], ang), _polar(0.0, s, ang + 90.0)
-            face = _rod(c + side * (size["half"] - 0.2), c + side * (size["half"] + 0.6), 0.82 * size["boss"], 32, r_in=bore / 2)
-            out.append((f"mount-face{k + 1}{'ab'[j]}", *_xyz(face, zc0)))
+            V, F, N = body._placed(_face(g, size, bore, s, min(h, 0.25)), ang)
+            out.append((f"mount-face{k + 1}{'ab'[j]}", V + [0, 0, zc0], F, N))
     if kind == "trunnion":
         u, r = g["pivot"], float(np.interp(g["pivot"], u_w, r_w))
         d = spec["pivot_d"] * 1e3
