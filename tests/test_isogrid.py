@@ -120,6 +120,28 @@ def test_ribs_and_skin_leave_engraved_marks_bare(engine):
     assert solid.shell(marked, spec, h=2.0)[1] < solid.shell(engine, spec, h=2.0)[1]
 
 
+def test_view_leaves_marks_open_and_margins_say_so():
+    pytest.importorskip("fastapi")
+    import base64
+
+    from fastapi.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    client = TestClient(create_app())
+    cfg = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+
+    def got(**over):
+        d = client.post("/api/body", json=dict(config=dict(cfg, isogrid={}, **over))).json()
+        tri = np.frombuffer(base64.b64decode(d["meshes"][-1]["positions"]), "<f4").reshape(-1, 3, 3).mean(axis=1)
+        return tri, [c[:2] for c in d["iso"]["checks"]]
+
+    row = ["Ribs left off round engraved marks", "NOT CHECKED"]
+    bare, checks = got()
+    marked, marked_checks = got(engraving=dict(marks=[dict(text="UP")]))
+    assert len(marked) < len(bare) and row not in checks and row in marked_checks
+    assert row not in got(engraving=dict(marks=[dict(text="RIM", place="flange")]))[1]
+
+
 def test_cad_parts_get_the_ribs(engine, tmp_path):
     P = dict(engine, isogrid=Isogrid().model_dump())
     add, cut = body.cad_files(P, "assembly", tmp_path, 1.5)
