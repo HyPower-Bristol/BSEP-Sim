@@ -43,7 +43,7 @@ def test_does_not_pass_quietly(phi, tol, verdict):
 
 
 def test_task_on_the_demo_engine():
-    cfg, errs = inputs.validate(yaml.safe_load((inputs.CONFIGS / "demo_3kN_40bar.yaml").read_text()))
+    cfg, errs = inputs.validate(yaml.safe_load((inputs.CONFIGS / "demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
     assert not errs
     d = tier3.run_task("mesh_check", cfg, dict(what="wall"))
     assert [lv["shown"] for lv in d["levels"]] == [False, True, False] and len(d["quantities"]) == 3
