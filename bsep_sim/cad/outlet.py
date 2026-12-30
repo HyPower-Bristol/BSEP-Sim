@@ -68,12 +68,12 @@ def port(ring, tab, p):
     tap, depth, boss = p["inlet_tap_d"] / 2, p["inlet_tap_depth"], p["inlet_boss_R"]
     floor = zc0 + ring["zb"] + p["ring_wall"]                     # the bottom of the tapped hole clears the ring's roof
     z = floor + depth
-    # outside the jacket over the whole height of the boss
+    # the bore is outside the jacket over its whole height. The boss starts inside the flange: faces that only touch leave a seam in the voxels
     r = max(c.x, float(np.interp(np.linspace(0.0, z - zc0, 50), tab["z"], tab["ro"]).max()) + max(rt, tap) + p["ring_wall"])
     th = math.radians(p["outlet_deg"])
     x, y = r * math.cos(th), r * math.sin(th)
     cyl = lambda z0, z1, rad: dict(kind="cyl", a=[round(x, 4), round(y, 4), round(z0, 4)], b=[round(x, 4), round(y, 4), round(z1, 4)], r=round(rad, 4))
-    return ([cyl(zm, floor, rt), cyl(floor, z + 1.0, tap)], [cyl(zc0, z, boss)],
+    return ([cyl(zm, floor, rt), cyl(floor, z + 1.0, tap)], [cyl(zc0 - 0.5, z, boss)],
             dict(r=rt, d=2 * rt, centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, plug=[round(x, 4), round(y, 4), round(floor, 4)], axis=[0.0, 0.0, 1.0],
                  kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
