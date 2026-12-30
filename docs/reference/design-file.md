@@ -557,7 +557,7 @@ Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/
 
 ## `collector`
 
-How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet-on-the-3-d-view).
+How the fuel leaves the cooling jacket, drawn on the 3-D view and built into the CAD parts. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet).
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
