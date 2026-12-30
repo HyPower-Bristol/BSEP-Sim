@@ -108,7 +108,7 @@ On every engine fire it was compared with, the model predicted more coolant heat
 
 ### Check the mesh
 
-**Check the mesh** under the wall temperature chart runs the cooling march with half, the same and twice the number of stations. It reports the peak hot wall (read between the stations, so it can be up to about 1 K above the highest station), jacket pressure drop and coolant outlet temperature as settled, converging, unclear or not settling, using a grid convergence index (Celik and others, J. Fluids Eng. 130, 078001, 2008). It judges the mesh only and says nothing about whether the model is right.
+**Check the mesh** under the wall temperature chart runs the cooling march with half, the same and twice the number of stations. The peak hot wall is read between the stations, so it can be up to about 1 K above the highest station. The check reports it, the jacket pressure drop and coolant outlet temperature as settled, converging, unclear or not settling. It uses a grid convergence index (Celik and others, J. Fluids Eng. 130, 078001, 2008). It judges the mesh only and says nothing about whether the model is right.
 
 <figure markdown>
 ![The mesh check of the demo engine's cooling run on 60, 120 and 240 stations](../img/app/cooling-mesh-check.webp)
