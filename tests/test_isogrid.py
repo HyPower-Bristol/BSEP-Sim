@@ -22,7 +22,7 @@ SHELL = dict(R=0.5, L=1.0, t0=0.001, E=E, Sy=400e6, rho=2700.0, thrust=1e5)
 
 @pytest.fixture(scope="module")
 def engine():
-    return params.build_params(EngineConfig.model_validate(yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())))
+    return params.build_params(EngineConfig.model_validate(yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))))
 
 
 @pytest.mark.parametrize("t, b, d, h", [(0.001, 0.001, 0.008, 0.03), (0.002, 0.0015, 0.004, 0.015), (0.0015, 0.003, 0.012, 0.06)])
@@ -120,7 +120,7 @@ def test_look_and_functional_over_the_api():
 
     from bsep_sim.server.app import create_app
     client = TestClient(create_app())
-    cfg = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    cfg = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     for mode, checked in (("look", False), ("functional", True)):
         d = client.post("/api/body", json=dict(config=dict(cfg, isogrid=dict(mode=mode)))).json()
         assert [m["name"] for m in d["meshes"]] == ["isogrid"] and bool(d["iso"]["checks"]) == checked

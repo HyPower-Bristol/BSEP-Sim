@@ -12,7 +12,7 @@
   const SIZES = [['rib_w', 'Rib thickness', 0.8, 8, 'mm'], ['rib_h', 'Rib height', 0.5, 12, 'mm'], ['skin', 'Skin added over the closeout', 0, 5, 'mm'], ['fillet', 'Blend at the foot of a rib', 0, 4, 'mm'], ['node_d', 'Boss at crossings, diameter (0 is none)', 0, 12, 'mm']];
   const REGION = [['start', 'Starts at, from the injector face', 0, 100, '%'], ['end', 'Ends at', 0, 100, '%'], ['throat_gap', 'Plain each side of the throat', 0, 40, '%'], ['fade', 'Fade length at ends, throat and mount lugs', 0, 50, 'mm']];
   const LOADS = [['axial_load', 'Compression along the engine (blank: thrust)', 0.001, 10000, 'kN'], ['moment', 'Bending moment, N m', 0, 1000000, ''], ['pressure', 'Pressure held by the shell alone', 0, 30, 'MPa'],
-    ['temperature', 'Shell temperature, K', 250, 1200, ''], ['safety', 'Factor on loads', 1, 4, ''], ['stiffness', 'Least mass keeps stiffness, times plain', 1, 50, '']];
+    ['temperature', 'Shell temperature', 250, 1200, 'K'], ['safety', 'Factor on loads', 1, 4, ''], ['stiffness', 'Least mass keeps stiffness, times plain', 1, 50, '']];
   const FIELDS = [...SHAPE, ...SIZES, ...REGION, ...LOADS];
   const SCALE = { mm: 0.001, '%': 0.01, MPa: 1e6, kN: 1000 };
 
@@ -69,7 +69,7 @@
       const mine = search && search.for === JSON.stringify(engine.cfg) ? search : null;
       t += '<div class="act"><button class="bt sm" data-iso-find' + (mine && mine.busy ? ' disabled' : '') + '>' + (mine && mine.busy ? 'Searching' : 'Find the least mass') + '</button></div>';
       if (mine && mine.err) t += '<div class="note">' + H(mine.err) + '</div>';
-      if (mine && mine.d) t += table(['', 'Cells', 'Rib t, mm', 'Rib h, mm', 'Skin, mm', 'Added, g, smeared', 'Stiffness', 'Checks'], [['By hand', ...mine.d.now], ['Least mass', ...mine.d.found]])
+      if (mine && mine.d) t += table(['', 'Cells', ...['Rib t', 'Rib h', 'Skin'].map(x => x + ', ' + 'mm'), 'Added g, smeared', 'Stiffness', 'Checks'], [['By hand', ...mine.d.now], ['Least mass', ...mine.d.found]])
         + '<div class="act"><button class="bt sm" data-iso-use>Use the least-mass sizes</button></div>';
     }
     if (s) t += '<div class="note">Preview in the Plain 3-D view, and in its Metal look. The ribs are added to the Engine assembly and jacket parts built under CAD parts. The Full render look and the Blender pictures show them on the finished body, a look model, where thin ribs come out softer. The liner and channels are not counted as carrying any load. No result changes.</div>';
