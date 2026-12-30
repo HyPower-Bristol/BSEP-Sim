@@ -240,10 +240,10 @@ Make > Isogrid puts a rib pattern on the outer shell (config `isogrid`, off by d
 
 Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks the ribbed shell (`structures/isogrid.py`), UNVALIDATED:
 
-- Each rib family is smeared into the skin as a bar off its mid-surface, with Poisson's ratio 1/3. For triangles this equals the closed forms of the Isogrid Design Handbook (NASA CR-124075): with \(\alpha = bd/th\), \(\delta = d/t\), membrane stiffness \(Et(1+\alpha)/(1-\nu^2)\) and bending stiffness \(Et^3\beta^2/(12(1-\nu^2)(1+\alpha))\), \(\beta^2 = 3\alpha(1+\delta)^2 + (1+\alpha)(1+\alpha\delta^2)\). The match is to these forms as recalled, checked by a separate derivation in the tests. The handbook itself and a worked example in it have not been checked.
+- Each rib family is smeared into the skin as a bar off its mid-surface, with Poisson's ratio 1/3. For triangles this equals the closed forms of the Isogrid Design Handbook (NASA CR-124075): with \(\alpha = bd/th\), \(\delta = d/t\), membrane stiffness \(Et(1+\alpha)/(1-\nu^2)\) and bending stiffness \(Et^3\beta^2/(12(1-\nu^2)(1+\alpha))\), \(\beta^2 = 3\alpha(1+\delta)^2 + (1+\alpha)(1+\alpha\delta^2)\). The tests also repeat the handbook's worked cylinder (section 4.2.3, example 1: radius 48 in, 2099 lb/in) within 2.5 %, with its knockdown of 0.65. The app uses the SP-8007 knockdown and reaches 1909 lb/in on the same cylinder, 9 % under.
 - Whole-shell buckling: Donnell equations of a simply supported cylinder at the widest radius under the pattern, times the NASA SP-8007 knockdown. Axial load \(F/2\pi R + M/\pi R^2\), times the factor. Internal pressure is not allowed to relieve it.
-- Skin pocket: simply supported triangle or rectangle. A diamond pocket is taken as a square of the rib spacing.
-- Rib crippling: \(0.425\,\pi^2 E/(12(1-\nu^2))\,(b/d)^2\), one long edge free.
+- Skin pocket: for triangles \(10.2\,Et(1+\alpha)(t/h)^2\) (handbook). Rectangles are simply supported plates, and a diamond pocket is taken as a square of the rib spacing.
+- Rib crippling: for triangles \(0.616\,Et(1+\alpha)(b/d)^2\) (handbook). Other patterns use a strip with one long edge free, \(0.425\,\pi^2 E/(12(1-\nu^2))\,(b/d)^2\).
 - Yield: skin (von Mises) and rib stress against IN718 or liner yield at the stated shell temperature.
 - The liner, channel lands and cooling loads are not counted. Spiralled and hexagonal patterns are not checked.
 - Find the least mass searches cells, rib thickness, rib height and added skin for the lightest design that passes every check, keeps the wanted bending stiffness and prints (rib at least the print wall limit, height at most 6 times thickness).

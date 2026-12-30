@@ -154,3 +154,18 @@ def test_full_render_body_takes_the_ribs(engine):
     x, y = (R + 1.5) * np.cos(th), (R + 1.5) * np.sin(th)
     with_ribs, plain = hero.distance(G, x, y, -u), hero.distance(bare, x, y, -u)
     assert (with_ribs < 0).sum() > (plain < 0).sum() and (with_ribs <= plain + 1e-9).all()
+
+
+def test_handbook_worked_cylinder():
+    """CR-124075 section 4.2.3, example 1: R 48 in, E 11e6 psi, 300 000 lb compression with 8e6 lb in bending, so 2099 lb/in. Its design (t 0.0388 in,
+    d 0.524 in, b 0.0415 in, h 2.00 in) reaches that load in general instability (knockdown 0.65), skin buckling and rib crippling together."""
+    inch, psi = 0.0254, 6894.757
+    R, E_, t, d, b, h = 48 * inch, 11e6 * psi, 0.0388 * inch, 0.524 * inch, 0.0415 * inch, 2.00 * inch
+    load = 2099 * psi * inch
+    spec = dict(SPEC, rib_w=b, rib_h=d)
+    A, B, D = mech.stiffness(spec, t, E_, 2 * h / math.sqrt(3))
+    Dn = mech.neutral_bending(A, B, D)
+    assert 0.65 * 2 * math.sqrt(Dn[0, 0] * A[0, 0] * (1 - NU ** 2)) / R == pytest.approx(load, rel=0.025)      # its b, d, h are rounded
+    share = E_ * t / (1 - NU ** 2) / A[0, 0]
+    assert mech.pocket(spec, t, E_, 2 * h / math.sqrt(3)) / share == pytest.approx(load, rel=0.02)
+    assert mech.ISO_CRIPPLING * E_ * t * (A[0, 0] * (1 - NU ** 2) / (E_ * t)) * (b / d) ** 2 == pytest.approx(load, rel=0.02)

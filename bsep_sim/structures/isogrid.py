@@ -6,13 +6,16 @@ is compared with a test.
 Model: each rib family is smeared into the skin as a bar of section (width x height) / spacing, off the skin mid-surface (rib torsion and crossings are
 left out). For triangles this gives the closed forms of the Isogrid Design Handbook (NASA CR-124075), which tests/test_isogrid.py checks. Buckling under
 axial compression is the Donnell equations of a simply supported cylinder over every mode, times the knockdown of NASA SP-8007. Poisson's ratio is 1/3,
-the value the handbook's equivalence rests on."""
+the value the handbook's equivalence rests on. Triangles take the handbook's skin pocket and rib crippling constants (sections 4.2.006 and
+4.2.008), and tests/test_isogrid.py repeats its worked cylinder (section 4.2.3, example 1)."""
 import math
 
 import numpy as np
 
 NU = 1 / 3
-CRIPPLING_K = 0.425     # long flat strip, one long edge held (simply) and one free (Timoshenko & Gere, Theory of Elastic Stability, ch. 9)
+ISO_POCKET = 10.2       # CR-124075 eq. 4.2.006: a triangle pocket buckles at a line load 10.2 E t (1 + alpha) (t / h)^2
+ISO_CRIPPLING = 0.616   # CR-124075 eq. 4.2.008: the ribs cripple at a line load 0.616 E t (1 + alpha) (b / d)^2
+CRIPPLING_K = 0.425     # other patterns: long flat strip, one long edge held (simply) and one free (Timoshenko & Gere, Theory of Elastic Stability, ch. 9)
 
 
 def families(pattern, aspect=1.0, angle=45.0, twist=0.0):
@@ -69,8 +72,8 @@ def pocket(spec, t, E, width):
     """Line load on the skin, N/m, that buckles one pocket between ribs, edges taken as simply supported."""
     D = E * t ** 3 / (12 * (1 - NU ** 2))
     p = spec["pattern"]
-    if p == "iso":      # equilateral triangle of height h, equal compression: 4 pi^2 D / h^2 (exact), at or below the one-way value
-        return 4 * math.pi ** 2 * D / (width * math.sqrt(3) / 2) ** 2
+    if p == "iso":      # the skin's part of the handbook's line load, h the triangle's height
+        return ISO_POCKET * E * t ** 3 / (width * math.sqrt(3) / 2) ** 2
     if p == "ortho":    # rectangle, compression along the length
         a, b = width * spec["aspect"], width
         return min(math.pi ** 2 * D / b ** 2 * (m * b / a + a / (m * b)) ** 2 for m in range(1, 8))
@@ -117,6 +120,8 @@ def analyse(spec, shell):
     share = E * t / (1 - NU ** 2) / A[0, 0]
     Npocket = pocket(spec, t, E, width) / share
     crip = CRIPPLING_K * math.pi ** 2 * E / (12 * (1 - NU ** 2)) * (spec["rib_w"] / spec["rib_h"]) ** 2
+    if spec["pattern"] == "iso":      # the handbook states this on the whole line load, not on one rib's stress
+        rib_comp, crip = Nc / A[0, 0] * E / (1 - NU ** 2), ISO_CRIPPLING * E * (spec["rib_w"] / spec["rib_h"]) ** 2
     ms = lambda allow, got: allow / got - 1 if got > 0 else math.inf
     return dict(width=width, N=Nc, Ncr=Ncr, Npocket=Npocket, gamma=gamma, t_eq=t_eq, stiffness=min(Dn[0, 0], Dn[1, 1]) / plain,
                 mass=mass_per_area(spec, spec["skin"], width, shell["rho"]) * 2 * math.pi * R * L,
