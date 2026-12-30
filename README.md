@@ -48,9 +48,9 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Structures and life | 0 | 7 | 5 | 6 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 32 | 5 | 3 |
+| Views of results | 0 | 0 | 33 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **141** | **42** | **7** |
+| **All** | **3** | **88** | **142** | **42** | **7** |
 <!-- status:end -->
 
 ## Install
