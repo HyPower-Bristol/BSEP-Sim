@@ -13,7 +13,7 @@
   const viewers = () => [V.stageView(), V.resView()].filter(S => S && S.alive);
   L.set = v => { if (v === look()) return; engine.display('look', v === 'metal' ? null : v); refresh(); };
   const refresh = () => {
-    viewers().forEach(S => { S.root.classList.toggle('v3full', full()); const s = q('[data-look]', S.bar); if (s) s.value = look(); S.invalidate(); });
+    viewers().forEach(S => { S.root.classList.toggle('v3full', full()); for (const s of S.root.querySelectorAll('[data-look]')) s.value = look(); S.invalidate(); });
     const box = q('#mediaLook'); if (box) box.value = look(); if (C.renderTree) C.renderTree();
   };
   L.select = id => '<select class="v3sel" aria-label="Look of the 3-D view, pictures and videos" data-look="1"' + (id ? ' id="' + id + '"' : '') + '>' + NAMES.map(n => '<option value="' + n[0] + '"' + (n[0] === look() ? ' selected' : '') + '>' + n[1] + '</option>').join('') + '</select>';
