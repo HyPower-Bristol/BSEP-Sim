@@ -129,8 +129,8 @@ def measured(res, solid=True, tc=None) -> dict:
     key = (solid, tc, con.x.tobytes(), con.r.tobytes(), str([k.model_dump(exclude={"ra", "roughness", "T_in", "p_in", "n_stations"}) for k in c.cooling or []]),
            str(c.structures and c.structures.closeout_thickness))
     if key not in _DONE:
-        if len(_DONE) > 8:
-            _DONE.clear()
+        if len(_DONE) > 8:      # only the oldest goes: emptying it all would drop the set measured a moment ago
+            _DONE.pop(next(iter(_DONE), None), None)
         _DONE[key] = measure(res, solid=solid, tc=tc)
     return _DONE[key]
 
