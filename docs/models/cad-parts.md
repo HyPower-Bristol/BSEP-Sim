@@ -68,6 +68,10 @@ The page says which of these is missing. The rest of the app works without them.
 
 A finished part is kept until the design, the voxel size or the generator changes.
 
+**Final print.** The voxel list has a 0.1 mm choice for the file you send to the printer. Each part then says how long it should take, how large its file gets and how much memory it needs. The forecast is scaled from builds of the demo engine, and from your own build of the same part at its default size where there is one, so build that first. A part that needs more memory than the machine has is refused with both numbers. The whole engine at 0.1 mm is the usual case: build its parts one by one instead.
+
+**Edges.** A sharp edge that runs across the voxels comes out as small steps. The added features (mounts, ribs, rib patterns) therefore have their edges broken by about 0.3 mm, and the lower rim of the inlet boss by 0.2 mm. Letters keep sharp edges and look best at 0.1 mm.
+
 ### Which designs can be built
 
 The design must have one cooling circuit with a `single` layout that runs from the injector to the exit. Otherwise the page gives the reason. When the injector plates cannot be drawn, every other part is built and the page gives the reason.
@@ -79,7 +83,7 @@ The design must have one cooling circuit with a `single` layout that runs from t
 | `outer`, the default | the ring lies outside the closeout, and each channel opens into it through a slot |
 | `liner` | the ring lies on the liner, and the ribs stop before it |
 
-The rings and the outlet boss are filled into the body with a blend of `joint_blend` radius, 3 mm by default. The blend only adds metal. The inlet boss is blended from above only, because a fillet under it would not print. Its end toward the nozzle exit is domed, and the upper rim of its spot face is chamfered 0.5 mm.
+The rings and the outlet boss are filled into the body with a blend of `joint_blend` radius, 3 mm by default. The blend only adds metal. The inlet boss is blended from above only, because a fillet under it would not print. Its end toward the nozzle exit is domed, and the upper rim of its spot face is chamfered 0.5 mm. The lobe of the flange under the outlet boss is one blend radius wider than the boss.
 
 With `liner` the demo engine has 39.5 mm of hot wall without ribs behind it. With `outer` it has none. The flange thickness, bolt size and other dimensions that a design does not carry are in `DEFAULTS` in `bsep_sim/cad/params.py`, and `--set` changes them.
 
@@ -226,7 +230,7 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 
 Make > Fittings chooses the coolant inlet and outlet fittings (config block `fittings`, off by default). `bsep_sim/cad/fittings.py` holds the port sizes, the shape and the checks. No solver reads the block and the mass leaves the fittings out.
 
-**The port.** The parts take the hole, its depth and the boss from the size and thread. Without a fitting a port keeps the default, G 1/2. A size set by hand in the parameters wins.
+**The port.** The parts take the hole, its depth and the boss from the size and thread. Without a fitting a port is tapped G 1/2, or G 3/8 or G 1/4 on an engine small enough that the coolant stays at or under 12 m/s in the bore of that fitting (ASSUMPTION). A size set by hand in the parameters wins.
 
 | Thread | 1/4 | 3/8 | 1/2 | 3/4 |
 |---|---|---|---|---|
@@ -243,7 +247,7 @@ Make > Fittings chooses the coolant inlet and outlet fittings (config block `fit
 | Check | Limit |
 |---|---|
 | Boss wall round the thread | the least wall of the print |
-| Spanner room to the engine | 0 mm. Ribs, isogrid and mounts are not counted |
+| Spanner room to the engine | 0 mm. Ribs, isogrid and mounts are counted, and the ports move out to clear a rib pattern |
 | Speed in the fitting | for information, with one velocity head in bar (UNVALIDATED) |
 
 The stress in the boss from the coolant pressure and from a tightened taper thread is NOT CHECKED, and nor is the loss of the fitting in the jacket pressure drop. Give that loss under [Fittings, manifolds and turns](supply-losses.md).
@@ -261,7 +265,7 @@ Make > Body features adds outside ribs (throat supports) and a scalloped flange 
 
 Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it.
 
-- Lugs, strut pads, actuator lugs and trunnion pins stand on the wall between the manifold rings. The Engine assembly and jacket parts include them. A lug bore is a teardrop pointed up the build direction. Drill it to size.
+- Lugs, strut pads, actuator lugs and trunnion pins stand on the wall between the manifold rings. The Engine assembly and jacket parts include them. They print without support: a lug bore is a teardrop with a 50 degree roof, pointed up the build direction, and a trunnion pin has a keel under it that falls back to the lug. Drill the bores and turn the pins to size. A lug near the flange may reach down beside the outlet boss as long as a spanner still turns on it.
 - The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
 - Struts, the frame ring and actuators belong to the vehicle. They are drawn for reference and never exported.
 - Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
@@ -294,7 +298,7 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 
 ## Isogrid
 
-Make > Isogrid puts a rib pattern on the outer shell (config `isogrid`, off by default): triangles, rectangles, diamonds or hexagons. `cad/isogrid.py` draws it as added material on the channel closeout, which is never cut into. The ribs stay between the manifold rings. At each end of the chosen range and each side of the throat gap they stop on a hoop, and no pattern is drawn where the cells are so small that a pocket would be under 0.8 mm across. They die out at mount lugs. Ribs and added skin also die out round engraved marks on the wall, over the same distance, so that no mark is buried and no cut ends up under a rib. The buckling and stress method does not allow for these bare patches. The Engine assembly and jacket parts include them. The Full render look and the Blender pictures show them on its finished body, which is a look model.
+Make > Isogrid puts a rib pattern on the outer shell (config `isogrid`, off by default): triangles, rectangles, diamonds or hexagons. `cad/isogrid.py` draws it as added material on the channel closeout, which is never cut into. The ribs stay between the manifold rings. At each end of the chosen range and each side of the throat gap they stop on a hoop, and no pattern is drawn where the cells are so small that a pocket would be under 0.8 mm across. They die out at mount lugs. With `self_support` on, every rib has a 45 degree underside, hexagons too, and the pattern rises beside a lug or a mark slowly enough to print. Ribs and added skin also die out round engraved marks on the wall, over the same distance, so that no mark is buried and no cut ends up under a rib. The buckling and stress method does not allow for these bare patches. The Engine assembly and jacket parts include them. The Full render look and the Blender pictures show them on its finished body, which is a look model.
 
 Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks the ribbed shell (`structures/isogrid.py`), UNVALIDATED:
 
@@ -308,7 +312,7 @@ Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks
 
 ## Engraving
 
-Make > Engraving puts lettering, SVG logos and patterns on the chamber wall, the cone above the exit ring or the flange rim, raised or cut (config `engraving`, off by default). `cad/engraving.py` takes the exact outline, triangulates it on a fine grid with the edge crossings placed on the outline, extrudes it and wraps it onto the wall: along the wall by arc length, around it by the circumference at that height. There are no voxel steps in the preview, and widths are kept round the curve. The top of a letter points towards the injector face, so the engine reads upright with the injector up.
+Make > Engraving puts lettering, SVG logos and patterns on the chamber wall, the cone above the exit ring or the flange rim, raised or cut (config `engraving`, off by default). `cad/engraving.py` takes the exact outline, triangulates it on a fine grid with the edge crossings placed on the outline, extrudes it and wraps it onto the wall: along the wall by arc length, around it by the circumference at that height. Every stroke has a slope on its lower side as printed, 50 degrees from the build plate, so a raised letter stands on a small wedge and a cut one opens towards the nozzle. That needs the `cad` extra. There are no voxel steps in the preview, and widths are kept round the curve. The top of a letter points towards the injector face, so the engine reads upright with the injector up.
 
 - The 3-D view draws raised marks as solids and cuts as a dark film. The Engine assembly, Flange and jacket parts unite or subtract the solids for real, at the voxel size of the build.
 - `cad/artwork.py` draws six pictures of our own by formula (`marks[].art`): `streams`, `band`, `bridge`, `plate` (the numbers of the open design), `contour` and `rosette`. A design holds up to 20 marks with up to 48 copies each.
@@ -353,7 +357,7 @@ How the fuel leaves the cooling jacket is the config block `collector`, chosen u
 
 ### Outside port
 
-A tapped boss stands on the flange beside the chamber and faces the nozzle. A passage sloped at 50 degrees leads from the head ring out to it. Its thread is that of the [outlet fitting](#fittings), G 1/2 if none is chosen. Its tapped hole is upright on the build plate and the passage is steep enough to print without support, and nothing is bored through the flange. The boss stands far enough out for a spanner to turn the fitting's nut beside the chamber: the turning circle is taken as 1.05 times the flats of the chosen fitting's hex (ASSUMPTION), a 1/2 inch one if none is chosen, plus 1 mm. A round lobe of the flange carries the boss, so the rim and the bolt circle stay where they are. The boss sits between two flange bolts. Check rows give the room left for the bolt heads and for the spanner, and an estimate of the pressure lost in the passage (UNVALIDATED, textbook loss coefficients, not part of the solved jacket pressure drop). Ribs and isogrid on the wall are not counted. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
+A tapped boss stands on the flange beside the chamber and faces the nozzle. A passage sloped at 50 degrees leads from the head ring out to it. Its thread is that of the [outlet fitting](#fittings), the size of a [plain port](#fittings) if none is chosen. The tapped hole ends in a drill point, and the passage roof leaves the chamber wall where the roof of the ring does, so no thin tongue is left between them. The tapped hole is upright on the build plate and the passage is steep enough to print without support, and nothing is bored through the flange. The boss stands far enough out for a spanner to turn the fitting's nut beside the chamber: the turning circle is taken as 1.05 times the flats of the chosen fitting's hex (ASSUMPTION), plus 1 mm. A round lobe of the flange carries the boss, so the rim and the bolt circle stay where they are. The boss sits between two flange bolts. Check rows give the room left for the bolt heads and for the spanner, and an estimate of the pressure lost in the passage (UNVALIDATED, textbook loss coefficients, not part of the solved jacket pressure drop). The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
 
 ### Built-in manifold
 

@@ -142,6 +142,51 @@ def held(cfg, voxel=None, P=None):
     return out
 
 
+# What a build costs, from builds of the demo engine on GitHub's Mac (tools/cad_sizes.py). Per part: surface of the mesh in mm2 as triangles times voxel size squared,
+# and the box it is built in, cm3. The rest is a fit: seconds per million voxels of the box and per million triangles, and bytes of memory per triangle.
+DEMO = dict(chamber=(330e3, 1500), nozzle=(120e3, 420), head_ring=(82.5e3, 510), exit_ring=(88.8e3, 361), flange=(47.3e3, 126), assembly=(573e3, 4154))
+DEMO_WALL = (259.79, 33.0)      # its length and largest outside radius, mm
+CELL_S, TRIANGLE_S, TRIANGLE_BYTES, BASE_BYTES = 0.5, 6.0, 300.0, 0.3e9
+
+
+def machine_bytes():
+    """Memory of this machine, bytes, or None where it cannot be read."""
+    try:
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, ValueError, OSError):
+        pass
+    try:
+        import ctypes
+        kb = ctypes.c_ulonglong()
+        return kb.value * 1024 if ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb)) else None
+    except (AttributeError, OSError):
+        return None
+
+
+def forecast(P, node, voxel, built=None):
+    """Expected dict(seconds, stl_bytes, memory_bytes, fits, measured) of a build of an engine part, or None for the other parts, which are small.
+    built: the result of the same part at another voxel size, which knows this design and the speed of this machine."""
+    if node.name not in DEMO:
+        return None
+    area, box = DEMO[node.name]
+    L, R = P["wall"]["L"] / DEMO_WALL[0], max(P["wall"]["ro"]) / DEMO_WALL[1]
+    area, box, speed = area * L * R, box * L * R * R, 1.0
+    count = lambda h: (area / h ** 2, 1e3 * box / h ** 3)
+    cost = lambda h: (CELL_S * count(h)[1] * (2 if node.support else 1) + TRIANGLE_S * count(h)[0]) / 1e6
+    if built and built.get("triangles"):
+        area = built["triangles"] * built["voxel_mm"] ** 2
+        speed = built["seconds"] / cost(built["voxel_mm"]) if built.get("seconds") else 1.0
+    n = count(voxel)[0]
+    need, has = BASE_BYTES + TRIANGLE_BYTES * n, machine_bytes()
+    return dict(seconds=round(speed * cost(voxel)), stl_bytes=round(84 + 50 * n), memory_bytes=round(need), machine_bytes=has, fits=has is None or need < 0.9 * has, measured=bool(built))
+
+
+def forecasts(P, voxel):
+    """The forecast of every engine part at one voxel size, by part."""
+    out = {n.name: forecast(P, n, voxel, _held(_key(P, n, n.voxel, n.window)[2]) if voxel != n.voxel else None) for n in NODES}
+    return {k: v for k, v in out.items() if v}
+
+
 def wall_row(P, node):
     """Thinnest wall by construction (liner and closeout from the wall tables, ring shell from the parameters). The mesh is not measured for wall thickness."""
     w = P["wall"]
@@ -302,6 +347,10 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
     if r and (not deep or r.get("deep")):
         _cache.used(d)
         return r
+    cost = forecast(P, node, voxel)
+    if cost and not cost["fits"] and not window:
+        raise _params.CadInputError(f"{node.label} at {voxel:g} mm voxels needs about {cost['memory_bytes'] / 1e9:.0f} GB of memory and this machine has "
+                                    f"{cost['machine_bytes'] / 1e9:.0f} GB. Build it with larger voxels, or build its parts one by one")
     recheck = recheck or (not force and (d / "result.json").is_file())          # a mesh checked by an older version of the checks is checked again, not built again
     _cache.start(d, config=P["name"], node=name, voxel_mm=voxel)
     try:

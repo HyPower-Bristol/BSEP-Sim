@@ -249,7 +249,7 @@ def placed(P):
 
 
 def _envelope(P, ring):
-    """The outside of the engine as a solid, without the boss of `ring`."""
+    """The outside of the engine as a solid, with its ribs, rib pattern and lugs, without the boss of `ring`."""
     import manifold3d as m3
     from shapely.geometry import Polygon
     from shapely.geometry.polygon import orient
@@ -260,9 +260,17 @@ def _envelope(P, ring):
         m += turn(P["parts"][k]["shell"])
     m = m.translate((0.0, 0.0, zc0)) + m3.Manifold.cylinder(zc0, f["R"], f["R"], 180)
     other = {"head_ring": "exit_ring", "exit_ring": "head_ring"}[ring]
-    from bsep_sim.cad import outlet
+    from bsep_sim.cad import body, isogrid, mounts, outlet
     for c in P["parts"][other].get("solids") or []:
         m += outlet.bar(c)
+    iso, spec, mount = P.get("isogrid"), P.get("body"), P.get("mount")
+    if iso:
+        lo, hi = isogrid.extent(P, iso)
+        z = np.linspace(lo, hi, 80)
+        top = np.interp(z, w["z"], w["ro"]) + 1e3 * (iso["skin"] + iso["rib_h"])
+        m += turn([(0.0, lo), *zip(top, z), (0.0, hi)]).translate((0.0, 0.0, zc0))
+    for _, V, F, _ in (body.features(P, spec, 0.8)[0] if spec else []) + (mounts.printed(P, mount, 0.8)[0] if mount else []):
+        m += m3.Manifold(m3.Mesh64(np.asarray(V, float), np.asarray(F, np.uint64)))
     return m
 
 
@@ -280,7 +288,7 @@ def rows(P):
         swept = outlet.bar(dict(a=a + 0.5 * np.asarray(q["axis"]), b=a + float(V) * np.asarray(q["axis"]), r=q["sweep_r"]))
         gap = swept.min_gap(_envelope(P, ring), 50.0)
         out.append(checks.row(f"{name} spanner room to the engine mm", round(gap, 2), 0.0, bool(gap > 0),
-                              f"a spanner turning any nut of the fitting sweeps {q['sweep_r']:.1f} mm round it. Ribs, isogrid and mounts are not counted"))
+                              f"a spanner turning any nut of the fitting sweeps {q['sweep_r']:.1f} mm round it. Ribs, isogrid and mounts are counted"))
         out.append(checks.row(f"speed in the {name} fitting m/s", f["speed"], None, True,
                               f"estimate, UNVALIDATED: the coolant at its density entering the jacket, in a {bore(f['size']):.1f} mm bore. One velocity head is {f['head_bar']:g} bar. The loss of the fitting is not part of the solved jacket drop"))
     return out

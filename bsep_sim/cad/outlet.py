@@ -90,7 +90,7 @@ def port(ring, tab, p, fitting=None):
     x0 = max(c.x, wall + rt * math.sin(slope))                    # the passage starts in the ring, clear of the chamber wall
     # its roof leaves the chamber wall where the ring's own roof does: lower down, the two would leave a tongue of metal hanging between them
     zm = max(zm, zc0 + max(v[1] for v in ring["cavity"]) - rt / math.cos(slope) + (x0 - wall) * math.tan(slope))
-    r = max(x0, wall + max(rt, tap) + p["ring_wall"], wall + sweep + SPANNER_GAP)      # and a spanner can turn the fitting's nut beside the chamber
+    r = max(x0, wall + max(rt, tap) + p["ring_wall"], wall + sweep + SPANNER_GAP + p.get("raised", 0.0))      # and a spanner can turn the fitting's nut beside the chamber
     floor = max(floor, zm + (r - x0) * math.tan(slope))
     z = floor + depth
     th = math.radians(p["outlet_deg"])
@@ -215,7 +215,9 @@ def rows(P, kind):
         boss = head["solids"][0]["r"]
         out.append(checks.row("outlet boss to bolt heads mm", round(min(math.dist(at, b) for b in bolts) - boss - f["bolt_d"], 2), 0.0,
                               bool(min(math.dist(at, b) for b in bolts) - boss - f["bolt_d"] >= 0), f"plan view, a head of {2 * f['bolt_d']:g} mm on each bolt"))
-        out.append(checks.row("outlet spanner circle to chamber wall mm", round(q["centre_r"] - q["sweep_r"] - q["wall_r"], 2), 0.0,
-                              bool(q["centre_r"] - q["sweep_r"] >= q["wall_r"]), f"plan view, a spanner turning the outlet fitting's nut sweeps {q['sweep_r']:.1f} mm"))
+        iso = P.get("isogrid")
+        room = q["centre_r"] - q["sweep_r"] - q["wall_r"] - (1e3 * (iso["skin"] + iso["rib_h"]) if iso else 0.0)
+        out.append(checks.row("outlet spanner circle to chamber wall mm", round(room, 2), 0.0, bool(room >= -1e-6),
+                              f"plan view, a spanner turning the outlet fitting's nut sweeps {q['sweep_r']:.1f} mm. An isogrid on the wall is counted, and lugs keep clear by themselves"))
         out.append(checks.row("outlet passage pressure drop bar", q["dp_bar"], None, True, "estimate, UNVALIDATED, and not part of the solved jacket pressure drop"))
     return out

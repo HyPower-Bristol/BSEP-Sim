@@ -84,7 +84,7 @@ def build(force=False) -> Path:
     return dll
 
 
-def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_parts=None, ctx=None, timeout=7200, reuse=False, add=None, cut=None):
+def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_parts=None, ctx=None, timeout=6 * 3600, reuse=False, add=None, cut=None):
     """Run one part build; poll ctx.check() so a cancel kills the dotnet process. Returns the part's report dict (stl path, volume, bbox)."""
     dll = build()
     out_dir = Path(out_dir)

@@ -102,7 +102,7 @@ STL files of the gas volume, the liner and the channels come from **CAD parts**,
 
 ### Printable parts
 
-**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
+**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
 
 :app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
@@ -120,7 +120,7 @@ These pages add to the outside of the engine or change how it is drawn. Each is 
 | [Isogrid](#isogrid) | rib patterns on the outer shell | yes | checked in Functional mode, UNVALIDATED |
 | [Engraving](#engraving) | lettering, logos, patterns | yes | [partly checked](#mount-and-flange-strength), UNVALIDATED |
 
-The CAD parts with these features have not been built and checked with PicoGK, which runs only on a Mac or Windows. Open the 3-D view to see a feature. The pictures below show the demo engine.
+The CAD parts with these features print without support: the overhang check on a built demo engine finds none with any mount, any rib pattern or lettering. Open the 3-D view to see a feature. The pictures below show the demo engine.
 
 ## Fittings
 
@@ -128,7 +128,7 @@ The CAD parts with these features have not been built and checked with PicoGK, w
 
 ![The demo engine with a 1/2 NPT inlet fitting and a G 3/8 outlet fitting](../img/app/make-fittings.webp)
 
-The size sets the port, too. In the CAD parts and in the 3-D view the tapped hole and its boss are made for the thread you chose, and the boss moves out until a spanner fits round the fitting. With no fitting chosen, a port is tapped G 1/2.
+The size sets the port, too. In the CAD parts and in the 3-D view the tapped hole and its boss are made for the thread you chose, and the boss moves out until a spanner fits round the fitting. With no fitting chosen, a port is tapped G 1/2, or smaller on a small engine.
 
 The card checks the metal round each thread and the room for the spanner, and gives the coolant speed in the fitting. It does not check the stress from the pressure or from tightening the thread (NOT CHECKED). The fittings are bought parts, so they are never part of a printed mesh and the mass leaves them out. **Save the fittings, STL** gives them in the coordinates of the CAD parts, and the **Engine assembly** page shows them in place.
 

@@ -30,7 +30,8 @@
   const nodes = () => PARTS;
   const nodeOf = n => nodes().find(x => x.name === n) || null;
   const mb = b => (b >= 1e9 ? fmt(b / 1e9, 2) + ' GB' : fmt(b / 1e6, 1) + ' MB');
-  const off = n => (n.name === 'fittings' && !['inlet', 'outlet'].some(p => (engine.cfg.fittings || {})[p]) ? 'No fitting is chosen. Choose a size under Fittings first' : n.group === 'injector' && info() && info().injector_note ? info().injector_note : null);      // why this part cannot be built, or null
+  const big = n => { const f = cost(n); return f && !f.fits ? 'Needs about ' + fmt(f.memory_bytes / 1e9, 0) + ' GB of memory, and this machine has ' + fmt(f.machine_bytes / 1e9, 0) + ' GB. Choose a larger voxel, or build its parts one by one' : null; };
+  const off = n => big(n) || (n.name === 'fittings' && !['inlet', 'outlet'].some(p => (engine.cfg.fittings || {})[p]) ? 'No fitting is chosen. Choose a size under Fittings first' : n.group === 'injector' && info() && info().injector_note ? info().injector_note : null);      // why this part cannot be built, or null
 
   /* results belong to one design and one resolution: anything else is dropped */
   const sync = () => {
@@ -75,11 +76,14 @@
     const r = S.res[n.name], o = off(n); if (S.now === n.name) return GL.running + ' Building'; if (S.queue.includes(n.name)) return GL.idle + ' Waiting'; if (o) return '<span title="' + H(o) + '">' + GL.off + ' Not available</span>';
     if (!r) return GL.idle + (why(n) && info() ? ' Cannot be built here' : ' Not built'); const f = r.checks.filter(c => c.state === 'fail').length, u = r.checks.filter(c => c.state === 'not checked').length; return f ? GL.fail + ' ' + f + ' of ' + r.checks.length + ' fail' : u ? GL.warn + ' ' + u + ' of ' + r.checks.length + ' not checked' : GL.pass + ' Checks pass';
   };
+  /* what a build at the chosen voxel size should cost, forecast in bsep_sim/cad/tree.py */
+  const cost = n => ((info() || {}).forecast || {})[n.name];
+  const expected = n => { const f = cost(n); return !f ? '' : !f.fits ? ' ' + big(n) + '.' : ' At ' + C.mmT(+S.voxel, 1) + ' voxels expect about ' + (f.seconds < 90 ? '1 min' : f.seconds < 5400 ? fmt(f.seconds / 60, 0) + ' min' : fmt(f.seconds / 3600, 1) + ' h') + ', a file of ' + (f.stl_bytes < 1e9 ? fmt(f.stl_bytes / 1e6, 0) + ' MB' : fmt(f.stl_bytes / 1e9, 1) + ' GB') + ' and ' + fmt(f.memory_bytes / 1e9, 1) + ' GB of memory.'; };
   const list = () => {
-    const vx = [['', 'Default for each part'], ['0.3', C.mmT(0.3, 1)], ['0.4', C.mmT(0.4, 1) + ', quick look']];
-    let h = '<div class="act"><label class="cad-vx">Voxel size <select id="cadVx"' + (S.now ? ' disabled' : '') + '>' + vx.map(v => '<option value="' + v[0] + '"' + (v[0] === S.voxel ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></label><span class="hint" style="padding:0">A smaller voxel shows finer detail and takes longer</span></div>';
+    const vx = [['', 'Default for each part'], ['0.1', C.mmT(0.1, 1) + ', final print'], ['0.3', C.mmT(0.3, 1)], ['0.4', C.mmT(0.4, 1) + ', quick look']];
+    let h = '<div class="act"><label class="cad-vx">Voxel size <select id="cadVx"' + (S.now ? ' disabled' : '') + '>' + vx.map(v => '<option value="' + v[0] + '"' + (v[0] === S.voxel ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></label><span class="hint" style="padding:0">' + (S.voxel === '0.1' ? 'The finest surface, for the file you print. Each part below says how long it should take and how large its file gets' : 'A smaller voxel shows finer detail and takes longer') + '</span></div>';
     if (S.now) h += C.progBox(TASK, (nodeOf(S.now) || {}).label + (S.queue.length ? ', then ' + S.queue.length + ' more' : ''));
-    h += '<div class="tm-scroll"><table class="dt cad-t"><thead><tr><th>Part</th><th>Made</th><th>What it is</th><th class="n">Voxel</th><th>State</th></tr></thead><tbody>';
+    h += '<div class="tm-scroll"><table class="dt cad-t"><thead><tr><th>Part</th><th>Made</th><th>What it is</th><th class="n">Voxel</th>' + '<th>State</th></tr></thead><tbody>';
     GROUPS.forEach(g => { h += '<tr class="grp"><td colspan="5">' + H(g[1]) + '</td></tr>'; PARTS.filter(n => n.group === g[0]).forEach(n => { h += '<tr class="pick" data-brgo="9.6/' + n.name + '" tabindex="0"><td><b>' + H(n.label) + '</b></td><td>' + n.how + '</td><td>' + H(n.what) + '</td><td class="n">' + C.mmT(S.voxel ? +S.voxel : n.voxel_mm, 2) + '</td><td class="cad-st">' + state(n) + '</td></tr>'; }); });
     return C.branchShown && C.branchShown() ? h.replace(/<div class="tm-scroll">[^]*$/, '') : h + '</tbody></table></div>';      /* the branch page lists its parts itself */
   };
@@ -205,7 +209,7 @@
   const word = n => { sync(); const r = S.res[n.name]; if (S.now === n.name) return ['running', 'Building']; if (S.queue.includes(n.name)) return ['idle', 'Waiting']; if (!r) return null; const f = r.checks.filter(c => c.state === 'fail').length, u = r.checks.filter(c => c.state === 'not checked').length; return f ? ['fail', f + ' of ' + r.checks.length + ' checks fail'] : u ? ['warn', u + ' of ' + r.checks.length + ' NOT CHECKED'] : ['pass', 'Checks pass']; };
   const built = () => { sync(); return PARTS.filter(p => S.res[p.name]).length; }, canAll = () => PARTS.filter(n => !off(n)).map(n => n.name), all = () => PARTS.filter(n => n.name !== 'fittings' || !off(n)).length;
   C.branch('9.6', { act: { label: 'Build every part', doing: 'Building', run: () => { S.bad = false; run(canAll()); }, busy: () => !!S.now, off: () => why() }, key: () => built() + ' of ' + all() + ' built', st: () => { const l = PARTS.map(p => word(p)), n = built(); return l.some(x => x && ['fail', 'running'].includes(x[0])) ? null : !n ? ['idle', ''] : n < all() ? ['warn', (all() - n) + ' of ' + all() + ' parts not built, so NOT CHECKED'] : null; } });
-  C.branchLine['9.6'] = id => { const n = nodeOf(id.slice(4)); return n ? { about: () => n.how + '. ' + n.what, key: () => (S.res[n.name] ? 'built' : why(n) && info() || why(n) === 'The CAD tool is not installed here' ? 'cannot build' : 'not built'), st: () => word(n) || ['idle', ''], act: { label: S.res[n.name] ? 'Build it again' : 'Build this part', doing: 'Building', run: () => { S.bad = false; const again = !!S.res[n.name]; delete S.res[n.name]; run([n.name], again); }, busy: () => S.now === n.name, off: () => why(n) || off(n) || (S.now ? 'Another part is being built' : '') } } : null; };
+  C.branchLine['9.6'] = id => { const n = nodeOf(id.slice(4)); return n ? { about: () => n.how + '. ' + n.what + expected(n), key: () => (S.res[n.name] ? 'built' : why(n) && info() || why(n) === 'The CAD tool is not installed here' || big(n) ? 'cannot build' : 'not built'), st: () => word(n) || ['idle', ''], act: { label: S.res[n.name] ? 'Build it again' : 'Build this part', doing: 'Building', run: () => { S.bad = false; const again = !!S.res[n.name]; delete S.res[n.name]; run([n.name], again); }, busy: () => S.now === n.name, off: () => why(n) || off(n) || (S.now ? 'Another part is being built' : '') } } : null; };
   engine.on('tier1', () => { if (open()) render(); });
 
   document.addEventListener('click', e => {

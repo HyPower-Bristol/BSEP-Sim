@@ -45,11 +45,13 @@ def cad_tree(cfg, p, ctx):
     out["task"] = "cad_tree"
     out["toolchain"] = build.doctor()
     out["problems"] = params.unsupported(cfg)
-    out["held"], out["injector_note"] = {}, None
+    out["held"], out["forecast"], out["injector_note"] = {}, {}, None
     if not out["problems"]:
         ctx.progress(0.3, "parameters from the config")
         P = params.build_params(cfg)
         out["injector_note"] = P["injector_note"]
+        if p.get("voxel"):
+            out["forecast"] = tree.forecasts(P, _num(p, "voxel", 0.04, 1.0))
         out["held"] = {k: _publish(r) for k, r in tree.held(cfg, _num(p, "voxel", 0.04, 1.0), P=P).items()}
     out["cache"] = cache.info(tree.OUT)
     return out

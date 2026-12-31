@@ -152,7 +152,7 @@
     const on = (engine.cfg.cooling || []).length && (spec('inlet') || (spec('outlet') && route() !== 'manifold')), rows = on ? fitChecks() : null;
     box.innerHTML = row('inlet', 'Coolant inlet') + row('outlet', 'Coolant outlet')
       + (on ? (rows ? C.checkTable(rows) : '<div class="note">Checking the ports. The first time takes a few seconds.</div>') + '<div class="act"><button class="bt sm" data-fit-stl>Save the fittings, STL</button><a class="bt sm" tabindex="0" role="link" data-brgo="9.6/fittings">CAD part</a></div>' : '')
-      + '<div class="note">Each size sets the tapped hole and the boss of its port in the CAD parts, and moves the boss out until a spanner fits. With no size chosen a port is tapped G 1/2. The fittings are bought parts: their STL is separate and sits in place on the Engine assembly. No result changes, and the mass leaves them out.</div>'
+      + '<div class="note">Each size sets the tapped hole and the boss of its port in the CAD parts, and moves the boss out until a spanner fits. With no size chosen a port is tapped G 1/2, or smaller on a small engine. The fittings are bought parts: their STL is separate and sits in place on the Engine assembly. No result changes, and the mass leaves them out.</div>'
       + '<div class="note">Maker models: put STL or STEP files in ' + H(folder.path) + '</div>';
   };
   document.addEventListener('change', e => {

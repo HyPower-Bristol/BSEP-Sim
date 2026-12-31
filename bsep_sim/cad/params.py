@@ -343,7 +343,7 @@ def exit_ports(ring_, tab, zc0, p, fitting=None):
     def spanner(s):      # the circle a spanner sweeps on the fitting, along its length, stays off the wall and the ring
         q = (P0 + d * (s + depth) + circle)[:, None] + d * np.linspace(0.0, 40.0, 41)[:, None]
         z = q[..., 2] - zc0
-        return bool(np.all((np.hypot(q[..., 0], q[..., 1]) > np.interp(z, tab["z"], out) + _outlet.SPANNER_GAP) | (z > L)))
+        return bool(np.all((np.hypot(q[..., 0], q[..., 1]) > np.interp(z, tab["z"], out) + p.get("raised", 0.0) + _outlet.SPANNER_GAP) | (z > L)))
     sTap = None
     for s in np.arange(10.0, 140.0, 0.5):
         ok = True
@@ -449,6 +449,7 @@ def build_params(cfg, **over):
     mdot = k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction
     plain = SimpleNamespace(size=_fittings.plain_size(mdot / _outlet.density(k)), thread="BSPP", file=None)
     sized = {n: f or plain for n, f in chosen.items()}
+    p["raised"] = 1e3 * (cfgo.isogrid.skin + cfgo.isogrid.rib_h) if cfgo.isogrid else 0.0      # the ports stand clear of the rib pattern too
     if coll and coll.route == "manifold":
         if not outer:
             raise CadInputError("the built-in manifold is drawn with ring_style outer only")

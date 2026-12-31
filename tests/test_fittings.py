@@ -211,3 +211,31 @@ def test_a_port_with_no_fitting_follows_the_size_of_the_engine():
         for r, q in zip(("exit_ring", "head_ring"), size[name]):
             assert q["boss_R"] >= q["major"] / 2 + 1.0 or r == "head_ring" and P["parts"][r]["solids"][0]["r"] >= q["major"] / 2 + 1.0
     assert [q["size"] for q in size["demo_3kN_40bar"]] == ["1/2", "1/2"] and [q["size"] for q in size["example_1kN_50bar"]] == ["3/8", "3/8"]
+
+
+@pytest.mark.parametrize("extra", [dict(isogrid=dict(pattern="iso")), dict(mount=dict(type="lugs"))])
+def test_the_spanner_clears_ribs_and_mounts(extra):
+    """GitHub #428: the check left them out. The ports move out to clear a rib pattern, and one that is too near fails."""
+    c, _ = params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    P = params.build_params(type(c).model_validate(c.model_dump(exclude_none=True) | dict(fittings=dict(inlet=dict(size="1/2"), outlet=dict(size="1/2"))) | extra))
+    room = lambda: {r["name"]: r for r in rows(P) if "spanner" in r["name"]}
+    assert all(r["state"] == "pass" for r in room().values()) and len(room()) == 2
+    if "isogrid" in extra:
+        P["isogrid"]["rib_h"] += 0.004      # taller ribs than the ports were placed for
+        assert room()["outlet spanner room to the engine mm"]["state"] == "fail"
+
+
+def test_a_final_print_is_forecast_and_refused_where_it_does_not_fit(monkeypatch):
+    """GitHub #429. By hand: the inlet ring took 446 MB at 0.1 mm, four times its 111 MB at 0.2 mm."""
+    from bsep_sim.cad import tree
+    P = params.build_params(params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")[0])
+    ring = tree.BY_NAME["exit_ring"]
+    fine, coarse = (tree.forecast(P, ring, h) for h in (0.1, 0.2))
+    assert fine["stl_bytes"] == pytest.approx(446e6, rel=0.1) and coarse["stl_bytes"] == pytest.approx(111e6, rel=0.1)
+    assert 4 < fine["seconds"] / coarse["seconds"] < 8 and tree.forecast(P, tree.BY_NAME["coupon_ring"], 0.1) is None
+    slow = tree.forecast(P, ring, 0.1, dict(triangles=2.4e6, voxel_mm=0.2, seconds=3 * coarse["seconds"]))
+    assert slow["measured"] and slow["seconds"] == pytest.approx(3 * fine["seconds"], rel=0.15) and slow["stl_bytes"] == pytest.approx(480e6, rel=0.01)
+    monkeypatch.setattr(tree, "machine_bytes", lambda: 4e9)
+    monkeypatch.setattr(tree._build, "run_part", lambda *a, **k: pytest.fail("built"))
+    with pytest.raises(params.CadInputError, match="GB of memory and this machine has 4 GB"):
+        tree.build_node(ROOT / "configs" / "demo_3kN_40bar.yaml", "assembly", voxel=0.1)
