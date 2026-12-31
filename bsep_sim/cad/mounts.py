@@ -315,7 +315,7 @@ def vehicle(P, spec):
 
 
 def obstacles(P, coflow, fitting):
-    """What a swinging actuator could hit. `fitting` maps inlet or outlet to (length out, radius, pipe radius or None).
+    """What a swinging actuator could hit. `fitting` maps inlet or outlet to (length out, radius).
     Returns [(name, start, end, radius)] bars and [(name, u_lo, u_hi, radius)] discs about the axis."""
     from bsep_sim.cad import outlet
     f, zc0 = P["flange"], P["frame"]["zc0"]
@@ -324,13 +324,15 @@ def obstacles(P, coflow, fitting):
              ("exit manifold ring", ex["bbox"][2] - zc0, ex["bbox"][5] - zc0, ex["bbox"][4])]
     bars = []
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
-    for port, (length, radius, pipe) in fitting.items():
-        at_head = (port == "outlet") != coflow      # the same placing as the 3-D view (view3d.js fitDraws)
-        u = radius + 1 if at_head else P["wall"]["L"] - radius - 1
+    for port, (length, radius) in fitting.items():      # the same placing as the 3-D view (view3d.js fitDraws)
+        if port == "outlet" and P["defaults"]["ring_style"] == "outer":      # on the outlet boss, along the axis
+            q = head["port"]
+            u, rho, ang = q["z_face"] - zc0, q["centre_r"], q["angle_deg"]
+            bars.append((f"{port} fitting", _polar(u, rho, ang), _polar(u + length, rho, ang), radius))
+            continue
+        u = radius + 1 if (port == "outlet") != coflow else P["wall"]["L"] - radius - 1
         rho, ang = float(np.interp(u, u_w, r_w)) + 5, 180.0 if port == "inlet" else 0.0
         bars.append((f"{port} fitting", _polar(u, rho, ang), _polar(u, rho + length, ang), radius))
-        if pipe and port == "outlet":
-            bars.append(("outlet pipe", _polar(u, rho + length, ang), _polar(-22 - pipe, rho + length, ang), pipe))
     return bars, discs
 
 

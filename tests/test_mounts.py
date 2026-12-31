@@ -76,7 +76,7 @@ def test_an_actuator_through_the_flange_or_a_fitting_is_reported(demo):
     s = spec("gimbal", anchor_radius=0.04, angle=45)
     assert "HITS" in dict(mounts.report(demo, s, 3000.0))["Actuators at full swing"]
     s = spec("gimbal", angle=0)      # actuator 1 runs straight over the fittings at angle 0
-    text = dict(mounts.report(demo, s, 3000.0, fitting={"outlet": (60.0, 14.0, 6.35)}))["Actuators at full swing"]
+    text = dict(mounts.report(demo, s, 3000.0, fitting={"outlet": (60.0, 14.0)}))["Actuators at full swing"]
     assert "outlet" in text and "HITS" in text
 
 
@@ -106,6 +106,9 @@ def test_api(demo):
         assert r.status_code == 200 and len(r.content) > 1000
         cfg["mount"] = dict(type="lugs")
         assert c.post("/api/body", json=dict(config=cfg, stl=True)).status_code == 400
+        assert d["outlet"] and "outlet-boss" in {m["name"] for m in d["meshes"]}
+        d = c.post("/api/body", json=dict(config=dict(cfg, collector=dict(route="manifold")))).json()
+        assert d["outlet"] is None and "outlet-boss" not in {m["name"] for m in d["meshes"]}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
