@@ -303,6 +303,8 @@ const WIKIMAP = {
   'make-outlet': ['guide/make/#fuel-outlet', 'Outside port or built-in manifold for the fuel, built into the CAD parts. CFD UNVALIDATED.'],
   'make-body': ['guide/make/#body-features', 'Throat ribs and a scalloped flange. Rib strength NOT CHECKED.'],
   'make-media': ['guide/make/#pictures-and-video', 'Looks of the 3-D view, pictures, videos and the Blender render.'],
+  'make-build-up': ['guide/make/#build-up-animation', 'The engine built up piece by piece with the coolant flowing through its channels.'],
+  'make-build-up': ['guide/make/#build-up-animation', 'The engine built up piece by piece with the coolant flowing.'],
   'make-mounting': ['guide/make/#mounting', 'Lugs, struts, thrust plate, gimbal or trunnions, with static loads. Strength checks UNVALIDATED.'],
   'make-isogrid': ['guide/make/#isogrid', 'Rib patterns on the outer shell and their checks. UNVALIDATED.'],
   'make-engraving': ['guide/make/#engraving', 'Lettering, logos and patterns on the body. Strength NOT CHECKED.'],

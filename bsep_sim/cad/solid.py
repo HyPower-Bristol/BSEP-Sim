@@ -476,6 +476,7 @@ class Model:
         self.ports = ports(E)
         add = [(p["name"] + " boss", port_boss(E, p), (3.0, 2.5, 2.0, 1.6, 1.3, 1.0, 0.5)) for p in self.ports]
         E.fin_start = next((x for x in FIN_STARTS if _roots_fit(wall, fins(E, x)[0], 1.6)), FIN_STARTS[0])
+        self.fins_at = fins(E, E.fin_start)[1]
         for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), (1.6, 1.0, 0.5)), ("lugs", lugs(E), (3.0, 2.0, 1.0))):
             add += [(what[:-1] + " root", tool.rotate(b.Axis.Z, math.degrees(a)), radii) for a in angles]
         self.tools = add
@@ -915,24 +916,25 @@ def finish(M, V, N):
 
 
 def stage(M, V):
-    """Which piece of the build-up a face of the finished engine belongs to: wall, flange, fins, lugs or ports."""
+    """Which piece of the build-up a face of the finished engine belongs to: wall, flange, fins0, lugs0 or ports-inlet and so on."""
     E = M.E
     r, u, a = np.hypot(V[:, 0], V[:, 1]), -V[:, 2], np.arctan2(V[:, 1], V[:, 0])
     if u.min() < -0.01 and r.max() > E.rg[0] + 0.05:
         return "flange"
     if (r - E.outside(u)).max() < 0.05:
         return "wall"
-    aside = lambda angles, wide: any((np.abs(r * np.sin(a - k)) < wide).all() and (np.cos(a - k) > 0).all() for k in angles)
+    aside = lambda angles, wide: next((i for i, k in enumerate(angles) if (np.abs(r * np.sin(a - k)) < wide).all() and (np.cos(a - k) > 0).all()), None)
     if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
         g = mounts.layout(E.P, E.P["mount"])
-        if abs(u.mean() - g["uc"]) < 3.2 * g["reach"] and u.max() < E.ut and aside(lugs_at(E), 12.0):
-            return "lugs"
-    if aside(fins(E, E.fin_start)[1], 6.0):
-        return "fins"
+        if abs(u.mean() - g["uc"]) < 3.2 * g["reach"] and u.max() < E.ut and aside(lugs_at(E), 12.0) is not None:
+            return f"lugs{aside(lugs_at(E), 12.0)}"
+    k = aside(M.fins_at, 6.0)
+    if k is not None:
+        return f"fins{k}"
     for p in M.ports:
         q = V - p["face"]
         if np.linalg.norm(q - np.outer(q @ p["d"], p["d"]), axis=1).max() < 2.2 * p["land"]:
-            return "ports"
+            return "ports-" + p["name"]
     return "wall"
 
 

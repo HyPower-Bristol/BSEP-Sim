@@ -169,7 +169,7 @@
     '9.10': V('', 'sec-collector', false, [['make-outlet', 'Fuel outlet']], 'plain'),
     '9.13': V('', 'sec-mount', false, [['make-mounting', 'Mounting'], ['mount-strength', 'Strength checks']], 'plain'),
     '9.14': V('', 'sec-iso', false, [['make-isogrid', 'Isogrid']], 'plain'),
-    '9.12': V('', 'sec-media', false, [['make-media', 'Pictures and video']], 'plain'),
+    '9.12': V('', 'sec-media', false, [['make-media', 'Pictures and video'], ['make-build-up', 'Build-up animation']], 'plain'),
     '9.15': V('', 'sec-engrave', false, [['make-engraving', 'Engraving']], 'plain'),
     '9.6': V('', 'sec-cad-list sec-cad-store', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6/*': V('', 'sec-cad-part sec-cad-view sec-cad-checks', false, [['cad-parts', 'CAD parts']], 'plain'),
