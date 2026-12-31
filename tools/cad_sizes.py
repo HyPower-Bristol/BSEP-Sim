@@ -37,4 +37,8 @@ def main(what, *voxels):
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:]))
+    try:
+        sys.exit(main(*sys.argv[1:]))
+    except Exception as e:
+        print("::error::" + repr(e)[:900].replace("\n", " "))
+        raise
