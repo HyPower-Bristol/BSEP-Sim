@@ -5,8 +5,8 @@
 The DXF follows the published R12 structure (SECTION/ENTITIES, POLYLINE with VERTEX and SEQEND records, group codes as
 paired lines: 0 entity type, 8 layer, 10/20/30 point, 66 vertices-follow, 70 flags). Plain 2-D polylines, millimetres,
 x along the axis from the throat (+ downstream), y the radius; the mirrored half (-y) is added on request. No library.
-Layers: CONTOUR (hot-gas wall), AXIS, and when a channel set is given LINER_COLD (r + t, channel floor) and
-CHANNEL_TOP (r + t + h). Every number is the model's geometry, nothing is added or smoothed.
+Layers: CONTOUR (hot-gas wall), AXIS, and when a channel set is given LINER_COLD (channel floor, t square to the wall)
+and CHANNEL_TOP (t + h square to the wall). Every number is the model's geometry, nothing is added or smoothed.
 """
 from __future__ import annotations
 
@@ -89,8 +89,11 @@ def write_dxf(path, contour, channels=None, mirror=True, n_channel=200):
               "AXIS": [(float(x[0]), 0.0), (float(x[-1]), 0.0)]}
     if channels is not None:
         rows = channel_rows(contour, channels, n=n_channel)
-        layers["LINER_COLD"] = [(q["x_mm"], q["r_channel_floor_mm"]) for q in rows]
-        layers["CHANNEL_TOP"] = [(q["x_mm"], q["r_channel_roof_mm"]) for q in rows]
+        xs, rs, t, h = (np.array([q[k] for q in rows]) for k in ("x_mm", "r_hot_wall_mm", "liner_t_mm", "height_mm"))
+        slope = np.gradient(rs, xs)
+        q = np.hypot(1.0, slope)
+        for name, d in (("LINER_COLD", t), ("CHANNEL_TOP", t + h)):            # offset square to the wall, as liner.stl
+            layers[name] = list(zip((xs - d * slope / q).tolist(), (rs + d / q).tolist()))
     Path(path).write_text(dxf_text(layers, mirror), encoding="utf-8")
 
 

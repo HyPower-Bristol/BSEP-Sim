@@ -222,8 +222,9 @@ def infer_pair(res, x_mm, d1_mm, T1, d2_mm, T2):
 
 
 def infer_single(res, x_mm, depth_mm, reading_K, angle_deg=None, model="auto", scales=(0.25, 0.5, 0.75, 1.0, 1.25, 1.5)):
-    """T_wg and q from one reading: the forward model at the gas scales, interpolated at the reading. The reading must fall
-    inside the range of the scaled forward readings."""
+    """T_wg and q from one reading: the gas scale at which the forward model gives the reading, found between the two
+    neighbouring `scales`. The reading must fall inside the range of the scaled forward readings."""
+    from scipy.optimize import brentq
     rows = [forward(res, x_mm, depth_mm, angle_deg, f, model) for f in scales]
     R = np.array([r["reading_K"] for r in rows])
     if not np.all(np.diff(R) > 0):
@@ -231,9 +232,11 @@ def infer_single(res, x_mm, depth_mm, reading_K, angle_deg=None, model="auto", s
     if not R[0] <= reading_K <= R[-1]:
         raise ValueError(f"thermocouple: reading {reading_K:.1f} K is outside the {R[0]:.1f}-{R[-1]:.1f} K the forward model gives "
                          f"for gas scales {scales[0]:g}-{scales[-1]:g}")
-    out = dict(T_wg_K=float(np.interp(reading_K, R, [r["T_wg_K"] for r in rows])),
-               q_W_m2=float(np.interp(reading_K, R, [r["q_W_m2"] for r in rows])),
-               gas_scale=float(np.interp(reading_K, R, scales)), model=rows[0]["model"], component=rows[0]["component"],
+    i = min(int(np.searchsorted(R, reading_K, side="right")) - 1, len(R) - 2)
+    at = lambda f: forward(res, x_mm, depth_mm, angle_deg, f, model)          # noqa: E731
+    f = brentq(lambda f: at(f)["reading_K"] - reading_K, scales[i], scales[i + 1], xtol=1e-5)
+    hit = at(f)
+    out = dict(T_wg_K=hit["T_wg_K"], q_W_m2=hit["q_W_m2"], gas_scale=f, model=rows[0]["model"], component=rows[0]["component"],
                table=[dict(gas_scale=f, reading_K=r["reading_K"], T_wg_K=r["T_wg_K"], q_W_m2=r["q_W_m2"]) for f, r in zip(scales, rows)],
                flags=[f for f in rows[0]["flags"] if not f.startswith("gas side scaled")])
     return out

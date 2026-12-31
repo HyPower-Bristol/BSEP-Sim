@@ -47,3 +47,7 @@ O/F 0.96 to 1.44, chamber pressure 32 to 48 bar, channel height 1.12 to 1.68 mm,
 | Ideal sea-level Isp | 46 s | 0.18 s | 0.20 s |
 
 The new points are in `data/validation/optimiser_checks.csv`, feature O14. They have to stay within twice the stated error, and no more than one in ten may be outside it. The first version kept 20 points out, and four results failed the first of these rules by a small amount. It now keeps 40.
+
+## Checks
+
+The surface is solved a second time as a cubic radial basis function with a linear tail, written out in `tests/test_verify_modes_optimise.py`. The values and the held-out errors agree. This checks the fit against the cooling march, not against a test.

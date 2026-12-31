@@ -112,5 +112,5 @@
     apply(mountEdit(spec(), k, v));
   });
   C.branch('9.13', { act: { label: 'Show in 3-D', run: () => { C.BODY.show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (spec() ? '' : 'Choose a mount first') }, key: () => (spec() ? TYPES.find(x => x[0] === spec().type)[1].toLowerCase() : 'none'), st: () => ['idle', ''] });
-  C.MOUNT = { render, html: () => C.card('sec-mount', '', 'Mounting', 'how the engine is held', '<div id="mountBox"></div>') };
+  C.MOUNT = { render, html: () => C.card('sec-mount', 'make-mounting', 'Mounting', 'how the engine is held', '<div id="mountBox"></div>') };
 })();

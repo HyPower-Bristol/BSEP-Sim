@@ -46,5 +46,5 @@
   });
   const chosen = () => ['ribs', 'scallop'].filter(k => spec() && spec()[k]).length;
   C.branch('9.11', { act: { label: 'Show in 3-D', run: () => { show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (chosen() ? '' : 'Switch a feature on first') }, key: () => chosen() + ' of 2 on', st: () => ['idle', ''] });
-  C.BODY = { meshes, show, state: () => got[now], render: () => { if (spec() || engine.cfg.mount || engine.cfg.isogrid) meshes(() => C.view3d && C.view3d.stageView() && C.view3d.stageView().invalidate()); render(); }, html: () => C.card('sec-body', '', 'Body features', 'throat supports and a scalloped flange', '<div id="bodyBox"></div>') };
+  C.BODY = { meshes, show, state: () => got[now], render: () => { if (spec() || engine.cfg.mount || engine.cfg.isogrid) meshes(() => C.view3d && C.view3d.stageView() && C.view3d.stageView().invalidate()); render(); }, html: () => C.card('sec-body', 'make-body', 'Body features', 'throat supports and a scalloped flange', '<div id="bodyBox"></div>') };
 })(CAE);

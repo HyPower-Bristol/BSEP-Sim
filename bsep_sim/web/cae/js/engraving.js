@@ -140,5 +140,5 @@
   });
   const count = () => ((spec() && spec().marks) || []).filter(m => m.on !== false).length;
   C.branch('9.15', { act: { label: 'Show in 3-D', run: () => { show(); face(spec().marks.find(m => m.on !== false)); }, off: () => (count() ? '' : 'Add text or a logo first') }, key: () => count() + ' on', st: () => ['idle', ''] });
-  C.ENGRAVE = { meshes, render: () => { if (spec()) meshes(() => C.view3d && C.view3d.stageView() && C.view3d.stageView().invalidate()); render(); }, html: () => C.card('sec-engrave', '', 'Engraving', 'text, logos and patterns on the body', '<div id="engBox"></div>') };
+  C.ENGRAVE = { meshes, render: () => { if (spec()) meshes(() => C.view3d && C.view3d.stageView() && C.view3d.stageView().invalidate()); render(); }, html: () => C.card('sec-engrave', 'make-engraving', 'Engraving', 'text, logos and patterns on the body', '<div id="engBox"></div>') };
 })(typeof window === 'undefined' ? null : CAE);

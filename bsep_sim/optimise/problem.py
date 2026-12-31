@@ -32,7 +32,7 @@ RESULTS = {"thrust": ("Sea-level thrust", "N"), "mdot": ("Total propellant flow"
            "isp": ("Sea-level Isp (ideal 1-D, with c* efficiency)", "s"), "cstar": ("Delivered c*", "m/s"), "cf": ("Thrust coefficient at ambient", "-"),
            "pe": ("Nozzle exit pressure", "Pa")}
 DEPS = {"pe": {"pc", "of", "eps"}, "cf": {"pc", "of", "eps", "p_amb"}, "cstar": {"pc", "of", "eta_cstar"}, "isp": {"pc", "of", "eps", "eta_cstar", "p_amb"},
-        "thrust": set(VARS), "mdot": {"pc", "of", "d_t", "eta_cstar"}, "mdot_fuel": {"pc", "of", "d_t", "eta_cstar"}, "mdot_ox": {"pc", "of", "d_t", "eta_cstar"}}
+        "thrust": set(VARS) - {"eta_cstar"}, "mdot": {"pc", "of", "d_t", "eta_cstar"}, "mdot_fuel": {"pc", "of", "d_t", "eta_cstar"}, "mdot_ox": {"pc", "of", "d_t", "eta_cstar"}}
 PRIORITY = ("size", "pc", "of", "eps", "eta", "pamb")
 CORE_DOF = ("pc", "of", "eps", "size")
 NAME = {"pc": "chamber pressure", "of": "O/F", "eps": "area ratio", "size": "engine size", "eta": "c* efficiency", "pamb": "ambient pressure"}
@@ -109,6 +109,8 @@ class Problem:
             s = q["state"]
             if s in ("fixed", "target") and q.get("value") is None and n not in self._implicit():
                 raise StateError(f"{n}: state {s} needs a value", [n])
+            if s == "range" and self.kind[n] in ("result", "metric"):
+                raise StateError(f"{n}: a range on a result is not supported. Give a target or a limit, or put the range on an input", [n])
             if s == "range" and not (q.get("min") is not None and q.get("max") is not None and q["min"] < q["max"]):
                 raise StateError(f"{n}: range needs min < max", [n])
             if s == "limit" and q.get("min") is None and q.get("max") is None:
@@ -136,15 +138,16 @@ class Problem:
             elif not q or q["state"] == "limit":
                 if n in ("eta_cstar", "p_amb") or not self.strict:
                     self.values0[n] = imp[n]
-        size_given = fam("thrust", "d_t", "mdot", "mdot_fuel", "mdot_ox", "isp", "cstar")
+        size_given = fam("thrust", "d_t", "mdot", "mdot_fuel", "mdot_ox")
         fam("eps", "pe")
         if "eps" in self.values0 and fam("pe") and "eps" not in self.q:
             del self.values0["eps"]
         eqs = [n for n, q in self.q.items() if self.kind[n] in ("result", "metric") and q["state"] in ("fixed", "target")]
-        if not self.strict and not size_given and not {"thrust", "d_t"} & set(self.q):
+        stated = any(self.q.get(n, {}).get("state", "limit") != "limit" for n in ("thrust", "d_t"))      # a limit gives no size
+        if not self.strict and not size_given and not stated:
             if imp["thrust"] is not None:
                 eqs.append("thrust")
-                self.q["thrust"] = dict(state="fixed", value=imp["thrust"], implicit=True)
+                self.q["thrust"] = dict(self.q.get("thrust") or dict(state="fixed", implicit=True), value=imp["thrust"])
                 self.kind["thrust"] = "result"
             elif imp["d_t"] is not None:
                 self.values0["d_t"] = imp["d_t"]
@@ -195,12 +198,12 @@ class Problem:
             except (KeyError, ValueError):
                 pass
         return (f"{len(self.eq) + len(self.values0)} values are fixed or targeted ({names}) but only {len(self.unknown)} unknown(s) ({', '.join(self.unknown) or 'none'}) can move. "
-                f"Free one of: {', '.join(self.values0)}, or drop one of the targets {', '.join(self.eq)}, or turn it into a limit.")
+                f"Free one of: {', '.join(n for n in self.values0 if any(n in DEPS.get(e, VARS) for e in self.eq))}, or drop one of the targets {', '.join(self.eq)}, or turn it into a limit.")
 
     def _under(self):
         miss = [NAME.get(VARS[n][0], n) if n in VARS else n for n in self.unknown]
         hint = "; ".join(f"{NAME[d]}: fix {FIX[d]}" for d in CORE_DOF if not any(VARS[n][0] == d and n in self.values0 for n in VARS) and not any(
-            self.kind.get(m) == "result" and m in self.eq for m in ("thrust", "mdot", "mdot_fuel", "mdot_ox", "pe")))
+            m in self.eq for m in dict(size=("thrust", "mdot", "mdot_fuel", "mdot_ox"), eps=("pe",)).get(d, ())))
         return (f"{len(self.unknown)} unknown(s) ({', '.join(miss)}) but {len(self.eq)} equation(s): under-determined. Fix more ({hint or 'a thrust, flow, throat or exit pressure'}), "
                 f"or pick Minimise or Maximise on a result.")
 

@@ -38,4 +38,4 @@ LAWS = {"trenwith_H2_acetone": (k_trenwith_h2, (721.0, 801.0)),
 def exposure(dt, T):
     """dt [s] per interval (n-1), T [K] at the n stations. Returns {law: conversion} using the mean of T over each interval."""
     Tm = 0.5 * (np.asarray(T, float)[1:] + np.asarray(T, float)[:-1])
-    return {n: float(1.0 - np.exp(-np.sum(f(Tm) * dt))) for n, (f, _) in LAWS.items()}
+    return {n: float(-np.expm1(-np.sum(f(Tm) * dt))) for n, (f, _) in LAWS.items()}
