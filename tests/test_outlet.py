@@ -40,6 +40,7 @@ def test_outside_port_stands_beside_the_chamber_on_a_lobe_of_the_flange():
     assert "manifold" not in P and P["flange"]["voids"] == []
     assert q["centre_r"] - q["r"] >= P["wall"]["ro"][0] and q["axis"] == [0.0, 0.0, 1.0]
     assert q["centre_r"] - P["defaults"]["inlet_tap_d"] / 2 >= P["wall"]["ro"][0] + P["defaults"]["ring_wall"] - 1e-3
+    assert q["plug_r"] > P["defaults"]["inlet_tap_d"] / 2      # the sealing check closes the tapped hole with it: a narrower plug let the coolant past at the drill point
     assert head["solids"][0]["a"][2] < P["frame"]["zc0"]      # into the flange, or the voxels keep a seam that reads as an overhang
     assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass", "pass", "for information"]
     lobe, boss = P["flange"]["solids"][0], head["solids"][0]

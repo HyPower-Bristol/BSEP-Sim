@@ -38,7 +38,7 @@ Look at the pressure before the temperature. IPA can boil at any pressure below 
 
 Open :app-charts:. The **Burnout margin** is the heat flux that boiling coolant can carry, over the heat flux it gets. Its lowest value is 0.53. Below 1 the coolant dries out on the wall, and the wall can burn through.
 
-A higher pressure in the jacket prevents it. The engine has 38.6 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at 1,517 K.
+A higher pressure in the jacket prevents it. The engine has 38.6 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at about 1,525 K.
 
 !!! note "Your feed system decides this step"
     New engine assumes that the stand delivers 75 bar. Enter your own **Fuel delivery** and **LOx delivery** on :app-feed: before you use the spare pressure. If you have less, the coolant boils. Then lower the heat flux until the burnout margin stays well above 1. The mixture ratio of step 4 is the strongest way.
@@ -51,7 +51,7 @@ The wall is hottest at the throat. Coolant takes up more heat when it moves fast
 |---|---:|---:|
 | Channels | 16 | 24 |
 | Width, everywhere | 2.26 mm | 1.2 mm |
-| Height at the throat | 1.88 mm | 1.0 mm |
+| Height at the throat | 1.98 mm | 1.0 mm |
 | Height in the chamber and at the exit | 2.83 mm | 1.4 mm |
 
 The wall falls to 1,320 K. Then set **Helix** to 30°. The channels wind round the engine, which makes them longer and the coolant faster. The wall falls to 1,275 K.

@@ -66,7 +66,7 @@ def test_the_table_of_steps(steps):
     assert a.summary["c0_IPA_p_out"] == pytest.approx(36e5, rel=1e-3) and steps[0][1][0].summary["c0_IPA_p_out"] == pytest.approx(50e5, rel=1e-3) and ipa.PC == pytest.approx(47.6e5, rel=2e-3)
     assert d.summary["mdot_fuel"] / c.summary["mdot_fuel"] == pytest.approx(1.09, abs=0.005) and c.summary["isp_sl_div"] - d.summary["isp_sl_div"] == pytest.approx(8, abs=0.5)
     k = a.config.cooling[0]
-    assert [round(x * 1e3, 2) for x in (k.width.throat, k.height.throat, k.height.chamber)] == [2.26, 1.88, 2.83] and k.n_channels == 16 and a.config.feed.p_fuel_delivery == 75e5
+    assert [round(x * 1e3, 2) for x in (k.width.throat, k.height.throat, k.height.chamber)] == [2.26, 1.98, 2.83] and k.n_channels == 16 and a.config.feed.p_fuel_delivery == 75e5
 
 
 def test_the_first_wall_temperature_of_every_pair():
