@@ -32,6 +32,11 @@ def _smooth(x):
     return x * x * (3 - 2 * x)
 
 
+def _fade(spec):
+    """mm over which the ribs rise beside a lug or a mark: long enough that the rise prints without support, where that is asked for."""
+    return max(spec["fade"] * 1e3, 1.5 * 1.3 * spec["rib_h"] * 1e3 if spec["self_support"] else 0.0, 1e-6)      # 1.5: the steepest slope of _smooth
+
+
 def _profile(e, rise, fillet):
     """Height fraction at distance e mm outside the rib face: a concave foot of radius `fillet`, or a short slope where that is finer than the grid."""
     if fillet > rise:
@@ -81,13 +86,22 @@ def heights(P, spec, mount, u, th):
         # distance to the walls of hexagons one cell wide, from the nearer of two staggered rows of centres
         s3 = math.sqrt(3)
         best = np.full(v.shape, 9.0)
+        lean = math.tan(math.radians(spec["twist"]))
+        roof = np.zeros(v.shape)
         for ow, ov in ((0.0, 0.0), (0.5, s3 / 2)):
-            x = w - v * math.tan(math.radians(spec["twist"])) - ow
+            x = w - v * lean - ow
             y = v - ov
             x, y = x - np.rint(x), y - s3 * np.rint(y / s3)
             m = np.maximum.reduce([np.abs(x), np.abs(x / 2 + y * s3 / 2), np.abs(x / 2 - y * s3 / 2)])
             best = np.minimum(best, m)
-        H = _profile(np.abs(0.5 - best) * scale - half, rise, fillet)
+            if not spec["self_support"]:
+                continue
+            for a, b in ((1.0, 0.0), (-1.0, 0.0), (0.5, s3 / 2), (-0.5, s3 / 2)):      # the walls over this cell, which get a 45 degree underside
+                up = b - a * lean
+                if up > 1e-9:
+                    e = (0.5 - a * x - b * y) * scale - half
+                    roof = np.where(m <= 0.5, np.maximum(roof, 1 - np.clip(e / np.maximum(hmm * up / math.hypot(a, up), rise), 0, 1)), roof)
+        H = np.maximum(_profile(np.abs(0.5 - best) * scale - half, rise, fillet), roof)
     for cw, cv in families(spec["pattern"], spec["aspect"], spec["angle"], spec["twist"]):
         g = math.hypot(cw, cv)
         f = cw * w + cv * v
@@ -100,7 +114,7 @@ def heights(P, spec, mount, u, th):
         H = np.maximum(H, h)
     if spec["node_d"] and (nd := _nodes(spec, w, v)) is not None:
         H = np.maximum(H, _profile(np.hypot(*nd) * scale - spec["node_d"] * 500, rise, fillet))
-    fade = max(spec["fade"] * 1e3, 1e-6)
+    fade = _fade(spec)
     lo, hi = extent(P, spec)
     # the cells shrink with the wall: round a small throat a pocket is a pinhole that does not print, so the wall is left plain there
     across = {"iso": 1 / math.sqrt(3), "ortho": min(1.0, spec["aspect"]), "diamond": 0.5, "hex": 1.0}[spec["pattern"]]
@@ -130,18 +144,18 @@ def heights(P, spec, mount, u, th):
         clear = mount["bore"] * 1e3 + mount["lug_t"] * 500
         for ang in mounts._angles(mount, mount["type"]):
             d = np.angle(np.exp(1j * (th - math.radians(ang))))
-            H *= _smooth((np.hypot((u - g["uc"])[:, None], r[:, None] * d[None, :]) - clear) / fade)
+            H = np.minimum(H, hmm * _smooth((np.hypot((u - g["uc"])[:, None], r[:, None] * d[None, :]) - clear) / fade))      # a limit, not a factor: two slopes would add up
     return H
 
 
 def plain(P, spec, u, th):
-    """Factor on skin and ribs over the grid u x th: 0 under an engraved mark, so that the pattern neither buries it nor roofs over a cut."""
+    """Limit on skin and ribs over the grid u x th, as a share of their full height: 0 under an engraved mark, so that the pattern neither buries it nor roofs over a cut."""
     keep = np.ones((len(u), len(th)))
     marks = (P.get("engraving") or {}).get("marks", [])
     if not any(m["on"] and m["place"] != "flange" for m in marks):
         return keep
     from bsep_sim.cad import engraving
-    fade = max(spec["fade"] * 1e3, 1e-6)
+    fade = _fade(spec)
     r = np.interp(u, P["wall"]["z"], P["wall"]["ro"])[:, None]
     for row in engraving.build(P, dict(P["engraving"], marks=[m for m in marks if m["place"] != "flange"]), h=0.25):
         if "error" in row:
@@ -176,7 +190,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     r = np.interp(u, u_w, r_w)
     slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
     keep = plain(P, spec, u, th)
-    T = (spec["skin"] * 1e3 + H) * keep * slope[:, None]
+    T = np.minimum(spec["skin"] * 1e3 + H, (spec["skin"] + spec["rib_h"]) * 1e3 * keep) * slope[:, None]
     # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
     out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
@@ -232,7 +246,8 @@ def _raised(G, step):
     nth = int(min(2 * math.pi * float(max(P["wall"]["ro"])) / step, 1600))
     r = np.interp(u, G["u"], G["ro"])
     th = 2 * np.pi * np.arange(nth) / nth
-    T = (heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3) * plain(P, spec, u, th) * np.hypot(1.0, np.gradient(r, u))[:, None]
+    T = np.minimum(heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3, (spec["skin"] + spec["rib_h"]) * 1e3 * plain(P, spec, u, th))
+    T *= np.hypot(1.0, np.gradient(r, u))[:, None]
     return u, np.c_[T, T[:, :1]]
 
 

@@ -461,10 +461,10 @@ def ports(E):
         flip = lambda q: np.array([q[0], -q[1], -(q[2] - zc0)], float)      # build frame (z up from the flange face) to this one, a half turn about x
         a, c, d = flip(s["a"]), flip(port["face"]), np.array([d[0], -d[1], -d[2]])
         out.append(dict(name=name, root=a, face=c, d=d / np.linalg.norm(d), R=float(s["r"]), land=float(s["r"]) + (0.0 if abs(d[2]) > 0.99 else 3.0), bore=float(port["r"]), tap=port["tap_d"] / 2, depth=float(port["depth"]),
-                        pitch=port["pitch"], size=(port.get("fitting") or dict(size="1/2"))["size"]))
+                        pitch=port["pitch"], size=port["size"]))
         if len(part.get("voids") or []) > 1:      # a sloped passage leads from the ring to the tapped hole
             v = part["voids"][0]
-            out[-1]["passage"] = flip(v["a"]), flip(v["b"]), float(v["r"])
+            out[-1]["passage"] = flip(port["inner"]), flip(v["b"]), float(v["r"])
     return out
 
 

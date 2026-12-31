@@ -29,7 +29,7 @@ cooling:                # one circuit; a list gives several (dual-coolant or spl
   x_from: injector
   x_to: exit
   width: {chamber: 1.2e-3, throat: 1.2e-3, exit: 1.2e-3}
-  height: {chamber: 1.5e-3, throat: 1.0e-3, exit: 1.5e-3}
+  height: {chamber: 1.5e-3, throat: 1.05e-3, exit: 1.5e-3}
   wall: {chamber: 0.8e-3, throat: 0.8e-3, exit: 0.8e-3}     # liner thickness
   p_in: null            # solved so the jacket outlet feeds the injector at Pc (1 + dP/Pc)
   T_in: 293.15

@@ -58,19 +58,23 @@ def _placed(local, angle):
     return turn(V), F, turn(N)
 
 
-def limits(P):
-    """(u_lo, u_hi) between the two manifold rings: features stay inside, so that no passage is filled."""
+def limits(P, boss=True):
+    """(u_lo, u_hi) between the two manifold rings: features stay inside, so that no passage is filled. `boss`: also above the outside port's boss."""
     from bsep_sim.cad import outlet
     zc0 = P["frame"]["zc0"]
     head, ex = P["parts"]["head_ring"], P["parts"]["exit_ring"]
-    lo = outlet.top(P) + RING_ROOM
+    lo = outlet.top(P, boss) + RING_ROOM
     hi = ex["bbox"][2] - zc0 - RING_ROOM
     return lo, min(hi, P["wall"]["L"])
 
 
+ROOF_DEG = 50.0      # slope of a roof that has to print, from the build plate
+
+
 def teardrop(du, da, r):
     """Distance to a bore of radius r pointed up the build direction (+u), so that its roof prints without support."""
-    tip = np.maximum(r / math.sqrt(2) - du, (du + np.abs(da)) / math.sqrt(2) - r)      # the two 45 degree roof faces
+    c, s = math.cos(math.radians(ROOF_DEG)), math.sin(math.radians(ROOF_DEG))
+    tip = np.maximum(r * c - du, du * c + np.abs(da) * s - r)      # the two roof faces
     return np.minimum(np.hypot(du, da) - r, tip)
 
 
@@ -157,7 +161,7 @@ def _flange(P, spec, h, disc):
         head = P["parts"]["head_ring"]
         if head["port"].get("z_face"):      # no notch under the outside port's boss, which stands on the flange
             x, y = head["port"]["plug"][:2]
-            cut = np.maximum(cut, head["solids"][0]["r"] + 0.5 - np.hypot(a - x, b - y))
+            cut = np.maximum(cut, P["flange"]["solids"][0]["r"] - np.hypot(a - x, b - y))
         if not disc:
             return cut
         rho = np.hypot(a, b)
@@ -222,6 +226,11 @@ def cad_files(P, node_kind, d, voxel):
                 if got:
                     meshes.append(got[0][:2])
             add = meshes + add
+            if mount:
+                holes = mounts.bores(P, mount)
+                if node_kind != "assembly":
+                    holes = [m for m in holes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
+                cut = cut + holes
         if spec and node_kind in ("assembly", "flange"):
             c = scallop_cut(P, spec, h)
             if c:

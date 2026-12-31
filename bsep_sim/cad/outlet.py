@@ -19,6 +19,7 @@ from bsep_sim.feed.manifold import Shape, port_offset
 
 KINDS = ("head_ring", "flange", "assembly")          # parts the manifold meshes are added to or cut from
 SPANNER_GAP = 1.0      # mm left between the spanner's turning circle and the chamber
+DRILL_POINT = 0.6      # height of a drill's point over its radius (118 deg point)
 PASSAGE_DEG = 50.0     # slope of the passage to the outside port, from the build plate: its roof prints without support
 
 
@@ -64,7 +65,7 @@ def manifold(spec, tab, p, area, n_channels):
 def spanner_radius(fitting):
     """Radius an open spanner sweeps turning the hex of the outlet fitting (config `fittings.outlet`, a 1/2 inch plain one if none is chosen), mm.
     ASSUMPTION: the head is about twice the flats across, so 1.05 x the flats. A maker's model gives only its largest radius, taken as a hex corner."""
-    size = fitting.size if fitting else "1/2"
+    size = fitting.size if fitting else fittings.PLAIN
     af = 25.4 * max(fittings.BODY_AF_IN[size], fittings.TUBE_NUT_AF_IN[size])
     if fitting and fitting.file:
         try:
@@ -87,6 +88,8 @@ def port(ring, tab, p, fitting=None):
     sweep, slope = spanner_radius(fitting), math.radians(PASSAGE_DEG)
     rt = min(rt, tap * math.sin(slope))                           # the end of the passage stays inside the tapped hole of a small fitting
     x0 = max(c.x, wall + rt * math.sin(slope))                    # the passage starts in the ring, clear of the chamber wall
+    # its roof leaves the chamber wall where the ring's own roof does: lower down, the two would leave a tongue of metal hanging between them
+    zm = max(zm, zc0 + max(v[1] for v in ring["cavity"]) - rt / math.cos(slope) + (x0 - wall) * math.tan(slope))
     r = max(x0, wall + max(rt, tap) + p["ring_wall"], wall + sweep + SPANNER_GAP)      # and a spanner can turn the fitting's nut beside the chamber
     floor = max(floor, zm + (r - x0) * math.tan(slope))
     z = floor + depth
@@ -100,10 +103,14 @@ def port(ring, tab, p, fitting=None):
     back = wall - (rt + p["ring_wall"])
     sleeve = cyl(at(back, zm - (x0 - back) * math.tan(slope)), at(r, floor), rt + p["ring_wall"])
     sleeve.update(clip_n=at(1.0, 0.0), clip_p=at(wall, 0.0), clip2_n=[0.0, 0.0, 1.0], clip2_p=[0.0, 0.0, round(zc0 - 0.5, 4)])
+    bore = cyl(at(back, zm - (x0 - back) * math.tan(slope)), end, rt)
+    bore.update(clip_n=at(1.0, 0.0), clip_p=at(wall, 0.0))
+    # the tapped hole ends in the cone of its drill: a flat end would meet the passage in a knife edge
+    point = dict(cyl(at(r, floor - DRILL_POINT * tap), at(r, floor + 0.01), 0.05), kind="cone", r1=round(tap, 4))
     # the boss starts inside the flange: faces that only touch leave a seam in the voxels. Its axis is the first solid
-    return ([cyl(at(x0, zm), end, rt), cyl(at(r, floor), at(r, z + 1.0), tap)],
+    return ([bore, cyl(at(r, floor), at(r, z + 1.0), tap), point],
             [cyl(at(r, zc0 - 0.5), at(r, z), boss), sleeve],
-            dict(r=rt, d=2 * rt, face=at(r, z), centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
+            dict(r=rt, d=2 * rt, face=at(r, z), centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, inner=at(x0, zm), z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
                  plug=at(r, floor), plug_r=round(rt / math.sin(slope) + 1.0, 4), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
 
@@ -121,7 +128,7 @@ def passage_dp(head, k, mdot):
     so a hotter coolant loses more. It is not part of the solved jacket pressure drop."""
     rho = density(k)
     passage = head["voids"][0]
-    d, length = 2e-3 * passage["r"], 1e-3 * math.dist(passage["a"], passage["b"])
+    d, length = 2e-3 * passage["r"], 1e-3 * math.dist(head["port"]["inner"], passage["b"])
     q = 0.5 * (mdot / (rho * math.pi * d * d / 4)) ** 2 * rho
     return (0.5 + 2 * 0.2 + 1.0 + 0.03 * length / d) * q * 1e-5
 
@@ -156,10 +163,10 @@ def boss_mesh(P, ring="head_ring"):
     return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
 
 
-def top(P):
-    """Highest x_c the head ring's metal reaches, mm: features on the wall start above it."""
+def top(P, boss=True):
+    """Highest x_c the head ring's metal reaches, mm: features on the wall start above it. Without `boss`, of the ring alone: for a feature well away from the outside port."""
     head = P["parts"]["head_ring"]
-    z = head["port"].get("z_face")
+    z = head["port"].get("z_face") if boss else None
     return max(max(v[1] for v in head["shell"]), P.get("manifold", {}).get("top", 0.0), z - P["frame"]["zc0"] if z else 0.0)
 
 

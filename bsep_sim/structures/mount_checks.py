@@ -173,7 +173,7 @@ def _mount_rows(P, spec, cfg, F):
         out += [strength("Lug eye, net tension", eye / (bore * web), printed, 1.0, miss),
                 strength("Lug eye, shear-out", eye / (bore * web), printed, SHEAR, miss),
                 strength("Lug eye, bearing", eye / (bore * web), printed, BEARING, miss)]
-        lo, hi = body.limits(P)
+        lo, hi = mounts.limits(P, spec)
         u0, u1 = max(g["uc"] - 3 * g["reach"], lo), min(g["uc"] + 1.5 * bore * 1e3, hi)
         H, t, arm = (u1 - u0) / 1e3, 1.8 * web, g["reach"] / 1e3
         ecc = abs(g["uc"] - (u0 + u1) / 2) / 1e3
@@ -254,7 +254,7 @@ def _mount_rows(P, spec, cfg, F):
         sigma, tau = 32 * R * arm / (math.pi * d ** 3), 16 * R / (3 * math.pi * d ** 2)
         miss = no_print + (() if act else ("mount.actuator_force",))
         out.append(strength("Trunnion pin, bending and shear at the wall", math.hypot(sigma, math.sqrt(3) * tau), printed, 1.0, miss))
-        lo, hi = body.limits(P)
+        lo, hi = mounts.limits(P, spec)
         u0, u1 = max(g["pivot"] - 3 * d * 1e3, lo), min(g["pivot"] + 1.5 * d * 1e3, hi)
         H, t = (u1 - u0) / 1e3, 1.6 * d
         out += wall_rows(P, "pin webs", 6 * R * arm / (t * H ** 2), u0, u1, printed, miss)

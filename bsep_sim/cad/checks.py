@@ -276,6 +276,11 @@ def crossings(s, R):
     With no crossing, `metal` says whether the whole circle lies in metal."""
     if not len(s):
         return np.zeros(0), False
+    e = s[:, 1] - s[:, 0]
+    t = -np.einsum("ij,ij->i", s[:, 0], e) / np.maximum(np.einsum("ij,ij->i", e, e), 1e-30)      # where the segment comes nearest to the axis
+    foot = s[:, 0] + np.clip(t, 0.0, 1.0)[:, None] * e
+    dip = (np.linalg.norm(foot, axis=1) < R) & (np.linalg.norm(s, axis=2) >= R).all(axis=1)      # both ends outside the circle and the middle inside: it crosses twice
+    s = np.concatenate([s[~dip], np.stack([s[dip, 0], foot[dip]], axis=1), np.stack([foot[dip], s[dip, 1]], axis=1)])
     r = np.linalg.norm(s, axis=2) - R
     k = (r[:, 0] >= 0) != (r[:, 1] >= 0)
     f = (r[k, 0] / (r[k, 0] - r[k, 1]))[:, None]

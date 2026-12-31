@@ -29,12 +29,12 @@ cooling:
   x_from: injector
   x_to: exit
   width:
-    chamber: 0.001
-    throat: 0.001
-    exit: 0.001
+    chamber: 0.00105
+    throat: 0.00105
+    exit: 0.00105
   height:
     chamber: 0.0015
-    throat: 0.001
+    throat: 0.00105
     exit: 0.0015
   wall:
     chamber: 0.0008

@@ -27,11 +27,23 @@ def _angles(spec, kind):
     return [spec["angle"] + 90.0] if kind == "trunnion" else []
 
 
-def _station(P, spec, frac):
-    """The station `frac` of the length, mm from the injector face, moved between the manifold rings."""
-    lo, hi = body.limits(P)
-    margin = spec["bore"] * 1e3 + spec["fillet"] * 1e3
-    return float(np.clip(frac * P["wall"]["L"], lo + margin, max(hi - margin, lo + margin)))
+def limits(P, spec):
+    """(u_lo, u_hi) the lugs and pin webs stay between, mm from the injector face. They reach down past the outlet's boss where a spanner on it still turns."""
+    port = P["parts"]["head_ring"]["port"]
+    webs = _angles(spec, spec["type"]) + ([spec["angle"], spec["angle"] + 180.0] if spec["type"] == "trunnion" else [])
+    room = port.get("sweep_r", 0.0) + max(spec["lug_t"], spec["pivot_d"]) * 1e3 + spec["fillet"] * 1e3
+    off = [(a - port.get("angle_deg", 0.0) + 180.0) % 360.0 - 180.0 for a in webs]
+    near = any(abs(a) < 90.0 and port["centre_r"] * math.sin(math.radians(abs(a))) < room for a in off)
+    return body.limits(P, boss=near)
+
+
+def _station(P, spec, frac, reach, eye):
+    """The station `frac` of the length, mm from the injector face, moved between the manifold rings. Below an eye of this radius, `reach` out from the wall,
+    there has to be room for its web to leave the wall at 45 degrees: a shorter one overhangs."""
+    lo, hi = limits(P, spec)
+    margin = eye + spec["fillet"] * 1e3
+    low = lo + max(margin, reach + math.sqrt(2.0) * eye + 1.0)
+    return float(np.clip(frac * P["wall"]["L"], low, max(hi - margin, low)))
 
 
 def layout(P, spec):
@@ -39,16 +51,16 @@ def layout(P, spec):
     kind, notes = spec["type"], []
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
     frac = spec["actuator_station"] if kind == "trunnion" else spec["station"]
-    uc = _station(P, spec, frac)
-    wall = float(np.interp(uc, u_w, r_w))
     reach = max(spec["reach"] * 1e3, spec["bore"] * 1e3 + 2)
+    uc = _station(P, spec, frac, reach, spec["bore"] * 1e3)
+    wall = float(np.interp(uc, u_w, r_w))
     out = dict(uc=uc, wall=wall, reach=reach, eye=wall + reach, pivot=None, notes=notes)
     if kind != "plate" and abs(uc - frac * P["wall"]["L"]) > 0.5:
         notes.append(f"Lugs moved to {uc:.0f} mm from the injector face to clear the manifold rings.")
     if kind == "gimbal":
         out["pivot"] = -P["flange"]["t"] - spec["rise"] * 1e3
     elif kind == "trunnion":
-        out["pivot"] = _station(P, spec, spec["station"])
+        out["pivot"] = _station(P, spec, spec["station"], spec["pivot_d"] * 1e3, spec["pivot_d"] * 1e3)
     if kind in TVC:
         out["anchor_r"] = (spec["anchor_radius"] or 0) * 1e3
         if not out["anchor_r"]:      # left to itself, the vehicle end moves out until the actuators pass the flange and rings through the whole swing
@@ -107,7 +119,7 @@ def _lug(P, spec, g):
     """The shaped lug at angle 0: (outline, widest thickness, solid(u, a, b) without its bore, sizes). A web that thickens into the wall carries a thick
     round eye. The eye grows out of the web at 45 degrees from below, so that it prints without support."""
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
-    lo, hi = body.limits(P)
+    lo, hi = limits(P, spec)
     keep = (u_w >= lo) & (u_w <= hi)
     bore, web = spec["bore"] * 1e3, spec["lug_t"] * 1e3
     outline = lug_outline(u_w[keep], r_w[keep], g["uc"], bore, g["reach"])
@@ -159,7 +171,7 @@ def printed(P, spec, h):
     kind = spec["type"]
     if kind == "plate":
         return [], []
-    lo, hi = body.limits(P)
+    lo, hi = limits(P, spec)
     if hi - lo < 10:
         return [], ["No room for a mount between the manifold rings."]
     g = layout(P, spec)
@@ -185,8 +197,39 @@ def printed(P, spec, h):
             out.append((f"mount-web{k + 1}", V + [0, 0, zc0], F, N))
             end = r + d + d + 6
             out.append((f"mount-face{k + 1}c", *_xyz(_rod(_polar(u, r + d - 1, ang), _polar(u, r + d + 3, ang), 0.75 * d, 32), zc0)))      # shoulder, inside the web so that it leaves no sliver on the web faces
-            out.append((f"mount-pin{k + 1}", *_xyz(_rod(_polar(u, r, ang), _polar(u, end, ang), d / 2, 32), zc0)))
+            V, F, N = body._placed(_pin(u, r, end, d / 2, min(h, 0.3)), ang)
+            out.append((f"mount-pin{k + 1}", V + [0, 0, zc0], F, N))
+        return out, g["notes"] + ["The trunnion pins are printed with a keel underneath. Turn them to size afterwards."]
     return out, g["notes"]
+
+
+def _pin(u, a0, a1, r, h):
+    """A trunnion pin from a0 to a1 out from the axis, in (u, a, b), as it is printed: its underside comes to a keel, and a thin web falls from the keel back to the
+    lug, so that nothing hangs. Both go when the pin is turned to size, with the small bevel under its end."""
+    c, t = math.cos(math.radians(body.ROOF_DEG)), math.tan(math.radians(body.ROOF_DEG))
+
+    def fn(x, a, b):
+        down = u - x
+        bar = np.minimum(body.teardrop(down, b, r), np.maximum(np.abs(b) - 1.0, -down))
+        return np.maximum.reduce([bar, a0 - a, a - a1, (down - r * c - (a1 - a) * t) * c])
+
+    return body._surface(fn, (u - r * c - (a1 - a0) * t, a0, -r), (u + r, a1, r), h)
+
+
+def bores(P, spec):
+    """[(V, F)] of the lug bores as exact prisms, for the part builder to cut: a bore taken from a sampled mesh has a blunt roof, which hangs."""
+    if spec["type"] == "plate":
+        return []
+    g, r = layout(P, spec), spec["bore"] * 500
+    a = np.radians(np.linspace(body.ROOF_DEG, 360.0 - body.ROOF_DEG, 73))      # from +u, round the lower side
+    drop = np.vstack([np.c_[np.cos(a), np.sin(a)], [1.0 / math.cos(math.radians(body.ROOF_DEG)), 0.0]]) * r
+    wide = 4.0 * spec["lug_t"] * 1e3
+    n = len(drop)
+    V = np.vstack([np.c_[drop + [g["uc"], g["eye"]], np.full(n, z)] for z in (-wide / 2, wide / 2)])
+    i = np.arange(n)
+    j, k = np.roll(i, -1), i[1:-1]
+    F = np.vstack([np.c_[0 * k, k + 1, k], np.c_[0 * k + n, k + n, k + 1 + n], np.c_[i, j, j + n], np.c_[i, j + n, i + n]])      # convex, so fans close it
+    return [(body._placed((V, F, V), ang)[0] + [0, 0, P["frame"]["zc0"]], F) for ang in _angles(spec, spec["type"])]
 
 
 def _capsule(u, a, b, p, q, r, r_end=None):
@@ -334,7 +377,7 @@ def obstacles(P, coflow, fitting):
     f, zc0 = P["flange"], P["frame"]["zc0"]
     head, ex = P["parts"]["head_ring"], P["parts"]["exit_ring"]
     boss = head["port"] if P["defaults"]["ring_style"] == "outer" and not P.get("manifold") else None      # the outside port's, a bar of its own
-    discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, outlet.top(P), max(v[0] for v in head["shell"]) if boss else head["bbox"][3]),
+    discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, outlet.top(P, boss=not boss), max(v[0] for v in head["shell"]) if boss else head["bbox"][3]),
              ("exit manifold ring", ex["bbox"][2] - zc0, ex["bbox"][5] - zc0, ex["bbox"][4])]
     bars = [("outlet boss", _polar(-f["t"], boss["centre_r"], boss["angle_deg"]), _polar(boss["z_face"] - zc0, boss["centre_r"], boss["angle_deg"]), head["solids"][0]["r"])] if boss else []
     if boss:      # and the sloped passage that leads to it

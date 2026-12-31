@@ -7,6 +7,7 @@ so it has no voxel steps and keeps its widths round the curve. Meshes are in the
 printed injector face first. The installed engine stands injector up, so the top of a letter points towards the injector face.
 
 Print limits are workshop defaults set in the config, not from a standard. Strength is NOT CHECKED."""
+import importlib.util
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -357,6 +358,25 @@ def solid(points, F, rim, d0, d1):
     return V, faces, wall
 
 
+def sloped(V, F, points, rim, d0, d1, raised, k):
+    """The extruded mark with a slope under every stroke, k mm along the wall per mm of height, so that it prints without support: a raised stroke gets
+    a wedge below it (the injector side, +y), a cut opens upwards. (V, F, is_wall)."""
+    import manifold3d as m3
+    side = 1.0 if raised else -1.0
+    base, tip = (d0, d1) if raised else (d1, d0)      # the wedge is widest at base
+    a, b = points[rim[:, 0]], points[rim[:, 1]]
+    down = side * (a[:, 0] - b[:, 0]) > 1e-6
+    step = np.array([0.0, side * k * (d1 - d0)])
+    at = lambda p, z: np.append(p, z)
+    parts = [m3.Manifold(m3.Mesh64(V, F.astype(np.uint64)))]
+    parts += [m3.Manifold.hull_points([at(p, base), at(q, base), at(p, tip), at(q, tip), at(p + step, base), at(q + step, base)])
+              for p, q in zip(a[down], b[down])]
+    m = m3.Manifold.batch_boolean(parts, m3.OpType.Add).simplify(0.01).refine_to_length(1.0).to_mesh64()
+    V, F = np.asarray(m.vert_properties)[:, :3], np.asarray(m.tri_verts).astype(np.int64)
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    return V, F, np.abs(n[:, 2]) < 0.99 * np.linalg.norm(n, axis=1)
+
+
 # ---- where it goes ----
 
 def surface(P, place):
@@ -396,6 +416,13 @@ def wrap(P, mark, V, turn=0.0):
     radius, axial = rv + V[:, 2] * nr, uv + V[:, 2] * nu
     c, sn = np.cos(theta), np.sin(theta)
     return np.c_[radius * c, radius * sn, axial + P["frame"]["zc0"]], np.c_[nr * c, nr * sn, nu]
+
+
+def slope(P, mark, y):
+    """mm along the wall per mm of height that a printable underside needs under this mark: more where the wall itself leans out over the plate."""
+    top = wrap(P, mark, np.c_[np.zeros(len(y)), y, np.zeros(len(y))])[1]
+    lean = math.degrees(math.asin(np.clip(-top[:, 2].min(), 0.0, 1.0)))
+    return min(1.0 / math.tan(math.radians(max(90.0 - body.ROOF_DEG - lean, 1.0))), 4.0)
 
 
 def _grid_step(mark, spec, h):
@@ -480,10 +507,14 @@ def build(P, spec, h=0.12, skin=False):
             depth = mark["depth"] * 1e3
             d0, d1 = (-OVERLAP, depth) if mark["mode"] == "raised" else (-0.1, 0.04) if skin else (-depth, OVERLAP)
             flat, F, wall = solid(points, F2, rim, d0, d1)
+            if not skin and importlib.util.find_spec("manifold3d"):
+                flat, F, wall = sloped(flat, F, points, rim, d0, d1, mark["mode"] == "raised", slope(P, mark, points[:, 1]))
             if skin:      # the face on the wall is never seen
                 keep = np.r_[0:len(F2), 2 * len(F2):len(F)]
                 F, wall = F[keep], wall[keep]
             row["warnings"] = warnings(P, mark, spec, x, y, d, step)
+            if not importlib.util.find_spec("manifold3d"):
+                row["warnings"].append("The undersides are not sloped for printing: that needs the cad extra (pip install bsep-sim[cad]).")
         except ValueError as e:
             row["error"] = str(e)
             continue

@@ -28,6 +28,8 @@ HAND_TIGHT_IN = (0.228, 0.240, 0.320, 0.339)      # NPT hand-tight engagement L1
 BOSS_WALL = 1.0225      # mm of boss round the thread, and
 DEPTH_PITCHES = 16.0 / 1.814      # drill depth in thread pitches: both as the G 1/2 port these parts had before a fitting could be chosen (ASSUMPTION for the others)
 TUBE_WALL = 1.6         # mm (ASSUMPTION), for the bore of a fitting
+PLAIN = "1/2"           # size of a port with no fitting chosen, unless the engine is small:
+PLAIN_SPEED = 12.0      # m/s (ASSUMPTION), then it is the smallest G size whose bore keeps the coolant below this
 FACETS = 72
 
 
@@ -38,6 +40,11 @@ def major(size, thread):
 def bore(size):
     """Bore of a plain fitting, mm: the inside of its tube."""
     return 25.4 * SIZE_INCH[size] - 2.0 * TUBE_WALL
+
+
+def plain_size(flow):
+    """Size of a port with no fitting chosen, never above PLAIN. flow: coolant volume flow, m3/s."""
+    return next((s for s in SIZES[:SIZES.index(PLAIN)] if flow / (math.pi / 4 * (1e-3 * bore(s)) ** 2) <= PLAIN_SPEED), PLAIN)
 
 
 def port(size, thread):
