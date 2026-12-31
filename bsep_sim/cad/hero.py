@@ -12,6 +12,7 @@ join(d, G, x, y, z) -> d, listed in FEATURES: d is the distance field so far, G 
 from __future__ import annotations
 
 import importlib
+import json
 import math
 import sys
 from pathlib import Path
@@ -388,7 +389,8 @@ def picture(P, config, out):
         lettering, notes = marks(P)
         made |= lettering
         notes.append(solid.INSTALL if isinstance(e, ImportError) else f"the detailed engine ({type(e).__name__}: {e})")
-    solid.write_npz(Path(out) / "engine.npz", made, colour=np.array(G["colour"]), channels=solid.channel_paths(solid.Engine(P, config)))
+    E = solid.Engine(P, config)
+    solid.write_npz(Path(out) / "engine.npz", made, colour=np.array(G["colour"]), channels=solid.channel_paths(E), contour=np.c_[E.u, E.rg], facts=np.array(json.dumps(solid.facts(E))))
     return notes
 
 

@@ -23,15 +23,15 @@ chamber:
   l_frac: 0.85
 cooling:
 - coolant: IPA
-  n_channels: 24
+  n_channels: 44
   layout: single
   direction: counter
   x_from: injector
   x_to: exit
   width:
-    chamber: 0.002
-    throat: 0.0014
-    exit: 0.0024
+    chamber: 0.0014
+    throat: 0.001
+    exit: 0.0016
   height:
     chamber: 0.002
     throat: 0.0014

@@ -292,7 +292,7 @@ Make > Pictures and video (and the box in the 3-D view) sets the look: simple vi
 
 In the full render look the Plain 3-D view draws the finished engine, in the colour of the liner's metal. It is redrawn after each design change: a quick draft first, then the detail in about a minute. It is a look model: CAD parts do not build this shape, nothing decorative on it is strength checked and no result changes.
 
-Make > Pictures and video also renders the same engine with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture, an 8 s, 1920 x 1080 turntable or a 36 s build-up video (`cad/build_scene.py`). The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
+Make > Pictures and video also renders the same engine with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture, an 8 s, 1920 x 1080 turntable or a 50 s build-up video (`cad/build_scene.py`). The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. The build-up video can also be made in pieces from a terminal: `python -m bsep_sim.cad.film design.yaml folder` keeps every frame on disk, Ctrl+C pauses it and the same command carries on. It takes minutes to hours without a graphics card Blender can use.
 
 ### Solid engine of the full render
 

@@ -293,18 +293,58 @@ except TypeError:
 scene.render.filepath = picture
 
 
-def film(first, last, rate, draw_frame):
-    """Renders the frames into one MP4 file, calling draw_frame(number) before each."""
-    scene.frame_start, scene.frame_end, scene.render.fps = first, last, rate
+def film(first, last, rate, draw_frame, words=()):
+    """Renders the frames, calling draw_frame(number) before each, and joins them into one MP4 file. Every finished frame is kept on disk next to it,
+    so a render that was stopped goes on where it was when it is started again. `words`: (first frame, last frame, title, line under it), put on in the joining."""
+    folder = Path(picture).with_suffix("")
+    folder = folder.with_name(folder.name + "_frames")
+    folder.mkdir(parents=True, exist_ok=True)
     scene.render.use_persistent_data = True
-    bpy.app.handlers.frame_change_pre.append(lambda s, *_: draw_frame(s.frame_current))
     image = scene.render.image_settings
     if hasattr(image, "media_type"):      # Blender 5
+        image.media_type = "IMAGE"
+    image.file_format = "PNG"
+    for k in range(first, last + 1):
+        done = folder / f"{k:05d}.png"
+        if not done.is_file():
+            draw_frame(k)
+            part = folder / "part.png"
+            scene.render.filepath = str(part)
+            bpy.ops.render.render(write_still=True)
+            part.replace(done)      # only whole frames get a number
+        print(f"append frame {k}", flush=True)
+    reel = bpy.data.scenes.new("reel")
+    reel.render.resolution_x, reel.render.resolution_y, reel.render.fps = scene.render.resolution_x, scene.render.resolution_y, rate
+    reel.view_settings.view_transform = "Standard"      # the frames have their look already
+    reel.frame_start, reel.frame_end = first, last
+    tracks = reel.sequence_editor_create()
+    strip = (tracks.strips if hasattr(tracks, "strips") else tracks.sequences).new_image("frames", str(folder / f"{first:05d}.png"), 1, first)
+    for k in range(first + 1, last + 1):
+        strip.elements.append(f"{k:05d}.png")
+    fonts = Path(bpy.utils.system_resource("DATAFILES", path="fonts") or ".")
+    kinds = [next((bpy.data.fonts.load(str(f)) for f in fonts.glob(name)), None) for name in ("Inter*", "DejaVuSansMono*")]
+    add = (tracks.strips if hasattr(tracks, "strips") else tracks.sequences).new_effect
+    for a, b, title, line in words:
+        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.030, 0.92), (line, kinds[1] or kinds[0], 0.019, 0.62))):
+            if not text:
+                continue
+            span = dict(frame_end=b + 1) if bpy.app.version < (5, 0) else dict(length=b + 1 - a)
+            t = add(f"{title} {row}", "TEXT", 2 + row, a, **span)
+            t.text, t.font_size, t.color, t.location = text, big * reel.render.resolution_y, (shade, shade, shade, 1), (0.04, 0.105 - 0.045 * row)
+            if hasattr(t, "anchor_x"):
+                t.anchor_x, t.anchor_y, t.alignment_x = "LEFT", "TOP", "LEFT"
+            else:
+                t.align_x, t.align_y = "LEFT", "TOP"
+            if font:
+                t.font = font
+    image = reel.render.image_settings
+    if hasattr(image, "media_type"):
         image.media_type = "VIDEO"
     image.file_format = "FFMPEG"
-    scene.render.ffmpeg.format, scene.render.ffmpeg.codec = "MPEG4", "H264"
-    scene.render.ffmpeg.constant_rate_factor = "HIGH"
-    bpy.ops.render.render(animation=True)
+    reel.render.ffmpeg.format, reel.render.ffmpeg.codec = "MPEG4", "H264"
+    reel.render.ffmpeg.constant_rate_factor = "HIGH"
+    reel.render.filepath = picture
+    bpy.ops.render.render(animation=True, scene="reel")
 
 
 if view == "turn":

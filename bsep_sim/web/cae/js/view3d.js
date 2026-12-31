@@ -357,7 +357,7 @@
   function Viewer(kind) {
     const S = this; S.kind = kind; S.gl = null; S.alive = true; S.g = null; S.F = null; S.mode = 'plain'; S.model = null; S.dirty = false; S.anim = false; S.lodUntil = 0; S.busy = false;
     S.cam = { yaw: 38 * D2R, pitch: 28 * D2R, dist: 500, target: [0, 0, 0], ortho: false, fov: 34 * D2R };
-    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false, fin: {} };
+    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false, fin: {} }; S.autoCut = true;
     S.fieldId = null; S.fieldList = []; S.stats = { frames: 0, t0: 0, fps: 0 }; S.draws = []; S.caps = {}; S.part = {}; S.particles = null; S.rec = null; S.hover = null; S.sceneKey = null; S.capKey = null;
     const root = S.root = document.createElement('div'); root.className = 'v3root';
     root.innerHTML = '<canvas class="v3c"></canvas><div class="legend v3leg" hidden></div><canvas class="v3tri" width="120" height="120"></canvas><div class="v3bar"></div><div class="v3panel" hidden></div><div class="v3cap"></div><div class="probe v3probe" hidden></div><div class="v3msg" hidden></div>';
@@ -429,6 +429,7 @@
     this.fieldId = id; this.model = m || this.model; const g = this.g; if (!g) return;
     const mode = this.opts.test ? 'steel' : id === 'assign' ? 'assign' : id === 'elements' ? 'elements' : id === 'plain' || !id ? 'plain' : 'field';
     this.F = this.opts.test ? null : fieldProfile(id, this.model, g); this.mode = this.F ? 'field' : (mode === 'field' ? 'plain' : mode); this.chanOnly = !!(this.F && !this.F.P[1] && this.F.P[2] && !this.F.P[3]); this.gasOnly = !!(this.F && this.F.P[0] && !this.F.P[1] && !this.F.P[2] && !this.F.P[3]); this.fieldKey = null; this.fieldVer = (this.fieldVer || 0) + 1;
+    if (this.st.axial === this.autoCut) { const cut = this.mode !== 'plain'; if (cut !== this.st.axial) this.capKey = null; this.st.axial = this.autoCut = cut; if (this.syncPanel) this.syncPanel(); }      // whole as a finished engine, cut open for results, until someone sets the cut
     this.renderLegend();
   };
   VP.refreshField = function () {  // updates the per-vertex values after the field, the cut meshes or a transient frame changed
@@ -508,8 +509,11 @@
     for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
     return L;
   };
-  /* the Full render look of the plain view draws the finished body (js/hero.js) in place of the engine's parts and caps */
-  VP.hero = function () { return !!(C.HERO && V.looks && V.looks.look() === 'full' && this.shiny() && !this.F && this.g); };
+  /* the Metal and Full render looks of the plain view draw the finished engine (js/hero.js) in place of the engine's parts and caps */
+  VP.hero = function () {
+    if (!(C.HERO && V.looks && this.shiny() && !this.F && this.g)) return false; const look = V.looks.look(), s = this.st;
+    return look === 'full' || (look === 'metal' && (this.bu || this.whole || (s.liner && s.closeout && s.alpha >= 0.98 && !s.axial && !s.cross && !s.gas && !s.flow)) && !(C.FIT && C.FIT.paint()));      // cut open or taken apart, the Metal look shows the engine's own parts
+  };
   VP.heroDraws = function () {
     if (!this.hero()) return null; const H_ = C.HERO.meshes(() => this.invalidate()); if (!H_) return null;
     return this.fitDraws(H_);
@@ -861,7 +865,7 @@
   /* Results > 3-D wall: same viewer in a host div, field chosen from the page's buttons */
   V.RES_FIELDS = [['T_wg', 'Hot-wall T'], ['T_wc', 'Coolant-side wall T'], ['T_b', 'Coolant T'], ['q', 'Heat flux'], ['p', 'Coolant pressure']];
   V.results = (host, fid, onField) => {
-    let S = resViewer; if (!S) { S = resViewer = new Viewer('results'); S.opts = {}; S.st.axial = false; S.st.alpha = 0.35; S.st.edges = true; }
+    let S = resViewer; if (!S) { S = resViewer = new Viewer('results'); S.opts = {}; S.autoCut = null; S.st.axial = false; S.st.alpha = 0.35; S.st.edges = true; }
     attach(S, host); const m = C.model || (C.buildModel && C.buildModel()); S.opts.test = false; S.opts.title = (engine.cfg && engine.cfg.name) || 'engine'; S.model = m; S.msg.hidden = true;
     const t = taskG('cooling'); if (t.d) setGeom(S, t.d); else if (!S.g && t.prev) setGeom(S, t.prev); if (!t.d) S.fail(t.err ? t.err : S.g ? 'Updating the 3-D geometry' : 'Building the 3-D geometry', !t.err);
     S.fieldList = V.RES_FIELDS.concat(m && m.F ? [['mises', 'von Mises']] : [], [['wall_t', 'Wall T through the wall']]); S.opts.setField = id => { S.setField(id, C.model || m); S.invalidate(); if (onField) onField(id); };

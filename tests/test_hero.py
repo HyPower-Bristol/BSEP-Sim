@@ -9,7 +9,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from bsep_sim.cad import hero, params, solid
+from bsep_sim.cad import film, hero, params, solid
 from bsep_sim.engine.config import Isogrid
 from bsep_sim.server import render_tasks
 from bsep_sim.server.app import create_app
@@ -24,8 +24,8 @@ def config():
 def test_the_build_up_has_a_label_for_every_step():
     pytest.importorskip("bpy")
     from bsep_sim.cad import build_scene
-    assert set(build_scene.LABELS) == set(build_scene.STEPS) and sum(build_scene.STEPS.values()) == 36      # s, at 24 a second
-    assert render_tasks.KINDS["build"]["frames"] == 36 * 24
+    assert set(build_scene.LABELS) == set(build_scene.STEPS) and sum(build_scene.STEPS.values()) == 50      # s, at 24 a second
+    assert render_tasks.KINDS["build"]["frames"] == 50 * 24
     assert [build_scene.ease(x) for x in (-1, 0, 0.5, 1, 2)] == [0, 0, 0.5, 1, 1]
 
 
@@ -82,8 +82,8 @@ def test_a_render_reports_progress_and_can_be_cancelled(monkeypatch, tmp_path):
     assert seen == [("Rendering, sample 48 of 96", pytest.approx(0.55))]
 
     video = render_tasks.Job(render_tasks.check(config()), "build", "blender")
-    video.watch("00:14.5  render  | Video append frame 432\n")
-    assert (video.step, video.frac) == ("Rendering frame 432 of 864", pytest.approx(0.55))
+    video.watch("00:14.5  render  | Video append frame 600\n")
+    assert (video.step, video.frac) == ("Rendering frame 600 of 1200", pytest.approx(0.55))
 
     hold[0] = True
     render_tasks.start(config(), "turntable")
@@ -218,6 +218,34 @@ def test_a_draft_body_is_coarser(monkeypatch):
     draft, fine = (render_tasks.body(config(), d) for d in (True, False))
     assert len(draft["meshes"][0]["index"]) < 0.5 * len(fine["meshes"][0]["index"])
     assert draft["notes"] == [] and fine["notes"] == [solid.INSTALL]
+
+
+def test_the_same_shape_is_drawn_once_and_kept(monkeypatch, tmp_path):
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    monkeypatch.setattr(render_tasks, "OUT", tmp_path)
+    built = []
+    mesh = dict(name="body-wall", finish="body", positions=np.zeros((3, 3)), normals=np.zeros((3, 3)), tint=np.zeros(3), index=np.arange(3))
+    monkeypatch.setattr(hero, "view_mesh", lambda *a: built.append(1) or (dict(colour=(1, 1, 1), mottle=(1, 1, 1)), [mesh]))
+    c = config()
+    first = render_tasks.body(c)
+    other = json.loads(json.dumps(c)) | dict(name="another", look="full")
+    other["structures"]["meop_g"] = 60e5
+    assert render_tasks.body(other) is first and render_tasks.body(other, have=[first["shape"]]) == dict(shape=first["shape"], same=True)
+    monkeypatch.setattr(render_tasks, "_cache", {})      # the app is started again
+    assert render_tasks.body(c) == first and len(built) == 1
+    next((tmp_path / "engines").iterdir()).write_bytes(b"broken")
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    assert render_tasks.body(c) == first and len(built) == 2
+    other["cooling"][0]["n_channels"] += 2
+    assert render_tasks.body(other, peek=True)["shape"] != first["shape"]
+
+
+def test_a_film_goes_on_only_with_the_same_settings(tmp_path):
+    asked = dict(design="a", size=[320, 180], samples=2, frames=60)
+    film.settle(tmp_path, asked)
+    film.settle(tmp_path, asked)
+    with pytest.raises(SystemExit, match="samples"):
+        film.settle(tmp_path, asked | dict(samples=3))
 
 
 def test_the_picture_falls_back_to_the_blended_body(monkeypatch, tmp_path):

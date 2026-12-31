@@ -8,6 +8,7 @@ from the same parameters (bsep_sim/cad/picogk): what is drawn here and not there
 from __future__ import annotations
 
 import math
+import os
 import pickle
 import subprocess
 import sys
@@ -295,14 +296,13 @@ def _fits(whole, edges, r, name):
     return bool(edges) and _blend(whole, [(r, edges)], name) is not None
 
 
-def _roots_fit(part, tool, r):
-    """Whether a blend of this radius fits where the tool stands on the part."""
-    if tool is None:
-        return True
+def _roots_fit(part, tool, radii):
+    """The first of these radii that fits as a blend where the tool stands on the part, or None."""
     from nanocct.BRepAlgoAPI import BRepAlgoAPI_Fuse
     from nanocct.TopoDS import Edge
     fuse = BRepAlgoAPI_Fuse(part.wrapped, tool.wrapped)
-    return _fits(fuse.Shape(), [Edge(e) for e in fuse.SectionEdges()], r, f"start {tool.volume:.3f}")
+    edges, name = [Edge(e) for e in fuse.SectionEdges()], f"start {tool.volume:.3f}"
+    return next((r for r in radii if _fits(fuse.Shape(), edges, r, name)), None)
 
 
 def flange(E):
@@ -541,7 +541,17 @@ class Model:
         s = self.stages["flange"] = _soft(s, neck, (2.2, 1.5, 0.8, 0.4), notes, "flange")
         self.ports = ports(E)
         add = [(p["name"] + " boss", port_boss(E, p), BOSS_ROOTS) for p in self.ports]
-        E.fin_start, root = next(((x, r) for r in (1.6, 1.0) for x in FIN_STARTS if _roots_fit(wall, fins(E, x)[0], r)), (FIN_STARTS[0], 0.5))
+        piece = wall & b.Pos(E.Rc, 0, -E.L / 2) * b.Box(2 * E.Rc, 24, E.L + 2)      # the strip of wall under one fin: tries on it are quick
+        E.fin_start, root = FIN_STARTS[0], 0.5
+        if fins(E)[0] is not None:
+            for n, x in enumerate(FIN_STARTS):
+                if n >= 5 and root >= 1.0:      # a larger blend is worth a few more tries, not all of them
+                    break
+                fit = _roots_fit(piece, fins(E, x)[0], [q for q in (1.6, 1.0) if q > root])
+                if fit:
+                    E.fin_start, root = x, fit
+                if root == 1.6:
+                    break
         fin, self.fins_at = fins(E, E.fin_start)
         self.fin_span = (-fin.bounding_box().max.Z, -fin.bounding_box().min.Z) if fin else (0.0, 0.0)
         for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), [r for r in (1.6, 1.0, 0.5) if r <= root]), ("lugs", lugs(E), (3.0, 2.0, 1.5, 1.0, 0.5))):
@@ -944,6 +954,21 @@ def channel_paths(E, points=160):
     return np.stack([np.c_[r * np.cos(th + a), r * np.sin(th + a), -us] for a in 2 * math.pi * np.arange(n) / n])
 
 
+def facts(E):
+    """One line of the design's own numbers for each step of the build-up video."""
+    w, c = E.P["wall"], (E.config.get("chamber") or {})
+    o = (E.config.get("operating") or {})
+    n = int(w["n9"]) * int(w["branches"][0])
+    k = int(np.argmin(E.ro))
+    mounted = len(lugs_at(E)) if (E.P.get("mount") or {}).get("type") not in (None, "plate") else 0
+    out = dict(contour=f"Chamber {2 * E.rg[0]:.1f} mm, throat {2 * E.rg.min():.1f} mm, exit {2 * E.rg[-1]:.1f} mm", inner=f"Hot wall {float(E.rl[k] - E.rg[k]):.1f} mm at the throat, {E.L:.0f} mm long",
+               cut=f"{n} channels, {float(w['w'][k]):.1f} mm wide and {float(w['h'][k]):.1f} mm deep at the throat", ends=f"{n} channels open into the head manifold", outer=f"Closeout {float(E.P['wall']['clo']):.1f} mm, one manifold ring at each end",
+               flange=f"{E.bolts} bolts on {2 * E.pcd:.0f} mm, {E.t:.0f} mm thick", body=f"{mounted} mounting lugs" if mounted else "Outside ribs", ports="Fuel in at the nozzle, out beside the chamber")
+    if c.get("thrust") and o.get("pc"):
+        out["done"] = f"{float(c['thrust']) / 1e3:g} kN at {float(o['pc']) / 1e5:g} bar"
+    return out
+
+
 def outward(mesh):
     """The mesh with every triangle wound the way its normals point."""
     V, N, F = mesh
@@ -1131,6 +1156,8 @@ def apart(what, P, config=None, stop=lambda: False):
             if out.exists() and child.returncode == 0:
                 return pickle.loads(out.read_bytes())
             key = log.read_text(encoding="utf-8")
+            if os.environ.get("SOLID_LOG"):
+                print("left out:", key, child.returncode, file=sys.stderr)
             if not key or key in skip or len(skip) > 7:
                 raise RuntimeError((err.read_text(encoding="utf-8", errors="replace").strip().splitlines() or ["the kernel crashed"])[-1])
             skip.add(key)
@@ -1144,7 +1171,13 @@ def _child(tmp):
         got = view(P, config)
     else:
         M = Model(P, config)
-        got = collect(M, pieces=True), M.notes
+        made = collect(M, pieces=True)
+        E = M.E
+        a, u = np.meshgrid(np.linspace(0, 2 * math.pi, 241), np.linspace(0, E.cap, 400), indexing="ij")
+        r = np.interp(u, E.u, E.rt) + 0.06
+        V, N, F = outward(sheet(np.stack([r * np.cos(a), r * np.sin(a), -u], axis=-1)))      # the wall before the channels are cut into it: for the build-up video alone
+        made["build-blank"] = dict(kind="printed", V=V, N=N, F=F, turn=None)
+        got = made, M.notes
     part = Path(tmp) / "part"
     part.write_bytes(pickle.dumps(got))
     part.replace(Path(tmp) / "out")

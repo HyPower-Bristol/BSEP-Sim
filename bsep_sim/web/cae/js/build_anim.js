@@ -207,15 +207,15 @@
     S.root.appendChild(el);
   };
   /* ask the server for every piece the animation will show and wait until the answers stop coming, so that the steps and the framing
-     do not change while it plays. The engine of the Full render look takes about a minute. */
+     do not change while it plays. A new engine takes up to a minute. */
   B.ready = async (S, stop) => {
-    const field = S.fieldId; S.setField('plain');      // the pieces are only made for the Plain view
+    const field = S.fieldId; S.setField('plain'); S.whole = true;      // the pieces are only made for the Plain view
     for (let i = 0, same = 0, n = -1; i < 400 && same < 6 && !(stop && stop()); i++) {
-      const hero = !S.hero() || (C.HERO.meshes(() => { }) && !/drawing/.test(C.HERO.caption()));      // asks for the body if it has not been asked for
+      const hero = !S.hero() || (C.HERO.meshes(() => { }), C.HERO.settled());      // asks for the engine if it has not been asked for
       const H_ = hero && solid(S), m = hero ? S.fitDraws(H_ || undefined, !!H_).length : -1; same = m === n && hero ? same + 1 : 0; n = m;
       await new Promise(r => setTimeout(r, 500));
     }
-    S.setField(field);
+    S.setField(field); S.whole = false;
   };
   /* switch the viewer to the animation; false when the geometry is not there yet */
   B.start = S => {

@@ -189,7 +189,7 @@ The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength ch
 <figcaption>The full render look.</figcaption>
 </figure>
 
-With Blender 4.0 or later installed, the same page also renders a picture, a turntable or a 36 s build-up video of the same engine with traced light. The build-up video puts the engine together from the pieces of its own solid, with close-ups of the throat, a fitting and the engraving. Its coolant streaks follow the real channels, but their speed and colour are illustrative. Cut engraving is left out of it. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
+With Blender 4.0 or later installed, the same page also renders a picture, a turntable or a 50 s build-up video of the same engine with traced light. The build-up video puts the engine together from the pieces of its own solid, with close-ups of the channel ends, the throat, the flange, a thread with its fitting, and the engraving. Its labels carry numbers of the design. Its coolant streaks follow the real channels, but their speed and colour are illustrative. Cut engraving is left out of it. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
 
 ### Build-up animation
 
@@ -299,7 +299,7 @@ cooling:
 
 ## The Full render look
 
-Choose **Full render** from the list at the top of the 3-D view, in the Plain colour, to see the engine as a finished part. It is one solid with true surfaces: flange with bolt holes and seal groove, channel wall, both manifold rings, throat fins, thin ring ribs, mount lugs, threaded ports with fittings and engraving, joined with rounded roots. It follows the numbers of the design. After a change a quick draft shows first and the detail takes about a minute.
+The Plain colour shows the engine as a finished part, in the Metal look by default. Choose **Full render** from the list at the top of the 3-D view for a studio light on a dark ground. Both draw one solid with true surfaces: flange with bolt holes and seal groove, channel wall, both manifold rings, throat fins, thin ring ribs, mount lugs, threaded ports with fittings and engraving, joined with rounded roots. It follows the numbers of the design. A new shape takes up to a minute. Until then the Metal look shows the engine's own parts and the Full render look a quick draft. Finished shapes are kept on disk, and a change that does not touch the shape does not build it again. Cut the engine open, hide a part or choose a result, and the Metal look shows the engine's own parts, which carry the result colours.
 
 The solid engine needs one more package:
 

@@ -9,6 +9,7 @@ cad/checks.py,test_cad.py,,test:tests/test_cad.py::test_overhang_on_known_shapes
 cad/collector.py,test_collector.py,cad-parts.md,test:tests/test_collector.py::test_sizes_by_hand,
 cad/compare.py,,,,alpha
 cad/engraving.py,test_engraving.py,cad-parts.md,no-numbers,
+cad/film.py,test_hero.py,cad-parts.md,no-numbers,
 cad/fittings.py,test_fittings.py,cad-parts.md,no-numbers,
 cad/flow.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_raster_volume_and_a_leak_that_a_watertight_check_misses,
 cad/hero.py,test_hero.py,cad-parts.md,no-numbers,
