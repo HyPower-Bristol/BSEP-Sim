@@ -83,9 +83,9 @@ Run 262 of JPL TR 32-415 (heated air, 5.2 bar, 843 K, cooled wall, 18 in cooled 
 | Where (A/A*) | CFD over measured heat flux | Bartz over measured |
 |---|---:|---:|
 | 6.4 to 1.9, before the throat | 1.00 to 1.43 | 1.3 to 2.1 |
-| 1.5 to 1.02, before the throat | 0.73 to 0.76 | 1.5 to 1.8 |
-| throat | 0.67 | 1.8 |
-| 1.02 to 2.1, after the throat | 0.58 to 0.83 | 1.6 to 2.1 |
+| 1.5 to 1.02, before the throat | 0.73 to 0.76 | 1.6 to 1.8 |
+| throat | 0.67 | 1.97 |
+| 1.02 to 2.1, after the throat | 0.58 to 0.83 | 1.7 to 2.2 |
 
 Mass flow is 1.180 kg/s against 1.160 measured. The momentum thickness 1.25 in before the nozzle is 1.8 mm against 1.5 mm measured. y+ is 0.97. 72 cells across changes no station by more than 0.02 in CFD over measured. The wall temperature is the measured one and nothing was fitted. Air viscosity is Sutherland's at the total temperature with the case's T^0.6, and Pr is 0.70.
 
