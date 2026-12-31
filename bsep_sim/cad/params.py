@@ -409,7 +409,7 @@ def build_params(cfg, **over):
         if head["zb"] < sl["head_z"]:
             raise CadInputError(f"the manifold ring is {head['H']:.1f} mm tall between its passages and the channel slots need {sl['head_z'] - head['za']:.1f} mm")
     elif outer:
-        voids, solids, port = _outlet.port(head, tab, p)
+        voids, solids, port = _outlet.port(head, tab, p, cfgo.fittings.outlet if cfgo.fittings else None)
         head.update(voids=voids, solids=solids, port=port)
     else:
         head.update(head_ports(head, flT, p, 0.0))
@@ -426,12 +426,14 @@ def build_params(cfg, **over):
         if outer:      # the flange keeps the size a bore through it would need, and reaches past the outlet's boss, which stands on it between two bolts
             old = head_ports(head, flT, p, float(np.interp(head["zb"], tab["z"], tab["ro"])))
             boss = head["port"]["centre_r"] + head["solids"][0]["r"]
-            rmax_head = max(rmax_head, old["port"]["centre_r"] + old["solids"][0]["r"], boss - p["bolt_d"] - 5.2)
+            rmax_head = max(rmax_head, old["port"]["centre_r"] + old["solids"][0]["r"])
             reach = max(rmax_head, boss)
         top = max(flT + max(v[1] for v in head["shell"]), head["port"].get("z_face", 0.0)) + 1.0
         head["bbox"] = [-reach - 0.5, -reach - 0.5, -1.0, reach + 0.5, reach + 0.5, top]
     pcd = rmax_head + p["bolt_d"] / 2 + 2.0
     R_f = pcd + p["bolt_d"] / 2 + 3.2
+    if outer and not manifold:
+        R_f = max(R_f, boss)      # the boss stands on the flange; the bolt circle stays where it was
     rb = float(tab["r"][0]) + 0.1
     rin = float(tab["r"][0]) - 0.3
     pas_r = rb + p["pas_out"]

@@ -298,7 +298,7 @@ How the fuel leaves the cooling jacket is the config block `collector`, chosen u
 
 ### Outside port
 
-A tapped boss stands on the head ring, beside the chamber, and faces the nozzle. It has the thread sizes of the inlet boss. Its bore is upright on the build plate, so it prints without support, and nothing is bored through the flange. The boss sits between two flange bolts. A check row gives the room left for the bolt heads. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
+A tapped boss stands on the flange beside the chamber and faces the nozzle. A passage sloped at 50 degrees leads from the head ring out to it. It has the thread sizes of the inlet boss. Its tapped hole is upright on the build plate and the passage is steep enough to print without support, and nothing is bored through the flange. The boss stands far enough out for a spanner to turn the fitting's nut beside the chamber: the turning circle is taken as 1.05 times the flats of the chosen fitting's hex (ASSUMPTION), a 1/2 inch one if none is chosen, plus 1 mm. The flange grows to carry the boss and the bolt circle stays where it was. The boss sits between two flange bolts. Check rows give the room left for the bolt heads and for the spanner. Ribs and isogrid on the wall are not counted. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
 
 ### Built-in manifold
 

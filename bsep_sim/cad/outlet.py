@@ -14,10 +14,12 @@ import math
 import numpy as np
 
 from bsep_sim.cad import collector as col
-from bsep_sim.cad import checks
+from bsep_sim.cad import checks, fittings
 from bsep_sim.feed.manifold import Shape, port_offset
 
 KINDS = ("head_ring", "flange", "assembly")          # parts the manifold meshes are added to or cut from
+SPANNER_GAP = 1.0      # mm left between the spanner's turning circle and the chamber
+PASSAGE_DEG = 50.0     # slope of the passage to the outside port, from the build plate: its roof prints without support
 
 
 class OutletError(ValueError):
@@ -59,31 +61,58 @@ def manifold(spec, tab, p, area, n_channels):
     return head, m
 
 
-def port(ring, tab, p):
-    """(voids, solids, port) of the outside port of a head ring (cad.params.ring): an upright tapped boss, in the build frame."""
+def spanner_radius(fitting):
+    """Radius an open spanner sweeps turning the hex of the outlet fitting (config `fittings.outlet`, a 1/2 inch plain one if none is chosen), mm.
+    ASSUMPTION: the head is about twice the flats across, so 1.05 x the flats. A maker's model gives only its largest radius, taken as a hex corner."""
+    size = fitting.size if fitting else "1/2"
+    af = 25.4 * max(fittings.BODY_AF_IN[size], fittings.TUBE_NUT_AF_IN[size])
+    if fitting and fitting.file:
+        try:
+            af = math.sqrt(3.0) * fittings.mesh(size, fitting.thread, fitting.file, fitting.flip)["radius_mm"]
+        except Exception:      # the file is in the local fittings folder of another machine: the plain size stands in
+            pass
+    return 1.05 * af
+
+
+def port(ring, tab, p, fitting=None):
+    """(voids, solids, port) of the outside port of a head ring (cad.params.ring), build frame: an upright tapped boss, and a sloped passage from the
+    ring's cavity out to it, steep enough to print."""
     from shapely.geometry import Polygon
     zc0 = p["flange_t"]
     c = Polygon(ring["cavity"]).centroid
     zm, rt = zc0 + c.y, math.sqrt(ring["area"] / math.pi)
     tap, depth, boss = p["inlet_tap_d"] / 2, p["inlet_tap_depth"], p["inlet_boss_R"]
     floor = zc0 + ring["zb"] + p["ring_wall"]                     # the bottom of the tapped hole clears the ring's roof
+    wall = float(np.interp(np.linspace(0.0, floor + depth - zc0, 50), tab["z"], tab["ro"]).max())
+    sweep, slope = spanner_radius(fitting), math.radians(PASSAGE_DEG)
+    x0 = max(c.x, wall + rt * math.sin(slope))                    # the passage starts in the ring, clear of the chamber wall
+    r = max(x0, wall + max(rt, tap) + p["ring_wall"], wall + sweep + SPANNER_GAP)      # and a spanner can turn the fitting's nut beside the chamber
+    floor = max(floor, zm + (r - x0) * math.tan(slope))
     z = floor + depth
-    # the bore is outside the jacket over its whole height. The boss starts inside the flange: faces that only touch leave a seam in the voxels
-    r = max(c.x, float(np.interp(np.linspace(0.0, z - zc0, 50), tab["z"], tab["ro"]).max()) + max(rt, tap) + p["ring_wall"])
     th = math.radians(p["outlet_deg"])
-    x, y = r * math.cos(th), r * math.sin(th)
-    cyl = lambda z0, z1, rad: dict(kind="cyl", a=[round(x, 4), round(y, 4), round(z0, 4)], b=[round(x, 4), round(y, 4), round(z1, 4)], r=round(rad, 4))
-    return ([cyl(zm, floor, rt), cyl(floor, z + 1.0, tap)], [cyl(zc0 - 0.5, z, boss)],
-            dict(r=rt, d=2 * rt, centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, plug=[round(x, 4), round(y, 4), round(floor, 4)], axis=[0.0, 0.0, 1.0],
-                 kind="outside port: tapped boss beside the chamber, facing the nozzle"))
+    at = lambda rad, z_: [round(rad * math.cos(th), 4), round(rad * math.sin(th), 4), round(z_, 4)]
+    cyl = lambda a, b, rad: dict(kind="cyl", a=a, b=b, r=round(rad, 4))
+    past = rt * math.cos(slope)                                   # the passage runs on until its end is wholly above the tapped hole's floor
+    end = at(r + past / math.tan(slope), floor + past)
+    # the boss starts inside the flange: faces that only touch leave a seam in the voxels. Its axis is the first solid
+    return ([cyl(at(x0, zm), end, rt), cyl(at(r, floor), at(r, z + 1.0), tap)],
+            [cyl(at(r, zc0 - 0.5), at(r, z), boss), cyl(at(x0, zm), at(r, floor), rt + p["ring_wall"])],
+            dict(r=rt, d=2 * rt, centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
+                 plug=at(r, floor), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
 
 def boss_mesh(P):
-    """(V, F) of the outside port's boss with its bore and tapping, build frame: what the 3-D view draws."""
+    """(V, F) of the outside port's boss, passage and tapping, build frame: what the 3-D view draws."""
     import manifold3d as m3
     head = P["parts"]["head_ring"]
-    cyl = lambda c: m3.Manifold.cylinder(c["b"][2] - c["a"][2], c["r"], c["r"], 64).translate(c["a"])
-    m = (cyl(head["solids"][0]) - cyl(head["voids"][0]) - cyl(head["voids"][1])).to_mesh()
+
+    def cyl(c):
+        v = np.subtract(c["b"], c["a"])
+        n = float(np.linalg.norm(v))
+        tilt, turn = math.degrees(math.acos(v[2] / n)), math.degrees(math.atan2(v[1], v[0]))
+        return m3.Manifold.cylinder(n, c["r"], c["r"], 64).rotate((0.0, tilt, turn)).translate(c["a"])
+    (boss, sleeve), (passage, tap) = [[cyl(c) for c in head[k]] for k in ("solids", "voids")]
+    m = (boss + sleeve - passage - tap).to_mesh()
     return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
 
 
@@ -139,4 +168,6 @@ def rows(P, kind):
         boss = head["solids"][0]["r"]
         out.append(checks.row("outlet boss to bolt heads mm", round(min(math.dist(at, b) for b in bolts) - boss - f["bolt_d"], 2), 0.0,
                               bool(min(math.dist(at, b) for b in bolts) - boss - f["bolt_d"] >= 0), f"plan view, a head of {2 * f['bolt_d']:g} mm on each bolt"))
+        out.append(checks.row("outlet spanner circle to chamber wall mm", round(q["centre_r"] - q["sweep_r"] - q["wall_r"], 2), 0.0,
+                              bool(q["centre_r"] - q["sweep_r"] >= q["wall_r"]), f"plan view, a spanner turning the outlet fitting's nut sweeps {q['sweep_r']:.1f} mm"))
     return out
