@@ -490,13 +490,13 @@ def port_boss(E, p):
 
 
 def port_collar(p):
-    """Six flats round the thread of a slanted port, the underside at 45 degrees."""
+    """Six flats round the thread of a slanted port, the underside at 45 degrees. The corners are turned off to just inside the flats, so that the face is round."""
     import build123d as b
     d, face, R = p["d"], p["face"], p["R"]
     wide = p["land"]
     across = 2 * wide * 0.93
     flats = b.extrude(b.Plane(tuple(face - 14.0 * d), z_dir=tuple(d)) * b.make_face(b.Polyline(*[(across / math.sqrt(3) * math.cos(math.pi * i / 3), across / math.sqrt(3) * math.sin(math.pi * i / 3)) for i in range(7)])), 14.0)
-    lathe = _cylinder(face - (12.0 + wide - R) * d, face - 12.0 * d, R - 0.5, wide) + _cylinder(face - 12.0 * d, face - 0.8 * d, wide) + _cylinder(face - 0.8 * d, face, wide, wide - 0.8)
+    lathe = _cylinder(face - (12.0 + wide - R) * d, face - 12.0 * d, R - 0.5, wide) + _cylinder(face - 12.0 * d, face - 1.0 * d, wide) + _cylinder(face - 1.0 * d, face, wide, across / 2 - 0.3)
     return flats & lathe
 
 
@@ -950,6 +950,7 @@ def channel_ribs(E, step=0.8):
     n = int(w["n9"]) * int(w["branches"][0])
     us = np.linspace(0, E.cap + 0.1, int(E.L / step) + 1)
     f = lambda t: np.interp(us, u, t)
+    us[0] = -0.01      # just proud of the end of the wall: two surfaces in one place are drawn black
     lean = np.asarray(w["tb"], float) if "tb" in w else np.zeros(len(u))
     across = f(cw) * np.sqrt(1 + f(lean) ** 2)      # channel width measured round the wall
     out = []
@@ -959,13 +960,13 @@ def channel_ribs(E, step=0.8):
     th = hand * f(phi) + math.radians(E.P["frame"]["phase_deg"]) + math.pi / n
     pt = lambda r, t: np.c_[r * np.cos(t), r * np.sin(t), -us]
     # across the top in steps: a chord would cut into the closeout
-    top = np.stack([pt(r1 + 0.02, th + half1 * k) for k in (-1, -0.5, 0, 0.5, 1)], axis=1)
+    top, foot = (np.stack([pt(r, th + half * k) for k in (-1, -0.5, 0, 0.5, 1)], axis=1) for r, half in ((r1 + 0.02, half1), (r0 - 0.02, half0)))
     rows = [np.stack([pt(r0 - 0.02, th - half0), pt(r1 + 0.02, th - half1)], axis=1), top, np.stack([pt(r1 + 0.02, th + half1), pt(r0 - 0.02, th + half0)], axis=1)]
     out = [sheet(r, flip=False) for r in rows]
     for end, flip in ((0, True), (-1, False)):
-        q = np.array([rows[0][end, 0], rows[0][end, 1], rows[2][end, 0], rows[2][end, 1]])
-        nz = np.tile([0, 0, 1.0 if end == 0 else -1.0], (4, 1))
-        out.append((q, nz, np.array([[0, 1, 2], [0, 2, 3]])[:, ::-1 if flip else 1]))
+        q = np.r_[foot[end], top[end]]
+        nz = np.tile([0, 0, 1.0 if end == 0 else -1.0], (len(q), 1))
+        out.append((q, nz, np.array([t for k in range(4) for t in ([k, k + 5, k + 6], [k, k + 6, k + 1])])[:, ::-1 if flip else 1]))
     return outward(spread(merge(out), [2 * math.pi * k / n for k in range(n)]))
 
 
@@ -1205,7 +1206,7 @@ def _child(tmp):
         got = view(P, config)
     else:
         M = Model(P, config)
-        made = collect(M, pieces=True)
+        made = collect(M, angle=0.06, pieces=True)      # close-ups: no corner on a round edge
         E = M.E
         a, u = np.meshgrid(np.linspace(0, 2 * math.pi, 241), np.linspace(0, E.cap, 400), indexing="ij")
         r = np.interp(u, E.u, E.rt) + 0.06

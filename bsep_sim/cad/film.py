@@ -3,7 +3,7 @@
     python -m bsep_sim.cad.film design.yaml folder [--size 1920 1080] [--samples 32] [--frames 1200]
 
 Every frame is kept in folder/film_frames. Ctrl+C pauses; the same command carries on with the next frame, and joins the frames into folder/film.mp4 at the end.
-It runs at low priority. Delete a frame to have it rendered again.
+It runs at low priority. Delete a frame to have it rendered again, and folder/ready to have the engine built again with it.
 """
 import argparse
 import hashlib
@@ -27,10 +27,10 @@ def settle(folder, asked):
     note.write_text(json.dumps(asked), encoding="utf-8")
 
 
-def run(args, frames=0, ready=0):
-    """Runs a program at low priority and says how far it is. `ready`: frames that are there already."""
+def run(args, missing=()):
+    """Runs a program at low priority and says how far it is. `missing`: the numbers of the frames it has to make."""
     low = dict(creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS) if os.name == "nt" else dict(preexec_fn=lambda: os.nice(15))
-    last, start, made = [], time.time(), 0
+    last, start, before, made = [], time.time(), time.time(), 0
     with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **low) as child:
         try:
             for line in child.stdout:
@@ -38,11 +38,13 @@ def run(args, frames=0, ready=0):
                 if not line.startswith("append frame "):
                     continue
                 k, now = int(line.split()[2]), time.time()
-                if k <= ready:
-                    start = now
+                if k not in missing:
+                    start += now - before      # the time it takes to pass a finished frame
+                    before = now
                     continue
+                before = now
                 made += 1
-                print(f"\rframe {k} of {frames}, {(now - start) / made:.0f} s each, about {(now - start) / made * (frames - k) / 3600:.1f} h left   ", end="", flush=True)
+                print(f"\rframe {k}, {made} of {len(missing)} made, {(now - start) / made:.0f} s each, about {(now - start) / made * (len(missing) - made) / 3600:.1f} h left   ", end="", flush=True)
         except KeyboardInterrupt:
             child.terminate()
             raise
@@ -70,8 +72,8 @@ def main(argv=None):
             print("Building the engine, about a minute")
             run([sys.executable, "-m", "bsep_sim.cad.hero", str(a.design), str(a.folder)])
             (a.folder / "ready").touch()
-        ready = len(list((a.folder / "film_frames").glob("[0-9]*.png")))
-        run([blender, "-b", "--python-exit-code", "1", "-P", str(SCENE), "--", str(a.folder), str(a.folder / "film.mp4"), str(a.samples), k["view"], *map(str, a.size), str(a.frames)], a.frames, ready)
+        missing = {k for k in range(1, a.frames + 1) if not (a.folder / "film_frames" / f"{k:05d}.png").is_file()}
+        run([blender, "-b", "--python-exit-code", "1", "-P", str(SCENE), "--", str(a.folder), str(a.folder / "film.mp4"), str(a.samples), k["view"], *map(str, a.size), str(a.frames)], missing)
     except KeyboardInterrupt:
         raise SystemExit("\nPaused. The same command carries on.") from None
     print("Finished:", a.folder / "film.mp4")

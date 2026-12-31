@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 SIDE, ENDON, EXIT = (0.72, -0.58, -0.36), (0.40, -0.50, -0.80), (0.66, -0.36, 0.66)
 STEPS = dict(contour=2.0, inner=2.5, cut=4.5, ends=3.0, flow=4.0, outer=3.0, flange=2.5, body=3.0, ports=2.5, metal=3.0, face=3.0, thread=5.5, plate=3.0, rim=3.0, done=5.5)      # seconds
 LABELS = dict(contour="Gas contour", inner="Inner wall", cut="Cooling channels", ends="Channel ends", flow="Coolant path", outer="Outer wall and manifolds", flange="Injector flange", body="Mounts and ribs",
-              ports="Ports", metal="Finished metal", face="Injector face", thread="Inlet port and fitting", plate="Engraving", rim="Exit face", done="Finished engine")
+              ports="Ports", metal="Finished metal", face="Injector face", thread="Inlet port and fitting", rim="Exit face", done="Finished engine")      # the engraving fills its picture and reads by itself
 GLOW = (1.0, 0.36, 0.08, 1)
 BUILD = (0.33, 0.42, 0.52, 1)      # the metal of the build
 
@@ -275,7 +275,7 @@ def run(g):
     count, rate = g["frames"], max(1, round(g["frames"] / total))
     at = lambda s: 1 + math.ceil(begin[s] / total * count)
     order = list(steps)
-    words = [(at(s), (at(order[k + 1]) - 1) if k + 1 < len(order) else count, LABELS[s], lines.get(s, "")) for k, s in enumerate(order)]
+    words = [(at(s), (at(order[k + 1]) - 1) if k + 1 < len(order) else count, LABELS[s], lines.get(s, ""), shots[s][0][3] is None) for k, s in enumerate(order) if s in LABELS]
     g["film"](1, count, rate, draw, words)
 
 
