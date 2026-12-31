@@ -143,7 +143,7 @@
       html += `<label class="v3r"><span>Passage opening half angle, deg</span><input type="number" step="any" min="0" max="10" data-col="angle" value="${getVal('angle', String)}" placeholder="0"></label>`;
       if (sizes && sizes.d) html += `<div class="note">CAD parts: this ring under a pointed roof, so it prints, and ${sizes.passages} passages of ${formatLength(sizes.d)} ${len.u()} through the flange. The injector face plate takes a hole at each, and needs a seal inside and outside them.</div>`;
       html += `<label class="v3r"><span>Shell temperature for the check, ${temp.u()}</span><input type="number" step="any" data-col="temperature" value="${spec && spec.temperature ? Number(temp.to(spec.temperature).toFixed(1)) : ''}"></label>`;
-      html += '<div class="note">NOT CHECKED: pressure drop of this manifold. The CFD results are for the square section only.</div>';
+      html += '<div class="note">NOT CHECKED: pressure drop of this manifold. The CFD was run on the square section and not again with the roof.</div>';
     }
     return html;
   }

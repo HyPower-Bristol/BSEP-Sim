@@ -70,6 +70,7 @@ def test_manifold_meshes_print_and_line_up(coll):
 
 
 def test_topology_shape_is_refused_as_not_printable():
+    pytest.importorskip("manifold3d")
     with pytest.raises(params.CadInputError, match="not printed"):
         build(route="manifold", version="topology")
 
