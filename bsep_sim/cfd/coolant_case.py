@@ -23,6 +23,11 @@ theta = T_in + (h(T) - h(T_in)) / cp0, in which the coolant has the constant cp0
 enthalpy equation are unchanged, and the metal conducts with k_metal cp0 / cp, so k_metal grad T is unchanged too. Both are exact. theta of
 temperature is one function for both regions, so the interface keeps one temperature. The T files of a run hold theta: read() turns them back.
 
+IPA at 50 bar is just above its critical pressure and cp peaks near 35 kJ/(kg K) at 513 K, so the metal conductivity of theta dips to a seventh
+over some 10 K. The solid solution then flips between two states at every iteration and the balance stays 3 to 4 % open. The metal therefore
+takes the running mean of that conductivity over MEAN_WIDTH in theta. It keeps the integral of k dT, so the metal temperatures move by a few
+kelvin at most, and only near the peak. The coolant keeps its exact properties.
+
 Scaled similarity: the case is written SCALE times larger than the channel, with viscosity and both conductivities SCALE times higher. Speed,
 temperature, pressure and heat flux are then unchanged and mass flow and heat are SCALE squared larger (read back accordingly). At true size the
 v1912 face-flux reconstruction returns nonsense velocities in tapered cells this small, and the run blows up in two iterations.
@@ -53,6 +58,7 @@ FIT_LIMIT = 0.05                # largest misfit of a property polynomial that i
 SETTLE_PART, SETTLE_K = 0.005, 1.0      # change of dp and heat, and of temperatures, between the last two windows
 PLANES = ("inlet", "throat", "outlet")
 GRADE = 4.0                     # largest over smallest coolant cell across the channel
+MEAN_WIDTH = 60.0               # in theta: the metal conductivity of theta is a running mean this wide, see above
 
 
 def _tabulated():
@@ -102,6 +108,15 @@ def _enthalpy_nodes(T, cp, T_in):
 
 def _pairs(x, v):
     return "(" + " ".join(f"({a:.9g} {b:.9g})" for a, b in zip(x, v)) + ")"
+
+
+def _running_mean(x, y, width):
+    """(x every 10, mean of the piecewise linear y over `width` about each), y held beyond its ends."""
+    fine = np.arange(x[0] - width / 2, x[-1] + width / 2 + 1.0, 1.0)
+    v = np.interp(fine, x, y)
+    area = np.r_[0.0, np.cumsum(0.5 * (v[1:] + v[:-1]) * np.diff(fine))]
+    at = np.arange(x[0], x[-1], 10.0)
+    return at, (np.interp(at + width / 2, fine, area) - np.interp(at - width / 2, fine, area)) / width
 
 
 def _coeffs(c):
@@ -289,13 +304,14 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
     if tables:
         rho_in = float(np.interp(T_in, T, rho))
         at_n = lambda v: np.interp(Tn, T, v)      # noqa: E731
-        kf_n, k_s = at_n(kf) * cp0 / c_n, k_of(Tn) * cp0 / c_n
+        kf_n = at_n(kf) * cp0 / c_n
+        th_s, k_s = _running_mean(th, k_of(Tn) * cp0 / c_n, MEAN_WIDTH)
         fl = (mixture.format("tabulated", "hTabulated", "icoTabulated") + f" equationOfState {{ rho {_pairs(th, at_n(rho))}; }}\n"
               f"  thermodynamics {{ Hf 0; Sf 0; Cp {_pairs(th[[0, -1]], [cp0, cp0])}; }}\n"
               f"  transport {{ mu {_pairs(th, SCALE * at_n(mu))}; kappa {_pairs(th, SCALE * kf_n)}; }} }}\n")
         so = (so_type("tabulated", "hTabulated", "icoTabulated") + f" equationOfState {{ rho {_pairs(th[[0, -1]], [8190, 8190])}; }}\n"
-              f"  thermodynamics {{ Hf 0; Sf 0; Cp {_pairs(th[[0, -1]], [500, 500])}; }}\n  transport {{ kappa {_pairs(th, SCALE * k_s)}; }} }}\n")
-        wall = dict(table=[th.tolist(), k_s.tolist()])
+              f"  thermodynamics {{ Hf 0; Sf 0; Cp {_pairs(th[[0, -1]], [500, 500])}; }}\n  transport {{ kappa {_pairs(th_s, SCALE * k_s)}; }} }}\n")
+        wall = dict(table=[th_s.tolist(), k_s.tolist()])
     else:
         th_T = np.interp(T, Tn, th)
         fit = {n: _poly(x, v) for n, x, v in (("rho", th_T, rho), ("k", th_T, kf * cp0 / cp), ("mu", th_T, mu),
@@ -329,7 +345,7 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
         # because the conductivity of theta at the face moves with the solution and takes the flux with it
         at = np.linspace(th[0], theta(2500.0), 800)
         x_m = SCALE * g["s"]                    # the mesh is SCALE times larger, and so is the conductivity in it
-        f = dict(tanb=(x_m, g["tanb"]), hg=(x_m, g["h_g"]), Td=(x_m, g["T_drive"]), Tk=(at, np.interp(at, th, Tn)), kap=(at, SCALE * np.interp(at, *wall["table"])))
+        f = dict(tanb=(x_m, g["tanb"]), hg=(x_m, g["h_g"]), Td=(x_m, g["T_drive"]), Tk=(at, np.interp(at, th, Tn)), kap=(th_s, SCALE * k_s))
         along = lambda n: f"fn:{n}(pos().x() - pos().y()*fn:tanb(pos().x()))"      # noqa: E731
         hot = (f'type exprMixed; valueExpr "0"; fractionExpr "0"; gradientExpr "{along("hg")}*({along("Td")} - fn:Tk(T))/fn:kap(T)";\n    functions<scalar> {{ ' +
                " ".join(f"{n} {{ type table; values {_pairs(*xy)}; }}" for n, xy in f.items()) + f" }}\n    value uniform {T_start:.6g};")
@@ -401,10 +417,6 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
         "0/solid/T": _field("T", "0 0 0 1 0 0 0", f"{float(theta(np.mean(leg['T_wc']))):.6g}", {"hotWall": hot, "outerWall": zg, "ends": zg, "sides": zg, "solid_to_fluid": couple("solidThermo")}),
         "0/solid/p": _field("p", "1 -1 -2 0 0 0 0", f"{P_OUT:g}", {'"(hotWall|outerWall|ends|sides|solid_to_fluid)"': calc}),
     }
-    if tables:      # diagnostic
-        fo = "".join(f"  whf_{r} {{ type wallHeatFlux; libs (fieldFunctionObjects); region {r}; patches ({p}); writeControl writeTime; }}\n"
-                     for r, p in (("fluid", "fluid_to_solid"), ("solid", "hotWall solid_to_fluid ends outerWall sides")))
-        files["system/controlDict"] += "functions\n{\n" + fo + "}\n"
     stages = [of.Stage(["blockMesh", "-region", "fluid"]), of.Stage(["blockMesh", "-region", "solid"]), of.Stage(["checkMesh", "-region", "fluid"]),
               of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["chtMultiRegionSimpleFoam"], solver=True)]      # one process: not tried in parallel
 
@@ -561,8 +573,7 @@ def read(folder):
     judged, `unchecked` what no check of this case covers."""
     job = of.status(folder)
     meta = job["meta"]
-    all_snaps = _snapshots(folder, meta)
-    snaps = all_snaps[-4:]
+    snaps = _snapshots(folder, meta, last=4)
     r = snaps[-1][1]
     limits = dict(T_hot_max=SETTLE_K, T_out=SETTLE_K, dp=SETTLE_PART * abs(r["dp"]), heat=SETTLE_PART * abs(r["heat"]))
     change = {k: max(v[k] for _, v in snaps) - min(v[k] for _, v in snaps) for k in limits}
@@ -594,22 +605,7 @@ def read(folder):
         unchecked.append(f"coolant properties are polynomials up to {100 * max(prop['fit_error'].values()):.1f} % off the tables")
     if prop["cut"]:
         unchecked.append(prop["cut"])
-    patches = {}
-    for f in Path(folder).glob("postProcessing/**/wallHeatFlux*.dat"):
-        for line in f.read_text(encoding="utf-8").splitlines():
-            c = line.split()
-            if len(c) >= 5 and not line.startswith("#"):
-                patches[c[1]] = round(float(c[-1]) / SCALE ** 2 * meta["n_channels"])
-    b["patches"] = patches
-    last = _times(folder)[-1][1] / "solid/T"
-    b["functions_kept"] = "functions<scalar>" in last.read_text(encoding="utf-8", errors="replace")
-    log = Path(folder) / "log.chtMultiRegionSimpleFoam"
-    if log.is_file():
-        lines = [x for x in log.read_text(encoding="utf-8", errors="replace").splitlines() if re.search(r"Solving for|Min/max|continuity|^Time|solid region", x)]
-        b["log"] = lines[-22:]
-    history = {k: [round(v["balance"][k], 5) for _, v in all_snaps] for k in ("hot_against_coolant_rise",)}
-    history.update({k: [round(v[k], 1) for _, v in all_snaps] for k in ("T_hot_max", "dp", "T_out", "heat")})
-    return dict(dict(history=history), **r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],
+    return dict(r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],
                 read_at=snaps[-1][0], settled=bool(settled), change=change, march=meta["march"], not_checked=why, unchecked=unchecked)
 
 

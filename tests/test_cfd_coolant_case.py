@@ -82,8 +82,20 @@ def test_variable_cp_is_written_as_enthalpy(engine, case):
     tab, _ = cc._table(__import__("bsep_sim.heat.regen", fromlist=["x"]).IPACoolant(), m["properties"]["pressure"], m["properties"]["T_from"], 1200.0)
     assert np.interp(np.interp(tab[:, 0], T, th), x, k / cc.SCALE) / m["cp0"] == pytest.approx(tab[:, 3] / tab[:, 2], rel=1e-6)
     x, k = rows(case.files["constant/solid/thermophysicalProperties"], "kappa")
-    at = 600.0
-    assert np.interp(np.interp(at, T, th), x, k / cc.SCALE) * np.interp(at, T, cp) / m["cp0"] == pytest.approx(engine.liner.conductivity(at), rel=0.01)
+    at = 900.0      # far from the cp peak, where the running mean changes nothing to speak of
+    assert np.interp(np.interp(at, T, th), x, k / cc.SCALE) * np.interp(at, T, cp) / m["cp0"] == pytest.approx(np.polyval(m["k_wall"][::-1], at), rel=0.002)
+    # the hot face expression reads the very table the metal has, so the flux it asks for is the flux that passes
+    assert rows(case.files["0/solid/T"].replace("kap {", "kap_of {"), r"kap_of \{ type table; values")[1] == pytest.approx(k)
+    # and the running mean keeps the integral of k dT: flat input is unchanged, a narrow dip is spread with its area kept
+    z = np.arange(0.0, 1000.0, 1.0)
+    y = np.where(np.abs(z - 500) < 5, 1.0, 10.0)
+    a, b = cc._running_mean(z, y, cc.MEAN_WIDTH)
+    assert b.min() > 8 and np.trapezoid(b, a) == pytest.approx(np.trapezoid(y[: int(a[-1]) + 1], z[: int(a[-1]) + 1]), rel=2e-3)
+
+
+def test_uniform_metal_conductivity_is_unchanged_by_the_mean():
+    x = np.array([0.0, 400.0, 900.0])
+    assert cc._running_mean(x, np.full(3, 7.0), cc.MEAN_WIDTH)[1] == pytest.approx(7.0)
 
 
 def test_hot_face_condition(engine, case):
