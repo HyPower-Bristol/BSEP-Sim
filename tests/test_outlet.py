@@ -9,7 +9,7 @@ import pytest
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 
-from bsep_sim.cad import body, checks, collector, injector, outlet, params, plates
+from bsep_sim.cad import body, checks, collector, flow, injector, outlet, params, plates
 
 ROOT = Path(__file__).resolve().parents[1]
 SEALS = [dict(name="chamber", mean_diameter=0.067, width=0.0025, depth=0.002), dict(name="outer", mean_diameter=0.0856, width=0.0015, depth=0.0015)]
@@ -163,6 +163,45 @@ def test_the_passage_joins_the_ring_to_the_tapped_hole(size):
     run = np.hypot(passage["b"][0] - passage["a"][0], passage["b"][1] - passage["a"][1])
     assert math.degrees(math.atan2(passage["b"][2] - passage["a"][2], run)) >= 45.0
     assert passage["a"][0] - passage["r"] * math.sin(math.radians(outlet.PASSAGE_DEG)) >= q["wall_r"] - 1e-3
+
+
+@pytest.mark.parametrize("size", ["1/4", "1/2", "3/4"])
+def test_the_passage_prints_and_the_leak_check_can_plug_it(size):
+    """The head ring and flange as the generator adds them up: nothing round the passage overhangs, and the plug of the leak check parts the ring from the tapped hole."""
+    m3 = pytest.importorskip("manifold3d")
+    ndimage = pytest.importorskip("scipy.ndimage")
+    cfg, _ = params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    P = params.build_params(type(cfg).model_validate(cfg.model_dump(exclude_none=True) | dict(fittings=dict(outlet=dict(size=size)))))
+    zc0, head, f = P["frame"]["zc0"], P["parts"]["head_ring"], P["flange"]
+    q, wall = head["port"], head["port"]["wall_r"]
+
+    def cyl(c):
+        v = np.subtract(c["b"], c["a"])
+        n = np.linalg.norm(v)
+        m = m3.Manifold.cylinder(n, c["r"], c["r"], 96).rotate((0.0, math.degrees(math.acos(v[2] / n)), 0.0)).translate(c["a"])
+        for k in ("clip", "clip2"):
+            if k + "_n" in c:
+                m = m.trim_by_plane(c[k + "_n"], float(np.dot(c[k + "_n"], c[k + "_p"])))
+        return m
+
+    def ring(key):
+        section = orient(Polygon([(r, z + zc0) for r, z in head[key]]), 1.0)
+        return m3.CrossSection([list(section.exterior.coords)[:-1]]).revolve(360)
+    metal = ring("shell") + cyl(head["solids"][0]) + cyl(head["solids"][1]) + cyl(f["solids"][0]) + m3.Manifold.cylinder(zc0, f["R"], f["R"], 360) + m3.Manifold.cylinder(60.0, wall, wall, 360)
+    metal = metal - ring("cavity") - cyl(head["voids"][0]) - cyl(head["voids"][1]) - m3.Manifold.cylinder(80.0, wall - 3.0, wall - 3.0, 360).translate((0.0, 0.0, -10.0))
+    mesh = metal.to_mesh64()
+    T = np.asarray(mesh.vert_properties)[:, :3][np.asarray(mesh.tri_verts, np.int64)]
+    c = T.mean(axis=1)
+    near = (c[:, 0] > wall + 1.0) & (np.abs(c[:, 1]) < 14.0)
+    assert checks.overhang(T[near], 45.0, z_from=zc0 + 0.1)["significant_mm2"] == 0.0
+
+    solid, org = flow.raster(T, 0.5)
+    free = ~solid
+    flow._plug(free, org, 0.5, q)
+    lab, _ = ndimage.label(free)
+    cell = lambda p: tuple(((np.asarray(p) - org) / 0.5).astype(int)[::-1])
+    in_ring = lab[cell(flow._ring_point(head, zc0))]
+    assert in_ring > 0 and lab[cell(np.add(q["plug"], (0.0, 0.0, 4.0)))] not in (0, in_ring)
 
 
 def test_view_draws_the_boss_and_the_mount_check_stands_the_fitting_on_it():

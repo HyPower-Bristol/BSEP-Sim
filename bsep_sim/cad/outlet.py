@@ -94,11 +94,16 @@ def port(ring, tab, p, fitting=None):
     cyl = lambda a, b, rad: dict(kind="cyl", a=a, b=b, r=round(rad, 4))
     past = rt * math.cos(slope)                                   # the passage runs on until its end is wholly above the tapped hole's floor
     end = at(r + past / math.tan(slope), floor + past)
+    # a square end on the sloped sleeve overhangs wherever it stands proud of the ring, so it starts further back and is cut off upright at the jacket
+    # (and level just inside the flange): the faces left are upright or rest on metal
+    back = wall - (rt + p["ring_wall"])
+    sleeve = cyl(at(back, zm - (x0 - back) * math.tan(slope)), at(r, floor), rt + p["ring_wall"])
+    sleeve.update(clip_n=at(1.0, 0.0), clip_p=at(wall, 0.0), clip2_n=[0.0, 0.0, 1.0], clip2_p=[0.0, 0.0, round(zc0 - 0.5, 4)])
     # the boss starts inside the flange: faces that only touch leave a seam in the voxels. Its axis is the first solid
     return ([cyl(at(x0, zm), end, rt), cyl(at(r, floor), at(r, z + 1.0), tap)],
-            [cyl(at(r, zc0 - 0.5), at(r, z), boss), cyl(at(x0, zm), at(r, floor), rt + p["ring_wall"])],
+            [cyl(at(r, zc0 - 0.5), at(r, z), boss), sleeve],
             dict(r=rt, d=2 * rt, centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
-                 plug=at(r, floor), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
+                 plug=at(r, floor), plug_r=round(rt / math.sin(slope) + 1.0, 4), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
 
 def passage_dp(head, k, mdot):
@@ -124,7 +129,11 @@ def boss_mesh(P):
         v = np.subtract(c["b"], c["a"])
         n = float(np.linalg.norm(v))
         tilt, turn = math.degrees(math.acos(v[2] / n)), math.degrees(math.atan2(v[1], v[0]))
-        return m3.Manifold.cylinder(n, c["r"], c["r"], 64).rotate((0.0, tilt, turn)).translate(c["a"])
+        m = m3.Manifold.cylinder(n, c["r"], c["r"], 64).rotate((0.0, tilt, turn)).translate(c["a"])
+        for k in ("clip", "clip2"):      # the side of the plane the normal points to is kept, as in the generator
+            if k + "_n" in c:
+                m = m.trim_by_plane(c[k + "_n"], float(np.dot(c[k + "_n"], c[k + "_p"])))
+        return m
     (boss, sleeve), (passage, tap) = [[cyl(c) for c in head[k]] for k in ("solids", "voids")]
     m = (boss + sleeve + cyl(P["flange"]["solids"][0]) - passage - tap).to_mesh()
     return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)

@@ -50,7 +50,7 @@ def raster(V, step, zr=None, box=None):
 
 def _plug(free, org, step, port):
     """Closes a port bore with a disc 2 mm thick across it."""
-    c, d, r = np.array(port["plug"]), np.array(port["axis"], float), port["r"] + 1.0
+    c, d, r = np.array(port["plug"]), np.array(port["axis"], float), port.get("plug_r", port["r"] + 1.0)      # a sloped passage cuts the plug's plane in an ellipse
     d /= np.linalg.norm(d)
     i0 = np.maximum(((c - r - 2 - org) / step).astype(int), 0)
     i1 = np.minimum(((c + r + 2 - org) / step).astype(int) + 1, np.array(free.shape)[::-1])
