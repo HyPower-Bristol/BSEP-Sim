@@ -185,6 +185,23 @@ TITLES.update(demo_gas_side_coarse="Gas side of the demo engine, coarse mesh", d
               demo_orifice_coarse="One oxidiser hole of a plain-hole injector for the demo engine, coarse mesh")
 
 
+def _diag(w, relax):      # temporary
+    old, coolant_case.MEAN_WIDTH = coolant_case.MEAN_WIDTH, w
+    try:
+        c = coolant_case.from_config(DEMO, 8)
+    finally:
+        coolant_case.MEAN_WIDTH = old
+    if relax:
+        k = "system/solid/fvSolution"
+        c.files[k] = c.files[k].replace("equations { h 1; }", "equations { h 0.7; }")
+    return c
+
+
+for _n, _w, _r in (("diagk", 240.0, False), ("diagl", 120.0, True)):
+    CASES["demo_coolant_" + _n] = lambda w=_w, r=_r: _diag(w, r)
+    TITLES["demo_coolant_" + _n] = "diag"
+
+
 def build(name):
     if name not in CASES and (COLLECTOR.fullmatch(name) or re.fullmatch(r"demo_collector_topology_c\d{3}", name)):
         case = _demo_collector(name)

@@ -58,7 +58,7 @@ FIT_LIMIT = 0.05                # largest misfit of a property polynomial that i
 SETTLE_PART, SETTLE_K = 0.005, 1.0      # change of dp and heat, and of temperatures, between the last two windows
 PLANES = ("inlet", "throat", "outlet")
 GRADE = 4.0                     # largest over smallest coolant cell across the channel
-MEAN_WIDTH = 60.0               # in theta: the metal conductivity of theta is a running mean this wide, see above
+MEAN_WIDTH = 120.0              # in theta: the metal conductivity of theta is a running mean this wide, see above
 
 
 def _tabulated():
