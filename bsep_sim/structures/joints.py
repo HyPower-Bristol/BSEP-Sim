@@ -26,6 +26,7 @@ PRELOAD_FRACTION, PRELOAD_SPREAD, RELAXATION = 0.65, 0.25, 0.05
 NUT_FACTOR = (0.11, 0.15)
 SF_SEPARATION = 1.4
 SQUEEZE = (0.08, 0.32)
+EDGE = 1.5                      # smallest distance from a hole centre to the edge of a clamped part over the bolt diameter, NASA-STD-5020 (2012) page 20 and A.5: a condition there for a joint of low fatigue risk that opens before its bolts break
 HEAD = 1.5                      # bearing diameter of a typical aerospace bolt head over its nominal diameter, TM-106943 page 13
 PITCH = {"M3": 0.5e-3, "M4": 0.7e-3, "M5": 0.8e-3, "M6": 1.0e-3, "M8": 1.25e-3, "M10": 1.5e-3, "M12": 1.75e-3, "M16": 2.0e-3}      # coarse sizes of ISO 4014, 4017 and 4762, checked against the tables of the open part library bd_warehouse 0.4.0
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
@@ -132,6 +133,7 @@ def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, 
     rows.append(_ms("spacing", "Bolt heads fit round the circle", math.pi * j.bolt_circle, n * HEAD * d, "m"))
     edge = min(j.outer_diameter - j.bolt_circle, j.bolt_circle - j.seal_diameter)
     rows.append(_ms("edge", "Bolt heads fit between seal and rim", edge, HEAD * d, "m"))
+    rows.append(_ms("rim", "Bolt holes clear of the rim", 0.5 * (j.outer_diameter - j.bolt_circle) * (1.0 + 1e-9), EDGE * d, "m"))
     return dict(rows=rows + o_ring(j), bolt=bolt, n=n, d=d, area=A, thickness=t1, grip=L, phi=phi, phi_bolt=phi_bolt, kb=kb, kj=kj, preload_min=lo, preload_max=hi, preload_cold=cold, load_per_bolt=F, end_load=F * n,
                 clamp_load=W, end_load_proof=n * proof * F, ring_stress=s, need=need)
 
@@ -187,7 +189,7 @@ def size(j, **kw):
                 best = r
                 break
             why = bad[0]["label"]
-            if bad[0]["id"] == "edge":
+            if bad[0]["id"] in ("edge", "rim"):
                 break
         out.append(dict(bolt=bolt, n=best["n"], thickness=best["thickness"], clamp_load=best["clamp_load"], why="") if best else
                    dict(bolt=bolt, n=None, thickness=None, clamp_load=None, why=why or "fewer than 4 bolts fit"))

@@ -3,6 +3,7 @@
 # the sized 9.3 mm ends inside the 12 mm face plate and the two plates would not fit together. The inlets are a little longer than the sized
 # ones, which leave the smallest web (1 mm) of wall round the swirl chambers.
 # Units are SI throughout (Pa, K, m, N, kg/s).
+# Fails: Shakedown, thermal and pressure stress: 1.72 (at most 1)
 schema_version: 2
 name: example_3kN_40bar_injector_cad
 operating:

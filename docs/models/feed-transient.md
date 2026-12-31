@@ -46,10 +46,14 @@ Friction is taken off along the way. Stopping a flow of speed \(v\) at once give
 Propellants that arrive before the igniter works collect in the chamber. If they all burn at once, before any gas can leave, the pressure is
 
 \[
-p = p_{amb} + \frac{m \, \gamma \, (\Gamma c^*)^2}{V} \tag{3}
+p = p_{amb} + \frac{m \, \gamma \, R \, T_c}{V} \tag{3}
 \]
 
-This is an upper limit. Liquid that has not evaporated burns slowly. It is worked out only if you give the time of the igniter, a delay above 0 and the volume behind the pipes. Without them the result says that the screen did not run.
+\(R T_c\) and the frozen \(\gamma\) are those of the collected mixture itself, burnt at the chamber pressure. The factor \(\gamma\) is there because the volume is closed: the gas does no work, so it ends hotter than in the chamber.
+
+The result is an estimate of the even pressure, not a limit. Liquid that has not evaporated burns slowly and lowers it. A pressure wave or a detonation can go higher at one place, and so can a cold, dense gas. None of these is worked out, so it is UNVALIDATED. For 10.5 g in 549 cm³ the estimate is 1 to 5 % above an equilibrium at constant volume (Cantera), at mixture ratios of 0.7 to 3.6.
+
+It is worked out only if you give the time of the igniter, a delay above 0 and the volume behind the pipes. Without them the result says that the screen did not run.
 
 <a id="trapped"></a>
 ## Shut-in liquid
@@ -70,6 +74,7 @@ A [hot cooling jacket](structures-survival.md#trapped-fuel) that is shut in is a
 | \(E, \nu, d, t\) | modulus and Poisson's ratio of the pipe, its bore and wall | Pa, none, m, m |
 | \(\tau\) | time the gas stays in the chamber | s |
 | \(m, V\) | propellant that can burn, volume of the chamber | kg, m³ |
+| \(R T_c, \gamma\) | gas constant times temperature and frozen ratio of specific heats of the burnt gas | J/kg, none |
 | \(\Gamma\) | function of \(\gamma\) for choked flow | none |
 | \(\beta, \kappa\) | expansion and compressibility of the liquid | 1/K, 1/Pa |
 | \(\alpha, \kappa_{wall}\) | expansion of the pipe, and its give under pressure | 1/K, 1/Pa |
@@ -119,18 +124,18 @@ The feed system is made up. The fuel valve opens first and the LOx valve 2.5 ms 
 
 **The peaks in the start** are up to twice the tank pressure of 57.5 bar. With valves that open in 50 ms they reach 192 bar. They come from liquid running through an empty line and hitting the injector. A slower valve, a restriction near the valve or a filled line brings them down.
 
-**The hard-start bound** is 25 bar for the 1.6 g that can burn in the 0.6 ms before it lights. About 2.5 g gives the normal chamber pressure at this fuel-rich mixture. The valve times and the delay decide the result:
+**The hard-start pressure** is 26 bar for the 1.6 g that can burn in the 0.6 ms before it lights. About 2.5 g gives the normal chamber pressure at this fuel-rich mixture. The valve times and the delay decide the result:
 
-| LOx valve opens after the fuel valve | Opening stroke | Delay | Collected, fuel and LOx | Can burn | Bound |
+| LOx valve opens after the fuel valve | Opening stroke | Delay | Collected, fuel and LOx | Can burn | Pressure |
 |---:|---:|---:|---:|---:|---|
-| 2.5 ms | 0.5 s | 0.6 ms | 1.5 g and 0.6 g | 1.6 g | 25 bar |
-| 6 ms | 0.5 s | 0.6 ms | 5.6 g and 0.6 g | 1.6 g | 25 bar, and the fuel that waits is flagged |
-| 0 | 0.5 s | 0.6 ms | 0.9 g and 3.5 g | 4.1 g | 96 bar, a hard start |
-| 2.5 ms | 0.5 s | 1.0 ms | 2.1 g and 1.2 g | 2.8 g | 44 bar, a hard start |
-| 100 ms before it | 50 ms | 10 ms | 12 g and 135 g | 55 g | 1,295 bar, a hard start |
+| 2.5 ms | 0.5 s | 0.6 ms | 1.5 g and 0.6 g | 1.6 g | 26 bar |
+| 6 ms | 0.5 s | 0.6 ms | 5.6 g and 0.6 g | 1.6 g | 26 bar, and the fuel that waits is flagged |
+| 0 | 0.5 s | 0.6 ms | 0.9 g and 3.5 g | 4.1 g | 88 bar, a hard start |
+| 2.5 ms | 0.5 s | 1.0 ms | 2.1 g and 1.2 g | 2.8 g | 46 bar, a hard start |
+| 100 ms before it | 50 ms | 10 ms | 12 g and 135 g | 55 g | 1,193 bar, a hard start |
 
 - More than the design flow enters while the chamber is empty, so a delay that passes at full flow on the [igniter page](igniter.md#delay) can fail here.
-- LOx that comes first raises the bound. Fuel that comes first does not, but it waits and burns later.
+- LOx that comes first raises the pressure. Fuel that comes first does not, but it waits and burns later.
 - The start stays inside its limits while the LOx valve opens 1.8 to 3.0 ms after the fuel valve. Real valves can vary by more than that, so measure their times.
 - The delay of 0.6 ms is made up. No measured delay of a torch-lit LOx/IPA engine is held here.
 

@@ -245,7 +245,7 @@ def test_hard_start_bound(cooled):
     Tc = c.get_Tcomb(Pc=psia, MR=of) * 5 / 9
     M, gam = c.get_Chamber_MolWt_gamma(Pc=psia, MR=of, eps=6.0)
     hand = PA + m * gam * 8.314462618 * Tc / (M * 1e-3 * V)
-    assert u["p_bound"] == pytest.approx(hand, rel=0.08)
+    assert hand <= u["p_bound"] < 1.02 * hand          # it read 5 % below, with the gamma of the design mixture on a pocket at another one
     before = r.t <= u["t_ignition"]
     held = np.trapezoid(np.clip(r.series["mdot_ox"][before], 0, None), r.t[before])
     assert u["held_ox"] == pytest.approx(held, rel=0.1)

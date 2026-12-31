@@ -341,18 +341,16 @@ def test_cli_with_the_engine_start(tmp_path, capsys):
 
 def test_late_ignition_at_full_flow_by_hand():
     """Demo engine: m = pc At / c* = 40e5 x 499.1e-6 / (0.93 x 1622.3) = 1.323 kg/s at O/F 1.2, where all of it burns. 10 ms collect 13.2 g, and
-    p = p_amb + m g (G c*)^2 / V with g 1.2213, G 0.6526, the ideal c* and V 549.1 cm3 gives 331 bar. The demo torch takes 0.6 ms: 0.79 g and 20.8 bar."""
+    p = p_amb + m g R T_c / (M V) with CEA's T_c 2550 K and M 18.856, g 1.2363 of the held composition and V 549.1 cm3 gives 336 bar. The demo torch takes 0.6 ms: 0.79 g and 21.1 bar."""
     from bsep_sim.feed.verdict import FAILED
     res = design_point(io.load(DEMO))
     m = 40e5 * 499.1e-6 / (0.93 * 1622.3)
-    g = 1.2213
-    G_ = math.sqrt(g) * (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1)))
-    bound = lambda kg: 101325.0 + kg * g * (G_ * 1622.3) ** 2 / 549.1e-6                     # noqa: E731
+    burst = lambda kg: 101325.0 + kg * 1.2363 * 8314.46 / 18.856 * 2550.2 / 549.1e-6          # noqa: E731
     a, b = (M.assess(res, IgniterStage(**{**EXAMPLE, "delay": d})) for d in (0.010, EXAMPLE["delay"]))
     assert m * 0.010 == pytest.approx(0.0132, abs=5e-5) and a["delay"]["mass"] == pytest.approx(m * 0.010, rel=2e-3)
-    assert a["delay"]["p_bound"] == pytest.approx(bound(m * 0.010), rel=5e-3) and a["delay"]["p_bound"] == pytest.approx(331e5, rel=2e-3)
+    assert a["delay"]["p_bound"] == pytest.approx(burst(m * 0.010), rel=5e-3) and a["delay"]["p_bound"] == pytest.approx(336e5, rel=2e-3)
     assert any(f.startswith("HARD START: 10.0 ms at full flow collects 13.2 g") for f in a["flags"])
-    assert b["delay"]["mass"] == pytest.approx(m * 6e-4, rel=2e-3) and b["delay"]["p_bound"] == pytest.approx(20.8e5, rel=0.01)
+    assert b["delay"]["mass"] == pytest.approx(m * 6e-4, rel=2e-3) and b["delay"]["p_bound"] == pytest.approx(21.1e5, rel=0.01)
     assert not any(f.startswith(FAILED) for f in b["flags"])
 
 

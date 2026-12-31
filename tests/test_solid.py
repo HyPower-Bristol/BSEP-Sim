@@ -40,7 +40,7 @@ def test_one_closed_solid_with_every_blend(built):
 def test_the_flange_has_metal_round_its_bolts(name):
     P = params.build_params(f"configs/{name}.yaml")
     E = solid.Engine(P)
-    assert E.lobe >= 1.5 * P["flange"]["bolt_d"]      # NASA RP-1228: never under 1.5 diameters
+    assert E.lobe >= 1.5 * P["flange"]["bolt_d"]      # NASA-STD-5020: never under 1.5 diameters
 
 
 def test_it_follows_the_design(built, meshes):

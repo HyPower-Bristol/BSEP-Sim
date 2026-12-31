@@ -2,6 +2,7 @@
 # Every block is used once so `bsep report` shows every section. Units are SI throughout (Pa, K, m, N, kg/s).
 # Start here: `bsep check configs/example_1kN_50bar.yaml`, then `bsep report configs/example_1kN_50bar.yaml`.
 # The report ends with exit code 3, solved with a failed check: the hot wall is above its limit.
+# Fails: Hot-wall temperature: 1798 K (at most 1089 K)
 schema_version: 2
 name: example_1kN_50bar
 operating:

@@ -3,7 +3,7 @@ schema_version: 2
 name: example_2kN_30bar_n2o_ethanol
 operating:
   pc: 3000000.0
-  of: 3.0
+  of: 2.5                # fuel rich, so that the jacket gets enough coolant to keep the hot wall under its limit
   eta_cstar: 0.9
   ox_T: 288.15
   oxidizer: N2O
@@ -33,13 +33,14 @@ cooling:
     throat: 0.00105
     exit: 0.00105
   height:
-    chamber: 0.0015
+    chamber: 0.00105
     throat: 0.00105
-    exit: 0.0015
+    exit: 0.00105
   wall:
     chamber: 0.0008
     throat: 0.0008
     exit: 0.0008
+  helix_deg: 30.0
   p_in: null
   T_in: 293.15
   n_stations: 60

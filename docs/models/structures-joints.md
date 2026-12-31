@@ -89,6 +89,7 @@ with \(h\) the thickness. \(W\) is the end load with \(r_1 = r_i\), and the load
 | The whole end load pulls at the bore | the longest arm it can have, the safe side. The stiffness of the chamber wall behind the ring is left out, also the safe side |
 | The flange ring is loaded evenly round the circle | few bolts far apart let it bow between them, and that is not calculated. NASA advises many bolts ([@nasa1976couplings]) |
 | Bolt head 1.5 times the bolt diameter | heads must fit round the circle, and between the seal and the rim |
+| The centre of a bolt hole stays 1.5 bolt diameters or more from the rim | from NASA-STD-5020 ([@nasa2012std5020], page 20 and section A.5), where it is a condition for a bolt of low fatigue risk and for assuming that the joint opens before the bolt breaks. It is no strength check: shear-out of the rim is not calculated |
 | Bolt strength is your input | it is used at the temperature you had in mind when you gave it |
 
 An O-ring is squeezed by 8 to 32 % of its thickness ([@nasa1976couplings], section 2.5.1.1.1), and it must fill less than the whole groove, because rubber does not compress. Its temperature limit comes from its supplier.
@@ -106,7 +107,7 @@ structures:
     bore: 0.062
     seal_diameter: 0.070
     bolt_circle: 0.090
-    outer_diameter: 0.108
+    outer_diameter: 0.114
     thickness: 0.013
     bolt: M8
     n_bolts: 12
@@ -130,8 +131,9 @@ The joint above on the demo engine, with a made-up flange, at 71 bar gauge, the 
 |---|---:|
 | Bolt, yield at proof pressure | +0.05 |
 | Bolt, ultimate at burst pressure | +0.29 |
-| Joint stays closed | +2.65 |
-| Flange ring, yield at proof pressure | +0.14 |
+| Joint stays closed | +2.60 |
+| Flange ring, yield at proof pressure | +0.23 |
+| Bolt holes clear of the rim | 0.00 |
 
 ## Verification
 

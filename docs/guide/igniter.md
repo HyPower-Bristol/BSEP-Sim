@@ -38,7 +38,7 @@ The demo torch burns 18 g/s of oxygen and IPA at 10 bar and has a 4.76 mm throat
 
 **Heat and flow** compares the torch with the engine flow. The demo torch gives 27 kW and is 1.4 % of the engine flow. The page lists two published igniters that lit an engine, at 0.15 to 0.40 % and at 1.6 to 2.3 %. No published rule for the smallest torch was found, so the page gives no pass. **Set the flow of the published torch** raises a smaller torch to 1.6 %.
 
-On **Late ignition**, enter the time from both propellants in the chamber to the flame under **Delay to burning**. The demo torch takes 0.6 ms, which is made up. With 10 ms the demo engine collects 13.2 g, which could give up to 331 bar if it all burnt at once. A delay of 1.18 ms keeps that bound at the 40 bar of the chamber at full flow. More flows into an empty chamber, so run the start as well.
+On **Late ignition**, enter the time from both propellants in the chamber to the flame under **Delay to burning**. The demo torch takes 0.6 ms, which is made up. With 10 ms the demo engine collects 13.2 g, which gives about 336 bar if it all burnt at once. A delay of 1.16 ms keeps that pressure at the 40 bar of the chamber at full flow. More flows into an empty chamber, so run the start as well.
 
 ## Time the start
 

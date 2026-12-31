@@ -44,7 +44,7 @@ def test_outside_port_stands_beside_the_chamber_on_a_lobe_of_the_flange():
     assert head["solids"][0]["a"][2] < P["frame"]["zc0"]      # into the flange, or the voxels keep a seam that reads as an overhang
     assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass", "pass", "for information"]
     lobe, boss = P["flange"]["solids"][0], head["solids"][0]
-    assert P["flange"]["R"] < q["centre_r"] + 1.0 and lobe["r"] == boss["r"] + P["defaults"]["joint_blend"] and lobe["a"][:2] == boss["a"][:2]      # the rim keeps its size
+    assert P["flange"]["R"] == pytest.approx(P["flange"]["pcd"] + 1.5 * P["flange"]["bolt_d"], abs=1e-3) and lobe["r"] == boss["r"] + P["defaults"]["joint_blend"] and lobe["a"][:2] == boss["a"][:2]      # the rim keeps its size
     assert P["flange"]["bbox"][3] >= q["centre_r"] + lobe["r"] - 1e-3 and 0.0 < q["dp_bar"] < 5.0
 
 

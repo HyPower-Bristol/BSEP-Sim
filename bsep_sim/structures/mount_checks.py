@@ -15,6 +15,7 @@ import numpy as np
 
 from bsep_sim.cad import body, mounts
 from bsep_sim.structures import chamber_wall as cw
+from bsep_sim.structures.joints import EDGE
 
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
 FS_YIELD, FS_ULT, FITTING = 1.25, 1.4, 1.15
@@ -282,10 +283,19 @@ def flange_bolts(P, cfg, moment, shear, no_load, share=1.0):
     return row(name, worst, "", tuple(missing) + tuple(no_load) + gasket)
 
 
+def bolt_edge(f, depth):
+    """Least distance from a bolt hole's centre to the scalloped rim against 1.5 diameters (joints.EDGE). The hole is taken for the bolt, the safe side."""
+    a = np.linspace(-math.pi / f["n"], math.pi / f["n"], 2001)
+    r = f["R"] - depth * (1.0 - np.cos(f["n"] * a)) / 2.0                 # body_shapes.notch_sdf
+    e = float(np.hypot(r * np.cos(a) - f["pcd"], r * np.sin(a)).min()) / f["bolt_d"]
+    return ["Bolt holes to the edge of the flange", PASS if e >= EDGE - 1e-6 else FAIL, f"{e:.2f} hole diameters, at least {EDGE:g} (NASA-STD-5020)"]
+
+
 def check_body(P, spec, cfg, thrust=None):
     """Rows for the Body features page: the scalloped flange under pressure and the ribs under an axial load (body.rib_load, or the thrust N)."""
     out = []
     if spec.get("scallop"):
+        out.append(bolt_edge(P["flange"], body.scallop_depth(P, spec)))
         name = "Scalloped flange, bending at the seal"
         p, seal, missing = pressure(cfg)
         mat = printed_material(cfg, spec.get("temperature"))
@@ -295,9 +305,9 @@ def check_body(P, spec, cfg, thrust=None):
         if seal is not None:
             r, pcd, t, n = seal / 2, f["pcd"] / 1e3, f["t"] / 1e3, int(f["n"])
             if (f["R"] - body.scallop_depth(P, spec)) / 1e3 < r:
-                return [[name, FAIL, "the scallops cut inside the seal"]] + ribs_row(spec, cfg, thrust)
+                return out + [[name, FAIL, "the scallops cut inside the seal"]] + ribs_row(spec, cfg, thrust)
             if r >= pcd:
-                return [[name, NOT, "the seal is not inside the bolt circle"]] + ribs_row(spec, cfg, thrust)
+                return out + [[name, NOT, "the seal is not inside the bolt circle"]] + ribs_row(spec, cfg, thrust)
             if p is not None and mat:
                 s = cfg.structures
                 sigma = 6 * (p * math.pi * r ** 2 / n) * (pcd - r) / (2 * math.pi * r / n * t ** 2)      # one bolt's share as a cantilever to the seal

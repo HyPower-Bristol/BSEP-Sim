@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import threading
 
 import yaml
@@ -44,7 +45,8 @@ def _list(folder):
             continue
         title, engine = _head(p)
         if engine:
-            out.append(dict(name=p.stem, title=title, modified=p.stat().st_mtime))
+            fails = re.search(r"^# Fails: (.+)$", p.read_text(encoding="utf-8"), re.M)      # an example says in its file which of its own checks it fails
+            out.append(dict(name=p.stem, title=title, modified=p.stat().st_mtime, fails=fails and fails[1].strip()))
     return out
 
 

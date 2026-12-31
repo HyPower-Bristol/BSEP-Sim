@@ -156,7 +156,7 @@ def published():
 
 def assess(res, stage: IgniterStage):
     """`res` is an EngineResult of the design point."""
-    from bsep_sim.feed.transient import burnable, ignition_bound
+    from bsep_sim.feed.transient import burnt_gas, ignition_pressure
     cfg = res.config
     o, dev = cfg.operating, stage.device
     mf, mo = float(res.mdot_fuel), float(res.mdot_ox)
@@ -189,9 +189,8 @@ def assess(res, stage: IgniterStage):
     if tor and mdot / m < D.LIT_LOWEST:
         flags.append(f"Torch flow is {100 * mdot / m:.2f} % of the engine flow, below the smallest published share that lit an engine ({100 * D.LIT_LOWEST:.2f} %)")
     # collected propellant per second of delay at the full flow, and the delay that reaches a pressure if it all burns at once
-    burn, of = burnable(mf, mo)
-    g, V = float(res.perf.gamma_chamber), float(res.contour.chamber_volume())
-    per_kg = ignition_bound(1.0, float(res.perf.cstar), g, V, 0.0)
+    burn, V = m, float(res.contour.chamber_volume())          # at the mixture the engine burns, so all of it counts
+    per_kg = ignition_pressure(1.0, *burnt_gas(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, fuel_T=o.fuel_T, **o.prop), V, 0.0)
     lim = stage.p_limit or o.pc
     late = dict(collect=burn, volume=V, bound_per_kg=per_kg, p_limit=lim, mass_limit=(lim - o.p_amb) / per_kg, delay_limit=(lim - o.p_amb) / per_kg / burn,
                 delay=stage.delay, checked=bool(stage.delay), mass=None, p_bound=None)
@@ -203,7 +202,7 @@ def assess(res, stage: IgniterStage):
         flags.append(f"NOT CHECKED: no ignition delay above 0 is entered, so late ignition was not checked. {late['delay_limit'] * 1e3:.2f} ms at full flow reaches the limit")
     if stage.delay and stage.delay > late["delay_limit"]:
         flags.append(f"HARD START: {stage.delay * 1e3:.1f} ms at full flow collects {late['mass'] * 1e3:.1f} g. Burnt at once it gives {late['p_bound'] / BAR:.0f} bar, above the "
-                     f"{lim / BAR:.0f} bar limit (upper bound, UNVALIDATED)")
+                     f"{lim / BAR:.0f} bar limit (even pressure, a wave can go higher, UNVALIDATED)")
     if tor and dev.pc < o.pc:
         flags.append(f"The torch runs at {dev.pc / BAR:.0f} bar, below the {o.pc / BAR:.0f} bar engine: shut or purge it before the engine pressure passes {tor['p_unchoke'] / BAR:.1f} bar")
     flags.append("Whether the igniter lights this engine is UNVALIDATED: the heat share and the published flow shares are guides")

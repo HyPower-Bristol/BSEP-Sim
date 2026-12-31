@@ -191,9 +191,9 @@ def test_the_apps_cell_against_the_curved_solution(w, p, h_c, closeout):
     assert m.p[0].max() == pytest.approx(p / 2) and len(T) == m.p.shape[1]               # drawn unrolled: x is the arc at the channel floor
 
 
-# flat cell before, ring cell now, at the march's hottest point
-CELLS = {"demo_3kN_40bar": (1210.8, 1191.4), "example_1kN_50bar": (1829.5, 1784.6), "example_2kN_30bar_lox_methane": (1418.5, 1394.2), "example_2kN_30bar_lox_rp1": (1662.4, 1633.1),
-         "example_2kN_30bar_n2o_ethanol": (1215.6, 1197.0), "example_2kN_30bar_n2o_ipa": (1175.7, 1158.2)}
+# flat cell before (channels 1.00 mm wide on the 1 and 2 kN engines), ring cell now (1.05 mm), at the march's hottest point
+CELLS = {"demo_3kN_40bar": (1210.8, 1191.4), "example_1kN_50bar": (1829.5, 1791.3), "example_2kN_30bar_lox_methane": (1418.5, 1396.3), "example_2kN_30bar_lox_rp1": (1662.4, 1646.0),
+         "example_2kN_30bar_n2o_ethanol": (None, 1058.1), "example_2kN_30bar_n2o_ipa": (None, 971.3)}      # these two were changed after the flat cell was dropped
 
 
 @pytest.mark.parametrize("psi", [0.8, 1.25])
@@ -225,7 +225,7 @@ def test_public_designs_and_the_stated_shortfall_of_the_1d_wall():
         s = tier3.TASKS["wall2d"](c, {}, Ctx())["stations"][0]
         assert s["fe"]["T_wg_max"] == pytest.approx(ring, abs=1.5), name
         gap[name] = s["fe"]["T_wg_max"] - s["march"]["T_wg"]
-    assert max(gap.values()) == gap["example_2kN_30bar_lox_methane"] == pytest.approx(ws.ONE_D_LOW, abs=1.5)
+    assert max(gap.values()) == gap["example_2kN_30bar_lox_methane"] == pytest.approx(74.0, abs=1.5) and ws.ONE_D_LOW >= 74.0      # 80 with channels 1.00 mm wide, kept as the safe side
     assert min(gap.values()) == gap["example_2kN_30bar_lox_rp1"] == pytest.approx(-ws.ONE_D_HIGH, abs=1.5)
     assert gap["demo_3kN_40bar"] == pytest.approx(ws.ONE_D_LOW_DEMO, abs=1.5)
 
