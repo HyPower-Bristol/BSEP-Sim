@@ -30,9 +30,10 @@ public sealed class Prims
             Vector3 ax = q.b - q.a; float len = ax.Length(); ax /= len;
             float s = q.kind == "ball" ? (p - q.a).Length() - q.r0 : ConeCyl(p, q.a, ax, len, q.r0, q.r1);
             if (q.clip) s = MathF.Max(s, -Vector3.Dot(p - q.cp, q.cn));
-            if (q.chamfer > 0)      // the rim of the clipped end, over the axis only: under it the slope would not print
+            if (q.chamfer > 0)      // the rim of the clipped end, over the axis only: under it the slope would not print, so there the edge is just broken
             {
                 float c = q.chamfer * Math.Clamp(p.Z - (q.a + ax * Vector3.Dot(p - q.a, ax)).Z, 0f, 1f);
+                c = MathF.Max(c, MathF.Min(q.chamfer, 0.2f));
                 s = MathF.Max(s, (Vector3.Cross(p - q.a, ax).Length() - q.r0 - Vector3.Dot(p - q.cp, q.cn) + c) * 0.7071f);
             }
             if (q.clip2) s = MathF.Max(s, -Vector3.Dot(p - q.cp2, q.cn2));

@@ -144,7 +144,7 @@ def test_the_app_payload(methane):
     t = compute.tier2(c, dict(hand_checks=False))
     row = next(r for r in t["limits"] if r["name"] == "fuel_p_margin")
     assert row["ok"] is None and row["close"] and "can read low" in row["note"] and any(f.startswith(FLAG) for f in t["flags"])
-    assert t["summary"]["fuel_jacket_dp_add_max"] == pytest.approx(62.9e5, rel=0.01)
+    assert t["summary"]["fuel_jacket_dp_add_max"] == pytest.approx(56.3e5, rel=0.01)
     d = tier3.TASKS["st_opmap"](c, dict(pc_bar=[30.0], of=[3.0]), Ctx())
     assert d["jacket_dp_note"].startswith(FLAG) and d["points"][0]["margin_close"]
     assert "This holds for 1 of 1 rows" in d["jacket_dp_note"]

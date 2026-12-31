@@ -71,7 +71,7 @@ NODES = [
     Node("chamber", "engine", "Chamber jacket", "jacket_chamber", 0.2, "injector face to throat: liner, channels, their split if the config has one, finished hot-wall tag", tag="finish"),
     Node("nozzle", "engine", "Nozzle jacket", "jacket_nozzle", 0.2, "throat to exit plane: liner and channels", support=("jacket_chamber",)),
     Node("head_ring", "engine", "Head manifold", "head_ring", 0.2, "outlet ring at the injector end, with its outside port or its passages into the injector", support=("flange", "jacket_chamber")),
-    Node("exit_ring", "engine", "Inlet manifold", "exit_ring", 0.2, "inlet ring at the nozzle end and the inclined tapped boss", support=("jacket_nozzle",)),
+    Node("exit_ring", "engine", "Inlet manifold", "exit_ring", 0.2, "inlet ring at the nozzle end and the inclined tapped boss", support=("jacket_nozzle", "jacket_chamber")),
     Node("flange", "engine", "Flange", "flange", 0.15, "chamber flange: disc, piston bore, bolt circle, manifold passages"),
     Node("injector_face", "injector", "Injector face plate", "injector_face", 0.1, "initial design: fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector output", machined=True),
     Node("injector_posts", "injector", "LOx post plate", "injector_posts", 0.1, "initial design: LOx posts, swirl stages and manifold, drawn from the injector output", machined=True),
@@ -353,7 +353,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         oh_stl, oh_note = sr["stl"], "overhang measured with " + ", ".join(node.support) + " in place"
     chk = _checks.check(rep, limits, oh_stl=oh_stl, oh_note=oh_note, machined=node.machined)
     out = dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=window, stl=rep["stl"], volume_mm3=rep["volume_mm3"],
-               bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], checker=checker_hash(), cached=False)
+               bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], triangles=rep["triangles"], peak_bytes=rep.get("peak_bytes") or None, checker=checker_hash(), cached=False)
     if node.kind == "assembly":
         add = P["defaults"]["base_h"] + P["defaults"]["stock_h"]
         for i, c in enumerate(out["checks"]):

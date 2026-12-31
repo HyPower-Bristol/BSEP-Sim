@@ -136,7 +136,7 @@ void Task()
         double secs = (DateTime.Now - t0).TotalSeconds;
         Console.WriteLine($"{part}{suffix}: {msh.nTriangleCount()} triangles, volume {vol / 1000:F3} cm3, {secs:F0} s");
         var rep = new Dictionary<string, object> { ["part"] = part + suffix, ["voxel_mm"] = voxel, ["stl"] = path, ["volume_mm3"] = vol, ["triangles"] = msh.nTriangleCount(),
-            ["bbox_min"] = new[] { mb.vecMin.X, mb.vecMin.Y, mb.vecMin.Z }, ["bbox_max"] = new[] { mb.vecMax.X, mb.vecMax.Y, mb.vecMax.Z }, ["seconds"] = secs, ["topology"] = topo };
+            ["bbox_min"] = new[] { mb.vecMin.X, mb.vecMin.Y, mb.vecMin.Z }, ["bbox_max"] = new[] { mb.vecMax.X, mb.vecMax.Y, mb.vecMax.Z }, ["seconds"] = secs, ["peak_bytes"] = Peak.Bytes(), ["topology"] = topo };
         File.WriteAllText(Path.Combine(outDir, $"{part}{suffix}.json"), JsonSerializer.Serialize(rep, new JsonSerializerOptions { WriteIndented = true }));
     }
     catch (Exception e)
@@ -169,6 +169,22 @@ sealed class FuncImplicit(Func<Vector3, float> f) : IImplicit
     public float fSignedDistance(in Vector3 p) => f(p);
 }
 
+
+/// <summary>Most memory this process has held, bytes, or 0 where it cannot be read. .NET has no value for it on macOS.</summary>
+static partial class Peak
+{
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "getrusage")] static extern int GetRUsage(int who, long[] usage);
+    public static long Bytes()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows()) return System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64;
+            var u = new long[36];      // struct rusage: two timevals of 16 bytes, then ru_maxrss, in bytes on macOS and kB on Linux
+            return GetRUsage(0, u) == 0 ? u[4] * (OperatingSystem.IsMacOS() ? 1 : 1024) : 0;
+        }
+        catch (Exception) { return 0; }
+    }
+}
 
 static class Topo
 {

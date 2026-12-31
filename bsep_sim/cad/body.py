@@ -7,6 +7,7 @@ Inside this file `u` is the distance from the injector face along the axis and `
 import math
 
 import numpy as np
+from scipy import ndimage
 
 from bsep_sim.cad.body_shapes import mesh, notch_sdf, polygon_sdf, rib_outline
 
@@ -21,11 +22,15 @@ def round_union(a, b, r):
     return np.maximum(r, np.minimum(a, b)) - np.hypot(np.maximum(r - a, 0), np.maximum(r - b, 0))
 
 
+SOFT = 0.8      # grid steps, the width of the smoothing that breaks sharp edges
+
+
 def _surface(fn, lo, hi, h):
     """(V, F, N) of fn(u, a, b) < 0 sampled on the box lo..hi. N: one normal per triangle corner, smooth except at sharp edges."""
     n = [max(int(math.ceil((q - p) / h)) + 3, 4) for p, q in zip(lo, hi)]
     o = [p - h for p in lo]
     f = fn(*np.meshgrid(*[o[k] + h * np.arange(n[k]) for k in range(3)], indexing="ij", sparse=False))
+    f = ndimage.gaussian_filter(f, SOFT)      # breaks the sharp edges by about a grid step: a sharp edge across the grid comes out as steps. Flat faces stay where they are
     for k in range(3):      # closed whatever the box cuts
         for end in (0, -1):
             face = [slice(None)] * 3
@@ -229,7 +234,7 @@ def cad_files(P, node_kind, d, voxel):
                 meshes = [m for m in meshes if (m[0][:, 2].mean() < split) == (node_kind == "jacket_chamber")]
             if grid:
                 mid = None if node_kind == "assembly" else ("low" if node_kind == "jacket_chamber" else "high")
-                got = isogrid.shell(P, grid, mount, max(voxel, 0.5), split if mid else None, mid == "high")
+                got = isogrid.shell(P, grid, mount, max(voxel, 0.4), split if mid else None, mid == "high")
                 if got:
                     meshes.append(got[0][:2])
             add = meshes + add

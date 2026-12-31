@@ -214,7 +214,7 @@ def test_every_example_gives_a_sheet(name, tmp_path):
 def test_the_wall_limit_is_the_end_of_the_yield_table():
     ds = D.build(io.load(ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml"))
     r = by(ds, "Peak hot-wall T")
-    assert r.limit.startswith("<= 1089 K") and r.check.startswith("OUTSIDE by 66")
+    assert r.limit.startswith("<= 1089 K") and r.check.startswith("OUTSIDE by 77")
     assert D._limits(ds.cfg)[0].T_wg_limit == pytest.approx(1088.7, abs=0.1)          # the line in the figure
 
 

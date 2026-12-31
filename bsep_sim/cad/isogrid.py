@@ -8,6 +8,7 @@ cells keep their shape and close up all the way round on any contour. Meshes are
 import math
 
 import numpy as np
+from scipy import ndimage
 
 from bsep_sim.cad import body
 from bsep_sim.structures.isogrid import families
@@ -138,6 +139,7 @@ def heights(P, spec, mount, u, th):
                 h = np.where(u < c, np.maximum(h, 1 - np.clip(e / max(hmm, rise), 0, 1)), h)
             band = np.maximum(band, np.where((u >= u[i0]) & (u <= u[i1]), h, 0))
     H = np.maximum(H * inside[:, None], band[:, None]) * hmm
+    H = ndimage.gaussian_filter(H, body.SOFT, mode=("nearest", "wrap"))      # breaks the rib edges, as body._surface does
     if mount and mount["type"] != "plate":
         from bsep_sim.cad import mounts
         g = mounts.layout(P, mount)

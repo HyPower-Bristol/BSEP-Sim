@@ -87,15 +87,15 @@ def test_the_comparison_is_written_with_its_marks(tmp_path, capsys):
 
 
 def test_the_comparison_marks_what_failed_and_what_is_open(tmp_path, capsys):
-    """The wall of the 1 kN example is at 1791 K, above melting, and the table of results alone does not say so."""
+    """The wall of the 1 kN example is at 1798 K, above melting, and the table of results alone does not say so."""
     ex = ROOT / "configs/example_1kN_50bar.yaml"
     assert cli.main(["diff", str(DEMO), str(ex), "-o", str(tmp_path)]) == 0
     out, md = capsys.readouterr().out, (tmp_path / "design_diff.md").read_text(encoding="utf-8")
     assert re.search(r"A, demo_3kN_40bar: 1 failed, \d+ not checked, [1-9]\d* need a decision, [1-9]\d* rest on an assumption", out)
-    assert "B, example_1kN_50bar: 1 failed" in out and re.search(r"FAILED\s+Hot-wall temperature\s+T_wg max 1791 K", out)
+    assert "B, example_1kN_50bar: 1 failed" in out and re.search(r"FAILED\s+Hot-wall temperature\s+T_wg max 1798 K", out)
     part = md[md.index("Checks that failed, are open or need a decision"):md.index("Inputs that differ")]
     a, b = part.split("B, example_1kN_50bar")
-    assert "| Coolant side |" in a and "NOT CHECKED" in a and a.count("FAILED") == 1 and "| Shakedown, thermal and pressure stress |" in a and re.search(r"\| Hot-wall temperature \| T_wg max 1791 K.*FAILED", b)
+    assert "| Coolant side |" in a and "NOT CHECKED" in a and a.count("FAILED") == 1 and "| Shakedown, thermal and pressure stress |" in a and re.search(r"\| Hot-wall temperature \| T_wg max 1798 K.*FAILED", b)
     js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     assert "openHTML(ok) : '') + diffHTML()" in js and "'Failed', l.label" in js
 

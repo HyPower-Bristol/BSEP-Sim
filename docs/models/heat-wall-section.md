@@ -155,6 +155,8 @@ The cell at the hottest station (temperature and stress, thermocouple readings) 
 
 The stress is elastic and solved on the unrolled section with the temperatures of the ring.
 
+The 1 kN and 2 kN rows are from before their channels were widened from 1.00 to 1.05 mm, the least width that keeps 1.0 mm in a built part. That makes their walls 7 to 17 K hotter in the march.
+
 ## Checks
 
 | Check | Result |
