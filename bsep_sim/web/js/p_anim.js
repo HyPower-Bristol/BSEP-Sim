@@ -43,18 +43,18 @@ function svgImage(svg) {
   })
 }
 async function animRecord(id, btn) {
-  const a = AN[id]; if (!a || !a.rec) return; if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { log('err', 'This browser cannot record video'); return }
+  const a = AN[id]; if (!a || !a.rec) return; if (!videoTypes(true).length) { log('err', 'This browser cannot record video'); return }
   if (a.recording) return; a.recording = true; animPause(id); const keep = a.u, fps = 20, n = Math.max(20, Math.round(a.dur / a.speed * fps)), orig = btn ? btn.textContent : '';
   try {
     const sc = 1.5, probe = a.rec(), W = Math.round(probe.w * sc / 2) * 2, H = Math.round(probe.h * sc / 2) * 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), bg = getComputedStyle(document.body).backgroundColor;
-    const stream = cv.captureStream(0), track = stream.getVideoTracks()[0], mt = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)), rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 4e6 }), chunks = [];
+    const stream = cv.captureStream(0), track = stream.getVideoTracks()[0], mt = videoTypes(true)[0], ext = /mp4/.test(mt) ? '.mp4' : '.webm', rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 4e6 }), chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data); const done = new Promise(r => rec.onstop = r); rec.start();
     for (let k = 0; k <= n; k++) {
       const t0 = performance.now(); animSet(id, k / n); const r = a.rec(); g.fillStyle = bg; g.fillRect(0, 0, W, H);
       for (const el of r.els) { const bb = el.getBoundingClientRect(), ox = (bb.left - probe.x0) * sc, oy = (bb.top - probe.y0) * sc; if (el.tagName === 'canvas' || el.tagName === 'CANVAS') g.drawImage(el, ox, oy, bb.width * sc, bb.height * sc); else { const img = await svgImage(el); g.drawImage(img, ox, oy, bb.width * sc, bb.height * sc) } }
       track.requestFrame && track.requestFrame(); if (btn) btn.textContent = 'Saving ' + Math.round(k / n * 100) + ' %'; await new Promise(r => setTimeout(r, Math.max(0, 1000 / fps - (performance.now() - t0))))
     }
-    rec.stop(); await done; const blob = new Blob(chunks, { type: 'video/webm' }); if (blob.size < 1000) throw new Error('the recording is empty'); saveBlob(blob, designName() + '_' + id + '.webm'); log('ok', 'Saved ' + designName() + '_' + id + '.webm (' + Math.round(blob.size / 1024) + ' kB)'); a.lastVideo = blob.size
+    rec.stop(); await done; const blob = new Blob(chunks, { type: mt.split(';')[0] }); if (blob.size < 1000) throw new Error('the recording is empty'); saveBlob(blob, designName() + '_' + id + ext); log('ok', 'Saved ' + designName() + '_' + id + ext + ' (' + Math.round(blob.size / 1024) + ' kB)'); a.lastVideo = blob.size
   } catch (e) { log('err', 'Could not save the video: ' + e.message) } finally { a.recording = false; if (btn) btn.textContent = orig; animSet(id, keep) }
 }
 /* the frame a recording uses: the chart svgs (and a canvas) inside one element, in page order */

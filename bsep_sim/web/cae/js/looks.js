@@ -142,12 +142,18 @@
       legend(S, out); return await png(out);
     } finally { back(); }
   };
-  L.videoType = () => (window.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) : null) || null;
+  let empty = [];      // formats the browser says it records and then writes nothing in (WebKit with H.264 High)
+  const types = () => videoTypes().filter(t => !empty.includes(t));
+  L.videoType = () => types()[0] || null;
   /* frames held as pictures, played into the recorder at the true frame rate */
   const play = async (out, frames, fps, job) => {
-    const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); }, n = frames.length, type = L.videoType();
-    await draw(0);
-    const mr = new MediaRecorder(out.captureStream(fps), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
+    for (let type; (type = L.videoType());) { const b = await playAs(type, out, frames, fps, job); if (b.size > 1000) return b; empty.push(type); }
+    empty = []; throw new Error('the recording is empty. The 4K picture still works.');
+  };
+  const playAs = async (type, out, frames, fps, job) => {
+    const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); }, n = frames.length;
+    await draw(0);      // no frame rate is given to captureStream: Firefox drops a third of the frames when it is
+    const mr = new MediaRecorder(out.captureStream(), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
     mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
     const t0 = performance.now();
     try {

@@ -445,7 +445,7 @@
     const F = this.F, el = this.leg; if (!F) { el.hidden = true; el.innerHTML = ''; return; }
     const pal = A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT, lv = []; for (let i = 12; i >= 0; i--) lv.push(F.lo + (F.hi - F.lo) * i / 12);
     el.hidden = false; el.innerHTML = '<div class="lt">' + H(F.name) + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + C.swatch(C.palN(C.NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(F.id, v) + '</span></div>').join('') + '</div></div><div class="lu">' + H(F.unit || '') + '</div>'
-      + (this.st.flow ? '<div class="lu" style="margin-top:4px;border-top:1px solid #bbb;padding-top:3px">Particles: coolant T, K</div><div class="pgrad" style="background:linear-gradient(90deg,' + pal.join(',') + ')"></div><div class="prow"><span>' + Math.round(this.tbRange()[0]) + '</span><span>' + Math.round(this.tbRange()[1]) + '</span></div>' : '');
+      + (this.st.flow ? '<div class="lk"><div class="lu" style="margin-top:4px;border-top:1px solid #bbb;padding-top:3px">Particles: coolant T, K</div><div class="pgrad" style="background:linear-gradient(90deg,' + pal.join(',') + ')"></div><div class="prow"><span>' + Math.round(this.tbRange()[0]) + '</span><span>' + Math.round(this.tbRange()[1]) + '</span></div></div>' : '') + C.legStrip(H(F.name + (F.unit ? ', ' + F.unit : '')), F.lo, F.hi, v => fmtv(F.id, v));
   };
   VP.tbRange = function () { const L = this.model && this.model.L; if (!L) return [293, 600]; const a = L.T_b.filter(Number.isFinite); return [Math.min(...a), Math.max(...a)]; };
 
@@ -454,7 +454,7 @@
   VP.size = function () { const r = this.root; return this.shot ? this.shot.slice() : [Math.max(1, r.clientWidth), Math.max(1, r.clientHeight)]; };
   VP.halfH = function () { return this.cam.dist * Math.tan(this.cam.fov / 2); };
   VP.fit = function () {
-    const g = this.g; if (!g) return; const { b, r, u } = this.basis(), [W, Hh] = this.size(); if (W < 50 || Hh < 50) { this.needFit = true; return; } this.needFit = false; const asp = W / Hh, c = this.cam, ctr = [(g.x0 + g.x1) / 2, 0, 0], ty = Math.tan(c.fov / 2) * 0.93, tx = ty * asp; let d = 1;
+    const g = this.g; if (!g) return; const { b, r, u } = this.basis(), [W, Hh] = this.size(); if (W < 50 || Hh < 50) { this.needFit = true; return; } this.needFit = false; const asp = W / Hh, c = this.cam, ctr = [(g.x0 + g.x1) / 2, 0, 0], room = !this.shot && W < C.SLIM ? Math.max(0.3, 1 - 110 / Hh) : 1, ty0 = Math.tan(c.fov / 2) * 0.93, tx = ty0 * asp, ty = ty0 * room; let d = 1;      // a narrow view has the buttons above the engine and the colour key below it
     c.target = ctr; const R = Math.max(g.rmax, ...Object.values(this.fitCache || {}).map(e => e.reach));
     const F_ = Object.values(this.fitCache || {}), x0 = Math.min(g.x0 - 22, ...F_.map(e => e.x0)), x1 = Math.max(g.x1, ...F_.map(e => e.x1));
     c.target = [(x0 + x1) / 2, 0, 0]; ctr[0] = c.target[0];
@@ -635,13 +635,13 @@
     c.fillStyle = '#2755d6'; c.beginPath(); c.arc(o[0], o[1], 3.2, 0, TAU); c.fill();
   };
   VP.updateCaption = function () {
-    const o = this.opts, F = this.F, s = this.st, t = [];
+    const o = this.opts, F = this.F, s = this.st, t = [], slim = this.root.clientWidth < C.SLIM;
     t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero() && !this.bu) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
-    t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
+    const n = t.length; t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (F && F.id === 'press' && this.model && this.model.pressNote && !o.test) { t[1] += ', ' + ku('P') + '(abs)'; t.push(...this.model.pressNote); }
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
     const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => kd('Lmm', v.x * 1e-3, U.l === 'in' ? 2 : 1)).join(', ') + ' ' + ku('Lmm') + ', depths ' + tcm[0].depths.map(v => sig(KIND.Lmm.to(v * 1e-3), 3)).join(', ') + ' ' + ku('Lmm'));
-    const txt = t.join('\n'); if (txt !== this._cap) { this._cap = txt; this.capEl.textContent = txt; }
+    const txt = this._cap = t.join('\n'), shown = slim ? t.slice(1, n - 1).concat(t.slice(n + 1)).join('\n') : txt; if (this.capEl.textContent !== shown) this.capEl.textContent = shown;      // a narrow view keeps only what its key and the page title do not say
   };
 
   /* ---- coolant particles ---- */
@@ -757,7 +757,7 @@
     const b = (a, t, tip) => '<button class="v3b" data-v3="' + a + '" title="' + (tip || t) + '">' + t + '</button>';
     this.bar.innerHTML = b('view:iso', 'Iso', 'Isometric view') + b('view:front', 'Front', 'Side elevation, axis horizontal') + b('view:top', 'Top', 'Looking down') + b('view:axis', 'Axis', 'Looking along the engine axis') + '<span class="v3s"></span>'
       + b('persp', 'Persp', 'Perspective or orthographic') + b('fit', 'Fit', 'Fit the engine to the view (double click)') + b('edges', 'Edges', 'Channel edges and feature rings') + '<span class="v3s"></span>'
-      + (V.looks ? V.looks.select() : '') + b('panel', 'Options', 'Parts, cuts, field, flow') + b('export', 'Export', '4K picture or turntable video') + b('png', ICONS.png, 'Save a PNG') + b('rec', '<span class="v3ic">' + ICONS.rec + '</span><span class="v3t"></span>', 'Record a WebM clip');
+      + (V.looks ? V.looks.select() : '') + b('panel', 'Options', 'Parts, cuts, field, flow') + b('export', 'Export', '4K picture or turntable video') + b('png', ICONS.png, 'Save a PNG') + b('rec', '<span class="v3ic">' + ICONS.rec + '</span><span class="v3t"></span>', 'Record a clip');
     this.updateBar();
   };
   VP.updateBar = function () {
@@ -798,10 +798,10 @@
   };
   VP.snapshot = function () { this.draw(); this.compose().toBlob(bl => { if (bl) saveBlob(bl, 'bsep_3d_' + (this.fieldId || 'plain') + '.png'); }); };
   VP.startRec = function () {
-    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { C.log('This browser cannot record the 3-D view.', 'w'); return; }
-    this.draw(); const cv_ = this.recCanvas = this.compose(), stream = cv_.captureStream(30), mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); if (!mime) { C.log('This browser cannot record WebM.', 'w'); return; }
+    if (!videoTypes(true).length) { C.log('This browser cannot record the 3-D view.', 'w'); return; }
+    this.draw(); const cv_ = this.recCanvas = this.compose(), stream = cv_.captureStream(30), mime = videoTypes(true)[0], ext = /mp4/.test(mime) ? 'mp4' : 'webm';
     const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
-    mr.onstop = () => { const bl = new Blob(chunks, { type: 'video/webm' }); this.lastRec = bl.size; if (!this.recDiscard) saveBlob(bl, 'bsep_3d_' + (this.fieldId || 'plain') + '.webm'); this.rec = null; this.updateBar(); };
+    mr.onstop = () => { const bl = new Blob(chunks, { type: 'video/' + ext }); this.lastRec = bl.size; if (!this.recDiscard) { if (bl.size > 1000) saveBlob(bl, 'bsep_3d_' + (this.fieldId || 'plain') + '.' + ext); else C.log('Not saved: the recording is empty.', 'w'); } this.rec = null; this.updateBar(); };
     this.rec = { mr, t0: performance.now(), canvas: cv_ }; this.recDiscard = false; mr.start(250); this.updateBar(); this.invalidate();
   };
   VP.recFrame = function () { const r = this.rec; if (!r) return; const c = this.compose(), x = r.canvas.getContext('2d'); if (c.width === r.canvas.width && c.height === r.canvas.height) { x.clearRect(0, 0, c.width, c.height); x.drawImage(c, 0, 0); } this.updateBar(); };

@@ -98,7 +98,9 @@
   const palCache = {};
   const palN = (n, cm) => { const base = cm || cmapC(), key = base[0] + n; if (palCache[key]) return palCache[key]; const b = base.map(hx), out = []; for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) * (b.length - 1) : 0, j = Math.min(b.length - 2, Math.floor(t)), u = t - j; out.push('#' + b[j].map((v, k) => Math.round(v + (b[j + 1][k] - v) * u).toString(16).padStart(2, '0')).join('')); } return (palCache[key] = out); };
   const NB = () => A.nb || 48;
-  const swatch = pal => { const n = pal.length; return '<div class="lsw" style="background:linear-gradient(to top,' + pal.map((c, i) => c + ' ' + (i / n * 100).toFixed(3) + '% ' + ((i + 1) / n * 100).toFixed(3) + '%').join(',') + ')"></div>'; };
+  const swatch = (pal, dir) => { const n = pal.length; return '<div class="lsw" style="background:linear-gradient(to ' + (dir || 'top') + ',' + pal.map((c, i) => c + ' ' + (i / n * 100).toFixed(3) + '% ' + ((i + 1) / n * 100).toFixed(3) + '%').join(',') + ')"></div>'; };
+  /* the same key as one line of height, for a view narrower than SLIM: css/responsive.css shows this one there and the tall one elsewhere */
+  const SLIM = 500, legStrip = (name, lo, hi, f) => '<div class="ls"><div class="lsh">' + name + '</div>' + swatch(palN(NB()), 'right') + '<div class="lsn">' + [0, 1, 2, 3, 4].map(i => '<span>' + f(lo + (hi - lo) * i / 4) + '</span>').join('') + '</div></div>';
   const band = (f, v, m) => { const [lo, hi] = m.ranges[f], n = NB(); return palN(n)[Math.max(0, Math.min(n - 1, Math.floor((v - lo) / ((hi - lo) || 1) * n)))]; };
   const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
   const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
@@ -133,9 +135,9 @@
 
   /* ---- section drawing (half section, mirrored) ---- */
   function section(W, H_, m, o) {
-    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - 22, vs = 1;      /* the lines of text stand below the drawing */
+    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, slim = W < SLIM, cy = H_ / 2 - (slim ? 5 : 22), vs = 1;      /* the lines of text stand below the drawing, and the key of a narrow view above it */
     const rout = Math.max(m.rmax, ...m.gxs.map(x => m.rAt(x) + (m.wallAt(x) + m.hAt(x) + m.shellT) * WK));
-    const ML = o.f === 'press' && W > 900 ? 330 : W > 450 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - 42) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
+    const ML = o.f === 'press' && W > 900 ? 330 : W > 450 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - (slim ? 72 : 42)) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
     const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
     const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
     const xs = NB() > 12 ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs;
@@ -197,7 +199,8 @@
     if (['plain', 'assign', 'elements'].includes(f) || f === 'press' && !m.L) return '';
     const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');
-    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + (f === 'roof' ? ' from vertical<br>' + C.overLimitText() : '') + '</div></div>';
+    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + (f === 'roof' ? ' from vertical<br>' + C.overLimitText() : '') + '</div>'
+      + legStrip(FNAME[f] + (unit ? ', ' + unit : '') + (f === 'roof' ? ' from vertical, ' + C.overLimitText() : ''), lo, hi, v => fmtv(f, v)) + '</div>';
   }
   C.overLimitText = () => { const c = ((engine.s.t1 || {}).circuits || [])[0], l = C.overhangLimit(c && c.printability); return (l.set ? 'print limit ' : 'usual limit ') + fmt(l.v, 0) + '°'; };
   function keyLegend(f, m) {
@@ -261,6 +264,6 @@
   /* the stage field switch and spectrum toggle live in the content header, so they take the stage accent */
   C.setField = k => { A.field[A.stage] = k; log('vp.odbDisplay.setPrimaryVariable(variableLabel=\'' + FNAME[k] + '\')'); C.renderHead(); C.drawView(); };
   const log = m => C.log(m);
-  C.fieldName = FNAME; C.RAINBOW = RAINBOW; C.PERCEPT = PERCEPT; C.palN = palN; C.dispV = dispV; C.dispU = dispU; C.swatch = swatch; C.NB = NB;
+  C.fieldName = FNAME; C.RAINBOW = RAINBOW; C.PERCEPT = PERCEPT; C.palN = palN; C.dispV = dispV; C.dispU = dispU; C.swatch = swatch; C.legStrip = legStrip; C.SLIM = SLIM; C.NB = NB;
   C.viewValue = value;
 })(CAE);
