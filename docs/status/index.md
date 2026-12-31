@@ -18,23 +18,23 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 15 | 1 | 1 |
+| CAD and manufacturing | 0 | 8 | 10 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 2 | 3 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
-| Cross-cutting | 0 | 1 | 16 | 9 | 0 |
-| Data reduction and comparison with a fire | 0 | 7 | 5 | 1 | 0 |
-| Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
+| Cross-cutting | 0 | 8 | 9 | 9 | 0 |
+| Data reduction and comparison with a fire | 0 | 11 | 1 | 1 | 0 |
+| Design modes (fixed / solved / range / target / limit) | 0 | 6 | 3 | 2 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
 | Injector and stability | 1 | 11 | 1 | 1 | 0 |
 | Learning and basic performance | 0 | 14 | 2 | 2 | 0 |
-| Optimisation and studies | 0 | 6 | 8 | 0 | 0 |
-| Reports, review, sponsor | 0 | 1 | 8 | 1 | 0 |
+| Optimisation and studies | 0 | 12 | 2 | 0 | 0 |
+| Reports, review, sponsor | 0 | 3 | 6 | 1 | 0 |
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 32 | 5 | 3 |
-| tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **110** | **119** | **42** | **7** |
+| tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
+| **All** | **3** | **140** | **88** | **43** | **7** |
 
 ## Learning and basic performance
 
@@ -94,7 +94,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
 | H01 | Steady regenerative march: wall temperatures, heat flux, coolant T and p along x | 5 Validated | registry:bartz_jpl<br>registry:aerojet_bartz | coolant dT pred/meas 1.31-3.10 on four 2026 engines, whose data are not in the public repository. Gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet) |
-| H02 | Coolants: IPA, LOx, water, ethanol, methane, RP-1 | 2 Partial | test:tests/test_verify_cooling.py::test_saturated_density_conductivity_latent_heat_against_handbook<br>test:tests/test_verify_cooling.py::test_compressed_water_against_wasp<br>test:tests/test_verify_cooling.py::test_supercritical_methane_against_sp3074 | IPA, LOx and water agree with published tables. Methane agrees except liquid viscosity, 11 % high at 140 K and 8 % at 150 K. Ethanol is checked for density, heat capacity and saturation only. RP-1 (taken as n-dodecane) is unchecked |
+| H02 | Coolants: IPA, LOx, water, ethanol, methane, RP-1 | 2 Partial | test:tests/test_verify_cooling.py::test_saturated_density_conductivity_latent_heat_against_handbook<br>test:tests/test_verify_cooling.py::test_compressed_water_against_wasp<br>test:tests/test_verify_cooling.py::test_supercritical_methane_against_sp3074 | IPA, LOx and water agree with published tables. Methane agrees except liquid viscosity, which reads 11 % above a 1979 handbook at 140 K, 8 % at 150 K and 1 % at 170 K. The software takes it from a 2025 reference correlation and no third source settles it. Ethanol is checked for density, heat capacity and saturation only. RP-1 (taken as n-dodecane) is unchecked |
 | H03 | Multi-circuit, up-and-back, multi-pass, split channels, helical | 4 Verified | handcalc:docs/verification/hand-calcs.md#Cooling<br>test:tests/test_heat_regen.py::test_helix_pressure_drop_and_bulk_temperature<br>test:tests/test_heat_regen.py::test_split_channels_match_doubled_count_and_conserve_energy<br>test:tests/test_heat_regen.py::test_interleaved_leg_strip_analytic |  |
 | H04 | Fuel film cooling | 2 Partial |  | Failed. It credits the film with too much on two measured injectors. Python only |
 | H05 | Gas radiation, and PDMS deposit as series resistance | 4 Verified | test:tests/test_heat_radiation.py::test_hand_calculation_tca_barrel<br>test:tests/test_heat_regen.py::test_deposit_series_resistance |  |
@@ -165,18 +165,18 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
-| C01 | Contour CSV and DXF | 3 Works, unchecked |  |  |
-| C02 | Channel path CSV and DXF layers | 3 Works, unchecked |  |  |
-| C03 | PicoGK parameter JSON for the printed build | 3 Works, unchecked |  | bsep cad --params |
+| C01 | Contour CSV and DXF | 4 Verified | test:tests/test_verify_files.py::test_C01_cone_contour_files_lie_on_the_circles_and_lines_of_the_inputs<br>test:tests/test_verify_files.py::test_C01_stl_of_the_export_against_its_contour_table |  |
+| C02 | Channel path CSV and DXF layers | 4 Verified | test:tests/test_verify_files.py::test_C02_channel_table_against_the_config<br>test:tests/test_verify_files.py::test_C02_dxf_liner_layer_stands_the_liner_thickness_from_the_wall |  |
+| C03 | PicoGK parameter JSON for the printed build | 3 Works, unchecked | test:tests/test_verify_files.py::test_C03_K10_parameter_file_against_the_config_and_plane_geometry | The wall tables are checked. Ring, port, flange and injector entries are not |
 | C04 | STL of the hot-gas volume, liner and channels | 4 Verified | test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals | No STEP |
-| C05 | Printability checks (overhang angle, min wall, min channel, powder escape) | 3 Works, unchecked |  | Overhang along the engine is checked against a hand value in a test |
+| C05 | Printability checks (overhang angle, min wall, min channel, powder escape) | 4 Verified | test:tests/test_printability.py<br>test:tests/test_printcheck.py::test_barrel_overhang_is_the_helix_effect | Overhang along the engine is checked against a hand value in a test |
 | C06 | Import a contour (DXF or CSV) and analyse it as the hardware | 4 Verified | test:tests/test_contour_import.py::test_cone_by_hand<br>test:tests/test_contour_import.py::test_wall_flow_against_the_euler_record | CSV or DXF as a design or as finished hardware. UNVALIDATED |
 | C07 | Import as-built measurements (throat diameter, wall, channel section, Ra) | 3 Works, unchecked |  | As-built measurements in Test mode |
 | C08 | Metal volume and mass, coolant volume | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
 | C09 | 3-D engine view with channels | 3 Works, unchecked |  | view only |
 | C10 | Dimensioned drawing sheet (PDF) with key dimensions | 1 Not built |  | Only the injector has a dimensioned drawing, as SVG. No sheet of the chamber and no PDF |
-| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 3 Works, unchecked |  | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
-| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
+| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 4 Verified | test:tests/test_cad_stl_geometry.py::test_a_jacket_by_hand<br>test:tests/test_verify_files.py::test_C11_a_chamber_drawn_and_meshed_by_gmsh_comes_back | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
+| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 4 Verified | test:tests/test_cad_stl_check.py::test_a_tube_by_hand<br>test:tests/test_cad_stl_check.py::test_overhang_of_a_lying_tube_by_hand<br>test:tests/test_cad_stl_check.py::test_a_tilted_plate_and_a_slot | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
 | C20 | Strength checks of the mount parts and the scalloped flange | 3 Works, unchecked |  | Hand formulas, UNVALIDATED. Chamber wall under lugs and outside ribs NOT CHECKED |
 | C14 | Body features: outside throat ribs and a scalloped flange | 3 Works, unchecked |  | View and CAD solids. Rib strength is NOT CHECKED. The CAD parts with them have not been built with PicoGK |
@@ -215,10 +215,10 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
-| R01 | Open AEL HDF5, list channels, units, sample rates | 3 Works, unchecked |  |  |
+| R01 | Open AEL HDF5, list channels, units, sample rates | 4 Verified | test:tests/test_data_checks.py::test_stand_file_against_the_bytes_on_disk | Tried on made-up files only |
 | R02 | Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty | 4 Verified | test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs | synthetic data with known inputs |
 | R03 | Site ambient pressure from METAR | 4 Verified | test:tests/test_reduce.py::test_qnh_to_site_and_metar | ICAO standard atmosphere value |
-| R04 | Generic CSV or other-DAQ import with a channel map | 3 Works, unchecked |  | Text files and xlsx through a channel map, in the app and bsep testdata. Tried on made-up files only |
+| R04 | Generic CSV or other-DAQ import with a channel map | 4 Verified | test:tests/test_data_daq.py::test_the_known_values_come_back<br>test:tests/test_data_sheet.py::test_the_sheets_and_cells_of_another_program | Text files and xlsx through a channel map, in the app and bsep testdata. Tried on made-up files only |
 | R05 | Compare a reduced fire with the prediction and show residuals | 4 Verified | test:tests/test_verify_feed_injector.py::test_compare_fire_residuals_and_injector_area | Checked on made-up readings |
 | R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_back_face_thermocouple_against_the_exact_slab | The back-face thermocouple route agrees with the exact slab. The coolant-rise route is unchecked |
 | R07 | Measured CdA from a fire or cold flow | 4 Verified | test:tests/test_verify_feed_injector.py::test_cold_flow_area_by_the_orifice_equation<br>test:tests/test_verify_feed_injector.py::test_compare_fire_residuals_and_injector_area | Checked on made-up readings |
@@ -226,8 +226,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | R09 | Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs | 2 Partial |  | Roughness not inferred |
 | R10 | Plot time series with event markers, zoom, steady-window selection | 4 Verified | test:tests/test_verify_feed_injector.py::test_events_and_steady_window | Events, zoom and a window to drag, on the Test data page. The plot itself is not checked |
 | R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 4 Verified | test:tests/test_verify_feed_injector.py::test_export_reads_back | CSV and xlsx with the hash, the map and the code version. A test works the results out again from each |
-| R12 | Thermal-camera clip timing and event markers | 3 Works, unchecked |  | In the app and as bsep clip. No clip of a real fire has been compared |
-| R13 | Batch reduce a whole campaign | 3 Works, unchecked |  |  |
+| R12 | Thermal-camera clip timing and event markers | 4 Verified | test:tests/test_data_camera.py::test_frame_times_against_ffprobe<br>test:tests/test_data_camera.py::test_offset_and_speed_by_hand | In the app and as bsep clip. No clip of a real fire has been compared |
+| R13 | Batch reduce a whole campaign | 4 Verified | test:tests/test_data_checks.py::test_batch_against_known_fires_and_plain_means<br>test:tests/test_data_checks.py::test_one_bad_file_does_not_stop_the_batch | Tried on made-up fires only |
 
 ## Reports, review, sponsor
 
@@ -237,9 +237,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | V02 | PDF report | 3 Works, unchecked |  | bsep report --pdf, drawn with matplotlib so nothing else is installed |
 | V03 | One-page datasheet (headline numbers, limits, status per number) | 3 Works, unchecked |  | bsep datasheet writes HTML and PDF |
 | V04 | Verification table: every check with status and doc page | 3 Works, unchecked |  | view only |
-| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | bsep diff and Compare designs under Results |
+| V05 | Design diff report: two designs side by side with changed inputs highlighted | 4 Verified | test:tests/test_report_checks.py | bsep diff and Compare designs under Results |
 | V06 | Figure export: SVG for slides, PNG, and the data as CSV | 3 Works, unchecked |  | view only |
-| V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 3 Works, unchecked |  | manifest.json of every written run, and the last section of the report |
+| V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 4 Verified | test:tests/test_verify_files.py::test_V07_manifest_against_git_hashlib_and_the_files | manifest.json of every written run, and the last section of the report |
 | V08 | Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags | 2 Partial |  | No per-number label on every value |
 | V09 | Safety case page assembled from results | 3 Works, unchecked |  | bsep safety-case and a page under Results. It lists what failed and what is open, and gives no approval |
 | V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 4 Verified | test:tests/test_stand.py::test_distances_against_the_printed_tables | Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED |
@@ -266,30 +266,30 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | O03 | Targets as equality constraints (thrust, Pc, margin = 0, T_wg = X) | 4 Verified | test:tests/test_optimise.py::test_case2_inverse_gives_the_thrust<br>test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc |  |
 | O04 | Two- and three-objective Pareto front | 4 Verified | test:tests/test_optimise.py::test_zdt1_pareto_front_and_hypervolume | ZDT1 benchmark |
 | O05 | Discrete variables (channel count, element count, integer passes) | 4 Verified | test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded |  |
-| O06 | Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life) | 3 Works, unchecked |  |  |
-| O07 | Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source | 3 Works, unchecked | test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit<br>test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner | Each worst case equals a separate analysis. Only the corners of the ranges are run |
-| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 3 Works, unchecked |  | A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem |
-| O09 | Parallel evaluation | 3 Works, unchecked |  |  |
+| O06 | Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life) | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_objective_metrics_by_hand | Thrust, flow, Isp, margins, burn time and lift-off mass checked by hand. Wall temperature, heat flux, life, apogee and chug are not |
+| O07 | Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source | 4 Verified | test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit<br>test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner<br>test:tests/test_verify_modes_optimise.py::test_robust_study_finds_what_trying_every_design_in_every_case_finds | Each worst case equals a separate analysis. Only the corners of the ranges are run |
+| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 4 Verified | test:tests/test_verify_modes_optimise.py::test_closest_feasible_point_of_a_disc_and_the_count_of_violations | A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem |
+| O09 | Parallel evaluation | 4 Verified | test:tests/test_verify_modes_optimise.py::test_parallel_and_saved_study_against_the_formula | Results checked against the formula. The speed-up is not measured |
 | O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 3 Works, unchecked |  |  |
-| O11 | Study runner: one-off study scripts as named studies producing CSV and plot | 3 Works, unchecked |  |  |
+| O11 | Study runner: one-off study scripts as named studies producing CSV and plot | 4 Verified | test:tests/test_verify_modes_optimise.py::test_parallel_and_saved_study_against_the_formula<br>test:tests/test_verify_modes_optimise.py::test_trade_table_of_a_study_file |  |
 | O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 4 Verified | test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices<br>test:tests/test_global_sensitivity.py::test_morris_on_functions_worked_by_hand | Ishigami function against its closed form. Inputs without a sourced range are held |
-| O13 | Known part of the uncertainty from stated measurement errors and held residuals | 3 Works, unchecked |  | Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions |
-| O14 | Surrogate or response-surface model for fast what-if on cooling results | 3 Works, unchecked |  | Error at held-out points is stated with every answer. It is the error against the cooling march and not against a test |
+| O13 | Known part of the uncertainty from stated measurement errors and held residuals | 4 Verified | test:tests/test_verify_modes_optimise.py::test_stated_errors_are_propagated_as_by_hand | Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions |
+| O14 | Surrogate or response-surface model for fast what-if on cooling results | 4 Verified | test:tests/test_verify_modes_optimise.py::test_surrogate_surface_is_the_cubic_spline_solved_here | Error at held-out points is stated with every answer. It is the error against the cooling march and not against a test |
 
 ## Design modes (fixed / solved / range / target / limit)
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
-| M01 | State per quantity: Fixed / Solved / Range / Target / Limit, any combination | 3 Works, unchecked |  |  |
-| M02 | Preset: new design (thrust, Pc, O/F and eps fixed, size and flows solved) | 3 Works, unchecked |  |  |
-| M03 | Preset: resize only (keep the shape ratios, new thrust or Pc) | 3 Works, unchecked |  | bsep preset resize |
-| M04 | Preset: change nozzle only (chamber, injector, cooling physically fixed) | 3 Works, unchecked |  |  |
-| M05 | Preset: change channels only | 3 Works, unchecked |  |  |
-| M06 | Preset: reuse the injector (CdA fixed, flows solved) | 3 Works, unchecked |  | bsep preset, or an as-built engine |
-| M07 | Preset: as-built hardware on test day | 3 Works, unchecked |  |  |
-| M08 | Preset: match a measured fire (infer eta_c*, CdA, gas-side scale) | 3 Works, unchecked |  |  |
+| M01 | State per quantity: Fixed / Solved / Range / Target / Limit, any combination | 2 Partial | test:tests/test_verify_modes_optimise.py::test_solved_states_invert_the_hand_calculation<br>test:tests/test_verify_modes_optimise.py::test_new_design_range_target_and_limit_states<br>test:tests/test_verify_modes_optimise.py::test_a_range_on_a_result_is_refused | A range on a result (thrust, Isp, flow) is refused. The other states agree with a hand calculation |
+| M02 | Preset: new design (thrust, Pc, O/F and eps fixed, size and flows solved) | 4 Verified | test:tests/test_verify_modes_optimise.py::test_new_design_range_target_and_limit_states |  |
+| M03 | Preset: resize only (keep the shape ratios, new thrust or Pc) | 4 Verified | test:tests/test_verify_modes_optimise.py::test_resize_at_a_new_thrust_and_pressure | bsep preset resize |
+| M04 | Preset: change nozzle only (chamber, injector, cooling physically fixed) | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_change_nozzle_only_and_channels_only | Checked through the area ratio input. No preset of this name is checked |
+| M05 | Preset: change channels only | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_change_nozzle_only_and_channels_only | Checked through the channel count input. No preset of this name is checked |
+| M06 | Preset: reuse the injector (CdA fixed, flows solved) | 4 Verified | test:tests/test_verify_modes_optimise.py::test_reused_injector_and_hardware_on_test_day<br>test:tests/test_verify_modes_optimise.py::test_reused_injector_in_a_resized_engine | bsep preset, or an as-built engine. The oxidiser side is checked, not the fuel pressure drop |
+| M07 | Preset: as-built hardware on test day | 4 Verified | test:tests/test_verify_modes_optimise.py::test_reused_injector_and_hardware_on_test_day |  |
+| M08 | Preset: match a measured fire (infer eta_c*, CdA, gas-side scale) | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_a_made_up_fire_gives_back_its_efficiency_and_flow_area | The efficiency and oxidiser flow area come back from a made-up fire. The gas-side scale is unchecked |
 | M09 | Per-field state chips in the UI, live count of free variables vs targets | 2 Partial |  | Every input has a chip. No live count of free variables against targets |
-| M10 | Plain-language message for over- and under-determined sets, with the fix list | 3 Works, unchecked |  |  |
+| M10 | Plain-language message for over- and under-determined sets, with the fix list | 4 Verified | test:tests/test_verify_modes_optimise.py::test_every_set_of_givens_is_counted_as_by_hand<br>test:tests/test_verify_modes_optimise.py::test_the_fix_list_names_what_is_free<br>test:tests/test_verify_modes_optimise.py::test_the_over_determined_fix_list_leaves_out_what_cannot_move_thrust<br>test:tests/test_verify_modes_optimise.py::test_a_limit_does_not_free_the_size<br>test:tests/test_verify_modes_optimise.py::test_a_target_that_holds_no_size_keeps_the_design_size |  |
 | M11 | Solve for any one quantity (what Pc gives 1800 N, what throat gives 1.0 kg/s, what dP/Pc gives margin 5 bar) | 4 Verified | test:tests/test_optimise.py::test_case2_inverse_gives_the_thrust<br>test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc |  |
 
 ## CFD and FEA
@@ -355,13 +355,13 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
-| X01 | Units: SI core, display units at the edge, labelled quantities | 3 Works, unchecked |  |  |
+| X01 | Units: SI core, display units at the edge, labelled quantities | 4 Verified | test:tests/test_verify_files.py::test_X01_unit_tables_against_their_definitions |  |
 | X02 | Propellant choice and property source visible and swappable | 2 Partial |  | IPA, ethanol, methane, RP-1, LOx, N2O, water in the fuel, and a user-defined propellant. Only the enthalpy source of IPA can be swapped |
-| X03 | Save and load a design (YAML/JSON), presets list | 3 Works, unchecked |  |  |
-| X04 | Schema version and migration of old files | 3 Works, unchecked |  | schema_version and bsep migrate |
-| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 3 Works, unchecked |  | bsep project and the app write and open one zip, searched for private folders and passwords |
-| X06 | Version history of a design and diff of two versions | 3 Works, unchecked |  | Every save in the app is kept, compared and put back. bsep versions does the same in a terminal |
-| X07 | Undo and redo of edits | 3 Works, unchecked |  |  |
+| X03 | Save and load a design (YAML/JSON), presets list | 4 Verified | test:tests/test_verify_files.py::test_X03_saved_design_and_presets_read_with_yaml |  |
+| X04 | Schema version and migration of old files | 4 Verified | test:tests/test_schema.py::test_a_release_file_opens_and_keeps_every_entry | schema_version and bsep migrate |
+| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 4 Verified | test:tests/test_verify_files.py::test_X05_the_zip_holds_the_sources_and_its_own_checksums | bsep project and the app write and open one zip, searched for private folders and passwords |
+| X06 | Version history of a design and diff of two versions | 4 Verified | test:tests/test_project_files.py::test_every_save_is_a_version_and_going_back_loses_nothing<br>test:tests/test_project_files.py::test_diff_of_two_designs_sees_values_and_not_spelling | Every save in the app is kept, compared and put back. bsep versions does the same in a terminal |
+| X07 | Undo and redo of edits | 4 Verified | test:tests/test_app_checks.py |  |
 | X08 | Share: self-contained report HTML, zip of project, read-only link | 2 Partial |  | No read-only link |
 | X09 | Import: AEL HDF5, reduced CSV, DXF and CSV contour, OpenFOAM results, OpenRocket and RASAero files | 2 Partial |  | STL and xlsx are read too. No STEP or RPA project |
 | X10 | Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report | 3 Works, unchecked |  | Abaqus decks come from tools. No STEP or RPA input |
@@ -371,16 +371,16 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X14 | Warnings and trust labels: status per number, severity, source | 2 Partial |  | No status on every number |
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
 | X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
-| X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked |  |  |
-| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 3 Works, unchecked |  | Tools, Jobs in the app, and bsep jobs |
+| X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_recalculation_follows_the_thrust_and_the_station_count | The live server path is not checked |
+| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 4 Verified | test:tests/test_job_list.py | Tools, Jobs in the app, and bsep jobs |
 | X19 | Console script `bsep` installed, one-command start for new users | 3 Works, unchecked |  | The CI install job runs it in a fresh environment |
 | X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build |
 | X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 3 Works, unchecked |  | docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink |
-| X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked |  |  |
+| X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked | test:tests/test_verify_files.py::test_X22_X25_server_command_line_and_python_give_the_same_files | Python, command line and server agree with each other, which is not an independent check |
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |
 | X25 | Local calculation server for other programs (REST and WebSocket) | 3 Works, unchecked |  | bsep serve |
-| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked |  | Grid convergence index. It judges the mesh only and says nothing about the model |
+| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked | test:tests/test_verify_files.py::test_X26_grid_convergence_index_against_the_published_example | Grid convergence index. It judges the mesh only and says nothing about the model. It reproduces quoted values of the Celik 2008 example, not re-read from the paper |
 
 ## tools/ scripts that should become features
 
@@ -390,9 +390,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | K02 | Injector sizing and re-size | 5 Validated | registry:swirl_cd<br>registry:swirl_angle | same as I01 |
 | K03 | Layout studies | 2 Partial |  | Reports and figures stay tools |
 | K04 | Survival searches and optimisers | 2 Partial |  | partly built |
-| K05 | Performance and trade studies | 3 Works, unchecked |  |  |
-| K06 | Test planning | 3 Works, unchecked |  |  |
+| K05 | Performance and trade studies | 4 Verified | test:tests/test_verify_modes_optimise.py::test_performance_sweeps_by_hand<br>test:tests/test_verify_modes_optimise.py::test_trade_table_of_a_study_file |  |
+| K06 | Test planning | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_plan_settings_by_hand | Set points checked. Fuel supply, abort limits and traces are not |
 | K07 | Three-fire checks | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
 | K08 | CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*) | 2 Partial |  | partly built |
 | K09 | Data reduction of hot fires (reduce_campaign, r2s25/26 reducers, h5_index) | 2 Partial |  | partly built |
-| K10 | CAD parameter export | 3 Works, unchecked |  | bsep cad --params, same as C03 |
+| K10 | CAD parameter export | 3 Works, unchecked | test:tests/test_verify_files.py::test_C03_K10_parameter_file_against_the_config_and_plane_geometry | bsep cad --params, same as C03 |

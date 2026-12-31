@@ -74,7 +74,7 @@ def test_water_viscosity_against_handbook():
     assert max(abs(d[1]) for *_, d, _ in saturated("Water")) < 0.01
 
 
-@pytest.mark.xfail(strict=True, reason="liquid methane viscosity is 10.9 % at 140 K and 7.5 % at 150 K above the 1979 handbook")
+@pytest.mark.xfail(strict=True, reason="the 2025 reference correlation used (Sotiriadou) reads 10.9 % at 140 K and 7.5 % at 150 K above the 1979 handbook")
 def test_methane_viscosity_against_handbook():
     """NTRS 19810065691 table 10."""
     assert max(abs(d[1]) for *_, d, _ in saturated("Methane")) < 0.05
