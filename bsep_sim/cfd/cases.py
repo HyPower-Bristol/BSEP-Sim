@@ -185,6 +185,30 @@ TITLES.update(demo_gas_side_coarse="Gas side of the demo engine, coarse mesh", d
               demo_orifice_coarse="One oxidiser hole of a plain-hole injector for the demo engine, coarse mesh")
 
 
+def _diag(w, relax):      # temporary
+    import re
+    import numpy as np
+    c = coolant_case.from_config(DEMO, 8)
+    f = c.files
+    k = "constant/solid/thermophysicalProperties"
+    x, y = np.array(re.findall(r"\(([^() ]+) ([^() ]+)\)", re.search(r"kappa (\(\(.*?\)\));", f[k])[1]), float).T
+    g = np.arange(x[0], x[-1], 2.0)
+    n = int(w / 2)
+    v = np.pad(np.interp(g, x, y), n, mode="edge")
+    v = np.convolve(v, np.ones(2 * n + 1) / (2 * n + 1), mode="valid")
+    g2 = g[::5]
+    f[k] = re.sub(r"kappa \(\(.*?\)\);", "kappa (" + " ".join(f"({a:.9g} {b:.9g})" for a, b in zip(g2, v[::5])) + ");", f[k])
+    if relax:
+        s = "system/solid/fvSolution"
+        f[s] = f[s].replace("equations { h 1; }", "equations { h 0.7; }")
+    return c
+
+
+for _n, _w, _r in (("diagg", 60, False), ("diagh", 120, False), ("diagi", 240, False), ("diagj", 60, True)):
+    CASES["demo_coolant_" + _n] = lambda w=_w, r=_r: _diag(w, r)
+    TITLES["demo_coolant_" + _n] = "diag"
+
+
 def build(name):
     if name not in CASES and (COLLECTOR.fullmatch(name) or re.fullmatch(r"demo_collector_topology_c\d{3}", name)):
         case = _demo_collector(name)
