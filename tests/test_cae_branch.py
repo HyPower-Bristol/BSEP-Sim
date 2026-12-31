@@ -117,3 +117,13 @@ def test_a_pressure_part_is_not_flagged_beside_the_fuel_delivery():
     """The proof factor and the fuel delivery share the key pf. The warning of the pressure parts stood under the fuel delivery."""
     out = subprocess.run(["node", "-e", f"const F = require({json.dumps(str(JS / 'flags.js'))}); console.log(F.place('Pressure parts NOT CHECKED: x').stage)"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert out.strip() == "structure" and "(!p.stage || tr.closest('table').dataset.inp === p.stage)" in SRC["flags.js"]
+
+
+def test_results_stand_beside_the_inputs(data):
+    """The results of a branch are moved under its inputs, so what reads the cards of a page must look there too (branch.js, C.place)."""
+    index = (WEB / "cae" / "index.html").read_text(encoding="utf-8")
+    assert index.index("css/pages.css") > index.index("css/cad.css")
+    for node in ("4.3/w", "4.3/h", "4.3/hx", "4.3/split", "4.3/roof"):
+        assert data["view"][node]["side"] == ["#sec-channels"], node      # the channel is drawn beside its sizes
+    click = (WEB.parents[1] / "tests" / "ui" / "clickthrough.js").read_text(encoding="utf-8")
+    assert "#body [id^=" not in click and "'#body .skelw" not in click

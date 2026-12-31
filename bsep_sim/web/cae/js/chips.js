@@ -120,13 +120,13 @@
   };
 
   C.chipCard = () => {
-    const bd = q('#body'); if (!bd) return; let card = q('#sec-range', bd);
+    const bd = q('#body'); if (!bd) return; let card = q('#sec-range');
     const br = C.nodeNow && C.nodeNow(), v = br && C.branchView(br.id);      /* a branch page lists the chips of its own inputs. The optimiser pages have a table of their own */
     const list = A.mode === 'design' && !A.emb ? C.chipsOf(A.stage).filter(c => !v || (v.rows.includes(c.r.k) && !['4.13', '3.3/best'].includes(br.id))) : [];
     if (!list.length) { if (card) card.remove(); return; }
     if (!card) {
       card = document.createElement('div'); card.id = 'sec-range'; card.className = 'xyt';
-      const col = q('.lcol', bd); if (col) col.prepend(card); else bd.prepend(card);
+      const col = q('#content .lcol'); if (col) col.prepend(card); else bd.prepend(card);
       card.innerHTML = cap('chip-states', 'Range, limits and targets', '') + '<div class="cbd"><div id="rgBody"></div></div>';
     }
     const ranges = list.filter(c => c.v.state === 'range'), checks = list.filter(c => c.v.state !== 'range');

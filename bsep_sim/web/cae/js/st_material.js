@@ -8,7 +8,7 @@
 (function (C) {
   const { q, qa, H, SY, GL, A, wk, rTable, card, skeleton, inspector, emptyMsg, T1_ } = C, ST = C.STAGE;
   const old = ST.material, M = A.mat = Object.assign({ pick: null, T: null, fam: '', find: '', full: false, prop: 'k', cmp: [], add: '' }, A.mat || {}), cache = {};
-  const nice = s => String(s || '').replace(/_/g, ' '), COL = ['--s1', '--s2', '--s3', '--s7', '--s5', '--s4', '--ink2'];
+  const nice = C.matName, COL = ['--s1', '--s2', '--s3', '--s7', '--s5', '--s4', '--ink2'];
   const DP = { k: 0, yield: 0, uts: 0, E: 0, thermal_strain: 4, cp: 0, rho: 0, nu: 3, elongation: 0, alpha: 1 };
   const get = url => {
     const c = cache[url]; if (c) return c; const e = cache[url] = { d: null, err: null };
@@ -17,7 +17,7 @@
   };
   const wait = (e, what) => (e.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(e.err) + '</span></div>' : emptyMsg('Loading ' + what));
   const temp = () => (isNum(M.T) ? M.T : 600);
-  const unit = r => (r.value == null || r.unit === '-' ? '' : ' ' + (r.unit === 'percent' ? '%' : H(r.unit)));
+  const unit = r => (r.value == null || r.unit === '-' ? '' : ' ' + (r.unit === 'percent' ? '%' : H(r.unit).replace('m3', 'm³')));
   const val = r => (r && r.value != null ? fmt(r.value, DP[r.prop]) : '<span class="hint" style="padding:0" title="' + H(r && r.why || 'not held') + '">-</span>');
   const span = r => (r.T_lo == null ? '' : r.T_hi - r.T_lo < 1 ? kd('T', r.T_lo, 0) + ' only' : kd('T', r.T_lo, 0) + ' to ' + kd('T', r.T_hi, 0));
 
