@@ -244,7 +244,7 @@ A gimbal or trunnion mount also checks the actuators against the flange and ring
 
 **Engraving** puts text, an SVG logo, a pattern or one of six drawings of our own on the engine, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. Cut marks under coolant pressure have a [strength check](#mount-and-flange-strength). See [Engraving](../models/cad-parts.md#engraving).
 
-A design holds up to 20 marks, and each can be repeated up to 48 times round the engine.
+A design holds up to 20 marks, and each can be repeated up to 48 times round the engine. Set **Copies round** to 0 to draw as many as fit, which is how a new band starts. A band is never drawn more often than it fits, so its repeats meet and do not overlap.
 
 | Where | In the CAD parts |
 |---|---|
@@ -312,7 +312,7 @@ cooling:
 
 ## The Full render look
 
-The Plain colour shows the engine as a finished part, in the Metal look by default. Choose **Full render** from the list at the top of the 3-D view for a studio light on a dark ground. Both draw one solid with true surfaces: flange with bolt holes and seal groove, channel wall, both manifold rings, throat fins, thin ring ribs, mount lugs, threaded ports with fittings and engraving, joined with rounded roots. It follows the numbers of the design. A new shape takes up to a minute. Until then the Metal look shows the engine's own parts and the Full render look a quick draft. Finished shapes are kept on disk, and a change that does not touch the shape does not build it again. Cut the engine open, hide a part or choose a result, and the Metal look shows the engine's own parts, which carry the result colours.
+The Plain colour shows the engine as a finished part, in the Metal look by default. Choose **Full render** from the list at the top of the 3-D view for a studio light on a dark ground. Both draw one solid with true surfaces: flange with bolt holes and seal groove, channel wall, both manifold rings, throat fins, thin ring ribs, mount lugs, threaded ports with fittings and engraving, joined with rounded roots. It follows the numbers of the design. A new shape takes up to a minute. Until then the Metal look shows the engine's own parts and the Full render look a quick draft. A design that gives no outer wall thickness is drawn with 1 mm, and one whose manifold rings are too large for the CAD parts is drawn with smaller rings. The caption says so in both cases. Finished shapes are kept on disk, and a change that does not touch the shape does not build it again. Cut the engine open, hide a part or choose a result, and the Metal look shows the engine's own parts, which carry the result colours.
 
 The solid engine needs one more package:
 

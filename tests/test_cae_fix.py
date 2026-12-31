@@ -167,3 +167,18 @@ def test_a_datasheet_built_before_a_change_says_that_it_is_old():
     assert _js(f"[F.oldSheet({json.dumps(dict(d=d))}), F.oldSheet(null), F.oldSheet({json.dumps(dict(old=True, d=None))})]") == [None, None, None]
     page = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     assert "CAE_FIX.oldSheet(t)" in page[page.index("const pgDatasheet"):page.index("const pgReport")]
+
+
+def test_no_strength_data_is_not_a_failure():
+    """A metal without strength data was never assessed: amber and NOT CHECKED. A wall outside the tables of its metal still fails."""
+    none = "Structures: no data for E, yield for liner GRCop42_LPBF_HIP: structures not assessed (the thermal result does not need them)"
+    hot = "Structures: no allowable data (T = 1300 K outside the table span 293-1255 K); design outside the material tables"
+    S = json.dumps(str(ROOT / "bsep_sim" / "web" / "cae" / "js" / "state.js"))
+    for flag, state in ((none, "warn"), (none.replace("Structures", "STRUCTURES"), "warn"), (hot, "fail")):
+        stress = dict(summary=dict(structures_ok=0), flags=[flag])
+        rows = [r for r in _js(f"F.reasons({json.dumps(dict(stress=stress))})")["structure"] if "all screen" in r["text"]]
+        assert [r["st"] for r in rows] == [state]
+        assert ("NOT CHECKED: no data are held for the modulus, yield strength of GRCop42 LPBF HIP" in rows[0]["text"]) == (state == "warn")
+        m = dict(cfg=dict(cooling=[dict(coolant="IPA", n_channels=9)], operating={}, chamber=dict(eps=9)), valid=dict(ok=True), t1=dict(within_limits=True, limits=[]),
+                 t2=dict(summary=dict(T_wg_max=1)), stress=stress, ran={}, sig={}, materials=[], reasons={})
+        assert _js(f"require({S}).computeState({json.dumps(m)}).stages.structure.status") == state

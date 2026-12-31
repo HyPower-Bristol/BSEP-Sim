@@ -425,12 +425,37 @@ def slope(P, mark, y):
     return min(1.0 / math.tan(math.radians(max(90.0 - body.ROOF_DEG - lean, 1.0))), 4.0)
 
 
+def around(lay, y):
+    """Shortest way round, mm, at the heights y of a flat mark that lay(points) puts on a round surface."""
+    p = lay(np.c_[np.ones(len(y)), y, np.zeros(len(y))])      # 1 mm to the side
+    return 2 * math.pi / float(np.abs(np.arctan2(p[:, 1], p[:, 0])).max())
+
+
+def repeats(mark, x, d, way, gap=0.0):
+    """(copies, x, d) of a mark on a surface `way` mm round. copies 0 means as many as fit, `gap` mm apart. A band is never drawn more often than fits:
+    its repeats then meet end to end, because two that overlap leave doubled surfaces."""
+    n = mark["copies"]
+    inside = x[(d < 0).any(axis=1)]
+    if not len(inside):
+        return max(n, 1), x, d
+    if mark.get("art") == "band" and not mark["tilt"]:
+        long = 60 / 31.6 * 1e3 * mark["size"]      # its rules, mm (artwork.band)
+        fit = max(1, round(way / long))
+        if n == 0 or n >= fit:
+            pitch = way / fit
+            n, x = fit, x * pitch / long
+            d = np.maximum(d, np.abs(x)[:, None] - pitch / 2)
+            d[np.abs(d) < 1e-9] = 1e-9
+        return n, x, d
+    return n or min(48, max(1, int(way / (inside[-1] - inside[0] + gap)))), x, d
+
+
 def _grid_step(mark, spec, h):
     return max(min(h, spec["min_stroke"] * 1e3 / 4), mark["size"] * 1e3 / 200)
 
 
-def warnings(P, mark, spec, x, y, d, h):
-    """What may not print, or cuts too deep, in words."""
+def warnings(P, mark, spec, x, y, d, h, n, way):
+    """What may not print, or cuts too deep, in words. n: copies drawn, way: mm round the surface there."""
     out = []
     depth, stroke = mark["depth"] * 1e3, spec["min_stroke"] * 1e3
     if depth > spec["max_depth"] * 1e3 + 1e-9:
@@ -443,8 +468,8 @@ def warnings(P, mark, spec, x, y, d, h):
         for region, what in ((inside, "strokes"), (~inside, "gaps between strokes")):
             core = ndimage.distance_transform_edt(region) * h - h / 2 > r
             opened = ndimage.distance_transform_edt(~core) * h <= r + h / 4 if core.any() else core
-            thin, n = ndimage.label(region & ~opened)
-            if n and np.bincount(thin.ravel())[1:].max() * h * h > 3 * stroke * stroke:      # not the tip of a sharp corner
+            thin, found = ndimage.label(region & ~opened)
+            if found and np.bincount(thin.ravel())[1:].max() * h * h > 3 * stroke * stroke:      # not the tip of a sharp corner
                 out.append(f"Some {what} are thinner than {stroke:.2f} mm: make the mark larger.")
     u, rad, (lo, hi) = surface(P, mark["place"])
     s = np.r_[0.0, np.cumsum(np.hypot(np.diff(u), np.diff(rad)))]
@@ -453,8 +478,9 @@ def warnings(P, mark, spec, x, y, d, h):
     room = float(np.interp(hi, u, s) - np.interp(lo, u, s))
     if len(ys) and ys[-1] - ys[0] > room + h:
         out.append(f"{ys[-1] - ys[0]:.1f} mm high, but there is {room:.1f} mm of clear surface on the {mark['place']}: it runs off it.")
-    round_ = 2 * math.pi * float(rad[(u >= lo - 1e-6) & (u <= hi + 1e-6)].min() if ((u >= lo) & (u <= hi)).any() else rad.min())
-    if len(xs) and (xs[-1] - xs[0]) * mark["copies"] > round_:
+    if mark["copies"] > n:
+        out.append(f"Drawn {n} times: {mark['copies']} would overlap.")
+    elif len(xs) and (xs[-1] - xs[0]) * n > way * (1 + 1e-6):
         out.append("It is wider than the way round, so it overlaps itself: make it smaller or use fewer copies.")
     if mark["mode"] == "cut" and mark["place"] != "flange":
         left, need = P["wall"]["clo"] - depth, P["limits"]["min_wall"]
@@ -501,6 +527,9 @@ def build(P, spec, h=0.12, skin=False):
         try:
             step = _grid_step(mark, spec, h)
             x, y, d = field(*shapes(mark, spec.get("data")), step)
+            way = around(lambda V: wrap(P, dict(mark, angle=0), V)[0], y[(d < 0).any(axis=0)])
+            n, x, d = repeats(mark, x, d, way, spec["min_stroke"] * 1e3)
+            row["copies"] = n
             points, F2, rim = flat_mesh(x, y, d)
             if not len(F2):
                 raise ValueError("the drawing is too fine to show at this size")
@@ -512,15 +541,15 @@ def build(P, spec, h=0.12, skin=False):
             if skin:      # the face on the wall is never seen
                 keep = np.r_[0:len(F2), 2 * len(F2):len(F)]
                 F, wall = F[keep], wall[keep]
-            row["warnings"] = warnings(P, mark, spec, x, y, d, step)
+            row["warnings"] = warnings(P, mark, spec, x, y, d, step, n, way)
             if not importlib.util.find_spec("manifold3d"):
                 row["warnings"].append("The undersides are not sloped for printing: that needs the cad extra (pip install bsep-sim[cad]).")
         except ValueError as e:
             row["error"] = str(e)
             continue
         Vs, Fs, Ns = [], [], []
-        for c in range(mark["copies"]):
-            V, normal = wrap(P, mark, flat, 360.0 * c / mark["copies"])
+        for c in range(n):
+            V, normal = wrap(P, mark, flat, 360.0 * c / n)
             t = V[F]
             face = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-30)

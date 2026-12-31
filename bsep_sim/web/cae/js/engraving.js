@@ -9,12 +9,12 @@
   const CHEVRON = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 30 L20 0 L40 30 L32 30 L20 12 L8 30 Z M0 54 L20 24 L40 54 L32 54 L20 36 L8 54 Z"/></svg>';
   const NEW = { text: { text: 'BSEP-SIM' }, pattern: { svg: CHEVRON, copies: 24, size: 0.008, place: 'chamber', station: 0.85 } };
   /* our own artwork (cad/artwork.py): [name, what a new mark of it starts with] */
-  const ART = { streams: ['Flow lines with rolled-up eddies', { size: 0.03 }], band: ['Band of shock diamonds', { size: 0.0085, copies: 48, place: 'flange' }], bridge: ['Suspension bridge', { size: 0.024 }],
+  const ART = { streams: ['Flow lines with rolled-up eddies', { size: 0.03 }], band: ['Band of shock diamonds', { size: 0.0075, copies: 0, place: 'flange' }], bridge: ['Suspension bridge', { size: 0.024 }],
     plate: ['Data plate of this design', { size: 0.024 }], contour: ['Nozzle with shock diamonds', { size: 0.011 }], rosette: ['Injector rosette', { size: 0.014, place: 'lug' }] };
   const PLACES = [['chamber', 'Chamber wall'], ['nozzle', 'Nozzle, above the exit ring'], ['flange', 'Flange edge']]
     .concat([['exit', 'Nozzle end face'], ['lug', 'Mount lug'], ['ring', 'Injector-end ring'], ['exit_ring', 'Nozzle-end ring']].map(p => [p[0], p[1] + ' (full render only)']));
   /* field: [label, scale from the stored value to the box, lowest, highest in box units, step]. `len` fields are in the length unit in use */
-  const NUM = { size: ['Height', 1000, 2, 80, 'any', 'len'], depth: ['Depth', 1000, 0.1, 2, 'any', 'len'], station: ['Along, %', 100, 0, 100, 1], angle: ['Angle round, deg', 1, 0, 360, 1], tilt: ['Turn, deg', 1, -180, 180, 1], copies: ['Copies round', 1, 1, 48, 1] };
+  const NUM = { size: ['Height', 1000, 2, 80, 'any', 'len'], depth: ['Depth', 1000, 0.1, 2, 'any', 'len'], station: ['Along, %', 100, 0, 100, 1], angle: ['Angle round, deg', 1, 0, 360, 1], tilt: ['Turn, deg', 1, -180, 180, 1], copies: ['Copies round, 0 for as many as fit', 1, 0, 48, 1] };
   const SHOP = { min_stroke: ['Thinnest stroke that prints', 0.1, 3], max_depth: ['Depth limit', 0.2, 2] };
 
   const num = v => Number(Math.round(v + 'e6') + 'e-6');
@@ -63,6 +63,7 @@
         out += isLen ? box(label + ', ' + L.u(), i + '.' + k, num(L.to(m[k])), num(L.to(lo / 1000)), num(L.to(hi / 1000)), step) : box(label, i + '.' + k, num(m[k] * scale), lo, hi, step);
       }
       out += '<button class="bt sm" data-engdo="' + i + '.remove">Remove</button>'
+        + (row && m.copies === 0 && row.copies ? '<div class="note">' + row.copies + ' copies fit.</div>' : '')
         + (row && row.error ? '<div class="note">Not drawn: ' + esc(row.error) + '</div>' : '')
         + (row ? row.warnings.map(w => '<div class="note eng-warn">Warning: ' + esc(w) + '</div>').join('') : '') + '</div>';
     });

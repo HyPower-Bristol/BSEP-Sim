@@ -678,7 +678,7 @@ Lettering, logos and patterns on the body. No solver reads them. See [CAD parts]
 | `engraving.marks[].station` | Centre along the place, 0 at the injector end |  | `0.5` |
 | `engraving.marks[].angle` | Centre about the axis, deg |  | `90` |
 | `engraving.marks[].tilt` | Turn of the mark on the surface, deg |  | `0` |
-| `engraving.marks[].copies` | Equal copies about the axis, for a pattern |  | `1` |
+| `engraving.marks[].copies` | Equal copies about the axis, for a pattern. 0: as many as fit |  | `1` |
 | `engraving.min_stroke` | Thinnest stroke or gap the printer resolves, m (a workshop setting) |  | `0.0005` |
 | `engraving.temperature` | Temperature of the wall under cut marks for its strength check, K. Blank: NOT CHECKED |  |  |
 | `engraving.max_depth` | Tallest raised or deepest cut mark before a warning, m (a workshop setting) |  | `0.001` |

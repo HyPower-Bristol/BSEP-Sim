@@ -144,7 +144,7 @@
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
       const ft = m.stress.fatigue; if (ft && ft.status === 'FAIL' && !(ck && ck.rows.some(r => r.name === ft.name))) add('structure', 'fail', 'Life ' + nf(ft.value, 0) + ' fires (' + ft.limit + ')');
       if (sd.structures_beyond_data) add('structure', 'warn', 'Wall screen NOT CHECKED: a property is used beyond its data');
-      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result: ' + FIX.noScreen(m.stress.flags));
+      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', ...FIX.screenRow(m.stress.flags));
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
     const face = m.inj && m.inj.geometry; if (face && face.checks) {      // what cannot be built fails the stage, every check by name
@@ -157,7 +157,11 @@
   };
   /* why the wall screen gave no result, in one line */
   FIX.noData = flags => { const g = /T = ([\d.]+) K outside the (?:table span|tabulated range) ([\d.]+)-([\d.]+) K/.exec((flags || []).find(x => /no allowable data|no data for/.test(x)) || ''); return g ? { T: +g[1], lo: +g[2], hi: +g[3] } : null; };
+  FIX.noMetal = flags => /no data for (.+?) for liner ([^\s:]+)/.exec((flags || []).find(x => /^structures: no data for/i.test(x)) || '');
+  /* [state, text]: a metal without strength data was not assessed, so it did not fail. A wall outside the tables of its metal still fails */
+  FIX.screenRow = flags => (FIX.noMetal(flags) ? ['warn', 'Wall screen NOT CHECKED: ' + FIX.noScreen(flags)] : ['fail', 'The wall screen has no result: ' + FIX.noScreen(flags)]);
   FIX.noScreen = flags => {
+    const no = FIX.noMetal(flags); if (no) return 'no data are held for the ' + no[1].split(', ').map(k => ({ E: 'modulus', nu: "Poisson's ratio", thermal_strain: 'thermal expansion', yield: 'yield strength', uts: 'ultimate strength' }[k] || k)).join(', ') + ' of ' + no[2].replace(/_/g, ' ');
     const f = (flags || []).find(x => /no allowable data|no data for/.test(x)) || '', g = FIX.noData(flags);
     return /no reduction of area/.test(f) ? 'the strength table holds no reduction of area, which the fatigue life needs' : g ? 'the strength tables run from ' + FIX.T(g.lo) + ' to ' + FIX.T(g.hi) + ', and the wall is at ' + FIX.T(g.T) : 'the wall is outside the material tables';
   };

@@ -194,8 +194,8 @@ def plain(P, spec, u, th):
         if "error" in row:
             continue
         mark = [m for m in marks if m["place"] != "flange"][row["index"]]
-        for c, V in enumerate(np.split(row["V"], mark["copies"])):
-            mid = math.radians(mark["angle"] + 360.0 * c / mark["copies"])
+        for c, V in enumerate(np.split(row["V"], row["copies"])):
+            mid = math.radians(mark["angle"] + 360.0 * c / row["copies"])
             a = np.angle(np.exp(1j * (np.arctan2(V[:, 1], V[:, 0]) - mid)))
             z = V[:, 2] - P["frame"]["zc0"]
             d = np.angle(np.exp(1j * (th - mid)))

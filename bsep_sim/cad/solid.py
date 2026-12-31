@@ -782,34 +782,29 @@ def marks(E, coarse=1.0):
             continue
         try:
             step = min(engraving._grid_step(mark, spec, 0.12), mark["size"] * 1e3 / 110)
-            x, y, d = engraving.field(*engraving.shapes(mark, spec.get("data")), coarse * (1.0 if coarse == 1.0 else max(1.0, (mark["copies"] / 16) ** 0.5)) * max(step, 0.05))
+            x, y, d = engraving.field(*engraving.shapes(mark, spec.get("data")), coarse * (1.0 if coarse == 1.0 else max(1.0, ((mark["copies"] or 48) / 16) ** 0.5)) * max(step, 0.05))
         except ValueError as e:
             E.notes.append(f"'{name}' is not drawn: {e}")
             continue
-        n, pitch = mark["copies"], 0.0
-        if mark["place"] == "flange":      # equal stretches of the edge
-            pitch = float(np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum()) / n
-            if mark.get("art") == "band":      # whole repeats that meet end to end: where two overlap, both tops are drawn black
-                long = 60 / 31.6 * 1e3 * mark["size"]      # its rules, mm (artwork.band)
-                fit = max(1, round(n * pitch / long))
-                if n >= fit:
-                    if n > fit:
-                        E.notes.append(f"'{name}' is drawn {fit} times: {n} would overlap.")
-                    n, pitch = fit, pitch * n / fit
-                    x = x * pitch / long
-                    d = np.maximum(d, np.abs(x)[:, None] - pitch / 2)
-                    d[np.abs(d) < 1e-9] = 1e-9
+        lay = dict(flange=_on_rim, exit=_on_exit, lug=_on_lug).get(mark["place"], _on_wall)
+        n, pitch = 1, 0.0
+        if mark["place"] != "lug" and (d < 0).any():
+            rim_ = mark["place"] == "flange"      # equal stretches of its edge, which need not be round
+            way = float(np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum()) if rim_ else engraving.around(lambda V: lay(E, mark, V), y[(d < 0).any(axis=0)])
+            n, x, d = engraving.repeats(mark, x, d, way, spec["min_stroke"] * 1e3)
+            pitch = way / n if rim_ else 0.0
+            if mark["copies"] > n:
+                E.notes.append(f"'{name}' is drawn {n} times: {mark['copies']} would overlap.")
         points, F2, rim = engraving.flat_mesh(x, y, d)
         depth = 1e3 * mark["depth"]
         flat, F, wall = engraving.solid(points, F2, rim, *((-engraving.OVERLAP, depth) if mark["mode"] == "raised" else (-depth, engraving.OVERLAP)))
-        lay = dict(flange=_on_rim, exit=_on_exit, lug=_on_lug).get(mark["place"], _on_wall)
         if pitch:
             start = -math.radians(mark["angle"]) / (2 * math.pi) * n * pitch
             mesh = merge([_marked(lay(E, mark, flat + [start + pitch * c, 0, 0]), F, len(F2)) for c in range(n)])
         else:
             V = lay(E, mark, flat)
             mesh = merge([_marked(W, F, len(F2)) for W in (V if isinstance(V, list) else [V])])
-            mesh = spread(mesh, lugs_at(E) if mark["place"] == "lug" else [2 * math.pi * c / mark["copies"] - math.radians(mark["angle"]) for c in range(mark["copies"])])
+            mesh = spread(mesh, lugs_at(E) if mark["place"] == "lug" else [2 * math.pi * c / n - math.radians(mark["angle"]) for c in range(n)])
         out.append((name, mark["mode"], mesh))
     return out
 

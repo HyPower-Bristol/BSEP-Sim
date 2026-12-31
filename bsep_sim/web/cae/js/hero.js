@@ -11,22 +11,24 @@
   const config = () => Object.assign({}, engine.cfg, { look: undefined });
 
   /* ---- the finished engine of the live view ---- */
+  const PAGE = Math.random().toString(36).slice(2);      // this window: another one may draw another design
   const got = {}, shapes = {};      // shape -> meshes, and design -> shape: a change that does not touch the shape needs no new engine
   let last = null, err = null, timer = 0, busy = null, stage = '';
   const full = () => C.view3d.looks.look() === 'full';
   const read = d => ({ key: d.shape + (d.draft ? ' draft' : ''), shape: d.shape, draft: d.draft, solid: d.solid, colour: d.colour, mottle: d.mottle, notes: d.notes || [], meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
-  const ask = async (key, done) => {
-    const post_ = o => post('/api/render/body', Object.assign({ config: JSON.parse(key) }, o)).then(r => { if (r.error) throw new Error(r.error); return r; });
+  const ask = async (me, done) => {
+    const key = me.key;
+    const post_ = o => post('/api/render/body', Object.assign({ config: JSON.parse(key), page: PAGE }, o)).then(r => { if (r.error) throw new Error(r.error); return r; });
     const keep = (r, draft) => { const ks = Object.keys(got); if (ks.length > 3) ks.forEach(k => { if (got[k] !== last) delete got[k]; }); got[r.shape] = read(Object.assign({ draft }, r)); };
     try {
-      stage = ''; const s = shapes[key] || (shapes[key] = (await post_({ peek: true })).shape); if (busy !== key) return;
+      stage = ''; const s = shapes[key] || (shapes[key] = (await post_({ peek: true })).shape); if (busy !== me) return;
       if (!got[s] || got[s].draft) {
-        if (full() && !got[s]) { stage = 'a draft, a few seconds'; render(); done(); keep(await post_({ draft: true }), true); if (busy !== key) return; }
+        if (full() && !got[s]) { stage = 'a draft, a few seconds'; render(); done(); keep(await post_({ draft: true }), true); if (busy !== me) return; }
         stage = 'the detail, up to a minute'; render(); done(); keep(await post_({}), false);
       }
       err = null;
-    } catch (e) { if (busy === key) err = [key, e.message]; }
-    if (busy === key) busy = null;
+    } catch (e) { if (busy === me) err = [key, e.message]; }
+    if (busy === me) busy = null;
     render(); done();
   };
   /* The finished engine of the design as it stands, or null. The Full render look keeps the last one, or a draft, while a new one is made.
@@ -34,7 +36,7 @@
   const meshes = done => {
     const key = JSON.stringify(config()), s = shapes[key], have = s && got[s];
     if (have) last = have;
-    if ((!have || have.draft) && busy !== key && !(err && err[0] === key)) { clearTimeout(timer); busy = key; stage = ''; timer = setTimeout(() => ask(key, done), full() ? 150 : 600); }
+    if ((!have || have.draft) && !(busy && busy.key === key) && !(err && err[0] === key)) { clearTimeout(timer); const me = busy = { key }; stage = ''; timer = setTimeout(() => ask(me, done), full() ? 150 : 600); }
     if (full()) return err && err[0] === key ? null : last;
     const M = s ? have : last;      // until the server has named the shape it is most likely the same one
     return M && M.solid && !M.draft ? M : null;

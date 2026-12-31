@@ -292,6 +292,20 @@ def _turn(a):
     return np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)
 
 
+def look_params(cfg):
+    """(CAD parameters, notes) for a picture. Where the manifold rings the flow needs are too large for the CAD parts, the picture takes smaller ones and says so."""
+    try:
+        return params.build_params(cfg), []
+    except params.RingTooSmall:
+        for share in (0.8, 0.4):
+            try:
+                return params.build_params(cfg, ring_u_max=16.0, ring_area_factor=share), [
+                    f"The manifold rings are drawn with {100 * share:.0f} % of the flow area of the channels: rings of the size they need are too large for the CAD parts, which cannot be built for this design."]
+            except params.RingTooSmall:
+                pass
+        raise
+
+
 def view_mesh(P, config=None, h=1.5, stop=lambda: False):
     """What the app's live view draws: (layout, [dict(name, finish, positions, normals, tint, index)]) with x = distance from the injector face.
     The solid engine, or the blended body as a draft (h > 2) and where the solid cannot be made. G["notes"] says what is left out and why. None once `stop()` is true."""
@@ -417,5 +431,6 @@ if __name__ == "__main__":
 
     cfg, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    for t in picture(params.params_json(cfg), load_config(cfg)[0].model_dump(mode="json"), out):
+    P, notes = look_params(cfg)
+    for t in notes + picture(P, load_config(cfg)[0].model_dump(mode="json"), out):
         print("not in the render:", t)
