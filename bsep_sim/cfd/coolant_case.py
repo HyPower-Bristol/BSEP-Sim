@@ -4,10 +4,13 @@
 
 Geometry and loads as bsep_sim.cfd.cht_sector.from_engine, over the whole circuit: the wall is unrolled flat, x = s along the channel in the
 coolant direction, y = n across it, z off the hot face. A helical channel has its cross-planes skewed along lines of constant engine station
-(s = n tan(helix)), so the two sides of the pitch join face to face (cyclic, noOrdering) although the pitch changes along s. The section is a
+(s = n tan(helix)). The two sides of the pitch, at mid-rib, pass no heat (the section is symmetric there, and the skew leaves only a slight
+conduction along the channel). A cyclic join lost 6 % of the heat, because OpenFOAM does not know the step between two sides whose distance
+changes along s. The section is a
 rectangle of the flow area of the channel, so gables and fillets change the wetted area. Hot face q = h_g(station) (T_drive - T_wall) as a
 mixed condition with the metal conductivity of the 1-D wall temperature. Walls are smooth. Coolant enters uniform (not developed) at its mass flow. The outlet
-is held at 1 bar, because the properties do not depend on pressure and OpenFOAM puts p/rho into the enthalpy.
+is held at zero pressure: the properties do not depend on pressure, and OpenFOAM puts p/rho into the enthalpy, which across the wall adds heat
+in proportion to the pressure level.
 
 Properties: tables of the coolant at the mean pressure of the circuit. OpenFOAM v1912 has no tabulated properties. There they are
 polynomials of 8 coefficients, or, when a polynomial is more than 5 % off (IPA across its pseudo-critical temperature), constants at the mean
@@ -40,7 +43,7 @@ from . import fields
 from . import openfoam as of
 from .plume_case import _spread
 
-P_OUT = 1e5                     # pressure level of the run, see above
+P_OUT = 0.0                     # pressure level of the run, see above
 PRT = 0.85                      # as the earlier coolant CHT runs (data/verification/coolant_cht_tca_b/send)
 SEGMENT = 5e-3                  # length of one mesh block along the channel, m
 ITERATIONS = 3000
@@ -208,17 +211,15 @@ def _mesh(g, counts, region):
                     if j == 1:
                         add("solid_to_fluid", *zlo)
                 if j == 0:
-                    add("sideL", *ylo)
+                    add("sides", *ylo)
                     if k == 1:
                         add("solid_to_fluid", *yhi)
                 if j == 2:
-                    add("sideR", *yhi)
+                    add("sides", *yhi)
                     if k == 1:
                         add("solid_to_fluid", *ylo)
     other = "solid" if fluid else "fluid"
-    kind = dict(inlet="type patch;", outlet="type patch;", ends="type wall;", hotWall="type wall;", outerWall="type wall;",
-                sideL="type cyclic; transform noOrdering; neighbourPatch sideR; matchTolerance 1;",
-                sideR="type cyclic; transform noOrdering; neighbourPatch sideL; matchTolerance 1;")
+    kind = dict(inlet="type patch;", outlet="type patch;", ends="type wall;", hotWall="type wall;", outerWall="type wall;", sides="type wall;")
     for me, them in (("fluid_to_solid", "solid_to_fluid"), ("solid_to_fluid", "fluid_to_solid")):
         kind[me] = f"type mappedWall; sampleMode nearestPatchFace; sampleRegion {other}; samplePatch {them};"
     bnd = "\n".join(f"{p} {{ {kind[p]} faces ({' '.join(f)}); }}" for p, f in patches.items())
@@ -346,7 +347,6 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
     io = lambda v: f"type inletOutlet; inletValue uniform {v}; value uniform {v};"       # noqa: E731
     fx = lambda v: f"type fixedValue; value uniform {v};"                                # noqa: E731
     couple = lambda kind: f"type compressible::turbulentTemperatureCoupledBaffleMixed; Tnbr T; kappaMethod {kind}; value uniform {T_in:.6g};"      # noqa: E731
-    cyc = {"sideL": "type cyclic;", "sideR": "type cyclic;"}
     files = {
         "constant/regionProperties": _foam("regionProperties", "regions ( fluid (fluid) solid (solid) );\n"),
         "constant/g": _foam("g", "dimensions [0 1 -2 0 0 0 0];\nvalue (0 0 0);\n", "uniformDimensionedVectorField"),
@@ -386,15 +386,15 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
                                                             w: "type nutUSpaldingWallFunction; value uniform 0;"}),
         "0/fluid/alphat": _field("alphat", "1 -1 -1 0 0 0 0", "0", {"inlet": "type calculated; value uniform 0;", "outlet": "type calculated; value uniform 0;",
                                                                    w: f"type compressible::alphatWallFunction; Prt {PRT}; value uniform 0;"}),
-        "0/solid/T": _field("T", "0 0 0 1 0 0 0", f"{float(theta(np.mean(leg['T_wc']))):.6g}", {"hotWall": hot, "outerWall": zg, "ends": zg, "solid_to_fluid": couple("solidThermo"), **cyc}),
-        "0/solid/p": _field("p", "1 -1 -2 0 0 0 0", f"{P_OUT:g}", {'"(hotWall|outerWall|ends|solid_to_fluid)"': calc, **cyc}),
+        "0/solid/T": _field("T", "0 0 0 1 0 0 0", f"{float(theta(np.mean(leg['T_wc']))):.6g}", {"hotWall": hot, "outerWall": zg, "ends": zg, "sides": zg, "solid_to_fluid": couple("solidThermo")}),
+        "0/solid/p": _field("p", "1 -1 -2 0 0 0 0", f"{P_OUT:g}", {'"(hotWall|outerWall|ends|sides|solid_to_fluid)"': calc}),
     }
     if tables:      # diagnostic
         fo = "".join(f"  whf_{r} {{ type wallHeatFlux; libs (fieldFunctionObjects); region {r}; patches ({p}); writeControl writeTime; }}\n"
-                     for r, p in (("fluid", "fluid_to_solid"), ("solid", "hotWall solid_to_fluid ends outerWall")))
+                     for r, p in (("fluid", "fluid_to_solid"), ("solid", "hotWall solid_to_fluid ends outerWall sides")))
         files["system/controlDict"] += "functions\n{\n" + fo + "}\n"
     stages = [of.Stage(["blockMesh", "-region", "fluid"]), of.Stage(["blockMesh", "-region", "solid"]), of.Stage(["checkMesh", "-region", "fluid"]),
-              of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["chtMultiRegionSimpleFoam"], solver=True)]      # one process: the joined pitch sides do not survive a split
+              of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["chtMultiRegionSimpleFoam"], solver=True)]      # one process: not tried in parallel
 
     from bsep_sim.validation.outside import design_of
     x = np.asarray(leg["x"], float)
@@ -567,7 +567,7 @@ def read(folder):
     prop = meta["properties"]
     unchecked = ["no comparison with measurement or another code", "one mesh only", meta["section"], "coolant inlet is uniform, not developed",
                  f"coolant properties at {prop['pressure'] / 1e5:.1f} bar everywhere", "y+ is not reported, wall functions valid at any y+ are used",
-                 "where the pitch changes along the channel its two sides differ a little in area (unrolled wall), see the energy balance",
+                 "no heat crosses the mid-rib sides of the pitch, although a helical channel conducts slightly across them",
                  f"the hot face takes {100 * abs(b['hot_face_law']):.1f} % {'more' if b['hot_face_law'] > 0 else 'less'} heat than h_g (T_drive - T_wall) "
                  "at the solved wall, because its condition is linear about the 1-D wall temperature",
                  "the T files of the run hold the coolant enthalpy over a constant cp, not kelvin where cp varies"]
@@ -636,7 +636,7 @@ def _sections(folder, meta):
 
 
 def planes(folder):
-    """(planes, density) of the field pictures: sections across the channel. Pressures are in Pa, above an arbitrary level of 1 bar at the outlet."""
+    """(planes, density) of the field pictures: sections across the channel. Pressures are in Pa above the outlet's."""
     _sections(folder, of.status(folder)["meta"])
     return [fields.Plane(n, f"Channel section near the {n}" if n != "throat" else "Channel section at the throat", (1, 2), ("n, mm", "z, mm"),
                          lambda a, b: np.ones_like(a, bool)) for n in PLANES], 1.0
