@@ -217,3 +217,21 @@ def test_view_draws_the_boss_and_the_mount_check_stands_the_fitting_on_it():
     assert len(F) and (at < P["parts"]["head_ring"]["solids"][0]["r"] + 0.01).any()
     _, a, b, _ = mounts.obstacles(P, False, dict(outlet=(60.0, 14.0)))[0][-1]
     assert a == pytest.approx([q["z_face"] - zc0, q["centre_r"], 0.0]) and b - a == pytest.approx([60.0, 0.0, 0.0])
+
+
+@pytest.mark.parametrize("size", ["1/4", "3/8", "1/2", "3/4"])
+def test_no_narrow_slot_is_left_between_the_ring_and_a_small_boss(size):
+    """A slot narrower than the joint blend was closed by it with a flat ceiling: 17 mm2 of overhang at 1/4 inch and 8 mm2 at 3/8, on GitHub's Mac."""
+    cfg, _ = params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    P = params.build_params(type(cfg).model_validate(dict(cfg.model_dump(exclude_none=True), fittings=dict(outlet=dict(size=size, thread="BSPP")))))
+    head = P["parts"]["head_ring"]
+    gap = head["port"]["centre_r"] - head["solids"][0]["r"] - max(v[0] for v in head["shell"])
+    assert (len(head["solids"]) == 3) == ("soft_axis" in head) == (gap < P["defaults"]["joint_blend"]) == (size in ("1/4", "3/8"))
+    if len(head["solids"]) == 3:
+        (first, web), rc = head["solids"][1:], max(v[0] for v in head["shell"])
+        run, rise = web["b"][0] - web["a"][0], web["b"][2] - web["a"][2]
+        assert rise / run > 1.0                                    # steeper than 45 degrees
+        under = web["a"][2] + (rc - web["a"][0]) * rise / run - web["r"] * math.hypot(rise, run) / run
+        low = P["frame"]["zc0"] + min(v[1] for v in head["shell"] if v[0] > rc - 0.05)
+        assert 0.0 <= under - low < 1.0                            # its underside carries on from the ring's slope
+        assert first["b"][2] - web["b"][2] < 2 * web["r"]          # and no gap is left between the two sleeves

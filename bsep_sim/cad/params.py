@@ -462,6 +462,8 @@ def build_params(cfg, **over):
     elif outer:
         voids, solids, port = _outlet.port(head, tab, dict(p, **tapping(p, sized["head_ring"], over)), sized["head_ring"])
         head.update(voids=voids, solids=solids, port=port)
+        if len(solids) > 2:      # no blend in the corner under the web: filled, it is a ceiling. The blend at the foot of the boss stays
+            head["soft_axis"] = [*solids[2]["a"], *solids[2]["b"], 1e3, flT + 2.0]
     else:
         head.update(head_ports(head, flT, p, 0.0))
     exitr.update(exit_ports(exitr, tab, flT, dict(p, **tapping(p, sized["exit_ring"], over)), chosen["exit_ring"]))

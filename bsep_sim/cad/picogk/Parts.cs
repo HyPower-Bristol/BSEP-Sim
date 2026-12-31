@@ -215,6 +215,7 @@ public sealed class RingPart : IPart
     public string Name { get; }
     public BBox3 Bounds { get; }
     readonly (Vector3 a, Vector3 b, float top)? axis;
+    readonly float foot = -1e3f;                                      // up to here (z) the blend is whole under the axis too, and beyond the axis' end everywhere
     readonly bool slots;                                              // cut the channel slots too: a ring built on its own, whose jacket is not there to cut them
     public RingPart(string name, Model M, Wall wall, string key, float shift, bool slots = false)
     {
@@ -223,7 +224,7 @@ public sealed class RingPart : IPart
         shell = M.Poly("parts", key, "shell"); cav = M.Poly("parts", key, "cavity");
         solids = new Prims(M, "parts", key, "solids"); voids = new Prims(M, "parts", key, "voids");
         r0 = shell.Min(v => v.X); r1 = shell.Max(v => v.X); z0 = shell.Min(v => v.Y); z1 = shell.Max(v => v.Y);
-        if (M.Has("parts", key, "soft_axis")) { var q = M.Arr("parts", key, "soft_axis"); axis = (new(q[0], q[1], q[2]), new(q[3], q[4], q[5]), q[6]); }
+        if (M.Has("parts", key, "soft_axis")) { var q = M.Arr("parts", key, "soft_axis"); axis = (new(q[0], q[1], q[2]), new(q[3], q[4], q[5]), q[6]); if (q.Length > 7) foot = q[7]; }
         float rm = r1;
         float x0 = -rm, x1 = rm, y0 = -rm, y1 = rm, zl = z0 + shift - 1f, zh = z1 + shift + 1f;
         if (M.Has("parts", key, "bbox")) { var bb = M.Arr("parts", key, "bbox"); x0 = bb[0]; y0 = bb[1]; zl = bb[2]; x1 = bb[3]; y1 = bb[4]; zh = bb[5]; }
@@ -244,8 +245,10 @@ public sealed class RingPart : IPart
     {
         if (axis is not var (a, b, top)) return 1f;
         var d = b - a;
+        if (foot > -1e3f && (p.X - b.X) * d.X + (p.Y - b.Y) * d.Y > 0f) return 1f;
+        float low = Math.Clamp((foot + 2f - p.Z) / 2f, 0f, 1f);
         var on = a + d * Math.Clamp(Vector3.Dot(p - a, d) / d.LengthSquared(), 0f, 1f);
-        return Math.Clamp((p.Z - on.Z - 3f) / 4f, 0f, 1f) * Math.Clamp((top - p.Z - 3f) / 2f, 0f, 1f);      // over the boss, and not under it
+        return MathF.Max(low, Math.Clamp((p.Z - on.Z - 3f) / 4f, 0f, 1f) * Math.Clamp((top - p.Z - 3f) / 2f, 0f, 1f));      // over the boss, and not under it
     }
     public float Void(in Vector3 p)
     {

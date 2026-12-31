@@ -14,7 +14,9 @@ from bsep_sim.engine import io
 MARKS = [dict(text="BSEP-SIM", place="chamber", mode="raised", size=0.012, station=0.5, angle=118.0, tilt=-90.0),
          dict(text="3 KN LOX/IPA", place="nozzle", mode="raised", size=0.006, station=0.6, angle=270.0), dict(text="BSEP", place="flange", mode="cut", size=0.005, angle=90.0)]
 FEATURES = dict({k: dict(mount=dict(type=k)) for k in ("lugs", "struts", "gimbal", "trunnion")}, **{k: dict(isogrid=dict(pattern=k)) for k in ("iso", "ortho", "diamond", "hex")},
-                marks=dict(engraving=dict(marks=MARKS)), ribs=dict(body=dict(ribs={}, scallop=0.004)))
+                marks=dict(engraving=dict(marks=MARKS)), ribs=dict(body=dict(ribs={}, scallop=0.004)),
+                small=dict(fittings=dict(inlet=dict(size="1/4", thread="NPT"), outlet=dict(size="1/4", thread="BSPP"))),
+                mixed=dict(fittings=dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP"))))
 
 
 def main(what, *voxels):

@@ -105,11 +105,21 @@ def port(ring, tab, p, fitting=None):
     sleeve.update(clip_n=at(1.0, 0.0), clip_p=at(wall, 0.0), clip2_n=[0.0, 0.0, 1.0], clip2_p=[0.0, 0.0, round(zc0 - 0.5, 4)])
     bore = cyl(at(back, zm - (x0 - back) * math.tan(slope)), end, rt)
     bore.update(clip_n=at(1.0, 0.0), clip_p=at(wall, 0.0))
+    solids = [cyl(at(r, zc0 - 0.5), at(r, z), boss), sleeve]
+    rc, zlow = max(v[0] for v in ring["shell"]), min(v[1] for v in ring["shell"] if v[0] > max(w[0] for w in ring["shell"]) - 0.05)
+    if r - boss - rc < p["joint_blend"]:
+        # a small fitting's boss stands so close to the ring that only a slot is left between them, which the blend would close with a flat ceiling. A second sleeve
+        # under the first fills the slot: its underside carries on up from the ring's own slope
+        start = 2.5                                               # mm inside the ring where its underside leaves the ring's slope
+        drop = zm - (x0 - (rc - start)) * math.tan(slope) - (rt + p["ring_wall"]) / math.cos(slope) - (zc0 + zlow - start)
+        web = cyl(at(back, zm - drop - (x0 - back) * math.tan(slope)), at(r, floor - drop), rt + p["ring_wall"])
+        web.update(clip_n=at(1.0, 0.0), clip_p=at(wall, 0.0), clip2_n=at(-math.sqrt(0.5), math.sqrt(0.5)), clip2_p=at(rc, zc0 + zlow))      # never below the ring's 45 degree slope
+        solids.append(web)
     # the tapped hole ends in the cone of its drill: a flat end would meet the passage in a knife edge
     point = dict(cyl(at(r, floor - DRILL_POINT * tap), at(r, floor + 0.01), 0.05), kind="cone", r1=round(tap, 4))
     # the boss starts inside the flange: faces that only touch leave a seam in the voxels. Its axis is the first solid
     return ([bore, cyl(at(r, floor), at(r, z + 1.0), tap), point],
-            [cyl(at(r, zc0 - 0.5), at(r, z), boss), sleeve],
+            solids,
             dict(r=rt, d=2 * rt, face=at(r, z), centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, inner=at(x0, zm), z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
                  plug=at(r, floor), plug_r=round(max(rt / math.sin(slope), tap) + 1.0, 4), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
