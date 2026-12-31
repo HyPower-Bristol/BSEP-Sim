@@ -111,7 +111,7 @@ def port(ring, tab, p, fitting=None):
     return ([bore, cyl(at(r, floor), at(r, z + 1.0), tap), point],
             [cyl(at(r, zc0 - 0.5), at(r, z), boss), sleeve],
             dict(r=rt, d=2 * rt, face=at(r, z), centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, inner=at(x0, zm), z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
-                 plug=at(r, floor), plug_r=round(rt / math.sin(slope) + 1.0, 4), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
+                 plug=at(r, floor), plug_r=round(max(rt / math.sin(slope), tap) + 1.0, 4), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
 
 def density(k):

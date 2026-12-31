@@ -24,13 +24,13 @@ The software takes the example engine with the same propellants and scales it. N
 
 | Propellants | Mixture ratio | Hot wall, peak | Limit |
 |---|---:|---:|---:|
-| LOx and IPA | 1.5 | 1,795 K | 1,255 K |
-| LOx and methane | 3.0 | 1,314 K | 1,255 K |
-| LOx and RP-1 | 2.3 | 1,663 K | 1,255 K |
-| Nitrous oxide and ethanol | 3.0 | 1,181 K | 1,255 K |
-| Nitrous oxide and IPA | 3.5 | 1,266 K | 1,255 K |
+| LOx and IPA | 1.5 | 1,805 K | 1,255 K |
+| LOx and methane | 3.0 | 1,322 K | 1,255 K |
+| LOx and RP-1 | 2.3 | 1,680 K | 1,255 K |
+| Nitrous oxide and ethanol | 3.0 | 1,192 K | 1,255 K |
+| Nitrous oxide and IPA | 3.5 | 1,278 K | 1,255 K |
 
-With a mixture ratio of 1.2 the engine here starts at 1,517 K. :app-cooling: and :app-structure: have a red cross.
+With a mixture ratio of 1.2 the engine here starts at 1,524 K. :app-cooling: and :app-structure: have a red cross.
 
 ## 2. Keep the coolant from boiling
 
@@ -69,8 +69,8 @@ Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas i
 
 | After | Hot wall, peak | Burnout margin | Spare fuel pressure | Isp with nozzle divergence |
 |---|---:|---:|---:|---:|
-| Step 1, as created | 1,517 K | 0.53 | 38.6 bar | 221.2 s |
-| Step 2, orifice of 14 bar | 1,517 K | no boiling | 24.6 bar | 221.2 s |
+| Step 1, as created | 1,524 K | 0.53 | 38.6 bar | 221.2 s |
+| Step 2, orifice of 14 bar | 1,525 K | no boiling | 24.6 bar | 221.2 s |
 | Step 3, channels | 1,320 K | no boiling | 20.3 bar | 221.2 s |
 | Step 3, helix | 1,275 K | no boiling | 17.5 bar | 221.2 s |
 | Step 4, mixture ratio 1.1 | 1,177 K | no boiling | 16.2 bar | 213.2 s |
