@@ -135,6 +135,13 @@ def test_grcop84_extruded_yield_against_the_2012_regression():
         assert abs(strengths("GRCop84_wrought", T)[0] - mean[0]) <= 2 * se[0], T
 
 
+@pytest.mark.parametrize("T", [300, 373, 473, 573, 673, 773, 873, 923])
+def test_grcop84_extruded_ultimate_strength_is_not_above_the_2012_regression(T):
+    """NTRS 20120008551 Eq 3a. The library takes the lower of it and a review, which reads 14 to 16 % above it at 673 to 773 K. Straight lines between the rows add up to 1 MPa."""
+    mean, se = grcop84("extruded", T)
+    assert mean[1] - 2 * se[1] <= strengths("GRCop84_wrought", T)[1] <= mean[1] + 1.0
+
+
 def test_in718_strength_and_modulus_against_a_forged_bar_at_649C():
     """NASA CR-165571 (NTRS 19830004181): Table IV tensile of bar at 649 C (UTS 1145, yield 979 MPa, mean of two), Table VII modulus 161.4 GPa at 649 C and 203.3 at 21 C."""
     t = al.tensile(922.15, "wrought_SM_T19")

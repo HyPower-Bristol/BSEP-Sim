@@ -23,8 +23,8 @@
   };
   C.openDialog = async () => {
     let L; try { L = await listDesigns(); } catch (e) { C.log(e.message, 'e'); return; }
-    const rows = [['preset', L.presets], ['design', L.designs]].map(([k, arr]) => arr.map(x => '<tr class="pick" data-k="' + k + '" data-n="' + H(x.name) + '"><td>' + H(C.presetLabel(x.name, k)) + '</td><td style="color:#666">' + (k === 'preset' ? 'example (read only)' : 'saved design') + '</td></tr>').join('')).join('');
-    C.dialog('Open model', '<div class="dbody" style="margin-top:10px"><table><tr><th>Name</th><th>Kind</th></tr>' + rows + '</table></div>', [['Cancel', 'cancel']]).addEventListener('click', e => { const r = e.target.closest('tr.pick'); if (r) { C.closeDialog(); C.keepEdits(() => C.openDesign(r.dataset.k, r.dataset.n).catch(x => C.log(x.message, 'e'))); } });
+    const rows = [['preset', L.presets], ['design', L.designs]].map(([k, arr]) => arr.map(x => '<tr class="pick" data-k="' + k + '" data-n="' + H(x.name) + '"><td>' + H(C.presetLabel(x.name, k)) + '</td><td style="color:#666">' + (k === 'preset' ? 'example (read only)' : 'saved design') + '</td><td style="color:' + (x.fails ? 'var(--crit)' : '#666') + '">' + (k !== 'preset' ? '' : x.fails ? 'Fails ' + H(x.fails) : 'No check fails') + '</td></tr>').join('')).join('');
+    C.dialog('Open model', '<div class="dbody" style="margin-top:10px"><table><tr><th>Name</th><th>Kind</th><th>Its own checks</th></tr>' + rows + '</table></div>', [['Cancel', 'cancel']]).addEventListener('click', e => { const r = e.target.closest('tr.pick'); if (r) { C.closeDialog(); C.keepEdits(() => C.openDesign(r.dataset.k, r.dataset.n).catch(x => C.log(x.message, 'e'))); } });
   };
   C.saveDialog = mine => {
     const src = engine.s.src || {}, nm = typeof mine === 'string' ? mine : src.kind === 'design' ? src.name : src.kind === 'new' && engine.cfg.name ? engine.cfg.name : (engine.cfg.name || 'design') + '_copy';      /* an engine made here keeps its name. An example is saved as a copy */

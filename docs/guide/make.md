@@ -186,7 +186,7 @@ Three more settings shape the flange and the rings. Leave one blank for its defa
 
 The thickness and the bolt count change the CAD parts too. The ring ribs are drawn only in the [Full render look](#the-full-render-look).
 
-The scalloped flange and the direct stress in the ribs have a [strength check](#mount-and-flange-strength). Bending of the ribs is NOT CHECKED.
+The bolt holes must stay 1.5 hole diameters from the scalloped edge, and the page shows it. The scalloped flange and the direct stress in the ribs have a [strength check](#mount-and-flange-strength). Bending of the ribs is NOT CHECKED.
 
 ## Pictures and video
 
@@ -322,6 +322,6 @@ pip install 'bsep-sim[solid]'
 
 Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.
 
-It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its strength checks use data for extruded, not printed, GRCop-84, and its hot wall yields at each firing.
+It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its strength checks use data for extruded, not printed, GRCop-84, and its hot wall yields at each firing. Six of its engravings are outside the print limits.
 
 For a path-traced picture or a turntable video, use **Pictures and video** on this stage. That needs Blender on the computer running the app.

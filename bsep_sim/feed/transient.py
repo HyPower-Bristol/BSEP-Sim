@@ -348,11 +348,19 @@ def stop_order(st):
     return []
 
 
-def ignition_bound(mass, cstar, gamma, volume, p_amb):
-    """Pressure if `mass` of collected propellant burns at constant volume before any gas leaves: p_amb + m gamma (Gamma c*)^2 / V.
-    R T_c = (Gamma c*)^2 at constant pressure and the constant-volume flame temperature is gamma T_c for a perfect gas."""
-    from bsep_sim.stability.chug import vandenkerckhove
-    return p_amb + mass * gamma * (vandenkerckhove(gamma) * cstar) ** 2 / volume
+def burnt_gas(pc, of, eps, dfh_source, **kw):
+    """(R T_c in J/kg, gamma) of the gas that a mixture ratio burns to, from CEA. gamma is that of a gas whose composition is held, which is the higher one: with it
+    `ignition_pressure` reads 0 to 5 % above chemical equilibrium at constant volume."""
+    from bsep_sim.thermochem import cea
+    p = cea.performance(pc, of, eps, dfh_source, **kw)
+    R = 8314.462618 / p.mw_chamber
+    return R * p.tc, 1.0 / (1.0 - R / cea.chamber_transport(pc, of, eps, dfh_source, **kw).cp)
+
+
+def ignition_pressure(mass, RT, gamma, volume, p_amb):
+    """Even pressure if `mass` of collected propellant burns completely at constant volume before any gas leaves: p_amb + m gamma R T_c / V. The flame is gamma T_c hot
+    at constant volume for a perfect gas. No upper limit: a pressure wave can go above it for a moment."""
+    return p_amb + mass * gamma * RT / volume
 
 
 def burnable(fuel, ox, of_lo=0.7, of_hi=3.6):
@@ -420,12 +428,12 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
             flags.append("NOT CHECKED hard start: the screen was not run. It needs " + ", ".join(missing))
         else:
             mass, of = burnable(held["fuel"], held["ox"])
-            cst = eng.ctx.cs.cstar(min(max(pc0, 2e5), 140e5), of or m0["ox"] / m0["fuel"])
-            out["burns"], out["p_bound"] = mass, ignition_bound(mass, cst, gam, V, pa)
-            out["mass_at_pc"] = (pc0 - pa) / (ignition_bound(1.0, cst, gam, V, 0.0))       # collected mass whose bound is the steady Pc
+            gas = burnt_gas(min(max(pc0, 2e5), 140e5), of or m0["ox"] / m0["fuel"], eng.ctx.eps, **{k: v for k, v in eng.ctx.cs.kw.items() if k not in ("frozen", "p_amb_pa")})
+            out["burns"], out["p_bound"] = mass, ignition_pressure(mass, *gas, V, pa)
+            out["mass_at_pc"] = (pc0 - pa) / ignition_pressure(1.0, *gas, V, 0.0)       # collected mass that gives the steady Pc
             if out["p_bound"] > pc0:
                 flags.append(f"START hard start: {mass * 1e3:.1f} g of burnable propellant collects before ignition. Burnt at once it gives {out['p_bound'] / BAR:.0f} bar, "
-                             f"above the {pc0 / BAR:.0f} bar chamber pressure (upper bound, UNVALIDATED)")
+                             f"above the {pc0 / BAR:.0f} bar chamber pressure (even pressure, a wave can go higher, UNVALIDATED)")
         if t_lit is not None:
             if out["t_90"] is None:
                 flags.append("START: the chamber does not reach 90 % of its steady pressure in this run")

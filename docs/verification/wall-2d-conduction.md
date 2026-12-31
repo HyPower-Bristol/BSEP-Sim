@@ -32,7 +32,7 @@ The heat flux of the march is up to 8 % above the finite-element value, so the m
 The table includes the 1.5 mm closeout of the design. Without a closeout the hottest point at the throat is 1,428 K.
 
 !!! warning "Allow for the rib"
-    The march can read low, by 28 K at the hottest point of the demo engine, 80 K on the LOx and methane example, and more with wider ribs. The limit checks solve the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) where that decides.
+    The march can read low, by 28 K at the hottest point of the demo engine, 74 K on the LOx and methane example, and more with wider ribs. The limit checks solve the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) where that decides.
 
 ## Stress
 

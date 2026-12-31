@@ -28,7 +28,7 @@ from scipy.sparse import coo_matrix
 # K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
 # engine and the largest one. Another design can differ by more, so ONE_D_LOW is only the least gap that `judge` allows for
 ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
-ONE_D_HIGH = 13.0                       # K, the other way round on the LOX/RP-1 example, where the march is hotter
+ONE_D_HIGH = 17.0                       # K, the other way round on the LOX/RP-1 example, where the march is hotter
 ESTIMATE_ERROR = 100.0          # K, distance to the limit within which every station is solved: strip_gap read up to 58 K low on random walls (docs/models/heat-wall-section.md)
 ONE_D_NOTE = (f"one-dimensional value, can read low: the heat that spreads sideways in the wall is left out. That is {ONE_D_LOW_DEMO:.0f} K at the hottest point of the demo engine and more "
               f"with wide ribs or a thin wall. Each station is judged with an estimate for it of at least {ONE_D_LOW:.0f} K, and by the 2-D section where that would pass the limit")

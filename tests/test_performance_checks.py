@@ -101,6 +101,18 @@ def test_delivered_thrust_coefficient_against_measured_lox_ethanol():
     assert (d.ideal_over_meas > d.delivered_over_meas + 0.015).all()          # the loss models move the prediction towards the measurement
 
 
+def test_low_cstar_efficiency_is_a_caution_on_thrust():
+    """Issue 271. The limit is the lowest measured c* over CEA of those windows: test 166, 5124 ft/s at O/F 1.431 and 281 psia."""
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    import validate_delivered_cf_ethanol as V
+    res = analysis.analyze(V.config(281 * V.PSI, 1.431, (73 + 459.67) / 1.8, (-267 + 459.67) / 1.8), run_regen=False)
+    assert 5124 * 0.3048 / res.perf.cstar == pytest.approx(analysis.CF_CHECKED_ETA, abs=5e-4)
+    said = lambda eta: [f for f in analysis.analyze(cfg({}).model_copy(update=dict(operating=cfg({}).operating.model_copy(update=dict(eta_cstar=eta)))), run_regen=False).flags          # noqa: E731
+                        if f.startswith("THRUST AND ISP")]
+    assert len(said(0.70)) == len(said(0.90)) == 1 and not said(0.91) and not said(0.93)
+
+
 def test_delivered_prediction_reproduces_the_file():
     import sys
     sys.path.insert(0, str(ROOT / "tools"))

@@ -123,7 +123,7 @@ class Engine:
         self.t = float(f["t"])
         self.bolts, self.hole = int(f["n"]), float(f["bolt_d"])
         self.pcd = max(float(f["pcd"]), self.head.top + self.hole / 2 + 1.0)
-        # edge distance: 2 bolt diameters from the hole centre, never under 1.5 (NASA RP-1228). The hole is taken for the bolt, which is on the safe side
+        # edge distance: 2 bolt diameters from the hole centre, never under 1.5 (NASA-STD-5020). The hole is taken for the bolt, which is on the safe side
         self.lobe = max(f["R"] - f["pcd"], min(2.0 * self.hole, 0.42 * 2 * self.pcd * math.sin(math.pi / self.bolts)), 1.5 * self.hole)
         self.phase = math.radians(f["phase"])
         n = look.get("ring_ribs")

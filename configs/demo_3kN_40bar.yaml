@@ -2,6 +2,7 @@
 # thin silica layer on the hot wall (as from a PDMS fuel additive).
 # The app opens it by default and the tests use it. Every major block is present so each stage and report section shows.
 # Units are SI throughout (Pa, K, m, N, kg/s).
+# Fails: Shakedown, thermal and pressure stress: 1.72 (at most 1)
 schema_version: 2
 name: demo_3kN_40bar
 operating:

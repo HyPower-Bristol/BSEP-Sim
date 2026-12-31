@@ -106,18 +106,26 @@ def test_temperature_outside_the_data_is_not_checked(engine):
 def test_scalloped_flange(engine):
     P = engine[1]
     body = Body(scallop=0.005, temperature=400).model_dump()
-    assert mc.check_body(P, body, engine[0])[0][1] == mc.NOT       # no structures.flange
+    assert mc.check_body(P, body, engine[0])[1][1] == mc.NOT       # no structures.flange
     d = engine[0].model_dump()
     d["structures"] = dict(flange=dict(seal_diameter=0.06, n_bolts=6, bolt_stress_area=2e-5, bolt_proof_strength=600e6, bolt_uts=800e6, gasket_load=0), meop_g=50e5)
     cfg = EngineConfig.model_validate(d)
-    got = mc.check_body(P, body, cfg)[0]
+    got = mc.check_body(P, body, cfg)[1]
     r, pcd, t = 0.03, P["flange"]["pcd"] / 1e3, P["flange"]["t"] / 1e3
     sigma = 6 * (50e5 * math.pi * r ** 2 / 6) * (pcd - r) / (2 * math.pi * r / 6 * t ** 2)
     Sy, Su = mc.printed_material(cfg, 400)
     assert got[1] in (mc.PASS, mc.FAIL)
     assert margin(got) == pytest.approx(min(Sy / (1.5 * 1.15 * sigma), Su / (2.5 * 1.15 * sigma)) - 1, abs=0.01)
-    d["structures"]["flange"]["seal_diameter"] = 0.115
-    assert mc.check_body(P, body, EngineConfig.model_validate(d))[0][1] == mc.FAIL
+    d["structures"]["flange"]["seal_diameter"] = 2 * (P["flange"]["R"] - 2.0) / 1e3      # the 5 mm scallops reach inside it
+    assert mc.check_body(P, body, EngineConfig.model_validate(d))[1][1] == mc.FAIL
+
+
+def test_scallops_keep_the_bolt_holes_from_the_edge():
+    """A plain rim at 1.5 hole diameters passes at 1.50. A shallow scallop between far bolts leaves the nearest metal on the bolt's own radius, a deep one between close bolts does not."""
+    f = dict(R=60.0, pcd=50.25, bolt_d=6.5, n=6)
+    assert mc.bolt_edge(f, 0.0)[1:] == [mc.PASS, "1.50 hole diameters, at least 1.5 (NASA-STD-5020)"]
+    assert mc.bolt_edge(dict(f, R=56.7), 0.0)[1] == mc.FAIL                       # the old rim, 0.99 hole diameters
+    assert mc.bolt_edge(f, 1.0)[1] == mc.PASS and mc.bolt_edge(dict(f, n=16), 8.0)[1] == mc.FAIL
 
 
 VEHICLE = dict(vehicle_t=0.003, vehicle_yield=250e6, vehicle_uts=350e6)

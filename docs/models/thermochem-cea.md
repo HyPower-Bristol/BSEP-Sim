@@ -107,6 +107,8 @@ All engines with a stored baseline and `e4_like` were run both ways. The changes
 | `example_3kN_40bar_injector_cad` | 293 | 226.01 | +0.04 | 1622.3 | +0.3 | 1163.5 | +0.2 | −0.02 |
 | `e4_like` | 293 | 236.73 | +0.01 | 1730.4 | +0.1 | 1555.3 | +0.1 | 0.00 |
 
+The two N2O examples with a jacket were run at an O/F of 3.0 here. They ship at 2.5 and 2.4 now.
+
 The demo engine with hotter fuel shows where the choice matters. IPA at 1 atm is kept as a superheated liquid up to 470 K. Above that no liquid state is left at 1 atm and the enthalpy jumps to that of vapour, although at 48 bar the fuel is still liquid.
 
 | Fuel | Fuel at, K | Isp, s | change | c\*, m/s | change | Hot wall, K | change | Flow, % |

@@ -2,6 +2,7 @@
 # in GRCop-84 with lugs, twelve bolts and engraving. It shows what the solid model of the full render can draw. It has not been
 # optimised, and nothing decorative on it is strength checked.
 # Units are SI throughout (Pa, K, m, N, kg/s).
+# Fails: Shakedown, thermal and pressure stress: 2.10 (at most 1). Six engravings are outside the print limits of the CAD parts
 schema_version: 2
 name: showcase_4kN
 operating:
@@ -30,7 +31,7 @@ cooling:
   x_to: exit
   width:
     chamber: 0.0014
-    throat: 0.001
+    throat: 0.0012               # at 1.0 a build on 0.25 mm voxels measured 0.86, under the 1.0 mm limit
     exit: 0.0016
   height:
     chamber: 0.002

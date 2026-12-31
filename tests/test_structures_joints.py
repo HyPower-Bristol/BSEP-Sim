@@ -24,7 +24,7 @@ TABLE = ((0.086, 56, 0.00370, 204, 146, 256, 63, 45, 78), (0.112, 40, 0.00604, 3
          (0.190, 32, 0.0200, 1105, 789, 1381, 338, 241, 423), (0.25, 28, 0.0364, 2011, 1436, 2514, 615, 439, 769), (0.3125, 24, 0.0580, 3205, 2289, 4006, 980, 700, 1225), (0.375, 24, 0.0878, 4851, 3465, 6064, 1484, 1060, 1855),
          (0.4375, 20, 0.1187, 6558, 4684, 8198, 2006, 1433, 2508), (0.5, 20, 0.1599, 8835, 6311, 11043, 2702, 1930, 3378), (0.5625, 18, 0.203, 11216, 8011, 14020, 3431, 2451, 4288), (0.625, 18, 0.256, 14144, 10103, 17680, 4326, 3090, 5408),
          (0.75, 16, 0.373, 20608, 14720, 25760, 6304, 4503, 7880))
-BASE = dict(label="injector to chamber", bore=0.062, seal_diameter=0.070, bolt_circle=0.090, outer_diameter=0.108, thickness=0.012, bolt="M8", n_bolts=12, bolt_yield=640e6, bolt_uts=800e6, gasket_load=0.0,
+BASE = dict(label="injector to chamber", bore=0.062, seal_diameter=0.070, bolt_circle=0.090, outer_diameter=0.114, thickness=0.012, bolt="M8", n_bolts=12, bolt_yield=640e6, bolt_uts=800e6, gasket_load=0.0,
             o_ring=dict(section=2.62e-3, groove_depth=2.0e-3, groove_width=3.6e-3, T_max=470.0), T_flange=400.0, T_bolt=380.0)
 
 THICK = dict(BASE, thickness=0.013)          # the flange that holds on the demo engine, 12 mm is 3 % short
@@ -147,11 +147,20 @@ def test_one_joint_by_hand():
     assert row(r, "separation")["margin"] == pytest.approx(lo / (1.4 * (1 - 0.5 * 0.1617) * 1924.2) - 1, rel=5e-3)
 
 
+def test_bolt_holes_keep_their_distance_from_the_rim():
+    """NASA-STD-5020: hole centre to edge at least 1.5 diameters. M8 on 90 mm needs a rim of 90 + 2 x 12 = 114 mm. 108 mm leaves 9 mm, 1.125 diameters: 9/12 - 1 = -0.25."""
+    assert row(run(joint()), "rim")["status"] == "PASS" and row(run(joint(outer_diameter=0.1139)), "rim")["status"] == "FAIL"
+    short = run(joint(outer_diameter=0.108))
+    assert row(short, "rim")["margin"] == pytest.approx(-0.25) and row(short, "edge")["status"] == "PASS" and J.status(short["rows"]) == "FAIL"
+    big = [s for s in J.size(joint(thickness=None, bolt=None, n_bolts=None), p=60e5, Sy=1.0e9, Eb=200e9, Ej=200e9, dstrain=0.0) if s["bolt"] in ("M10", "M12", "M16")]
+    assert all(s["n"] is None and s["why"] in ("Bolt holes clear of the rim", "Bolt heads fit between seal and rim") for s in big), big
+
+
 def test_the_end_load_bends_the_flange_from_the_bore():
     """The end load comes through the wall at the bore, 14 mm from the bolts, and not at the seal, 10 mm from them."""
     r = run(joint())
     W, F = r["clamp_load"], 1.5 * r["end_load"]
-    at = lambda q, d: J.ring_stress(q, 0.090, d, 0.062, 0.108, 0.012)          # noqa: E731
+    at = lambda q, d: J.ring_stress(q, 0.090, d, 0.062, 0.114, 0.012)          # noqa: E731
     assert r["ring_stress"] == pytest.approx(at(F, 0.062) + at(W - F, 0.070)) and r["ring_stress"] > at(W, 0.070)
     parted = run(joint(n_bolts=4, preload_fraction=0.10), p=300e5)
     assert parted["ring_stress"] == pytest.approx(at(parted["clamp_load"], 0.062))          # nothing is left at the seal
@@ -320,7 +329,7 @@ def test_the_card_in_the_app(design):
     d = json.loads(json.dumps(st_tasks.joints(cfg, {}, Ctx())))
     o = show(cfg, {"st-joints": d}, ({"card": "joints"}, {"stage": "structure"}))
     h = o["html"]["jointsBody"]
-    assert h.count('class="rg pass"') == 11 and 'class="rg fail"' not in h and "Smallest that passes" in h and h.count("Not checked") == 2 and 'id="jointsBody"' in o["stage"]
+    assert h.count('class="rg pass"') == 12 and 'class="rg fail"' not in h and "Smallest that passes" in h and h.count("Not checked") == 2 and 'id="jointsBody"' in o["stage"]
     d["joints"][0]["rows"][0].update(status="FAIL", margin=-0.2)
     h = show(cfg, {"st-joints": d})["html"]["jointsBody"]
     assert h.count('class="rg fail"') == 1 and "0.20" in h
