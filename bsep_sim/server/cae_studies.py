@@ -252,11 +252,19 @@ def jacket_start(cfg, p, ctx):
 
 
 def jacket_check(cfg, p, ctx):
-    """Whether the jacket of a new engine keeps its limits. When it does not, the sizes of jacket_start are tried in its place."""
+    """Whether the jacket of a new engine keeps its limits. When it does not, the sizes of jacket_start are tried in its place. With p["start"] they are
+    tried first, so that the engine gets the coolest of them and the wall that the dialog named for a lower O/F is the wall it has."""
     if cfg.cooling is None:
         return dict(task="jacket_check", ok=True, patch=None)
     ctx.own_progress()
     now, why = None, ""
+    if p.get("start"):
+        try:
+            d = jacket_start(cfg.model_copy(update=dict(cooling=None)), p, ctx)
+            if d["ok"]:
+                return dict(d, task="jacket_check", before=None, why="")
+        except inputs.InputError:
+            pass
     try:
         c2 = cfg.model_copy(update=dict(cooling=[k.model_copy(update=dict(n_stations=min(k.n_stations, 60))) for k in cfg.cooling]))
         res, lims = compute.analyse_cooled(c2)[0], compute.merged_limits(None, c2)

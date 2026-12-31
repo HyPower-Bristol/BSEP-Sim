@@ -10,7 +10,7 @@
   const joints = () => {
     const host = q('#jointsBody'); if (!host) return;
     if (!((cfg().structures || {}).joints || []).length) { host.innerHTML = '<div class="hint">No joint in this design. Add a joints list to the structures block of the design file.</div>'; return; }
-    const t = C.task('st-joints', 'joints', {}, { run: true, label: 'Bolted joints', stage: 'structure' }), d = t && t.d;
+    const t = C.task('st-joints', 'joints', {}, { run: true, auto: true, label: 'Bolted joints', stage: 'structure' }), d = t && t.d;
     if (!d) { host.innerHTML = t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t); return; }
     host.innerHTML = d.joints.map(j => '<div class="sub2">' + H(j.name) + ' ' + chip(j.status) + '</div>' + (j.pressure == null ? '' : '<div class="hint">' + kd('P', j.pressure, 1) + ' ' + ku('P') + ' gauge, ' + H(j.basis) + (j.phi == null ? '' : '. ' + j.n + ' x ' + H(j.bolt) + ', preload ' + fmt(j.preload_min / 1e3, 1) + ' to ' + fmt(j.preload_max / 1e3, 1) + ' kN a bolt') + '.</div>')
       + table(['Check', 'Margin', ''], j.rows.map(r => [H(r.label) + (r.why ? '<div class="hint">' + H(C.unitText(r.why)) + '</div>' : ''), r.margin == null ? '' : (r.margin >= 0 ? '+' : '') + fmt(r.margin, 2), chip(r.status)]))
@@ -19,7 +19,7 @@
   const flaw = () => {
     const host = q('#flawBody'); if (!host) return;
     if (!cfg().cooling || !cfg().structures) { host.innerHTML = '<div class="hint">Needs a cooling and a structures block.</div>'; return; }
-    const t = C.task('st-flaw', 'flaw', {}, { run: true, label: 'Flaw in the wall', stage: 'structure' }), d = t && t.d;
+    const t = C.task('st-flaw', 'flaw', {}, { run: true, auto: true, label: 'Flaw in the wall', stage: 'structure' }), d = t && t.d;
     if (!d) { host.innerHTML = t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t); return; }
     const mm = v => kd('Lmm', v, 3), n = v => (v == null ? 'no limit' : fmt(v, 0)), rows = [];
     if (d.worst) {
@@ -45,7 +45,7 @@
       + table(['After the cut from the plate', ''], [['Inherent strain, ' + (d.given ? 'given' : 'estimate'), fmt(100 * d.strain, 3) + ' %'], ['Throat radius, ' + ku('Lmm'), mm(d.move_throat)], ['Throat area', (d.area_change > 0 ? '+' : '') + fmt(100 * d.area_change, 2) + ' %'], ['Largest movement of the bore, ' + ku('Lmm'), mm(d.move_max)],
         ['Stress at the throat, hot face, around and along, MPa', MP(st.hot.hoop) + ', ' + MP(st.hot.axial)], ['Stress at the throat, channel side, around and along, MPa', MP(st.wet.hoop) + ', ' + MP(st.wet.axial)], [d.as_built === false ? 'Yield strength of the treated metal, MPa' : 'Yield strength as built, MPa', MP(d.yield_as_built)]]);
   };
-  const runStrain = () => { delete C.A.tk['st-pstrain']; C.task('st-pstrain', 'print_strain', {}, { run: true, label: 'Print distortion', stage: 'structure' }); pstrain(); };
+  const runStrain = () => { delete C.A.tk['st-pstrain']; C.task('st-pstrain', 'print_strain', {}, { run: true, auto: true, label: 'Print distortion', stage: 'structure' }); pstrain(); };
   const num = id => { const s = String(IN[id] == null ? '' : IN[id]).trim(); return s ? Number(s) : null; };
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.pstrain; if (k) IN[k] = e.target.value; });
   document.addEventListener('click', e => {

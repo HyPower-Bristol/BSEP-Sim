@@ -166,14 +166,27 @@
   document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.core) debCore(el); else if (el.dataset && el.dataset.multi) debMulti(el); else if (el.dataset && el.dataset.rk) debRk(el); });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.core || e.target.dataset.multi || e.target.dataset.rk)) e.target.blur(); });
 
-  C.fillInspector = stage => { const h = q('#inspector'); if (!h) return; if (document.activeElement && h.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; if (document.activeElement && document.activeElement.tagName === 'SELECT' && h.contains(document.activeElement)) return; h.innerHTML = C.inputsHTML(stage, 'Inputs'); };
+  /* New rows for a table. The row in use keeps its field, the focus and what is typed in it. The rows round it are drawn again, or the solved ones stay at the values of the design before */
+  const redraw = (table, html) => {
+    const a = document.activeElement, row = a && /^(INPUT|SELECT)$/.test(a.tagName) && table.contains(a) ? a.closest('tr') : null, tmp = document.createElement('table'); tmp.innerHTML = html;
+    if (!row) { table.innerHTML = html; return; }
+    const body = row.parentElement, rows = [...tmp.rows], i = rows.findIndex(t => t.dataset.r && t.dataset.r === row.dataset.r); if (i < 0) return;
+    const say = row.nextElementSibling, keep = say && say.classList.contains('ferr') ? say : row, fresh = [...rows[i].querySelectorAll('input')].find(x => x.type === a.type && !/radio|checkbox/.test(x.type));
+    if (fresh && a.value === a.defaultValue) a.value = a.defaultValue = fresh.value;      /* only entered, not typed in */
+    [...row.cells].forEach((c, k) => { if (!c.contains(a) && rows[i].cells[k]) c.replaceWith(rows[i].cells[k]); });
+    [...body.children].forEach(t => { if (t !== row && t !== keep) t.remove(); });
+    row.before(...rows.slice(0, i)); keep.after(...rows.slice(i + 1));
+  };
+  C.fillInspector = stage => {
+    const h = q('#inspector'); if (!h) return; const t = q('table.q[data-inp]', h), html = C.inputsHTML(stage, 'Inputs');
+    if (!t || t.dataset.inp !== stage || h.children.length !== 1) { h.innerHTML = html; return; }
+    const tmp = document.createElement('div'); tmp.innerHTML = html; redraw(t, tmp.firstElementChild ? tmp.firstElementChild.innerHTML : '');
+  };
   C.refreshInputs = () => {
     qa('#content table.q[data-inp]').forEach(t => {
       const stage = t.dataset.inp, rows = OPTS[stage] || [];
-      const focus = document.activeElement && t.contains(document.activeElement);
-      if (focus) return;
       const h = C.inputsHTML(stage, q('th', t) ? q('th', t).innerHTML : '');
-      const tmp = document.createElement('div'); tmp.innerHTML = h; const nt = tmp.firstElementChild; if (nt) t.innerHTML = nt.innerHTML;
+      const tmp = document.createElement('div'); tmp.innerHTML = h; const nt = tmp.firstElementChild; if (nt) redraw(t, nt.innerHTML);
     });
   };
 

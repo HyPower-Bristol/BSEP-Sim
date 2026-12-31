@@ -117,7 +117,7 @@
   /* a design without a result is not one to build */
   C.freezeOff = () => { if (!engine.s.t1) return 'Calculating'; const m = C.coolFail(); if (m) return 'No cooling result: ' + m; return !C.coolNone() && !engine.ready2() ? 'Waiting for the cooling run' : ''; };
   const freeze0 = async () => {
-    if (A.mode === 'test') { C.log('Test mode already works on a frozen copy.', 'w'); return null; }
+    if (A.mode === 'test' && A.frozen) { C.log('Test mode already works on a frozen copy.', 'w'); return null; }
     if (C.freezeOff()) { C.log('Not frozen: ' + C.freezeOff() + '.', 'e'); return null; }
     let cfg; try { cfg = await engine.resolved(); } catch (e) { cfg = clone(engine.cfg); C.log('The design did not validate. The unresolved copy was frozen (' + e.message + ').', 'w'); }
     try {
@@ -192,7 +192,7 @@
   document.addEventListener('click', e => {
     if (e.target.closest('#tmFork')) TM.fork();
     const o = e.target.closest('[data-tmopen]'); if (o) TM.open(o.dataset.tmopen).then(() => { A.node = 'T0'; redrawAll(); }).catch(x => C.log(x.message, 'e'));
-    if (e.target.closest('#tmFreeze')) C.freeze().then(r => { if (r && A.mode === 'test') C.setMode('test'); });
+    if (e.target.closest('#tmFreeze')) C.freeze().then(r => { if (r && A.mode === 'test') { A.mode = 'design'; C.setMode('test'); } });      /* the copy just made is opened */
   });
   /* refresh hook: main.js calls TM.update() after each result */
 

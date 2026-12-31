@@ -454,16 +454,17 @@
   };
 
   /* ---------------- New engine: propellants, thrust, p_c, O/F, cooling yes or no ---------------- */
-  const PAIRS = [['LOX|IPA', 'LOx and IPA', 1.5], ['LOX|METHANE', 'LOx and methane', 3.0], ['LOX|RP1', 'LOx and RP-1', 2.3], ['N2O|ETHANOL', 'Nitrous oxide and ethanol', 3.0], ['N2O|IPA', 'Nitrous oxide and IPA', 3.5]];
+  const PAIRS = [['LOX|IPA', 'LOx and IPA', 0.9], ['LOX|METHANE', 'LOx and methane', 2.1], ['LOX|RP1', 'LOx and RP-1', 1.2], ['N2O|ETHANOL', 'Nitrous oxide and ethanol', 2.0], ['N2O|IPA', 'Nitrous oxide and IPA', 2.5]];
   C.newEngineDialog = () => {
     const dirty = engine.dirty && engine.dirty();
     const body = '<div class="ne" style="padding:12px 14px"><div class="f"><label>Name</label><input type="text" id="neName" value="new_engine" style="text-align:left"></div><div class="f"><label>Propellants</label><select id="nePair">' + PAIRS.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select></div>'
-      + '<div class="f"><label>Thrust</label><input type="text" id="neF" value="' + sig(KIND.F.to(2000), 4) + '" inputmode="decimal"><u>' + ku('F') + '</u></div><div class="f"><label>Chamber pressure</label><input type="text" id="nePc" value="' + sig(KIND.P.to(30e5), 4) + '" inputmode="decimal"><u>' + ku('P') + '(abs)</u></div><div class="f"><label>O/F</label><input type="text" id="neOF" value="1.5" inputmode="decimal"><u></u></div>'
+      + '<div class="f"><label>Thrust</label><input type="text" id="neF" value="' + sig(KIND.F.to(2000), 4) + '" inputmode="decimal"><u>' + ku('F') + '</u></div><div class="f"><label>Chamber pressure</label><input type="text" id="nePc" value="' + sig(KIND.P.to(30e5), 4) + '" inputmode="decimal"><u>' + ku('P') + '(abs)</u></div><div class="f"><label>O/F</label><input type="text" id="neOF" value="' + PAIRS[0][2].toFixed(1) + '" inputmode="decimal"><u></u></div>'
       + '<div class="f"><label>Cooling jacket</label><select id="neCool"><option value="1">Yes, fuel-cooled channels</option><option value="0">No, not cooled</option></select></div><div class="em" id="neErr" role="alert"></div>'
       + '<div class="note">Starts from the shipped example with this propellant pair and re-sizes it to the thrust and pressure, shape ratios kept. ' + (dirty ? 'The open model has unsaved edits. They are lost.' : '') + '</div></div>';
+    let anyway = false;      /* the engine of the answers given, with the jacket of the example, for who wants to work on it */
     const m = C.dialog('New engine', body, [['Create', 'ok', 1], ['Cancel', 'cancel']], {
       w: 500, on: (k, root) => {
-        if (k !== 'ok') return; const err = t => { q('#neErr', root).textContent = t; return false; };
+        if (k !== 'ok') return; const err = t => { anyway = false; q('#neErr', root).textContent = t; return false; };
         const nm = q('#neName', root).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(nm)) return err('Name: letters, digits, spaces, . _ and -.');
         const F = FIX.checkNumber(q('#neF', root).value, { lo: KIND.F.to(10), hi: KIND.F.to(1e6), unit: ku('F') }), pc = FIX.checkNumber(q('#nePc', root).value, { lo: KIND.P.to(2e5), hi: KIND.P.to(400e5), unit: ku('P') }), of = FIX.checkNumber(q('#neOF', root).value, { lo: 0.3, hi: 20 });
         if (!F.ok) return err('Thrust: ' + F.msg); if (!pc.ok) return err('Chamber pressure: ' + pc.msg); if (!of.ok) return err('O/F: ' + of.msg);
@@ -472,12 +473,14 @@
           .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(async ({ ok, j }) => {
             if (!ok) { const e = ((j.error || {}).errors || [])[0] || {}; q('#neErr', root).textContent = (e.path ? e.path + ': ' : '') + FIX.plain(e.message || (j.error || {}).message); return; }
             let note = '';
-            if ((j.config.cooling || []).length) {
-              q('#neErr', root).textContent = 'Checking the cooling jacket, about 10 s.'; const r = await fetch('/api/task/jacket_check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: j.config, states: {}, params: {} }) }), d = await r.json(); if (!root.isConnected) return; const T = v => kd('T', v, 0) + ' ' + ku('T');
+            if ((j.config.cooling || []).length && !anyway) {
+              q('#neErr', root).textContent = 'Checking the cooling jacket, about 10 s.'; const r = await fetch('/api/task/jacket_check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ config: j.config, states: {}, params: { start: true } }) }), d = await r.json(); if (!root.isConnected) return; const T = v => kd('T', v, 0) + ' ' + ku('T');
               if (!r.ok || !d.ok) { const bad = 'No start size of a jacket keeps its limits at O/F ' + fmt(of.v, 2) + (d.T_wg_max_K ? ': the coolest wall is ' + T(d.T_wg_max_K) + FIX.jacketWhy(d, T) : d.error ? ': ' + FIX.plain(d.error) : '');
-                if (d.of_ok) { q('#neOF', root).value = d.of_ok; q('#neErr', root).textContent = bad + '. At O/F ' + fmt(d.of_ok, 2) + ' one does, with a wall of ' + T(d.of_T_K) + '. That O/F is entered: press Create.'; } else { q('#neCool', root).value = '0'; q('#neErr', root).textContent = bad + ', nor at a lower O/F. Change the pressure or the thrust, or press Create for an engine without a jacket.'; } return; }
-              if (d.patch) { Object.assign(j.config, d.patch); note = ' The jacket of the example did not hold, so its channels were sized for this throat: ' + d.patch.cooling[0].n_channels + ' channels, wall ' + T(d.T_wg_max_K) + '.'; }
+                if (d.of_ok) { q('#neOF', root).value = d.of_ok; q('#neErr', root).textContent = bad + '. At O/F ' + fmt(d.of_ok, 2) + ' one does, with a wall of ' + T(d.of_T_K) + '. That O/F is entered: press Create.'; } else { q('#neCool', root).value = '0'; q('#neErr', root).textContent = bad + ', nor at a lower O/F. Change the pressure or the thrust, or press Create for an engine without a jacket.'; }
+                q('#neErr', root).insertAdjacentHTML('beforeend', ' <button type="button" class="bt sm" id="neAny">Keep O/F ' + fmt(of.v, 2) + ' anyway</button>'); q('#neAny', root).onclick = () => { q('#neOF', root).value = of.v; q('#neCool', root).value = '1'; anyway = true; [...root.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create').click(); }; return; }
+              if (d.patch) { Object.assign(j.config, d.patch); note = ' Its channels were sized for this throat: ' + d.patch.cooling[0].n_channels + ' channels, wall ' + T(d.T_wg_max_K) + '.'; }
             }
+            if (anyway) note = ' The cooling jacket is the scaled one of the example and was not checked: look at Cooling first.';
             C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v) + ' ' + ku('F') + ', ' + fmt(pc.v) + ' ' + ku('P') + '.' + note, 'k'); C.gotoStage('combustion');
           }).catch(e => { q('#neErr', root).textContent = FIX.plain(e.message); });
         return false;
