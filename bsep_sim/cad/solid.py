@@ -495,13 +495,14 @@ def port_collar(p):
     return flats & lathe
 
 
-def bolt_holes(E):
+def bolt_holes(E, room):
+    """The bolt holes with their edges broken, and `room` hole diameters for the nut under each, where the ring swells."""
     out = []
     for k in range(E.bolts):
         x, y, _ = _polar(E.pcd, E.phase + 2 * math.pi * k / E.bolts)
         r, c = E.hole / 2, 0.12 * E.hole
         out += [_cylinder((x, y, -1), (x, y, E.t + 1), r), _cylinder((x, y, E.t - c), (x, y, E.t + 0.01), r, r + c), _cylinder((x, y, -0.01), (x, y, c), r + c, r)]
-        out.append(_cylinder((x, y, -6.0), (x, y, 0.0), 1.05 * E.hole))      # room for the nut where the ring swells under it
+        out.append(_cylinder((x, y, -6.0), (x, y, 0.0), room * E.hole))
     return out
 
 
@@ -550,7 +551,7 @@ class Model:
         for p in self.ports:
             if p["land"] > p["R"]:
                 s = s + port_collar(p)
-        cut = cavities(E) + bolt_holes(E)
+        cut = cavities(E)
         for p in self.ports:
             tip, d = p["face"], p["d"]
             cut += [_cylinder(tip + d, tip - d * p["depth"], p["tap"]), _cylinder(p["root"] + 0.22 * p["R"] * d, tip - d * (p["depth"] - 0.5), min(p["bore"], p["tap"] - 1)),
@@ -562,7 +563,11 @@ class Model:
                 n, c = np.array([-math.sin(a), math.cos(a), 0]), np.array([g["eye"] * math.cos(a), g["eye"] * math.sin(a), -g["uc"]])
                 cut.append(_cylinder(c - 30 * n, c + 30 * n, r))
                 cut += [_cylinder(c + k * n * (half + 0.01), c + k * n * (half - 0.8), r + 0.8, r) for k in (1, -1)]
-        self.outside = s - cut
+        for room in (1.05, 0.98, 1.12, 0.90):      # a cut that only grazes the ring spoils the solid
+            self.outside = s - (cut + bolt_holes(E, room))
+            if self.outside.is_valid:
+                break
+        cut += bolt_holes(E, room)
         self.inner = inner_wall(E)
         self.whole = None      # one piece, so no seam shows in the bore or at the exit
         for one in (lambda: self.outside + self.inner, lambda: (s + self.inner) - cut, lambda: (self.inner + s) - cut):
