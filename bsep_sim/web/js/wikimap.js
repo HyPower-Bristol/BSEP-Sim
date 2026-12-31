@@ -300,7 +300,7 @@ const WIKIMAP = {
   'tc-inverse': ['models/thermocouple/#inverse', 'Hot-wall temperature and heat flux from one reading or a pair of readings.'],
   'tc-lag': ['models/thermocouple/#junction-lag', 'Junction response lag with the response time tau, which you give.'],
   'profile-table': ['models/engine-sequence-api/#user-drawn-profile-profile-table', 'Your own pressure and flow table for the transient: columns, missing-column rule and CSV.'],
-  'make-fittings': ['guide/make/#fittings', 'Coolant inlet and outlet fittings on the 3-D view. Preview only.'],
+  'make-fittings': ['guide/make/#fittings', 'Coolant inlet and outlet fittings. Their size sets the tapped ports of the CAD parts.'],
   'make-outlet': ['guide/make/#fuel-outlet', 'Outside port or built-in manifold for the fuel, built into the CAD parts. CFD UNVALIDATED.'],
   'make-body': ['guide/make/#body-features', 'Throat ribs and a scalloped flange. Rib strength NOT CHECKED.'],
   'make-media': ['guide/make/#pictures-and-video', 'Looks of the 3-D view, pictures, videos and the Blender render.'],

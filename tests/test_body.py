@@ -83,3 +83,16 @@ def test_card_rows_and_edits():
     b, kept, some, none, blank = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert (b["flange_t"], b["bolts"], b["ring_ribs"]) == (0.03, 8, 0) and kept == b and Body.model_validate(b).bolts == 8
     assert some["ring_ribs"] == 0 and "flange_t" not in some and "bolts" not in some and none is None and blank
+
+
+def test_corner_normals_of_a_tube_by_hand():
+    """Round walls point straight out or in and the ends straight up or down, however the triangles meet at the edge between them."""
+    import manifold3d as m3
+    from bsep_sim.cad.body import corner_normals
+    m = (m3.Manifold.cylinder(30, 10, 10, 64) - m3.Manifold.cylinder(40, 4, 4, 64)).to_mesh()
+    V, F = np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
+    N, P = corner_normals(V, F), V[F]
+    wall = np.abs(N[..., 2]) < 0.5
+    out = np.sum(N[..., :2] * P[..., :2], axis=-1) / np.hypot(P[..., 0], P[..., 1])
+    assert wall.any() and (~wall).any()
+    assert np.abs(np.abs(out[wall]) - 1.0).max() < 1e-6 and np.abs(np.abs(N[~wall][:, 2]) - 1.0).max() < 1e-6

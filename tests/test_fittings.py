@@ -1,23 +1,146 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+from pathlib import Path
+
 import numpy as np
 import pytest
 import trimesh
 
-from bsep_sim.cad.fittings import SIZES, THREADS, files, maker, mesh, plain
+from bsep_sim.cad import params
+from bsep_sim.cad.fittings import (BODY_AF_IN, BSPP_MAJOR, HAND_TIGHT_IN, NPT_MAJOR, SIZES, THREADS, TPI, TUBE_NUT_AF_IN, bore, files, frame, maker, mesh, placed, plain,
+                                   port, ports, rows, solid)
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_plain_geometry():
+def edges_shared_by_two(F):
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    return set(np.unique(e, axis=0, return_counts=True)[1]) == {2}
+
+
+@pytest.mark.parametrize("thread", THREADS)
+def test_plain_geometry(thread):
     lengths = []
     for size in SIZES:
-        pos, norm = plain(size, "NPT")
-        assert np.all(np.isfinite(pos))
-        assert np.all(np.isfinite(norm))
+        V, F = solid(size, thread)
+        assert edges_shared_by_two(F)
+        t = V[F]
+        volume = np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6
+        r, q = np.hypot(V[:, 1], V[:, 2]), port(size, thread)
+        assert volume > 0 and r.min() == pytest.approx(bore(size) / 2)
+        assert r[V[:, 0] < 0].max() < q["tap_d"] / 2 and -V[:, 0].min() < q["depth"]      # it goes into the tapped hole and stops short of its floor
+        assert r.max() == pytest.approx(25.4 * max(BODY_AF_IN[size], TUBE_NUT_AF_IN[size]) / 3 ** 0.5, rel=1e-3)      # the corner of a hexagon by hand
+        pos, norm = plain(size, thread)
         assert np.allclose(np.linalg.norm(norm, axis=1), 1.0, atol=1e-4)
-        mask_body = (norm[:, 0] == 0) & (np.abs(norm[:, 1]) > 0.1)
-        dot = pos[mask_body, 1] * norm[mask_body, 1] + pos[mask_body, 2] * norm[mask_body, 2]
-        assert np.all(dot > 0)
-        lengths.append(pos[:, 0].max() - pos[:, 0].min())
-
+        lengths.append(np.ptp(pos[:, 0]))
     assert lengths == sorted(lengths)
+
+
+def test_tapping_drills_fit_the_threads():
+    # NPT, ASME B1.20.1: pitch diameter E0 = D - (0.05 D + 1.1) p at the small end, E1 = E0 + L1 / 16 at the gauge plane, thread 0.8 p deep
+    for i, size in enumerate(SIZES):
+        D, p = NPT_MAJOR[size] / 25.4, 1 / TPI["NPT"][i]
+        E0 = D - (0.05 * D + 1.1) * p
+        small, gauge = E0 - 0.8 * p, E0 + HAND_TIGHT_IN[i] / 16 - 0.8 * p
+        assert small < port(size, "NPT")["tap_d"] / 25.4 < gauge
+        assert port(size, "NPT")["depth"] > 25.4 * (HAND_TIGHT_IN[i] + 4 * p)      # hand tight, three turns of the spanner and one to run out
+        # BSPP, ISO 228-1: minor diameter = major - 1.280654 p, with up to 0.541 mm of tolerance
+        minor = BSPP_MAJOR[size] - 1.280654 * 25.4 / TPI["BSPP"][i]
+        assert minor < port(size, "BSPP")["tap_d"] < minor + 0.45
+
+
+def test_a_half_inch_parallel_port_is_the_one_the_parts_had():
+    q, d = port("1/2", "BSPP"), params.DEFAULTS
+    assert (q["tap_d"], q["depth"], q["boss_R"]) == (d["inlet_tap_d"], d["inlet_tap_depth"], d["inlet_boss_R"])
+
+
+def with_fittings(name="demo_3kN_40bar", **fits):
+    cfg, _ = params.load_config(ROOT / "configs" / f"{name}.yaml")
+    more = fits.pop("more", {})
+    return type(cfg).model_validate(cfg.model_dump(exclude_none=True) | more | dict(fittings=fits))
+
+
+@pytest.mark.parametrize("name,inlet,outlet", [("demo_3kN_40bar", ("1/4", "NPT"), ("3/4", "BSPP")), ("demo_3kN_40bar", ("3/4", "NPT"), ("1/4", "BSPP")),
+                                               ("example_1kN_50bar", ("1/2", "BSPP"), ("3/8", "NPT"))])
+def test_each_port_is_cut_for_its_own_fitting(name, inlet, outlet):
+    m3 = pytest.importorskip("manifold3d")
+    from bsep_sim.cad import outlet as ports_
+    P = params.build_params(with_fittings(name, inlet=dict(size=inlet[0], thread=inlet[1]), outlet=dict(size=outlet[0], thread=outlet[1])))
+    solid_ = lambda V, F: m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, float), tri_verts=np.asarray(F, np.uint64)))
+    fits = {n: solid_(V, F) for n, V, F in placed(P)}
+    assert set(fits) == {"inlet", "outlet"} and all(m.status() == m3.Error.NoError for m in fits.values())
+    for ring, port_, (size, thread) in (("exit_ring", "inlet", inlet), ("head_ring", "outlet", outlet)):
+        q, want = P["parts"][ring]["port"], port(size, thread)
+        assert (q["tap_d"], q["depth"], q["fitting"]["port"]) == (want["tap_d"], want["depth"], port_)
+        boss = solid_(*ports_.boss_mesh(P, ring))
+        assert (fits[port_] ^ boss).volume() < 1.0      # screwed in: it touches the boss and cuts nothing
+        # metal is left to cut the thread in: the bore printed through the tapped length is narrower than the hole for the tap
+        face, d = np.asarray(q["face"]), np.asarray(q["axis"])
+        bores = [v for v in P["parts"][ring]["voids"] if ring == "exit_ring" and np.dot(np.subtract(v["b"], face), d) > 0]
+        assert all(v["r"] < want["tap_d"] / 2 for v in bores)
+        ring_ = m3.Manifold.cylinder(want["depth"] - 1, q["major"] / 2 + 0.9, q["major"] / 2 + 0.9, 32) - m3.Manifold.cylinder(want["depth"] - 1, want["tap_d"] / 2 + 0.05, want["tap_d"] / 2 + 0.05, 32)
+        R = np.column_stack([*frame(d)[1:], d])
+        body = ring_.transform(np.column_stack([R, face - (want["depth"] - 0.5) * d]))
+        assert (body - boss).volume() < (0.12 if ring == "head_ring" else 0.02) * body.volume()      # the passage of the outlet opens into the foot of its hole
+    got = rows(P)
+    assert [r["state"] for r in got] == ["pass", "pass", "for information"] * 2
+    q["sweep_r"] += 3.0      # a longer spanner on the outlet meets the chamber
+    assert [r["state"] for r in rows(P)][4] == "fail"
+
+
+def test_speed_in_a_fitting_by_hand():
+    cfg = with_fittings(inlet=dict(size="1/2"))
+    from bsep_sim.cad.outlet import density
+    from bsep_sim.engine.analysis import analyze
+    k, res = cfg.cooling[0], analyze(cfg, run_regen=False)
+    f = params.build_params(cfg)["parts"]["exit_ring"]["port"]["fitting"]
+    v = (k.mdot or res.mdot_fuel * k.flow_fraction) / density(k) / (np.pi * (12.7e-3 - 3.2e-3) ** 2 / 4)
+    assert f["speed"] == pytest.approx(v, abs=0.06) and f["head_bar"] == pytest.approx(0.5e-5 * density(k) * v ** 2, abs=0.01)
+
+
+def test_only_ports_that_exist_get_a_fitting():
+    both = dict(inlet=dict(size="1/2"), outlet=dict(size="1/2"))
+    P = params.build_params(with_fittings(more=dict(collector=dict(route="manifold")), **both))
+    assert [q["fitting"]["port"] for _, q in ports(P)] == ["inlet"]
+    assert ports(params.build_params(ROOT / "configs" / "demo_3kN_40bar.yaml")) == []
+    # coolant that runs with the gas enters at the injector end
+    cfg = with_fittings(inlet=dict(size="3/4"))
+    cfg.cooling[0].direction = "co"
+    (ring, q), = ports(params.build_params(cfg))
+    assert ring == "head_ring" and q["fitting"]["port"] == "inlet" and q["fitting"]["size"] == "3/4"
+
+
+def test_fittings_part_needs_no_part_builder(tmp_path, monkeypatch):
+    pytest.importorskip("manifold3d")
+    from bsep_sim.cad import build, checks, tree
+    from bsep_sim.server.cad_tasks import _publish
+    monkeypatch.setattr(tree, "OUT", tmp_path)
+    monkeypatch.setattr(build, "run_part", None)
+    cfg = with_fittings(inlet=dict(size="1/2"), outlet=dict(size="3/8", thread="BSPP"))
+    r = tree.build_node(cfg, "fittings")
+    P = params.build_params(cfg)
+    t = checks.read_stl(r["stl"])
+    assert r["ok"] and len(t) == sum(len(F) for _, _, F in placed(P)) and r["preview"]["triangles"] > 1000
+    files_ = _publish(dict(r))["urls"]
+    assert all((Path(r["stl"]).parent / files_[k].split("/")[-1]).is_file() for k in ("stl", "preview", "result", "params"))
+    assert np.allclose(t.reshape(-1, 3).max(0), r["bbox"][1], atol=1e-3) and tree.build_node(cfg, "fittings")["cached"]
+    with pytest.raises(params.CadInputError, match="no fitting is chosen"):
+        tree.build_node(ROOT / "configs" / "demo_3kN_40bar.yaml", "fittings")
+
+
+def test_api_gives_the_checks_and_the_stl():
+    pytest.importorskip("manifold3d")
+    from fastapi.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    cfg = with_fittings(inlet=dict(size="1/2")).model_dump(mode="json", exclude_none=True)
+    with TestClient(create_app(workers=1, warm=False), base_url="http://127.0.0.1") as c:
+        assert len(c.post("/api/fittings", json=dict(config=cfg)).json()["rows"]) == 3
+        r = c.post("/api/fittings", json=dict(config=cfg, stl=True))
+        assert r.status_code == 200 and (len(r.content) - 84) % 50 == 0
+        cfg["fittings"]["inlet"]["file"] = "not-here.step"
+        r = c.post("/api/fittings", json=dict(config=cfg))
+        assert r.status_code == 400 and "not-here.step" in r.json()["error"]
 
 
 def test_unknown_size_raises():

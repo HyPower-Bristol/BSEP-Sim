@@ -54,6 +54,20 @@ jobs:
       - name: Every part of the demo engine at its default voxel size
         if: ${{ !cancelled() }}
         run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part all --json parts.json
+      - name: The demo engine with a small and a large pair of fittings
+        if: ${{ !cancelled() }}
+        run: |
+          python - <<'EOF'
+          import yaml
+          for name, a, b in (("fittings_mixed", ("1/2", "NPT"), ("3/8", "BSPP")), ("fittings_small", ("1/4", "NPT"), ("1/4", "BSPP")), ("fittings_large", ("3/4", "BSPP"), ("3/4", "NPT"))):
+              d = yaml.safe_load(open("configs/demo_3kN_40bar.yaml", encoding="utf-8"))
+              d["fittings"] = {k: dict(size=s, thread=t) for k, (s, t) in (("inlet", a), ("outlet", b))}
+              yaml.safe_dump(d, open(f"{name}.yaml", "w", encoding="utf-8"))
+          EOF
+          status=0
+          python -m bsep_sim.cli cad fittings_mixed.yaml --part all --json fittings_mixed.json || status=1
+          for v in small large; do python -m bsep_sim.cli cad fittings_$v.yaml --part exit_ring head_ring flange fittings --json fittings_$v.json || status=1; done
+          exit $status
       - name: The built-in fuel manifold, both printable versions, and the face plate that takes its fuel
         if: ${{ !cancelled() }}
         run: |
@@ -82,5 +96,6 @@ jobs:
             *.json
             /tmp/picogk-build/out/**/result.json
             /tmp/picogk-build/out/**/preview.mesh
+            /tmp/picogk-build/out/**/fittings.mesh
           if-no-files-found: ignore
           retention-days: 14

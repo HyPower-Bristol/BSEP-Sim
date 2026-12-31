@@ -310,19 +310,19 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
         _cache.used(d)                   # a cancelled or failed build is released too, so the size limit can remove it
 
 
-def _put_fittings(P, d):
+def _put_fittings(P, d, view="fittings.mesh"):
     """Writes the chosen fittings into build folder d, placed as in the assembly: (STL, viewport mesh, their volume mm3)."""
     from bsep_sim.cad import preview
     got = _fittings.placed(P)
     stl = d / "fittings.stl"
     _body.write_stl(stl, [(V, F) for _, V, F in got])
     t = np.concatenate([V[F] for _, V, F in got])
-    return str(stl), preview.write(stl, d / "fittings.mesh"), float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6.0), t
+    return str(stl), preview.write(stl, d / view), float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6.0), t
 
 
 def _bought(P, node, d, pj, phash, voxel, t0):
     """The result of the part `fittings`, in the form of a built part."""
-    stl, view, volume, t = _put_fittings(P, d)
+    stl, view, volume, t = _put_fittings(P, d, "preview.mesh")
     rows = _fittings.rows(P)
     return dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=None, stl=stl, preview=view, volume_mm3=volume,
                 bbox=[t.min((0, 1)).tolist(), t.max((0, 1)).tolist()], topology=None, checks=rows, overhang=None, ok=all(c["ok"] for c in rows), coarse=False,

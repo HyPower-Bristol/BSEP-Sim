@@ -36,18 +36,25 @@ def _surface(fn, lo, hi, h):
 
 
 def corner_normals(V, F):
-    """One normal per triangle corner, smooth except at sharp edges."""
+    """One normal per triangle corner, smooth except at sharp edges: the mean, by corner angle, of the triangles at that point within 37 degrees of its own."""
     t = V[F]
     flat = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-30)
-    acc = np.zeros_like(V)
-    for k in range(3):
-        np.add.at(acc, F[:, k], flat)
-    acc /= np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-30)
-    N = acc[F]
-    sharp = np.einsum("ijk,ik->ij", N, flat) < 0.8
-    N[sharp] = np.repeat(flat[:, None, :], 3, axis=1)[sharp]
-    return N
+    u, w = np.roll(t, -1, axis=1) - t, np.roll(t, 1, axis=1) - t
+    angle = np.arccos(np.clip(np.einsum("ijk,ijk->ij", u, w) / np.maximum(np.linalg.norm(u, axis=2) * np.linalg.norm(w, axis=2), 1e-30), -1.0, 1.0)).ravel()
+    corners = np.argsort(F.ravel(), kind="stable")      # corners of one point stand together, and each is compared with the ones after it
+    point, N, last = F.ravel()[corners], np.repeat(flat, 3, axis=0) * angle[:, None], len(corners)
+    for step in range(1, last):
+        a = np.flatnonzero(point[step:] == point[:last - step])
+        if not len(a):
+            break
+        a, b = corners[a], corners[a + step]
+        near = np.einsum("ij,ij->i", flat[a // 3], flat[b // 3]) > 0.8
+        a, b = a[near], b[near]
+        N[a] += flat[b // 3] * angle[b, None]
+        N[b] += flat[a // 3] * angle[a, None]
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-30)
+    return N.reshape(-1, 3, 3)
 
 
 def _placed(local, angle):

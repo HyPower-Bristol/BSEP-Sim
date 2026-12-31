@@ -99,7 +99,7 @@
     box.innerHTML = html + (why ? '<div class="note">Not shown: ' + H(why) + '</div>' : '')
       + (d && !why ? '<div class="v3l">Fluid volume ' + fmt(d.volume_mm3 / 1e3, 2) + ' mL</div><div class="act"><a class="bt sm" href="' + colUrl + '&stl=true" download>Save the fluid volume, STL</a></div>' : '')
       + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
-        : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings to see it on the boss of the port. The line from it to the injector is not drawn or checked.') + '</div>'
+        : 'Choose the outlet fitting under Fittings: its size sets the thread and the boss of this port. The line from it to the injector is not drawn or checked.') + '</div>'
       + (route() === 'manifold' && !why ? C.checkTable(checks()) + cfdHtml() : '');
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };

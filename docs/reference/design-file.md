@@ -542,7 +542,7 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 
 ## `fittings`
 
-Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).
+Fittings of the coolant ports, drawn on the 3-D view. Their size and thread set the tapped ports of the CAD parts. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings).
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
