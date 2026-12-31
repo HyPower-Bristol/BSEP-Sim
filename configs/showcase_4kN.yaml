@@ -107,7 +107,7 @@ engraving:
     copies: 1
     art: plate
     place: chamber
-    size: 0.026
+    size: 0.03
     station: 0.5
     angle: 190
     tilt: 90.0
@@ -116,9 +116,9 @@ engraving:
     copies: 1
     art: streams
     place: chamber
-    size: 0.048
-    station: 0.5
-    angle: 275
+    size: 0.06
+    station: 0.45
+    angle: 277.0
     tilt: 90.0
   - mode: raised
     depth: 0.0005
@@ -153,3 +153,19 @@ engraving:
     size: 0.014
     angle: 0
     station: 0.4
+  - mode: raised
+    depth: 0.0005
+    art: streams
+    place: exit_ring
+    size: 0.018
+    station: 0.45
+    angle: 20.0
+    copies: 5
+  - mode: raised
+    depth: 0.0005
+    art: streams
+    place: ring
+    size: 0.011
+    station: 0.5
+    angle: 80.0
+    copies: 5

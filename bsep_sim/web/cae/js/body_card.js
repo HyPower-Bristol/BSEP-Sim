@@ -10,10 +10,13 @@ function fmt(val) {
 function bodyHtml(body, len, temp) {
   const T = temp || { u: () => 'K', to: v => v };
   const L = len || { u: () => 'mm', to: v => v * 1000 };      // the length unit in use: the app's KIND.Lmm, from metres
-  const row = (label, key, m, min, max) => '<label class="v3r"><span>' + label + ', ' + L.u() + '</span><input class="v3sel" type="number" data-body="' + key + '" value="' + fmt(L.to(m)) + '" min="' + fmt(L.to(min / 1000)) + '" max="' + fmt(L.to(max / 1000)) + '" step="any"></label>';
+  const row = (label, key, m, min, max) => '<label class="v3r"><span>' + label + ', ' + L.u() + '</span><input class="v3sel" type="number" data-body="' + key + '" value="' + (m === null ? '' : fmt(L.to(m))) + '" min="' + fmt(L.to(min / 1000)) + '" max="' + fmt(L.to(max / 1000)) + '" step="any"></label>';
   const ribs = body && body.ribs ? body.ribs : null;
   const scallop = body && body.scallop !== null && body.scallop !== undefined ? body.scallop : null;
   const fillet = body && body.fillet !== undefined ? body.fillet : 0.003;
+
+  const set = key => (body && body[key] !== null && body[key] !== undefined ? body[key] : null);
+  const count = (label, key, min, max) => '<label class="v3r"><span>' + label + '</span><input class="v3sel" type="number" data-body="' + key + '" value="' + (set(key) === null ? '' : set(key)) + '" min="' + min + '" max="' + max + '" step="1"></label>';
 
   let html = '';
 
@@ -44,6 +47,13 @@ function bodyHtml(body, len, temp) {
     html += row('Fillet radius', 'fillet', fillet, 0, 10);
   }
 
+  html += '<div class="v3h">Flange and ring ribs</div>';
+  html += row('Flange thickness', 'flange_t', set('flange_t'), 4, 30);
+  html += count('Bolts', 'bolts', 4, 36);
+  html += count('Thin ribs round each ring', 'ring_ribs', 0, 120);
+  html += '<div class="note">Blank: 8 mm, 6 bolts and automatic ribs. 0 ribs is none. The ribs are in the full render only, not in the CAD parts.</div>';
+  html += '<div class="note">Thickness and bolt count go into the scalloped flange check (UNVALIDATED), and the bolt count into the gimbal mount screw check. The flange checks under Structures use their own numbers.</div>';
+
   return html;
 }
 
@@ -57,7 +67,11 @@ function bodyEdit(body, key, value) {
   let fillet = body && body.fillet !== undefined ? body.fillet : DEFAULT_FILLET;
 
   let temperature = body && body.temperature ? body.temperature : null;
-  const result = () => (temperature === null ? { ribs, scallop, fillet } : { ribs, scallop, fillet, temperature });
+  const more = {};      // flange_t (m), bolts, ring_ribs: left out when blank
+  const MORE = { flange_t: [4, 30], bolts: [4, 36], ring_ribs: [0, 120] };
+  for (const k in MORE) if (body && body[k] !== null && body[k] !== undefined) more[k] = body[k];
+  const result = () => (!ribs && scallop === null && temperature === null && !Object.keys(more).length ? null
+    : Object.assign({ ribs, scallop, fillet }, temperature === null ? null : { temperature }, more));
 
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
@@ -65,6 +79,14 @@ function bodyEdit(body, key, value) {
 
   if (key === 'temperature') {
     temperature = String(value).trim() !== '' && Number.isFinite(Number(value)) ? clamp(Number(value), 200, 1500) : null;
+  } else if (key in MORE) {
+    let n = String(value).trim() === '' ? null : Number(value);
+    if (n === null) delete more[key];
+    else if (Number.isFinite(n)) {
+      if (key === 'flange_t' && typeof KIND !== 'undefined') n = KIND.Lmm.from(n) * 1000;      // body.js passes this one in the length unit in use
+      n = clamp(n, MORE[key][0], MORE[key][1]);
+      more[key] = key === 'flange_t' ? fmt(n / 1000) : Math.round(n);
+    }
   } else if (key === 'ribs.on') {
     ribs = value ? (ribs ? ribs : { ...DEFAULT_RIBS }) : null;
   } else if (key === 'scallop.on') {
@@ -76,10 +98,7 @@ function bodyEdit(body, key, value) {
   } else {
     const isNum = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '');
     const num = isNum ? Number(value) : NaN;
-    if (!Number.isFinite(num)) {
-      if (!ribs && scallop === null) return null;
-      return result();
-    }
+    if (!Number.isFinite(num)) return result();
 
     if (key === 'ribs.count') {
       if (ribs) ribs.count = Math.round(clamp(num, 1, 24));
@@ -106,10 +125,6 @@ function bodyEdit(body, key, value) {
     } else if (key === 'fillet') {
       fillet = clamp(num, 0, 10) / 1000;
     }
-  }
-
-  if (!ribs && scallop === null) {
-    return null;
   }
 
   return result();

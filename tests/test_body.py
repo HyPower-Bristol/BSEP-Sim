@@ -77,3 +77,9 @@ def test_card_rows_and_edits():
         "const B = m.exports, on = B.bodyEdit(null, 'ribs.on', true); console.log(JSON.stringify([on, B.bodyEdit(on, 'ribs.height', '12').ribs.height, B.bodyEdit(on, 'ribs.on', false), B.bodyHtml(on).includes('value=\"4\"')]))"
     on, bore, off, shown = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert Body.model_validate(on).ribs.count == 4 and bore == 0.012 and off is None and shown
+    code = code.split("const B = m.exports")[0] + "const B = m.exports, e = B.bodyEdit; let b = e(null, 'flange_t', '50'); b = e(b, 'bolts', '7.6'); b = e(b, 'ring_ribs', '0');" \
+        "const kept = e(e(e(b, 'ribs.on', true), 'fillet', 'x'), 'ribs.on', false), some = e(e(b, 'flange_t', ''), 'bolts', ' ');" \
+        "console.log(JSON.stringify([b, kept, some, e(some, 'ring_ribs', ''), B.bodyHtml(null).includes('data-body=\\\"flange_t\\\" value=\\\"\\\"')]))"
+    b, kept, some, none, blank = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert (b["flange_t"], b["bolts"], b["ring_ribs"]) == (0.03, 8, 0) and kept == b and Body.model_validate(b).bolts == 8
+    assert some["ring_ribs"] == 0 and "flange_t" not in some and "bolts" not in some and none is None and blank

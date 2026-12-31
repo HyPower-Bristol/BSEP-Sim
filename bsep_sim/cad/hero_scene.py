@@ -1,6 +1,6 @@
 """Run inside Blender: renders the engine written by hero.py (engine.npz) with its fittings.
 
-    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|beauty|fitting|lug|turn] [width height] [frames]
+    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|beauty|exit|fitting|lug|turn] [width height] [frames]
 
 The view `turn` writes an MP4 of one turn of the camera and lights round the engine.
 """
@@ -77,14 +77,16 @@ class Metal:
         self.wire(self.node("Bump", {"Strength": 1.0, "Distance": 1.0, "Height": height, "Normal": normal}).outputs[0], self.shader.inputs["Normal"])
 
 
-def printed(name, colour, rough=0.43):
+def printed(name, colour, rough=0.40):
     """Metal as it leaves the printer: two sizes of real grain and faint layers, soft edges, dark corners, gentle changes of tone."""
     k = Metal(name)
-    dark, warm = ([min(1.0, f * c) for f, c in zip(by, colour)] for by in ((0.70, 0.59, 0.60), (1.22, 1.38, 1.38)))
+    tones = ((0.62, 0.48, 0.50), (1.25, 1.42, 1.42)) if colour[0] > 2 * colour[1] else ((0.68, 0.68, 0.70), (1.25, 1.25, 1.24))
+    dark, warm = ([min(1.0, f * c) for f, c in zip(by, colour)] for by in tones)
     c = k.ramp(k.noise(0.018, 2, 0.45), [(0.33, dark), (0.52, colour), (0.70, warm)])
     mid = k.noise(0.16, 3, 0.5)
     c = k.mix("MULTIPLY", 0.5, c, k.ramp(mid, [(0.25, (0.86, 0.83, 0.83)), (0.75, (1.08, 1.07, 1.06))]))
-    c = k.mix("MULTIPLY", 0.38, c, k.ramp(k.noise(0.05, 5, 0.62, warp=0.8), [(0.36, (0.62, 0.52, 0.52)), (0.50, (1, 1, 1)), (0.66, (1.16, 1.16, 1.17))]))
+    stain = k.noise(0.05, 5, 0.62, warp=0.8)
+    c = k.mix("MULTIPLY", 0.62, c, k.ramp(stain, [(0.34, (0.55, 0.42, 0.42) if colour[0] > 2 * colour[1] else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
     grain = k.math("MULTIPLY_ADD", k.noise(5.0, 2, 0.5), 0.45, k.math("MULTIPLY", k.noise(2.0, 3, 0.5), 0.75))
     c = k.mix("MULTIPLY", k.math("MULTIPLY", k.seen, 0.45), c, k.ramp(grain, [(0.42, (0.60, 0.55, 0.55)), (0.70, (1.12, 1.1, 1.09))]))
     soft = k.node("Bevel", {"Radius": 0.35}, samples=4).outputs[0]
@@ -95,7 +97,7 @@ def printed(name, colour, rough=0.43):
     c = k.mix("MIX", k.math("MULTIPLY", worn, 0.30), c, (*[min(1.0, 1.35 * x) for x in warm], 1))
     k.wire(c, k.shader.inputs["Base Color"])
     k.shader.inputs["Metallic"].default_value = 0.92
-    k.wire(k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
+    k.wire(k.math("ADD", k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 0.5, stain), 0.55)), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
     z = k.node("SeparateXYZ", {0: k.pos}).outputs["Z"]
     layers = k.noise(1.0, 2, 0.5, at=k.node("CombineXYZ", {"Z": k.math("MULTIPLY", z, 3.0)}).outputs[0])
     k.bump(k.math("MULTIPLY", k.math("ADD", grain, k.math("MULTIPLY", layers, 0.35)), k.math("MULTIPLY", k.seen, 0.07)), soft)      # mm
@@ -106,22 +108,27 @@ def printed(name, colour, rough=0.43):
     return k.m
 
 
-def turned(name, colour, rough, metallic=1.0):
-    """Cut by a tool: fine grooves along the attribute `turn`, so that highlights stretch across them."""
+def turned(name, colour, rough, groove=0.022):
+    """Cut by a tool: fine grooves along the attribute `turn`, `groove` mm deep, so that highlights stretch across them."""
     k = Metal(name)
-    for socket, v in (("Metallic", metallic), ("Base Color", (*colour, 1)), ("Anisotropic", 0.75)):
+    for socket, v in (("Metallic", 1.0), ("Base Color", (*colour, 1)), ("Anisotropic", 0.75)):
         k.shader.inputs[socket].default_value = v
     k.wire(k.node("Attribute", attribute_name="turn").outputs["Vector"], k.shader.inputs["Tangent"])
     radius = k.node("Attribute", attribute_name="radius").outputs["Fac"]
     grooves = k.noise(1.0, 3, 0.75, at=k.node("CombineXYZ", {"X": k.math("MULTIPLY", radius, 3.2)}).outputs[0])
-    k.bump(k.math("MULTIPLY", grooves, k.math("MULTIPLY", k.seen, 0.022)), k.node("Bevel", {"Radius": 0.2}, samples=4).outputs[0])
+    k.bump(k.math("MULTIPLY", grooves, k.math("MULTIPLY", k.seen, groove)), k.node("Bevel", {"Radius": 0.2}, samples=4).outputs[0])
     k.wire(k.math("MULTIPLY_ADD", grooves, 0.16, rough - 0.08), k.shader.inputs["Roughness"])
+    if groove < 0.01:      # polished steel is only as good as what it mirrors: bright cards and dark gaps round the engine, added to the lights
+        mirror = k.node("SeparateXYZ", {0: k.node("TexCoord").outputs["Reflection"]}).outputs
+        cards = k.ramp(k.math("MULTIPLY_ADD", k.math("SINE", k.math("MULTIPLY_ADD", mirror["X"], 4.6, k.math("MULTIPLY", mirror["Z"], 3.1))), 0.5, 0.5), [(0.42, (0.0, 0.0, 0.0)), (0.62, (0.30, 0.32, 0.36)), (0.95, (0.62, 0.66, 0.72))])
+        k.wire(cards, k.shader.inputs["Emission Color"])
+        k.shader.inputs["Emission Strength"].default_value = 0.55
     return k.m
 
 
 COLOUR = [float(c) for c in D["colour"]]
 METALS = dict(printed=printed("printed metal", COLOUR), faced=turned("machined metal", [min(0.92, f * c) for f, c in zip((1.80, 2.70, 2.85), COLOUR)] if COLOUR[0] > 2 * COLOUR[1] else [min(0.9, 1.6 * c) for c in COLOUR], 0.30),
-              steel=turned("machined steel", (0.64, 0.65, 0.68), 0.32, 0.86), tube=turned("tube", (0.58, 0.59, 0.62), 0.34, 0.86), washer=turned("washer", (0.87, 0.52, 0.30), 0.24))
+              steel=turned("machined steel", (0.66, 0.67, 0.70), 0.24, 0.004), tube=turned("tube", (0.60, 0.61, 0.64), 0.26, 0.004), washer=turned("washer", (0.87, 0.52, 0.30), 0.24))
 METALS["cut"] = METALS["printed"]
 
 
@@ -191,7 +198,7 @@ link(where["Generated"], up.inputs[0])
 pick = nodes.new("ShaderNodeMix")
 pick.data_type = "RGBA"
 link(nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], pick.inputs[0])
-link(shades(up.outputs["Z"], (0.3, (0.004, 0.005, 0.007)), (1.0, (0.12, 0.135, 0.16))), pick.inputs[6])
+link(shades(up.outputs["Z"], (0.3, (0.004, 0.005, 0.007)), (1.0, (0.075, 0.084, 0.10))), pick.inputs[6])
 link(shades(away.outputs["Value"], (0.05, (0.0075, 0.0125, 0.022)), (0.75, (0.0008, 0.0011, 0.0018)), "EASE"), pick.inputs[7])
 link(pick.outputs[2], nodes["Background"].inputs["Color"])
 
@@ -210,7 +217,7 @@ def frame(direction, right, above, lens, aspect, margin=1.07):
 
 
 # view: way the camera looks, roll in degrees, picture size. Close-ups: what they look at, how far away, aperture
-POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), 90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)),
+POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), 90, (1600, 900)), exit=((0.66, -0.36, 0.66), 90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)),
              fitting=((-0.60, 0.75, -0.42), 0, (1100, 800)), lug=((-0.45, 0.85, -0.30), 0, (1100, 800)))
 way, roll, shape = POSES[view]
 scene.render.resolution_x, scene.render.resolution_y = size or shape
@@ -242,7 +249,7 @@ reach = max(0.9 * dist, 60.0)
 
 # (right, up, towards the camera, strength, width and height, colour), in units of `reach`
 for x, y, z, energy, (w, h), colour in ((-0.9, 1.0, 0.5, 14, (0.9, 0.5), (1.0, 0.95, 0.9)), (1.2, 0.5, -0.6, 16, (0.25, 1.4), (0.75, 0.86, 1.0)), (-1.3, -0.2, -0.5, 8, (0.25, 1.2), (1.0, 0.8, 0.72)),
-                                        (0.2, -1.0, 0.6, 11, (1.6, 0.6), (0.85, 0.9, 1.0)), (0.5, 0.25, 1.1, 3.0, (1.5, 0.35), (0.95, 0.97, 1.0))):
+                                        (0.2, -1.0, 0.6, 6, (1.6, 0.5), (0.85, 0.9, 1.0)), (0.5, 0.25, 1.1, 1.8, (1.5, 0.30), (0.95, 0.97, 1.0))):
     lamp = bpy.data.lights.new("area", "AREA")
     lamp.shape, lamp.size, lamp.size_y, lamp.energy, lamp.color = "RECTANGLE", w * reach, h * reach, energy * reach ** 2, colour
     o = bpy.data.objects.new("area", lamp)

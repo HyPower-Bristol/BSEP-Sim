@@ -225,9 +225,21 @@ def _blend(whole, sets):
             for e in edges:
                 make.Add(r, e)
         make.Build()
-        return make.Shape() if make.IsDone() and BRepCheck_Analyzer(make.Shape()).IsValid() else None
+        return make.Shape() if make.IsDone() and BRepCheck_Analyzer(make.Shape()).IsValid() and _drawable(make.Shape()) else None
     except Exception:      # noqa: BLE001 - the kernel refuses a radius that does not fit
         return None
+
+
+def _drawable(shape):
+    """Whether every face takes triangles that cover it. A rounding can pass the kernel's own check and still leave a face that cannot be meshed."""
+    import build123d as b
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+    from nanocct.BRepTools import BRepTools
+    from nanocct.TopLoc import TopLoc_Location
+    BRepTools.Clean_s(shape)
+    BRepMesh_IncrementalMesh(shape, 0.5, False, 0.5, True)
+    return all(BRep_Tool.Triangulation_s(f.wrapped, TopLoc_Location()) is not None for f in b.Shape(shape).faces())
 
 
 def _fits(whole, edges, r):
@@ -462,7 +474,7 @@ class Model:
         neck = [e for e in s.edges() if e.geom_type == b.GeomType.CIRCLE and abs(e.arc_center.Z) < 1e-3 and abs(e.radius - E.head.start[1]) < 0.05]
         s = self.stages["flange"] = _soft(s, neck, (2.2, 1.5, 0.8, 0.4), notes, "flange")
         self.ports = ports(E)
-        add = [(p["name"] + " boss", port_boss(E, p), (3.0, 2.0, 1.0, 0.5)) for p in self.ports]
+        add = [(p["name"] + " boss", port_boss(E, p), (3.0, 2.5, 2.0, 1.6, 1.3, 1.0, 0.5)) for p in self.ports]
         E.fin_start = next((x for x in FIN_STARTS if _roots_fit(wall, fins(E, x)[0], 1.6)), FIN_STARTS[0])
         for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), (1.6, 1.0, 0.5)), ("lugs", lugs(E), (3.0, 2.0, 1.0))):
             add += [(what[:-1] + " root", tool.rotate(b.Axis.Z, math.degrees(a)), radii) for a in angles]
@@ -485,7 +497,18 @@ class Model:
                 cut += [_cylinder(c + k * n * (half + 0.01), c + k * n * (half - 0.8), r + 0.8, r) for k in (1, -1)]
         self.outside = s - cut
         self.inner = inner_wall(E)
-        self.whole = (self.outside + self.inner).clean()      # one piece, so no seam shows in the bore or at the exit
+        self.whole = None      # one piece, so no seam shows in the bore or at the exit
+        for one in (lambda: self.outside + self.inner, lambda: (s + self.inner) - cut, lambda: (self.inner + s) - cut):
+            try:
+                got = one().clean()
+            except Exception:      # noqa: BLE001 - the kernel gives up: try the next order
+                continue
+            if got.is_valid and _drawable(got.wrapped):
+                self.whole = got
+                break
+        if self.whole is None:
+            notes.append("The inner wall and the outside could not be joined into one solid: a seam can show in the bore.")
+            self.whole = b.Compound([self.outside, self.inner])
 
     @property
     def notes(self):
@@ -498,9 +521,9 @@ def lugs_at(E):
 
 # ---- threads and fittings ----
 
-def thread(p, r_out, start, length, inside, flats=72):
+def thread(p, r_out, start, length, inside, flats=72, pitch=THREAD["pitch"]):
     """The surface of a 55 degree pipe thread (ISO 228-1 form) round the axis of port p, from `start` mm inside its face inwards: (V, N, F)."""
-    pitch, depth = THREAD["pitch"], 0.62 * THREAD["pitch"]
+    depth = 0.62 * pitch
     around, rows = np.arange(flats + 1) * 2 * math.pi / flats, int(length / pitch * 14) + 1
     along = np.linspace(0, length, rows)
     A, S = np.meshgrid(around, along, indexing="ij")
@@ -527,6 +550,7 @@ def _nut(p, af, a, c, bore=0.0, cone=30.0):
     R = af / math.sqrt(3)
     h, k = c - a, math.tan(math.radians(cone))
     hexa = b.extrude(plane * b.make_face(b.Polyline(*[(R * math.cos(math.pi * i / 3), R * math.sin(math.pi * i / 3)) for i in range(7)])), h)
+    hexa = hexa.fillet(0.35, hexa.edges().filter_by(b.Axis(plane.origin, plane.z_dir)))
     r0, drop = 0.485 * af, (R + 0.1 - 0.485 * af) * k
     lathe = [(0, 0), (r0, 0), (R + 0.1, drop), (R + 0.1, h - drop), (r0, h), (0, h)]
     turned = b.revolve(plane * b.Rot(X=90) * b.make_face(b.Polyline(*lathe, lathe[0])), b.Axis(plane.origin, plane.z_dir), 360)
@@ -549,7 +573,7 @@ def fitting(E, p):
         return s.chamfer(min(ch, 0.3 * (c - a)), None, [e for e in s.edges() if e.geom_type == b.GeomType.CIRCLE])
     x1 = 2.0
     x2 = x1 + 0.42 * body
-    x3 = x2 + 3.2
+    x3 = x2 + 4.6      # the thread that the nut runs on shows here
     x4 = x3 + 0.62 * nut
     x5 = x4 + 2.4
     x6 = x5 + 7.0
@@ -557,9 +581,9 @@ def fitting(E, p):
     washer = turned(0.02, x1 - 0.02, p["R"] - 0.7, 0.35) - _cylinder(at(-1), at(3), p["tap"] + 0.4)
     drill = _cylinder(at(-p["depth"]), at(x6 + 1), hole)
     shank = turned(-p["depth"] + 5.5, x1 + 0.3, p["tap"] - 0.15, 0.6)
-    gap = turned(x2 - 0.2, x3 + 0.2, 0.40 * nut, 0.1)
+    gap = turned(x2 - 0.2, x3 + 0.2, 0.40 * nut - 0.6, 0.1)
     collar = turned(x4 - 0.3, x5, 0.43 * nut, 0.9)
-    return [("washer", "washer", washer), ("shank", "steel", shank - drill), ("body", "steel", _nut(p, body, x1, x2) - drill), ("neck", "steel", gap - drill),
+    return [("washer", "washer", washer), ("shank", "steel", shank - drill), ("body", "steel", _nut(p, body, x1, x2) - drill), ("neck", "steel", gap - drill), ("nut-thread", "steel", (0.40 * nut, -(x3 + 0.6), x3 - x2 + 1.2)),
             ("nut", "steel", _nut(p, nut, x3, x4) - drill), ("collar", "steel", collar - _cylinder(at(x4 - 1), at(x5 + 1), tube + 0.12)),
             ("tube", "tube", turned(x4 - 1, x6, tube, 0.3) - drill)]
 
@@ -567,21 +591,29 @@ def fitting(E, p):
 # ---- engraving ----
 
 def _on_wall(E, mark, V):
-    """Points of a flat mark (x right, y towards the injector, height) laid on the chamber or the nozzle, by arc length."""
+    """Points of a flat mark (x right, y towards the injector, height) laid on the chamber, the nozzle or the round of a manifold ring, by arc length."""
     way = lambda ring: ring.foot[0] + ring.way * 1.15 * ring.rho      # clear of the ring ribs
-    round_ = E.u[(E.ro < E.ro[0] - 0.02 * (E.Rc - E.Rt)) & (E.u <= E.ut)]
-    turn = float(round_[0]) if len(round_) else E.ut
-    lo, hi = (way(E.head), max(turn, way(E.head) + 1)) if mark["place"] == "chamber" else (E.ut, max(way(E.exit), E.ut + 1))
-    s = np.r_[0.0, np.cumsum(np.hypot(np.diff(E.u), np.diff(E.ro)))]
+    tab, ends, place = E.ro, None, mark["place"]
+    if place in ("ring", "exit_ring"):
+        ring = E.head if place == "ring" else E.exit
+        tab, ends = E.outside(E.u), sorted((ring.face + ring.way * 0.6, ring.tangent[0] + 0.25 * (ring.foot[0] - ring.tangent[0])))
+    elif place == "chamber":
+        round_ = E.u[(E.ro < E.ro[0] - 0.02 * (E.Rc - E.Rt)) & (E.u <= E.ut)]
+        turn = float(round_[0]) if len(round_) else E.ut
+        ends = way(E.head), max(turn, way(E.head) + 1)
+    else:
+        ends = E.ut, max(way(E.exit), E.ut + 1)
+    lo, hi = ends
+    s = np.r_[0.0, np.cumsum(np.hypot(np.diff(E.u), np.diff(tab)))]
     a, c, half = np.interp(lo, E.u, s), np.interp(hi, E.u, s), np.ptp(V[:, 1]) / 2
-    at = np.interp(lo + mark["station"] * (hi - lo), E.u, s)
+    at = np.interp(lo + mark["station"] * (hi - lo), E.u, s) if place in ("chamber", "nozzle") else a + mark["station"] * (c - a)
     if 2 * half <= c - a:
         at = np.clip(at, a + half, c - half)
     q = at - V[:, 1]
-    u, r = np.interp(q, s, E.u), np.interp(q, s, E.ro)
-    du, dr = np.interp(q + 0.5, s, E.u) - np.interp(q - 0.5, s, E.u), np.interp(q + 0.5, s, E.ro) - np.interp(q - 0.5, s, E.ro)
+    u, r = np.interp(q, s, E.u), np.interp(q, s, tab)
+    du, dr = np.interp(q + 0.5, s, E.u) - np.interp(q - 0.5, s, E.u), np.interp(q + 0.5, s, tab) - np.interp(q - 0.5, s, tab)
     size = np.maximum(np.hypot(du, dr), 1e-9)
-    nr, nu, th = du / size, -dr / size, V[:, 0] / r
+    nr, nu, th = du / size, -dr / size, V[:, 0] / (E.head.top if place == "ring" else E.exit.top if place == "exit_ring" else r)
     rad, along = r + V[:, 2] * nr, u + V[:, 2] * nu
     return np.c_[rad * np.cos(th), rad * np.sin(th), -along]
 
@@ -937,7 +969,7 @@ def collect(M, tol=0.03, angle=0.25, coarse=1.0, pieces=False):
         V, N, F = thread(p, p["tap"] + 0.02, -1.6, p["depth"] - 5.0, False)
         out[f"fit-{p['name']}-thread"] = dict(kind="steel", V=V, N=N, F=F, turn=turn(V))
         for name, kind, shape in fitting(E, p):
-            V, N, F = merge([t[1:] for t in triangles(shape, tol, angle)])
+            V, N, F = thread(p, *shape, False, pitch=1.27) if isinstance(shape, tuple) else merge([t[1:] for t in triangles(shape, tol, angle)])
             out[f"fit-{p['name']}-{name}"] = dict(kind=kind, V=V, N=N, F=F, turn=turn(V))
     return out
 
@@ -973,6 +1005,11 @@ def view(P, config=None):
     made = collect(M, 0.08, 0.35, 2.5, pieces=True)
     shown = [k for k in made if not k.startswith("build-")]
     shade = dict(zip(shown, crevices([(made[k]["V"], made[k]["N"], made[k]["F"]) for k in shown])))
+    for k in shown:
+        V, N = made[k]["V"], made[k]["N"]
+        shade[k] = np.clip(2.0 * shade[k], 0, 1)
+        if k.startswith("mark"):      # the sides of the engraving, or it is lost at a distance
+            shade[k] = np.maximum(shade[k], 1.0 - np.maximum(np.hypot(*(V[:, :2] * N[:, :2]).T) / np.maximum(np.hypot(*V[:, :2].T), 1e-9), np.abs(N[:, 2])))
     turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: this frame (x, y, z) to the view's (axis, cross, cross)
     finish = dict(printed="body", faced="faced", steel="steel", tube="steel", washer="washer", cut="cut")
     return [dict(name=k, finish=finish[m["kind"]], positions=turn(m["V"]), normals=turn(m["N"]), tint=0.85 * shade.get(k, np.zeros(len(m["V"]))), index=m["F"]) for k, m in made.items()], M.notes

@@ -103,7 +103,7 @@ def rosette():
 
 def plate(rows, text_shapes):
     """The numbers of the design in ruled rows: [(name, value)]."""
-    fills, high, pitch = [], 10.0, 17.0
+    fills, high, pitch, edge = [], 10.0, 23.0, 11.0
     width = 0.0
     laid = []
     for k, (name, value) in enumerate(rows):
@@ -114,13 +114,13 @@ def plate(rows, text_shapes):
             laid.append((k, what, [p * size for p in polys], ext[:, 0].max() * size))
     left = max(w for _, what, _, w in laid if what == "name")
     right = max(w for _, what, _, w in laid if what == "value")
-    width = left + right + 26
+    width = left + right + 2 * edge + 16
     for k, what, polys, w in laid:
-        x = 7.0 if what == "name" else width - 7.0 - w
+        x = edge if what == "name" else width - edge - w
         fills += [p + [x, -k * pitch] for p in polys]
-    top, low = high + 5.5, -(len(rows) - 1) * pitch - 6.0
+    top, low = high + 9.0, -(len(rows) - 1) * pitch - 9.0
     strokes = [(np.array([[0, top], [width, top], [width, low], [0, low], [0, top]]), 2.2)]
-    strokes += [(np.array([[0, -k * pitch - 3.8], [width, -k * pitch - 3.8]]), 1.0) for k in range(len(rows) - 1)]
+    strokes += [(np.array([[0, -k * pitch - 6.5], [width, -k * pitch - 6.5]]), 1.0) for k in range(len(rows) - 1)]
     return fills, strokes
 
 

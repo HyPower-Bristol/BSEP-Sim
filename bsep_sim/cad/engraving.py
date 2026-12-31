@@ -230,7 +230,7 @@ def svg_shapes(svg):
     return fills, strokes
 
 
-RENDER_ONLY = ("exit", "lug")      # places that only the full render draws (cad/solid.py)
+RENDER_ONLY = ("exit", "lug", "ring", "exit_ring")      # places that only the full render draws (cad/solid.py)
 
 
 def shapes(mark, data=None):

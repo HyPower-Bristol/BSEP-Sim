@@ -277,8 +277,13 @@ def create_app(workers=2, warm=True) -> FastAPI:
 
     eng_params = {}      # as body_params below, for the engraving page
 
+    def _flange(body):
+        """The part of `body` that sets the flange every other page and part stands on."""
+        keep = {k: v for k, v in (body or {}).items() if k in ("flange_t", "bolts") and v is not None}
+        return dict(body=keep) if keep else {}
+
     def _eng_params(cfg, cad_params, EngineConfig):
-        cfg = {k: v for k, v in cfg.items() if k not in ("body", "engraving", "mount", "isogrid")}
+        cfg = {k: v for k, v in cfg.items() if k not in ("body", "engraving", "mount", "isogrid")} | _flange(cfg.get("body"))
         key = json.dumps(cfg, sort_keys=True)
         P = eng_params.get(key)
         if P is None:
@@ -299,6 +304,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
         grid = None if grid is None else Isogrid.model_validate(grid).model_dump()
         spec = Body.model_validate(spec or {}).model_dump()
         mount = Mount.model_validate(mount).model_dump() if mount else None
+        cfg |= _flange(spec)
         key = json.dumps(cfg, sort_keys=True)
         got = body_params.get(key)
         if got is None:
@@ -420,11 +426,13 @@ def create_app(workers=2, warm=True) -> FastAPI:
         try:
             from bsep_sim.cad import engraving as feat
             from bsep_sim.cad import params as cad_params
+            from bsep_sim.cad.artwork import plate_rows
             from bsep_sim.engine.config import Engraving, EngineConfig
             cfg = dict(d["config"])
             spec = Engraving.model_validate(cfg.pop("engraving") or {}).model_dump()
             P = _eng_params(cfg, cad_params, EngineConfig)
             body_spec = cfg.get("body")
+            spec["data"] = plate_rows(EngineConfig.model_validate(cfg))
             rows = feat.build(dict(P, body=body_spec) if body_spec else P, spec, h=0.2, skin=True)
             zc0 = P["frame"]["zc0"]
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()

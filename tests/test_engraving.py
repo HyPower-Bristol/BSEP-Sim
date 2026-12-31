@@ -151,12 +151,22 @@ def test_the_page_edits():
     b = E.edit(b, '0.depth', ''); out.push(b.marks[0].depth);
     b = E.edit(b, '0.station', '25'); out.push(b.marks[0].station);
     b = E.edit(b, '0.text', '  '); out.push(b.marks[0].text);
-    for (let i = 0; i < 12; i++) b = E.edit(b, 'add', { text: 'x' });
+    for (let i = 0; i < 25; i++) b = E.edit(b, 'add', { text: 'x' });
     out.push(b.marks.length, E.html(b, null, [{ index: 0, warnings: ['<w>'] }]).includes('&lt;A&gt;'), E.html(b).includes('<A>'));
     while (b) b = E.edit(b, '0.remove');
     out.push(b);
+    let a = E.edit(null, 'art', 'band'); out.push(a.marks[0]);
+    a = E.edit(a, '0.copies', '90'); out.push(a.marks[0].copies);
+    a = E.edit(a, '0.art', 'bridge'); out.push(a.marks[0].art, a.marks[0].size);
+    a = E.edit(E.edit(null, 'add', { svg: '<svg/>' }), '0.art', 'plate'); out.push([a.marks[0].art, a.marks[0].svg, a.marks[0].text]);
+    const h = E.html(a, null, [{ index: 0, warnings: ['Drawn in the full render only.'] }]);
+    out.push(h.includes('data-eng="0.art"'), h.includes('data-eng="0.text"'), h.includes('Mount lug (full render only)'), h.includes('Warning: Drawn in the full render only.'));
     console.log(JSON.stringify(out));
     """ % str(js)
     got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    assert got == [1, 90, 0.08, 0.0005, 0.25, "<A>", 8, True, False, None]
+    assert got[:10] == [1, 90, 0.08, 0.0005, 0.25, "<A>", 20, True, False, None]
+    band, copies, art, size, swapped, *shown = got[10:]
+    assert (band["art"], band["size"], band["copies"], band["place"], band["text"], band["svg"]) == ("band", 0.0085, 48, "flange", None, None)
+    assert (copies, art, size, swapped, shown) == (48, "bridge", 0.0085, ["plate", None, None], [True, False, True, True])
+    assert Engraving.model_validate({"marks": [band]}).marks[0].art == "band"
     assert Engraving.model_validate({"marks": []}).marks == []
