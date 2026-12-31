@@ -192,7 +192,7 @@
   document.addEventListener('click', e => {
     if (e.target.closest('#tmFork')) TM.fork();
     const o = e.target.closest('[data-tmopen]'); if (o) TM.open(o.dataset.tmopen).then(() => { A.node = 'T0'; redrawAll(); }).catch(x => C.log(x.message, 'e'));
-    if (e.target.closest('#tmFreeze')) C.freeze().then(r => { if (r && A.mode === 'test') { A.mode = 'design'; C.setMode('test'); } });      /* the copy just made is opened */
+    if (e.target.closest('#tmFreeze')) C.freeze().then(r => { if (r && A.mode === 'test') { A.mode = 'opening'; C.setMode('test'); } });      /* the copy just made is opened */
   });
   /* refresh hook: main.js calls TM.update() after each result */
 

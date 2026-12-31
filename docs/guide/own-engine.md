@@ -1,6 +1,6 @@
 # Start your own engine
 
-The [design walkthrough](walkthrough.md) uses an engine that is almost finished. This page starts from nothing. You give five numbers, the first design overheats, and you change it step by step until its wall is inside the limit. The order of the steps works for other engines too.
+The [design walkthrough](walkthrough.md) uses an engine that is almost finished. This page starts from nothing. You give five numbers with a mixture ratio that is too high for the jacket, so the first design overheats, and you change it step by step until its wall is inside the limit. The order of the steps works for other engines too.
 
 | At a glance | |
 |---|---|
@@ -13,24 +13,26 @@ The numbers are the ones the software gives for these inputs. No engine like thi
 
 ## 1. Create it
 
-Choose :app-new_engine:. Give the name `my_engine`, LOx and IPA, a thrust of 2,000 N, a chamber pressure of 30 bar and a mixture ratio of 1.2. Leave the cooling jacket on.
+Choose :app-new_engine:. Give the name `my_engine`, LOx and IPA, a thrust of 2,000 N, a chamber pressure of 30 bar and a mixture ratio of 1.2. Leave the cooling jacket on and press **Create**.
+
+The software tries some channel sizes at this mixture ratio and finds none that keeps the wall inside its limit. It writes a lower mixture ratio into the window, which **Create** would take. To follow this page, press **Keep O/F 1.20 anyway**.
 
 <figure markdown>
 ![The New engine window with the five answers](../img/app/new-engine.webp){width=500}
-<figcaption>New engine. The mixture ratio starts at 1.5. A cooled LOx and IPA engine needs a lower one.</figcaption>
+<figcaption>New engine. The mixture ratio starts at 0.9, where the jacket keeps its limit. This page types a higher one.</figcaption>
 </figure>
 
-The software takes the example engine with the same propellants and scales it. Nobody has designed the cooling for your thrust yet, so expect it to fail. This table shows what the window gives for each propellant pair at 2 kN and 30 bar, with the mixture ratio it offers.
+The software takes the example engine with the same propellants and scales it, then picks the coolest of the channel sizes it tried. This table shows what the window gives for each propellant pair at 2 kN and 30 bar, with the mixture ratio it offers. The walls hold, and the performance is lower than at the best mixture ratio.
 
 | Propellants | Mixture ratio | Hot wall, peak | Limit |
 |---|---:|---:|---:|
-| LOx and IPA | 1.5 | 1,805 K | 1,255 K |
-| LOx and methane | 3.0 | 1,322 K | 1,255 K |
-| LOx and RP-1 | 2.3 | 1,680 K | 1,255 K |
-| Nitrous oxide and ethanol | 3.0 | 1,192 K | 1,255 K |
-| Nitrous oxide and IPA | 3.5 | 1,278 K | 1,255 K |
+| LOx and IPA | 0.9 | 972 K | 1,255 K |
+| LOx and methane | 2.1 | 1,179 K | 1,255 K |
+| LOx and RP-1 | 1.2 | 1,013 K | 1,255 K |
+| Nitrous oxide and ethanol | 2.0 | 915 K | 1,255 K |
+| Nitrous oxide and IPA | 2.5 | 1,021 K | 1,255 K |
 
-With a mixture ratio of 1.2 the engine here starts at 1,524 K. :app-cooling: and :app-structure: have a red cross.
+With a mixture ratio of 1.2 kept, the engine here has the channels of the example and starts at 1,524 K. :app-cooling: and :app-structure: have a red cross.
 
 ## 2. Keep the coolant from boiling
 
@@ -79,30 +81,20 @@ The bar still warns that the wall is only 78 K under its limit. The one-dimensio
 
 ## 5. Finish the design file
 
-:app-structure: still has a red cross. The strength data that New engine picks end at 1,089 K, below the wall temperature, and the app cannot change them. The design file can.
+:app-structure: still has a red cross, for the shakedown ratio of step 7. New engine has set strength data for the liner up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires. It has also asked for the boundary-layer and reaction losses of the nozzle, for the delivered specific impulse, and [moved the fuel inlets clear](injector.md#the-fuel-inlets-cut-into-the-lox-post) of the LOx post.
 
-Use :app-save:. The file is `designs/my_engine.yaml`. Open it in a text editor and change or add these lines. Leave the other lines of each block as they are.
+Two things are left for the design file. Use :app-save:. The file is `designs/my_engine.yaml`. Open it in a text editor and change or add these lines. Leave the other lines of each block as they are.
 
 ```yaml
 limits_profile: lpbf_in718
-losses: {}
 chamber:
   eps: 5.0
-structures:
-  tensile_condition: wrought_Haynes_plate
-  expansion_condition: wrought_Haynes
-  skip_life_without_ra: true
-injector:
-  rbar_in_fuel: 1.1
 ```
 
 | Line | Why |
 |---|---|
 | `limits_profile` | typical limits for a printed IN718 chamber. Without them :app-make: has a warning, because there is nothing to check the dimensions against |
-| `losses` | works out the boundary-layer and reaction losses of the nozzle, for the delivered specific impulse |
 | `eps` | the area ratio, which was 7. The gas left at 0.54 bar, well below the air outside. At 5 it leaves at 0.86 bar, and the delivered specific impulse rises from 210.2 to 214.1 s. The wall gets 14 K hotter |
-| `structures` | strength data up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires. The red cross stays, now for the shakedown ratio of step 7 |
-| `rbar_in_fuel` | as created, the fuel inlets cut 0.17 mm into the LOx post. This [moves them clear](injector.md#the-fuel-inlets-cut-into-the-lox-post) |
 
 Check the file, then build the report.
 

@@ -52,7 +52,7 @@
 
   /* ---- 1.2 where this point lies ---- */
   /* the best O/F of the pair in use, from the propellants themselves. The sweeps and the operating window take their span from it */
-  const userProp = () => !!(engine.cfg.operating.user_fuel || engine.cfg.operating.user_oxidizer), ownRow = () => { if (userProp()) return null; const t = C.task('cb-own', 'propellant_compare', { pairs: [mine()], basis: 'isp_amb', curve: 2 }, { run: true, label: 'Best O/F', stage: 'combustion' }), r = t && t.d && t.d.rows[0]; return !t || (t.busy && !t.d) ? undefined : r && !r.error ? r : null; };
+  const userProp = () => !!(engine.cfg.operating.user_fuel || engine.cfg.operating.user_oxidizer), ownRow = () => { if (userProp()) return null; const t = C.task('cb-own', 'propellant_compare', { pairs: [mine()], basis: 'isp_amb', curve: 2, own: true }, { run: true, label: 'Best O/F', stage: 'combustion' }), r = t && t.d && t.d.rows[0]; return !t || (t.busy && !t.d) ? undefined : r && !r.error ? r : null; };
   C.ofBest = () => { const r = ownRow(); return r === undefined ? undefined : r ? r.of : null; };
   C.ofSpan = n => { const b = C.ofBest(), o = engine.cfg.operating.of; if (b === undefined) return null; const lo = b ? Math.min(.4 * b, .9 * o) : .6 * o, hi = b ? Math.max(1.25 * b, 1.1 * o) : 1.5 * o; return Array.from({ length: n }, (_, i) => +(lo + (hi - lo) * i / (n - 1)).toFixed(3)); };
   const swOf = C.swOf = () => { const l = C.ofSpan(27); return l ? C.task('sw-of', 'sweep', { name: 'of', values: { of: l } }, { run: true, label: 'O/F sweep', stage: 'combustion' }) : A.tk['cb-own'] || null; };

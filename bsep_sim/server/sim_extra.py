@@ -306,9 +306,11 @@ def propellant_compare(cfg, p, ctx):
     if isinstance(n, bool) or not isinstance(n, int) or not (n == 0 or 2 <= n <= 40):
         raise inputs.InputError([dict(path="curve", message="0, or 2 to 40 points")])
     o = cfg.operating
+    # own: the design's own pair at its own inlet temperatures. Without it every pair is taken at the same standard ones
+    own = dict(fuel_T=o.fuel_T, n2o_T=o.ox_T or pr.N2O_T) if p.get("own") else {}
     ctx.progress(0.1, "propellant pairs")
     try:
-        r = pr.compare(pairs, pc=o.pc, eps=cfg.chamber.eps, p_amb=o.p_amb, frozen=o.frozen, basis=p.get("basis", "isp_amb"), of=_num(p, "of", 0), sweep=n, users=pr.user_pairs(cfg))
+        r = pr.compare(pairs, pc=o.pc, eps=cfg.chamber.eps, p_amb=o.p_amb, frozen=o.frozen, basis=p.get("basis", "isp_amb"), of=_num(p, "of", 0), sweep=n, users=pr.user_pairs(cfg), **own)
     except ValueError as e:
         raise inputs.InputError([dict(path="pairs", message=str(e))]) from e
     return dict(task="propellant_compare", columns=[dict(key=k, unit=u) for k, u in pr.COLUMNS], **r)

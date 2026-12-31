@@ -101,14 +101,19 @@ def split(d, p, ctx):
     k = _circuit(d, p)
     con, a = ctx.contour, math.radians(k.get("helix_deg", 0.0))
     w_n = k["width"]["throat"] * math.cos(a)
-    r_min = k["n_channels"] * (w_n + p["min_rib"]) / (math.pi * math.cos(a)) - k["wall"]["throat"]
-    xs, rs = np.asarray(con.x), np.asarray(con.r)
-    up, dn = xs <= 0, xs >= 0
-    if r_min <= con.r_t:
+    from bsep_sim.engine.analysis import build_channels
+    from bsep_sim.engine.config import EngineConfig
+    v = EngineConfig.model_validate(d).cooling[int(p["circuit"] or 0)]
+    ch, xs = build_channels(v, con), np.union1d(np.linspace(con.x_injector, con.x_exit, 1201), 0.0)
+    # the rib after the split with the width and wall of each place, a channel is wider away from the throat
+    rib = np.array([math.pi * (con.radius(x) + ch.wall(x)) * math.cos(a) / k["n_channels"] - ch.width(x) * math.cos(a) for x in xs]) - p["min_rib"]
+    i0 = int(np.searchsorted(xs, 0.0))
+    if rib[i0] >= 0:
         raise ValueError("the throat rib already allows a split: use more channels")
-    x1 = float(np.interp(r_min, rs[up][::-1], xs[up][::-1])) if r_min < rs[up].max() else con.x_injector
-    x2 = float(np.interp(r_min, rs[dn], xs[dn])) if r_min < rs[dn].max() else con.x_exit
-    k["split_outside"] = [x1 / con.r_t - p["margin"], x2 / con.r_t + p["margin"]]
+    lo, hi = np.flatnonzero(rib[:i0 + 1] < 0)[0], i0 + np.flatnonzero(rib[i0:] < 0)[-1]      # the outermost places on each side where it is too thin
+    x1 = con.x_injector if lo == 0 else float(np.interp(0.0, rib[[lo, lo - 1]], xs[[lo, lo - 1]]))
+    x2 = con.x_exit if hi == len(xs) - 1 else float(np.interp(0.0, rib[[hi, hi + 1]], xs[[hi, hi + 1]]))
+    k["split_outside"] = (x1 / con.r_t - p["margin"], x2 / con.r_t + p["margin"])
 
 
 @macro("finish_ra", "Channel surface finish", 4, {"ra_um": (REQUIRED, "Arithmetic roughness Ra", "um"), "circuit": (0, "Cooling circuit", "")})

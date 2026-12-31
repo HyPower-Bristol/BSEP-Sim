@@ -290,5 +290,5 @@ Every feature has a rank from 1 to 5 that says how it has been checked. A rank o
 ## Where to go next
 
 - [Predict a test](walkthrough-test.md) freezes this engine and works out what to set on the stand.
-- [Start your own engine](own-engine.md) from five numbers. Its cooling usually fails at first, and the page shows how to repair it.
+- [Start your own engine](own-engine.md) from five numbers. The page picks a mixture ratio that is too high for the jacket and shows how to repair it.
 - [Theory](../models/index.md) has the equations.

@@ -284,10 +284,13 @@ def own_engine(b, url):
     b.size(1440, 900, 2)
     b.js("CAE.newEngineDialog()")
     time.sleep(1)
-    b.js("""(()=>{for(const [k,v] of [['neName','my_engine'],['neF','2000'],['nePc','30'],['neOF','1.2']])document.querySelector('#'+k).value=v;
+    b.js("""(()=>{for(const [k,v] of [['neName','my_engine'],['neF','2000'],['nePc','30']])document.querySelector('#'+k).value=v;
             document.querySelector('.dlg').dataset.shot=1;document.activeElement.blur()})()""")
     b.shot(OUT / "new-engine.webp", "[data-shot]")
+    b.js("document.querySelector('#neOF').value='1.2'")
     b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='Create').click()")
+    b.wait("document.querySelector('#neAny')")          # no jacket holds at 1.2: the page keeps it
+    b.js("document.querySelector('#neAny').click()")
     b.wait("engine.cfg.name==='my_engine'")
     b.wait(SETTLED)
     b.js("""(async()=>{const k=['chamber','throat','exit'],s=(p,v)=>engine.edit(p,v);s('feed.dp_orifice_fuel',14e5);s('operating.of',1.1);s('cooling.0.n_channels',24);

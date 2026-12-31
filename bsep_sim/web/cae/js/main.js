@@ -101,7 +101,7 @@
   engine.on('load', () => { A.edits = {}; A.cursor = null; C.pageRefresh(true); });
   engine.on('saved', () => C.pageRefresh());
   engine.on('edit', ks => {
-    const humanPath = k => { const l = labelOf(k); if (l && l !== k) return l; const t = k.replace(/^(cooling|structures|injector|feed|chamber|operating)\.(\d+\.)?/, '').replace(/[._]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : k; };
+    const humanPath = k => { const row = Object.values(C.ROWS || {}).flat().find(r => r.multi && r.multi.length > 1 && r.multi.includes(k) && r.multi.every(p => (ks || []).includes(p))); if (row) return row.lab.replace(/<[^>]+>/g, ''); const l = labelOf(k); if (l && l !== k) return l; const t = k.replace(/^(cooling|structures|injector|feed|chamber|operating)\.(\d+\.)?/, '').replace(/[._]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : k; };
     ks = ks || []; const touched = new Set(), labels = {};
     ks.forEach(k => { const st = ST.stageOfPath(k); if (st) { touched.add(st); labels[st] = k.startsWith('q:') ? (CORE[k.slice(2)] || {}).label || k : humanPath(k); } });
     touched.forEach(st => { A.edits[st] = { label: labels[st] }; });

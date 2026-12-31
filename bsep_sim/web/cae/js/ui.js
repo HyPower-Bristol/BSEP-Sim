@@ -136,7 +136,8 @@ const CAE = window.CAE = {};
 
   /* ---- messages ---- */
   const log = C.log = (m, cls) => {
-    const L = q('#log'); if (!L) return; const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = m;
+    const L = q('#log'); if (!L) return; const was = L.querySelector('#cmdrow') ? q('#cmdrow').previousElementSibling : L.lastElementChild; if (was && was._m === m && was.className === (cls || '')) { was._n = (was._n || 1) + 1; was.textContent = m + ' (' + was._n + ' times)'; return; }      /* the same line again adds to its count */
+    const d = document.createElement('div'); d._m = m; if (cls) d.className = cls; d.textContent = m;
     const cmd = q('#cmdrow'); L.insertBefore(d, cmd || null); while (L.children.length > 400) L.removeChild(L.firstChild); L.scrollTop = L.scrollHeight;
   };
 

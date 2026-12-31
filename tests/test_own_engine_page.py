@@ -13,6 +13,7 @@ from bsep_sim.engine import analysis
 from bsep_sim.engine.analysis import exit_pressure
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.props import ipa
+from bsep_sim.server import tier3
 from bsep_sim.server.cae_fix import new_engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,9 +47,7 @@ def steps():
     add()
     d["operating"]["of"] = 1.1
     add()
-    d["limits_profile"], d["losses"] = "lpbf_in718", {}
-    d["structures"].update(tensile_condition="wrought_Haynes_plate", expansion_condition="wrought_Haynes", skip_life_without_ra=True)
-    d["injector"]["rbar_in_fuel"] = 1.1
+    d["limits_profile"] = "lpbf_in718"
     add()
     d["chamber"]["eps"] = 5.0
     add()
@@ -77,7 +76,9 @@ def test_the_first_wall_temperature_of_every_pair():
     for name, of, T in rows:
         ox, fuel = pairs[name]
         assert float(of) == offered[ox, fuel]
-        assert int(T.replace(",", "")) == round(run(created(float(of), fuel, ox))[0].summary["T_wg_max"]), name
+        d = created(float(of), fuel, ox)
+        p = tier3.run_task("jacket_check", EngineConfig.model_validate(d), dict(start=True))
+        assert p["ok"] and int(T.replace(",", "")) == round(run({**d, **p["patch"]})[0].summary["T_wg_max"]), name          # the first press of Create makes an engine whose wall holds
 
 
 def test_the_finished_file(steps):
@@ -90,10 +91,11 @@ def test_the_finished_file(steps):
     assert s["coolant_not_checked_stations"] == 7 and s["coolant_stations"] == 60 and not s["coolant_not_checked_at_hottest"]
     fails = [f for f in five.flags if "FAIL" in f]
     assert len(fails) == 1 and "shakedown, thermal and pressure stress 1.75 (at most 1)" in fails[0] and "1.75 against a limit of 1" in PAGE
-    assert not steps[0][4][0].summary["structures_ok"]                       # the strength data that New engine picks end below the wall temperature
+    assert steps[0][4][0].summary["structures_ok"]                           # the strength data that New engine picks reach the wall temperature
+    d = steps[1]
+    assert d["structures"]["tensile_condition"] == "wrought_Haynes_plate" and d["losses"] is not None and d["injector"]["rbar_in_fuel"] == 1.1
     import yaml
     block = yaml.safe_load(re.search(r"```yaml\n(.*?)```", PAGE, re.S)[1])          # the lines of the page are the ones that were run
-    d = steps[1]
     for k, v in block.items():
         assert d[k] == v if not isinstance(v, dict) else all(d[k][a] == b for a, b in v.items()), k
 
@@ -104,7 +106,7 @@ def test_the_injector_of_the_page_can_be_built(steps):
     for r in (steps[0][4][0], steps[0][6][0]):
         bad = [c for c in design.size(r, r.config.injector)["face"]["checks"] if not c["ok"]]
         out.append({c["name"]: c["value"] for c in bad})
-    assert list(out[0]) == ["fuel inlets clear of the LOx post"] and out[0]["fuel inlets clear of the LOx post"] == pytest.approx(-0.17, abs=0.005) and not out[1]
+    assert out == [{}, {}]
 
 
 @pytest.mark.slow
