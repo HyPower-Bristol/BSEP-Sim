@@ -132,7 +132,7 @@ engraving:
     tilt: -90.0
   - mode: raised
     depth: 0.0005
-    copies: 48
+    copies: 35
     art: band
     place: flange
     size: 0.0085

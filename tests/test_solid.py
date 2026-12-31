@@ -79,6 +79,26 @@ def test_marks_land_where_they_belong(built, meshes):
     assert meshes["mark4-cut"]["kind"] == "cut" and u("mark4-cut").max() < 0
 
 
+def test_a_band_closes_round_the_flange_without_overlap(built):
+    E = built.E
+    round_ = np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum()
+    fit = round(round_ / (60 / 31.6 * 8.5))
+    for copies, drawn in ((48, fit), (fit, fit), (4, 4)):
+        cfg = design(engraving=dict(marks=[dict(art="band", place="flange", size=0.0085, copies=copies)]))
+        P, E.notes = dict(E.P, engraving=params.build_params(cfg)["engraving"]), []
+        E.P, old = P, E.P
+        try:
+            V, N, F = solid.marks(E, 3.0)[0][2]
+        finally:
+            E.P, notes, E.notes = old, E.notes, []
+        assert len(notes) == (copies > drawn)
+        one = V[:len(V) // drawn, :2]      # the first repeat, measured along the edge
+        at = np.argmin(np.linalg.norm(E.rim[None] - one[:, None], axis=2), axis=1) / len(E.rim) * round_
+        at = (at - at[0] + round_ / 2) % round_
+        assert len(V) % drawn == 0
+        assert np.ptp(at) == pytest.approx(round_ / drawn if copies >= fit else 60 / 31.6 * 8.5, abs=1.0)
+
+
 def test_the_view_gets_shaded_meshes(built, monkeypatch):
     monkeypatch.setattr(solid, "Model", lambda P, config: built)
     made, notes = solid.view(built.E.P)

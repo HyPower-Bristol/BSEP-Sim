@@ -773,14 +773,26 @@ def marks(E, coarse=1.0):
         except ValueError as e:
             E.notes.append(f"'{name}' is not drawn: {e}")
             continue
+        n, pitch = mark["copies"], 0.0
+        if mark["place"] == "flange":      # equal stretches of the edge
+            pitch = float(np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum()) / n
+            if mark.get("art") == "band":      # whole repeats that meet end to end: where two overlap, both tops are drawn black
+                long = 60 / 31.6 * 1e3 * mark["size"]      # its rules, mm (artwork.band)
+                fit = max(1, round(n * pitch / long))
+                if n >= fit:
+                    if n > fit:
+                        E.notes.append(f"'{name}' is drawn {fit} times: {n} would overlap.")
+                    n, pitch = fit, pitch * n / fit
+                    x = x * pitch / long
+                    d = np.maximum(d, np.abs(x)[:, None] - pitch / 2)
+                    d[np.abs(d) < 1e-9] = 1e-9
         points, F2, rim = engraving.flat_mesh(x, y, d)
         depth = 1e3 * mark["depth"]
         flat, F, wall = engraving.solid(points, F2, rim, *((-engraving.OVERLAP, depth) if mark["mode"] == "raised" else (-depth, engraving.OVERLAP)))
         lay = dict(flange=_on_rim, exit=_on_exit, lug=_on_lug).get(mark["place"], _on_wall)
-        if mark["place"] == "flange":      # equal stretches of the edge, so that a band closes
-            total = float(np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum())
-            start = -math.radians(mark["angle"]) / (2 * math.pi) * total
-            mesh = merge([_marked(lay(E, mark, flat + [start + total * c / mark["copies"], 0, 0]), F, len(F2)) for c in range(mark["copies"])])
+        if pitch:
+            start = -math.radians(mark["angle"]) / (2 * math.pi) * n * pitch
+            mesh = merge([_marked(lay(E, mark, flat + [start + pitch * c, 0, 0]), F, len(F2)) for c in range(n)])
         else:
             V = lay(E, mark, flat)
             mesh = merge([_marked(W, F, len(F2)) for W in (V if isinstance(V, list) else [V])])
