@@ -262,13 +262,15 @@ public sealed class Flange : IPart
 {
     readonly Plate P; readonly Prims voids, solids; readonly Wall W; readonly float t;
     public string Name => "flange";
-    public BBox3 Bounds => P.Bounds;
+    public BBox3 Bounds { get; }
     public Flange(Model M, Wall W)
     {
         this.W = W;
         float R = M.F("flange", "R"); t = M.F("flange", "t");
         P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"), 0f);      // the bore stops at the injector face: it is wider than the chamber and would thin the liner above it
         voids = new Prims(M, "flange", "voids"); solids = new Prims(M, "flange", "solids");
+        Bounds = P.Bounds;
+        if (M.Has("flange", "bbox")) { var b = M.Arr("flange", "bbox"); Bounds = new BBox3(new Vector3(b[0], b[1], b[2]), new Vector3(b[3], b[4], b[5])); }      // a lobe stands past the rim
     }
     public float Solid(in Vector3 p) => MathF.Min(P.Solid(p), solids.Eval(p));
     public float Void(in Vector3 p)
