@@ -171,37 +171,6 @@ def passage_mesh(d, length, flare, n_seg=48, n_flare=12, angle=0.0, x_cone=0.0):
     return V, F
 
 
-def line_path(x0, r0, x1, r1, bend, n=8):
-    """Centreline, in the (x, r) half plane, of a pipe that leaves radially outward, runs axially and comes back radially inward, with two 90 degree bends."""
-    if bend <= 0:
-        raise ValueError("bend must be positive")
-    if abs(x1 - x0) < 2 * bend:
-        raise ValueError("distance |x1 - x0| must be at least 2*bend")
-    if r1 > r0:
-        raise ValueError("r1 must be less than or equal to r0")
-    s = 1 if x1 > x0 else -1
-    c1_x = x0 + s * bend
-    c1_r = r0
-    angle1_start = np.arctan2(0, -s * bend)
-    angle1_end = np.pi / 2
-    theta1 = np.linspace(angle1_start, angle1_end, n + 1)
-    bend1 = np.column_stack([
-        c1_x + bend * np.cos(theta1),
-        c1_r + bend * np.sin(theta1)
-    ])
-    c2_x = x1 - s * bend
-    c2_r = r0
-    angle2_start = np.pi / 2
-    angle2_end = np.arctan2(0, s * bend)
-    theta2 = np.linspace(angle2_start, angle2_end, n + 1)
-    bend2 = np.column_stack([
-        c2_x + bend * np.cos(theta2),
-        c2_r + bend * np.sin(theta2)
-    ])
-    end_pt = np.array([[float(x1), float(r1)]])
-    return np.vstack([bend1, bend2, end_pt])
-
-
 def fluid(r_in, x_head, area, n_channels, printable=False, thick=FLANGE_T, **over):
     """(V, F, sizes, volume mm3) of the manifold's inner fluid volume. r_in: outer radius of the jacket at the injector end, x_head: its axial station.
     printable: the section the CAD builds (section), in place of the rounded square the CFD was run on. thick: length of a passage below the ring, mm."""
@@ -281,26 +250,6 @@ def tuned(n_channels, area):
     """The shape-tuned `collector` config values for a jacket with this flow area of all channels, mm2."""
     d = math.sqrt(4.0 * area / (math.pi * PASSAGES))
     return dict({k: round(v * d * 1e-3, 5) for k, v in TUNED.items()}, passages=PASSAGES)
-
-
-def line(x0, r0, x1, r1, radius, th=0.0, bend=None, n_seg=24):
-    """(V, F) of a round pipe along line_path in the half plane at angle th."""
-    path = line_path(x0, r0, x1, r1, bend or max(min(2.5 * radius, abs(x1 - x0) / 2.0), radius), n=12)
-    path = path[np.r_[True, np.linalg.norm(np.diff(path, axis=0), axis=1) > 1e-6]]
-    d = np.diff(path, axis=0)
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    t = np.vstack([d[0], d[:-1] + d[1:], d[-1]])
-    t /= np.linalg.norm(t, axis=1, keepdims=True)
-    a = np.linspace(0.0, 2.0 * math.pi, n_seg, endpoint=False)[:, None, None]
-    across = np.column_stack([-t[:, 1], t[:, 0]])                                   # in the (x, r) plane, square to the path
-    off = radius * np.cos(a) * across[None, :, :]
-    z = (radius * np.sin(a[:, :, 0]) * np.ones(len(path))).T
-    q = path[:, None, :] + off.transpose(1, 0, 2)
-    V = np.stack([q[:, :, 0], q[:, :, 1] * math.cos(th) - z * math.sin(th), q[:, :, 1] * math.sin(th) + z * math.cos(th)], axis=2).reshape(-1, 3)
-    i, j = np.meshgrid(np.arange(len(path) - 1), np.arange(n_seg), indexing="ij")
-    k, k1 = i * n_seg + j, i * n_seg + (j + 1) % n_seg
-    F = np.concatenate([np.stack([k, k + n_seg, k1 + n_seg], -1).reshape(-1, 3), np.stack([k, k1 + n_seg, k1], -1).reshape(-1, 3)])
-    return V, F
 
 
 def stl(V, F):

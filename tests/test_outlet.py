@@ -70,6 +70,7 @@ def test_manifold_meshes_print_and_line_up(coll):
 
 
 def test_topology_shape_is_refused_as_not_printable():
+    pytest.importorskip("manifold3d")
     with pytest.raises(params.CadInputError, match="not printed"):
         build(route="manifold", version="topology")
 
@@ -123,3 +124,16 @@ def test_scallops_leave_the_flange_under_the_boss():
     V, _, _ = body.scallop_cut(P, spec, 0.6)
     in_flange = V[(V[:, 2] > 0.5) & (V[:, 2] < P["frame"]["zc0"] - 0.5)]
     assert body.scallop_depth(P, spec) > 5.0 and np.hypot(in_flange[:, 0] - x, in_flange[:, 1] - y).min() >= r
+
+
+def test_view_draws_the_boss_and_the_mount_check_stands_the_fitting_on_it():
+    pytest.importorskip("manifold3d")
+    from bsep_sim.cad import mounts
+    P = build()
+    q, zc0 = P["parts"]["head_ring"]["port"], P["frame"]["zc0"]
+    V, F = outlet.boss_mesh(P)
+    at = np.hypot(V[:, 0] - q["plug"][0], V[:, 1] - q["plug"][1])
+    assert V[:, 2].max() == pytest.approx(q["z_face"]) and at.max() == pytest.approx(P["parts"]["head_ring"]["solids"][0]["r"], abs=0.01)
+    assert at.min() == pytest.approx(q["r"], abs=0.01) and len(F)      # bored through
+    (_, a, b, _), = mounts.obstacles(P, False, dict(outlet=(60.0, 14.0)))[0]
+    assert a == pytest.approx([q["z_face"] - zc0, q["centre_r"], 0.0]) and b - a == pytest.approx([60.0, 0.0, 0.0])

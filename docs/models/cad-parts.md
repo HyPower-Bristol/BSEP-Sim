@@ -241,7 +241,7 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
 - Struts, the frame ring and actuators belong to the vehicle. They are drawn for reference and never exported.
 - Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
-- Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
+- Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings over the whole swing.
 - The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
 - The full render (look model) draws the chosen mount: lugs and pins blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
 - The strength of the mount parts is checked by `structures/mount_checks.py`, below.
@@ -298,7 +298,7 @@ How the fuel leaves the cooling jacket is the config block `collector`, chosen u
 
 ### Outside port
 
-A tapped boss stands on the head ring, beside the chamber, and faces the nozzle. It has the thread sizes of the inlet boss. Its bore is upright on the build plate, so it prints without support, and nothing is bored through the flange. The boss sits between two flange bolts. A check row gives the room left for the bolt heads. The 3-D view still draws the outlet fitting pointing outward, not along the boss.
+A tapped boss stands on the head ring, beside the chamber, and faces the nozzle. It has the thread sizes of the inlet boss. Its bore is upright on the build plate, so it prints without support, and nothing is bored through the flange. The boss sits between two flange bolts. A check row gives the room left for the bolt heads. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
 
 ### Built-in manifold
 

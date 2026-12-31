@@ -78,6 +78,15 @@ def port(ring, tab, p):
                  kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
 
+def boss_mesh(P):
+    """(V, F) of the outside port's boss with its bore and tapping, build frame: what the 3-D view draws."""
+    import manifold3d as m3
+    head = P["parts"]["head_ring"]
+    cyl = lambda c: m3.Manifold.cylinder(c["b"][2] - c["a"][2], c["r"], c["r"], 64).translate(c["a"])
+    m = (cyl(head["solids"][0]) - cyl(head["voids"][0]) - cyl(head["voids"][1])).to_mesh()
+    return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
+
+
 def top(P):
     """Highest x_c the head ring's metal reaches, mm: features on the wall start above it."""
     head = P["parts"]["head_ring"]
