@@ -1,5 +1,5 @@
 # Showcase engine (made up, not a team design): the 4 kN LOx/IPA engine of the pictures and the build-up animation, a short wide chamber
-# in GRCop-42 with lugs, twelve bolts and engraving. It shows what the solid model of the full render can draw. It has not been
+# in GRCop-84 with lugs, twelve bolts and engraving. It shows what the solid model of the full render can draw. It has not been
 # optimised, and nothing decorative on it is strength checked.
 # Units are SI throughout (Pa, K, m, N, kg/s).
 schema_version: 2
@@ -54,9 +54,9 @@ feed:
   p_ox_delivery: 7.2e6
 structures:
   skip_life_without_ra: true
-  closeout_thickness: 0.0015
+  closeout_thickness: 0.0025
   meop_g: 6000000.0
-liner: GRCop42_LPBF_HIP
+liner: GRCop84_wrought
 gas_side:
   scale: 1.0
   radiation: true
@@ -66,6 +66,7 @@ deposit:
 injector:
   n_elements: 6
   t_post: 0.0005
+  rbar_in_fuel: 1.1              # at 1.0 the fuel inlets cut 0.13 mm into the LOx post
 transient:
   profile: ramp
   burn: 5.0

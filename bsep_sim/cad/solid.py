@@ -969,8 +969,8 @@ def facts(E):
     out = dict(contour=f"Chamber {2 * E.rg[0]:.1f} mm, throat {2 * E.rg.min():.1f} mm, exit {2 * E.rg[-1]:.1f} mm", inner=f"Hot wall {float(E.rl[k] - E.rg[k]):.1f} mm at the throat, {E.L:.0f} mm long",
                cut=f"{n} channels, {float(w['w'][k]):.1f} mm wide and {float(w['h'][k]):.1f} mm deep at the throat", ends=f"{n} channels open into the head manifold", outer=f"Closeout {float(E.P['wall']['clo']):.1f} mm, one manifold ring at each end",
                flange=f"{E.bolts} bolts on {2 * E.pcd:.0f} mm, {E.t:.0f} mm thick", body=f"{mounted} mounting lugs" if mounted else "Outside ribs", ports="Fuel in at the nozzle, out beside the chamber",
-               flow="Speed and colour are illustrative", face=f"{E.bolts} bolt holes of {E.hole:g} mm and a seal groove", rim=f"Exit {2 * E.rg[-1]:.1f} mm, {(E.rg[-1] / E.rg.min()) ** 2:.1f} times the throat area",
-               metal=str(E.config.get("liner") or "").replace("_", " "))
+               flow="Speed and colour are illustrative", face=f"{E.bolts} bolt holes of {E.hole:g} mm and a seal groove", rim=f"Flat exit face, {2 * E.rg[-1]:.1f} mm bore, {(E.rg[-1] / E.rg.min()) ** 2:.1f} times the throat area",
+               metal=str(E.config.get("liner") or "").split("_")[0])
     inlet = next((p for p in ports(E) if p["name"] == "inlet"), None)
     if inlet:
         out["thread"] = f"Tapped {2 * inlet['tap']:g} mm, {inlet['depth']:g} mm deep"

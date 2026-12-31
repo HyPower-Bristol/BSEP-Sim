@@ -309,6 +309,6 @@ pip install 'bsep-sim[solid]'
 
 Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.
 
-It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its structural checks are not assessed for its metal.
+It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its strength checks use data for extruded, not printed, GRCop-84, and its hot wall yields at each firing.
 
 For a path-traced picture or a turntable video, use **Pictures and video** on this stage. That needs Blender on the computer running the app.

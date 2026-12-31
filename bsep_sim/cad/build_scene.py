@@ -159,8 +159,9 @@ def run(g):
     def wide(way, more=1.0):
         w = Vector(way).normalized()
         r = w.cross(Vector((0, 0, 1))).normalized()
-        target, dist = frame(w, *turned(r, r.cross(w)), cam.lens, g["aspect"], 1.10)
-        return w, target, dist * more, more
+        target, dist = frame(w, *turned(r, r.cross(w)), cam.lens, g["aspect"], 1.30)
+        dist *= more
+        return w, target - turned(r, r.cross(w))[1] * 0.07 * dist * 36 / cam.lens / g["aspect"], dist, more      # higher than the middle, clear of the label
 
     def close(way, at, half):
         """`half`: half the width of the picture in mm at the target."""
@@ -179,9 +180,10 @@ def run(g):
                  ends=(close((0.45, -0.62, -0.62), skin((0.45, -0.62), -2.0, rc), 0.62 * rc), close((0.62, -0.50, -0.55), skin((0.62, -0.50), -4.0, rc), 0.52 * rc)),
                  flow=(close((0.45, -0.88, 0.10), skin((0.45, -0.88), throat, rt), 2.1 * rt), close((0.60, -0.76, 0.20), skin((0.60, -0.76), throat - 0.4 * rt, rt), 2.4 * rt)),
                  outer=(wide((0.66, -0.66, 0.05)), wide((0.72, -0.62, -0.20))), flange=(wide((0.72, -0.62, -0.20)), wide((0.56, -0.58, -0.60))),
-                 body=(wide((0.70, -0.62, -0.30)), wide((0.55, -0.78, -0.10))), ports=(wide((0.55, -0.78, -0.10)), wide((0.60, -0.70, 0.25))), metal=(wide(SIDE), wide((0.64, -0.68, -0.22))),
+                 body=(wide((0.70, -0.62, -0.30)), wide((0.55, -0.78, -0.10))), ports=(wide((0.55, -0.78, -0.10)), wide((0.42, -0.84, -0.24))),      # from the head side: edge on, the flat exit face looks like a cut
+                 metal=(wide(SIDE), wide((0.64, -0.68, -0.22))),
                  face=(close((0.45, -0.35, -0.82), rim * 0.0 + Vector(skin((0.45, -0.35), 0.0, 0.72 * disc)) + Vector((0, 0, 8.0)), 0.62 * size), close((0.20, -0.55, -0.82), Vector(skin((0.20, -0.55), 0.0, 0.72 * disc)) + Vector((0, 0, 8.0)), 0.55 * size)),
-                 done=(wide(SIDE), wide(EXIT)))
+                 done=(wide((-0.60, -0.62, -0.34)), wide(EXIT)))      # past the outlet, then round to the exit
     if "inlet" in axes:      # look into the thread, then along the fitting as it lands
         seat, d = axes["inlet"]
         side = d.cross(Vector((0, 0, 1))).normalized()

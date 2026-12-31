@@ -78,17 +78,25 @@ class Metal:
         self.wire(self.node("Bump", {"Strength": 1.0, "Distance": 1.0, "Height": height, "Normal": normal}).outputs[0], self.shader.inputs["Normal"])
 
 
+def mirrored(k, low, high, strength):
+    """Bright cards and dark gaps round the engine, seen in the metal and added to the lights: bare metal is only as good as what it mirrors."""
+    way = k.node("SeparateXYZ", {0: k.node("TexCoord").outputs["Reflection"]}).outputs
+    wave = k.math("MULTIPLY_ADD", k.math("SINE", k.math("MULTIPLY_ADD", way["X"], 4.6, k.math("MULTIPLY", way["Z"], 3.1))), 0.5, 0.5)
+    k.wire(k.ramp(wave, [(0.55, (0.0, 0.0, 0.0)), (0.72, low), (0.95, high)]), k.shader.inputs["Emission Color"])
+    k.shader.inputs["Emission Strength"].default_value = strength
+
+
 def printed(name, colour, rough=0.40, lines=0.35):
     """Metal as it leaves the printer: two sizes of real grain and faint layers, soft edges, dark corners, gentle changes of tone."""
     k = Metal(name)
-    tones = ((0.62, 0.48, 0.50), (1.25, 1.42, 1.42)) if colour[0] > 2 * colour[1] else ((0.68, 0.68, 0.70), (1.25, 1.25, 1.24))
+    tones = ((0.66, 0.55, 0.52), (1.22, 1.32, 1.26)) if colour[0] > 2 * colour[1] else ((0.68, 0.68, 0.70), (1.25, 1.25, 1.24))
     dark, warm = ([min(1.0, f * c) for f, c in zip(by, colour)] for by in tones)
     c = k.ramp(k.noise(0.018, 2, 0.45), [(0.33, dark), (0.52, colour), (0.70, warm)])
     mid = k.noise(0.16, 3, 0.5)
     c = k.mix("MULTIPLY", 0.5, c, k.ramp(mid, [(0.25, (0.86, 0.83, 0.83)), (0.75, (1.08, 1.07, 1.06))]))
     stain = k.noise(0.05, 5, 0.62, warp=0.25)
     red = colour[0] > 2 * colour[1]      # copper tarnishes in patches, nickel hardly
-    c = k.mix("MULTIPLY", 0.5 if red else 0.25, c, k.ramp(stain, [(0.34, (0.55, 0.42, 0.42) if red else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
+    c = k.mix("MULTIPLY", 0.5 if red else 0.25, c, k.ramp(stain, [(0.34, (0.66, 0.54, 0.50) if red else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
     grain = k.math("MULTIPLY_ADD", k.noise(5.0, 2, 0.5), 0.45, k.math("MULTIPLY", k.noise(2.0, 3, 0.5), 0.75))
     c = k.mix("MULTIPLY", k.math("MULTIPLY", k.seen, 0.45), c, k.ramp(grain, [(0.42, (0.60, 0.55, 0.55)), (0.70, (1.12, 1.1, 1.09))]))
     soft = k.node("Bevel", {"Radius": 0.35}, samples=4).outputs[0]
@@ -99,7 +107,7 @@ def printed(name, colour, rough=0.40, lines=0.35):
     c = k.mix("MIX", k.math("MULTIPLY", worn, 0.30), c, (*[min(1.0, 1.35 * x) for x in warm], 1))
     k.wire(c, k.shader.inputs["Base Color"])
     k.shader.inputs["Metallic"].default_value = 0.92
-    k.wire(k.math("ADD", k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 0.5, stain), 0.55 if red else 0.15)), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
+    k.wire(k.math("ADD", k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 0.5, stain), 0.28 if red else 0.15)), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
     z = k.node("SeparateXYZ", {0: k.pos}).outputs["Z"]
     layers = k.noise(1.0, 2, 0.5, at=k.node("CombineXYZ", {"Z": k.math("MULTIPLY", z, 3.0)}).outputs[0])
     k.bump(k.math("MULTIPLY", k.math("ADD", grain, k.math("MULTIPLY", layers, lines)), k.math("MULTIPLY", k.seen, 0.07)), soft)      # mm
@@ -120,17 +128,16 @@ def turned(name, colour, rough, groove=0.022):
     grooves = k.noise(1.0, 3, 0.75, at=k.node("CombineXYZ", {"X": k.math("MULTIPLY", radius, 3.2)}).outputs[0])
     k.bump(k.math("MULTIPLY", grooves, k.math("MULTIPLY", k.seen, groove)), k.node("Bevel", {"Radius": 0.2}, samples=4).outputs[0])
     k.wire(k.math("MULTIPLY_ADD", grooves, 0.16, rough - 0.08), k.shader.inputs["Roughness"])
-    if groove < 0.01:      # polished steel is only as good as what it mirrors: bright cards and dark gaps round the engine, added to the lights
-        mirror = k.node("SeparateXYZ", {0: k.node("TexCoord").outputs["Reflection"]}).outputs
-        cards = k.ramp(k.math("MULTIPLY_ADD", k.math("SINE", k.math("MULTIPLY_ADD", mirror["X"], 4.6, k.math("MULTIPLY", mirror["Z"], 3.1))), 0.5, 0.5), [(0.55, (0.0, 0.0, 0.0)), (0.72, (0.20, 0.22, 0.25)), (0.95, (0.55, 0.59, 0.65))])
-        k.wire(cards, k.shader.inputs["Emission Color"])
-        k.shader.inputs["Emission Strength"].default_value = 0.40
+    if groove < 0.01:
+        mirrored(k, (0.20, 0.22, 0.25), (0.55, 0.59, 0.65), 0.40)
     return k.m
 
 
 COLOUR = [float(c) for c in D["colour"]]
+if COLOUR[0] > 2 * COLOUR[1]:      # the view transform pulls bright copper towards pink
+    COLOUR = [1.10 * COLOUR[0], 0.98 * COLOUR[1], 0.62 * COLOUR[2]]
 RED = COLOUR[0] > 2 * COLOUR[1]      # copper, or a grey nickel alloy, which is smoother and shows its layers
-METALS = dict(printed=printed("printed metal", COLOUR) if RED else printed("printed metal", [1.08 * c for c in COLOUR], 0.27, 1.1), faced=turned("machined metal", [min(0.92, f * c) for f, c in zip((1.80, 2.70, 2.85), COLOUR)] if RED else [min(0.9, 1.6 * c) for c in COLOUR], 0.30),
+METALS = dict(printed=printed("printed metal", COLOUR, 0.27) if RED else printed("printed metal", [1.08 * c for c in COLOUR], 0.27, 1.1), faced=turned("machined metal", [min(0.92, f * c) for f, c in zip((1.80, 2.70, 2.85), COLOUR)] if RED else [min(0.9, 1.6 * c) for c in COLOUR], 0.30),
               steel=turned("machined steel", (0.42, 0.43, 0.46), 0.17, 0.004), tube=turned("tube", (0.40, 0.41, 0.44), 0.18, 0.004), washer=turned("washer", (0.87, 0.52, 0.30), 0.24))
 METALS["cut"] = METALS["printed"]
 
@@ -325,12 +332,13 @@ def film(first, last, rate, draw_frame, words=()):
     kinds = [next((bpy.data.fonts.load(str(f)) for f in fonts.glob(name)), None) for name in ("Inter*", "DejaVuSansMono*")]
     add = (tracks.strips if hasattr(tracks, "strips") else tracks.sequences).new_effect
     for a, b, title, line in words:
-        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.030, 0.92), (line, kinds[1] or kinds[0], 0.020, 0.72))):
+        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.034, 0.95), (line, kinds[0], 0.026, 0.80))):
             if not text:
                 continue
             span = dict(frame_end=b + 1) if bpy.app.version < (5, 0) else dict(length=b + 1 - a)
             t = add(f"{title} {row}", "TEXT", 2 + row, a, **span)
-            t.text, t.font_size, t.color, t.location = text, big * reel.render.resolution_y, (shade, shade, shade, 1), (0.04, 0.105 - 0.045 * row)
+            t.text, t.font_size, t.color, t.location = text, big * reel.render.resolution_y, (shade, shade, shade, 1), (0.04, 0.115 - 0.048 * row)
+            t.use_shadow, t.shadow_color = True, (0, 0, 0, 0.8)      # readable on bright metal too
             if hasattr(t, "anchor_x"):
                 t.anchor_x, t.anchor_y, t.alignment_x = "LEFT", "TOP", "LEFT"
             else:
