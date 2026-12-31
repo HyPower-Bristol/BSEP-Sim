@@ -200,7 +200,7 @@ With Blender 4.0 or later installed, the same page also renders a picture, a tur
 <figcaption>The coolant step. Colour is coolant temperature.</figcaption>
 </figure>
 
-The coolant is drawn as streaks on a dark background. Their colour is the coolant temperature and their speed and length follow the coolant velocity at each station, both from the cooling results. The flow is slowed by the factor written on the picture. Without cooling results the step is left out. Only the first cooling circuit is drawn. The animation shows how the parts fit together. It does not show the order they are made in.
+The coolant is drawn as streaks on a dark background. Their colour is the coolant temperature and their speed and length follow the coolant velocity at each station, both from the cooling results. The flow is slowed by the factor written on the picture. Without cooling results the step is left out. Only the first cooling circuit is drawn. The animation shows how the parts fit together. It is no guide to the order of manufacture.
 
 ## Mounting
 
