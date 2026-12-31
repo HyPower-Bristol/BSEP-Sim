@@ -33,6 +33,12 @@
     for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n + Math.PI / n, a0 = a - half, a1 = a + half, ri = r + w, ro = r + w + h, p1 = P(ri, a0), p2 = P(ro, a0), p3 = P(ro, a1), p4 = P(ri, a1); s += '<path d="M' + p1 + 'L' + p2 + 'A' + ro * sc + ',' + ro * sc + ' 0 0 0 ' + p3 + 'L' + p4 + 'A' + ri * sc + ',' + ri * sc + ' 0 0 1 ' + p1 + 'Z" fill="' + C.cv('--fluid') + '" stroke="#333" stroke-width=".6"/>'; }
     return '<svg width="216" height="208" viewBox="0 0 216 208">' + s + '<circle cx="' + cx + '" cy="' + cy + '" r="' + r * sc + '" fill="#f5f6f8" stroke="#333" stroke-width=".8"/></svg>';
   }
+  /* on the pages that size the channels: two of them at the station, large enough to see a width, a rib and a corner change */
+  function nearSection(x) {
+    const mk = C.mkViz, c = mk && mk.sec(); if (!c) return ''; const s = mk.sortSec(c.sections), i = mk.idxNear(s.x_mm, x), ci = (engine.cfg.cooling || [])[0] || {}; if (!isNum(s.width_mm[i])) return '<div class="hint">The channels do not fit with these sizes.</div>'; const row = (n, v) => '<div class="ro"><span>' + n + '</span><b>' + v + '</b></div>';
+    const svg = mk.sectionSVG(s, i, '', 190, 200, ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3), box = /<rect [^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/.exec(svg), h = box ? +box[2] + 4 : 160;
+    return '<div class="chnear">' + svg.replace(/height="200" viewBox="0 0 190 200"/, 'height="' + h + '" viewBox="0 ' + (box ? box[1] - 2 : 38) + ' 190 ' + h + '"') + '<div>' + row('x', C.mmT(s.x_mm[i], 1)) + row('Channel', C.mmT(s.width_mm[i], 2).replace(/ \S+$/, '') + ' x ' + C.mmT(s.height_mm[i], 2)) + row('Rib', C.mmT(s.rib_mm[i], 2)) + row('Liner', C.mmT(s.wall_mm[i], 2)) + '</div></div>';
+  }
   function drawMesh(cvs, mesh, field, lo, hi) {
     const x = mesh.x_mm, y = mesh.depth_mm, tri = mesh.triangles, vals = mesh[field], W = cvs.width, Hh = cvs.height, g = cvs.getContext('2d'); g.clearRect(0, 0, W, Hh);
     const xm = Math.max(...x), ym = Math.max(...y), sc = Math.min((W - 10) / (2 * xm), (Hh - 10) / ym), ox = W / 2, oy = 5, nb = C.NB(), cm = C.palN(nb);
@@ -104,7 +110,7 @@
     cursor() {
       const m = C.model, x = A.cursor; if (!m || !m.L || x == null) return; const L = m.L, g = k => C.interp(L.x, L[k], x), ro = (a, v, u) => '<div class="ro"><span>' + a + '</span><b>' + v + '</b><u>' + u + '</u></div>';
       const rd = q('#rdo'); if (rd) rd.innerHTML = ro('x', kd('Lmm', x * 1e-3, U.l === 'in' ? 2 : 1), ku('Lmm')) + ro('Hot wall', kd('T', g('T_wg'), 0), ku('T')) + ro('Coolant', kd('T', g('T_b'), 0), ku('T')) + ro('Heat flux', fmt(g('q_MW_m2'), 2), 'MW/m²') + ro('Pressure', kd('P', g('p_bar') * 1e5, 1), ku('P') + '(abs)');
-      const sv = q('#secSvg'); if (sv) sv.innerHTML = sectionSVG(x) + '';
+      const sv = q('#secSvg'); if (sv) sv.innerHTML = (/^4\.3\//.test(C.here()) && nearSection(x)) || sectionSVG(x);
     }
   };
   document.addEventListener('click', e => { if (e.target.closest('#feOpen')) C.gotoStage('structure', 'sec-fe'); });

@@ -23,6 +23,13 @@
     ['ylo', 'yhi'].forEach(k => { if (typeof cfg[k] === 'number') o[k] = t(cfg[k]); });
     return o;
   };
+  /* the name at the end of a line in at most two lines of w px, cut with an ellipsis only when that is not enough */
+  let ruler = null;
+  const nameLines = (n, w) => {
+    ruler = ruler || document.createElement('canvas').getContext('2d'); ruler.font = '11.5px ' + getComputedStyle(document.body).fontFamily;
+    const wide = t => ruler.measureText(t).width > w, cut = t => { if (!wide(t)) return t; while (t.length > 3 && wide(t + '…')) t = t.slice(0, -1); return t.trimEnd() + '…'; }, s = String(n == null ? '' : n); if (!wide(s)) return [s];
+    const p = s.split(' '); let k = p.length - 1; while (k > 0 && wide(p.slice(0, k).join(' '))) k--; return k ? [p.slice(0, k).join(' '), cut(p.slice(k).join(' '))] : [cut(s)];
+  };
   C.chart = (host, cfg) => {
     if (!host) return;
     if (cfg.unit && cfg.unit === KIND.T.u() && cfg.unit !== 'K') cfg = convT(cfg, KIND.T.to, cfg.unit);
@@ -72,9 +79,10 @@
       const p = el('path', { d, fill: 'none', stroke: cv(s.c), 'stroke-width': s.w || 1.75, 'stroke-linejoin': 'round' }); if (s.dash) p.setAttribute('stroke-dasharray', s.dash); if (s.op) p.setAttribute('opacity', s.op); svg.appendChild(p);
       let li = s.y.length - 1; while (li > 0 && (s.y[li] == null || !isFinite(s.y[li]))) li--; if (s.label !== false && cfg.right !== 0) ends.push({ s, x: sx(Math.min(xhi, s.x[li])), y: sy(s.y[li]) + (s.dy || 0) });
     });
-    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
-    for (let i = ends.length - 1, low = hh - 6; i >= 0; i--, low -= 13) if (ends[i].y > low) ends[i].y = low;      /* the last names stay inside the figure */
-    ends.forEach(e => { if (m.r < 40) return; svg.appendChild(el('circle', { cx: e.x, cy: e.y, r: 2.5, fill: cv(e.s.c) })); svg.appendChild(el('text', { x: e.x + 7, y: e.y + 4, class: 'lab', fill: ink2 }, (mc => String(e.s.n).length > mc ? String(e.s.n).slice(0, Math.max(3, mc - 1)) + '…' : e.s.n)(Math.floor((m.r - 10) / 6.1)))); });
+    ends.forEach(e => { e.t = nameLines(e.s.n, m.r - 12); });      /* a long name takes a second line */
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) { const h = 13 * ends[i - 1].t.length; if (ends[i].y - ends[i - 1].y < h) ends[i].y = ends[i - 1].y + h; }
+    for (let i = ends.length - 1, low = hh - 6; i >= 0; i--) { low -= 13 * (ends[i].t.length - 1); if (ends[i].y > low) ends[i].y = low; low = ends[i].y - 13; }      /* the last names stay inside the figure */
+    ends.forEach(e => { if (m.r < 40) return; svg.appendChild(el('circle', { cx: e.x, cy: e.y, r: 2.5, fill: cv(e.s.c) })); e.t.forEach((t, i) => svg.appendChild(el('text', { x: e.x + 7, y: e.y + 4 + 13 * i, class: 'lab', fill: ink2 }, t))); });
     if (cfg.mark) { const x = sx(cfg.mark.x), y = sy(cfg.mark.y); svg.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: surf, stroke: ink, 'stroke-width': 1.75 })); svg.appendChild(el('text', Object.assign({ y: y - 10, class: 'lab strong', fill: ink }, labPos(x, cfg.mark.label)), cfg.mark.label)); }
     (cfg.marks || []).forEach(mk => { const x = sx(mk.x), y = sy(mk.y); svg.appendChild(el('circle', { cx: x, cy: y, r: 4, fill: mk.fill ? cv(mk.fill) : surf, stroke: ink, 'stroke-width': 1.5 })); svg.appendChild(el('text', Object.assign({ y: y + (mk.dy == null ? -9 : mk.dy), class: 'lab strong', fill: ink }, labPos(x, mk.label)), mk.label)); });
     const cl = el('line', { y1: m.t, y2: hh - m.b, stroke: ink2, opacity: 0.7, display: 'none' }); svg.appendChild(cl);

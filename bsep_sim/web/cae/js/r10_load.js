@@ -113,7 +113,7 @@
   /* ---------------- cards that wait for a result ---------------- */
   /* A card with only its title says what it waits for: the cooling march, a job in the queue, or a run. The note goes when the content comes. */
   const has = e => e.offsetParent && (e.innerText.trim() || e.querySelector('svg,canvas,input,select,button'));
-  C.waitNotes = () => qa('#body [id^="sec-"]').forEach(c => {
+  C.waitNotes = () => qa(':is(#body,.topl>.lcol,#inpcol>.side) [id^="sec-"]').forEach(c => {
     if (!c.offsetParent || !c.querySelector(':scope > .cap')) return; const parts = [...c.children].filter(e => !e.classList.contains('cap')), note = parts.find(e => e.classList.contains('cardwait')), full = parts.some(e => e !== note && has(e));
     if (full) { if (note) note.remove(); return; }
     const bad = C.coolFail() && !engine.s.t2, busy = !engine.s.t2 && !C.coolNone() || Object.values(A.tk).some(t => t.busy), text = bad ? C.coolWait('') : busy ? 'Calculating' : 'No result yet'; if (note) { if (note.dataset.t !== text) { note.dataset.t = text; note.innerHTML = bad || !busy ? '<div class="empty">' + text + '</div>' : C.waitBox(text); } return; }
