@@ -14,6 +14,9 @@ on:
       repeats:
         description: how many times to run the CAD tests
         default: "3"
+      sizes:
+        description: 'instead of the tests, parts of the demo engine at these voxel sizes, each on its own machine, as JSON: ["head_ring 0.2 0.1", "assembly 0.25"]'
+        default: ""
 
 permissions:
   contents: read
@@ -23,7 +26,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sizes:      # time, file size and memory against voxel size, for the forecast in bsep_sim/cad/tree.py
+    if: ${{ inputs.sizes }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3      # leaves machines for the other checks
+      matrix:
+        part: ${{ fromJSON(inputs.sizes || '["none"]') }}
+    runs-on: macos-latest
+    timeout-minutes: 180
+    env:
+      BSEP_CAD_BUILD: /tmp/picogk-build
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9   # v4
+        with:
+          dotnet-version: "9.0.x"
+      - run: |
+          export FC=$(ls /opt/homebrew/bin/gfortran* | head -1)
+          pip install -e ".[ui,dev,cad]"
+      - env:
+          PART: ${{ matrix.part }}
+        run: python tools/cad_sizes.py $PART
+
   picogk:
+    if: ${{ !inputs.sizes }}
     runs-on: macos-latest    # Apple silicon, which PicoGK needs
     timeout-minutes: 90
     env:
@@ -54,6 +85,20 @@ jobs:
       - name: Every part of the demo engine at its default voxel size
         if: ${{ !cancelled() }}
         run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part all --json parts.json
+      - name: The demo engine with a small and a large pair of fittings
+        if: ${{ !cancelled() }}
+        run: |
+          python - <<'EOF'
+          import yaml
+          for name, a, b in (("fittings_mixed", ("1/2", "NPT"), ("3/8", "BSPP")), ("fittings_small", ("1/4", "NPT"), ("1/4", "BSPP")), ("fittings_large", ("3/4", "BSPP"), ("3/4", "NPT"))):
+              d = yaml.safe_load(open("configs/demo_3kN_40bar.yaml", encoding="utf-8"))
+              d["fittings"] = {k: dict(size=s, thread=t) for k, (s, t) in (("inlet", a), ("outlet", b))}
+              yaml.safe_dump(d, open(f"{name}.yaml", "w", encoding="utf-8"))
+          EOF
+          status=0
+          python -m bsep_sim.cli cad fittings_mixed.yaml --part assembly --json fittings_mixed.json || status=1
+          for v in small large; do python -m bsep_sim.cli cad fittings_$v.yaml --part exit_ring head_ring --json fittings_$v.json || status=1; done
+          exit $status
       - name: The built-in fuel manifold, both printable versions, and the face plate that takes its fuel
         if: ${{ !cancelled() }}
         run: |
@@ -82,5 +127,6 @@ jobs:
             *.json
             /tmp/picogk-build/out/**/result.json
             /tmp/picogk-build/out/**/preview.mesh
+            /tmp/picogk-build/out/**/fittings.mesh
           if-no-files-found: ignore
           retention-days: 14
