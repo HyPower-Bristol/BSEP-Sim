@@ -50,36 +50,47 @@ def stage(b, name, section=None):
     time.sleep(1)
 
 
+def branch(b, node):
+    """Open a branch of the model tree by its id in state.js. The ids stay the same when the numbers in the tree move."""
+    b.js(f"CAE.openNode({json.dumps(node)});1")
+    time.sleep(0.8)
+    b.wait(SETTLED)
+    time.sleep(1)
+
+
 WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "make")
-CARDS = {                                                                     # picture: (stage, cards, height to cut at)
-    "combustion-sweep": ("combustion", "#sec-sweeps", None),
-    "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
-    "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
-    "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
-    "material-library": ("material", "#sec-library", None),
-    "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
-    "feed-budget": ("feed", "#sec-budget", None),
-    "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
-    "injector-elements": ("injector", "#sec-els,#sec-spray", 510),
-    "injector-sheets": ("injector", "#sec-sheets", 552), "injector-face": ("injector", "#sec-face", None), "injector-hf": ("injector", "#sec-hf", 545),
-    "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
+CARDS = {                                                                     # picture: (stage, branch or None for the whole stage, cards, height to cut at)
+    "combustion-sweep": ("combustion", "1.4", "#sec-sweeps", None),
+    "nozzle-inputs": ("nozzle", None, "#sec-inputs", None), "nozzle-charts": ("nozzle", "2.1", "#sec-mach,#sec-wallp", None),
+    "nozzle-losses": ("nozzle", "2.3", "#sec-losses", None), "nozzle-sweep": ("nozzle", "2.6", "#sec-sweeps", None),
+    "cooling-charts": ("cooling", None, "#sec-wall,#sec-flux,#sec-press", None),
+    "material-library": ("material", None, "#sec-library", None),
+    "structure-checks": ("structure", "5.5/list", "#sec-stlist", None), "structure-stress": ("structure", "5.2/hot", "#sec-stress", None),
+    "feed-budget": ("feed", "7.1", "#sec-budget", None),
+    "make-print": ("make", "9.1/walls", "#sec-walls", None), "make-sections": ("make", "9.2/section", "#sec-sections", None), "make-mass": ("make", "9.4", "#sec-mass", None),
+    "injector-elements": ("injector", "6.1", "#sec-els", None),
+    "injector-sheets": ("injector", "6.6", "#sec-sheets", None), "injector-face": ("injector", "6.7", "#sec-face", None), "injector-hf": ("injector", "6.3/hf", "#sec-hf", None),
+    "injector-chug": ("injector", "6.3/chug", "#sec-stab", None), "injector-cold": ("injector", "6.10/water", "#sec-cold", None),
 }
 
 
 def checked(b):
     """The survival checks finish after the rest of the Structure stage."""
-    b.wait("!/running/.test((document.querySelector('#sec-glance')||{}).innerText)")
+    b.wait("!/running(?! jacket| total)/.test((document.querySelector('#page')||{}).innerText)")
 
 
 def cards(b, only=None):
     """The cropped pictures. The window is made tall enough to hold every card at once."""
-    for st in dict.fromkeys(v[0] for v in CARDS.values()):
-        todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
+    for st, node in dict.fromkeys(v[:2] for v in CARDS.values()):
+        todo = {k: v for k, v in CARDS.items() if v[:2] == (st, node) and (only is None or k in only)}
         if todo:
-            b.size(1440, {"structure": 4600, "injector": 9000}.get(st, 3000), 2)
+            b.size(1440, 3000, 2)
             stage(b, st)
-            checked(b)
-            for name, (_, sel, height) in todo.items():
+            if node:
+                branch(b, node)
+            if st == "structure":
+                checked(b)
+            for name, (*_, sel, height) in todo.items():
                 b.shot(OUT / f"{name}.webp", sel, height=height)
     b.size(1440, 900)
 
@@ -107,7 +118,8 @@ def design(b, url):
     for name in WINDOWS:
         b.size(1440, 900, 1.5)
         stage(b, name)
-        checked(b)
+        if name == "structure":
+            checked(b)
         b.shot(OUT / f"{name}.webp")
     cards(b)
 
@@ -144,14 +156,16 @@ def feed(b, url):
     stage(b, "feed")
     checked(b)
     b.js("document.querySelector('#fsAdd').click()")
-    b.wait("document.querySelectorAll('#fsLinefuel table tr').length>6")
+    b.wait("engine.cfg.feed_system")
     b.wait(SETTLED)
     checked(b)
+    branch(b, "7.3/fuel")
     b.shot(OUT / "feed-lines.webp", "#sec-linefuel")
-    b.js("document.querySelector('[data-fs=start]').click()")
+    branch(b, "7.6/start")
+    b.js("document.querySelector('#sec-runstart [data-fs=start]').click()")
     b.wait("!document.querySelector('#fsTrChstart').hidden&&!!document.querySelector('#ch-fstpstart svg')", 180)
     time.sleep(1)
-    b.shot(OUT / "feed-start.webp", "#sec-runstart", height=452)
+    b.shot(OUT / "feed-start.webp", "#sec-runstart")
     b.size(1440, 900)
 
 
@@ -175,8 +189,9 @@ def walkthrough(b, url):
     if not report.is_file():
         print("no report found, run: bsep report configs/demo_3kN_40bar.yaml")
         return
-    b.size(1100, 1600, 2)
+    b.size(1100, 4000, 2)
     b.goto(report.as_uri())
+    time.sleep(1)
     b.js("""[...document.querySelectorAll('table')][0].querySelectorAll('tr').forEach(r=>{
         if(/^(Fuel feed|Oxidiser feed|Transient|Start-up)/.test(r.innerText.trim()))r.dataset.shot=1})""")
     b.shot(OUT / "report-shutdown.webp", "[data-shot]")
@@ -312,17 +327,17 @@ def results(b, url):
     b.shot(OUT / "report-page.webp")
     report = ROOT / "runs" / "demo_3kN_40bar_report" / "report.html"
     if report.is_file():
-        b.size(1100, 619, 1.5)        # ends above the silica and heat load rows, whose criteria read as if a test had been done
+        b.size(1100, 860, 1.5)        # ends above the silica and heat load rows, whose criteria read as if a test had been done
         b.goto(report.as_uri())
         b.shot(OUT / "report.webp")
     else:
         print("no report found, run: bsep report configs/demo_3kN_40bar.yaml")
     sheet = ROOT / "runs" / "demo_3kN_40bar_datasheet.html"
     if sheet.is_file():
-        b.size(1200, 1400, 1.5)
+        b.size(1500, 1400, 1.5)
         b.goto(sheet.as_uri())
         time.sleep(1)
-        b.shot(OUT / "datasheet.webp", "body")
+        b.shot(OUT / "datasheet.webp")
     else:
         print("no datasheet found, run: bsep datasheet configs/demo_3kN_40bar.yaml")
 
@@ -383,34 +398,44 @@ def theory(b, url):
     has = lambda sel, text: f"/{text}/.test((document.querySelector({json.dumps(sel)})||{{}}).innerText||'')"          # noqa: E731
     b.size(1440, 6000, 2)
     stage(b, "nozzle")
+    branch(b, "2.1")
     press(b, "#sdRun", "!!document.querySelector('#ch-side svg')")
     b.shot(OUT / "nozzle-side.webp", "#sec-side")
+    branch(b, "2.5/out")
     press(b, "#xhRun", has("#xhOut", "Heat flux"))
     b.shot(OUT / "nozzle-exhaust.webp", "#sec-exhaust")
     b.size(1440, 9000, 2)
     stage(b, "cooling")
+    branch(b, "4.12")
     b.js("[...document.querySelectorAll('#sec-tc button')].find(e=>e.textContent.trim()==='Predict readings').click()")
     b.wait(f"document.querySelectorAll('#sec-tc table tr').length>14 && {SETTLED}", 240)
     time.sleep(2)
-    b.shot(OUT / "cooling-tc.webp", "#sec-tc", height=474)
+    b.shot(OUT / "cooling-tc.webp", "#sec-tc")
+    branch(b, "4.3")
     b.shot(OUT / "cooling-cell.webp", "#sec-fe")
     stage(b, "structure")
-    checked(b)
+    branch(b, "5.2/bree")
     b.shot(OUT / "structure-bree.webp", "#sec-bree")
+    branch(b, "5.5/proof")
+    checked(b)
     b.shot(OUT / "structure-survival.webp", "#sec-checks")
     stage(b, "injector")
+    branch(b, "6.5")
     b.js("[...document.querySelectorAll('#sec-orifice button')].find(e=>e.textContent.trim()==='Size').click()")
     b.wait(has("#oriOut", "[0-9]") + " && " + SETTLED)
     time.sleep(1)
     b.shot(OUT / "injector-orifice.webp", "#sec-orifice")
     stage(b, "feed")
     b.js("document.querySelector('#fsAdd').click()")
-    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
+    b.wait("engine.cfg.feed_system")
     b.wait(SETTLED)
+    branch(b, "7.9")
     press(b, "#sqRun", "!document.querySelector('#sqCh').hidden")
-    b.shot(OUT / "feed-sequence.webp", "#sec-sequence", height=671)
+    b.shot(OUT / "feed-sequence.webp", "#sec-sequence")
+    branch(b, "7.8")
     press(b, "#mfAdd", "!document.querySelector('#mfCh').hidden")
     b.shot(OUT / "feed-manifold.webp", "#sec-manifold")
+    branch(b, "7.10")
     press(b, "#fcEx", "!document.querySelector('#fcRun').disabled")
     press(b, "#fcRun", has("#fcOut", "[0-9]"))
     b.shot(OUT / "feed-calibration.webp", "#sec-feedcal")

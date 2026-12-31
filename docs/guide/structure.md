@@ -11,8 +11,8 @@ facts:
 This stage checks whether the cooled wall survives. It covers the stress while firing, the pressure tests before it, and what happens when hot fuel is trapped after it. Every number is UNVALIDATED for a printed IN718 chamber, because no test of one is held.
 
 <figure markdown>
-![The Structure stage with the wall coloured by von Mises stress and the checks at a glance](../img/app/structure.webp)
-<figcaption>The Structure stage with the demo engine. Two of the amber checks are about yield at the hot face, and the third is about fuel trapped in the jacket.</figcaption>
+![The Structure stage with the wall coloured by von Mises stress and the list of its branches](../img/app/structure.webp)
+<figcaption>The Structure stage with the demo engine. The red cross is the shakedown check: the hot face yields in every fire. The amber marks are checks to read.</figcaption>
 </figure>
 
 ## What loads the wall
@@ -29,6 +29,22 @@ Two kinds of load act together. They fail the wall in different ways, so they ha
 | Pressure | the coolant pushes on the liner, the ribs and the closeout | proof, burst and buckling margins |
 | Heat | the hot face wants to expand and the cold closeout stops it | yield factor, shakedown and life |
 
+## The pages of this stage
+
+Each branch of the model tree has its own inputs, picture and main action.
+
+| Branch | What it shows | Main action |
+|---|---|---|
+| Loads | the pressures and test factors | runs every check |
+| Wall stress: Hot-face stress, Utilisation, Bree diagram, Printed condition | stress against yield along the engine | |
+| Wall FE: Wall cell, 3-D sector, Liner thickness window | a section of the wall in 2-D and 3-D, and which liner thicknesses work | solves it |
+| Fires and life: Three fires, Life | what limits the life, and what three fires do to the wall | runs the life checks |
+| Pressure parts and joints | **All checks** in one list, then a page for each: proof and burst, load split, buckling, creep, throat growth, trapped liquid, joint and face plate | runs the pressure checks |
+| 3-D model | the stress wrapped round the engine | saves the picture |
+| Bolted joints | bolts, seals and preload of the joints in the design file | runs the joint checks |
+| Flaw in the wall | the largest crack that survives the fires | runs the flaw check |
+| Print distortion | how far the part warps in printing | runs the estimate, about 40 s |
+
 ## Inputs
 
 | Input | Config field | Demo engine | Notes |
@@ -40,8 +56,8 @@ Two kinds of load act together. They fail the wall in different ways, so they ha
 | Proof factor | `structures.proof_factor` | 1.5 | From NASA JSC 65828 |
 | Burst factor | `structures.burst_factor` | 2.5 | Same source |
 | Printed condition | `structures.printed` | wrought table | Scales the strength to a printed condition |
-| Fires, creep screen | `structures.n_fires` | 3 | |
-| Burn time | `structures.burn_time` | 5 s | Time at full temperature in each fire |
+| Fires, creep screen | `structures.n_fires` | not set | The creep check shows 3 fires until you give a number, and reads NOT CHECKED |
+| Burn time | `structures.burn_time` | not set | Time at full temperature in each fire. 5 s is shown until you give it |
 | Outer wall (closeout) thickness | `structures.closeout_thickness` | 1.5 mm | Leave it out and the hot-face check is too optimistic |
 | Start wall T | `structures.T_start` | 293 K | |
 
@@ -72,12 +88,12 @@ A margin of 0 means the part just meets its limit. MEOP does not include pressur
 
 | Change | Peak hot wall, section | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **0.7 %** | **1.49 kg** |
-| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 1.1 % | 1.58 kg |
+| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **1.3 %** | **1.49 kg** |
+| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 4.8 % | 1.58 kg |
 | Liner 1.2 mm | 1,264 K, above the limit | not checked | not checked | not checked | not checked | 1.66 kg |
-| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 0.7 % | 1.20 kg |
-| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 0.7 % | 1.71 kg |
-| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 0.7 % | 2.14 kg |
+| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 1.3 % | 1.20 kg |
+| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 1.3 % | 1.71 kg |
+| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 1.3 % | 2.14 kg |
 
 A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.2 mm the hottest point passes 1,255 K, and the checks stop because no strength data are held above that. The cooling run alone gives 1,245 K there. All checks on this stage use the hottest point of the [wall section](../models/heat-wall-section.md#which-checks-use-the-hotter-wall).
 
@@ -86,8 +102,8 @@ A thicker liner makes the hot face hotter and weaker. The pressure margins barel
 ## Results
 
 <figure markdown>
-![The checks at a glance with the yield factor, shakedown, proof, burst, buckling, creep, throat growth and trapped liquid](../img/app/structure-checks.webp)
-<figcaption>Every check on one card. Click a row to go to its details.</figcaption>
+![The list of all checks with the yield factor, shakedown, proof, burst, buckling, creep, throat growth and trapped liquid](../img/app/structure-checks.webp)
+<figcaption>Every check on one page, under Pressure parts and joints, All checks.</figcaption>
 </figure>
 
 | Check | What it means |
@@ -148,13 +164,15 @@ A printed condition is never credited with more strength than the wrought table,
 
 | Fires | Burn time | Creep life used |
 |---:|---:|---:|
-| **3** | **5 s** | **0.3 %** |
-| 10 | 5 s | 1.1 % |
-| 3 | 20 s | 1.4 % |
-| 10 | 20 s | 4.6 % |
-| 100 | 5 s | 11.5 % |
+| **3** | **5 s** | **1.3 %** |
+| 10 | 5 s | 19 % |
+| 3 | 20 s | 23 % |
+| 10 | 20 s | 78 % |
+| 100 | 5 s | 194 %, over the limit |
 
-This assumes the hot face stays at its yield stress for the whole fire, which is the worst case. The rupture tests behind it stop at 1,173 K.
+These are the values of the app, which uses the rupture tests of the alloy itself. It assumes that the hot face stays at its yield stress for the whole fire, which is the worst case. The tests stop at 1,173 K, below the hottest point of this wall, so the first row reads NOT CHECKED. In the others the largest value is 46 mm behind the throat, where the wall is at 1,032 K. Life scatters by a factor of 12 between tests, so the check already fails when the value comes within that factor of 100 %.
+
+The summary of `bsep run` uses a general curve for the alloy instead and gives 0.65 % for the first row.
 
 ## When a check fails
 
