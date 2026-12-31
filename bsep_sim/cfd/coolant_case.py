@@ -43,7 +43,7 @@ from .plume_case import _spread
 P_OUT = 1e5                     # pressure level of the run, see above
 PRT = 0.85                      # as the earlier coolant CHT runs (data/verification/coolant_cht_tca_b/send)
 SEGMENT = 5e-3                  # length of one mesh block along the channel, m
-ITERATIONS = 8000
+ITERATIONS = 3000
 SCALE = 1000.0                  # see above: the case is in mm where the channel is in m
 WRITES = 20                     # field writes in a run, the histories have one point each
 FIT_LIMIT = 0.05                # largest misfit of a property polynomial that is still used
@@ -389,6 +389,10 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
         "0/solid/T": _field("T", "0 0 0 1 0 0 0", f"{float(theta(np.mean(leg['T_wc']))):.6g}", {"hotWall": hot, "outerWall": zg, "ends": zg, "solid_to_fluid": couple("solidThermo"), **cyc}),
         "0/solid/p": _field("p", "1 -1 -2 0 0 0 0", f"{P_OUT:g}", {'"(hotWall|outerWall|ends|solid_to_fluid)"': calc, **cyc}),
     }
+    if tables:      # diagnostic
+        fo = "".join(f"  whf_{r} {{ type wallHeatFlux; libs (fieldFunctionObjects); region {r}; patches ({p}); writeControl writeTime; }}\n"
+                     for r, p in (("fluid", "fluid_to_solid"), ("solid", "hotWall solid_to_fluid ends outerWall")))
+        files["system/controlDict"] += "functions\n{\n" + fo + "}\n"
     stages = [of.Stage(["blockMesh", "-region", "fluid"]), of.Stage(["blockMesh", "-region", "solid"]), of.Stage(["checkMesh", "-region", "fluid"]),
               of.Stage(["checkMesh", "-region", "solid"]), of.Stage(["chtMultiRegionSimpleFoam"], solver=True)]      # one process: the joined pitch sides do not survive a split
 
@@ -576,6 +580,13 @@ def read(folder):
         unchecked.append(f"coolant properties are polynomials up to {100 * max(prop['fit_error'].values()):.1f} % off the tables")
     if prop["cut"]:
         unchecked.append(prop["cut"])
+    patches = {}
+    for f in Path(folder).glob("postProcessing/**/wallHeatFlux*.dat"):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            c = line.split()
+            if len(c) >= 5 and not line.startswith("#"):
+                patches[c[1]] = round(float(c[-1]) / SCALE ** 2 * meta["n_channels"])
+    b["patches"] = patches
     history = {k: [round(v["balance"][k], 5) for _, v in all_snaps] for k in ("hot_against_coolant_rise",)}
     history.update({k: [round(v[k], 1) for _, v in all_snaps] for k in ("T_hot_max", "dp", "T_out", "heat")})
     return dict(dict(history=history), **r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],
