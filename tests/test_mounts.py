@@ -50,9 +50,26 @@ def test_every_kind_draws_closed_solids(demo, kind):
     assert (mounts.bracket(demo, spec(kind), 1.0) is not None) == (kind in ("plate", "gimbal"))
 
 
-def test_lug_undersides_print(demo):
-    _, V, F, _ = mounts.printed(demo, spec("lugs"), 0.35)[0][0]
-    assert overhang(V[F], 45.0, z_from=demo["frame"]["zc0"] + 1)["significant_mm2"] < 4      # a round bore leaves about 20 here
+def joined(demo, s, *solids):
+    """The solids of a mount as the part builder leaves them: in one piece, with the bores cut."""
+    m3 = pytest.importorskip("manifold3d")
+    solid = lambda V, F: m3.Manifold(m3.Mesh64(np.asarray(V, float), np.asarray(F, np.uint64)))
+    m = m3.Manifold()
+    for V, F in solids:
+        m += solid(V, F)
+    for hole in mounts.bores(demo, s):
+        assert solid(*hole).volume() > 0
+        m -= solid(*hole)
+    m = m.to_mesh64()
+    return np.asarray(m.vert_properties)[:, :3][np.asarray(m.tri_verts).astype(int)].astype("float32")
+
+
+@pytest.mark.parametrize("kind", ("lugs", "gimbal", "trunnion", "struts"))
+def test_every_mount_prints_without_support(demo, kind):
+    """The bore roofs, the eyes, the pins of the trunnion and the lugs near the flange (GitHub #350). They were 17 to 285 mm2."""
+    s = spec(kind)
+    oh = overhang(joined(demo, s, *[(V, F) for _, V, F, _ in mounts.printed(demo, s, 0.3)[0]]), 45.0, z_from=demo["frame"]["zc0"] + 1)
+    assert oh["significant_mm2"] == 0, oh["patches"]
 
 
 def test_loads_are_the_hand_values(demo):
@@ -89,7 +106,7 @@ def test_the_swing_envelope_grows_with_swing(demo):
 def test_mount_parts_go_into_the_cad_parts(demo, tmp_path):
     P = dict(demo, mount=spec("lugs"))
     add, cut = body.cad_files(P, "assembly", tmp_path, 1.0)
-    assert add.stat().st_size > 1000 and cut is None
+    assert add.stat().st_size > 1000 and cut.stat().st_size > 1000      # the bores are cut
     assert body.cad_files(dict(demo, mount=spec("plate")), "assembly", tmp_path, 1.0) == (None, None)      # the plate is a separate part
 
 
@@ -133,12 +150,11 @@ def test_the_mount_is_on_the_full_render_body(demo):
     assert len(mounted["eyes"]) == 2
 
 
-def test_lug_faces_print_without_support(demo):
+def test_lug_faces_are_closed(demo):
     faces = [(V, F) for n, V, F, _ in mounts.printed(demo, spec("lugs"), 0.3)[0] if n.startswith("mount-face")]
     assert len(faces) == 4
     for V, F in faces:
         assert closed_volume(V, F) > 0
-        assert overhang(V[F].astype("float32"), bed_tol=-1e9)["significant_mm2"] == 0
 
 
 @pytest.mark.parametrize("bore, lug_t", [(0.008, 0.012), (0.003, 0.016), (0.004, 0.02), (0.03, 0.003)])

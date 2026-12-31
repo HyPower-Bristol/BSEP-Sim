@@ -195,3 +195,19 @@ def test_fittings_change_no_result():
     assert cfg.fittings is None      # off by default
     on = EngineConfig.model_validate(cfg.model_dump(exclude_unset=True) | dict(fittings=dict(inlet=dict(size="1/2"))))
     assert analyze(on, run_regen=False).perf == analyze(cfg, run_regen=False).perf
+
+
+def test_a_port_with_no_fitting_follows_the_size_of_the_engine():
+    """The bosses had one size on every engine, so they dwarfed the 1 kN one (GitHub #428). By hand: 3/8 has a bore of 7.1 mm, 39.6 mm2, so 12 m/s is 4.75e-4 m3/s."""
+    from bsep_sim.cad.fittings import PLAIN, PLAIN_SPEED, plain_size
+    area = {s: np.pi / 4 * (1e-3 * bore(s)) ** 2 for s in SIZES}
+    for small, large in (("1/4", "3/8"), ("3/8", "1/2")):
+        assert plain_size(0.999 * PLAIN_SPEED * area[small]) == small and plain_size(1.001 * PLAIN_SPEED * area[small]) == large
+    assert plain_size(1.0) == PLAIN == "1/2"
+    size = {}
+    for name in ("demo_3kN_40bar", "example_1kN_50bar"):
+        P = params.build_params(params.load_config(ROOT / "configs" / f"{name}.yaml")[0])
+        size[name] = [P["parts"][r]["port"] for r in ("exit_ring", "head_ring")]
+        for r, q in zip(("exit_ring", "head_ring"), size[name]):
+            assert q["boss_R"] >= q["major"] / 2 + 1.0 or r == "head_ring" and P["parts"][r]["solids"][0]["r"] >= q["major"] / 2 + 1.0
+    assert [q["size"] for q in size["demo_3kN_40bar"]] == ["1/2", "1/2"] and [q["size"] for q in size["example_1kN_50bar"]] == ["3/8", "3/8"]

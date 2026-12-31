@@ -54,7 +54,23 @@ def test_a_mark_keeps_its_size_and_depth_on_the_curve(P):
     radius = np.hypot(V[:, 0], V[:, 1])
     R = P["wall"]["ro"][0]
     assert radius.max() == pytest.approx(R + 1.0, abs=0.01) and radius.min() == pytest.approx(R - engraving.OVERLAP, abs=0.01)
-    assert np.ptp(V[:, 2]) == pytest.approx(20.0, abs=0.05)
+    top = V[radius > R + 0.99, 2]
+    assert np.ptp(top) == pytest.approx(20.0, abs=0.05)
+    slope = (np.ptp(V[:, 2]) - 20.0) / (1.0 + engraving.OVERLAP)
+    assert 1.0 < slope < 1.3 and V[:, 2].min() < top.min() - 1.0      # the strokes stand on a slope on the injector side, so that they print
+
+
+@pytest.mark.parametrize("mode", ("raised", "cut"))
+def test_no_stroke_overhangs(P, mode):
+    """The undersides of a mark, or the roofs of a cut one, are at least 45 degrees from the build plate (GitHub #350)."""
+    from bsep_sim.cad.checks import overhang
+    for place, size in (("chamber", 0.012), ("nozzle", 0.006)):
+        for m in engraving.build(P, spec(dict(text="BSEP 3", size=size, depth=0.0006, place=place, mode=mode, angle=0, tilt=-90.0 if place == "chamber" else 0.0))):
+            T = m["V"][m["F"]] if mode == "raised" else m["V"][m["F"][:, ::-1]]      # a cut is a hole: its faces look the other way
+            r = np.hypot(T[..., 0], T[..., 1]).mean(1)
+            on = np.interp(T[..., 2].mean(1) - P["frame"]["zc0"], P["wall"]["z"], P["wall"]["ro"])
+            seen = (r > on + 0.02) if mode == "raised" else (r < on - 0.02)
+            assert overhang(T[seen].astype("float32"), 45.0, bed_tol=-1e9)["significant_mm2"] < 0.1
 
 
 def test_text_reads_from_outside_with_the_injector_up(P):

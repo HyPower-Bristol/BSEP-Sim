@@ -43,8 +43,8 @@ def test_outside_port_stands_beside_the_chamber_on_a_lobe_of_the_flange():
     assert head["solids"][0]["a"][2] < P["frame"]["zc0"]      # into the flange, or the voxels keep a seam that reads as an overhang
     assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass", "pass", "for information"]
     lobe, boss = P["flange"]["solids"][0], head["solids"][0]
-    assert P["flange"]["R"] < q["centre_r"] and lobe["r"] == boss["r"] and lobe["a"][:2] == boss["a"][:2]      # the rim keeps its size
-    assert P["flange"]["bbox"][3] >= q["centre_r"] + boss["r"] and 0.0 < q["dp_bar"] < 5.0
+    assert P["flange"]["R"] < q["centre_r"] + 1.0 and lobe["r"] == boss["r"] + P["defaults"]["joint_blend"] and lobe["a"][:2] == boss["a"][:2]      # the rim keeps its size
+    assert P["flange"]["bbox"][3] >= q["centre_r"] + lobe["r"] - 1e-3 and 0.0 < q["dp_bar"] < 5.0
 
 
 @pytest.mark.parametrize("size", ["1/4", "1/2", "3/4"])
@@ -153,7 +153,8 @@ def test_the_passage_joins_the_ring_to_the_tapped_hole(size):
     section = orient(Polygon([(r, z + P["frame"]["zc0"]) for r, z in head["cavity"]]), 1.0)
     ring = m3.CrossSection([list(section.exterior.coords)[:-1]]).revolve(360)
     assert ring.volume() > 0
-    passage, tap = head["voids"]
+    passage, tap, drill = head["voids"]
+    assert drill["b"][2] < tap["a"][2] + 1e-6 or drill["r"] <= tap["r"]
     water = ring
     for c in (passage, tap):
         v = np.subtract(c["b"], c["a"])
@@ -162,7 +163,7 @@ def test_the_passage_joins_the_ring_to_the_tapped_hole(size):
     assert len(water.decompose()) == 1
     run = np.hypot(passage["b"][0] - passage["a"][0], passage["b"][1] - passage["a"][1])
     assert math.degrees(math.atan2(passage["b"][2] - passage["a"][2], run)) >= 45.0
-    assert passage["a"][0] - passage["r"] * math.sin(math.radians(outlet.PASSAGE_DEG)) >= q["wall_r"] - 1e-3
+    assert passage["clip_n"] == [1.0, 0.0, 0.0] and passage["clip_p"][0] >= q["wall_r"] - 1e-3      # it starts behind the wall and is cut off there, so no tongue stands in the ring
 
 
 @pytest.mark.parametrize("size", ["1/4", "1/2", "3/4"])

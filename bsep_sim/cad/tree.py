@@ -353,7 +353,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         oh_stl, oh_note = sr["stl"], "overhang measured with " + ", ".join(node.support) + " in place"
     chk = _checks.check(rep, limits, oh_stl=oh_stl, oh_note=oh_note, machined=node.machined)
     out = dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=window, stl=rep["stl"], volume_mm3=rep["volume_mm3"],
-               bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], triangles=rep["triangles"], peak_bytes=rep.get("peak_bytes") or None, checker=checker_hash(), cached=False)
+               bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], triangles=rep.get("triangles"), peak_bytes=rep.get("peak_bytes") or None, checker=checker_hash(), cached=False)
     if node.kind == "assembly":
         add = P["defaults"]["base_h"] + P["defaults"]["stock_h"]
         for i, c in enumerate(out["checks"]):

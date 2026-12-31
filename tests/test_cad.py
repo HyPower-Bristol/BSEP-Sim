@@ -978,3 +978,23 @@ def test_every_branch_has_its_own_passage_slot(picogk):
     z = 1.8 + P["frame"]["zc0"]
     rl, h, q = (float(v) for v in walls.Wall(P).at(z, "rl", "h", "q"))
     assert len(_arcs(checks._slice(V, z), rl + (h + w["clo"]) * q - 0.2)) == 24
+
+
+def test_a_circle_that_grazes_a_channel_floor_is_followed():
+    """A section segment whose ends lie outside the circle and whose middle dips inside crosses it twice. Missed, metal and void swapped, and the 2 kN example
+    was given a rib of 0.0 mm (GitHub #431). By hand: the chord y = 9.9 meets the circle of radius 10 at x = +-sqrt(100 - 98.01) = +-1.41."""
+    from bsep_sim.cad import checks
+    ring = lambda r, n=90: np.stack([np.c_[np.cos(a), np.sin(a)] * r for a in (np.linspace(0, 2 * np.pi, n + 1)[:-1], np.linspace(0, 2 * np.pi, n + 1)[1:])], axis=1)
+    box = np.array([[-3.0, 9.9], [3.0, 9.9], [3.0, 12.0], [-3.0, 12.0]])      # a channel in a wall from 8 to 14
+    s = np.concatenate([ring(8.0), ring(14.0), np.stack([box, np.roll(box, -1, axis=0)], axis=1)])
+    th, first = checks.crossings(s, 10.0)
+    assert len(th) == 2 and np.degrees(th) == pytest.approx([90 - np.degrees(np.arcsin(0.141067)), 90 + np.degrees(np.arcsin(0.141067))], abs=0.01) and not first
+
+
+def test_the_example_engines_leave_a_built_channel_over_its_limit():
+    """A built channel comes out up to 0.02 mm narrower than drawn at the default voxel size (GitHub #431)."""
+    from bsep_sim.engine import io
+    for f in sorted((ROOT / "configs").glob("example_*kN*.yaml")):
+        for c in io.load(f).cooling or []:
+            for size in (c.width, c.height):
+                assert min(v for v in (size.model_dump().values() if hasattr(size, "model_dump") else [size]) if v) >= 1.04e-3, f.name

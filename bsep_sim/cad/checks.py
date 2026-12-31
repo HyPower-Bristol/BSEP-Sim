@@ -283,8 +283,10 @@ def crossings(s, R):
     s = np.concatenate([s[~dip], np.stack([s[dip, 0], foot[dip]], axis=1), np.stack([foot[dip], s[dip, 1]], axis=1)])
     r = np.linalg.norm(s, axis=2) - R
     k = (r[:, 0] >= 0) != (r[:, 1] >= 0)
-    f = (r[k, 0] / (r[k, 0] - r[k, 1]))[:, None]
-    q = s[k, 0] + f * (s[k, 1] - s[k, 0])
+    p, e = s[k, 0], s[k, 1] - s[k, 0]
+    a, b, c = (np.einsum("ij,ij->i", u, v) for u, v in ((e, e), (p, e), (p, p)))
+    f = (-b + np.where(r[k, 0] >= 0, -1.0, 1.0) * np.sqrt(np.maximum(b * b - a * (c - R * R), 0.0))) / np.maximum(a, 1e-30)      # one end in, one out: one root
+    q = p + np.clip(f, 0.0, 1.0)[:, None] * e
     th = np.sort(np.arctan2(q[:, 1], q[:, 0]))
 
     def metal(a):      # even-odd count of the section's crossings with the ray outward from the circle at angle a

@@ -174,6 +174,17 @@ def plain(P, spec, u, th):
     return keep
 
 
+def _held(u, r, T, spec):
+    """T, filled in below whatever would still hang when printed: going down the body the surface steps in by no more than 45 degrees. The undersides of heights()
+    are 45 degrees from the wall, which is not enough where the wall itself leans out, past the throat."""
+    if not spec["self_support"]:
+        return T
+    rho = r[:, None] + T
+    for i in range(len(u) - 2, -1, -1):
+        rho[i] = np.maximum(rho[i], rho[i + 1] - (u[i + 1] - u[i]))
+    return rho - r[:, None]
+
+
 def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     """((V, F, N), volume mm3, notes) of the pattern solid, or None when there is no room. `split` (mm along z) keeps one side, for the jacket halves.
     Without `hidden`, only the outer face, for the view: the rest is inside the body."""
@@ -193,6 +204,7 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
     keep = plain(P, spec, u, th)
     T = np.minimum(spec["skin"] * 1e3 + H, (spec["skin"] + spec["rib_h"]) * 1e3 * keep) * slope[:, None]
+    T = _held(u, r, T, spec)
     # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
     out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
@@ -249,7 +261,7 @@ def _raised(G, step):
     r = np.interp(u, G["u"], G["ro"])
     th = 2 * np.pi * np.arange(nth) / nth
     T = np.minimum(heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3, (spec["skin"] + spec["rib_h"]) * 1e3 * plain(P, spec, u, th))
-    T *= np.hypot(1.0, np.gradient(r, u))[:, None]
+    T = _held(u, r, T * np.hypot(1.0, np.gradient(r, u))[:, None], spec)
     return u, np.c_[T, T[:, :1]]
 
 

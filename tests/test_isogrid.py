@@ -250,3 +250,23 @@ def test_each_run_of_ribs_ends_on_a_hoop_and_stops_before_pinholes(engine, patte
     r = np.interp(u, engine["wall"]["z"], engine["wall"]["ro"])
     pocket = 2 * np.pi * r / spec["cells"] * (1 if pattern == "hex" else 1 / math.sqrt(3)) - (spec["rib_w"] + spec["fillet"]) * 1e3
     assert not on[pocket < solid.POCKET - 0.5].any()
+
+
+@pytest.mark.parametrize("pattern", ("iso", "ortho", "diamond", "hex"))
+def test_every_pattern_prints_without_support_beside_lugs_and_marks(engine, pattern):
+    """GitHub #430 and #350: hexagons hung over 7,777 mm2 of the demo engine, and ribs that die out beside a lug kept a patch of 11 mm2."""
+    from bsep_sim.cad.checks import overhang
+    from bsep_sim.engine.config import Mount
+    mount = Mount(type="lugs").model_dump()
+    P = dict(engine, engraving=dict(marks=[dict(on=True, text="BSEP", place="chamber", mode="raised", size=0.012, station=0.5, angle=118.0, tilt=-90.0, depth=0.0006, copies=1)], min_stroke=0.0005,
+                                    max_depth=0.001))
+    (V, F, _), _, _ = solid.shell(P, dict(SPEC, pattern=pattern), mount, 0.5)
+    T = V[F]
+    wall = np.interp(T[..., 2] - P["frame"]["zc0"], P["wall"]["z"], P["wall"]["ro"])
+    seen = (np.hypot(T[..., 0], T[..., 1]) > wall + 0.02).all(axis=1)      # the rest lies in the wall
+    assert seen.sum() > 10000
+    oh = overhang(T[seen].astype("float32"), 45.0, bed_tol=-1e9)
+    assert oh["significant_mm2"] == 0, oh["patches"][:3]
+    if pattern == "hex":
+        (V, F, _), _, _ = solid.shell(P, dict(SPEC, pattern=pattern, self_support=False), mount, 0.5)
+        assert overhang(V[F].astype("float32"), 45.0, bed_tol=-1e9)["significant_mm2"] > 1000      # the check sees them when the underside is off
