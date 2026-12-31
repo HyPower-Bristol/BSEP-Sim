@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from bsep_sim.cad import fittings as _fittings
 from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import outlet as _outlet
 from bsep_sim.cad.artwork import plate_rows
@@ -303,8 +304,15 @@ def head_ports(ring_, zc0, p, r_clear=0.0):
     return dict(voids=voids, solids=solids, port=dict(r=rp, d=2 * rp, centre_r=rc, angle_deg=p["outlet_deg"], z_mid=zm, plug=[round(x, 4), round(y, 4), 3.0], axis=[0.0, 0.0, 1.0], kind="vertical bore through the flange, exits on the plate-side face"))
 
 
-def exit_ports(ring_, tab, zc0, p):
-    """Inlet of the exit ring: a straight bore from the ring along its tangent, backwards and rising at port_beta, with a tapped boss on a 46 deg underside cut."""
+def tapping(p, spec, over):
+    """Sizes of a tapped port, mm, as `inlet_*` settings: those of the chosen fitting (config `fittings`), else the defaults. A size set by hand (`over`) wins."""
+    t = _fittings.port(spec.size, spec.thread) if spec else {}
+    return {k: t[v] for k, v in (("inlet_tap_d", "tap_d"), ("inlet_tap_depth", "depth"), ("inlet_boss_R", "boss_R")) if t and k not in over}
+
+
+def exit_ports(ring_, tab, zc0, p, fitting=None):
+    """Inlet of the exit ring: a straight bore from the ring along its tangent, backwards and rising at port_beta, with a tapped boss on a 46 deg underside cut.
+    With a fitting chosen the boss is long enough for its thread below a face machined square, and stands clear for a spanner."""
     rc, zc = _centroid(ring_["cavity"])
     rt = math.sqrt(ring_["area"] / math.pi)
     if p["ring_style"] == "outer":      # the bore must not cut the closeout
@@ -315,7 +323,25 @@ def exit_ports(ring_, tab, zc0, p):
     P0 = np.array([rc * math.cos(th), rc * math.sin(th), zc0 + zc])
     d = -that * math.cos(beta) + np.array([0, 0, math.sin(beta)])
     rtap, rbore, depth = p["inlet_tap_d"] / 2, p["inlet_bore_d"] / 2, p["inlet_tap_depth"]
+    rbore = min(rbore, rtap - 0.5)
     L = tab["L"]
+    Rb = p["inlet_boss_R"]
+    if beta < 0 and p["ring_style"] == "outer":
+        Rb = max(Rb, rt * math.hypot(1.0, math.tan(beta)) + p["ring_wall"]) if fitting else Rb      # it closes the end of the flow bore, whatever the thread
+    clear = max(rtap, Rb - 2.0)
+    sweep = _outlet.spanner_radius(fitting)
+    across = np.array([np.cross(d, [0.0, 0.0, 1.0]) / math.cos(beta), np.zeros(3)])
+    across[1] = np.cross(d, across[0])
+    turn = np.linspace(0.0, 2.0 * math.pi, 48, endpoint=False)
+    circle = sweep * np.stack([np.cos(turn), np.sin(turn)], 1) @ across
+    out = tab["ro"].copy()
+    for u, v in ring_["shell"]:
+        out[np.abs(tab["z"] - v) < 0.5] = np.maximum(out[np.abs(tab["z"] - v) < 0.5], u)
+
+    def spanner(s):      # the circle a spanner sweeps on the fitting, along its length, stays off the wall and the ring
+        q = (P0 + d * (s + depth) + circle)[:, None] + d * np.linspace(0.0, 40.0, 41)[:, None]
+        z = q[..., 2] - zc0
+        return bool(np.all((np.hypot(q[..., 0], q[..., 1]) > np.interp(z, tab["z"], out) + _outlet.SPANNER_GAP) | (z > L)))
     sTap = None
     for s in np.arange(10.0, 140.0, 0.5):
         ok = True
@@ -324,17 +350,17 @@ def exit_ports(ring_, tab, zc0, p):
             zq = q[2] - zc0
             if zq > L + rtap:
                 continue
-            if math.hypot(q[0], q[1]) - rtap < float(np.interp(min(max(zq, 0.0), L), tab["z"], tab["ro"])) + p["tap_clear"]:
+            if math.hypot(q[0], q[1]) - clear < float(np.interp(min(max(zq, 0.0), L), tab["z"], tab["ro"])) + p["tap_clear"]:
                 ok = False
                 break
-        if ok:
+        if ok and (not fitting or spanner(max(s, 20.0))):
             sTap = float(s)
             break
     if sTap is None:
         raise ValueError("the inlet tap cannot clear the nozzle wall")
     sTap = max(sTap, 20.0)
-    sLs = sTap + depth
-    Rb = p["inlet_boss_R"]
+    # the printed end is cut at 50 deg (below), so the face machined square lies this much further in than its lower rim
+    sLs = sTap + depth + (2.0 * Rb * math.tan(max(abs(beta) - math.radians(40.0), 0.0)) if fitting and beta < 0 else 0.0)
     e_h = np.array([-that[0] * 1.0, -that[1] * 1.0, 0.0])
     thp = math.radians(46.0)
     n_into = e_h * math.sin(thp) + np.array([0, 0, math.cos(thp)])
@@ -363,12 +389,17 @@ def exit_ports(ring_, tab, zc0, p):
             # the bore lies further out than the ring, so its upper end would open to the outside: end it on a vertical wall in a hood of the ring's thickness
             back, wall = [round(float(-v), 5) for v in that], p["ring_wall"]
             voids = [_cyl(A(-3.0 * rt), A(sLs + 2.0), rt, clip_n=back, clip_p=[round(float(v), 4) for v in P0])]
+            small = rtap - 0.5
+            if rt > small:      # a small fitting: the bore narrows before the thread, or there is no metal left to tap
+                voids = [_cyl(A(-3.0 * rt), A(sTap - 2.0 * (rt - small)), rt, clip_n=back, clip_p=voids[0]["clip_p"]),
+                         _cyl(A(sTap - 2.0 * (rt - small) - 0.01), A(sTap), rt, r1=small), _cyl(A(sTap - 0.05), A(sLs + 2.0), small)]
             solids.append(_cyl(A(-3.0 * rt), A(1.0), rt + wall, clip_n=back, clip_p=[round(float(v), 4) for v in P0 + that * wall]))
     pts = [A(0.0), A(sLs)]
     bb = [float(min(q[0] for q in pts) - Rb), float(min(q[1] for q in pts) - Rb), float(min(q[2] for q in pts) - Rb),
           float(max(q[0] for q in pts) + Rb), float(max(q[1] for q in pts) + Rb), float(max(q[2] for q in pts) + Rb)]
     return dict(voids=voids, solids=solids, bbox=bb, port=dict(r=rt, d=2 * rt, tap_s=sTap, tip_z=float(A(sLs)[2]), tip_z_over_exit=float(A(sLs)[2] - zc0 - L + Rb * math.cos(beta)),
-                                                                dir=[round(float(v), 4) for v in d], plug=[round(float(v), 4) for v in A(0.6 * sTap)], axis=[round(float(v), 4) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb))
+                                                                dir=[round(float(v), 4) for v in d], plug=[round(float(v), 4) for v in A(0.6 * sTap)], axis=[round(float(v), 6) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb,
+                                                                face=[round(float(v), 4) for v in A(sTap + depth)], sweep_r=round(sweep, 4)))
 
 
 def build_params(cfg, **over):
@@ -405,6 +436,8 @@ def build_params(cfg, **over):
             if g["H"] < hs:
                 raise CadInputError(f"the {name} ring cavity is {g['H']:.1f} mm tall and the channel slots need {hs:.1f} mm")
     coll, manifold = cfgo.collector, None
+    fits, co = cfgo.fittings, cfgo.cooling[0].direction == "co"
+    chosen = dict(head_ring=fits and (fits.inlet if co else fits.outlet), exit_ring=fits and (fits.outlet if co else fits.inlet))
     if coll and coll.route == "manifold":
         if not outer:
             raise CadInputError("the built-in manifold is drawn with ring_style outer only")
@@ -415,11 +448,11 @@ def build_params(cfg, **over):
         if head["zb"] < sl["head_z"]:
             raise CadInputError(f"the manifold ring is {head['H']:.1f} mm tall between its passages and the channel slots need {sl['head_z'] - head['za']:.1f} mm")
     elif outer:
-        voids, solids, port = _outlet.port(head, tab, p, cfgo.fittings.outlet if cfgo.fittings else None)
+        voids, solids, port = _outlet.port(head, tab, dict(p, **tapping(p, chosen["head_ring"], over)), chosen["head_ring"])
         head.update(voids=voids, solids=solids, port=port)
     else:
         head.update(head_ports(head, flT, p, 0.0))
-    exitr.update(exit_ports(exitr, tab, flT, p))
+    exitr.update(exit_ports(exitr, tab, flT, dict(p, **tapping(p, chosen["exit_ring"], over)), chosen["exit_ring"]))
     rm_e = max(v[0] for v in exitr["shell"]) + 0.5
     ze = [flT + v[1] for v in exitr["shell"]]
     b_ = exitr["bbox"]
@@ -447,13 +480,24 @@ def build_params(cfg, **over):
         pas.append(_cyl((pas_r * c, pas_r * sn_, -1.0), (rin * c, rin * sn_, flT + p["pas_z_in"]), dd / 2))
     flange = dict(t=flT, R=R_f, pcd=pcd, bolt_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"], bore_clear=0.1,
                   voids=([] if outer else [head["voids"][0]]) + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
+    k = cfgo.cooling[0]
+    mdot = k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction
     if outer and not manifold:      # a round lobe of the flange under the outlet's boss, which stands past the rim
         axis = head["solids"][0]
         flange["solids"] = [_cyl((axis["a"][0], axis["a"][1], 0.0), (axis["a"][0], axis["a"][1], flT), axis["r"])]
         reach = max(R_f, boss) + 1.0
         flange["bbox"] = [-reach, -reach, -0.5, reach, reach, flT + 0.5]
-        k = cfgo.cooling[0]
-        head["port"]["dp_bar"] = round(_outlet.passage_dp(head, k, k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction), 3)
+        head["port"]["dp_bar"] = round(_outlet.passage_dp(head, k, mdot), 3)
+    for ring_, part in (("head_ring", head), ("exit_ring", exitr)):
+        q, f = part["port"], chosen[ring_]
+        if "face" not in q:      # not a tapped port: the built-in manifold, or the plain bore of ring_style liner
+            continue
+        t = dict(p, **tapping(p, f, over))
+        q.update(tap_d=t["inlet_tap_d"], depth=t["inlet_tap_depth"], boss_R=part["solids"][0]["r"], **({n: _fittings.port(f.size, f.thread)[n] for n in ("pitch", "major")} if f else dict(pitch=1.814, major=20.955)))
+        if f:
+            speed = mdot / (_outlet.density(k) * math.pi / 4 * (1e-3 * _fittings.bore(f.size)) ** 2)
+            q["fitting"] = dict(port="inlet" if (ring_ == "exit_ring") != co else "outlet", size=f.size, thread=f.thread, file=f.file, flip=f.flip,
+                                speed=round(speed, 1), head_bar=round(0.5e-5 * _outlet.density(k) * speed ** 2, 2))
     plate = dict(R=R_f, t=flT, bore_r=rb, pcd=pcd, hole_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"])
     parts = dict(head_ring=head, exit_ring=exitr, plate=plate)
     inj, inj_note = None, None

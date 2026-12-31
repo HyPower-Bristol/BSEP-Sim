@@ -11,6 +11,7 @@ a node's `needs` lists what its own build assumes about the others (shared param
                     exit_ring     inlet manifold at the nozzle end (feeds every channel), inclined tapped inlet boss
                     flange        chamber flange: disc, piston bore, bolt circle, manifold passages
                     assembly      the five bodies above carved together
+  bought            fittings      the chosen coolant fittings in their ports, placed as in the assembly (fittings.py). Drawn without PicoGK
   injector          face, posts   two machined plates of a coaxial swirl injector, an initial design from the injector output (injector.py)
 The compiled kernel goes to BSEP_CAD_BUILD (default ~/picogk-builds/bsep). Full-resolution meshes and their result JSON go to
 BSEP_CAD_OUT (default: the "out" folder inside the build directory), under the size limit of cache.py.
@@ -31,6 +32,7 @@ import numpy as np
 from bsep_sim.cad import build as _build
 from bsep_sim.cad import cache as _cache
 from bsep_sim.cad import checks as _checks
+from bsep_sim.cad import fittings as _fittings
 from bsep_sim.cad import flow as _flow
 from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import plates as _plates
@@ -74,6 +76,7 @@ NODES = [
     Node("injector_face", "injector", "Injector face plate", "injector_face", 0.1, "initial design: fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector output", machined=True),
     Node("injector_posts", "injector", "LOx post plate", "injector_posts", 0.1, "initial design: LOx posts, swirl stages and manifold, drawn from the injector output", machined=True),
     Node("assembly", "engine", "Engine assembly", "assembly", 0.25, "all printed bodies carved together. Height and fit checks"),
+    Node("fittings", "bought", "Fittings", "fittings", 0.1, "the coolant fittings, bought and screwed in: placed where they sit on the engine assembly", machined=True),
 ]
 BY_NAME = {n.name: n for n in NODES}
 
@@ -81,7 +84,7 @@ BY_NAME = {n.name: n for n in NODES}
 def tree():
     """The tree as plain data for the UI."""
     return dict(version=_params.VERSION, nodes=[dict(name=n.name, group=n.group, label=n.label, voxel_mm=n.voxel, what=n.what) for n in NODES],
-                groups=[dict(name="simple", label="Simple parts"), dict(name="engine", label="Engine"), dict(name="injector", label="Injector, initial design")])
+                groups=[dict(name="simple", label="Simple parts"), dict(name="engine", label="Engine"), dict(name="bought", label="Bought parts"), dict(name="injector", label="Injector, initial design")])
 
 
 def _stamp(cfg_name, phash, node, voxel, window):
@@ -96,6 +99,7 @@ def _key(P, node, voxel, window):
     drawn += b"".join(Path(m.__file__).read_bytes() for m in (_body, _isogrid, _smear)) if P.get("isogrid") else b""      # features drawn in Python are part of the mesh
     drawn += Path(_engraving.__file__).read_bytes() if P.get("engraving") else b""
     drawn += b"".join(Path(m.__file__).read_bytes() for m in (_collector, _outlet)) if P.get("manifold") else b""
+    drawn += b"".join(_model(q["fitting"]) for _, q in _fittings.ports(P)) if node.kind in ("assembly", "fittings") else b""
     phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode() + drawn).hexdigest()[:10]
     d = OUT / _stamp(P["name"], phash, node, voxel, window)
     if d.resolve().parent != OUT.resolve():
@@ -103,10 +107,16 @@ def _key(P, node, voxel, window):
     return blob, phash, d
 
 
+def _model(f):
+    """The bytes of a maker's model, so that a changed file gives a new build. Nothing for the plain shape or a file that is not here."""
+    file = _fittings.folder() / f["file"] if f["file"] in _fittings.files() else None
+    return file.read_bytes() if file else b""
+
+
 def checker_hash():
     """Changes with the check code, so a result made by an older version of the checks is never shown."""
     h = hashlib.sha256()
-    for m in (_body, _shapes, _mounts, _isogrid, _smear, _engraving, _collector, _outlet, _checks, _flow, _injector, _plates, _walls):
+    for m in (_body, _shapes, _mounts, _isogrid, _smear, _engraving, _collector, _outlet, _fittings, _checks, _flow, _injector, _plates, _walls):
         h.update(Path(m.__file__).read_bytes())
     h.update(Path(__file__).read_bytes())
     return h.hexdigest()[:10]
@@ -284,6 +294,8 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
     P = _params.build_params(cfg, **(over or {}))
     if node.group == "injector" and P["injector"] is None:
         raise _params.CadInputError("the injector plates cannot be drawn: " + P["injector_note"])
+    if node.group == "bought" and not _fittings.ports(P):
+        raise _params.CadInputError("no fitting is chosen: set `fittings` in the design, or choose a size under Make, Fittings")
     _cache.limit_bytes()                 # a wrong setting fails here, not after a long build
     blob, phash, d = _key(P, node, voxel, window)
     r = None if force or recheck else _held(d)
@@ -298,11 +310,35 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
         _cache.used(d)                   # a cancelled or failed build is released too, so the size limit can remove it
 
 
+def _put_fittings(P, d):
+    """Writes the chosen fittings into build folder d, placed as in the assembly: (STL, viewport mesh, their volume mm3)."""
+    from bsep_sim.cad import preview
+    got = _fittings.placed(P)
+    stl = d / "fittings.stl"
+    _body.write_stl(stl, [(V, F) for _, V, F in got])
+    t = np.concatenate([V[F] for _, V, F in got])
+    return str(stl), preview.write(stl, d / "fittings.mesh"), float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6.0), t
+
+
+def _bought(P, node, d, pj, phash, voxel, t0):
+    """The result of the part `fittings`, in the form of a built part."""
+    stl, view, volume, t = _put_fittings(P, d)
+    rows = _fittings.rows(P)
+    return dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=None, stl=stl, preview=view, volume_mm3=volume,
+                bbox=[t.min((0, 1)).tolist(), t.max((0, 1)).tolist()], topology=None, checks=rows, overhang=None, ok=all(c["ok"] for c in rows), coarse=False,
+                checker=checker_hash(), cached=False, seconds=round(time.time() - t0, 1))
+
+
 def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     pj = d / "params.json"
     pj.write_bytes(blob)
     res_f = d / "result.json"
     res_f.unlink(missing_ok=True)        # a cancelled rebuild must not leave the old result beside a new mesh
+    if node.group == "bought":
+        out = _bought(P, node, d, pj, phash, voxel, t0)
+        res_f.write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+        out["cache_removed"] = _cache.prune(OUT, keep=d)
+        return out
     ctx and ctx.progress(0.05, f"building {node.label} at {voxel:g} mm voxels")
     add, cut = (None, None) if window else _body.cad_files(P, node.kind, d, voxel)
     rep = _build.run_part(pj, node.kind, d, voxel=voxel, window=window, ctx=ctx, reuse=recheck, add=add, cut=cut)
@@ -338,6 +374,12 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         ctx and ctx.progress(0.97, "following the coolant space")
         more, out["coolant"] = coolant_rows(P, rep["stl"])
         out["checks"] += rows + more
+        if _fittings.ports(P):
+            try:
+                out["fittings"], out["fittings_preview"], *_ = _put_fittings(P, d)
+                out["checks"] += _fittings.rows(P)
+            except Exception as e:      # noqa: BLE001 - a maker's file can fail to load in many ways: the printed part is finished all the same
+                out["checks"].append(_checks.row("fittings in place", None, None, None, f"the fittings could not be drawn: {e}"))
     if node.group == "injector":
         ctx and ctx.progress(0.85, "building the other plate for the checks of the two together")
         mate = _build.run_part(pj, _plates.MATE[node.kind], d, voxel=max(voxel, _plates.VOXEL), ctx=ctx, reuse=recheck)

@@ -91,7 +91,7 @@ def test_cad_parts_of_the_tree_are_those_that_can_be_built():
     tree = pytest.importorskip("bsep_sim.cad.tree", reason="the CAD extra is not installed")
     a = SRC["cad.js"].index("  const PARTS = C.CAD_PARTS = ")
     got = node("const C = {};" + SRC["cad.js"][a:SRC["cad.js"].index("\n", SRC["cad.js"].index("['injector_posts'", a))] + "console.log(JSON.stringify(PARTS))")
-    assert {(p["name"], p["group"], p["label"], p["voxel_mm"], p["how"] == "Machined") for p in got} == {(n.name, n.group, n.label, n.voxel, n.machined) for n in tree.NODES}
+    assert {(p["name"], p["group"], p["label"], p["voxel_mm"], p["how"] != "Printed") for p in got} == {(n.name, n.group, n.label, n.voxel, n.machined) for n in tree.NODES}
 
 
 def test_three_fire_page_knows_whether_the_design_can_run_it():

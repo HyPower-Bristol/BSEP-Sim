@@ -20,7 +20,7 @@ from pathlib import Path
 
 from bsep_sim.server import inputs
 
-FILES = {"result.json": "application/json", "params.json": "application/json", "preview.mesh": "application/octet-stream"}      # and the STLs
+FILES = {"result.json": "application/json", "params.json": "application/json", "preview.mesh": "application/octet-stream", "fittings.mesh": "application/octet-stream"}      # and the STLs
 
 
 def _need_cooling(cfg):
@@ -60,6 +60,8 @@ def _publish(res):
     d = Path(res["params_json"]).parent.name
     url = lambda f: f"/files/cad/{d}/{Path(f).name}"
     res["urls"] = dict(stl=url(res["stl"]), result=url("result.json"), params=url("params.json"), preview=url("preview.mesh") if res.get("preview") else None)
+    if res.get("fittings"):      # beside an assembly: the bought parts, placed on it
+        res["urls"].update(fittings=url(res["fittings"]), fittings_preview=url("fittings.mesh"))
     return res
 
 

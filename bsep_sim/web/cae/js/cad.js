@@ -7,7 +7,7 @@
    The WebGL helpers come from view3d.js (C.view3d.gl). */
 (function (C) {
   const { q, qa, H, GL, A, cap, cv } = C;
-  const S = C.cad = { voxel: '', sel: null, res: {}, key: null, queue: [], now: null, msg: '', view: null, cut: true, ang: 0, zc: 1, marks: true, over: false };
+  const S = C.cad = { voxel: '', sel: null, res: {}, key: null, queue: [], now: null, msg: '', view: null, cut: true, ang: 0, zc: 1, marks: true, over: false, fits: true };
   const TID = 'cad-tree', TASK = 'cad_part';
   const open = () => { const e = q('#sec-cad-list'), p = q('#sec-cad-part'); return !!((e && e.offsetParent) || (p && p.offsetParent)); };
   /* the parts of bsep_sim/cad/tree.py: name, group, label, default voxel in mm, how it is made, what it is, and what of the engine it covers */
@@ -20,29 +20,30 @@
     ['exit_ring', 'engine', 'Inlet manifold', 0.2, 'Printed', 'The ring at the nozzle end that feeds every channel, with the inclined threaded inlet.', 'exit'],
     ['flange', 'engine', 'Flange', 0.15, 'Printed', 'The chamber flange: disc, bore for the injector, bolt circle and the coolant outlet.', 'flange'],
     ['assembly', 'engine', 'Engine assembly', 0.25, 'Printed', 'Every printed body as one part, with the check of the build height and the fits.', 'all'],
+    ['fittings', 'bought', 'Fittings', 0.1, 'Bought', 'The coolant fittings chosen under Fittings, screwed into their ports. A file of their own, placed as they sit on the engine assembly. Needs no CAD tool.', 'fit'],
     ['injector_face', 'injector', 'Injector face plate', 0.1, 'Machined', 'First design of the plate with the fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector results.', 'inj'],
     ['injector_posts', 'injector', 'LOx post plate', 0.1, 'Machined', 'First design of the plate with the LOx posts, their swirl stages and the LOx manifold, drawn from the injector results.', 'inj']].map(p => ({ name: p[0], group: p[1], label: p[2], voxel_mm: p[3], how: p[4], what: p[5], at: p[6] }));
-  const GROUPS = [['simple', 'Simple parts'], ['engine', 'Engine'], ['injector', 'Injector, first design']];
+  const GROUPS = [['simple', 'Simple parts'], ['engine', 'Engine'], ['bought', 'Bought parts'], ['injector', 'Injector, first design']];
   const partNow = () => { const f = CAE_STATE.find(C.here()); return f && f.p && f.k.id === '9.6' ? f.p.id.slice(4) : null; };
   const prm = () => (S.voxel ? { voxel: +S.voxel } : {});
   const info = () => { const t = A.tk[TID]; return t && t.d && t.key === engine.key() + JSON.stringify(prm()) ? t.d : null; };
   const nodes = () => PARTS;
   const nodeOf = n => nodes().find(x => x.name === n) || null;
   const mb = b => (b >= 1e9 ? fmt(b / 1e9, 2) + ' GB' : fmt(b / 1e6, 1) + ' MB');
-  const off = n => (n.group === 'injector' && info() && info().injector_note ? info().injector_note : null);      // why this part cannot be built, or null
+  const off = n => (n.name === 'fittings' && !['inlet', 'outlet'].some(p => (engine.cfg.fittings || {})[p]) ? 'No fitting is chosen. Choose a size under Fittings first' : n.group === 'injector' && info() && info().injector_note ? info().injector_note : null);      // why this part cannot be built, or null
 
   /* results belong to one design and one resolution: anything else is dropped */
   const sync = () => {
     const k = engine.key() + JSON.stringify(prm()); if (S.key !== k) { S.key = k; S.res = {}; S.msg = S.now ? S.msg : ''; }
     const d = info(); if (d) { for (const n in d.held) if (!S.res[n]) S.res[n] = d.held[n]; if (!S.cache) S.cache = d.cache; } S.sel = partNow() || (nodeOf(S.sel) ? S.sel : 'chamber');
   };
-  const ready = () => { const d = info(); return !!d && d.toolchain.ok && !d.problems.length; };
+  const ready = names => { const d = info(); return !!d && !d.problems.length && (d.toolchain.ok || names.every(n => n === 'fittings')); };
   /* why nothing can be built here, in one line, or '' */
-  const why = () => { const t = A.tk[TID], d = info(); return !(engine.cfg.cooling || []).length ? 'The design has no cooling circuit' : t && t.err ? 'The CAD tool is not installed here' : !d ? 'Reading the CAD tool' : !d.toolchain.ok ? 'The CAD tool is not installed here' : d.problems.length ? 'This design cannot be drawn' : ''; };
+  const why = n => { const t = A.tk[TID], d = info(); return !(engine.cfg.cooling || []).length ? 'The design has no cooling circuit' : t && t.err ? 'The CAD tool is not installed here' : !d ? 'Reading the CAD tool' : !d.toolchain.ok && !(n && n.name === 'fittings') ? 'The CAD tool is not installed here' : d.problems.length ? 'This design cannot be drawn' : ''; };
 
   /* ---------------- build queue: one part at a time, each result shown as it lands ---------------- */
   const run = async (names, again) => {
-    if (S.now || !ready()) return; const key = engine.key(); S.queue = names.slice(); S.msg = '';
+    if (S.now || !ready(names)) return; const key = engine.key(); S.queue = names.slice(); S.msg = '';
     while (S.queue.length) {
       const n = S.now = S.queue.shift(), lab = nodeOf(n) ? nodeOf(n).label : n; render(); C.renderTree();
       const job = C.jobStart('CAD: ' + lab, 'make', () => engine.cancel(TASK), TASK);
@@ -71,7 +72,7 @@
   };
   const state = n => {
     const r = S.res[n.name], o = off(n); if (S.now === n.name) return GL.running + ' Building'; if (S.queue.includes(n.name)) return GL.idle + ' Waiting'; if (o) return '<span title="' + H(o) + '">' + GL.off + ' Not available</span>';
-    if (!r) return GL.idle + (why() && info() ? ' Cannot be built here' : ' Not built'); const f = r.checks.filter(c => c.state === 'fail').length, u = r.checks.filter(c => c.state === 'not checked').length; return f ? GL.fail + ' ' + f + ' of ' + r.checks.length + ' fail' : u ? GL.warn + ' ' + u + ' of ' + r.checks.length + ' not checked' : GL.pass + ' Checks pass';
+    if (!r) return GL.idle + (why(n) && info() ? ' Cannot be built here' : ' Not built'); const f = r.checks.filter(c => c.state === 'fail').length, u = r.checks.filter(c => c.state === 'not checked').length; return f ? GL.fail + ' ' + f + ' of ' + r.checks.length + ' fail' : u ? GL.warn + ' ' + u + ' of ' + r.checks.length + ' not checked' : GL.pass + ' Checks pass';
   };
   const list = () => {
     const vx = [['', 'Default for each part'], ['0.3', C.mmT(0.3, 1)], ['0.4', C.mmT(0.4, 1) + ', quick look']];
@@ -87,6 +88,7 @@
     const at = n.at, on = k => (at === 'all' ? k !== 'inj' && k !== 'coupon' : at === k), box = (k, x0, x1, r0, r1, sq) => [1, -1].map(q_ => '<rect x="' + X(x0).toFixed(1) + '" y="' + Math.min(Y(q_ * r0), Y(q_ * r1)).toFixed(1) + '" width="' + ((x1 - x0) * s).toFixed(1) + '" height="' + (Math.abs(r1 - r0) * s).toFixed(1) + '" rx="' + (sq || 0) + '" fill="' + (on(k) ? hot : dim) + '" stroke="' + ink + '" stroke-width="' + (on(k) ? 1.1 : 0.6) + '"/>').join('');
     const jac = (k, a, b) => { const ix = m.cx.map((x, i) => i).filter(i => m.cx[i] >= a - 1e-6 && m.cx[i] <= b + 1e-6); return [1, -1].map(q_ => '<path d="M' + ix.map(i => X(m.cx[i]).toFixed(1) + ' ' + Y(q_ * m.cr[i]).toFixed(1)).concat(ix.slice().reverse().map(i => X(m.cx[i]).toFixed(1) + ' ' + Y(q_ * out[i]).toFixed(1))).join('L') + 'Z" fill="' + (on(k) ? hot : dim) + '" stroke="' + ink + '" stroke-width="' + (on(k) ? 1.1 : 0.6) + '"/>').join(''); };
     let g = box('inj', m.xmin - 30, m.xmin - 12, 0, R0 * 1.0) + jac('chamber', m.xmin, 0) + jac('nozzle', 0, m.xmax) + box('flange', m.xmin - 10, m.xmin, R0 * 0.88, R0 * 1.42) + box('head', m.xmin + 1, m.xmin + 13, R0, R0 * 1.22, 4) + box('exit', m.xmax - 13, m.xmax - 1, R1, R1 * 1.22, 4);
+    if (at === 'fit') g += [['inlet', m.xmax - 14, R1 * 1.22], ['outlet', m.xmin + 14, R0 * 1.3]].filter(p => (engine.cfg.fittings || {})[p[0]]).map(p => '<rect x="' + X(p[1]).toFixed(1) + '" y="' + Y(p[2] + 12).toFixed(1) + '" width="' + (22 * s).toFixed(1) + '" height="' + (12 * s).toFixed(1) + '" fill="' + hot + '" stroke="' + ink + '" stroke-width="1.1"/>').join('');
     if (at === 'coupon') g += jac('coupon', m.xmin, m.xmin + 20);
     return '<svg width="' + W + '" height="' + Math.ceil(2 * cy) + '" viewBox="0 0 ' + W + ' ' + Math.ceil(2 * cy) + '" role="img" aria-label="' + H(n.label) + ' in the engine" style="display:block;max-width:100%">' + g + '<path d="M' + X(xa) + ' ' + cy + 'H' + X(xb) + '" stroke="' + ink2 + '" stroke-width=".7" stroke-dasharray="14 3 2 3"/></svg>';
   };
@@ -95,17 +97,17 @@
     let f = row('Made', n.how) + (n.how === 'Printed' ? row('Material', H(String(engine.cfg.liner || 'none').replace(/_/g, ' '))) : row('Material', 'not set in the design')); if (m && span) { const i = m.cx.map((x, j) => j).filter(j => m.cx[j] >= span[0] - 1e-6 && m.cx[j] <= span[1] + 1e-6), od = 2 * Math.max(...i.map(j => m.cr[j] + m.wallAt(m.cx[j]) + m.hAt(m.cx[j]) + m.shellT)), id = 2 * Math.min(...i.map(j => m.cr[j])); f += row('Length', L(span[1] - span[0]), ku('Lmm')) + row('Largest outside diameter', L(od), ku('Lmm')) + row('Smallest bore', L(id), ku('Lmm')); }
     if (c && ['chamber', 'nozzle', 'coupon', 'head', 'exit', 'all'].includes(n.at) && t && t.circuits && t.circuits[0]) { const p = t.circuits[0].printability; f += row('Channels', p.min_channels === p.max_channels ? p.max_channels : p.min_channels + ' to ' + p.max_channels) + row('Largest overhang', fmt(90 - p.min_roof_deg, 0), '° from vertical'); }
     if (n.at === 'inj') f += row('Elements', ((engine.cfg.injector || {}).n_elements) || 'none');
-    return '<div class="hint" style="font-size:12.5px;color:var(--ink)">' + H(n.what) + '</div>' + place(n, W) + '<div class="hint">In colour: this part. ' + (['head', 'exit', 'flange', 'inj', 'all'].includes(n.at) ? 'Rings, flange and injector are blocks here, their true shape comes with the build.' : '') + '</div>' + f + (off(n) ? '<div class="banner">' + GL.need + '<span>' + H(off(n)) + '</span></div>' : '');
+    return '<div class="hint" style="font-size:12.5px;color:var(--ink)">' + H(n.what) + '</div>' + place(n, W) + '<div class="hint">In colour: this part. ' + (['head', 'exit', 'flange', 'inj', 'all', 'fit'].includes(n.at) ? 'Rings, flange, injector and fittings are blocks here, their true shape comes with the build.' : '') + '</div>' + f + (off(n) ? '<div class="banner">' + GL.need + '<span>' + H(off(n)) + '</span></div>' : '');
   };
   const val = v => (v === true ? 'Yes' : v === false ? 'No' : v == null ? '' : typeof v === 'number' ? String(+v.toFixed(3)) : H(v));
   const checks = () => {
-    const n = nodeOf(S.sel), r = S.res[S.sel]; if (!n) return ''; if (off(n)) return '<div class="empty">' + H(off(n)) + '</div>'; if (!r) return '<div class="empty">NOT CHECKED. ' + (why() ? H(why()) + ', so there is no mesh to measure.' : 'Build the part to check it.') + '</div>';
+    const n = nodeOf(S.sel), r = S.res[S.sel]; if (!n) return ''; if (off(n)) return '<div class="empty">' + H(off(n)) + '</div>'; if (!r) return '<div class="empty">NOT CHECKED. ' + (why(n) ? H(why(n)) + ', so there is no mesh to measure.' : 'Build the part to check it.') + '</div>';
     return '<table class="q cad-c"><tr class="gh"><th>Check</th><th>Value</th><th>Limit</th><th></th></tr>' + r.checks.map(c => '<tr class="' + (c.ok ? '' : 'bad') + '"><td class="sy">' + C.wk('cad-parts', H(c.name[0].toUpperCase() + c.name.slice(1))) + '<div class="hint">' + H(c.note || '') + '</div></td><td class="v"><b>' + val(c.value) + '</b></td><td class="v">' + val(c.limit) + '</td><td class="cad-st">' + (c.state === 'not checked' ? GL.warn + ' Not checked' : !c.ok ? GL.fail + ' Fail' : c.limit == null ? GL.idle + ' For information' : GL.pass + ' Pass') + '</td></tr>').join('') + '</table>';
   };
   const facts = () => {
     const r = S.res[S.sel]; if (!r) return ''; const b = r.bbox, d = [0, 1, 2].map(i => kd('Lmm', (b[1][i] - b[0][i]) * 1e-3, U.l === 'in' ? 2 : 1));
     return '<div class="ro"><span>Size, x by y by z</span><b>' + d.join(' x ') + '</b><u>' + ku('Lmm') + '</u></div><div class="ro"><span>Metal volume</span><b>' + fmt(r.volume_mm3 / 1000, 2) + '</b><u>cm³</u></div><div class="ro"><span>Voxel size</span><b>' + kd('Lmm', r.voxel_mm * 1e-3, 3) + '</b><u>' + ku('Lmm') + '</u></div>'
-      + '<div class="act"><a class="bt sm" href="' + H(r.urls.stl) + '" download>Download STL</a><a class="bt sm" href="' + H(r.urls.result) + '" download="' + H(r.config + '_' + r.node) + '_checks.json">Checks JSON</a><a class="bt sm" href="' + H(r.urls.params) + '" download="' + H(r.config) + '_picogk.json">Parameters JSON</a></div>';
+      + '<div class="act"><a class="bt sm" href="' + H(r.urls.stl) + '" download>Download STL</a>' + (r.urls.fittings ? '<a class="bt sm" href="' + H(r.urls.fittings) + '" download>Fittings STL, same place</a>' : '') + '<a class="bt sm" href="' + H(r.urls.result) + '" download="' + H(r.config + '_' + r.node) + '_checks.json">Checks JSON</a><a class="bt sm" href="' + H(r.urls.params) + '" download="' + H(r.config) + '_picogk.json">Parameters JSON</a></div>';
   };
   const store = () => {
     const c = S.cache; if (!c) return ''; return '<div class="ro"><span>Folder</span><b class="cad-p">' + H(c.folder) + '</b></div><div class="ro"><span>Built meshes</span><b>' + c.builds + '</b><u>builds</u></div><div class="ro"><span>Size on disk</span><b>' + mb(c.bytes) + '</b></div><div class="ro"><span>Limit</span><b>' + mb(c.limit_bytes) + '</b></div>'
@@ -113,8 +115,8 @@
   };
   const render = () => {
     sync(); ['#sec-cad-part', '#sec-cad-view', '#sec-cad-checks'].forEach(x => { const e = q(x); if (e) e.hidden = !partNow(); }); if (!open()) return;      /* the cards of one part stay off the page of the whole stage */ if (!A.tk[TID] || A.tk[TID].key !== engine.key() + JSON.stringify(prm())) load(); const set = (id, h) => { const e = q(id); if (e && e._h !== h) { e._h = h; C.keepFocus(e, () => { e.innerHTML = h; }); } }, part = partNow(), h = q('#cadAbout');
-    set(part ? '#cadTop2' : '#cadTop', part && why() && !S.msg ? '<div class="banner">' + GL.need + '<span>' + H(why()) + ', so this part is not built. <a class="wk" tabindex="0" role="link" data-brgo="9.6">What is missing</a></span></div>' : top()); if (!part) { set('#cadList', list()); set('#cadStore', store()); return; }
-    set('#cadName', nodeOf(S.sel).label); set('#cadAbout', about(Math.max(280, Math.min(760, (h && h.clientWidth) || 600)))); set('#cadRun', S.now ? C.progBox(TASK, (nodeOf(S.now) || {}).label) : ''); set('#cadFacts', facts()); set('#cadChecks', checks()); { const r = S.res[S.sel]; q('#cadView').hidden = q('#cadTools').hidden = !r; set('#cadNone', r ? '' : '<div class="empty">No mesh. ' + (why() ? H(why()) + '.' : 'Build the part to see it in 3-D.') + '</div>'); if (r) show(); } C.renderTree();
+    set(part ? '#cadTop2' : '#cadTop', part && why(nodeOf(S.sel)) && !S.msg ? '<div class="banner">' + GL.need + '<span>' + H(why(nodeOf(S.sel))) + ', so this part is not built. <a class="wk" tabindex="0" role="link" data-brgo="9.6">What is missing</a></span></div>' : top()); if (!part) { set('#cadList', list()); set('#cadStore', store()); return; }
+    set('#cadName', nodeOf(S.sel).label); set('#cadAbout', about(Math.max(280, Math.min(760, (h && h.clientWidth) || 600)))); set('#cadRun', S.now ? C.progBox(TASK, (nodeOf(S.now) || {}).label) : ''); set('#cadFacts', facts()); set('#cadChecks', checks()); { const r = S.res[S.sel]; q('#cadView').hidden = q('#cadTools').hidden = !r; set('#cadNone', r ? '' : '<div class="empty">No mesh. ' + (why(nodeOf(S.sel)) ? H(why(nodeOf(S.sel))) + '.' : 'Build the part to see it in 3-D.') + '</div>'); if (r) show(); } C.renderTree();
   };
 
   /* ---------------- mesh viewer ---------------- */
@@ -142,15 +144,20 @@
     fit() { Object.assign(this.cam, { z: 1, px: 0, py: 0 }); this.draw(); }
     look(n) { const v = { iso: [-0.7, 0.32], side: [-Math.PI / 2, 0], top: [-Math.PI / 2, 1.55], below: [-Math.PI / 2, -1.55] }[n]; [this.cam.yaw, this.cam.pitch] = v; this.fit(); }
     end() { this.free(); if (this.ro) this.ro.disconnect(); const x = this.gl && this.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
-    free() { const gl = this.gl; if (gl && this.b) { Object.values(this.b).forEach(x => this.G.delBuf(gl, x)); this.b = null; } this.url = null; }
+    free() { const gl = this.gl; for (const k of ['b', 'x']) if (gl && this[k]) { Object.values(this[k]).filter(x => x instanceof WebGLBuffer).forEach(x => this.G.delBuf(gl, x)); this[k] = null; } this.url = null; }
+    /* one viewport mesh file (cad/preview.py) from the server: its buffers, number of triangles and box */
+    async read(url) {
+      const r = await fetch(url); if (!r.ok) throw new Error((await r.json()).error.message); const a = await r.arrayBuffer(), [nv, nt] = new Uint32Array(a, 8, 2), gl = this.gl, B = (t, d) => this.G.buf(gl, t, d), P = new Float32Array(a, 16, nv * 3), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
+      const on = 16 + 12 * nv; return { p: B(gl.ARRAY_BUFFER, P), n: B(gl.ARRAY_BUFFER, new Int16Array(a, on, nv * 3)), i: B(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(a, on + 6 * nv + (nv % 2 ? 2 : 0), nt * 3)), nt, lo, hi };
+    }
     async load(url, res) {
       if (!this.gl || this.url === url) { this.res = res; return this.draw(); } this.free(); this.url = url; this.res = res; this.draw(); if (!url) return this.say(res ? 'No viewport mesh was written for this build' : why() || 'Not built'); this.say('Loading the mesh');
       try {
-        const r = await fetch(url); if (!r.ok) throw new Error((await r.json()).error.message); const a = await r.arrayBuffer(); if (this.url !== url) return;
-        const [nv, nt] = new Uint32Array(a, 8, 2), gl = this.gl, B = (t, d) => this.G.buf(gl, t, d), P = new Float32Array(a, 16, nv * 3), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-        for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
-        const on = 16 + 12 * nv; this.b = { p: B(gl.ARRAY_BUFFER, P), n: B(gl.ARRAY_BUFFER, new Int16Array(a, on, nv * 3)), i: B(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(a, on + 6 * nv + (nv % 2 ? 2 : 0), nt * 3)) };
-        this.nt = nt; this.lo = lo; this.hi = hi; this.c = lo.map((v, i) => (v + hi[i]) / 2); this.R = Math.hypot(...lo.map((v, i) => hi[i] - v)) / 2; this.say(''); this.fit();
+        const more = res && res.urls && res.urls.fittings_preview, got = await Promise.all([url, more].filter(Boolean).map(u => this.read(u)));
+        if (this.url !== url) { got.forEach(m => ['p', 'n', 'i'].forEach(j => this.G.delBuf(this.gl, m[j]))); return; }
+        this.b = got[0]; this.x = got[1] || null; const lo = got.reduce((a, m) => a.map((v, i) => Math.min(v, m.lo[i])), [1e9, 1e9, 1e9]), hi = got.reduce((a, m) => a.map((v, i) => Math.max(v, m.hi[i])), [-1e9, -1e9, -1e9]);
+        this.lo = lo; this.hi = hi; this.c = lo.map((v, i) => (v + hi[i]) / 2); this.R = Math.hypot(...lo.map((v, i) => hi[i] - v)) / 2; this.say(''); this.fit();
       } catch (e) { if (this.url === url) { this.url = null; this.say(e.message); } }
     }
     /* clears the canvas and gives the camera, or null with nothing to draw */
@@ -166,15 +173,18 @@
     draw() {
       const v3 = this.begin(); if (!v3) return; const { gl, M, u, W, Hh } = v3; gl.uniform3fv(u.uCol, hexRGB(cv('--mat')) || [0.7, 0.73, 0.78]); gl.uniform3fv(u.uCut, hexRGB(cv('--a-make')) || [0.75, 0.42, 0.2]);
       const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut ? 1 : 0); gl.uniform1f(u.uZ, z); gl.uniform1f(u.uOv, S.over ? 1 : 0); gl.uniform1f(u.uBed, this.lo[2] + 0.3);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.b.p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, this.b.n); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.SHORT, true, 0, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.b.i); gl.drawElements(gl.TRIANGLES, this.nt * 3, gl.UNSIGNED_INT, 0);
+      for (const m of [this.b, S.fits && this.x]) {      /* the fittings on an assembly are drawn in steel and without overhang colours, as they are not printed */
+        if (!m) continue; if (m === this.x) { gl.uniform3fv(u.uCol, [0.42, 0.47, 0.55]); gl.uniform1f(u.uOv, 0); }
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, m.n); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.SHORT, true, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); gl.drawElements(gl.TRIANGLES, m.nt * 3, gl.UNSIGNED_INT, 0);
+      }
       if (S.marks) ((this.res && this.res.overhang && this.res.overhang.patches) || []).forEach(p => { const v = p.at_xyz; if ((S.cut && v[0] * ax[0] + v[1] * ax[1] > 0.5) || v[2] > z) return; const e = document.createElement('i'), X = M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], Y = M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13]; e.style.left = (X + 1) * W / 2 + 'px'; e.style.top = (1 - Y) * Hh / 2 + 'px'; e.title = 'Overhang patch, ' + fmt(p.area_mm2, 1) + ' mm² at ' + fmt(90 - p.min_angle_deg, 0) + '° from vertical'; this.mk.appendChild(e); });
     }
   }
   C.CadMesh = Mesh;                                                 // the 3-D sector (sector_view.js) builds on it
   const show = () => {
     const h = q('#cadView'); if (!h) return; if (!S.view || S.view.host !== h) { if (S.view) S.view.end(); S.view = new Mesh(h); }
-    const r = S.res[S.sel]; S.view.load(r && r.urls ? r.urls.preview : null, r);
+    const r = S.res[S.sel], fl = q('#cadFitL'); if (fl) fl.hidden = !(r && r.urls && r.urls.fittings_preview); S.view.load(r && r.urls ? r.urls.preview : null, r);
     const o = q('#cadZo'), v = S.view; if (o) o.textContent = S.zc >= 1 || !v.b ? 'Off' : C.mmT(v.lo[2] + S.zc * (v.hi[2] - v.lo[2]), 1); const ao = q('#cadAo'); if (ao) ao.textContent = S.ang + '°';
   };
 
@@ -184,20 +194,20 @@
     render,
     html: () => C.card('sec-cad-list', 'cad-parts', 'CAD tool', 'solid parts of the open design, built with PicoGK', '<div id="cadTop"></div><div id="cadList"></div>') + C.card('sec-cad-store', 'cad-parts', 'Mesh folder', '', '<div id="cadStore"></div>')
       + C.card('sec-cad-part', 'cad-parts', '<span id="cadName"></span>', '', '<div id="cadTop2"></div><div id="cadRun"></div><div id="cadAbout"></div>')
-      + C.card('sec-cad-view', 'cad-parts', 'Built part', 'print direction up', '<div id="cadNone"></div><div id="cadView" class="cad-v" hidden></div><div class="act" id="cadTools" hidden>' + b_('iso', 'Iso') + b_('side', 'Side') + b_('top', 'Top') + b_('below', 'Below') + '<label><input type="checkbox" id="cadCut"' + (S.cut ? ' checked' : '') + '> Cut through the axis</label><input type="range" id="cadAng" aria-label="Cut angle" min="0" max="355" step="5" value="' + S.ang + '"><b id="cadAo"></b><label>Cut at height <input type="range" id="cadZ" min="0.01" max="1" step="0.01" value="' + S.zc + '"></label><b id="cadZo"></b><label><input type="checkbox" id="cadMk"' + (S.marks ? ' checked' : '') + '> Overhang patches</label><label title="Down-facing surfaces by overhang from vertical: 0° is blue, 45° and more is red"><input type="checkbox" id="cadOv"' + (S.over ? ' checked' : '') + '> Overhang colours, 0° blue to 45° red</label></div><div id="cadFacts"></div>')
+      + C.card('sec-cad-view', 'cad-parts', 'Built part', 'print direction up', '<div id="cadNone"></div><div id="cadView" class="cad-v" hidden></div><div class="act" id="cadTools" hidden>' + b_('iso', 'Iso') + b_('side', 'Side') + b_('top', 'Top') + b_('below', 'Below') + '<label><input type="checkbox" id="cadCut"' + (S.cut ? ' checked' : '') + '> Cut through the axis</label><input type="range" id="cadAng" aria-label="Cut angle" min="0" max="355" step="5" value="' + S.ang + '"><b id="cadAo"></b><label>Cut at height <input type="range" id="cadZ" min="0.01" max="1" step="0.01" value="' + S.zc + '"></label><b id="cadZo"></b><label><input type="checkbox" id="cadMk"' + (S.marks ? ' checked' : '') + '> Overhang patches</label><label title="Down-facing surfaces by overhang from vertical: 0° is blue, 45° and more is red"><input type="checkbox" id="cadOv"' + (S.over ? ' checked' : '') + '> Overhang colours, 0° blue to 45° red</label><label id="cadFitL" hidden><input type="checkbox" id="cadFit"' + (S.fits ? ' checked' : '') + '> Fittings in place</label></div><div id="cadFacts"></div>')
       + C.card('sec-cad-checks', 'cad-parts', 'Checks of the built part', 'measured on the full mesh unless the row says otherwise', '<div id="cadChecks"></div>')
   };
   /* ---- the branch and one line for each part ---- */
   CAE_STATE.DYN['9.6'] = () => PARTS.map(p => ({ id: '9.6/' + p.name, label: p.label }));
   const word = n => { sync(); const r = S.res[n.name]; if (S.now === n.name) return ['running', 'Building']; if (S.queue.includes(n.name)) return ['idle', 'Waiting']; if (!r) return null; const f = r.checks.filter(c => c.state === 'fail').length, u = r.checks.filter(c => c.state === 'not checked').length; return f ? ['fail', f + ' of ' + r.checks.length + ' checks fail'] : u ? ['warn', u + ' of ' + r.checks.length + ' NOT CHECKED'] : ['pass', 'Checks pass']; };
-  const built = () => { sync(); return PARTS.filter(p => S.res[p.name]).length; }, canAll = () => PARTS.filter(n => !off(n)).map(n => n.name);
-  C.branch('9.6', { act: { label: 'Build every part', doing: 'Building', run: () => { S.bad = false; run(canAll()); }, busy: () => !!S.now, off: why }, key: () => built() + ' of ' + PARTS.length + ' built', st: () => { const l = PARTS.map(p => word(p)), n = built(); return l.some(x => x && ['fail', 'running'].includes(x[0])) ? null : !n ? ['idle', ''] : n < PARTS.length ? ['warn', (PARTS.length - n) + ' of ' + PARTS.length + ' parts not built, so NOT CHECKED'] : null; } });
-  C.branchLine['9.6'] = id => { const n = nodeOf(id.slice(4)); return n ? { about: () => n.how + '. ' + n.what, key: () => (S.res[n.name] ? 'built' : why() && info() || why() === 'The CAD tool is not installed here' ? 'cannot build' : 'not built'), st: () => word(n) || ['idle', ''], act: { label: S.res[n.name] ? 'Build it again' : 'Build this part', doing: 'Building', run: () => { S.bad = false; const again = !!S.res[n.name]; delete S.res[n.name]; run([n.name], again); }, busy: () => S.now === n.name, off: () => why() || off(n) || (S.now ? 'Another part is being built' : '') } } : null; };
+  const built = () => { sync(); return PARTS.filter(p => S.res[p.name]).length; }, canAll = () => PARTS.filter(n => !off(n)).map(n => n.name), all = () => PARTS.filter(n => n.name !== 'fittings' || !off(n)).length;
+  C.branch('9.6', { act: { label: 'Build every part', doing: 'Building', run: () => { S.bad = false; run(canAll()); }, busy: () => !!S.now, off: () => why() }, key: () => built() + ' of ' + all() + ' built', st: () => { const l = PARTS.map(p => word(p)), n = built(); return l.some(x => x && ['fail', 'running'].includes(x[0])) ? null : !n ? ['idle', ''] : n < all() ? ['warn', (all() - n) + ' of ' + all() + ' parts not built, so NOT CHECKED'] : null; } });
+  C.branchLine['9.6'] = id => { const n = nodeOf(id.slice(4)); return n ? { about: () => n.how + '. ' + n.what, key: () => (S.res[n.name] ? 'built' : why(n) && info() || why(n) === 'The CAD tool is not installed here' ? 'cannot build' : 'not built'), st: () => word(n) || ['idle', ''], act: { label: S.res[n.name] ? 'Build it again' : 'Build this part', doing: 'Building', run: () => { S.bad = false; const again = !!S.res[n.name]; delete S.res[n.name]; run([n.name], again); }, busy: () => S.now === n.name, off: () => why(n) || off(n) || (S.now ? 'Another part is being built' : '') } } : null; };
   engine.on('tier1', () => { if (open()) render(); });
 
   document.addEventListener('click', e => {
     const v = e.target.closest('[data-cadv]'); if (v && S.view) S.view.look(v.dataset.cadv);
   });
   document.addEventListener('change', e => { if (e.target.id === 'cadVx') { S.voxel = e.target.value; load(); render(); } });
-  document.addEventListener('input', e => { const i = e.target.id; if (i === 'cadCut') S.cut = e.target.checked; else if (i === 'cadAng') S.ang = +e.target.value; else if (i === 'cadZ') S.zc = +e.target.value; else if (i === 'cadMk') S.marks = e.target.checked; else if (i === 'cadOv') S.over = e.target.checked; else return; show(); });
+  document.addEventListener('input', e => { const i = e.target.id; if (i === 'cadCut') S.cut = e.target.checked; else if (i === 'cadAng') S.ang = +e.target.value; else if (i === 'cadZ') S.zc = +e.target.value; else if (i === 'cadMk') S.marks = e.target.checked; else if (i === 'cadOv') S.over = e.target.checked; else if (i === 'cadFit') S.fits = e.target.checked; else return; show(); });
 })(CAE);

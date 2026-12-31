@@ -24,7 +24,6 @@ INSTALL = "The detailed engine needs one more package, so the simpler body is sh
 RING_RIB_PITCH = 5.6     # mm round the wall between two ring ribs, when the design gives no number
 BLEND_WAIT = 25      # s for one rounding. A good one takes under 5 s
 _skip, _log = set(), []      # roundings that hung or crashed the kernel, and the file that names the one being tried (apart)
-THREAD = dict(pitch=1.814, depth=1.0)      # G 1/2, ISO 228-1: 14 threads per inch
 
 
 def _at(u, r):
@@ -455,13 +454,14 @@ def ports(E):
     for name, ring in (("outlet", "head_ring"), ("inlet", "exit_ring")):
         part = E.P["parts"][ring]
         port = part.get("port") or {}
-        if not part.get("solids") or "axis" not in port:
+        if not part.get("solids") or "face" not in port:
             continue
         s, d = part["solids"][0], np.array(port["axis"], float)
         zc0 = E.P["frame"]["zc0"]
         flip = lambda q: np.array([q[0], -q[1], -(q[2] - zc0)], float)      # build frame (z up from the flange face) to this one, a half turn about x
-        a, c, d = flip(s["a"]), flip(s["b"]), np.array([d[0], -d[1], -d[2]])
-        out.append(dict(name=name, root=a, face=c, d=d / np.linalg.norm(d), R=float(s["r"]), land=float(s["r"]) + (0.0 if abs(d[2]) > 0.99 else 3.0), bore=float(port["r"]), tap=E.P["defaults"]["inlet_tap_d"] / 2, depth=float(E.P["defaults"]["inlet_tap_depth"])))
+        a, c, d = flip(s["a"]), flip(port["face"]), np.array([d[0], -d[1], -d[2]])
+        out.append(dict(name=name, root=a, face=c, d=d / np.linalg.norm(d), R=float(s["r"]), land=float(s["r"]) + (0.0 if abs(d[2]) > 0.99 else 3.0), bore=float(port["r"]), tap=port["tap_d"] / 2, depth=float(port["depth"]),
+                        pitch=port["pitch"], size=(port.get("fitting") or dict(size="1/2"))["size"]))
         if len(part.get("voids") or []) > 1:      # a sloped passage leads from the ring to the tapped hole
             v = part["voids"][0]
             out[-1]["passage"] = flip(v["a"]), flip(v["b"]), float(v["r"])
@@ -608,8 +608,8 @@ def lugs_at(E):
 
 # ---- threads and fittings ----
 
-def thread(p, r_out, start, length, inside, flats=72, pitch=THREAD["pitch"]):
-    """The surface of a 55 degree pipe thread (ISO 228-1 form) round the axis of port p, from `start` mm inside its face inwards: (V, N, F)."""
+def thread(p, r_out, start, length, inside, pitch, flats=72):
+    """The surface of a 55 degree pipe thread (ISO 228-1 form, a parallel one for NPT as well) round the axis of port p, from `start` mm inside its face inwards: (V, N, F)."""
     depth = 0.62 * pitch
     around, rows = np.arange(flats + 1) * 2 * math.pi / flats, int(length / pitch * 14) + 1
     along = np.linspace(0, length, rows)
@@ -650,9 +650,9 @@ def fitting(E, p):
     import build123d as b
 
     from bsep_sim.cad import fittings
-    size = ((E.config.get("fittings") or {}).get(p["name"]) or {}).get("size", "1/2")
+    size = p["size"]
     tube = 0.5 * 25.4 * fittings.SIZE_INCH[size]
-    body, nut = max(25.4 * fittings.BODY_AF_IN[size], 1.92 * p["R"]), max(25.4 * fittings.TUBE_NUT_AF_IN[size], 2 * tube + 6)
+    body, nut = 25.4 * fittings.BODY_AF_IN[size], max(25.4 * fittings.TUBE_NUT_AF_IN[size], 2 * tube + 6)
     d, face = p["d"], p["face"]
     at = lambda x: face + x * d
     def turned(a, c, r, ch=0.4):
@@ -665,7 +665,7 @@ def fitting(E, p):
     x5 = x4 + 2.4
     x6 = x5 + 7.0
     hole = tube - 1.6
-    washer = turned(0.02, x1 - 0.02, p["R"] - 0.7, 0.35) - _cylinder(at(-1), at(3), p["tap"] + 0.4)
+    washer = turned(0.02, x1 - 0.02, min(p["R"] - 0.7, 0.49 * body), 0.35) - _cylinder(at(-1), at(3), p["tap"] + 0.4)
     drill = _cylinder(at(-p["depth"]), at(x6 + 1), hole)
     shank = turned(-p["depth"] + 5.5, x1 + 0.3, p["tap"] - 0.15, 0.6)
     gap = turned(x2 - 0.2, x3 + 0.2, 0.40 * nut - 0.6, 0.1)
@@ -1090,12 +1090,12 @@ def collect(M, tol=0.03, angle=0.25, coarse=1.0, pieces=False):
     for p in M.ports:
         d = p["d"]
         turn = lambda V: np.cross(d, V - p["face"])
-        V, N, F = thread(p, p["tap"] + 0.05, 1.2, p["depth"] - 1.6, True)
+        V, N, F = thread(p, p["tap"] + 0.05, 1.2, p["depth"] - 1.6, True, p["pitch"])
         out[f"thread-{p['name']}"] = dict(kind="faced", V=V, N=N, F=F, turn=turn(V))
-        V, N, F = thread(p, p["tap"] + 0.02, -1.6, p["depth"] - 5.0, False)
+        V, N, F = thread(p, p["tap"] + 0.02, -1.6, p["depth"] - 5.0, False, p["pitch"])
         out[f"fit-{p['name']}-thread"] = dict(kind="steel", V=V, N=N, F=F, turn=turn(V))
         for name, kind, shape in fitting(E, p):
-            V, N, F = thread(p, *shape, False, pitch=1.27) if isinstance(shape, tuple) else merge([t[1:] for t in triangles(shape, tol, angle)])
+            V, N, F = thread(p, *shape, False, 1.27) if isinstance(shape, tuple) else merge([t[1:] for t in triangles(shape, tol, angle)])
             out[f"fit-{p['name']}-{name}"] = dict(kind=kind, V=V, N=N, F=F, turn=turn(V))
     return out
 

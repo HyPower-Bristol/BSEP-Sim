@@ -114,6 +114,21 @@
     if (JSON.stringify(next) !== JSON.stringify(col())) { engine.edit('collector', next); C.afterEdit(); show(); }
     colRender();
   });
+  /* check rows of the fittings on the CAD parts, asked once per design */
+  const fitRows = {};
+  const fitChecks = () => {
+    const k = engine.key(); if (k in fitRows) return fitRows[k];
+    fitRows[k] = null;
+    api('POST', '/api/fittings', { config: engine.noFault(engine.cfg) }).then(d => { fitRows[k] = d.rows.map(r => [r.name[0].toUpperCase() + r.name.slice(1), r.value + (r.state === 'for information' ? '' : ', ' + (r.state === 'pass' ? 'pass' : r.state.toUpperCase())), r.note]); }, e => { fitRows[k] = [['Fittings on the CAD parts', 'NOT CHECKED', e.message]]; }).then(render);
+    return null;
+  };
+  document.addEventListener('click', e => {
+    if (!(e.target.closest && e.target.closest('[data-fit-stl]'))) return;
+    fetch('/api/fittings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: engine.noFault(engine.cfg), stl: true }) })
+      .then(async r => { if (!r.ok) throw new Error((await r.json()).error); return r.blob(); })
+      .then(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (engine.cfg.name || 'engine') + '_fittings.stl'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); })
+      .catch(err => { const box = q('#fitBox'); if (box) box.insertAdjacentHTML('beforeend', '<div class="note">Not downloaded: ' + H(err.message) + '</div>'); });
+  });
   const spec = port => ((engine.cfg.fittings || {})[port]) || null;
   const set = (port, s) => {
     const F = Object.assign({}, engine.cfg.fittings || {}); if (s) F[port] = s; else delete F[port];
@@ -129,13 +144,15 @@
     t += sel(port, 'thread', 'Thread', [['NPT', 'Male NPT'], ['BSPP', 'Male BSPP (parallel)']], s.thread)
       + sel(port, 'file', 'Shape', [['', 'Plain']].concat((s.file && !folder.files.includes(s.file) ? [s.file] : []).concat(folder.files).map(f => [f, f])), s.file || '')
       + (s.file ? '<label class="v3l"><input type="checkbox" data-fit="' + port + '" data-k="flip"' + (s.flip ? ' checked' : '') + '> Turn end for end</label>' : '');
-    if (port === 'outlet' && route() === 'manifold') t += '<div class="note">Not drawn: the fuel leaves by the built-in manifold.</div>';
+    if (port === 'outlet' && route() === 'manifold') t += '<div class="note">Not used: the fuel leaves by the built-in manifold.</div>';
     return t + (m && m.err ? '<div class="note">Not shown: ' + H(m.err) + '</div>' : m && !m.d ? '<div class="note">Loading</div>' : '');
   };
   const render = () => {
     const box = q('#fitBox'); if (!box) return;
+    const on = (engine.cfg.cooling || []).length && (spec('inlet') || (spec('outlet') && route() !== 'manifold')), rows = on ? fitChecks() : null;
     box.innerHTML = row('inlet', 'Coolant inlet') + row('outlet', 'Coolant outlet')
-      + '<div class="note">Preview only, in the Plain 3-D view. Each fitting stands on a boss at its manifold end. The CAD parts, mass and checks do not include them.</div>'
+      + (on ? (rows ? C.checkTable(rows) : '<div class="note">Checking the ports. The first time takes a few seconds.</div>') + '<div class="act"><button class="bt sm" data-fit-stl>Save the fittings, STL</button><a class="bt sm" tabindex="0" role="link" data-brgo="9.6/fittings">CAD part</a></div>' : '')
+      + '<div class="note">Each size sets the tapped hole and the boss of its port in the CAD parts, and moves the boss out until a spanner fits. With no size chosen a port is tapped G 1/2. The fittings are bought parts: their STL is separate and sits in place on the Engine assembly. No result changes, and the mass leaves them out.</div>'
       + '<div class="note">Maker models: put STL or STEP files in ' + H(folder.path) + '</div>';
   };
   document.addEventListener('change', e => {

@@ -341,10 +341,12 @@ def obstacles(P, coflow, fitting):
         a, b = (np.array([c[2] - zc0, c[0], c[1]]) for c in (head["solids"][1]["a"], head["solids"][1]["b"]))
         bars.append(("outlet passage", a, b, head["solids"][1]["r"]))
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
-    for port, (length, radius) in fitting.items():      # the same placing as the 3-D view (view3d.js fitDraws)
-        if port == "outlet" and boss:      # on the outlet boss, along the axis
-            u, rho, ang = boss["z_face"] - zc0, boss["centre_r"], boss["angle_deg"]
-            bars.append((f"{port} fitting", _polar(u, rho, ang), _polar(u + length, rho, ang), radius))
+    for port, (length, radius) in fitting.items():
+        q = (head if (port == "outlet") != coflow else ex)["port"]
+        if "face" in q:      # on the boss that the CAD parts build
+            a, d = (np.array([c[2], c[0], c[1]]) for c in (q["face"], q["axis"]))
+            a[0] -= zc0
+            bars.append((f"{port} fitting", a, a + length * d, radius))
             continue
         u = radius + 1 if (port == "outlet") != coflow else P["wall"]["L"] - radius - 1
         rho, ang = float(np.interp(u, u_w, r_w)) + 5, 180.0 if port == "inlet" else 0.0

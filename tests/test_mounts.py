@@ -107,9 +107,9 @@ def test_api(demo):
         assert r.status_code == 200 and len(r.content) > 1000
         cfg["mount"] = dict(type="lugs")
         assert c.post("/api/body", json=dict(config=cfg, stl=True)).status_code == 400
-        assert importlib.util.find_spec("manifold3d") is None or d["outlet"] and "outlet-boss" in {m["name"] for m in d["meshes"]}
+        assert importlib.util.find_spec("manifold3d") is None or {"inlet", "outlet"} == set(d["ports"]) and {"inlet-boss", "outlet-boss"} <= {m["name"] for m in d["meshes"]}
         d = c.post("/api/body", json=dict(config=dict(cfg, collector=dict(route="manifold")))).json()
-        assert d["outlet"] is None and "outlet-boss" not in {m["name"] for m in d["meshes"]}
+        assert set(d["ports"]) == {"inlet"} and "outlet-boss" not in {m["name"] for m in d["meshes"]}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

@@ -85,6 +85,7 @@ def port(ring, tab, p, fitting=None):
     floor = zc0 + ring["zb"] + p["ring_wall"]                     # the bottom of the tapped hole clears the ring's roof
     wall = float(np.interp(np.linspace(0.0, floor + depth - zc0, 50), tab["z"], tab["ro"]).max())
     sweep, slope = spanner_radius(fitting), math.radians(PASSAGE_DEG)
+    rt = min(rt, tap * math.sin(slope))                           # the end of the passage stays inside the tapped hole of a small fitting
     x0 = max(c.x, wall + rt * math.sin(slope))                    # the passage starts in the ring, clear of the chamber wall
     r = max(x0, wall + max(rt, tap) + p["ring_wall"], wall + sweep + SPANNER_GAP)      # and a spanner can turn the fitting's nut beside the chamber
     floor = max(floor, zm + (r - x0) * math.tan(slope))
@@ -102,40 +103,53 @@ def port(ring, tab, p, fitting=None):
     # the boss starts inside the flange: faces that only touch leave a seam in the voxels. Its axis is the first solid
     return ([cyl(at(x0, zm), end, rt), cyl(at(r, floor), at(r, z + 1.0), tap)],
             [cyl(at(r, zc0 - 0.5), at(r, z), boss), sleeve],
-            dict(r=rt, d=2 * rt, centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
+            dict(r=rt, d=2 * rt, face=at(r, z), centre_r=r, angle_deg=p["outlet_deg"], z_mid=zm, z_face=z, sweep_r=round(sweep, 4), wall_r=round(wall, 4),
                  plug=at(r, floor), plug_r=round(rt / math.sin(slope) + 1.0, 4), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
+
+
+def density(k):
+    """Density of the coolant entering the jacket (cooling leg k), kg/m3."""
+    from bsep_sim.heat import regen
+    from bsep_sim.engine.analysis import COOLPROP
+    cool = regen.IPACoolant() if k.coolant == "IPA" else regen.OxygenCoolant() if k.coolant == "LOX" else regen.CoolPropCoolant(COOLPROP[k.coolant])
+    return cool.state_Tp(k.T_in, 50e5).rho
 
 
 def passage_dp(head, k, mdot):
     """Estimated total pressure lost, bar, from the ring through the sloped passage and into the tapped hole (cooling leg k, coolant flow mdot kg/s).
     UNVALIDATED: textbook loss coefficients (entry 0.5, two bends 0.2 each, exit 1.0, friction factor 0.03) at the density of the coolant entering the jacket,
     so a hotter coolant loses more. It is not part of the solved jacket pressure drop."""
-    from bsep_sim.heat import regen
-    from bsep_sim.engine.analysis import COOLPROP
-    cool = regen.IPACoolant() if k.coolant == "IPA" else regen.OxygenCoolant() if k.coolant == "LOX" else regen.CoolPropCoolant(COOLPROP[k.coolant])
-    rho = cool.state_Tp(k.T_in, 50e5).rho
+    rho = density(k)
     passage = head["voids"][0]
     d, length = 2e-3 * passage["r"], 1e-3 * math.dist(passage["a"], passage["b"])
     q = 0.5 * (mdot / (rho * math.pi * d * d / 4)) ** 2 * rho
     return (0.5 + 2 * 0.2 + 1.0 + 0.03 * length / d) * q * 1e-5
 
 
-def boss_mesh(P):
-    """(V, F) of the outside port's boss, passage and tapping, build frame: what the 3-D view draws."""
+def bar(c):
+    """A round bar or cone of the parameter file as a solid, with its cut planes."""
     import manifold3d as m3
-    head = P["parts"]["head_ring"]
+    v = np.subtract(c["b"], c["a"])
+    n = float(np.linalg.norm(v))
+    tilt, turn = math.degrees(math.acos(v[2] / n)), math.degrees(math.atan2(v[1], v[0]))
+    m = m3.Manifold.cylinder(n, c["r"], c.get("r1", c["r"]), 64).rotate((0.0, tilt, turn)).translate(c["a"])
+    for k in ("clip", "clip2"):      # the side of the plane the normal points to is kept, as in the generator
+        if k + "_n" in c:
+            m = m.trim_by_plane(c[k + "_n"], float(np.dot(c[k + "_n"], c[k + "_p"])))
+    return m
 
-    def cyl(c):
-        v = np.subtract(c["b"], c["a"])
-        n = float(np.linalg.norm(v))
-        tilt, turn = math.degrees(math.acos(v[2] / n)), math.degrees(math.atan2(v[1], v[0]))
-        m = m3.Manifold.cylinder(n, c["r"], c["r"], 64).rotate((0.0, tilt, turn)).translate(c["a"])
-        for k in ("clip", "clip2"):      # the side of the plane the normal points to is kept, as in the generator
-            if k + "_n" in c:
-                m = m.trim_by_plane(c[k + "_n"], float(np.dot(c[k + "_n"], c[k + "_p"])))
-        return m
-    (boss, sleeve), (passage, tap) = [[cyl(c) for c in head[k]] for k in ("solids", "voids")]
-    m = (boss + sleeve + cyl(P["flange"]["solids"][0]) - passage - tap).to_mesh()
+
+def boss_mesh(P, ring="head_ring"):
+    """(V, F) of a tapped port's boss, bore and tapping, build frame: what the 3-D view draws. The inlet is drawn with its face and tapping machined."""
+    part = P["parts"][ring]
+    q, d = part["port"], np.asarray(part["port"]["axis"])
+    face, tap = np.asarray(q["face"]), q["tap_d"] / 2
+    m = bar(part["solids"][0])
+    for c in part["solids"][1:] + (P["flange"]["solids"][:1] if ring == "head_ring" else []):
+        m += bar(c)
+    for c in part["voids"] + [dict(a=face - q["depth"] * d, b=face + d, r=tap)]:
+        m -= bar(c)
+    m = m.trim_by_plane(-d, -float(np.dot(d, face))).to_mesh()
     return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
 
 
