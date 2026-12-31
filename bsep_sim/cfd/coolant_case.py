@@ -587,6 +587,10 @@ def read(folder):
             if len(c) >= 5 and not line.startswith("#"):
                 patches[c[1]] = round(float(c[-1]) / SCALE ** 2 * meta["n_channels"])
     b["patches"] = patches
+    log = Path(folder) / "log.chtMultiRegionSimpleFoam"
+    if log.is_file():
+        lines = [x for x in log.read_text(encoding="utf-8", errors="replace").splitlines() if re.search(r"Solving for|Min/max|continuity|^Time|solid region", x)]
+        b["log"] = lines[-22:]
     history = {k: [round(v["balance"][k], 5) for _, v in all_snaps] for k in ("hot_against_coolant_rise",)}
     history.update({k: [round(v[k], 1) for _, v in all_snaps] for k in ("T_hot_max", "dp", "T_out", "heat")})
     return dict(dict(history=history), **r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],
