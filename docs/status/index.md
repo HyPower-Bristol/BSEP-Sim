@@ -117,7 +117,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H22 | 3-D temperature of the liner, ribs and closeout around one channel | 4 Verified | registry:fast_cht_sector<br>test:tests/test_verify_cooling.py::test_sector_against_an_independent_finite_element_solution | Within 6 K of a finite-element solution on a straight rectangular channel. Helix, gable and fillet are not covered |
 | H23 | Gas side and 3-D channel solved together | 3 Works, unchecked | test:tests/test_cfd_cht_sector.py::test_coupled_gas_side_consistency | The two solvers agree at their shared wall. Each is checked on its own (H22, H24). No reference solves the coupled problem |
 | H24 | Wall heat flux from the 2-D flow at the edge of the boundary layer | 3 Works, unchecked | registry:fast_gas_wall<br>test:tests/test_verify_cooling.py::test_gas_wall_against_jpl_heat_flux | On two heated-air runs the median difference in wall heat flux is 9 to 11 %, the worst 47 %. No combustion gas is covered |
-| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_split_channel_pressure_drop_by_hand | The loss at the split itself is not modelled. UNVALIDATED |
+| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_split_channel_pressure_drop_by_hand | Split and merge loss by GFSSP v6 Eqs 38-41 (test:tests/test_heat_regen.py::test_march_takes_one_loss_per_split_and_merge). UNVALIDATED against a measured channel |
 
 ## Injector and stability
 
@@ -382,7 +382,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |
 | X25 | Local calculation server for other programs (REST and WebSocket) | 3 Works, unchecked | test:tests/test_verify_files.py::test_X22_X25_server_command_line_and_python_give_the_same_files | bsep serve. The server, command line and Python give the same files, which is not an independent check |
-| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked | test:tests/test_verify_files.py::test_X26_grid_convergence_index_against_the_published_example | Grid convergence index. It judges the mesh only and says nothing about the model. It reproduces quoted values of the Celik 2008 example, not re-read from the paper |
+| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked | test:tests/test_verify_files.py::test_X26_grid_convergence_index_against_the_published_example | Grid convergence index, the peak wall read between stations and the sector read at one place on every mesh. It judges the mesh only and says nothing about the model. It reproduces quoted values of the Celik 2008 example, not re-read from the paper |
 
 ## tools/ scripts that should become features
 

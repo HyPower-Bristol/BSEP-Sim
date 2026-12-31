@@ -111,6 +111,7 @@
       + row('Channels at the throat and most', r => r.channels_throat + ' and ' + r.channels_max)
       + row('Depth away from the throat', r => '× ' + fmt(r.depth_factor, 2))
       + row('Jacket pressure drop, ' + ku('P'), r => kd('P', r.dp_Pa, 2))
+      + row('of which at the split and merge, ' + ku('P'), r => r.split ? kd('P', r.dp_split_Pa, 2) : '-')
       + row('Peak hot wall, ' + ku('T'), r => kd('T', r.T_wg_max_K, 0) + (d.limit_K && r.T_wg_max_K > d.limit_K ? ' ' + GL.fail : ''))
       + row('Coolant outlet, ' + ku('T'), r => kd('T', r.T_out_K, 0))
       + row('Peak coolant speed, m/s', r => fmt(r.u_max_m_s, 1))
@@ -119,7 +120,7 @@
       + row('Smallest rib, ' + umm(), r => mm(r.min_rib_mm * 1e-3))
       + row('Smallest width, ' + umm(), r => mm(r.min_width_mm * 1e-3))
       + row('Print limits', print)
-      + '</tbody></table><div class="hint">Split between x / throat radius ' + fmt(d.span[0], 2) + ' and ' + fmt(d.span[1], 2) + ', from ' + H(d.span_from) + '. ' + d.runs + ' cooling runs. Loss at the split itself is not modelled.</div>'
+      + '</tbody></table><div class="hint">Split between x / throat radius ' + fmt(d.span[0], 2) + ' and ' + fmt(d.span[1], 2) + ', from ' + H(d.span_from) + '. ' + d.runs + ' cooling runs. The split and merge loss takes a sudden change of area and has not been compared with a measurement: UNVALIDATED.</div>'
       + '<div class="act">' + (b ? '<button class="bt sm" data-layuse>Use the ' + name(b).toLowerCase() + ' layout</button>' : '') + '<button class="bt sm" data-laycsv>Save channels as CSV</button></div>');
   };
   document.addEventListener('click', e => { const t = A.tk['cool-layouts'], b = t && t.d && t.d.other; if (e.target.closest('[data-layuse]') && b) edit(b.patch, (b.split ? 'Split' : 'Unsplit') + ' channels taken from the comparison (one undoable edit).'); if (e.target.closest('[data-laycsv]')) secCsv(); });

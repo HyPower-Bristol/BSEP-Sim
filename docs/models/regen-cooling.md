@@ -209,7 +209,18 @@ One entry in the `cooling` list is one coolant circuit.
 
 The results are `T_wg_max`, `T_wc_max`, `q_max`, `Q_jacket` and the coolant outlet state in `summary.json`, and every station in `stations.csv`. The [cooling page of the user guide](../guide/cooling.md) explains what to do with them.
 
-Cooling > Channels > Split compares a jacket with and without `split_outside` at the same pressure drop. The channel depth away from the throat is scaled until the two drops match (`heat/layouts.py`). The pressure loss at the split itself is not modelled.
+Cooling > Channels > Split compares a jacket with and without `split_outside` at the same pressure drop. The channel depth away from the throat is scaled until the two drops match (`heat/layouts.py`). 
+
+### Split and merge loss
+
+Where `split_outside` changes the channel count, the total flow area doubles or halves, because every branch has the full channel width. The march recovers the pressure of that step without loss, and then takes off \(\Delta p = K_1 \rho u_1^2 / 2\), with 1 the upstream side. \(K_1\) is from the GFSSP v6 manual ([NTRS 20160005401](https://ntrs.nasa.gov/citations/20160005401), sections 3.1.7.7 and 3.1.7.8, after Hooper 1988), with \(r = A_1/A_2\):
+
+| Step | Re above the limit | Re at or below it | Limit |
+|---|---|---|---|
+| merge, \(r>1\) | \((0.6+0.48f)\,r(r-1)\) | \((1.2+160/Re)(r^2-1)\) | 2,500 |
+| split, \(r<1\) | \((1+0.8f)(1-r)^2\) | \(2(1-r^2)\) | 4,000 |
+
+Eq 39 is printed in the manual with its bracket squared, which grows without bound for a large contraction, so Hooper's form without the square is used. The two agree at \(r = 2\), the value of a channel split. By hand at \(f = 0.03\): a split loses 1.024 x 0.25 = 0.256 upstream velocity heads, a merge 0.6144 x 2 = 1.229. The abrupt step is the worst case, and no channel measurement is held: UNVALIDATED. Results of every design with `split_outside` changed when this was added: the jacket pressure drop rises. The `..._dp_split` entry of the summary gives the amount.
 
 ### Finding the inlet pressure
 <a id="finding-the-inlet-pressure-and-refusing-a-jacket-that-cannot-work"></a>

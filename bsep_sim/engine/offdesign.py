@@ -1571,7 +1571,7 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
     rs = con.radius(xs)
     dp = 0.0
     for _ in range(k.n_legs):
-        a = []
+        a, prev = [], None
         for x, r in zip(xs, rs):
             w, h, t, pitch, land, area, dh = ch.section(x, r)
             m = ch.branches(x)
@@ -1581,6 +1581,11 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
             if ch.curvature is not None:
                 fr *= curvature.friction_factor_ratio(re, dh, ch.curvature(x))
             a.append(fr / dh * G * G / (2.0 * rho) * ch.path_factor(x))
+            if prev and prev[0] != m:           # a split or a merge between the two stations, same loss either way the pass runs
+                m1, G1, re1, fr1 = prev if k.direction == "co" else (m, G, re, fr)
+                G2 = G if k.direction == "co" else prev[1]
+                dp += regen.split_loss(G2 / G1, re1, fr1) * G1 * G1 / (2.0 * rho)
+            prev = (m, G, re, fr)
         s = np.hypot(np.diff(xs), np.diff(rs))
         dp += float(np.sum(0.5 * (np.array(a[:-1]) + np.array(a[1:])) * s))
     return dp

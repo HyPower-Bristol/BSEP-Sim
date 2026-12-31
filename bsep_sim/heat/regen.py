@@ -21,7 +21,7 @@ section is normal to the channel, w_n = w cos(alpha), b_n = b cos(alpha); per me
 coolant-side area is (w_n + 2 eta h)/cos(alpha) and the friction path is ds/cos(alpha). Straight channels: alpha = 0.
 
 Branched channels (Channels.branch): each channel splits into m equal branches over part of the span; pitch and flow per
-branch are divided by m there. Loss at the split and merge is not modelled.
+branch are divided by m there. Where the number changes, the total flow area steps and the march takes a loss for it (split_loss).
 
 Model-form limits (not uncertainties): 1-D conduction through the liner (no circumferential or axial conduction),
 1-D fin, fully developed friction, no curvature or rib-shadow effects on h_c. Verification: tests/test_heat_regen.py.
@@ -262,6 +262,18 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
     return out
 
 
+def split_loss(area_ratio, re, f):
+    """Loss coefficient on the upstream velocity head for a step in flow area, area_ratio = upstream area / downstream area,
+    re and Darcy f upstream. Above 1 (contraction) Eqs 38-39, below 1 (expansion) Eqs 40-41 of the GFSSP v6 manual
+    (NTRS 20160005401, sections 3.1.7.7 and 3.1.7.8, after Hooper 1988). Eq 39 is printed with its bracket squared, which is
+    unbounded for a large contraction: Hooper's form, without the square, is taken. Both agree at a ratio of 2.
+    An abrupt step is the upper end of a tapered rib. UNVALIDATED for channels."""
+    r = area_ratio
+    if r > 1.0:
+        return (0.6 + 0.48 * f) * r * (r - 1.0) if re > 2500.0 else (1.2 + 160.0 / re) * (r * r - 1.0)
+    return (1.0 + 0.8 * f) * (1.0 - r) ** 2 if re > 4000.0 else 2.0 * (1.0 - r * r)
+
+
 def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_wall,
           direction="counter", n_stations=200, x_range=None):
     """Integrate the coolant from its inlet (Heun predictor-corrector on enthalpy).
@@ -283,6 +295,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
     H, p, s_acc = st.h, p_in, 0.0
     res = StationResult()
     args = (channels, mdot, coolant, gas, coolant_h, k_wall)
+    splits = []                                     # (x, Pa lost) at each split and merge
 
     def station(x, r, p_, H_, s_):
         try:
@@ -301,6 +314,14 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
         dsp = ds_ * 0.5 * (channels.path_factor(xa) + channels.path_factor(xb))   # friction path length
         f = channels.friction(prev["Re"], prev["Dh"], prev["x"])
         G = prev["G"]
+        jump = channels.branches(xa) != channels.branches(xb)
+
+        def lost(cur):
+            """Pressure lost at a split or a merge inside this step, Pa. G is per branch, so the ratio of G is the ratio of total areas."""
+            if not jump:
+                return 0.0
+            return split_loss(cur["G"] / G, prev["Re"], channels.friction(prev["Re"], prev["Dh"], prev["x"])) * G * G / (2.0 * prev["rho"])
+
         pp = p_a - f * dsp / prev["Dh"] * G * G / (2.0 * prev["rho"])
         cur = station(xb, rb, pp, H_a + prev["Qch"] * ds_ / mdot, s_a + ds_)
         for _ in range(30):
@@ -308,7 +329,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
             fbar = 0.5 * (f + channels.friction(cur["Re"], cur["Dh"], cur["x"]))
             G2 = 0.5 * (prev["G"] ** 2 + cur["G"] ** 2)
             pn = p_a - fbar * dsp / (0.5 * (prev["Dh"] + cur["Dh"])) * G2 / (prev["rho"] + cur["rho"]) \
-                - 0.5 * (prev["G"] + cur["G"]) * (cur["G"] / cur["rho"] - prev["G"] / prev["rho"])
+                - 0.5 * (prev["G"] + cur["G"]) * (cur["G"] / cur["rho"] - prev["G"] / prev["rho"]) - lost(cur)
             if pn <= 0:
                 break
             new = station(xb, rb, pn, Hn, s_a + ds_)
@@ -316,6 +337,8 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
                     and abs(new["rho"] - cur["rho"]) <= 1e-8 * cur["rho"])
             cur = new
             if done:
+                if jump:
+                    splits.append((0.5 * (xa + xb), lost(cur)))
                 return cur, pn, H_a + 0.5 * (prev["Qch"] + cur["Qch"]) * ds_ / mdot, s_a + ds_, \
                     0.5 * (prev["Qch"] + cur["Qch"]) * ds_
         if depth >= 8:
@@ -347,6 +370,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
         res.x.append(x); res.s.append(s_); res.q.append(c["q"]); res.T_wg.append(c["Twg"]); res.T_wc.append(c["Twc"])
         res.T_b.append(c["Tb"]); res.p.append(p_); res.h_c.append(c["hc"]); res.eta.append(c["eta"])
         res.velocity.append(c["G"] / c["rho"]); res.psi_floor.append(c["psi"]); res.boil.append(c["boil"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
+    res.splits = splits
     res.H_out = H
     res.H_in = st.h
     res.Qp = [r[3]["Qp"] for r in rows]

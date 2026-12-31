@@ -518,3 +518,19 @@ def test_the_spread_task_and_a_saved_vehicle():
     for text in ("a: &x [1]\nbody: *x", "[1, 2", "just words", json.dumps(dict(c, body={}))):
         with pytest.raises(inputs.InputError):
             send("a.yaml", text)
+
+
+@pytest.mark.parametrize("thrust,burn,rail", [(700, 0.5, 1.0), (400, 8.0, 0.0), (1500, 2.0, 8.0)])
+def test_6dof_after_a_short_burn_flies_to_apogee(thrust, burn, rail):
+    """A long step across burnout tries velocities the vehicle never has, tail first among them: the angle of attack guard is for the
+    flight itself. Before, these stopped with up to 179 degrees."""
+    kw = dict(launch=dict(elevation_deg=85.0, rail_length=rail), engine=dict(RAW["engine"], thrust_sl=thrust, mdot=thrust / 2580, burn_time=burn))
+    a, b = (fc.simulate_flight(flight(mode=m, **kw), descent=False, rtol=1e-6).summary["apogee_m"] for m in ("6dof", "3dof"))
+    assert a == pytest.approx(b, rel=0.04, abs=0.5) and a > 1.0
+
+
+@pytest.mark.parametrize("rail,wind", [(0.0, 5.0), (3.0, 8.0)])
+def test_6dof_still_stops_when_the_flight_passes_the_angle_of_attack_limit(rail, wind):
+    with pytest.raises(ValueError, match="angle of attack"):
+        fc.simulate_flight(flight(mode="6dof", launch=dict(elevation_deg=85.0, rail_length=rail, wind_east=wind),
+                                  engine=dict(RAW["engine"], thrust_sl=500, mdot=500 / 2580, burn_time=4.0)), descent=False, rtol=1e-6)
