@@ -67,6 +67,24 @@ def test_properties_both_forms(engine, case):
         assert rho * U * c.meta["w"][0] * c.meta["h"][0] == pytest.approx(c.meta["mdot"], rel=2e-3)
 
 
+def test_variable_cp_is_written_as_enthalpy(engine, case):
+    """The solver's temperature is theta = T_in + (h - h_in) / cp0: the coolant has a constant cp there, its kappa / cp and the metal's
+    kappa d theta are those of kelvin, so heat is conserved across the interface and nothing else changes."""
+    m = case.meta
+    T, th, cp = (np.array(m["theta"][k]) for k in ("T", "theta", "cp"))
+    assert (np.diff(th) > 0).all() and np.interp(m["T_in"], T, th) == pytest.approx(m["T_in"])
+    assert np.diff(th) == pytest.approx(0.5 * (cp[1:] + cp[:-1]) * np.diff(T) / m["cp0"], rel=1e-6)
+    f = case.files["constant/fluid/thermophysicalProperties"]
+    rows = lambda text, name: np.array(re.findall(r"\(([^() ]+) ([^() ]+)\)", re.search(name + r" (\(\(.*?\)\));", text)[1]), float).T      # noqa: E731
+    assert rows(f, "Cp")[1] == pytest.approx([m["cp0"]] * 2)
+    x, k = rows(f, "kappa")
+    tab, _ = cc._table(__import__("bsep_sim.heat.regen", fromlist=["x"]).IPACoolant(), m["properties"]["pressure"], m["properties"]["T_from"], 1200.0)
+    assert np.interp(np.interp(tab[:, 0], T, th), x, k / cc.SCALE) / m["cp0"] == pytest.approx(tab[:, 3] / tab[:, 2], rel=1e-6)
+    x, k = rows(case.files["constant/solid/thermophysicalProperties"], "kappa")
+    at = 600.0
+    assert np.interp(np.interp(at, T, th), x, k / cc.SCALE) * np.interp(at, T, cp) / m["cp0"] == pytest.approx(engine.liner.conductivity(at), rel=0.01)
+
+
 def test_no_function_objects_and_predict(case):
     assert "functions" not in case.files["system/controlDict"]
     p = cc.predict(case)
@@ -115,17 +133,14 @@ def fake_run(case, folder, Tf=900.0, state="finished", writes=5):
     job.update(state=state, time=case.end)
     of._save(folder, job)
     s, _, area = cc._hot_grid(m)
-    k = lambda T: np.polyval(m["k_wall"][::-1], T)      # noqa: E731
-    at = lambda n: np.interp(s, m["s"], m[n])           # noqa: E731
-    Q = float((at("h_g") * (at("T_drive") - Tf) * k(Tf) / k(at("T_wg")) * area).sum())
-    T0 = m["properties"]["T_from"]
-    h = lambda T: cc._enthalpy(m["cp"], T, T0)          # noqa: E731
-    g = np.linspace(m["T_in"], 800, 4000)
-    T_out = float(np.interp(h(m["T_in"]) + Q / m["mdot"], h(g), g))
+    th = lambda T: float(np.interp(T, m["theta"]["T"], m["theta"]["theta"]))      # noqa: E731
+    Q = float((cc.wall_flux(m, s, np.full(s.size, th(Tf)))[0] * area).sum())
+    th_out = th(m["T_in"]) + Q / m["mdot"] / m["cp0"]
+    T_out = float(cc.kelvin(m, th_out))
     flux = m["mdot"] * cc.SCALE ** 2
     for i in range(writes):
         d = folder / str(100 * (i + 1))
-        for region, name, patches in (("solid", "T", {"hotWall": Tf}), ("fluid", "T", {"inlet": m["T_in"], "outlet": T_out}),
+        for region, name, patches in (("solid", "T", {"hotWall": th(Tf)}), ("fluid", "T", {"inlet": th(m["T_in"]), "outlet": th_out}),
                                       ("fluid", "p", {"inlet": 3e5, "outlet": 1e5}), ("fluid", "phi", {"inlet": -flux, "outlet": flux})):
             (d / region).mkdir(parents=True, exist_ok=True)
             body = ""

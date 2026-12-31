@@ -178,8 +178,10 @@ def _demo_orifice():
 
 
 CASES.update(demo_gas_side_coarse=lambda: gas_case.from_config(DEMO, 40), demo_coolant_coarse=lambda: coolant_case.from_config(DEMO, 8),
+             demo_coolant_medium=lambda: coolant_case.from_config(DEMO, 12),
              demo_orifice_coarse=_demo_orifice)
 TITLES.update(demo_gas_side_coarse="Gas side of the demo engine, coarse mesh", demo_coolant_coarse="One cooling channel of the demo engine, coarse mesh",
+              demo_coolant_medium="One cooling channel of the demo engine, medium mesh",
               demo_orifice_coarse="One oxidiser hole of a plain-hole injector for the demo engine, coarse mesh")
 
 

@@ -13,6 +13,13 @@ Properties: tables of the coolant at the mean pressure of the circuit. OpenFOAM 
 polynomials of 8 coefficients, or, when a polynomial is more than 5 % off (IPA across its pseudo-critical temperature), constants at the mean
 bulk temperature, which is not the coolant at the hot wall.
 
+The temperature the solver sees is not kelvin where cp varies. OpenFOAM solves the coolant enthalpy h, and across the solid-fluid interface it
+takes heat out of the metal as k (T_solid - T_coolant) but puts it into the coolant as k/cp(T_wall) (h(T_solid) - h(T_coolant)). The two are only
+equal for a constant cp: with IPA tables the energy balance stayed 13 to 18 % open (OpenFOAM 2606). So the case is written in the variable
+theta = T_in + (h(T) - h(T_in)) / cp0, in which the coolant has the constant cp0, its conductivity is k cp0 / cp, so k / cp and with it the
+enthalpy equation are unchanged, and the metal conducts with k_metal cp0 / cp, so k_metal grad T is unchanged too. Both are exact. theta of
+temperature is one function for both regions, so the interface keeps one temperature. The T files of a run hold theta: read() turns them back.
+
 Scaled similarity: the case is written SCALE times larger than the channel, with viscosity and both conductivities SCALE times higher. Speed,
 temperature, pressure and heat flux are then unchanged and mass flow and heat are SCALE squared larger (read back accordingly). At true size the
 v1912 face-flux reconstruction returns nonsense velocities in tapered cells this small, and the run blows up in two iterations.
@@ -75,9 +82,23 @@ def _table(cool, p, t0, t1):
 
 def _poly(T, y, deg=7):
     """8 coefficients of y(T), least squares of the relative error, and the largest relative error."""
-    a = np.vander(T, deg + 1, increasing=True)
+    a = np.vander(T / 1000.0, deg + 1, increasing=True)      # in kK: powers of kelvin up to T**7 lose the fit to round-off
     c = np.linalg.lstsq(a / y[:, None], np.ones_like(y), rcond=None)[0]
-    return np.r_[c, np.zeros(7 - deg)], float(np.abs(a @ c / y - 1).max())
+    return np.r_[c / 1000.0 ** np.arange(deg + 1), np.zeros(7 - deg)], float(np.abs(a @ c / y - 1).max())
+
+
+def _enthalpy_nodes(T, cp, T_in):
+    """Temperatures from 250 to 4000 K that hold the table's, their theta, the cp at each and cp0. cp is held beyond the table's ends."""
+    g = np.unique(np.r_[min(250.0, T[0]), T, np.arange(T[-1] + 25.0, 1600.0, 25.0), 4000.0])
+    c = np.interp(g, T, cp)
+    h = np.r_[0.0, np.cumsum(0.5 * (c[1:] + c[:-1]) * np.diff(g))]
+    h -= np.interp(T_in, g, h)
+    cp0 = float((np.interp(T[-1], g, h)) / (T[-1] - T_in))
+    return g, T_in + h / cp0, c, cp0
+
+
+def _pairs(x, v):
+    return "(" + " ".join(f"({a:.9g} {b:.9g})" for a, b in zip(x, v)) + ")"
 
 
 def _coeffs(c):
@@ -255,47 +276,64 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
     k_c, k_err = _poly(Tk, kk, 3)
     props = dict(tabulated=bool(tables), pressure=p_ref, T_from=float(T[0]), T_to=float(T[-1]), cut=cut, wall_k_error=k_err)
 
-    # hot face: mixed condition, exact for the conductivity at the 1-D wall temperature
+    # the coolant, in theta (see above). theta is T itself where cp is constant
+    z8 = np.zeros(7)
+    so_type = lambda tran, thermo, eos: (f"thermoType {{ type heSolidThermo; mixture pureMixture; transport {tran}; thermo {thermo}; equationOfState {eos}; specie specie; "      # noqa: E731
+                                         "energy sensibleEnthalpy; }\nmixture { specie { molWeight 58.7; }")
+    so_poly = lambda kc: (so_type("polynomial", "hPolynomial", "icoPolynomial") + f" equationOfState {{ rhoCoeffs<8> {_coeffs(np.r_[8190, z8])}; }}\n"      # noqa: E731
+                          f"  thermodynamics {{ Hf 0; Sf 0; CpCoeffs<8> {_coeffs(np.r_[500, z8])}; }}\n  transport {{ kappaCoeffs<8> {_coeffs(SCALE * kc)}; }} }}\n")
+    k_of = lambda t: np.polyval(k_c[::-1], np.clip(t, Tk[0], Tk[-1]))      # noqa: E731
+    Tn, th, c_n, cp0 = _enthalpy_nodes(T, cp, T_in)
+    mixture = "thermoType {{ type heRhoThermo; mixture pureMixture; transport {}; thermo {}; equationOfState {}; specie specie; energy sensibleEnthalpy; }}\nmixture {{ specie {{ molWeight 60; }}"
+    if tables:
+        rho_in = float(np.interp(T_in, T, rho))
+        at_n = lambda v: np.interp(Tn, T, v)      # noqa: E731
+        kf_n, k_s = at_n(kf) * cp0 / c_n, k_of(Tn) * cp0 / c_n
+        fl = (mixture.format("tabulated", "hTabulated", "icoTabulated") + f" equationOfState {{ rho {_pairs(th, at_n(rho))}; }}\n"
+              f"  thermodynamics {{ Hf 0; Sf 0; Cp {_pairs(th[[0, -1]], [cp0, cp0])}; }}\n"
+              f"  transport {{ mu {_pairs(th, SCALE * at_n(mu))}; kappa {_pairs(th, SCALE * kf_n)}; }} }}\n")
+        so = (so_type("tabulated", "hTabulated", "icoTabulated") + f" equationOfState {{ rho {_pairs(th[[0, -1]], [8190, 8190])}; }}\n"
+              f"  thermodynamics {{ Hf 0; Sf 0; Cp {_pairs(th[[0, -1]], [500, 500])}; }}\n  transport {{ kappa {_pairs(th, SCALE * k_s)}; }} }}\n")
+        wall = dict(table=[th.tolist(), k_s.tolist()])
+    else:
+        th_T = np.interp(T, Tn, th)
+        fit = {n: _poly(x, v) for n, x, v in (("rho", th_T, rho), ("k", th_T, kf * cp0 / cp), ("mu", th_T, mu),
+                                              ("wall_k", np.interp(Tk, Tn, th), kk * cp0 / np.interp(Tk, Tn, c_n)))}
+        plain = {n: _poly(T, v)[1] for n, v in (("rho", rho), ("cp", cp), ("k", kf), ("mu", mu))}
+        props["fit_error"] = dict(plain, **{n: f[1] for n, f in fit.items()})
+        if max(props["fit_error"].values()) <= FIT_LIMIT:
+            rho_in = float(np.polyval(fit["rho"][0][::-1], T_in))
+            fl = (mixture.format("polynomial", "hPolynomial", "icoPolynomial") + f"\n  equationOfState {{ rhoCoeffs<8> {_coeffs(fit['rho'][0])}; }}\n"
+                  f"  thermodynamics {{ Hf 0; Sf 0; CpCoeffs<8> {_coeffs(np.r_[cp0, z8])}; }}\n"
+                  f"  transport {{ muCoeffs<8> {_coeffs(SCALE * fit['mu'][0])}; kappaCoeffs<8> {_coeffs(SCALE * fit['k'][0])}; }} }}\n")
+            so = so_poly(fit["wall_k"][0])
+            wall = dict(poly=fit["wall_k"][0].tolist())
+        else:                                   # a polynomial this far off does not even give a solver that runs
+            T_c = float(0.5 * (leg["T_b"][0] + leg["T_b"][-1]))
+            r_c, c_c, k_cn, m_c = (float(np.interp(T_c, T, v)) for v in (rho, cp, kf, mu))
+            props["constant_at"], rho_in, cp0 = T_c, r_c, c_c
+            Tn = th = np.array([0.0, 1e4])      # theta is T
+            c_n = np.array([c_c, c_c])
+            fl = (mixture.format("const", "hConst", "rhoConst") + f"\n  equationOfState {{ rho {r_c:.9g}; }}\n  thermodynamics {{ Hf 0; Cp {c_c:.9g}; }}\n"
+                  f"  transport {{ mu {SCALE * m_c:.9g}; Pr {c_c * m_c / k_cn:.9g}; }} }}\n")
+            so = so_poly(k_c)
+            wall = dict(poly=k_c.tolist())
+    theta = lambda t: np.interp(t, Tn, th)      # noqa: E731
+
+    # hot face: mixed condition on theta, linear about the 1-D wall temperature (flux h_g (T_drive - T_wall), exact there)
     sf = _hot_faces(g, counts)
     h_g = np.interp(sf, g["s"], g["h_g"])
     T_wg = np.interp(np.interp(sf, g["s"], g["x"]), np.asarray(leg["x"], float)[np.argsort(leg["x"])], np.asarray(leg["T_wg"], float)[np.argsort(leg["x"])])
     delta = 2 * nl / np.interp(sf, g["s"], g["t"])             # 1 over the distance from the face to the first cell centre
-    frac = h_g / (h_g + np.polyval(k_c[::-1], T_wg) * delta)
-    hot = f"type mixed; refValue {_list(np.interp(sf, g['s'], g['T_drive']))}; refGradient uniform 0; valueFraction {_list(frac)}; value uniform {T_in:.6g};"
+    frac = h_g / (h_g + k_of(T_wg) * delta)
+    ref = theta(T_wg) + (np.interp(sf, g["s"], g["T_drive"]) - T_wg) * np.interp(T_wg, Tn, c_n) / cp0
+    hot = f"type mixed; refValue {_list(ref)}; refGradient uniform 0; valueFraction {_list(frac)}; value uniform {T_in:.6g};"
 
-    if tables:
-        pairs = lambda v: "(" + " ".join(f"({a:.9g} {b:.9g})" for a, b in zip(T, v)) + ")"      # noqa: E731
-        rho_in = float(np.interp(T_in, T, rho))
-        fl = ("thermoType { type heRhoThermo; mixture pureMixture; transport tabulated; thermo hTabulated; equationOfState icoTabulated; specie specie; "
-              f"energy sensibleEnthalpy; }}\nmixture {{ specie {{ molWeight 60; }} equationOfState {{ rho {pairs(rho)}; }}\n"
-              f"  thermodynamics {{ Hf 0; Sf 0; Cp {pairs(cp)}; }}\n  transport {{ mu {pairs(SCALE * mu)}; kappa {pairs(SCALE * kf)}; }} }}\n")
-    else:
-        fit = {n: _poly(T, v) for n, v in (("rho", rho), ("cp", cp), ("k", kf), ("mu", mu))}
-        props["fit_error"] = {n: f[1] for n, f in fit.items()}
-        if max(props["fit_error"].values()) <= FIT_LIMIT:
-            eos, tran, thermo = "icoPolynomial", "polynomial", "hPolynomial"
-            rho_in = float(np.polyval(fit["rho"][0][::-1], T_in))
-            state = f"equationOfState {{ rhoCoeffs<8> {_coeffs(fit['rho'][0])}; }}\n  thermodynamics {{ Hf 0; Sf 0; CpCoeffs<8> {_coeffs(fit['cp'][0])}; }}"
-            move = f"transport {{ muCoeffs<8> {_coeffs(SCALE * fit['mu'][0])}; kappaCoeffs<8> {_coeffs(SCALE * fit['k'][0])}; }}"
-        else:                                   # a polynomial this far off does not even give a solver that runs
-            T_c = float(0.5 * (leg["T_b"][0] + leg["T_b"][-1]))
-            r_c, c_c, k_cn, m_c = (float(np.interp(T_c, T, v)) for v in (rho, cp, kf, mu))
-            props["constant_at"], rho_in = T_c, r_c
-            eos, tran, thermo = "rhoConst", "const", "hConst"
-            state = f"equationOfState {{ rho {r_c:.9g}; }}\n  thermodynamics {{ Hf 0; Cp {c_c:.9g}; }}"
-            move = f"transport {{ mu {SCALE * m_c:.9g}; Pr {c_c * m_c / k_cn:.9g}; }}"
-        fl = (f"thermoType {{ type heRhoThermo; mixture pureMixture; transport {tran}; thermo {thermo}; equationOfState {eos}; specie specie; "
-              f"energy sensibleEnthalpy; }}\nmixture {{ specie {{ molWeight 60; }}\n  {state}\n  {move} }}\n")
     w_in, h_in = g["w"][0], g["h"][0]
     U = mdot / (rho_in * w_in * h_in)
     dh = 2 * w_in * h_in / (w_in + h_in)
     k_in = 1.5 * (0.05 * U) ** 2
     om_in = math.sqrt(k_in) / (0.09 ** 0.25 * 0.07 * dh * SCALE)
-
-    z8 = np.zeros(7)
-    so = ("thermoType { type heSolidThermo; mixture pureMixture; transport polynomial; thermo hPolynomial; equationOfState icoPolynomial; specie specie; "
-          f"energy sensibleEnthalpy; }}\nmixture {{ specie {{ molWeight 58.7; }} equationOfState {{ rhoCoeffs<8> {_coeffs(np.r_[8190, z8])}; }}\n"
-          f"  thermodynamics {{ Hf 0; Sf 0; CpCoeffs<8> {_coeffs(np.r_[500, z8])}; }}\n  transport {{ kappaCoeffs<8> {_coeffs(SCALE * k_c)}; }} }}\n")
 
     at = dict(inlet=g["s"][1] / 2, throat=float(np.interp(0.0, *((g["x"], g["s"]) if g["x"][0] < g["x"][-1] else (g["x"][::-1], g["s"][::-1])))),
               outlet=(g["s"][-1] + g["s"][-2]) / 2)
@@ -348,7 +386,7 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
                                                             w: "type nutUSpaldingWallFunction; value uniform 0;"}),
         "0/fluid/alphat": _field("alphat", "1 -1 -1 0 0 0 0", "0", {"inlet": "type calculated; value uniform 0;", "outlet": "type calculated; value uniform 0;",
                                                                    w: f"type compressible::alphatWallFunction; Prt {PRT}; value uniform 0;"}),
-        "0/solid/T": _field("T", "0 0 0 1 0 0 0", f"{float(np.mean(leg['T_wc'])):.6g}", {"hotWall": hot, "outerWall": zg, "ends": zg, "solid_to_fluid": couple("solidThermo"), **cyc}),
+        "0/solid/T": _field("T", "0 0 0 1 0 0 0", f"{float(theta(np.mean(leg['T_wc']))):.6g}", {"hotWall": hot, "outerWall": zg, "ends": zg, "solid_to_fluid": couple("solidThermo"), **cyc}),
         "0/solid/p": _field("p", "1 -1 -2 0 0 0 0", f"{P_OUT:g}", {'"(hotWall|outerWall|ends|solid_to_fluid)"': calc, **cyc}),
     }
     stages = [of.Stage(["blockMesh", "-region", "fluid"]), of.Stage(["blockMesh", "-region", "solid"]), of.Stage(["checkMesh", "-region", "fluid"]),
@@ -358,8 +396,7 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
     x = np.asarray(leg["x"], float)
     march = dict(T_hot_max=float(leg["T_wg"].max()), dp=float(leg["p"][0] - leg["p"][-1]), T_out=float(leg["T_b"][-1]), heat=float(q["legs"][0].Q_total),
                  x=[float(v) for v in x], T_hot=[float(v) for v in leg["T_wg"]])
-    model = dict(constant=c_c) if not tables and "constant_at" in props else (dict(T=T.tolist(), cp=cp.tolist()) if tables else dict(poly=fit["cp"][0].tolist()))
-    meta = dict(cp=model, kind="coolant", rough=bool(ch.ra or ch.roughness or ch.ra_faces), circuit=circuit + 1, circuits=len(res.circuits), cells_across=nw, n_channels=int(ch.n), mdot=mdot,
+    meta = dict(cp0=cp0, theta=dict(T=Tn.tolist(), theta=th.tolist(), cp=c_n.tolist()), wall=wall, kind="coolant", rough=bool(ch.ra or ch.roughness or ch.ra_faces), circuit=circuit + 1, circuits=len(res.circuits), cells_across=nw, n_channels=int(ch.n), mdot=mdot,
                 mdot_total=float(q["mdot"]),
                 T_in=T_in, length=float(g["s"][-1]), counts=list(counts), s=[float(v) for v in g["s"]], x=[float(v) for v in g["x"]], tanb=[float(v) for v in g["tanb"]],
                 w=[float(v) for v in g["w"]], h=[float(v) for v in g["h"]], t=[float(v) for v in g["t"]], half_pitch=[float(v) for v in _pitch(g, 0.0) / 2],
@@ -441,24 +478,30 @@ def _hot_grid(meta):
     return s, lo + mid * span, ds * wide * span
 
 
-def _enthalpy(cp, T, T0):
-    """Coolant enthalpy above T0 as the case's own cp gives it, J/kg."""
-    if "constant" in cp:
-        return cp["constant"] * (T - T0)
-    g = np.linspace(T0, max(float(np.max(T)), T0) + 1.0, 4000)
-    c = np.polyval(cp["poly"][::-1], g) if "poly" in cp else np.interp(g, cp["T"], cp["cp"])
-    return np.interp(T, g, np.r_[0.0, np.cumsum(0.5 * (c[1:] + c[:-1]) * np.diff(g))])
+def kelvin(meta, theta):
+    """Temperature of the values a T file of a run holds."""
+    return np.interp(theta, meta["theta"]["theta"], meta["theta"]["T"])
+
+
+def wall_flux(meta, s, th_w):
+    """Heat flux into the hot face that the mixed condition of the case lets through, at the solved values th_w of its faces. Returns it and
+    the temperatures there."""
+    at = lambda k: np.interp(s, meta["s"], meta[k])       # noqa: E731
+    k_s = lambda T: np.polyval(meta["k_wall"][::-1], np.clip(T, 250.0, 1600.0))      # noqa: E731
+    th, T_wg = meta["theta"], at("T_wg")
+    ref = np.interp(T_wg, th["T"], th["theta"]) + (at("T_drive") - T_wg) * np.interp(T_wg, th["T"], th["cp"]) / meta["cp0"]
+    k = np.interp(th_w, *meta["wall"]["table"]) if "table" in meta["wall"] else np.polyval(meta["wall"]["poly"][::-1], th_w)
+    return k * at("h_g") / k_s(T_wg) * (ref - th_w), kelvin(meta, th_w)
 
 
 def snapshot(d, meta):
     """The answers from one written time folder."""
     s, _, area = _hot_grid(meta)
-    Tf = _entry(d / "solid/T", "hotWall")
-    if Tf.size != s.size:
+    th_w = _entry(d / "solid/T", "hotWall")
+    if th_w.size != s.size:
         raise ValueError("the hot face has another number of faces than the case")
     at = lambda k: np.interp(s, meta["s"], meta[k])       # noqa: E731
-    k = lambda T: np.polyval(meta["k_wall"][::-1], T)     # noqa: E731
-    q = at("h_g") * (at("T_drive") - Tf) * k(Tf) / k(at("T_wg"))        # the flux the mixed condition of this case lets through
+    q, Tf = wall_flux(meta, s, th_w)
     n = (len(meta["s"]) - 1) * meta["counts"][0]
     col = np.clip((s / meta["length"] * n).astype(int), 0, n - 1)
     used = np.unique(col)
@@ -471,13 +514,15 @@ def snapshot(d, meta):
             ends[patch, f] = np.broadcast_to(_entry(d / "fluid" / f, patch), np.shape(phi))
     mass = lambda patch, phi, v: float((phi * v).sum() / phi.sum())        # noqa: E731
     mdot = float(phi_o.sum()) / SCALE ** 2
-    h = lambda patch, phi: mass(patch, phi, _enthalpy(meta["cp"], ends[patch, "T"], meta["properties"]["T_from"]))     # noqa: E731
-    rise = h("outlet", phi_o) - h("inlet", phi_i)
+    th_o, th_i = mass("outlet", phi_o, ends["outlet", "T"]), mass("inlet", phi_i, ends["inlet", "T"])
+    rise = meta["cp0"] * (th_o - th_i)                                     # enthalpy, mass flux weighted
     Q = float((q * area).sum())
     return dict(T_hot_max=float(mean.max()), x_T_hot_max=float(np.interp(sc[np.argmax(mean)], meta["s"], meta["x"])), T_hot_peak=float(Tf.max()),
-                dp=mass("inlet", phi_i, ends["inlet", "p"]) - mass("outlet", phi_o, ends["outlet", "p"]), T_out=mass("outlet", phi_o, ends["outlet", "T"]),
+                dp=mass("inlet", phi_i, ends["inlet", "p"]) - mass("outlet", phi_o, ends["outlet", "p"]), T_out=float(kelvin(meta, th_o)),
                 heat=Q * meta["n_channels"], balance=dict(hot_against_coolant_rise=Q / (mdot * rise) - 1 if mdot * rise else math.inf,
-                                                          mass_flow=mdot / meta["mdot"] - 1),
+                                                          mass_flow=mdot / meta["mdot"] - 1, heat_hot_face=Q * meta["n_channels"],
+                                                          heat_coolant=mdot * rise * meta["n_channels"],
+                                                          hot_face_law=Q / float((at("h_g") * (at("T_drive") - Tf) * area).sum()) - 1),
                 x=[float(v) for v in np.interp(sc, meta["s"], meta["x"])], T_hot=[float(v) for v in mean])
 
 
@@ -517,7 +562,10 @@ def read(folder):
     prop = meta["properties"]
     unchecked = ["no comparison with measurement or another code", "one mesh only", meta["section"], "coolant inlet is uniform, not developed",
                  f"coolant properties at {prop['pressure'] / 1e5:.1f} bar everywhere", "y+ is not reported, wall functions valid at any y+ are used",
-                 "where the pitch changes along the channel its two sides differ a little in area (unrolled wall), see the energy balance"]
+                 "where the pitch changes along the channel its two sides differ a little in area (unrolled wall), see the energy balance",
+                 f"the hot face takes {100 * abs(b['hot_face_law']):.1f} % {'more' if b['hot_face_law'] > 0 else 'less'} heat than h_g (T_drive - T_wall) "
+                 "at the solved wall, because its condition is linear about the 1-D wall temperature",
+                 "the T files of the run hold the coolant enthalpy over a constant cp, not kelvin where cp varies"]
     if meta["rough"]:
         unchecked.append("the walls of the case are smooth and the 1-D march has the channel's roughness, so its pressure drop is not comparable")
     if "constant_at" in prop:
