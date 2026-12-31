@@ -35,7 +35,7 @@ cad = ["shapely>=2", "manifold3d>=3"]
 solid = ["build123d>=0.15", "shapely>=2", "manifold3d>=3"]
 desktop = ["pywebview>=5"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "pymdown-extensions>=10"]
-tools = ["gmsh>=4.11", "openpyxl>=3.1", "sympy>=1.12", "manifold3d>=3"]
+tools = ["gmsh>=4.11,<5", "openpyxl>=3.1", "sympy>=1.12", "manifold3d>=3"]
 
 [build-system]
 requires = ["setuptools>=77"]
