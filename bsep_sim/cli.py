@@ -432,6 +432,7 @@ def parser():
     ap = argparse.ArgumentParser(prog="bsep", description="BSEP-Sim liquid rocket engine analysis. "
                                  "Every command takes an engine config; `bsep check CONFIG` first.")
     ap.add_argument("--debug", action="store_true", help="show full tracebacks")
+    ap.add_argument("--version", action="store_true", help="show the version and stop")
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
     c = sub.add_parser("check", help="validate a config and list what it will compute")
     c.add_argument("config")
@@ -971,6 +972,10 @@ def main(argv=None):
 
 def _main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["--version"]:
+        from bsep_sim.engine.provenance import version_text
+        print("bsep " + version_text())
+        return 0
     if argv[:1] == ["verify"]:
         return _verify(argv[1:])
     if argv[:1] == ["outside"]:

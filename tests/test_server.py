@@ -380,3 +380,11 @@ def test_code_stamp_never_walks_the_tree_in_the_caller_twice(monkeypatch):
             break
         time.sleep(0.02)
     assert workers.code_stamp() == 2.0
+
+
+def test_the_version_is_named_by_the_server_and_the_command_line(server, capsys):
+    from bsep_sim import cli
+    from bsep_sim.engine.provenance import code_version
+    code, j = call(server, "GET", "/api/health")
+    assert code == 200 and j["version"].startswith(code_version()["version"])
+    assert cli.main(["--version"]) == 0 and capsys.readouterr().out.strip() == "bsep " + j["version"]
