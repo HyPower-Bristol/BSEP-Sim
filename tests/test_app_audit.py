@@ -269,3 +269,10 @@ def test_a_report_without_the_transient_says_so_and_keeps_a_fuller_one(tmp_path)
     assert document.fuller(tmp_path, d) == []
     (tmp_path / "figures" / "transient.svg").write_text("<svg/>", encoding="utf-8")
     assert document.fuller(tmp_path, d) == ["start-up and shutdown"] and document.fuller(tmp_path, SimpleNamespace(run=object(), band=None)) == []
+
+
+@needs_node
+def test_every_script_of_the_app_parses():
+    for f in sorted(JS.glob("*.js")):
+        r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True, encoding="utf-8")
+        assert r.returncode == 0, f"{f.name}: {r.stderr[:400]}"
