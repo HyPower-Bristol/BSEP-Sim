@@ -34,7 +34,7 @@ bsep export configs/demo_3kN_40bar.yaml -o my_folder
 | `liner.stl` | the wall between gas and coolant | 37.6 cm³ |
 | `channels.stl` | the coolant, one closed body per channel | 24.0 cm³ |
 
-Lengths are in mm. The injector face is at z = 0 and the exit is at the top. The Design surfaces card gives the same files.
+Lengths are in mm. The injector face is at z = 0 and the exit is at the top. In the app, the **Surfaces** row of **Make**, **CAD export** writes the same files.
 
 ## Install the generator
 
@@ -336,7 +336,7 @@ Make > Pictures and video also renders the same engine with Blender (4.0 or late
 
 For these pictures alone, a design without `structures.closeout_thickness` gets an outer wall of 1 mm, and one whose manifold rings pass the size limits of the CAD parts gets rings with 80 or 40 % of the area the channels ask for (`hero.look_params`). The caption names both. The CAD parts still refuse such a design.
 
-`cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install 'bsep-sim[solid]'`). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it. Its flange has petals wider than the CAD part's: 2 hole diameters of metal round each bolt where the pitch leaves room, and never under 1.5, the nominal and least edge distance given for NASA RP-1228 (Barrett 1990). The figures come from a search extract: the page itself has not been read. The CAD part's own flange has about 1.1 and no check of it.
+`cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install -e ".[solid]"`, run from the BSEP-Sim folder). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it. Its flange has petals wider than the CAD part's: 2 hole diameters of metal round each bolt where the pitch leaves room, and never under 1.5, the nominal and least edge distance given for NASA RP-1228 (Barrett 1990). The figures come from a search extract: the page itself has not been read. The CAD part's own flange has about 1.1 and no check of it.
 
 Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so. That happens at the inlet boss with a 1/4 or 3/8 inch inlet fitting. With a 3/4 inch one the outlet and fin blends go too, and a seam can show between the inner wall and the outside.
 

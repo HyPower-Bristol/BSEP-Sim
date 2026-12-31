@@ -112,7 +112,7 @@ Fixed hardware freezes the area of a nitrous oxide injector with the same flux a
 | Now, two-phase flux, 27,720 kg/(m² s) | 28.71 mm² |
 | The drilled holes, 43.50 mm² at \(C_d\) 0.66 | 28.71 mm² |
 
-A hardware file is a record and is never changed. A file that holds one of the earlier areas is found by the source text saved with the area and by the area the same design gives now. Every fire, map, plan and cold-flow table on it reads NOT CHECKED with both areas. To clear it, freeze it again: open the design, choose Start a new record on the As-built hardware page and save it under a new name, or call `freeze(config).save(path)`. A measured CdA in the as-built record replaces the frozen area, so such a file has no warning.
+A hardware file is a record and is never changed. A file that holds one of the earlier areas is found by the source text saved with the area and by the area the same design gives now. Every fire, map, plan and cold-flow table on it reads NOT CHECKED with both areas. To clear it, freeze it again: open the design in the older app (`bsep app --page /old`), choose Start a new record on the As-built hardware page and save it under a new name, or call `freeze(config).save(path)`. A measured CdA in the as-built record replaces the frozen area, so such a file has no warning.
 
 The chug screen takes the pressure drop as that of a liquid. A choked two-phase flow does not follow the chamber pressure, and that is not modelled.
 

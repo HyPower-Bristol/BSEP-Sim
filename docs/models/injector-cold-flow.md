@@ -14,7 +14,7 @@ moved:
 ---
 # Reduce a cold-flow test
 
-Before the first fire you flow water through the injector and measure flow and pressure. This tool takes off the zero reading and the loss in the line, and gives the CdA of each circuit beside the design. Use it on the Cold-flow test card of the [Injector stage](../guide/injector.md) or from the command line.
+Before the first fire you flow water through the injector and measure flow and pressure. This tool takes off the zero reading and the loss in the line, and gives the CdA of each circuit beside the design. Use it on the **From a test** branch, under **Cold flow** on the [Injector stage](../guide/injector.md), or from the command line.
 
 ## Run it
 
@@ -79,7 +79,7 @@ The result is 18.01 mm² against 18.34 mm² in the design, so this injector need
 
 ## Compare with the design
 
-You get the pressure drop at the design flow, and the change of O/F if both circuits were tested. **Use in the design**, or `--write-config`, puts the measured coefficients into the design, and every later result uses them.
+You get the pressure drop at the design flow, and the change of O/F if both circuits were tested. **Use the measured C<sub>d</sub> in the design**, or `--write-config`, puts the measured coefficients into the design, and every later result uses them.
 
 A result is refused in these cases, because each one usually means a slip.
 

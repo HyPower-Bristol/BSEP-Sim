@@ -14,7 +14,7 @@ The supply pressure is what the propellant needs at the delivery point. The jack
 
 Each of them has an input. A blank one is never taken as zero: it is listed as "not included" and the supply pressure and its margin read NOT CHECKED. A margin that is already below zero stays a failure, because a missing loss can only make it worse.
 
-Code: `bsep_sim/engine/supply.py`, inputs `feed.path_fuel` and `feed.path_ox`, `bsep run`, card Fittings, manifolds and turns on the Feed page.
+Code: `bsep_sim/engine/supply.py`, inputs `feed.path_fuel` and `feed.path_ox`, `bsep run`, card Fittings, manifolds and turns on the Feed stage, under Pressure budget, Fittings and manifolds.
 
 ```yaml
 feed:

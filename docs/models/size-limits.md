@@ -19,7 +19,7 @@ A design can be right on paper and too small to bore or too long for the machine
 bsep size configs/demo_3kN_40bar.yaml --min-throat 20 --max-exit 55 --max-length 250
 ```
 
-In the app, enter the limits under **Size limits** on the Nozzle page. They are saved with the design, and a limit that is broken fails the Nozzle stage.
+In the app, open **Nozzle and chamber**, **Chamber and contour**, **Size limits** and enter the limits. They are saved with the design, and a limit that is broken fails the Nozzle stage.
 
 | Limit | In the design file | Example of where it comes from |
 |---|---|---|

@@ -78,7 +78,7 @@ Every result also carries the print check of the cooling channels on the chosen 
 
 `--flow` puts both nozzles through the [2-D nozzle flow](fast-cfd.md) on two meshes. The gain passes when it is larger than the change between the meshes. The separation margin is then worked out again from the wall pressure of that solver. Without `--flow` both checks read NOT CHECKED. `--engine` analyses both designs with their cooling and lists what else changes. `--save` writes the design with the chosen bell.
 
-In the app the card is **Bell inside a length** on the [Nozzle stage](../guide/nozzle.md). It draws both contours, the thrust at each length and, after the check in the flow solver, the wall pressure of both nozzles. **Use this bell** puts the result into the design.
+In the app the card is **Bell inside a length**, on the branch of the same name under **Chamber and contour** on the [Nozzle stage](../guide/nozzle.md). It draws both contours, the thrust at each length and, after the check in the flow solver, the wall pressure of both nozzles. **Use this bell** puts the result into the design.
 
 The server task `nozzle_optimise` takes `max_length` and `max_exit` in metres, `max_angle` in degrees, `margin`, `flow` and `engine`.
 

@@ -27,7 +27,7 @@ injector_face:
 
 `bsep run CONFIG` prints the keys below. The app takes the block through the config form and returns the same keys with the cooling results. The block needs an `injector` or `orifice_injector` block and a `feed` block. Without the block nothing changes.
 
-In the app: Injector, Inputs, Face plate check. Results are on the Face plate card.
+In the app: Injector, Inputs, Face plate check. Results are on the Face plate card of the Face plate branch.
 
 **Limit.** Each case is set against `T_limit`: fail above it or above the start of melting, and pass below it only when the case is inside the data. Outside the data means another propellant than N₂O₄/MMH, an O/F outside 1.65 to 2.23 or a chamber pressure outside the 7.2 to 8.3 bar of the face-flux data. It also means a plate above the end of its conductivity data or above the hot-wall limit of its material in the library, which is 973 K for GRCop-84 and 1255 K for IN718. The same holds for a Reynolds number below 10⁴ or a wetted side above the saturation temperature of a liquid fuel. A `T_limit` above the limit of the material does not raise it, and the result says so. Such a case reads "Outside the data" on the card, and the flag says NOT CHECKED with the reasons. No design here burns N₂O₄/MMH, so a plate can pass only with a flux given by the user (`heat_flux`), which does not need the face-flux data.
 
@@ -101,7 +101,7 @@ The report was read at Table IV (page 77), section XI.F and Figures 105 and 106 
 
 ## Head-end wall
 
-Set `screens: {head_end: true}`. It is off by default and changes no other result. `bsep run` prints the flag. In the app it is the card "Wall near the injector" on the Cooling page, switched on in the inputs of that page.
+Set `screens: {head_end: true}`. It is off by default and changes no other result. `bsep run` prints the flag. In the app it is the card "Wall near the injector" on the Cooling stage, on the branch of the same name, switched on in the inputs of that branch.
 
 The chamber wall near the injector sees what the injector does, and Bartz knows nothing about that. [@schoenman1983combustion] measured one water-cooled chamber with LOx/ethanol and two injectors at 13 to 26 bar, and with gaseous oxygen and ethanol at 10 to 21 bar ([gas-side page](heat-gas-side.md)). Measured flux over Bartz 1957, lowest / middle / highest run:
 

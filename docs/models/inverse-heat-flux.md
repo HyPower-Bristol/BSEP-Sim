@@ -12,7 +12,7 @@ facts:
 
 A thermocouple in the wall answers late and softened. This page works back from its reading to the heat flux at the hot wall, and says how fast a change it can still see. A second part follows the flows and the c\* efficiency through a burn.
 
-Code in `bsep_sim`: `data/inverse.py`, `data/kalman.py`, `data/inverse_cli.py`. In the app: the last two cards of T9 Test data. Both work on a file that is read through a [channel map](test-data.md).
+Code in `bsep_sim`: `data/inverse.py`, `data/kalman.py`, `data/inverse_cli.py`. In the app: the cards **Heat flux at the hot wall** and **Flows and c\* efficiency through the burn** of T9 Test data. Both work on a file that is read through a [channel map](test-data.md).
 
 ```bash
 bsep heatflux fire.csv --map map.yaml --p-amb 1.002 --material IN718 --tc "Wall 1:0.2:1.5" --tc "Wall 2:0.6:1.5" -o flux.csv

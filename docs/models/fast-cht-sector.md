@@ -5,7 +5,7 @@ facts:
   features: [H22]
   Known error: Within 12 K and 0.8 % of an independent finite-element solution of the metal
   Not covered: UNVALIDATED. No measurement and no published 3-D solution has been compared. The coolant is one-dimensional
-  Used in: "Channel sector on the [Cooling stage](../guide/cooling.md)"
+  Used in: "Python, `bsep_sim.cfd.cht_sector`"
   Code: "`bsep_sim/cfd/cht_sector.py`, tests in `tests/test_cfd_cht_sector.py`"
 moved:
   equations: [what-it-solves]
@@ -63,7 +63,7 @@ With `curvature: true` the coefficient is raised on the outside of the bend and 
 <a id="whole-jacket"></a>
 ## Use in the software
 
-Run **Channel sector** on the Cooling stage, or use Python.
+The app has no card for this solver. Use Python.
 
 ```python
 from bsep_sim.cfd import cht_sector as cs

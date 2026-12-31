@@ -15,7 +15,7 @@ These checks ask whether the chamber survives its pressure test, its fires and w
 <a id="1-s10-proof-and-burst"></a>
 <figure markdown>
 ![Proof and burst margins, buckling, creep, throat growth and trapped liquid of the demo engine](../img/app/structure-survival.webp)
-<figcaption>The Survival checks card of the demo engine.</figcaption>
+<figcaption>The survival checks of the demo engine.</figcaption>
 </figure>
 
 ## Proof and burst

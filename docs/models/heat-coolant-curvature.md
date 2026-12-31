@@ -34,7 +34,7 @@ screens:
 | `sc_K_max`, `sc_K_heating_max` | largest acceleration parameter, all causes and heating alone |
 | `sc_stations` | stations above the critical pressure |
 
-In the app: Cooling, Inputs, Screens, rows Channel curvature and Supercritical regime. Results are on the Screens card.
+In the app: Cooling, Inputs, Screens, rows Channel curvature and Supercritical regime. Results are on the card of the Screens branch.
 
 ## Curvature factor
 

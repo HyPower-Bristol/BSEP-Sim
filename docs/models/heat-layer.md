@@ -5,7 +5,7 @@ facts:
   features: [H06]
   Known error: Not known for combustion gas. The heat flux of the same layer model was compared with heated air
   Not covered: UNVALIDATED. The model is turbulent all the way, so it draws the layer too thick where the acceleration is high
-  Used in: "`bsep layer`, the card Boundary layer on the wall on the Cooling stage"
+  Used in: "`bsep layer`, the card Boundary layer on the wall, on the Boundary layer branch of the Cooling stage"
   Code: "`bsep_sim/heat/layer.py`, tests in `tests/test_heat_layer.py`"
 ---
 # Boundary layer on the wall

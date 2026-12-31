@@ -54,12 +54,12 @@ Where the wall is above that line and the coolant below it, the strip is shaded,
 <a id="fig-heat-cases"></a>
 ### Hot wall under every heat-load basis
 
-The hot-wall temperature for each heat-load basis in the app, on one chart with the limits. The heat load is the least certain part of a design. Look at the spread before trusting a margin. This chart is in the older app only, at `bsep app --page /`.
+The hot-wall temperature for each heat-load basis in the app, on one chart with the limits. The heat load is the least certain part of a design. Look at the spread before trusting a margin. This chart is in the older app only, at `bsep app --page /old`.
 
 <a id="fig-cool-sweep"></a>
 ### Cooling sweep: which input buys margin
 
-The peak wall and the jacket pressure drop against one cooling input. Each point is a full cooling march. Points that cannot be solved are counted, with the reason for the first one. This chart is in the older app only, at `bsep app --page /`.
+The peak wall and the jacket pressure drop against one cooling input. Each point is a full cooling march. Points that cannot be solved are counted, with the reason for the first one. This chart is in the older app only, at `bsep app --page /old`.
 
 <a id="fig-gas-side"></a>
 ### Gas side along the engine
@@ -154,7 +154,7 @@ Dots that move along the channels in the direction of the flow, coloured by cool
 <a id="fig-anim-separation"></a>
 ### Does the nozzle flow separate?
 
-The wall pressure of the nozzle as the outside pressure falls from sea level to near vacuum, and the point where the flow would come off the wall. It uses the simple rule of 0.4 times the outside pressure, which gives an early warning. The [separation page](nozzle-separation.md#criteria) has better ones. This animation is in the older app only, at `bsep app --page /`.
+The wall pressure of the nozzle as the outside pressure falls from sea level to near vacuum, and the point where the flow would come off the wall. It uses the simple rule of 0.4 times the outside pressure, which gives an early warning. The [separation page](nozzle-separation.md#criteria) has better ones. This animation is in the older app only, at `bsep app --page /old`.
 
 <a id="fig-anim-playback"></a>
 ### After the fire: playback

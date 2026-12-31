@@ -80,7 +80,7 @@ cooling:
     correlation: liu_winterton      # default dittus_boelter
 ```
 
-In the app: Cooling, Inputs, Screens, row Boiling at the wall. Results are on the Screens card. `bsep run` prints the flags that start with BOILING.
+In the app: Cooling, Inputs, Screens, row Boiling at the wall. Results are on the card of the Screens branch. `bsep run` prints the flags that start with BOILING.
 
 The demo engine at 25 bar and O/F 1.0 has 30 bar at the end of its jacket, where IPA boils at the wall:
 

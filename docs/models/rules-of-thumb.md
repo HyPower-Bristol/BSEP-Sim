@@ -12,7 +12,7 @@ One table that puts a design beside the ranges a design handbook gives. A value 
 
 `--no-jacket` skips the cooling march.
 
-In the app: Nozzle and chamber, card Sizing checks.
+In the app: Nozzle and chamber, the Sizing checks branch.
 
 ## Ranges
 

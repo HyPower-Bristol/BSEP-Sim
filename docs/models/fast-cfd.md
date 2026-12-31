@@ -57,7 +57,7 @@ The flow is stepped in time until it stops changing, on a coarse grid first and 
 
 ## Use in the software
 
-Press **Run** on the Flow field card of the Nozzle stage, or use Python.
+In the app, open **Nozzle and chamber**, **Flow field** and press **Run the flow solver**. Or use Python.
 
 ```python
 from bsep_sim.cfd import from_engine, plot

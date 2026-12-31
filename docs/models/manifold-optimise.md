@@ -56,7 +56,7 @@ It covers the inlet ring only. The outlet ring, swirl from helical channels, and
 
 ## In the app
 
-Feed stage, Jacket manifold, card **Ports and header size**. It lists the ring as it is, the best ring of each port count and the chosen one, with the checks below them. **Use in the design** writes the chosen ring to `cooling.0.manifold`. It is not offered when a check fails. The 3-D check needs the four runs below and reads Not checked here.
+Feed, Jacket ring manifold, **Ports and header size**. It lists the ring as it is, the best ring of each port count and the chosen one, with the checks below them. **Use in the design** writes the chosen ring to `cooling.0.manifold`. It is not offered when a check fails. The 3-D check needs the four runs below and reads Not checked here.
 
 ## Command line
 

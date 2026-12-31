@@ -19,7 +19,7 @@ After cut-off the coolant stops in the jacket while the liner is still hot. The 
 - App: the start-up and shutdown task returns the summary keys below and the curves in `soak` when the option is set.
 - `bsep shutdown CONFIG --lag 0 2 --hold 1 20` lists the same keys for each fuel lag and hold pressure when the config sets `soak_time`.
 
-In the app: Cooling, card Soak-back after cut-off. Give the time and run it, about 20 s on the demo engine.
+In the app: Cooling, Start-up and shutdown, Soak-back, card Soak-back after cut-off. Give the time and run it, about 20 s on the demo engine.
 
 ## Model
 

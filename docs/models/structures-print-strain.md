@@ -5,7 +5,7 @@ facts:
   features: [S18]
   Known error: Not known. No measured distortion of a printed chamber is held
   Not covered: UNVALIDATED. The strain of your print is an input. Without it the numbers are an estimate and nothing passes
-  Used in: "`bsep printstrain`, the card Print distortion on the Structure stage"
+  Used in: "`bsep printstrain`, the Print distortion branch of the Structure stage"
   Code: "`bsep_sim/structures/print_strain.py`, tests in `tests/test_structures_print_strain.py`"
 ---
 # Print distortion and residual stress
@@ -75,7 +75,7 @@ structures:
 bsep printstrain configs/demo_3kN_40bar.yaml --strain -0.003 --tolerance 0.1 --fires 3
 ```
 
-The print direction is `cooling.0.build`. In the app the card "Print distortion" on the Structure stage has fields for the strain and the tolerance. It reads NOT CHECKED until you give both. The check fails when the bore moves more than the tolerance. It passes only with your strain, your tolerance and a stress below the yield strength.
+The print direction is `cooling.0.build`. In the app the card "Print distortion", on the branch of the same name of the Structure stage, has fields for the strain and the tolerance. It reads NOT CHECKED until you give both. The check fails when the bore moves more than the tolerance. It passes only with your strain, your tolerance and a stress below the yield strength.
 
 These cases also read NOT CHECKED: a strain of 0, a wall with more than one cooling circuit, because only the first is calculated, and a liner whose strength is held for treated metal only, such as GRCop-84.
 
