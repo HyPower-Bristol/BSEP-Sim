@@ -85,8 +85,9 @@ def printed(name, colour, rough=0.40):
     c = k.ramp(k.noise(0.018, 2, 0.45), [(0.33, dark), (0.52, colour), (0.70, warm)])
     mid = k.noise(0.16, 3, 0.5)
     c = k.mix("MULTIPLY", 0.5, c, k.ramp(mid, [(0.25, (0.86, 0.83, 0.83)), (0.75, (1.08, 1.07, 1.06))]))
-    stain = k.noise(0.05, 5, 0.62, warp=0.8)
-    c = k.mix("MULTIPLY", 0.62, c, k.ramp(stain, [(0.34, (0.55, 0.42, 0.42) if colour[0] > 2 * colour[1] else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
+    stain = k.noise(0.05, 5, 0.62, warp=0.25)
+    red = colour[0] > 2 * colour[1]      # copper tarnishes in patches, nickel hardly
+    c = k.mix("MULTIPLY", 0.5 if red else 0.15, c, k.ramp(stain, [(0.34, (0.55, 0.42, 0.42) if red else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
     grain = k.math("MULTIPLY_ADD", k.noise(5.0, 2, 0.5), 0.45, k.math("MULTIPLY", k.noise(2.0, 3, 0.5), 0.75))
     c = k.mix("MULTIPLY", k.math("MULTIPLY", k.seen, 0.45), c, k.ramp(grain, [(0.42, (0.60, 0.55, 0.55)), (0.70, (1.12, 1.1, 1.09))]))
     soft = k.node("Bevel", {"Radius": 0.35}, samples=4).outputs[0]
@@ -97,7 +98,7 @@ def printed(name, colour, rough=0.40):
     c = k.mix("MIX", k.math("MULTIPLY", worn, 0.30), c, (*[min(1.0, 1.35 * x) for x in warm], 1))
     k.wire(c, k.shader.inputs["Base Color"])
     k.shader.inputs["Metallic"].default_value = 0.92
-    k.wire(k.math("ADD", k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 0.5, stain), 0.55)), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
+    k.wire(k.math("ADD", k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 0.5, stain), 0.55 if red else 0.15)), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
     z = k.node("SeparateXYZ", {0: k.pos}).outputs["Z"]
     layers = k.noise(1.0, 2, 0.5, at=k.node("CombineXYZ", {"Z": k.math("MULTIPLY", z, 3.0)}).outputs[0])
     k.bump(k.math("MULTIPLY", k.math("ADD", grain, k.math("MULTIPLY", layers, 0.35)), k.math("MULTIPLY", k.seen, 0.07)), soft)      # mm
@@ -217,7 +218,7 @@ def frame(direction, right, above, lens, aspect, margin=1.07):
 
 
 # view: way the camera looks, roll in degrees, picture size. Close-ups: what they look at, how far away, aperture
-POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), 90, (1600, 900)), exit=((0.66, -0.36, 0.66), 90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)),
+POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), -90, (1600, 900)), exit=((0.66, -0.36, 0.66), -90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)),
              fitting=((-0.60, 0.75, -0.42), 0, (1100, 800)), lug=((-0.45, 0.85, -0.30), 0, (1100, 800)))
 way, roll, shape = POSES[view]
 scene.render.resolution_x, scene.render.resolution_y = size or shape

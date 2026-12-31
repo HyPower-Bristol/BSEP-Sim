@@ -64,6 +64,8 @@ def check(config):
 
 _cache: dict[str, dict] = {}      # config without its look, and draft or not, -> the reply of /api/render/body
 _lock = threading.Lock()
+_drawing = {True: threading.Lock(), False: threading.Lock()}      # a draft does not wait for the detail of an older design
+_wanted = [""]      # the design whose detail was asked for last
 
 
 def body(config, draft=False):
@@ -71,10 +73,15 @@ def body(config, draft=False):
 
     config = {k: v for k, v in config.items() if k != "look"}
     key = json.dumps([config, draft], sort_keys=True)
-    with _lock:      # one at a time: a second request for the same design waits and takes the first one's answer
+    if not draft:
+        _wanted[0] = key
+    with _drawing[draft]:      # one at a time: a second request for the same design waits and takes the first one's answer
         if key not in _cache:
             cfg = check(config)
-            G, meshes = hero.view_mesh(params.build_params(cfg), cfg.model_dump(mode="json"), 3.0 if draft else 1.5)
+            made = hero.view_mesh(params.build_params(cfg), cfg.model_dump(mode="json"), 3.0 if draft else 1.5, lambda: not draft and _wanted[0] != key)
+            if made is None:
+                raise ValueError("a newer design was asked for")
+            G, meshes = made
             b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a, t).tobytes()).decode()
             if len(_cache) > 7:
                 _cache.clear()

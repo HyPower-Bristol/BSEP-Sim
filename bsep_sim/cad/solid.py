@@ -8,6 +8,12 @@ from the same parameters (bsep_sim/cad/picogk): what is drawn here and not there
 from __future__ import annotations
 
 import math
+import pickle
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
 
 import numpy as np
 
@@ -15,6 +21,8 @@ from bsep_sim.cad import body, engraving, mounts
 
 INSTALL = "The detailed engine needs one more package, so the simpler body is shown: pip install 'bsep-sim[solid]'"
 RING_RIB_PITCH = 5.6     # mm round the wall between two ring ribs, when the design gives no number
+BLEND_WAIT = 25      # s for one rounding. A good one takes under 5 s
+_skip, _log = set(), []      # roundings that hung or crashed the kernel, and the file that names the one being tried (apart)
 THREAD = dict(pitch=1.814, depth=1.0)      # G 1/2, ISO 228-1: 14 threads per inch
 
 
@@ -188,26 +196,29 @@ def join_all(part, tools, notes):
     whole = fuse.Shape()
     roots = [[] for _ in tools]
     for e in map(Edge, fuse.SectionEdges()):
-        q = b.Vertex(*b.Edge(e).position_at(0.43))
+        at = b.Edge(e).position_at(0.43)
+        if part.is_inside(b.Vector(at.X, at.Y, at.Z) * 1.0 + b.Vector(at.X, at.Y, 0).normalized() * 0.3):
+            continue      # inside the wall, where the tool comes through it. The inner wall covers this line
+        q = b.Vertex(*at)
         roots[int(np.argmin([tool.distance_to(q) for _, tool, _ in tools]))].append(e)
     edges = lambda k: [e for e in roots[k] if min(abs(b.Edge(e).position_at(t).Z) for t in (0, 0.5, 1)) > 1e-3 or abs(b.Edge(e).position_at(0.5).Z) > 0.3]
     held = {}
     blends = []
     for k, (name, _, radii) in enumerate(tools):
         if name not in held:      # tried on the first of its kind, alone
-            held[name] = next((r for r in radii if _fits(whole, edges(k), r)), None)
+            held[name] = next((r for r in radii if _fits(whole, edges(k), r, name)), None)
             if held[name] is None:
                 notes.append(f"No blend at the {name}: none fits.")
         if held[name]:
             blends.append((k, held[name]))
     try:
-        out = _blend(whole, [(r, edges(k)) for k, r in blends])
+        out = _blend(whole, [(r, edges(k)) for k, r in blends], "all")
         if out is not None:
             return b.Part(out)
     except Exception:      # noqa: BLE001
         pass
     for k, r in blends:      # one at a time, leaving out what fails beside its neighbours
-        out = _blend(whole, [(r, edges(k))])
+        out = next((o for f in (1.0, 0.8, 0.5) if (o := _blend(whole, [(f * r, edges(k))], f"one {k}")) is not None), None)
         if out is None:
             notes.append(f"No blend at one {tools[k][0]}: it runs into its neighbour.")
         else:
@@ -215,10 +226,15 @@ def join_all(part, tools, notes):
     return b.Part(whole)
 
 
-def _blend(whole, sets):
-    """The shape with [(radius, edges)] rounded, or None."""
+def _blend(whole, sets, name):
+    """The shape with [(radius, edges)] rounded, or None. `name` tells this rounding from the others of the engine."""
     from nanocct.BRepCheck import BRepCheck_Analyzer
     from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet
+    key = f"{name} {sets[0][0] if sets else 0}"
+    if key in _skip:
+        return None
+    for log in _log:
+        log.write_text(key, encoding="utf-8")
     try:
         make = BRepFilletAPI_MakeFillet(whole)
         for r, edges in sets:
@@ -228,6 +244,9 @@ def _blend(whole, sets):
         return make.Shape() if make.IsDone() and BRepCheck_Analyzer(make.Shape()).IsValid() and _drawable(make.Shape()) else None
     except Exception:      # noqa: BLE001 - the kernel refuses a radius that does not fit
         return None
+    finally:
+        for log in _log:
+            log.write_text("", encoding="utf-8")
 
 
 def _drawable(shape):
@@ -242,8 +261,8 @@ def _drawable(shape):
     return all(BRep_Tool.Triangulation_s(f.wrapped, TopLoc_Location()) is not None for f in b.Shape(shape).faces())
 
 
-def _fits(whole, edges, r):
-    return bool(edges) and _blend(whole, [(r, edges)]) is not None
+def _fits(whole, edges, r, name):
+    return bool(edges) and _blend(whole, [(r, edges)], name) is not None
 
 
 def _roots_fit(part, tool, r):
@@ -253,7 +272,7 @@ def _roots_fit(part, tool, r):
     from nanocct.BRepAlgoAPI import BRepAlgoAPI_Fuse
     from nanocct.TopoDS import Edge
     fuse = BRepAlgoAPI_Fuse(part.wrapped, tool.wrapped)
-    return _fits(fuse.Shape(), [Edge(e) for e in fuse.SectionEdges()], r)
+    return _fits(fuse.Shape(), [Edge(e) for e in fuse.SectionEdges()], r, f"start {tool.volume:.3f}")
 
 
 def flange(E):
@@ -275,22 +294,37 @@ def flange(E):
             on = lambda p, q: tuple(p + (q - p) * R / np.linalg.norm(q - p))
             edges += [b.ThreePointArc(on(c, w), _polar(E.pcd + R, a), on(c, v)), b.ThreePointArc(on(c, v), _polar(low, a + half), on(d, v))]
     face = b.Face(b.Wire.combine(edges)[0])
-    for p in ports(E):      # a lobe under a port that stands on the flange
+    plain, rim_cut = face, min(0.8, 0.1 * E.t)
+    for more, soft in ((1.5, (6.0, 3.0, 1.0)), (3.0, (6.0, 3.0, 1.0)), (4.5, (6.0, 3.0, 1.0)), (1.5, ())):      # the first lobe under the ports whose edge can be chamfered
+        face = _port_lobes(E, plain, more, soft)
+        s = b.extrude(face, E.t)
+        try:
+            s = s.chamfer(rim_cut, None, [e for e in s.edges() if abs(e.position_at(0).Z - e.position_at(0.5).Z) < 1e-6])
+            break
+        except Exception:      # noqa: BLE001 - the kernel refuses an outline with a very short arc
+            continue
+    else:
+        E.notes.append("The flange edge is left sharp: no chamfer fits.")
+    rim = face.outer_wire()
+    E.rim = np.array([tuple(rim.position_at(k))[:2] for k in np.linspace(0, 1, 2400, endpoint=False)])
+    return s
+
+
+def _port_lobes(E, face, more, radii):
+    """The flange outline with a round lobe, `more` mm wider than the boss, under each port that stands on the flange, its corners rounded where a radius fits."""
+    import build123d as b
+    for p in ports(E):
         if abs(p["root"][2]) < 1.0:
             old = [tuple(v) for v in face.vertices()]
-            face = (face + b.Face(b.Wire([b.CenterArc(tuple(p["root"][:2]), p["R"] + 1.5, 0, 360)]))).faces()[0]
-            new = [v for v in face.vertices() if min(math.dist(tuple(v), q) for q in old) > 1e-4 and abs(math.dist(tuple(v)[:2], p["root"][:2]) - p["R"] - 1.5) < 1e-4]
-            for r in (6.0, 3.0, 1.0):
+            face = (face + b.Face(b.Wire([b.CenterArc(tuple(p["root"][:2]), p["R"] + more, 0, 360)]))).faces()[0]
+            new = [v for v in face.vertices() if min(math.dist(tuple(v), q) for q in old) > 1e-4 and abs(math.dist(tuple(v)[:2], p["root"][:2]) - p["R"] - more) < 1e-4]
+            for r in radii:
                 try:
                     face = face.fillet_2d(r, new)
                     break
                 except Exception:      # noqa: BLE001 - too large for the corner
                     continue
-    rim = face.outer_wire()
-    E.rim = np.array([tuple(rim.position_at(k))[:2] for k in np.linspace(0, 1, 2400, endpoint=False)])
-    s = b.extrude(face, E.t)
-    rims = [e for e in s.edges() if abs(e.position_at(0).Z - e.position_at(0.5).Z) < 1e-6]
-    return s.chamfer(min(0.8, 0.1 * E.t), None, rims)
+    return face
 
 
 def outer_wall(E):
@@ -320,7 +354,7 @@ def inner_wall(E):
     return _turned([*E.curve(E.rg, 0, E.L), *ends, *E.curve(E.rl, 0, E.L)])
 
 
-FIN_STARTS = [(x, up) for up in (0.6, 1.2) for x in (0.10, 0.03, 0.06, 0.16, 0.24)]
+FIN_STARTS = [(x, up) for up in (0.6, 1.2, 2.0) for x in (0.10, 0.03, 0.06, 0.16, 0.24)]
 
 
 def fins(E, start=(0.10, 0.6)):
@@ -454,6 +488,9 @@ def groove(E):
     return bore + 0.28 * room, 2.4, 1.4
 
 
+BOSS_ROOTS = (1.6, 1.3, 1.0, 0.5)      # mm. Above these the kernel can work for minutes on a boss on the ring and return nothing
+
+
 class Model:
     """The built engine: `outside` (one solid), `inner` wall, one channel rib `rib` and its copies, and what to call their faces."""
 
@@ -474,10 +511,11 @@ class Model:
         neck = [e for e in s.edges() if e.geom_type == b.GeomType.CIRCLE and abs(e.arc_center.Z) < 1e-3 and abs(e.radius - E.head.start[1]) < 0.05]
         s = self.stages["flange"] = _soft(s, neck, (2.2, 1.5, 0.8, 0.4), notes, "flange")
         self.ports = ports(E)
-        add = [(p["name"] + " boss", port_boss(E, p), (3.0, 2.5, 2.0, 1.6, 1.3, 1.0, 0.5)) for p in self.ports]
-        E.fin_start = next((x for x in FIN_STARTS if _roots_fit(wall, fins(E, x)[0], 1.6)), FIN_STARTS[0])
-        self.fins_at = fins(E, E.fin_start)[1]
-        for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), (1.6, 1.0, 0.5)), ("lugs", lugs(E), (3.0, 2.0, 1.0))):
+        add = [(p["name"] + " boss", port_boss(E, p), BOSS_ROOTS) for p in self.ports]
+        E.fin_start, root = next(((x, r) for r in (1.6, 1.0) for x in FIN_STARTS if _roots_fit(wall, fins(E, x)[0], r)), (FIN_STARTS[0], 0.5))
+        fin, self.fins_at = fins(E, E.fin_start)
+        self.fin_span = (-fin.bounding_box().max.Z, -fin.bounding_box().min.Z) if fin else (0.0, 0.0)
+        for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), [r for r in (1.6, 1.0, 0.5) if r <= root]), ("lugs", lugs(E), (3.0, 2.0, 1.0))):
             add += [(what[:-1] + " root", tool.rotate(b.Axis.Z, math.degrees(a)), radii) for a in angles]
         self.tools = add
         s = join_all(s, add, notes) if add else s
@@ -638,7 +676,7 @@ def _on_exit(E, mark, V):
     """The same round the end face of the nozzle, read from below with the letters standing outwards."""
     inner, outer = float(E.rg[-1]), E.exit.start[1] - 0.6
     r = inner + (0.25 + 0.5 * mark["station"]) * (outer - inner) + V[:, 1]
-    th = -V[:, 0] / (0.5 * (inner + outer))
+    th = V[:, 0] / (0.5 * (inner + outer))
     return np.c_[r * np.cos(th), r * np.sin(th), -E.L - V[:, 2]]
 
 
@@ -919,16 +957,16 @@ def stage(M, V):
     """Which piece of the build-up a face of the finished engine belongs to: wall, flange, fins0, lugs0 or ports-inlet and so on."""
     E = M.E
     r, u, a = np.hypot(V[:, 0], V[:, 1]), -V[:, 2], np.arctan2(V[:, 1], V[:, 0])
-    if u.min() < -0.01 and r.max() > E.rg[0] + 0.05:
+    if (u.min() < -0.01 and r.max() > E.rg[0] + 0.05) or u.max() < 0.02:
         return "flange"
     if (r - E.outside(u)).max() < 0.05:
         return "wall"
     aside = lambda angles, wide: next((i for i, k in enumerate(angles) if (np.abs(r * np.sin(a - k)) < wide).all() and (np.cos(a - k) > 0).all()), None)
     if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
         g = mounts.layout(E.P, E.P["mount"])
-        if abs(u.mean() - g["uc"]) < 3.2 * g["reach"] and u.max() < E.ut and aside(lugs_at(E), 12.0) is not None:
+        if abs(u.mean() - g["uc"]) < 3.2 * g["reach"] and u.max() < g["uc"] + 1.7e3 * E.P["mount"]["bore"] + 5 and aside(lugs_at(E), 12.0) is not None:
             return f"lugs{aside(lugs_at(E), 12.0)}"
-    k = aside(M.fins_at, 6.0)
+    k = aside(M.fins_at, 6.0) if u.min() > M.fin_span[0] - 3 and u.max() < M.fin_span[1] + 3 else None
     if k is not None:
         return f"fins{k}"
     for p in M.ports:
@@ -1008,6 +1046,8 @@ def view(P, config=None):
     shown = [k for k in made if not k.startswith("build-")]
     shade = dict(zip(shown, crevices([(made[k]["V"], made[k]["N"], made[k]["F"]) for k in shown])))
     for k in shown:
+        if k == "channel-ribs":      # seen in the build-up alone, before the wall is on
+            shade[k] *= 0
         V, N = made[k]["V"], made[k]["N"]
         shade[k] = np.clip(2.0 * shade[k], 0, 1)
         if k.startswith("mark"):      # the sides of the engraving, or it is lost at a distance
@@ -1028,17 +1068,49 @@ def write_npz(path, meshes, **more):
     np.savez(path, **keep)
 
 
-if __name__ == "__main__":
-    import sys
-    import time
+def apart(what, P, config=None, stop=lambda: False):
+    """view(P, config), or picture's (meshes, notes), made in a process of its own. The kernel can hang or crash on a rounding: that takes down the process alone,
+    and the next one leaves the rounding out. None once `stop()` is true."""
+    import build123d  # noqa: F401 - not installed: say so at once
+    skip = set()
+    while True:
+        with tempfile.TemporaryDirectory(prefix="bsep_solid_") as tmp:
+            job, log, out, err = (Path(tmp) / n for n in ("job", "log", "out", "err"))
+            job.write_bytes(pickle.dumps((what, P, config, skip)))
+            log.touch()
+            with open(err, "wb") as fh:
+                child = subprocess.Popen([sys.executable, "-m", "bsep_sim.cad.solid", tmp], stdout=fh, stderr=fh)
+            try:
+                hung = False
+                while child.poll() is None and not hung:
+                    if stop():
+                        return None
+                    time.sleep(0.1)
+                    hung = bool(log.read_text(encoding="utf-8")) and time.time() - log.stat().st_mtime > BLEND_WAIT
+            finally:
+                child.kill()
+                child.wait()
+            if out.exists() and child.returncode == 0:
+                return pickle.loads(out.read_bytes())
+            key = log.read_text(encoding="utf-8")
+            if not key or key in skip or len(skip) > 7:
+                raise RuntimeError((err.read_text(encoding="utf-8", errors="replace").strip().splitlines() or ["the kernel crashed"])[-1])
+            skip.add(key)
 
-    from bsep_sim.cad.params import build_params, load_config
-    t0 = time.time()
-    P = build_params(sys.argv[1])
-    M = Model(P, load_config(sys.argv[1])[0].model_dump(mode="json"))
-    t1 = time.time()
-    got = collect(M)
-    print(f"solid {t1 - t0:.1f} s, triangles {time.time() - t1:.1f} s", "valid" if M.outside.is_valid else "NOT VALID", len(M.outside.solids()), "solids", M.notes)
-    for k, m in got.items():
-        print(k, m["kind"], len(m["F"]))
-    write_npz(sys.argv[2], got, ports=np.array([[*p["face"], *p["d"]] for p in M.ports]))
+
+def _child(tmp):
+    what, P, config, skip = pickle.loads((Path(tmp) / "job").read_bytes())
+    _skip.update(skip)
+    _log.append(Path(tmp) / "log")
+    if what == "view":
+        got = view(P, config)
+    else:
+        M = Model(P, config)
+        got = collect(M), M.notes
+    part = Path(tmp) / "part"
+    part.write_bytes(pickle.dumps(got))
+    part.replace(Path(tmp) / "out")
+
+
+if __name__ == "__main__":
+    _child(sys.argv[1])

@@ -114,7 +114,7 @@ These pages add to the outside of the engine or change how it is drawn. Each is 
 |---|---|---|---|
 | [Fittings](#fittings) | coolant inlet and outlet fittings | no | NOT CHECKED |
 | [Fuel outlet](#fuel-outlet) | the way the fuel reaches the injector | no | NOT CHECKED |
-| [Body features](#body-features) | throat ribs, scalloped flange | yes | flange [checked](#mount-and-flange-strength), ribs NOT CHECKED |
+| [Body features](#body-features) | throat ribs, scalloped flange, flange size, ring ribs | yes, except the ring ribs | flange [checked](#mount-and-flange-strength), ribs NOT CHECKED |
 | [Pictures and video](#pictures-and-video) | looks and exports | no | not used |
 | [Mounting](#mounting) | lugs, struts, thrust plate, gimbal, trunnions | lugs and pins | [checked](#mount-and-flange-strength), UNVALIDATED |
 | [Isogrid](#isogrid) | rib patterns on the outer shell | yes | checked in Functional mode, UNVALIDATED |
@@ -124,7 +124,7 @@ The CAD parts with these features have not been built and checked with PicoGK, w
 
 ## Fittings
 
-**Fittings** draws a fitting at each coolant port. Choose a size from 1/4 to 3/4 inch and a thread, male NPT or male BSPP. The shape is a plain one made from the standard thread sizes. To draw a maker's model, put its STL or STEP file in `~/.bsep-sim/fittings` and pick it under **Shape**. This is a preview, and the CAD parts, mass and checks leave the fittings out. More on the [CAD parts page](../models/cad-parts.md#fittings-on-the-3-d-view).
+**Fittings** draws a fitting at each coolant port. Choose a size from 1/4 to 3/4 inch and a thread, male NPT or male BSPP. The shape is a plain one made from the standard thread sizes. To draw a maker's model, put its STL or STEP file in `~/.bsep-sim/fittings` and pick it under **Shape**. This is a preview, and the CAD parts, mass and checks leave the fittings out. The [Full render look](#the-full-render-look) draws its own tube fitting from the chosen size, with a G 1/2 port thread at every size. More on the [CAD parts page](../models/cad-parts.md#fittings-on-the-3-d-view).
 
 ## Fuel outlet
 
@@ -168,29 +168,39 @@ All three are UNVALIDATED. Wall stress is NOT CHECKED and the CFD was run withou
 <figcaption>Four ribs and a scalloped flange with the default sizes.</figcaption>
 </figure>
 
+Three more settings shape the flange and the rings. Leave one blank for its default.
+
+| Setting | Config field | Range | Blank |
+|---|---|---|---|
+| Flange thickness | `body.flange_t` | 4 to 30 mm | 8 mm |
+| Bolts | `body.bolts` | 4 to 36 | 6 |
+| Thin ribs round each ring | `body.ring_ribs` | 0 to 120 | set from the size of the wall. 0 is none |
+
+The thickness and the bolt count change the CAD parts too. The ring ribs are drawn only in the [Full render look](#the-full-render-look).
+
 The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength check](#mount-and-flange-strength).
 
 ## Pictures and video
 
-**Pictures and video** sets the look of the 3-D view: simple view, metal or full render. **Export a picture or video** saves a 3840 x 2160 picture or a turntable video of 1920 x 1080. The full render look replaces the Plain view with the finished body, one blended surface with rings, flange, ribs, mount and fittings. It is a look model that the CAD parts do not build.
+**Pictures and video** sets the look of the 3-D view: simple view, metal or full render. **Export a picture or video** saves a 3840 x 2160 picture or a turntable video of 1920 x 1080. [The Full render look](#the-full-render-look) replaces the Plain view with the finished engine. It is a look model that the CAD parts do not build.
 
 <figure markdown>
 ![The demo engine in the full render look](../img/app/make-full-render.webp)
 <figcaption>The full render look.</figcaption>
 </figure>
 
-With Blender 4.0 or later installed, the same page also renders a picture or a turntable with traced light. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
+With Blender 4.0 or later installed, the same page also renders a picture or a turntable of the same engine with traced light. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
 
 ### Build-up animation
 
-**Play the build-up** puts the open design together piece by piece in the 3-D view under a moving camera. The contour is drawn and revolved, then come the inner wall, the channels one after another round the engine, ribs, outer wall and injector plate, then the coolant flowing, then the ports, engraving, flange and mounts that the design has. It takes 30 s, with play, pause and a time slider. **Save video** records it at 1920 x 1080 in the look chosen for the view.
+**Play the build-up** puts the open design together piece by piece in the 3-D view under a moving camera. The button on this page also turns the [Full render look](#the-full-render-look) on. With the [solid engine](#the-full-render-look), the contour is drawn and revolved first. Then come the inner wall, the channels one after another round the engine, the ribs between them and the outer wall with its manifolds. The coolant flows. The flange, mounts, ribs, ports, fittings and engraving follow. Every piece is the finished engine's own surface, so nothing is swapped at the end. In the other looks, or without the solid engine, the pieces are the simpler solids of the 3-D view and an injector plate is shown. It takes 30 s, with play, pause and a time slider. **Save video** records it at 1920 x 1080 in the look chosen for the view.
 
 <figure markdown>
 ![Coolant running through the channels of the demo engine in the build-up animation](../img/app/make-build-up.webp)
 <figcaption>The coolant step. Colour is coolant temperature.</figcaption>
 </figure>
 
-The coolant is drawn as streaks on a dark background. Their colour is the coolant temperature and their speed and length follow the coolant velocity at each station, both from the cooling results. The flow is slowed by the factor written on the picture. Without cooling results the step is left out. Only the first cooling circuit is drawn. The animation shows how the parts fit together, not the order they are made in.
+The coolant is drawn as streaks on a dark background. Their colour is the coolant temperature and their speed and length follow the coolant velocity at each station, both from the cooling results. The flow is slowed by the factor written on the picture. Without cooling results the step is left out. Only the first cooling circuit is drawn. The animation shows how the parts fit together. It does not show the order they are made in.
 
 ## Mounting
 
@@ -224,7 +234,16 @@ A gimbal or trunnion mount also checks the actuators against the flange and ring
 
 ## Engraving
 
-**Engraving** puts text, an SVG logo or a pattern on the chamber wall, the nozzle cone or the flange rim, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. The full render leaves out marks on the flange. Strength is NOT CHECKED. See [Engraving](../models/cad-parts.md#engraving).
+**Engraving** puts text, an SVG logo, a pattern or one of six drawings of our own on the engine, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. Strength is NOT CHECKED. See [Engraving](../models/cad-parts.md#engraving).
+
+A design holds up to 20 marks, and each can be repeated up to 48 times round the engine.
+
+| Where | In the CAD parts |
+|---|---|
+| Chamber wall, nozzle, flange edge | yes |
+| Nozzle end face, mount lug, injector-end ring, nozzle-end ring | no, full render only |
+
+The drawings are flow lines with rolled-up eddies, a band of shock diamonds, a suspension bridge, a data plate with the numbers of the open design, a nozzle with shock diamonds and an injector rosette. Set one under **Add artwork**, or as `art` of a mark in the config file.
 
 ![Lettering cut into the chamber wall, with the warning on the wall left under it](../img/app/make-engraving.webp)
 
@@ -280,6 +299,16 @@ cooling:
 
 ## The Full render look
 
-Choose **Full render** from the list at the top of the 3-D view, in the Plain colour, to see the engine as a finished part with its manifold rings, ribs, flange, fittings and any mount. After a change the view first shows a coarse shape, then replaces it with the fine one a few seconds later. It is a picture of the design only: the CAD parts do not build this shape and nothing in it is strength checked.
+Choose **Full render** from the list at the top of the 3-D view, in the Plain colour, to see the engine as a finished part. It is one solid with true surfaces: flange with bolt holes and seal groove, channel wall, both manifold rings, throat fins, thin ring ribs, mount lugs, threaded ports with fittings and engraving, joined with rounded roots. It follows the numbers of the design. After a change a quick draft shows first and the detail takes about a minute.
+
+The solid engine needs one more package:
+
+```bash
+pip install 'bsep-sim[solid]'
+```
+
+Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.
+
+It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its structural checks are not assessed for its metal.
 
 For a path-traced picture or a turntable video, use **Pictures and video** on this stage. That needs Blender on the computer running the app.

@@ -9,7 +9,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from bsep_sim.cad import hero, params
+from bsep_sim.cad import hero, params, solid
 from bsep_sim.engine.config import Isogrid
 from bsep_sim.server import render_tasks
 from bsep_sim.server.app import create_app
@@ -119,12 +119,13 @@ def test_the_inlet_stands_clear_of_the_flange(L, Rc):
 def test_the_scene_renders(tmp_path, monkeypatch):
     """Runs only where Blender's Python module is installed."""
     pytest.importorskip("bpy")
-    z = np.array([0.0, 90.0, 150.0, 260.0])
-    G = hero.layout(dict(wall=dict(z=z, ro=np.array([35.0, 35.0, 16.0, 35.0]), L=260.0), flange=dict(t=8.0, R=59.0)))
-    (tmp_path / "layout.json").write_text(json.dumps({k: v for k, v in G.items() if k not in ("u", "ro", "flange", "config", "params")} | dict(fittings=hero.fittings(G), flange_r=66.0)), encoding="utf-8")
-    hero.write_stl(tmp_path / "body.stl", np.array([[0, 0, 0], [40, 0, -260], [-40, 0, -260]]), np.array([[0, 1, 2]]))
-    hero.write_stl(tmp_path / "engraving_cut.stl", np.array([[-5, -60, -40], [5, -60, -40], [0, -20, -30], [0, -40, -50]]), np.array([[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]))
-    monkeypatch.setattr(sys, "argv", ["blender", "--", str(tmp_path), str(tmp_path / "out.png"), "1"])
+    corner = np.array([[0, 0, 0], [60, 0, 0], [0, 60, 0], [0, 0, -200]], float)
+    F = np.array([[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]])
+    away = lambda V: (V - V.mean(axis=0)) / np.linalg.norm(V - V.mean(axis=0), axis=1)[:, None]
+    made = {name: dict(kind=kind, V=V, N=away(V), F=F, turn=turn) for name, kind, V, turn in (
+        ("body", "printed", corner, None), ("mark0-cut", "cut", 0.2 * corner + 2, None), ("fit-outlet-nut", "steel", 0.3 * corner - [40, 0, 0], np.ones((4, 3))))}
+    solid.write_npz(tmp_path / "engine.npz", made, colour=np.array(hero.METALS["copper"][0]))
+    monkeypatch.setattr(sys, "argv", ["blender", "--", str(tmp_path), str(tmp_path / "out.png"), "1", "full", "90", "130"])
     import bsep_sim.cad.hero_scene  # noqa: F401  renders on import
     assert (tmp_path / "out.png").stat().st_size > 1000
 
@@ -186,5 +187,15 @@ def test_the_live_view_draws_isogrid_ribs_as_their_own_mesh():
 
 def test_a_draft_body_is_coarser(monkeypatch):
     monkeypatch.setattr(render_tasks, "_cache", {})
-    sizes = [len(render_tasks.body(config(), draft)["meshes"][0]["index"]) for draft in (True, False)]
-    assert sizes[0] < 0.5 * sizes[1]
+    monkeypatch.setitem(sys.modules, "build123d", None)      # as where the kernel is not installed
+    draft, fine = (render_tasks.body(config(), d) for d in (True, False))
+    assert len(draft["meshes"][0]["index"]) < 0.5 * len(fine["meshes"][0]["index"])
+    assert draft["notes"] == [] and fine["notes"] == [solid.INSTALL]
+
+
+def test_the_picture_falls_back_to_the_blended_body(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "build123d", None)
+    P = params.params_json(CONFIG)
+    assert hero.picture(P, config(), tmp_path) == [solid.INSTALL]
+    D = np.load(tmp_path / "engine.npz")
+    assert {"body", "faced", "steel"} <= set(D["names"]) and D["body_V"][:, 2].min() < -0.95 * P["wall"]["L"]

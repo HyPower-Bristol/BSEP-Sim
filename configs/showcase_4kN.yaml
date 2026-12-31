@@ -92,7 +92,7 @@ engraving:
     size: 0.012
     station: 0.5
     angle: 118
-    tilt: 90.0
+    tilt: -90.0
   - mode: raised
     depth: 0.0006
     copies: 1
@@ -101,7 +101,7 @@ engraving:
     size: 0.011
     station: 0.5
     angle: 92
-    tilt: 90.0
+    tilt: -90.0
   - mode: raised
     depth: 0.0005
     copies: 1
@@ -110,7 +110,7 @@ engraving:
     size: 0.03
     station: 0.5
     angle: 190
-    tilt: 90.0
+    tilt: -90.0
   - mode: raised
     depth: 0.0005
     copies: 1
@@ -119,7 +119,7 @@ engraving:
     size: 0.06
     station: 0.45
     angle: 277.0
-    tilt: 90.0
+    tilt: -90.0
   - mode: raised
     depth: 0.0005
     copies: 1
@@ -128,7 +128,7 @@ engraving:
     size: 0.03
     station: 0.5
     angle: 40
-    tilt: 90.0
+    tilt: -90.0
   - mode: raised
     depth: 0.0005
     copies: 48
@@ -160,7 +160,7 @@ engraving:
     size: 0.018
     station: 0.45
     angle: 20.0
-    copies: 5
+    copies: 8
   - mode: raised
     depth: 0.0005
     art: streams
@@ -168,4 +168,4 @@ engraving:
     size: 0.011
     station: 0.5
     angle: 80.0
-    copies: 5
+    copies: 11

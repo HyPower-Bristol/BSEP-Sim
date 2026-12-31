@@ -48,9 +48,9 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Structures and life | 0 | 7 | 5 | 6 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 33 | 5 | 3 |
+| Views of results | 0 | 0 | 34 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **143** | **41** | **7** |
+| **All** | **3** | **88** | **144** | **41** | **7** |
 <!-- status:end -->
 
 ## Install
@@ -152,7 +152,7 @@ The Make stage of the app can also shape and show the engine. None of this chang
 - Lugs, struts, thrust plate, gimbal or trunnion mounts with static loads (strength NOT CHECKED)
 - Isogrid and other rib patterns with buckling checks (UNVALIDATED)
 - Engraved lettering, logos and patterns
-- A full render look, and export of pictures and turntable videos
+- A full render look that draws one solid engine with true surfaces (`pip install 'bsep-sim[solid]'`), and export of pictures and turntable videos
 
 The cooling stage compares split and unsplit channels, and a mesh check says whether a cooling or wall result settles on finer meshes.
 

@@ -40,6 +40,8 @@
   ];
   const HIDDEN = RegExp('^(gas|chw)$|' + P_ + 'build-');      // inside the finished engine, or the same surface as its wall
   const solid = S => { const M = S.hero() && C.HERO.meshes(() => S.invalidate()); return M && M.meshes.some(m => /^build-/.test(m.name)) ? M : null; };
+  /* pieces that arrive as one: the flange with its machined faces, a port with its thread, a fitting with its nut */
+  const group = name => name.replace(P_.slice(1), '').replace(/-faced$/, '').replace(/^(body-ports|thread)-/, 'port-').replace(/^(fit-[a-z]+)-.*/, '$1');
   const table = S => (S.bu && S.bu.solid ? SOLID : STEPS);
   const stepOf = (S, name) => { const s = table(S).find(s_ => s_[3] && s_[3].test(name)); return s ? s[0] : null; };
   const smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
@@ -80,7 +82,7 @@
   const arrive = (S, d, key, p, j, n, list) => {      // piece j of n in this step
     const g = S.g, len = g.x1 - g.x0, e = smooth(p * 1.3);
     if (key === 'gas') d.arc = Math.max(1e-4, smooth((p - 0.35) * 1.8));      // revolved from the contour drawn first
-    else if (key === 'rib' || key === 'outer' || key === 'eng') d.arc = Math.max(1e-4, smooth(p * 1.2));      // wrapped round the axis
+    else if (key === 'rib' || key === 'outer' || key === 'eng' || /-(ring-ribs|isogrid)/.test(d.name)) d.arc = Math.max(1e-4, smooth(p * 1.2));      // wrapped round the axis
     else if (key === 'liner') d.clip = g.x0 - 1 + (len + 2) * e;
     else if (key === 'chan' && p < 0.82) {      // one channel after the other round the engine, each running along its own helix
       for (let b = 0; b < g.nb; b++) {
@@ -90,7 +92,7 @@
       return;
     } else if (key === 'inj') { d.shift = [-(1 - e) * 0.45 * len, 0, 0]; d.alpha *= smooth(p * 4); d.tr = d.alpha < 0.99; }
     else if (/^(ports|body|flange)$/.test(key)) {      // brought in from outside, one after the other
-      const c = (S.fitCache && S.fitCache[d.name.slice(4)]) || { cy: 0, cz: 0 }, r = Math.hypot(c.cy, c.cz), u = smooth((p * 1.4 - 0.6 * j / n) / 0.6), far = (1 - u) * g.rmax * 1.6;
+      const c = key === 'flange' ? { cy: 0, cz: 0 } : (S.fitCache && S.fitCache[(d.lead || d.name).slice(4)]) || { cy: 0, cz: 0 }, r = Math.hypot(c.cy, c.cz), u = smooth((p * 1.4 - 0.6 * j / n) / 0.6), far = (1 - u) * g.rmax * 1.6;
       if (!u) return; d.shift = r > 0.15 * g.rmax ? [0, far * c.cy / r, far * c.cz / r] : [-(1 - u) * 0.35 * len, 0, 0];
     }
     list.push(d);
@@ -106,14 +108,15 @@
     const ghost = now.key === 'flow' ? Math.min(smooth((bu.t - now.t0) / 0.8), smooth((now.t1 - bu.t) / 0.8)) : 0;
     const all = solids(S);
     if (all.some(d => stepOf(S, d.name) && order(stepOf(S, d.name)) < 0)) { plan(S); return B.apply(S); }      // a fitting or body piece has only now arrived from the server
-    let j = 0; const n = all.filter(d => order(stepOf(S, d.name)) === i).length;
+    const groups = [], lead = {};
+    for (const d of all) if (order(stepOf(S, d.name)) === i) { const m = bu.solid ? group(d.name) : d.name; if (!(m in lead)) { lead[m] = d.name; groups.push(m); } }
     for (const d of all) {
       const k = order(stepOf(S, d.name)); if (k < 0 || k > i || (d.name === 'gas' && i > k) || (bu.solid && now.key === 'done' && HIDDEN.test(d.name))) continue;
       if (d.name === 'gas') d.alpha = 0.7;
       if (edge != null) d.lo = edge;
       if (ghost > 0) { d.alpha *= 1 - ghost * (d.name === 'chw' ? 0.9 : 0.96); d.tr = true; }
       if (d.name === 'gas' && now.key === 'gas' && p < 0.36) continue;
-      if (k === i && now.key !== 'done') arrive(S, d, now.key, p, j++, n, list); else list.push(d);
+      if (k === i && now.key !== 'done') { const m = bu.solid ? group(d.name) : d.name; d.lead = lead[m]; arrive(S, d, now.key, p, groups.indexOf(m), groups.length, list); } else list.push(d);
     }
     return edge != null ? list.concat(hero.map(d => Object.assign(d, { clip: edge }))) : list;
   };

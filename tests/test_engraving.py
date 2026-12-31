@@ -127,17 +127,15 @@ def test_cad_files_join_the_body_features(cfg, tmp_path):
     assert [r[1] for r in engraving.check_rows(P)][:2] == [True, True]
 
 
-def test_the_render_gets_the_lettering_unmirrored(cfg, tmp_path):
+def test_the_render_gets_the_lettering_unmirrored(cfg):
     marked = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(text="L", size=0.02), dict(text="R", place="flange", size=0.006))))
     P = params.build_params(marked)
-    left = hero.marks(P, tmp_path)
+    made, left = hero.marks(P)
     assert left == ["'R' on the flange edge"]
-    rec = np.fromfile(tmp_path / "engraving_raised.stl", dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")], offset=84)
-    V = rec["v"].reshape(-1, 3)
-    F = np.arange(len(V)).reshape(-1, 3)
+    assert list(made) == ["mark0-raised"]
+    V, F = made["mark0-raised"]["V"], made["mark0-raised"]["F"]
     assert volume(V, F) > 0      # a turn, not a mirror
     assert V[:, 2].max() < 0 and V[:, 1].mean() < 0      # injector up, facing the camera
-    assert not (tmp_path / "engraving_cut.stl").exists()
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")

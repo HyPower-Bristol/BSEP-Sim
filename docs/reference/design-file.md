@@ -585,6 +585,9 @@ Outside features of the body. No solver reads them. The scalloped flange has a s
 | `body.scallop` | Depth of the flange scallops |  |  |
 | `body.fillet` | Blend radius where a rib meets the wall |  | `0.003` |
 | `body.temperature` | Flange temperature for its strength check, K. Blank: NOT CHECKED |  |  |
+| `body.flange_t` | Flange thickness, m. None = 8 mm |  |  |
+| `body.bolts` | Flange bolts. None = 6 |  |  |
+| `body.ring_ribs` | Thin ribs round each manifold ring in the full render. A look that the CAD parts leave out. None = by the size of the wall, 0 = none |  |  |
 
 ## `isogrid`
 
@@ -654,7 +657,8 @@ Lettering, logos and patterns on the body. No solver reads them. See [CAD parts]
 | `engraving.marks[].on` | On |  | yes |
 | `engraving.marks[].text` | Lettering, if there is no `svg` |  |  |
 | `engraving.marks[].svg` | A logo or pattern as the text of an SVG file |  |  |
-| `engraving.marks[].place` | Place: `chamber`, `nozzle`, `flange` |  | `chamber` |
+| `engraving.marks[].art` | Our own artwork (cad/artwork.py) in place of `text` and `svg`. plate: the numbers of this design |  |  |
+| `engraving.marks[].place` | Exit (the nozzle end face), lug, ring and exit_ring (the round of a manifold ring) are drawn in the full render only: `chamber`, `nozzle`, `flange`, `exit`, `lug`, `ring`, `exit_ring` |  | `chamber` |
 | `engraving.marks[].mode` | Mode: `raised`, `cut` |  | `raised` |
 | `engraving.marks[].size` | Height of the mark, m |  | `0.012` |
 | `engraving.marks[].depth` | Height off the surface or depth into it, m |  | `0.0005` |

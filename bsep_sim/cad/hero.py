@@ -291,18 +291,21 @@ def _turn(a):
     return np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)
 
 
-def view_mesh(P, config=None, h=1.5):
+def view_mesh(P, config=None, h=1.5, stop=lambda: False):
     """What the app's live view draws: (layout, [dict(name, finish, positions, normals, tint, index)]) with x = distance from the injector face.
-    The solid engine, or the blended body as a draft (h > 2) and where the solid cannot be made. G["notes"] says what is left out and why."""
+    The solid engine, or the blended body as a draft (h > 2) and where the solid cannot be made. G["notes"] says what is left out and why. None once `stop()` is true."""
     if h > 2:
         return blended_mesh(P, config, h)
     try:
-        meshes, notes = solid.view(P, config)
+        got = solid.apart("view", P, config, stop)
     except ImportError:
         why = solid.INSTALL
     except Exception as e:      # noqa: BLE001 - a kernel failure of any kind: the simpler body is still right to show
         why = f"The detailed engine could not be built for this design ({type(e).__name__}), so the simpler body is shown."
     else:
+        if got is None:
+            return None
+        meshes, notes = got
         G = layout(P, config)
         meshes += [dict(name=n, finish=f, positions=_turn(V), normals=_turn(N), tint=t, index=F) for n, f, V, N, F, t in _extras(P, G, h)]
         return dict(G, notes=notes), meshes
@@ -377,8 +380,7 @@ def picture(P, config, out):
     back = lambda a: np.stack([a[..., 1], -a[..., 2], -a[..., 0]], axis=-1)      # _turn undone
     G = layout(P, config)
     try:
-        M = solid.Model(P, config)
-        made, notes = solid.collect(M), M.notes
+        made, notes = solid.apart("picture", P, config)
         made |= {n: dict(kind=kinds[f], V=V, N=N, F=F, turn=None) for n, f, V, N, F, _ in _extras(P, G, 0.5)}
     except Exception as e:      # noqa: BLE001 - as in view_mesh
         G, meshes = blended_mesh(P, config, 0.8)
@@ -400,7 +402,7 @@ def marks(P):
     built = engraving.build(P, dict(spec, marks=[m for m in spec.get("marks", []) if m["place"] != "flange"]))
     for k, m in enumerate(built):
         if "V" not in m:
-            left.append(f"'{m['name']}': {m['error']}")
+            left.append(f"'{m['name']}': {m.get('error') or m['warnings'][0]}")
             continue
         # CAD frame (injector at z = zc0, printed injector down) to this one (injector at 0, up): a half turn about x, so nothing is mirrored
         V = np.c_[m["V"][:, 0], -m["V"][:, 1], P["frame"]["zc0"] - m["V"][:, 2]]

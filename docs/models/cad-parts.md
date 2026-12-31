@@ -226,7 +226,7 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 
 ## Body features
 
-Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
+Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). It also sets the flange thickness (`flange_t`) and bolt count (`bolts`), which the CAD parts use, and the number of thin ring ribs of the full render (`ring_ribs`). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
 
 - Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
 - Scallop depth is limited so that it does not reach the head ring.
@@ -243,7 +243,7 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
 - Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
 - The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
-- The full render (look model) draws the chosen mount: lugs and pins blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
+- The full render (look model) draws the chosen mount: lugs blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
 - The strength of the mount parts is checked by `structures/mount_checks.py`, below.
 
 ### Mount and flange strength
@@ -277,7 +277,9 @@ Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks
 Make > Engraving puts lettering, SVG logos and patterns on the chamber wall, the cone above the exit ring or the flange rim, raised or cut (config `engraving`, off by default). `cad/engraving.py` takes the exact outline, triangulates it on a fine grid with the edge crossings placed on the outline, extrudes it and wraps it onto the wall: along the wall by arc length, around it by the circumference at that height. There are no voxel steps in the preview, and widths are kept round the curve. The top of a letter points towards the injector face, so the engine reads upright with the injector up.
 
 - The 3-D view draws raised marks as solids and cuts as a dark film. The Engine assembly, Flange and jacket parts unite or subtract the solids for real, at the voxel size of the build.
-- The full render (`cad/hero.py`, `cad/hero_scene.py`) shows marks on the chamber and nozzle. It has its own flange, so flange marks are left out of it and it says so.
+- `cad/artwork.py` draws six pictures of our own by formula (`marks[].art`): `streams`, `band`, `bridge`, `plate` (the numbers of the open design), `contour` and `rosette`. A design holds up to 20 marks with up to 48 copies each.
+- The places `exit` (nozzle end face), `lug`, `ring` and `exit_ring` (the round of a manifold ring) are drawn in the full render only. The CAD parts leave them out.
+- The solid engine of the full render draws marks at every place. The simpler body leaves out marks on the flange edge.
 - The page and the part check warn when a stroke or gap is thinner than `min_stroke`, a mark is deeper than `max_depth`, it runs off its surface, or a cut leaves less than the minimum wall over the cooling channels. `min_stroke` and `max_depth` are workshop settings with no standard behind them.
 - Only filled shapes and strokes of an SVG are read: no text elements, gradients, clips or `use`.
 - NOT CHECKED: the strength of a marked wall. No solver result changes.
@@ -288,9 +290,28 @@ Make > Pictures and video (and the box in the 3-D view) sets the look: simple vi
 
 ### The finished body and the Blender render
 
-In the full render look the Plain 3-D view draws the finished body: one blended surface with manifold rings, scalloped flange, bosses, the chosen mount, ribs and two fittings (`cad/hero.py`), in the colour of the liner's metal. It is redrawn after each design change, in a few seconds. It is a look model: CAD parts do not build this shape, nothing on it is strength checked and no result changes.
+In the full render look the Plain 3-D view draws the finished engine, in the colour of the liner's metal. It is redrawn after each design change: a quick draft first, then the detail in about a minute. It is a look model: CAD parts do not build this shape, nothing decorative on it is strength checked and no result changes.
 
-Make > Pictures and video also renders the same body with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
+Make > Pictures and video also renders the same engine with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
+
+### Solid engine of the full render
+
+`cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install 'bsep-sim[solid]'`). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it.
+
+Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so.
+
+The CAD parts are still made by PicoGK and are the ones to print. These differ in the solid engine and are not in the CAD parts:
+
+- the rounded shape over the manifold rings
+- the thin ring ribs
+- the throat fins drawn when `body.ribs` is off
+- the hex collar on the slanted port
+- the bore, which has no 0.1 mm clearance for the injector
+- marks at `exit`, `lug`, `ring` and `exit_ring`
+
+The solid engine also has its own flange outline and root radii. It does not read `body.scallop` or `body.fillet`. None of the decorative shapes is strength checked (NOT CHECKED), and the solid has not been compared with a printed part or another CAD model.
+
+`configs/showcase_4kN.yaml` is a made-up design that uses most of these. Its structural checks are not assessed for its metal.
 
 ## Fuel outlet
 
@@ -328,8 +349,8 @@ Pressure drop, wall stress and the seals themselves are NOT CHECKED.
 
 ## Presentation picture
 
-`cad/hero.py` writes one blended surface of the whole engine from a design (manifold rings, scalloped flange, bosses, lugs, ribs), and
-`cad/hero_scene.py` renders it in Blender with its two fittings. It is a look model for pictures. It is not a printable part, and none of its
+`cad/hero.py` writes the finished engine of a design as `engine.npz` (the solid engine, or the simpler body without build123d), and
+`cad/hero_scene.py` renders it in Blender. It is a look model for pictures. It is not a printable part, and none of its
 added features has a strength check.
 
     python -m bsep_sim.cad.hero configs/demo_3kN_40bar.yaml out_dir

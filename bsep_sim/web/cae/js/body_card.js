@@ -51,7 +51,7 @@ function bodyHtml(body, len, temp) {
   html += row('Flange thickness', 'flange_t', set('flange_t'), 4, 30);
   html += count('Bolts', 'bolts', 4, 36);
   html += count('Thin ribs round each ring', 'ring_ribs', 0, 120);
-  html += '<div class="note">Blank: 8 mm, 6 bolts and automatic ribs. 0 ribs is none. The ribs are in the full render only, not in the CAD parts.</div>';
+  html += '<div class="note">Blank: 8 mm, 6 bolts and automatic ribs. 0 ribs is none. The CAD parts leave the ribs out: only the full render draws them.</div>';
   html += '<div class="note">Thickness and bolt count go into the scalloped flange check (UNVALIDATED), and the bolt count into the gimbal mount screw check. The flange checks under Structures use their own numbers.</div>';
 
   return html;

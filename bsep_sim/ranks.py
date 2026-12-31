@@ -26,7 +26,7 @@ _BY_FEATURE = {
     "H12": "boiling fig-coolant-margin", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
-    "C14": "make-body", "C15": "make-mounting", "C16": "make-isogrid", "C17": "make-engraving", "C18": "make-fittings", "C19": "make-outlet", "W39": "make-media",
+    "C14": "make-body", "C15": "make-mounting", "C16": "make-isogrid", "C17": "make-engraving", "C18": "make-fittings", "C19": "make-outlet", "W39": "make-media", "W41": "make-build-up",
     "C20": "mount-strength", "H25": "split-compare", "X26": "mesh-check",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S13": "st-joints", "S14": "injector-plate", "S15": "st-trapped", "S16": "st-printed", "S17": "st-flaw", "S18": "st-pstrain", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability print-limits",

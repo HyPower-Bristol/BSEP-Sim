@@ -904,7 +904,7 @@ class Body(_M):
     temperature: float | None = Field(None, gt=0, le=1500, description="flange temperature for its strength check, K. Blank: NOT CHECKED")
     flange_t: float | None = Field(None, ge=0.004, le=0.03, description="flange thickness, m. None = 8 mm")
     bolts: int | None = Field(None, ge=4, le=36, description="flange bolts. None = 6")
-    ring_ribs: int | None = Field(None, ge=0, le=120, description="thin ribs round each manifold ring in the full render (a look, not in the CAD parts). None = by the size of the wall, 0 = none")
+    ring_ribs: int | None = Field(None, ge=0, le=120, description="thin ribs round each manifold ring in the full render. A look that the CAD parts leave out. None = by the size of the wall, 0 = none")
 
 
 class Isogrid(_M):
@@ -965,7 +965,7 @@ class Mark(_M):
     text: str | None = Field(None, min_length=1, max_length=40, description="lettering, if there is no `svg`")
     svg: str | None = Field(None, max_length=60000, description="a logo or pattern as the text of an SVG file")
     art: Literal["streams", "band", "bridge", "plate", "contour", "rosette"] | None = Field(None, description="our own artwork (cad/artwork.py) in place of `text` and `svg`. plate: the numbers of this design")
-    place: Literal["chamber", "nozzle", "flange", "exit", "lug", "ring", "exit_ring"] = Field("chamber", description="exit (the nozzle end face), lug, ring and exit_ring (the round of a manifold ring): full render only, not in the CAD parts")
+    place: Literal["chamber", "nozzle", "flange", "exit", "lug", "ring", "exit_ring"] = Field("chamber", description="exit (the nozzle end face), lug, ring and exit_ring (the round of a manifold ring) are drawn in the full render only")
     mode: Literal["raised", "cut"] = "raised"
     size: float = Field(0.012, ge=0.002, le=0.08, description="height of the mark, m")
     depth: float = Field(0.0005, ge=0.0001, le=0.002, description="height off the surface or depth into it, m")
