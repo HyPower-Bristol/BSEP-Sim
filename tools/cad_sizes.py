@@ -30,8 +30,9 @@ def main(what, *voxels):
         r = tree.build_node(io.load(path), part, voxel=v)
         bad = [f"{c['name']} {c['value']}" for c in r["checks"] if c["state"] == "fail"]
         ok = ok and not bad
-        print(f"::notice title={what} {v:g}::{r['seconds']:.0f} s in all, {r['build_seconds']:.0f} s to mesh, {r['triangles']} triangles, {(r['peak_bytes'] or 0) / 1e9:.2f} GB, "
-              f"{r['volume_mm3']:.0f} mm3, overhang {(r['overhang'] or {}).get('significant_mm2')} mm2, failed: {'; '.join(bad) or 'none'}", flush=True)
+        o = r["overhang"] or {}
+        print(f"::notice title={what} {v:g}::{r['seconds']:.0f} s in all, {r['build_seconds']:.0f} s to mesh, {r.get('triangles')} triangles, {(r.get('peak_bytes') or 0) / 1e9:.2f} GB, "
+              f"{r['volume_mm3']:.0f} mm3, overhang {o.get('significant_mm2')} mm2 and {o.get('ignored_narrow_mm2')} mm2 in patches under 0.6 mm wide, failed: {'; '.join(bad) or 'none'}", flush=True)
     return 0 if ok else 1
 
 

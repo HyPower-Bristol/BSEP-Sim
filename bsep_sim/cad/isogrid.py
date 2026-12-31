@@ -9,6 +9,8 @@ import math
 
 import numpy as np
 from scipy import ndimage
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 from bsep_sim.cad import body
 from bsep_sim.structures.isogrid import families
@@ -140,13 +142,43 @@ def heights(P, spec, mount, u, th):
             band = np.maximum(band, np.where((u >= u[i0]) & (u <= u[i1]), h, 0))
     H = np.maximum(H * inside[:, None], band[:, None]) * hmm
     H = ndimage.gaussian_filter(H, body.SOFT, mode=("nearest", "wrap"))      # breaks the rib edges, as body._surface does
+    return np.minimum(H, hmm * clear(P, spec, mount, u, th))      # a limit, not a factor: two slopes would add up
+
+
+def clear(P, spec, mount, u, th):
+    """Limit on the ribs over the grid u x th, as a share of their height: 0 beside a lug or a trunnion web."""
+    keep = np.ones((len(u), len(th)))
     if mount and mount["type"] != "plate":
         from bsep_sim.cad import mounts
-        for ang, eye, foot, clear in mounts.footprints(P, mount):
+        r = np.interp(u, P["wall"]["z"], P["wall"]["ro"])
+        for ang, eye, foot, gap in mounts.footprints(P, mount):
             past = u - np.clip(u, foot, eye)
             d = np.angle(np.exp(1j * (th - math.radians(ang))))
-            H = np.minimum(H, hmm * _smooth((np.hypot(past[:, None], r[:, None] * d[None, :]) - clear) / fade))      # a limit, not a factor: two slopes would add up
-    return H
+            keep = np.minimum(keep, _smooth((np.hypot(past[:, None], r[:, None] * d[None, :]) - gap) / _fade(spec)))
+    return keep
+
+
+def _whole(H, share, hmm, r):
+    """Rib heights H over the grid with the scraps of pockets filled: where a lug, a mark or a hoop cuts the pattern short (share: the limit there), a pocket that
+    would still show less than half of an ordinary one becomes solid."""
+    lab, count = ndimage.label(H < 0.5 * hmm)
+    seam = (lab[:, 0] > 0) & (lab[:, -1] > 0)      # the grid closes on itself
+    lab = connected_components(coo_matrix((np.ones(seam.sum()), (lab[seam, 0], lab[seam, -1])), shape=(count + 1, count + 1)), directed=False)[1][lab]
+    w = np.broadcast_to(1.0 / r[:, None], H.shape)      # the area of a grid cell in cells of the pattern, whose width follows the wall
+    area, shown = (np.bincount(lab.ravel(), (w * on).ravel()) for on in (H < 0.5 * hmm, (H < 0.5 * hmm) & (H < (share - 0.4) * hmm)))
+    scrap = (area > 0) & (shown < 0.5 * np.median(area[area > 0]))
+    pad = H.shape[1] // 4
+    near = ndimage.distance_transform_edt(np.pad(lab, ((0, 0), (pad, pad)), mode="wrap") == lab[H >= 0.5 * hmm][0], return_distances=False, return_indices=True)[:, :, pad:-pad]
+    return np.where(scrap[lab[near[0], (near[1] - pad) % H.shape[1]]], hmm, H)
+
+
+def _over(P, spec, mount, r, u, th):
+    """Height of skin and ribs over the wall on the grid u x th, all the way round, measured along the radius (mm)."""
+    skin, hmm = spec["skin"] * 1e3, spec["rib_h"] * 1e3
+    keep, beside = plain(P, spec, u, th), clear(P, spec, mount, u, th)
+    H = np.minimum(_whole(heights(P, spec, None, u, th), np.minimum(keep, beside), hmm, r), hmm * beside)
+    T = np.minimum(skin + H, (skin + hmm) * keep) * np.hypot(1.0, np.gradient(r, u))[:, None]      # thickness is normal to the wall: taken radially, divided by cos
+    return _held(u, r, T, spec), keep
 
 
 def plain(P, spec, u, th):
@@ -198,12 +230,8 @@ def shell(P, spec, mount=None, h=0.8, split=None, upper=False, hidden=True):
     nth = int(min(max(circ / h, spec["cells"] * ROWS / 4), 1400))
     u = np.linspace(u0, u1, int(math.ceil((u1 - u0) / h)) + 1)
     th = 2 * np.pi * np.arange(nth) / nth
-    H = heights(P, spec, mount, u, th)
     r = np.interp(u, u_w, r_w)
-    slope = np.hypot(1.0, np.gradient(r, u))                                # thickness is normal to the wall: taken radially, divided by cos
-    keep = plain(P, spec, u, th)
-    T = np.minimum(spec["skin"] * 1e3 + H, (spec["skin"] + spec["rib_h"]) * 1e3 * keep) * slope[:, None]
-    T = _held(u, r, T, spec)
+    T, keep = _over(P, spec, mount, r, u, th)
     # bare wall sits just under the body in a part. The view draws it just over, since its body is tessellated on its own and the two would cut each other
     out = r[:, None] + (np.where(T < 0.1, T - 0.1, T) if hidden else T + LIFT)
     ri = r - SINK
@@ -259,8 +287,7 @@ def _raised(G, step):
     nth = int(min(2 * math.pi * float(max(P["wall"]["ro"])) / step, 1600))
     r = np.interp(u, G["u"], G["ro"])
     th = 2 * np.pi * np.arange(nth) / nth
-    T = np.minimum(heights(P, spec, P.get("mount"), u, th) + spec["skin"] * 1e3, (spec["skin"] + spec["rib_h"]) * 1e3 * plain(P, spec, u, th))
-    T = _held(u, r, T * np.hypot(1.0, np.gradient(r, u))[:, None], spec)
+    T = _over(P, spec, P.get("mount"), r, u, th)[0]
     return u, np.c_[T, T[:, :1]]
 
 

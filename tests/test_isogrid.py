@@ -279,3 +279,24 @@ def test_every_pattern_prints_without_support_beside_lugs_and_marks(engine, patt
     if pattern == "hex":
         (V, F, _), _, _ = solid.shell(P, dict(SPEC, pattern=pattern, self_support=False), mount, 0.5)
         assert overhang(V[F].astype("float32"), 45.0, bed_tol=-1e9)["significant_mm2"] > 1000      # the check sees them when the underside is off
+
+
+@pytest.mark.parametrize("pattern", ["iso", "ortho", "diamond", "hex"])
+def test_no_scraps_of_pockets_are_left_beside_a_lug_or_a_mark(engine, pattern):
+    """Where a lug or a mark cuts the pattern short, a pocket shows at least half of itself or is filled. It used to end in slits and tiny triangles."""
+    from scipy import ndimage
+    from bsep_sim.engine.config import Mount
+    mount, spec = Mount(type="lugs").model_dump(), Isogrid(pattern=pattern).model_dump()
+    u, th = np.linspace(*solid.extent(engine, spec), 300), 2 * np.pi * np.arange(700) / 700
+    r = np.interp(u, engine["wall"]["z"], engine["wall"]["ro"])
+    hmm, share = spec["rib_h"] * 1e3, solid.clear(engine, spec, mount, u, th)
+    H = solid.heights(engine, spec, None, u, th)
+
+    def scraps(H):
+        lab, n = ndimage.label(np.roll((H < 0.5 * hmm) & (H < (share - 0.4) * hmm), 350, axis=1))      # the seam away from the lugs
+        area = ndimage.sum(np.broadcast_to(1 / r[:, None], H.shape), lab, range(1, n + 1))
+        cut = np.isin(np.arange(1, n + 1), lab[:, [0, -1]])      # a pocket over the seam is counted in two halves
+        return int((area[~cut] < 0.5 * np.median(area)).sum())
+    tidy = solid._whole(H, share, hmm, r)
+    assert (tidy >= H - 1e-9).all() and np.isclose(tidy, H).mean() > 0.6
+    assert scraps(tidy) == 0 < scraps(H)
