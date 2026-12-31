@@ -300,3 +300,9 @@ def test_no_scraps_of_pockets_are_left_beside_a_lug_or_a_mark(engine, pattern):
     tidy = solid._whole(H, share, hmm, r)
     assert (tidy >= H - 1e-9).all() and np.isclose(tidy, H).mean() > 0.6
     assert scraps(tidy) == 0 < scraps(H)
+
+
+def test_a_mark_the_cad_parts_leave_out_does_not_stop_the_ribs(engine):
+    from bsep_sim.engine.config import Engraving
+    marks = Engraving(marks=[dict(text="UP", place="lug")]).model_dump()
+    assert solid.plain(dict(engine, engraving=marks), Isogrid().model_dump(), np.linspace(0, 100, 20), np.linspace(0, 6.3, 30)).min() == 1.0

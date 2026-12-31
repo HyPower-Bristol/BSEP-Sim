@@ -212,3 +212,10 @@ def test_repeats_fit_the_way_round(cfg):
     assert logo["copies"] > 1 and not any("overlaps itself" in w for w in logo["warnings"])
     more = row(text="UP", size=0.012, copies=logo["copies"] + 3)
     assert more["copies"] == logo["copies"] + 3 and any("overlaps itself" in w for w in more["warnings"])      # only a band is cut to fit
+
+
+def test_a_hairline_logo_is_refused_in_words(P):
+    pytest.importorskip("manifold3d")
+    hair = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 10" fill="none" stroke="black" stroke-width="0.001"/></svg>'
+    row = engraving.build(P, spec(dict(svg=hair, size=0.03)))[0]
+    assert "too fine" in row["error"]

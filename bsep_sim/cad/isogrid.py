@@ -191,7 +191,7 @@ def plain(P, spec, u, th):
     fade = _fade(spec)
     r = np.interp(u, P["wall"]["z"], P["wall"]["ro"])[:, None]
     for row in engraving.build(P, dict(P["engraving"], marks=[m for m in marks if m["place"] != "flange"]), h=0.25):
-        if "error" in row:
+        if "V" not in row:      # an error, or a place only the full render draws
             continue
         mark = [m for m in marks if m["place"] != "flange"][row["index"]]
         for c, V in enumerate(np.split(row["V"], row["copies"])):

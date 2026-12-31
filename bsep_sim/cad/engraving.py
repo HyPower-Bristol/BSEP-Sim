@@ -538,6 +538,8 @@ def build(P, spec, h=0.12, skin=False):
             flat, F, wall = solid(points, F2, rim, d0, d1)
             if not skin and importlib.util.find_spec("manifold3d"):
                 flat, F, wall = sloped(flat, F, points, rim, d0, d1, mark["mode"] == "raised", slope(P, mark, points[:, 1]))
+                if not len(F):
+                    raise ValueError("the drawing is too fine to show at this size")
             if skin:      # the face on the wall is never seen
                 keep = np.r_[0:len(F2), 2 * len(F2):len(F)]
                 F, wall = F[keep], wall[keep]
