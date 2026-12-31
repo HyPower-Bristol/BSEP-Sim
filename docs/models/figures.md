@@ -164,7 +164,7 @@ The measured traces of a fire with the prediction dashed over them. See [After t
 <a id="fig-anim-export"></a>
 ### Saving an animation as video
 
-The record button of the 3-D view saves what is on screen as a WebM file.
+The record button of the 3-D view saves what is on screen as a WebM file, or as MP4 in a browser that cannot write WebM.
 
 ## References
 

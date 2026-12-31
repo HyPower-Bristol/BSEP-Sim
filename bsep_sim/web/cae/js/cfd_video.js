@@ -107,11 +107,19 @@
     text(g, Q.label + (Q.unit ? ', ' + Q.unit : '') + (Q.log ? ' (log scale)' : ''), x, y - 10, 20, INK);
   };
   const wallPath = (g, m, X, Y, sign) => { g.beginPath(); m.wall.x.forEach((x, i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(sign * m.wall.r[i]))); g.stroke(); };
+  /* the picture blurred by 18 px. Safari has no canvas filter: there it is drawn small and stretched back over itself at 25 small offsets */
+  const halo = (g, img, x, y, w, h) => {
+    if ('filter' in g) { g.filter = 'blur(18px)'; return g.drawImage(img, x, y, w, h); }
+    const pad = 60, t = canvas(Math.ceil((w + 2 * pad) / 10), Math.ceil((h + 2 * pad) / 10)), k = t.getContext('2d'), sx = t.width / (w + 2 * pad), sy = t.height / (h + 2 * pad);
+    k.imageSmoothingQuality = 'high'; k.globalCompositeOperation = 'lighter'; k.globalAlpha = 1 / 25;
+    for (const dx of [-28, -14, 0, 14, 28]) for (const dy of [-28, -14, 0, 14, 28]) k.drawImage(img, (pad + dx) * sx, (pad + dy) * sy, w * sx, h * sy);
+    g.drawImage(t, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
+  };
   /* the flat section, both halves. Returns the maps from metres to pixels */
   const section = (g, m, key, f, box) => {
     const L = m.x1 - m.x0, s = Math.min(box.w / L, box.h / (2 * m.r1)), w = L * s, h = 2 * m.r1 * s, x0 = box.x + (box.w - w) / 2, y0 = box.y + (box.h - h) / 2;
     const X = x => x0 + (x - m.x0) * s, Y = r => y0 + h / 2 - r * s; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; const img = image(m, key, f, true); g.drawImage(img, x0, y0, w, h);
-    if (key === 'glow') { g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(18px)'; g.drawImage(img, x0, y0, w, h); g.restore(); }
+    if (key === 'glow') { g.save(); g.globalCompositeOperation = 'lighter'; halo(g, img, x0, y0, w, h); g.restore(); }
     g.strokeStyle = INK; g.lineWidth = 3; wallPath(g, m, X, Y, 1); wallPath(g, m, X, Y, -1); 
     return { X, Y, x0, y0, w, h, s };
   };
@@ -289,7 +297,7 @@
       let blob, ext;
       if (kind === 'png') { at(out, m, Math.min(S.frame, frames(m) - 1)); blob = await new Promise(r => out.toBlob(r, 'image/png')); ext = 'png'; }
       else { blob = await L.record(out, frames(m), fps(), i => at(out, m, i), job); ext = /mp4/.test(blob.type) ? 'mp4' : 'webm'; }
-      saveBlob(blob, name + '.' + ext); S.note = 'Saved ' + name + '.' + ext + ', ' + (blob.size / 1e6).toFixed(1) + ' MB';
+      saveBlob(blob, name + '.' + ext); S.note = 'Saved ' + name + '.' + ext + ', ' + (blob.size / 1e6).toFixed(1) + ' MB' + L.slow(job);
     } catch (e) { S.note = job.stop ? 'Cancelled. Nothing was saved.' : 'Not saved: ' + e.message; }
     S.job = null; draw();
   };

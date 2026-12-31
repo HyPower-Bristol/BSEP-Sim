@@ -130,7 +130,13 @@ async function download(url, body, name) {
   const cd = r.headers.get('content-disposition') || '', m = /filename="([^"]+)"/.exec(cd);
   saveBlob(await r.blob(), name || (m && m[1]) || 'export.txt');
 }
-function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500) }
+function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 40000) }      // Safari can still be reading a large file seconds later
+/* the video formats this browser says it records, best first: MP4 where the frames can be recorded again in another format, WebM first for a live recording */
+const videoTypes = live => {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return [];
+  const mp4 = ['video/mp4;codecs=avc1.640028', 'video/mp4'], webm = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return (live ? [...webm, 'video/mp4'] : [...mp4, ...webm]).filter(t => MediaRecorder.isTypeSupported(t));
+};
 const saveText = (text, name, type) => saveBlob(new Blob([text], { type: type || 'text/csv' }), name);
 const fuelSupplyT = c => { const o = c.operating || {}, k = (c.cooling || []).find(k => k.coolant === o.fuel); return k ? k.T_in : o.fuel_T || 293.15 };          // where the fuel reaches the engine: the inlet of the jacket it cools
 const csvSafe = v => (/^[=+\-@\t\r]/.test(v) && !isFinite(v) ? "'" + v : v);                     // text a spreadsheet would run as a formula

@@ -35,6 +35,11 @@
   .xyt .cap .sub{display:none}
   .xyt .act{gap:6px}
   table.mt{display:block;overflow-x:auto}
+  table.q td.v input{width:76px}
+  table.q td.v select{max-width:112px!important}
+  table.q td.v u{min-width:30px}
+  table.q td.s{width:76px;padding-left:4px}
+  .tpls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tcp table.q td.sy{width:auto}
   .tcp table.q td.v{white-space:normal}
 }
@@ -57,3 +62,28 @@ table.q td.v:has(input),table.q td.v:has(select){white-space:nowrap}
 .panelbox{min-width:0}
 @media (max-width:700px){.natpage .cbd{overflow-x:auto}.natpage{max-width:100%}}
 @media (max-width:480px){.ctx .sel.mod{min-width:0;max-width:150px;display:block;line-height:20px;overflow:hidden;text-overflow:ellipsis}.ctx label:first-child{font-size:0}.ctx label:first-child .sel{font-size:12px}}
+/* a narrow picture (js/view.js, SLIM): the colour key is a strip above the section or below the 3-D engine, not a box on top of it */
+.vp,.v3big{container:picture / inline-size}
+.legend .ls{display:none}
+@container picture (max-width:499px){
+  .vp .legend,.v3root .v3leg{left:8px;right:8px;top:8px;padding:3px 8px 4px}
+  .legend:has(.ls)>:not(.ls,.lk){display:none!important}
+  .legend .ls{display:block}
+  .legend .ls .lsw{width:100%!important;height:9px!important;margin:2px 0 1px!important}
+  .legend .lsn{display:flex;justify-content:space-between;font-size:10.5px;line-height:12px}
+  .legend .lsh{font-size:11px;line-height:13px}
+  .v3root .v3leg{top:auto;bottom:8px}
+  .v3root .v3bar{left:8px;max-width:none}
+  .v3root .v3s{display:none}
+  .v3root .v3b{padding:2px 5px}
+  .v3root .v3tri{bottom:56px;width:46px;height:46px}
+  .v3root .v3cap{left:62px;right:8px;bottom:56px;white-space:pre-line}
+  .v3root .v3exp{width:auto;left:8px}
+  .v3root .v3prev{width:100%;height:auto;aspect-ratio:16 / 9}
+  .vp .vtri{display:none}
+  .vp .tblock{right:8px;white-space:pre-line}
+}
+.title>span{white-space:nowrap}
+.title>span:not(.tm,.sp){overflow:hidden;text-overflow:ellipsis}
+.title .tm{padding-left:8px}
+.natpage .v3r{display:inline-flex;align-items:center;gap:6px}

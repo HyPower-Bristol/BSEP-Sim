@@ -19,6 +19,8 @@ bsep serve
 
 `--port N` changes the port and `--workers N` the number of calculations that can run at once. Only your own computer can connect.
 
+The app is checked in Chromium, Firefox and WebKit on Linux. WebKit is the engine inside Safari, but Safari on a Mac is untested. In a window narrower than about 500 px the colour key is a strip above or below the engine, and what does not fit in a toolbar is behind its » button.
+
 The first time it opens, the app shows a made-up demo engine of 3 kN that burns LOx and IPA at 40 bar. After that it opens the last design you used.
 
 ## The window

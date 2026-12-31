@@ -349,9 +349,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W36 | Sensitivity tornado | 3 Works, unchecked |  | view only |
 | W37 | Engine dashboard (hybrid UI: inputs left, KPIs, wall curve, flags, hand check) | 3 Works, unchecked |  | view only |
 | W38 | Print and light/dark, colour-blind-safe lines and heat ramp | 2 Partial |  | Colour-blind safety not audited |
-| W39 | 3-D view looks (simple, metal, full render) and export of a picture or turntable video | 3 Works, unchecked |  | View only. A look model that the CAD parts do not build. Safari and Firefox are untested |
+| W39 | 3-D view looks (simple, metal, full render) and export of a picture or turntable video | 3 Works, unchecked |  | View only. A look model that the CAD parts do not build. Pictures and videos were checked in Chromium and Firefox 162 and WebKitGTK 2.52 with a software renderer. Safari on a Mac and a real graphics card are untested |
 | W40 | Path-traced picture, turntable and build-up video of the finished body with Blender | 3 Works, unchecked |  | Needs Blender 4.0 or later. A look model that the CAD parts do not build |
-| W41 | Build-up animation of the engine with coolant flow from the cooling results, played in the 3-D view and saved as video | 3 Works, unchecked |  | First cooling circuit only. Flow is slowed by a stated factor. Safari and Firefox are untested |
+| W41 | Build-up animation of the engine with coolant flow from the cooling results, played in the 3-D view and saved as video | 3 Works, unchecked |  | First cooling circuit only. Flow is slowed by a stated factor. Saved as video in Chromium and Firefox 162 and WebKitGTK 2.52. Safari on a Mac is untested |
 | W42 | One solid engine with true surfaces for the Full render look, Blender renders and the build-up | 3 Works, unchecked |  | Not validated against anything. A look model, not the CAD parts, and nothing decorative is strength checked. Needs build123d (bsep-sim[solid]) |
 
 ## Cross-cutting

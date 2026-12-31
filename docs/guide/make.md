@@ -197,7 +197,7 @@ The scalloped flange and the direct stress in the ribs have a [strength check](#
 <figcaption>The full render look.</figcaption>
 </figure>
 
-With Blender 4.0 or later installed, the same page also renders a picture, a turntable or a 50 s build-up video of the same engine with traced light. The build-up video puts the engine together from the pieces of its own solid, with close-ups of the channel ends, the throat, the flange, a thread with its fitting, and the engraving. Its labels carry numbers of the design. Its coolant streaks follow the real channels, but their speed and colour are illustrative. Cut engraving is left out of it. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
+With Blender 4.0 or later installed, the same page also renders a picture, a turntable or a 50 s build-up video of the same engine with traced light. The build-up video puts the engine together from the pieces of its own solid, with close-ups of the channel ends, the throat, the flange, a thread with its fitting, and the engraving. Its labels carry numbers of the design. Its coolant streaks follow the real channels, but their speed and colour are illustrative. Cut engraving is left out of it. It takes minutes to hours without a graphics card Blender can use. Pictures and videos made in the app itself work in Chrome and Firefox. Firefox saves video as WebM and the others as MP4. They also work in WebKit, the engine inside Safari, on Linux. Safari itself is untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
 
 ### Build-up animation
 
