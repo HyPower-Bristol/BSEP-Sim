@@ -443,6 +443,21 @@ def label(mark, k):
     return mark.get("text") or artwork.NAMES.get(mark.get("art")) or f"logo {k + 1}"
 
 
+def _under_mount(P, V):
+    """Whether any point of a mark on the wall (CAD frame) lies under a lug of the mount."""
+    spec = P.get("mount")
+    if not spec or spec["type"] == "plate":
+        return False
+    from bsep_sim.cad import mounts
+    g = mounts.layout(P, spec)
+    outline = np.asarray(mounts._lug(P, spec, g)[0])
+    u = V[:, 2] - P["frame"]["zc0"]
+    r, th = np.hypot(V[:, 0], V[:, 1]), np.arctan2(V[:, 1], V[:, 0])
+    near = (u >= outline[:, 0].min()) & (u <= outline[:, 0].max())
+    half = 0.9 * spec["lug_t"] * 1e3      # half the web where it meets the wall
+    return any((near & (np.abs(np.angle(np.exp(1j * (th - math.radians(a))))) * r < half)).any() for a in mounts._angles(spec, spec["type"]))
+
+
 def build(P, spec, h=0.12, skin=False):
     """[dict(name, mode, place, V, F, N (per corner), warnings)] of the marks that are on. A mark that cannot be drawn has error instead of meshes.
 
@@ -485,6 +500,8 @@ def build(P, spec, h=0.12, skin=False):
             Vs.append(V)
             Ns.append(corner)
         row.update(V=np.vstack(Vs), F=np.vstack(Fs), N=np.vstack(Ns))
+        if mark["place"] != "flange" and _under_mount(P, row["V"]):
+            row["warnings"].append("A mount lug stands on the mark. Turn the mark or the mount.")
     return out
 
 

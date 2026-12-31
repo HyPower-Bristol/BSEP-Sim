@@ -234,3 +234,19 @@ def test_the_live_view_ribs_leave_marks_bare_on_their_own_side(engine):
     assert height[ring & (np.abs(th + 60.0) < 4)].max() < 0.05 < height[ring & (np.abs(th - 60.0) < 4)].max()      # CAD angle 60 is the body frame's -60
     raised = height > 0.05
     assert np.mean(np.sum(N[raised, :2] * V[raised, :2], axis=1) > 0) > 0.6
+
+
+@pytest.mark.parametrize("pattern", ["hex", "iso"])
+def test_each_run_of_ribs_ends_on_a_hoop_and_stops_before_pinholes(engine, pattern):
+    spec = Isogrid(pattern=pattern, throat_gap=0.02, self_support=False).model_dump()
+    u = np.linspace(*solid.extent(engine, spec), 1500)
+    H = solid.heights(engine, spec, None, u, np.linspace(0, 2 * np.pi, 360, endpoint=False))
+    on = H.max(axis=1) > 0.9 * spec["rib_h"] * 1e3
+    ends = np.flatnonzero(np.diff(np.r_[False, on, False].astype(int)))
+    assert len(ends) >= 2
+    for i in np.r_[ends[::2], ends[1::2] - 1]:      # a full ring within a rib width of each end of each run
+        near = np.abs(u - u[i]) <= spec["rib_w"] * 1e3
+        assert H[near].min(axis=1).max() > 0.9 * spec["rib_h"] * 1e3
+    r = np.interp(u, engine["wall"]["z"], engine["wall"]["ro"])
+    pocket = 2 * np.pi * r / spec["cells"] * (1 if pattern == "hex" else 1 / math.sqrt(3)) - (spec["rib_w"] + spec["fillet"]) * 1e3
+    assert not on[pocket < solid.POCKET - 0.5].any()

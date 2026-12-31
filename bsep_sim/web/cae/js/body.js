@@ -31,7 +31,7 @@
       + (e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
       + (e && e.d ? e.d.notes.map(t => '<div class="note">' + H(t) + '</div>').join('') : '')
       + (e && e.d ? C.checkTable(e.d.body_checks) : '')
-      + '<div class="note">Preview in the Plain 3-D view. Build the Engine assembly, Flange or a jacket under CAD parts to get them as printable parts. No result changes. Mounting lugs are under Mounting. Joints at the manifold rings are not blended.</div>';
+      + '<div class="note">Preview in the Plain 3-D view. Build the Engine assembly, Flange or a jacket under CAD parts to get them as printable parts. No result changes. Mounting lugs are under Mounting. Where a rib meets a manifold ring, the joint is not blended.</div>';
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   document.addEventListener('change', e => {

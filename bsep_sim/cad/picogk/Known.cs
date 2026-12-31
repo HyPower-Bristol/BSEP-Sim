@@ -6,7 +6,7 @@ namespace Bsep;
 /// what an older generator does with parameters written for a newer one. Keys that are notes for the reader of the file are listed with the rest.</summary>
 public static class Known
 {
-    const string Prim = "kind a b r r1 clip_n clip_p clip2_n clip2_p";
+    const string Prim = "kind a b r r1 clip_n clip_p clip2_n clip2_p chamfer";
     const string SplitKeys = "W P L b0 rn sn x_c m0";
 
     public static string[] Unknown(JsonElement root)
@@ -44,7 +44,7 @@ public static class Known
         foreach (var name in new[] { "head_ring", "exit_ring" })
         {
             var ring = At(parts, name);
-            Keys(ring, $"parts.{name}.", "cavity shell solids voids za zb area bbox port H U area_req");
+            Keys(ring, $"parts.{name}.", "cavity shell solids voids za zb area bbox port H U area_req soft_axis");
             Each(At(ring, "solids"), $"parts.{name}.solids.", Prim);
             Each(At(ring, "voids"), $"parts.{name}.voids.", Prim);
         }

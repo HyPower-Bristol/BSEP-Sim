@@ -168,3 +168,12 @@ def test_the_page_edits():
     assert (copies, art, size, swapped, shown) == (48, "bridge", 0.0085, ["plate", None, None], [True, False, True, True])
     assert Engraving.model_validate({"marks": [band]}).marks[0].art == "band"
     assert Engraving.model_validate({"marks": []}).marks == []
+
+
+def test_a_mark_under_a_mount_lug_is_reported(P):
+    from bsep_sim.cad import mounts
+    from bsep_sim.engine.config import Mount
+    held = dict(P, mount=Mount(angle=45.0).model_dump())
+    at = mounts.layout(held, held["mount"])["uc"] / P["wall"]["L"]
+    warned = lambda angle: any("lug" in w for w in engraving.build(held, spec(dict(text="I", angle=angle, station=at)))[0]["warnings"])
+    assert warned(45.0) and not warned(135.0)
