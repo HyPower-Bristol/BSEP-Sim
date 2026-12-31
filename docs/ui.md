@@ -137,7 +137,7 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | File, Save as project file | one zip with the design, the as-built engine, test data and notes |
 | Tools, Jobs | long calculations that go on while you work. See [Job list](models/job-list.md) |
 
-The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, and mm and inches.
+The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s.
 
 ## Limits
 

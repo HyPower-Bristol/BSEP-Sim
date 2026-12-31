@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 
 from bsep_sim import ranks
 from bsep_sim.cad import collector, fittings
+from bsep_sim.engine import provenance
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server import job_list
 from bsep_sim.server.job_list import JobList
@@ -191,7 +192,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     # ---- meta ----------------------------------------------------------------------------------------------------
     @app.get("/api/health")
     async def health():
-        return JSON(dict(ok=True, protocol=PROTOCOL, workers=len(st.pool.workers), ready=sum(w.ready for w in st.pool.workers),
+        return JSON(dict(ok=True, version=provenance.version_text(), protocol=PROTOCOL, workers=len(st.pool.workers), ready=sum(w.ready for w in st.pool.workers),
                          uptime_s=time.time() - st.t_start, code_stale=code_stamp() > st.stamp0 + 0.5))
 
     @app.get("/api/schema")

@@ -51,6 +51,12 @@ def code_version() -> dict:
     return out
 
 
+def version_text():
+    """The version and, in a clone, the commit: what a fault report has to name."""
+    c = code_version()
+    return c["version"] + (f" ({c['git']}{', changed' if c['changed'] else ''})" if c["git"] != "no git" else "")
+
+
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
