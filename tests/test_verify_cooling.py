@@ -153,7 +153,7 @@ def test_gas_side_selector_by_hand(basis, tmp_path):
     elif basis == "scale":
         top = dict(gas_side=dict(scale=0.7))
     elif basis == "table":
-        (tmp_path / "r.csv").write_text("# label: test\nx_over_rt,h_ratio\n-3,0.5\n0,1.5\n2,0.8\n")
+        (tmp_path / "r.csv").write_text("# label: test\nx_over_rt,h_ratio\n-3,0.5\n0,1.5\n2,0.8\n", encoding="utf-8")
         top = dict(gas_side=dict(ratio_table=str(tmp_path / "r.csv")))
     res = analysis.analyze(cfg(**top), run_regen=True, ipa_table=True)
     for xr in (-20.0, -1.5, 0.0, 1.0, 50.0):          # the ends are held beyond the table

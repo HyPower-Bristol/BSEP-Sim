@@ -8,7 +8,6 @@ import io as sio
 import math
 
 import numpy as np
-import openpyxl
 import pytest
 from CoolProp.CoolProp import PropsSI
 from rocketcea.cea_obj import CEA_Obj, add_new_fuel, add_new_oxidizer
@@ -392,6 +391,7 @@ def test_events_and_steady_window(tmp_path):
 
 def test_export_reads_back(tmp_path):
     """SHA-256 by hashlib, means over the window by numpy from the raw columns, and the workbook opened with openpyxl."""
+    openpyxl = pytest.importorskip("openpyxl")
     data, cmap, t, level = _log()
     (tmp_path / "f.csv").write_bytes(data)
     rec, o = daq.analyse(tmp_path / "f.csv", cmap, PA, win=(2.2, 6.3))
