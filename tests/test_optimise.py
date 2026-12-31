@@ -5,6 +5,8 @@ ratio for sea-level thrust), spec validation, caching, cancellation, pool, save/
 import csv
 import math
 import runpy
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -711,14 +713,23 @@ def test_the_page_begins_again_when_its_store_is_damaged(tmp_path, monkeypatch, 
 
 
 def test_the_present_memory_is_read():
-    from bsep_sim.server import tier3
-    m = tier3._memory_mb()
-    if m is None:
+    """In a process of its own: one that ran other tests can hold free memory, and a new block that lands there adds nothing."""
+    code = """if True:
+        import numpy as np
+        from bsep_sim.server.tier3 import _memory_mb
+        m = _memory_mb()
+        if m is None:
+            print("none")
+        else:
+            block = np.ones(40_000_000)      # 320 MB, given back below
+            more = _memory_mb() - m
+            del block
+            print(more, _memory_mb() - m)"""
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", check=True, cwd=ROOT).stdout.split()
+    if out == ["none"]:
         pytest.skip("this system does not give the memory of a process")
-    block = np.ones(40_000_000)                                                                # 320 MB, given back below
-    assert tier3._memory_mb() - m > 250
-    del block
-    assert tier3._memory_mb() - m < 100
+    more, left = map(float, out)
+    assert more > 250 and left < 100
 
 
 # --- limits of a study started from the page ------------------------------------------------------------------------------------------------------------------------------
