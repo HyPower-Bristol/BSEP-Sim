@@ -1,8 +1,10 @@
 """The hot-gas side case (bsep_sim.cfd.gas_case): case files, and reading a run back from files written here by hand."""
 
+import importlib.util
 import json
 import math
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -172,3 +174,21 @@ def test_result_needs_a_design(tmp_path):
     folder = fake_run(tmp_path, small())
     with pytest.raises(of.OpenFOAMError, match="design"):
         g.outside_result(folder)
+
+
+def test_jpl_run_262_bartz_against_cfd_inputs():
+    """docs/verification/bartz-calorimeter.md: Bartz with the CFD's total state, gas and wall temperature, and the model variant."""
+    spec = importlib.util.spec_from_file_location("gas_side_jpl_cfd", Path(__file__).parents[1] / "tools/gas_side_jpl_cfd.py")
+    j = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(j)
+    m = j.stations(262)
+    ratio = j.bartz_q(262) / m.q_meas
+    assert ratio[m.z_over_L == 0.603].item() == pytest.approx(1.97, abs=0.005)
+    assert ratio.min() == pytest.approx(1.33, abs=0.005) and ratio.max() == pytest.approx(2.18, abs=0.005)
+
+    c = j.conditions(262)
+    case = g.build(j.Nozzle(), c["p0"], c["T0"], c["gamma"], j.R_AIR, c["mu0"], j.PR, c["wall"], 24, 200)
+    files = j.variant(case, "SpalartAllmaras", c).files
+    assert "0/nuTilda" in files and "0/k" not in files and "0/omega" not in files
+    assert "RASModel SpalartAllmaras" in files["constant/turbulenceProperties"] and "Prt 0.85" in files["constant/turbulenceProperties"]
+    assert files["system/fvSolution"].count("|nuTilda)") == 2
