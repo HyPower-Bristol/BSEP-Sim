@@ -35,6 +35,10 @@ def major(size, thread):
     return (NPT_MAJOR if thread == "NPT" else BSPP_MAJOR)[size]
 
 
+def label(size, thread):
+    return f"G {size}" if thread == "BSPP" else f"{size} NPT"
+
+
 def bore(size):
     """Bore of a plain fitting, mm: the inside of its tube."""
     return 25.4 * SIZE_INCH[size] - 2.0 * TUBE_WALL
@@ -74,7 +78,7 @@ def solid(size, thread):
         u = 1.5 * pitch
     else:
         u = 2.0      # seal washer
-        bar(0.0, u, 0.49 * body)
+        bar(0.0, u, 0.47 * body)
     for af, length, neck in ((body, 0.55 * body, (4.0, 0.42 * body)), (nut, 0.8 * nut, (8.0, tube))):
         hexagon(u, u + length, af)
         u += length
@@ -262,8 +266,8 @@ def rows(P):
     for ring, q in ports(P):
         f = q["fitting"]
         name, wall = f["port"], q["boss_R"] - q["major"] / 2
-        out.append(checks.row(f"{name} boss wall round the thread mm", round(wall, 3), limit, bool(wall >= limit - 1e-9),
-                              f"{f['size']} {f['thread']} tapped {q['tap_d']:g} mm, {q['depth']:g} mm deep. From the parameters. The stress of the pressure and of a tightened thread is NOT CHECKED"))
+        out.append(checks.row(f"{name} boss wall round the thread mm", round(wall, 2), limit, bool(wall >= limit - 1e-9),
+                              f"{label(f['size'], f['thread'])} tapped {q['tap_d']:g} mm, {q['depth']:g} mm deep. From the parameters. The stress of the pressure and of a tightened thread is NOT CHECKED"))
         a = np.asarray(q["face"], float)
         V = np.asarray(mesh(f["size"], f["thread"], f["file"], f["flip"])["u_max_mm"]) if f["file"] else solid(f["size"], f["thread"])[0][:, 0].max()
         swept = outlet.bar(dict(a=a + 0.5 * np.asarray(q["axis"]), b=a + float(V) * np.asarray(q["axis"]), r=q["sweep_r"]))

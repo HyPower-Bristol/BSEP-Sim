@@ -868,7 +868,7 @@ class FittingPort(_M):
 
 
 class Fittings(_M):
-    """Fittings shown on the 3-D view. Display only: no solver reads them."""
+    """Coolant port fittings. Size and thread set the tapped ports of the CAD parts and the 3-D view. No solver reads them."""
     inlet: FittingPort | None = None
     outlet: FittingPort | None = None
 
@@ -1024,7 +1024,7 @@ class EngineConfig(_M):
     coating: Coating | None = Field(None, description="thermal-barrier coating layer with bond-line check (off by default)")
     channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
     screens: Screens | None = None
-    fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
+    fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings: they set the tapped ports of the CAD parts and are drawn in place (off by default)")
     collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, in the 3-D view and the CAD parts")
     body: Body | None = Field(None, description="outside ribs and a scalloped flange (off by default)")
     isogrid: Isogrid | None = Field(None, description="rib pattern on the outer shell (off by default)")

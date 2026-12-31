@@ -220,9 +220,31 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 - STEP files. Voxels give a mesh
 - Overhangs on the skirt of the head manifold and on channel roofs just above the throat can fail on some designs
 
-## Fittings on the 3-D view
+## Fittings
 
-`bsep_sim/cad/fittings.py` draws the coolant inlet and outlet fittings chosen in Make > Fittings (config block `fittings`, off by default). The plain shape comes from the standard NPT and BSPP thread sizes, and its other proportions are our own. A user's maker models (STL or STEP) are read from `~/.bsep-sim/fittings`, or the folder named by `BSEP_FITTINGS_DIR`. This is a preview: the CAD parts, mass, checks and solvers do not include the fittings.
+Make > Fittings chooses the coolant inlet and outlet fittings (config block `fittings`, off by default). `bsep_sim/cad/fittings.py` holds the port sizes, the shape and the checks. No solver reads the block and the mass leaves the fittings out.
+
+**The port.** The parts take the hole, its depth and the boss from the size and thread. Without a fitting a port keeps the default, G 1/2. A size set by hand in the parameters wins.
+
+| Thread | 1/4 | 3/8 | 1/2 | 3/4 |
+|---|---|---|---|---|
+| NPT, hole for the tap, mm | 11.11 | 14.68 | 18.26 | 23.42 |
+| BSPP (G), hole for the tap, mm | 11.8 | 15.25 | 19.0 | 24.5 |
+
+- The BSPP drills agree with a published drill table. The NPT ones are the usual drills for tapping without a reamer. They were not compared with a table, only checked to lie between the minor diameters at the two ends of the hand-tight thread.
+- Depth is 8.8 thread pitches and the boss leaves 1.02 mm of metal round the thread. Both are the proportions of the G 1/2 port the parts had before (ASSUMPTION for the other sizes).
+- With a fitting chosen, the inlet boss is long enough for its thread below a face machined square, and it moves out until a spanner clears the engine. A spanner's turning circle is taken as in [Outside port](#outside-port).
+- Where a small thread has a hole narrower than the flow bore, a cone joins the two.
+
+**The fitting.** The plain shape is one closed solid with the standard thread diameters and hexagon sizes. Its length and its bore (tube wall 1.6 mm) are our own (ASSUMPTION). A user's maker models (STL or STEP) are read from `~/.bsep-sim/fittings`, or the folder named by `BSEP_FITTINGS_DIR`. The part `fittings` of `bsep cad` writes them where they sit on the engine. It needs no PicoGK. The Engine assembly saves the same file beside its own mesh and never joins the two, because the fittings are not printed.
+
+| Check | Limit |
+|---|---|
+| Boss wall round the thread | the least wall of the print |
+| Spanner room to the engine | 0 mm. Ribs, isogrid and mounts are not counted |
+| Speed in the fitting | for information, with one velocity head in bar (UNVALIDATED) |
+
+The stress in the boss from the coolant pressure and from a tightened taper thread is NOT CHECKED, and nor is the loss of the fitting in the jacket pressure drop. Give that loss under [Fittings, manifolds and turns](supply-losses.md).
 
 ## Body features
 
@@ -308,7 +330,7 @@ Make > Pictures and video also renders the same engine with Blender (4.0 or late
 
 `cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install 'bsep-sim[solid]'`). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it. Its flange has petals wider than the CAD part's: 2 hole diameters of metal round each bolt where the pitch leaves room, and never under 1.5, the nominal and least edge distance given for NASA RP-1228 (Barrett 1990). The figures come from a search extract: the page itself has not been read. The CAD part's own flange has about 1.1 and no check of it.
 
-Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so.
+Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so. That happens at the inlet boss with a 1/4 or 3/8 inch inlet fitting. With a 3/4 inch one the outlet and fin blends go too, and a seam can show between the inner wall and the outside.
 
 The CAD parts are still made by PicoGK and are the ones to print. These differ in the solid engine and are not in the CAD parts:
 
@@ -329,7 +351,7 @@ How the fuel leaves the cooling jacket is the config block `collector`, chosen u
 
 ### Outside port
 
-A tapped boss stands on the flange beside the chamber and faces the nozzle. A passage sloped at 50 degrees leads from the head ring out to it. It has the thread sizes of the inlet boss. Its tapped hole is upright on the build plate and the passage is steep enough to print without support, and nothing is bored through the flange. The boss stands far enough out for a spanner to turn the fitting's nut beside the chamber: the turning circle is taken as 1.05 times the flats of the chosen fitting's hex (ASSUMPTION), a 1/2 inch one if none is chosen, plus 1 mm. A round lobe of the flange carries the boss, so the rim and the bolt circle stay where they are. The boss sits between two flange bolts. Check rows give the room left for the bolt heads and for the spanner, and an estimate of the pressure lost in the passage (UNVALIDATED, textbook loss coefficients, not part of the solved jacket pressure drop). Ribs and isogrid on the wall are not counted. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
+A tapped boss stands on the flange beside the chamber and faces the nozzle. A passage sloped at 50 degrees leads from the head ring out to it. Its thread is that of the [outlet fitting](#fittings), G 1/2 if none is chosen. Its tapped hole is upright on the build plate and the passage is steep enough to print without support, and nothing is bored through the flange. The boss stands far enough out for a spanner to turn the fitting's nut beside the chamber: the turning circle is taken as 1.05 times the flats of the chosen fitting's hex (ASSUMPTION), a 1/2 inch one if none is chosen, plus 1 mm. A round lobe of the flange carries the boss, so the rim and the bolt circle stay where they are. The boss sits between two flange bolts. Check rows give the room left for the bolt heads and for the spanner, and an estimate of the pressure lost in the passage (UNVALIDATED, textbook loss coefficients, not part of the solved jacket pressure drop). Ribs and isogrid on the wall are not counted. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
 
 ### Built-in manifold
 

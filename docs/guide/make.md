@@ -112,7 +112,7 @@ These pages add to the outside of the engine or change how it is drawn. Each is 
 
 | Page | Adds | In the CAD parts | Strength |
 |---|---|---|---|
-| [Fittings](#fittings) | coolant inlet and outlet fittings | no | NOT CHECKED |
+| [Fittings](#fittings) | coolant inlet and outlet fittings, and ports to match | ports yes, fittings as a separate file | NOT CHECKED |
 | [Fuel outlet](#fuel-outlet) | the way the fuel reaches the injector | yes, except the topology version | [partly checked](#mount-and-flange-strength), UNVALIDATED |
 | [Body features](#body-features) | throat ribs, scalloped flange, flange size, ring ribs | yes, except the ring ribs | [checked](#mount-and-flange-strength), UNVALIDATED |
 | [Pictures and video](#pictures-and-video) | looks and exports | no | not used |
@@ -124,7 +124,15 @@ The CAD parts with these features have not been built and checked with PicoGK, w
 
 ## Fittings
 
-**Fittings** draws a fitting at each coolant port. Choose a size from 1/4 to 3/4 inch and a thread, male NPT or male BSPP. The shape is a plain one made from the standard thread sizes. To draw a maker's model, put its STL or STEP file in `~/.bsep-sim/fittings` and pick it under **Shape**. This is a preview, and the CAD parts, mass and checks leave the fittings out. The [Full render look](#the-full-render-look) draws its own tube fitting from the chosen size, with a G 1/2 port thread at every size. More on the [CAD parts page](../models/cad-parts.md#fittings-on-the-3-d-view).
+**Fittings** puts a fitting on each coolant port. Choose a size from 1/4 to 3/4 inch and a thread, male NPT or male BSPP.
+
+![The demo engine with a 1/2 NPT inlet fitting and a G 3/8 outlet fitting](../img/app/make-fittings.webp)
+
+The size sets the port, too. In the CAD parts and in the 3-D view the tapped hole and its boss are made for the thread you chose, and the boss moves out until a spanner fits round the fitting. With no fitting chosen, a port is tapped G 1/2.
+
+The card checks the metal round each thread and the room for the spanner, and gives the coolant speed in the fitting. It does not check the stress from the pressure or from tightening the thread (NOT CHECKED). The fittings are bought parts, so they are never part of a printed mesh and the mass leaves them out. **Save the fittings, STL** gives them in the coordinates of the CAD parts, and the **Engine assembly** page shows them in place.
+
+The shape is a plain one made from the standard thread sizes. To use a maker's model, put its STL or STEP file in `~/.bsep-sim/fittings` and pick it under **Shape**. Choose its size and thread as well, because the file does not change the port. More on the [CAD parts page](../models/cad-parts.md#fittings).
 
 ## Fuel outlet
 

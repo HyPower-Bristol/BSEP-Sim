@@ -82,7 +82,7 @@ PLACE = {"chamber": "at the chamber", "throat": "at the throat", "exit": "at the
          "points": "as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m"}
 UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
-    "fittings": "Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).",
+    "fittings": "Fittings of the coolant ports, drawn on the 3-D view. Their size and thread set the tapped ports of the CAD parts. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings).",
     "body": "Outside features of the body. No solver reads them. The scalloped flange has a strength check, the ribs have none. See [CAD parts](../models/cad-parts.md#body-features).",
     "isogrid": "A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/cad-parts.md#isogrid).",
     "mount": "How the engine is held. No solver reads it. Its strength checks are UNVALIDATED. See [CAD parts](../models/cad-parts.md#mounting).",

@@ -462,7 +462,7 @@ def ports(E):
         a, c, d = flip(s["a"]), flip(port["face"]), np.array([d[0], -d[1], -d[2]])
         out.append(dict(name=name, root=a, face=c, d=d / np.linalg.norm(d), R=float(s["r"]), land=float(s["r"]) + (0.0 if abs(d[2]) > 0.99 else 3.0), bore=float(port["r"]), tap=port["tap_d"] / 2, depth=float(port["depth"]),
                         pitch=port["pitch"], size=(port.get("fitting") or dict(size="1/2"))["size"]))
-        if len(part.get("voids") or []) > 1:      # a sloped passage leads from the ring to the tapped hole
+        if name == "outlet" and len(part.get("voids") or []) > 1:      # a sloped passage leads from the ring to the tapped hole
             v = part["voids"][0]
             out[-1]["passage"] = flip(v["a"]), flip(v["b"]), float(v["r"])
     return out
@@ -562,10 +562,7 @@ class Model:
         for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), [r for r in (1.6, 1.0, 0.5) if r <= root]), ("lugs", lugs(E), (3.0, 2.0, 1.5, 1.0, 0.5))):
             add += [(what[:-1] + " root", tool.rotate(b.Axis.Z, math.degrees(a)), radii) for a in angles]
         self.tools = add
-        s = join_all(s, add, notes) if add else s
-        for p in self.ports:
-            if p["land"] > p["R"]:
-                s = s + port_collar(p)
+        s = self._with_collars(s, add, notes) if add else s
         cut = cavities(E)
         for p in self.ports:
             tip, d = p["face"], p["d"]
@@ -596,6 +593,22 @@ class Model:
         if self.whole is None:
             notes.append("The inner wall and the outside could not be joined into one solid: a seam can show in the bore.")
             self.whole = b.Compound([self.outside, self.inner])
+
+    def _with_collars(self, s, add, notes):
+        """The body with everything that stands on it, and the collars of the slanted ports. A collar added to the blended body can give a broken solid: then each goes
+        on its boss before that meets the body, which can cost the blend at its foot."""
+        collars = {p["name"] + " boss": port_collar(p) for p in self.ports if p["land"] > p["R"]}
+        said = list(notes)
+        out = join_all(s, add, notes)
+        try:
+            for c in collars.values():
+                out = out + c
+            if not collars or (out.is_valid and (out + inner_wall(self.E)).is_valid):
+                return out
+        except Exception:      # noqa: BLE001 - the kernel gives up
+            pass
+        notes[:] = said
+        return join_all(s, [(n, tool + collars[n] if n in collars else tool, radii) for n, tool, radii in add], notes)
 
     @property
     def notes(self):

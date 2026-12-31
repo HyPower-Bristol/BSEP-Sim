@@ -525,7 +525,7 @@
     /* a mesh whose positions are already in view coordinates */
     const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
     const solid = hero && hero.meshes.some(M => /^body-/.test(M.name));      // the solid engine brings its own raised engraving, and the two walls of the build-up
-    if (hero) for (const M of hero.meshes) if (M.finish !== 'cut' && (build || !/^build-/.test(M.name))) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
+    if (hero) { for (const M of hero.meshes) if (M.finish !== 'cut' && (build || !/^build-/.test(M.name))) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] }; }
     else if (this.shiny()) {
       const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
       for (const port of ['inlet', 'outlet']) {      /* on the bosses that the CAD parts build (/api/body `ports`): the middle of the face, then the way out of it */
@@ -561,7 +561,7 @@
         if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; e.shade = w.shade; }
         this.needFit = true; this.invalidate();      // the view grows to hold it
       }
-      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: w.group === 'engcut' ? 1 : 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, shade: e.shade, whole: true });
+      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: w.group === 'engcut' ? 1 : 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, shade: e.shade, whole: !!hero || w.group === 'col' });      // the axial cut takes the features off with the wall they stand on
     }
     return out;
   };

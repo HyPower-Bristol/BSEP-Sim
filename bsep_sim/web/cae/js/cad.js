@@ -64,9 +64,10 @@
   const top = () => {
     const t = A.tk[TID], d = info(); if (!(engine.cfg.cooling || []).length) return '<div class="banner">' + GL.need + '<span>The parts are cut around the cooling channels, and this design has no cooling circuit.</span></div>';
     if (t && t.err) return '<div class="banner bad">' + GL.need + '<span><b>The CAD tool is not installed here, so no part can be built.</b> ' + (/No module named '?([\w.]+)/.test(t.err) ? 'The Python package ' + H(/No module named '?([\w.]+)/.exec(t.err)[1]) + ' is missing. Install the CAD extra: pip install "bsep-sim[cad]".' : H(t.err)) + ' The page of each part still shows what it is.</span></div>'; if (!d) return C.waitBox(GL.running + ' Reading the parts of this design', 'lines');
-    let h = d.toolchain.ok ? '' : '<div class="banner bad">' + GL.need + '<span><b>The CAD tool is not installed here, so no part can be built.</b> The page of each part still shows what it is.</span></div>'; h += d.toolchain.missing.map(m => '<div class="banner bad">' + GL.need + '<span><b>' + H(m.what) + ' is missing.</b> ' + H(m.fix) + '</span></div>').join('');
+    const own = partNow() === 'fittings';      // drawn without the CAD tool
+    let h = d.toolchain.ok || own ? '' : '<div class="banner bad">' + GL.need + '<span><b>The CAD tool is not installed here, so no part can be built.</b> The page of each part still shows what it is.</span></div>'; if (!own) h += d.toolchain.missing.map(m => '<div class="banner bad">' + GL.need + '<span><b>' + H(m.what) + ' is missing.</b> ' + H(m.fix) + '</span></div>').join('');
     if (d.problems.length) h += '<div class="banner bad">' + GL.need + '<span>The parts of this design cannot be drawn: ' + H(d.problems.join('; ')) + '.</span></div>';
-    if (d.toolchain.note && d.toolchain.ok) h += '<div class="banner">' + GL.need + '<span>' + H(d.toolchain.note) + '</span></div>';
+    if (d.toolchain.note && d.toolchain.ok && !own) h += '<div class="banner">' + GL.need + '<span>' + H(d.toolchain.note) + '</span></div>';
     if (S.msg) h += '<div class="banner' + (S.bad ? ' bad' : '') + '">' + (S.bad ? GL.fail : GL.warn) + '<span>' + H(S.msg) + '</span></div>';
     return h;
   };
@@ -88,7 +89,7 @@
     const at = n.at, on = k => (at === 'all' ? k !== 'inj' && k !== 'coupon' : at === k), box = (k, x0, x1, r0, r1, sq) => [1, -1].map(q_ => '<rect x="' + X(x0).toFixed(1) + '" y="' + Math.min(Y(q_ * r0), Y(q_ * r1)).toFixed(1) + '" width="' + ((x1 - x0) * s).toFixed(1) + '" height="' + (Math.abs(r1 - r0) * s).toFixed(1) + '" rx="' + (sq || 0) + '" fill="' + (on(k) ? hot : dim) + '" stroke="' + ink + '" stroke-width="' + (on(k) ? 1.1 : 0.6) + '"/>').join('');
     const jac = (k, a, b) => { const ix = m.cx.map((x, i) => i).filter(i => m.cx[i] >= a - 1e-6 && m.cx[i] <= b + 1e-6); return [1, -1].map(q_ => '<path d="M' + ix.map(i => X(m.cx[i]).toFixed(1) + ' ' + Y(q_ * m.cr[i]).toFixed(1)).concat(ix.slice().reverse().map(i => X(m.cx[i]).toFixed(1) + ' ' + Y(q_ * out[i]).toFixed(1))).join('L') + 'Z" fill="' + (on(k) ? hot : dim) + '" stroke="' + ink + '" stroke-width="' + (on(k) ? 1.1 : 0.6) + '"/>').join(''); };
     let g = box('inj', m.xmin - 30, m.xmin - 12, 0, R0 * 1.0) + jac('chamber', m.xmin, 0) + jac('nozzle', 0, m.xmax) + box('flange', m.xmin - 10, m.xmin, R0 * 0.88, R0 * 1.42) + box('head', m.xmin + 1, m.xmin + 13, R0, R0 * 1.22, 4) + box('exit', m.xmax - 13, m.xmax - 1, R1, R1 * 1.22, 4);
-    if (at === 'fit') g += [['inlet', m.xmax - 14, R1 * 1.22], ['outlet', m.xmin + 14, R0 * 1.3]].filter(p => (engine.cfg.fittings || {})[p[0]]).map(p => '<rect x="' + X(p[1]).toFixed(1) + '" y="' + Y(p[2] + 12).toFixed(1) + '" width="' + (22 * s).toFixed(1) + '" height="' + (12 * s).toFixed(1) + '" fill="' + hot + '" stroke="' + ink + '" stroke-width="1.1"/>').join('');
+    if (at === 'fit') g += [['inlet', m.xmax - 32, R1 * 1.05], ['outlet', m.xmin + 14, R0 * 1.05]].filter(p => (engine.cfg.fittings || {})[p[0]]).map(p => '<rect x="' + X(p[1]).toFixed(1) + '" y="' + Y(p[2] + 12).toFixed(1) + '" width="' + (22 * s).toFixed(1) + '" height="' + (12 * s).toFixed(1) + '" fill="' + hot + '" stroke="' + ink + '" stroke-width="1.1"/>').join('');
     if (at === 'coupon') g += jac('coupon', m.xmin, m.xmin + 20);
     return '<svg width="' + W + '" height="' + Math.ceil(2 * cy) + '" viewBox="0 0 ' + W + ' ' + Math.ceil(2 * cy) + '" role="img" aria-label="' + H(n.label) + ' in the engine" style="display:block;max-width:100%">' + g + '<path d="M' + X(xa) + ' ' + cy + 'H' + X(xb) + '" stroke="' + ink2 + '" stroke-width=".7" stroke-dasharray="14 3 2 3"/></svg>';
   };
@@ -172,7 +173,7 @@
     }
     draw() {
       const v3 = this.begin(); if (!v3) return; const { gl, M, u, W, Hh } = v3; gl.uniform3fv(u.uCol, hexRGB(cv('--mat')) || [0.7, 0.73, 0.78]); gl.uniform3fv(u.uCut, hexRGB(cv('--a-make')) || [0.75, 0.42, 0.2]);
-      const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut ? 1 : 0); gl.uniform1f(u.uZ, z); gl.uniform1f(u.uOv, S.over ? 1 : 0); gl.uniform1f(u.uBed, this.lo[2] + 0.3);
+      const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut && !own() ? 1 : 0); gl.uniform1f(u.uZ, own() ? 1e9 : z); gl.uniform1f(u.uOv, S.over && !own() ? 1 : 0); gl.uniform1f(u.uBed, this.lo[2] + 0.3);
       for (const m of [this.b, S.fits && this.x]) {      /* the fittings on an assembly are drawn in steel and without overhang colours, as they are not printed */
         if (!m) continue; if (m === this.x) { gl.uniform3fv(u.uCol, [0.42, 0.47, 0.55]); gl.uniform1f(u.uOv, 0); }
         gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, m.n); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.SHORT, true, 0, 0);
@@ -181,9 +182,11 @@
       if (S.marks) ((this.res && this.res.overhang && this.res.overhang.patches) || []).forEach(p => { const v = p.at_xyz; if ((S.cut && v[0] * ax[0] + v[1] * ax[1] > 0.5) || v[2] > z) return; const e = document.createElement('i'), X = M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], Y = M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13]; e.style.left = (X + 1) * W / 2 + 'px'; e.style.top = (1 - Y) * Hh / 2 + 'px'; e.title = 'Overhang patch, ' + fmt(p.area_mm2, 1) + ' mm² at ' + fmt(90 - p.min_angle_deg, 0) + '° from vertical'; this.mk.appendChild(e); });
     }
   }
+  const own = () => S.sel === 'fittings';                           // bought parts beside the axis: nothing to cut open and no overhang to show
   C.CadMesh = Mesh;                                                 // the 3-D sector (sector_view.js) builds on it
   const show = () => {
     const h = q('#cadView'); if (!h) return; if (!S.view || S.view.host !== h) { if (S.view) S.view.end(); S.view = new Mesh(h); }
+    document.querySelectorAll('#cadTools > :not(button)').forEach(e => { e.hidden = own(); });
     const r = S.res[S.sel], fl = q('#cadFitL'); if (fl) fl.hidden = !(r && r.urls && r.urls.fittings_preview); S.view.load(r && r.urls ? r.urls.preview : null, r);
     const o = q('#cadZo'), v = S.view; if (o) o.textContent = S.zc >= 1 || !v.b ? 'Off' : C.mmT(v.lo[2] + S.zc * (v.hi[2] - v.lo[2]), 1); const ao = q('#cadAo'); if (ao) ao.textContent = S.ang + '°';
   };
