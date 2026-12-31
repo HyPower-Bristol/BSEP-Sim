@@ -38,7 +38,7 @@ _BY_FEATURE = {
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V05": "design-diff", "V09": "test-safety safety-case", "F01": "flight",
     "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "O07": "robust-ranges", "O08": "study-closest", "O12": "global-sensitivity", "O13": "uncertainty", "O14": "surrogate", "X06": "study-versions", "M01": "chip-states",
     "W13": "view-map2", "W20": "view-circuit", "W22": "view-wall-map", "W23": "view-heat-balance",
-    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
+    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D10": "cfd-videos", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
 _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen stated-ranges stated-errors study-limits prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources material-library material-compare worked-examples "

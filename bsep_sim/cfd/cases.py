@@ -67,12 +67,12 @@ def _demo_collector(name):
 BELL = dict(divergent="toc", eps=5.3662, l_frac=1.19988, r_t=0.012605399928387068, thrust=None, theta_n_deg=None, theta_e_deg=None, alpha_deg=None, lambda_div=None)
 
 
-def _demo_plume(cells, **chamber):
+def _demo_plume(cells, startup=None, **chamber):
     from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
     cfg = io.load(DEMO)
     cfg = cfg.model_copy(update=dict(chamber=cfg.chamber.model_copy(update=chamber)))
-    return plume_case.from_engine(analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None))), cells, passes=6.0)
+    return plume_case.from_engine(analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None))), cells, passes=6.0, startup=startup)
 
 
 # Mach number and pressure ratio of a measured point of NASA TR R-6 Fig 8
@@ -108,6 +108,8 @@ CASES = {
     "jet_mach20_minmod": lambda: plume_case.build_jet(MACH20, 30, limiter="Minmod"),
     **{f"jet_mach{m}_laminar": (lambda j=j: plume_case.build_jet(j, 30, turbulence=False)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30))},
     "demo_plume_coarse": lambda: _demo_plume(30),
+    "demo_startup": lambda: _demo_plume(20, startup=STARTUP),
+    "demo_startup_fine": lambda: _demo_plume(40, startup=STARTUP_FINE),
     "demo_plume_medium": lambda: _demo_plume(44),
     "demo_bell_coarse": lambda: _demo_plume(30, **BELL),
     "demo_bell_medium": lambda: _demo_plume(44, **BELL),
@@ -147,6 +149,8 @@ TITLES = {
     "demo_collector_medium": "Built-in fuel manifold of the demo engine, medium mesh",
     "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
     "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
+    "demo_startup": "Start-up of the nozzle and plume of the demo engine, with video",
+    "demo_startup_fine": "Start-up of the nozzle and plume of the demo engine, finer mesh",
     "demo_bell_coarse": "Demo engine with the bell for a length of 290 mm, coarse mesh",
     "demo_bell_medium": "Demo engine with the bell for a length of 290 mm, medium mesh",
 }
@@ -155,7 +159,10 @@ ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
                 "nozzle_plume": "Nozzle and plume of this engine",
                 "collector": "Built-in fuel manifold of this engine",
                 "gas_side": "Gas side of this engine", "coolant": "One cooling channel of this engine",
-                "injector_ox": "Oxidiser injector passage of this engine", "injector_fuel": "Fuel injector passage of this engine"}
+                "injector_ox": "Oxidiser injector passage of this engine", "injector_fuel": "Fuel injector passage of this engine",
+                "nozzle_startup": "Start-up of the nozzle and plume of this engine, with video"}
+STARTUP = (0.8e-3, 4.0e-3, 120)             # s of pressure ramp, s of run, frames. A chosen ramp, not a valve model
+STARTUP_FINE = (0.8e-3, 4.0e-3, 333)        # the stored demo video, finer in time for the slow start
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 # what a form asks for with each kind: the mesh number, its usual value, and whether the length of the run is a number of iterations
 ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),
@@ -165,7 +172,8 @@ ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_acro
                  "gas_side": dict(cells="cells across the radius", cells_across=48, iterations=gas_case.ITERATIONS),
                  "coolant": dict(cells="cells across the channel", cells_across=8, iterations=coolant_case.ITERATIONS),
                  "injector_ox": dict(cells="cells across the hole or gap", cells_across=18, iterations=None),
-                 "injector_fuel": dict(cells="cells across the hole or gap", cells_across=18, iterations=None)}
+                 "injector_fuel": dict(cells="cells across the hole or gap", cells_across=18, iterations=None),
+                 "nozzle_startup": dict(cells="cells across the exit radius", cells_across=20, iterations=None)}
 
 
 def _demo_orifice():
@@ -214,6 +222,8 @@ def build_engine(config, kind="manifold_ring", cells_across=None, iterations=Non
         return coolant_case.from_config(config, cells_across, int(iterations))
     if kind.startswith("injector_"):
         return orifice_case.from_config(config, cells_across, kind.split("_")[1])
+    if kind == "nozzle_startup":
+        return plume_case.from_config(config, cells_across, startup=STARTUP)
     if kind == "collector":
         c = collector_case.from_config(config)
         return collector_case.build(c, c.side / cells_across)

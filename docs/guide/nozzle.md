@@ -144,6 +144,23 @@ Read these before you read the picture.
 - The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 3 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
 - The colour scale is the same for all solved points. It leaves out the highest 1 % of the values.
 
+## CFD videos
+
+Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
+
+![The CFD videos page with the start-up of the demo engine](../img/app/cfd-video.webp)
+
+| Control | What it gives |
+|---|---|
+| Run | The stored run of the demo engine, or your own. To make one, use "Start-up of the nozzle and plume of this engine" under Results, Solver runs. It needs OpenFOAM and takes over an hour |
+| Start-up over time | The time-resolved run, from still gas to full inlet pressure |
+| Streamlines, moving slice, turned cutaway | Views of one settled flow. They move, but the flow in them does not change with time |
+| Colour | Mach number, pressure, temperature, a schlieren look or a glowing plume look |
+| Fuel manifold: streamlines | The flow through the built-in fuel manifold of the demo engine |
+| Save picture, Save video | 1920 x 1080 |
+
+What the run leaves out is in [CFD videos](../models/cfd-video.md).
+
 ## What each input changes
 
 Each row is one change to the demo engine. The first row is the starting point. Wall temperatures are those of the app. `bsep run` prints up to 1 K less, because the app reads the IPA properties from a table.

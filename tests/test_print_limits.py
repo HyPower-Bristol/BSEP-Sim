@@ -69,7 +69,6 @@ def test_both_legs_of_a_jacket_count_for_the_rib():
 
 
 def test_the_kept_measurement_follows_the_channels():
-    pl._DONE.clear()            # a full store is emptied on the next new entry, which other tests would decide
     c = _demo()
     run = lambda q: an.analyze(q.model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)       # noqa: E731
     pl._DONE.clear()            # it keeps only a few sets: what other tests left there can push this one out half way

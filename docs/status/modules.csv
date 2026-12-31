@@ -40,6 +40,7 @@ cfd/gas_wall.py,test_cfd_gas_wall.py,fast-gas-wall.md,test:tests/test_cfd_gas_wa
 cfd/github.py,test_cfd_jobs.py,openfoam-runner.md,no-numbers,
 cfd/jobs.py,test_cfd_jobs.py,openfoam-runner.md,no-numbers,
 cfd/manifold_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_hand_budget,
+cfd/movie.py,test_cfd_video.py,cfd-video.md,no-numbers,
 cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
 cfd/orifice_case.py,test_cfd_orifice_case.py,openfoam-runner.md,no-numbers,
 cfd/plume_case.py,test_cfd_plume.py,openfoam-runner.md,test:tests/test_cfd_plume.py::test_exit_integrals_of_a_uniform_flow,

@@ -19,7 +19,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 8 | 11 | 0 | 1 |
-| CFD and FEA | 0 | 4 | 2 | 2 | 1 |
+| CFD and FEA | 0 | 4 | 3 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
 | Data reduction and comparison with a fire | 0 | 11 | 1 | 1 | 0 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 35 | 5 | 2 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **142** | **89** | **43** | **6** |
+| **All** | **3** | **142** | **90** | **43** | **6** |
 
 ## Learning and basic performance
 
@@ -305,6 +305,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 4 Verified | test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector<br>test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand | UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling |
 | D08 | Run, stop and read OpenFOAM cases from the software | 4 Verified | test:tests/test_verify_openfoam.py::test_stored_duct_run_against_the_fourier_series<br>test:tests/test_verify_openfoam.py::test_a_real_run_ends_or_stops_as_its_log_says | A real run and stop agree with the solver log, and the stored duct runs agree with the exact answers. The run test is skipped where OpenFOAM is missing |
 | D09 | 3-D CFD of the built-in fuel manifold | 3 Works, unchecked |  | UNVALIDATED. Stored runs for the demo engine. The shape-tuned version did not settle on the fine mesh. The topology version did not settle and its two meshes do not agree |
+| D10 | CFD videos: nozzle start-up over time and views of the settled flow, saved as picture or video | 3 Works, unchecked |  | UNVALIDATED. One gas, frictionless walls, chosen pressure ramp. Stored run for the demo engine |
 
 ## Views of results
 

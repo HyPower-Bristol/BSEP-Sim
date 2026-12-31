@@ -179,6 +179,7 @@ const WIKIMAP = {
   'status': ['status/', 'Validation ranks: 5 validated, 4 verified, 3 works unchecked, 2 partial, and the evidence for each.'],
   'registry': ['verification/registry/', 'Verification registry: every model and its record.'],
   'fires': ['verification/fires/', 'Held fires: every measured value against its prediction.'],
+  'cfd-videos': ['models/cfd-video/', 'Videos of a nozzle start-up and of the settled flow, and what they are not.'],
   'cfd-runs': ['models/openfoam-runner/', 'CFD cases run by OpenFOAM: what they are, what they need and how a run is judged.'],
   'cfd-gas': ['verification/gas-side-cfd/', 'Gas-side CFD against the correlation.'],
   'cht': ['verification/coolant-cht/', 'Coolant conjugate heat transfer cross-check.'],
