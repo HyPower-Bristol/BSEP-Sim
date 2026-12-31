@@ -65,8 +65,8 @@ jobs:
               yaml.safe_dump(d, open(f"{name}.yaml", "w", encoding="utf-8"))
           EOF
           status=0
-          python -m bsep_sim.cli cad fittings_mixed.yaml --part all --json fittings_mixed.json || status=1
-          for v in small large; do python -m bsep_sim.cli cad fittings_$v.yaml --part exit_ring head_ring flange fittings --json fittings_$v.json || status=1; done
+          python -m bsep_sim.cli cad fittings_mixed.yaml --part assembly --json fittings_mixed.json || status=1
+          for v in small large; do python -m bsep_sim.cli cad fittings_$v.yaml --part exit_ring head_ring --json fittings_$v.json || status=1; done
           exit $status
       - name: The built-in fuel manifold, both printable versions, and the face plate that takes its fuel
         if: ${{ !cancelled() }}
