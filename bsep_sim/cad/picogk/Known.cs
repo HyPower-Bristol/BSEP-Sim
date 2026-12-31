@@ -36,7 +36,7 @@ public static class Known
         Keys(At(wall, "split_exit"), "wall.split_exit.", SplitKeys);
         Keys(At(root, "finish"), "finish.", "z_c stock skin");
         var flange = At(root, "flange");
-        Keys(flange, "flange.", "t R pcd bolt_d n phase bore_clear voids solids passages");
+        Keys(flange, "flange.", "t R pcd bolt_d n phase bore_clear voids solids passages bbox");
         Each(At(flange, "voids"), "flange.voids.", Prim);
         Each(At(flange, "solids"), "flange.solids.", Prim);
         var parts = At(root, "parts");

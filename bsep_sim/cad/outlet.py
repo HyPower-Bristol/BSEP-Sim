@@ -101,6 +101,20 @@ def port(ring, tab, p, fitting=None):
                  plug=at(r, floor), axis=[0.0, 0.0, 1.0], kind="outside port: tapped boss beside the chamber, facing the nozzle"))
 
 
+def passage_dp(head, k, mdot):
+    """Estimated total pressure lost, bar, from the ring through the sloped passage and into the tapped hole (cooling leg k, coolant flow mdot kg/s).
+    UNVALIDATED: textbook loss coefficients (entry 0.5, two bends 0.2 each, exit 1.0, friction factor 0.03) at the density of the coolant entering the jacket,
+    so a hotter coolant loses more. It is not part of the solved jacket pressure drop."""
+    from bsep_sim.heat import regen
+    from bsep_sim.engine.analysis import COOLPROP
+    cool = regen.IPACoolant() if k.coolant == "IPA" else regen.OxygenCoolant() if k.coolant == "LOX" else regen.CoolPropCoolant(COOLPROP[k.coolant])
+    rho = cool.state_Tp(k.T_in, 50e5).rho
+    passage = head["voids"][0]
+    d, length = 2e-3 * passage["r"], 1e-3 * math.dist(passage["a"], passage["b"])
+    q = 0.5 * (mdot / (rho * math.pi * d * d / 4)) ** 2 * rho
+    return (0.5 + 2 * 0.2 + 1.0 + 0.03 * length / d) * q * 1e-5
+
+
 def boss_mesh(P):
     """(V, F) of the outside port's boss, passage and tapping, build frame: what the 3-D view draws."""
     import manifold3d as m3
@@ -112,7 +126,7 @@ def boss_mesh(P):
         tilt, turn = math.degrees(math.acos(v[2] / n)), math.degrees(math.atan2(v[1], v[0]))
         return m3.Manifold.cylinder(n, c["r"], c["r"], 64).rotate((0.0, tilt, turn)).translate(c["a"])
     (boss, sleeve), (passage, tap) = [[cyl(c) for c in head[k]] for k in ("solids", "voids")]
-    m = (boss + sleeve - passage - tap).to_mesh()
+    m = (boss + sleeve + cyl(P["flange"]["solids"][0]) - passage - tap).to_mesh()
     return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
 
 
@@ -170,4 +184,5 @@ def rows(P, kind):
                               bool(min(math.dist(at, b) for b in bolts) - boss - f["bolt_d"] >= 0), f"plan view, a head of {2 * f['bolt_d']:g} mm on each bolt"))
         out.append(checks.row("outlet spanner circle to chamber wall mm", round(q["centre_r"] - q["sweep_r"] - q["wall_r"], 2), 0.0,
                               bool(q["centre_r"] - q["sweep_r"] >= q["wall_r"]), f"plan view, a spanner turning the outlet fitting's nut sweeps {q['sweep_r']:.1f} mm"))
+        out.append(checks.row("outlet passage pressure drop bar", q["dp_bar"], None, True, "estimate, UNVALIDATED, and not part of the solved jacket pressure drop"))
     return out

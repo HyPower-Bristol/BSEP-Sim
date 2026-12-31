@@ -34,15 +34,17 @@ def test_section_by_hand():
     assert (v0, u1) == (0.0, s) and v2 == pytest.approx(h) and (v3 - v2) / (s + 0.2) == pytest.approx(t)
 
 
-def test_outside_port_stands_beside_the_chamber_and_leaves_the_flange_whole():
+def test_outside_port_stands_beside_the_chamber_on_a_lobe_of_the_flange():
     P = build()
     head, q = P["parts"]["head_ring"], P["parts"]["head_ring"]["port"]
     assert "manifold" not in P and P["flange"]["voids"] == []
     assert q["centre_r"] - q["r"] >= P["wall"]["ro"][0] and q["axis"] == [0.0, 0.0, 1.0]
     assert q["centre_r"] - P["defaults"]["inlet_tap_d"] / 2 >= P["wall"]["ro"][0] + P["defaults"]["ring_wall"] - 1e-3
     assert head["solids"][0]["a"][2] < P["frame"]["zc0"]      # into the flange, or the voxels keep a seam that reads as an overhang
-    assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass", "pass"]
-    assert P["flange"]["R"] >= q["centre_r"] + head["solids"][0]["r"] - 1e-3      # the boss stands on the flange
+    assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass", "pass", "for information"]
+    lobe, boss = P["flange"]["solids"][0], head["solids"][0]
+    assert P["flange"]["R"] < q["centre_r"] and lobe["r"] == boss["r"] and lobe["a"][:2] == boss["a"][:2]      # the rim keeps its size
+    assert P["flange"]["bbox"][3] >= q["centre_r"] + boss["r"] and 0.0 < q["dp_bar"] < 5.0
 
 
 @pytest.mark.parametrize("size", ["1/4", "1/2", "3/4"])
@@ -52,8 +54,8 @@ def test_a_spanner_can_turn_the_fitting_on_the_boss(size):
     P = params.build_params(type(cfg).model_validate(d))
     q, f = P["parts"]["head_ring"]["port"], P["flange"]
     assert q["sweep_r"] == pytest.approx(outlet.spanner_radius(type(cfg).model_validate(d).fittings.outlet), abs=1e-3)
-    assert q["centre_r"] - q["sweep_r"] >= q["wall_r"] + outlet.SPANNER_GAP - 1e-3 and f["R"] >= q["centre_r"] + P["parts"]["head_ring"]["solids"][0]["r"] - 1e-3
-    assert [r["state"] for r in outlet.rows(P, "head_ring")] == ["pass", "pass"]
+    assert q["centre_r"] - q["sweep_r"] >= q["wall_r"] + outlet.SPANNER_GAP - 1e-3 and f["bbox"][3] >= q["centre_r"] + P["parts"]["head_ring"]["solids"][0]["r"]
+    assert [r["state"] for r in outlet.rows(P, "head_ring")] == ["pass", "pass", "for information"]
     q["centre_r"] -= outlet.SPANNER_GAP + 0.5      # the hex's turning circle meets the wall
     assert [r["state"] for r in outlet.rows(P, "head_ring")][1] == "fail"
 

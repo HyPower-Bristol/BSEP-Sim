@@ -323,7 +323,7 @@ def obstacles(P, coflow, fitting):
     boss = head["port"] if P["defaults"]["ring_style"] == "outer" and not P.get("manifold") else None      # the outside port's, a bar of its own
     discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, outlet.top(P), max(v[0] for v in head["shell"]) if boss else head["bbox"][3]),
              ("exit manifold ring", ex["bbox"][2] - zc0, ex["bbox"][5] - zc0, ex["bbox"][4])]
-    bars = [("outlet boss", _polar(0.0, boss["centre_r"], boss["angle_deg"]), _polar(boss["z_face"] - zc0, boss["centre_r"], boss["angle_deg"]), head["solids"][0]["r"])] if boss else []
+    bars = [("outlet boss", _polar(-f["t"], boss["centre_r"], boss["angle_deg"]), _polar(boss["z_face"] - zc0, boss["centre_r"], boss["angle_deg"]), head["solids"][0]["r"])] if boss else []
     if boss:      # and the sloped passage that leads to it
         a, b = (np.array([c[2] - zc0, c[0], c[1]]) for c in (head["solids"][1]["a"], head["solids"][1]["b"]))
         bars.append(("outlet passage", a, b, head["solids"][1]["r"]))

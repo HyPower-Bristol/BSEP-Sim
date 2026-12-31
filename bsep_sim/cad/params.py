@@ -432,8 +432,6 @@ def build_params(cfg, **over):
         head["bbox"] = [-reach - 0.5, -reach - 0.5, -1.0, reach + 0.5, reach + 0.5, top]
     pcd = rmax_head + p["bolt_d"] / 2 + 2.0
     R_f = pcd + p["bolt_d"] / 2 + 3.2
-    if outer and not manifold:
-        R_f = max(R_f, boss)      # the boss stands on the flange; the bolt circle stays where it was
     rb = float(tab["r"][0]) + 0.1
     rin = float(tab["r"][0]) - 0.3
     pas_r = rb + p["pas_out"]
@@ -443,6 +441,13 @@ def build_params(cfg, **over):
         pas.append(_cyl((pas_r * c, pas_r * sn_, -1.0), (rin * c, rin * sn_, flT + p["pas_z_in"]), dd / 2))
     flange = dict(t=flT, R=R_f, pcd=pcd, bolt_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"], bore_clear=0.1,
                   voids=([] if outer else [head["voids"][0]]) + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
+    if outer and not manifold:      # a round lobe of the flange under the outlet's boss, which stands past the rim
+        axis = head["solids"][0]
+        flange["solids"] = [_cyl((axis["a"][0], axis["a"][1], 0.0), (axis["a"][0], axis["a"][1], flT), axis["r"])]
+        reach = max(R_f, boss) + 1.0
+        flange["bbox"] = [-reach, -reach, -0.5, reach, reach, flT + 0.5]
+        k = cfgo.cooling[0]
+        head["port"]["dp_bar"] = round(_outlet.passage_dp(head, k, k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction), 3)
     plate = dict(R=R_f, t=flT, bore_r=rb, pcd=pcd, hole_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"])
     parts = dict(head_ring=head, exit_ring=exitr, plate=plate)
     inj, inj_note = None, None
