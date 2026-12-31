@@ -85,14 +85,15 @@ def test_card_rows_and_edits():
     assert some["ring_ribs"] == 0 and "flange_t" not in some and "bolts" not in some and none is None and blank
 
 
-def test_corner_normals_of_a_tube_by_hand():
-    """Round walls point straight out or in and the ends straight up or down, however the triangles meet at the edge between them."""
-    import manifold3d as m3
+def test_corner_normals_of_a_round_bar_by_hand():
+    """The side points straight out and the ends straight up or down, however the triangles meet at the edge between them."""
     from bsep_sim.cad.body import corner_normals
-    m = (m3.Manifold.cylinder(30, 10, 10, 64) - m3.Manifold.cylinder(40, 4, 4, 64)).to_mesh()
-    V, F = np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
+    n = 64
+    a, k = 2 * np.pi * np.arange(n) / n, np.arange(n)
+    ring, j = np.c_[10 * np.cos(a), 10 * np.sin(a)], (k + 1) % n
+    V = np.r_[np.c_[ring, np.zeros(n)], np.c_[ring, np.full(n, 30.0)], [[0, 0, 0], [0, 0, 30.0]]]
+    F = np.r_[np.c_[k, j, j + n], np.c_[k, j + n, k + n], np.c_[j, k, np.full(n, 2 * n)], np.c_[k + n, j + n, np.full(n, 2 * n + 1)]]
     N, P = corner_normals(V, F), V[F]
-    wall = np.abs(N[..., 2]) < 0.5
-    out = np.sum(N[..., :2] * P[..., :2], axis=-1) / np.hypot(P[..., 0], P[..., 1])
-    assert wall.any() and (~wall).any()
-    assert np.abs(np.abs(out[wall]) - 1.0).max() < 1e-6 and np.abs(np.abs(N[~wall][:, 2]) - 1.0).max() < 1e-6
+    side = np.arange(len(F)) < 2 * n
+    assert np.allclose(N[side][..., :2], P[side][..., :2] / 10, atol=1e-6) and np.allclose(N[side][..., 2], 0, atol=1e-6)
+    assert np.allclose(N[~side][..., 2], np.where(P[~side][..., 2] > 15, 1, -1), atol=1e-6)
