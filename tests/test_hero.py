@@ -9,7 +9,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from bsep_sim.cad import hero, params
+from bsep_sim.cad import film, hero, params, solid
 from bsep_sim.engine.config import Isogrid
 from bsep_sim.server import render_tasks
 from bsep_sim.server.app import create_app
@@ -19,6 +19,14 @@ CONFIG = "configs/demo_3kN_40bar.yaml"
 def config():
     with open(CONFIG, encoding="utf-8") as fh:
         return yaml.safe_load(fh)
+
+
+def test_the_build_up_has_a_label_for_every_step():
+    pytest.importorskip("bpy")
+    from bsep_sim.cad import build_scene
+    assert set(build_scene.LABELS) == set(build_scene.STEPS) and sum(build_scene.STEPS.values()) == 50      # s, at 24 a second
+    assert render_tasks.KINDS["build"]["frames"] == 50 * 24
+    assert [build_scene.ease(x) for x in (-1, 0, 0.5, 1, 2)] == [0, 0, 0.5, 1, 1]
 
 
 def test_the_body_is_closed_and_follows_the_design():
@@ -73,6 +81,10 @@ def test_a_render_reports_progress_and_can_be_cancelled(monkeypatch, tmp_path):
     assert job["state"] == "done" and (tmp_path / job["name"]).read_bytes() == b"png"
     assert seen == [("Rendering, sample 48 of 96", pytest.approx(0.55))]
 
+    video = render_tasks.Job(render_tasks.check(config()), "build", "blender")
+    video.watch("00:14.5  render  | Video append frame 600\n")
+    assert (video.step, video.frac) == ("Rendering frame 600 of 1200", pytest.approx(0.55))
+
     hold[0] = True
     render_tasks.start(config(), "turntable")
     with pytest.raises(ValueError, match="already running"):
@@ -91,6 +103,21 @@ def test_the_routes_say_what_is_missing(monkeypatch):
         assert r.status_code == 400 and "Blender" in r.json()["error"]
         assert c.post("/api/render/body", json={"config": {}}).status_code == 400
         assert c.get("/files/render/..%5Cx.png").status_code == 404
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(render_tasks.find_blender() is None, reason="Blender is not installed")
+def test_blender_writes_the_build_up(monkeypatch, tmp_path):
+    pytest.importorskip("build123d")
+    monkeypatch.setattr(render_tasks, "OUT", tmp_path)
+    monkeypatch.setattr(render_tasks, "_job", [])
+    for k, v in dict(samples=1, size=(96, 54), frames=12).items():
+        monkeypatch.setitem(render_tasks.KINDS["build"], k, v)
+    render_tasks.start(config(), "build")
+    render_tasks._job[0].thread.join(900)
+    job = render_tasks.status()["job"]
+    assert job["state"] == "done", job["error"]
+    assert b"ftyp" in (tmp_path / job["name"]).read_bytes()[:16]
 
 
 @pytest.mark.slow
@@ -119,12 +146,13 @@ def test_the_inlet_stands_clear_of_the_flange(L, Rc):
 def test_the_scene_renders(tmp_path, monkeypatch):
     """Runs only where Blender's Python module is installed."""
     pytest.importorskip("bpy")
-    z = np.array([0.0, 90.0, 150.0, 260.0])
-    G = hero.layout(dict(wall=dict(z=z, ro=np.array([35.0, 35.0, 16.0, 35.0]), L=260.0), flange=dict(t=8.0, R=59.0)))
-    (tmp_path / "layout.json").write_text(json.dumps({k: v for k, v in G.items() if k not in ("u", "ro", "flange", "config", "params")} | dict(fittings=hero.fittings(G), flange_r=66.0)), encoding="utf-8")
-    hero.write_stl(tmp_path / "body.stl", np.array([[0, 0, 0], [40, 0, -260], [-40, 0, -260]]), np.array([[0, 1, 2]]))
-    hero.write_stl(tmp_path / "engraving_cut.stl", np.array([[-5, -60, -40], [5, -60, -40], [0, -20, -30], [0, -40, -50]]), np.array([[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]))
-    monkeypatch.setattr(sys, "argv", ["blender", "--", str(tmp_path), str(tmp_path / "out.png"), "1"])
+    corner = np.array([[0, 0, 0], [60, 0, 0], [0, 60, 0], [0, 0, -200]], float)
+    F = np.array([[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]])
+    away = lambda V: (V - V.mean(axis=0)) / np.linalg.norm(V - V.mean(axis=0), axis=1)[:, None]
+    made = {name: dict(kind=kind, V=V, N=away(V), F=F, turn=turn) for name, kind, V, turn in (
+        ("body", "printed", corner, None), ("mark0-cut", "cut", 0.2 * corner + 2, None), ("fit-outlet-nut", "steel", 0.3 * corner - [40, 0, 0], np.ones((4, 3))))}
+    solid.write_npz(tmp_path / "engine.npz", made, colour=np.array(hero.METALS["copper"][0]))
+    monkeypatch.setattr(sys, "argv", ["blender", "--", str(tmp_path), str(tmp_path / "out.png"), "1", "full", "90", "130"])
     import bsep_sim.cad.hero_scene  # noqa: F401  renders on import
     assert (tmp_path / "out.png").stat().st_size > 1000
 
@@ -186,5 +214,43 @@ def test_the_live_view_draws_isogrid_ribs_as_their_own_mesh():
 
 def test_a_draft_body_is_coarser(monkeypatch):
     monkeypatch.setattr(render_tasks, "_cache", {})
-    sizes = [len(render_tasks.body(config(), draft)["meshes"][0]["index"]) for draft in (True, False)]
-    assert sizes[0] < 0.5 * sizes[1]
+    monkeypatch.setitem(sys.modules, "build123d", None)      # as where the kernel is not installed
+    draft, fine = (render_tasks.body(config(), d) for d in (True, False))
+    assert len(draft["meshes"][0]["index"]) < 0.5 * len(fine["meshes"][0]["index"])
+    assert draft["notes"] == [] and fine["notes"] == [solid.INSTALL]
+
+
+def test_the_same_shape_is_drawn_once_and_kept(monkeypatch, tmp_path):
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    monkeypatch.setattr(render_tasks, "OUT", tmp_path)
+    built = []
+    mesh = dict(name="body-wall", finish="body", positions=np.zeros((3, 3)), normals=np.zeros((3, 3)), tint=np.zeros(3), index=np.arange(3))
+    monkeypatch.setattr(hero, "view_mesh", lambda *a: built.append(1) or (dict(colour=(1, 1, 1), mottle=(1, 1, 1)), [mesh]))
+    c = config()
+    first = render_tasks.body(c)
+    other = json.loads(json.dumps(c)) | dict(name="another", look="full")
+    other["structures"]["meop_g"] = 60e5
+    assert render_tasks.body(other) is first and render_tasks.body(other, have=[first["shape"]]) == dict(shape=first["shape"], same=True)
+    monkeypatch.setattr(render_tasks, "_cache", {})      # the app is started again
+    assert render_tasks.body(c) == first and len(built) == 1
+    next((tmp_path / "engines").iterdir()).write_bytes(b"broken")
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    assert render_tasks.body(c) == first and len(built) == 2
+    other["cooling"][0]["n_channels"] += 2
+    assert render_tasks.body(other, peek=True)["shape"] != first["shape"]
+
+
+def test_a_film_goes_on_only_with_the_same_settings(tmp_path):
+    asked = dict(design="a", size=[320, 180], samples=2, frames=60)
+    film.settle(tmp_path, asked)
+    film.settle(tmp_path, asked)
+    with pytest.raises(SystemExit, match="samples"):
+        film.settle(tmp_path, asked | dict(samples=3))
+
+
+def test_the_picture_falls_back_to_the_blended_body(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "build123d", None)
+    P = params.params_json(CONFIG)
+    assert hero.picture(P, config(), tmp_path) == [solid.INSTALL]
+    D = np.load(tmp_path / "engine.npz")
+    assert {"body", "faced", "steel"} <= set(D["names"]) and D["body_V"][:, 2].min() < -0.95 * P["wall"]["L"]

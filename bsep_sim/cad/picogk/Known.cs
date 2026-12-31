@@ -26,7 +26,7 @@ public static class Known
                 foreach (var e in list.EnumerateArray()) Keys(e, at, allowed);
         }
 
-        Keys(root, "", "version config name units frame limits wall finish flange parts injector injector_note defaults notes body isogrid mount engraving");
+        Keys(root, "", "version config name units frame limits wall finish flange parts injector injector_note defaults notes body isogrid mount engraving manifold");
         Keys(At(root, "frame"), "frame.", "zc0 lefthand beta_mode phase_deg");
         var wall = At(root, "wall");
         Keys(wall, "wall.", "dz z0 z L x_throat_c r_t n9 helix_deg clo fillet fillet_liner split split_exit ends lean angle_rule branches passage bore_stock r m t h w t1 t2 fap rl Phi tb ro");
@@ -36,7 +36,7 @@ public static class Known
         Keys(At(wall, "split_exit"), "wall.split_exit.", SplitKeys);
         Keys(At(root, "finish"), "finish.", "z_c stock skin");
         var flange = At(root, "flange");
-        Keys(flange, "flange.", "t R pcd bolt_d n phase bore_clear voids solids passages");
+        Keys(flange, "flange.", "t R pcd bolt_d n phase bore_clear voids solids passages bbox");
         Each(At(flange, "voids"), "flange.voids.", Prim);
         Each(At(flange, "solids"), "flange.solids.", Prim);
         var parts = At(root, "parts");

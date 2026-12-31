@@ -24,6 +24,8 @@ from pathlib import Path
 import numpy as np
 
 from bsep_sim.cad import injector as _injector
+from bsep_sim.cad import outlet as _outlet
+from bsep_sim.cad.artwork import plate_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 1
@@ -377,6 +379,11 @@ def build_params(cfg, **over):
     if why:
         raise CadInputError("this engine cannot be drawn: " + "; ".join(why))
     p = dict(DEFAULTS, **over)
+    for key, value in (("flange_t", cfgo.body and cfgo.body.flange_t and 1e3 * cfgo.body.flange_t), ("bolt_n", cfgo.body and cfgo.body.bolts)):
+        if value and key not in over:
+            p[key] = value
+            if key == "bolt_n" and "bolt_phase" not in over:
+                p["bolt_phase"] = 180.0 / value      # the outlet at 0 deg stands between two bolts
     res = analyze(cfgo, run_regen=False)
     tab = wall_tables(cfgo, res)
     flT = p["flange_t"]
@@ -397,16 +404,38 @@ def build_params(cfg, **over):
         for g, hs, name in ((head, sl["h_head"], "head"), (exitr, sl["h_exit"], "exit")):
             if g["H"] < hs:
                 raise CadInputError(f"the {name} ring cavity is {g['H']:.1f} mm tall and the channel slots need {hs:.1f} mm")
-    head.update(head_ports(head, flT, p, float(np.interp(head["zb"], tab["z"], tab["ro"])) if outer else 0.0))
+    coll, manifold = cfgo.collector, None
+    if coll and coll.route == "manifold":
+        if not outer:
+            raise CadInputError("the built-in manifold is drawn with ring_style outer only")
+        try:
+            head, manifold = _outlet.manifold(coll, tab, p, flow_area(0), n9)
+        except ValueError as e:
+            raise CadInputError(str(e)) from None
+        if head["zb"] < sl["head_z"]:
+            raise CadInputError(f"the manifold ring is {head['H']:.1f} mm tall between its passages and the channel slots need {sl['head_z'] - head['za']:.1f} mm")
+    elif outer:
+        voids, solids, port = _outlet.port(head, tab, p, cfgo.fittings.outlet if cfgo.fittings else None)
+        head.update(voids=voids, solids=solids, port=port)
+    else:
+        head.update(head_ports(head, flT, p, 0.0))
     exitr.update(exit_ports(exitr, tab, flT, p))
     rm_e = max(v[0] for v in exitr["shell"]) + 0.5
     ze = [flT + v[1] for v in exitr["shell"]]
     b_ = exitr["bbox"]
     exitr["bbox"] = [min(b_[0], -rm_e), min(b_[1], -rm_e), min(b_[2], min(ze) - 1.0), max(b_[3], rm_e), max(b_[4], rm_e), max(b_[5], max(ze) + 1.0)]
     rmax_head = max(v[0] for v in head["shell"])
-    if outer:      # the outlet boss can stand further out than the ring
-        rmax_head = max(rmax_head, head["port"]["centre_r"] + head["solids"][0]["r"])
-    head["bbox"] = [-rmax_head - 0.5, -rmax_head - 0.5, -1.0, rmax_head + 0.5, rmax_head + 0.5, flT + max(v[1] for v in head["shell"]) + 1.0]
+    if manifold:
+        rmax_head = manifold["r_in"] + manifold["side"] + p["ring_wall"]
+    else:
+        reach = rmax_head
+        if outer:      # the flange keeps the size a bore through it would need, and reaches past the outlet's boss, which stands on it between two bolts
+            old = head_ports(head, flT, p, float(np.interp(head["zb"], tab["z"], tab["ro"])))
+            boss = head["port"]["centre_r"] + head["solids"][0]["r"]
+            rmax_head = max(rmax_head, old["port"]["centre_r"] + old["solids"][0]["r"])
+            reach = max(rmax_head, boss)
+        top = max(flT + max(v[1] for v in head["shell"]), head["port"].get("z_face", 0.0)) + 1.0
+        head["bbox"] = [-reach - 0.5, -reach - 0.5, -1.0, reach + 0.5, reach + 0.5, top]
     pcd = rmax_head + p["bolt_d"] / 2 + 2.0
     R_f = pcd + p["bolt_d"] / 2 + 3.2
     rb = float(tab["r"][0]) + 0.1
@@ -417,7 +446,14 @@ def build_params(cfg, **over):
         c, sn_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
         pas.append(_cyl((pas_r * c, pas_r * sn_, -1.0), (rin * c, rin * sn_, flT + p["pas_z_in"]), dd / 2))
     flange = dict(t=flT, R=R_f, pcd=pcd, bolt_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"], bore_clear=0.1,
-                  voids=[head["voids"][0]] + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
+                  voids=([] if outer else [head["voids"][0]]) + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
+    if outer and not manifold:      # a round lobe of the flange under the outlet's boss, which stands past the rim
+        axis = head["solids"][0]
+        flange["solids"] = [_cyl((axis["a"][0], axis["a"][1], 0.0), (axis["a"][0], axis["a"][1], flT), axis["r"])]
+        reach = max(R_f, boss) + 1.0
+        flange["bbox"] = [-reach, -reach, -0.5, reach, reach, flT + 0.5]
+        k = cfgo.cooling[0]
+        head["port"]["dp_bar"] = round(_outlet.passage_dp(head, k, k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction), 3)
     plate = dict(R=R_f, t=flT, bore_r=rb, pcd=pcd, hole_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"])
     parts = dict(head_ring=head, exit_ring=exitr, plate=plate)
     inj, inj_note = None, None
@@ -426,7 +462,8 @@ def build_params(cfg, **over):
     else:
         from bsep_sim.injector import design as _design
         try:
-            inj = _injector.drawing(_design.size(res)["geometry"])
+            d_ = _injector.drawing(_design.size(res)["geometry"])      # a plate that cannot take the manifold's fuel is not drawn without its holes
+            inj = _injector.feed(d_, dict(manifold, bolt_in=pcd - p["bolt_d"] / 2)) if manifold else d_
         except ValueError as e:      # the jacket, rings and flange do not depend on the elements: only the plates are refused, with this reason
             inj_note = str(e)
     fin = cfgo.gas_side.roughness if cfgo.gas_side else None
@@ -442,7 +479,9 @@ def build_params(cfg, **over):
         flange=flange,
         parts=parts, injector=inj, injector_note=inj_note, defaults=p,
     )
-    if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
+    if manifold:
+        out["manifold"] = manifold
+    if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop or cfgo.body.ring_ribs is not None):      # only then, so that the hash of a build without them does not move
         out["body"] = cfgo.body.model_dump()
     if cfgo.isogrid:
         out["isogrid"] = cfgo.isogrid.model_dump()
@@ -450,6 +489,8 @@ def build_params(cfg, **over):
         out["mount"] = cfgo.mount.model_dump()
     if cfgo.engraving and any(m.on for m in cfgo.engraving.marks):
         out["engraving"] = cfgo.engraving.model_dump()
+        if any(m.art == "plate" for m in cfgo.engraving.marks):
+            out["engraving"]["data"] = plate_rows(cfgo)
     return out
 
 

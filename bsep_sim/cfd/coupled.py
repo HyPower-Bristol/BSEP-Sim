@@ -25,7 +25,7 @@ def coupled_solve(res, window_mm=(-22.5, 20.5), quality="fast", circuit=0, itera
                           progress=lambda f, m="": progress(0.3 * f, "gas side: " + m), cancel=lambda: (check(), False)[1])
     cfgr = res.config
     r_ser = (cfgr.deposit.thickness / cfgr.deposit.conductivity if cfgr.deposit is not None else 0.0) + \
-        (cfgr.coating.thickness / cfgr.coating.conductivity if cfgr.coating is not None else 0.0)
+        (cfgr.coating.resistance if cfgr.coating is not None else 0.0)
     tw_base = np.array(g.tw)
     x = g.x
     tw = tw_base.copy()

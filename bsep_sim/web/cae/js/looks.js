@@ -19,7 +19,7 @@
   L.select = id => '<select class="v3sel" aria-label="Look of the 3-D view, pictures and videos" data-look="1"' + (id ? ' id="' + id + '"' : '') + '>' + NAMES.map(n => '<option value="' + n[0] + '"' + (n[0] === look() ? ' selected' : '') + '>' + n[1] + '</option>').join('') + '</select>';
 
   /* ---- light and floor of the full render ---- */
-  const VS = 'attribute vec3 aP;uniform mat4 uMVP;varying vec3 vW;void main(){vW=aP;gl_Position=uMVP*vec4(aP,1.0);}';
+  const VS = 'attribute vec3 aP;uniform mat4 uMVP;uniform vec3 uShift;varying vec3 vW;void main(){vW=aP+uShift;gl_Position=uMVP*vec4(vW,1.0);}';
   const PACK = 'vec4 pack(float z){vec4 e=fract(z*vec4(1.0,255.0,65025.0,16581375.0));return e-e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0);}';
   const FSZ = 'precision highp float;varying vec3 vW;' + CLIP + PACK + 'void main(){if(clipped(vW))discard;gl_FragColor=pack(gl_FragCoord.z);}';
   const FSF = 'precision highp float;varying vec3 vW;uniform mat4 uLMVP;uniform sampler2D uSM;uniform vec2 uC;uniform float uR;uniform float uStr;'
@@ -44,7 +44,7 @@
   };
   /* uniforms of the main program, and in the full look the shadow map and the floor. Runs before the solids are drawn. */
   L.before = (S, m, list) => {
-    const gl = S.gl, P = S.P.main, on = full(); let key = [-0.45, 0.62, 0.64], lm = null;
+    const gl = S.gl, P = S.P.main, on = full(); S.root.classList.toggle('v3full', on || !!(S.bu && S.bu.dark)); let key = [-0.45, 0.62, 0.64], lm = null;
     if (on) {
       const k = init(S), g = S.g, R = Math.max(g.rmax, ...Object.values(S.fitCache || {}).map(e => e.reach)), c = [(g.x0 + g.x1) / 2, 0, 0], W = keyDir(S);
       const r = 1.15 * Math.hypot((g.x1 - g.x0) / 2 + 30, 1.6 * R);
@@ -93,7 +93,7 @@
     x.globalAlpha = 1 / (i + 1); x.drawImage(t, 0, 0); x.globalAlpha = 1;
   };
   const backdrop = (x, w, h) => {
-    if (full()) return L.paint(x, w, h);
+    if (full() || L.dark) return L.paint(x, w, h);
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, C.cv('--body-top')); g.addColorStop(0.45, C.cv('--body-mid')); g.addColorStop(0.82, '#9fb2cc'); g.addColorStop(1, C.cv('--body-bot')); x.fillStyle = g; x.fillRect(0, 0, w, h);
   };
 
@@ -143,6 +143,28 @@
     } finally { back(); }
   };
   L.videoType = () => (window.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) : null) || null;
+  /* frames held as pictures, played into the recorder at the true frame rate */
+  const play = async (out, frames, fps, job) => {
+    const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); }, n = frames.length, type = L.videoType();
+    await draw(0);
+    const mr = new MediaRecorder(out.captureStream(fps), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
+    mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
+    const t0 = performance.now();
+    try {
+      for (let f = 0; f < n; f++) {
+        if (job.stop) throw new Stopped(); await draw(f); job.on && job.on(f + 1, n, out, 'Recording frame');
+        await new Promise(r => setTimeout(r, Math.max(0, t0 + (f + 1) * 1000 / fps - performance.now())));
+      }
+    } finally { mr.stop(); await done; }
+    return new Blob(chunks, { type: type.split(';')[0] });
+  };
+  /* a video of n frames that `render(i)` draws on `out`: all drawn first, however long that takes, then recorded */
+  L.record = async (out, n, fps, render, job = {}) => {
+    if (!L.videoType()) throw new Error('This browser cannot record video.');
+    const frames = [];
+    for (let f = 0; f < n; f++) { if (job.stop) throw new Stopped(); render(f); frames.push(await new Promise(r => out.toBlob(r, 'image/jpeg', 0.95))); job.on && job.on(f + 1, n, out, 'Rendering frame'); }
+    return play(out, frames, fps, job);
+  };
   /* one full turn. Every frame is rendered first, however long that takes, then played into the recorder at the true frame rate. */
   L.video = async (S, job = {}, o = {}) => {
     const type = L.videoType(); if (!type) throw new Error('This browser cannot record video. The 4K picture still works.');
@@ -150,21 +172,10 @@
     try {      // the view stays held while recording: a redraw on screen would stall the recorder
       const yaw = S.cam.yaw;
       for (let f = 0; f < n; f++) {
-        S.cam.yaw = yaw - TAU * f / n; out.getContext('2d').clearRect(0, 0, w, h); await still(S, out, ns, { get stop() { return job.stop; } }); legend(S, out);
+        if (o.frame) o.frame(f, yaw); else S.cam.yaw = yaw - TAU * f / n; out.getContext('2d').clearRect(0, 0, w, h); await still(S, out, ns, { get stop() { return job.stop; } }); legend(S, out); if (o.overlay) o.overlay(out);
         frames.push(await new Promise(r => out.toBlob(r, 'image/jpeg', 0.95))); job.on && job.on(f + 1, n, out, 'Rendering frame');
       }
-      const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); };
-      await draw(0);
-      const mr = new MediaRecorder(out.captureStream(fps), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
-      mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
-      const t0 = performance.now();
-      try {
-        for (let f = 0; f < n; f++) {
-          if (job.stop) throw new Stopped(); await draw(f); job.on && job.on(f + 1, n, out, 'Recording frame');
-          await new Promise(r => setTimeout(r, Math.max(0, t0 + (f + 1) * 1000 / fps - performance.now())));
-        }
-      } finally { mr.stop(); await done; }
-      return new Blob(chunks, { type: type.split(';')[0] });
+      return await play(out, frames, fps, job);
     } finally { back(); }
   };
 
@@ -179,9 +190,10 @@
     p.innerHTML = '<div class="v3h">Picture and video</div><label class="v3r"><span>Look</span>' + L.select() + '</label>'
       + sel('focus', 'Focus blur', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']]) + sel('framing', 'Framing', [['fit', 'Whole engine'], ['screen', 'As on screen']])
       + '<label class="v3l"><input type="checkbox" data-exo="whole"' + (L.opt.whole ? ' checked' : '') + '> Without the cuts</label>'
-      + '<div class="v3g"><button class="v3b" data-ex="png">4K picture</button><button class="v3b" data-ex="video"' + (type ? '' : ' disabled') + '>1080p turntable</button><button class="v3b" data-ex="stop" hidden>Cancel</button></div>'
+      + '<div class="v3g"><button class="v3b" data-ex="png">4K picture</button><button class="v3b" data-ex="video"' + (type ? '' : ' disabled') + '>1080p turntable</button><button class="v3b" data-ex="build"' + (type && V.build ? '' : ' disabled') + '>Build-up video</button><button class="v3b" data-ex="stop" hidden>Cancel</button></div>'
+      + '<div class="v3g"><button class="v3b" data-bu="open">Play the build-up</button></div>'
       + '<canvas class="v3prev" width="320" height="180" hidden></canvas><progress class="v3prog" max="1" value="0" hidden></progress>'
-      + '<div class="v3note" role="status">' + (type ? 'Video is ' + (/mp4/.test(type) ? 'MP4' : 'WebM, the format this browser can write') + ', 8 s. Keep this window in front while it records.' : 'This browser cannot record video.') + ' Focus blur is used in the full render of the Plain view only.</div>';
+      + '<div class="v3note" role="status">' + (type ? 'Video is ' + (/mp4/.test(type) ? 'MP4' : 'WebM, the format this browser can write') + ', 8 s for the turntable and 30 s for the build-up. Keep this window in front while it records.' : 'This browser cannot record video.') + ' Focus blur is used in the full render of the Plain view only.</div>';
   };
   const run = async (S, kind) => {
     if (S.job || !S.g) return; const p = S.exp, note = q('.v3note', p), bar = q('.v3prog', p), prev = q('.v3prev', p), job = S.job = { stop: false };
@@ -192,14 +204,14 @@
       if (performance.now() - last > 100 || i === n) { last = performance.now(); prev.getContext('2d').drawImage(canvas, 0, 0, 320, 180); }
     };
     try {
-      const blob = await (kind === 'png' ? L.picture(S, job) : L.video(S, job)), name = fileName(kind === 'png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm');
+      const blob = await (kind === 'png' ? L.picture(S, job) : kind === 'build' ? V.build.video(S, job) : L.video(S, job)), name = fileName(kind === 'png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm').replace(/(?=\.\w+$)/, kind === 'build' ? '_buildup' : '');
       saveBlob(blob, name); L.last = blob; note.textContent = 'Saved ' + name + ', ' + (blob.size / 1e6).toFixed(1) + ' MB';
     } catch (e) { note.textContent = e instanceof Stopped ? 'Cancelled. Nothing was saved.' : 'Not saved: ' + e.message; }
     S.job = null; busy(false); const v = q('[data-ex="video"]', p); if (v && !L.videoType()) v.disabled = true;
   };
   /* from the Make stage: bring up the 3-D view with the panel open */
   const openPanel = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const S = V.stageView(); if (S) L.panel(S, true); return S; };
-  C.MEDIA = { html: () => C.card('sec-media', '', 'Pictures and video', 'the look of the 3-D view, and export', '<label class="v3r"><span>Look</span>' + L.select('mediaLook') + '</label><div class="act"><button class="bt sm def" id="mediaOpen">Export a picture or video</button></div><div class="hint">One 4K picture or a 1080p turntable of the open design, as the Plain view shows it or coloured by the field chosen there. The look is saved with the design.</div>' + (C.HERO ? C.HERO.html() : '')) };
+  C.MEDIA = { html: () => C.card('sec-media', 'make-media', 'Pictures and video', 'the look of the 3-D view, and export', '<label class="v3r"><span>Look</span>' + L.select('mediaLook') + '</label><div class="act"><button class="bt sm def" id="mediaOpen">Export a picture or video</button><button class="bt sm" id="mediaBuild">Play the build-up</button></div><div class="hint">One 4K picture or a 1080p turntable of the open design, as the Plain view shows it or coloured by the field chosen there. The build-up shows the engine appearing piece by piece with the coolant flowing through it, and saves as a 30 s video from its own bar. The look is saved with the design.</div>' + (C.HERO ? C.HERO.html() : '')) };
   C.branch('9.12', { act: { label: 'Export a picture or video', run: openPanel }, key: () => NAMES.find(n => n[0] === look())[1].toLowerCase(), st: () => ['idle', ''] });
   document.addEventListener('click', e => {
     if (e.target.closest('#mediaOpen')) return void openPanel();

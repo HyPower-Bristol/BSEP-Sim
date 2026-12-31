@@ -52,9 +52,9 @@ def layout(P, spec):
     if kind in TVC:
         out["anchor_r"] = (spec["anchor_radius"] or 0) * 1e3
         if not out["anchor_r"]:      # left to itself, the vehicle end moves out until the actuators pass the flange and rings through the whole swing
-            discs = obstacles(P, False, {})[1]
+            bars, discs = obstacles(P, False, {})
             out["anchor_r"] = max(out["eye"], P["flange"]["R"])
-            while _gaps(P, spec, out, [], discs)[0][0] < CLEAR and out["anchor_r"] < 300:
+            while _gaps(P, spec, out, bars, discs)[0][0] < CLEAR and out["anchor_r"] < 300:
                 out["anchor_r"] += 4.0
     return out
 
@@ -139,6 +139,19 @@ def _face(g, size, bore, side, h):
 
     reach, ends = r + 0.8, sorted((side * root, side * top))
     return body._surface(fn, (g["uc"] - reach, g["eye"] - reach, ends[0]), (g["uc"] + reach, g["eye"] + reach, ends[1]), h)
+
+
+def face_area(P, spec, n=400):
+    """Flat area of one machined seating face of a lug (_face), m2, by counting a grid."""
+    g = layout(P, spec)
+    bore = spec["bore"] * 1e3
+    size = _lug(P, spec, g)[3]
+    r, top, root = 0.82 * size["boss"], size["half"] + 0.6, size["half"] - 0.2
+    low = max(size["boss"] - (size["half"] - size["web"] / 2) / 0.8, bore / 2 + 1.3)
+    c = (np.arange(n) + 0.5) / n * 2 * r - r
+    du, da = np.meshgrid(c, c)
+    on = (np.hypot(du, da) <= r) & (body.teardrop(du, da, bore / 2) >= 0) & (-du <= low - (top - root))
+    return float(on.sum()) * (2 * r / n) ** 2 / 1e6
 
 
 def printed(P, spec, h):
@@ -315,21 +328,27 @@ def vehicle(P, spec):
 
 
 def obstacles(P, coflow, fitting):
-    """What a swinging actuator could hit. `fitting` maps inlet or outlet to (length out, radius, pipe radius or None).
+    """What a swinging actuator could hit. `fitting` maps inlet or outlet to (length out, radius).
     Returns [(name, start, end, radius)] bars and [(name, u_lo, u_hi, radius)] discs about the axis."""
+    from bsep_sim.cad import outlet
     f, zc0 = P["flange"], P["frame"]["zc0"]
     head, ex = P["parts"]["head_ring"], P["parts"]["exit_ring"]
-    discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, max(v[1] for v in head["shell"]), head["bbox"][3]),
+    boss = head["port"] if P["defaults"]["ring_style"] == "outer" and not P.get("manifold") else None      # the outside port's, a bar of its own
+    discs = [("flange", -f["t"], 0.0, f["R"]), ("head manifold ring", 0.0, outlet.top(P), max(v[0] for v in head["shell"]) if boss else head["bbox"][3]),
              ("exit manifold ring", ex["bbox"][2] - zc0, ex["bbox"][5] - zc0, ex["bbox"][4])]
-    bars = []
+    bars = [("outlet boss", _polar(-f["t"], boss["centre_r"], boss["angle_deg"]), _polar(boss["z_face"] - zc0, boss["centre_r"], boss["angle_deg"]), head["solids"][0]["r"])] if boss else []
+    if boss:      # and the sloped passage that leads to it
+        a, b = (np.array([c[2] - zc0, c[0], c[1]]) for c in (head["solids"][1]["a"], head["solids"][1]["b"]))
+        bars.append(("outlet passage", a, b, head["solids"][1]["r"]))
     u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
-    for port, (length, radius, pipe) in fitting.items():
-        at_head = (port == "outlet") != coflow      # the same placing as the 3-D view (view3d.js fitDraws)
-        u = radius + 1 if at_head else P["wall"]["L"] - radius - 1
+    for port, (length, radius) in fitting.items():      # the same placing as the 3-D view (view3d.js fitDraws)
+        if port == "outlet" and boss:      # on the outlet boss, along the axis
+            u, rho, ang = boss["z_face"] - zc0, boss["centre_r"], boss["angle_deg"]
+            bars.append((f"{port} fitting", _polar(u, rho, ang), _polar(u + length, rho, ang), radius))
+            continue
+        u = radius + 1 if (port == "outlet") != coflow else P["wall"]["L"] - radius - 1
         rho, ang = float(np.interp(u, u_w, r_w)) + 5, 180.0 if port == "inlet" else 0.0
         bars.append((f"{port} fitting", _polar(u, rho, ang), _polar(u, rho + length, ang), radius))
-        if pipe and port == "outlet":
-            bars.append(("outlet pipe", _polar(u, rho + length, ang), _polar(-22 - pipe, rho + length, ang), pipe))
     return bars, discs
 
 

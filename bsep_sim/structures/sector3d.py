@@ -318,11 +318,17 @@ POINTS = dict(hot_channel=("hot face, over the channel", "c", 0), hot_rib=("hot 
               floor=("channel floor, middle", "c", "t"), back=("outside, over the channel", "c", "end"))
 
 
-def _at(s, where, depth, nr, n):
-    """Corner node of a named point on the middle plane."""
+def _mid(s):
+    """Planes along x that the named points are read on. With an odd number of bricks, the two either side of the middle, so every mesh is read at one place."""
+    nx = len(s.x) - 1
+    return sorted({nx // 2, (nx + 1) // 2})
+
+
+def _at(s, where, depth, nr, n, k):
+    """Corner node of a named point on plane k along x."""
     i = {"c": n[0] + n[1] // 2, "r": 0}[where]
     j = {0: 0, "t": nr[0], "end": sum(nr)}[depth]
-    hit = np.nonzero((s.index == np.array([[i], [j], [s.grid[2] // 2]])).all(axis=0))[0]
+    hit = np.nonzero((s.index == np.array([[i], [j], [k]])).all(axis=0))[0]
     return int(hit[0])
 
 
@@ -336,15 +342,17 @@ def solve(res, x_mid=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, length=None):
     ib, T = temperatures(res, s, bc)
     P, tab = _properties(res)
     st = stresses(res, s, ib, T, bc, tab)
-    xm = float(s.x[nx // 2])
+    mid = _mid(s)
+    xm = float(np.mean(s.x[mid]))
     Tv, rows = T[ib.nodal_dofs[0]], []
     for key, (label, where, depth) in POINTS.items():
-        q = _at(s, where, depth, nr, n)
+        q = [_at(s, where, depth, nr, n, k) for k in mid]
+        at = lambda v: float(np.mean(v[q]))
         P.take()
-        sy = P.Sy(float(Tv[q]))
+        sy = P.Sy(at(Tv))
         sy = float("nan") if P.take() else sy                            # outside the strength data: no comparison
-        rows.append(dict(point=key, label=label, T=float(Tv[q]), vm=float(st["vm"][q]), hoop=float(st["tt"][q]), axial=float(st["xx"][q]), yield_=float(sy),
-                         use=float(st["vm"][q] / sy)))
+        rows.append(dict(point=key, label=label, T=at(Tv), vm=at(st["vm"]), hoop=at(st["tt"]), axial=at(st["xx"]), yield_=float(sy),
+                         use=float(at(st["vm"]) / sy)))
     face = [q for q in np.nonzero((s.index[1] == 0) & (s.index[2] == nx // 2))[0]]
     face.sort(key=lambda q: s.index[0, q])
     th = np.unwrap([math.atan2(s.mesh.p[2, q], s.mesh.p[1, q]) for q in face])
@@ -504,8 +512,8 @@ def cross_check(d, res, folder, timeout=900):
     rows = []
     for r in d["rows"]:
         label, where, depth = POINTS[r["point"]]
-        q = _at(s, where, depth, d["nr"], d["n"])
-        rows.append(dict(point=r["point"], label=label, T=r["T"], T_ccx=float(T[q]), vm=r["vm"], vm_ccx=float(vm[q])))
+        q = [_at(s, where, depth, d["nr"], d["n"], k) for k in _mid(s)]
+        rows.append(dict(point=r["point"], label=label, T=r["T"], T_ccx=float(np.mean(T[q])), vm=r["vm"], vm_ccx=float(np.mean(vm[q]))))
     du = np.linalg.norm(u.T - d["stress"]["u"], axis=0)
     return dict(solver=Path(exe).name, rows=rows, dT_max=float(np.abs(T - d["T_vertex"]).max()), u_max=float(np.linalg.norm(u, axis=1).max()), d_u_max=float(du.max()))
 

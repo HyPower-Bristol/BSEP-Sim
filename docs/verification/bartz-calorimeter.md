@@ -124,6 +124,51 @@ The over-prediction appears in a nozzle with no injector and no cooling march, s
 - The wall is at 0.4 to 0.8 of the stagnation temperature. A cooled chamber is colder, about 0.35 at the throat.
 - The divergent is conical. A bell is not covered.
 
+### Run 262 alone, like for like with the CFD
+
+On this run Bartz as published reads **1.97 times the measured heat flux at the throat**. The [gas-side CFD case of the app](gas-side-cfd.md) reads 0.67 of it. This is one run on heated air. It is not a rocket combustion gas.
+
+| Condition | Value |
+|---|---|
+| Data | [@back1965convective], JPL TR 32-415, run 262, 18 in cooled approach |
+| Gas | air heated by burning methanol, taken as air: γ 1.345, R 287.05 J/(kg K), Pr 0.70, Sutherland viscosity |
+| Stagnation pressure and temperature | 5.18 bar (75.2 psia), 843 K |
+| Wall temperature | measured, spline-smoothed as the CFD takes it. T_w/T_0 is 0.53 at the throat and 0.44 to 0.54 along the nozzle |
+| Throat diameter and Reynolds number | 45.8 mm, Re_D 9.5 × 10⁵ with the viscosity at the throat static temperature |
+| Mass flow | 1.160 kg/s measured, used by Bartz |
+
+Bartz is `bsep_sim.heat.bartz.h_gas` with C = 0.026 and q = h (T_0 − T_w). It takes the same p_0, T_0, gas, wall temperature and stations as the CFD. The CFD case is the app's (`bsep_sim/cfd/gas_case.py`, k-omega SST, 8,112 cells). Two variants give its spread: a first cell a quarter as high, and Spalart-Allmaras (SA) in place of SST. Nothing was tuned to the measurement. Values are predicted over measured.
+
+| z/L | A/A* | Bartz | SST, app's mesh | SST, fine wall | SA, app's mesh | SA, fine wall |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.204 | 5.05 | 1.60 | 1.16 | 1.19 | 1.40 | 1.40 |
+| 0.385 | 2.37 | 1.89 | 1.14 | 1.17 | 1.61 | 1.60 |
+| 0.512 | 1.23 | 1.74 | 0.74 | 0.77 | 1.18 | 1.17 |
+| 0.603, throat | 1.00 | 1.97 | 0.67 | 0.69 | 1.01 | 1.01 |
+| 0.693 | 1.19 | 2.18 | 0.65 | 0.67 | 0.95 | 0.95 |
+| 0.782 | 1.55 | 2.01 | 0.76 | 0.78 | 1.03 | 1.03 |
+| 0.905 | 2.14 | 1.96 | 0.83 | 0.86 | 1.08 | 1.08 |
+| Largest y+ | | | 0.97 | 0.25 | 1.05 | 0.26 |
+
+- At the throat the CFD spread is 0.67 to 1.01. It comes from the turbulence model. The finer wall mesh moves SST by about 3 % and SA hardly at all.
+- SA is close at the throat but up to 1.86 times high before it (z/L 0.276). The app keeps SST and its label: do not design with that heat flux.
+- All four runs are settled, with the energy balance within 0.1 % and the mass flow 1.7 to 1.8 % above the measured.
+- The Bartz value at the throat depends on the wall temperature taken there. With the plug's own reading (463 K against 445 K smoothed) and the same gas it is 1.88. With CoolProp air properties as well it is the 1.83 of the tables above. With the CFD's mass flow in place of the measured one it is 2.00.
+- The CFD on [CFD of a cooled nozzle](gas-side-cfd.md) set up the approach boundary layer separately and read 0.65 (SST) and 0.92 (SA) at the throat of this run.
+- At 75.2 psia the run sits where the authors begin to call the layer partly laminarised. No mesh variation beyond the first cell was made.
+
+`tools/gas_side_jpl_cfd.py` reproduces the table. `--bartz-only` gives the Bartz column without OpenFOAM, and `--model SpalartAllmaras` and `--first 0.25` give the variants.
+
+### Does Bartz err on the safe side at engine pressures?
+
+Mostly yes, and not always. Safe here means a predicted heat flux above the measured one, so the wall and the coolant are predicted hotter than they are.
+
+- Laminarisation is not the whole reason for the high reading on run 262. At the throat the air data read 1.83 on run 262 (75 psia), 1.84 on run 298 (126 psia) and 2.19 on run 277 (226 psia). Run 275, at the highest pressure of 254 psia (17.5 bar), reads 2.31.
+- The combustion gas data are closer. The LOx and ethanol calorimeter at 13 to 26 bar reads 0.87 to 1.35 of measured at the throat circuit, so the equation was low on some tests, by up to 13 %.
+- No data here reaches 40 bar, the pressure of the demo engine, and none covers injector streaks or a bell nozzle. The margin at those conditions is unknown.
+
+The comparison evaluates the same equation as the cooling design: throat diameter, upstream throat radius of curvature (2 throat radii on this nozzle, from the chamber geometry in a design), gas properties at the stagnation state, mass flux at the throat, the wall temperature in the correction factor and q = h (T_0 − T_w). The design takes its properties from CEA and these comparisons take them from air data. The constant is not changed on this evidence.
+
 <a id="leads-for-turbulent-regime-validation"></a>
 ## Other data in the turbulent regime
 

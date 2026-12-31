@@ -499,7 +499,7 @@ def _segments(res, k, st, subdiv=1):
     edges = [e for e in edges if min(x0, x1) - 1e-12 <= e <= max(x0, x1) + 1e-12]
     edges = [float(v) for a, b in zip(edges[:-1], edges[1:]) for v in np.linspace(a, b, subdiv + 1)[:-1]] + [edges[-1]]
     cool = res.circuits[0]["cool"]
-    rows, dp_f, dp_a = [], 0.0, 0.0
+    rows, dp_f, dp_a, last = [], 0.0, 0.0, None
     for xa, xb in zip(edges[:-1], edges[1:]):
         ra, rb = float(con.radius(xa)), float(con.radius(xb))
         ds = math.hypot(xb - xa, rb - ra)
@@ -521,6 +521,17 @@ def _segments(res, k, st, subdiv=1):
         d_a = 0.5 * (Ga + Gb) * (Gb / B_.rho - Ga / A_.rho)
         dp_f += d_f
         dp_a += d_a
+        nb = _branches(k, con, xm)
+        if last and last[0] != nb:            # split or merge at xa: sudden change of flow area, loss on the upstream velocity head
+            _, G1, re1, f1, rho1 = last
+            r = Ga / G1                       # upstream area over downstream area
+            if r > 1.0:
+                K = (0.6 + 0.48 * f1) * r * (r - 1.0) if re1 > 2500.0 else (1.2 + 160.0 / re1) * (r * r - 1.0)
+            else:
+                K = (1.0 + 0.8 * f1) * (1.0 - r) ** 2 if re1 > 4000.0 else 2.0 * (1.0 - r * r)
+            dp_a += K * G1 * G1 / (2.0 * rho1)
+        re_b = Gb * sb["dh"] / B_.mu
+        last = (nb, Gb, re_b, friction_factor(re_b, _rel_rough(k, sb["dh"])), B_.rho)
         rows.append(dict(xa=xa, xb=xb, L=L, dh=sm["dh"], re=re, f=f, dpf=d_f, dpa=d_a))
     return dp_f + dp_a, dp_f, dp_a, rows
 
@@ -1149,12 +1160,12 @@ def _fault_and_coating(res):
         like = SimpleNamespace(contour=res.contour, liner=res.liner, circuits=[{**circ, "mdot": circ["mdot"] * m_ratio}])
         g = _Gas(res)
         if cfg.coating is not None:
-            g.R_dep += cfg.coating.thickness / cfg.coating.conductivity
+            g.R_dep += cfg.coating.resistance
         return g, _station_balance(like, g, k, cool, dict(x=[float(st["x"][i])], T_b=[Tb], p=[float(st["p"][i])]), 0)
     if cfg.coating is not None:
         i = int(np.argmax(st["T_wg"]))
         g, b = balance(1.0, i, float(st["T_b"][i]))
-        R = cfg.coating.thickness / cfg.coating.conductivity
+        R = cfg.coating.resistance
         out.append(_mk(S, f"Metal hot face under the coating, hottest station (x = {b['x'] * 1e3:.1f} mm)", "series from gas to coolant: Bartz at the surface the gas touches, deposit, coating t/k, wall, fin and Dittus-Boelter, solved by bisection",
                        {"coating t/k": _v(R * 1e6, "mm2 K/W"), "T0": _v(g.T0, "K"), "q (hand)": _v(b["q"] / 1e6, "MW/m2")}, b["Twg"], float(st["T_wg"][i]), "K",
                        "Within 4 %: plane layers in place of cylinders, and no use of the run's heat flux.", (0.96, 1.04)))
@@ -1266,8 +1277,8 @@ def _thermal_options(res):
     if cg is not None and "tbc_T_surface_max" in res.summary:
         st = _st(res)
         cp = res.coating_profile                                      # hottest metal of the 2-D section, and the heat flux the gas gives at that temperature
-        q_hot = (cp["T_surface"] - cp["T_metal"]) / (cg.thickness / cg.conductivity)
-        hand = float(np.max(cp["T_metal"] + np.array([res.gas.q(float(x), float(T))[0] for x, T in zip(cp["x"], cp["T_metal"])]) * cg.thickness / cg.conductivity))
+        q_hot = (cp["T_surface"] - cp["T_metal"]) / cg.resistance
+        hand = float(np.max(cp["T_metal"] + np.array([res.gas.q(float(x), float(T))[0] for x, T in zip(cp["x"], cp["T_metal"])]) * cg.resistance))
         out.append(_mk(S, "TBC surface temperature (coating gas-side face), hottest station",
                        "T_s = T_wg + q t / k, maximum over stations",
                        {"t, k": f"{cg.thickness * 1e6:.0f} um, {cg.conductivity:g} W/(m K)", "q at hottest station": _v(float(st["q"].max()) / 1e6, "MW/m2")},

@@ -272,6 +272,35 @@ def test_split_channels_match_doubled_count_and_conserve_energy():
     assert q["Q"] == pytest.approx(rp.mdot_fuel * (leg.H_out - leg.H_in), rel=1e-6)
 
 
+def test_split_loss_by_hand():
+    """GFSSP v6 Eqs 38-41 on the upstream velocity head. Twice the channels of the same size double the flow area: a split is an
+    expansion with area ratio 1/2, a merge a contraction with ratio 2, where both forms of Eq 39 agree."""
+    f = 0.03
+    assert regen.split_loss(0.5, 5e4, f) == pytest.approx((1 + 0.8 * f) * 0.25)
+    assert regen.split_loss(2.0, 5e4, f) == pytest.approx((0.6 + 0.48 * f) * 2.0)
+    assert regen.split_loss(0.5, 3000.0, f) == pytest.approx(2 * 0.75)
+    assert regen.split_loss(2.0, 2000.0, f) == pytest.approx((1.2 + 160 / 2000) * 3)
+    assert regen.split_loss(1.0, 5e4, f) == 0.0
+
+
+def test_march_takes_one_loss_per_split_and_merge(monkeypatch):
+    """A constant-area tube, incompressible: one split in the flow direction. The ideal pressure recovery of the doubled area is
+    G1^2/(2 rho) (1 - 1/4), and the loss of Eq 41 comes off it."""
+    rho, G = 1000.0, 2000.0
+    ch = regen.Channels(n=8, width=lambda x: 2e-3, height=lambda x: 2e-3, wall=lambda x: 1e-3, branch=lambda x: 2 if x > 0.05 else 1)
+    con = SimpleNamespace(x_injector=0.0, x_exit=0.1, radius=lambda x: np.full_like(np.asarray(x, float), 0.05))
+    water = SimpleNamespace(state_Tp=lambda T, p: SimpleNamespace(T=T, p=p, rho=rho, h=4e3 * T, cp=4e3, mu=1e-3, k=0.6),
+                            state_ph=lambda p, h: SimpleNamespace(T=h / 4e3, p=p, rho=rho, h=h, cp=4e3, mu=1e-3, k=0.6))
+    cold = SimpleNamespace(q=lambda x, T: (0.0, None), t_drive=lambda x: 301.0)
+    go = lambda: regen.march(con, ch, G * 4e-6 * 8, water, 5e6, 300.0, cold, lambda c: 1e4, lambda T: 20.0, direction="co", n_stations=11)
+    with_loss = go()
+    (x, dp), = with_loss.splits
+    f = regen.colebrook(G * ch.section(0.0, 0.05)[6] / 1e-3, 0.0)
+    assert 0.0 < x < 0.1 and dp == pytest.approx((1 + 0.8 * f) * 0.25 * G * G / (2 * rho), rel=1e-6)
+    monkeypatch.setattr(regen, "split_loss", lambda *a: 0.0)
+    assert go().p[-1] - with_loss.p[-1] == pytest.approx(dp, rel=1e-3)
+
+
 def test_colebrook_closed_form_satisfies_the_equation_at_any_reynolds_number():
     """Residual of 1/sqrt(f) + 2 log10(rr/3.7 + 2.51/(Re sqrt f)) from Re 0.1 to 1e8, and a Moody-chart value."""
     for re in (0.1, 3.0, 50.0, 2e3, 1e4, 1e6, 1e8):

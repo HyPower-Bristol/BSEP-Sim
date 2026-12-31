@@ -46,10 +46,10 @@
   const buf = (gl, target, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); COUNT.buffers++; return b; };
   const delBuf = (gl, b) => { if (b) { gl.deleteBuffer(b); COUNT.buffers--; } };
 
-  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;varying vec3 vO;'
-    + 'void main(){vO=aN;vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
-  const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
-    + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
+  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;uniform vec3 uShift;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;varying vec3 vO;'
+    + 'void main(){vec3 p=aP+uShift;vO=aN;vW=p;vN=mat3(uMV)*aN;vE=(uMV*vec4(p,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(p,1.0);}';
+  const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;uniform float uXLoOn;uniform float uXLo;uniform float uArc;'
+    + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;if(uXLoOn>0.5&&w.x<uXLo)return true;if(uArc>0.0&&fract(atan(w.z,w.y)/6.2831853+0.25)>uArc)return true;return false;}';
   /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
   const METAL = 'uniform float uMetal;uniform float uRough;uniform float uLamp;uniform vec3 uShade;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
     + 'float lit(vec3 w){vec3 p=(uLMVP*vec4(w,1.0)).xyz*0.5+0.5;float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/1536.0;s+=step(p.z-0.004,dot(texture2D(uSM,p.xy+o),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)));}return s/4.0;}'
@@ -357,7 +357,7 @@
   function Viewer(kind) {
     const S = this; S.kind = kind; S.gl = null; S.alive = true; S.g = null; S.F = null; S.mode = 'plain'; S.model = null; S.dirty = false; S.anim = false; S.lodUntil = 0; S.busy = false;
     S.cam = { yaw: 38 * D2R, pitch: 28 * D2R, dist: 500, target: [0, 0, 0], ortho: false, fov: 34 * D2R };
-    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false, fin: {} };
+    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false, fin: {} }; S.autoCut = true;
     S.fieldId = null; S.fieldList = []; S.stats = { frames: 0, t0: 0, fps: 0 }; S.draws = []; S.caps = {}; S.part = {}; S.particles = null; S.rec = null; S.hover = null; S.sceneKey = null; S.capKey = null;
     const root = S.root = document.createElement('div'); root.className = 'v3root';
     root.innerHTML = '<canvas class="v3c"></canvas><div class="legend v3leg" hidden></div><canvas class="v3tri" width="120" height="120"></canvas><div class="v3bar"></div><div class="v3panel" hidden></div><div class="v3cap"></div><div class="probe v3probe" hidden></div><div class="v3msg" hidden></div>';
@@ -429,6 +429,7 @@
     this.fieldId = id; this.model = m || this.model; const g = this.g; if (!g) return;
     const mode = this.opts.test ? 'steel' : id === 'assign' ? 'assign' : id === 'elements' ? 'elements' : id === 'plain' || !id ? 'plain' : 'field';
     this.F = this.opts.test ? null : fieldProfile(id, this.model, g); this.mode = this.F ? 'field' : (mode === 'field' ? 'plain' : mode); this.chanOnly = !!(this.F && !this.F.P[1] && this.F.P[2] && !this.F.P[3]); this.gasOnly = !!(this.F && this.F.P[0] && !this.F.P[1] && !this.F.P[2] && !this.F.P[3]); this.fieldKey = null; this.fieldVer = (this.fieldVer || 0) + 1;
+    if (this.st.axial === this.autoCut) { const cut = this.mode !== 'plain'; if (cut !== this.st.axial) this.capKey = null; this.st.axial = this.autoCut = cut; if (this.syncPanel) this.syncPanel(); }      // whole as a finished engine, cut open for results, until someone sets the cut
     this.renderLegend();
   };
   VP.refreshField = function () {  // updates the per-vertex values after the field, the cut meshes or a transient frame changed
@@ -477,15 +478,16 @@
   /* ================================================================ drawing ================================================================ */
   VP.invalidate = function () { if (V.looks) V.looks.stop(this); if (this.dirty || !this.alive) return; this.dirty = true; requestAnimationFrame(t => this.frame(t)); };
   VP.frame = function (t) {
-    this.dirty = false; if (!this.alive || !this.root.isConnected || this.shot) return; if (this.needFit) this.fit(); const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0.016; this.lastT = t;
+    this.dirty = false; if (!this.alive || !this.root.isConnected || this.shot) return; if (this.needFit && !this.bu) this.fit(); const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0.016; this.lastT = t;
     if (this.st.turn && !REDUCED()) { this.cam.yaw -= dt * 0.5; this.lod(); }
+    if (this.bu) V.build.tick(this, dt);
     if (this.st.flow) this.stepParticles(dt);
     this.draw(); this.stats.frames++; if (!this.stats.t0) this.stats.t0 = t; if (t - this.stats.t0 > 1000) { this.stats.fps = Math.round(this.stats.frames * 1000 / (t - this.stats.t0)); this.stats.frames = 0; this.stats.t0 = t; }
     if (this.rec) this.recFrame();
     const moving = (this.st.turn && !REDUCED()) || (this.st.flow && !REDUCED()) || this.rec || this.anim; this.lastT = moving ? t : 0; if (moving) this.invalidate(); else if (V.looks) V.looks.idle(this);
   };
   const partVisible = (S, p) => {
-    const s = S.st; if (p.group === 'gas' && S.gasOnly) return true; if (!s[p.group]) return false; if (p.name === 'rib') return !(s.closeout && s.alpha >= 0.98) || S.chanOnly; if (p.name === 'cli' && !s.closeout) return false; return true;
+    const s = S.st; if (p.group === 'gas' && S.gasOnly) return true; if (!s[p.group]) return false; if (p.name === 'rib' && !S.bu) return !(s.closeout && s.alpha >= 0.98) || S.chanOnly; if (p.name === 'cli' && !s.closeout) return false; return true;
   };
   VP.setUniforms = function (P, m) {
     const gl = this.gl, s = this.st, u = P.u, al = s.ang * D2R;
@@ -495,39 +497,44 @@
   };
   VP.bindMesh = function (mesh) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vval); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0); };
   VP.drawList = function () {  // [{mesh, ib, n, base, id, alpha, group}]
+    if (this.bu) return V.build.apply(this);
+    return this.heroDraws() || this.partDraws().concat(this.fitDraws());
+  };
+  VP.partDraws = function () {      // the engine's own parts and cut faces
     const L = [], s = this.st, coarse = performance.now() < this.lodUntil, wire = A.wire, a = wire ? 0.13 : 1;
     const fc = this.faultCh;
     for (const nm in this.part) { const p = this.part[nm]; if (!partVisible(this, p)) continue; if (/^chh\d+$/.test(nm) && +nm.slice(3) !== fc) continue; const tr = (p.group === 'closeout' && (s.alpha < 0.98)) || (p.group === 'gas' && !this.gasOnly) || (this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib')); let alpha = p.group === 'gas' ? (this.gasOnly ? 1 : 0.3) : p.group === 'closeout' ? s.alpha : 1; const ghost = this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib'); if (ghost) alpha = Math.min(alpha, 0.16);
       L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group, whole: p.group === 'gas' && this.gasOnly }); }      // a field of the gas is drawn on the whole gas body, inside the cut wall
     const mapk = { liner: 'liner', rib: 'liner', cl: 'shell', gas: 'coolant' }, SUBS = ['liner', 'rib', 'cl', 'gas'];
     for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
-    const hero = this.heroDraws();
-    return hero || L.concat(this.fitDraws());
+    return L;
   };
-  /* the Full render look of the plain view draws the finished body (js/hero.js) in place of the engine's parts and caps */
-  VP.hero = function () { return !!(C.HERO && V.looks && V.looks.look() === 'full' && this.shiny() && !this.F && this.g); };
+  /* the Metal and Full render looks of the plain view draw the finished engine (js/hero.js) in place of the engine's parts and caps */
+  VP.hero = function () {
+    if (!(C.HERO && V.looks && this.shiny() && !this.F && this.g)) return false; const look = V.looks.look(), s = this.st;
+    return look === 'full' || (look === 'metal' && (this.bu || this.whole || (s.liner && s.closeout && s.alpha >= 0.98 && !s.axial && !s.cross && !s.gas && !s.flow)) && !(C.FIT && C.FIT.paint()));      // cut open or taken apart, the Metal look shows the engine's own parts
+  };
   VP.heroDraws = function () {
     if (!this.hero()) return null; const H_ = C.HERO.meshes(() => this.invalidate()); if (!H_) return null;
     return this.fitDraws(H_);
   };
-  /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: radial on a boss at the manifold end that port belongs to */
-  VP.fitDraws = function (hero) {
+  /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: radial at the manifold end that port belongs to, except the
+     outside fuel port, which stands along the axis on the boss that the CAD parts build (/api/body `outlet`) */
+  VP.fitDraws = function (hero, build) {      // `build`: with the two walls that only the build-up shows
     const F = (engine.cfg && engine.cfg.fittings) || {}, K = (engine.cfg && engine.cfg.collector) || {}, man = K.route === 'manifold', g = this.g, gl = this.gl, out = [], want = {};
     if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
     /* a mesh whose positions are already in view coordinates */
     const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
-    if (hero) for (const M of hero.meshes) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
+    const solid = hero && hero.meshes.some(M => /^body-/.test(M.name));      // the solid engine brings its own raised engraving, and the two walls of the build-up
+    if (hero) for (const M of hero.meshes) if (M.finish !== 'cut' && (build || !/^build-/.test(M.name))) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
     else if (this.shiny()) {
+      const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
       for (const port of ['inlet', 'outlet']) {
         const spec = F[port]; if (!spec || (port === 'outlet' && man)) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
         const head = (port === 'outlet') === (g.flow < 0), x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
-        want[port] = { key: [port, this.sceneKey, C.FIT.key(spec)].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c], shift: [x, rho * c, rho * s] };      // mesh (u, a, b): u radial, a along the axis
-        if (port === 'outlet') {      // the outside port: a pipe from the fitting to behind the injector
-          const radius = 12.7 * ({ '1/4': 0.25, '3/8': 0.375, '1/2': 0.5, '3/4': 0.75 })[spec.size], r0 = rho + M.u_max_mm, L = C.FIT.line(x, r0, g.x0 - 22 - radius, radius, redraw);
-          if (L) want.line = Object.assign({ key: ['line', this.sceneKey, x, r0, radius].join('|'), group: 'fit' }, asIs(L));
-        }
+        const boss = port === 'outlet' && B && B.outlet;      // [top face, y, z] of the outlet boss
+        want[port] = { key: [port, this.sceneKey, C.FIT.key(spec), boss].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: boss ? v => v : v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c], shift: boss ? [g.x0 + boss[0], boss[1], boss[2]] : [x, rho * c, rho * s] };      // mesh (u, a, b): u out of the port, a across
       }
-      const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
       for (const M of (B ? B.meshes : [])) want['body-' + M.name] = { key: ['body', M.name, this.sceneKey, bodyKey].join('|'), group: /^(ref-|mount-(plate|gimbal))/.test(M.name) ? 'fit' : /^mount-(face|pin)/.test(M.name) ? 'mach' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0] };
       const F3 = man && C.FIT.paint();      // a CFD result colours the manifold, on the same banded legend as the other fields
       if (F3) { const lo = Math.min(...F3.values), hi = Math.max(...F3.values), P = [], N = [], val = [];
@@ -538,20 +545,20 @@
     }
     if (hero || this.shiny()) {      /* engraving, on the engine's own parts and on the finished body of the Full render look */
       const E = C.ENGRAVE && C.ENGRAVE.meshes(redraw), engKey = E ? JSON.stringify(engine.cfg) : '';
-      for (const M of (E || [])) if (M.positions) {
+      for (const M of (E || [])) if (M.positions && !(solid && M.mode !== 'cut')) {
         const cut = M.mode === 'cut', full = hero && !cut;
         want['eng-' + M.index] = { key: ['eng', M.index, this.sceneKey, engKey, hero ? hero.key : ''].join('|'), group: cut ? 'engcut' : full ? 'hero-body' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0],
           tint: full ? new Float32Array(M.positions.length / 3) : undefined, colour: full ? hero.colour : undefined };
       }
     }
-    for (const name in this.fitCache) if (!want[name] || want[name].key !== this.fitCache[name].key) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
+    for (const name in this.fitCache) if (want[name] ? want[name].key !== this.fitCache[name].key : !this.bu) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
     for (const name in want) {
       const w = want[name]; let e = this.fitCache[name];
       if (!e) {
-        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0, x0 = Infinity, x1 = -Infinity;
-        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
+        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0, x0 = Infinity, x1 = -Infinity, cy = 0, cz = 0;
+        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); cy += 3 * y / w.P.length; cz += 3 * z / w.P.length; vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
         if (w.index) ib.a = w.index, ib.n = w.index.length; else for (let i = 0; i + 2 < w.P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
-        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, x0, x1, field: !!w.val };
+        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, x0, x1, cy, cz, field: !!w.val };
         if (w.val) { e.mesh.val.set(w.val); this.pushVal(e.mesh); }
         if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; e.shade = w.shade; }
         this.needFit = true; this.invalidate();      // the view grows to hold it
@@ -566,8 +573,8 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1.16, 1.36, 1.4][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
-      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1, 1.08, 1.1][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map((c, i) => Math.min((d.colour[0] > 2 * d.colour[1] ? [1.7, 2.5, 2.6][i] : 1.6) * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.paint ? d.paint : d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
+      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0); gl.uniform1f(u.uXOn, d.clip != null || this.st.cross ? 1 : 0); gl.uniform1f(u.uXc, d.clip != null ? d.clip : this.st.xc); gl.uniform1f(u.uXLoOn, d.lo != null ? 1 : 0); gl.uniform1f(u.uXLo, d.lo || 0); gl.uniform1f(u.uArc, d.arc != null ? d.arc : 0); gl.uniform3fv(u.uShift, d.shift || [0, 0, 0]);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
     }
@@ -587,8 +594,8 @@
     const PL = this.P.line; gl.useProgram(PL.p); this.setUniforms(PL, m); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     if (s.edges || A.wire) { gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(PL.u.uClipOn, 1); gl.uniform4f(PL.u.uCol, 0.04, 0.06, 0.1, 0.8); gl.drawArrays(gl.LINES, 0, this.nLines); }
     gl.useProgram(P.p); gl.depthMask(false); this.drawSet(P, list.filter(d => d.tr), m);   // transparent: closeout, gas
-    if (this.st.flow && this.particles) this.drawParticles(m);
-    gl.useProgram(PL.p); if (!this.shot) { if (!this.hero()) this.drawCursor(PL); this.drawTC(PL, m); } gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+    if (this.bu) V.build.extra(this, m); else if (this.st.flow && this.particles) this.drawParticles(m);
+    gl.useProgram(PL.p); if (!this.shot) { if (!this.hero() && !this.bu) this.drawCursor(PL); if (!this.bu) this.drawTC(PL, m); } gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     if (!this.shot) { this.drawTriad(m); this.updateCaption(); }
   };
   VP.drawShadow = function (m) {
@@ -629,7 +636,7 @@
   };
   VP.updateCaption = function () {
     const o = this.opts, F = this.F, s = this.st, t = [];
-    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero()) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
+    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero() && !this.bu) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
     t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (F && F.id === 'press' && this.model && this.model.pressNote && !o.test) { t[1] += ', ' + ku('P') + '(abs)'; t.push(...this.model.pressNote); }
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
@@ -644,17 +651,23 @@
     for (let b = 0; b < g.nb; b++) { let i = 0; while (i < n) { if (g.br[i] >= 2) { let j = i; while (j + 1 < n && g.br[j + 1] >= 2) j++; if (j > i) segs.push({ ang: TAU * (b + 0.5) / g.nb, ia: i, ib: j }); i = j + 1; } else i++; } }
     const tot = segs.reduce((a, s_) => a + (s_.ib - s_.ia), 0), P = [];
     for (let k = 0; k < NP; k++) { let u = Math.random() * tot, sg = segs[0]; for (const s_ of segs) { if (u < s_.ib - s_.ia) { sg = s_; break; } u -= s_.ib - s_.ia; } P.push({ sg, s: sg.ia + u, a: Math.random(), b: Math.random() }); }
-    return { P, NP, pos: new Float32Array(NP * 3), col: new Float32Array(NP * 3) };
+    /* mm of channel per station (the channel winds at the helix angle up the sloping wall), and how much the flow is slowed so that the fastest coolant takes about 2.5 s from end to end */
+    const mm = g.k.map((k, i) => g.dx * k / g.cps[i]), L = this.model && this.model.L, vmax = L ? Math.max(...L.velocity.filter(Number.isFinite)) : 10;
+    return { P, NP, mm, slow: Math.max(1, vmax * 1000 * 2.5 / mm.reduce((a, v) => a + v, 0)), pos: new Float32Array(NP * 3), col: new Float32Array(NP * 3) };
+  };
+  /* a point of the channel whose centre angle is ang, at station s; a and b (0 to 1) place it across the width and the height */
+  VP.chanAt = function (ang, s, a, b) {
+    const g = this.g, i = clamp(Math.floor(s), 0, g.n - 2), x = g.x[i] + (g.x[i + 1] - g.x[i]) * (s - i), E = gAt(g, s);
+    return { x, E, th: E.th + ang - E.wc / (2 * E.rin) + (E.fl * 0.5 + (a - 0.5) * E.fl * 0.55) / E.rin, rho: E.rin + E.h * (0.15 + 0.7 * b) };
   };
   VP.stepParticles = function (dt) {
     const g = this.g; if (!g || !g.nb) return; if (!this.particles) { this.particles = this.initParticles(); if (!this.particles) return; }
     const pt = this.particles, L = this.model && this.model.L, pal = (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT).map(hex), [tlo, thi] = this.tbRange(), dir = g.flow, n = g.n;
     const vAt = x => L && L.velocity ? interp(L.x, L.velocity, x) : 10, tAt = x => L && L.T_b ? interp(L.x, L.T_b, x) : 300, move = REDUCED() ? 0 : 1;
     for (let k = 0; k < pt.NP; k++) {
-      const p = pt.P[k], sg = p.sg; if (move) { p.s += dir * dt * vAt(g.x[clamp(Math.round(p.s), 0, n - 1)]) * 4; if (dir > 0 ? p.s > sg.ib : p.s < sg.ia) p.s = dir > 0 ? sg.ia : sg.ib; }
-      const i = clamp(Math.floor(p.s), 0, n - 2), f = p.s - i, x = g.x[i] + (g.x[i + 1] - g.x[i]) * f, E = gAt(g, p.s);
-      const th = E.th + sg.ang - E.wc / (2 * E.rin) + (E.fl * 0.5 + (p.a - 0.5) * E.fl * 0.55) / E.rin, rho = E.rin + E.h * (0.15 + 0.7 * p.b);
-      pt.pos[k * 3] = x; pt.pos[k * 3 + 1] = rho * Math.cos(th); pt.pos[k * 3 + 2] = rho * Math.sin(th);
+      const p = pt.P[k], sg = p.sg; if (move) { const at = clamp(Math.round(p.s), 0, n - 1); p.s += dir * dt * vAt(g.x[at]) * 1000 / pt.slow / pt.mm[at]; if (dir > 0 ? p.s > sg.ib : p.s < sg.ia) p.s = dir > 0 ? sg.ia : sg.ib; }
+      const c = this.chanAt(sg.ang, p.s, p.a, p.b), x = c.x;
+      pt.pos[k * 3] = x; pt.pos[k * 3 + 1] = c.rho * Math.cos(c.th); pt.pos[k * 3 + 2] = c.rho * Math.sin(c.th);
       const tt = clamp((tAt(x) - tlo) / ((thi - tlo) || 1), 0, 1) * 11, c0 = pal[Math.floor(tt)], c1 = pal[Math.min(11, Math.floor(tt) + 1)], fr = tt - Math.floor(tt);
       for (let q_ = 0; q_ < 3; q_++) pt.col[k * 3 + q_] = c0[q_] + (c1[q_] - c0[q_]) * fr;
     }
@@ -837,7 +850,7 @@
     const st = A.stage, f = A.field[st]; if (S.stageSeen !== st + '|' + f) { S.stageSeen = st + '|' + f; S.override = null; }
     const fid = S.override || f; S.fieldList = fieldChoices(m, st);
     S.opts.setField = id => { S.override = id; S.setField(id, C.model || m); S.invalidate(); };
-    S.setField(fid, m); if (S.g) { if (S.st.follow && A.cursor != null) { S.st.xc = clamp(A.cursor, S.g.x0, S.g.x1); S.capKey = null; } S.invalidate(); }
+    S.setField(fid, m); if (S.bu) V.build.refresh(S); if (S.g) { if (S.st.follow && A.cursor != null) { S.st.xc = clamp(A.cursor, S.g.x0, S.g.x1); S.capKey = null; } S.invalidate(); }
     if (S.st.panel) { const sel = q('.v3sel', S.panel); if (sel) sel.innerHTML = S.fieldList.map(a => '<option value="' + a[0] + '"' + (a[0] === fid ? ' selected' : '') + '>' + H(a[1]) + '</option>').join(''); else S.buildPanel(); }
     S.updateBar(); return true;
   };
@@ -850,7 +863,7 @@
   /* Results > 3-D wall: same viewer in a host div, field chosen from the page's buttons */
   V.RES_FIELDS = [['T_wg', 'Hot-wall T'], ['T_wc', 'Coolant-side wall T'], ['T_b', 'Coolant T'], ['q', 'Heat flux'], ['p', 'Coolant pressure']];
   V.results = (host, fid, onField) => {
-    let S = resViewer; if (!S) { S = resViewer = new Viewer('results'); S.opts = {}; S.st.axial = false; S.st.alpha = 0.35; S.st.edges = true; }
+    let S = resViewer; if (!S) { S = resViewer = new Viewer('results'); S.opts = {}; S.autoCut = null; S.st.axial = false; S.st.alpha = 0.35; S.st.edges = true; }
     attach(S, host); const m = C.model || (C.buildModel && C.buildModel()); S.opts.test = false; S.opts.title = (engine.cfg && engine.cfg.name) || 'engine'; S.model = m; S.msg.hidden = true;
     const t = taskG('cooling'); if (t.d) setGeom(S, t.d); else if (!S.g && t.prev) setGeom(S, t.prev); if (!t.d) S.fail(t.err ? t.err : S.g ? 'Updating the 3-D geometry' : 'Building the 3-D geometry', !t.err);
     S.fieldList = V.RES_FIELDS.concat(m && m.F ? [['mises', 'von Mises']] : [], [['wall_t', 'Wall T through the wall']]); S.opts.setField = id => { S.setField(id, C.model || m); S.invalidate(); if (onField) onField(id); };

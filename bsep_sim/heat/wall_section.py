@@ -21,8 +21,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 import numpy as np
+from scipy.linalg import solve_banded
 from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import spsolve
+
 
 # K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
 # engine and the largest one. Another design can differ by more, so ONE_D_LOW is only the least gap that `judge` allows for
@@ -75,6 +76,27 @@ def mesh(w, p, t, h, closeout, r, planar=False, nx=NX, nl=NL, nr=NR, nc=NC):
     return np.column_stack([X.ravel(), Y.ravel()])[used], new[quads], new[hot], new[np.concatenate(cool)]
 
 
+def _cubic(f, step=25.0):
+    """f(T) from a cubic through four points of a lattice of step K, each point computed once. f is used as it is where a lattice point is outside its range."""
+    seen = {}
+
+    def at(i):
+        if i not in seen:
+            seen[i] = f(i * step)
+        return seen[i]
+
+    def g(T):
+        i = int(T // step)
+        u = T / step - i
+        try:
+            a, b, c, d = at(i - 1), at(i), at(i + 1), at(i + 2)
+        except (ValueError, ArithmeticError):
+            return f(T)
+        return (-u * (u - 1) * (u - 2) * a + 3 * (u + 1) * (u - 1) * (u - 2) * b - 3 * (u + 1) * u * (u - 2) * c + (u + 1) * u * (u - 1) * d) / 6.0
+
+    return g
+
+
 def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=False, tol=1e-3, psi=1.0, lid=None, start=None, **n):
     """dict(T_max, T_channel, T_rib, T_mean on the hot face, q_mean on the hot face, Q per length of channel (whole cell), T_floor mean, nodes, T, balance).
 
@@ -105,29 +127,39 @@ def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=Fals
     y = P[cool, 1].mean(1)
     Kc, Mh = h_c * edge_mass(cool, np.where(np.abs(y - t) < 1e-12, psi, np.where(np.abs(y - t - h) < 1e-12, 1.0 / psi if lid is None else lid, 1.0))), edge_mass(hot)
     nh = np.unique(hot)
+    # The mesh is numbered row by row, so the matrix is a narrow band. Filling the band and using the band solver is several times faster than a sparse solve.
+    bw = int(np.abs(ii - jj).max())
+    size, at = (2 * bw + 1) * N, (bw + ii - jj) * N + jj
+
+    def band(m):
+        m = m.tocoo()
+        return np.bincount((bw + m.row - m.col) * N + m.col, m.data, size).reshape(-1, N)
+    Kc_band, Mh_band = band(Kc), band(Mh)
     T = np.full(N, 0.5 * (T_guess + T_b))
     T[nh] = T_guess
     if start is not None and len(start) == N:                                # the solution of a section beside this one, on a mesh of the same kind
         T = np.array(start, float)
-    for it in range(60):
-        kq = [k_of_T_vec(k_of_T, T[el] @ sh) for sh, _ in parts]
-        Ke = sum(k[:, None, None] * m for k, (_, m) in zip(kq, parts))
-        K = coo_matrix((Ke.ravel(), (ii, jj)), (N, N)).tocsr()
-        q, dq = np.zeros(N), np.zeros(N)
-        for i in nh:
-            a, b = gas_q(T[i]), gas_q(T[i] + 1.0)
-            q[i], dq[i] = a, min(b - a, 0.0)
-        A = K + Kc - Mh.multiply(dq[None, :]).tocsr()
-        F = Mh @ (q - dq * T) + Kc @ np.full(N, T_b)
-        Tn = spsolve(A.tocsc(), F)
-        d = float(np.max(np.abs(Tn - T)))
-        T = Tn
-        if d < tol:
+    for flux in (_cubic(gas_q), gas_q):          # the gas side can be slow (a root find per call), so interpolate it, and use it in full if that missed
+        for it in range(60):
+            kq = [k_of_T_vec(k_of_T, T[el] @ sh) for sh, _ in parts]
+            Ke = sum(k[:, None, None] * m for k, (_, m) in zip(kq, parts))
+            q, dq = np.zeros(N), np.zeros(N)
+            for i in nh:
+                a, b = flux(T[i]), flux(T[i] + 1.0)
+                q[i], dq[i] = a, min(b - a, 0.0)
+            A = np.bincount(at, Ke.ravel(), size).reshape(-1, N) + Kc_band - Mh_band * dq          # dq scales the columns
+            F = Mh @ (q - dq * T) + Kc @ np.full(N, T_b)
+            Tn = solve_banded((bw, bw), A, F, overwrite_ab=True, check_finite=False)
+            d = float(np.max(np.abs(Tn - T)))
+            T = Tn
+            if d < tol:
+                break
+        else:
+            raise RuntimeError(f"wall section: no steady temperature after 60 iterations (last change {d:.2g} K)")
+        q = np.zeros(N)
+        q[nh] = [gas_q(T[i]) for i in nh]
+        if flux is gas_q or np.allclose([flux(T[i]) for i in nh], q[nh], rtol=1e-6, atol=1.0):
             break
-    else:
-        raise RuntimeError(f"wall section: no steady temperature after 60 iterations (last change {d:.2g} K)")
-    q = np.zeros(N)
-    q[nh] = [gas_q(T[i]) for i in nh]
     Qin = float((Mh @ q).sum())
     Qout = float((Kc @ (T - T_b)).sum())
     x = P[nh, 0]

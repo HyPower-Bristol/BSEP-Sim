@@ -46,7 +46,7 @@ Every design tried is kept with the reason if it failed.
 <a id="chip-states"></a>
 The card **Range, limits and targets** and the page of all chips count the free inputs, targets and limits of the design, and say what can run with them.
 
-An input takes part when its state is **Range**. **Limit** keeps a result inside a bound, and **Target** gives a value to aim for. The states are described on [the app page](../ui.md#change-an-input).
+An input takes part when its state is **Range**. **Limit** keeps a result inside a bound, and **Target** gives a value to aim for. A result, such as thrust or Isp, cannot take the state Range and is refused. The states are described on [the app page](../ui.md#change-an-input).
 
 | Method | Use it for | Time |
 |---|---|---|

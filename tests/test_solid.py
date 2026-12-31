@@ -1,0 +1,152 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The solid engine of the full render: one closed solid that follows the design, and the meshes made of it."""
+import copy
+
+import numpy as np
+import pytest
+import yaml
+
+from bsep_sim.cad import artwork, engraving, params, solid
+from bsep_sim.engine.config import EngineConfig, Mark
+
+pytest.importorskip("build123d")
+
+
+def design(**more):
+    with open("configs/demo_3kN_40bar.yaml", encoding="utf-8") as fh:
+        return EngineConfig.model_validate(dict(yaml.safe_load(fh), **more))
+
+
+@pytest.fixture(scope="module")
+def built():
+    cfg = design(mount=dict(type="lugs"), body=dict(bolts=8, flange_t=0.012, ring_ribs=20),
+                 engraving=dict(marks=[dict(art="contour", place="exit_ring", size=0.008), dict(text="A", size=0.02), dict(art="rosette", place="lug", size=0.008), dict(text="B", place="exit", size=0.004), dict(text="C", place="flange", size=0.005, mode="cut")]))
+    return solid.Model(params.build_params(cfg), cfg.model_dump(mode="json"))
+
+
+@pytest.fixture(scope="module")
+def meshes(built):
+    return solid.collect(built, 0.1, 0.4, 3.0, pieces=True)
+
+
+def test_one_closed_solid_with_every_blend(built):
+    assert built.notes == []
+    assert len(built.whole.solids()) == 1 and built.whole.is_valid
+
+
+@pytest.mark.parametrize("name", ["demo_3kN_40bar", "example_1kN_50bar", "showcase_4kN"])
+def test_the_flange_has_metal_round_its_bolts(name):
+    P = params.build_params(f"configs/{name}.yaml")
+    E = solid.Engine(P)
+    assert E.lobe >= 1.5 * P["flange"]["bolt_d"]      # NASA RP-1228: never under 1.5 diameters
+
+
+def test_it_follows_the_design(built, meshes):
+    E, w = built.E, built.E.P["wall"]
+    box = built.whole.bounding_box()
+    assert box.max.Z == pytest.approx(12.0) and box.min.Z == pytest.approx(-w["L"], abs=0.05)      # flange_t, then the wall
+    assert E.bolts == 8 and E.ring_ribs == [20, 20]
+    x, y, _ = solid._polar(E.pcd, E.phase)
+    left = built.outside & solid._cylinder((x, y, -1), (x, y, 13), E.hole / 2 - 0.01)
+    assert not getattr(left, "volume", 0)      # the bolt hole is open
+    V = np.concatenate([m["V"] for k, m in meshes.items() if k.startswith("body-")])
+    V = V[(V[:, 2] < -0.5) & (V[:, 2] > 0.5 - w["L"])]
+    gap = np.hypot(V[:, 0], V[:, 1]) - np.interp(-V[:, 2], E.u, E.rg)      # the bore is the gas contour: nothing inside it, points on it
+    assert gap.min() > -0.12 and np.ptp(V[gap < 0.12][:, 2]) > 0.3 * w["L"]      # the straight chamber has no points of its own
+
+
+def test_the_pieces_cover_the_whole_solid(built, meshes):
+    area = lambda m: np.linalg.norm(np.cross(m["V"][m["F"][:, 1]] - m["V"][m["F"][:, 0]], m["V"][m["F"][:, 2]] - m["V"][m["F"][:, 0]]), axis=1).sum() / 2
+    assert sum(area(m) for k, m in meshes.items() if k.startswith("body-")) == pytest.approx(built.whole.area, rel=0.01)
+    names = {k.removesuffix("-faced") for k in meshes}
+    assert {"body-wall", "body-flange", "body-fins0", "body-lugs0", "body-lugs1", "body-ports-inlet", "body-ports-outlet", "build-inner", "build-outer", "channel-ribs", "ring-ribs-head", "fit-inlet-nut-thread"} <= names
+
+
+def test_every_mesh_can_be_drawn(meshes):
+    for name, m in meshes.items():
+        assert np.isfinite(m["V"]).all() and m["F"].max() < len(m["V"]) == len(m["N"]), name
+        assert np.allclose(np.linalg.norm(m["N"], axis=1), 1, atol=1e-2), name
+
+
+def test_marks_land_where_they_belong(built, meshes):
+    E, r = built.E, lambda k: np.hypot(*meshes[k]["V"][:, :2].T)
+    u = lambda k: -meshes[k]["V"][:, 2]
+    assert u("mark0-raised").min() > E.exit.foot[0] and r("mark0-raised").max() <= E.exit.top + 0.6
+    assert r("mark1-raised").max() == pytest.approx(E.Rc + 0.5, abs=0.05)
+    assert r("mark2-raised").min() > E.Rc
+    assert u("mark3-raised").max() == pytest.approx(E.L + 0.5, abs=0.05)
+    assert meshes["mark4-cut"]["kind"] == "cut" and u("mark4-cut").max() < 0
+
+
+def test_a_band_closes_round_the_flange_without_overlap(built):
+    E = built.E
+    round_ = np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum()
+    fit = round(round_ / (60 / 31.6 * 8.5))
+    for copies, drawn in ((48, fit), (fit, fit), (4, 4)):
+        cfg = design(engraving=dict(marks=[dict(art="band", place="flange", size=0.0085, copies=copies)]))
+        P, E.notes = dict(E.P, engraving=params.build_params(cfg)["engraving"]), []
+        E.P, old = P, E.P
+        try:
+            V, N, F = solid.marks(E, 3.0)[0][2]
+        finally:
+            E.P, notes, E.notes = old, E.notes, []
+        assert len(notes) == (copies > drawn)
+        one = V[:len(V) // drawn, :2]      # the first repeat, measured along the edge
+        at = np.argmin(np.linalg.norm(E.rim[None] - one[:, None], axis=2), axis=1) / len(E.rim) * round_
+        at = (at - at[0] + round_ / 2) % round_
+        assert len(V) % drawn == 0
+        assert np.ptp(at) == pytest.approx(round_ / drawn if copies >= fit else 60 / 31.6 * 8.5, abs=1.0)
+
+
+def test_the_view_gets_shaded_meshes(built, monkeypatch):
+    monkeypatch.setattr(solid, "Model", lambda P, config: built)
+    made, notes = solid.view(built.E.P)
+    assert notes == []
+    for m in made:
+        assert len(m["tint"]) == len(m["positions"]) and 0 <= m["tint"].min() and m["tint"].max() <= 1
+        assert m["finish"] in ("body", "faced", "steel", "washer", "cut")
+    wall = next(m for m in made if m["name"] == "body-wall")
+    assert wall["positions"][:, 0].max() == pytest.approx(built.E.L, abs=0.05)      # x from the injector face
+
+
+@pytest.mark.parametrize("name", artwork.NAMES)
+def test_artwork_draws(name):
+    x, y, d = engraving.field(*engraving.shapes(Mark(art=name).model_dump(), [("THRUST", "3 kN"), ("FUEL", "IPA")]), 0.1)
+    assert (d < 0).any() and (d > 0).any()
+
+
+def test_the_plate_reads_the_design():
+    rows = dict(artwork.plate_rows(design()))
+    assert rows["THRUST"] == "3 kN" and rows["CHAMBER"] == "40 bar"
+
+
+def test_lettering_on_the_exit_reads_from_behind_the_engine(built):
+    flat = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])      # across, up, height off the face
+    p = solid._on_exit(built.E, dict(station=0.5), flat)
+    assert np.cross(p[1] - p[0], p[2] - p[0])[2] < 0      # right-handed about the way out of the exit, so not mirrored
+
+
+def test_a_crashed_kernel_is_run_again_without_the_rounding(monkeypatch):
+    runs = []
+
+    class Child:
+        returncode = None
+
+        def __init__(self, args, **_):
+            self.tmp = solid.Path(args[-1])
+            runs.append(solid.pickle.loads((self.tmp / "job").read_bytes())[3])
+
+        def poll(self):
+            if len(runs) == 1:
+                (self.tmp / "log").write_text("fin root 1.6", encoding="utf-8")
+                self.returncode = -11
+            else:
+                (self.tmp / "out").write_bytes(solid.pickle.dumps("made"))
+                self.returncode = 0
+            return self.returncode
+
+        kill = wait = lambda self: None
+
+    monkeypatch.setattr(solid.subprocess, "Popen", Child)
+    assert solid.apart("view", {}) == "made" and runs == [set(), {"fin root 1.6"}]

@@ -33,13 +33,17 @@
       if (typeof r.mdot_2d === 'number') out.push(['Mass flow', r.mdot, r.mdot_2d, 'M'], ['Thrust in vacuum', r.thrust_vac, r.thrust_vac_2d, 'F']);
       const h = r.prediction && r.prediction.cases;      /* the built-in fuel manifold: the app's ring model and the passage by hand */
       if (r.hole_pressure && h) { const range = k => [Math.min(...h.map(c => c[k])), Math.max(...h.map(c => c[k]))]; out.push(['Pressure from the channels to the passage ends', r.dp, range('dp'), 'P'], ['Channel flow spread over the mean', r.spread, range('spread'), '']); }
+      const m = r.march || {};      /* gas side and coolant runs, beside the 1-D march */
+      if (typeof r.q_throat === 'number') out.push(['Mass flow', r.mdot, r.mdot_1d, 'M'], ['Heat flux at the throat, MW/m\u00b2', r.q_throat / 1e6, m.q_throat / 1e6, ''], ['Highest heat flux, MW/m\u00b2', r.q_max / 1e6, m.q_max / 1e6, '']);
+      if (typeof r.T_hot_max === 'number') out.push(['Highest hot-wall temperature', r.T_hot_max, m.T_hot_max, 'T'], ['Coolant pressure drop', r.dp, m.dp, 'P'], ['Coolant outlet temperature', r.T_out, m.T_out, 'T'], ['Heat of the circuit, kW', r.heat / 1e3, m.heat / 1e3, '']);
+      if (typeof r.dp_pa === 'number') out.push(['Pressure drop of the passage', r.dp_pa, r.sizing_dp_pa, 'P'], ['Discharge coefficient on the open area', r.cd_flow_area, r.sizing_cd_flow_area, '']);
       return out.filter(x => typeof x[1] === 'number');
     },
     /* the checks of a run: { label, value, limit, st } with st pass, fail, warn (NOT CHECKED) or idle (no limit is held) */
     checks: r => Object.entries((r && r.checks) || {}).map(([k, c]) => ({ label: CHECK[k] || words(k), value: span(c.value), limit: c.limit == null ? '' : Array.isArray(c.limit) ? span(c.limit) : '\u2264 ' + g4(c.limit), st: P.judge(c)[0], word: P.judge(c)[1] })),
     /* a check counts as passed only with a limit, a number and the word pass. A status nobody knows is not checked. */
     judge: c => (c.limit == null && c.status !== 'NOT CHECKED' ? ['idle', 'No limit held'] : [].concat(c.value).some(v => typeof v !== 'number' || !isFinite(v)) ? ['warn', 'NOT CHECKED'] : { pass: ['pass', 'Within'], fail: ['fail', 'Outside'] }[c.status] || ['warn', 'NOT CHECKED']),
-    against: r => (r && typeof r.mdot_2d === 'number' ? '2-D' : r && r.prediction ? '1-D' : 'Exact'),
+    against: r => (r && typeof r.mdot_2d === 'number' ? '2-D' : r && (r.prediction || r.march || r.sizing_dp_pa) ? '1-D' : 'Exact'),
     /* why a check was not made, each reason once */
     whys: r => [...new Set(Object.values((r && r.checks) || {}).filter(c => c.status === 'NOT CHECKED' && c.why).map(c => c.why))],
     /* what the form asks for with a part of the engine. A server that does not say so has rings only */
@@ -64,14 +68,14 @@
   const when = s => { if (!s) return ''; const d = new Date(s * 1000), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
   const glyph = g => GL[g] || GL.idle, title = n => { const c = (S.cases || []).find(x => x.name === n); const k = ((S.over || {}).engine_kinds || []).find(x => x.kind === n); return c ? c.title : k ? k.title : P.words(n); };
   const row = cells => '<tr>' + cells.map((c, i) => '<td class="' + (i === 0 ? 'sy' : i === cells.length - 1 && cells.length > 3 ? 'tm-st' : 'v') + '">' + c + '</td>').join('') + '</tr>';
-  const press = v => C.valueText(v / 1e5, 3, 'bar'), val = (v, k) => (Array.isArray(v) ? (Math.abs(v[0] - v[1]) < 1e-3 * Math.abs(v[1] || 1) ? val(v[0], k) : val(v[0], k).replace(k === 'P' ? /\s\S+$/ : /$^/, '') + ' to ' + val(v[1], k)) : typeof v !== 'number' ? '-' : k === 'P' ? press(v) : k === 'M' ? kd('M', v, 4) + ' ' + ku('M') : k === 'F' ? kd('F', v, 0) + ' ' + ku('F') : fmt(v, 4));
+  const press = v => C.valueText(v / 1e5, 3, 'bar'), val = (v, k) => (Array.isArray(v) ? (Math.abs(v[0] - v[1]) < 1e-3 * Math.abs(v[1] || 1) ? val(v[0], k) : val(v[0], k).replace(k === 'P' ? /\s\S+$/ : /$^/, '') + ' to ' + val(v[1], k)) : typeof v !== 'number' ? '-' : k === 'P' ? press(v) : k === 'M' ? kd('M', v, 4) + ' ' + ku('M') : k === 'T' ? kd('T', v, 0) + ' ' + ku('T') : k === 'F' ? kd('F', v, 0) + ' ' + ku('F') : fmt(v, 4));
 
   /* ---- the run on the screen ---- */
   const headHTML = () => {
     const j = S.job; if (!j) return '<div class="empty">' + (S.list && !S.list.length ? 'No run yet. Start one below.' : S.sel ? 'Reading the run' : 'Pick a run in the list.') + '</div>';
     const st = P.state(j), v = j.state === 'finished' ? P.verdict(S.res) || (S.resErr ? ['warn', 'NOT CHECKED: no results'] : null) : null;
     return '<div class="rn-h"><b>' + H(title(j.name)) + '</b><span class="vd ' + st[0] + '">' + glyph(st[0]) + st[1] + '</span>' + (v ? '<span class="vd ' + v[0] + '">' + glyph(v[0]) + H(v[1]) + '</span>' : '')
-      + '<span class="sp"></span>' + (j.can_stop ? '<button class="bt sm" data-rn="stop">Stop and keep</button>' : '') + (j.can_start ? '<button class="bt sm def" data-rn="start">' + (j.state === 'written' ? 'Start' : 'Resume') + '</button>' : '') + '<a class="bt sm" href="/api/cfd/jobs/' + encodeURIComponent(j.id) + '/case.zip" download>Input files</a></div>'
+      + '<span class="sp"></span>' + (j.can_stop ? '<button class="bt sm" data-rn="stop">Stop and keep</button>' : '') + (j.can_start ? '<button class="bt sm def" data-rn="start">' + (j.state === 'written' ? 'Start' : 'Resume') + '</button>' : '') + '<a class="bt sm" href="/api/cfd/jobs/' + encodeURIComponent(j.id) + '/case.zip" download>Input files</a>' + (j.state === 'finished' && S.res && ['q_throat', 'T_hot_max', 'dp_pa'].some(k => k in S.res) ? '<a class="bt sm" href="/api/cfd/jobs/' + encodeURIComponent(j.id) + '/outside.zip" download>Result file for Outside results</a>' : '') + '</div>'
       + '<div class="rn-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(P.frac(j) * 100) + '"><i style="width:' + (P.frac(j) * 100).toFixed(1) + '%"></i></div>'
       + '<div class="hint">' + H([P.line(j), fmt(j.cells) + ' cells', j.nprocs ? j.nprocs + (j.nprocs === 1 ? ' process' : ' processes') : '', j.peak_rss_gb ? fmt(j.peak_rss_gb, 1) + ' GB' : '', j.solver_seconds ? P.time(j.solver_seconds) + ' of solver time' : ''].filter(Boolean).join(', ')) + '.' + (j.url ? ' <a href="' + H(j.url) + '" target="_blank" rel="noopener">Run on GitHub</a>' : '') + '</div>'
       + (j.error ? '<div class="banner bad">' + GL.fail + '<span>' + H(j.error) + '</span></div>' : '') + (j.stop_reason && j.state !== 'finished' ? '<div class="hint">' + H(P.why(j.stop_reason)) + '</div>' : '');
@@ -85,7 +89,7 @@
     const j = S.job, r = S.res; if (!j) return ''; if (!r) return '<div class="empty">' + H(S.resErr || (P.live(j.state) ? 'The comparison comes with the first results.' : 'No results yet.')) + '</div>';
     const cmp = P.compare(r), ch = P.checks(r);
     return (cmp.length ? '<table class="q tm-chk"><tr class="gh"><th>Quantity</th><th style="text-align:right">CFD</th><th style="text-align:right">' + P.against(r) + '</th></tr>' + cmp.map(c => row([H(c[0]), '<b>' + val(c[1], c[3]) + '</b>', val(c[2], c[3])])).join('') + '</table>' : '')
-      + (ch.length ? '<table class="q tm-chk"><tr class="gh"><th>Check</th><th style="text-align:right">Value</th><th style="text-align:right">Limit</th><th>State</th></tr>' + ch.map(c => row([H(c.label), '<b>' + H(c.value) + '</b>', H(c.limit), glyph(c.st) + '<span>' + c.word + '</span>'])).join('') + '</table>' : '') + (r.not_checked ? '<div class="banner">' + GL.warn + '<span>NOT CHECKED: ' + H(r.not_checked) + '.</span></div>' : P.whys(r).map(w => '<div class="hint">NOT CHECKED: ' + H(w) + '.</div>').join(''));
+      + (ch.length ? '<table class="q tm-chk"><tr class="gh"><th>Check</th><th style="text-align:right">Value</th><th style="text-align:right">Limit</th><th>State</th></tr>' + ch.map(c => row([H(c.label), '<b>' + H(c.value) + '</b>', H(c.limit), glyph(c.st) + '<span>' + c.word + '</span>'])).join('') + '</table>' : '') + (r.not_checked ? '<div class="banner">' + GL.warn + '<span>NOT CHECKED: ' + H(r.not_checked) + '.</span></div>' : P.whys(r).map(w => '<div class="hint">NOT CHECKED: ' + H(w) + '.</div>').join('')) + (r.unchecked || r.flags || []).map(w => '<div class="hint">' + H(w) + '</div>').join('');
   };
   const key = ser => '<div class="key2">' + ser.map(s => '<span><i style="background:var(' + s.c + ');border-color:var(' + s.c + ')"></i>' + H(s.n) + '</span>').join('') + '</div>';
   const drawHist = () => {

@@ -78,6 +78,8 @@ The app window needs GTK or Qt with its Python package. Without them `bsep app` 
 
 With [uv](https://docs.astral.sh/uv/), `uv venv --python 3.12` and `uv pip install -e ".[ui,desktop,docs,dev]"` do the same.
 
+The detailed engine of the Full render look needs the `solid` extra: add it to the list, for example `.[ui,desktop,solid]`. The `dev` extra already includes its package.
+
 On an exFAT drive, put the environment in your home folder because exFAT cannot hold one.
 
 ## Every day

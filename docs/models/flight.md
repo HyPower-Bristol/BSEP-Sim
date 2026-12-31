@@ -159,7 +159,7 @@ The search flies the 3-DOF model and leaves out the cooling march and the bounda
 | Assumption or limit | Consequence |
 |---|---|
 | Between Mach 0.8 and about 1.2 | the equations do not hold. A run stops there unless `allow_transonic: true`, which draws a straight line across and marks the result |
-| Angle of attack up to 30° | a run stops above. After burnout a vehicle flight lets it pass while the dynamic pressure is below 300 Pa, and the result says when |
+| Angle of attack up to 30° | a run stops above, judged at the states of the flight and not at the integrator's trial states (beyond 90° those are computed as 90°). After burnout a vehicle flight lets it pass while the dynamic pressure is below 300 Pa, and the result says when |
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |

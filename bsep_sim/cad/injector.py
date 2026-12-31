@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 SCHEMA = "bsep-injector-1"
 STATUS = "initial design"
 LARGEST = (300.0, 100.0)      # mm, plate diameter and height of both plates that are drawn. At 0.1 mm voxels each layer of a 300 mm plate has 9 million
@@ -96,3 +98,72 @@ def drawing(g):
         raise ValueError("this layout cannot be built. " + ". ".join(bad))
     d["room"] = rows
     return d
+
+
+def feed(d, m):
+    """The drawing with the holes that take the fuel from the built-in manifold (cad.outlet) into the fuel manifold of the face plate: a bore from the
+    hot face at each transfer passage, and a gallery, open at the back like the manifold, that runs in to it. The face plate is turned over onto the
+    flange about the x axis, so a passage at angle a of the chamber is at -a on the plate."""
+    web, rf, floor, T = d["web"], m["d_exit"] / 2, d["fuel"]["floor"], d["T"]
+    r, Rm, n = m["r_pass"], d["R_manifold"], m["passages"]
+    width = max(m["d_exit"], math.pi * m["d_exit"] ** 2 / (4.0 * (T - floor)))       # at least the flow area of the bore
+    angles = [-math.radians(a) for a in m["angles_deg"]]
+    holes = [[r * math.cos(a), r * math.sin(a)] for a in angles]
+
+    def near(p, a):      # distance from p to the middle line of the gallery at angle a
+        c, s_ = math.cos(a), math.sin(a)
+        t = min(max(p[0] * c + p[1] * s_, Rm - 1.0), r)
+        return math.dist(p, (t * c, t * s_))
+    rows = [_gap("land outside the fuel feed holes", d["R"] - r - rf, web, "a larger plate, or smaller passages"),
+            _gap("fuel feed holes outside the fuel manifold", r - rf - Rm, 0.0, "a larger manifold passage side")]
+    if n > 1:
+        rows.append(_gap("width of metal between two fuel galleries", 2 * (Rm) * math.sin(math.pi / n) - width, web, "fewer passages"))
+    for p in d["ports"]:
+        gap = min(near((p["x"], p["y"]), a) - width / 2 for a in angles) - p["r_col"]
+        rows.append(_gap(f"fuel galleries to the {p['name']} passage", gap, 0.0, "another port position or passage number"))
+    seals = []
+    for g in d["grooves"]:
+        rows.append(_gap(f"fuel feed holes to seal {g['name']}", max(g["r0"] - r - rf, r - rf - g["r1"]), web,
+                         f"a groove inside {2 * (r - rf - web):.1f} mm or outside {2 * (r + rf + web):.1f} mm diameter (injector.layout.seals)"))
+    for g in d["grooves"]:      # the flange bolts pass outside the passages: a groove under a bolt hole does not seal
+        if g["r0"] >= r + rf:
+            rows.append(_gap(f"seal {g['name']} to the flange bolt holes", m["bolt_in"] - g["r1"], web, "a smaller or narrower groove"))
+    for name, ok in (("a seal between the fuel feed holes and the chamber", any(g["r1"] <= r - rf - web for g in d["grooves"])),
+                     ("a seal outside the fuel feed holes", any(g["r0"] >= r + rf + web for g in d["grooves"]))):
+        seals.append(dict(name=name, value=int(ok), limit=1, ok=bool(ok), fix="add a groove under injector.layout.seals"))
+    bad = [f"{c['name']} is {c['value']:.2f} mm and needs {c['limit']:.2f} mm: {c['fix']}" for c in rows if not c["ok"]]
+    if bad:
+        raise ValueError("the face plate cannot take the fuel from the built-in manifold. " + ". ".join(bad))
+    return dict(d, room=d["room"] + rows, feed=dict(holes=holes, r=rf, width=width, seals=seals))
+
+
+def feed_meshes(d):
+    """(V, F) solids cut from the face plate, in its own frame: the bores from the hot face, and the galleries at the back."""
+    f = d.get("feed")
+    if not f:
+        return []
+    out = []
+    top = d["T"] + 1.0
+    for x, y in f["holes"]:
+        out.append(_prism([(x + f["r"] * math.cos(t), y + f["r"] * math.sin(t)) for t in _circle(48)], -1.0, top))
+        a = math.atan2(y, x)
+        c, s = math.cos(a), math.sin(a)
+        w, r0, r1 = f["width"] / 2, d["R_manifold"] - 1.0, math.hypot(x, y)
+        out.append(_prism([(r0 * c + w * s, r0 * s - w * c), (r1 * c + w * s, r1 * s - w * c), (r1 * c - w * s, r1 * s + w * c), (r0 * c - w * s, r0 * s + w * c)],
+                          d["fuel"]["floor"], top))
+    return out
+
+
+def _circle(n):
+    return [2.0 * math.pi * k / n for k in range(n)]
+
+
+def _prism(outline, z0, z1):
+    """Closed mesh of a convex outline (counter-clockwise) from z0 to z1."""
+    n = len(outline)
+    V = [(x, y, z) for z in (z0, z1) for x, y in outline]
+    F = [(0, k + 1, k) for k in range(1, n - 1)] + [(n, n + k, n + k + 1) for k in range(1, n - 1)]
+    for k in range(n):
+        j = (k + 1) % n
+        F += [(k, j, n + j), (k, n + j, n + k)]
+    return np.array(V, float), np.array(F, np.int64)

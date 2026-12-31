@@ -573,6 +573,11 @@ class Coating(_M):
     bond_T_limit: float | None = Field(None, gt=0, description="bond-line temperature limit, K (user's, none assumed)")
     surface_T_limit: float | None = Field(None, gt=0, description="coating surface temperature limit, K (user's, none assumed)")
 
+    @property
+    def resistance(self) -> float:
+        """Coating and bond coat in series, m^2 K/W."""
+        return self.thickness / self.conductivity + (self.bond_thickness / self.bond_conductivity if self.bond_thickness > 0 else 0.0)
+
     @model_validator(mode="after")
     def _bond(self):
         if self.bond_thickness > 0 and self.bond_conductivity is None:
@@ -869,7 +874,7 @@ class Fittings(_M):
 
 
 class Collector(_M):
-    """How the fuel leaves the cooling jacket, shown on the 3-D view. Display only: no solver reads it."""
+    """How the fuel leaves the cooling jacket, in the 3-D view and the CAD parts. No solver reads it."""
     route: Literal["port", "manifold"] = "port"
     side: float | None = Field(None, gt=0, le=0.05, description="side of the ring passage at a transfer passage, m. None = from the channel flow area")
     side_end: float | None = Field(None, gt=0, le=0.05, description="side midway between transfer passages, m. None = 60 % of side")
@@ -879,6 +884,7 @@ class Collector(_M):
     angle: float | None = Field(None, ge=0, le=10, description="half angle at which a transfer passage opens towards the injector, deg. None = straight")
 
     version: Literal["topology"] | None = Field(None, description="topology: the stored topology-optimised shape (demo engine only) in place of the settings above")
+    temperature: float | None = Field(None, gt=0, le=1500, description="temperature of the manifold shell for its strength check, K. Blank: NOT CHECKED")
 
     @model_validator(mode="after")
     def _taper(self):
@@ -902,6 +908,10 @@ class Body(_M):
     scallop: float | None = Field(None, gt=0, le=0.015, description="depth of the flange scallops, m")
     fillet: float = Field(0.003, ge=0, le=0.01, description="blend radius where a rib meets the wall, m")
     temperature: float | None = Field(None, gt=0, le=1500, description="flange temperature for its strength check, K. Blank: NOT CHECKED")
+    flange_t: float | None = Field(None, ge=0.004, le=0.03, description="flange thickness, m. None = 8 mm")
+    bolts: int | None = Field(None, ge=4, le=36, description="flange bolts. None = 6")
+    ring_ribs: int | None = Field(None, ge=0, le=120, description="thin ribs round each manifold ring in the full render. A look that the CAD parts leave out. None = by the size of the wall, 0 = none")
+    rib_load: float | None = Field(None, gt=0, le=1e6, description="axial load the outside ribs are checked to carry by themselves, N. Blank: the thrust")
 
 
 class Isogrid(_M):
@@ -955,32 +965,45 @@ class Mount(_M):
     part_yield: float | None = Field(None, gt=0, description="yield strength of the separate steel or aluminium parts and pins at service temperature, Pa. Blank: NOT CHECKED")
     part_uts: float | None = Field(None, gt=0, description="their ultimate tensile strength, Pa")
     part_E: float | None = Field(None, gt=0, description="their Young's modulus, Pa, for buckling")
+    load_share: float = Field(1.0, ge=1, le=3, description="strength checks: load of the busiest lug, strut or screw over an equal share")
+    pin_clamp: float = Field(0.0, ge=0, le=1e6, description="clamp force of the pin bolt on the lug seating faces, N (0: a pin that does not clamp)")
+    vibration_asd: float | None = Field(None, gt=0, le=10, description="flat random vibration level, g2/Hz. Blank: covered by load_factor only")
+    natural_frequency: float | None = Field(None, gt=0, le=5000, description="lowest natural frequency of the engine on its mount, Hz")
+    vibration_q: float = Field(10.0, ge=1, le=100, description="amplification at that frequency (10 is the usual assumption)")
+    engine_mass: float | None = Field(None, gt=0, le=1e4, description="mass of the engine that shakes on the mount, kg")
+    bolt_proof: float | None = Field(None, gt=0, description="proof strength of the frame bolts of a thrust plate, Pa (class 8.8: 580 MPa). Blank: NOT CHECKED")
+    bolt_uts: float | None = Field(None, gt=0, description="their tensile strength, Pa (class 8.8: 800 MPa)")
+    vehicle_t: float | None = Field(None, gt=0, le=0.1, description="thickness of the vehicle's bracket, yoke cheek, bearing or bulkhead at the joint, m. Blank: NOT CHECKED")
+    vehicle_yield: float | None = Field(None, gt=0, description="yield strength of that vehicle part, Pa")
+    vehicle_uts: float | None = Field(None, gt=0, description="its ultimate tensile strength, Pa")
 
 
 class Mark(_M):
     on: bool = True
     text: str | None = Field(None, min_length=1, max_length=40, description="lettering, if there is no `svg`")
     svg: str | None = Field(None, max_length=60000, description="a logo or pattern as the text of an SVG file")
-    place: Literal["chamber", "nozzle", "flange"] = "chamber"
+    art: Literal["streams", "band", "bridge", "plate", "contour", "rosette"] | None = Field(None, description="our own artwork (cad/artwork.py) in place of `text` and `svg`. plate: the numbers of this design")
+    place: Literal["chamber", "nozzle", "flange", "exit", "lug", "ring", "exit_ring"] = Field("chamber", description="exit (the nozzle end face), lug, ring and exit_ring (the round of a manifold ring) are drawn in the full render only")
     mode: Literal["raised", "cut"] = "raised"
     size: float = Field(0.012, ge=0.002, le=0.08, description="height of the mark, m")
     depth: float = Field(0.0005, ge=0.0001, le=0.002, description="height off the surface or depth into it, m")
     station: float = Field(0.5, ge=0, le=1, description="centre along the place, 0 at the injector end")
     angle: float = Field(90.0, ge=0, le=360, description="centre about the axis, deg")
     tilt: float = Field(0.0, ge=-180, le=180, description="turn of the mark on the surface, deg")
-    copies: int = Field(1, ge=1, le=24, description="equal copies about the axis, for a pattern")
+    copies: int = Field(1, ge=1, le=48, description="equal copies about the axis, for a pattern")
 
     @model_validator(mode="after")
     def _drawn(self):
-        if not self.text and not self.svg:
-            raise ValueError("a mark needs `text` or `svg`")
+        if not self.text and not self.svg and not self.art:
+            raise ValueError("a mark needs `text`, `svg` or `art`")
         return self
 
 
 class Engraving(_M):
     """Lettering, logos and patterns on the outside of the body, in the preview, the CAD parts and the full render. No solver reads them."""
-    marks: list[Mark] = Field(default_factory=list, max_length=8)
+    marks: list[Mark] = Field(default_factory=list, max_length=20)
     min_stroke: float = Field(0.0005, ge=0.0001, le=0.003, description="thinnest stroke or gap the printer resolves, m (a workshop setting)")
+    temperature: float | None = Field(None, gt=0, le=1500, description="temperature of the wall under cut marks for its strength check, K. Blank: NOT CHECKED")
     max_depth: float = Field(0.001, ge=0.0002, le=0.002, description="tallest raised or deepest cut mark before a warning, m (a workshop setting)")
 
 
@@ -1002,7 +1025,7 @@ class EngineConfig(_M):
     channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
     screens: Screens | None = None
     fittings: Fittings | None = Field(None, description="coolant inlet and outlet fittings drawn on the 3-D view (off by default)")
-    collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, 3-D view only")
+    collector: Collector | None = Field(None, description="how the fuel leaves the jacket: outside port (default) or built-in manifold, in the 3-D view and the CAD parts")
     body: Body | None = Field(None, description="outside ribs and a scalloped flange (off by default)")
     isogrid: Isogrid | None = Field(None, description="rib pattern on the outer shell (off by default)")
     mount: Mount | None = Field(None, description="how the engine is held: lugs, struts, plate, gimbal or trunnion (off by default)")

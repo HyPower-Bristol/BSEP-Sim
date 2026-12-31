@@ -84,7 +84,7 @@ Heat capacity, density, conductivity or viscosity against temperature. The part 
 <a id="fig-import-overlay"></a>
 ### Compare with a curve from another tool
 
-Loads a CSV with the position in the first column and one value in the second, and draws it dashed over the chart. Nothing is scaled to fit.
+Loads a CSV with the position in the first column and one value in the second, and draws it dashed over the chart. Nothing is scaled to fit. Below the chart it gives the largest and mean difference of the file from the design, in the unit of the chart. It judges nothing. For pass or FAIL against a stated limit use [Outside results](outside-results.md#in-the-app).
 
 ## Structure
 

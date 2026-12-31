@@ -51,5 +51,5 @@
     const s = t.dataset, i = s.fr != null ? +s.fr : s.frow != null ? +s.frow : null; choose(i == null ? s.fg || s.fgrow : F.d.rows[i].group, i);
   });
   C.natPages['r:fires'] = { title: 'Results: Held fires', mount: render };
-  C.STATE.RESULTS.push({ id: 'R.6e', label: 'Held fires', emb: 'r:fires' });
+  C.STATE.RESULTS.push({ id: 'R.6f', label: 'Held fires', emb: 'r:fires' });
 })(CAE);

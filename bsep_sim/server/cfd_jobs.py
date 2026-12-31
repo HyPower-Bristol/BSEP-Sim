@@ -8,16 +8,17 @@ import asyncio
 import functools
 import io
 import json
+import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
-
+import yaml
 from fastapi import Request
 from fastapi.responses import Response
 
 from bsep_sim.cad import collector
-from bsep_sim.cfd import cases, collector_case, fields, github
+from bsep_sim.cfd import cases, collector_case, fields, github, movie
 from bsep_sim.cfd import jobs as cj
 from bsep_sim.cfd import openfoam as of
 from bsep_sim.engine.analysis import analyze
@@ -278,9 +279,30 @@ def add_routes(app, body, root=None):
             return Response(buf.getvalue(), media_type="image/png")
         return f
 
+    def gz(data):
+        return Response(data, media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+    @route("GET", "/movie")
+    async def cfd_demo_movie(kind: str = "startup"):
+        return gz(await call((movie.MANIFOLD if kind == "manifold" else movie.DEMO).read_bytes))
+
+    @route("GET", "/jobs/{jid}/movie")
+    async def cfd_movie(jid: str):
+        return gz(await call(movie.packed, jobs.folder(jid)))
+
     @route("GET", "/jobs/{jid}/log")
     async def cfd_log(jid: str, stage: str | None = None):
         return await call(jobs.log, jid, stage)
+
+    @route("GET", "/jobs/{jid}/outside.zip")
+    async def cfd_outside(jid: str):
+        doc, tables = await call(cases.outside_result, jobs.folder(jid))
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("result.yaml", doc if isinstance(doc, str) else yaml.safe_dump(doc, sort_keys=False))
+            for name, text in tables.items():
+                z.writestr(name, text)
+        return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{jid}-result.zip"'})
 
     @route("GET", "/jobs/{jid}/case.zip")
     async def cfd_pack(jid: str):

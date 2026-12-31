@@ -20,6 +20,11 @@ TOL_K, TOL_DP, TOL_VM = 1.0, 0.005, 0.02      # settled: error band within 1 K, 
 RANK = dict(settled=0, not_yet=1, unclear=2, not_settling=3)
 
 
+def _spread(phi, tol):
+    s = max(phi) - min(phi)
+    return f"the three meshes lie within {s / tol:.2g} times the settled band of each other" if s > 0 else "the three meshes agree"
+
+
 def gci(h, phi, tol):
     """h: three mesh sizes, finest first. phi: the value on each. tol: the error band that counts as settled, same unit as phi.
     Returns dict(verdict, message, order, extrapolated, band); the last three are None where the method gives none."""
@@ -35,9 +40,9 @@ def gci(h, phi, tol):
     if abs(e21) >= abs(e32):                        # the published order takes an absolute value, so growth has to be caught here
         bad = abs(e21) > tol
         return dict(out, verdict="not_settling" if bad else "unclear",
-                    message="the change does not shrink as the mesh gets finer" + ("" if bad else ", though it is small"))
+                    message="the change does not shrink as the mesh gets finer" + ("" if bad else ", though " + _spread(phi, tol)))
     if e32 / e21 < 0:
-        return dict(out, verdict="unclear", message="the value goes up and down from mesh to mesh, so no error band can be given")
+        return dict(out, verdict="unclear", message="the value goes up and down from mesh to mesh, so no error band can be given. " + _spread(phi, tol).capitalize())
     r21, r32 = h2 / h1, h3 / h2
     p = math.log(e32 / e21) / math.log(r21)
     for _ in range(100):                            # q(p) is zero when the two refinement ratios are equal
@@ -46,12 +51,24 @@ def gci(h, phi, tol):
             break
     out["order"] = p
     if not ORDER[0] <= p <= ORDER[1]:
-        return dict(out, verdict="unclear", message=f"observed order {p:.2f} is outside {ORDER[0]:g} to {ORDER[1]:g}, so no error band can be given")
+        return dict(out, verdict="unclear", message=f"observed order {p:.2f} is outside {ORDER[0]:g} to {ORDER[1]:g}, so no error band can be given. " + _spread(phi, tol).capitalize())
     ext = f1 - e21 / (r21 ** p - 1)
     band = SAFETY * abs(e21) / (r21 ** p - 1)
     ok = band <= tol
     return dict(verdict="settled" if ok else "not_yet", order=p, extrapolated=ext, band=band,
                 message="settles" if ok else "is converging, but the finest mesh is not yet close enough")
+
+
+def peak(y):
+    """Highest value of a smooth profile at even spacing: the top of the parabola through the highest point and its two neighbours.
+    The highest station alone misses the top by up to half a spacing, which changes from mesh to mesh without any order."""
+    y = np.asarray(y, float)
+    i = int(np.argmax(y))
+    if not 0 < i < len(y) - 1:
+        return float(y[i])
+    a, b, c = y[i - 1:i + 2]
+    bend = a - 2 * b + c
+    return float(b - (a - c) ** 2 / (8 * bend)) if bend < 0 else float(b)
 
 
 def judge(levels, quantities):
@@ -76,7 +93,12 @@ def march(cfg, p, ctx):
         ctx.progress(0.05 + 0.3 * i, f"cooling run at {n} stations")
         ctx.check()
         rows.append(compute.march_row(cfg, n))
-    q = [("Peak hot-wall temperature", "K", [r["T_wg_max"] for r in rows], TOL_K),
+        c = cfg.model_copy(deep=True)
+        for k in c.cooling:
+            k.n_stations = n
+        res = compute.analyse_cooled(c)[0]
+        rows[-1]["T_wg_peak"] = max(peak(leg.arrays()["T_wg"]) for circ in res.circuits for leg in circ["legs"])
+    q = [("Peak hot-wall temperature, between stations", "K", [r["T_wg_peak"] for r in rows], TOL_K),
          ("Jacket pressure drop", "Pa", [r["dp"] for r in rows], TOL_DP * abs(rows[-1]["dp"])),
          ("Coolant outlet temperature", "K", [r["coolant_T_out"] for r in rows], TOL_K)]
     return judge(_levels([f"{n} stations" for n in ns], [1 / (n - 1) for n in ns], ns.index(base) if base in ns else -1), q)

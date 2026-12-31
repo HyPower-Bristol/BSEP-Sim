@@ -17,7 +17,7 @@
     ['trunnion', 'Trunnions', eye(17, 25) + eye(47, 25) + line('M22 25H20M42 25H44M42 19L54 16V4'), 'Two pins on opposite sides of the chamber and one actuator steer the engine about one axis. A second axis needs an outer ring on the vehicle, which is not drawn.']];
   const DEFAULTS = { type: 'lugs', station: 0.45, actuator_station: 0.25, angle: 45, count: 2, bore: 0.008, lug_t: 0.006, reach: 0.018, fillet: 0.005, plate_t: 0.008, plate_radius: null,
     rise: 0.05, frame_radius: 0.09, pivot_d: 0.01, rod_d: 0.012, anchor_radius: null, swing: 5,
-    load_factor: 1, temperature: null, actuator_force: null, part_yield: null, part_uts: null, part_E: null };
+    load_factor: 1, load_share: 1, pin_clamp: 0, vibration_asd: null, natural_frequency: null, vibration_q: 10, engine_mass: null, bolt_proof: null, bolt_uts: null, vehicle_t: null, vehicle_yield: null, vehicle_uts: null, temperature: null, actuator_force: null, part_yield: null, part_uts: null, part_E: null };
   const COUNT = { lugs: [2, 1, 4, 'Lugs'], struts: [4, 3, 8, 'Struts'], plate: [6, 3, 12, 'Frame bolts'] };
   /* [key, label, smallest, largest, unit]: unit 'mm' is stored in metres, '%' as a fraction, 'MPa' and 'GPa' in Pa */
   const FIELDS = {
@@ -26,12 +26,17 @@
     plate_t: ['Plate thickness', 4, 25, 'mm'], plate_radius: ['Plate radius (blank: from the flange)', 20, 300, 'mm'], swing: ['Swing each way', 0, 15, 'deg'],
     rise: ['Height above the flange', 20, 300, 'mm'], frame_radius: ['Frame ring radius', 20, 500, 'mm'], pivot_d: ['Pivot pin diameter', 4, 30, 'mm'], rod_d: ['Strut or actuator diameter', 4, 50, 'mm'],
     anchor_radius: ['Actuator vehicle end radius (blank: clear of the flange)', 20, 500, 'mm'],
-    load_factor: ['Load factor on thrust', 1, 20, 'x'], temperature: ['Temperature of the printed lugs', 200, 1500, 'T'], actuator_force: ['Actuator stall force', 1, 100000, 'F'],
+    load_factor: ['Load factor on thrust', 1, 20, 'x'], load_share: ['Busiest lug, strut or screw, over an equal share', 1, 3, 'x'], pin_clamp: ['Pin bolt clamp on the lug faces', 0, 100000, 'F'],
+    vibration_asd: ['Random vibration level (blank: in the load factor)', 0.0001, 10, 'g\u00b2/Hz'], natural_frequency: ['Lowest natural frequency', 1, 5000, 'Hz'], vibration_q: ['Amplification at it', 1, 100, 'x'], engine_mass: ['Engine mass on the mount', 0.1, 10000, 'kg'],
+    bolt_proof: ['Frame bolts: proof strength (class 8.8: 580)', 10, 2000, 'MPa'], bolt_uts: ['Frame bolts: tensile strength (class 8.8: 800)', 10, 2000, 'MPa'],
+    vehicle_t: ['Vehicle bracket or bulkhead: thickness', 1, 100, 'mm'], vehicle_yield: ['Vehicle part: yield strength', 10, 3000, 'MPa'], vehicle_uts: ['Vehicle part: ultimate strength', 10, 3000, 'MPa'],
+    temperature: ['Temperature of the printed lugs', 200, 1500, 'T'], actuator_force: ['Actuator stall force', 1, 100000, 'F'],
     part_yield: ['Separate parts and pins: yield strength', 10, 3000, 'MPa'], part_uts: ['Separate parts and pins: ultimate strength', 10, 3000, 'MPa'], part_E: ['Separate parts: Young\u2019s modulus', 1, 450, 'GPa'] };
   const PA = { MPa: 1e6, GPa: 1e9 };
   /* what the strength checks need, after the shape of each kind */
-  const NEEDS = { lugs: 'load_factor temperature part_yield part_uts', struts: 'load_factor temperature part_yield part_uts part_E', plate: 'load_factor part_yield part_uts',
-    gimbal: 'load_factor temperature actuator_force part_yield part_uts part_E', trunnion: 'load_factor temperature actuator_force part_yield part_uts part_E' };
+  const LOADS = 'load_factor load_share vibration_asd natural_frequency vibration_q engine_mass ', VEH = ' vehicle_t vehicle_yield vehicle_uts';
+  const NEEDS = { lugs: LOADS + 'pin_clamp temperature part_yield part_uts' + VEH, struts: LOADS + 'pin_clamp temperature part_yield part_uts part_E' + VEH, plate: LOADS + 'part_yield part_uts bolt_proof bolt_uts' + VEH,
+    gimbal: LOADS + 'pin_clamp temperature actuator_force part_yield part_uts part_E' + VEH, trunnion: LOADS + 'temperature actuator_force part_yield part_uts part_E' + VEH };
   const SHOWN = { lugs: 'station angle bore lug_t reach fillet', struts: 'station angle bore lug_t reach fillet rise frame_radius rod_d', plate: 'angle bore plate_t plate_radius',
     gimbal: 'swing station angle rise pivot_d plate_t bore lug_t reach fillet rod_d anchor_radius', trunnion: 'swing station actuator_station angle pivot_d rise bore lug_t reach fillet rod_d anchor_radius' };
   const LABEL = { trunnion: { station: 'Pivot position along the engine', rise: 'Actuator vehicle end above the flange' }, gimbal: { station: 'Actuator lug position', rise: 'Pivot height above the flange' },
@@ -81,10 +86,10 @@
         + (spec() && e && !d && !e.err ? '<div class="note">Drawing. The first time takes a few seconds.</div>' : '')
         + (spec() && e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
         + (spec() && d && d.rows.length ? '<table class="dt"><tbody>' + d.rows.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '')
-        + (spec() && d && d.checks.length ? '<table class="dt"><thead><tr><th>Check (UNVALIDATED)</th><th>Result</th><th></th></tr></thead><tbody>' + d.checks.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td><td>' + H(r[2]) + '</td></tr>').join('') + '</tbody></table>' : '')
+        + (spec() && d ? C.checkTable(d.checks) : '')
         + (spec() && d ? d.notes.map(t => '<div class="note">' + H(t) + '</div>').join('') : '')
         + (spec() && (spec().type === 'plate' || spec().type === 'gimbal') ? '<div class="act"><button class="bt sm" data-mount-stl>Download the ' + (spec().type === 'plate' ? 'plate' : 'pivot head') + ' as STL</button></div>' : '')
-        + (spec() ? '<div class="note">Preview in the Plain 3-D view. Lugs and pins are added to the Engine assembly and jacket parts built under CAD parts. Loads are statics only: no friction, inertia, thrust offset or vibration (cover them with the load factor). The checks are hand formulas, UNVALIDATED. No result changes.</div>' : '');
+        + (spec() ? '<div class="note">Preview in the Plain 3-D view. Lugs and pins are added to the Engine assembly and jacket parts built under CAD parts. Loads are statics only: no friction, inertia or thrust offset (cover them with the load factor), and random vibration only if a level is given. The checks are hand formulas, UNVALIDATED. No result changes.</div>' : '');
     });
   };
   const apply = next => {
@@ -107,5 +112,5 @@
     apply(mountEdit(spec(), k, v));
   });
   C.branch('9.13', { act: { label: 'Show in 3-D', run: () => { C.BODY.show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (spec() ? '' : 'Choose a mount first') }, key: () => (spec() ? TYPES.find(x => x[0] === spec().type)[1].toLowerCase() : 'none'), st: () => ['idle', ''] });
-  C.MOUNT = { render, html: () => C.card('sec-mount', '', 'Mounting', 'how the engine is held', '<div id="mountBox"></div>') };
+  C.MOUNT = { render, html: () => C.card('sec-mount', 'make-mounting', 'Mounting', 'how the engine is held', '<div id="mountBox"></div>') };
 })();

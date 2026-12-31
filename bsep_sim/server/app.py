@@ -256,7 +256,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             if version == "topology":
                 V, F, used, volume = collector.topology_at(r_in, x_head, n_channels)
             else:
-                V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, side=side, side_end=side_end, blend=blend, passages=passages, bore=bore, angle=angle)
+                V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, printable=True, side=side, side_end=side_end, blend=blend, passages=passages, bore=bore, angle=angle)
         except ImportError:
             return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
         except ValueError as e:
@@ -265,20 +265,15 @@ def create_app(workers=2, warm=True) -> FastAPI:
             return Response(collector.stl(V, F), media_type="model/stl", headers={"Content-Disposition": "attachment; filename=manifold_fluid_volume.stl"})
         return JSON(dict(_tris(V, F), sizes=used, volume_mm3=volume, tuned=collector.tuned(n_channels, area)))
 
-    @app.get("/api/outlet-line")
-    def outlet_line(x0: float, r0: float, x1: float, r1: float, radius: float):
-        try:
-            if not (0 < radius <= 50 and all(abs(v) < 1e4 for v in (x0, r0, x1, r1))):
-                raise ValueError("a size is out of range")
-            V, F = collector.line(x0, r0, x1, r1, radius)
-        except ValueError as e:
-            return JSON(dict(error=str(e)), status_code=400)
-        return JSON(_tris(V, F))
-
     eng_params = {}      # as body_params below, for the engraving page
 
+    def _flange(body):
+        """The part of `body` that sets the flange every other page and part stands on."""
+        keep = {k: v for k, v in (body or {}).items() if k in ("flange_t", "bolts") and v is not None}
+        return dict(body=keep) if keep else {}
+
     def _eng_params(cfg, cad_params, EngineConfig):
-        cfg = {k: v for k, v in cfg.items() if k not in ("body", "engraving", "mount", "isogrid")}
+        cfg = {k: v for k, v in cfg.items() if k not in ("body", "engraving", "mount", "isogrid")} | _flange(cfg.get("body"))
         key = json.dumps(cfg, sort_keys=True)
         P = eng_params.get(key)
         if P is None:
@@ -299,6 +294,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
         grid = None if grid is None else Isogrid.model_validate(grid).model_dump()
         spec = Body.model_validate(spec or {}).model_dump()
         mount = Mount.model_validate(mount).model_dump() if mount else None
+        cfg |= _flange(spec)
         key = json.dumps(cfg, sort_keys=True)
         got = body_params.get(key)
         if got is None:
@@ -368,7 +364,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
         With `stl`, the mount's separate part as a finer STL file."""
         try:
             from bsep_sim.cad import body as feat
-            from bsep_sim.cad import fittings, mounts
+            from bsep_sim.cad import fittings, mounts, outlet
             spec, mount, grid, (P, thrust, cfg) = body_design(d)
             if d.get("stl"):
                 part = mounts.bracket(P, mount, 0.7) if mount else None
@@ -390,9 +386,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
                     f = getattr(cfg.fittings, port) if cfg.fittings else None
                     if f:
                         m = fittings.mesh(f.size, f.thread, f.file, f.flip)
-                        pipe = 12.7 * {"1/4": 0.25, "3/8": 0.375, "1/2": 0.5, "3/4": 0.75}[f.size] if not (cfg.collector and cfg.collector.route == "manifold") else None
-                        if not (port == "outlet" and pipe is None):
-                            fit[port] = (m["u_max_mm"], m["radius_mm"], pipe)
+                        if not (port == "outlet" and cfg.collector and cfg.collector.route == "manifold"):
+                            fit[port] = (m["u_max_mm"], m["radius_mm"])
                 rows = mounts.report(P, mount, thrust, coflow=bool(cfg.cooling) and cfg.cooling[0].direction == "co", fitting=fit)
                 meshes, notes = meshes + more, notes + why
                 checks = mount_checks.check_mount(P, mount, cfg, thrust)
@@ -406,12 +401,37 @@ def create_app(workers=2, warm=True) -> FastAPI:
                     iso = dict(zip(("rows", "checks", "faults"), grid_report(grid, grid_shell(grid, P, thrust, cfg), P, got[1])))
                 else:
                     notes.append("No room for a rib pattern between the manifold rings in the chosen range.")
-            zc0 = P["frame"]["zc0"]
+            zc0, boss = P["frame"]["zc0"], None
+            if not P.get("manifold") and P["defaults"]["ring_style"] == "outer":
+                try:
+                    V, F = outlet.boss_mesh(P)
+                except ImportError:      # the rest of the preview needs no manifold3d, so it is still drawn
+                    notes = notes + ["The outlet boss is not drawn: pip install bsep-sim[cad]"]
+                else:
+                    meshes.insert(0, ("outlet-boss", V, F, feat.corner_normals(V, F)))
+                    q = P["parts"]["head_ring"]["port"]
+                    boss = [round(q["z_face"] - zc0, 4), *q["plug"][:2]]      # top face of the boss, view frame
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
-            return JSON(dict(notes=notes, rows=rows, checks=checks, body_checks=mount_checks.check_body(P, spec, cfg), iso=iso, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+            return JSON(dict(notes=notes, rows=rows, checks=checks, body_checks=mount_checks.check_body(P, spec, cfg, thrust), iso=iso, outlet=boss, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
         except Exception as e:      # an engine that cannot be drawn says why on the page
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.post("/api/collector/check")
+    def collector_check(d: dict):
+        """Strength rows of the built-in manifold's shell (structures/mount_checks.py, UNVALIDATED)."""
+        try:
+            from bsep_sim.cad import params as cad_params
+            from bsep_sim.engine.config import EngineConfig
+            from bsep_sim.structures import mount_checks
+            cfg = EngineConfig.model_validate({k: v for k, v in d["config"].items() if k not in ("body", "engraving", "mount", "isogrid")})
+            spec = cfg.collector.model_dump() if cfg.collector and cfg.collector.route == "manifold" else None
+            if not spec:
+                return JSON(dict(rows=[]))
+            P = None if spec["version"] == "topology" else _eng_params(d["config"], cad_params, EngineConfig)
+            return JSON(dict(rows=mount_checks.check_manifold(P, spec, cfg)))
+        except Exception as e:
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 
     @app.post("/api/engraving")
@@ -420,19 +440,23 @@ def create_app(workers=2, warm=True) -> FastAPI:
         try:
             from bsep_sim.cad import engraving as feat
             from bsep_sim.cad import params as cad_params
+            from bsep_sim.cad.artwork import plate_rows
             from bsep_sim.engine.config import Engraving, EngineConfig
             cfg = dict(d["config"])
             spec = Engraving.model_validate(cfg.pop("engraving") or {}).model_dump()
             P = _eng_params(cfg, cad_params, EngineConfig)
             body_spec = cfg.get("body")
+            spec["data"] = plate_rows(EngineConfig.model_validate(cfg))
             rows = feat.build(dict(P, body=body_spec) if body_spec else P, spec, h=0.2, skin=True)
+            from bsep_sim.structures import mount_checks
+            checks = mount_checks.check_engraving(P, spec, EngineConfig.model_validate({k: v for k, v in cfg.items() if k not in ("body", "mount", "isogrid")}))
             zc0 = P["frame"]["zc0"]
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
             for m in rows:
                 if "V" in m:
                     V, F, N = m.pop("V"), m.pop("F"), m.pop("N")
                     m.update(positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]]))
-            return JSON(dict(marks=rows))
+            return JSON(dict(marks=rows, checks=checks))
         except Exception as e:      # an engine that cannot be drawn says why on the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 
@@ -480,6 +504,25 @@ def create_app(workers=2, warm=True) -> FastAPI:
         except ValueError as e:
             raise inputs.InputError("the request is not JSON") from e
         return JSON(await run_in_threadpool(import_vehicle, d if isinstance(d, dict) else {}))
+
+    @app.post("/api/upload/outside")
+    async def upload_outside(request: Request):
+        """A result of an outside program with its tables, as text, beside the design sent with it (JSON: config, states, params of
+        the outside_compare task). Under /api/upload because tables are files and larger than a normal request."""
+        from bsep_sim.server import outside_tasks
+        raw = await request.body()
+        if len(raw) > outside_tasks.MAX_BYTES:
+            return JSON(err_body("invalid_input", f"the files are larger than {outside_tasks.MAX_BYTES // 1_000_000} MB together"), status_code=413)
+        try:
+            d = json.loads(raw)
+        except (ValueError, RecursionError) as e:
+            raise inputs.InputError("the request is not JSON") from e
+        p = d.pop("params", None) if isinstance(d, dict) else None
+        if not isinstance(p, dict):
+            raise inputs.InputError("expected an object with config and params")
+        inputs.check_size(d)                    # the design. The task checks the files
+        cd, info, cfg = await in_fast(config_from, d)
+        return JSON(await job("task", dict(config=cd, task="outside_compare", params=p)))
 
     @app.delete("/api/designs/{name}")
     async def trash(name: str):

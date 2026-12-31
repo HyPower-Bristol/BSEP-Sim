@@ -1026,7 +1026,7 @@ def _regen(res: EngineResult):
     if cfg.coating is not None:
         from bsep_sim.heat.deposit import DepositGas
         cg = cfg.coating
-        gas = DepositGas(gas, cg.thickness, cg.conductivity)
+        gas = DepositGas(gas, cg.resistance * cg.conductivity, cg.conductivity)   # bond coat included
         res.coating_gas = gas
         res.flags.append(f"TBC coating: {cg.thickness * 1e6:.0f} um at k {cg.conductivity:.2f} W/(m K) as a series layer on the metal "
                          "(under any deposit); UNVALIDATED; no coating stress, spall or delamination model, not in the wall stress model")
@@ -1089,6 +1089,11 @@ def _regen(res: EngineResult):
         tag = f"c{i}_{c['cfg'].coolant}"
         res.summary.update({f"{tag}_p_in": c["p_in"], f"{tag}_p_out": c["p_out"], f"{tag}_dp": c["p_in"] - c["p_out"],
                             f"{tag}_T_out": c["T_out"], f"{tag}_Q": c["Q"], f"{tag}_mdot": c["mdot"]})
+        steps = [dp for leg in c["legs"] for _, dp in leg.splits]
+        if steps:
+            res.summary[f"{tag}_dp_split"] = sum(steps)
+            res.flags.append(f"CHANNEL SPLIT AND MERGE: {sum(steps) / 1e5:.3g} bar of circuit {i + 1}'s pressure drop is lost where the channels split and merge "
+                             "(sudden change of flow area, GFSSP v6 Eqs 38-41). A tapered rib loses less. UNVALIDATED for channels")
     _manifolds(res)
     if f is not None:
         _budget(res)
@@ -1112,7 +1117,7 @@ def _gas_surface_profile(res, circuits):
     """(x, T_s) of the gas-side surface from marched circuits: T_wg + q R for the deposit and coating layers on the metal."""
     cfg = res.config
     r_ser = (cfg.deposit.thickness / cfg.deposit.conductivity if cfg.deposit is not None else 0.0) + \
-        (cfg.coating.thickness / cfg.coating.conductivity if cfg.coating is not None else 0.0)
+        (cfg.coating.resistance if cfg.coating is not None else 0.0)
     xs = {}
     for c in circuits:
         leg = c["legs"][0]

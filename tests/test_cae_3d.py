@@ -34,7 +34,7 @@ def test_files_are_served(server):
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_node_syntax():
-    for f in ("view3d.js", "view.js", "results.js", "chrome.js"):
+    for f in ("view3d.js", "view.js", "results.js", "chrome.js", "looks.js", "build_anim.js"):
         r = subprocess.run(["node", "--check", str(CAE / "js" / f)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f + r.stderr
 

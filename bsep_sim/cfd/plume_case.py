@@ -282,9 +282,12 @@ def build_jet(j, cells, passes=8.0, name="jet", turbulence=True, limiter=None):
     return case
 
 
-def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="nozzle"):
+def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="nozzle", startup=None):
     """A thrust chamber and its plume. `cells`: across the exit radius, the same number across the throat. The chamber starts three
-    radii ahead of the convergent, as in the fast solver. The run lasts `passes` times the passage of 10 exit diameters at the exit speed."""
+    radii ahead of the convergent, as in the fast solver. The run lasts `passes` times the passage of 10 exit diameters at the exit speed.
+
+    startup: (ramp seconds, run seconds, frames) makes a start-up run instead. The gas is still and at ambient pressure everywhere, the total
+    pressure at the inlet rises in a straight line over the ramp to p0, and `frames` field pictures are written for a video."""
     from bsep_sim.cfd import euler2d
     x0, xe = euler2d._x_start(contour), float(contour.x_exit)
     wall = lambda x: float(contour.radius(x))  # noqa: E731
@@ -326,10 +329,27 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
     inlet = dict(p=f"type fixedValue; value uniform {init[0][0]:.9g};", T=f"type fixedValue; value uniform {T[0]:.9g};",
                  U="type zeroGradient;", k=k, omega=om)
     dt = float(f"{COURANT * min(dx, 1.5 * rt / cells) / top_speed(gamma, R, T0, 5.0):.2g}")
+    end = passes * 10 * d / ue
+    extra = ""
+    if startup:
+        ramp, end, frames = startup
+        if not 0 < ramp < 0.5 * end or not 10 <= frames <= 400:
+            raise of.OpenFOAMError("a start-up needs a ramp shorter than half the run, and 10 to 400 frames")
+        # A reservoir behind the inlet: total pressure ramped up to p0, total temperature T0. A set static pressure, as the settled plume
+        # case uses, rang in the chamber during the start-up and ended in a negative temperature (demo engine, 0.74 ms).
+        both = f"gamma {gamma:.9g}; psi thermo:psi; U U; phi phi;"
+        inlet.update(p=f"type uniformTotalPressure; p0 table ((0 {p_amb:.9g}) ({ramp:.9g} {p0:.9g})); {both} rho none; value uniform {p_amb:.9g};",
+                     T=f"type totalTemperature; T0 uniform {T0:.9g}; {both} value uniform {T_AMB:.9g};",
+                     U="type pressureInletOutletVelocity; value uniform (0 0 0);")
+        init = (np.full_like(x, p_amb), np.full_like(x, T_AMB), 0 * x, 0 * x)
+        extra = "\n" + _movie_plane(max(1, round(end / dt) // frames))
     meta = dict(kind="nozzle_plume", gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, p_amb=p_amb), cells_across=2 * cells, x_exit=xe, d_exit=d, r_throat=rt,
                 r_last=wall(float(x[:n].max())), x_start=x0, far=5 * d)
-    planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx) + "\n" + WALL
-    return _case(m, (gamma, R), p_amb, T_AMB, init, inlet, dt, passes * 10 * d / ue, 0.5 * dr, (x0, xe + 10 * d), name, meta, planes)
+    planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx) + "\n" + WALL + extra
+    if startup:
+        meta["startup"] = dict(ramp=ramp, frames=frames, x_wall=[float(v) for v in np.linspace(x0, xe, 121)])
+        meta["startup"]["r_wall"] = [wall(v) for v in meta["startup"]["x_wall"]]
+    return _case(m, (gamma, R), p_amb, T_AMB, init, inlet, dt, end, 0.5 * dr, (x0, xe + 10 * d), name, meta, planes)
 
 
 # pressure on the nozzle wall, one value a face
@@ -343,6 +363,12 @@ def _exit_plane(x):
             f"    surfaces {{ exit {{ type cuttingPlane; point ({x:.9g} 0 0); normal (1 0 0); interpolate false; }} }} }}")
 
 
+def _movie_plane(every):
+    """Pressure, velocity and temperature on the cut through the axis, kept for every frame of a start-up video."""
+    return (f"  movie {{ type surfaces; libs (sampling); writeControl timeStep; writeInterval {every}; surfaceFormat raw; interpolationScheme cell; fields (p U T);\n"
+            "    surfaces { cut { type cuttingPlane; point (0 0 0); normal (0 0 1); interpolate false; } } }")
+
+
 def from_engine(res, cells, **kw):
     """The nozzle and plume of an analysed engine, with the gas of the fast solver (euler2d.from_engine)."""
     from bsep_sim.thermochem import cea
@@ -352,7 +378,7 @@ def from_engine(res, cells, **kw):
     return build_nozzle(res.contour, float(o.pc), float(res.perf.tc * o.eta_cstar ** 2), float(tr.cp / (tr.cp - R)), float(R), float(o.p_amb), cells, **kw)
 
 
-def from_config(config, cells):
+def from_config(config, cells, startup=None):
     """The nozzle and plume of an engine config (file path or EngineConfig), with the answers that the run is compared with: the 1-D mass flow, and mass flow and
     thrust of the 2-D solver without friction. The walls of the case are frictionless, so a nozzle that separates is not judged."""
     from pathlib import Path
@@ -362,7 +388,7 @@ def from_config(config, cells):
     from bsep_sim.engine.analysis import analyze
     cfg = io.load(config) if isinstance(config, (str, Path)) else config
     res = analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None)), run_regen=False)
-    case = from_engine(res, cells, passes=6.0, name="nozzle_plume")
+    case = from_engine(res, cells, passes=6.0, name="nozzle_startup" if startup else "nozzle_plume", startup=startup)
     s = euler2d.from_engine(res, quality="fast").summary
     split = res.summary.get("nozzle_separated")
     case.meta["flow_2d"] = dict(mdot=float(s["mdot"]), thrust_vac=float(s["thrust_vac"]))

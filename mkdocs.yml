@@ -154,6 +154,7 @@ nav:
           - Print check of an STL file: models/stl-check.md
           - Read a chamber from an STL file: models/stl-geometry.md
           - Run CFD with OpenFOAM: models/openfoam-runner.md
+          - CFD videos: models/cfd-video.md
           - Outside CFD, FE and test results: models/outside-results.md
           - Views of a result: models/result-views.md
           - 3-D wall sector: models/structures-sector3d.md

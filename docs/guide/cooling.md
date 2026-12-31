@@ -102,17 +102,17 @@ On every engine fire it was compared with, the model predicted more coolant heat
 
 ### Split against not split
 
-**Channels > Split** can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The loss at the split itself is not modelled, so the comparison is UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
+**Channels > Split** can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The pressure lost where the channels split and merge is counted and has its own row. It takes a sudden change of flow area, so a tapered rib loses less, and it has not been compared with a measured channel: UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
 
 ![The split and unsplit channels side by side at one jacket pressure drop](../img/app/cooling-split.webp)
 
 ### Check the mesh
 
-**Check the mesh** under the wall temperature chart runs the cooling march with half, the same and twice the number of stations. It reports the peak hot wall, jacket pressure drop and coolant outlet temperature as settled, converging, unclear or not settling, using a grid convergence index (Celik and others, J. Fluids Eng. 130, 078001, 2008). It judges the mesh only and says nothing about whether the model is right.
+**Check the mesh** under the wall temperature chart runs the cooling march with half, the same and twice the number of stations. The peak hot wall is read between the stations, so it can be up to about 1 K above the highest station. The check reports it, the jacket pressure drop and coolant outlet temperature as settled, converging, unclear or not settling. It uses a grid convergence index (Celik and others, J. Fluids Eng. 130, 078001, 2008). It judges the mesh only and says nothing about whether the model is right.
 
 <figure markdown>
 ![The mesh check of the demo engine's cooling run on 60, 120 and 240 stations](../img/app/cooling-mesh-check.webp)
-<figcaption>On the demo engine the pressure drop and outlet temperature settle. The peak wall temperature reads Unclear, although its last change is 0.5 K.</figcaption>
+<figcaption>On the demo engine all three settle.</figcaption>
 </figure>
 
 ## When a check fails

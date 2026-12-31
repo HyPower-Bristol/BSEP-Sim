@@ -1,9 +1,11 @@
-"""The presentation body of a design: one blended surface (shell, manifold rings, scalloped flange, bosses, lugs, ribs and throat fins)
-written as an STL for the full render. It is a look model. None of its added features has a strength check.
+"""The presentation body of a design, for the app's live view and the full render. It is a look model. None of its added features has a strength check.
+
+It is the solid engine of bsep_sim/cad/solid.py when its kernel (build123d) is installed. Without it, and as the quick draft of the live view, it is one blended
+surface on a grid: shell, manifold rings, scalloped flange, bosses, lugs, ribs and throat fins.
 
     python -m bsep_sim.cad.hero configs/demo_3kN_40bar.yaml out_dir
 
-The app's live view draws the same body from view_mesh(). A feature that joins the body is a module bsep_sim/cad/<name>.py with
+The command writes out_dir/engine.npz, which hero_scene.py renders. A feature that joins the blended body is a module bsep_sim/cad/<name>.py with
 join(d, G, x, y, z) -> d, listed in FEATURES: d is the distance field so far, G the layout (G["config"] holds the design's settings).
 """
 
@@ -17,14 +19,14 @@ from pathlib import Path
 
 import numpy as np
 
-from bsep_sim.cad import engraving, mounts, params
+from bsep_sim.cad import engraving, mounts, params, solid
 from bsep_sim.cad.body import round_union as blend
 from bsep_sim.cad.body_shapes import mesh
 
 BLADES, BLADE_TWIST = 42, 0.22      # thin curved ribs round each manifold ring
 FEATURES: tuple[str, ...] = ("mounts", "isogrid")      # module names under bsep_sim.cad that join the body
 # base colour (linear RGB) of the full render by the liner's metal, and the colour of its darker blotches
-METALS = dict(copper=((0.40, 0.125, 0.085), (0.20, 0.052, 0.045)), nickel=((0.39, 0.37, 0.33), (0.17, 0.16, 0.14)),
+METALS = dict(copper=((0.45, 0.166, 0.113), (0.25, 0.082, 0.062)), nickel=((0.39, 0.37, 0.33), (0.17, 0.16, 0.14)),
               aluminium=((0.50, 0.51, 0.52), (0.26, 0.27, 0.28)), titanium=((0.27, 0.25, 0.23), (0.12, 0.11, 0.10)))
 
 
@@ -271,12 +273,51 @@ def faced(G, centre, normal):
     return flange | eye
 
 
-def view_mesh(P, config=None, h=1.5):
-    """What the app's live view draws: [dict(name, finish, positions, normals, tint, index)] with x = distance from the injector face.
-    The same field as the full render, smoothed the same way, with the thin ribs as their own meshes. `tint` darkens crevices and blotches (up to 1) and brightens sharp edges (down to -0.9)."""
+def _extras(P, G, h):
+    """What stands on either body as a mesh of its own: the isogrid ribs and the steel of the mount, [(name, finish, V, N, F, tint)]."""
+    from bsep_sim.cad import isogrid
+
+    out, grid = [], isogrid.view(G, 1.2 if h > 2 else 0.6)
+    if grid:
+        V, F, N, tone = grid
+        out.append(("isogrid", "body", V, N, F, tone))
+    for k, (V, F, N) in enumerate(mounts.render_steel(P, P["mount"], 1.6 if h > 2 else 0.8) if P.get("mount") else []):
+        T = V[F].reshape(-1, 3)
+        out.append((f"mount{k}", "blast", T, np.asarray(N).reshape(-1, 3), np.arange(len(T)).reshape(-1, 3), np.zeros(len(T))))
+    return out
+
+
+def _turn(a):
+    """A rotation: this frame's (x, y, z) to the view's (axis, cross, cross)."""
+    return np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)
+
+
+def view_mesh(P, config=None, h=1.5, stop=lambda: False):
+    """What the app's live view draws: (layout, [dict(name, finish, positions, normals, tint, index)]) with x = distance from the injector face.
+    The solid engine, or the blended body as a draft (h > 2) and where the solid cannot be made. G["notes"] says what is left out and why. None once `stop()` is true."""
+    if h > 2:
+        return blended_mesh(P, config, h)
+    try:
+        got = solid.apart("view", P, config, stop)
+    except ImportError:
+        why = solid.INSTALL
+    except Exception as e:      # noqa: BLE001 - a kernel failure of any kind: the simpler body is still right to show
+        why = f"The detailed engine could not be built for this design ({type(e).__name__}), so the simpler body is shown."
+    else:
+        if got is None:
+            return None
+        meshes, notes = got
+        G = layout(P, config)
+        meshes += [dict(name=n, finish=f, positions=_turn(V), normals=_turn(N), tint=t, index=F) for n, f, V, N, F, t in _extras(P, G, h)]
+        return dict(G, notes=notes), meshes
+    G, meshes = blended_mesh(P, config, h)
+    return dict(G, notes=[why]), meshes
+
+
+def blended_mesh(P, config=None, h=1.5):
+    """The blended body for the live view, as view_mesh returns it. Smoothed, with the thin ribs as their own meshes. `tint` darkens crevices and blotches (up to 1) and brightens sharp edges (down to -0.9)."""
     from scipy.sparse import coo_matrix
 
-    from bsep_sim.cad import isogrid
     from bsep_sim.cad.body import corner_normals
 
     G = layout(P, config)
@@ -315,75 +356,66 @@ def view_mesh(P, config=None, h=1.5):
     edge = np.clip(np.einsum("ij,ij->i", V - mean, N) / 0.22, -1.0, 1.0)
     # positive darkens (crevices, joints, blotches), negative brightens a sharp edge
     tint = np.clip(0.8 * shade + np.clip((0.62 - blotch) / 0.34, 0.0, 1.0) * 0.6 + np.maximum(-edge, 0.0), 0.0, 1.0) - 0.9 * np.maximum(edge, 0.0)
-    turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: hero (x, y, z) to the view's (axis, cross, cross)
-    meshes = [dict(name="body", finish="body", positions=turn(V), normals=turn(crisp), tint=tint, index=F[~bright])]
+    meshes = [dict(name="body", finish="body", positions=_turn(V), normals=_turn(crisp), tint=tint, index=F[~bright])]
     def loose(name, finish, T, TN, tone):
         """A mesh of separate triangles, (n, 3, 3) corners and normals. Corners that agree are sent once: a third of the bytes or less."""
         rows = np.ascontiguousarray(np.c_[T.reshape(-1, 3), TN.reshape(-1, 3), np.ravel(tone)], np.float32) + 0.0      # -0.0 is 0.0
         _, first, index = np.unique(rows.view([("row", "V28")])["row"].ravel(), return_index=True, return_inverse=True)
         rows = rows[first]
-        meshes.append(dict(name=name, finish=finish, positions=turn(rows[:, :3]), normals=turn(rows[:, 3:6]), tint=rows[:, 6], index=index.reshape(-1, 3)))
+        meshes.append(dict(name=name, finish=finish, positions=_turn(rows[:, :3]), normals=_turn(rows[:, 3:6]), tint=rows[:, 6], index=index.reshape(-1, 3)))
 
     flat = face[bright] / np.maximum(np.linalg.norm(face[bright], axis=1, keepdims=True), 1e-20)
     loose("faced", "faced", V[F[bright]], np.repeat(flat[:, None, :], 3, axis=1), np.zeros((len(flat), 3)))
     for k, (Vb, Fb, tone) in enumerate(blades(G)):
         loose(f"blades{k}", "body", Vb[Fb], corner_normals(Vb, Fb), tone)
-    grid = isogrid.view(G, 1.2 if h > 2 else 0.6)
-    if grid:
-        Vi, Fi, Ni, tone = grid
-        meshes.append(dict(name="isogrid", finish="body", positions=turn(Vi), normals=turn(Ni), tint=tone, index=Fi))
     for finish in ("washer", "steel"):
         parts = [_prism(s, r, y0, y1, z, bore) for s, r, y0, y1, z, kind, bore in fittings(G) if kind == finish]
         loose(finish, finish, *(np.concatenate([p[k] for p in parts]) for k in range(3)))
-    for k, (Vs, Fs, Ns) in enumerate(mounts.render_steel(P, P["mount"], 1.6 if h > 2 else 0.8) if P.get("mount") else []):
-        loose(f"mount{k}", "blast", Vs[Fs], Ns, np.zeros(3 * len(Fs)))
+    meshes += [dict(name=n, finish=f, positions=_turn(V), normals=_turn(N), tint=t, index=F) for n, f, V, N, F, t in _extras(P, G, h)]
     return G, meshes
 
 
-def write_stl(path, V, F):
-    t = V[F].astype("<f4")
-    rec = np.zeros(len(t), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
-    rec["v"] = t
-    Path(path).write_bytes(b"\0" * 80 + np.uint32(len(t)).tobytes() + rec.tobytes())
+def picture(P, config, out):
+    """Writes out/engine.npz for hero_scene.py and returns notes on what is left out."""
+    kinds = dict(body="printed", faced="faced", steel="steel", blast="steel", washer="washer", cut="cut")
+    back = lambda a: np.stack([a[..., 1], -a[..., 2], -a[..., 0]], axis=-1)      # _turn undone
+    G = layout(P, config)
+    try:
+        made, notes = solid.apart("picture", P, config)
+        made |= {n: dict(kind=kinds[f], V=V, N=N, F=F, turn=None) for n, f, V, N, F, _ in _extras(P, G, 0.5)}
+    except Exception as e:      # noqa: BLE001 - as in view_mesh
+        G, meshes = blended_mesh(P, config, 0.8)
+        made = {m["name"]: dict(kind=kinds[m["finish"]], V=back(m["positions"]), N=back(m["normals"]), F=m["index"], turn=None) for m in meshes}
+        lettering, notes = marks(P)
+        made |= lettering
+        notes.append(solid.INSTALL if isinstance(e, ImportError) else f"the detailed engine ({type(e).__name__}: {e})")
+    E = solid.Engine(P, config)
+    solid.write_npz(Path(out) / "engine.npz", made, colour=np.array(G["colour"]), channels=solid.channel_paths(E), contour=np.c_[E.u, E.rg], facts=np.array(json.dumps(solid.facts(E))))
+    return notes
 
 
-def marks(P, out):
-    """The engraving of the design as engraving_raised.stl and engraving_cut.stl beside body.stl, and what was left out.
+def marks(P):
+    """The engraving on the blended body: {name: mesh as solid.collect} and what was left out. Flange-edge marks are: the blended body has its own, thicker flange."""
+    from bsep_sim.cad.body import corner_normals
 
-    Flange-edge marks are left out: this look model has its own, thicker flange."""
     spec = P.get("engraving") or {}
-    spec = dict(spec, marks=[m for m in spec.get("marks", []) if m["place"] != "flange"])
-    left = [f"'{m.get('text') or 'logo'}' on the flange edge" for m in (P.get("engraving") or {}).get("marks", []) if m["place"] == "flange" and m.get("on", True)]
-    built = engraving.build(P, spec)
-    for mode in ("raised", "cut"):
-        path = Path(out) / f"engraving_{mode}.stl"
-        path.unlink(missing_ok=True)      # not the lettering of an earlier design
-        parts = [(m["V"], m["F"]) for m in built if m["mode"] == mode and "error" not in m]
-        if parts:
-            V = np.concatenate([V for V, _ in parts])
-            F = np.concatenate([F + n for (_, F), n in zip(parts, np.cumsum([0] + [len(v) for v, _ in parts]))])
-            # CAD frame (injector at z = zc0, printed injector down) to this one (injector at 0, up): a half turn about x, so nothing is mirrored
-            write_stl(path, np.c_[V[:, 0], -V[:, 1], P["frame"]["zc0"] - V[:, 2]], F)
-    return left + [f"'{m['name']}': {m['error']}" for m in built if "error" in m]
+    left = [f"'{m.get('text') or m.get('art') or 'logo'}' on the flange edge" for m in spec.get("marks", []) if m["place"] == "flange" and m.get("on", True)]
+    made = {}
+    built = engraving.build(P, dict(spec, marks=[m for m in spec.get("marks", []) if m["place"] != "flange"]))
+    for k, m in enumerate(built):
+        if "V" not in m:
+            left.append(f"'{m['name']}': {m.get('error') or m['warnings'][0]}")
+            continue
+        # CAD frame (injector at z = zc0, printed injector down) to this one (injector at 0, up): a half turn about x, so nothing is mirrored
+        V = np.c_[m["V"][:, 0], -m["V"][:, 1], P["frame"]["zc0"] - m["V"][:, 2]]
+        made[f"mark{k}-{m['mode']}"] = dict(kind="cut" if m["mode"] == "cut" else "printed", V=V[m["F"]].reshape(-1, 3), N=corner_normals(V, m["F"]).reshape(-1, 3), F=np.arange(3 * len(m["F"])).reshape(-1, 3), turn=None)
+    return made, left
 
 
 if __name__ == "__main__":
-    cfg, out = sys.argv[1], Path(sys.argv[2])
-    out.mkdir(parents=True, exist_ok=True)
     from bsep_sim.cad.params import load_config
 
-    P = params.params_json(cfg)
-    config = load_config(cfg)[0].model_dump(mode="json")
-    G = layout(P, config)
-    V, F = surface(P, config=config)
-    write_stl(out / "body.stl", V, F)
-    steel = [m[:2] for m in mounts.render_steel(P, P["mount"])] if P.get("mount") else []
-    (out / "steel.stl").unlink(missing_ok=True)
-    if steel:
-        first = np.cumsum([0] + [len(v) for v, _ in steel])
-        write_stl(out / "steel.stl", np.concatenate([v for v, _ in steel]), np.concatenate([f + n for (_, f), n in zip(steel, first)]))
-    for t in marks(P, out):
+    cfg, out = sys.argv[1], Path(sys.argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    for t in picture(params.params_json(cfg), load_config(cfg)[0].model_dump(mode="json"), out):
         print("not in the render:", t)
-    keep = {k: v for k, v in G.items() if k not in ("u", "ro", "flange", "config", "params")}
-    (out / "layout.json").write_text(json.dumps(dict(keep, fittings=fittings(G), flange_r=P["flange"]["R"] + 7.0)), encoding="utf-8")
-    print(len(V), "vertices", len(F), "triangles")

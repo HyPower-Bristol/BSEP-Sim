@@ -98,5 +98,5 @@
     apply(isoEdit(spec(), k, v));
   });
   C.branch('9.14', { act: { label: 'Show in 3-D', run: () => { C.BODY.show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (spec() ? '' : 'Switch the pattern on first') }, key: () => (spec() ? (spec().mode === 'look' ? 'look only' : 'functional') : 'off'), st: () => ['idle', ''] });
-  C.ISO = { render, html: () => C.card('sec-iso', '', 'Isogrid', 'ribs on the outer shell', '<div id="isoBox"></div>') };
+  C.ISO = { render, html: () => C.card('sec-iso', 'make-isogrid', 'Isogrid', 'ribs on the outer shell', '<div id="isoBox"></div>') };
 })();

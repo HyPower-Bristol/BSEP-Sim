@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from bsep_sim.cad import params
-from bsep_sim.engine.config import Body, EngineConfig, Mount
+from bsep_sim.engine.config import Body, EngineConfig, Engraving, Mount
 from bsep_sim.structures import mount_checks as mc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,7 +95,7 @@ def test_load_factor_scales_the_load(engine):
 def test_the_wall_and_the_bulkhead_are_never_passed(engine):
     for kind in KINDS:
         for r in rows(engine, kind, temperature=400, actuator_force=500, **STEEL).values():
-            if "Chamber wall" in r[0] or "Frame bolts" in r[0]:
+            if "Chamber wall" in r[0] or "Bulkhead in bending" in r[0] or "Closeout" in r[0] or "Fatigue" in r[0]:
                 assert r[1] == mc.NOT
 
 
@@ -118,3 +118,112 @@ def test_scalloped_flange(engine):
     assert margin(got) == pytest.approx(min(Sy / (1.5 * 1.15 * sigma), Su / (2.5 * 1.15 * sigma)) - 1, abs=0.01)
     d["structures"]["flange"]["seal_diameter"] = 0.115
     assert mc.check_body(P, body, EngineConfig.model_validate(d))[0][1] == mc.FAIL
+
+
+VEHICLE = dict(vehicle_t=0.003, vehicle_yield=250e6, vehicle_uts=350e6)
+
+
+def test_load_share_multiplies_each_lugs_load(engine):
+    one = rows(engine, "lugs", F=3000.0, **STEEL)["Pin through the lug, double shear"]
+    assert rows(engine, "lugs", F=2000.0, load_share=1.5, **STEEL)["Pin through the lug, double shear"] == one
+
+
+def test_miles_equation_and_a_missing_mass(engine):
+    s = spec("lugs", vibration_asd=0.1, natural_frequency=200.0, engine_mass=5.0)
+    assert mc.vibration(s)[0] == pytest.approx(3 * math.sqrt(math.pi / 2 * 200 * 10 * 0.1) * 5 * 9.80665)
+    got = rows(engine, "lugs", vibration_asd=0.1, natural_frequency=200.0, temperature=400, **STEEL)
+    assert all(r[1] != mc.PASS for r in got.values())
+    assert "engine_mass" in got["Lug eye, bearing"][2]
+
+
+def test_closeout_under_a_lug_is_a_clamped_strip_and_never_passes(engine):
+    P = engine[1]
+    w = max(P["wall"]["w"]) / 1e3
+    assert mc.closeout_under(P, "lugs", 5e6, 0.0, P["wall"]["L"]) == pytest.approx(5e6 * w ** 2 / (2 * (P["wall"]["clo"] / 1e3) ** 2))
+    got = rows(engine, "lugs", temperature=400)
+    assert got["Closeout over the channels under the lugs"][1] == mc.NOT
+    assert got["Chamber wall as a shell under the lugs"][1] == mc.NOT
+    assert rows(engine, "lugs", F=5e7, temperature=400)["Closeout over the channels under the lugs"][1] == mc.FAIL
+
+
+def test_seating_face_area_and_bearing(engine):
+    P = engine[1]
+    s = spec("lugs")
+    boss = s["bore"] * 1e3
+    A = mc.mounts.face_area(P, s)
+    assert 0.3 * math.pi * (0.82 * boss / 1e3) ** 2 < A < math.pi * ((0.82 * boss) ** 2 - (boss / 2) ** 2) / 1e6      # trimmed ring round the pin
+    got = rows(engine, "lugs", temperature=400, pin_clamp=5000.0)["Lug seating face, bearing"]
+    Sy, Su = mc.printed_material(engine[0], 400)
+    sigma = 5000.0 / A
+    assert margin(got) == pytest.approx(min(Sy / (1.25 * 1.15 * sigma), Su / (1.4 * 1.15 * sigma)) - 1, abs=0.01)
+
+
+def test_frame_bolts_and_bulkhead(engine):
+    assert mc.frame_bolt(0.008)[0] == "M6" and mc.frame_bolt(0.0084)[0] == "M8" and mc.frame_bolt(0.003) is None
+    got = rows(engine, "plate", F=60000.0, bolt_proof=580e6, bolt_uts=800e6, **STEEL, **VEHICLE)
+    sigma = 10000 / (math.pi / 4 * (0.006 - 0.9743 * 0.001) ** 2)      # M6 stress area as structures/joints.py
+    assert margin(got["Frame bolts (M6), tension"]) == pytest.approx(580 / (1.25 * 1.15 * sigma / 1e6) - 1, abs=0.01)
+    tau = 10000 / (math.pi * 1.6 * 0.006 * 0.003)
+    assert margin(got["Bulkhead, bolt head pulling through"]) == pytest.approx(0.55 * 250e6 / (1.25 * 1.15 * tau) - 1, abs=0.01)
+    assert rows(engine, "plate", **STEEL)["Frame bolts (M6), tension"][1] == mc.NOT
+    assert rows(engine, "plate", **STEEL)["Bulkhead, bolt head pulling through"][1] == mc.NOT
+
+
+@pytest.mark.parametrize("kind,name", [("lugs", "Vehicle bracket at each lug"), ("gimbal", "Vehicle yoke at the pivot, each cheek"),
+                                       ("trunnion", "Vehicle bearing at each trunnion pin")])
+def test_vehicle_side_needs_its_sizes(engine, kind, name):
+    assert rows(engine, kind, actuator_force=500)[name][1] == mc.NOT
+    assert rows(engine, kind, actuator_force=500, **VEHICLE)[name][1] == mc.PASS
+
+
+def test_vehicle_bracket_shear_out(engine):
+    got = rows(engine, "lugs", F=20000.0, **VEHICLE)["Vehicle bracket at each lug"]
+    tau = 10000 / (2 * 0.96 * 0.008 * 0.003)
+    assert margin(got) == pytest.approx(0.55 * 250e6 / (1.25 * 1.15 * tau) - 1, abs=0.01)
+
+
+def test_ribs_direct_stress(engine):
+    cfg, P = engine
+    body = Body(ribs={}, temperature=400, rib_load=9000.0).model_dump()
+    ribs = body["ribs"]
+    got = mc.check_body(P, body, cfg, 3000.0)
+    sigma = 9000.0 / (ribs["count"] * ribs["height"] * ribs["width"])
+    Sy, Su = mc.printed_material(cfg, 400)
+    assert margin(got[0]) == pytest.approx(min(Sy / (1.25 * 1.15 * sigma), Su / (1.4 * 1.15 * sigma)) - 1, abs=0.01)
+    assert got[1][1] == mc.NOT
+    assert "3000 N" in mc.check_body(P, Body(ribs={}).model_dump(), cfg, 3000.0)[0][2]
+
+
+def test_cut_marks(engine):
+    cfg, P = engine
+    d = cfg.model_dump()
+    d["structures"] = dict(meop_g=60e5)
+    cfg = EngineConfig.model_validate(d)
+    eng = lambda **m: Engraving(temperature=500, marks=[dict(text="A", mode="cut", **m)]).model_dump()
+    left = P["wall"]["clo"] - 0.8
+    w, r = P["wall"]["w"], P["wall"]["ro"]
+    sigma = max(60e5 * a ** 2 / (2 * left ** 2) + 60e5 * b / left for a, b in zip(w, r))
+    Sy, Su = mc.printed_material(cfg, 500)
+    got = mc.check_engraving(P, eng(depth=0.0008), cfg)
+    assert margin(got[0]) == pytest.approx(min(Sy / (1.5 * 1.15 * sigma), Su / (2.5 * 1.15 * sigma)) - 1, abs=0.01)
+    assert got[1][1] == mc.NOT
+    assert mc.check_engraving(P, eng(depth=0.002), cfg)[0][1] == mc.FAIL
+    assert mc.check_engraving(P, eng(place="flange"), cfg)[0][1] == mc.NOT
+    assert mc.check_engraving(P, Engraving(marks=[dict(text="A")]).model_dump(), cfg) == []
+
+
+def test_manifold_shell(engine):
+    d = engine[0].model_dump()
+    d["structures"] = dict(d["structures"] or {}, meop_g=60e5)
+    d["collector"] = dict(route="manifold", temperature=400)
+    cfg = EngineConfig.model_validate(d)
+    P = params.build_params(cfg)
+    got = mc.check_manifold(P, cfg.collector.model_dump(), cfg)
+    m = P["manifold"]
+    s, t = max(m["side"], m["side_end"]), m["wall"]
+    sigma = 0.75 * 60e5 * (s / math.cos(math.radians(50)) / t) ** 2 + 60e5 * s * (1 + math.tan(math.radians(50)) / 2) / (2 * t)
+    Sy, Su = mc.printed_material(cfg, 400)
+    f_proof, f_burst = cfg.structures.proof_factor or 1.5, cfg.structures.burst_factor or 2.5
+    assert margin(got[0]) == pytest.approx(min(Sy / (f_proof * 1.15 * sigma), Su / (f_burst * 1.15 * sigma)) - 1, abs=0.01)
+    assert got[1][1] == mc.NOT
+    assert mc.check_manifold(None, dict(version="topology"), cfg)[0][1] == mc.NOT

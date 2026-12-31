@@ -812,7 +812,7 @@ def test_outer_rings_leave_the_closeout_and_the_channels_whole(NS):
     # a slot passes 1.5 times its channel: height along the axis x normal width / cos(helix at the closeout) against 2.0 mm x the same width
     tb = math.tan(math.radians(30.0)) * w["ro"][0] / w["rl"][0]
     assert e["h_head"] == pytest.approx(1.5 * 2.0 * math.cos(math.atan(tb)), rel=1e-3)
-    assert len(NS["flange"]["voids"]) == len(params.build_params(_demo(), ring_style="liner")["flange"]["voids"]) - 3
+    assert NS["flange"]["voids"] == []      # the outlet is beside the chamber (test_outlet.py): nothing is bored through the flange
 
 
 def test_unknown_ring_style_is_refused():

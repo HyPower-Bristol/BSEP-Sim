@@ -188,7 +188,7 @@ class Drawn:
     """The drawing over the points (X, Y). Every function of the height z, one number or one for each point, gives a distance to the surface that is never too large, negative inside."""
 
     def __init__(self, d, X, Y):
-        self.d = d
+        self.d, self.X, self.Y = d, X, Y
         self.r = np.hypot(X, Y)
         best = np.full(X.shape, np.inf)
         self.lx, self.ly = np.zeros(X.shape), np.zeros(X.shape)
@@ -224,7 +224,21 @@ class Drawn:
     def fuel(self, z):
         """Void of the fuel side inside the face plate, the hole for the post included."""
         d, q = self.d, self.d["fuel"]
-        return np.maximum(np.minimum(self._side(q, z), np.maximum(self.rho - d["ox"]["R_post"] - d["post_fit"], q["c1"] - z)), z - d["T"])
+        v = np.minimum(self._side(q, z), np.maximum(self.rho - d["ox"]["R_post"] - d["post_fit"], q["c1"] - z))
+        if "feed" in d:      # the bores from the hot face and the galleries at the back that take the fuel from the built-in manifold (cad.injector.feed)
+            v = np.minimum(v, self.feed(z))
+        return np.maximum(v, z - d["T"])
+
+    def feed(self, z):
+        d, f = self.d, self.d["feed"]
+        v = np.full(self.r.shape, np.inf)
+        for x, y in f["holes"]:
+            a, L = math.atan2(y, x), math.hypot(x, y)
+            along = self.X * math.cos(a) + self.Y * math.sin(a)
+            across = self.Y * math.cos(a) - self.X * math.sin(a)
+            gallery = np.maximum(np.maximum(np.abs(across) - f["width"] / 2, np.maximum(d["R_manifold"] - 1.0 - along, along - L)), d["fuel"]["floor"] - z)
+            v = np.minimum(v, np.minimum(np.hypot(self.X - x, self.Y - y) - f["r"], gallery))
+        return v
 
     def ox(self, z):
         """Void of the LOx side: inside the posts under the post plate, and inside the plate."""
@@ -485,5 +499,7 @@ def rows(d, kind, stl, voxel, mate=None, open_=()):
     if torn:
         out = [checks.row(c["name"], None, c["limit"], None, f"the mesh of the {' and the '.join(torn)} is not closed, so it has no inside to measure") for c in out]
     out += [checks.row(c["name"] + " mm", c["value"], c["limit"], c["ok"], "measured on the drawing") for c in d["room"]]
+    if face and "feed" in d:
+        out += [checks.row(c["name"], bool(c["ok"]), True, c["ok"], c["fix"] if not c["ok"] else "read from the drawing. The sealing itself is not checked") for c in d["feed"]["seals"]]
     out.append(checks.row("not drawn", len(d["not_drawn"]), None, True, "; ".join(d["not_drawn"])))
     return out

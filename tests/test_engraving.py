@@ -127,17 +127,15 @@ def test_cad_files_join_the_body_features(cfg, tmp_path):
     assert [r[1] for r in engraving.check_rows(P)][:2] == [True, True]
 
 
-def test_the_render_gets_the_lettering_unmirrored(cfg, tmp_path):
+def test_the_render_gets_the_lettering_unmirrored(cfg):
     marked = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(text="L", size=0.02), dict(text="R", place="flange", size=0.006))))
     P = params.build_params(marked)
-    left = hero.marks(P, tmp_path)
+    made, left = hero.marks(P)
     assert left == ["'R' on the flange edge"]
-    rec = np.fromfile(tmp_path / "engraving_raised.stl", dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")], offset=84)
-    V = rec["v"].reshape(-1, 3)
-    F = np.arange(len(V)).reshape(-1, 3)
+    assert list(made) == ["mark0-raised"]
+    V, F = made["mark0-raised"]["V"], made["mark0-raised"]["F"]
     assert volume(V, F) > 0      # a turn, not a mirror
     assert V[:, 2].max() < 0 and V[:, 1].mean() < 0      # injector up, facing the camera
-    assert not (tmp_path / "engraving_cut.stl").exists()
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -151,12 +149,22 @@ def test_the_page_edits():
     b = E.edit(b, '0.depth', ''); out.push(b.marks[0].depth);
     b = E.edit(b, '0.station', '25'); out.push(b.marks[0].station);
     b = E.edit(b, '0.text', '  '); out.push(b.marks[0].text);
-    for (let i = 0; i < 12; i++) b = E.edit(b, 'add', { text: 'x' });
+    for (let i = 0; i < 25; i++) b = E.edit(b, 'add', { text: 'x' });
     out.push(b.marks.length, E.html(b, null, [{ index: 0, warnings: ['<w>'] }]).includes('&lt;A&gt;'), E.html(b).includes('<A>'));
     while (b) b = E.edit(b, '0.remove');
     out.push(b);
+    let a = E.edit(null, 'art', 'band'); out.push(a.marks[0]);
+    a = E.edit(a, '0.copies', '90'); out.push(a.marks[0].copies);
+    a = E.edit(a, '0.art', 'bridge'); out.push(a.marks[0].art, a.marks[0].size);
+    a = E.edit(E.edit(null, 'add', { svg: '<svg/>' }), '0.art', 'plate'); out.push([a.marks[0].art, a.marks[0].svg, a.marks[0].text]);
+    const h = E.html(a, null, [{ index: 0, warnings: ['Drawn in the full render only.'] }]);
+    out.push(h.includes('data-eng="0.art"'), h.includes('data-eng="0.text"'), h.includes('Mount lug (full render only)'), h.includes('Warning: Drawn in the full render only.'));
     console.log(JSON.stringify(out));
     """ % str(js)
     got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    assert got == [1, 90, 0.08, 0.0005, 0.25, "<A>", 8, True, False, None]
+    assert got[:10] == [1, 90, 0.08, 0.0005, 0.25, "<A>", 20, True, False, None]
+    band, copies, art, size, swapped, *shown = got[10:]
+    assert (band["art"], band["size"], band["copies"], band["place"], band["text"], band["svg"]) == ("band", 0.0085, 48, "flange", None, None)
+    assert (copies, art, size, swapped, shown) == (48, "bridge", 0.0085, ["plate", None, None], [True, False, True, True])
+    assert Engraving.model_validate({"marks": [band]}).marks[0].art == "band"
     assert Engraving.model_validate({"marks": []}).marks == []

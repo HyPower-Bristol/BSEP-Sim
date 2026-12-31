@@ -1,42 +1,46 @@
 // Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
-/* The full render in the app (/api/render): the blended look body that the 3-D view draws in the Full render look, and pictures and turntable videos of it
+/* The full render in the app (/api/render): the finished engine that the 3-D view draws in the Full render look, and pictures and turntable videos of it
    made by Blender, on Make > Pictures and video. view3d.js calls meshes(). */
 (function (C) {
   const { q, H, A } = C;
-  const NOTE = 'A look model: the blended body, mount, ribs, flange and fittings are for pictures only. CAD parts do not build this shape, nothing on it is strength checked and no result changes.';
+  const NOTE = 'A look model of the finished engine, with its mount, ribs, flange and fittings, for pictures only. CAD parts do not build this shape, nothing decorative on it is strength checked and no result changes.';
   const data = (s, T) => new T(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
   const config = () => Object.assign({}, engine.cfg, { look: undefined });
 
-  /* ---- the body of the live view ---- */
-  const got = {};
-  let last = null, err = null, timer = 0, busy = null;
-  /* the meshes of the design as it stands, or the last ones while new ones are drawn (then `done` runs); null before the first.
-     A change is drawn twice: a coarse body at once, then the fine one. */
-  const read = d => (d.error ? d : { colour: d.colour, mottle: d.mottle, meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
-  const fetchBody = (key, draft, done) => post('/api/render/body', { config: JSON.parse(key), draft }).catch(e => ({ error: String(e) })).then(r => {
-    if (draft && busy !== key) return;      // the design has moved on: no point in the fine one
-    const keys = Object.keys(got); if (keys.length > 3 && !got[key]) keys.forEach(k => delete got[k]);
-    got[key] = Object.assign(read(r), { key: key + (draft ? ' draft' : ''), draft: draft && !r.error });
-    if (!draft && busy === key) busy = null;
-    if (draft && r.error) busy = null;
-    render(); done && done();
-    if (got[key] && got[key].draft) return fetchBody(key, false, done);
-  });
+  /* ---- the finished engine of the live view ---- */
+  const got = {}, shapes = {};      // shape -> meshes, and design -> shape: a change that does not touch the shape needs no new engine
+  let last = null, err = null, timer = 0, busy = null, stage = '';
+  const full = () => C.view3d.looks.look() === 'full';
+  const read = d => ({ key: d.shape + (d.draft ? ' draft' : ''), shape: d.shape, draft: d.draft, solid: d.solid, colour: d.colour, mottle: d.mottle, notes: d.notes || [], meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
+  const ask = async (key, done) => {
+    const post_ = o => post('/api/render/body', Object.assign({ config: JSON.parse(key) }, o)).then(r => { if (r.error) throw new Error(r.error); return r; });
+    const keep = (r, draft) => { const ks = Object.keys(got); if (ks.length > 3) ks.forEach(k => { if (got[k] !== last) delete got[k]; }); got[r.shape] = read(Object.assign({ draft }, r)); };
+    try {
+      stage = ''; const s = shapes[key] || (shapes[key] = (await post_({ peek: true })).shape); if (busy !== key) return;
+      if (!got[s] || got[s].draft) {
+        if (full() && !got[s]) { stage = 'a draft, a few seconds'; render(); done(); keep(await post_({ draft: true }), true); if (busy !== key) return; }
+        stage = 'the detail, up to a minute'; render(); done(); keep(await post_({}), false);
+      }
+      err = null;
+    } catch (e) { if (busy === key) err = [key, e.message]; }
+    if (busy === key) busy = null;
+    render(); done();
+  };
+  /* The finished engine of the design as it stands, or null. The Full render look keeps the last one, or a draft, while a new one is made.
+     The Metal look has the engine's own parts to show, which follow a change at once, so there an engine of another shape is never drawn. */
   const meshes = done => {
-    const key = JSON.stringify(config()), have = got[key];
-    if (have) { err = have.error || null; if (!err) last = have; if (!have.draft) return err ? null : last; }
-    if (busy !== key) {
-      clearTimeout(timer); busy = key;
-      timer = setTimeout(() => fetchBody(key, !got[key], done), 150);
-      render();
-    }
-    return last;
+    const key = JSON.stringify(config()), s = shapes[key], have = s && got[s];
+    if (have) last = have;
+    if ((!have || have.draft) && busy !== key && !(err && err[0] === key)) { clearTimeout(timer); busy = key; stage = ''; timer = setTimeout(() => ask(key, done), full() ? 150 : 600); }
+    if (full()) return err && err[0] === key ? null : last;
+    const M = s ? have : last;      // until the server has named the shape it is most likely the same one
+    return M && M.solid && !M.draft ? M : null;
   };
   /* one line for the caption of the view */
-  const caption = () => (err ? 'Finished body not shown: ' + err : busy ? 'Finished body: drawing' + (last ? ' the change' : ', a few seconds') : 'Finished body, a look model (not the CAD parts)');
+  const caption = () => (err ? 'Finished engine not shown: ' + err[1] : busy && stage ? 'Finished engine: drawing ' + stage : !last ? 'Finished engine: starting' : (last && !last.solid && !full() ? 'Parts of the engine' : 'Finished engine, a look model (not the CAD parts)') + (last ? last.notes.map(n => '\n' + n).join('') : ''));
 
   /* ---- renders ---- */
   let st = null, poll = 0, failed = null;
@@ -50,10 +54,10 @@
     if (!st) return h + '<div class="hint">Looking for Blender.</div>';
     if (!st.blender) return h + '<div class="note">' + H(st.how) + '</div><div class="act"><button class="bt sm" data-hero="check">Check again</button></div>';
     if (look !== 'full') h += '<div class="act"><button class="bt sm" data-hero="look">Show the finished body in the 3-D view</button></div>';
-    h += '<div class="act"><button class="bt sm def" data-hero="still"' + (running() ? ' disabled' : '') + '>Render picture</button><button class="bt sm" data-hero="turntable"' + (running() ? ' disabled' : '') + '>Render turntable video</button>'
+    h += '<div class="act"><button class="bt sm def" data-hero="still"' + (running() ? ' disabled' : '') + '>Render picture</button><button class="bt sm" data-hero="turntable"' + (running() ? ' disabled' : '') + '>Render turntable video</button><button class="bt sm" data-hero="build"' + (running() ? ' disabled' : '') + '>Render build-up video</button>'
       + (running() ? '<button class="bt sm" data-hero="cancel">Cancel</button>' : '') + '</div>';
     if (failed) h += '<div class="note">' + H(failed) + '</div>';
-    if (!j) return h + '<div class="hint">A picture takes minutes, a video much longer, more so without a graphics card Blender can use. The app stays usable.</div>';
+    if (!j) return h + '<div class="hint">A picture takes minutes, a video hours, and up to a day for the 50 s build-up without a graphics card Blender can use. The app stays usable.</div>';
     if (j.state === 'running') h += '<progress max="1" value="' + j.frac + '" style="width:100%"></progress><div class="note" role="status">' + H(j.step) + ', ' + clock(j.seconds) + '</div>';
     if (j.state === 'cancelled') h += '<div class="note" role="status">Cancelled. Nothing was saved.</div>';
     if (j.state === 'failed') h += '<div class="note" role="status">The render failed: <pre style="white-space:pre-wrap">' + H(j.error) + '</pre></div>';
@@ -69,5 +73,6 @@
     if (k === 'look') { C.view3d.looks.set('full'); if (A.view !== '3d') C.setView('3d'); else C.drawView(); return; }
     act(k === 'cancel' ? '/api/render/cancel' : '/api/render', k === 'cancel' ? {} : { config: config(), kind: k });
   });
-  C.HERO = { meshes, caption, html: () => '<div id="heroBox"></div>', render: () => { shown = ''; render(); refresh(); } };
+  const settled = () => { const key = JSON.stringify(config()); return !!((err && err[0] === key) || (shapes[key] && got[shapes[key]] && !got[shapes[key]].draft)); };
+  C.HERO = { meshes, settled, caption, html: () => '<div id="heroBox"></div>', render: () => { shown = ''; render(); refresh(); } };
 })(CAE);

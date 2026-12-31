@@ -19,10 +19,11 @@ PASSAGES = 4
 TAPER = 0.6
 BLEND = 2.0         # mm
 CORNER = 0.35       # corner radius of the ring section over its side
+ROOF = 50.0          # deg from horizontal, the pointed roof of the printable section (as cad.params T_DEG)
 TOPOLOGY = Path(__file__).resolve().parents[2] / "data/verification/collector_cfd/topology.npz"   # demo engine only
 
 
-def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None, bore=None, angle=None):
+def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None, bore=None, angle=None, thick=FLANGE_T):
     """The sizes in use, mm (angle: deg). area: flow area of all channels at the injector end, mm2. Without `bore` a passage carries 1/passages of
     it at the channel speed. angle: half angle at which a passage opens towards the injector; d_exit is its diameter there."""
     if area <= 0 or n_channels < 1:
@@ -34,7 +35,7 @@ def sizes(area, n_channels, side=None, side_end=None, blend=None, passages=None,
     d = min(d, side)
     flare = min(BLEND if blend is None else blend, (side - d) / 2.0)
     a = angle or 0.0
-    return dict(side=side, side_end=side_end, blend=flare, passages=n, d=d, angle=a, d_exit=d + 2.0 * FLANGE_T * math.tan(math.radians(a)))
+    return dict(side=side, side_end=side_end, blend=flare, passages=n, d=d, angle=a, d_exit=d + 2.0 * thick * math.tan(math.radians(a)))
 
 
 def ring_mesh(r_in, x0, side, corner, n_theta=180, n_sec=64):
@@ -74,6 +75,34 @@ def ring_mesh(r_in, x0, side, corner, n_theta=180, n_sec=64):
     F = np.empty((2 * n_theta * n_sec, 3), dtype=np.int64)
     F[0::2] = t1
     F[1::2] = t2
+    return V, F
+
+
+def section(s, wall=0.0):
+    """(u, v) corners of the printable ring section, mm: u out from the jacket, v from the floor towards the nozzle. Flat floor, upright outer side and a
+    roof that falls outward from the jacket at ROOF, so that nothing is bridged. Its area is s * s, as the square section of the same side. With `wall`
+    the outline that far outside it. The corners on the jacket side reach a little into the closeout, so that no face is shared with it."""
+    tn = math.tan(math.radians(ROOF))
+    h = s * (1.0 - 0.5 * tn)                                  # outer side
+    u0 = -0.15 if wall else -0.2
+    top = lambda u: h + (s - u) * tn + wall / math.cos(math.radians(ROOF))
+    u1 = s + wall
+    return [(u0, -wall), (u1, -wall), (u1, top(u1)), (u0, top(u0))]
+
+
+def gable_mesh(r_in, x0, side, wall=0.0, n_theta=360):
+    """Closed triangle mesh of a ring around the x axis with section(side(theta)), its floor at x0."""
+    th = np.linspace(0.0, 2.0 * math.pi, n_theta, endpoint=False)
+    uv = np.array([section(s, wall) for s in np.asarray(side(th), float)])      # (n_theta, 4, 2)
+    r, x = r_in + uv[:, :, 0], x0 + uv[:, :, 1]
+    V = np.stack([x, r * np.cos(th)[:, None], r * np.sin(th)[:, None]], axis=-1).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(n_theta), np.arange(4), indexing="ij")
+    a, b = i * 4 + j, i * 4 + (j + 1) % 4
+    c, d = (i + 1) % n_theta * 4 + (j + 1) % 4, (i + 1) % n_theta * 4 + j
+    F = np.concatenate([np.stack([a, b, c], -1).reshape(-1, 3), np.stack([a, c, d], -1).reshape(-1, 3)])
+    t = V[F]
+    if np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() < 0:
+        F = F[:, ::-1]
     return V, F
 
 
@@ -142,47 +171,17 @@ def passage_mesh(d, length, flare, n_seg=48, n_flare=12, angle=0.0, x_cone=0.0):
     return V, F
 
 
-def line_path(x0, r0, x1, r1, bend, n=8):
-    """Centreline, in the (x, r) half plane, of a pipe that leaves radially outward, runs axially and comes back radially inward, with two 90 degree bends."""
-    if bend <= 0:
-        raise ValueError("bend must be positive")
-    if abs(x1 - x0) < 2 * bend:
-        raise ValueError("distance |x1 - x0| must be at least 2*bend")
-    if r1 > r0:
-        raise ValueError("r1 must be less than or equal to r0")
-    s = 1 if x1 > x0 else -1
-    c1_x = x0 + s * bend
-    c1_r = r0
-    angle1_start = np.arctan2(0, -s * bend)
-    angle1_end = np.pi / 2
-    theta1 = np.linspace(angle1_start, angle1_end, n + 1)
-    bend1 = np.column_stack([
-        c1_x + bend * np.cos(theta1),
-        c1_r + bend * np.sin(theta1)
-    ])
-    c2_x = x1 - s * bend
-    c2_r = r0
-    angle2_start = np.pi / 2
-    angle2_end = np.arctan2(0, s * bend)
-    theta2 = np.linspace(angle2_start, angle2_end, n + 1)
-    bend2 = np.column_stack([
-        c2_x + bend * np.cos(theta2),
-        c2_r + bend * np.sin(theta2)
-    ])
-    end_pt = np.array([[float(x1), float(r1)]])
-    return np.vstack([bend1, bend2, end_pt])
-
-
-def fluid(r_in, x_head, area, n_channels, **over):
-    """(V, F, sizes, volume mm3) of the manifold's inner fluid volume. r_in: outer radius of the jacket at the injector end, x_head: its axial station."""
+def fluid(r_in, x_head, area, n_channels, printable=False, thick=FLANGE_T, **over):
+    """(V, F, sizes, volume mm3) of the manifold's inner fluid volume. r_in: outer radius of the jacket at the injector end, x_head: its axial station.
+    printable: the section the CAD builds (section), in place of the rounded square the CFD was run on. thick: length of a passage below the ring, mm."""
     import manifold3d as m3
-    s = sizes(area, n_channels, **over)
+    s = sizes(area, n_channels, thick=thick, **over)
     n = s["passages"]
     shape = Shape(s["side"], s["side_end"], n, r_in, port_offset(n_channels, n))
     solid = lambda V, F: m3.Manifold(m3.Mesh64(vert_properties=np.asarray(V, np.float64), tri_verts=np.asarray(F, np.uint64)))
-    parts = [solid(*ring_mesh(r_in, x_head, shape.side, CORNER * s["side"]))]
+    parts = [solid(*(gable_mesh(r_in, x_head, shape.side) if printable else ring_mesh(r_in, x_head, shape.side, CORNER * s["side"])))]
     inside = 0.25 * s["side_end"]                                                   # mm the passage starts inside the ring, so that the union has no coincident faces
-    length = inside + FLANGE_T
+    length = inside + thick
     V, F = passage_mesh(s["d"], length, min(s["blend"], length), angle=s["angle"], x_cone=inside)
     for k in range(n):
         th = shape.offset + 2.0 * math.pi * k / n
@@ -251,26 +250,6 @@ def tuned(n_channels, area):
     """The shape-tuned `collector` config values for a jacket with this flow area of all channels, mm2."""
     d = math.sqrt(4.0 * area / (math.pi * PASSAGES))
     return dict({k: round(v * d * 1e-3, 5) for k, v in TUNED.items()}, passages=PASSAGES)
-
-
-def line(x0, r0, x1, r1, radius, th=0.0, bend=None, n_seg=24):
-    """(V, F) of a round pipe along line_path in the half plane at angle th."""
-    path = line_path(x0, r0, x1, r1, bend or max(min(2.5 * radius, abs(x1 - x0) / 2.0), radius), n=12)
-    path = path[np.r_[True, np.linalg.norm(np.diff(path, axis=0), axis=1) > 1e-6]]
-    d = np.diff(path, axis=0)
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    t = np.vstack([d[0], d[:-1] + d[1:], d[-1]])
-    t /= np.linalg.norm(t, axis=1, keepdims=True)
-    a = np.linspace(0.0, 2.0 * math.pi, n_seg, endpoint=False)[:, None, None]
-    across = np.column_stack([-t[:, 1], t[:, 0]])                                   # in the (x, r) plane, square to the path
-    off = radius * np.cos(a) * across[None, :, :]
-    z = (radius * np.sin(a[:, :, 0]) * np.ones(len(path))).T
-    q = path[:, None, :] + off.transpose(1, 0, 2)
-    V = np.stack([q[:, :, 0], q[:, :, 1] * math.cos(th) - z * math.sin(th), q[:, :, 1] * math.sin(th) + z * math.cos(th)], axis=2).reshape(-1, 3)
-    i, j = np.meshgrid(np.arange(len(path) - 1), np.arange(n_seg), indexing="ij")
-    k, k1 = i * n_seg + j, i * n_seg + (j + 1) % n_seg
-    F = np.concatenate([np.stack([k, k + n_seg, k1 + n_seg], -1).reshape(-1, 3), np.stack([k, k1 + n_seg, k1], -1).reshape(-1, 3)])
-    return V, F
 
 
 def stl(V, F):

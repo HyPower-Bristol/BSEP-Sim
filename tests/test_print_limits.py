@@ -71,8 +71,18 @@ def test_both_legs_of_a_jacket_count_for_the_rib():
 def test_the_kept_measurement_follows_the_channels():
     c = _demo()
     run = lambda q: an.analyze(q.model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)       # noqa: E731
+    pl._DONE.clear()            # it keeps only a few sets: what other tests left there can push this one out half way
     a, b = pl.measured(run(c)), pl.measured(run(_demo(dict(helix_deg=40.0))))
     assert a == pl.measure(run(c)) and b["roof"][0] < a["roof"][0] - 5 and pl.measured(run(c)) is a
+
+
+def test_a_full_cache_keeps_the_newest_sets(monkeypatch):
+    monkeypatch.setattr(pl, "_DONE", {i: {} for i in range(9)})
+    monkeypatch.setattr(pl, "measure", lambda res, **kw: {})
+    res = an.analyze(_demo().model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)
+    a = pl.measured(res)
+    pl.measured(res, solid=False)
+    assert pl.measured(res) is a and len(pl._DONE) == 9 and 0 not in pl._DONE and 8 in pl._DONE
 
 
 def test_a_limit_that_is_not_held_is_not_a_pass():

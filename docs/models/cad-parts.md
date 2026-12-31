@@ -213,7 +213,7 @@ The volumes of the three surface files agree with integrals along the contour wi
 
 ## Code
 
-In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (where the coolant space leads), `cad/surfaces.py` (STL from the design surfaces), `cad/walls.py` (thinnest metal and narrowest channel), `cad/injector.py` (drawing of the injector plates) and `cad/plates.py` (their checks).
+In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (where the coolant space leads), `cad/surfaces.py` (STL from the design surfaces), `cad/walls.py` (thinnest metal and narrowest channel), `cad/outlet.py` (the fuel outlet), `cad/injector.py` (drawing of the injector plates) and `cad/plates.py` (their checks).
 
 ## Not covered
 
@@ -226,12 +226,12 @@ In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (wher
 
 ## Body features
 
-Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
+Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). It also sets the flange thickness (`flange_t`) and bolt count (`bolts`), which the CAD parts use, and the number of thin ring ribs of the full render (`ring_ribs`). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
 
 - Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
 - Scallop depth is limited so that it does not reach the head ring.
 - Joints at the manifold rings are not blended.
-- The outside ribs are NOT CHECKED for strength: no load is defined for them. The scalloped flange is checked under Mount and flange strength. No solver result changes.
+- The outside ribs (direct stress only) and the scalloped flange are checked under Mount and flange strength. No solver result changes.
 
 ## Mounting
 
@@ -241,22 +241,32 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
 - Struts, the frame ring and actuators belong to the vehicle. They are drawn for reference and never exported.
 - Loads are statics only. With thrust \(F\) and swing \(\delta\) the pivot carries \(F\cos\delta\) along the vehicle axis and \(F\sin\delta\) across it. \(n\) lugs or frame bolts take \(F/n\) each, and a strut leaning at \(\theta\) carries \(F/(n\cos\theta)\). Equal sharing is assumed. No friction, inertia, thrust offset or vibration.
-- Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings and outlet pipe over the whole swing.
+- Swing: the room needed at the exit is \(\ell\sin\beta + r_e\cos\beta\), with \(\ell\) from pivot to exit and \(\beta\) the total tilt. Each actuator is checked against the flange, manifold rings, fittings over the whole swing.
 - The default swing of 5 degrees is inside the 4 to 10 degrees usual for gimballed engines (Huzel and Huang, NASA SP-125, gimbal mounts).
-- The full render (look model) draws the chosen mount: lugs and pins blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
+- The full render (look model) draws the chosen mount: lugs blend into the body, and the plate, pivot head, struts and actuators are drawn in steel. With no mount chosen it has no lugs.
 - The strength of the mount parts is checked by `structures/mount_checks.py`, below.
 
 ### Mount and flange strength
 
-`structures/mount_checks.py`, UNVALIDATED: hand formulas with no test data. The Mounting and Body features pages show each as PASS, FAIL or NOT CHECKED. A missing input never passes, but a failure still shows.
+`structures/mount_checks.py`, UNVALIDATED: hand formulas with no test data. The Mounting, Body features, Engraving and Fuel outlet pages show each as PASS, FAIL or NOT CHECKED. A missing input never passes, but a failure still shows.
 
 - Factors: NASA JSC 65828 Rev. A (NTRS 20110023499, a draft without final approval), protoflight metallic structure, yield 1.25 and ultimate 1.4 (Table 3.3.1.2-1), times the fitting factor 1.15 (3.3.1.11). Pressure on the flange takes proof 1.5 and burst 2.5 (Table 3.3.1.6-1, or the design's `structures.proof_factor` and `burst_factor`).
 - Allowables: shear 0.55 and bearing 1.5 times the tensile value, the lowest of the approximations of NASA RP-1228 (Barrett 1990, Fastener Design Manual, NTRS 19900009424). No lug stress concentration or efficiency factor is applied.
 - Columns: Euler with pinned ends, Johnson's parabola for short ones (Bruhn 1973, Analysis and Design of Flight Vehicle Structures, ch. C2). Other stresses are direct and beam stresses, combined as von Mises.
-- Loads: statics only, shared equally, times `mount.load_factor`. The gimbal pivot also takes the side load thrust x sin(swing) on both axes plus the actuator force. `mount.actuator_force` is the actuator's stall force.
+- Loads: statics, shared equally, times `mount.load_share` for the busiest lug, strut or screw, on a thrust times `mount.load_factor`. The gimbal pivot also takes the side load thrust x sin(swing) on both axes plus the actuator force. `mount.actuator_force` is the actuator's stall force.
+- Random vibration: with `mount.vibration_asd`, `natural_frequency`, `engine_mass` and `vibration_q`, Miles' equation (Miles 1954) gives the root mean square acceleration sqrt(pi/2 fn Q ASD) in g, and 3 times that on the engine mass is added to the thrust, all along the axis. It assumes one mode and a flat input.
+- Closeout under lugs and pin webs: the radial traction of the lug root bends the closeout over one channel, taken as a clamped strip (CR-165585 eqs 19-20). This is one part of the stress, so the row can FAIL but never PASS.
+- Lug seating faces: the side force plus `mount.pin_clamp` over the flat area of one face, in compression.
+- Frame bolts: the largest coarse metric size that passes the hole with an ISO 273 fine clearance, F/n in tension against `mount.bolt_proof` and `bolt_uts`, no preload or prying. Bulkhead: shear round a washer 1.6 bolt diameters across.
+- Vehicle side (`mount.vehicle_t`, `vehicle_yield`, `vehicle_uts`): a lug with the proportions of the engine's (edge distance one pin diameter), where shear-out governs. Two cheeks except the trunnion bearing.
+- Outside ribs: `body.rib_load` (blank: the thrust) as direct stress on the ribs alone. Bending of the ribs is NOT CHECKED.
+- Cut marks: the closeout left under the deepest cut, under the coolant MEOP: clamped strip over one channel plus thin-cylinder hoop, at `engraving.temperature`, proof and burst factors. No thermal stress or notch factor.
+- Manifold shell: the flat sides of the roofed section under the coolant MEOP, each at most the pinned moment p l^2/8 over its width, plus p H / 2t from the sides next to it, at `collector.temperature`. The topology version is NOT CHECKED.
 - Materials: printed lugs and pins use the liner's data at `mount.temperature` (the flange at `body.temperature`), with the printed ratio of `structures.printed`. Separate parts and pins use `mount.part_yield`, `part_uts` and `part_E`.
-- Flange and its screws need `structures.flange` and a pressure (`structures.meop_g` or a feed block).
-- NOT CHECKED: the chamber wall under lugs and pins, the frame bolts and bulkhead of a thrust plate, outside ribs, fatigue, vibration and the CAD shape as built.
+- Flange and its screws need `structures.flange` (entered under Structure, Bolted joint and face plate) and a pressure (`structures.meop_g` or a feed block).
+- NOT CHECKED: shell bending of the chamber wall under lugs and pins, since no method here takes a channelled wall.
+- NOT CHECKED: bending of the bulkhead and of the ribs, and fatigue, for which there are no S-N data for the printed metal.
+- NOT CHECKED: flange-rim marks, the chamber wall inside the manifold ring and the CAD shape as built.
 
 ## Isogrid
 
@@ -277,10 +287,12 @@ Look only draws the pattern. Its strength is NOT CHECKED. Functional also checks
 Make > Engraving puts lettering, SVG logos and patterns on the chamber wall, the cone above the exit ring or the flange rim, raised or cut (config `engraving`, off by default). `cad/engraving.py` takes the exact outline, triangulates it on a fine grid with the edge crossings placed on the outline, extrudes it and wraps it onto the wall: along the wall by arc length, around it by the circumference at that height. There are no voxel steps in the preview, and widths are kept round the curve. The top of a letter points towards the injector face, so the engine reads upright with the injector up.
 
 - The 3-D view draws raised marks as solids and cuts as a dark film. The Engine assembly, Flange and jacket parts unite or subtract the solids for real, at the voxel size of the build.
-- The full render (`cad/hero.py`, `cad/hero_scene.py`) shows marks on the chamber and nozzle. It has its own flange, so flange marks are left out of it and it says so.
+- `cad/artwork.py` draws six pictures of our own by formula (`marks[].art`): `streams`, `band`, `bridge`, `plate` (the numbers of the open design), `contour` and `rosette`. A design holds up to 20 marks with up to 48 copies each.
+- The places `exit` (nozzle end face), `lug`, `ring` and `exit_ring` (the round of a manifold ring) are drawn in the full render only. The CAD parts leave them out.
+- The solid engine of the full render draws marks at every place. The simpler body leaves out marks on the flange edge.
 - The page and the part check warn when a stroke or gap is thinner than `min_stroke`, a mark is deeper than `max_depth`, it runs off its surface, or a cut leaves less than the minimum wall over the cooling channels. `min_stroke` and `max_depth` are workshop settings with no standard behind them.
 - Only filled shapes and strokes of an SVG are read: no text elements, gradients, clips or `use`.
-- NOT CHECKED: the strength of a marked wall. No solver result changes.
+- Strength: only the closeout left under cut marks, holding the coolant, is checked (Mount and flange strength, below). No solver result changes.
 
 ## Looks, pictures and video
 
@@ -288,20 +300,67 @@ Make > Pictures and video (and the box in the 3-D view) sets the look: simple vi
 
 ### The finished body and the Blender render
 
-In the full render look the Plain 3-D view draws the finished body: one blended surface with manifold rings, scalloped flange, bosses, the chosen mount, ribs and two fittings (`cad/hero.py`), in the colour of the liner's metal. It is redrawn after each design change, in a few seconds. It is a look model: CAD parts do not build this shape, nothing on it is strength checked and no result changes.
+In the full render look the Plain 3-D view draws the finished engine, in the colour of the liner's metal. It is redrawn after each design change: a quick draft first, then the detail in about a minute. It is a look model: CAD parts do not build this shape, nothing decorative on it is strength checked and no result changes.
 
-Make > Pictures and video also renders the same body with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture or an 8 s, 1920 x 1080 turntable. The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. It takes minutes to hours without a graphics card Blender can use.
+Make > Pictures and video also renders the same engine with Blender (4.0 or later, from blender.org): a 1800 x 2600 picture, an 8 s, 1920 x 1080 turntable or a 50 s build-up video (`cad/build_scene.py`). The app looks for `blender` on the path and in the usual install folders, or takes the path in `BSEP_BLENDER`. The render runs in its own process (`server/render_tasks.py` starts `cad/hero_scene.py` inside Blender), shows progress and can be cancelled. The build-up video can also be made in pieces from a terminal: `python -m bsep_sim.cad.film design.yaml folder` keeps every frame on disk, Ctrl+C pauses it and the same command carries on. It takes minutes to hours without a graphics card Blender can use.
 
-## Fuel outlet on the 3-D view
+### Solid engine of the full render
 
-`bsep_sim/cad/collector.py` draws how the fuel leaves the cooling jacket (config block `collector`, Make > Fuel outlet): the outside port with its pipe, or the built-in manifold, a tapered ring with round transfer passages. It is a preview: the CAD parts, mass and checks do not include it. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+`cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install 'bsep-sim[solid]'`). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it. Its flange has petals wider than the CAD part's: 2 hole diameters of metal round each bolt where the pitch leaves room, and never under 1.5, the nominal and least edge distance given for NASA RP-1228 (Barrett 1990). The figures come from a search extract: the page itself has not been read. The CAD part's own flange has about 1.1 and no check of it.
+
+Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so.
+
+The CAD parts are still made by PicoGK and are the ones to print. These differ in the solid engine and are not in the CAD parts:
+
+- the rounded shape over the manifold rings
+- the thin ring ribs
+- the throat fins drawn when `body.ribs` is off
+- the hex collar on the slanted port
+- the bore, which has no 0.1 mm clearance for the injector
+- marks at `exit`, `lug`, `ring` and `exit_ring`
+
+The solid engine also has its own flange outline and root radii. It does not read `body.scallop` or `body.fillet`. None of the decorative shapes is strength checked (NOT CHECKED), and the solid has not been compared with a printed part or another CAD model.
+
+`configs/showcase_4kN.yaml` is a made-up design that uses most of these. Its strength checks use data for extruded, not printed, GRCop-84, and its hot wall yields at each firing.
+
+## Fuel outlet
+
+How the fuel leaves the cooling jacket is the config block `collector`, chosen under Make > Fuel outlet. `bsep_sim/cad/outlet.py` draws it in the CAD parts and `bsep_sim/cad/collector.py` draws the manifold's fluid volume, for the parts and the 3-D view.
+
+### Outside port
+
+A tapped boss stands on the flange beside the chamber and faces the nozzle. A passage sloped at 50 degrees leads from the head ring out to it. It has the thread sizes of the inlet boss. Its tapped hole is upright on the build plate and the passage is steep enough to print without support, and nothing is bored through the flange. The boss stands far enough out for a spanner to turn the fitting's nut beside the chamber: the turning circle is taken as 1.05 times the flats of the chosen fitting's hex (ASSUMPTION), a 1/2 inch one if none is chosen, plus 1 mm. A round lobe of the flange carries the boss, so the rim and the bolt circle stay where they are. The boss sits between two flange bolts. Check rows give the room left for the bolt heads and for the spanner, and an estimate of the pressure lost in the passage (UNVALIDATED, textbook loss coefficients, not part of the solved jacket pressure drop). Ribs and isogrid on the wall are not counted. The plain 3-D view draws the same boss, with the outlet fitting on its top face along the axis. It draws no pipe from the fitting to the injector: the CAD parts do not build one.
+
+### Built-in manifold
+
+A tapered ring with round transfer passages through the flange into the injector. A passage takes its share of the channel flow area at the channel speed, so four passages for a channel area \(A\) have \(d = \sqrt{4A/(4\pi)}\).
+
+The ring's section has a flat floor, an upright outer side and a roof that falls outward at 50 degrees from the horizontal, so nothing is bridged. A section of side \(s\) has the area \(s^2\), as the square section of the same side that the CFD was run on. The CFD was not run again with the roof. The metal round the ring is the same thickness as round the other rings, 1.1 mm.
+
+The injector face plate takes a bore from its hot face at each passage, and a gallery, open at the back, that runs in to its fuel manifold. The plate is turned over onto the flange about the x axis, so a passage at angle \(a\) of the chamber is at \(-a\) on the plate. The plates are not drawn when a passage crosses a seal groove, a port or the flange bolts. The message says which and what to change. A seal is needed inside and outside the passages, and a check row fails when one is missing:
+
+```yaml
+injector:
+  layout:
+    seals:
+    - {name: chamber, mean_diameter: 67.0e-3, width: 2.5e-3, depth: 2.0e-3}
+    - {name: outer, mean_diameter: 85.6e-3, width: 1.5e-3, depth: 1.5e-3}
+collector:
+  route: manifold
+```
+
+Those sizes are for `configs/example_3kN_40bar_injector_cad.yaml`. Another engine needs its own.
+
+Check rows give the flange metal between a passage and the chamber bore, the nearest bolt hole, the next passage and the rim. These are worked from the dimensions. The topology-optimised shape is not printed, because hundreds of square millimetres of its roof are flatter than 40 degrees.
+
+Pressure drop, wall stress and the seals themselves are NOT CHECKED.
 
 `bsep_sim/cfd/collector_case.py` runs the built-in manifold in 3-D. See [Fuel manifold CFD](../verification/collector-cfd.md).
 
 ## Presentation picture
 
-`cad/hero.py` writes one blended surface of the whole engine from a design (manifold rings, scalloped flange, bosses, lugs, ribs), and
-`cad/hero_scene.py` renders it in Blender with its two fittings. It is a look model for pictures. It is not a printable part, and none of its
+`cad/hero.py` writes the finished engine of a design as `engine.npz` (the solid engine, or the simpler body without build123d), and
+`cad/hero_scene.py` renders it in Blender. It is a look model for pictures. It is not a printable part, and none of its
 added features has a strength check.
 
     python -m bsep_sim.cad.hero configs/demo_3kN_40bar.yaml out_dir

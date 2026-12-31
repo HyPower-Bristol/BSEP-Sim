@@ -51,14 +51,6 @@ def test_fluid_volume_is_one_closed_body(passages):
     assert len(data) == 84 + 50 * len(F)
 
 
-def test_line_is_closed_pipe():
-    V, F = collector.line(10.0, 60.0, -40.0, 0.0, 3.0)
-    assert V[:, 0].max() == pytest.approx(13.0, abs=0.05)
-    assert V[:, 0].min() == pytest.approx(-43.0, abs=0.05)
-    m = trimesh.Trimesh(V, F, process=False)
-    assert m.area == pytest.approx(2 * math.pi * 3.0 * (2 * 7.5 * math.pi / 2 + (50 - 15) + 60), rel=0.01)
-
-
 def test_config_and_no_result_change():
     cfg = load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")[0]
     assert cfg.collector is None      # today's result by default
@@ -78,8 +70,6 @@ def test_endpoints():
     assert len(d["positions"]) == len(d["normals"]) and d["volume_mm3"] > 0 and d["sizes"]["passages"] == 4
     assert c.get("/api/collector", params=q | dict(stl=True)).content[:4] == b"BSEP"
     assert c.get("/api/collector", params=q | dict(passages=40)).status_code == 400
-    assert c.get("/api/outlet-line", params=dict(x0=10, r0=60, x1=-40, r1=0, radius=3)).json()["positions"]
-    assert c.get("/api/outlet-line", params=dict(x0=0, r0=1, x1=1, r1=0, radius=3)).status_code == 400
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

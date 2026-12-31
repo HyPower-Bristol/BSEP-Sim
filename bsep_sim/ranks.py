@@ -26,7 +26,7 @@ _BY_FEATURE = {
     "H12": "boiling fig-coolant-margin", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
     "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I02": "injector-count", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
-    "C14": "make-body", "C15": "make-mounting", "C16": "make-isogrid", "C17": "make-engraving", "C18": "make-fittings", "C19": "make-outlet", "W39": "make-media",
+    "C14": "make-body", "C15": "make-mounting", "C16": "make-isogrid", "C17": "make-engraving", "C18": "make-fittings", "C19": "make-outlet", "W39": "make-media", "W41": "make-build-up",
     "C20": "mount-strength", "H25": "split-compare", "X26": "mesh-check",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S13": "st-joints", "S14": "injector-plate", "S15": "st-trapped", "S16": "st-printed", "S17": "st-flaw", "S18": "st-pstrain", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability print-limits",
@@ -38,7 +38,7 @@ _BY_FEATURE = {
     "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V05": "design-diff", "V09": "test-safety safety-case", "F01": "flight",
     "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "O07": "robust-ranges", "O08": "study-closest", "O12": "global-sensitivity", "O13": "uncertainty", "O14": "surrogate", "X06": "study-versions", "M01": "chip-states",
     "W13": "view-map2", "W20": "view-circuit", "W22": "view-wall-map", "W23": "view-heat-balance",
-    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
+    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D10": "cfd-videos", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
 _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen stated-ranges stated-errors study-limits prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources material-library material-compare worked-examples "
