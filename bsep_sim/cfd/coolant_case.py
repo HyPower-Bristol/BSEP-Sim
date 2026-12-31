@@ -43,7 +43,7 @@ from .plume_case import _spread
 P_OUT = 1e5                     # pressure level of the run, see above
 PRT = 0.85                      # as the earlier coolant CHT runs (data/verification/coolant_cht_tca_b/send)
 SEGMENT = 5e-3                  # length of one mesh block along the channel, m
-ITERATIONS = 3000
+ITERATIONS = 8000
 SCALE = 1000.0                  # see above: the case is in mm where the channel is in m
 WRITES = 20                     # field writes in a run, the histories have one point each
 FIT_LIMIT = 0.05                # largest misfit of a property polynomial that is still used
@@ -544,7 +544,8 @@ def read(folder):
     judged, `unchecked` what no check of this case covers."""
     job = of.status(folder)
     meta = job["meta"]
-    snaps = _snapshots(folder, meta, last=4)
+    all_snaps = _snapshots(folder, meta)
+    snaps = all_snaps[-4:]
     r = snaps[-1][1]
     limits = dict(T_hot_max=SETTLE_K, T_out=SETTLE_K, dp=SETTLE_PART * abs(r["dp"]), heat=SETTLE_PART * abs(r["heat"]))
     change = {k: max(v[k] for _, v in snaps) - min(v[k] for _, v in snaps) for k in limits}
@@ -575,7 +576,9 @@ def read(folder):
         unchecked.append(f"coolant properties are polynomials up to {100 * max(prop['fit_error'].values()):.1f} % off the tables")
     if prop["cut"]:
         unchecked.append(prop["cut"])
-    return dict(r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],
+    history = {k: [round(v["balance"][k], 5) for _, v in all_snaps] for k in ("hot_against_coolant_rise",)}
+    history.update({k: [round(v[k], 1) for _, v in all_snaps] for k in ("T_hot_max", "dp", "T_out", "heat")})
+    return dict(dict(history=history), **r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],
                 read_at=snaps[-1][0], settled=bool(settled), change=change, march=meta["march"], not_checked=why, unchecked=unchecked)
 
 
