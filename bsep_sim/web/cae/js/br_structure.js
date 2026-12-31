@@ -134,7 +134,7 @@
   const runWall = { label: 'Run the wall screen', doing: 'Running', run: again('stress', 'fig-stress'), busy: busy('stress', 'fig-stress'), off: need }, runSurv = { label: 'Run the pressure checks', doing: 'Running', run: again('st-surv'), busy: busy('st-surv'), off: need };
   /* the pressure checks need the wall screen: its reason is theirs */
   C.survWhy = d => ((d.screen || []).length ? 'the wall screen has no result: ' + CAE_FIX.noScreen(d.screen) : d.why);
-  const sum = () => { const s = stress(); return s && s.summary; }, ss = f => () => { if (need() || busy('stress')()) return null; const s = sum(); return s ? (s.structures_ok ? f(s) : ['fail', 'The wall screen has no result: ' + CAE_FIX.noScreen((stress() || {}).flags)]) : stopped('stress') ? ['warn', 'NOT CHECKED: cancelled'] : null; };
+  const sum = () => { const s = stress(); return s && s.summary; }, ss = f => () => { if (need() || busy('stress')()) return null; const s = sum(); return s ? (s.structures_ok ? f(s) : CAE_FIX.screenRow((stress() || {}).flags)) : stopped('stress') ? ['warn', 'NOT CHECKED: cancelled'] : null; };
   const sv_ = f => () => { if (need()) return null; if (busy('st-surv')()) return ['running', 'Running']; const d = C.taskData('st-surv'); return !d ? ['warn', 'NOT CHECKED: the pressure checks have not run'] : !d.assessed ? ['warn', 'NOT CHECKED: ' + C.survWhy(d)] : f(d); };
   /* a strength table without a reduction of area gives yield and shakedown when the fatigue life is left out */
   const noRA = { label: 'Leave the fatigue life out', run: () => { engine.edit('structures.skip_life_without_ra', true); C.log('The fatigue life is left out. Yield and shakedown are worked out.', 'k'); C.noteChange(); } };

@@ -3,6 +3,7 @@
 import json
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ from bsep_sim.cad import film, hero, params, solid
 from bsep_sim.engine.config import Isogrid
 from bsep_sim.server import render_tasks
 from bsep_sim.server.app import create_app
-CONFIG = "configs/demo_3kN_40bar.yaml"
+CONFIG, E4 = "configs/demo_3kN_40bar.yaml", "configs/e4_like.yaml"
 
 
 def config():
@@ -254,3 +255,45 @@ def test_the_picture_falls_back_to_the_blended_body(monkeypatch, tmp_path):
     assert hero.picture(P, config(), tmp_path) == [solid.INSTALL]
     D = np.load(tmp_path / "engine.npz")
     assert {"body", "faced", "steel"} <= set(D["names"]) and D["body_V"][:, 2].min() < -0.95 * P["wall"]["L"]
+
+
+def test_two_windows_do_not_stop_each_other(monkeypatch, tmp_path):
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    monkeypatch.setattr(render_tasks, "_wanted", {})
+    monkeypatch.setattr(render_tasks, "OUT", tmp_path)
+    monkeypatch.setattr(render_tasks, "shape", lambda P, c: c["name"])
+    monkeypatch.setattr(hero, "look_params", lambda cfg: ({}, []))
+    mesh = dict(name="body-wall", finish="body", positions=np.zeros((3, 3)), normals=np.zeros((3, 3)), tint=np.zeros(3), index=np.arange(3))
+    asked = []
+
+    def view_mesh(P, plain, h, stop):
+        for page, name in asked:      # what the windows ask for while this one is drawn
+            render_tasks._wanted[page] = name
+        return None if stop() else (dict(colour=(1, 1, 1), mottle=(1, 1, 1)), [mesh])
+    monkeypatch.setattr(hero, "view_mesh", view_mesh)
+    named = lambda n: config() | dict(name=n)
+    asked[:] = [("two", "b")]
+    assert render_tasks.body(named("a"), page="one")["shape"] == "a"
+    asked[:] = [("one", "d")]
+    with pytest.raises(ValueError, match="newer design"):      # the same window went on
+        render_tasks.body(named("c"), page="one")
+    asked[:] = [("one", "e")]
+    render_tasks._wanted["two"] = "d"
+    assert render_tasks.body(named("d"), page="one")["shape"] == "d"      # the other window still waits for it
+    for k in range(60):
+        render_tasks.body(named("a"), page=str(k))
+    assert len(render_tasks._wanted) == 50
+
+
+def test_a_design_the_cad_parts_refuse_is_still_drawn(monkeypatch, tmp_path):
+    monkeypatch.setattr(render_tasks, "_cache", {})
+    e4 = yaml.safe_load(Path(E4).read_text(encoding="utf-8"))
+    assert "structures" not in e4      # no outer wall, and channels that need larger rings than the CAD parts take
+    got = render_tasks.body(e4, draft=True)
+    assert got["meshes"] and got["notes"][0] == render_tasks.ASSUMED_NOTE and "80 % of the flow area" in got["notes"][1]
+    walled = e4 | dict(structures=dict(closeout_thickness=1e-3))
+    monkeypatch.setattr(hero, "look_params", lambda cfg: (dict(wall=1), []))
+    assert render_tasks.body(walled, peek=True)["shape"] + "w" == render_tasks.body(e4, peek=True)["shape"]
+    monkeypatch.undo()
+    with pytest.raises(params.CadInputError, match="closeout thickness"):
+        params.build_params(E4)

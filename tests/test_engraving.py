@@ -74,7 +74,7 @@ def test_off_and_empty_draw_nothing(cfg, P):
 def test_config_round_trip_and_refusals(cfg):
     one = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(svg=RING))))
     assert EngineConfig.model_validate(one.model_dump()).engraving == one.engraving
-    for bad in (dict(), dict(text=""), dict(text="A", size=1.0), dict(text="A", copies=0)):
+    for bad in (dict(), dict(text=""), dict(text="A", size=1.0), dict(text="A", copies=-1)):
         with pytest.raises(ValueError):
             Engraving(marks=[bad])
 
@@ -164,7 +164,26 @@ def test_the_page_edits():
     got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert got[:10] == [1, 90, 0.08, 0.0005, 0.25, "<A>", 20, True, False, None]
     band, copies, art, size, swapped, *shown = got[10:]
-    assert (band["art"], band["size"], band["copies"], band["place"], band["text"], band["svg"]) == ("band", 0.0085, 48, "flange", None, None)
-    assert (copies, art, size, swapped, shown) == (48, "bridge", 0.0085, ["plate", None, None], [True, False, True, True])
+    assert (band["art"], band["size"], band["copies"], band["place"], band["text"], band["svg"]) == ("band", 0.0075, 0, "flange", None, None)
+    assert (copies, art, size, swapped, shown) == (48, "bridge", 0.0075, ["plate", None, None], [True, False, True, True])
     assert Engraving.model_validate({"marks": [band]}).marks[0].art == "band"
     assert Engraving.model_validate({"marks": []}).marks == []
+
+
+def test_repeats_fit_the_way_round(cfg):
+    P = params.build_params(cfg)
+    way = 2 * np.pi * P["flange"]["R"]
+    band = dict(art="band", place="flange", size=0.0075)
+    row = lambda **m: engraving.build(P, spec(m), h=0.25)[0]
+    fit = round(way / (60 / 31.6 * 7.5))
+    for asked, drawn in ((0, fit), (48, fit), (4, 4)):
+        got = row(**band, copies=asked)
+        assert got["copies"] == drawn and not any("overlaps itself" in w for w in got["warnings"])
+        assert any(f"{asked} would overlap" in w for w in got["warnings"]) == (asked > drawn)
+        V = np.split(got["V"], drawn)[0]
+        wide = np.ptp(np.unwrap(np.arctan2(V[:, 1], V[:, 0]))) * P["flange"]["R"]
+        assert wide == pytest.approx(way / drawn if asked != 4 else 60 / 31.6 * 7.5, abs=0.5)      # the repeats meet
+    logo = row(text="UP", size=0.012, copies=0)
+    assert logo["copies"] > 1 and not any("overlaps itself" in w for w in logo["warnings"])
+    more = row(text="UP", size=0.012, copies=logo["copies"] + 3)
+    assert more["copies"] == logo["copies"] + 3 and any("overlaps itself" in w for w in more["warnings"])      # only a band is cut to fit

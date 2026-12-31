@@ -73,6 +73,10 @@ class CadInputError(ValueError):
     """The config lacks something the CAD needs, or asks for something it cannot draw."""
 
 
+class RingTooSmall(CadInputError):
+    """No manifold ring of the allowed depth and height has the flow area the channels need."""
+
+
 def unsupported(cfg):
     """Reasons why this config has no printable jacket (empty list = it can be built)."""
     out = []
@@ -243,7 +247,7 @@ def ring(tab, z_lo, z_hi, area_req, p, side):
         if best:
             break
     if best is None:
-        raise CadInputError("no ring cavity reaches the required area inside the radial limit")
+        raise RingTooSmall("no ring cavity reaches the required area inside the radial limit")
     H, U, za, cav = best
     shell = cav.buffer(p["ring_wall"], quad_segs=12)
     shell = _with_skirt(shell, tab, p, zsup=0.0 if side == "head" else None)

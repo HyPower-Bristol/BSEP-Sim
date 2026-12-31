@@ -168,7 +168,7 @@
         if (!cool) r = st('off', 'Not cooled', 'Not cooled');
         else if (!t2) r = st('idle', 'Waiting for Cooling');
         else if (!s) r = st('idle', 'Not run');
-        else if (s.structures_ok === 0 || s.structures_ok === false) r = st('fail', 'Structure check failed');
+        else if (s.structures_ok === 0 || s.structures_ok === false) r = (m.stress.flags || []).some(f => /^structures: no data for/i.test(f)) ? st('warn', 'No strength data for this metal', 'Not checked') : st('fail', 'Structure check failed');
         else if (num(s.max_melan_hot) && s.max_melan_hot > 1) r = st('warn', 'Melan ratio above 1 at the hot face');
         else r = st('pass', 'Run');
         break;

@@ -990,7 +990,7 @@ class Mark(_M):
     station: float = Field(0.5, ge=0, le=1, description="centre along the place, 0 at the injector end")
     angle: float = Field(90.0, ge=0, le=360, description="centre about the axis, deg")
     tilt: float = Field(0.0, ge=-180, le=180, description="turn of the mark on the surface, deg")
-    copies: int = Field(1, ge=1, le=48, description="equal copies about the axis, for a pattern")
+    copies: int = Field(1, ge=0, le=48, description="equal copies about the axis, for a pattern. 0: as many as fit")
 
     @model_validator(mode="after")
     def _drawn(self):

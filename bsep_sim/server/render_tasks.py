@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The full render in the app: the finished engine (bsep_sim/cad/hero.py) for the live view, and pictures, turntable and build-up videos of it made by Blender.
 
-  POST /api/render/body   {config, draft, have, peek}   the meshes the 3-D view draws, coarse and quick with `draft`; only the name of the shape with `peek`
+  POST /api/render/body   {config, draft, have, peek, page}   the meshes the 3-D view draws, coarse and quick with `draft`; only the name of the shape with `peek`. `page` names the window: a newer design stops the drawing of the older one of the same window
   GET  /api/render                                 {blender, how, job}
   POST /api/render        {config, kind}           start a render (kind still, turntable or build); one at a time
   POST /api/render/cancel                          stop it
@@ -55,12 +55,22 @@ def find_blender():
     return None
 
 
+ASSUMED_WALL = 1e-3      # m, outer wall of a design that gives none, as in the Plain 3-D view
+ASSUMED_NOTE = "Drawn with an outer wall of 1 mm: this design does not give one (`structures.closeout_thickness`)."
+
+
+def _no_wall(cfg):
+    return bool(cfg.cooling) and (cfg.structures is None or cfg.structures.closeout_thickness is None)
+
+
 def check(config):
-    """The validated config, or ValueError with the reason it cannot be drawn."""
+    """The validated config, or ValueError with the reason it cannot be drawn. For the picture alone, an outer wall that is not given is taken as ASSUMED_WALL."""
     from bsep_sim.cad import params
-    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.engine.config import EngineConfig, Structures
 
     cfg = EngineConfig.model_validate(config)
+    if _no_wall(cfg):
+        cfg = cfg.model_copy(update=dict(structures=(cfg.structures or Structures()).model_copy(update=dict(closeout_thickness=ASSUMED_WALL))))
     why = params.unsupported(cfg)
     if why:
         raise ValueError("this engine cannot be drawn: " + "; ".join(why))
@@ -71,7 +81,7 @@ KEPT = 12      # finished engines on disk, about 7 MB each
 _cache: dict[str, dict] = {}      # shape, and draft or not, -> the reply of /api/render/body
 _lock = threading.Lock()
 _drawing = {True: threading.Lock(), False: threading.Lock()}      # a draft does not wait for the detail of an older design
-_wanted = [""]      # the design whose detail was asked for last
+_wanted: dict[str, str] = {}      # window of the app -> the design whose detail it asked for last
 
 
 @functools.cache
@@ -115,29 +125,35 @@ def _kept(name):
         return None
 
 
-def body(config, draft=False, have=(), peek=False):
+def body(config, draft=False, have=(), peek=False, page=""):
     """The meshes of the finished engine. `have`: shapes the page holds, which are not sent again. `peek`: only which shape it is."""
-    from bsep_sim.cad import hero, params
+    from bsep_sim.cad import hero
+    from bsep_sim.engine.config import EngineConfig
 
     cfg = check({k: v for k, v in config.items() if k != "look"})
     plain = cfg.model_dump(mode="json")
-    P = params.build_params(cfg)
-    name = shape(P, plain)
+    P, notes = hero.look_params(cfg)
+    no_wall = _no_wall(EngineConfig.model_validate(config))
+    name = shape(P, plain) + ("w" if no_wall else "")      # its own name: the note below stays with it
     if peek or name in have:
         return dict(shape=name, same=name in have)
     key = name + (" draft" if draft else "")
     if not draft:
-        _wanted[0] = key
+        with _lock:
+            _wanted.pop(page, None)
+            _wanted[page] = key
+            while len(_wanted) > 50:      # windows long closed
+                del _wanted[next(iter(_wanted))]
     with _drawing[draft]:      # one at a time: a second request for the same design waits and takes the first one's answer
         if key not in _cache:
             made = None if draft else _kept(name)
             if made is None:
-                got = hero.view_mesh(P, plain, 3.0 if draft else 1.5, lambda: not draft and _wanted[0] != key)
+                got = hero.view_mesh(P, plain, 3.0 if draft else 1.5, lambda: not draft and key not in list(_wanted.values()))
                 if got is None:
                     raise ValueError("a newer design was asked for")
                 G, meshes = got
                 b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a, t).tobytes()).decode()
-                made = dict(shape=name, solid=any(m["name"].startswith("body-") for m in meshes), colour=list(G["colour"]), mottle=list(G["mottle"]), notes=G.get("notes", []),
+                made = dict(shape=name, solid=any(m["name"].startswith("body-") for m in meshes), colour=list(G["colour"]), mottle=list(G["mottle"]), notes=[ASSUMED_NOTE] * no_wall + notes + G.get("notes", []),
                             meshes=[dict(name=m["name"], finish=m["finish"], positions=b64(m["positions"], "<f4"), normals=b64(m["normals"], "<f4"), tint=b64(m["tint"], "<f4"), index=b64(m["index"], "<u4")) for m in meshes])
                 if made["solid"]:
                     _keep(name, made)
@@ -263,7 +279,7 @@ def add_routes(app, JSON):
 
     @app.post("/api/render/body")
     def render_body(d: dict):
-        return answer(body, d.get("config") or {}, bool(d.get("draft")), d.get("have") or (), bool(d.get("peek")))
+        return answer(body, d.get("config") or {}, bool(d.get("draft")), d.get("have") or (), bool(d.get("peek")), str(d.get("page") or ""))
 
     @app.get("/api/render")
     def render_status():
