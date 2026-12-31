@@ -348,7 +348,7 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
         x_m = SCALE * g["s"]                    # the mesh is SCALE times larger, and so is the conductivity in it
         f = dict(tanb=(x_m, g["tanb"]), hg=(x_m, g["h_g"]), Td=(x_m, g["T_drive"]), Tk=(at, np.interp(at, th, Tn)), kap=(th_s, SCALE * k_s))
         along = lambda n: f"fn:{n}(pos().x() - pos().y()*fn:tanb(pos().x()))"      # noqa: E731
-        hot = (f'type exprMixed; valueExpr "0"; fractionExpr "0"; gradientExpr "{along("hg")}*({along("Td")} - fn:Tk(T))/fn:kap(T)";\n    functions<scalar> {{ ' +
+        hot = (f'type exprMixed; valueExpr "0"; fractionExpr "0"; gradientExpr "{along("hg")}*({along("Td")} - fn:Tk(T))/fn:kap(T)";' + "\n    functions<scalar> { " +
                " ".join(f"{n} {{ type table; values {_pairs(*xy)}; }}" for n, xy in f.items()) + f" }}\n    value uniform {T_start:.6g};")
     else:       # v1912 has no tabulated properties and not this expression: mixed condition, linear about the 1-D wall temperature
         h_g = np.interp(sf, g["s"], g["h_g"])

@@ -113,7 +113,7 @@ A run compares the heat into the hot face with the enthalpy the coolant gains. A
 | `demo_coolant_medium` | 411,000 | 0.04 % | 1160 K | 1.23 bar | 401.9 K | 210.2 kW |
 | 1-D march | | | 1163 K | 7.4 bar, rough walls | 404.4 K | 215.7 kW |
 
-The walls of the case are smooth, so the two pressure drops do not compare. This is one code against another, not a measurement.
+The walls of the case are smooth, so the two pressure drops do not compare. Both sides of this comparison are calculations, so it is no check against measurement.
 
 With tables the coolant's cp varies, so the solver's temperature is the enthalpy over a constant cp, which conserves heat across the wall. The T files of a run therefore do not hold kelvin. The metal conductivity is averaged across the cp peak of IPA, which moves metal temperatures there by at most 8 K. The two sides of the channel pitch pass no heat.
 
