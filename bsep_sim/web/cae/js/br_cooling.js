@@ -123,7 +123,8 @@
       + '</tbody></table><div class="hint">Split between x / throat radius ' + fmt(d.span[0], 2) + ' and ' + fmt(d.span[1], 2) + ', from ' + H(d.span_from) + '. ' + d.runs + ' cooling runs. The split and merge loss takes a sudden change of area and has not been compared with a measurement: UNVALIDATED.</div>'
       + '<div class="act">' + (b ? '<button class="bt sm" data-layuse>Use the ' + name(b).toLowerCase() + ' layout</button>' : '') + '<button class="bt sm" data-laycsv>Save channels as CSV</button></div>');
   };
-  document.addEventListener('click', e => { const t = A.tk['cool-layouts'], b = t && t.d && t.d.other; if (e.target.closest('[data-layuse]') && b) edit(b.patch, (b.split ? 'Split' : 'Unsplit') + ' channels taken from the comparison (one undoable edit).'); if (e.target.closest('[data-laycsv]')) secCsv(); });
+  let was = null;      /* the depths before the layout of the comparison was taken */
+  document.addEventListener('click', e => { const t = A.tk['cool-layouts'], b = t && t.d && t.d.other; if (e.target.closest('[data-layuse]') && b) { was = { to: JSON.stringify(b.patch[CH + 'height']), height: JSON.parse(JSON.stringify(c0().height)) }; edit(b.patch, (b.split ? 'Split' : 'Unsplit') + ' channels taken from the comparison (one undoable edit).'); } if (e.target.closest('[data-laycsv]')) secCsv(); });
 
   /* ---- roof and fillets ---- */
   const secs = host => { const mk = C.mkViz, c = mk && mk.sec(); if (!host || !c) return; const s = mk.sortSec(c.sections), n = s.x_mm.length, ci = c0(), co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, ix = [0, mk.idxNear(s.x_mm, 0), n - 1], W = Math.max(150, Math.floor(((host.clientWidth || 640) - 8) / (host.clientWidth < 500 ? 1 : 3))); host.innerHTML = ix.map((i, k) => '<div class="secp">' + mk.sectionSVG(s, i, ['Injector end', 'Throat', 'Exit end'][k], W, 180, co, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3) + '</div>').join(''); };
@@ -276,7 +277,7 @@
     if (D.chhx != null && D.chhx !== '') edit({ [CH + 'helix_deg']: +D.chhx }, 'Straight channels.');
     if (D.ccuse) { const r = A.tk['cool-cmp'].d.rows[+D.ccuse]; edit(r.patch, 'Coolant: ' + CN[r.coolant] + ' (one undoable edit).'); }
     const s = b.closest('[data-chseg]'); if (s) setChip(s.dataset.chseg, D.v);
-    if (b.parentElement && b.parentElement.id === 'spSeg') edit({ [CH + 'split_outside']: D.v === '1' ? c0().split_outside || [-1.5, 1.5] : null }, D.v === '1' ? 'Channels split in two away from the throat.' : 'Split removed.');
+    if (b.parentElement && b.parentElement.id === 'spSeg') { const back = D.v !== '1' && was && JSON.stringify(c0().height) === was.to; edit(Object.assign({ [CH + 'split_outside']: D.v === '1' ? c0().split_outside || [-1.5, 1.5] : null }, back ? { [CH + 'height']: was.height } : {}), D.v === '1' ? 'Channels split in two away from the throat.' : 'Split removed' + (back ? ', with the depths from before it.' : '.')); }
   });
   document.addEventListener('change', e => {
     const el = e.target, D = el.dataset || {}, v = num(el.value), rt = C.model && C.model.rt, at_ = m => { el.classList.add('bad'); const td = el.parentElement; let f = td.querySelector('.ferr'); if (!f) { f = document.createElement('div'); f.className = 'ferr'; f.setAttribute('role', 'alert'); td.appendChild(f); } f.textContent = m; }, bad = m => at_(m || (D.chv || D.chl || D.cho || D.chs ? 'A number above zero' : 'A number')); if (el.classList.contains('bad')) { el.classList.remove('bad'); const f = el.parentElement.querySelector('.ferr'); if (f) f.remove(); }

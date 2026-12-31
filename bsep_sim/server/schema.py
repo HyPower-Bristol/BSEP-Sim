@@ -81,6 +81,7 @@ RANGE = {
     "high_frequency.n": (0.05, 10.0), "tau": (1e-6, 0.05), "area_fraction": (0.005, 0.6), "cavity.depth": (1e-3, 1.0), "sound_speed": (100.0, 2500.0), "blades": (1, 12), "baffle.length": (1e-3, 0.5),
     "n_elements": (1, 1000), "cone_ox_deg": (10.0, 179.0), "n_inlets_ox": (1, 50), "n_inlets_fuel": (1, 50), "rbar_in_ox": (0.05, 20.0), "rbar_in_fuel": (0.05, 20.0), "t_post": (5e-5, 0.01),
     "injector_plate.radius": (3e-3, 1.0), "injector_plate.thickness": (1e-4, 0.3), "injector_plate.T": (20.0, 1500.0), "lugs.thickness": (0.003, 0.02), "ligament_efficiency": (0.02, 1.0),
+    "injector_face.thickness": (1e-4, 0.1), "injector_face.gallery_height": (1e-4, 0.1), "injector_face.T_limit": (300.0, 3000.0),
     "injector_dome.radius": (3e-3, 1.0), "injector_dome.thickness": (1e-4, 0.3), "injector_dome.height": (1e-3, 1.0), "injector_dome.T": (20.0, 1500.0), "n_holes_ox": (1, 5000), "n_holes_fuel": (1, 5000), "cd_ox": (0.05, 1.0), "cd_fuel": (0.05, 1.0),
 }
 

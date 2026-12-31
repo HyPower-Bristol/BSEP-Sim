@@ -23,6 +23,8 @@
     [/^(Rib|Rib at the roof tip) /, ['rib', 'lrib'], /^Rib(?!s)/, 'channels'],
     [/^Liner /, ['wl', 'lli'], /^Liner(?! between| ring| alone|, rib)/,      /* the liner as a pressure part has checks of its own */ 'channels'],
     [/^Overhang /, ['roof', 'ov', 'lroof'], /^(Largest overhang|Overhang)/, 'fig-printability'],
+    [/^Channel width .*upstream of the throat/, ['wch', 'lch', 'wth'], /^Channel/, 'channels'],
+    [/^Channel width .*downstream of the throat/, ['wex', 'lch', 'wth'], /^Channel/, 'channels'],
     [/^Channel (width )?[\d.]/, ['wth', 'wch', 'wex', 'lch'], /^Channel/, 'channels'],
     [/^Yield factor/, ['sf'], /^Yield factor, hot face$/, 'stress'],
     [/^Melan ratio/, [], /^Melan ratio/, 'stress'],
@@ -61,7 +63,7 @@
         if (tr.dataset.r) { const row = (C.ROWS[tr.closest('table').dataset.inp] || []).find(x => x.k === tr.dataset.r); if (r.key ? row && C.rowKeyOf(row) === r.key : p.rows.includes(tr.dataset.r) && (!p.stage || tr.closest('table').dataset.inp === p.stage)) inp.push(tr); }
         else if (!r.key && p.label && p.label.test(labelOf(tr))) res.push(tr);
       });
-      const said = res[0] || inp[0];      // the text stands once, under the result when the page has one
+      const said = res[0] || inp.sort((a, b) => p.rows.indexOf(a.dataset.r) - p.rows.indexOf(b.dataset.r))[0];      // the text stands once, under the result when the page has one
       res.concat(inp).forEach(tr => { const w = want.get(tr) || { st: 'warn', all: [], say: [] }; if (r.st === 'fail') w.st = 'fail'; w.all.push(r.text); if (tr === said) w.say.push([r.text, p.wk, r.st]); want.set(tr, w); });
     }
     qa('table.q tr[data-flag]', page).forEach(tr => { if (!want.has(tr)) clear(tr); });

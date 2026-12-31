@@ -18,7 +18,7 @@
     { k: 'fa', lab: 'Finite-area chamber', wk: 'finite-area', vkey: 'operating.finite_area', html: () => onOff('gas.fa', faOn()), stateFn: () => (faOn() ? 'fixed' : 'off') },
     { k: 'fze', lab: 'Freeze from area ratio', path: 'operating.freeze_eps', kind: '', opt: 1, ph: 'off', wk: 'freeze-point' });
   OP.sets['gas.fa'] = v => engine.edit('operating.finite_area', v === 'on');
-  const face = patch => ({ injector_face: Object.assign({}, fc(), patch) }), noFace = () => !fc(), frow = (k, lab, field, o) => num_(k, lab, Object.assign({ wk: 'injector-face', vkey: 'injector_face.' + field, hide: noFace, get: () => (fc() || {})[field], set: si => face({ [field]: si }) }, o));
+  const face = patch => ({ injector_face: Object.assign({}, fc(), patch) }), noFace = () => !fc(), frow = (k, lab, field, o) => num_(k, lab, Object.assign({ wk: 'injector-face', vkey: 'injector_face.' + field, rp: 'injector_face.' + field, hide: noFace, get: () => (fc() || {})[field], set: si => face({ [field]: si }) }, o));
   C.faceRows = [
     { k: 'f_on', lab: 'Face plate check', wk: 'injector-face', vkey: 'injector_face.on', hide: () => !cfg().feed || !(cfg().injector || cfg().orifice_injector), html: () => onOff('face.on', !!fc()), stateFn: () => (fc() ? 'fixed' : 'off') },
     frow('f_t', 'Plate between fuel and gas', 'thickness', { kind: 'Lmm', dp: 3 }),

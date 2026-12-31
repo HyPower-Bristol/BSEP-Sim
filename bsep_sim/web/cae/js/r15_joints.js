@@ -20,7 +20,8 @@
     const host = q('#flawBody'); if (!host) return;
     if (!cfg().cooling || !cfg().structures) { host.innerHTML = '<div class="hint">Needs a cooling and a structures block.</div>'; return; }
     const t = C.task('st-flaw', 'flaw', {}, { run: true, auto: true, label: 'Flaw in the wall', stage: 'structure' }), d = t && t.d;
-    if (!d) { host.innerHTML = t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t); return; }
+    if (!d) { const none = t && /wall stresses/.test(t.err || '');
+      host.innerHTML = none ? chip('NOT CHECKED') + '<div class="hint">There is no wall stress to start from, so the inputs move nothing here. The strength data in use do not cover every temperature of the wall, the hottest or, beside a cryogenic coolant, the coldest. The Wall stress page names it. Choose <b>Tensile data</b> that cover it, where they are held.</div>' : t && t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : emptyMsg('Calculating') + busyNote(t); return; }
     const mm = v => kd('Lmm', v, 3), n = v => (v == null ? 'no limit' : fmt(v, 0)), rows = [];
     if (d.worst) {
       rows.push(['Largest flaw that survives ' + d.n_fires + ' fires, ' + ku('Lmm'), mm(d.allowable), mm(d.allowable_tension)]);

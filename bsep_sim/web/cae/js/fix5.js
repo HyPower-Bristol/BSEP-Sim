@@ -93,15 +93,17 @@
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
     if (m.refused) m = Object.assign({}, m, { t2: null, stress: null, surv: null, tf: null });      // the march has no answer: what stands is of the design before
     const t1 = m.t1, t2 = m.t2; ((t2 && t2.print_3d) || []).forEach(r => { if (r.ok === false) { const tx = (r.unit === 'deg' ? 'Overhang ' + fmt(90 - r.value, 1) + '\u00b0 > ' + fmt(90 - r.limit, 1) + '\u00b0' : r.label + ' ' + fmt(r.value, 2) + ' ' + r.unit + ' < ' + fmt(r.limit, 2) + ' ' + r.unit) + ' on the 3-D channel'; add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+    /* one width that does not fit is refused at many stations: the first of each side of the throat stands for them */
+    const wide = l => { const got = {}; return l.filter(s => { const g = /exceeds the pitch.* at x = ([-\d.e+]+) m/.exec(s && s.message ? s.message : s), k = g ? (+g[1] < 0 ? 'up' : 'down') : null; if (!k) return true; if (got[k]) return false; return got[k] = true; }); };
     if (t1) {
       (t1.limits || []).forEach(l => { if (l.ok === false) add(limStage(l.name), 'fail', limText(l, false)); });
       const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
       if (pr) {
         (pr.checks || []).forEach(c => { if (c.ok === false) { const tx = limText(c, true); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
         if (!(pr.checks || []).length) add('make', 'warn', 'Print NOT CHECKED: the design has no print limits');
-        (pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
+        wide(pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
       }
-      (t1.flags || []).forEach(s => { if (/exceeds the pitch/.test(s)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+      wide((t1.flags || []).filter(s => /exceeds the pitch/.test(s))).forEach(s => { if (!(pr && (pr.problems || []).length)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
       (t1.flags || []).forEach(s => { const g = /^throat Cd ([\d.]+).*unvalidated/i.exec(s); if (g) add('combustion', 'warn', 'Throat Cd ' + g[1] + ' is not validated'); });
       if (t1.perf && t1.perf.separated) add('nozzle', 'fail', 'Flow separates: exit p / separation p ' + nf(t1.perf.pe_over_psep, 2) + ' < 1');
       ['fuel', 'ox'].forEach(k => {
@@ -170,7 +172,7 @@
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
     if (!g) { g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = ([-\d.e+]+) m/i.exec(s); if (g) g[3] = String(+g[3] * 1000); }
-    if (g) return 'Channel width ' + FIX.mm(+g[1] * 1000, 2) + ' > ' + FIX.mm(+g[2] * 1000, 2) + ' pitch at x = ' + FIX.mm(+g[3], 1);
+    if (g) return 'Channel width ' + FIX.mm(+g[1] * 1000, 2) + ' > ' + FIX.mm(+g[2] * 1000, 2) + ' pitch at x = ' + FIX.mm(+g[3], 1) + (+g[3] < -1 ? ', upstream of the throat' : +g[3] > 1 ? ', downstream of the throat' : '');
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
 
@@ -286,7 +288,7 @@
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
-  C.scrollToEl = el => { if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 44; window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
+  C.scrollToEl = el => { if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 12 - (q('#ctx') ? q('#ctx').offsetHeight + parseFloat(getComputedStyle(q('#ctx')).top || 0) : 32); window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
   const content = q('#content'); if (content) Object.defineProperty(content, 'scrollTop', { get() { return window.scrollY; }, set(v) { window.scrollTo(0, v); }, configurable: true });
 
   /* ---------------- console: a one-line bar until opened or a message arrives ---------------- */
