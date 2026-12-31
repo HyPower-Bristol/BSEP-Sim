@@ -162,5 +162,5 @@
     else delete lim.rib_max;
     engine.edit({ limits: lim }); C.noteChange();
   });
-  C.mkViz = { sectionSVG, sec, sortSec, idxNear };
+  C.mkViz = { sectionSVG, chanOutline, sec, sortSec, idxNear };
 })(CAE);

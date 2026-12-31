@@ -91,7 +91,7 @@ const CAE = window.CAE = {};
     /* a key of the design file in the words of its input: structures.n_fires is its label, structures.flange has none and reads 'flange' */
     const KEY = /\b(?:structures|injector|feed|cooling|limits|operating|chamber|gas_side|losses)(?:\.(?:\d+|[a-z][A-Za-z0-9_]*))+/g;
     const words = p => { if (/\.(?:py|md|csv|json|ya?ml)$/.test(p)) return p; const row = Object.values(C.ROWS || {}).flat().find(r => r.path === p), m = row ? String(row.lab).replace(/<[^>]*>/g, '') : typeof labelOf === 'function' ? labelOf(p, meta(p)) : p, w = m === p ? p.split('.').pop().replace(/_/g, ' ') : m.replace(/ \([^)]*\)$/, ''); return /^[A-Z][a-z]/.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w; };
-    C.unitText = s => { const x = t.text(s); return typeof x === 'string' ? x.replace(KEY, words) : x; }; C.unitLabel = t.label; }      /* free text and labels, unit_text.js */
+    C.unitText = s => { const x = t.text(s); return typeof x === 'string' ? x.replace(/\s*\([a-z_]+\/[^()]*\.(?:py|md|csv|ya?ml)\b[^()]*\)/g, '').replace(KEY, words) : x; }; C.unitLabel = t.label; }      /* free text and labels, unit_text.js */
   /* rows of tables built by several helpers get their wiki link here: first cell of each row under the container */
   const LINKS = [['#libTbl', 'liner-registry'], ['#survBody', 'stress'], ['#printedBody', 'st-printed'], ['#feBody', 'wall-temp'],
     ['#injTbl', 'injector'], ['#injSpray', 'injector-friction'], ['#chugTbl', 'acoustics'], ['#tankTbl', 'feed'], ['#msParts', 'mass-volumes']];
