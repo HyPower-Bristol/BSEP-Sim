@@ -35,6 +35,11 @@ def test_every_branch_has_a_page(data):
     assert ids == {v for v in data["view"] if not v.endswith("/*")}      # 1.4/* is the page of every line under 1.4, 9.6/* of every CAD part
 
 
+def test_no_two_results_pages_share_an_address():
+    ids = re.findall(r"(?:\{ id: |\[)'(R\.\w+)', (?:label: )?'", "\n".join(t for n, t in SRC.items() if n != "state.js"))      # results.js empties the list of state.js
+    assert len(ids) > 15 and len(ids) == len(set(ids)), [i for i in set(ids) if ids.count(i) > 1]
+
+
 def test_pages_name_cards_and_wiki_pages_that_exist(data):
     everything = "\n".join(SRC.values())
     wiki = set(re.findall(r"^  '([^']+)': \[", (WEB / "js" / "wikimap.js").read_text(encoding="utf-8"), re.M))

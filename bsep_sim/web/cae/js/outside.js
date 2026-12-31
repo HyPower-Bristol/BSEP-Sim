@@ -82,5 +82,5 @@
     on('#outJson', () => { const d = Object.assign({}, S.out); ['task', 'recorded', 'report', 'curves', 'timing_ms'].forEach(x => delete d[x]); saveText(JSON.stringify(d, null, 1) + '\n', 'outside_' + d.name + '.json', 'application/json'); });
   };
   C.resPage(PAGE, 'Results: Outside results', () => { readForm(); const open = q('#outQ') && q('#outQ').open; return { html: loadCard() + verdictCard() + curveCards(), draw, wire: () => { wire(); if (open) q('#outQ').open = true; } }; }, 'cooling');
-  const at = C.STATE.RESULTS.findIndex(x => x.id === 'R.2d'); C.STATE.RESULTS.splice(at + 1, 0, { id: 'R.2e', label: 'Outside results', emb: PAGE });
+  const at = C.STATE.RESULTS.findIndex(x => x.id === 'R.2d'); C.STATE.RESULTS.splice(at + 1, 0, { id: 'R.2f', label: 'Outside results', emb: PAGE });
 })(typeof window !== 'undefined' ? window : globalThis);
