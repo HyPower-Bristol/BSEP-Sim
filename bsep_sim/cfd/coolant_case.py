@@ -25,8 +25,9 @@ temperature is one function for both regions, so the interface keeps one tempera
 
 IPA at 50 bar is just above its critical pressure and cp peaks near 35 kJ/(kg K) at 513 K, so the metal conductivity of theta dips to a seventh
 over some 10 K. The solid solution then flips between two states at every iteration and the balance stays 3 to 4 % open. The metal therefore
-takes the running mean of that conductivity over MEAN_WIDTH in theta. It keeps the integral of k dT, so the metal temperatures move by a few
-kelvin at most, and only near the peak. The coolant keeps its exact properties.
+takes the running mean of that conductivity over MEAN_WIDTH in theta. It keeps the integral of k dT, so on the demo engine the metal
+temperatures move by 8 K at most, near the peak, and by 0.3 K at 900 K. Half the width still flipped, twice the width changed the hottest
+temperature by 0.1 K and the heat by 0.6 %. The coolant keeps its exact properties.
 
 Scaled similarity: the case is written SCALE times larger than the channel, with viscosity and both conductivities SCALE times higher. Speed,
 temperature, pressure and heat flux are then unchanged and mass flow and heat are SCALE squared larger (read back accordingly). At true size the
@@ -603,6 +604,9 @@ def read(folder):
                          "The coolant at the hot wall is wrong and the 1-D march is not a like-for-like comparison")
     elif "fit_error" in prop:
         unchecked.append(f"coolant properties are polynomials up to {100 * max(prop['fit_error'].values()):.1f} % off the tables")
+    if prop["tabulated"]:
+        unchecked.append("the metal conductivity of the solver's temperature is averaged across the cp peak of the coolant, which moves metal "
+                         "temperatures near the peak by some kelvin")
     if prop["cut"]:
         unchecked.append(prop["cut"])
     return dict(r, name=job["name"], state=job["state"], cells=job["cells"], iterations=job["time"], solver_seconds=job["solver_seconds"],

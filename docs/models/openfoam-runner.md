@@ -103,7 +103,19 @@ A finished run of these kinds offers a result file (`result.yaml` and its tables
 
 Code: `bsep_sim/cfd/gas_case.py` (`cfd/gas_case.py`), `cfd/coolant_case.py`, `cfd/orifice_case.py`.
 
-On OpenFOAM 2606 the coolant case of the demo engine settles with its energy balance 13 % open. Such a run reads NOT USABLE and gives no result file.
+#### Coolant channel: energy balance and mesh
+
+A run compares the heat into the hot face with the enthalpy the coolant gains. Above 2 % it reads NOT USABLE and gives no result file. On OpenFOAM 2606 the demo engine gave:
+
+| Mesh | Cells | Balance | Hottest section | Pressure drop | Coolant outlet | Heat of the circuit |
+|---|---|---|---|---|---|---|
+| `demo_coolant_coarse` | 126,000 | 0.04 % | 1166 K | 1.20 bar | 401.8 K | 209.9 kW |
+| `demo_coolant_medium` | 411,000 | 0.04 % | 1160 K | 1.23 bar | 401.9 K | 210.2 kW |
+| 1-D march | | | 1163 K | 7.4 bar, rough walls | 404.4 K | 215.7 kW |
+
+The walls of the case are smooth, so the two pressure drops do not compare. This is one code against another, not a measurement.
+
+With tables the coolant's cp varies, so the solver's temperature is the enthalpy over a constant cp, which conserves heat across the wall. The T files of a run therefore do not hold kelvin. The metal conductivity is averaged across the cp peak of IPA, which moves metal temperatures there by at most 8 K. The two sides of the channel pitch pass no heat.
 
 ### Stop and carry on
 
