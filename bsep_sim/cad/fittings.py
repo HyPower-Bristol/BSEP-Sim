@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Plain tube-to-male-thread connector and maker CAD fittings."""
+"""Tube fittings at the coolant ports (config `fittings`): the tapped port each size needs, a plain shape or a maker's model, and their place and checks on the printed parts."""
 
 import math
 import os
@@ -22,99 +22,77 @@ SIZE_INCH = {"1/4": 0.25, "3/8": 0.375, "1/2": 0.5, "3/4": 0.75}
 GMSH_LOCK = threading.Lock()
 
 
-def _make_cyl(u0, u1, r, segs=48):
-    verts, norms = [], []
-    da = 2.0 * math.pi / segs
-    for i in range(segs):
-        a0, a1 = i * da, (i + 1) * da
-        c0, s0 = math.cos(a0), math.sin(a0)
-        c1, s1 = math.cos(a1), math.sin(a1)
-        p0, p1 = [u0, r * c0, r * s0], [u1, r * c0, r * s0]
-        p2, p3 = [u1, r * c1, r * s1], [u0, r * c1, r * s1]
-        n0, n1 = [0.0, c0, s0], [0.0, c1, s1]
-        verts.extend([p0, p1, p2, p0, p2, p3])
-        norms.extend([n0, n0, n1, n0, n1, n1])
-    return verts, norms
+# Hole for the tap, mm. NPT: the usual drills for tapping without a reamer (7/16, 37/64, 23/32 and 59/64 inch). BSPP: the usual ISO 228 tapping drills.
+TAP_DRILL = {"NPT": (11.11, 14.68, 18.26, 23.42), "BSPP": (11.8, 15.25, 19.0, 24.5)}
+HAND_TIGHT_IN = (0.228, 0.240, 0.320, 0.339)      # NPT hand-tight engagement L1, ASME B1.20.1
+BOSS_WALL = 1.0225      # mm of boss round the thread, and
+DEPTH_PITCHES = 16.0 / 1.814      # drill depth in thread pitches: both as the G 1/2 port these parts had before a fitting could be chosen (ASSUMPTION for the others)
+TUBE_WALL = 1.6         # mm (ASSUMPTION), for the bore of a fitting
+FACETS = 72
 
 
-def _make_hex(u0, u1, af):
-    R = af / math.sqrt(3)
-    verts, norms = [], []
-    for i in range(6):
-        a = i * math.pi / 3.0
-        nx, ny = math.cos(a), math.sin(a)
-        a0, a1 = a - math.pi / 6.0, a + math.pi / 6.0
-        p0, p1 = [u0, R * math.cos(a0), R * math.sin(a0)], [u1, R * math.cos(a0), R * math.sin(a0)]
-        p2, p3 = [u1, R * math.cos(a1), R * math.sin(a1)], [u0, R * math.cos(a1), R * math.sin(a1)]
-        n = [0.0, nx, ny]
-        verts.extend([p0, p1, p2, p0, p2, p3])
-        norms.extend([n] * 6)
-        for u, d in ((u0, -1.0), (u1, 1.0)):
-            tri = [[u, 0.0, 0.0], [u, R * math.cos(a0), R * math.sin(a0)], [u, R * math.cos(a1), R * math.sin(a1)]]
-            verts.extend(tri if d > 0 else tri[::-1])
-            norms.extend([[d, 0.0, 0.0]] * 3)
-    return verts, norms
+def major(size, thread):
+    return (NPT_MAJOR if thread == "NPT" else BSPP_MAJOR)[size]
 
 
-def _make_disc(u, r0, r1, direction=1.0, segs=48):
-    verts, norms = [], []
-    da = 2.0 * math.pi / segs
-    n = [direction, 0.0, 0.0]
-    for i in range(segs):
-        a0, a1 = i * da, (i + 1) * da
-        c0, s0, c1, s1 = math.cos(a0), math.sin(a0), math.cos(a1), math.sin(a1)
-        p0, p1 = [u, r0 * c0, r0 * s0], [u, r1 * c0, r1 * s0]
-        p2, p3 = [u, r1 * c1, r1 * s1], [u, r0 * c1, r0 * s1]
-        verts.extend([p0, p1, p2, p0, p2, p3] if direction > 0 else [p0, p2, p1, p0, p3, p2])
-        norms.extend([n] * 6)
-    return verts, norms
+def bore(size):
+    """Bore of a plain fitting, mm: the inside of its tube."""
+    return 25.4 * SIZE_INCH[size] - 2.0 * TUBE_WALL
+
+
+def port(size, thread):
+    """Sizes of the tapped port that takes a fitting, mm: hole for the tap, its depth, boss radius, thread pitch and major diameter."""
+    if size not in SIZES or thread not in THREADS:
+        raise ValueError(f"Unknown size {size} or thread {thread}")
+    i = SIZES.index(size)
+    pitch = 25.4 / TPI[thread][i]
+    return dict(tap_d=TAP_DRILL[thread][i], depth=round(DEPTH_PITCHES * pitch, 2), boss_R=round(major(size, thread) / 2 + BOSS_WALL, 3), pitch=round(pitch, 4), major=major(size, thread))
+
+
+def solid(size, thread):
+    """(V, F) of the plain fitting as one closed body, mm: u along its axis with 0 at the face of the boss, then the two cross axes. The thread inside the boss is drawn at
+    the size of the tapping drill, so that it does not overlap the printed part. The length outside is our own proportion (ASSUMPTION), as is a male NPT thread standing out
+    by one and a half pitches when it is tight."""
+    q, i = port(size, thread), SIZES.index(size)
+    pitch, r_tap, r_major, r_bore = q["pitch"], q["tap_d"] / 2, q["major"] / 2, bore(size) / 2
+    body, nut, tube = 25.4 * BODY_AF_IN[size], 25.4 * TUBE_NUT_AF_IN[size], 12.7 * SIZE_INCH[size]
+    a = 2.0 * math.pi * np.arange(FACETS) / FACETS
+    to_flat = np.cos((a + math.pi / 6) % (math.pi / 3) - math.pi / 6)      # corners at 30 degrees and every 60 on, which are points of the grid
+    rings = []
+
+    def bar(u0, u1, r, ch=0.0):      # a round bar with broken edges
+        rings.extend([(u0, r - ch), (u0 + ch, r), (u1 - ch, r), (u1, r - ch)] if ch else [(u0, r), (u1, r)])
+
+    def hexagon(u0, u1, af):      # the corners are turned off at both ends, as a real nut's are
+        flat, c = af / 2 / to_flat, 0.04 * af
+        rings.extend([(u0, np.minimum(flat, 0.49 * af)), (u0 + c, flat), (u1 - c, flat), (u1, np.minimum(flat, 0.49 * af))])
+    engaged = 25.4 * HAND_TIGHT_IN[i] + 2.0 * pitch if thread == "NPT" else q["depth"] - 1.5 * pitch      # hand tight and two turns of the spanner
+    bar(-engaged, 0.0, r_tap - 0.02, 0.5)
+    if thread == "NPT":
+        root = r_major - 0.8 * pitch
+        rings.extend([(0.0, root), (0.25 * pitch, r_major), (0.5 * pitch, r_major), (pitch, root), (1.25 * pitch, r_major), (1.5 * pitch, r_major)])
+        u = 1.5 * pitch
+    else:
+        u = 2.0      # seal washer
+        bar(0.0, u, 0.49 * body)
+    for af, length, neck in ((body, 0.55 * body, (4.0, 0.42 * body)), (nut, 0.8 * nut, (8.0, tube))):
+        hexagon(u, u + length, af)
+        u += length
+        bar(u, u + neck[0], neck[1])
+        u += neck[0]
+    rings.extend([(u, r_bore), (-engaged, r_bore)])      # back through the bore
+    n = len(rings)
+    r = np.array([np.broadcast_to(x, FACETS) for _, x in rings])
+    V = np.stack([np.repeat([[z] for z, _ in rings], FACETS, 1), r * np.cos(a), r * np.sin(a)], -1).reshape(-1, 3)
+    j, k = np.meshgrid(np.arange(n), np.arange(FACETS), indexing="ij")
+    at = lambda dj, dk: (((j + dj) % n) * FACETS + (k + dk) % FACETS).ravel()
+    return V, np.concatenate([np.c_[at(0, 0), at(1, 1), at(1, 0)], np.c_[at(0, 0), at(0, 1), at(1, 1)]])
 
 
 def plain(size, thread):
-    if size not in SIZES or thread not in THREADS:
-        raise ValueError(f"Unknown size {size} or thread {thread}")
-    idx = SIZES.index(size)
-    major_r = (NPT_MAJOR if thread == "NPT" else BSPP_MAJOR)[size] / 2.0
-    pitch = 25.4 / TPI[thread][idx]
-    tube_od = SIZE_INCH[size] * 25.4
-    nut_af = TUBE_NUT_AF_IN[size] * 25.4
-    body_af = BODY_AF_IN[size] * 25.4
-
-    v, n = [], []
-
-    def append(v_part, n_part):
-        v.extend(v_part)
-        n.extend(n_part)
-
-    append(*_make_cyl(-8.0, 0.0, 0.6 * body_af))
-    append(*_make_disc(-8.0, 0.0, 0.6 * body_af, -1.0))
-    append(*_make_disc(0.0, major_r, 0.6 * body_af, 1.0))
-
-    for i in range(6):
-        u0, u1 = i * (3.0 * pitch / 6), (i + 1) * (3.0 * pitch / 6)
-        r = major_r if i % 2 == 0 else major_r - 0.6 * pitch
-        append(*_make_cyl(u0, u1, r))
-        append(*_make_disc(u1, major_r - 0.6 * pitch, major_r, 1.0 if i % 2 == 0 else -1.0))
-
-    u_curr = 3.0 * pitch
-    if thread == "BSPP":
-        append(*_make_cyl(u_curr, u_curr + 2.0, 0.6 * body_af))
-        append(*_make_disc(u_curr, major_r - 0.6 * pitch, 0.6 * body_af, -1.0))
-        u_curr += 2.0
-        append(*_make_disc(u_curr, 0.0, 0.6 * body_af, 1.0))
-
-    append(*_make_hex(u_curr, u_curr + 0.55 * body_af, body_af))
-    u_curr += 0.55 * body_af
-    append(*_make_cyl(u_curr, u_curr + 4.0, 0.42 * body_af))
-    u_curr += 4.0
-    append(*_make_hex(u_curr, u_curr + 0.8 * nut_af, nut_af))
-    u_curr += 0.8 * nut_af
-    append(*_make_cyl(u_curr, u_curr + 8.0, tube_od / 2.0))
-    append(*_make_disc(u_curr + 8.0, 0.0, tube_od / 2.0, 1.0))
-
-    pos = np.array(v, dtype=np.float32)
-    norm = np.array(n, dtype=np.float32)
-    return pos, norm
+    from bsep_sim.cad.body import corner_normals
+    V, F = solid(size, thread)
+    return V[F].reshape(-1, 3).astype(np.float32), corner_normals(V, F).reshape(-1, 3).astype(np.float32)
 
 
 def folder() -> Path:
@@ -189,7 +167,7 @@ def maker(name, size, thread):
     u_min, u_max = u_vals.min(), u_vals.max()
     L = u_max - u_min
     r_vals = np.hypot(tris[:, :, 1], tris[:, :, 2])
-    major_r = (NPT_MAJOR if thread == "NPT" else BSPP_MAJOR)[size] / 2.0
+    major_r = major(size, thread) / 2.0
     mask_seat = r_vals > 1.1 * major_r
     u_seat = u_vals[mask_seat].min() if np.any(mask_seat) else u_min + 0.3 * L
     tris[:, :, 0] -= u_seat
@@ -230,3 +208,68 @@ def mesh(size, thread, file=None, flip=False):
         "u_min_mm": float(pos[:, 0].min()),
         "u_max_mm": float(pos[:, 0].max()),
     }
+
+
+def frame(axis):
+    """Rows: the port's axis and two directions across it, right-handed."""
+    d = np.asarray(axis, float) / np.linalg.norm(axis)
+    e = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e /= np.linalg.norm(e)
+    return np.stack([d, e, np.cross(d, e)])
+
+
+def ports(P):
+    """[(ring, port)] of the tapped ports that a fitting is chosen for, from the parameters of the CAD parts."""
+    return [(k, P["parts"][k]["port"]) for k in ("exit_ring", "head_ring") if P["parts"][k]["port"].get("fitting")]
+
+
+def placed(P):
+    """[(coolant port, V, F)] of the chosen fittings, screwed into the ports of the printed parts (build frame, mm)."""
+    out = []
+    for _, q in ports(P):
+        f = q["fitting"]
+        if f["file"]:
+            V = np.asarray(mesh(f["size"], f["thread"], f["file"], f["flip"])["positions"], float).reshape(-1, 3)
+            F = np.arange(len(V)).reshape(-1, 3)
+        else:
+            V, F = solid(f["size"], f["thread"])
+        out.append((f["port"], q["face"] + V @ frame(q["axis"]), F))
+    return out
+
+
+def _envelope(P, ring):
+    """The outside of the engine as a solid, without the boss of `ring`."""
+    import manifold3d as m3
+    from shapely.geometry import Polygon
+    from shapely.geometry.polygon import orient
+    w, zc0, f = P["wall"], P["frame"]["zc0"], P["flange"]
+    turn = lambda pts: m3.Manifold.revolve(m3.CrossSection([np.asarray(orient(Polygon(pts)).exterior.coords)[:-1]]), 180)
+    m = turn([(0.0, 0.0), *zip(w["ro"][::20], w["z"][::20]), (w["ro"][-1], w["L"]), (0.0, w["L"])])
+    for k in ("head_ring", "exit_ring"):
+        m += turn(P["parts"][k]["shell"])
+    m = m.translate((0.0, 0.0, zc0)) + m3.Manifold.cylinder(zc0, f["R"], f["R"], 180)
+    other = {"head_ring": "exit_ring", "exit_ring": "head_ring"}[ring]
+    from bsep_sim.cad import outlet
+    for c in P["parts"][other].get("solids") or []:
+        m += outlet.bar(c)
+    return m
+
+
+def rows(P):
+    """Check rows of the chosen fittings and their ports."""
+    from bsep_sim.cad import checks, outlet
+    out, limit = [], P["limits"]["min_wall"]
+    for ring, q in ports(P):
+        f = q["fitting"]
+        name, wall = f["port"], q["boss_R"] - q["major"] / 2
+        out.append(checks.row(f"{name} boss wall round the thread mm", round(wall, 3), limit, bool(wall >= limit - 1e-9),
+                              f"{f['size']} {f['thread']} tapped {q['tap_d']:g} mm, {q['depth']:g} mm deep. From the parameters. The stress of the pressure and of a tightened thread is NOT CHECKED"))
+        a = np.asarray(q["face"], float)
+        V = np.asarray(mesh(f["size"], f["thread"], f["file"], f["flip"])["u_max_mm"]) if f["file"] else solid(f["size"], f["thread"])[0][:, 0].max()
+        swept = outlet.bar(dict(a=a + 0.5 * np.asarray(q["axis"]), b=a + float(V) * np.asarray(q["axis"]), r=q["sweep_r"]))
+        gap = swept.min_gap(_envelope(P, ring), 50.0)
+        out.append(checks.row(f"{name} spanner room to the engine mm", round(gap, 2), 0.0, bool(gap > 0),
+                              f"a spanner turning any nut of the fitting sweeps {q['sweep_r']:.1f} mm round it. Ribs, isogrid and mounts are not counted"))
+        out.append(checks.row(f"speed in the {name} fitting m/s", f["speed"], None, True,
+                              f"estimate, UNVALIDATED: the coolant at its density entering the jacket, in a {bore(f['size']):.1f} mm bore. One velocity head is {f['head_bar']:g} bar. The loss of the fitting is not part of the solved jacket drop"))
+    return out

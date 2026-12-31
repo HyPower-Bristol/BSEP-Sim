@@ -8,8 +8,7 @@
   C.checkTable = rows => (rows && rows.length ? '<table class="dt"><thead><tr><th>Check (UNVALIDATED)</th><th>Result</th><th></th></tr></thead><tbody>' + rows.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td><td>' + H(r[2]) + '</td></tr>').join('') + '</tbody></table>' : '');
   const floats = s => new Float32Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
   let now = '';
-  const port = () => !(engine.cfg.collector && engine.cfg.collector.route === 'manifold');      // an outside port has a boss to draw
-  const drawn = () => spec() || engine.cfg.mount || engine.cfg.isogrid || port();
+  const drawn = () => spec() || engine.cfg.mount || engine.cfg.isogrid || (engine.cfg.cooling || []).length;      // a jacket has the bosses of its ports to draw
   /* the meshes of the design as it stands, or null while they load (then `done` runs) and when they cannot be made */
   const meshes = done => {
     if (!drawn()) return null;

@@ -401,21 +401,44 @@ def create_app(workers=2, warm=True) -> FastAPI:
                     iso = dict(zip(("rows", "checks", "faults"), grid_report(grid, grid_shell(grid, P, thrust, cfg), P, got[1])))
                 else:
                     notes.append("No room for a rib pattern between the manifold rings in the chosen range.")
-            zc0, boss = P["frame"]["zc0"], None
-            if not P.get("manifold") and P["defaults"]["ring_style"] == "outer":
+            zc0, bosses = P["frame"]["zc0"], {}
+            for ring in ("exit_ring", "head_ring"):
+                q = P["parts"][ring]["port"]
+                if "face" not in q:
+                    continue
+                port = "outlet" if (ring == "head_ring") != (cfg.cooling[0].direction == "co") else "inlet"
+                (x, y, z), (i, j, k) = q["face"], q["axis"]
+                bosses[port] = [round(z - zc0, 4), x, y, k, i, j]      # middle of the boss's face and the way out of it, view frame
                 try:
-                    V, F = outlet.boss_mesh(P)
+                    V, F = outlet.boss_mesh(P, ring)
                 except ImportError:      # the rest of the preview needs no manifold3d, so it is still drawn
-                    notes = notes + ["The outlet boss is not drawn: pip install bsep-sim[cad]"]
+                    notes = notes + [f"The {port} boss is not drawn: pip install bsep-sim[cad]"]
                 else:
-                    meshes.insert(0, ("outlet-boss", V, F, feat.corner_normals(V, F)))
-                    q = P["parts"]["head_ring"]["port"]
-                    boss = [round(q["z_face"] - zc0, 4), *q["plug"][:2]]      # top face of the boss, view frame
+                    meshes.insert(0, (f"{port}-boss", V, F, feat.corner_normals(V, F)))
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
-            return JSON(dict(notes=notes, rows=rows, checks=checks, body_checks=mount_checks.check_body(P, spec, cfg, thrust), iso=iso, outlet=boss, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+            return JSON(dict(notes=notes, rows=rows, checks=checks, body_checks=mount_checks.check_body(P, spec, cfg, thrust), iso=iso, ports=bosses, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
         except Exception as e:      # an engine that cannot be drawn says why on the page
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.post("/api/fittings")
+    def fittings_placed(d: dict):
+        """Check rows of the chosen fittings on the CAD parts. With `stl`, the fittings as an STL file, placed as in the engine assembly."""
+        try:
+            from bsep_sim.cad import body as feat
+            from bsep_sim.cad import params as cad_params
+            from bsep_sim.engine.config import EngineConfig
+            P = _eng_params(d["config"], cad_params, EngineConfig)
+            if d.get("stl"):
+                with tempfile.TemporaryDirectory() as tmp:
+                    f = Path(tmp) / "fittings.stl"
+                    feat.write_stl(f, [(V, F) for _, V, F in fittings.placed(P)])
+                    return Response(f.read_bytes(), media_type="model/stl")
+            return JSON(dict(rows=fittings.rows(P)))
+        except ImportError:
+            return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
+        except Exception as e:      # an engine that cannot be drawn, or a maker's file that does not load, says why on the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 
     @app.post("/api/collector/check")

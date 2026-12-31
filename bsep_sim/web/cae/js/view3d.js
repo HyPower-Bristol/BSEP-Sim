@@ -518,8 +518,7 @@
     if (!this.hero()) return null; const H_ = C.HERO.meshes(() => this.invalidate()); if (!H_) return null;
     return this.fitDraws(H_);
   };
-  /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: radial at the manifold end that port belongs to, except the
-     outside fuel port, which stands along the axis on the boss that the CAD parts build (/api/body `outlet`) */
+  /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: on the tapped bosses that the CAD parts build */
   VP.fitDraws = function (hero, build) {      // `build`: with the two walls that only the build-up shows
     const F = (engine.cfg && engine.cfg.fittings) || {}, K = (engine.cfg && engine.cfg.collector) || {}, man = K.route === 'manifold', g = this.g, gl = this.gl, out = [], want = {};
     if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
@@ -529,11 +528,10 @@
     if (hero) for (const M of hero.meshes) if (M.finish !== 'cut' && (build || !/^build-/.test(M.name))) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
     else if (this.shiny()) {
       const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
-      for (const port of ['inlet', 'outlet']) {
-        const spec = F[port]; if (!spec || (port === 'outlet' && man)) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
-        const head = (port === 'outlet') === (g.flow < 0), x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
-        const boss = port === 'outlet' && B && B.outlet;      // [top face, y, z] of the outlet boss
-        want[port] = { key: [port, this.sceneKey, C.FIT.key(spec), boss].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: boss ? v => v : v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c], shift: boss ? [g.x0 + boss[0], boss[1], boss[2]] : [x, rho * c, rho * s] };      // mesh (u, a, b): u out of the port, a across
+      for (const port of ['inlet', 'outlet']) {      /* on the bosses that the CAD parts build (/api/body `ports`): the middle of the face, then the way out of it */
+        const spec = F[port], at = B && B.ports && B.ports[port]; if (!spec || !at) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
+        const d = at.slice(3), e = vnorm(vcross(d, Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1])), f = vcross(d, e);
+        want[port] = { key: [port, this.sceneKey, C.FIT.key(spec), at].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: v => d.map((_, i) => v[0] * d[i] + v[1] * e[i] + v[2] * f[i]), shift: [g.x0 + at[0], at[1], at[2]] };      // mesh (u, a, b): u out of the port
       }
       for (const M of (B ? B.meshes : [])) want['body-' + M.name] = { key: ['body', M.name, this.sceneKey, bodyKey].join('|'), group: /^(ref-|mount-(plate|gimbal))/.test(M.name) ? 'fit' : /^mount-(face|pin)/.test(M.name) ? 'mach' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0] };
       const F3 = man && C.FIT.paint();      // a CFD result colours the manifold, on the same banded legend as the other fields

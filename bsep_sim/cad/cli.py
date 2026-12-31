@@ -43,7 +43,7 @@ def verdict(r):
 
 
 def cli_main(a):
-    from bsep_sim.cad import build, params, tree
+    from bsep_sim.cad import build, fittings, params, tree
     try:
         cfg, _ = params.load_config(Path(a.config).resolve())
         over = _over(a.set)
@@ -69,9 +69,13 @@ def cli_main(a):
             raise params.CadInputError(f"unknown part {', '.join(bad)}: use " + ", ".join(names))
         if a.voxel is not None and not 0.04 <= a.voxel <= 1.0:
             raise params.CadInputError("--voxel needs a size from 0.04 to 1 mm")
-        if a.part == ["all"] and params.build_params(cfg, **over)["injector"] is None:
-            print("the injector plates are left out: " + params.build_params(cfg, **over)["injector_note"])
-            want = [n.name for n in tree.NODES if n.group != "injector"]
+        if a.part == ["all"]:
+            P = params.build_params(cfg, **over)
+            if P["injector"] is None:
+                print("the injector plates are left out: " + P["injector_note"])
+                want = [n for n in want if tree.BY_NAME[n].group != "injector"]
+            if not fittings.ports(P):
+                want.remove("fittings")
         rows = []
         for n in want:
             r = tree.build_node(cfg, n, voxel=a.voxel, force=a.force, over=over)
