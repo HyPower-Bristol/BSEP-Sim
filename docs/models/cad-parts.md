@@ -79,6 +79,8 @@ The design must have one cooling circuit with a `single` layout that runs from t
 | `outer`, the default | the ring lies outside the closeout, and each channel opens into it through a slot |
 | `liner` | the ring lies on the liner, and the ribs stop before it |
 
+The rings and the outlet boss are filled into the body with a blend of `joint_blend` radius, 3 mm by default. The blend only adds metal. The inlet boss is blended from above only, because a fillet under it would not print. Its end toward the nozzle exit is domed, and the upper rim of its spot face is chamfered 0.5 mm.
+
 With `liner` the demo engine has 39.5 mm of hot wall without ribs behind it. With `outer` it has none. The flange thickness, bolt size and other dimensions that a design does not carry are in `DEFAULTS` in `bsep_sim/cad/params.py`, and `--set` changes them.
 
 ### Helical channels at the throat
@@ -230,7 +232,7 @@ Make > Body features adds outside ribs (throat supports) and a scalloped flange 
 
 - Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
 - Scallop depth is limited so that it does not reach the head ring.
-- Joints at the manifold rings are not blended.
+- Where a rib meets a manifold ring, the joint is not blended.
 - The outside ribs are NOT CHECKED for strength: no load is defined for them. The scalloped flange is checked under Mount and flange strength. No solver result changes.
 
 ## Mounting

@@ -30,7 +30,7 @@
       + (e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
       + (e && e.d ? e.d.notes.map(t => '<div class="note">' + H(t) + '</div>').join('') : '')
       + (e && e.d && e.d.body_checks.length ? '<table class="dt"><thead><tr><th>Check (UNVALIDATED)</th><th>Result</th><th></th></tr></thead><tbody>' + e.d.body_checks.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td><td>' + H(r[2]) + '</td></tr>').join('') + '</tbody></table>' : '')
-      + '<div class="note">Preview in the Plain 3-D view. Build the Engine assembly, Flange or a jacket under CAD parts to get them as printable parts. No result changes. The ribs are NOT CHECKED for strength. Mounting lugs are under Mounting. Joints at the manifold rings are not blended.</div>';
+      + '<div class="note">Preview in the Plain 3-D view. Build the Engine assembly, Flange or a jacket under CAD parts to get them as printable parts. No result changes. The ribs are NOT CHECKED for strength. Mounting lugs are under Mounting. Where a rib meets a manifold ring, the joint is not blended.</div>';
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   document.addEventListener('change', e => {

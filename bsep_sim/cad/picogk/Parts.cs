@@ -7,7 +7,7 @@ namespace Bsep;
 /// <summary>Union of simple primitives listed in the params JSON: cyl (flat ends), cone (r0 to r1), clip (half-space n.(p - c) >= 0 kept).</summary>
 public sealed class Prims
 {
-    readonly List<(string kind, Vector3 a, Vector3 b, float r0, float r1, Vector3 cn, Vector3 cp, bool clip, Vector3 cn2, Vector3 cp2, bool clip2)> L = new();
+    readonly List<(string kind, Vector3 a, Vector3 b, float r0, float r1, Vector3 cn, Vector3 cp, bool clip, Vector3 cn2, Vector3 cp2, bool clip2, float chamfer)> L = new();
     public Prims(Model M, params string[] keys) { if (M.Has(keys)) Add(M.Get(keys)); }
     public Prims(System.Text.Json.JsonElement part, string key) { if (part.TryGetProperty(key, out var a)) Add(a); }
     void Add(System.Text.Json.JsonElement list)
@@ -19,7 +19,7 @@ public sealed class Prims
             float r0 = e.GetProperty("r").GetSingle(), r1 = e.TryGetProperty("r1", out var q1) ? q1.GetSingle() : r0;
             bool clip = e.TryGetProperty("clip_n", out _);
             bool clip2 = e.TryGetProperty("clip2_n", out _);
-            L.Add((kind, v("a"), v("b"), r0, r1, clip ? v("clip_n") : default, clip ? v("clip_p") : default, clip, clip2 ? v("clip2_n") : default, clip2 ? v("clip2_p") : default, clip2));
+            L.Add((kind, v("a"), v("b"), r0, r1, clip ? v("clip_n") : default, clip ? v("clip_p") : default, clip, clip2 ? v("clip2_n") : default, clip2 ? v("clip2_p") : default, clip2, e.TryGetProperty("chamfer", out var q2) ? q2.GetSingle() : 0f));
         }
     }
     public float Eval(in Vector3 p)
@@ -30,6 +30,11 @@ public sealed class Prims
             Vector3 ax = q.b - q.a; float len = ax.Length(); ax /= len;
             float s = q.kind == "ball" ? (p - q.a).Length() - q.r0 : ConeCyl(p, q.a, ax, len, q.r0, q.r1);
             if (q.clip) s = MathF.Max(s, -Vector3.Dot(p - q.cp, q.cn));
+            if (q.chamfer > 0)      // the rim of the clipped end, over the axis only: under it the slope would not print
+            {
+                float c = q.chamfer * Math.Clamp(p.Z - (q.a + ax * Vector3.Dot(p - q.a, ax)).Z, 0f, 1f);
+                s = MathF.Max(s, (Vector3.Cross(p - q.a, ax).Length() - q.r0 - Vector3.Dot(p - q.cp, q.cn) + c) * 0.7071f);
+            }
             if (q.clip2) s = MathF.Max(s, -Vector3.Dot(p - q.cp2, q.cn2));
             d = MathF.Min(d, s);
         }
@@ -208,6 +213,7 @@ public sealed class RingPart : IPart
     readonly Vector2[] shell, cav; readonly float shift, r0, r1, z0, z1; readonly Prims solids, voids; readonly Wall W;
     public string Name { get; }
     public BBox3 Bounds { get; }
+    readonly (Vector3 a, Vector3 b, float top)? axis;
     readonly bool slots;                                              // cut the channel slots too: a ring built on its own, whose jacket is not there to cut them
     public RingPart(string name, Model M, Wall wall, string key, float shift, bool slots = false)
     {
@@ -216,6 +222,7 @@ public sealed class RingPart : IPart
         shell = M.Poly("parts", key, "shell"); cav = M.Poly("parts", key, "cavity");
         solids = new Prims(M, "parts", key, "solids"); voids = new Prims(M, "parts", key, "voids");
         r0 = shell.Min(v => v.X); r1 = shell.Max(v => v.X); z0 = shell.Min(v => v.Y); z1 = shell.Max(v => v.Y);
+        if (M.Has("parts", key, "soft_axis")) { var q = M.Arr("parts", key, "soft_axis"); axis = (new(q[0], q[1], q[2]), new(q[3], q[4], q[5]), q[6]); }
         float rm = r1;
         float x0 = -rm, x1 = rm, y0 = -rm, y1 = rm, zl = z0 + shift - 1f, zh = z1 + shift + 1f;
         if (M.Has("parts", key, "bbox")) { var bb = M.Arr("parts", key, "bbox"); x0 = bb[0]; y0 = bb[1]; zl = bb[2]; x1 = bb[3]; y1 = bb[4]; zh = bb[5]; }
@@ -232,7 +239,13 @@ public sealed class RingPart : IPart
     }
     public float Port(in Vector3 p) => solids.Eval(p);
     public bool Ring => true;
-    public bool SoftPort => Name == "head_ring";
+    public float Soft(in Vector3 p)
+    {
+        if (axis is not var (a, b, top)) return 1f;
+        var d = b - a;
+        var on = a + d * Math.Clamp(Vector3.Dot(p - a, d) / d.LengthSquared(), 0f, 1f);
+        return Math.Clamp((p.Z - on.Z - 3f) / 4f, 0f, 1f) * Math.Clamp((top - p.Z - 3f) / 2f, 0f, 1f);      // over the boss, and not under it
+    }
     public float Void(in Vector3 p)
     {
         float zc = p.Z - shift, r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);

@@ -34,7 +34,7 @@ public interface IPart
     float Void(in Vector3 p);
     float Port(in Vector3 p) => 1e3f;      // a boss that stands on a ring
     bool Ring => false;
-    bool SoftPort => false;      // the port is blended into the rest. Not under a ring: the filled corner would be a ceiling that cannot print
+    float Soft(in Vector3 p) => 0f;      // how much of the blend the port takes here, 0 to 1. Not under a boss: the filled corner would be a ceiling that cannot print
     PicoGK.BBox3 Bounds { get; }
 }
 
@@ -45,13 +45,15 @@ public sealed class Carved(IPart[] parts, float far, float blend) : PicoGK.IImpl
 {
     public float fSignedDistance(in Vector3 p)
     {
-        float body = 1e3f, ring = 1e3f, port = 1e3f, hard = 1e3f, v = float.MaxValue;
+        float body = 1e3f, ring = 1e3f, v = float.MaxValue;
+        foreach (var q in parts)
+            if (q.Ring) ring = MathF.Min(ring, q.Solid(p)); else body = MathF.Min(body, q.Solid(p));
+        float whole = Sdf.SMin(body, ring, blend), s = whole;
         foreach (var q in parts)
         {
-            if (q.Ring) ring = MathF.Min(ring, q.Solid(p)); else body = MathF.Min(body, q.Solid(p));
-            if (q.SoftPort) port = MathF.Min(port, q.Port(p)); else hard = MathF.Min(hard, q.Port(p));
+            float port = q.Port(p), k = blend * q.Soft(p);
+            s = MathF.Min(s, k > 0.05f ? Sdf.SMin(whole, port, k) : MathF.Min(whole, port));
         }
-        float s = MathF.Min(Sdf.SMin(Sdf.SMin(body, ring, blend), port, blend), hard);
         if (s > far) return s;
         foreach (var q in parts) v = MathF.Min(v, q.Void(p));
         return MathF.Max(s, -v);

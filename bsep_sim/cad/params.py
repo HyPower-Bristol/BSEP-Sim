@@ -346,6 +346,7 @@ def exit_ports(ring_, tab, zc0, p):
         # a descending boss opens downward, so a bore that widens toward the opening has a ceiling flatter than 45 deg once it widens by more than 5 deg:
         # only the flow bore at the ring-port diameter is printed; the 12 mm bore and the tap are drilled after printing
         voids = [_cyl(A(-2.0), A(sLs + 2.0), rt)]
+    soft = {}
     if beta >= 0:
         # rising boss: the flat end cap is 40 deg from horizontal (normal -d, d rises beta): cut it with a plane at 55 deg so no downward face is under 45 deg
         tcap = math.radians(55.0)
@@ -359,6 +360,7 @@ def exit_ports(ring_, tab, zc0, p):
         r_up = -that * math.sin(abs(beta)) + np.array([0, 0, math.cos(abs(beta))])       # across the boss, up, in the vertical plane of the axis
         top_edge = A(sLs) - r_up * Rb                                                     # the plane passes through the lower rim: it is steeper than the square end, so it removes the whole square face above it
         solids = [_cyl(A(0.0), A(sLs), Rb, clip_n=[round(float(v), 5) for v in n_far], clip_p=[round(float(v), 4) for v in top_edge])]
+        solids[0]["chamfer"] = 0.5      # the spot face inside the rim is machined afterwards
         if p["ring_style"] == "outer":
             # the bore lies further out than the ring, so its upper end would open to the outside: end it on a vertical wall in a hood of the ring's thickness
             back, wall = [round(float(-v), 5) for v in that], p["ring_wall"]
@@ -368,10 +370,11 @@ def exit_ports(ring_, tab, zc0, p):
             # a domed end: a flat one stands proud of the ring as a disc and a thin hood. On a small engine the dome is cut off at the exit plane, never into the bore's wall
             end = [float(P0[0]), float(P0[1]), float(max(zc0 + tab["L"], P0[2] + rt + wall))]
             solids.append(dict(kind="ball", a=[round(float(v), 4) for v in P0], b=[round(float(v), 4) for v in P0], r=Rb, clip_n=[0.0, 0.0, -1.0], clip_p=[round(v, 4) for v in end]))
+        soft = dict(soft_axis=[round(float(v), 4) for v in (*A(0.0), *A(sLs), zc0 + tab["L"])])      # no blend at the clipped top: two faces in one plane would swell
     pts = [A(0.0), A(sLs)]
     bb = [float(min(q[0] for q in pts) - Rb), float(min(q[1] for q in pts) - Rb), float(min(q[2] for q in pts) - Rb),
           float(max(q[0] for q in pts) + Rb), float(max(q[1] for q in pts) + Rb), float(max(q[2] for q in pts) + Rb)]
-    return dict(voids=voids, solids=solids, bbox=bb, port=dict(r=rt, d=2 * rt, tap_s=sTap, tip_z=float(A(sLs)[2]), tip_z_over_exit=float(A(sLs)[2] - zc0 - L + Rb * math.cos(beta)),
+    return dict(voids=voids, solids=solids, bbox=bb, **soft, port=dict(r=rt, d=2 * rt, tap_s=sTap, tip_z=float(A(sLs)[2]), tip_z_over_exit=float(A(sLs)[2] - zc0 - L + Rb * math.cos(beta)),
                                                                 dir=[round(float(v), 4) for v in d], plug=[round(float(v), 4) for v in A(0.6 * sTap)], axis=[round(float(v), 4) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb))
 
 

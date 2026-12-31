@@ -66,6 +66,14 @@ def test_ring_areas_and_self_supporting_flanks(P):
     assert abs(e["beta_deg"]) >= 45 and P["parts"]["head_ring"]["port"]["r"] > 0
 
 
+def test_inlet_boss_end_is_domed_and_cut_flat_no_lower_than_the_exit_plane(P):
+    g = P["parts"]["exit_ring"]
+    ball = next(s for s in g["solids"] if s["kind"] == "ball")
+    top = g["soft_axis"][6]      # the exit plane, where the blend has to have died out
+    assert g["port"]["beta_deg"] < 0 and g["solids"][0]["chamfer"] > 0
+    assert top <= ball["clip_p"][2] + 1e-3 and ball["clip_n"] == [0.0, 0.0, -1.0]
+
+
 def _cone(half_deg_from_horizontal, tip_down, z0=0.0):
     m = trimesh.creation.cone(radius=10, height=10 * math.tan(math.radians(half_deg_from_horizontal)), sections=96)
     if tip_down:
