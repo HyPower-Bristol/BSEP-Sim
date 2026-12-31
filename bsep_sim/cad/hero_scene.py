@@ -1,8 +1,9 @@
 """Run inside Blender: renders the engine written by hero.py (engine.npz) with its fittings.
 
-    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|beauty|exit|fitting|lug|turn] [width height] [frames]
+    blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png [samples] [full|beauty|exit|fitting|lug|turn|build] [width height] [frames]
 
 The view `turn` writes an MP4 of one turn of the camera and lights round the engine.
+The view `build` writes an MP4 of the engine being put together (build_scene.py).
 """
 
 import math
@@ -33,7 +34,7 @@ class Metal:
         self.m.use_nodes = True
         self.tree = self.m.node_tree
         self.shader = self.tree.nodes["Principled BSDF"]
-        self.pos = self.tree.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+        self.pos = self.tree.nodes.new("ShaderNodeTexCoord").outputs["Object"]      # so the grain moves with a piece that moves
         ray = self.node("LightPath").outputs
         self.eye = ray["Is Camera Ray"]
         self.seen = self.node("Clamp", {0: self.math("DIVIDE", FINE, self.math("ADD", ray["Ray Length"], 1.0))}).outputs[0]
@@ -77,7 +78,7 @@ class Metal:
         self.wire(self.node("Bump", {"Strength": 1.0, "Distance": 1.0, "Height": height, "Normal": normal}).outputs[0], self.shader.inputs["Normal"])
 
 
-def printed(name, colour, rough=0.40):
+def printed(name, colour, rough=0.40, lines=0.35):
     """Metal as it leaves the printer: two sizes of real grain and faint layers, soft edges, dark corners, gentle changes of tone."""
     k = Metal(name)
     tones = ((0.62, 0.48, 0.50), (1.25, 1.42, 1.42)) if colour[0] > 2 * colour[1] else ((0.68, 0.68, 0.70), (1.25, 1.25, 1.24))
@@ -87,7 +88,7 @@ def printed(name, colour, rough=0.40):
     c = k.mix("MULTIPLY", 0.5, c, k.ramp(mid, [(0.25, (0.86, 0.83, 0.83)), (0.75, (1.08, 1.07, 1.06))]))
     stain = k.noise(0.05, 5, 0.62, warp=0.25)
     red = colour[0] > 2 * colour[1]      # copper tarnishes in patches, nickel hardly
-    c = k.mix("MULTIPLY", 0.5 if red else 0.15, c, k.ramp(stain, [(0.34, (0.55, 0.42, 0.42) if red else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
+    c = k.mix("MULTIPLY", 0.5 if red else 0.25, c, k.ramp(stain, [(0.34, (0.55, 0.42, 0.42) if red else (0.60, 0.59, 0.58)), (0.52, (1, 1, 1)), (0.68, (1.16, 1.16, 1.17))]))
     grain = k.math("MULTIPLY_ADD", k.noise(5.0, 2, 0.5), 0.45, k.math("MULTIPLY", k.noise(2.0, 3, 0.5), 0.75))
     c = k.mix("MULTIPLY", k.math("MULTIPLY", k.seen, 0.45), c, k.ramp(grain, [(0.42, (0.60, 0.55, 0.55)), (0.70, (1.12, 1.1, 1.09))]))
     soft = k.node("Bevel", {"Radius": 0.35}, samples=4).outputs[0]
@@ -101,7 +102,7 @@ def printed(name, colour, rough=0.40):
     k.wire(k.math("ADD", k.math("ADD", k.math("MULTIPLY_ADD", mid, 0.10, rough), k.math("MULTIPLY", k.math("SUBTRACT", 0.5, stain), 0.55 if red else 0.15)), k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.seen), 0.05)), k.shader.inputs["Roughness"])
     z = k.node("SeparateXYZ", {0: k.pos}).outputs["Z"]
     layers = k.noise(1.0, 2, 0.5, at=k.node("CombineXYZ", {"Z": k.math("MULTIPLY", z, 3.0)}).outputs[0])
-    k.bump(k.math("MULTIPLY", k.math("ADD", grain, k.math("MULTIPLY", layers, 0.35)), k.math("MULTIPLY", k.seen, 0.07)), soft)      # mm
+    k.bump(k.math("MULTIPLY", k.math("ADD", grain, k.math("MULTIPLY", layers, lines)), k.math("MULTIPLY", k.seen, 0.07)), soft)      # mm
     # reflections see a plain metal of the same tone: the picture is the same and renders several times faster
     plain = k.node("BsdfPrincipled", {"Base Color": (*colour, 1), "Metallic": 0.92, "Roughness": rough + 0.05})
     both = k.node("MixShader", {0: k.eye, 1: plain.outputs[0], 2: k.shader.outputs[0]})
@@ -121,15 +122,16 @@ def turned(name, colour, rough, groove=0.022):
     k.wire(k.math("MULTIPLY_ADD", grooves, 0.16, rough - 0.08), k.shader.inputs["Roughness"])
     if groove < 0.01:      # polished steel is only as good as what it mirrors: bright cards and dark gaps round the engine, added to the lights
         mirror = k.node("SeparateXYZ", {0: k.node("TexCoord").outputs["Reflection"]}).outputs
-        cards = k.ramp(k.math("MULTIPLY_ADD", k.math("SINE", k.math("MULTIPLY_ADD", mirror["X"], 4.6, k.math("MULTIPLY", mirror["Z"], 3.1))), 0.5, 0.5), [(0.42, (0.0, 0.0, 0.0)), (0.62, (0.30, 0.32, 0.36)), (0.95, (0.62, 0.66, 0.72))])
+        cards = k.ramp(k.math("MULTIPLY_ADD", k.math("SINE", k.math("MULTIPLY_ADD", mirror["X"], 4.6, k.math("MULTIPLY", mirror["Z"], 3.1))), 0.5, 0.5), [(0.55, (0.0, 0.0, 0.0)), (0.72, (0.20, 0.22, 0.25)), (0.95, (0.55, 0.59, 0.65))])
         k.wire(cards, k.shader.inputs["Emission Color"])
-        k.shader.inputs["Emission Strength"].default_value = 0.55
+        k.shader.inputs["Emission Strength"].default_value = 0.40
     return k.m
 
 
 COLOUR = [float(c) for c in D["colour"]]
-METALS = dict(printed=printed("printed metal", COLOUR), faced=turned("machined metal", [min(0.92, f * c) for f, c in zip((1.80, 2.70, 2.85), COLOUR)] if COLOUR[0] > 2 * COLOUR[1] else [min(0.9, 1.6 * c) for c in COLOUR], 0.30),
-              steel=turned("machined steel", (0.66, 0.67, 0.70), 0.24, 0.004), tube=turned("tube", (0.60, 0.61, 0.64), 0.26, 0.004), washer=turned("washer", (0.87, 0.52, 0.30), 0.24))
+RED = COLOUR[0] > 2 * COLOUR[1]      # copper, or a grey nickel alloy, which is smoother and shows its layers
+METALS = dict(printed=printed("printed metal", COLOUR) if RED else printed("printed metal", [1.08 * c for c in COLOUR], 0.27, 1.1), faced=turned("machined metal", [min(0.92, f * c) for f, c in zip((1.80, 2.70, 2.85), COLOUR)] if RED else [min(0.9, 1.6 * c) for c in COLOUR], 0.30),
+              steel=turned("machined steel", (0.42, 0.43, 0.46), 0.17, 0.004), tube=turned("tube", (0.40, 0.41, 0.44), 0.18, 0.004), washer=turned("washer", (0.87, 0.52, 0.30), 0.24))
 METALS["cut"] = METALS["printed"]
 
 
@@ -155,7 +157,9 @@ def draw(name):
     return o
 
 
-names = [str(n) for n in D["names"]]
+names = [str(n) for n in D["names"] if view == "build" or not str(n).startswith("build-")]
+if view == "build":      # the body is in pieces here, so nothing can be cut from it
+    names = [n for n in names if str(D[f"{n}_kind"]) != "cut"]
 parts = {n: draw(n) for n in names}
 cutters = [parts[n] for n in names if str(D[f"{n}_kind"]) == "cut"]
 if cutters:      # cut engraving: taken out of the printed body, which has to be one closed mesh for that
@@ -218,7 +222,7 @@ def frame(direction, right, above, lens, aspect, margin=1.07):
 
 
 # view: way the camera looks, roll in degrees, picture size. Close-ups: what they look at, how far away, aperture
-POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), -90, (1600, 900)), exit=((0.66, -0.36, 0.66), -90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)),
+POSES = dict(full=((-0.42, 0.95, -0.30), 0, (900, 1300)), beauty=((0.72, -0.58, -0.36), -90, (1600, 900)), exit=((0.66, -0.36, 0.66), -90, (1600, 900)), turn=((0.10, 0.95, -0.24), 0, (1920, 1080)), build=((0.72, -0.58, -0.36), -90, (1920, 1080)),
              fitting=((-0.60, 0.75, -0.42), 0, (1100, 800)), lug=((-0.45, 0.85, -0.30), 0, (1100, 800)))
 way, roll, shape = POSES[view]
 scene.render.resolution_x, scene.render.resolution_y = size or shape
@@ -249,12 +253,14 @@ camera.rotation_euler.rotate_axis("Z", q)
 reach = max(0.9 * dist, 60.0)
 
 # (right, up, towards the camera, strength, width and height, colour), in units of `reach`
+lamps = []
 for x, y, z, energy, (w, h), colour in ((-0.9, 1.0, 0.5, 14, (0.9, 0.5), (1.0, 0.95, 0.9)), (1.2, 0.5, -0.6, 16, (0.25, 1.4), (0.75, 0.86, 1.0)), (-1.3, -0.2, -0.5, 8, (0.25, 1.2), (1.0, 0.8, 0.72)),
                                         (0.2, -1.0, 0.6, 6, (1.6, 0.5), (0.85, 0.9, 1.0)), (0.5, 0.25, 1.1, 1.8, (1.5, 0.30), (0.95, 0.97, 1.0))):
     lamp = bpy.data.lights.new("area", "AREA")
     lamp.shape, lamp.size, lamp.size_y, lamp.energy, lamp.color = "RECTANGLE", w * reach, h * reach, energy * reach ** 2, colour
     o = bpy.data.objects.new("area", lamp)
     scene.collection.objects.link(o)
+    lamps.append((o, x, y, z, w, h, energy))
     o.location = target + (right * x + above * y - way * z) * reach
     o.rotation_euler = (target - o.location).to_track_quat("-Z", "Y").to_euler()
 
@@ -285,6 +291,22 @@ try:
 except TypeError:
     scene.view_settings.look = "Medium High Contrast"
 scene.render.filepath = picture
+
+
+def film(first, last, rate, draw_frame):
+    """Renders the frames into one MP4 file, calling draw_frame(number) before each."""
+    scene.frame_start, scene.frame_end, scene.render.fps = first, last, rate
+    scene.render.use_persistent_data = True
+    bpy.app.handlers.frame_change_pre.append(lambda s, *_: draw_frame(s.frame_current))
+    image = scene.render.image_settings
+    if hasattr(image, "media_type"):      # Blender 5
+        image.media_type = "VIDEO"
+    image.file_format = "FFMPEG"
+    scene.render.ffmpeg.format, scene.render.ffmpeg.codec = "MPEG4", "H264"
+    scene.render.ffmpeg.constant_rate_factor = "HIGH"
+    bpy.ops.render.render(animation=True)
+
+
 if view == "turn":
     # the camera and the lights go round, so the grain stays on the engine
     pivot = bpy.data.objects.new("pivot", None)
@@ -295,18 +317,14 @@ if view == "turn":
         if o.type in ("LIGHT", "CAMERA"):
             o.parent = pivot
             o.matrix_parent_inverse = pivot.matrix_world.inverted()
-    scene.frame_start, scene.frame_end, scene.render.fps = 1, frames, 24
 
-    def turn(s, *_):
-        pivot.rotation_euler = (0, 0, 2 * math.pi * (s.frame_current - 1) / frames)
+    def turn(k):
+        pivot.rotation_euler = (0, 0, 2 * math.pi * (k - 1) / frames)
 
-    bpy.app.handlers.frame_change_pre.append(turn)
-    image = scene.render.image_settings
-    if hasattr(image, "media_type"):      # Blender 5
-        image.media_type = "VIDEO"
-    image.file_format = "FFMPEG"
-    scene.render.ffmpeg.format, scene.render.ffmpeg.codec = "MPEG4", "H264"
-    scene.render.ffmpeg.constant_rate_factor = "HIGH"
-    bpy.ops.render.render(animation=True)
+    film(1, frames, 24, turn)
+elif view == "build":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build_scene
+    build_scene.run(globals())
 else:
     bpy.ops.render.render(write_still=True)

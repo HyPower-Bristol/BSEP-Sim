@@ -71,9 +71,39 @@ class Ring:
         flank = self.tangent[1] - math.tan(self.slope) * way
         return np.where(self.way * (u - self.face) < -1e-6, 0.0, np.where(way > 0, flank, dome))
 
+    def sweep(self, E):
+        """The arc that carries the flank into the wall: the largest that touches the flank below the swell and the wall short of the throat. Sets `join`, where it meets the wall."""
+        way, n = self.way, np.array([self.way * math.sin(self.slope), math.cos(self.slope)])
+        span = abs(E.ut - self.foot[0])
+        us = self.foot[0] + way * np.linspace(0, 0.6 * span, 3000)
+        d = np.gradient(E.wall(us), us)
+        wall = np.c_[us, E.wall(us)]
+        out = np.c_[-d, np.ones(len(us))] / np.hypot(d, 1)[:, None]
+        R = 4.0 * E.Rt
+        ends = [-p["face"][2] for p in ports(E)]      # an arc that stops right at the end of a boss leaves no room to round the boss
+        while R > 1.0:
+            c = wall + R * out      # centre of a circle that touches the wall here, and how far its rim stands off the flank
+            off = (c - np.array(self.foot)) @ n - R
+            hit = np.flatnonzero(off[:-1] * off[1:] <= 0)
+            if len(hit):
+                k = hit[0]
+                self.join, top = tuple(wall[k]), c[k] - R * n
+                half = c[k] - R * (out[k] + n) / np.linalg.norm(out[k] + n)
+                if way * (top[0] - self.tangent[0]) > 0.15 * way * (self.foot[0] - self.tangent[0]) and all(abs(self.join[0] - x) > 2.0 for x in ends):
+                    self.arc = (tuple(top), tuple(half), self.join)
+                    t = np.linspace(0, 1, 60)[:, None]
+                    rim = c[k] - (1 - t) * n - t * out[k]
+                    rim = c[k] + R * (rim - c[k]) / np.linalg.norm(rim - c[k], axis=1)[:, None]
+                    return rim[np.argsort(rim[:, 0])].T
+            R *= 0.9
+        self.join, self.arc = self.foot, None
+        return None
+
     def edges(self):
         import build123d as b
-        return [b.ThreePointArc(_at(*self.start), _at(self.centre[0], self.top), _at(*self.tangent)), b.Line(_at(*self.tangent), _at(*self.foot))]
+        end = self.arc[0] if self.arc else self.foot
+        out = [b.ThreePointArc(_at(*self.start), _at(self.centre[0], self.top), _at(*self.tangent)), b.Line(_at(*self.tangent), _at(*end))]
+        return out + [b.ThreePointArc(*(_at(*q) for q in self.arc))] if self.arc else out
 
 
 class Engine:
@@ -96,14 +126,14 @@ class Engine:
         self.phase = math.radians(f["phase"])
         n = look.get("ring_ribs")
         self.ring_ribs = [int(n) if n is not None else 2 * round(math.pi * r.foot[1] / RING_RIB_PITCH) for r in (self.head, self.exit)]
-        self.crease = 1.6
+        self.sweeps = [q for q in (ring.sweep(self) for ring in (self.head, self.exit)) if q is not None]      # tables (u, r)
         self.cap = min(float((w.get("ends") or {}).get("exit_z") or self.L - 1.0), self.L - 0.5)
 
     def wall(self, u):
         return np.interp(u, self.u, self.ro)
 
     def outside(self, u):
-        return np.maximum(self.wall(u), np.maximum(self.head.radius(u), self.exit.radius(u)))
+        return np.maximum.reduce([self.wall(u), self.head.radius(u), self.exit.radius(u), *(np.interp(u, *q, left=0, right=0) for q in self.sweeps)])
 
     def curve(self, tab, a, c, step=1.5):
         """Edges along a wall table from u = a to c: its straight start as a line, then one smooth curve."""
@@ -279,7 +309,7 @@ def flange(E):
     """The scalloped flange: one lobe round each bolt, joined by arcs that touch both."""
     import build123d as b
     n, half, R = E.bolts, math.pi / E.bolts, E.lobe
-    low = min(E.pcd - 0.45 * E.lobe, E.pcd * math.cos(half) + 0.75 * R)
+    low = min(E.pcd + 0.10 * E.lobe, E.pcd * math.cos(half) + 0.75 * R)      # the hollows stop outside the bolt circle, so every hole has metal behind and beside it
     low = max(low, E.head.top - 1.0)
     room = 2 * (R + E.pcd * math.cos(half) - low)
     edges = []
@@ -331,12 +361,10 @@ def outer_wall(E):
     """Closeout with the two manifold rings swept into it, down to the roof of the channels, and the metal that closes the channels at the exit."""
     import build123d as b
     cap = E.cap
-    edges = [b.Line(_at(0, E.rt[0]), _at(*E.head.start)), *E.head.edges(), *E.curve(E.ro, E.head.foot[0], E.exit.foot[0]), *E.exit.edges(),
+    edges = [b.Line(_at(0, E.rt[0]), _at(*E.head.start)), *E.head.edges(), *E.curve(E.ro, E.head.join[0], E.exit.join[0]), *E.exit.edges(),
              b.Line(_at(*E.exit.start), _at(E.L, E.rl[-1])), b.Line(_at(E.L, E.rl[-1]), _at(cap, np.interp(cap, E.u, E.rl))),
              b.Line(_at(cap, np.interp(cap, E.u, E.rl)), _at(cap, np.interp(cap, E.u, E.rt))), *E.curve(E.rt, 0, cap)]
     face = _face(edges)
-    corner = [v for v in face.vertices() if min(math.hypot(v.X - f[1], v.Z + f[0]) for f in (E.head.foot, E.exit.foot)) < 0.05]
-    face = face.fillet_2d(E.crease, corner)
     lip = [v for v in face.vertices() if math.hypot(v.X - E.exit.start[1], v.Z + E.L) < 0.05]
     face = face.chamfer_2d(0.6, 0.6, lip) if lip else face
     return b.revolve(face, b.Axis.Z, 360)
@@ -396,7 +424,7 @@ def lugs(E):
     bore, web, uc = spec["bore"] * 1e3, spec["lug_t"] * 1e3, g["uc"]
     R, eye, half = 1.05 * bore, g["eye"], 0.85 * web
     lo, hi = body.limits(E.P)
-    a, c = max(uc - 3.0 * g["reach"], lo + 1), min(uc + 1.7 * bore, hi - 1)
+    a, c = min(max(uc - 3.0 * g["reach"], lo + 1, E.head.join[0] + 2), uc - 1.2 * bore), min(uc + 1.7 * bore, hi - 1)
 
     def touch(p, side):
         """The point of the eye where a straight edge from p touches it."""
@@ -515,7 +543,7 @@ class Model:
         E.fin_start, root = next(((x, r) for r in (1.6, 1.0) for x in FIN_STARTS if _roots_fit(wall, fins(E, x)[0], r)), (FIN_STARTS[0], 0.5))
         fin, self.fins_at = fins(E, E.fin_start)
         self.fin_span = (-fin.bounding_box().max.Z, -fin.bounding_box().min.Z) if fin else (0.0, 0.0)
-        for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), [r for r in (1.6, 1.0, 0.5) if r <= root]), ("lugs", lugs(E), (3.0, 2.0, 1.0))):
+        for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), [r for r in (1.6, 1.0, 0.5) if r <= root]), ("lugs", lugs(E), (3.0, 2.0, 1.5, 1.0, 0.5))):
             add += [(what[:-1] + " root", tool.rotate(b.Axis.Z, math.degrees(a)), radii) for a in angles]
         self.tools = add
         s = join_all(s, add, notes) if add else s
@@ -542,7 +570,7 @@ class Model:
                 got = one().clean()
             except Exception:      # noqa: BLE001 - the kernel gives up: try the next order
                 continue
-            if got.is_valid and _drawable(got.wrapped):
+            if got.is_valid and got.volume > self.outside.volume and _drawable(got.wrapped):      # a failed join can also be empty
                 self.whole = got
                 break
         if self.whole is None:
@@ -800,7 +828,7 @@ def spread(mesh, angles):
 
 
 def _profile(E, ring, n=700):
-    """Points (u, r) and outward normals of the outside round the corner between a ring's flank and the wall, with its small blend."""
+    """Points (u, r) and outward normals of the outside round the corner between a ring's flank and the wall, with the arc between them."""
     way = ring.way
     s = np.linspace(-1.6 * ring.rho, 1.6 * ring.rho, n)
     d1 = np.array([math.cos(ring.slope), math.sin(ring.slope)])      # back up the flank: (against way, out)
@@ -808,19 +836,15 @@ def _profile(E, ring, n=700):
     flank = foot + np.c_[s * d1[0] * way, -s * d1[1]]
     u = foot[0] + way * s
     q = np.where((s < 0)[:, None], flank, np.c_[u, E.wall(u)])
-    # the blend of radius E.crease: the smoothing length that gives the same arc for the turn of the corner
-    turn = ring.slope
-    half = E.crease * math.tan(turn / 2)
-    k = max(int(half / (s[1] - s[0])), 1)
-    box = np.convolve(np.ones(n + 2 * k), np.ones(2 * k + 1), "valid")
-    q = np.stack([np.convolve(np.pad(q[:, c], k, mode="reflect", reflect_type="odd"), np.ones(2 * k + 1), "valid") / box for c in (0, 1)], axis=1)
+    for sweep in E.sweeps:
+        q[:, 1] = np.maximum(q[:, 1], np.interp(q[:, 0], *sweep, left=0, right=0))
     t = np.gradient(q, axis=0)
     t /= np.linalg.norm(t, axis=1, keepdims=True)
     N = np.c_[-t[:, 1] * way, t[:, 0] * way]
     return s, q, N
 
 
-def ring_ribs(E, ring, count, width=1.5, n=60, skip=()):
+def ring_ribs(E, ring, count, width=1.5, n=60, skip=(), posts=()):
     """The thin curved ribs across the corner between a manifold ring and the wall, as one mesh. Each has a flat top of even width, a concave root that
     runs out into the wall, and ends that sink below it."""
     if not count:
@@ -860,6 +884,9 @@ def ring_ribs(E, ring, count, width=1.5, n=60, skip=()):
     at = [2 * math.pi * (i + 0.5) / count for i in range(count)]
     reach = lambda a, half: abs((a + math.pi) % (2 * math.pi) - math.pi) * foot[n // 2, 1] < half + w + 0.8
     keep = [a for a in at if not any(reach(a - c, half) for c, half in skip)]      # none where a port, a lug or a fin stands
+    line = np.c_[foot, np.zeros(n)]
+    clear = lambda a: all(np.linalg.norm(np.cross(q - p, d), axis=1)[(q - p) @ d > 0].min(initial=99) > R + w + 1.0 for p, d, R in posts for q in [np.c_[line[:, 1] * np.cos(a + turn), line[:, 1] * np.sin(a + turn), -line[:, 0]]])
+    keep = [a for a in keep if clear(a)]
     return spread(one, keep) if keep else None
 
 
@@ -867,14 +894,6 @@ def _taken(E, ring):
     """[(angle, half width mm)] of what already stands across the corner of this ring."""
     lo, hi = sorted((ring.tangent[0], ring.foot[0] + ring.way * 0.95 * ring.rho))
     out = []
-    for p in ports(E):
-        q = p["root"] + (p["face"] - p["root"]) * np.linspace(0, 1, 40)[:, None]
-        near = q[(-q[:, 2] > lo - p["R"] * 0.6) & (-q[:, 2] < hi + p["R"] * 0.6)]
-        if len(near):
-            a = np.arctan2(near[:, 1], near[:, 0])
-            flat = np.unwrap(a)
-            mid = (flat.min() + flat.max()) / 2
-            out.append((mid, p["R"] + 3.0 + np.ptp(flat) / 2 * ring.foot[1]))
     for tool, angles in (fins(E, getattr(E, "fin_start", FIN_STARTS[0])), lugs(E)):
         if tool is not None:
             box = tool.bounding_box()
@@ -908,6 +927,16 @@ def channel_ribs(E, step=0.8):
         nz = np.tile([0, 0, 1.0 if end == 0 else -1.0], (4, 1))
         out.append((q, nz, np.array([[0, 1, 2], [0, 2, 3]])[:, ::-1 if flip else 1]))
     return outward(spread(merge(out), [2 * math.pi * k / n for k in range(n)]))
+
+
+def channel_paths(E, points=160):
+    """The middle line of every coolant channel, (channels, points, 3), from the coolant inlet at the exit to the head."""
+    w = E.P["wall"]
+    n = int(w["n9"]) * int(w["branches"][0])
+    us = np.linspace(E.cap, 0, points)
+    r = np.interp(us, E.u, E.rl) + 0.5 * np.interp(us, E.u, np.asarray(w["h"], float))
+    th = (-1 if E.P["frame"]["lefthand"] else 1) * np.interp(us, E.u, np.asarray(w["Phi"], float)) + math.radians(E.P["frame"]["phase_deg"])
+    return np.stack([np.c_[r * np.cos(th + a), r * np.sin(th + a), -us] for a in 2 * math.pi * np.arange(n) / n])
 
 
 def outward(mesh):
@@ -982,9 +1011,10 @@ def collect(M, tol=0.03, angle=0.25, coarse=1.0, pieces=False):
     `coarse` widens the steps of the ribs and the engraving. `pieces` adds the two closed walls as they stand before the rest is on (build-inner, build-outer). They are not part of the finished picture."""
     E, out, sets = M.E, {}, {}
     for _, V, N, F in triangles(M.whole, tol, angle):
-        cut = finish(M, V, N)
+        piece = stage(M, V)
+        cut = None if piece.startswith("fins") else finish(M, V, N)
         turn = np.cross(cut[1], V - cut[0]) if cut else None      # as long as the distance from the axis, mm
-        sets.setdefault((stage(M, V), "faced" if cut else "printed"), []).append((V, N, F, turn))
+        sets.setdefault((piece, "faced" if cut else "printed"), []).append((V, N, F, turn))
     for (piece, kind), sheets in sets.items():
         V, N, F = merge([s[:3] for s in sheets])
         out[f"body-{piece}" if kind == "printed" else f"body-{piece}-{kind}"] = dict(kind=kind, V=V, N=N, F=F, turn=np.concatenate([s[3] for s in sheets]) if kind == "faced" else None)
@@ -992,9 +1022,12 @@ def collect(M, tol=0.03, angle=0.25, coarse=1.0, pieces=False):
         for name, shape in (("build-inner", M.inner), ("build-outer", M.stages["wall"])):
             V, N, F = merge([t[1:] for t in triangles(shape, tol, angle)])
             out[name] = dict(kind="printed", V=V, N=N, F=F, turn=None)
+        a, z = np.meshgrid(np.linspace(0, 2 * math.pi, 181), np.linspace(0, E.t, 2), indexing="ij")
+        V, N, F = sheet(np.stack([E.rg[0] * np.cos(a), E.rg[0] * np.sin(a), z], axis=-1))      # the bore of the flange, which is one face with the chamber in the finished engine
+        out["build-flange"] = dict(kind="printed", V=V, N=-np.c_[V[:, :2] / E.rg[0], 0 * V[:, 2]], F=F if N[0] @ V[0] < 0 else F[:, ::-1], turn=None)
     more = {"channel-ribs": channel_ribs(E, 0.8 * min(coarse, 2.0))}
     for name, ring, n in zip(("ring-ribs-head", "ring-ribs-exit"), (E.head, E.exit), E.ring_ribs):
-        got = ring_ribs(E, ring, n, n=int(60 / min(coarse, 2.0)), skip=_taken(E, ring))
+        got = ring_ribs(E, ring, n, n=int(60 / min(coarse, 2.0)), skip=_taken(E, ring), posts=[(p["root"] - 0.5 * p["R"] * p["d"], p["d"], p["R"]) for p in ports(E)])
         if got:
             more[name] = outward(got)
     for k, (_, mode, mesh) in enumerate(marks(E, coarse)):
@@ -1106,7 +1139,7 @@ def _child(tmp):
         got = view(P, config)
     else:
         M = Model(P, config)
-        got = collect(M), M.notes
+        got = collect(M, pieces=True), M.notes
     part = Path(tmp) / "part"
     part.write_bytes(pickle.dumps(got))
     part.replace(Path(tmp) / "out")

@@ -32,7 +32,7 @@
     ['rib', 2, 'Ribs between the channels', RegExp(P_ + 'channel-ribs$'), cam('rib')],
     ['outer', 2.5, 'Outer wall and channel manifolds', RegExp(P_ + 'build-outer$'), cam('outer')],
     ['flow', 6, 'Coolant flow', null, cam('flow')],
-    ['flange', 2, 'Flange', RegExp(P_ + 'body-flange'), [[-62, 22, 0.8, 0.2], [-50, 18, 0.62, 0.12]]],
+    ['flange', 2, 'Flange', RegExp(P_ + '(body|build)-flange'), [[-62, 22, 0.8, 0.2], [-50, 18, 0.62, 0.12]]],
     ['body', 3, 'Mounts and ribs', RegExp(P_ + '(body-(lugs|fins)|ring-ribs|isogrid|mount)'), [[-20, 24, 0.95, 0.45], [28, 26, 0.8, 0.5]]],
     ['ports', 2.5, 'Ports and fittings', RegExp(P_ + '(body-ports|thread-|fit-)'), [[28, 26, 0.9, 0.5], [-8, 30, 0.72, 0.4]]],
     ['eng', 2, 'Engraving', RegExp('^fit-eng-|' + P_ + 'mark'), cam('eng')],

@@ -21,6 +21,14 @@ def config():
         return yaml.safe_load(fh)
 
 
+def test_the_build_up_has_a_label_for_every_step():
+    pytest.importorskip("bpy")
+    from bsep_sim.cad import build_scene
+    assert set(build_scene.LABELS) == set(build_scene.STEPS) and sum(build_scene.STEPS.values()) == 36      # s, at 24 a second
+    assert render_tasks.KINDS["build"]["frames"] == 36 * 24
+    assert [build_scene.ease(x) for x in (-1, 0, 0.5, 1, 2)] == [0, 0, 0.5, 1, 1]
+
+
 def test_the_body_is_closed_and_follows_the_design():
     P = params.params_json(CONFIG)
     V, F = hero.surface(P, h=2.5)
@@ -73,6 +81,10 @@ def test_a_render_reports_progress_and_can_be_cancelled(monkeypatch, tmp_path):
     assert job["state"] == "done" and (tmp_path / job["name"]).read_bytes() == b"png"
     assert seen == [("Rendering, sample 48 of 96", pytest.approx(0.55))]
 
+    video = render_tasks.Job(render_tasks.check(config()), "build", "blender")
+    video.watch("00:14.5  render  | Video append frame 432\n")
+    assert (video.step, video.frac) == ("Rendering frame 432 of 864", pytest.approx(0.55))
+
     hold[0] = True
     render_tasks.start(config(), "turntable")
     with pytest.raises(ValueError, match="already running"):
@@ -91,6 +103,21 @@ def test_the_routes_say_what_is_missing(monkeypatch):
         assert r.status_code == 400 and "Blender" in r.json()["error"]
         assert c.post("/api/render/body", json={"config": {}}).status_code == 400
         assert c.get("/files/render/..%5Cx.png").status_code == 404
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(render_tasks.find_blender() is None, reason="Blender is not installed")
+def test_blender_writes_the_build_up(monkeypatch, tmp_path):
+    pytest.importorskip("build123d")
+    monkeypatch.setattr(render_tasks, "OUT", tmp_path)
+    monkeypatch.setattr(render_tasks, "_job", [])
+    for k, v in dict(samples=1, size=(96, 54), frames=12).items():
+        monkeypatch.setitem(render_tasks.KINDS["build"], k, v)
+    render_tasks.start(config(), "build")
+    render_tasks._job[0].thread.join(900)
+    job = render_tasks.status()["job"]
+    assert job["state"] == "done", job["error"]
+    assert b"ftyp" in (tmp_path / job["name"]).read_bytes()[:16]
 
 
 @pytest.mark.slow

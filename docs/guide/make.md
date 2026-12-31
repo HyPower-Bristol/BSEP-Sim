@@ -189,7 +189,7 @@ The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength ch
 <figcaption>The full render look.</figcaption>
 </figure>
 
-With Blender 4.0 or later installed, the same page also renders a picture or a turntable of the same engine with traced light. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
+With Blender 4.0 or later installed, the same page also renders a picture, a turntable or a 36 s build-up video of the same engine with traced light. The build-up video puts the engine together from the pieces of its own solid, with close-ups of the throat, a fitting and the engraving. Its coolant streaks follow the real channels, but their speed and colour are illustrative. Cut engraving is left out of it. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
 
 ### Build-up animation
 

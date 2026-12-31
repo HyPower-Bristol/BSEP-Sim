@@ -1,10 +1,10 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The full render in the app: the blended look body (bsep_sim/cad/hero.py) for the live view, and pictures and turntable videos of it made by Blender.
+"""The full render in the app: the blended look body (bsep_sim/cad/hero.py) for the live view, and pictures, turntable and build-up videos of it made by Blender.
 
   POST /api/render/body   {config, draft}          the meshes the 3-D view draws, coarse and quick with `draft`
   GET  /api/render                                 {blender, how, job}
-  POST /api/render        {config, kind}           start a render (kind still or turntable); one at a time
+  POST /api/render        {config, kind}           start a render (kind still, turntable or build); one at a time
   POST /api/render/cancel                          stop it
   GET  /files/render/{name}                        a finished picture or video
 
@@ -31,8 +31,8 @@ import yaml
 SCENE = Path(__file__).resolve().parents[1] / "cad" / "hero_scene.py"
 HOW = ("Blender is needed for the full render and was not found. Install Blender 4.0 or later from blender.org/download "
        "(on a Mac, drag it to Applications), or set the variable BSEP_BLENDER to the program's path, then press Check again.")
-KINDS = dict(still=dict(view="full", samples=96, size=(1800, 2600), ext="png"), turntable=dict(view="turn", samples=24, size=(1920, 1080), ext="mp4"))
-FRAMES = 192
+KINDS = dict(still=dict(view="full", samples=96, size=(1800, 2600), ext="png"), turntable=dict(view="turn", samples=24, size=(1920, 1080), ext="mp4", frames=192),
+             build=dict(view="build", samples=32, size=(1920, 1080), ext="mp4", frames=864))
 OUT = Path(tempfile.gettempdir()) / "bsep_render"
 
 
@@ -130,11 +130,14 @@ class Job:
         k = KINDS[self.kind]
         frame = re.match(r"Fra:(\d+) ", line)
         sample = re.search(r"Sample (\d+)/(\d+)", line)
+        done = re.search(r"append frame (\d+)", line)      # what newer versions of Blender say of a video
+        if done and "frames" in k:
+            self.step, self.frac = f"Rendering frame {done.group(1)} of {k['frames']}", 0.1 + 0.9 * int(done.group(1)) / k["frames"]
         if not frame or not sample:
             return
         f, part = int(frame.group(1)), int(sample.group(1)) / int(sample.group(2))
-        if k["view"] == "turn":
-            self.step, done = f"Rendering frame {f} of {FRAMES}", (f - 1 + part) / FRAMES
+        if "frames" in k:
+            self.step, done = f"Rendering frame {f} of {k['frames']}", (f - 1 + part) / k["frames"]
         else:
             self.step, done = f"Rendering, sample {sample.group(1)} of {sample.group(2)}", part
         self.frac = 0.1 + 0.9 * done
@@ -150,7 +153,7 @@ class Job:
                 self.step, self.frac = "Starting Blender", 0.1
                 OUT.mkdir(parents=True, exist_ok=True)
                 part = OUT / ("part_" + self.name)
-                self.call([self.blender, "-b", "--python-exit-code", "1", "-P", str(SCENE), "--", tmp, str(part), str(k["samples"]), k["view"], *map(str, k["size"]), str(FRAMES)], self.watch)
+                self.call([self.blender, "-b", "--python-exit-code", "1", "-P", str(SCENE), "--", tmp, str(part), str(k["samples"]), k["view"], *map(str, k["size"]), str(k.get("frames", 1))], self.watch)
                 if self.state == "running":
                     if not part.is_file():
                         raise RuntimeError("Blender finished without writing the file.")
@@ -173,7 +176,7 @@ def status():
 
 def start(config, kind):
     if kind not in KINDS:
-        raise ValueError("kind is still or turntable")
+        raise ValueError("kind is still, turntable or build")
     blender = find_blender()
     if not blender:
         raise ValueError(HOW)

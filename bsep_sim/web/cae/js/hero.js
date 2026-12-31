@@ -50,10 +50,10 @@
     if (!st) return h + '<div class="hint">Looking for Blender.</div>';
     if (!st.blender) return h + '<div class="note">' + H(st.how) + '</div><div class="act"><button class="bt sm" data-hero="check">Check again</button></div>';
     if (look !== 'full') h += '<div class="act"><button class="bt sm" data-hero="look">Show the finished body in the 3-D view</button></div>';
-    h += '<div class="act"><button class="bt sm def" data-hero="still"' + (running() ? ' disabled' : '') + '>Render picture</button><button class="bt sm" data-hero="turntable"' + (running() ? ' disabled' : '') + '>Render turntable video</button>'
+    h += '<div class="act"><button class="bt sm def" data-hero="still"' + (running() ? ' disabled' : '') + '>Render picture</button><button class="bt sm" data-hero="turntable"' + (running() ? ' disabled' : '') + '>Render turntable video</button><button class="bt sm" data-hero="build"' + (running() ? ' disabled' : '') + '>Render build-up video</button>'
       + (running() ? '<button class="bt sm" data-hero="cancel">Cancel</button>' : '') + '</div>';
     if (failed) h += '<div class="note">' + H(failed) + '</div>';
-    if (!j) return h + '<div class="hint">A picture takes minutes, a video much longer, more so without a graphics card Blender can use. The app stays usable.</div>';
+    if (!j) return h + '<div class="hint">A picture takes minutes, a video hours, and up to a day for the 36 s build-up without a graphics card Blender can use. The app stays usable.</div>';
     if (j.state === 'running') h += '<progress max="1" value="' + j.frac + '" style="width:100%"></progress><div class="note" role="status">' + H(j.step) + ', ' + clock(j.seconds) + '</div>';
     if (j.state === 'cancelled') h += '<div class="note" role="status">Cancelled. Nothing was saved.</div>';
     if (j.state === 'failed') h += '<div class="note" role="status">The render failed: <pre style="white-space:pre-wrap">' + H(j.error) + '</pre></div>';

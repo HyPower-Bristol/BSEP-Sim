@@ -3,6 +3,7 @@ cad/artwork.py,test_solid.py,cad-parts.md,no-numbers,
 cad/body.py,test_body.py,cad-parts.md,no-numbers,
 cad/body_shapes.py,test_body.py,cad-parts.md,no-numbers,
 cad/build.py,,,no-numbers,alpha
+cad/build_scene.py,test_hero.py,cad-parts.md,no-numbers,
 cad/cache.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_cache_removes_the_oldest_builds_and_nothing_else,
 cad/checks.py,test_cad.py,,test:tests/test_cad.py::test_overhang_on_known_shapes,alpha
 cad/collector.py,test_collector.py,cad-parts.md,test:tests/test_collector.py::test_sizes_by_hand,

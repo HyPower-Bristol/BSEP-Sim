@@ -388,7 +388,7 @@ def picture(P, config, out):
         lettering, notes = marks(P)
         made |= lettering
         notes.append(solid.INSTALL if isinstance(e, ImportError) else f"the detailed engine ({type(e).__name__}: {e})")
-    solid.write_npz(Path(out) / "engine.npz", made, colour=np.array(G["colour"]))
+    solid.write_npz(Path(out) / "engine.npz", made, colour=np.array(G["colour"]), channels=solid.channel_paths(solid.Engine(P, config)))
     return notes
 
 
