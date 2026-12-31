@@ -69,6 +69,7 @@ def test_both_legs_of_a_jacket_count_for_the_rib():
 
 
 def test_the_kept_measurement_follows_the_channels():
+    pl._DONE.clear()                    # a full cache left by other tests would drop `a` when `b` is added
     c = _demo()
     run = lambda q: an.analyze(q.model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)       # noqa: E731
     a, b = pl.measured(run(c)), pl.measured(run(_demo(dict(helix_deg=40.0))))
