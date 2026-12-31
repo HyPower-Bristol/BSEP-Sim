@@ -46,7 +46,7 @@ const H = 'video/mp4;codecs=avc1.640028', V8 = 'video/webm;codecs=vp8';
 const out = [can(H, 'video/mp4', V8), can(V8, 'video/webm'), can(H, 'video/mp4'), can()];
 delete globalThis.MediaRecorder; out.push(videoTypes());
 console.log(JSON.stringify(out));"""
-    out = json.loads(subprocess.run(["node", "-e", fn + run], capture_output=True, text=True, check=True, timeout=60).stdout)
+    out = json.loads(subprocess.run(["node", "-e", fn + run], capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout)
     high, vp8 = "video/mp4;codecs=avc1.640028", "video/webm;codecs=vp8"
     assert out == [[high, vp8], [vp8, vp8], [high, "video/mp4"], [None, None], []]
 
@@ -64,5 +64,5 @@ def test_the_narrow_colour_key_runs_from_low_to_high():
     a = src.index("  const swatch = ")
     b = src.index("\n", src.index("const SLIM = 500"))
     run = "const NB = () => 2, palN = () => ['#0000ff', '#ff0000'];" + src[a:b] + "console.log(legStrip('Mach', 0, 4, v => v.toFixed(1)))"
-    out = subprocess.run(["node", "-e", run], capture_output=True, text=True, check=True, timeout=60).stdout
+    out = subprocess.run(["node", "-e", run], capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout
     assert "to right,#0000ff" in out and [float(x) for x in re.findall(r"<span>([\d.]+)</span>", out)] == [0, 1, 2, 3, 4]
