@@ -1,7 +1,8 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Video data of a nozzle start-up run (plume_case with `startup`): the field pictures of the run on a regular grid of the
-half plane through the axis, for every frame, and the settled flow as the mean of the last frames. Gzipped JSON, one byte a value.
+"""Video data of two kinds of CFD run, as gzipped JSON. A nozzle start-up (plume_case with `startup`): the field pictures on a
+regular grid of the half plane through the axis for each frame, and the settled flow as the mean of the last frames, one byte a
+value. The built-in fuel manifold (collector_case): streamlines of the time-averaged flow through the ring and the ring's surface.
 
     python -m bsep_sim.cfd.movie RUN_FOLDER OUT.json.gz
 """
@@ -16,17 +17,20 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from matplotlib.tri import LinearTriInterpolator, Triangulation
 from scipy.spatial import cKDTree
 
 from . import fields
 from . import openfoam as of
 
-NX, NR = 240, 80
-LENGTH, WIDTH = 5.0, 1.5    # picture behind the exit and out from the axis, exit diameters
+NX, NR = 360, 112
+LENGTH, WIDTH = 5.0, 1.3    # picture behind the exit and out from the axis, exit diameters
 SETTLED_PART = 0.2          # the last fifth of the frames make the settled flow
+EARLY, LATE_EVERY = 0.8e-3, 4   # s. Every frame is kept up to EARLY, every LATE_EVERY-th after it (all of them settle the flow)
 DEMO = Path(__file__).resolve().parents[2] / "data/verification/plume_startup/demo.json.gz"
+MANIFOLD = DEMO.with_name("manifold.json.gz")
 QUANT = {"p": ("Static pressure, absolute", "bar"), "mach": ("Mach number", ""), "T": ("Static temperature", "K"),
-         "speed": ("Speed", "m/s")}
+         "schlieren": ("Density gradient (schlieren look)", "")}
 
 
 def _frames(folder):
@@ -56,15 +60,20 @@ def build(folder, nx=NX, nr=NR):
     X, Rr = np.meshgrid(x, r)
     wall = np.interp(X, st["x_wall"], st["r_wall"])
     fluid = (X > xe) | (Rr <= wall)
-    times, data, idx = [], [], None
+    # The wedge solution has a thin numerical streak in the cells on the axis. The picture holds the value two cells out there, where
+    # symmetry wants no slope anyway. The solver's own values are not changed.
+    flat = np.column_stack((X.ravel(), np.maximum(Rr, 2.0 * (d / 2) / (meta["cells_across"] / 2)).ravel()))
+    times, data, grid = [], [], None
     for t, p, U, T in _frames(folder):
-        if idx is None:
+        if grid is None:
             pts = np.column_stack((p[:, 0], p[:, 1]))
-            # nearest cell: what the solver holds there, nothing is invented between cells
-            idx = cKDTree(pts).query(np.column_stack((X.ravel(), Rr.ravel())))[1]
-        pr, Tg, u, v = p[idx, 3], T[idx, 3], U[idx, 3], U[idx, 4]
+            grid = (Triangulation(pts[:, 0], pts[:, 1]), cKDTree(pts).query(flat)[1])
+        row = []
+        for v in (p[:, 3], T[:, 3], U[:, 3], U[:, 4]):     # straight lines between cell centres, the nearest cell at the edges
+            a = LinearTriInterpolator(grid[0], v)(flat[:, 0], flat[:, 1])
+            row.append(np.where(np.ma.getmaskarray(a), v[grid[1]], a.data))
         times.append(t)
-        data.append(np.array((pr, Tg, u, v), dtype=np.float32))
+        data.append(np.array(row, dtype=np.float32))
     if len(data) < 10:
         raise of.OpenFOAMError(f"a video needs at least 10 frames, {folder} holds {len(data)}")
     data = np.array(data)                                   # frame, quantity, point
@@ -74,19 +83,22 @@ def build(folder, nx=NX, nr=NR):
 
     def derived(q):
         p, T, u, v = q
-        s = np.hypot(u, v)
-        return dict(p=p / 1e5, mach=s / np.sqrt(g * R * np.maximum(T, 1.0)), T=T, speed=s)
+        rho = (p / (R * np.maximum(T, 1.0))).reshape(nr, nx)
+        # across the wall there is no gas, so no gradient is taken there
+        grad = np.hypot(*(np.where(fluid, g, 0.0) for g in np.gradient(np.where(fluid, rho, np.nan), r, x)))
+        return dict(p=p / 1e5, mach=np.hypot(u, v) / np.sqrt(g * R * np.maximum(T, 1.0)), T=T, schlieren=np.nan_to_num(grad).ravel())
 
     n = max(2, round(len(data) * SETTLED_PART))
     mean = data[-n:].mean(0)
     a, b = data[-n:][: n // 2, 0, f].mean(0), data[-n:][n // 2:, 0, f].mean(0)
     change = float(np.mean(np.abs(a - b)) / np.mean(np.abs(mean[0, f])))
-    # one scale for all frames and the settled flow. The top 0.2 % of values are clipped so one hot cell does not flatten the colours
-    all_ = [derived(q) for q in data] + [derived(mean)]
+    keep = [i for i, t in enumerate(times) if t <= EARLY or i % LATE_EVERY == 0 or i == len(times) - 1]
+    # one scale for all frames and the settled flow. The highest values are clipped so one hot cell does not flatten the colours
+    all_ = [derived(data[i]) for i in keep] + [derived(mean)]
     ranges = {}
     for k in QUANT:
         v = np.concatenate([a[k][f] for a in all_])
-        hi = float(np.quantile(v, 0.998))
+        hi = float(np.quantile(v, 0.98 if k == "schlieren" else 0.998))
         lo = float(v.min()) if k in ("p", "T") else 0.0
         if k == "p":
             lo = max(lo, 0.01)
@@ -105,19 +117,69 @@ def build(folder, nx=NX, nr=NR):
         version=1, name=job["name"], cells=job["cells"], cells_across=meta["cells_across"], state=job["state"], end=job["time"],
         nx=nx, nr=nr, x0=float(x[0]), x1=float(x[-1]), r1=float(r[-1]), x_exit=xe, d_exit=d,
         wall=dict(x=st["x_wall"], r=st["r_wall"]), gas=dict(p0=p0, T0=gas["T0"], p_amb=gas["p_amb"], gamma=g),
-        ramp=st["ramp"], times=times, fluid=base64.b64encode(f.astype(np.uint8).tobytes()).decode(),
+        ramp=st["ramp"], times=[times[i] for i in keep], fluid=base64.b64encode(f.astype(np.uint8).tobytes()).decode(),
         quantities={k: dict(label=v[0], unit=v[1], **ranges[k]) for k, v in QUANT.items()},
-        frames=[pack(q) for q in data],
+        frames=[pack(data[i]) for i in keep],
         steady=dict(fields=pack(mean), t_from=times[-n], t_to=times[-1], change=change,
                     u=_pack(mean[2], -umax, umax), v=_pack(mean[3], -umax, umax), umax=umax),
     )
 
 
+def manifold(folder, step=0.25, per_hole=5, seed=0):
+    """Streamlines (mm) of the time-averaged flow of a finished collector run, from the holes of the jacket channels to the ends
+    of the transfer passages, and the surface of the flow space."""
+    from bsep_sim.cad import collector
+
+    from . import collector_case as cc
+    folder = Path(folder)
+    res = cc.read(folder)
+    c = cc.Collector(**of.status(folder)["meta"]["ring"])
+    times = sorted((d for d in folder.iterdir() if d.is_dir() and d.name.replace(".", "").isdigit() and (d / "C").is_file()), key=lambda d: float(d.name))
+    if not times or c.version == "topology":
+        raise of.OpenFOAMError("no velocity field to draw: a finished run of the simple or tuned manifold is needed")
+    U, C = cc._internal(times[-1] / "UMean"), cc._internal(times[-1] / "C") * 1e3
+    tree, cell = cKDTree(C), of.status(folder)["meta"]["cell"] * 1e3
+    s = c.sizes
+    V, F = collector.fluid(c.r_in * 1e3, 0.0, c.n * c.area * 1e6, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"],
+                           passages=c.passages, bore=s["d"])[:2]
+
+    def velocity(q):
+        d, i = tree.query(q, 6)
+        w = 1.0 / np.maximum(d, 1e-6) ** 2
+        return d[:, 0], (U[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+
+    # start in the holes, inside the radius of the jacket: a few cells of each of the channels
+    r = np.hypot(C[:, 1], C[:, 2])
+    hole = (r < c.r_in * 1e3 - 0.3 * c.hole_d * 1e3) & (C[:, 0] >= 0)
+    sector = np.round(np.arctan2(C[:, 2], C[:, 1]) / (2 * math.pi / c.n)).astype(int) % c.n
+    rng = np.random.default_rng(seed)
+    start = np.concatenate([rng.permutation(C[hole & (sector == j)])[:per_hole] for j in range(c.n)])
+    q, alive, lines = start.copy(), np.ones(len(start), bool), [[] for _ in start]
+    top = float(np.linalg.norm(U, axis=1).max())
+    for _ in range(1200):
+        d, u = velocity(q)
+        sp = np.linalg.norm(u, axis=1)
+        alive &= (d < 1.2 * cell) & (sp > 0.02 * c.v_passage)
+        if not alive.any():
+            break
+        for i in np.flatnonzero(alive):
+            lines[i].append([*q[i].round(2).tolist(), round(float(sp[i]), 2)])
+        mid = velocity(q + 0.5 * step * u / np.maximum(sp, 1e-9)[:, None])[1]
+        q = q + step * alive[:, None] * mid / np.maximum(np.linalg.norm(mid, axis=1), 1e-9)[:, None]
+    lines = [p for p in lines if len(p) > 8]
+    if not lines:
+        raise of.OpenFOAMError("no streamline could be traced from the channel holes")
+    return dict(version=1, kind="manifold", name=res["name"], cells=res["cells"], channels=c.n, passages=c.passages, settled=res["settled"],
+                dp_bar=res["dp"] / 1e5, spread=res["spread"], v_top=float(np.quantile([p[3] for line in lines for p in line], 0.99)) or top,
+                lines=lines, surface=dict(positions=np.round(V, 2).ravel().tolist(), triangles=np.asarray(F).ravel().tolist()))
+
+
 def write(folder, out):
+    make = manifold if of.status(folder)["meta"]["kind"] == "collector" else build
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "wb") as fh, gzip.GzipFile(fileobj=fh, mode="wb", mtime=0, filename="") as z:
-        z.write(json.dumps(build(folder), separators=(",", ":"), allow_nan=False).encode())
+        z.write(json.dumps(make(folder), separators=(",", ":"), allow_nan=False).encode())
     return out
 
 

@@ -122,11 +122,14 @@ Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
 
 ![The CFD videos page with the start-up of the demo engine](../img/app/cfd-video.webp)
 
-- **Run:** the stored run of the demo engine, or your own. To make one: Results, Solver runs, "Start-up of the nozzle and plume of this engine". It needs OpenFOAM and takes over an hour.
-- **Start-up over time:** the time-resolved run, from still gas to full inlet pressure.
-- **Streamlines, moving slice, turned cutaway:** views of one settled flow. They move, but the flow in them does not change with time.
-- **Colour:** Mach number, pressure, temperature or speed.
-- **Save picture, Save video:** 1920 x 1080.
+| Control | What it gives |
+|---|---|
+| Run | The stored run of the demo engine, or your own. To make one, use "Start-up of the nozzle and plume of this engine" under Results, Solver runs. It needs OpenFOAM and takes over an hour |
+| Start-up over time | The time-resolved run, from still gas to full inlet pressure |
+| Streamlines, moving slice, turned cutaway | Views of one settled flow. They move, but the flow in them does not change with time |
+| Colour | Mach number, pressure, temperature, a schlieren look or a glowing plume look |
+| Fuel manifold: streamlines | The flow through the built-in fuel manifold of the demo engine |
+| Save picture, Save video | 1920 x 1080 |
 
 What the run leaves out is in [CFD videos](../models/cfd-video.md).
 

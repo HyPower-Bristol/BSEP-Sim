@@ -61,7 +61,7 @@ def _run(folder, case, n, p_of_frame):
 def test_the_video_data_holds_every_frame_and_the_mean_of_the_last(tmp_path, startup):
     _run(tmp_path / "r", startup, 20, lambda i: 1e5 * (i + 1))
     m = json.loads(gzip.decompress(movie.packed(tmp_path / "r")))
-    assert len(m["frames"]) == 20 and len(m["times"]) == 20
+    assert len(m["frames"]) == 12 == len(m["times"])          # all up to 0.8 ms, then every fourth and the last
     q = m["quantities"]["p"]
     byte = np.frombuffer(base64.b64decode(m["steady"]["fields"]["p"]), np.uint8)[0]
     assert np.exp(np.log(q["lo"]) + byte / 255 * np.log(q["hi"] / q["lo"])) == pytest.approx(18.5, rel=0.02)   # frames 17 to 20 bar
@@ -81,8 +81,22 @@ def test_too_few_frames_and_an_ordinary_run_are_refused(tmp_path, startup):
 
 def test_the_stored_demo_run_is_complete():
     m = json.loads(gzip.decompress(movie.DEMO.read_bytes()))
-    assert m["state"] == "finished" and len(m["frames"]) >= 100 and m["end"] == pytest.approx(cases.STARTUP[1], rel=1e-2)
+    assert m["state"] == "finished" and len(m["frames"]) >= 80 and m["end"] == pytest.approx(cases.STARTUP_FINE[1], rel=1e-2)
     assert len(base64.b64decode(m["frames"][-1]["mach"])) == m["nx"] * m["nr"]
+
+
+def test_the_stored_manifold_streamlines_run_from_the_holes_to_the_passages():
+    m = json.loads(gzip.decompress(movie.MANIFOLD.read_bytes()))
+    assert m["kind"] == "manifold" and m["channels"] == 24 and m["passages"] == 4 and m["settled"]
+    ends = np.array([line[-1][:3] for line in m["lines"]])
+    assert len(ends) > 100 and np.median(ends[:, 0]) < -4      # most leave the ring, along -x, through a passage
+    assert len(m["surface"]["triangles"]) % 3 == 0
+
+
+def test_an_ordinary_nozzle_run_has_no_manifold_streamlines(tmp_path):
+    of.write_case(cases.build("demo_plume_coarse"), tmp_path / "plain")
+    with pytest.raises((of.OpenFOAMError, KeyError, ValueError)):
+        movie.manifold(tmp_path / "plain")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -98,5 +112,14 @@ def test_a_streamline_follows_the_flow_and_stops_at_the_edge():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_the_start_of_the_video_runs_slower():
-    js = f"console.log(JSON.stringify(require({json.dumps(str(JS))}).schedule([1e-4, 1.5e-3, 1.6e-3])));"
-    assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) == [0, 0, 0, 1, 1, 1, 2]
+    js = f"const P = require({json.dumps(str(JS))}), t = [0.4e-3, 0.8e-3, 0.85e-3]; console.log(JSON.stringify([P.schedule(t), P.rate(t, 1, 20)]));"
+    order, rate = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert order == [0, 0, 0, 1, 1, 1, 2, 2] and rate == pytest.approx(0.4e-3 * 20 / 3)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_field_fades_outside_the_jet_and_stays_whole_in_the_nozzle():
+    js = f"""const P = require({json.dumps(str(JS))}), m = {{ x0: -0.1, x1: 0.4, r1: 0.08, x_exit: 0.05, d_exit: 0.06 }};
+      console.log(JSON.stringify([P.fade(m, 0, 0.03), P.fade(m, 0.15, 0.0), P.fade(m, 0.15, 0.08), P.fade(m, 0.4, 0.0), P.glow(300, 0, 1, 3000), P.glow(3000, 3, 2, 3000), P.still(0), P.still(1)]));"""
+    inside, axis, side, end, cold, hot, rest, moving = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert (inside, axis, side, end) == (1, 1, 0, 0) and cold[3] == 0 and hot[3] == 1 and (rest, moving) == (0, 1)

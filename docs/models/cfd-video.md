@@ -1,3 +1,13 @@
+---
+stage: nozzle
+no_source: "the page describes a run and views of its results. The flow model and its comparison with measured jets are on the plume pages"
+facts:
+  Gives: videos of an OpenFOAM nozzle start-up, of the settled flow after it and of streamlines in the built-in fuel manifold
+  features: [D10]
+  Known error: UNVALIDATED. Settled mass flow and vacuum thrust of the demo run agree with the 2-D solver within 1 %
+  Not covered: Valves, ignition, combustion, wall friction and flow separation
+  Code: "`bsep_sim/cfd/movie.py`, `bsep_sim/web/cae/js/cfd_video.js`, tests in `tests/test_cfd_video.py`"
+---
 # CFD videos
 
 Results, CFD videos plays a start-up of the nozzle and plume computed with OpenFOAM, and moving views of the settled flow at its end. All of it is UNVALIDATED.
@@ -16,15 +26,35 @@ Limits of the model:
 
 - One perfect gas, the combustion gas, everywhere, also as the still air outside. No combustion and no mixing.
 - Frictionless walls, so no boundary layer and no flow separation is predicted.
-- A coarse mesh (20 cells across the exit radius). No mesh study was made of the start-up.
+- A coarse mesh. The start-up was run on two meshes only, which is not a mesh study.
 
-The demo run is stored in `data/verification/plume_startup/demo.json.gz`.
+The demo video is from the case `demo_startup_fine` (40 cells across the exit radius, 2.4 ms), stored in
+`data/verification/plume_startup/demo.json.gz`. A run of your own uses 20 cells and 4 ms.
+
+## Two meshes
+
+The demo engine on 20 and on 40 cells across the exit radius. Values are means over 1.2 to 2.4 ms. Places are in exit diameters behind the exit.
+
+| | 20 cells | 40 cells |
+|---|---:|---:|
+| Cells in all | 17,030 | 54,196 |
+| Exit Mach number, mass averaged | 2.94 | 2.95 |
+| First weak compression on the axis | 0.59 d | 0.51 d |
+| Strongest pressure rise on the axis, read from the curve | about 1.85 d | about 1.95 d |
+
+In the settled state (each run's own second half) the mass flow is 1.327 and 1.314 kg/s and the vacuum thrust 3258 and 3264 N. The finer run is shorter. Between
+the two halves of its second half the thrust still moves by 1.9 %, against 0.04 % on the coarse run. The first compression is weak. The reading rule of
+`bsep outside` picks it on both meshes over this window, and on another window of the coarse run it picks the strong rise instead.
 
 ## The video data
 
-`bsep_sim/cfd/movie.py` puts pressure, temperature, Mach number and speed of every frame on a regular grid of the half plane, taking the nearest cell, one byte a
-value. The top 0.2 % of values are clipped on the colour scale. The settled flow is the mean of the last fifth of the frames. The page states how much the two
-halves of that fifth differ in pressure, which is the measure of how settled it is.
+`bsep_sim/cfd/movie.py` puts pressure, temperature, Mach number and the size of the density gradient of the frames on a regular grid of the half plane, along
+straight lines between cell centres, one byte a value. Inside two cells of the axis it holds the value two cells out, because the wedge solution has a thin
+numerical streak there. All frames up to 0.8 ms are kept and every fourth after that. The highest values are clipped on the colour scale. The settled flow is the
+mean of the last fifth of the frames. The page states how much the two halves of that fifth differ in pressure, which is the measure of how settled it is.
+
+Two looks have no scale. **Schlieren look** is brightness from the density gradient. It is not a line-of-sight schlieren image of the round jet. **Glowing plume**
+is brightness from temperature, speed and pressure, for presentation. It is not a radiation model.
 
 ```bash
 python -m bsep_sim.cfd.movie RUN_FOLDER OUT.json.gz
@@ -34,12 +64,19 @@ python -m bsep_sim.cfd.movie RUN_FOLDER OUT.json.gz
 
 | View | What moves | Changes with time in the flow? |
 |---|---|---|
-| Start-up over time | The computed frames. The first 1.5 ms are shown 3 times slower than the rest | Yes |
+| Start-up over time | The computed frames. The first 0.8 ms plays slower, and the frame says how much flow one second holds | Yes |
 | Streamlines | Marks spaced equally in time of flight along streamlines | No, one settled solution |
 | Moving slice | A cross-section station along the engine | No |
-| Turned cutaway | The view point | No |
+| Turned cutaway | The view point, swung about the upright axis | No |
+| Fuel manifold streamlines | Marks along streamlines of the time-averaged flow, and the view point | No |
 
 A cross-section and a cutaway are exact copies of the half plane turned about the axis, because the solution is axisymmetric.
+
+## Fuel manifold
+
+Streamlines of the built-in manifold of the demo engine, from the stored coarse run of the case `demo_collector_coarse` (the
+[collector CFD](../verification/collector-cfd.md)), in `data/verification/plume_startup/manifold.json.gz`. They start in the holes of the 24 jacket channels
+and follow the time-averaged velocity. Some lines stop inside the ring where the flow is slow.
 
 ## Export
 

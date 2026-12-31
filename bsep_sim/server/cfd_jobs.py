@@ -282,8 +282,8 @@ def add_routes(app, body, root=None):
         return Response(data, media_type="application/json", headers={"Content-Encoding": "gzip"})
 
     @route("GET", "/movie")
-    async def cfd_demo_movie():
-        return gz(await call(movie.DEMO.read_bytes))
+    async def cfd_demo_movie(kind: str = "startup"):
+        return gz(await call((movie.MANIFOLD if kind == "manifold" else movie.DEMO).read_bytes))
 
     @route("GET", "/jobs/{jid}/movie")
     async def cfd_movie(jid: str):
