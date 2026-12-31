@@ -189,19 +189,17 @@ def _diag(v):      # temporary
     import re
     c = coolant_case.from_config(DEMO, 8)
     f = c.files
-    if v == "a":
-        f["system/solid/fvSolution"] = f["system/solid/fvSolution"].replace("tolerance 1e-9; relTol 0.1;", "tolerance 1e-14; relTol 0; maxIter 2000;")
-    if v == "b":
-        k = "constant/solid/thermophysicalProperties"
-        x = re.findall(r"\(([^() ]+) ([^() ]+)\)", re.search(r"kappa (\(\(.*?\)\));", f[k])[1])
-        f[k] = re.sub(r"kappa \(\(.*?\)\);", f"kappa (({x[0][0]} 20000) ({x[-1][0]} 20000));", f[k])
-    if v == "c":
-        k = "system/solid/fvSchemes"
-        f[k] = f[k].replace("corrected", "uncorrected").replace("limited 0.667", "uncorrected")
+    k = "system/solid/fvSolution"
+    if v == "d":
+        f[k] = f[k].replace("equations { h 1; }", "equations { h 0.7; }")
+    if v == "e":
+        f[k] = f[k].replace("equations { h 1; }", "equations { h 0.3; }")
+    if v == "f":
+        f[k] = f[k].replace("equations { h 1; }", "equations { h 0.7; }").replace("nNonOrthogonalCorrectors 1", "nNonOrthogonalCorrectors 0")
     return c
 
 
-for _v in "abc":
+for _v in "def":
     CASES["demo_coolant_diag" + _v] = lambda v=_v: _diag(v)
     TITLES["demo_coolant_diag" + _v] = "diag"
 
