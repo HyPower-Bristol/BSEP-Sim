@@ -159,6 +159,16 @@ Bartz is `bsep_sim.heat.bartz.h_gas` with C = 0.026 and q = h (T_0 − T_w). It 
 
 `tools/gas_side_jpl_cfd.py` reproduces the table. `--bartz-only` gives the Bartz column without OpenFOAM, and `--model SpalartAllmaras` and `--first 0.25` give the variants.
 
+### Does Bartz err on the safe side at engine pressures?
+
+Mostly yes, and not always. Safe here means a predicted heat flux above the measured one, so the wall and the coolant are predicted hotter than they are.
+
+- Laminarisation is not the whole reason for the high reading on run 262. At the throat the air data read 1.83 on run 262 (75 psia), 1.84 on run 298 (126 psia) and 2.19 on run 277 (226 psia). Run 275, at the highest pressure of 254 psia (17.5 bar), reads 2.31.
+- The combustion gas data are closer. The LOx and ethanol calorimeter at 13 to 26 bar reads 0.87 to 1.35 of measured at the throat circuit, so the equation was low on some tests, by up to 13 %.
+- No data here reaches 40 bar, the pressure of the demo engine, and none covers injector streaks or a bell nozzle. The margin at those conditions is unknown.
+
+The comparison evaluates the same equation as the cooling design: throat diameter, upstream throat radius of curvature (2 throat radii on this nozzle, from the chamber geometry in a design), gas properties at the stagnation state, mass flux at the throat, the wall temperature in the correction factor and q = h (T_0 − T_w). The design takes its properties from CEA and these comparisons take them from air data. The constant is not changed on this evidence.
+
 <a id="leads-for-turbulent-regime-validation"></a>
 ## Other data in the turbulent regime
 
