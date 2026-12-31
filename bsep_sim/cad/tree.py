@@ -143,10 +143,11 @@ def held(cfg, voxel=None, P=None):
 
 
 # What a build costs, from builds of the demo engine on GitHub's Mac (tools/cad_sizes.py). Per part: surface of the mesh in mm2 as triangles times voxel size squared,
-# the box it is built in, cm3, and seconds per million voxels of that box, which only the rings need. The rest is a fit: seconds and bytes of memory for the triangles.
-DEMO = dict(chamber=(335e3, 1500, 0.0), nozzle=(96.5e3, 420, 0.0), head_ring=(84.6e3, 510, 1.5), exit_ring=(89e3, 361, 4.1), flange=(47.3e3, 126, 0.0), assembly=(573e3, 4154, 0.0))
+# the box it is built in, cm3, then a fit of the time: seconds per million voxels of that box, which only the rings need, and per million triangles.
+DEMO = dict(chamber=(335e3, 1500, 0.0, 35.0), nozzle=(96.5e3, 420, 0.0, 35.0), head_ring=(84.6e3, 510, 1.5, 35.0), exit_ring=(89e3, 361, 4.1, 35.0),
+            flange=(47.5e3, 126, 0.0, 8.0), assembly=(573e3, 4154, 0.0, 35.0))
 DEMO_WALL = (259.79, 33.0)      # its length and largest outside radius, mm
-TRIANGLE_S, TRIANGLE_BYTES, BASE_BYTES = 35.0, 300.0, 0.3e9      # seconds per million
+TRIANGLE_BYTES, BASE_BYTES = 300.0, 0.3e9
 
 
 def machine_bytes():
@@ -168,11 +169,11 @@ def forecast(P, node, voxel, built=None):
     built: the result of the same part at another voxel size, which knows this design and the speed of this machine."""
     if node.name not in DEMO:
         return None
-    area, box, cell_s = DEMO[node.name]
+    area, box, cell_s, triangle_s = DEMO[node.name]
     L, R = P["wall"]["L"] / DEMO_WALL[0], max(P["wall"]["ro"]) / DEMO_WALL[1]
     area, box, speed = area * L * R, box * L * R * R, 1.0
     count = lambda h: (area / h ** 2, 1e3 * box / h ** 3)
-    cost = lambda h: (cell_s * count(h)[1] + TRIANGLE_S * count(h)[0]) / 1e6
+    cost = lambda h: (cell_s * count(h)[1] + triangle_s * count(h)[0]) / 1e6
     if built and built.get("triangles"):
         area = built["triangles"] * built["voxel_mm"] ** 2
         speed = built["seconds"] / cost(built["voxel_mm"]) if built.get("seconds") else 1.0

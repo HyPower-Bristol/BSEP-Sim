@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build one part of the demo engine at several voxel sizes and print the time, the file size, the memory and the checks of each, for the forecast in
-bsep_sim/cad/tree.py. On GitHub each line is also a note on the run. Usage: python tools/cad_sizes.py PART[+FEATURE...] VOXEL [VOXEL ...]"""
+"""Build one part of the demo engine, or of another config, at several voxel sizes and print the time, the file size, the memory and the checks of each, for the forecast in
+bsep_sim/cad/tree.py. On GitHub each line is also a note on the run. Usage: python tools/cad_sizes.py PART[+FEATURE...][@CONFIG] VOXEL [VOXEL ...]"""
 import sys
 import tempfile
 from pathlib import Path
@@ -14,12 +14,13 @@ from bsep_sim.engine import io
 MARKS = [dict(text="BSEP-SIM", place="chamber", mode="raised", size=0.012, station=0.5, angle=118.0, tilt=-90.0),
          dict(text="3 KN LOX/IPA", place="nozzle", mode="raised", size=0.006, station=0.6, angle=270.0), dict(text="BSEP", place="flange", mode="cut", size=0.005, angle=90.0)]
 FEATURES = dict({k: dict(mount=dict(type=k)) for k in ("lugs", "struts", "gimbal", "trunnion")}, **{k: dict(isogrid=dict(pattern=k)) for k in ("iso", "ortho", "diamond", "hex")},
-                marks=dict(engraving=dict(marks=MARKS)))
+                marks=dict(engraving=dict(marks=MARKS)), ribs=dict(body=dict(ribs={}, scallop=0.004)))
 
 
 def main(what, *voxels):
-    part, *features = what.split("+")
-    config = yaml.safe_load(Path("configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    names, _, design = what.partition("@")
+    part, *features = names.split("+")
+    config = yaml.safe_load(Path(design or "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     for f in features:
         config.update(FEATURES[f])
     path = Path(tempfile.mkdtemp()) / "cad_sizes.yaml"
