@@ -139,7 +139,7 @@ def test_a_crashed_kernel_is_run_again_without_the_rounding(monkeypatch):
 
         def poll(self):
             if len(runs) == 1:
-                (self.tmp / "log").write_text("fin root 1.6")
+                (self.tmp / "log").write_text("fin root 1.6", encoding="utf-8")
                 self.returncode = -11
             else:
                 (self.tmp / "out").write_bytes(solid.pickle.dumps("made"))
