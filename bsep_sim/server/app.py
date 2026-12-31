@@ -265,16 +265,6 @@ def create_app(workers=2, warm=True) -> FastAPI:
             return Response(collector.stl(V, F), media_type="model/stl", headers={"Content-Disposition": "attachment; filename=manifold_fluid_volume.stl"})
         return JSON(dict(_tris(V, F), sizes=used, volume_mm3=volume, tuned=collector.tuned(n_channels, area)))
 
-    @app.get("/api/outlet-line")
-    def outlet_line(x0: float, r0: float, x1: float, r1: float, radius: float):
-        try:
-            if not (0 < radius <= 50 and all(abs(v) < 1e4 for v in (x0, r0, x1, r1))):
-                raise ValueError("a size is out of range")
-            V, F = collector.line(x0, r0, x1, r1, radius)
-        except ValueError as e:
-            return JSON(dict(error=str(e)), status_code=400)
-        return JSON(_tris(V, F))
-
     eng_params = {}      # as body_params below, for the engraving page
 
     def _flange(body):
@@ -374,7 +364,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
         With `stl`, the mount's separate part as a finer STL file."""
         try:
             from bsep_sim.cad import body as feat
-            from bsep_sim.cad import fittings, mounts
+            from bsep_sim.cad import fittings, mounts, outlet
             spec, mount, grid, (P, thrust, cfg) = body_design(d)
             if d.get("stl"):
                 part = mounts.bracket(P, mount, 0.7) if mount else None
@@ -396,9 +386,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
                     f = getattr(cfg.fittings, port) if cfg.fittings else None
                     if f:
                         m = fittings.mesh(f.size, f.thread, f.file, f.flip)
-                        pipe = 12.7 * {"1/4": 0.25, "3/8": 0.375, "1/2": 0.5, "3/4": 0.75}[f.size] if not (cfg.collector and cfg.collector.route == "manifold") else None
-                        if not (port == "outlet" and pipe is None):
-                            fit[port] = (m["u_max_mm"], m["radius_mm"], pipe)
+                        if not (port == "outlet" and cfg.collector and cfg.collector.route == "manifold"):
+                            fit[port] = (m["u_max_mm"], m["radius_mm"])
                 rows = mounts.report(P, mount, thrust, coflow=bool(cfg.cooling) and cfg.cooling[0].direction == "co", fitting=fit)
                 meshes, notes = meshes + more, notes + why
                 checks = mount_checks.check_mount(P, mount, cfg, thrust)
@@ -412,9 +401,14 @@ def create_app(workers=2, warm=True) -> FastAPI:
                     iso = dict(zip(("rows", "checks", "faults"), grid_report(grid, grid_shell(grid, P, thrust, cfg), P, got[1])))
                 else:
                     notes.append("No room for a rib pattern between the manifold rings in the chosen range.")
-            zc0 = P["frame"]["zc0"]
+            zc0, boss = P["frame"]["zc0"], None
+            if not P.get("manifold") and P["defaults"]["ring_style"] == "outer":
+                V, F = outlet.boss_mesh(P)
+                meshes.insert(0, ("outlet-boss", V, F, feat.corner_normals(V, F)))
+                q = P["parts"]["head_ring"]["port"]
+                boss = [round(q["z_face"] - zc0, 4), *q["plug"][:2]]      # top face of the boss, view frame
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
-            return JSON(dict(notes=notes, rows=rows, checks=checks, body_checks=mount_checks.check_body(P, spec, cfg), iso=iso, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+            return JSON(dict(notes=notes, rows=rows, checks=checks, body_checks=mount_checks.check_body(P, spec, cfg), iso=iso, outlet=boss, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
         except Exception as e:      # an engine that cannot be drawn says why on the page

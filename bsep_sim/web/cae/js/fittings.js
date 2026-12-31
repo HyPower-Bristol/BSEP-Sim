@@ -14,7 +14,7 @@
     return null;
   };
   const mesh = (s, done) => get(key(s), url(s), done);
-  /* how the fuel leaves the jacket (config `collector`): the built-in manifold's mesh, or the line from the outlet fitting */
+  /* how the fuel leaves the jacket (config `collector`): the built-in manifold's mesh, or the outside port */
   const col = () => engine.cfg.collector || null, route = () => (col() || {}).route || 'port';
   let colUrl = '', colWhy = '';
   const manifold = (g, done) => {
@@ -32,7 +32,6 @@
     colUrl = '/api/collector?' + new URLSearchParams(p);
     return get(colUrl, colUrl, done);
   };
-  const line = (x0, r0, x1, radius, done) => { const u = '/api/outlet-line?' + new URLSearchParams({ x0: x0.toFixed(2), r0: r0.toFixed(2), x1: x1.toFixed(2), r1: 0, radius: radius.toFixed(2) }); return get(u, u, done); };
   /* 3-D CFD of the manifold (server/cfd_jobs.py): the result for this design, and what colours the preview */
   const cfd = { key: '', d: null, err: '', busy: '', paint: '' };
   const cfdNow = () => (cfd.key === engine.key() ? cfd : null);
@@ -92,7 +91,7 @@
     box.innerHTML = html + (why ? '<div class="note">Not shown: ' + H(why) + '</div>' : '')
       + (d && !why ? '<div class="v3l">Fluid volume ' + fmt(d.volume_mm3 / 1e3, 2) + ' mL</div><div class="act"><a class="bt sm" href="' + colUrl + '&stl=true" download>Save the fluid volume, STL</a></div>' : '')
       + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
-        : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings and a line takes the fuel from it to the injector. NOT CHECKED: the pressure drop of the line.') + '</div>'
+        : 'Preview in the Plain 3-D view. Choose the outlet fitting under Fittings to see it on the boss of the port. The line from it to the injector is not drawn or checked.') + '</div>'
       + (route() === 'manifold' && !why ? cfdHtml() : '');
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
@@ -140,5 +139,5 @@
   const chosen = () => ['inlet', 'outlet'].filter(spec).length;
   C.branch('9.9', { act: { label: 'Show in 3-D', run: () => { C.setView('3d'); const v = C.view3d.stageView(); if (v) { v.setCheck('axial', false); v.fit(); } }, off: () => (chosen() ? '' : 'Choose a size first') }, key: () => chosen() + ' of 2 chosen', st: () => ['idle', ''] });
   C.branch('9.10', { act: { label: 'Show in 3-D', run: () => { show(); const v = C.view3d.stageView(); if (v) v.fit(); } }, key: () => (route() === 'manifold' ? 'built-in manifold' : 'outside port'), st: () => ['idle', ''] });
-  C.FIT = { mesh, key, manifold, line, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', '', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', '', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
+  C.FIT = { mesh, key, manifold, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', '', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', '', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
 })(CAE);

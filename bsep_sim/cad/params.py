@@ -415,7 +415,7 @@ def build_params(cfg, **over):
         if head["zb"] < sl["head_z"]:
             raise CadInputError(f"the manifold ring is {head['H']:.1f} mm tall between its passages and the channel slots need {sl['head_z'] - head['za']:.1f} mm")
     elif outer:
-        voids, solids, port = _outlet.port(head, tab, p)
+        voids, solids, port = _outlet.port(head, tab, p, cfgo.fittings.outlet if cfgo.fittings else None)
         head.update(voids=voids, solids=solids, port=port)
     else:
         head.update(head_ports(head, flT, p, 0.0))
@@ -432,7 +432,7 @@ def build_params(cfg, **over):
         if outer:      # the flange keeps the size a bore through it would need, and reaches past the outlet's boss, which stands on it between two bolts
             old = head_ports(head, flT, p, float(np.interp(head["zb"], tab["z"], tab["ro"])))
             boss = head["port"]["centre_r"] + head["solids"][0]["r"]
-            rmax_head = max(rmax_head, old["port"]["centre_r"] + old["solids"][0]["r"], boss - p["bolt_d"] - 5.2)
+            rmax_head = max(rmax_head, old["port"]["centre_r"] + old["solids"][0]["r"])
             reach = max(rmax_head, boss)
         top = max(flT + max(v[1] for v in head["shell"]), head["port"].get("z_face", 0.0)) + 1.0
         head["bbox"] = [-reach - 0.5, -reach - 0.5, -1.0, reach + 0.5, reach + 0.5, top]
@@ -447,6 +447,13 @@ def build_params(cfg, **over):
         pas.append(_cyl((pas_r * c, pas_r * sn_, -1.0), (rin * c, rin * sn_, flT + p["pas_z_in"]), dd / 2))
     flange = dict(t=flT, R=R_f, pcd=pcd, bolt_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"], bore_clear=0.1,
                   voids=([] if outer else [head["voids"][0]]) + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
+    if outer and not manifold:      # a round lobe of the flange under the outlet's boss, which stands past the rim
+        axis = head["solids"][0]
+        flange["solids"] = [_cyl((axis["a"][0], axis["a"][1], 0.0), (axis["a"][0], axis["a"][1], flT), axis["r"])]
+        reach = max(R_f, boss) + 1.0
+        flange["bbox"] = [-reach, -reach, -0.5, reach, reach, flT + 0.5]
+        k = cfgo.cooling[0]
+        head["port"]["dp_bar"] = round(_outlet.passage_dp(head, k, k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction), 3)
     plate = dict(R=R_f, t=flT, bore_r=rb, pcd=pcd, hole_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"])
     parts = dict(head_ring=head, exit_ring=exitr, plate=plate)
     inj, inj_note = None, None

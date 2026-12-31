@@ -462,6 +462,9 @@ def ports(E):
         flip = lambda q: np.array([q[0], -q[1], -(q[2] - zc0)], float)      # build frame (z up from the flange face) to this one, a half turn about x
         a, c, d = flip(s["a"]), flip(s["b"]), np.array([d[0], -d[1], -d[2]])
         out.append(dict(name=name, root=a, face=c, d=d / np.linalg.norm(d), R=float(s["r"]), land=float(s["r"]) + (0.0 if abs(d[2]) > 0.99 else 3.0), bore=float(port["r"]), tap=E.P["defaults"]["inlet_tap_d"] / 2, depth=float(E.P["defaults"]["inlet_tap_depth"])))
+        if len(part.get("voids") or []) > 1:      # a sloped passage leads from the ring to the tapped hole
+            v = part["voids"][0]
+            out[-1]["passage"] = flip(v["a"]), flip(v["b"]), float(v["r"])
     return out
 
 
@@ -470,7 +473,7 @@ def port_boss(E, p):
     import build123d as b
     d, face, R = p["d"], p["face"], p["R"]
     out = math.hypot(*face[:2])
-    if abs(d[2]) > 0.99 and out - R < E.Rc + 2:
+    if abs(d[2]) > 0.99 and (out - R < E.Rc + 2 or "passage" in p):
         inside, wide = E.Rc - 0.6 * E.P["wall"]["clo"], R + 3.0
         foot = np.array([math.sqrt(inside ** 2 - wide ** 2), wide])
         to = np.array([out, 0.0]) - foot
@@ -566,7 +569,7 @@ class Model:
         cut = cavities(E)
         for p in self.ports:
             tip, d = p["face"], p["d"]
-            cut += [_cylinder(tip + d, tip - d * p["depth"], p["tap"]), _cylinder(p["root"] + 0.22 * p["R"] * d, tip - d * (p["depth"] - 0.5), min(p["bore"], p["tap"] - 1)),
+            cut += [_cylinder(tip + d, tip - d * p["depth"], p["tap"]), _cylinder(*p["passage"]) if "passage" in p else _cylinder(p["root"] + 0.22 * p["R"] * d, tip - d * (p["depth"] - 0.5), min(p["bore"], p["tap"] - 1)),
                     _cylinder(tip + 0.01 * d, tip - d * 1.6, p["tap"] + 1.6, p["tap"])]
         if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
             g, r = mounts.layout(P, P["mount"]), P["mount"]["bore"] * 500

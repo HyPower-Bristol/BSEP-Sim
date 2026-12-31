@@ -7,9 +7,11 @@
   const spec = () => engine.cfg.body || null;
   const floats = s => new Float32Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
   let now = '';
+  const port = () => !(engine.cfg.collector && engine.cfg.collector.route === 'manifold');      // an outside port has a boss to draw
+  const drawn = () => spec() || engine.cfg.mount || engine.cfg.isogrid || port();
   /* the meshes of the design as it stands, or null while they load (then `done` runs) and when they cannot be made */
   const meshes = done => {
-    if (!spec() && !engine.cfg.mount && !engine.cfg.isogrid) return null;
+    if (!drawn()) return null;
     now = JSON.stringify(engine.cfg);
     const e = got[now]; if (e) return e.d;
     const keys = Object.keys(got); if (keys.length > 5) keys.forEach(k => delete got[k]);

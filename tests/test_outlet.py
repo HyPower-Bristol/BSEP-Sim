@@ -6,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from shapely.geometry import Polygon
+from shapely.geometry.polygon import orient
 
 from bsep_sim.cad import body, checks, collector, injector, outlet, params, plates
 
@@ -32,14 +34,30 @@ def test_section_by_hand():
     assert (v0, u1) == (0.0, s) and v2 == pytest.approx(h) and (v3 - v2) / (s + 0.2) == pytest.approx(t)
 
 
-def test_outside_port_stands_beside_the_chamber_and_leaves_the_flange_whole():
+def test_outside_port_stands_beside_the_chamber_on_a_lobe_of_the_flange():
     P = build()
     head, q = P["parts"]["head_ring"], P["parts"]["head_ring"]["port"]
     assert "manifold" not in P and P["flange"]["voids"] == []
     assert q["centre_r"] - q["r"] >= P["wall"]["ro"][0] and q["axis"] == [0.0, 0.0, 1.0]
     assert q["centre_r"] - P["defaults"]["inlet_tap_d"] / 2 >= P["wall"]["ro"][0] + P["defaults"]["ring_wall"] - 1e-3
     assert head["solids"][0]["a"][2] < P["frame"]["zc0"]      # into the flange, or the voxels keep a seam that reads as an overhang
-    assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass"]
+    assert [r["state"] for r in outlet.rows(P, "flange")] == ["pass", "pass", "for information"]
+    lobe, boss = P["flange"]["solids"][0], head["solids"][0]
+    assert P["flange"]["R"] < q["centre_r"] and lobe["r"] == boss["r"] and lobe["a"][:2] == boss["a"][:2]      # the rim keeps its size
+    assert P["flange"]["bbox"][3] >= q["centre_r"] + boss["r"] and 0.0 < q["dp_bar"] < 5.0
+
+
+@pytest.mark.parametrize("size", ["1/4", "1/2", "3/4"])
+def test_a_spanner_can_turn_the_fitting_on_the_boss(size):
+    cfg, _ = params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    d = cfg.model_dump(exclude_none=True) | dict(fittings=dict(outlet=dict(size=size)))
+    P = params.build_params(type(cfg).model_validate(d))
+    q, f = P["parts"]["head_ring"]["port"], P["flange"]
+    assert q["sweep_r"] == pytest.approx(outlet.spanner_radius(type(cfg).model_validate(d).fittings.outlet), abs=1e-3)
+    assert q["centre_r"] - q["sweep_r"] >= q["wall_r"] + outlet.SPANNER_GAP - 1e-3 and f["bbox"][3] >= q["centre_r"] + P["parts"]["head_ring"]["solids"][0]["r"]
+    assert [r["state"] for r in outlet.rows(P, "head_ring")] == ["pass", "pass", "for information"]
+    q["centre_r"] -= outlet.SPANNER_GAP + 0.5      # the hex's turning circle meets the wall
+    assert [r["state"] for r in outlet.rows(P, "head_ring")][1] == "fail"
 
 
 @pytest.mark.parametrize("coll", [dict(), dict(passages=1), dict(passages=6, angle=5.0), dict(bore=0.006, side=0.008, side_end=0.004, passages=4)])
@@ -70,6 +88,7 @@ def test_manifold_meshes_print_and_line_up(coll):
 
 
 def test_topology_shape_is_refused_as_not_printable():
+    pytest.importorskip("manifold3d")
     with pytest.raises(params.CadInputError, match="not printed"):
         build(route="manifold", version="topology")
 
@@ -123,3 +142,37 @@ def test_scallops_leave_the_flange_under_the_boss():
     V, _, _ = body.scallop_cut(P, spec, 0.6)
     in_flange = V[(V[:, 2] > 0.5) & (V[:, 2] < P["frame"]["zc0"] - 0.5)]
     assert body.scallop_depth(P, spec) > 5.0 and np.hypot(in_flange[:, 0] - x, in_flange[:, 1] - y).min() >= r
+
+
+@pytest.mark.parametrize("size", ["1/4", "3/4"])
+def test_the_passage_joins_the_ring_to_the_tapped_hole(size):
+    m3 = pytest.importorskip("manifold3d")
+    cfg, _ = params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    P = params.build_params(type(cfg).model_validate(cfg.model_dump(exclude_none=True) | dict(fittings=dict(outlet=dict(size=size)))))
+    head, q = P["parts"]["head_ring"], P["parts"]["head_ring"]["port"]
+    section = orient(Polygon([(r, z + P["frame"]["zc0"]) for r, z in head["cavity"]]), 1.0)
+    ring = m3.CrossSection([list(section.exterior.coords)[:-1]]).revolve(360)
+    assert ring.volume() > 0
+    passage, tap = head["voids"]
+    water = ring
+    for c in (passage, tap):
+        v = np.subtract(c["b"], c["a"])
+        n = np.linalg.norm(v)
+        water += m3.Manifold.cylinder(n, c["r"], c["r"], 64).rotate((0.0, math.degrees(math.acos(v[2] / n)), 0.0)).translate(c["a"])
+    assert len(water.decompose()) == 1
+    run = np.hypot(passage["b"][0] - passage["a"][0], passage["b"][1] - passage["a"][1])
+    assert math.degrees(math.atan2(passage["b"][2] - passage["a"][2], run)) >= 45.0
+    assert passage["a"][0] - passage["r"] * math.sin(math.radians(outlet.PASSAGE_DEG)) >= q["wall_r"] - 1e-3
+
+
+def test_view_draws_the_boss_and_the_mount_check_stands_the_fitting_on_it():
+    pytest.importorskip("manifold3d")
+    from bsep_sim.cad import mounts
+    P = build()
+    q, zc0 = P["parts"]["head_ring"]["port"], P["frame"]["zc0"]
+    V, F = outlet.boss_mesh(P)
+    at = np.hypot(V[:, 0] - q["plug"][0], V[:, 1] - q["plug"][1])
+    assert V[:, 2].max() == pytest.approx(q["z_face"])
+    assert len(F) and (at < P["parts"]["head_ring"]["solids"][0]["r"] + 0.01).any()
+    _, a, b, _ = mounts.obstacles(P, False, dict(outlet=(60.0, 14.0)))[0][-1]
+    assert a == pytest.approx([q["z_face"] - zc0, q["centre_r"], 0.0]) and b - a == pytest.approx([60.0, 0.0, 0.0])
