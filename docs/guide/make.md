@@ -182,7 +182,7 @@ The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength ch
 
 ## Pictures and video
 
-**Pictures and video** sets the look of the 3-D view: simple view, metal or full render. **Export a picture or video** saves a 3840 x 2160 picture or a turntable video of 1920 x 1080. [The Full render look](#the-full-render-look) replaces the Plain view with the finished engine. It is a look model that the CAD parts do not build.
+**Pictures and video** sets the look of the 3-D view: simple view, metal or full render. **Export a picture or video** saves a 3840 x 2160 picture or a turntable video of 1920 x 1080. The metal and [full render](#the-full-render-look) looks draw the finished engine in the Plain colour. It is a look model that the CAD parts do not build.
 
 <figure markdown>
 ![The demo engine in the full render look](../img/app/make-full-render.webp)
@@ -193,7 +193,7 @@ With Blender 4.0 or later installed, the same page also renders a picture, a tur
 
 ### Build-up animation
 
-**Play the build-up** puts the open design together piece by piece in the 3-D view under a moving camera. The button on this page also turns the [Full render look](#the-full-render-look) on. With the [solid engine](#the-full-render-look), the contour is drawn and revolved first. Then come the inner wall, the channels one after another round the engine, the ribs between them and the outer wall with its manifolds. The coolant flows. The flange, mounts, ribs, ports, fittings and engraving follow. Every piece is the finished engine's own surface, so nothing is swapped at the end. In the other looks, or without the solid engine, the pieces are the simpler solids of the 3-D view and an injector plate is shown. It takes 30 s, with play, pause and a time slider. **Save video** records it at 1920 x 1080 in the look chosen for the view.
+**Play the build-up** puts the open design together piece by piece in the 3-D view under a moving camera. The button on this page also turns the [Full render look](#the-full-render-look) on. With the [solid engine](#the-full-render-look), the contour is drawn and revolved first. Then come the inner wall, the channels one after another round the engine, the ribs between them and the outer wall with its manifolds. The coolant flows. The flange, mounts, ribs, ports, fittings and engraving follow. Every piece is the finished engine's own surface, so nothing is swapped at the end. In the simple view, or without the solid engine, the pieces are the simpler solids of the 3-D view and an injector plate is shown. It takes 30 s, with play, pause and a time slider. **Save video** records it at 1920 x 1080 in the look chosen for the view.
 
 <figure markdown>
 ![Coolant running through the channels of the demo engine in the build-up animation](../img/app/make-build-up.webp)

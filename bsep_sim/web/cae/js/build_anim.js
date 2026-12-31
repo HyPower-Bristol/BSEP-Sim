@@ -41,7 +41,7 @@
   const HIDDEN = RegExp('^(gas|chw)$|' + P_ + 'build-');      // inside the finished engine, or the same surface as its wall
   const solid = S => { const M = S.hero() && C.HERO.meshes(() => S.invalidate()); return M && M.meshes.some(m => /^build-/.test(m.name)) ? M : null; };
   /* pieces that arrive as one: the flange with its machined faces, a port with its thread, a fitting with its nut */
-  const group = name => name.replace(P_.slice(1), '').replace(/-faced$/, '').replace(/^(body-ports|thread)-/, 'port-').replace(/^(fit-[a-z]+)-.*/, '$1');
+  const group = name => name.replace(P_.slice(1), '').replace(/-faced$/, '').replace(/^build-(?=flange)/, 'body-').replace(/^(body-ports|thread)-/, 'port-').replace(/^(fit-[a-z]+)-.*/, '$1');
   const table = S => (S.bu && S.bu.solid ? SOLID : STEPS);
   const stepOf = (S, name) => { const s = table(S).find(s_ => s_[3] && s_[3].test(name)); return s ? s[0] : null; };
   const smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };

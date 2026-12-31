@@ -147,7 +147,7 @@ def run(g):
         for n in boss:
             grows(n, (up[n] - low) / (high - low), "ports", 0.0, 0.7, 0.02)
     for n in pick("mark"):
-        grows(n, spread(V[n], along(V[n])) if np.ptp(along(V[n])) > 0.02 else angle(V[n]), "metal", 0.35, 0.95)
+        grows(n, spread(V[n], along(V[n])) if np.ptp(along(V[n])) > 0.02 else angle(V[n]), "metal", 0.35, 0.95, 0.0)
 
     # ---- fittings are screwed in along their axis, the washer first
     screwed = {n: (axes[p][0], axes[p][1], 0.22 if n.endswith("-washer") else 0.42) for p in axes for n in pick(f"fit-{p}")}

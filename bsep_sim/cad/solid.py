@@ -968,7 +968,12 @@ def facts(E):
     mounted = len(lugs_at(E)) if (E.P.get("mount") or {}).get("type") not in (None, "plate") else 0
     out = dict(contour=f"Chamber {2 * E.rg[0]:.1f} mm, throat {2 * E.rg.min():.1f} mm, exit {2 * E.rg[-1]:.1f} mm", inner=f"Hot wall {float(E.rl[k] - E.rg[k]):.1f} mm at the throat, {E.L:.0f} mm long",
                cut=f"{n} channels, {float(w['w'][k]):.1f} mm wide and {float(w['h'][k]):.1f} mm deep at the throat", ends=f"{n} channels open into the head manifold", outer=f"Closeout {float(E.P['wall']['clo']):.1f} mm, one manifold ring at each end",
-               flange=f"{E.bolts} bolts on {2 * E.pcd:.0f} mm, {E.t:.0f} mm thick", body=f"{mounted} mounting lugs" if mounted else "Outside ribs", ports="Fuel in at the nozzle, out beside the chamber")
+               flange=f"{E.bolts} bolts on {2 * E.pcd:.0f} mm, {E.t:.0f} mm thick", body=f"{mounted} mounting lugs" if mounted else "Outside ribs", ports="Fuel in at the nozzle, out beside the chamber",
+               flow="Speed and colour are illustrative", face=f"{E.bolts} bolt holes of {E.hole:g} mm and a seal groove", rim=f"Exit {2 * E.rg[-1]:.1f} mm, {(E.rg[-1] / E.rg.min()) ** 2:.1f} times the throat area",
+               metal=str(E.config.get("liner") or "").replace("_", " "))
+    inlet = next((p for p in ports(E) if p["name"] == "inlet"), None)
+    if inlet:
+        out["thread"] = f"Tapped {2 * inlet['tap']:g} mm, {inlet['depth']:g} mm deep"
     if c.get("thrust") and o.get("pc"):
         out["done"] = f"{float(c['thrust']) / 1e3:g} kN at {float(o['pc']) / 1e5:g} bar"
     return out
@@ -1035,7 +1040,8 @@ def stage(M, V):
         return f"fins{k}"
     for p in M.ports:
         q = V - p["face"]
-        if np.linalg.norm(q - np.outer(q @ p["d"], p["d"]), axis=1).max() < 2.2 * p["land"]:
+        web = math.hypot(*p["face"][:2]) - E.Rc + p["land"] + 3 if "passage" in p else 0.0      # it reaches back to the wall
+        if np.linalg.norm(q - np.outer(q @ p["d"], p["d"]), axis=1).max() < max(2.2 * p["land"], web):
             return "ports-" + p["name"]
     return "wall"
 
@@ -1120,6 +1126,9 @@ def view(P, config=None):
         shade[k] = np.clip(2.0 * shade[k], 0, 1)
         if k.startswith("mark"):      # the sides of the engraving, or it is lost at a distance
             shade[k] = np.maximum(shade[k], 1.0 - np.maximum(np.hypot(*(V[:, :2] * N[:, :2]).T) / np.maximum(np.hypot(*V[:, :2].T), 1e-9), np.abs(N[:, 2])))
+        F = made[k]["F"]      # a dark corner of a large flat triangle would spread over all of it
+        long = np.linalg.norm(V[F] - V[np.roll(F, 1, axis=1)], axis=2).max(axis=1) > 12.0
+        shade[k][F[long & (np.ptp(N[F], axis=1).max(axis=1) < 1e-3)]] = 0.0
     turn = lambda a: np.stack([-a[..., 2], a[..., 0], -a[..., 1]], axis=-1)      # a rotation: this frame (x, y, z) to the view's (axis, cross, cross)
     finish = dict(printed="body", faced="faced", steel="steel", tube="steel", washer="washer", cut="cut")
     return [dict(name=k, finish=finish[m["kind"]], positions=turn(m["V"]), normals=turn(m["N"]), tint=0.85 * shade.get(k, np.zeros(len(m["V"]))), index=m["F"]) for k, m in made.items()], M.notes

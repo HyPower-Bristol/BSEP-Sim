@@ -325,7 +325,7 @@ def film(first, last, rate, draw_frame, words=()):
     kinds = [next((bpy.data.fonts.load(str(f)) for f in fonts.glob(name)), None) for name in ("Inter*", "DejaVuSansMono*")]
     add = (tracks.strips if hasattr(tracks, "strips") else tracks.sequences).new_effect
     for a, b, title, line in words:
-        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.030, 0.92), (line, kinds[1] or kinds[0], 0.019, 0.62))):
+        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.030, 0.92), (line, kinds[1] or kinds[0], 0.020, 0.72))):
             if not text:
                 continue
             span = dict(frame_end=b + 1) if bpy.app.version < (5, 0) else dict(length=b + 1 - a)
