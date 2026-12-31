@@ -140,5 +140,5 @@
   const chosen = () => ['inlet', 'outlet'].filter(spec).length;
   C.branch('9.9', { act: { label: 'Show in 3-D', run: () => { C.setView('3d'); const v = C.view3d.stageView(); if (v) { v.setCheck('axial', false); v.fit(); } }, off: () => (chosen() ? '' : 'Choose a size first') }, key: () => chosen() + ' of 2 chosen', st: () => ['idle', ''] });
   C.branch('9.10', { act: { label: 'Show in 3-D', run: () => { show(); const v = C.view3d.stageView(); if (v) v.fit(); } }, key: () => (route() === 'manifold' ? 'built-in manifold' : 'outside port'), st: () => ['idle', ''] });
-  C.FIT = { mesh, key, manifold, line, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', '', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', '', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
+  C.FIT = { mesh, key, manifold, line, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', 'make-fittings', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', 'make-outlet', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
 })(CAE);
