@@ -201,7 +201,7 @@ def run(g):
         out, half = Vector((mid.x, mid.y, 0)).normalized(), 0.60 * float(np.ptp(q[:, 2]))
         mid = out * float(far(q).max()) + Vector((0, 0, mid.z))
         slide = Vector((0, 0, 0.12 * half))
-        shots["plate"] = (close(-out + Vector((0.10, 0.05, 0.30)), mid + slide, half), close(-out + Vector((-0.10, -0.05, 0.20)), mid - slide, 0.72 * half))
+        shots["plate"] = (close(-out + Vector((0.10, 0.05, 0.30)), mid + slide, half), close(-out + Vector((-0.10, -0.05, 0.20)), mid - slide, 0.88 * half))
     if end:
         q = V[max(end)[1]]
         a, r = np.arctan2(q[:, 1], q[:, 0]), float(far(q).mean())
