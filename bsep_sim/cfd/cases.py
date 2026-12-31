@@ -160,7 +160,7 @@ ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
                 "nozzle_startup": "Start-up of the nozzle and plume of this engine, with video",
                 "collector": "Built-in fuel manifold of this engine"}
 STARTUP = (0.8e-3, 4.0e-3, 120)             # s of pressure ramp, s of run, frames. A chosen ramp, not a valve model
-STARTUP_FINE = (0.8e-3, 2.4e-3, 200)        # the stored demo video, finer in time for the slow start and shorter: settled before 3 ms
+STARTUP_FINE = (0.8e-3, 4.0e-3, 333)        # the stored demo video, finer in time for the slow start
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 # what a form asks for with each kind: the mesh number, its usual value, and whether the length of the run is a number of iterations
 ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),

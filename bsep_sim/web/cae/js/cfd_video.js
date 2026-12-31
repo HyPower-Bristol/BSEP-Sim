@@ -27,6 +27,8 @@
     },
     /* how much of the gas behind the nozzle is drawn at Mach number M: none of the gas at rest, so that the outside air has no edge */
     still: M => { const u = Math.max(0, Math.min(1, (M - 0.03) / 0.3)); return u * u * (3 - 2 * u); },
+    /* how far the manifold video is into its close-up at part p of its length: 0 the whole ring, 1 held on one passage */
+    closeup: p => { const u = Math.max(0, Math.min(1, Math.min((p - 0.38) / 0.12, (1 - p) / 0.12))); return u * u * (3 - 2 * u); },
     /* colour of the glowing look from temperature T, Mach number and pressure in bar: [r, g, b, alpha]. A look, not a radiation model */
     glow: (T, mach, p, T0) => {
       const c = v => Math.max(0, Math.min(1, v)), I = Math.pow(c((T - 400) / (T0 - 400)), 1.2) * (0.35 + 0.65 * c(mach / 1.5)) * Math.max(0.8, Math.min(1.15, Math.pow(p / 1.013, 0.2)));
@@ -208,33 +210,55 @@
     outer.forEach(q => poly(q.pts, q.c)); lip(TAU); lip(Math.PI / 2); ring(0, -1); ring(X.length - 1 - ((X.length - 1) % 2), 1);
   };
 
-  /* the built-in fuel manifold: the ring's skin, streamlines of the settled flow coloured by speed, and marks that run along them */
+  /* the built-in fuel manifold: the ring as glass, streamlines of the settled flow coloured by speed, marks that run along them, and a held close-up */
   const manifold = (g, m, phase) => {
+    const V = m.surface.positions, F = m.surface.triangles;
     if (!m.paths) {
       m.paths = m.lines.map(l => { let t = 0; return l.map((p, i) => { if (i) t += Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1], p[2] - l[i - 1][2]) / 1000 / Math.max(p[3], 0.05 * m.v_top); return [p[0], p[1], p[2], p[3], t]; }); });
-      const V = m.surface.positions; let R = 0, x0 = 1e9, x1 = -1e9; for (let i = 0; i < V.length; i += 3) { R = Math.max(R, Math.hypot(V[i + 1], V[i + 2])); x0 = Math.min(x0, V[i]); x1 = Math.max(x1, V[i]); } m.R = R; m.xc = (x0 + x1) / 2;
+      let R = 0, x0 = 1e9, x1 = -1e9; for (let i = 0; i < V.length; i += 3) { R = Math.max(R, Math.hypot(V[i + 1], V[i + 2])); x0 = Math.min(x0, V[i]); x1 = Math.max(x1, V[i]); } m.R = R; m.xc = (x0 + x1) / 2;
       const times = m.paths.map(l => l[l.length - 1][4]).sort((a, b) => a - b); m.period = times[times.length >> 1];
+      m.normals = new Float32Array(V.length);                                        /* one normal per corner, so that the shading is smooth */
+      for (let i = 0; i < F.length; i += 3) {
+        const [a, b, c] = [3 * F[i], 3 * F[i + 1], 3 * F[i + 2]], u = [0, 1, 2].map(k => V[b + k] - V[a + k]), w = [0, 1, 2].map(k => V[c + k] - V[a + k]);
+        const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const o of [a, b, c]) for (let k = 0; k < 3; k++) m.normals[o + k] += n[k];
+      }
+      m.skin = canvas(W, TALL);
     }
-    const spin = TAU * phase / 4 + 0.3, tilt = 0.82, c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 510 / m.R;
-    const at = (x, y, z) => { const u = y * c - z * sn, v = y * sn + z * c, a = x - m.xc; return [960 + u * s, 560 - (v * ct + a * st) * s]; };
-    const V = m.surface.positions, F = m.surface.triangles;
-    g.fillStyle = 'rgba(150,170,200,0.085)';
-    for (let i = 0; i < F.length; i += 3) { const p = [0, 1, 2].map(k => at(V[3 * F[i + k]], V[3 * F[i + k] + 1], V[3 * F[i + k] + 2])); g.beginPath(); g.moveTo(...p[0]); g.lineTo(...p[1]); g.lineTo(...p[2]); g.fill(); }
-    const col = v => LUT[Math.min(255, Math.round(255 * v / m.v_top))], draw = (seg, width, alpha) => seg.forEach((list, b) => { if (!list.length) return; g.strokeStyle = 'rgba(' + col((b + 0.5) / 24 * m.v_top) + ',' + alpha + ')'; g.lineWidth = width; g.beginPath(); for (const [a, q] of list) { g.moveTo(...a); g.lineTo(...q); } g.stroke(); });
+    const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase * 1.6 + 0.3, th = Math.atan2(m.focus[2], m.focus[1]);
+    let turnTo = -Math.PI / 2 - th - wide; turnTo -= TAU * Math.round(turnTo / TAU);     /* the passage comes to the front by the shorter way round */
+    const spin = wide + turnTo * z, tilt = mix(0.82, 0.62), c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 510 / m.R * mix(1, 3.4);
+    const flat = (x, y, w) => { const u = y * c - w * sn, v = y * sn + w * c, a = x - m.xc; return [u, v * ct + a * st, a * ct - v * st]; };     /* right, up, towards the viewer */
+    const f = flat(...m.focus), cx = -f[0] * s * z, cy = f[1] * s * z, at = (x, y, w) => { const q = flat(x, y, w); return [960 + q[0] * s + cx, mix(560, 540) - q[1] * s + cy]; };
+    const pts = [], lit = [], N = m.normals;
+    for (let i = 0; i < V.length; i += 3) {
+      const q = flat(V[i] + 0, V[i + 1], V[i + 2]), u = N[i + 1] * c - N[i + 2] * sn, v = N[i + 1] * sn + N[i + 2] * c, d = (N[i] * ct - v * st) / Math.hypot(N[i], u, v);
+      pts.push([960 + q[0] * s + cx, mix(560, 540) - q[1] * s + cy, q[2]]); lit.push(Math.pow(1 - Math.min(1, Math.abs(d)), 1.6));      /* brightest where seen edge-on, like glass */
+    }
+    const tris = []; for (let i = 0; i < F.length; i += 3) tris.push([F[i], F[i + 1], F[i + 2], pts[F[i]][2] + pts[F[i + 1]][2] + pts[F[i + 2]][2]]);
+    tris.sort((a, b) => a[3] - b[3]);
+    const k = m.skin.getContext('2d'); k.clearRect(0, 0, W, TALL); k.lineWidth = 1;
+    for (const t of tris) {
+      const l = (lit[t[0]] + lit[t[1]] + lit[t[2]]) / 3; k.fillStyle = k.strokeStyle = 'rgb(' + Math.round(40 + 140 * l) + ',' + Math.round(52 + 160 * l) + ',' + Math.round(72 + 183 * l) + ')';
+      k.beginPath(); k.moveTo(pts[t[0]][0], pts[t[0]][1]); k.lineTo(pts[t[1]][0], pts[t[1]][1]); k.lineTo(pts[t[2]][0], pts[t[2]][1]); k.closePath(); k.fill(); k.stroke();
+    }
+    g.globalAlpha = 0.5; g.drawImage(m.skin, 0, 0, W, TALL); g.globalAlpha = 1;
+    const col = v => LUT[Math.min(255, Math.round(255 * v / m.v_top))], draw = (seg, width, alpha) => seg.forEach((list, b) => { if (!list.length) return; g.strokeStyle = 'rgba(' + col((b + 0.5) / 24 * m.v_top) + ',' + alpha + ')'; g.lineWidth = width * mix(1, 1.6); g.beginPath(); for (const [a, q] of list) { g.moveTo(...a); g.lineTo(...q); } g.stroke(); });
     const thin = Array.from({ length: 24 }, () => []), marks = Array.from({ length: 24 }, () => []), bin = v => Math.min(23, Math.floor(24 * v / m.v_top));
     const gap = m.period / 4;
     m.paths.forEach((l, n0) => {
       const P2 = l.map(p => at(p[0], p[1], p[2])); for (let i = 1; i < l.length; i++) thin[bin(l[i][3])].push([P2[i - 1], P2[i]]);
-      let i = 1; for (let t = ((phase * 8 + n0 * 0.618) % 1) * gap; t < l[l.length - 1][4]; t += gap) { while (l[i][4] < t) i++; const j = Math.max(0, i - 3); marks[bin(l[i][3])].push([P2[j], P2[i]]); }
+      let i = 1; for (let t = ((phase * 13 + n0 * 0.618) % 1) * gap; t < l[l.length - 1][4]; t += gap) { while (l[i][4] < t) i++; for (let j = Math.max(1, i - 3); j <= i; j++) marks[bin(l[j][3])].push([P2[j - 1], P2[j]]); }
     });
-    g.lineCap = 'round'; draw(thin, 1.4, 0.4); draw(marks, 4.5, 1); g.lineCap = 'butt';
+    g.lineCap = 'round'; draw(thin, 2.2, 0.6); g.globalCompositeOperation = 'lighter'; draw(marks, 17, 0.12); g.globalCompositeOperation = 'source-over'; draw(marks, 7, 1); g.lineCap = 'butt';
+    const band = g.createLinearGradient(0, 0, 0, 210); band.addColorStop(0.7, BG); band.addColorStop(1, 'rgba(13,17,23,0)'); g.fillStyle = band; g.fillRect(0, 0, W, 210);    /* the close-up runs under the title */
+    if (z > 0.9) text(g, 'Close-up: jacket channels into the ring, and one passage out', 40, 150, 30);
     header(g, VIEWS.manifold, 'One settled solution (time average). Motion here is not change in time. Fuel from the ' + m.channels + ' jacket channels into the ring and out through ' + m.passages + ' passages.', m);
     legend(g, { quantities: { v: { label: 'Speed', unit: 'm/s', lo: 0, hi: m.v_top } } }, 'v', 40, 970, 760, 24);
     text(g, 'Pressure drop ' + m.dp_bar.toFixed(2) + ' bar, channel flows within ' + (100 * m.spread).toFixed(1) + ' % of each other.' + (m.settled ? '' : ' Not settled.'), W - 40, 1000, 22, DIM, 'right');
   };
 
   /* ---- the page ---- */
-  const data = () => (S.view === 'manifold' ? S.man : S.movie), frames = m => (S.view === 'time' ? m.play.length : 240), fps = () => (S.view === 'time' ? 20 : 30);
+  const data = () => (S.view === 'manifold' ? S.man : S.movie), frames = m => (S.view === 'time' ? m.play.length : S.view === 'manifold' ? 390 : 240), fps = () => (S.view === 'time' ? 20 : 30);
   const at = (cv, m, i) => paint(cv, m, S.view, S.q, i / frames(m), S.view === 'time' ? m.play[i] : -1);
   const preview = () => { const cv = q('#cvCanvas'), m = data(); if (cv && m) { at(cv, m, Math.min(S.frame, frames(m) - 1)); const s = q('#cvSlider'); if (s) s.value = S.frame; } };
   let timer = 0;

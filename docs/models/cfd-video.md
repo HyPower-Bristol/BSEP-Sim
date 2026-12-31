@@ -28,29 +28,30 @@ Limits of the model:
 - Frictionless walls, so no boundary layer and no flow separation is predicted.
 - A coarse mesh. The start-up was run on two meshes only, which is not a mesh study.
 
-The demo video is from the case `demo_startup_fine` (40 cells across the exit radius, 2.4 ms), stored in
+The demo video is from the case `demo_startup_fine` (40 cells across the exit radius, 4 ms), stored in
 `data/verification/plume_startup/demo.json.gz`. A run of your own uses 20 cells and 4 ms.
 
 ## Two meshes
 
-The demo engine on 20 and on 40 cells across the exit radius. Values are means over 1.2 to 2.4 ms. Places are in exit diameters behind the exit.
+The demo engine on 20 and on 40 cells across the exit radius, both run to 4 ms. Values are means over 2 to 4 ms. Places are in exit diameters behind the exit.
 
 | | 20 cells | 40 cells |
 |---|---:|---:|
 | Cells in all | 17,030 | 54,196 |
-| Exit Mach number, mass averaged | 2.94 | 2.95 |
-| First weak compression on the axis | 0.59 d | 0.51 d |
-| Strongest pressure rise on the axis, read from the curve | about 1.85 d | about 1.95 d |
+| Exit Mach number, mass averaged | 2.93 | 2.95 |
+| Mass flow | 1.327 kg/s | 1.324 kg/s |
+| Thrust in vacuum | 3258 N | 3258 N |
+| First weak compression on the axis | 0.60 d | 0.51 d |
+| Strongest pressure rise on the axis, read from the curve | about 1.85 d | about 1.85 d |
 
-In the settled state (each run's own second half) the mass flow is 1.327 and 1.314 kg/s and the vacuum thrust 3258 and 3264 N. The finer run is shorter. Between
-the two halves of its second half the thrust still moves by 1.9 %, against 0.04 % on the coarse run. The first compression is weak. The reading rule of
-`bsep outside` picks it on both meshes over this window, and on another window of the coarse run it picks the strong rise instead.
+The first compression is weak and moves with the mesh. It is what the reading rule of `bsep outside` picks on both meshes over this window. The strong rise is at the
+same place on both. Two meshes are not a mesh study.
 
 ## The video data
 
 `bsep_sim/cfd/movie.py` puts pressure, temperature, Mach number and the size of the density gradient of the frames on a regular grid of the half plane, along
 straight lines between cell centres, one byte a value. Inside two cells of the axis it holds the value two cells out, because the wedge solution has a thin
-numerical streak there. All frames up to 0.8 ms are kept and every fourth after that. The highest values are clipped on the colour scale. The settled flow is the
+numerical streak there. All frames up to 0.8 ms are kept and every eighth after that. The highest values are clipped on the colour scale. The settled flow is the
 mean of the last fifth of the frames. The page states how much the two halves of that fifth differ in pressure, which is the measure of how settled it is.
 
 Two looks have no scale. **Schlieren look** is brightness from the density gradient. It is not a line-of-sight schlieren image of the round jet. **Glowing plume**
@@ -68,7 +69,7 @@ python -m bsep_sim.cfd.movie RUN_FOLDER OUT.json.gz
 | Streamlines | Marks spaced equally in time of flight along streamlines | No, one settled solution |
 | Moving slice | A cross-section station along the engine | No |
 | Turned cutaway | The view point, swung about the upright axis | No |
-| Fuel manifold streamlines | Marks along streamlines of the time-averaged flow, and the view point | No |
+| Fuel manifold streamlines | Marks along streamlines of the time-averaged flow. The view turns and holds a close-up of one passage | No |
 
 A cross-section and a cutaway are exact copies of the half plane turned about the axis, because the solution is axisymmetric.
 
@@ -76,7 +77,7 @@ A cross-section and a cutaway are exact copies of the half plane turned about th
 
 Streamlines of the built-in manifold of the demo engine, from the stored coarse run of the case `demo_collector_coarse` (the
 [collector CFD](../verification/collector-cfd.md)), in `data/verification/plume_startup/manifold.json.gz`. They start in the holes of the 24 jacket channels
-and follow the time-averaged velocity. Some lines stop inside the ring where the flow is slow.
+and follow the time-averaged velocity. Some lines stop inside the ring where the flow is slow. The surface drawn is the design shape of the flow space.
 
 ## Export
 

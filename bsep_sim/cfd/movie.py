@@ -26,7 +26,7 @@ from . import openfoam as of
 NX, NR = 360, 112
 LENGTH, WIDTH = 5.0, 1.3    # picture behind the exit and out from the axis, exit diameters
 SETTLED_PART = 0.2          # the last fifth of the frames make the settled flow
-EARLY, LATE_EVERY = 0.8e-3, 4   # s. Every frame is kept up to EARLY, every LATE_EVERY-th after it (all of them settle the flow)
+EARLY, LATE_EVERY = 0.8e-3, 8   # s. Every frame is kept up to EARLY, every LATE_EVERY-th after it (all of them settle the flow)
 DEMO = Path(__file__).resolve().parents[2] / "data/verification/plume_startup/demo.json.gz"
 MANIFOLD = DEMO.with_name("manifold.json.gz")
 QUANT = {"p": ("Static pressure, absolute", "bar"), "mach": ("Mach number", ""), "T": ("Static temperature", "K"),
@@ -142,6 +142,9 @@ def manifold(folder, step=0.25, per_hole=5, seed=0):
     s = c.sizes
     V, F = collector.fluid(c.r_in * 1e3, 0.0, c.n * c.area * 1e6, c.n, side=s["side"], side_end=s["side_end"], blend=s["blend"],
                            passages=c.passages, bore=s["d"])[:2]
+    # the middle of the ring where the first passage leaves it, for the close-up
+    th = collector.port_offset(c.n, c.passages)
+    rm = c.r_in * 1e3 + 0.5 * s["side_end"]
 
     def velocity(q):
         d, i = tree.query(q, 6)
@@ -171,7 +174,7 @@ def manifold(folder, step=0.25, per_hole=5, seed=0):
         raise of.OpenFOAMError("no streamline could be traced from the channel holes")
     return dict(version=1, kind="manifold", name=res["name"], cells=res["cells"], channels=c.n, passages=c.passages, settled=res["settled"],
                 dp_bar=res["dp"] / 1e5, spread=res["spread"], v_top=float(np.quantile([p[3] for line in lines for p in line], 0.99)) or top,
-                lines=lines, surface=dict(positions=np.round(V, 2).ravel().tolist(), triangles=np.asarray(F).ravel().tolist()))
+                lines=lines, focus=[0.0, round(rm * math.cos(th), 2), round(rm * math.sin(th), 2)], surface=dict(positions=np.round(V, 2).ravel().tolist(), triangles=np.asarray(F).ravel().tolist()))
 
 
 def write(folder, out):
