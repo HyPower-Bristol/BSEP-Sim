@@ -75,6 +75,15 @@ def test_the_kept_measurement_follows_the_channels():
     assert a == pl.measure(run(c)) and b["roof"][0] < a["roof"][0] - 5 and pl.measured(run(c)) is a
 
 
+def test_a_full_cache_keeps_the_newest_sets(monkeypatch):
+    monkeypatch.setattr(pl, "_DONE", {i: {} for i in range(9)})
+    monkeypatch.setattr(pl, "measure", lambda res, **kw: {})
+    res = an.analyze(_demo().model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)
+    a = pl.measured(res)
+    pl.measured(res, solid=False)
+    assert pl.measured(res) is a and len(pl._DONE) == 9 and 0 not in pl._DONE and 8 in pl._DONE
+
+
 def test_a_limit_that_is_not_held_is_not_a_pass():
     r = pl.check(_demo())
     assert r["ok"] is None and r["open"] == ["rib", "roof angle", "closeout"] and [x["name"] for x in r["rows"]] == ["liner", "channel"]

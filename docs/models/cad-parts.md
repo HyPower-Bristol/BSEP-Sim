@@ -231,7 +231,7 @@ Make > Body features adds outside ribs (throat supports) and a scalloped flange 
 - Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
 - Scallop depth is limited so that it does not reach the head ring.
 - Joints at the manifold rings are not blended.
-- The outside ribs are NOT CHECKED for strength: no load is defined for them. The scalloped flange is checked under Mount and flange strength. No solver result changes.
+- The outside ribs (direct stress only) and the scalloped flange are checked under Mount and flange strength. No solver result changes.
 
 ## Mounting
 
@@ -248,15 +248,25 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 
 ### Mount and flange strength
 
-`structures/mount_checks.py`, UNVALIDATED: hand formulas with no test data. The Mounting and Body features pages show each as PASS, FAIL or NOT CHECKED. A missing input never passes, but a failure still shows.
+`structures/mount_checks.py`, UNVALIDATED: hand formulas with no test data. The Mounting, Body features, Engraving and Fuel outlet pages show each as PASS, FAIL or NOT CHECKED. A missing input never passes, but a failure still shows.
 
 - Factors: NASA JSC 65828 Rev. A (NTRS 20110023499, a draft without final approval), protoflight metallic structure, yield 1.25 and ultimate 1.4 (Table 3.3.1.2-1), times the fitting factor 1.15 (3.3.1.11). Pressure on the flange takes proof 1.5 and burst 2.5 (Table 3.3.1.6-1, or the design's `structures.proof_factor` and `burst_factor`).
 - Allowables: shear 0.55 and bearing 1.5 times the tensile value, the lowest of the approximations of NASA RP-1228 (Barrett 1990, Fastener Design Manual, NTRS 19900009424). No lug stress concentration or efficiency factor is applied.
 - Columns: Euler with pinned ends, Johnson's parabola for short ones (Bruhn 1973, Analysis and Design of Flight Vehicle Structures, ch. C2). Other stresses are direct and beam stresses, combined as von Mises.
-- Loads: statics only, shared equally, times `mount.load_factor`. The gimbal pivot also takes the side load thrust x sin(swing) on both axes plus the actuator force. `mount.actuator_force` is the actuator's stall force.
+- Loads: statics, shared equally, times `mount.load_share` for the busiest lug, strut or screw, on a thrust times `mount.load_factor`. The gimbal pivot also takes the side load thrust x sin(swing) on both axes plus the actuator force. `mount.actuator_force` is the actuator's stall force.
+- Random vibration: with `mount.vibration_asd`, `natural_frequency`, `engine_mass` and `vibration_q`, Miles' equation (Miles 1954) gives the root mean square acceleration sqrt(pi/2 fn Q ASD) in g, and 3 times that on the engine mass is added to the thrust, all along the axis. It assumes one mode and a flat input.
+- Closeout under lugs and pin webs: the radial traction of the lug root bends the closeout over one channel, taken as a clamped strip (CR-165585 eqs 19-20). This is one part of the stress, so the row can FAIL but never PASS.
+- Lug seating faces: the side force plus `mount.pin_clamp` over the flat area of one face, in compression.
+- Frame bolts: the largest coarse metric size that passes the hole with an ISO 273 fine clearance, F/n in tension against `mount.bolt_proof` and `bolt_uts`, no preload or prying. Bulkhead: shear round a washer 1.6 bolt diameters across.
+- Vehicle side (`mount.vehicle_t`, `vehicle_yield`, `vehicle_uts`): a lug with the proportions of the engine's (edge distance one pin diameter), where shear-out governs. Two cheeks except the trunnion bearing.
+- Outside ribs: `body.rib_load` (blank: the thrust) as direct stress on the ribs alone. Bending of the ribs is NOT CHECKED.
+- Cut marks: the closeout left under the deepest cut, under the coolant MEOP: clamped strip over one channel plus thin-cylinder hoop, at `engraving.temperature`, proof and burst factors. No thermal stress or notch factor.
+- Manifold shell: the flat sides of the roofed section under the coolant MEOP, each at most the pinned moment p l^2/8 over its width, plus p H / 2t from the sides next to it, at `collector.temperature`. The topology version is NOT CHECKED.
 - Materials: printed lugs and pins use the liner's data at `mount.temperature` (the flange at `body.temperature`), with the printed ratio of `structures.printed`. Separate parts and pins use `mount.part_yield`, `part_uts` and `part_E`.
-- Flange and its screws need `structures.flange` and a pressure (`structures.meop_g` or a feed block).
-- NOT CHECKED: the chamber wall under lugs and pins, the frame bolts and bulkhead of a thrust plate, outside ribs, fatigue, vibration and the CAD shape as built.
+- Flange and its screws need `structures.flange` (entered under Structure, Bolted joint and face plate) and a pressure (`structures.meop_g` or a feed block).
+- NOT CHECKED: shell bending of the chamber wall under lugs and pins, since no method here takes a channelled wall.
+- NOT CHECKED: bending of the bulkhead and of the ribs, and fatigue, for which there are no S-N data for the printed metal.
+- NOT CHECKED: flange-rim marks, the chamber wall inside the manifold ring and the CAD shape as built.
 
 ## Isogrid
 
@@ -282,7 +292,7 @@ Make > Engraving puts lettering, SVG logos and patterns on the chamber wall, the
 - The solid engine of the full render draws marks at every place. The simpler body leaves out marks on the flange edge.
 - The page and the part check warn when a stroke or gap is thinner than `min_stroke`, a mark is deeper than `max_depth`, it runs off its surface, or a cut leaves less than the minimum wall over the cooling channels. `min_stroke` and `max_depth` are workshop settings with no standard behind them.
 - Only filled shapes and strokes of an SVG are read: no text elements, gradients, clips or `use`.
-- NOT CHECKED: the strength of a marked wall. No solver result changes.
+- Strength: only the closeout left under cut marks, holding the coolant, is checked (Mount and flange strength, below). No solver result changes.
 
 ## Looks, pictures and video
 
