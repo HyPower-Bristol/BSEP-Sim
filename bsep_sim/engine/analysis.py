@@ -28,6 +28,7 @@ from bsep_sim.textio import input_file, read_user_text
 from bsep_sim.thermochem import cea
 
 G0 = 9.80665
+CF_CHECKED_ETA = 0.909   # lowest measured c* over the CEA value of the 14 windows in data/validation/delivered_cf_cr171714.csv (test 166, 28.3 to 30.3 s)
 MIN_FLAME_T = 900.0   # K: below this CEA returns decomposition products, not a flame
 
 
@@ -267,6 +268,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         res.flags.append(f"ASSUMED: oxygen pressure {o.prop['ox_p'] / 1e5:.1f} bar abs at the injector inlet, 1.2 times the chamber pressure. Only operating.ox_T is given. Enter operating.ox_p to replace it")
     if o.eta_cstar < 0.95:
         res.flags.append("T0 = Tc eta_c*^2 applied below eta_c* 0.95: SP-125 states it at 0.975 (extrapolation)")
+    if o.eta_cstar < CF_CHECKED_ETA:
+        res.flags.append(f"THRUST AND ISP: c* efficiency {o.eta_cstar:g} is below {CF_CHECKED_ETA:g}, the lowest at which the thrust coefficient was compared with a test (LOx/ethanol, "
+                         "NASA CR-171714). It is that of fully mixed gas. Poor mixing or unburnt propellant can also lower what the nozzle delivers, which is not modelled")
     res.summary.update(r_t_mm=r_t * 1e3, d_t_mm=2e3 * r_t, r_c_mm=float(con.r[0]) * 1e3, r_e_mm=float(con.r[-1]) * 1e3,
                        length_mm=(con.x_exit - con.x_injector) * 1e3, l_star_m=con.l_star(), mdot=mdot, mdot_fuel=mf,
                        mdot_ox=mo, thrust_sl=thrust, isp_sl=isp_sl, cstar=cstar, cf_amb=res.cf_amb, tc_ideal=perf.tc)

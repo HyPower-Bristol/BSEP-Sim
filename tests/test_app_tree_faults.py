@@ -63,7 +63,7 @@ def test_a_refused_jacket_names_only_the_limits_it_breaks():
 
 
 def test_a_missing_wall_stress_names_the_hottest_wall():
-    cfg = io.load(ROOT / "configs" / "example_2kN_30bar_n2o_ipa.yaml")
+    cfg = io.load(ROOT / "tests/data/release-0.1.0-alpha.1/example_2kN_30bar_n2o_ipa.yaml")      # the example as first released, with a wall over its limit
     res = analysis.analyze(cfg.model_copy(update=dict(losses=None, transient=None)))
     flag = next(f for f in res.flags if "no allowable data" in f)
     assert f"T = {res.summary['T_wg_max']:.1f} K outside" in flag

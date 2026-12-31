@@ -129,7 +129,7 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | Menu entry | What it does |
 |---|---|
 | File, New engine | starts from a few numbers. See [Start your own engine](guide/own-engine.md) |
-| File, Open | lists the examples and your saved designs |
+| File, Open | lists the examples and your saved designs, and says which of its own checks each example fails |
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
 | File, Export data zip | downloads the design, the contour, channel and station tables, and the summary |

@@ -212,9 +212,9 @@ def test_every_example_gives_a_sheet(name, tmp_path):
 
 
 def test_the_wall_limit_is_the_end_of_the_yield_table():
-    ds = D.build(io.load(ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml"))
+    ds = D.build(io.load(ROOT / "tests/data/release-0.1.0-alpha.1/example_2kN_30bar_n2o_ipa.yaml"))      # as first released, with a wall over its limit
     r = by(ds, "Peak hot-wall T")
-    assert r.limit.startswith("<= 1089 K") and r.check.startswith("OUTSIDE by 77")
+    assert r.limit.startswith("<= 1089 K") and r.check.startswith("OUTSIDE by 66")
     assert D._limits(ds.cfg)[0].T_wg_limit == pytest.approx(1088.7, abs=0.1)          # the line in the figure
 
 
@@ -276,7 +276,7 @@ def _sheet(cfg):
 
 @pytest.mark.parametrize("path, change, failed", [
     (DEMO, dict(coating=dict(thickness=3e-4, conductivity=1.0, bond_T_limit=600.0)), "Coating bond line temperature"),
-    (ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml", {}, "Coolant CHF margin")])
+    (ROOT / "tests/data/release-0.1.0-alpha.1/example_2kN_30bar_n2o_ipa.yaml", {}, "Coolant CHF margin")])
 def test_a_failed_check_without_a_row_of_its_own_heads_the_sheet(tmp_path, capsys, path, change, failed):
     """The coated demo read `inside by 487 K` and nothing on the sheet named the coating, which failed in bsep run."""
     ds = _sheet(_design(path, **change))

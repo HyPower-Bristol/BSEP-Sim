@@ -193,7 +193,7 @@ def test_the_apps_cell_against_the_curved_solution(w, p, h_c, closeout):
 
 # flat cell before, ring cell now, at the march's hottest point
 CELLS = {"demo_3kN_40bar": (1210.8, 1191.4), "example_1kN_50bar": (1829.5, 1784.6), "example_2kN_30bar_lox_methane": (1418.5, 1394.2), "example_2kN_30bar_lox_rp1": (1662.4, 1633.1),
-         "example_2kN_30bar_n2o_ethanol": (1215.6, 1197.0), "example_2kN_30bar_n2o_ipa": (1175.7, 1158.2)}
+         "example_2kN_30bar_n2o_ethanol": (None, 1058.1), "example_2kN_30bar_n2o_ipa": (None, 971.3)}      # these two were changed after the flat cell was dropped
 
 
 @pytest.mark.parametrize("psi", [0.8, 1.25])

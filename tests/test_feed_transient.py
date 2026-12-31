@@ -102,10 +102,19 @@ def test_filling_takes_volume_over_flow_and_ends_in_a_spike():
     assert q.p[-1] - 1 * BAR == pytest.approx(C / L.area(0.0157) * (m - out), rel=5e-3)
 
 
-def test_ignition_bound_is_the_perfect_gas_at_constant_volume():
+# O/F, bar: 10.5375 g of IPA and LOx at chemical equilibrium in 549.1 cm3, the energy of the liquids kept (Cantera 3.1, GRI-Mech 3.0 products). Run once, outside the package
+UV = [(0.7, 160.2), (0.967467, 228.2), (1.2, 262.9), (1.8, 273.5), (3.6, 217.6)]
+
+
+@pytest.mark.parametrize("of, exact", UV)
+def test_the_hard_start_pressure_is_not_below_equilibrium_at_constant_volume(of, exact):
+    RT, g = X.burnt_gas(40e5, of, 6.0, "chao_rossini_1965", fuel_T=293.15)
+    assert 0.0 <= X.ignition_pressure(0.0105375, RT, g, 0.5491055e-3, 0.0) / (exact * BAR) - 1.0 < 0.06
+
+
+def test_ignition_pressure_is_the_perfect_gas_at_constant_volume():
     g, R, Tc, V, m = 1.2, 380.0, 3000.0, 6e-4, 2e-3
-    cstar = math.sqrt(R * Tc) / (math.sqrt(g) * (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1))))
-    assert X.ignition_bound(m, cstar, g, V, 1e5) == pytest.approx(1e5 + m * R * (g * Tc) / V, rel=1e-12)
+    assert X.ignition_pressure(m, R * Tc, g, V, 1e5) == pytest.approx(1e5 + m * R * (g * Tc) / V, rel=1e-12)
     assert X.burnable(10.0, 100.0) == (pytest.approx(46.0), 3.6) and X.burnable(10.0, 0.0) == (0.0, None)
     assert X.burnable(10.0, 12.0)[0] == pytest.approx(22.0)
 

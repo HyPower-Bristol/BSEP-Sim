@@ -31,6 +31,8 @@ The prediction, its geometry and the expected range of 0.98 to 1.02 were written
 
 The parts of the loss in Cf are 0.021 for divergence, 0.010 to 0.012 for the boundary layer and 0.001 to 0.006 for kinetics.
 
+The lowest c\* efficiency in these windows is 0.909. An engine below it gets a caution on thrust and Isp: a poor mixture can lower what the nozzle delivers, and the model takes the mixture as even.
+
 **Limits of this check.**
 
 - The exit diameter, 2.38 in, was read from a poor scan. 0.02 in more or less moves the prediction by 0.3 %.

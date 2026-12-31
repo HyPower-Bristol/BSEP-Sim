@@ -355,7 +355,8 @@ def _grcop84():
                     condition="extruded GRCop-84, 20 C, elastic regime, measured on 2 samples",
                     note="0.40 is high against the 0.34 of pure Cu. Stated as measured. One temperature"),
         "yield": _prop("yield", "MPa", fn, "yield_0.2", condition=c, how="secondary"),
-        "uts": _prop("uts", "MPa", fn, "UTS", condition=c, how="secondary"),
+        "uts": _prop("uts", "MPa", fn, "UTS_lower", condition=c, how="secondary",
+                     note="the lower of the review (Minneci 2021) and the regression of NASA/TM-2012-217108 at each temperature"),
         "elongation": _prop("elongation", "percent", fn, "elongation", condition=c, how="secondary"),
     }
     props["thermal_strain"].T_ref = 299.0

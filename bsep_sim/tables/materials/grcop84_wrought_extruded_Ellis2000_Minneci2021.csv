@@ -40,3 +40,10 @@ UTS,923,82,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SEC
 elongation,300,21.7,percent,Minneci et al. Int Mater Rev 66 (2021) review,Table 5 p.20,SECONDARY; extruded
 E,300,112,GPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 5 p.20,SECONDARY; single RT value; extruded
 density,300,8820,kg/m3,Minneci et al. Int Mater Rev 66 (2021) review,Table 5 p.20,theoretical range 8.81-8.83 g/cm3 from powder composition; measured not available
+UTS_lower,300,368,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SECONDARY; below the NASA regression here (403)
+UTS_lower,473.15,283.7,MPa,NASA/TM-2012-217108 (NTRS 20120008551),Eq. 3a,"EVALUATED from UTS = 664.5 - 0.987 T + 3.85e-4 T^2 (mean, standard error 21.92 MPa), extruded; the lower of the two published values here"
+UTS_lower,573.15,225.3,MPa,NASA/TM-2012-217108 (NTRS 20120008551),Eq. 3a,"EVALUATED from UTS = 664.5 - 0.987 T + 3.85e-4 T^2 (mean, standard error 21.92 MPa), extruded; the lower of the two published values here"
+UTS_lower,673.15,174.6,MPa,NASA/TM-2012-217108 (NTRS 20120008551),Eq. 3a,"EVALUATED from UTS = 664.5 - 0.987 T + 3.85e-4 T^2 (mean, standard error 21.92 MPa), extruded; the lower of the two published values here"
+UTS_lower,773.15,131.5,MPa,NASA/TM-2012-217108 (NTRS 20120008551),Eq. 3a,"EVALUATED from UTS = 664.5 - 0.987 T + 3.85e-4 T^2 (mean, standard error 21.92 MPa), extruded; the lower of the two published values here"
+UTS_lower,873.15,96.2,MPa,NASA/TM-2012-217108 (NTRS 20120008551),Eq. 3a,"EVALUATED from UTS = 664.5 - 0.987 T + 3.85e-4 T^2 (mean, standard error 21.92 MPa), extruded; the lower of the two published values here"
+UTS_lower,923,81.5,MPa,NASA/TM-2012-217108 (NTRS 20120008551),Eq. 3a,"EVALUATED from UTS = 664.5 - 0.987 T + 3.85e-4 T^2 (mean, standard error 21.92 MPa), extruded; the lower of the two published values here"

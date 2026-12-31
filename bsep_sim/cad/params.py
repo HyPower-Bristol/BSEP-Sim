@@ -488,7 +488,7 @@ def build_params(cfg, **over):
         top = max(flT + max(v[1] for v in head["shell"]), head["port"].get("z_face", 0.0)) + 1.0
         head["bbox"] = [-reach - 0.5, -reach - 0.5, -1.0, reach + 0.5, reach + 0.5, top]
     pcd = rmax_head + p["bolt_d"] / 2 + 2.0
-    R_f = pcd + p["bolt_d"] / 2 + 3.2
+    R_f = pcd + 1.5 * p["bolt_d"]      # NASA-STD-5020 (2012) page 20: hole centre to edge at least 1.5 bolt diameters. The hole is taken for the bolt, the safe side
     rb = float(tab["r"][0]) + 0.1
     rin = float(tab["r"][0]) - 0.3
     pas_r = rb + p["pas_out"]

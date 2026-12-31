@@ -85,7 +85,7 @@
     },
     late(d) {
       const l = d.delay;
-      return rTable('Late ignition', (l.checked ? [['Collected in the delay', fmt(l.mass * 1e3, 1), 'g', 'igniter-delay'], ['Upper bound if it burns at once', kd('P', l.p_bound, 0), ku('P') + '(abs)', 'igniter-delay']] : [['Late-ignition check', 'not run', '', 'igniter-delay', 'need']]).concat([['Delay that stays at the limit', fmt(l.delay_limit * 1e3, 2), 'ms', 'igniter-delay', 'limit']])) + mx.flags(flagsOf(d, 'late'));
+      return rTable('Late ignition', (l.checked ? [['Collected in the delay', fmt(l.mass * 1e3, 1), 'g', 'igniter-delay'], ['Pressure if it burns at once', kd('P', l.p_bound, 0), ku('P') + '(abs)', 'igniter-delay']] : [['Late-ignition check', 'not run', '', 'igniter-delay', 'need']]).concat([['Delay that stays at the limit', fmt(l.delay_limit * 1e3, 2), 'ms', 'igniter-delay', 'limit']])) + mx.flags(flagsOf(d, 'late'));
     },
     start() {
       const o = q('#igSt'), b = q('#igRun'), fs = engine.cfg.feed_system, t = A.tk['igniter-start'], ch = q('#ch-igst'); if (!o) return;
@@ -135,7 +135,7 @@
   const share = () => { const d = res(), e = d && d.engine; return e && e.flow_share ? pc1(e.flow_share) + ' % of the flow' : ''; };
   C.branch('8.2', { act: late, key: share });
   C.branch('8.2/heat', { act: C.actOr(has, first, { label: 'Set the flow of the published torch', run: () => { const v = least(); set(D + 'mdot', v, 'Torch flow ' + fmt(v * 1e3, 1) + ' g/s: the smallest share of the engine flow of the torch that lit a 2.8 kN thruster'); }, off: () => wait() || (engine.cfg.igniter.device.mdot >= least() ? 'The flow share is at or above it' : '') }), key: share, st: partSt('heat') });
-  C.branch('8.2/late', { act: late, key: () => { const l = (res() || {}).delay; return l && l.checked ? 'up to ' + kd('P', l.p_bound, 0) + ' ' + ku('P') : ''; }, st: partSt('late', 'The delay is within the limit') });
+  C.branch('8.2/late', { act: late, key: () => { const l = (res() || {}).delay; return l && l.checked ? kd('P', l.p_bound, 0) + ' ' + ku('P') : ''; }, st: partSt('late', 'The delay is within the limit') });
   C.branch('8.3', { act: C.actOr(() => has() && fsys() && fsys().start, { get label() { return !has() ? first.label : !fsys() ? 'Start from the demo feed system' : 'Add valve times'; }, run: () => (!has() ? ig.add() : C.addFeedPart(fsys() ? 'start' : '')) }, { label: 'Run the start', doing: 'Running', run, busy: () => !!(A.tk['igniter-start'] && A.tk['igniter-start'].busy) }), key: () => { const d = has() && C.taskData('igniter-start'); return d ? 'burns at ' + ms(d.times.t_ignition) + ' ms' : ''; }, st: C.runState(['igniter-start'], has) });
   ST.igniter = {
     html: () => skeleton(card('sec-ign', 'igniter', 'Igniter', 'type, mixture and flow', '<div id="igIn"></div><div id="igOut"></div>')

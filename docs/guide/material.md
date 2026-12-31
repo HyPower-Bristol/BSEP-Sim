@@ -28,11 +28,11 @@ The demo engine was run with each material that has strength data. Nothing else 
 
 | Liner | Conductivity at 300 K | Peak hot wall | Hot-wall limit | Proof margin | Burst margin | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **IN718, Haynes data** | 11 W/(m K) | **1,164 K** | 1,255 K | 4.60 | 2.87 | 1.49 kg |
-| Haynes 282 | 10 W/(m K) | 1,139 K | 1,255 K | 2.46 | 2.23 | 1.51 kg |
-| Haynes 230 | 9 W/(m K) | 1,162 K | 1,273 K | 0.85 | 1.38 | 1.64 kg |
-| GRCop-84 | 286 W/(m K) | 901 K | 973 K | −0.05, fails | −0.09, fails | 1.61 kg |
-| CuCrZr, wrought and aged | 319 W/(m K) | 900 K, over the limit | 673 K | 0.40 | 0.02 | 1.62 kg |
+| **IN718, Haynes data** | 11 W/(m K) | **1,164 K** | 1,255 K | 3.67 | 2.22 | 1.49 kg |
+| Haynes 282 | 10 W/(m K) | 1,139 K | 1,255 K | 1.89 | 1.69 | 1.51 kg |
+| Haynes 230 | 9 W/(m K) | 1,162 K | 1,273 K | 0.55 | 0.99 | 1.64 kg |
+| GRCop-84 | 286 W/(m K) | 901 K | 973 K | −0.21, fails | −0.25, fails | 1.61 kg |
+| CuCrZr, wrought and aged | 319 W/(m K) | 900 K, over the limit | 673 K | 0.17 | −0.15, fails | 1.62 kg |
 
 A copper liner lowers the hot wall by about 260 K on this engine. The coolant side of the wall stays near 890 K with any material, so copper cannot go lower than that. To cool the wall further, change the [channels](cooling.md).
 

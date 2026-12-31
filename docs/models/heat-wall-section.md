@@ -157,6 +157,8 @@ The stress is elastic and solved on the unrolled section with the temperatures o
 
 The 1 kN and 2 kN rows are from before their channels were widened from 1.00 to 1.05 mm, the least width that keeps 1.0 mm in a built part. That makes their walls 7 to 17 K hotter in the march.
 
+The two N2O rows, here and under [Results](#results), are from the examples as they were at an O/F of 3.0. They now run at 2.5 and 2.4 with shallower channels. The march gives 1047 K for N2O/ethanol and 952 K for N2O/IPA, and the ring cell 1058 K and 971 K.
+
 ## Checks
 
 | Check | Result |
