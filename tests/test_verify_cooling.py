@@ -467,18 +467,21 @@ class Pipe:
 @pytest.mark.parametrize("split", [False, True])
 def test_split_channel_pressure_drop_by_hand(split):
     """Darcy-Weisbach with Colebrook on an unheated constant-property channel: split outside [-0.05, 0.05] m, each branch half the flow.
-    The momentum pressure changes at the two ends cancel and the loss at the split itself is not modelled."""
+    The momentum pressure changes at the two ends cancel. The steps where channels merge and split again add GFSSP v6 Eqs 38 (area halves) and 40 (area doubles)."""
     w, h, ks, mdot, rho, mu = 1.5e-3, 2e-3, 2e-5, 0.02, 800.0, 1e-3
     ch = regen.Channels(n=24, width=lambda x: w, height=lambda x: h, wall=lambda x: 1e-3, roughness=ks,
                         branch=(lambda x: 1 if -0.05 <= x <= 0.05 else 2) if split else None)
     r = regen.march(Pipe(), ch, mdot * 24, Liquid(), 60e5, 300.0, Cold(), lambda ctx: 1000.0, lambda T: 20.0, n_stations=2001)
     Dh = 2 * w * h / (w + h)
 
-    def loss(G, L):
+    def friction(G):
         Re, x = G * Dh / mu, 7.0
         for _ in range(50):
             x = -2 * math.log10(ks / Dh / 3.7 + 2.51 * x / Re)
-        return L / Dh * G * G / (2 * rho) / x ** 2
+        return 1 / x ** 2
+    head = lambda G: G * G / (2 * rho)       # noqa: E731
+    loss = lambda G, L: friction(G) * L / Dh * head(G)       # noqa: E731
     G = mdot / (w * h)
-    want = loss(G, 0.1) + loss(G / 2, 0.1) if split else loss(G, 0.2)
+    steps = (0.6 + 0.48 * friction(G / 2)) * 2 * (2 - 1) * head(G / 2) + (1 + 0.8 * friction(G)) * (1 - 0.5) ** 2 * head(G)
+    want = loss(G, 0.1) + loss(G / 2, 0.1) + steps if split else loss(G, 0.2)
     assert r.arrays()["p"][0] - r.arrays()["p"][-1] == pytest.approx(want, rel=2e-3)

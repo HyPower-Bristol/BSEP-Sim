@@ -157,7 +157,7 @@ The CAD parts with these features have not been built and checked with PicoGK, w
 
 The CAD parts build the choice you make here. The outside port is a tapped boss beside the chamber. The built-in manifold has a pointed roof so that it prints, and passages through the flange, and the injector face plate gets a hole at each. The plate needs a seal inside and outside those holes. The topology-optimised shape cannot be printed. See [the CAD parts page](../models/cad-parts.md#fuel-outlet).
 
-All three are UNVALIDATED. Wall stress is NOT CHECKED and the CFD was run without the printed roof. The method and the full numbers are on [Fuel manifold CFD](../verification/collector-cfd.md).
+All three are UNVALIDATED. The shell stress of the first two has a hand [strength check](#mount-and-flange-strength), and the CFD was run without the printed roof. The method and the full numbers are on [Fuel manifold CFD](../verification/collector-cfd.md).
 
 ## Body features
 
@@ -178,7 +178,7 @@ Three more settings shape the flange and the rings. Leave one blank for its defa
 
 The thickness and the bolt count change the CAD parts too. The ring ribs are drawn only in the [Full render look](#the-full-render-look).
 
-The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength check](#mount-and-flange-strength).
+The scalloped flange and the direct stress in the ribs have a [strength check](#mount-and-flange-strength). Bending of the ribs is NOT CHECKED.
 
 ## Pictures and video
 
@@ -234,7 +234,7 @@ A gimbal or trunnion mount also checks the actuators against the flange and ring
 
 ## Engraving
 
-**Engraving** puts text, an SVG logo, a pattern or one of six drawings of our own on the engine, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. Strength is NOT CHECKED. See [Engraving](../models/cad-parts.md#engraving).
+**Engraving** puts text, an SVG logo, a pattern or one of six drawings of our own on the engine, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. Cut marks under coolant pressure have a [strength check](#mount-and-flange-strength). See [Engraving](../models/cad-parts.md#engraving).
 
 A design holds up to 20 marks, and each can be repeated up to 48 times round the engine.
 
