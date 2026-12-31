@@ -45,9 +45,9 @@ def test_a_ramp_as_long_as_the_run_is_refused():
 def _run(folder, case, n, p_of_frame):
     """A finished run whose field pictures are made up: one pressure for each frame, everywhere."""
     of.write_case(case, folder)
-    job = json.loads((folder / "job.json").read_text())
+    job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     job.update(state="finished", time=case.end)
-    (folder / "job.json").write_text(json.dumps(job))
+    (folder / "job.json").write_text(json.dumps(job), encoding="utf-8")
     x, r = np.meshgrid(np.linspace(case.meta["x_start"], case.meta["x_exit"] + 0.4, 40), np.linspace(0.001, 0.1, 20))
     xy = np.column_stack((x.ravel(), r.ravel(), 0 * x.ravel()))
     for i in range(n):
@@ -55,7 +55,7 @@ def _run(folder, case, n, p_of_frame):
         d.mkdir(parents=True)
         for name, v in (("p", [p_of_frame(i)]), ("T", [1000.0]), ("U", [300.0, 0.0, 0.0])):
             rows = np.column_stack((xy, np.tile(v, (len(xy), 1))))
-            (d / f"{name}_cut.raw").write_text(f"# {name}  FACE_DATA {len(xy)}\n#  x y z\n" + "".join(" ".join(map(str, q)) + "\n" for q in rows))
+            (d / f"{name}_cut.raw").write_text(f"# {name}  FACE_DATA {len(xy)}\n#  x y z\n" + "".join(" ".join(map(str, q)) + "\n" for q in rows), encoding="utf-8")
 
 
 def test_the_video_data_holds_every_frame_and_the_mean_of_the_last(tmp_path, startup):
@@ -90,7 +90,7 @@ def test_a_streamline_follows_the_flow_and_stops_at_the_edge():
     js = f"""const P = require({json.dumps(str(JS))});
       const n = 11, m = {{ x0: 0, x1: 1, r1: 1, nx: n, nr: n }}, s = {{ u: new Uint8Array(n * n).fill(255), v: new Uint8Array(n * n).fill(128), umax: 100, fluid: new Uint8Array(n * n).fill(1) }};
       console.log(JSON.stringify([P.stream(m, s, 0, 0.5, 0.05), P.value({{ lo: 1, hi: 100, log: true }}, 127.5), P.velocity(m, s, 2, 0)]));"""
-    line, mid, outside = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    line, mid, outside = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert outside is None and mid == pytest.approx(10)
     assert line[-1][0] == pytest.approx(1.0, abs=0.06) and line[-1][1] == pytest.approx(0.5, abs=0.02)
     assert line[-1][2] == pytest.approx(line[-1][0] / 100, rel=0.01)      # time of flight at 100 m/s
@@ -99,4 +99,4 @@ def test_a_streamline_follows_the_flow_and_stops_at_the_edge():
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_the_start_of_the_video_runs_slower():
     js = f"console.log(JSON.stringify(require({json.dumps(str(JS))}).schedule([1e-4, 1.5e-3, 1.6e-3])));"
-    assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout) == [0, 0, 0, 1, 1, 1, 2]
+    assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) == [0, 0, 0, 1, 1, 1, 2]
