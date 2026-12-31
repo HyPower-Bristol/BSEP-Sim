@@ -409,7 +409,7 @@ def exit_ports(ring_, tab, zc0, p, fitting=None):
     bb = [float(min(q[0] for q in pts) - Rb), float(min(q[1] for q in pts) - Rb), float(min(q[2] for q in pts) - Rb),
           float(max(q[0] for q in pts) + Rb), float(max(q[1] for q in pts) + Rb), float(max(q[2] for q in pts) + Rb)]
     return dict(voids=voids, solids=solids, bbox=bb, **soft, port=dict(r=rt, d=2 * rt, tap_s=sTap, tip_z=float(A(sLs)[2]), tip_z_over_exit=float(A(sLs)[2] - zc0 - L + Rb * math.cos(beta)),
-                                                                dir=[round(float(v), 4) for v in d], plug=[round(float(v), 4) for v in A(0.6 * sTap)], axis=[round(float(v), 6) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb,
+                                                                dir=[round(float(v), 4) for v in d], plug=[round(float(v), 4) for v in A(0.8 * sTap)], axis=[round(float(v), 6) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb,
                                                                 face=[round(float(v), 4) for v in A(sTap + depth)], sweep_r=round(sweep, 4)))
 
 
