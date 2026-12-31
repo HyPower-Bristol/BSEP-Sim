@@ -297,7 +297,7 @@
       let blob, ext;
       if (kind === 'png') { at(out, m, Math.min(S.frame, frames(m) - 1)); blob = await new Promise(r => out.toBlob(r, 'image/png')); ext = 'png'; }
       else { blob = await L.record(out, frames(m), fps(), i => at(out, m, i), job); ext = /mp4/.test(blob.type) ? 'mp4' : 'webm'; }
-      saveBlob(blob, name + '.' + ext); S.note = 'Saved ' + name + '.' + ext + ', ' + (blob.size / 1e6).toFixed(1) + ' MB';
+      saveBlob(blob, name + '.' + ext); S.note = 'Saved ' + name + '.' + ext + ', ' + (blob.size / 1e6).toFixed(1) + ' MB' + L.slow(job);
     } catch (e) { S.note = job.stop ? 'Cancelled. Nothing was saved.' : 'Not saved: ' + e.message; }
     S.job = null; draw();
   };

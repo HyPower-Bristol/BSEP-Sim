@@ -55,7 +55,7 @@ def test_a_recording_that_comes_out_empty_is_not_reported_as_saved():
     """WebKit accepts H.264 High and writes a file with no frames, so the next format is tried and an empty file is an error."""
     looks = (WEB / "cae" / "js" / "looks.js").read_text(encoding="utf-8")
     assert "if (b.size > 1000) return b; empty.push(type);" in looks and "the recording is empty" in looks
-    assert "captureStream(fps)" not in looks      # a third of the frames are lost in Firefox when a rate is given
+    assert "captureStream(2 * fps)" in looks      # a third of the frames are lost in Firefox at the rate of the video itself
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

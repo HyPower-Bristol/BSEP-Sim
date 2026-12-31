@@ -151,19 +151,23 @@
     empty = []; throw new Error('the recording is empty. The 4K picture still works.');
   };
   const playAs = async (type, out, frames, fps, job) => {
-    const x = out.getContext('2d'), draw = async f => { const b = await createImageBitmap(frames[f]); x.drawImage(b, 0, 0); b.close(); }, n = frames.length;
-    await draw(0);      // no frame rate is given to captureStream: Firefox drops a third of the frames when it is
-    const mr = new MediaRecorder(out.captureStream(), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
+    const x = out.getContext('2d'), n = frames.length, load = f => (f < n ? createImageBitmap(frames[f]) : null); let next = load(0);
+    const draw = async f => { const b = await next; x.drawImage(b, 0, 0); b.close(); next = load(f + 1); };      // the next frame is decoded during the wait
+    x.drawImage(await next, 0, 0);
+    const mr = new MediaRecorder(out.captureStream(2 * fps), { mimeType: type, videoBitsPerSecond: 16e6 }), chunks = [], done = new Promise(r => { mr.onstop = r; });
     mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
-    const t0 = performance.now();
+    const t0 = performance.now(); next = load(0);
     try {
-      for (let f = 0; f < n; f++) {
+      for (let f = 0; f < n; f++) {      // the stream takes twice our rate: at our own rate Firefox drops a third of the frames, and with none given WebKit falls behind
         if (job.stop) throw new Stopped(); await draw(f); job.on && job.on(f + 1, n, out, 'Recording frame');
         await new Promise(r => setTimeout(r, Math.max(0, t0 + (f + 1) * 1000 / fps - performance.now())));
       }
+      job.speed = n * 1000 / fps / (performance.now() - t0);
     } finally { mr.stop(); await done; }
     return new Blob(chunks, { type: type.split(';')[0] });
   };
+  /* a computer that cannot draw the frames in time stretches the video, and any time scale written on it is then wrong */
+  L.slow = job => (job.speed < 0.95 ? '. This computer could not keep up, so it plays at ' + Math.round(100 * job.speed) + ' % of its proper speed' : '');
   /* a video of n frames that `render(i)` draws on `out`: all drawn first, however long that takes, then recorded */
   L.record = async (out, n, fps, render, job = {}) => {
     if (!L.videoType()) throw new Error('This browser cannot record video.');
@@ -211,7 +215,7 @@
     };
     try {
       const blob = await (kind === 'png' ? L.picture(S, job) : kind === 'build' ? V.build.video(S, job) : L.video(S, job)), name = fileName(kind === 'png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm').replace(/(?=\.\w+$)/, kind === 'build' ? '_buildup' : '');
-      saveBlob(blob, name); L.last = blob; note.textContent = 'Saved ' + name + ', ' + (blob.size / 1e6).toFixed(1) + ' MB';
+      saveBlob(blob, name); L.last = blob; note.textContent = 'Saved ' + name + ', ' + (blob.size / 1e6).toFixed(1) + ' MB' + L.slow(job);
     } catch (e) { note.textContent = e instanceof Stopped ? 'Cancelled. Nothing was saved.' : 'Not saved: ' + e.message; }
     S.job = null; busy(false); const v = q('[data-ex="video"]', p); if (v && !L.videoType()) v.disabled = true;
   };
