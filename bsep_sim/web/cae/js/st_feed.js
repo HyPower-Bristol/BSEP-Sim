@@ -310,8 +310,8 @@
       } else host.innerHTML = '<div class="hint">The J1 delivery line is held for IPA. This fuel has no stand curve.</div>';
       if (!d) { tbl.innerHTML = mx.note(r, 'about 15 s'); return; }
       const fd = d.feed, st = d.propellant || {}, left = s => (((fd.not_included || {})[s] || []).length ? ' not checked' : '');
-      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P') + left('fuel'), 'feed', fd.p_fuel_margin < 0 || left('fuel') ? 'fail' : 'solve'],
-        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P') + left('ox'), 'feed', fd.p_ox_margin < 0 || left('ox') ? 'fail' : 'solve']])
+      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P') + left('fuel'), 'feed', fd.p_fuel_margin < 0 ? 'fail' : left('fuel') ? 'need' : 'solve'],
+        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P') + left('ox'), 'feed', fd.p_ox_margin < 0 ? 'fail' : left('ox') ? 'need' : 'solve']])
         + mx.flags([].concat((d.checks || []).filter(c => /pressure|flow|stand|burn/i.test(c.name) && c.status !== 'ok').map(c => c.name + ': ' + c.status)));
     },
     /* what the fire takes from the stand tanks: { fuel, ox } in kg, with the longest fire on each */

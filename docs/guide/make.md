@@ -317,7 +317,7 @@ The Plain colour shows the engine as a finished part, in the Metal look by defau
 The solid engine needs one more package:
 
 ```bash
-pip install 'bsep-sim[solid]'
+pip install -e '.[solid]'
 ```
 
 Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.

@@ -205,6 +205,12 @@
       + '<canvas class="v3prev" width="320" height="180" hidden></canvas><progress class="v3prog" max="1" value="0" hidden></progress>'
       + '<div class="v3note" role="status">' + (type ? 'Video is ' + (/mp4/.test(type) ? 'MP4' : 'WebM, the format this browser can write') + ', 8 s for the turntable and 30 s for the build-up. Keep this window in front while it records.' : 'This browser cannot record video.') + ' Focus blur is used in the full render of the Plain view only.</div>';
   };
+  /* a picture of the plain view shows the finished engine, so it waits until that is drawn */
+  const finished = async (S, job, note) => {
+    const whole = S.whole; S.whole = L.opt.whole;
+    try { while (C.HERO && S.hero() && !C.HERO.settled()) { if (job.stop) throw new Stopped(); C.HERO.meshes(() => S.invalidate()); note.textContent = C.HERO.caption() + '. The export starts when it is ready.'; await new Promise(r => setTimeout(r, 250)); } }
+    finally { S.whole = whole; }
+  };
   const run = async (S, kind) => {
     if (S.job || !S.g) return; const p = S.exp, note = q('.v3note', p), bar = q('.v3prog', p), prev = q('.v3prev', p), job = S.job = { stop: false };
     const busy = v => { p.querySelectorAll('button,select,input').forEach(e => { e.disabled = e.dataset.ex !== 'stop' && v; }); q('[data-ex="stop"]', p).hidden = !v; bar.hidden = !v; };
@@ -214,6 +220,7 @@
       if (performance.now() - last > 100 || i === n) { last = performance.now(); prev.getContext('2d').drawImage(canvas, 0, 0, 320, 180); }
     };
     try {
+      if (kind !== 'build') await finished(S, job, note);
       const blob = await (kind === 'png' ? L.picture(S, job) : kind === 'build' ? V.build.video(S, job) : L.video(S, job)), name = fileName(kind === 'png' ? 'png' : /mp4/.test(blob.type) ? 'mp4' : 'webm').replace(/(?=\.\w+$)/, kind === 'build' ? '_buildup' : '');
       saveBlob(blob, name); L.last = blob; note.textContent = 'Saved ' + name + ', ' + (blob.size / 1e6).toFixed(1) + ' MB' + L.slow(job);
     } catch (e) { note.textContent = e instanceof Stopped ? 'Cancelled. Nothing was saved.' : 'Not saved: ' + e.message; }

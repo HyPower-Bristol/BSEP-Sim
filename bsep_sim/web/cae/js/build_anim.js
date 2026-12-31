@@ -218,8 +218,8 @@
     S.setField(field); S.whole = false;
   };
   /* switch the viewer to the animation; false when the geometry is not there yet */
-  B.start = S => {
-    if (S.bu) return true; if (!S.g || !S.mainMesh || S.job) return false;
+  B.start = (S, job) => {
+    if (S.bu) return true; if (!S.g || !S.mainMesh || (S.job && S.job !== job)) return false;      // the export panel sets its own job first
     const st = S.st; S.bu = { t: 0, playing: false, was: Object.assign({}, st), field: S.fieldId, cam: Object.assign({}, S.cam, { target: [...S.cam.target] }) };
     Object.assign(st, { liner: true, chan: true, closeout: true, gas: true, inj: true, alpha: 1, axial: false, cross: false, turn: false, flow: false, edges: false });
     S.capKey = null; S.setField('plain'); plan(S); bar(S); setTime(S, 0); show(S); return true;
@@ -235,7 +235,7 @@
   /* about 30 s of 1080p, every frame rendered before it is recorded */
   B.video = async (S, job = {}, o = {}) => {
     const mine = !S.bu; if (mine) await B.ready(S, () => job.stop);
-    if (!B.start(S)) throw new Error('The 3-D geometry is not ready yet.'); B.play(S, false);
+    if (!B.start(S, job)) throw new Error('The 3-D geometry is not ready yet.'); B.play(S, false);
     const t = S.bu.t; S.particles = null;
     try {
       return await L.video(S, job, Object.assign({ frames: TOTAL * FPS, fps: FPS, samples: L.look() === 'full' ? 6 : 3, overlay: overlay(S),
