@@ -71,6 +71,7 @@ def test_both_legs_of_a_jacket_count_for_the_rib():
 def test_the_kept_measurement_follows_the_channels():
     c = _demo()
     run = lambda q: an.analyze(q.model_copy(update=dict(losses=None, transient=None, injector=None)), run_regen=False)       # noqa: E731
+    pl._DONE.clear()            # it keeps only a few sets: what other tests left there can push this one out half way
     a, b = pl.measured(run(c)), pl.measured(run(_demo(dict(helix_deg=40.0))))
     assert a == pl.measure(run(c)) and b["roof"][0] < a["roof"][0] - 5 and pl.measured(run(c)) is a
 
