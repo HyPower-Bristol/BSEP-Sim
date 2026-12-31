@@ -458,7 +458,8 @@ def _run(folder, install, nprocs, time_limit, progress, check_memory, poll):
     for k in ("error", "stop_reason"):
         job.pop(k, None)
     (folder / "STOP").unlink(missing_ok=True)
-    (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n", encoding="utf-8")
+    for d in [folder / "system", *(p.parent for p in folder.glob("system/*/fvSolution"))]:      # one more for each region of a conjugate case
+        (d / "decomposeParDict").write_text(decompose_dict(nprocs), newline="\n", encoding="utf-8")
     _set_stop_at(folder, "endTime")
     t0 = time.monotonic()
     env = dict(os.environ, **MPI_ENV)

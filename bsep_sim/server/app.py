@@ -505,6 +505,25 @@ def create_app(workers=2, warm=True) -> FastAPI:
             raise inputs.InputError("the request is not JSON") from e
         return JSON(await run_in_threadpool(import_vehicle, d if isinstance(d, dict) else {}))
 
+    @app.post("/api/upload/outside")
+    async def upload_outside(request: Request):
+        """A result of an outside program with its tables, as text, beside the design sent with it (JSON: config, states, params of
+        the outside_compare task). Under /api/upload because tables are files and larger than a normal request."""
+        from bsep_sim.server import outside_tasks
+        raw = await request.body()
+        if len(raw) > outside_tasks.MAX_BYTES:
+            return JSON(err_body("invalid_input", f"the files are larger than {outside_tasks.MAX_BYTES // 1_000_000} MB together"), status_code=413)
+        try:
+            d = json.loads(raw)
+        except (ValueError, RecursionError) as e:
+            raise inputs.InputError("the request is not JSON") from e
+        p = d.pop("params", None) if isinstance(d, dict) else None
+        if not isinstance(p, dict):
+            raise inputs.InputError("expected an object with config and params")
+        inputs.check_size(d)                    # the design. The task checks the files
+        cd, info, cfg = await in_fast(config_from, d)
+        return JSON(await job("task", dict(config=cd, task="outside_compare", params=p)))
+
     @app.delete("/api/designs/{name}")
     async def trash(name: str):
         return JSON(store.trash_design(name))

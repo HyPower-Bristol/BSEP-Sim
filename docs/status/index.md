@@ -19,7 +19,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 8 | 11 | 0 | 1 |
-| CFD and FEA | 0 | 4 | 1 | 3 | 1 |
+| CFD and FEA | 0 | 4 | 2 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
 | Data reduction and comparison with a fire | 0 | 11 | 1 | 1 | 0 |
@@ -32,9 +32,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 34 | 5 | 3 |
+| Views of results | 0 | 0 | 35 | 5 | 2 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **142** | **87** | **44** | **7** |
+| **All** | **3** | **142** | **89** | **43** | **6** |
 
 ## Learning and basic performance
 
@@ -298,8 +298,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 |---|---|---|---|---|
 | D01 | Fast axisymmetric gas flow (Mach, T, p, speed), fast and fine quality, cached | 4 Verified | handcalc:docs/verification/hand-calcs.md#Flow field (2-D Euler)<br>test:tests/test_cfd_euler2d.py::test_taylor_maccoll_cone_surface_and_shock_angle<br>test:tests/test_cfd_euler2d.py::test_conical_source_flow_second_order | plume not checked |
 | D02 | Exhaust plume with shock diamonds | 2 Partial |  | Indicative only, per the doc |
-| D03 | Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM | 2 Partial |  | bsep cfd writes ring manifold and duct cases. The others are tools only |
-| D04 | Ingest CFD/FE results and compare to the prediction, registry row | 2 Partial |  | A CSV curve can be laid over the result under Results, Charts. It gives no difference and no registry row |
+| D03 | Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM | 2 Partial | test:tests/test_cfd_gas_case.py<br>test:tests/test_cfd_coolant_case.py<br>test:tests/test_cfd_orifice_case.py | bsep cfd and Solver runs write ring manifold, duct, nozzle, gas side, coolant channel and plain injector passage cases. UNVALIDATED. Swirl and pintle elements need a two-phase case |
+| D04 | Ingest CFD/FE results and compare to the prediction, registry row | 3 Works, unchecked | test:tests/test_outside_results.py<br>test:tests/test_outside_app.py | Results, Outside results and bsep outside: difference and pass, FAIL or NOT CHECKED against the stated limit, registry row |
 | D05 | Three-fire FEA as a design check | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
 | D06 | Injector VOF and SPH, full plume DDES | 1 Not built |  | The 3-D CFD of manifolds is row D08 |
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 4 Verified | test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector<br>test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand | UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling |
@@ -343,7 +343,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W31 | Flags sorted by severity (violated, UNVALIDATED, extrapolated) | 3 Works, unchecked |  | view only |
 | W32 | Data table behind every plot with CSV download | 3 Works, unchecked |  | view only |
 | W33 | Animation: wall temperature along x versus time through start-up and shutdown | 3 Works, unchecked |  | view only |
-| W34 | Animation: plume and shock-diamond change with Pc or altitude (slider on cached solutions) | 1 Not built |  |  |
+| W34 | Animation: plume and shock-diamond change with Pc or altitude (slider on cached solutions) | 3 Works, unchecked | test:tests/test_server_plume_view.py | View only. UNVALIDATED, the plume is D02 (indicative) |
 | W35 | Prediction against all held fires scatter (R2S-26 residuals) | 2 Partial |  | No scatter of prediction against all held fires |
 | W36 | Sensitivity tornado | 3 Works, unchecked |  | view only |
 | W37 | Engine dashboard (hybrid UI: inputs left, KPIs, wall curve, flags, hand check) | 3 Works, unchecked |  | view only |
@@ -395,6 +395,6 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | K05 | Performance and trade studies | 4 Verified | test:tests/test_verify_modes_optimise.py::test_performance_sweeps_by_hand<br>test:tests/test_verify_modes_optimise.py::test_trade_table_of_a_study_file |  |
 | K06 | Test planning | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_plan_settings_by_hand | Set points checked. Fuel supply, abort limits and traces are not |
 | K07 | Three-fire checks | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
-| K08 | CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*) | 2 Partial |  | partly built |
+| K08 | CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*) | 2 Partial |  | Gas side, coolant and injector cases are built from the app. The compare and hand-calculation scripts are still tools only |
 | K09 | Data reduction of hot fires (reduce_campaign, r2s25/26 reducers, h5_index) | 2 Partial |  | partly built |
 | K10 | CAD parameter export | 3 Works, unchecked | test:tests/test_verify_files.py::test_C03_K10_parameter_file_against_the_config_and_plane_geometry | bsep cad --params, same as C03 |

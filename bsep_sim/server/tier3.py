@@ -111,9 +111,29 @@ def engine_section(cfg, p, ctx):
                 grey_legend={"1": "closeout", "2": "uncooled wall"})
 
 
+def _plume_point(cfg, p):
+    """The design at another chamber pressure (params pc_bar, throat and contour held) and at an altitude (params alt_km, US76)."""
+    o = {}
+    pc, alt = p.get("pc_bar"), p.get("alt_km")
+    if pc is not None:
+        if not (isinstance(pc, (int, float)) and math.isfinite(pc) and pc > 0):
+            raise inputs.InputError([dict(path="pc_bar", message="a chamber pressure above 0 bar")])
+        if not cfg.chamber.contour_xr:       # a thrust-sized throat is sized once, at the design chamber pressure
+            r_t = an.analyze(cfg).contour.r_t
+            cfg = cfg.model_copy(update=dict(chamber=cfg.chamber.model_copy(update=dict(thrust=None, r_t=r_t))))
+        o["pc"] = pc * 1e5
+    if alt is not None:
+        from bsep_sim.flight import atmosphere
+        if not (isinstance(alt, (int, float)) and 0 <= alt <= 86):
+            raise inputs.InputError([dict(path="alt_km", message="an altitude from 0 to 86 km")])
+        o["p_amb"] = atmosphere.pressure(alt * 1e3)
+    return cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=o))) if o else cfg
+
+
 def flow(cfg, p, ctx):
     """Gas-flow field (2-D Euler, bsep_sim.cfd.euler2d, inviscid, no wall heat flux) for the nozzle, optionally with the plume
-    (indicative only: PLUME_NOT_STEADY), resampled to a grid for every quantity at once."""
+    (indicative only: PLUME_NOT_STEADY), resampled to a grid for every quantity at once. alt_km and pc_bar move the operating point,
+    crop_d is the length of plume kept behind the exit and crop_r the half width, both in exit diameters."""
     try:
         from bsep_sim.cfd import euler2d
     except ImportError as e:
@@ -124,20 +144,28 @@ def flow(cfg, p, ctx):
     quality = p.get("quality", "fast")
     if quality not in ("fast", "fine"):
         raise inputs.InputError([dict(path="quality", message="fast or fine")])
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
+    cfg = _plume_point(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)), p)
+    res = an.analyze(cfg)
     ctx.progress(0.05, "gas-flow solve" + (" with plume" if plume else ""))
-    field = prep.solve_flow(res, plume, quality, progress=lambda *a, **k: ctx.check())
+    def step(frac, msg=""):
+        ctx.check()
+        ctx.progress(0.05 + 0.85 * frac, msg)
+    field = prep.solve_flow(res, plume, quality, progress=step)
     ctx.progress(0.9, "resampling")
     d_e = 2 * float(res.contour.r[-1]) * 1e3
-    g = prep.flow_grids(field, x_crop_mm=(res.contour.x_exit * 1e3 + 4.7 * d_e) if plume else None, nx=int(min(p.get("nx", 420), 700)),
+    g = prep.flow_grids(field, x_crop_mm=(res.contour.x_exit * 1e3 + float(p.get("crop_d", 4.7)) * d_e) if plume else None, nx=int(min(p.get("nx", 420), 700)),
                         nr=int(min(p.get("nr", 150), 300)))
+    if p.get("crop_r"):                         # the plume view: rows within crop_r exit diameters of the axis, and the quantities it draws
+        keep = np.abs(g["r"]) <= float(p["crop_r"]) * d_e
+        g["r"], g["grids"] = g["r"][keep], {k: dict(v, z=v["z"][keep]) for k, v in g["grids"].items() if k in ("mach", "T", "p")}
     from bsep_sim.nozzle import flow_lines
     L = flow_lines.lines(field)
     mm = lambda q: dict(x=np.round(np.asarray(q["x"]) * 1e3, 3), r=np.round(np.asarray(q["r"]) * 1e3, 3))
     lines = dict(streamlines=[dict(share=s["share"], **mm(s)) for s in L["streamlines"]], sonic=mm(L["sonic"]) if L["sonic"] else None,
                  sonic_axis_mm=L["x_axis"] * 1e3 if L["sonic"] else None, sonic_wall_mm=L["x_wall"] * 1e3 if L["sonic"] else None)
     return dict(task="flow", lines=lines, plume=plume, quality=quality, flags=field.flags, summary=field.summary, one_d=dict(
-        thrust_amb=res.thrust, mdot=res.mdot, cd=res.summary.get("cd_inviscid")), **g)
+        thrust_amb=res.thrust, mdot=res.mdot, cd=res.summary.get("cd_inviscid"), pc=cfg.operating.pc, p_amb=cfg.operating.p_amb,
+        separated=res.summary.get("nozzle_separated"), pe_over_psep=res.summary.get("pe_over_psep")), **g)
 
 
 def surface(cfg, p, ctx):
