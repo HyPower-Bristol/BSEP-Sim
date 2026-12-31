@@ -28,7 +28,7 @@
   if (C.syncInjRows) C.syncInjRows();
 
   /* ---- Combustion: products. Nozzle: chamber Mach number and freeze point ---- */
-  const gas = stage => C.task('gasprod', 'gas_products', {}, { run: true, label: 'Combustion products', stage });
+  const gas = stage => C.task('gasprod', 'gas_products', {}, { run: true, auto: true, label: 'Combustion products', stage });
   const products = () => {
     const host = q('#prodBody'); if (!host) return; const t = gas('combustion'), d = t && t.d; if (!d) { host.innerHTML = wait(t); return; }
     const rows = Object.entries(d.species).filter(([, x]) => Math.max(...x) >= 1e-4);

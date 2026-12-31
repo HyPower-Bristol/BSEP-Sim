@@ -24,6 +24,10 @@ EXAMPLES = {
     ("N2O", "ETHANOL"): "example_2kN_30bar_n2o_ethanol",
     ("N2O", "IPA"): "example_2kN_30bar_n2o_ipa",
 }
+# what the examples leave to their reader: strength data up to 1,255 K where a liner names none (the default ends at 1,089 K, below many first walls), the losses that
+# the delivered thrust and Isp need, and fuel inlets that clear the LOx post
+STRENGTH = dict(tensile_condition="wrought_Haynes_plate", expansion_condition="wrought_Haynes", skip_life_without_ra=True)
+FUEL_INLET_RADIUS = 1.1
 NEEDS_JACKET = ("cooling", "structures", "transient", "losses")
 SPEC = dict(thrust_N=(10.0, 1.0e6), pc_bar=(2.0, 400.0), of=(0.3, 20.0))
 
@@ -50,6 +54,13 @@ def new_engine(spec: dict) -> dict:
     d = inputs.normalise(d)
     d["operating"]["of"] = of
     d["name"] = name
+    if spec.get("cooled", True):
+        d["losses"] = d.get("losses") or {}
+        st = d.get("structures") or {}
+        if d.get("liner") in (None, "IN718") and not st.get("tensile_condition"):
+            d["structures"] = dict(st, **STRENGTH)
+    if d.get("injector") and (ox, fuel) == ("LOX", "IPA"):
+        d["injector"].setdefault("rbar_in_fuel", FUEL_INLET_RADIUS)
     cfg, errs = inputs.validate(d)
     if cfg is None:
         raise inputs.InputError(errs)

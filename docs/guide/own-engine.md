@@ -1,6 +1,6 @@
 # Start your own engine
 
-The [design walkthrough](walkthrough.md) uses an engine that is almost finished. This page starts from nothing. You give five numbers, the app sizes the first cooling channels, and you change the design step by step to get performance back while the wall stays inside its limit. The order of the steps works for other engines too.
+The [design walkthrough](walkthrough.md) uses an engine that is almost finished. This page starts from nothing. You give five numbers with a mixture ratio that is too high for the jacket, so the first design overheats, and you change it step by step until its wall is inside the limit. The order of the steps works for other engines too.
 
 | At a glance | |
 |---|---|
@@ -13,98 +13,88 @@ The numbers are the ones the software gives for these inputs. No engine like thi
 
 ## 1. Create it
 
-Choose :app-new_engine:. Give the name `my_engine`, LOx and IPA, a thrust of 2,000 N, a chamber pressure of 30 bar and a mixture ratio of 1.2. Leave the cooling jacket on.
+Choose :app-new_engine:. Give the name `my_engine`, LOx and IPA, a thrust of 2,000 N, a chamber pressure of 30 bar and a mixture ratio of 1.2. Leave the cooling jacket on and press **Create**.
+
+The software tries some channel sizes at this mixture ratio and finds none that keeps the wall inside its limit. It writes a lower mixture ratio into the window, which **Create** would take. To follow this page, press **Keep O/F 1.20 anyway**.
 
 <figure markdown>
 ![The New engine window with the five answers](../img/app/new-engine.webp){width=500}
-<figcaption>New engine, with the mixture ratio that this page starts from.</figcaption>
+<figcaption>New engine. The mixture ratio starts at 0.9, where the jacket keeps its limit. This page types a higher one.</figcaption>
 </figure>
 
-Press **Create**. The software takes the example engine with the same propellants, scales it, and runs its cooling jacket. If the wall is too hot it tries six channel sizes. Here none of them works, and the window says why: the coolest wall is 1,292 K against a limit of 1,255 K, and the coolant dries out at the wall. It then finds a mixture ratio that does work and enters it: 0.96. Press **Create** again.
+The software takes the example engine with the same propellants and scales it, then picks the coolest of the channel sizes it tried. This table shows what the window gives for each propellant pair at 2 kN and 30 bar, with the mixture ratio it offers. The walls hold, and the performance is lower than at the best mixture ratio.
 
-This table shows what the window says for each propellant pair at 2 kN and 30 bar, with the mixture ratio it offers at first.
-
-| Propellants | Mixture ratio | Coolest wall it can find | Mixture ratio it enters |
+| Propellants | Mixture ratio | Hot wall, peak | Limit |
 |---|---:|---:|---:|
-| LOx and IPA | 1.5 | 1,500 K | 0.90 |
-| LOx and methane | 3.0 | 1,316 K | 2.10 |
-| LOx and RP-1 | 2.3 | 1,660 K | 1.38 |
-| Nitrous oxide and ethanol | 3.0 | 1,204 K | none needed |
-| Nitrous oxide and IPA | 3.5 | 1,263 K | 2.45 |
+| LOx and IPA | 0.9 | 972 K | 1,255 K |
+| LOx and methane | 2.1 | 1,179 K | 1,255 K |
+| LOx and RP-1 | 1.2 | 1,013 K | 1,255 K |
+| Nitrous oxide and ethanol | 2.0 | 915 K | 1,255 K |
+| Nitrous oxide and IPA | 2.5 | 1,021 K | 1,255 K |
 
-The engine starts with 40 channels and a wall of 1,078 K, well inside the limit. The price is performance. At a mixture ratio of 0.96 it gives 199.8 s, and at 1.2 it would give 221.2 s. The next steps win part of that back.
+With a mixture ratio of 1.2 kept, the engine here has the channels of the example and starts at 1,524 K. :app-cooling: and :app-structure: have a red cross.
 
 ## 2. Keep the coolant from boiling
 
 Look at the pressure before the temperature. IPA can boil at any pressure below 47.6 bar, its critical pressure. The jacket ends at the injector, which needs 6 bar more than the chamber, so the fuel leaves the jacket at 36 bar.
 
-Open :app-charts:. The **Burnout margin** is the heat flux that boiling coolant can carry, over the heat flux it gets. Its lowest value is about 1.0. Below 1 the coolant dries out on the wall, and the wall can burn through. There is nothing to spare here, and the next step adds heat.
+Open :app-charts:. The **Burnout margin** is the heat flux that boiling coolant can carry, over the heat flux it gets. Its lowest value is 0.53. Below 1 the coolant dries out on the wall, and the wall can burn through.
 
-A higher pressure in the jacket prevents it. The engine has 36.2 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at 1,078 K.
+A higher pressure in the jacket prevents it. The engine has 38.6 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at about 1,525 K.
 
 !!! note "Your feed system decides this step"
-    New engine assumes that the stand delivers 75 bar. Enter your own **Fuel delivery** and **LOx delivery** on :app-feed: before you use the spare pressure. If you have less, the coolant boils. Then keep the heat flux low enough for the burnout margin to stay well above 1. A low mixture ratio is the strongest way.
+    New engine assumes that the stand delivers 75 bar. Enter your own **Fuel delivery** and **LOx delivery** on :app-feed: before you use the spare pressure. If you have less, the coolant boils. Then lower the heat flux until the burnout margin stays well above 1. The mixture ratio of step 4 is the strongest way.
 
-<a id="4-pay-with-performance"></a>
-## 3. Buy back performance
+## 3. Cool the throat
 
-Go to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The specific impulse rises by 13 s. The gas is hotter and there is less fuel to cool with, so the wall rises to 1,244 K. That is only 11 K below the limit, which is too close.
-
-<a id="3-cool-the-throat"></a>
-## 4. Cool the throat
-
-The wall is hottest at the throat. Coolant takes up more heat when it moves faster, and it moves faster in smaller channels. Open :app-channels: and change two things.
+The wall is hottest at the throat. Coolant takes up more heat when it moves faster, and it moves faster in narrow channels. Open :app-channels: and change three things.
 
 | Input | From | To |
 |---|---:|---:|
-| Height at the throat | 1.5 mm | 1.0 mm |
-| Height in the chamber and at the exit | 2.1 mm | 1.4 mm |
+| Channels | 16 | 24 |
+| Width, everywhere | 2.26 mm | 1.2 mm |
+| Height at the throat | 1.98 mm | 1.0 mm |
+| Height in the chamber and at the exit | 2.83 mm | 1.4 mm |
 
-The wall falls to 1,196 K. Then set **Helix** to 30°. The channels wind round the engine, which makes them longer and the coolant faster. The wall falls to 1,166 K.
+The wall falls to 1,320 K. Then set **Helix** to 30°. The channels wind round the engine, which makes them longer and the coolant faster. The wall falls to 1,275 K.
 
-Smaller channels would go further, but 1.0 mm is about the smallest that powder can be cleaned out of after printing.
+The limit is still 20 K away. Smaller channels would get there, but 1.0 mm is about the smallest that powder can be cleaned out of after printing. The next step is a different one.
+
+## 4. Pay with performance
+
+Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas is cooler and there is 9 % more fuel to cool with. The wall falls to 1,177 K, and the specific impulse with it, by 8 s.
 
 <figure markdown>
 ![Wall temperature along the engine after step 4, below its limit](../img/app/own-engine-cooling.webp)
-<figcaption>The wall after step 4. The peak is at the throat, 89 K below the limit.</figcaption>
+<figcaption>The wall after step 4. The peak is at the throat, 78 K below the limit.</figcaption>
 </figure>
 
 | After | Hot wall, peak | Burnout margin | Spare fuel pressure | Isp with nozzle divergence |
 |---|---:|---:|---:|---:|
-| Step 1, as created | 1,078 K | 1.03 | 36.2 bar | 199.8 s |
-| Step 2, orifice of 14 bar | 1,078 K | no boiling | 22.2 bar | 199.8 s |
-| Step 3, mixture ratio 1.1 | 1,244 K | no boiling | 22.8 bar | 213.2 s |
-| Step 4, channel height | 1,196 K | no boiling | 18.1 bar | 213.2 s |
-| Step 4, helix | 1,166 K | no boiling | 12.9 bar | 213.2 s |
+| Step 1, as created | 1,524 K | 0.53 | 38.6 bar | 221.2 s |
+| Step 2, orifice of 14 bar | 1,525 K | no boiling | 24.6 bar | 221.2 s |
+| Step 3, channels | 1,320 K | no boiling | 20.3 bar | 221.2 s |
+| Step 3, helix | 1,275 K | no boiling | 17.5 bar | 221.2 s |
+| Step 4, mixture ratio 1.1 | 1,177 K | no boiling | 16.2 bar | 213.2 s |
 
-The one-dimensional value reads 28 K low on the demo engine and 80 K low on one of the examples, so this margin is thinner than it looks. [Cooling](cooling.md#hot-wall-over-its-limit) has more ways to lower the wall, each with its cost.
+The bar still warns that the wall is only 78 K under its limit. The one-dimensional value reads 28 K low on the demo engine and 80 K low on one of the examples, so this margin is thin. [Cooling](cooling.md#hot-wall-over-its-limit) has more ways to lower the wall, each with its cost.
 
 ## 5. Finish the design file
 
-:app-structure: has a red cross. The strength data that New engine picks end at 1,089 K, below the wall temperature, and the app cannot change them. The design file can.
+:app-structure: still has a red cross, for the shakedown ratio of step 7. New engine has set strength data for the liner up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires. It has also asked for the boundary-layer and reaction losses of the nozzle, for the delivered specific impulse, and [moved the fuel inlets clear](injector.md#the-fuel-inlets-cut-into-the-lox-post) of the LOx post.
 
-Use :app-save:. The file is `designs/my_engine.yaml`. Open it in a text editor and change or add these lines. Leave the other lines of each block as they are.
+Two things are left for the design file. Use :app-save:. The file is `designs/my_engine.yaml`. Open it in a text editor and change or add these lines. Leave the other lines of each block as they are.
 
 ```yaml
 limits_profile: lpbf_in718
-losses: {}
 chamber:
   eps: 5.0
-structures:
-  tensile_condition: wrought_Haynes_plate
-  expansion_condition: wrought_Haynes
-  skip_life_without_ra: true
-injector:
-  rbar_in_fuel: 1.1
 ```
 
 | Line | Why |
 |---|---|
 | `limits_profile` | typical limits for a printed IN718 chamber. Without them :app-make: has a warning, because there is nothing to check the dimensions against |
-| `losses` | works out the boundary-layer and reaction losses of the nozzle, for the delivered specific impulse |
-| `eps` | the area ratio, which was 7. The gas left at 0.54 bar, well below the air outside. At 5 it leaves at 0.86 bar, and the delivered specific impulse rises from 210.2 to 214.1 s. The wall gets 9 K hotter |
-| `structures` | strength data up to 1,255 K. They hold no ductility, so the yield is reported without a life in fires. The red cross stays, now for the shakedown ratio of step 7 |
-| `rbar_in_fuel` | as created, the fuel inlets cut 0.17 mm into the LOx post. This [moves them clear](injector.md#the-fuel-inlets-cut-into-the-lox-post) |
+| `eps` | the area ratio, which was 7. The gas left at 0.54 bar, well below the air outside. At 5 it leaves at 0.86 bar, and the delivered specific impulse rises from 210.2 to 214.1 s. The wall gets 14 K hotter |
 
 Check the file, then build the report.
 
@@ -123,22 +113,22 @@ bsep shutdown designs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
 
 | Fuel kept flowing for | Outlet open to the air | Outlet held at 20 bar |
 |---:|---|---|
-| 0 s | boils at 4.1 s | boils at 5.1 s |
-| 1 s | boils at 5.6 s | boils at 7.2 s |
-| 2 s | boils at 7.0 s | no boiling |
+| 0 s | boils at 4.1 s | boils at 4.9 s |
+| 1 s | boils at 6.2 s | no boiling |
+| 2 s | no boiling | no boiling |
 
-The fire ends at 4 s. Two seconds of fuel are enough here if the jacket outlet is held at 20 bar. Put `fuel_lag: 2.0` and `p_hold: 20.0e5` in the `transient` block and build the report again. The FAIL for boiling is gone. The software does not say what holds that pressure, so the hardware for it is still yours to design.
+The fire ends at 4 s. Two seconds of fuel are enough here without holding any pressure. Put `fuel_lag: 2.0` in the `transient` block and build the report again. The FAIL for boiling is gone.
 
 ## 7. What is still open
 
-The shakedown is the only FAIL left, at 1.58 against a limit of 1. No change on this page removes it, because the hot face of this liner yields in every fire. Its life is then set by fatigue, and someone has to decide how many fires are enough and show them by test. `bsep report` still ends with exit code 3.
+The shakedown is the only FAIL left, at 1.75 against a limit of 1. No change on this page removes it, because the hot face of this liner yields in every fire. Its life is then set by fatigue, and someone has to decide how many fires are enough and show them by test. `bsep report` still ends with exit code 3.
 
 The design is a first draft, and these points need an answer before anyone makes it.
 
 | Open point | What to do |
 |---|---|
-| The hot wall is at 1,175 K, and 1,190 K in the [2-D wall section](../models/heat-wall-section.md), 65 K below the limit | look for more margin |
-| The coolant formula is outside its range at 23 of 120 stations | the hottest point is not one of them. [Cooling](cooling.md) explains the range |
+| The hot wall is at 1,191 K, and 1,228 K in the [2-D wall section](../models/heat-wall-section.md), 27 K below the limit | look for more margin |
+| The coolant formula is outside its range at 7 of 60 stations | the hottest point is not one of them. [Cooling](cooling.md) explains the range |
 | The hot face yields in every fire, and its life is not known | see [Structure](structure.md) |
 | The wall is hotter than the held conductivity data, which end at 993 K | the last value is used above that. No better data are held |
 | The strength is that of wrought metal | choose the **Printed condition** on :app-structure: |
