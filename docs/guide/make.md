@@ -2,13 +2,13 @@
 stage: make
 facts:
   Decides: Print direction, channel roof shape and corner radius
-  Gives: Print checks, channel sections, mass, jacket volume, purge time and CAD files
+  Gives: Print checks, channel sections, mass, jacket volume, purge time, CAD files, outside features, mounting and pictures
   Command line: "`bsep export`, `bsep mass`, `bsep datasheet`, `bsep cad`"
   Theory: "[Mass and volumes](../models/mass-volumes.md), [Export files](../models/geometry-export.md), [Printable CAD parts](../models/cad-parts.md), [Roughness by print angle](../models/heat-roughness-orientation.md)"
 ---
 # Make
 
-This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. It covers the liner, ribs and closeout. The flange, the ring manifolds and the injector plates are drawn on the CAD parts page.
+This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. The print checks and the mass cover the liner, ribs and closeout. The flange, the ring manifolds and the injector plates are drawn on the CAD parts page. The last pages of the stage [shape the finished engine](#shaping-the-finished-engine).
 
 <figure markdown>
 ![The Make stage with the engine coloured by overhang and the print checks](../img/app/make.webp)
@@ -102,9 +102,136 @@ STL files of the gas volume, the liner and the channels come from **CAD parts**,
 
 ### Printable parts
 
-**CAD parts**, the last entry under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
+**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
 :app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
+
+## Shaping the finished engine
+
+These pages add to the outside of the engine or change how it is drawn. Each is off until you switch it on, and is saved with the design. None changes a result of the simulation.
+
+| Page | Adds | In the CAD parts | Strength |
+|---|---|---|---|
+| [Fittings](#fittings) | coolant inlet and outlet fittings | no | NOT CHECKED |
+| [Fuel outlet](#fuel-outlet) | the way the fuel reaches the injector | no | NOT CHECKED |
+| [Body features](#body-features) | throat ribs, scalloped flange | yes | flange [checked](#mount-and-flange-strength), ribs NOT CHECKED |
+| [Pictures and video](#pictures-and-video) | looks and exports | no | not used |
+| [Mounting](#mounting) | lugs, struts, thrust plate, gimbal, trunnions | lugs and pins | [checked](#mount-and-flange-strength), UNVALIDATED |
+| [Isogrid](#isogrid) | rib patterns on the outer shell | yes | checked in Functional mode, UNVALIDATED |
+| [Engraving](#engraving) | lettering, logos, patterns | yes | NOT CHECKED |
+
+The CAD parts with these features have not been built and checked with PicoGK, which runs only on a Mac or Windows. Open the 3-D view to see a feature. The pictures below show the demo engine.
+
+## Fittings
+
+**Fittings** draws a fitting at each coolant port. Choose a size from 1/4 to 3/4 inch and a thread, male NPT or male BSPP. The shape is a plain one made from the standard thread sizes. To draw a maker's model, put its STL or STEP file in `~/.bsep-sim/fittings` and pick it under **Shape**. This is a preview, and the CAD parts, mass and checks leave the fittings out. More on the [CAD parts page](../models/cad-parts.md#fittings-on-the-3-d-view).
+
+## Fuel outlet
+
+**Fuel outlet** sets how the fuel leaves the cooling jacket: by an outside port and fitting, or by a manifold built into the engine that feeds the injector. The built-in manifold is drawn only when the coolant leaves the jacket at the injector end. It is a tapered ring with round transfer passages, and its sizes follow from the channel flow area unless you type your own.
+
+| Version | What it is |
+|---|---|
+| Simple | the automatic sizes |
+| Shape-tuned | a larger ring and larger passages, chosen by hand and with CFD |
+| Topology optimised | a stored shape from topology optimisation, for the demo engine only |
+
+<figure markdown>
+![The fuel outlet card with the built-in manifold and its stored CFD result](../img/app/make-fuel-outlet.webp)
+<figcaption>The built-in manifold with the stored 3-D flow check of the demo engine.</figcaption>
+</figure>
+
+**Check the flow** shows the 3-D CFD result for the shape and can colour it by wall pressure or speed. A shape without a stored result can be run on your computer if OpenFOAM is installed. **Compare the versions in 3-D** puts the three side by side.
+
+<figure markdown>
+![The simple, shape-tuned and topology-optimised manifolds side by side with their CFD numbers](../img/app/make-manifold-compare.webp)
+<figcaption>The three versions for the demo engine.</figcaption>
+</figure>
+
+| Demo engine, finer mesh | Simple | Shape-tuned | Topology |
+|---|---:|---:|---:|
+| Total pressure lost | 0.58 bar | 0.49 bar | 0.29 bar |
+| Channel flows differ by | 0.8 % | 0.4 % | 0.7 % |
+| Two mesh sizes agree | yes | yes | no |
+| Averaging settled | yes | no | no |
+
+All three are UNVALIDATED. Wall stress is NOT CHECKED, the CAD parts still build the old ring and the injector has no matching holes. The method and the full numbers are on [Fuel manifold CFD](../verification/collector-cfd.md).
+
+## Body features
+
+**Body features** adds throat supports, which are outside ribs across the throat, and scallops cut into the rim of the flange. No calculation here says whether your design needs the ribs. Ribs are shortened if needed to stay between the manifold rings, and the card says so. How they are drawn is on the [CAD parts page](../models/cad-parts.md#body-features), and the fields are under [`body`](../reference/design-file.md#body).
+
+<figure markdown>
+![Throat ribs and a scalloped flange on the demo engine, with their settings](../img/app/make-body.webp)
+<figcaption>Four ribs and a scalloped flange with the default sizes.</figcaption>
+</figure>
+
+The strength of the ribs is NOT CHECKED. The scalloped flange has a [strength check](#mount-and-flange-strength).
+
+## Pictures and video
+
+**Pictures and video** sets the look of the 3-D view: simple view, metal or full render. **Export a picture or video** saves a 3840 x 2160 picture or a turntable video of 1920 x 1080. The full render look replaces the Plain view with the finished body, one blended surface with rings, flange, ribs, mount and fittings. It is a look model that the CAD parts do not build.
+
+<figure markdown>
+![The demo engine in the full render look](../img/app/make-full-render.webp)
+<figcaption>The full render look.</figcaption>
+</figure>
+
+With Blender 4.0 or later installed, the same page also renders a picture or a turntable with traced light. It takes minutes to hours without a graphics card Blender can use. Safari and Firefox are untested. More on the [CAD parts page](../models/cad-parts.md#looks-pictures-and-video).
+
+## Mounting
+
+**Mounting** chooses how the engine is held and gives the loads that follow from statics.
+
+| Kind | What it is | Demo engine, 3,000 N |
+|---|---|---|
+| Side lugs | lugs on the chamber wall that bolt to the frame | 1,500 N on each of 2 |
+| Struts | pads on the chamber and struts to a ring on the frame | 766 N along each of 4 |
+| Thrust plate | a separate plate on the back of the flange | 500 N on each of 6 bolts |
+| Gimbal | a pivot above the injector and two actuators | 2,989 N axial and 261 N side at 5 degrees of swing |
+| Trunnions | two pins on the chamber and one actuator | swing about one axis |
+
+<figure markdown>
+![A gimbal mount on the demo engine with its loads and swing check](../img/app/make-mounting.webp)
+<figcaption>A gimbal mount. The card gives the loads and the room needed to swing.</figcaption>
+</figure>
+
+A gimbal or trunnion mount also checks the actuators against the flange and rings over the whole swing. The thrust plate and the pivot head can be saved as STL. Equal sharing of load is assumed, with no friction, inertia, thrust offset or vibration. The mount parts have [strength checks](#mount-and-flange-strength), UNVALIDATED. The rules are on the [CAD parts page](../models/cad-parts.md#mounting).
+
+## Isogrid
+
+**Isogrid** puts a rib pattern on the outer shell: triangles, rectangles, diamonds or hexagons. The channel closeout under it is never cut into. **Look only** draws the pattern and leaves its strength NOT CHECKED. **Functional** also checks buckling of the shell and of a skin pocket, rib crippling and yield, under the loads you give. Spiralled and hexagonal patterns are not checked.
+
+<figure markdown>
+![A triangular rib pattern on the demo engine with its checks](../img/app/make-isogrid.webp)
+<figcaption>The default triangles on the demo engine in Functional mode.</figcaption>
+</figure>
+
+**Find the least mass** searches cell count, rib size and added skin for the lightest pattern that passes every check, keeps the wanted stiffness and can be printed. The checks are UNVALIDATED, with no test to compare with. The equations are on the [CAD parts page](../models/cad-parts.md#isogrid).
+
+## Engraving
+
+**Engraving** puts text, an SVG logo or a pattern on the chamber wall, the nozzle cone or the flange rim, raised or cut in. The card warns when a stroke is too thin to print, a mark is too deep, it runs off its surface or a cut leaves too little wall over the channels. The two print limits are your workshop's settings. The full render leaves out marks on the flange. Strength is NOT CHECKED. See [Engraving](../models/cad-parts.md#engraving).
+
+![Lettering cut into the chamber wall, with the warning on the wall left under it](../img/app/make-engraving.webp)
+
+## Mount and flange strength
+
+**Mounting** (lugs, struts, thrust plate, gimbal or trunnions) and **Body features** (scalloped flange) show a strength check under the shape inputs. Each row reads PASS, FAIL or NOT CHECKED and updates as you edit. All of them are UNVALIDATED: they are hand formulas with no test data behind them.
+
+A row reads NOT CHECKED until it has what it needs, and the row names what is missing:
+
+| Input | Config field | Needed for |
+|---|---|---|
+| Load factor on thrust | `mount.load_factor` | optional, 1 if left alone. Cover start transients, flight loads and vibration with it |
+| Temperature of the printed lugs | `mount.temperature` | lugs and trunnion pins |
+| Actuator stall force | `mount.actuator_force` | gimbal and trunnion |
+| Strengths and modulus of the separate parts | `mount.part_yield`, `part_uts`, `part_E` | pins, struts, thrust plate, pivot head |
+| Flange temperature | `body.temperature` | scalloped flange |
+| Seal diameter and flange screws | `structures.flange`, in the design file only | scalloped flange and the screws under a gimbal |
+
+The chamber wall under the lugs, the outside ribs and the bulkhead the engine bolts to are never checked. The [method and factors](../models/cad-parts.md#mount-and-flange-strength) are on the model page.
+
 
 ## When a check fails
 
@@ -137,3 +264,9 @@ cooling:
   roof_gable_deg: 0.0
   corner_fillet: 0.0             # m
 ```
+
+## The Full render look
+
+Choose **Full render** from the list at the top of the 3-D view, in the Plain colour, to see the engine as a finished part with its manifold rings, ribs, flange, fittings and any mount. After a change the view first shows a coarse shape, then replaces it with the fine one a few seconds later. It is a picture of the design only: the CAD parts do not build this shape and nothing in it is strength checked.
+
+For a path-traced picture or a turntable video, use **Pictures and video** on this stage. That needs Blender on the computer running the app.

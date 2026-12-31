@@ -46,13 +46,47 @@
   const buf = (gl, target, data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); COUNT.buffers++; return b; };
   const delBuf = (gl, b) => { if (b) { gl.deleteBuffer(b); COUNT.buffers--; } };
 
-  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;'
-    + 'void main(){vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
+  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute float aV;uniform mat4 uMVP;uniform mat4 uMV;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;varying vec3 vO;'
+    + 'void main(){vO=aN;vW=aP;vN=mat3(uMV)*aN;vE=(uMV*vec4(aP,1.0)).xyz;vV=aV;gl_Position=uMVP*vec4(aP,1.0);}';
   const CLIP = 'uniform vec2 uAx;uniform float uAxOn;uniform float uXOn;uniform float uXc;'
     + 'bool clipped(vec3 w){if(uAxOn>0.5&&dot(w.yz,uAx)>0.002)return true;if(uXOn>0.5&&w.x>uXc+0.002)return true;return false;}';
-  const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP
+  /* plain view only: satin metal (GGX) under an analytic studio, filmic tone curve; the camera carries the lights. Result colours never come through here. */
+  const METAL = 'uniform float uMetal;uniform float uRough;uniform float uLamp;uniform vec3 uShade;uniform vec3 uKey;uniform float uFull;uniform mat4 uLMVP;uniform sampler2D uSM;'
+    + 'float lit(vec3 w){vec3 p=(uLMVP*vec4(w,1.0)).xyz*0.5+0.5;float s=0.0;for(int i=0;i<4;i++){vec2 o=(vec2(mod(float(i),2.0),floor(float(i)/2.0))-0.5)/1536.0;s+=step(p.z-0.004,dot(texture2D(uSM,p.xy+o),vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)));}return s/4.0;}'
+    + 'float soft(float x,float c,float w){float d=(x-c)/w;return exp(-d*d);}'
+    + 'vec3 studio(vec3 r,float rough){float b=rough*0.3;vec3 c=mix(vec3(0.05,0.06,0.09),vec3(0.30,0.36,0.46),smoothstep(-0.7-b,0.7+b,r.y));'
+    + 'c+=vec3(1.05,1.0,0.95)*soft(r.y,0.55,0.16+b)*smoothstep(-0.9,-0.2,r.z);'                       // long overhead softbox
+    + 'c+=vec3(0.55,0.62,0.75)*soft(r.y,-0.42,0.07+b);'                                             // strip below, so the underside keeps a line
+    + 'c+=vec3(0.7,0.65,0.6)*soft(r.x,-0.72,0.14+b)*smoothstep(-0.2,0.5,r.y+0.3);'                  // side box
+    + 'c+=vec3(0.7,0.85,1.1)*soft(r.x,0.9,0.12+b);return c;}'
+    /* polished steel in the full render: a dark room with hard-edged lamps all round, so that every facet and chamfer reads apart */
+    + 'vec3 lamps(vec3 r,float rough){float w=rough*0.25;vec3 c=mix(vec3(0.012,0.012,0.014),vec3(0.085,0.09,0.11),smoothstep(-0.2,0.9,r.y));'
+    + 'c+=vec3(1.5,1.4,1.3)*soft(r.x,-0.52,0.11+w)+vec3(0.6,0.75,1.0)*soft(r.x,0.68,0.08+w)+vec3(1.3,1.3,1.35)*soft(r.y,0.78,0.12+w);'
+    + 'c+=vec3(0.5,0.45,0.42)*soft(r.y,-0.6,0.1+w)+vec3(1.0,1.0,1.05)*soft(r.z,0.95,0.2+w)*(0.75+r.x+r.y);return c;}'
+    + 'vec3 metal(vec3 albedo,vec3 n,vec3 v,float rough,float sh){vec3 f0=pow(albedo,vec3(2.2))*0.82;float a=rough*rough,a2=a*a;vec3 l=normalize(uKey);vec3 h=normalize(v+l);'
+    + 'float nv=max(dot(n,v),1e-3),nl=max(dot(n,l),0.0),nh=max(dot(n,h),0.0);vec3 F=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0);'
+    + 'float dd=nh*nh*(a2-1.0)+1.0,k=(rough+1.0)*(rough+1.0)/8.0;vec3 spec=F*(a2/(dd*dd))*nl/(4.0*(nv*(1.0-k)+k)*(nl*(1.0-k)+k));'
+    + 'vec3 Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);Fe*=mix(vec3(1.0),albedo,0.75*uFull);vec3 c=min(spec,vec3(4.0))*0.5*sh+mix(studio(reflect(-v,n),rough),lamps(normalize(reflect(-v,n)+0.2*uLamp*sin(vW.zxy*0.4+vec3(0.0,2.0,4.0))),rough),uFull*uLamp)*Fe*(1.0-0.45*uFull*(1.0-sh))+f0*0.05;'
+    + 'c=c*(1.0-0.33*uFull)+uFull*(f0*0.2*smoothstep(0.25,0.5,rough)*step(uLamp,0.01)*smoothstep(0.0,0.25,f0.r-f0.g)+f0*nl*nl*sh*0.3*smoothstep(0.25,0.5,rough)+vec3(0.35,0.5,0.8)*pow(1.0-nv,3.0)*0.08);'
+    + 'c=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0);return pow(c,vec3(1.0/2.2));}';
+  /* surface texture of a finish, in object millimetres (x is the engine axis and the build direction): grain, print layers as rings of constant x, turning
+     marks as rings round the axis on end faces. Each detail fades out as it nears the pixel size uPx. uFin = grain, layer, tool strength. */
+  const GRAIN = 'uniform mat4 uMV;uniform vec3 uFin;uniform float uPx;varying vec3 vO;'
+    + 'float hash(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}'
+    + 'float vnoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),'
+    + 'mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}'
+    + 'void finish(inout vec3 albedo,inout vec3 n,inout float rough){vec3 q=vW/0.5;float fg=clamp(1.5-uPx/0.3,0.0,1.0)*uFin.x,g=(vnoise(q)-0.5)*fg;'
+    + 'float l=sin(vW.x*7.854)*uFin.y*clamp(1.6-uPx/0.25,0.0,1.0);'                                                 // 0.8 mm pitch
+    + 'float r=length(vW.yz),t=sin(r*7.854)*uFin.z*clamp(1.6-uPx/0.25,0.0,1.0)*smoothstep(0.8,0.95,abs(normalize(vO).x));'
+    + 'vec3 d=(vec3(vnoise(q+1.1),vnoise(q+2.3),vnoise(q+3.7))-0.5)*fg*0.5+vec3(l*0.16,vW.yz/max(r,0.001)*t*0.12);'
+    + 'n=normalize(n+mat3(uMV)*d);albedo=clamp(albedo*(1.0+g*0.3-l*0.05+t*0.05),0.0,1.0);rough=clamp(rough+g*0.3+abs(l)*0.08,0.05,1.0);}';
+  /* soft contact shadow: a strip on a floor below the engine that follows its outline */
+  const VSS = 'attribute vec3 aP;attribute vec3 aC;uniform mat4 uMVP;varying vec3 vC;void main(){vC=aC;gl_Position=uMVP*vec4(aP,1.0);}';
+  const FSS = 'precision highp float;varying vec3 vC;uniform float uStr;void main(){float u=vC.x/vC.z,q=max(1.0-u*u,0.0),a=q*q*q*vC.y*uStr;gl_FragColor=vec4(0.0,0.0,0.0,a);}';
+  const FS = 'precision highp float;varying vec3 vN;varying vec3 vW;varying vec3 vE;varying float vV;uniform sampler2D uLut;uniform float uNB;uniform vec3 uBase;uniform float uAlpha;uniform float uOrtho;uniform float uBright;uniform vec3 uFlat;uniform float uFlatOn;' + CLIP + METAL + GRAIN
     + 'void main(){if(clipped(vW))discard;vec3 n=normalize(vN);vec3 vd=uOrtho>0.5?vec3(0.0,0.0,1.0):normalize(-vE);if(dot(n,vd)<0.0)n=-n;'
     + 'vec3 base=uBase;if(vV>=0.0){float b=floor(min(vV,0.9999)*uNB);base=texture2D(uLut,vec2((b+0.5)/uNB,0.5)).rgb;}if(uFlatOn>0.5)base=uFlat;'
+    + 'if(uMetal>0.5&&vV<0.0&&uFlatOn<0.5){float rough=uRough;finish(base,n,rough);float tn=-vV-1.0;base*=tn>0.0?mix(vec3(1.0),uShade,min(tn,1.0)):mix(vec3(1.0),vec3(1.37,1.34,1.27),min(-tn,1.0));gl_FragColor=vec4(metal(base,n,vd,rough,uFull>0.5?lit(vW):1.0)*uAlpha,uAlpha);return;}'
     + 'vec3 k=normalize(vec3(-0.45,0.62,0.64));float d=max(dot(n,k),0.0);float hemi=0.5+0.5*n.y;'
     + 'vec3 r=normalize(vec3(0.72,0.22,-0.66));float rimd=max(dot(n,r),0.0);float fres=pow(1.0-max(dot(n,vd),0.0),2.4);'
     + 'float sp=pow(max(dot(n,normalize(k+vd)),0.0),44.0);'
@@ -88,6 +122,29 @@
     if (mode === 'field') return hex(GREY);
     return hex(PLAIN[key]);
   };
+  /* plain-view finishes: [colour, roughness, grain, layers, turning marks] per metal family; the family follows the liner material of the design */
+  const FINISH = {
+    copper: { printed: ['#bd7f68', 0.6, 0.6, 1, 0], machined: ['#eaa68a', 0.3, 0.15, 0, 0.7] },
+    nickel: { printed: ['#a8a49d', 0.62, 0.55, 1, 0], machined: ['#cbc8c2', 0.32, 0.12, 0, 0.7] },
+    aluminium: { printed: ['#b4b6b8', 0.62, 0.45, 0.9, 0], machined: ['#dcdee0', 0.3, 0.1, 0, 0.7] },
+    titanium: { printed: ['#8d8883', 0.6, 0.55, 1, 0], machined: ['#b6afa8', 0.33, 0.12, 0, 0.6] },
+    steel: ['#c2c8d0', 0.24, 0.1, 0, 0.3]
+  };
+  const srgb = c => '#' + c.map(x => Math.round(255 * Math.pow(x, 1 / 2.2)).toString(16).padStart(2, '0')).join('');      // linear RGB of the full render
+  const family = mat => /^(cu|grcop|grx|ofhc|c1\d|narloy)/i.test(mat || '') ? (/^grx/i.test(mat) ? 'nickel' : 'copper') : /^al/i.test(mat || '') ? 'aluminium' : /^ti/i.test(mat || '') ? 'titanium' : 'nickel';
+  const FIN_PARTS = [['liner', 'Liner'], ['closeout', 'Outer wall'], ['inj', 'Injector']], FIN_KINDS = [['auto', 'From design'], ['printed', 'As printed'], ['machined', 'Machined'], ['steel', 'Steel']];
+  const finishOf = (mat, group, cut, choice) => {
+    if (group === 'fit' || group === 'hero-steel') return FINISH.steel;
+    if (group === 'mach') return FINISH[family(mat)].machined;      // faces of the mount machined after printing
+    if (group === 'hero-blast') return ['#c6c9d0', 0.46, 0.2, 0, 0];      // the bead blasted mount hardware of the full render
+    if (group === 'hero-faced') return ['faced', 0.34, 0.05, 0, 0.5];
+    if (group === 'hero-washer') return ['#edad79', 0.22, 0.05, 0, 0];
+    if (group === 'body' || group === 'engcut') group = 'closeout';      // lugs, ribs and flange are printed with the outer wall
+    if (group === 'col') return ['#3d8fc4', 0.35, 0, 0, 0];      // the fuel itself, not a metal
+    const part = group === 'chan' ? 'liner' : group, kind = cut ? 'machined' : (choice && choice[part] && choice[part] !== 'auto') ? choice[part] : part === 'inj' ? 'machined' : 'printed';
+    return kind === 'steel' ? FINISH.steel : FINISH[family(mat)][kind];
+  };
+
   const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
@@ -203,6 +260,13 @@
     return { vb, parts, lines: Float32Array.from(lines) };
   }
 
+  /* floor strip for the contact shadow: per station two vertices (position, then offset across, fade at the two ends, half width; the ratio is taken per pixel so the trapezoids do not stripe) */
+  function shadowStrip(g) {
+    const y = -1.3 * g.rmax, pad = 0.6 * g.rmax, out = [], N = 64, a = g.x0 - pad, b = g.x1 + pad;
+    for (let i = 0; i <= N; i++) { const x = a + (b - a) * i / N, E = gAt(g, g.sOf(x)), w = 1.7 * E.rout, t = clamp(Math.min(x - a, b - x) / (2 * pad), 0, 1), fade = t * t * (3 - 2 * t); out.push(x, y, -w, -w, fade, w, x, y, w, w, fade, w); }
+    return Float32Array.from(out);
+  }
+
   /* ---- cut-face meshes (rebuilt when a cut moves) ---- */
   function capMesh(g, kind, p) {
     const vb = new VB(1 << 15), subs = { liner: new IB(), rib: new IB(), cl: new IB(), gas: new IB() };
@@ -293,7 +357,7 @@
   function Viewer(kind) {
     const S = this; S.kind = kind; S.gl = null; S.alive = true; S.g = null; S.F = null; S.mode = 'plain'; S.model = null; S.dirty = false; S.anim = false; S.lodUntil = 0; S.busy = false;
     S.cam = { yaw: 38 * D2R, pitch: 28 * D2R, dist: 500, target: [0, 0, 0], ortho: false, fov: 34 * D2R };
-    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false };
+    S.st = { liner: true, chan: true, closeout: true, gas: false, inj: true, alpha: 1, axial: true, ang: 0, cross: false, xc: 0, follow: false, edges: false, flow: false, turn: false, panel: false, fin: {} };
     S.fieldId = null; S.fieldList = []; S.stats = { frames: 0, t0: 0, fps: 0 }; S.draws = []; S.caps = {}; S.part = {}; S.particles = null; S.rec = null; S.hover = null; S.sceneKey = null; S.capKey = null;
     const root = S.root = document.createElement('div'); root.className = 'v3root';
     root.innerHTML = '<canvas class="v3c"></canvas><div class="legend v3leg" hidden></div><canvas class="v3tri" width="120" height="120"></canvas><div class="v3bar"></div><div class="v3panel" hidden></div><div class="v3cap"></div><div class="probe v3probe" hidden></div><div class="v3msg" hidden></div>';
@@ -302,13 +366,14 @@
     S.ro = new ResizeObserver(() => { if (S.root.isConnected) S.invalidate(); }); S.ro.observe(root);
   }
   const VP = Viewer.prototype;
+  VP.fmtField = function (v) { return fmtv(this.F.id, v); };
 
   VP.fail = function (t, soft) { this.msg.hidden = false; this.msg.innerHTML = '<div class="' + (soft ? 'v3wait' : 'banner bad') + '">' + H(t) + '</div>'; };
   VP.initGL = function () {
     if (this.gl || this.glFailed) return !!this.gl; const gl = makeGL(this.canvas);
     if (!gl) { this.glFailed = true; this.fail('WebGL is not available in this browser, so the 3-D view cannot start.'); return false; }
     try {
-      this.P = { main: program(gl, VS, FS, ['aP', 'aN', 'aV']), pick: program(gl, VS, FSP, ['aP', 'aN', 'aV']), line: program(gl, VSL, FSL, ['aP']), pt: program(gl, VSPT, FSPT, ['aP', 'aC']) };
+      this.P = { main: program(gl, VS, FS, ['aP', 'aN', 'aV']), pick: program(gl, VS, FSP, ['aP', 'aN', 'aV']), line: program(gl, VSL, FSL, ['aP']), pt: program(gl, VSPT, FSPT, ['aP', 'aC']), shadow: program(gl, VSS, FSS, ['aP', 'aC']) };
     } catch (e) { this.glFailed = true; this.fail('The 3-D view could not start: ' + e.message); return false; }
     this.gl = gl; this.lut = gl.createTexture(); COUNT.textures++; gl.bindTexture(gl.TEXTURE_2D, this.lut);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -327,8 +392,8 @@
   /* ---- scene lifetime ---- */
   VP.disposeMesh = function (m) { if (!m) return; const gl = this.gl; delBuf(gl, m.vbo); delBuf(gl, m.vval); (m.ibs || []).forEach(b => delBuf(gl, b)); COUNT.meshes--; };
   VP.disposeScene = function () {
-    const gl = this.gl; if (!gl) return; Object.values(this.part).forEach(p => { delBuf(gl, p.ibF); delBuf(gl, p.ibC); }); this.disposeMesh(this.mainMesh); this.mainMesh = null; this.part = {};
-    this.disposeCaps(); delBuf(gl, this.lineBuf); this.lineBuf = null; delBuf(gl, this.ptBuf); this.ptBuf = null; delBuf(gl, this.tcBuf); this.tcBuf = null; this.nLines = 0;
+    const gl = this.gl; if (!gl) return; Object.values(this.fitCache || {}).forEach(e => { this.disposeMesh(e.mesh); delBuf(gl, e.ib); }); this.fitCache = {}; Object.values(this.part).forEach(p => { delBuf(gl, p.ibF); delBuf(gl, p.ibC); }); this.disposeMesh(this.mainMesh); this.mainMesh = null; this.part = {};
+    this.disposeCaps(); delBuf(gl, this.lineBuf); this.lineBuf = null; delBuf(gl, this.shadowBuf); this.shadowBuf = null; delBuf(gl, this.ptBuf); this.ptBuf = null; delBuf(gl, this.tcBuf); this.tcBuf = null; this.nLines = 0;
   };
   VP.disposeCaps = function () { const gl = this.gl; if (!gl) return; for (const k of ['axial', 'cross']) { const c = this.caps[k]; if (c) { this.disposeMesh(c.mesh); Object.values(c.ibs).forEach(b => delBuf(gl, b.buf)); } } this.caps = {}; };
   VP.dispose = function () {
@@ -347,7 +412,7 @@
     if (!this.initGL()) return; if (key === this.sceneKey) return; this.sceneKey = key; const gl = this.gl, t0 = performance.now();
     this.disposeScene(); const g = this.g = prepGeom(G), sc = buildScene(g, 144), m = this.mainMesh = mkMesh(gl, sc.vb);
     for (const nm in sc.parts) { const p = sc.parts[nm]; p.ibF = buf(gl, gl.ELEMENT_ARRAY_BUFFER, p.fine.out()); p.ibC = buf(gl, gl.ELEMENT_ARRAY_BUFFER, p.coarse.out()); p.nF = p.fine.n; p.nC = p.coarse.n; p.mesh = m; delete p.fine; delete p.coarse; this.part[nm] = p; }
-    this.lineBuf = buf(gl, gl.ARRAY_BUFFER, sc.lines); this.nLines = sc.lines.length / 3; this.buildMs = performance.now() - t0; this.tris = Object.values(this.part).reduce((a, p) => a + p.nF / 3, 0);
+    const sh = shadowStrip(g); this.shadowBuf = buf(gl, gl.ARRAY_BUFFER, sh); this.nShadow = sh.length / 6; this.lineBuf = buf(gl, gl.ARRAY_BUFFER, sc.lines); this.nLines = sc.lines.length / 3; this.buildMs = performance.now() - t0; this.tris = Object.values(this.part).reduce((a, p) => a + p.nF / 3, 0);
     this.capKey = null; this.particles = null; this.fieldKey = null;
     if (!this.camSet) { this.camSet = true; this.setView('iso'); } else this.invalidate();
   };
@@ -385,12 +450,14 @@
 
   /* ================================================================ camera ================================================================ */
   VP.basis = function () { const c = this.cam, cp = Math.cos(c.pitch), b = [Math.sin(c.yaw) * cp, Math.sin(c.pitch), Math.cos(c.yaw) * cp], r = vnorm(vcross([0, 1, 0], b)), u = vcross(b, r); return { b, r, u }; };
-  VP.size = function () { const r = this.root; return [Math.max(1, r.clientWidth), Math.max(1, r.clientHeight)]; };
+  VP.size = function () { const r = this.root; return this.shot ? this.shot.slice() : [Math.max(1, r.clientWidth), Math.max(1, r.clientHeight)]; };
   VP.halfH = function () { return this.cam.dist * Math.tan(this.cam.fov / 2); };
   VP.fit = function () {
     const g = this.g; if (!g) return; const { b, r, u } = this.basis(), [W, Hh] = this.size(); if (W < 50 || Hh < 50) { this.needFit = true; return; } this.needFit = false; const asp = W / Hh, c = this.cam, ctr = [(g.x0 + g.x1) / 2, 0, 0], ty = Math.tan(c.fov / 2) * 0.93, tx = ty * asp; let d = 1;
-    c.target = ctr;
-    for (const x of [g.x0 - 22, g.x1]) for (const y of [-g.rmax, g.rmax]) for (const z of [-g.rmax, g.rmax]) { const p = vsub([x, y, z], ctr), px = vdot(p, r), py = vdot(p, u), pz = vdot(p, b); d = Math.max(d, c.ortho ? Math.max(Math.abs(py) / ty, Math.abs(px) / tx) : Math.max(Math.abs(px) / tx + pz, Math.abs(py) / ty + pz)); }
+    c.target = ctr; const R = Math.max(g.rmax, ...Object.values(this.fitCache || {}).map(e => e.reach));
+    const F_ = Object.values(this.fitCache || {}), x0 = Math.min(g.x0 - 22, ...F_.map(e => e.x0)), x1 = Math.max(g.x1, ...F_.map(e => e.x1));
+    c.target = [(x0 + x1) / 2, 0, 0]; ctr[0] = c.target[0];
+    for (const x of [x0, x1]) for (const y of [-R, R]) for (const z of [-g.rmax, g.rmax]) { const p = vsub([x, y, z], ctr), px = vdot(p, r), py = vdot(p, u), pz = vdot(p, b); d = Math.max(d, c.ortho ? Math.max(Math.abs(py) / ty, Math.abs(px) / tx) : Math.max(Math.abs(px) / tx + pz, Math.abs(py) / ty + pz)); }
     c.dist = d; this.invalidate();
   };
   VP.setView = function (name) { const v = VIEWS[name] || VIEWS.iso; this.cam.yaw = v[0] * D2R; this.cam.pitch = v[1] * D2R; this.fit(); this.updateBar(); };
@@ -403,19 +470,19 @@
     const c = this.cam, { b, u } = this.basis(), [W, Hh] = this.size(), asp = W / Hh, R = (this.g ? this.g.x1 - this.g.x0 : 300);
     const eye = [c.target[0] + b[0] * c.dist, c.target[1] + b[1] * c.dist, c.target[2] + b[2] * c.dist], V_ = lookAt(eye, c.target, [0, 1, 0]); let Pm;
     if (c.ortho) { const hh = this.halfH(); Pm = ortho(hh * asp, hh, c.dist - 3 * R, c.dist + 3 * R); } else Pm = persp(c.fov, asp, Math.max(0.05, c.dist * 0.02), c.dist + 3 * R);
-    return { V: V_, P: Pm, MVP: mul(Pm, V_), eye };
+    const o = { V: V_, P: Pm, MVP: mul(Pm, V_), eye }; return this.tweak ? this.tweak(o) : o;
   };
   VP.lod = function () { this.lodUntil = performance.now() + 170; if (!this._lt) this._lt = setTimeout(() => { this._lt = 0; this.invalidate(); }, 190); };
 
   /* ================================================================ drawing ================================================================ */
-  VP.invalidate = function () { if (this.dirty || !this.alive) return; this.dirty = true; requestAnimationFrame(t => this.frame(t)); };
+  VP.invalidate = function () { if (V.looks) V.looks.stop(this); if (this.dirty || !this.alive) return; this.dirty = true; requestAnimationFrame(t => this.frame(t)); };
   VP.frame = function (t) {
-    this.dirty = false; if (!this.alive || !this.root.isConnected) return; if (this.needFit) this.fit(); const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0.016; this.lastT = t;
+    this.dirty = false; if (!this.alive || !this.root.isConnected || this.shot) return; if (this.needFit) this.fit(); const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0.016; this.lastT = t;
     if (this.st.turn && !REDUCED()) { this.cam.yaw -= dt * 0.5; this.lod(); }
     if (this.st.flow) this.stepParticles(dt);
     this.draw(); this.stats.frames++; if (!this.stats.t0) this.stats.t0 = t; if (t - this.stats.t0 > 1000) { this.stats.fps = Math.round(this.stats.frames * 1000 / (t - this.stats.t0)); this.stats.frames = 0; this.stats.t0 = t; }
     if (this.rec) this.recFrame();
-    const moving = (this.st.turn && !REDUCED()) || (this.st.flow && !REDUCED()) || this.rec || this.anim; this.lastT = moving ? t : 0; if (moving) this.invalidate();
+    const moving = (this.st.turn && !REDUCED()) || (this.st.flow && !REDUCED()) || this.rec || this.anim; this.lastT = moving ? t : 0; if (moving) this.invalidate(); else if (V.looks) V.looks.idle(this);
   };
   const partVisible = (S, p) => {
     const s = S.st; if (p.group === 'gas' && S.gasOnly) return true; if (!s[p.group]) return false; if (p.name === 'rib') return !(s.closeout && s.alpha >= 0.98) || S.chanOnly; if (p.name === 'cli' && !s.closeout) return false; return true;
@@ -434,13 +501,72 @@
       L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group, whole: p.group === 'gas' && this.gasOnly }); }      // a field of the gas is drawn on the whole gas body, inside the cut wall
     const mapk = { liner: 'liner', rib: 'liner', cl: 'shell', gas: 'coolant' }, SUBS = ['liner', 'rib', 'cl', 'gas'];
     for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
-    return L;
+    const hero = this.heroDraws();
+    return hero || L.concat(this.fitDraws());
   };
+  /* the Full render look of the plain view draws the finished body (js/hero.js) in place of the engine's parts and caps */
+  VP.hero = function () { return !!(C.HERO && V.looks && V.looks.look() === 'full' && this.shiny() && !this.F && this.g); };
+  VP.heroDraws = function () {
+    if (!this.hero()) return null; const H_ = C.HERO.meshes(() => this.invalidate()); if (!H_) return null;
+    return this.fitDraws(H_);
+  };
+  /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: radial on a boss at the manifold end that port belongs to */
+  VP.fitDraws = function (hero) {
+    const F = (engine.cfg && engine.cfg.fittings) || {}, K = (engine.cfg && engine.cfg.collector) || {}, man = K.route === 'manifold', g = this.g, gl = this.gl, out = [], want = {};
+    if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
+    /* a mesh whose positions are already in view coordinates */
+    const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
+    if (hero) for (const M of hero.meshes) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] };
+    else if (this.shiny()) {
+      for (const port of ['inlet', 'outlet']) {
+        const spec = F[port]; if (!spec || (port === 'outlet' && man)) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
+        const head = (port === 'outlet') === (g.flow < 0), x = head ? g.x0 + M.radius_mm + 1 : g.x1 - M.radius_mm - 1, th = port === 'inlet' ? Math.PI : 0, c = Math.cos(th), s = Math.sin(th), rho = gAt(g, g.sOf(x)).rout + 5;
+        want[port] = { key: [port, this.sceneKey, C.FIT.key(spec)].join('|'), group: 'fit', P: M.positions, N: M.normals, turn: v => [v[1], v[0] * c - v[2] * s, v[0] * s + v[2] * c], shift: [x, rho * c, rho * s] };      // mesh (u, a, b): u radial, a along the axis
+        if (port === 'outlet') {      // the outside port: a pipe from the fitting to behind the injector
+          const radius = 12.7 * ({ '1/4': 0.25, '3/8': 0.375, '1/2': 0.5, '3/4': 0.75 })[spec.size], r0 = rho + M.u_max_mm, L = C.FIT.line(x, r0, g.x0 - 22 - radius, radius, redraw);
+          if (L) want.line = Object.assign({ key: ['line', this.sceneKey, x, r0, radius].join('|'), group: 'fit' }, asIs(L));
+        }
+      }
+      const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
+      for (const M of (B ? B.meshes : [])) want['body-' + M.name] = { key: ['body', M.name, this.sceneKey, bodyKey].join('|'), group: /^(ref-|mount-(plate|gimbal))/.test(M.name) ? 'fit' : /^mount-(face|pin)/.test(M.name) ? 'mach' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0] };
+      const F3 = man && C.FIT.paint();      // a CFD result colours the manifold, on the same banded legend as the other fields
+      if (F3) { const lo = Math.min(...F3.values), hi = Math.max(...F3.values), P = [], N = [], val = [];
+        for (let i = 0; i + 2 < F3.triangles.length; i += 3) { const [a, b, c] = F3.triangles.slice(i, i + 3).map(k => F3.positions.slice(3 * k, 3 * k + 3).map((v, j) => v + (j ? 0 : g.x0))), n = vnorm(vcross(vsub(b, a), vsub(c, a)));
+          for (let k = 0; k < 3; k++) { P.push(...[a, b, c][k]); N.push(...n); val.push((F3.values[F3.triangles[i + k]] - lo) / (hi - lo || 1)); } }
+        want.manifold = { key: ['paint', this.sceneKey, F3.name, lo, hi].join('|'), group: 'col', P, N, val, turn: v => v, shift: [0, 0, 0] }; }
+      else if (man) { const M = C.FIT.manifold(g, redraw); if (M) want.manifold = Object.assign({ key: ['manifold', this.sceneKey, JSON.stringify(M.sizes)].join('|'), group: 'col' }, asIs(M)); }
+    }
+    if (hero || this.shiny()) {      /* engraving, on the engine's own parts and on the finished body of the Full render look */
+      const E = C.ENGRAVE && C.ENGRAVE.meshes(redraw), engKey = E ? JSON.stringify(engine.cfg) : '';
+      for (const M of (E || [])) if (M.positions) {
+        const cut = M.mode === 'cut', full = hero && !cut;
+        want['eng-' + M.index] = { key: ['eng', M.index, this.sceneKey, engKey, hero ? hero.key : ''].join('|'), group: cut ? 'engcut' : full ? 'hero-body' : 'body', P: M.positions, N: M.normals, turn: p => p, shift: [g.x0, 0, 0],
+          tint: full ? new Float32Array(M.positions.length / 3) : undefined, colour: full ? hero.colour : undefined };
+      }
+    }
+    for (const name in this.fitCache) if (!want[name] || want[name].key !== this.fitCache[name].key) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
+    for (const name in want) {
+      const w = want[name]; let e = this.fitCache[name];
+      if (!e) {
+        const vb = new VB(w.P.length / 3 + 16), ib = new IB(); let reach = 0, x0 = Infinity, x1 = -Infinity;
+        for (let i = 0; i < w.P.length; i += 3) { const p = w.turn([w.P[i], w.P[i + 1], w.P[i + 2]]), n = w.turn([w.N[i], w.N[i + 1], w.N[i + 2]]), x = w.shift[0] + p[0], y = w.shift[1] + p[1], z = w.shift[2] + p[2]; reach = Math.max(reach, Math.hypot(y, z)); x0 = Math.min(x0, x); x1 = Math.max(x1, x); vb.add(x, y, z, n[0], n[1], n[2], g.sOf(x), 0, 3); }
+        if (w.index) ib.a = w.index, ib.n = w.index.length; else for (let i = 0; i + 2 < w.P.length / 3; i += 3) ib.tri(i, i + 1, i + 2);
+        e = this.fitCache[name] = { key: w.key, mesh: mkMesh(gl, vb), ib: buf(gl, gl.ELEMENT_ARRAY_BUFFER, ib.out()), n: ib.n, reach, x0, x1, field: !!w.val };
+        if (w.val) { e.mesh.val.set(w.val); this.pushVal(e.mesh); }
+        if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; e.shade = w.shade; }
+        this.needFit = true; this.invalidate();      // the view grows to hold it
+      }
+      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: w.group === 'engcut' ? 1 : 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, shade: e.shade, whole: true });
+    }
+    return out;
+  };
+  VP.shiny = function () { return this.mode === 'plain' && !this.opts.test && !A.wire; };
+  VP.metal = function (d) { return this.shiny() && d.group !== 'gas' && !(V.looks && V.looks.look() === 'simple'); };
   VP.drawSet = function (P, list, m, pick) {
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1.16, 1.36, 1.4][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map(c => Math.min(1.6 * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / this.canvas.height); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
@@ -448,22 +574,28 @@
     gl.disable(gl.POLYGON_OFFSET_FILL);
   };
   VP.sizeCanvas = function () {
-    const [W, Hh] = this.size(), dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(W * dpr), h = Math.round(Hh * dpr), c = this.canvas;
+    const [W, Hh] = this.size(), dpr = this.shot ? 1 : Math.min(window.devicePixelRatio || 1, 2), w = Math.round(W * dpr), h = Math.round(Hh * dpr), c = this.canvas;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [w, h];
   };
   VP.draw = function () {
     if (!this.gl || this.lost || !this.g || !this.mainMesh) return; this.faultCh = C.faultChannel ? C.faultChannel(this) : -1; const gl = this.gl, s = this.st, [w, h] = this.sizeCanvas(); this.rebuildCaps();
     this.lutUpdate(); if (this.fieldKey !== this.fieldVer + '|' + this.capKey) { this.fieldKey = this.fieldVer + '|' + this.capKey; this.refreshField(); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const m = this.matrices(), list = this.drawList(), P = this.P.main; gl.useProgram(P.p); this.setUniforms(P, m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lut); gl.uniform1i(P.u.uLut, 0); gl.uniform1f(P.u.uNB, C.NB());
+    const m = this.matrices(), list = this.drawList(), P = this.P.main; if (this.metal({}) && !(V.looks && V.looks.look() === 'full')) this.drawShadow(m); if (V.looks) V.looks.before(this, m, list); gl.useProgram(P.p); this.setUniforms(P, m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lut); gl.uniform1i(P.u.uLut, 0); gl.uniform1f(P.u.uNB, C.NB());
     gl.depthMask(true); this.drawSet(P, list.filter(d => !d.tr), m);
     /* edges and cursor ring */
     const PL = this.P.line; gl.useProgram(PL.p); this.setUniforms(PL, m); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
     if (s.edges || A.wire) { gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(PL.u.uClipOn, 1); gl.uniform4f(PL.u.uCol, 0.04, 0.06, 0.1, 0.8); gl.drawArrays(gl.LINES, 0, this.nLines); }
     gl.useProgram(P.p); gl.depthMask(false); this.drawSet(P, list.filter(d => d.tr), m);   // transparent: closeout, gas
     if (this.st.flow && this.particles) this.drawParticles(m);
-    gl.useProgram(PL.p); this.drawCursor(PL); this.drawTC(PL, m); gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
-    this.drawTriad(m); this.updateCaption();
+    gl.useProgram(PL.p); if (!this.shot) { if (!this.hero()) this.drawCursor(PL); this.drawTC(PL, m); } gl.depthMask(true); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+    if (!this.shot) { this.drawTriad(m); this.updateCaption(); }
+  };
+  VP.drawShadow = function (m) {
+    if (this.cam.pitch < 0) return; const gl = this.gl, P = this.P.shadow;      // the floor is not drawn over the engine when seen from below
+    gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uMVP, false, m.MVP); gl.uniform1f(P.u.uStr, 0.6 * clamp(this.cam.pitch / 0.25, 0, 1)); gl.disableVertexAttribArray(2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.shadowBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.depthMask(false); gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.nShadow); gl.depthMask(true);
   };
   VP.drawCursor = function (PL) {
     const gl = this.gl, g = this.g, x = A.cursor; if (x == null || !g || x < g.x0 || x > g.x1) return; const E = gAt(g, g.sOf(x)), r_ = E.rout + 0.6, a = new Float32Array(97 * 3);
@@ -497,7 +629,7 @@
   };
   VP.updateCaption = function () {
     const o = this.opts, F = this.F, s = this.st, t = [];
-    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
+    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero()) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
     t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (F && F.id === 'press' && this.model && this.model.pressNote && !o.test) { t[1] += ', ' + ku('P') + '(abs)'; t.push(...this.model.pressNote); }
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
@@ -541,7 +673,7 @@
     const gl = this.gl, g = this.g; if (!gl || this.lost || !g || !this.mainMesh) return null; const dpr = this.canvas.width / this.size()[0], cx = Math.floor(px * dpr), cy = Math.floor(this.canvas.height - py * dpr - 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pk.fbo); gl.viewport(-cx, -cy, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const P = this.P.pick, m = this.matrices(); gl.useProgram(P.p); this.setUniforms(P, m); gl.uniform1f(P.u.uX0, g.x0); gl.uniform1f(P.u.uX1, g.x1);
-    const list = this.drawList().filter(d => (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
+    const list = this.drawList().filter(d => d.group !== 'fit' && d.group !== 'body' && d.group !== 'mach' && d.group !== 'engcut' && (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
     const o = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     if (!o[3]) return null; const x = g.x0 + (o[0] * 256 + o[1]) / 65535 * (g.x1 - g.x0), ang = ((o[2] / 255 - 0.5) * 360 + 360) % 360; return { x, ang, id: o[3], list };
   };
@@ -578,7 +710,7 @@
     cvs.addEventListener('dblclick', () => S.fit());
     S.root.addEventListener('click', e => { const b = e.target.closest('[data-v3]'); if (b) S.act(b.dataset.v3, b); });
     S.root.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.v3r) S.setRange(t.dataset.v3r, +t.value); });
-    S.root.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.v3c) S.setCheck(t.dataset.v3c, t.checked); if (t.dataset && t.dataset.v3f) S.opts.setField && S.opts.setField(t.value); });
+    S.root.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.v3c) S.setCheck(t.dataset.v3c, t.checked); if (t.dataset && t.dataset.v3fin) { S.st.fin[t.dataset.v3fin] = t.value; S.invalidate(); } if (t.dataset && t.dataset.v3f) S.opts.setField && S.opts.setField(t.value); });
   };
   VP.hoverAt = function (e) {
     if (this._hp) return; const S = this, r = S.canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; this._hp = requestAnimationFrame(() => {
@@ -593,8 +725,8 @@
     switch (a) {
       case 'persp': this.cam.ortho = !this.cam.ortho; this.fit(); this.updateBar(); break;
       case 'fit': this.fit(); break; case 'edges': s.edges = !s.edges; this.updateBar(); this.invalidate(); break;
-      case 'panel': s.panel = !s.panel; this.panel.hidden = !s.panel; this.updateBar(); if (s.panel) this.buildPanel(); break;
-      case 'png': this.snapshot(); break; case 'rec': this.rec ? this.stopRec() : this.startRec(); break;
+      case 'panel': if (this.exp) this.exp.hidden = true; s.panel = !s.panel; this.panel.hidden = !s.panel; this.updateBar(); if (s.panel) this.buildPanel(); break;
+      case 'export': V.looks.panel(this); break; case 'png': this.snapshot(); break; case 'rec': this.rec ? this.stopRec() : this.startRec(); break;
       case 'throat': s.xc = this.g.xt; this.syncPanel(); this.capKey = null; this.invalidate(); break;
       case 'split': if (this.g.split != null) { s.xc = this.g.split; this.syncPanel(); this.capKey = null; this.invalidate(); } break;
     }
@@ -612,7 +744,7 @@
     const b = (a, t, tip) => '<button class="v3b" data-v3="' + a + '" title="' + (tip || t) + '">' + t + '</button>';
     this.bar.innerHTML = b('view:iso', 'Iso', 'Isometric view') + b('view:front', 'Front', 'Side elevation, axis horizontal') + b('view:top', 'Top', 'Looking down') + b('view:axis', 'Axis', 'Looking along the engine axis') + '<span class="v3s"></span>'
       + b('persp', 'Persp', 'Perspective or orthographic') + b('fit', 'Fit', 'Fit the engine to the view (double click)') + b('edges', 'Edges', 'Channel edges and feature rings') + '<span class="v3s"></span>'
-      + b('panel', 'Options', 'Parts, cuts, field, flow') + b('png', ICONS.png, 'Save a PNG') + b('rec', '<span class="v3ic">' + ICONS.rec + '</span><span class="v3t"></span>', 'Record a WebM clip');
+      + (V.looks ? V.looks.select() : '') + b('panel', 'Options', 'Parts, cuts, field, flow') + b('export', 'Export', '4K picture or turntable video') + b('png', ICONS.png, 'Save a PNG') + b('rec', '<span class="v3ic">' + ICONS.rec + '</span><span class="v3t"></span>', 'Record a WebM clip');
     this.updateBar();
   };
   VP.updateBar = function () {
@@ -625,6 +757,7 @@
     const x0 = g ? g.x0 : 0, x1 = g ? g.x1 : 1;
     this.panel.innerHTML = '<div class="v3h">Field</div><select data-v3f="1" class="v3sel">' + lst.map(f => '<option value="' + f[0] + '"' + (f[0] === this.fieldId ? ' selected' : '') + '>' + H(f[1]) + '</option>').join('') + '</select>'
       + '<div class="v3h">Parts</div><div class="v3g">' + PARTS.map(p => ck(p[0], p[1])).join('') + '</div>'
+      + '<div class="v3h">Finish (Plain view)</div>' + FIN_PARTS.map(p => '<div class="v3r"><span>' + p[1] + '</span><select class="v3sel" data-v3fin="' + p[0] + '" aria-label="' + p[1] + ' finish">' + FIN_KINDS.map(k => '<option value="' + k[0] + '"' + ((s.fin[p[0]] || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select></div>').join('')
       + '<div class="v3r"><span>Wall opacity</span><input type="range" min="0" max="100" step="1" data-v3r="alpha" value="' + Math.round(s.alpha * 100) + '"><b data-v3o="alpha">' + Math.round(s.alpha * 100) + ' %</b></div>'
       + '<div class="v3h">Cut</div>' + ck('axial', 'Axial plane')
       + '<div class="v3r"><span>Plane angle</span><input type="range" min="-180" max="180" step="1" data-v3r="ang" value="' + s.ang + '"><b data-v3o="ang">' + Math.round(s.ang) + '°</b></div>'
@@ -640,8 +773,8 @@
   /* ---- export ---- */
   VP.compose = function () {
     const c = document.createElement('canvas'), [w, h] = [this.canvas.width, this.canvas.height]; c.width = w; c.height = h; const x = c.getContext('2d'), k = w / this.size()[0];
-    const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, cv('--body-top')); gr.addColorStop(0.45, cv('--body-mid')); gr.addColorStop(0.82, '#9fb2cc'); gr.addColorStop(1, cv('--body-bot')); x.fillStyle = gr; x.fillRect(0, 0, w, h);
-    x.drawImage(this.canvas, 0, 0, w, h); x.drawImage(this.tri, 12 * k, h - 132 * k, 120 * k, 120 * k);
+    const gr = x.createLinearGradient(0, 0, 0, h), dark = V.looks && V.looks.look() === 'full'; gr.addColorStop(0, cv('--body-top')); gr.addColorStop(0.45, cv('--body-mid')); gr.addColorStop(0.82, '#9fb2cc'); gr.addColorStop(1, cv('--body-bot')); x.fillStyle = gr; x.fillRect(0, 0, w, h); if (dark) V.looks.paint(x, w, h);
+    x.drawImage(this.acc && !this.acc.hidden ? this.acc : this.canvas, 0, 0, w, h); x.drawImage(this.tri, 12 * k, h - 132 * k, 120 * k, 120 * k);
     const F = this.F; if (F) {
       const pal = A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT, bx = 14 * k, by = 12 * k, bw = 96 * k, bh = 12 * 13 * k + 34 * k; x.fillStyle = '#fff'; x.fillRect(bx, by, bw, bh); x.strokeStyle = '#444'; x.strokeRect(bx, by, bw, bh);
       x.fillStyle = '#000'; x.font = (11.5 * k) + 'px Verdana,sans-serif'; x.fillText(F.name, bx + 8 * k, by + 15 * k); x.font = (10 * k) + 'px Verdana,sans-serif';
@@ -728,6 +861,6 @@
   V.resView = () => resViewer; V.stageView = () => stageViewer;
   V.stats = () => ({ ...COUNT, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null });
   V.disposeAll = () => { [stageViewer, resViewer].forEach(S => S && S.dispose()); stageViewer = resViewer = null; };
-  V.gl = { makeGL, program, buf, delBuf, mul, ortho, lookAt };      // shared with cad.js
-  V._Viewer = Viewer; V._build = { prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
+  V.gl = { makeGL, program, buf, delBuf, mul, ortho, lookAt, CLIP };      // shared with cad.js
+  V._Viewer = Viewer; V._build = { finishOf, prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
 })(CAE);

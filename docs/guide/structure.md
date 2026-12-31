@@ -128,6 +128,8 @@ The cooling march treats the liner as one-dimensional. **Wall FE** solves the sa
 
 **3-D sector** solves one channel pitch with its helix, at the hottest station or at a place you give. Drag the picture to turn it and choose the colour above it. It peaks at 1,203 K on the demo engine. The page compares it with the section and judges the peak against the hot-wall limit. A finer mesh takes about five times as long and moves the hot-face stress by about 1 %. The stress is elastic, so a value above yield only measures the strain. The [model page](../models/structures-sector3d.md) has the checks and the limits.
 
+**Check the mesh** under **Wall FE** and under **3-D sector** solves each on three meshes and says whether the result settles. On the demo engine the wall cell settles. The 3-D sector's temperature settles, but its highest von Mises reads unclear, because it goes up and down from mesh to mesh. The check judges the mesh only.
+
 ### Printed material
 
 **Printed IN718 condition** scales the strength by ratios measured on printed test bars.

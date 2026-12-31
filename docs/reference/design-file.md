@@ -540,6 +540,132 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 | `screens.head_end` | Wall heat flux near the injector from a chamber measured with LOx/ethanol and GOx/ethanol, beside the march |  | no |
 | `screens.wall_section` | Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the march |  | no |
 
+## `fittings`
+
+Fittings drawn on the 3-D view. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings-on-the-3-d-view).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `fittings.inlet.size` | Tube and thread size, inches: `1/4`, `3/8`, `1/2`, `3/4` |  | **Needed** |
+| `fittings.inlet.thread` | Male thread form: `NPT`, `BSPP` |  | `NPT` |
+| `fittings.inlet.file` | Your own STL or STEP model in the fittings folder. Empty draws the plain shape |  |  |
+| `fittings.inlet.flip` | Turns a model end for end |  | no |
+| `fittings.outlet.size` | Tube and thread size, inches: `1/4`, `3/8`, `1/2`, `3/4` |  | **Needed** |
+| `fittings.outlet.thread` | Male thread form: `NPT`, `BSPP` |  | `NPT` |
+| `fittings.outlet.file` | Your own STL or STEP model in the fittings folder. Empty draws the plain shape |  |  |
+| `fittings.outlet.flip` | Turns a model end for end |  | no |
+
+## `collector`
+
+How the fuel leaves the cooling jacket, drawn on the 3-D view. No solver of the engine reads it. See [CAD parts](../models/cad-parts.md#fuel-outlet-on-the-3-d-view).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `collector.route` | Route: `port`, `manifold` |  | `port` |
+| `collector.side` | Side of the ring passage at a transfer passage, m. None = from the channel flow area |  |  |
+| `collector.side_end` | Side midway between transfer passages, m. None = 60 % of side |  |  |
+| `collector.blend` | Blend radius where a transfer passage leaves the ring, m. None = up to 2 mm |  |  |
+| `collector.passages` | Transfer passages into the injector. None = 4 |  |  |
+| `collector.bore` | Diameter of a transfer passage where it leaves the ring, m. None = the passages carry the channel flow area |  |  |
+| `collector.angle` | Half angle at which a transfer passage opens towards the injector, deg. None = straight |  |  |
+| `collector.version` | Topology: the stored topology-optimised shape (demo engine only) in place of the settings above: `topology` |  |  |
+
+## `body`
+
+Outside features of the body. No solver reads them. The scalloped flange has a strength check, the ribs have none. See [CAD parts](../models/cad-parts.md#body-features).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `body.ribs.count` | Number of ribs, equally spaced |  | `4` |
+| `body.ribs.start` | First end, fraction of the length from the injector face |  | `0.55` |
+| `body.ribs.end` | Second end, fraction of the length |  | `0.8` |
+| `body.ribs.height` | Height off the wall | m | `0.004` |
+| `body.ribs.width` | Thickness | m | `0.003` |
+| `body.ribs.bridge` | Straight outer edge across the throat |  | yes |
+| `body.scallop` | Depth of the flange scallops |  |  |
+| `body.fillet` | Blend radius where a rib meets the wall |  | `0.003` |
+| `body.temperature` | Flange temperature for its strength check, K. Blank: NOT CHECKED |  |  |
+
+## `isogrid`
+
+A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/cad-parts.md#isogrid).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `isogrid.mode` | Look: appearance only, NOT CHECKED. functional: mass, buckling and stress of the ribbed shell: `look`, `functional` |  | `functional` |
+| `isogrid.pattern` | Triangles, rectangles, diamonds or hexagons (hexagons are a look only): `iso`, `ortho`, `diamond`, `hex` |  | `iso` |
+| `isogrid.cells` | Cells around the engine. A cell's width follows the wall radius, so the throat cells are smaller |  | `24` |
+| `isogrid.aspect` | Rectangles: cell length along the engine over its width |  | `1` |
+| `isogrid.angle` | Diamonds: angle of the ribs from the engine axis, deg |  | `45` |
+| `isogrid.twist` | Pattern spiralled about the axis, deg |  | `0` |
+| `isogrid.rib_w` | Rib thickness, m |  | `0.0015` |
+| `isogrid.rib_h` | Rib height above the skin, m |  | `0.003` |
+| `isogrid.skin` | Skin added on top of the channel closeout, m |  | `0` |
+| `isogrid.fillet` | Blend radius at the foot of a rib, m |  | `0.0008` |
+| `isogrid.node_d` | Diameter of a round boss where ribs cross, m. 0 is none |  | `0` |
+| `isogrid.self_support` | 45 degree underside on ribs that would overhang when printed injector face down |  | yes |
+| `isogrid.start` | First end of the pattern, fraction of the length from the injector face |  | `0.05` |
+| `isogrid.end` | Second end, fraction of the length |  | `0.95` |
+| `isogrid.throat_gap` | Length left plain each side of the throat, fraction of the engine length |  | `0` |
+| `isogrid.fade` | Distance over which ribs die out at the ends, the throat gap and the mount lugs, m |  | `0.008` |
+| `isogrid.axial_load` | Compression along the engine, N. Blank: the thrust |  |  |
+| `isogrid.moment` | Bending moment on the shell, N m |  | `0` |
+| `isogrid.pressure` | Internal pressure the shell alone is asked to hold, Pa. 0: left to the liner and channel ribs |  | `0` |
+| `isogrid.temperature` | Shell temperature for stiffness and yield, K |  | `400` |
+| `isogrid.safety` | Factor on every load |  | `1.5` |
+| `isogrid.stiffness` | Least mass search: bending stiffness wanted, times the plain shell |  | `2` |
+
+## `mount`
+
+How the engine is held. No solver reads it. Its strength checks are UNVALIDATED. See [CAD parts](../models/cad-parts.md#mounting).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `mount.type` | Kind of mount: `lugs`, `struts`, `plate`, `gimbal`, `trunnion` |  | `lugs` |
+| `mount.station` | Lug bore centre, or the pivot of a trunnion, as a fraction of the length from the injector face |  | `0.45` |
+| `mount.actuator_station` | Actuator lug of a trunnion mount, as a fraction of the length |  | `0.25` |
+| `mount.angle` | Angle of the first lug, pin or frame hole about the axis, deg |  | `45` |
+| `mount.count` | Lugs, struts or frame bolts |  | `2` |
+| `mount.bore` | Lug bore or frame hole diameter, m |  | `0.008` |
+| `mount.lug_t` | Lug plate thickness, m |  | `0.006` |
+| `mount.reach` | Lug bore centre out from the wall, m |  | `0.018` |
+| `mount.fillet` | Blend radius where a lug meets the wall, m |  | `0.005` |
+| `mount.plate_t` | Thickness of the thrust plate or gimbal ring, m |  | `0.008` |
+| `mount.plate_radius` | Outer radius of the thrust plate, m. None = from the flange |  |  |
+| `mount.rise` | Height above the flange of the gimbal pivot and of the vehicle ends of struts and actuators, m |  | `0.05` |
+| `mount.frame_radius` | Radius of the vehicle ring the struts go to, m |  | `0.09` |
+| `mount.pivot_d` | Pivot pin diameter, m |  | `0.01` |
+| `mount.rod_d` | Strut or actuator diameter, m |  | `0.012` |
+| `mount.anchor_radius` | Radius of the vehicle end of each actuator, m. None = clear of the flange at full swing |  |  |
+| `mount.swing` | Largest swing of a gimbal or trunnion mount, deg each way |  | `5` |
+| `mount.load_factor` | Strength checks: factor on the thrust for the start transient or flight loads. Safety factors come on top |  | `1` |
+| `mount.temperature` | Temperature of the printed lugs and pins, K. Blank: their strength is NOT CHECKED |  |  |
+| `mount.actuator_force` | Largest force an actuator can push, N (its stall force). Blank: what it loads is NOT CHECKED |  |  |
+| `mount.part_yield` | Yield strength of the separate steel or aluminium parts and pins at service temperature, Pa. Blank: NOT CHECKED |  |  |
+| `mount.part_uts` | Their ultimate tensile strength, Pa |  |  |
+| `mount.part_E` | Their Young's modulus, Pa, for buckling |  |  |
+
+## `engraving`
+
+Lettering, logos and patterns on the body. No solver reads them. See [CAD parts](../models/cad-parts.md#engraving).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `engraving.marks[].on` | On |  | yes |
+| `engraving.marks[].text` | Lettering, if there is no `svg` |  |  |
+| `engraving.marks[].svg` | A logo or pattern as the text of an SVG file |  |  |
+| `engraving.marks[].place` | Place: `chamber`, `nozzle`, `flange` |  | `chamber` |
+| `engraving.marks[].mode` | Mode: `raised`, `cut` |  | `raised` |
+| `engraving.marks[].size` | Height of the mark, m |  | `0.012` |
+| `engraving.marks[].depth` | Height off the surface or depth into it, m |  | `0.0005` |
+| `engraving.marks[].station` | Centre along the place, 0 at the injector end |  | `0.5` |
+| `engraving.marks[].angle` | Centre about the axis, deg |  | `90` |
+| `engraving.marks[].tilt` | Turn of the mark on the surface, deg |  | `0` |
+| `engraving.marks[].copies` | Equal copies about the axis, for a pattern |  | `1` |
+| `engraving.min_stroke` | Thinnest stroke or gap the printer resolves, m (a workshop setting) |  | `0.0005` |
+| `engraving.max_depth` | Tallest raised or deepest cut mark before a warning, m (a workshop setting) |  | `0.001` |
+| `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
+
 ## `gas_side`
 
 Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md).

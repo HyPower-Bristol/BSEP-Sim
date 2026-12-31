@@ -209,6 +209,8 @@ One entry in the `cooling` list is one coolant circuit.
 
 The results are `T_wg_max`, `T_wc_max`, `q_max`, `Q_jacket` and the coolant outlet state in `summary.json`, and every station in `stations.csv`. The [cooling page of the user guide](../guide/cooling.md) explains what to do with them.
 
+Cooling > Channels > Split compares a jacket with and without `split_outside` at the same pressure drop. The channel depth away from the throat is scaled until the two drops match (`heat/layouts.py`). The pressure loss at the split itself is not modelled.
+
 ### Finding the inlet pressure
 <a id="finding-the-inlet-pressure-and-refusing-a-jacket-that-cannot-work"></a>
 

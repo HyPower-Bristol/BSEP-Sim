@@ -276,6 +276,7 @@ nav:
           - Heated ethanol tube: verification/ethanol-tube-check.md
           - Flow between channels: verification/manifold-distribution.md
           - Manifold CFD: verification/manifold-cfd-results.md
+          - Fuel manifold CFD: verification/collector-cfd.md
           - Ring shape checked with 3-D flow: verification/manifold-optimisation.md
       - Structures:
           - Wall in two dimensions: verification/wall-2d-conduction.md

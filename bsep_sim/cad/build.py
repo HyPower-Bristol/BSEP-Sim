@@ -84,12 +84,15 @@ def build(force=False) -> Path:
     return dll
 
 
-def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_parts=None, ctx=None, timeout=7200, reuse=False):
+def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_parts=None, ctx=None, timeout=7200, reuse=False, add=None, cut=None):
     """Run one part build; poll ctx.check() so a cancel kills the dotnet process. Returns the part's report dict (stl path, volume, bbox)."""
     dll = build()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     cmd = [dotnet(), str(dll), "--params", str(params_json), "--part", part, "--out", str(out_dir), "--voxel", str(voxel)]
+    for flag, f in (("--add", add), ("--cut", cut)):
+        if f:
+            cmd += [flag, str(f)]
     if window:
         cmd += ["--window", f"{window[0]},{window[1]}"]
     if tag:

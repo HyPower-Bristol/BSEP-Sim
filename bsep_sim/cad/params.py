@@ -179,7 +179,7 @@ def _ring_polygon(rl_fn, z_ref, za, H, u1, U, T=T_DEG):
            (r0 + U, zb - U * tn), (r0, zb), (r0 - 3.0, zb)]
     poly = Polygon(pts)
     zz = np.linspace(za - 2, zb + 2, 200)
-    liner = Polygon([(0.0, zz[0])] + [(float(rl_fn(z)), float(z)) for z in zz] + [(0.0, zz[-1])])
+    liner = Polygon([(0.0, zz[0])] + list(zip(np.asarray(rl_fn(zz)).tolist(), zz.tolist())) + [(0.0, zz[-1])])
     return poly.difference(liner)
 
 
@@ -213,7 +213,7 @@ def ring(tab, z_lo, z_hi, area_req, p, side):
     from shapely.geometry import box
     outer = p["ring_style"] == "outer"
     face = tab["ro"] if outer else tab["rl"]
-    rl_fn = lambda z: float(np.interp(z, tab["z"], face))
+    rl_fn = lambda z: np.interp(z, tab["z"], face)      # takes one height or all of them at once
     u1 = 2.0 * p["ring_k"] if outer else float(np.interp(0.5 * (z_lo + z_hi), tab["z"], tab["h"]))
     k = p["ring_k"]
     best = None
@@ -442,6 +442,14 @@ def build_params(cfg, **over):
         flange=flange,
         parts=parts, injector=inj, injector_note=inj_note, defaults=p,
     )
+    if cfgo.body and (cfgo.body.ribs or cfgo.body.scallop):      # only then, so that the hash of a build without them does not move
+        out["body"] = cfgo.body.model_dump()
+    if cfgo.isogrid:
+        out["isogrid"] = cfgo.isogrid.model_dump()
+    if cfgo.mount:
+        out["mount"] = cfgo.mount.model_dump()
+    if cfgo.engraving and any(m.on for m in cfgo.engraving.marks):
+        out["engraving"] = cfgo.engraving.model_dump()
     return out
 
 

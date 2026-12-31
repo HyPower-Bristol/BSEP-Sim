@@ -1,10 +1,19 @@
 module,test,page,check,since
+cad/body.py,test_body.py,cad-parts.md,no-numbers,
+cad/body_shapes.py,test_body.py,cad-parts.md,no-numbers,
 cad/build.py,,,no-numbers,alpha
 cad/cache.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_cache_removes_the_oldest_builds_and_nothing_else,
 cad/checks.py,test_cad.py,,test:tests/test_cad.py::test_overhang_on_known_shapes,alpha
+cad/collector.py,test_collector.py,cad-parts.md,test:tests/test_collector.py::test_sizes_by_hand,
 cad/compare.py,,,,alpha
+cad/engraving.py,test_engraving.py,cad-parts.md,no-numbers,
+cad/fittings.py,test_fittings.py,cad-parts.md,no-numbers,
 cad/flow.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_raster_volume_and_a_leak_that_a_watertight_check_misses,
+cad/hero.py,test_hero.py,cad-parts.md,no-numbers,
+cad/hero_scene.py,test_hero.py,cad-parts.md,no-numbers,
 cad/injector.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_heights_follow_the_injector_output,
+cad/isogrid.py,test_isogrid.py,cad-parts.md,no-numbers,
+cad/mounts.py,test_mounts.py,cad-parts.md,test:tests/test_mounts.py::test_loads_are_the_hand_values,
 cad/params.py,test_cad.py,,test:tests/test_cad.py::test_split_nose_position_by_hand,alpha
 cad/plates.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_built_plate_matches_the_block_and_the_hand_volume,
 cad/preview.py,,,no-numbers,alpha
@@ -15,6 +24,7 @@ cad/tree.py,test_cad.py,,no-numbers,alpha
 cad/walls.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_a_defect_one_voxel_layer_long_is_found,
 cfd/cases.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
 cfd/cht_sector.py,test_cfd_cht_sector.py,fast-cht-sector.md,test:tests/test_cfd_cht_sector.py::test_pack_hand_checks,alpha
+cfd/collector_case.py,test_collector_cfd.py,cad-parts.md,test:tests/test_collector_cfd.py::test_hand_numbers,
 cfd/coupled.py,test_cfd_cht_sector.py,fast-coupled.md,,alpha
 cfd/duct_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_square_duct_series,
 cfd/euler2d.py,test_cfd_euler2d.py,fast-cfd.md,test:tests/test_cfd_euler2d.py::test_cd_matches_toroidal_series_inviscid_R4,alpha
@@ -104,6 +114,7 @@ heat/head_end.py,test_heat_head_end.py,heat-injector-face.md,test:tests/test_hea
 heat/injector_face.py,test_heat_injector_face.py,heat-injector-face.md,test:tests/test_heat_injector_face.py::test_plate_without_passage_is_a_slab,
 heat/laminar.py,test_heat_laminar.py,heat-laminarisation.md,test:tests/test_heat_laminar.py::test_flat_plate_limit,
 heat/layer.py,test_heat_layer.py,heat-layer.md,test:tests/test_heat_layer.py::test_growth_along_the_barrel_against_a_flat_plate,
+heat/layouts.py,test_channel_compare.py,regen-cooling.md,test:tests/test_channel_compare.py::test_numbers_are_in_mm_and_count_every_channel,
 heat/manifold.py,test_manifold.py,,registry:manifold_cfd,alpha
 heat/pointcheck.py,test_pointcheck.py,heat-gas-side.md,test:tests/test_pointcheck.py::test_one_low_point_is_marked_alone,
 heat/radiation.py,test_heat_radiation.py,heat-radiation.md,test:tests/test_heat_radiation.py::test_hand_calculation_tca_barrel,alpha
@@ -213,6 +224,7 @@ server/jobs.py,test_server.py,,,alpha
 server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/manifold_tasks.py,test_optimise_ring.py,manifold-optimise.md,no-numbers,
 server/materials_curves.py,test_materials_curves.py,,,alpha
+server/meshcheck.py,test_meshcheck.py,live-server.md,test:tests/test_meshcheck.py::test_trapezoid_integral_settles_on_the_known_value,
 server/nozzle_tasks.py,test_optimise_nozzle.py,nozzle-optimise.md,no-numbers,
 server/outside_tasks.py,test_outside_results.py,outside-results.md,no-numbers,
 server/perf.py,test_server.py,,,alpha
@@ -220,6 +232,7 @@ server/prep.py,,live-server.md,,alpha
 server/project_routes.py,test_job_list.py,project-files.md,no-numbers,
 server/propellant_tasks.py,test_propellant_data.py,propellants.md,test:tests/test_propellant_data.py::test_values_against_published_ones,
 server/quantities.py,test_server.py,live-server.md,,alpha
+server/render_tasks.py,test_hero.py,cad-parts.md,no-numbers,
 server/result_view_tasks.py,test_result_views.py,result-views.md,test:tests/test_result_views.py::test_tasks_answer_in_the_units_of_the_app,
 server/schema.py,test_server.py,,no-numbers,alpha
 server/sim_extra.py,test_cae_r8.py,,,alpha
@@ -246,8 +259,10 @@ structures/checks.py,test_structures_checks.py,structures-checks.md,test:tests/t
 structures/crack.py,test_structures_crack.py,structures-crack.md,test:tests/test_structures_crack.py::test_life_against_the_closed_form,
 structures/creep.py,test_structures_survival.py,,test:tests/test_structures_survival.py::test_rupture_anchors_reproduce_printed_tests,alpha
 structures/cyclic.py,test_cyclic_fea.py,structures-survival.md,test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat,alpha
+structures/isogrid.py,test_isogrid.py,cad-parts.md,test:tests/test_isogrid.py::test_isogrid_stiffness_is_the_handbook_closed_form,
 structures/joints.py,test_structures_joints.py,structures-joints.md,test:tests/test_structures_joints.py::test_plate_stiffness_against_finite_elements,
 structures/life.py,test_structures_life.py,engine-api.md,test:tests/test_structures_life.py::test_example_I_OFHC_appendix_A,alpha
+structures/mount_checks.py,test_mount_checks.py,cad-parts.md,test:tests/test_mount_checks.py::test_pin_shear_is_the_hand_value,
 structures/print_strain.py,test_structures_print_strain.py,structures-print-strain.md,test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory,
 structures/printed.py,test_structures_survival.py,structures-survival.md,,alpha
 structures/ratchet.py,test_structures_ratchet.py,structures-ratcheting.md,test:tests/test_structures_ratchet.py::test_the_return_map_ratchets_as_the_closed_form,

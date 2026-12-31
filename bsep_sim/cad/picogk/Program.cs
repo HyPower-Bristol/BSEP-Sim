@@ -6,8 +6,8 @@ using PicoGK;
 
 // bsepcad --params P.json --part NAME --out DIR --voxel 0.1 [--window a,b] [--tag finish]
 //   parts: coupon_ring, plate, jacket_chamber, jacket_nozzle, head_ring, exit_ring, flange, injector_face, injector_posts, assembly
-string paramsPath = "", part = "", outDir = "out", tag = "", withParts = ""; float voxel = 0.2f; float wlo = 0.01f, whi = 20.01f;
-float[]? clip = null;
+string paramsPath = "", part = "", outDir = "out", tag = "", withParts = "", addStl = "", cutStl = ""; float voxel = 0.2f; float wlo = 0.01f, whi = 20.01f;
+float[]? clip = null;      // --clip z0,z1: build only between two heights
 for (int i = 0; i < args.Length; i++)
 {
     switch (args[i])
@@ -17,6 +17,8 @@ for (int i = 0; i < args.Length; i++)
         case "--out": outDir = args[++i]; break;
         case "--tag": tag = args[++i]; break;
         case "--clip": clip = args[++i].Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray(); break;
+        case "--add": addStl = args[++i]; break;
+        case "--cut": cutStl = args[++i]; break;
         case "--with": withParts = args[++i]; break;
         case "--voxel":
             if (!float.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out voxel) || voxel < 0.03f || voxel > 2f) { Console.WriteLine("--voxel needs 0.03..2 mm"); return 2; }
@@ -116,6 +118,9 @@ void Task()
         if (clip is not null) { var whole = f; f = new FuncImplicit(p => MathF.Max(whole.fSignedDistance(p), MathF.Max(clip[0] + 0.5f - p.Z, p.Z - clip[1] + 0.5f))); }
         var vox = new Voxels(f, bb);
         if (tag == "" && M.Has("parts", "round")) Round(M, vox);
+        // outside body features (cad/body.py), already blended with the wall
+        if (addStl != "") { using var am = Mesh.mshFromStlFile(addStl); using var av = new Voxels(am); vox.BoolAdd(av); }
+        if (cutStl != "") { using var cm = Mesh.mshFromStlFile(cutStl); using var cv = new Voxels(cm); vox.BoolSubtract(cv); }
         using Mesh msh = vox.mshAsMesh();
         double v6 = 0;
         for (int t = 0; t < msh.nTriangleCount(); t++)

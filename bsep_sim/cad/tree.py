@@ -36,6 +36,12 @@ from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import plates as _plates
 from bsep_sim.cad import params as _params
 from bsep_sim.cad import walls as _walls
+from bsep_sim.cad import body as _body
+from bsep_sim.cad import body_shapes as _shapes
+from bsep_sim.cad import isogrid as _isogrid
+from bsep_sim.cad import mounts as _mounts
+from bsep_sim.structures import isogrid as _smear
+from bsep_sim.cad import engraving as _engraving
 
 TIP_ROOM = 0.4                # mm either side of the drawn tip of a divider within which the mesh may first show the channel as divided
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
@@ -84,7 +90,10 @@ def _stamp(cfg_name, phash, node, voxel, window):
 def _key(P, node, voxel, window):
     """(parameter blob, hash, build folder) of one build: a change of any parameter or of the generator source gives a new folder."""
     blob = json.dumps(P, separators=(",", ":")).encode()
-    phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode()).hexdigest()[:10]
+    drawn = b"".join(Path(m.__file__).read_bytes() for m in (_body, _shapes, _mounts)) if P.get("body") or P.get("mount") else b""
+    drawn += b"".join(Path(m.__file__).read_bytes() for m in (_body, _isogrid, _smear)) if P.get("isogrid") else b""      # features drawn in Python are part of the mesh
+    drawn += Path(_engraving.__file__).read_bytes() if P.get("engraving") else b""
+    phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode() + drawn).hexdigest()[:10]
     d = OUT / _stamp(P["name"], phash, node, voxel, window)
     if d.resolve().parent != OUT.resolve():
         raise _params.CadInputError(f"the build folder {d} is not directly inside the mesh folder {OUT}")
@@ -94,7 +103,7 @@ def _key(P, node, voxel, window):
 def checker_hash():
     """Changes with the check code, so a result made by an older version of the checks is never shown."""
     h = hashlib.sha256()
-    for m in (_checks, _flow, _injector, _plates, _walls):
+    for m in (_body, _shapes, _mounts, _isogrid, _smear, _engraving, _checks, _flow, _injector, _plates, _walls):
         h.update(Path(m.__file__).read_bytes())
     h.update(Path(__file__).read_bytes())
     return h.hexdigest()[:10]
@@ -292,7 +301,8 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     res_f = d / "result.json"
     res_f.unlink(missing_ok=True)        # a cancelled rebuild must not leave the old result beside a new mesh
     ctx and ctx.progress(0.05, f"building {node.label} at {voxel:g} mm voxels")
-    rep = _build.run_part(pj, node.kind, d, voxel=voxel, window=window, ctx=ctx, reuse=recheck)
+    add, cut = (None, None) if window else _body.cad_files(P, node.kind, d, voxel)
+    rep = _build.run_part(pj, node.kind, d, voxel=voxel, window=window, ctx=ctx, reuse=recheck, add=add, cut=cut)
     if not any(True for _ in _checks.blocks(rep["stl"])):
         raise _build.ToolchainError(f"{node.label}: the builder wrote an empty mesh at {voxel:g} mm voxels")
     ctx and ctx.progress(0.80, "print checks")
@@ -300,7 +310,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     oh_stl, oh_note = None, ""
     if node.support:
         ctx and ctx.progress(0.7, "meshing with the neighbours it sits on")
-        sr = _build.run_part(pj, node.kind, d, voxel=voxel, with_parts=node.support, ctx=ctx, reuse=recheck)
+        sr = _build.run_part(pj, node.kind, d, voxel=voxel, with_parts=node.support, ctx=ctx, reuse=recheck, add=add, cut=cut)
         oh_stl, oh_note = sr["stl"], "overhang measured with " + ", ".join(node.support) + " in place"
     chk = _checks.check(rep, limits, oh_stl=oh_stl, oh_note=oh_note, machined=node.machined)
     out = dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=window, stl=rep["stl"], volume_mm3=rep["volume_mm3"],
@@ -313,6 +323,10 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
                 out["checks"][i] = _checks.row(c["name"], v, c["limit"], v <= c["limit"], c["note"] + f". Plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock")
     rows, sizes = size_rows(P, node, rep["stl"], voxel, window, ctx)
     out["checks"] += rows
+    if (add or cut) and (P.get("body") or P.get("mount") or P.get("isogrid")):
+        out["checks"].append(_checks.row("mount, ribs and scallops: strength", None, None, None, "no stress in these features is calculated here"))
+    if P.get("engraving") and (add or cut):
+        out["checks"] += [_checks.row(f"engraving '{name}': print limits", None, None, ok, why) for name, ok, why in _engraving.check_rows(P)]
     if sizes:
         out["sizes"] = sizes
     if node.kind == "assembly":

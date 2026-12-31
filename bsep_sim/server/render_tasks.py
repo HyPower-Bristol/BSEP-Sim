@@ -1,0 +1,218 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The full render in the app: the blended look body (bsep_sim/cad/hero.py) for the live view, and pictures and turntable videos of it made by Blender.
+
+  POST /api/render/body   {config, draft}          the meshes the 3-D view draws, coarse and quick with `draft`
+  GET  /api/render                                 {blender, how, job}
+  POST /api/render        {config, kind}           start a render (kind still or turntable); one at a time
+  POST /api/render/cancel                          stop it
+  GET  /files/render/{name}                        a finished picture or video
+
+Both are a look model: no result changes and nothing on it is strength checked.
+"""
+from __future__ import annotations
+
+import base64
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+SCENE = Path(__file__).resolve().parents[1] / "cad" / "hero_scene.py"
+HOW = ("Blender is needed for the full render and was not found. Install Blender 4.0 or later from blender.org/download "
+       "(on a Mac, drag it to Applications), or set the variable BSEP_BLENDER to the program's path, then press Check again.")
+KINDS = dict(still=dict(view="full", samples=96, size=(1800, 2600), ext="png"), turntable=dict(view="turn", samples=24, size=(1920, 1080), ext="mp4"))
+FRAMES = 192
+OUT = Path(tempfile.gettempdir()) / "bsep_render"
+
+
+def find_blender():
+    named = os.environ.get("BSEP_BLENDER")
+    if named:
+        return named if Path(named).is_file() else None
+    found = shutil.which("blender")
+    if found:
+        return found
+    for pattern in ("/Applications/Blender.app/Contents/MacOS/Blender", r"C:\Program Files\Blender Foundation\Blender*\blender.exe"):
+        hits = sorted(glob.glob(pattern))
+        if hits:
+            return hits[-1]
+    return None
+
+
+def check(config):
+    """The validated config, or ValueError with the reason it cannot be drawn."""
+    from bsep_sim.cad import params
+    from bsep_sim.engine.config import EngineConfig
+
+    cfg = EngineConfig.model_validate(config)
+    why = params.unsupported(cfg)
+    if why:
+        raise ValueError("this engine cannot be drawn: " + "; ".join(why))
+    return cfg
+
+
+_cache: dict[str, dict] = {}      # config without its look, and draft or not, -> the reply of /api/render/body
+_lock = threading.Lock()
+
+
+def body(config, draft=False):
+    from bsep_sim.cad import hero, params
+
+    config = {k: v for k, v in config.items() if k != "look"}
+    key = json.dumps([config, draft], sort_keys=True)
+    with _lock:      # one at a time: a second request for the same design waits and takes the first one's answer
+        if key not in _cache:
+            cfg = check(config)
+            G, meshes = hero.view_mesh(params.build_params(cfg), cfg.model_dump(mode="json"), 3.0 if draft else 1.5)
+            b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a, t).tobytes()).decode()
+            if len(_cache) > 7:
+                _cache.clear()
+            _cache[key] = dict(colour=list(G["colour"]), mottle=list(G["mottle"]), meshes=[dict(name=m["name"], finish=m["finish"], positions=b64(m["positions"], "<f4"), normals=b64(m["normals"], "<f4"),
+                                                                      tint=b64(m["tint"], "<f4"), index=b64(m["index"], "<u4")) for m in meshes])
+        return _cache[key]
+
+
+class Job:
+    def __init__(self, cfg, kind, blender):
+        self.cfg, self.kind, self.blender = cfg, kind, blender
+        self.state, self.step, self.frac, self.error, self.proc = "running", "Starting", 0.0, None, None
+        self.t0 = self.t1 = time.time()
+        self.name = "".join(c if c.isalnum() or c in "._-" else "_" for c in cfg.name)[:40].strip(".") or "engine"
+        self.name = f"{self.name}_{kind}_{int(self.t0 * 1000)}.{KINDS[kind]['ext']}"
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def view(self):
+        done = self.state == "done"
+        return dict(state=self.state, kind=self.kind, step=self.step, frac=round(self.frac, 3), error=self.error, name=self.name if done else None,
+                    url="/files/render/" + self.name if done else None, seconds=round((time.time() if self.state == "running" else self.t1) - self.t0))
+
+    def cancel(self):
+        if self.state == "running":
+            self.state = "cancelled"
+            if self.proc:
+                self.proc.kill()
+
+    def call(self, args, watch=None):
+        """One child process of the job. Raises on failure, returns quietly once cancelled."""
+        if self.state != "running":
+            return
+        self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        if self.state != "running":
+            self.proc.kill()
+        tail = []
+        for line in self.proc.stdout:
+            tail = (tail + [line.rstrip()])[-6:]
+            if watch:
+                watch(line)
+        if self.proc.wait() and self.state == "running":
+            raise RuntimeError("\n".join(tail) or f"exit code {self.proc.returncode}")
+
+    def watch(self, line):
+        """Blender's progress: the frame of a video, then the sample within it."""
+        k = KINDS[self.kind]
+        frame = re.match(r"Fra:(\d+) ", line)
+        sample = re.search(r"Sample (\d+)/(\d+)", line)
+        if not frame or not sample:
+            return
+        f, part = int(frame.group(1)), int(sample.group(1)) / int(sample.group(2))
+        if k["view"] == "turn":
+            self.step, done = f"Rendering frame {f} of {FRAMES}", (f - 1 + part) / FRAMES
+        else:
+            self.step, done = f"Rendering, sample {sample.group(1)} of {sample.group(2)}", part
+        self.frac = 0.1 + 0.9 * done
+
+    def run(self):
+        k = KINDS[self.kind]
+        try:
+            with tempfile.TemporaryDirectory(prefix="bsep_render_") as tmp:
+                design = Path(tmp) / "design.yaml"
+                design.write_text(yaml.safe_dump(self.cfg.model_dump(mode="json"), sort_keys=False), encoding="utf-8")
+                self.step = "Building the body"
+                self.call([sys.executable, "-m", "bsep_sim.cad.hero", str(design), tmp])
+                self.step, self.frac = "Starting Blender", 0.1
+                OUT.mkdir(parents=True, exist_ok=True)
+                part = OUT / ("part_" + self.name)
+                self.call([self.blender, "-b", "--python-exit-code", "1", "-P", str(SCENE), "--", tmp, str(part), str(k["samples"]), k["view"], *map(str, k["size"]), str(FRAMES)], self.watch)
+                if self.state == "running":
+                    if not part.is_file():
+                        raise RuntimeError("Blender finished without writing the file.")
+                    part.replace(OUT / self.name)
+                    self.state, self.step, self.frac = "done", "Done", 1.0
+                part.unlink(missing_ok=True)
+        except Exception as e:      # noqa: BLE001 - shown on the page
+            if self.state == "running":
+                self.state, self.error = "failed", str(e)
+        self.t1 = time.time()
+
+
+_job: list[Job] = []
+
+
+def status():
+    blender = find_blender()
+    return dict(blender=blender, how=None if blender else HOW, job=_job[0].view() if _job else None)
+
+
+def start(config, kind):
+    if kind not in KINDS:
+        raise ValueError("kind is still or turntable")
+    blender = find_blender()
+    if not blender:
+        raise ValueError(HOW)
+    cfg = check(config)
+    with _lock:
+        if _job and _job[0].state == "running":
+            raise ValueError("A render is already running. Cancel it first.")
+        _job[:] = [Job(cfg, kind, blender)]
+        _job[0].thread.start()
+    return status()
+
+
+def cancel():
+    if _job:
+        _job[0].cancel()
+    return status()
+
+
+def add_routes(app, JSON):
+    from fastapi.responses import FileResponse
+
+    def answer(fn, *a):
+        try:
+            return JSON(fn(*a))
+        except Exception as e:      # noqa: BLE001 - the page shows the reason
+            return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
+
+    @app.post("/api/render/body")
+    def render_body(d: dict):
+        return answer(body, d.get("config") or {}, bool(d.get("draft")))
+
+    @app.get("/api/render")
+    def render_status():
+        return JSON(status())
+
+    @app.post("/api/render")
+    def render_start(d: dict):
+        return answer(start, d.get("config") or {}, d.get("kind"))
+
+    @app.post("/api/render/cancel")
+    def render_cancel():
+        return JSON(cancel())
+
+    @app.get("/files/render/{name}")
+    def render_file(name: str):
+        p = OUT / name
+        if "/" in name or "\\" in name or name.startswith((".", "part_")) or not p.is_file():
+            return JSON(dict(error="no such file"), status_code=404)
+        return FileResponse(p, media_type="video/mp4" if p.suffix == ".mp4" else "image/png")

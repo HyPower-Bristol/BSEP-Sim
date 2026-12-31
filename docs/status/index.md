@@ -18,10 +18,10 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 3 | 9 | 0 | 1 |
-| CFD and FEA | 0 | 3 | 1 | 3 | 1 |
-| Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
-| Cross-cutting | 0 | 1 | 15 | 9 | 0 |
+| CAD and manufacturing | 0 | 3 | 15 | 1 | 1 |
+| CFD and FEA | 0 | 3 | 2 | 3 | 1 |
+| Cooling and thermal | 1 | 7 | 11 | 6 | 0 |
+| Cross-cutting | 0 | 1 | 16 | 9 | 0 |
 | Data reduction and comparison with a fire | 0 | 2 | 10 | 1 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
@@ -32,9 +32,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Structures and life | 0 | 7 | 5 | 6 | 0 |
 | Test day (fixed hardware) | 0 | 8 | 12 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 30 | 5 | 3 |
+| Views of results | 0 | 0 | 32 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **88** | **130** | **41** | **7** |
+| **All** | **3** | **88** | **141** | **42** | **7** |
 
 ## Learning and basic performance
 
@@ -117,6 +117,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H22 | 3-D temperature of the liner, ribs and closeout around one channel | 3 Works, unchecked |  | Within 12 K of a finite-element solution, stated on the page and not repeated by a test |
 | H23 | Gas side and 3-D channel solved together | 3 Works, unchecked |  |  |
 | H24 | Wall heat flux from the 2-D flow at the edge of the boundary layer | 3 Works, unchecked |  | Compared with 700 points on heated air in docs/verification/gas-wall-validation.md, without a registry check |
+| H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked |  | The loss at the split itself is not modelled. UNVALIDATED |
 
 ## Injector and stability
 
@@ -177,6 +178,13 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 3 Works, unchecked |  | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
 | C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 3 Works, unchecked |  | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
+| C20 | Strength checks of the mount parts and the scalloped flange | 3 Works, unchecked |  | Hand formulas, UNVALIDATED. Chamber wall under lugs and outside ribs NOT CHECKED |
+| C14 | Body features: outside throat ribs and a scalloped flange | 3 Works, unchecked |  | View and CAD solids. Rib strength is NOT CHECKED. The CAD parts with them have not been built with PicoGK |
+| C15 | Engine mounting: lugs, struts, thrust plate, gimbal or trunnions, with static loads and a swing check | 3 Works, unchecked |  | Loads are statics only. Strength checks are feature C20 and UNVALIDATED. The CAD parts with a mount have not been built with PicoGK |
+| C16 | Isogrid and other rib patterns on the outer shell, with buckling and stress checks and a least-mass search | 3 Works, unchecked |  | UNVALIDATED. No test is held. 9 % under the handbook's worked cylinder with the knockdown the app uses. The CAD parts with ribs have not been built with PicoGK |
+| C17 | Engraving: lettering, SVG logos and patterns on the body, raised or cut | 3 Works, unchecked |  | Print warnings come from workshop settings with no standard behind them. Strength is NOT CHECKED. The CAD parts with marks have not been built with PicoGK |
+| C18 | Coolant inlet and outlet fittings on the 3-D view | 3 Works, unchecked |  | Preview only. The CAD parts, mass and checks do not include them |
+| C19 | Built-in fuel outlet manifold in simple, shape-tuned and topology-optimised versions | 2 Partial |  | Preview only. The CAD parts still build the old ring and the injector has no matching holes. Wall stress and printing are NOT CHECKED. The topology version exists for the demo engine only |
 
 ## Test day (fixed hardware)
 
@@ -296,6 +304,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | D06 | Injector VOF and SPH, full plume DDES | 1 Not built |  | The 3-D CFD of manifolds is row D08 |
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 4 Verified | test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector<br>test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand | UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling |
 | D08 | Run, stop and read OpenFOAM cases from the software | 3 Works, unchecked |  | bsep cfd |
+| D09 | 3-D CFD of the built-in fuel manifold | 3 Works, unchecked |  | UNVALIDATED. Stored runs for the demo engine. The shape-tuned version did not settle on the fine mesh. The topology version did not settle and its two meshes do not agree |
 
 ## Views of results
 
@@ -339,6 +348,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W36 | Sensitivity tornado | 3 Works, unchecked |  | view only |
 | W37 | Engine dashboard (hybrid UI: inputs left, KPIs, wall curve, flags, hand check) | 3 Works, unchecked |  | view only |
 | W38 | Print and light/dark, colour-blind-safe lines and heat ramp | 2 Partial |  | Colour-blind safety not audited |
+| W39 | 3-D view looks (simple, metal, full render) and export of a picture or turntable video | 3 Works, unchecked |  | View only. A look model that the CAD parts do not build. Safari and Firefox are untested |
+| W40 | Path-traced picture and turntable of the finished body with Blender | 3 Works, unchecked |  | Needs Blender 4.0 or later. A look model that the CAD parts do not build |
 
 ## Cross-cutting
 
@@ -369,6 +380,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |
 | X25 | Local calculation server for other programs (REST and WebSocket) | 3 Works, unchecked |  | bsep serve |
+| X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked |  | Grid convergence index. It judges the mesh only and says nothing about the model |
 
 ## tools/ scripts that should become features
 

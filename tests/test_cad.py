@@ -397,6 +397,40 @@ def test_viewport_mesh_round_trip(tmp_path):
     assert len(f) < len(m.faces) and abs(np.einsum("ij,ij->i", v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum() / 6) == pytest.approx(4 / 3 * math.pi * 1000, rel=0.02)
 
 
+def test_subdivided_box_stays_sharp(tmp_path):
+    m = trimesh.creation.box(extents=(10.0, 10.0, 10.0)).subdivide().subdivide()
+    m.export(tmp_path / "box.stl")
+    r = preview.write(tmp_path / "box.stl", tmp_path / "box.mesh", cell=0.5)
+    v, f, n = preview.read(tmp_path / "box.mesh")
+    assert r["vertices"] > len(m.vertices)
+    assert np.allclose(np.abs(n), np.round(np.abs(n)), atol=1e-2)
+    assert np.allclose(v.min(axis=0), -5.0, atol=1e-3) and np.allclose(v.max(axis=0), 5.0, atol=1e-3)
+def test_noisy_surface_smoothed(tmp_path):
+    m = trimesh.creation.icosphere(subdivisions=3, radius=10.0)
+    m.vertices += np.random.RandomState(42).normal(scale=0.3, size=m.vertices.shape)
+    m.export(tmp_path / "noisy.stl")
+    preview.write(tmp_path / "noisy.stl", tmp_path / "noisy.mesh", cell=0.5)
+    v, f, _ = preview.read(tmp_path / "noisy.mesh")
+    orig_dev = np.std(np.linalg.norm(m.vertices, axis=1) - 10.0)
+    smooth_dev = np.std(np.linalg.norm(v, axis=1) - 10.0)
+    assert smooth_dev < orig_dev * 0.6
+def test_thin_plate_does_not_collapse(tmp_path):
+    m = trimesh.creation.box(extents=(20.0, 20.0, 1.0)).subdivide()
+    m.export(tmp_path / "plate.stl")
+    r = preview.write(tmp_path / "plate.stl", tmp_path / "plate.mesh", cell=0.5)
+    v, f, n = preview.read(tmp_path / "plate.mesh")
+    thickness = v[:, 2].max() - v[:, 2].min()
+    assert abs(thickness - 1.0) < 0.1
+
+
+def test_clustering_leaves_no_hole(tmp_path):
+    trimesh.creation.torus(major_radius=10.0, minor_radius=0.6, major_sections=200, minor_sections=40).export(tmp_path / "torus.stl")
+    v, f, _ = preview.cluster(tmp_path / "torus.stl", 1.0)          # cells wider than the tube, so it folds onto itself
+    f = np.unique(v.round(5), axis=0, return_inverse=True)[1].ravel()[f]
+    a, b = f.ravel(), f[:, [1, 2, 0]].ravel()
+    assert np.array_equal(np.sort(a * len(v) + b), np.sort(b * len(v) + a))          # every edge is walked as often one way as the other
+
+
 def test_file_route_serves_build_files_only(tmp_path, monkeypatch):
     from bsep_sim.server import cad_tasks, inputs
     monkeypatch.setattr(tree, "OUT", tmp_path / "out")
