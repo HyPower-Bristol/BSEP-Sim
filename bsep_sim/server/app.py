@@ -258,7 +258,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             else:
                 V, F, used, volume = collector.fluid(r_in, x_head, area, n_channels, printable=True, side=side, side_end=side_end, blend=blend, passages=passages, bore=bore, angle=angle)
         except ImportError:
-            return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
+            return JSON(dict(error="manifold3d is not installed: pip install -e '.[cad]'"), status_code=400)
         except ValueError as e:
             return JSON(dict(error=str(e)), status_code=400)
         if stl:
@@ -412,7 +412,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
                 try:
                     V, F = outlet.boss_mesh(P, ring)
                 except ImportError:      # the rest of the preview needs no manifold3d, so it is still drawn
-                    notes = notes + [f"The {port} boss is not drawn: pip install bsep-sim[cad]"]
+                    notes = notes + [f"The {port} boss is not drawn: pip install -e '.[cad]'"]
                 else:
                     meshes.insert(0, (f"{port}-boss", V, F, feat.corner_normals(V, F)))
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
@@ -437,7 +437,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
                     return Response(f.read_bytes(), media_type="model/stl")
             return JSON(dict(rows=fittings.rows(P)))
         except ImportError:
-            return JSON(dict(error="manifold3d is not installed: pip install bsep-sim[cad]"), status_code=400)
+            return JSON(dict(error="manifold3d is not installed: pip install -e '.[cad]'"), status_code=400)
         except Exception as e:      # an engine that cannot be drawn, or a maker's file that does not load, says why on the page
             return JSON(dict(error=str(e) or type(e).__name__), status_code=400)
 
@@ -1095,5 +1095,5 @@ class Session:
 def serve(port=8765, workers=2):
     """Run on 127.0.0.1 only. Blocks until stopped."""
     import uvicorn
-    print(f"BSEP-Sim live server: http://127.0.0.1:{port}/dev  (REST /api/docs, socket /ws), {workers} worker process(es)", flush=True)
+    print(f"BSEP-Sim is at http://127.0.0.1:{port}/cae/  ({workers} worker processes, stop it with Ctrl+C)", flush=True)
     uvicorn.run(create_app(workers), host="127.0.0.1", port=port, log_level="warning", ws_max_size=inputs.MAX_BYTES)

@@ -6,6 +6,7 @@ BSEP-Sim is a Python package with an app window. It runs on your own computer, a
 |---|---|
 | Python 3.12 | `python3.12 --version` |
 | git | `git --version` |
+| .NET 9 SDK, only for the CAD parts | `dotnet --version` |
 
 On macOS and Linux you also need a Fortran compiler, because `rocketcea`, the package for the CEA code of NASA, is built on your machine. Windows gets it ready built.
 
