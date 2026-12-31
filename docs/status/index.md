@@ -19,22 +19,22 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 8 | 10 | 1 | 1 |
-| CFD and FEA | 0 | 3 | 2 | 3 | 1 |
+| CFD and FEA | 0 | 4 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
-| Cross-cutting | 0 | 8 | 9 | 9 | 0 |
+| Cross-cutting | 0 | 8 | 8 | 10 | 0 |
 | Data reduction and comparison with a fire | 0 | 11 | 1 | 1 | 0 |
-| Design modes (fixed / solved / range / target / limit) | 0 | 6 | 3 | 2 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 20 | 2 | 1 | 2 |
+| Design modes (fixed / solved / range / target / limit) | 0 | 7 | 3 | 1 | 0 |
+| Engine designer: sizing, contour, performance | 0 | 20 | 1 | 2 | 2 |
 | Injector and stability | 1 | 11 | 1 | 1 | 0 |
 | Learning and basic performance | 0 | 14 | 2 | 2 | 0 |
-| Optimisation and studies | 0 | 12 | 2 | 0 | 0 |
+| Optimisation and studies | 0 | 12 | 1 | 1 | 0 |
 | Reports, review, sponsor | 0 | 3 | 6 | 1 | 0 |
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 32 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **140** | **88** | **43** | **7** |
+| **All** | **3** | **142** | **84** | **45** | **7** |
 
 ## Learning and basic performance
 
@@ -86,7 +86,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 4 Verified | test:tests/test_thermochem_expansion.py::test_finite_area_combustor_momentum<br>test:tests/test_thermochem_expansion.py::test_engine_options | Off by default. Not used by the transient |
 | E22 | Freeze point: frozen from a chosen area ratio onward | 4 Verified | test:tests/test_thermochem_expansion.py::test_freeze_point_at_the_throat_is_ceas_own_throat_freeze | The freeze point is an input |
 | E23 | Throat area growth with wall temperature and pressure (hot throat is not the printed throat) | 4 Verified | test:tests/test_performance_checks.py::test_hot_throat_growth | elastic growth only |
-| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 3 Works, unchecked |  | Heat sink, radiation and ablative agree with hand calculations (tests/test_heat_uncooled.py). The film-only chamber has no independent check, and the rank covers all four. UNVALIDATED: no wall temperature or char depth near this size and pressure is held |
+| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 2 Partial | test:tests/test_heat_uncooled.py | Heat sink, radiation and ablative agree with hand calculations. The film-only chamber uses the fuel film model, which fails against two measured injectors (H04). UNVALIDATED: no wall temperature or char depth near this size and pressure is held |
 | E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_cavity_damping_against_the_exact_duct | Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.78 to 1.30. No coupling criterion for this injector type |
 
 ## Cooling and thermal
@@ -115,7 +115,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H20 | Injector face and head-end heat flux and face-plate temperature | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_face_plate_against_the_annular_fin | UNVALIDATED: the flux range comes from another propellant and pressure. The plate conduction is checked by hand |
 | H21 | Heat soak-back and coolant boil after cut-off (trapped coolant) | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_soak_back_end_state_by_hand | UNVALIDATED: no soak-back measurement is held. Two bounds stand in for the boiling curve |
 | H22 | 3-D temperature of the liner, ribs and closeout around one channel | 4 Verified | registry:fast_cht_sector<br>test:tests/test_verify_cooling.py::test_sector_against_an_independent_finite_element_solution | Within 6 K of a finite-element solution on a straight rectangular channel. Helix, gable and fillet are not covered |
-| H23 | Gas side and 3-D channel solved together | 3 Works, unchecked |  |  |
+| H23 | Gas side and 3-D channel solved together | 3 Works, unchecked | test:tests/test_cfd_cht_sector.py::test_coupled_gas_side_consistency | The two solvers agree at their shared wall. Each is checked on its own (H22, H24). No reference solves the coupled problem |
 | H24 | Wall heat flux from the 2-D flow at the edge of the boundary layer | 3 Works, unchecked | registry:fast_gas_wall<br>test:tests/test_verify_cooling.py::test_gas_wall_against_jpl_heat_flux | On two heated-air runs the median difference in wall heat flux is 9 to 11 %, the worst 47 %. No combustion gas is covered |
 | H25 | Split and unsplit channels compared at one jacket pressure drop | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_split_channel_pressure_drop_by_hand | The loss at the split itself is not modelled. UNVALIDATED |
 
@@ -270,7 +270,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | O07 | Robust optimisation: designs that also work when the model over-predicts the coolant rise, or at every corner of the ranges that have a source | 4 Verified | test:tests/test_optimise.py::test_a_robust_study_takes_the_worst_case_of_each_limit<br>test:tests/test_global_sensitivity.py::test_a_robust_design_passes_at_every_corner<br>test:tests/test_verify_modes_optimise.py::test_robust_study_finds_what_trying_every_design_in_every_case_finds | Each worst case equals a separate analysis. Only the corners of the ranges are run |
 | O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 4 Verified | test:tests/test_verify_modes_optimise.py::test_closest_feasible_point_of_a_disc_and_the_count_of_violations | A stopped study ends with the table of an unbroken one. The closest design is checked against a projection by hand on one analytic problem |
 | O09 | Parallel evaluation | 4 Verified | test:tests/test_verify_modes_optimise.py::test_parallel_and_saved_study_against_the_formula | Results checked against the formula. The speed-up is not measured |
-| O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 3 Works, unchecked |  |  |
+| O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 2 Partial |  | Measured on a 4-core cloud machine: the sizing tier takes 46 ms against 50 ms, the cooling march 1.1 s at 40 stations and 3 s at 120 against 1 s |
 | O11 | Study runner: one-off study scripts as named studies producing CSV and plot | 4 Verified | test:tests/test_verify_modes_optimise.py::test_parallel_and_saved_study_against_the_formula<br>test:tests/test_verify_modes_optimise.py::test_trade_table_of_a_study_file |  |
 | O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 4 Verified | test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices<br>test:tests/test_global_sensitivity.py::test_morris_on_functions_worked_by_hand | Ishigami function against its closed form. Inputs without a sourced range are held |
 | O13 | Known part of the uncertainty from stated measurement errors and held residuals | 4 Verified | test:tests/test_verify_modes_optimise.py::test_stated_errors_are_propagated_as_by_hand | Standard errors agree with a Monte Carlo run on the sizing tier. Always partial: the errors of the models are in it only where a held residual exists. No made-up distributions |
@@ -288,7 +288,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | M06 | Preset: reuse the injector (CdA fixed, flows solved) | 4 Verified | test:tests/test_verify_modes_optimise.py::test_reused_injector_and_hardware_on_test_day<br>test:tests/test_verify_modes_optimise.py::test_reused_injector_in_a_resized_engine | bsep preset, or an as-built engine. The oxidiser side is checked, not the fuel pressure drop |
 | M07 | Preset: as-built hardware on test day | 4 Verified | test:tests/test_verify_modes_optimise.py::test_reused_injector_and_hardware_on_test_day |  |
 | M08 | Preset: match a measured fire (infer eta_c*, CdA, gas-side scale) | 3 Works, unchecked | test:tests/test_verify_modes_optimise.py::test_a_made_up_fire_gives_back_its_efficiency_and_flow_area | The efficiency and oxidiser flow area come back from a made-up fire. The gas-side scale is unchecked |
-| M09 | Per-field state chips in the UI, live count of free variables vs targets | 2 Partial |  | Every input has a chip. No live count of free variables against targets |
+| M09 | Per-field state chips in the UI, live count of free variables vs targets | 4 Verified | test:tests/test_free_count.py::test_count_of_the_app | Every input has a chip, and the app counts free inputs, targets and limits |
 | M10 | Plain-language message for over- and under-determined sets, with the fix list | 4 Verified | test:tests/test_verify_modes_optimise.py::test_every_set_of_givens_is_counted_as_by_hand<br>test:tests/test_verify_modes_optimise.py::test_the_fix_list_names_what_is_free<br>test:tests/test_verify_modes_optimise.py::test_the_over_determined_fix_list_leaves_out_what_cannot_move_thrust<br>test:tests/test_verify_modes_optimise.py::test_a_limit_does_not_free_the_size<br>test:tests/test_verify_modes_optimise.py::test_a_target_that_holds_no_size_keeps_the_design_size |  |
 | M11 | Solve for any one quantity (what Pc gives 1800 N, what throat gives 1.0 kg/s, what dP/Pc gives margin 5 bar) | 4 Verified | test:tests/test_optimise.py::test_case2_inverse_gives_the_thrust<br>test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc |  |
 
@@ -303,7 +303,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | D05 | Three-fire FEA as a design check | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
 | D06 | Injector VOF and SPH, full plume DDES | 1 Not built |  | The 3-D CFD of manifolds is row D08 |
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 4 Verified | test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector<br>test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand | UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling |
-| D08 | Run, stop and read OpenFOAM cases from the software | 3 Works, unchecked |  | bsep cfd |
+| D08 | Run, stop and read OpenFOAM cases from the software | 4 Verified | test:tests/test_verify_openfoam.py::test_stored_duct_run_against_the_fourier_series<br>test:tests/test_verify_openfoam.py::test_a_real_run_ends_or_stops_as_its_log_says | A real run and stop agree with the solver log, and the stored duct runs agree with the exact answers. The run test is skipped where OpenFOAM is missing |
 | D09 | 3-D CFD of the built-in fuel manifold | 3 Works, unchecked |  | UNVALIDATED. Stored runs for the demo engine. The shape-tuned version did not settle on the fine mesh. The topology version did not settle and its two meshes do not agree |
 
 ## Views of results
@@ -367,7 +367,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X10 | Export: CSV, DXF, STL, YAML, JSON, PicoGK parameters, report | 3 Works, unchecked |  | Abaqus decks come from tools. No STEP or RPA input |
 | X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | Parity not yet checked for every capability |
 | X12 | Docs: command lists in README and `docs/reference/commands.md` complete | 4 Verified | test:tests/test_cli_docs.py::test_the_command_lists_match_the_program | docs/reference/commands.md is written from the parser, and a test keeps it, the README and the reference index complete |
-| X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |
+| X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 2 Partial |  | The live result takes about 20 ms. The full analysis takes 5 to 13 s on a 4-core cloud machine against 10 s, about twice as long since the sideways heat check was added |
 | X14 | Warnings and trust labels: status per number, severity, source | 2 Partial |  | No status on every number |
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
 | X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
@@ -379,7 +379,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked | test:tests/test_verify_files.py::test_X22_X25_server_command_line_and_python_give_the_same_files | Python, command line and server agree with each other, which is not an independent check |
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |
-| X25 | Local calculation server for other programs (REST and WebSocket) | 3 Works, unchecked |  | bsep serve |
+| X25 | Local calculation server for other programs (REST and WebSocket) | 3 Works, unchecked | test:tests/test_verify_files.py::test_X22_X25_server_command_line_and_python_give_the_same_files | bsep serve. The server, command line and Python give the same files, which is not an independent check |
 | X26 | Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes | 3 Works, unchecked | test:tests/test_verify_files.py::test_X26_grid_convergence_index_against_the_published_example | Grid convergence index. It judges the mesh only and says nothing about the model. It reproduces quoted values of the Celik 2008 example, not re-read from the paper |
 
 ## tools/ scripts that should become features
