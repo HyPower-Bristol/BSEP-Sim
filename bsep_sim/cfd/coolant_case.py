@@ -7,8 +7,8 @@ coolant direction, y = n across it, z off the hot face. A helical channel has it
 (s = n tan(helix)). The two sides of the pitch, at mid-rib, pass no heat (the section is symmetric there, and the skew leaves only a slight
 conduction along the channel). A cyclic join lost 6 % of the heat, because OpenFOAM does not know the step between two sides whose distance
 changes along s. The section is a
-rectangle of the flow area of the channel, so gables and fillets change the wetted area. Hot face q = h_g(station) (T_drive - T_wall) as a
-mixed condition with the metal conductivity of the 1-D wall temperature. Walls are smooth. Coolant enters uniform (not developed) at its mass flow. The outlet
+rectangle of the flow area of the channel, so gables and fillets change the wetted area. Hot face q = h_g(station) (T_drive - T_wall) at
+the solved wall temperature, as an expression (exprMixed, gradient only). On v1912, a mixed condition linear about the 1-D wall temperature. Walls are smooth. Coolant enters uniform (not developed) at its mass flow. The outlet
 is held at zero pressure: the properties do not depend on pressure, and OpenFOAM puts p/rho into the enthalpy, which across the wall adds heat
 in proportion to the pressure level.
 
@@ -321,14 +321,26 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
             wall = dict(poly=k_c.tolist())
     theta = lambda t: np.interp(t, Tn, th)      # noqa: E731
 
-    # hot face: mixed condition on theta, linear about the 1-D wall temperature (flux h_g (T_drive - T_wall), exact there)
+    # hot face: h_g (T_drive - T_wall)
+    T_start = float(theta(np.mean(leg["T_wc"])))
     sf = _hot_faces(g, counts)
-    h_g = np.interp(sf, g["s"], g["h_g"])
-    T_wg = np.interp(np.interp(sf, g["s"], g["x"]), np.asarray(leg["x"], float)[np.argsort(leg["x"])], np.asarray(leg["T_wg"], float)[np.argsort(leg["x"])])
-    delta = 2 * nl / np.interp(sf, g["s"], g["t"])             # 1 over the distance from the face to the first cell centre
-    frac = h_g / (h_g + k_of(T_wg) * delta)
-    ref = theta(T_wg) + (np.interp(sf, g["s"], g["T_drive"]) - T_wg) * np.interp(T_wg, Tn, c_n) / cp0
-    hot = f"type mixed; refValue {_list(ref)}; refGradient uniform 0; valueFraction {_list(frac)}; value uniform {T_in:.6g};"
+    if tables:
+        # the flux itself, as a gradient of theta, T_wall from the solved theta. A condition linear in theta does not settle where cp peaks,
+        # because the conductivity of theta at the face moves with the solution and takes the flux with it
+        at = np.linspace(th[0], theta(2500.0), 800)
+        x_m = SCALE * g["s"]                    # the mesh is SCALE times larger, and so is the conductivity in it
+        f = dict(tanb=(x_m, g["tanb"]), hg=(x_m, g["h_g"]), Td=(x_m, g["T_drive"]), Tk=(at, np.interp(at, th, Tn)), kap=(at, SCALE * np.interp(at, *wall["table"])))
+        along = lambda n: f"fn:{n}(pos().x() - pos().y()*fn:tanb(pos().x()))"      # noqa: E731
+        hot = (f'type exprMixed; valueExpr "0"; fractionExpr "0"; gradientExpr "{along("hg")}*({along("Td")} - fn:Tk(T))/fn:kap(T)";\n    functions<scalar> {{ ' +
+               " ".join(f"{n} {{ type table; values {_pairs(*xy)}; }}" for n, xy in f.items()) + f" }}\n    value uniform {T_start:.6g};")
+    else:       # v1912 has no tabulated properties and not this expression: mixed condition, linear about the 1-D wall temperature
+        h_g = np.interp(sf, g["s"], g["h_g"])
+        T_wg = np.interp(np.interp(sf, g["s"], g["x"]), np.asarray(leg["x"], float)[np.argsort(leg["x"])], np.asarray(leg["T_wg"], float)[np.argsort(leg["x"])])
+        delta = 2 * nl / np.interp(sf, g["s"], g["t"])         # 1 over the distance from the face to the first cell centre
+        frac = h_g / (h_g + k_of(T_wg) * delta)
+        ref = theta(T_wg) + (np.interp(sf, g["s"], g["T_drive"]) - T_wg) * np.interp(T_wg, Tn, c_n) / cp0
+        hot = f"type mixed; refValue {_list(ref)}; refGradient uniform 0; valueFraction {_list(frac)}; value uniform {T_in:.6g};"
+        wall["T_wg"] = [float(v) for v in np.interp(g["s"], sf, T_wg)]
 
     w_in, h_in = g["w"][0], g["h"][0]
     U = mdot / (rho_in * w_in * h_in)
@@ -400,12 +412,11 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
     x = np.asarray(leg["x"], float)
     march = dict(T_hot_max=float(leg["T_wg"].max()), dp=float(leg["p"][0] - leg["p"][-1]), T_out=float(leg["T_b"][-1]), heat=float(q["legs"][0].Q_total),
                  x=[float(v) for v in x], T_hot=[float(v) for v in leg["T_wg"]])
-    meta = dict(cp0=cp0, theta=dict(T=Tn.tolist(), theta=th.tolist(), cp=c_n.tolist()), wall=wall, kind="coolant", rough=bool(ch.ra or ch.roughness or ch.ra_faces), circuit=circuit + 1, circuits=len(res.circuits), cells_across=nw, n_channels=int(ch.n), mdot=mdot,
+    meta = dict(cp0=cp0, theta=dict(T=Tn.tolist(), theta=th.tolist(), cp=c_n.tolist()), wall=wall, k_wall=k_c.tolist(), kind="coolant", rough=bool(ch.ra or ch.roughness or ch.ra_faces), circuit=circuit + 1, circuits=len(res.circuits), cells_across=nw, n_channels=int(ch.n), mdot=mdot,
                 mdot_total=float(q["mdot"]),
                 T_in=T_in, length=float(g["s"][-1]), counts=list(counts), s=[float(v) for v in g["s"]], x=[float(v) for v in g["x"]], tanb=[float(v) for v in g["tanb"]],
                 w=[float(v) for v in g["w"]], h=[float(v) for v in g["h"]], t=[float(v) for v in g["t"]], half_pitch=[float(v) for v in _pitch(g, 0.0) / 2],
-                cut_s={k: float(v) for k, v in at.items()}, h_g=[float(v) for v in g["h_g"]], T_drive=[float(v) for v in g["T_drive"]], k_wall=k_c.tolist(),
-                T_wg=[float(v) for v in np.interp(g["s"], sf, T_wg)],
+                cut_s={k: float(v) for k, v in at.items()}, h_g=[float(v) for v in g["h_g"]], T_drive=[float(v) for v in g["T_drive"]],
                 properties=props, march=march, design=design_of(res.config),
                 section=("rectangle of the flow area of the channel, height kept. The gable, roof and fillets are not meshed, so the wetted area differs"
                          if ch.fillet or ch.gable_deg or ch.roof else "rectangle, as designed"))
@@ -488,14 +499,16 @@ def kelvin(meta, theta):
 
 
 def wall_flux(meta, s, th_w):
-    """Heat flux into the hot face that the mixed condition of the case lets through, at the solved values th_w of its faces. Returns it and
-    the temperatures there."""
+    """Heat flux into the hot face that the condition of the case lets through, at the solved values th_w of its faces, and the temperatures
+    there."""
     at = lambda k: np.interp(s, meta["s"], meta[k])       # noqa: E731
+    T_w, wall = kelvin(meta, th_w), meta["wall"]
+    if "T_wg" not in wall:                                # the expression: h_g (T_drive - T_wall)
+        return at("h_g") * (at("T_drive") - T_w), T_w
     k_s = lambda T: np.polyval(meta["k_wall"][::-1], np.clip(T, 250.0, 1600.0))      # noqa: E731
-    th, T_wg = meta["theta"], at("T_wg")
+    th, T_wg = meta["theta"], np.interp(s, meta["s"], wall["T_wg"])
     ref = np.interp(T_wg, th["T"], th["theta"]) + (at("T_drive") - T_wg) * np.interp(T_wg, th["T"], th["cp"]) / meta["cp0"]
-    k = np.interp(th_w, *meta["wall"]["table"]) if "table" in meta["wall"] else np.polyval(meta["wall"]["poly"][::-1], th_w)
-    return k * at("h_g") / k_s(T_wg) * (ref - th_w), kelvin(meta, th_w)
+    return np.polyval(wall["poly"][::-1], th_w) * at("h_g") / k_s(T_wg) * (ref - th_w), T_w
 
 
 def snapshot(d, meta):
@@ -504,8 +517,8 @@ def snapshot(d, meta):
     th_w = _entry(d / "solid/T", "hotWall")
     if th_w.size != s.size:
         raise ValueError("the hot face has another number of faces than the case")
-    at = lambda k: np.interp(s, meta["s"], meta[k])       # noqa: E731
     q, Tf = wall_flux(meta, s, th_w)
+    at = lambda k: np.interp(s, meta["s"], meta[k])       # noqa: E731
     n = (len(meta["s"]) - 1) * meta["counts"][0]
     col = np.clip((s / meta["length"] * n).astype(int), 0, n - 1)
     used = np.unique(col)
@@ -568,9 +581,10 @@ def read(folder):
     unchecked = ["no comparison with measurement or another code", "one mesh only", meta["section"], "coolant inlet is uniform, not developed",
                  f"coolant properties at {prop['pressure'] / 1e5:.1f} bar everywhere", "y+ is not reported, wall functions valid at any y+ are used",
                  "no heat crosses the mid-rib sides of the pitch, although a helical channel conducts slightly across them",
-                 f"the hot face takes {100 * abs(b['hot_face_law']):.1f} % {'more' if b['hot_face_law'] > 0 else 'less'} heat than h_g (T_drive - T_wall) "
-                 "at the solved wall, because its condition is linear about the 1-D wall temperature",
                  "the T files of the run hold the coolant enthalpy over a constant cp, not kelvin where cp varies"]
+    if abs(b["hot_face_law"]) > 0.001:
+        unchecked.append(f"the hot face takes {100 * abs(b['hot_face_law']):.1f} % {'more' if b['hot_face_law'] > 0 else 'less'} heat than "
+                         "h_g (T_drive - T_wall) at the solved wall, because its condition is linear about the 1-D wall temperature")
     if meta["rough"]:
         unchecked.append("the walls of the case are smooth and the 1-D march has the channel's roughness, so its pressure drop is not comparable")
     if "constant_at" in prop:
@@ -587,6 +601,8 @@ def read(folder):
             if len(c) >= 5 and not line.startswith("#"):
                 patches[c[1]] = round(float(c[-1]) / SCALE ** 2 * meta["n_channels"])
     b["patches"] = patches
+    last = _times(folder)[-1][1] / "solid/T"
+    b["functions_kept"] = "functions<scalar>" in last.read_text(encoding="utf-8", errors="replace")
     log = Path(folder) / "log.chtMultiRegionSimpleFoam"
     if log.is_file():
         lines = [x for x in log.read_text(encoding="utf-8", errors="replace").splitlines() if re.search(r"Solving for|Min/max|continuity|^Time|solid region", x)]

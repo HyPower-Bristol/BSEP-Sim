@@ -49,7 +49,8 @@ def test_hot_face_area_is_the_true_wall(engine, case):
     true = (2 * math.pi * 0.5 * (r[1:] + r[:-1]) * np.hypot(np.diff(x), np.diff(r))).sum() / 24
     s, y, area = cc._hot_grid(case.meta)
     assert area.sum() == pytest.approx(true, rel=2e-3)
-    assert len(s) == int(re.search(r"refValue nonuniform List<scalar> (\d+)", case.files["0/solid/T"])[1])
+    linear = cc.build(engine, 8, tables=False)        # one value of the linear condition for every face the reader makes up
+    assert len(s) == int(re.search(r"refValue nonuniform List<scalar> (\d+)", linear.files["0/solid/T"])[1])
     assert (np.abs(y) < np.interp(s, case.meta["s"], case.meta["half_pitch"])).all()
 
 
@@ -83,6 +84,18 @@ def test_variable_cp_is_written_as_enthalpy(engine, case):
     x, k = rows(case.files["constant/solid/thermophysicalProperties"], "kappa")
     at = 600.0
     assert np.interp(np.interp(at, T, th), x, k / cc.SCALE) * np.interp(at, T, cp) / m["cp0"] == pytest.approx(engine.liner.conductivity(at), rel=0.01)
+
+
+def test_hot_face_condition(engine, case):
+    """With tables the face takes h_g (T_drive - T_wall) at the solved wall, as an expression of theta. v1912 keeps the linear mixed one."""
+    hot = case.files["0/solid/T"]
+    assert "exprMixed" in hot and "gradientExpr" in hot and "fn:Tk(T)" in hot
+    s = cc._hot_grid(case.meta)[0]
+    th = np.interp(900.0, case.meta["theta"]["T"], case.meta["theta"]["theta"])
+    q, T_w = cc.wall_flux(case.meta, s, np.full(s.size, th))
+    assert T_w == pytest.approx(900, abs=0.01)
+    assert q == pytest.approx(np.interp(s, case.meta["s"], case.meta["h_g"]) * (np.interp(s, case.meta["s"], case.meta["T_drive"]) - T_w))
+    assert "type mixed" in cc.build(engine, 8, tables=False).files["0/solid/T"]
 
 
 def test_no_function_objects_and_predict(case):

@@ -185,25 +185,6 @@ TITLES.update(demo_gas_side_coarse="Gas side of the demo engine, coarse mesh", d
               demo_orifice_coarse="One oxidiser hole of a plain-hole injector for the demo engine, coarse mesh")
 
 
-def _diag(v):      # temporary
-    import re
-    c = coolant_case.from_config(DEMO, 8)
-    f = c.files
-    k = "system/solid/fvSolution"
-    if v == "d":
-        f[k] = f[k].replace("equations { h 1; }", "equations { h 0.7; }")
-    if v == "e":
-        f[k] = f[k].replace("equations { h 1; }", "equations { h 0.3; }")
-    if v == "f":
-        f[k] = f[k].replace("equations { h 1; }", "equations { h 0.7; }").replace("nNonOrthogonalCorrectors 1", "nNonOrthogonalCorrectors 0")
-    return c
-
-
-for _v in "def":
-    CASES["demo_coolant_diag" + _v] = lambda v=_v: _diag(v)
-    TITLES["demo_coolant_diag" + _v] = "diag"
-
-
 def build(name):
     if name not in CASES and (COLLECTOR.fullmatch(name) or re.fullmatch(r"demo_collector_topology_c\d{3}", name)):
         case = _demo_collector(name)
