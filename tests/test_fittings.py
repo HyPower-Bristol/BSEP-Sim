@@ -239,3 +239,15 @@ def test_a_final_print_is_forecast_and_refused_where_it_does_not_fit(monkeypatch
     monkeypatch.setattr(tree._build, "run_part", lambda *a, **k: pytest.fail("built"))
     with pytest.raises(params.CadInputError, match="GB of memory and this machine has 4 GB"):
         tree.build_node(ROOT / "configs" / "demo_3kN_40bar.yaml", "assembly", voxel=0.1)
+
+
+@pytest.mark.parametrize("part, voxel, seconds, triangles, gb", [
+    ("chamber", 0.2, 296, 8370076, 1.58), ("chamber", 0.14, 531, 17132348, 3.04), ("nozzle", 0.2, 87, 2397696, 0.57), ("nozzle", 0.1, 290, 9655504, 2.22),
+    ("head_ring", 0.2, 184, 2114576, 1.10), ("head_ring", 0.14, 413, 4317448, 2.65), ("head_ring", 0.1, 934, 8464840, 3.38),
+    ("exit_ring", 0.2, 262, 2219668, 0.57), ("exit_ring", 0.1, 1785, 8908788, 2.76), ("assembly", 0.25, 319, 10102052, 3.31)])
+def test_the_forecast_is_within_a_factor_of_two_of_builds_on_a_mac(part, voxel, seconds, triangles, gb):
+    """Builds of the demo engine on GitHub's Mac, 31 Dec 2026 (tools/cad_sizes.py). The assembly had lugs, marks and isogrid on it."""
+    from bsep_sim.cad import params, tree
+    f = tree.forecast(params.build_params("configs/demo_3kN_40bar.yaml"), tree.BY_NAME[part], voxel)
+    for shown, built in ((f["seconds"], seconds), (f["stl_bytes"], 84 + 50 * triangles), (f["memory_bytes"], gb * 1e9)):
+        assert 0.5 < shown / built < 2.0, (part, voxel, shown, built)

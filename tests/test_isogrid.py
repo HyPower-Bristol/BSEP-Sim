@@ -103,6 +103,15 @@ def test_ribs_fade_at_the_mount_lugs_and_halves_split(engine):
     clear = solid.heights(engine, spec, mount, u, th)
     i = int(np.argmin(abs(u - g["uc"])))
     assert (clear[i] == 0).all() and full[i - 8:i + 9].max() > 0
+    # and down the web to its foot, for the pins of a trunnion too: ribs used to poke through the thin end of the web
+    for kind, webs in (("lugs", 2), ("trunnion", 3)):
+        m = dict(mount, type=kind)
+        spots = mounts.footprints(engine, m)
+        assert len(spots) == webs
+        for ang, eye, foot, _ in spots:
+            assert foot < eye - 5
+            H = solid.heights(engine, spec, m, u, np.radians([ang, ang + 180.0]))[:, 0]
+            assert (H[(u >= foot) & (u <= eye)] == 0).all()
     split = engine["wall"]["x_throat_c"] + engine["frame"]["zc0"]
     low = solid.shell(engine, spec, h=2.0, split=split)[0][0]
     assert low[:, 2].max() <= split + 1e-6

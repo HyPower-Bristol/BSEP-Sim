@@ -68,7 +68,7 @@ The page says which of these is missing. The rest of the app works without them.
 
 A finished part is kept until the design, the voxel size or the generator changes.
 
-**Final print.** The voxel list has a 0.1 mm choice for the file you send to the printer. Each part then says how long it should take, how large its file gets and how much memory it needs. The forecast is scaled from builds of the demo engine, and from your own build of the same part at its default size where there is one, so build that first. A part that needs more memory than the machine has is refused with both numbers. The whole engine at 0.1 mm is the usual case: build its parts one by one instead.
+**Final print.** The voxel list has a 0.1 mm choice for the file you send to the printer. Each part then says how long it should take, how large its file gets and how much memory it needs. The forecast is scaled from builds of the demo engine on a small Mac, where it was within a factor of two of every build, and from your own build of the same part at its default size where there is one, so build that first. A part that needs more memory than the machine has is refused with both numbers. The whole engine at 0.1 mm is the usual case: build its parts one by one instead.
 
 **Edges.** A sharp edge that runs across the voxels comes out as small steps. The added features (mounts, ribs, rib patterns) therefore have their edges broken by about 0.3 mm, and the lower rim of the inlet boss by 0.2 mm. Letters keep sharp edges and look best at 0.1 mm.
 

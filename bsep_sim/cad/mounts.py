@@ -137,6 +137,28 @@ def _lug(P, spec, g):
     return outline, max(root, 2 * eye_half), solid, dict(boss=bore, half=eye_half, web=web)
 
 
+def footprints(P, spec):
+    """[(angle, u of the eye or pin, u of the foot of its web, mm to keep clear each side)]: where a rib pattern stays off the wall."""
+    lo, hi = limits(P, spec)
+    if hi - lo < 10:
+        return []
+    g = layout(P, spec)
+    lug, pin = spec["bore"] * 1e3 + spec["lug_t"] * 500, spec["pivot_d"] * 1e3
+    out = [(a, g["uc"], float(_lug(P, spec, g)[0][:, 0].min()), lug) for a in _angles(spec, spec["type"])]
+    if spec["type"] == "trunnion":
+        foot = float(_pin_web(P, spec, g)[:, 0].min())
+        out += [(spec["angle"] + 180.0 * k, g["pivot"], foot, pin) for k in range(2)]
+    return out
+
+
+def _pin_web(P, spec, g):
+    """Outline of the web under a trunnion pin."""
+    u_w, r_w = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"])
+    lo, hi = limits(P, spec)
+    keep, d = (u_w >= lo) & (u_w <= hi), spec["pivot_d"] * 1e3
+    return lug_outline(u_w[keep], r_w[keep], g["pivot"], d, d)
+
+
 def _face(g, size, bore, side, h):
     """The proud face on one side of a lug eye, in (u, a, b). Its edges are 45 degree chamfers and its bore a teardrop, so that it prints without support,
     and it is cut off flat below the bore, where the eye is still growing to its full thickness and would leave it overhanging. The cut never comes
@@ -176,7 +198,6 @@ def printed(P, spec, h):
         return [], ["No room for a mount between the manifold rings."]
     g = layout(P, spec)
     u_w, r_w, zc0 = np.asarray(P["wall"]["z"]), np.asarray(P["wall"]["ro"]), P["frame"]["zc0"]
-    keep = (u_w >= lo) & (u_w <= hi)
     bore, fillet = spec["bore"] * 1e3, spec["fillet"] * 1e3
     outline, thick, solid, size = _lug(P, spec, g)
     one = body._plate(P, outline, thick, fillet, h, hole=(g["uc"], g["eye"], bore / 2), solid=solid)
@@ -190,8 +211,7 @@ def printed(P, spec, h):
     if kind == "trunnion":
         u, r = g["pivot"], float(np.interp(g["pivot"], u_w, r_w))
         d = spec["pivot_d"] * 1e3
-        lo_u = (u_w >= lo) & (u_w <= hi)
-        web = body._plate(P, lug_outline(u_w[lo_u], r_w[lo_u], u, d, d), 1.6 * d, fillet, h)      # a web under the pin
+        web = body._plate(P, _pin_web(P, spec, g), 1.6 * d, fillet, h)      # a web under the pin
         for k, ang in enumerate((spec["angle"], spec["angle"] + 180.0)):
             V, F, N = body._placed(web, ang)
             out.append((f"mount-web{k + 1}", V + [0, 0, zc0], F, N))

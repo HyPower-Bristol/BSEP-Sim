@@ -142,11 +142,10 @@ def heights(P, spec, mount, u, th):
     H = ndimage.gaussian_filter(H, body.SOFT, mode=("nearest", "wrap"))      # breaks the rib edges, as body._surface does
     if mount and mount["type"] != "plate":
         from bsep_sim.cad import mounts
-        g = mounts.layout(P, mount)
-        clear = mount["bore"] * 1e3 + mount["lug_t"] * 500
-        for ang in mounts._angles(mount, mount["type"]):
+        for ang, eye, foot, clear in mounts.footprints(P, mount):
+            past = u - np.clip(u, foot, eye)
             d = np.angle(np.exp(1j * (th - math.radians(ang))))
-            H = np.minimum(H, hmm * _smooth((np.hypot((u - g["uc"])[:, None], r[:, None] * d[None, :]) - clear) / fade))      # a limit, not a factor: two slopes would add up
+            H = np.minimum(H, hmm * _smooth((np.hypot(past[:, None], r[:, None] * d[None, :]) - clear) / fade))      # a limit, not a factor: two slopes would add up
     return H
 
 
