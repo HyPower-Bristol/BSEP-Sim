@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The solid engine of the full render: one closed solid that follows the design, and the meshes made of it."""
 import copy
+import sys
 
 import numpy as np
 import pytest
 import yaml
 
-from bsep_sim.cad import artwork, engraving, params, solid
+from bsep_sim.cad import artwork, engraving, film, params, solid
 from bsep_sim.engine.config import EngineConfig, Mark
 
 pytest.importorskip("build123d")
@@ -61,6 +62,18 @@ def test_the_pieces_cover_the_whole_solid(built, meshes):
     assert sum(area(m) for k, m in meshes.items() if k.startswith("body-")) == pytest.approx(built.whole.area, rel=0.01)
     names = {k.removesuffix("-faced") for k in meshes}
     assert {"body-wall", "body-flange", "body-fins0", "body-lugs0", "body-lugs1", "body-ports-inlet", "body-ports-outlet", "build-inner", "build-outer", "channel-ribs", "ring-ribs-head", "fit-inlet-nut-thread"} <= names
+
+
+def test_round_edges_seen_from_close_by_are_round(built, meshes):
+    p = next(p for p in built.ports if p["name"] == "inlet")
+    assert p["land"] > p["R"]      # a boss with six flats
+    face = next(f for f in built.whole.faces() if np.linalg.norm(np.array(tuple(f.center())) - p["face"]) < 0.5 and abs(np.dot(tuple(f.normal_at()), p["d"])) > 0.999)
+    rim = max(face.edges(), key=lambda e: e.length)
+    assert rim.is_closed and rim.length == pytest.approx(2 * np.pi * (0.93 * p["land"] - 0.3), rel=1e-3)      # one circle: the flats do not cut into it
+    V = meshes["channel-ribs"]["V"]
+    end = np.hypot(*V[V[:, 2] > 0][:, :2].T)
+    assert len(end) >= 10 * int(built.E.P["wall"]["n9"]) * int(built.E.P["wall"]["branches"][0])
+    assert np.ptp(end[end > end.mean()]) < 1e-3 and np.ptp(end[end < end.mean()]) < 1e-3      # every point of a rib's end is on one of two circles
 
 
 def test_every_mesh_can_be_drawn(meshes):
@@ -150,3 +163,9 @@ def test_a_crashed_kernel_is_run_again_without_the_rounding(monkeypatch):
 
     monkeypatch.setattr(solid.subprocess, "Popen", Child)
     assert solid.apart("view", {}) == "made" and runs == [set(), {"fin root 1.6"}]
+
+
+def test_the_film_command_counts_only_the_frames_it_makes(capsys):
+    film.run([sys.executable, "-c", "for k in range(1, 7): print('append frame', k)"], {2, 5})
+    said = capsys.readouterr().out
+    assert "frame 2, 1 of 2 made" in said and "frame 5, 2 of 2 made" in said and "frame 6" not in said

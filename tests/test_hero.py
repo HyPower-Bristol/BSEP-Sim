@@ -24,7 +24,8 @@ def config():
 def test_the_build_up_has_a_label_for_every_step():
     pytest.importorskip("bpy")
     from bsep_sim.cad import build_scene
-    assert set(build_scene.LABELS) == set(build_scene.STEPS) and sum(build_scene.STEPS.values()) == 50      # s, at 24 a second
+    assert set(build_scene.STEPS) - set(build_scene.LABELS) == {"plate"} and set(build_scene.LABELS) < set(build_scene.STEPS)      # the plate fills its picture
+    assert sum(build_scene.STEPS.values()) == 50      # s, at 24 a second
     assert render_tasks.KINDS["build"]["frames"] == 50 * 24
     assert [build_scene.ease(x) for x in (-1, 0, 0.5, 1, 2)] == [0, 0, 0.5, 1, 1]
 

@@ -302,7 +302,7 @@ scene.render.filepath = picture
 
 def film(first, last, rate, draw_frame, words=()):
     """Renders the frames, calling draw_frame(number) before each, and joins them into one MP4 file. Every finished frame is kept on disk next to it,
-    so a render that was stopped goes on where it was when it is started again. `words`: (first frame, last frame, title, line under it), put on in the joining."""
+    so a render that was stopped goes on where it was when it is started again. `words`: (first frame, last frame, title, line under it, whether metal can lie behind it), put on in the joining."""
     folder = Path(picture).with_suffix("")
     folder = folder.with_name(folder.name + "_frames")
     folder.mkdir(parents=True, exist_ok=True)
@@ -331,12 +331,22 @@ def film(first, last, rate, draw_frame, words=()):
     fonts = Path(bpy.utils.system_resource("DATAFILES", path="fonts") or ".")
     kinds = [next((bpy.data.fonts.load(str(f)) for f in fonts.glob(name)), None) for name in ("Inter*", "DejaVuSansMono*")]
     add = (tracks.strips if hasattr(tracks, "strips") else tracks.sequences).new_effect
-    for a, b, title, line in words:
-        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.034, 0.95), (line, kinds[0], 0.026, 0.80))):
+    x, y = (np.clip((full - np.linspace(0, 1, n)) / (full - level), 0, 1) for n, level, full in ((320, 0.28, 0.56), (180, 0.12, 0.34)))
+    dark = np.zeros((180, 320, 4), np.float32)      # a soft shadow in the corner, for the shots that are all metal
+    dark[..., 3] = 0.80 * np.outer(y * y * (3 - 2 * y), x * x * (3 - 2 * x))
+    shadow = bpy.data.images.new("shadow", 320, 180, alpha=True)
+    shadow.pixels.foreach_set(dark.ravel())
+    shadow.filepath_raw, shadow.file_format = str(folder / "shadow.png"), "PNG"
+    shadow.save()
+    for a, b, title, line, metal in words:
+        if metal:
+            t = (tracks.strips if hasattr(tracks, "strips") else tracks.sequences).new_image(f"{title} shadow", shadow.filepath_raw, 2, a, fit_method="STRETCH")
+            t.frame_final_duration, t.blend_type = b + 1 - a, "ALPHA_OVER"
+        for row, (text, font, big, shade) in enumerate(((title, kinds[0], 0.034, 0.95), (line, kinds[0], 0.027, 0.90))):
             if not text:
                 continue
             span = dict(frame_end=b + 1) if bpy.app.version < (5, 0) else dict(length=b + 1 - a)
-            t = add(f"{title} {row}", "TEXT", 2 + row, a, **span)
+            t = add(f"{title} {row}", "TEXT", 3 + row, a, **span)
             t.text, t.font_size, t.color, t.location = text, big * reel.render.resolution_y, (shade, shade, shade, 1), (0.04, 0.115 - 0.048 * row)
             t.use_shadow, t.shadow_color = True, (0, 0, 0, 0.8)      # readable on bright metal too
             if hasattr(t, "anchor_x"):
