@@ -43,6 +43,7 @@ DEFAULTS = dict(
     ring_floor=0.3,           # mm, outer: head cavity floor above the injector face
     ring_slot_factor=1.5,     # outer: slot flow area over the channel's flow area
     ring_wall=1.1,            # 1.0 mm shell limit + 0.1 mm margin (legacy margins.shell)
+    joint_blend=3.0,          # mm, blend where the rings and ports meet the body and each other: a filled corner, never metal taken away
     ring_k=1.0,               # mm, rounding of the ring cavity corners
     ring_area_factor=1.12,    # over the sum of channel areas it serves (manifold-distribution.md asks 1.05; the rest covers the rounding)
     ring_u_max=8.0,           # mm, ring depth beyond the liner's coolant face
@@ -362,7 +363,11 @@ def exit_ports(ring_, tab, zc0, p):
             # the bore lies further out than the ring, so its upper end would open to the outside: end it on a vertical wall in a hood of the ring's thickness
             back, wall = [round(float(-v), 5) for v in that], p["ring_wall"]
             voids = [_cyl(A(-3.0 * rt), A(sLs + 2.0), rt, clip_n=back, clip_p=[round(float(v), 4) for v in P0])]
-            solids.append(_cyl(A(-3.0 * rt), A(1.0), rt + wall, clip_n=back, clip_p=[round(float(v), 4) for v in P0 + that * wall]))
+            if Rb < math.hypot(rt * math.tan(abs(beta)), rt) + wall:
+                raise ValueError("the inlet boss is too small to close the end of the inlet bore")
+            # a domed end: a flat one stands proud of the ring as a disc and a thin hood. On a small engine the dome is cut off at the exit plane, never into the bore's wall
+            end = [float(P0[0]), float(P0[1]), float(max(zc0 + tab["L"], P0[2] + rt + wall))]
+            solids.append(dict(kind="ball", a=[round(float(v), 4) for v in P0], b=[round(float(v), 4) for v in P0], r=Rb, clip_n=[0.0, 0.0, -1.0], clip_p=[round(v, 4) for v in end]))
     pts = [A(0.0), A(sLs)]
     bb = [float(min(q[0] for q in pts) - Rb), float(min(q[1] for q in pts) - Rb), float(min(q[2] for q in pts) - Rb),
           float(max(q[0] for q in pts) + Rb), float(max(q[1] for q in pts) + Rb), float(max(q[2] for q in pts) + Rb)]

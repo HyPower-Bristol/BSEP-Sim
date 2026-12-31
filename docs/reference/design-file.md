@@ -607,7 +607,7 @@ A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/
 | `isogrid.start` | First end of the pattern, fraction of the length from the injector face |  | `0.05` |
 | `isogrid.end` | Second end, fraction of the length |  | `0.95` |
 | `isogrid.throat_gap` | Length left plain each side of the throat, fraction of the engine length |  | `0` |
-| `isogrid.fade` | Distance over which ribs die out at the ends, the throat gap and the mount lugs, m |  | `0.008` |
+| `isogrid.fade` | Distance over which ribs die out at the mount lugs and engraved marks, m |  | `0.008` |
 | `isogrid.axial_load` | Compression along the engine, N. Blank: the thrust |  |  |
 | `isogrid.moment` | Bending moment on the shell, N m |  | `0` |
 | `isogrid.pressure` | Internal pressure the shell alone is asked to hold, Pa. 0: left to the liner and channel ribs |  | `0` |

@@ -921,7 +921,7 @@ class Isogrid(_M):
     start: float = Field(0.05, ge=0, le=1, description="first end of the pattern, fraction of the length from the injector face")
     end: float = Field(0.95, ge=0, le=1, description="second end, fraction of the length")
     throat_gap: float = Field(0.0, ge=0, le=0.4, description="length left plain each side of the throat, fraction of the engine length")
-    fade: float = Field(0.008, ge=0, le=0.05, description="distance over which ribs die out at the ends, the throat gap and the mount lugs, m")
+    fade: float = Field(0.008, ge=0, le=0.05, description="distance over which ribs die out at the mount lugs and engraved marks, m")
     axial_load: float | None = Field(None, gt=0, le=1e7, description="compression along the engine, N. Blank: the thrust")
     moment: float = Field(0.0, ge=0, le=1e6, description="bending moment on the shell, N m")
     pressure: float = Field(0.0, ge=0, le=3e7, description="internal pressure the shell alone is asked to hold, Pa. 0: left to the liner and channel ribs")

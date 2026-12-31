@@ -171,7 +171,7 @@ def printed(P, spec, h):
             V, F, N = body._placed(web, ang)
             out.append((f"mount-web{k + 1}", V + [0, 0, zc0], F, N))
             end = r + d + d + 6
-            out.append((f"mount-face{k + 1}c", *_xyz(_rod(_polar(u, r + d - 1, ang), _polar(u, r + d + 3, ang), 0.85 * d, 32), zc0)))      # shoulder
+            out.append((f"mount-face{k + 1}c", *_xyz(_rod(_polar(u, r + d - 1, ang), _polar(u, r + d + 3, ang), 0.75 * d, 32), zc0)))      # shoulder, inside the web so that it leaves no sliver on the web faces
             out.append((f"mount-pin{k + 1}", *_xyz(_rod(_polar(u, r, ang), _polar(u, end, ang), d / 2, 32), zc0)))
     return out, g["notes"]
 
@@ -478,7 +478,7 @@ def join(d, G, x, y, z):
         for ang in (spec["angle"], spec["angle"] + 180.0):
             c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
             out, side = x * c - y * s, np.hypot(u - g["pivot"], -x * s - y * c)
-            shoulder = np.maximum.reduce([side - 0.85 * pin, r - 2.0 - out, out - r - pin - 3.0])
+            shoulder = np.maximum.reduce([side - 0.75 * pin, r - 2.0 - out, out - r - pin - 3.0])
             pin_sdf = np.maximum.reduce([side - pin / 2, r - 2.0 - out, out - r - 2.0 * pin - 6.0])      # flat ended, to be turned to size
             d = body.round_union(d, np.minimum(shoulder, pin_sdf), fillet)
     return d

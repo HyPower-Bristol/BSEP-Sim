@@ -28,7 +28,7 @@ public sealed class Prims
         foreach (var q in L)
         {
             Vector3 ax = q.b - q.a; float len = ax.Length(); ax /= len;
-            float s = ConeCyl(p, q.a, ax, len, q.r0, q.r1);
+            float s = q.kind == "ball" ? (p - q.a).Length() - q.r0 : ConeCyl(p, q.a, ax, len, q.r0, q.r1);
             if (q.clip) s = MathF.Max(s, -Vector3.Dot(p - q.cp, q.cn));
             if (q.clip2) s = MathF.Max(s, -Vector3.Dot(p - q.cp2, q.cn2));
             d = MathF.Min(d, s);
@@ -228,8 +228,11 @@ public sealed class RingPart : IPart
     {
         float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y), bx = Box(r, p.Z - shift);
         float d = bx > BoxFar ? bx : Polygon(shell, new Vector2(r, p.Z - shift));
-        return MathF.Min(d, solids.Eval(p));
+        return d;
     }
+    public float Port(in Vector3 p) => solids.Eval(p);
+    public bool Ring => true;
+    public bool SoftPort => Name == "head_ring";
     public float Void(in Vector3 p)
     {
         float zc = p.Z - shift, r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);

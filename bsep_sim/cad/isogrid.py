@@ -16,6 +16,7 @@ SINK = 0.6      # mm the solid reaches into the wall, so that the union has no c
 LIFT = 0.25     # mm the view lifts the solid off the body
 ROWS = 60       # smallest number of grid points around one rib cell
 MARK_GAP = 1.0  # mm of bare wall round an engraved mark before the pattern starts to rise
+POCKET = 0.8  # mm across the flat: the pattern stops where its pockets would be smaller
 
 
 def extent(P, spec):
@@ -99,13 +100,30 @@ def heights(P, spec, mount, u, th):
         H = np.maximum(H, h)
     if spec["node_d"] and (nd := _nodes(spec, w, v)) is not None:
         H = np.maximum(H, _profile(np.hypot(*nd) * scale - spec["node_d"] * 500, rise, fillet))
-    H *= hmm
     fade = max(spec["fade"] * 1e3, 1e-6)
     lo, hi = extent(P, spec)
-    keep = _smooth(np.minimum(u - lo, hi - u) / fade)
+    # the cells shrink with the wall: round a small throat a pocket is a pinhole that does not print, so the wall is left plain there
+    across = {"iso": 1 / math.sqrt(3), "ortho": min(1.0, spec["aspect"]), "diamond": 0.5, "hex": 1.0}[spec["pattern"]]
+    ok = (u >= lo) & (u <= hi) & (across * scale[:, 0] - 2 * half - fillet >= POCKET)
     if spec["throat_gap"]:
-        keep = keep * _smooth((np.abs(u - P["wall"]["x_throat_c"]) - spec["throat_gap"] * P["wall"]["L"]) / fade)
-    H *= keep[:, None]
+        ok &= np.abs(u - P["wall"]["x_throat_c"]) >= spec["throat_gap"] * P["wall"]["L"]
+    # each run of ribs ends on a hoop: without one the ribs stop as a row of loose stubs
+    under = hmm if spec["self_support"] else fillet
+    band = np.zeros(len(u))
+    inside = np.zeros(len(u), bool)
+    edge = np.diff(np.r_[False, ok, False].astype(int))
+    for i0, i1 in zip(np.flatnonzero(edge == 1), np.flatnonzero(edge == -1) - 1):
+        a, b = u[i0] + under + half, u[i1] - fillet - half
+        if b - a < 2 * half:
+            continue
+        inside |= (u >= a) & (u <= b)
+        for c in (a, b):
+            e = np.abs(u - c) - half
+            h = _profile(e, rise, fillet)
+            if spec["self_support"]:
+                h = np.where(u < c, np.maximum(h, 1 - np.clip(e / max(hmm, rise), 0, 1)), h)
+            band = np.maximum(band, np.where((u >= u[i0]) & (u <= u[i1]), h, 0))
+    H = np.maximum(H * inside[:, None], band[:, None]) * hmm
     if mount and mount["type"] != "plate":
         from bsep_sim.cad import mounts
         g = mounts.layout(P, mount)

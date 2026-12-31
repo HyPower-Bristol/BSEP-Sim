@@ -32,17 +32,26 @@ public interface IPart
     string Name { get; }
     float Solid(in Vector3 p);
     float Void(in Vector3 p);
+    float Port(in Vector3 p) => 1e3f;      // a boss that stands on a ring
+    bool Ring => false;
+    bool SoftPort => false;      // the port is blended into the rest. Not under a ring: the filled corner would be a ceiling that cannot print
     PicoGK.BBox3 Bounds { get; }
 }
 
-/// <summary>All solids less all voids. Points more than `far` mm outside every solid skip the voids: the result max(s, -v) is at least s there, so the surface
+/// <summary>All solids less all voids. The body, the rings and the ports are blended where they meet, over `blend` mm: the pieces of one group are not,
+/// because faces they share would swell. Points more than `far` mm outside every solid skip the voids: the result max(s, -v) is at least s there, so the surface
 /// does not change (far must exceed the voxel field's narrow band, 3 voxels each side).</summary>
-public sealed class Carved(IPart[] parts, float far) : PicoGK.IImplicit
+public sealed class Carved(IPart[] parts, float far, float blend) : PicoGK.IImplicit
 {
     public float fSignedDistance(in Vector3 p)
     {
-        float s = float.MaxValue, v = float.MaxValue;
-        foreach (var q in parts) s = MathF.Min(s, q.Solid(p));
+        float body = 1e3f, ring = 1e3f, port = 1e3f, hard = 1e3f, v = float.MaxValue;
+        foreach (var q in parts)
+        {
+            if (q.Ring) ring = MathF.Min(ring, q.Solid(p)); else body = MathF.Min(body, q.Solid(p));
+            if (q.SoftPort) port = MathF.Min(port, q.Port(p)); else hard = MathF.Min(hard, q.Port(p));
+        }
+        float s = MathF.Min(Sdf.SMin(Sdf.SMin(body, ring, blend), port, blend), hard);
         if (s > far) return s;
         foreach (var q in parts) v = MathF.Min(v, q.Void(p));
         return MathF.Max(s, -v);
