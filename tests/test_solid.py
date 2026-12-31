@@ -35,6 +35,13 @@ def test_one_closed_solid_with_every_blend(built):
     assert len(built.whole.solids()) == 1 and built.whole.is_valid
 
 
+@pytest.mark.parametrize("name", ["demo_3kN_40bar", "example_1kN_50bar", "showcase_4kN"])
+def test_the_flange_has_metal_round_its_bolts(name):
+    P = params.build_params(f"configs/{name}.yaml")
+    E = solid.Engine(P)
+    assert E.lobe >= 1.5 * P["flange"]["bolt_d"]      # NASA RP-1228: never under 1.5 diameters
+
+
 def test_it_follows_the_design(built, meshes):
     E, w = built.E, built.E.P["wall"]
     box = built.whole.bounding_box()

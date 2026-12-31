@@ -296,7 +296,7 @@ Make > Pictures and video also renders the same engine with Blender (4.0 or late
 
 ### Solid engine of the full render
 
-`cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install 'bsep-sim[solid]'`). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it.
+`cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install 'bsep-sim[solid]'`). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it. Its flange has petals wider than the CAD part's: 2 hole diameters of metal round each bolt where the pitch leaves room, and never under 1.5, the common practice and the least edge distance of NASA RP-1228 (Barrett 1990).
 
 Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so.
 
