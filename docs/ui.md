@@ -131,7 +131,9 @@ The two tabs beside **Model** open the rest of the app. [Find a feature](guide/f
 | File, Save as project file | one zip with the design, the as-built engine, test data and notes |
 | Tools, Jobs | long calculations that go on while you work. See [Job list](models/job-list.md) |
 
-The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s.
+## Units
+
+The **Units** box in the toolbar and the Tools menu change the units of every number and axis at once, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s.
 
 ## Limits
 
