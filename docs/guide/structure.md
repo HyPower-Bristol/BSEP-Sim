@@ -88,12 +88,12 @@ A margin of 0 means the part just meets its limit. MEOP does not include pressur
 
 | Change | Peak hot wall, section | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **1.3 %** | **1.49 kg** |
-| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 4.8 % | 1.58 kg |
+| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **5.8 %** | **1.49 kg** |
+| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 5.9 % | 1.58 kg |
 | Liner 1.2 mm | 1,264 K, above the limit | not checked | not checked | not checked | not checked | 1.66 kg |
-| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 1.3 % | 1.20 kg |
-| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 1.3 % | 1.71 kg |
-| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 1.3 % | 2.14 kg |
+| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 5.9 % | 1.20 kg |
+| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 5.9 % | 1.71 kg |
+| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 5.8 % | 2.14 kg |
 
 A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.2 mm the hottest point passes 1,255 K, and the checks stop because no strength data are held above that. The cooling run alone gives 1,245 K there. All checks on this stage use the hottest point of the [wall section](../models/heat-wall-section.md#which-checks-use-the-hotter-wall).
 
@@ -166,13 +166,13 @@ A printed condition is never credited with more strength than the wrought table,
 
 | Fires | Burn time | Creep life used |
 |---:|---:|---:|
-| **3** | **5 s** | **1.3 %** |
+| **3** | **5 s** | **5.8 %** |
 | 10 | 5 s | 19 % |
 | 3 | 20 s | 23 % |
 | 10 | 20 s | 78 % |
 | 100 | 5 s | 194 %, over the limit |
 
-These are the values of the app, which uses the rupture tests of the alloy itself. It assumes that the hot face stays at its yield stress for the whole fire, which is the worst case. The tests stop at 1,173 K, below the hottest point of this wall, so the first row reads NOT CHECKED. In the others the largest value is 46 mm behind the throat, where the wall is at 1,032 K. Life scatters by a factor of 12 between tests, so the check already fails when the value comes within that factor of 100 %.
+These are the values of the app, which uses the rupture tests of the alloy itself. It assumes that the hot face stays at its yield stress for the whole fire, which is the worst case. The tests stop at 1,173 K, below the hottest point of this wall, so the first row reads NOT CHECKED. In every row the largest value is 46 mm behind the throat, where the wall is at 1,032 K. Life scatters by a factor of 12 between tests, so the check already fails when the value comes within that factor of 100 %.
 
 The summary of `bsep run` uses a general curve for the alloy instead and gives 0.65 % for the first row.
 
