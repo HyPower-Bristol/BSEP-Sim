@@ -70,7 +70,8 @@ table.board .seg button:first-child{margin-top:0}
 .wil{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:2px 0 6px}.wil label{display:flex;gap:6px;align-items:center}
 .pbar{height:8px;background:#e3e5e9;border:1px solid #c7c9ce;min-width:70px}.pbar i{display:block;height:100%;background:var(--st-run)}
 table.runs td,table.runs th{padding:3px 5px}
-table.runs td em{display:block;font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.runs td em{display:block;font-size:11px;max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.runs .pbar{width:auto;margin-top:3px}
 .st-pill{display:inline-flex;align-items:center;gap:5px}.st-pill svg{width:12px;height:12px}
 .bigv{padding:8px 2px;font-size:22px}.bigv u{text-decoration:none;color:var(--ink3);font-size:13px;margin-left:6px}
 .ro{display:flex;align-items:baseline;gap:6px;height:22px}.ro span{flex:1;color:var(--ink2)}.ro b{font-weight:600}.ro u{text-decoration:none;color:var(--ink3);min-width:30px;font-size:11px}
