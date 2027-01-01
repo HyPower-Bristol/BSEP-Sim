@@ -1007,6 +1007,27 @@ class Engraving(_M):
     max_depth: float = Field(0.001, ge=0.0002, le=0.002, description="tallest raised or deepest cut mark before a warning, m (a workshop setting)")
 
 
+class InputMode(_M):
+    """How the app treats one input: the ends of a Range or a Limit, or the value of a Target, in SI."""
+    state: Literal["fixed", "solve", "range", "limit", "target"]
+    stage: str | None = Field(None, pattern=r"^[a-z]+$")
+    k: str | None = Field(None, pattern=r"^\w+$")
+    core: str | None = Field(None, pattern=r"^\w+$")
+    min: float | None = None
+    max: float | None = None
+    value: float | None = None
+    n: int | None = Field(None, ge=2, le=100)
+    pts: bool | None = None
+    auto: bool | None = None
+    choices: list[str | float | bool | None] | None = None
+
+
+class Modes(_M):
+    inputs: dict[str, InputMode] = {}
+    core: dict[str, InputMode] = Field({}, description="Solve, Fixed or Target of the core quantities")
+    at: dict[str, float] = Field({}, description="values of the core quantities that `core` belongs to. With other values in the file, `core` is left out")
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -1031,6 +1052,7 @@ class EngineConfig(_M):
     mount: Mount | None = Field(None, description="how the engine is held: lugs, struts, plate, gimbal or trunnion (off by default)")
     engraving: Engraving | None = Field(None, description="lettering, logos and patterns on the body, raised or cut (off by default)")
     look: Literal["simple", "metal", "full"] | None = Field(None, description="look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it")
+    modes: Modes | None = Field(None, description="Range, Limit, Target and Solve of the inputs in the app. Kept for the app only: no solver reads it")
     gas_side: GasSide | None = None
     transient: Transient | None = None
     injector: Injector | None = None
