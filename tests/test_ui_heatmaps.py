@@ -16,13 +16,14 @@ from bsep_sim.engine.analysis import analyze
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.ui import app, common, form, heatmaps, options, wallcell
 from bsep_sim.textio import TABLES, input_file
+from designs_before import design_path
 
 ROOT = options.ROOT
 
 
 @pytest.fixture(scope="module")
 def res():
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8"))
     d["cooling"][0]["n_stations"] = 40
     d["gas_side"] = dict(scale=0.247, ratio_table=None)
     return analyze(EngineConfig.model_validate(d))
@@ -91,7 +92,7 @@ def test_heat_load_options_list_folder_and_scales():
         assert options.heat_load_label(block, o) == label
     assert options.heat_load_label(None, o) == "Bartz as published"
     assert options.heat_load_label(dict(scale=0.5, ratio_table=None), o).startswith("custom")
-    EngineConfig.model_validate({**yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8")),
+    EngineConfig.model_validate({**yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8")),
                                  "gas_side": tabled[0]})
 
 
@@ -202,7 +203,7 @@ def test_wall_station_solve(res):
 
 
 def test_wall_station_without_cooling_is_a_clear_error():
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8"))
     d["cooling"] = None
     d["feed"] = d["structures"] = d["injector"] = d["transient"] = d["losses"] = None
     r = analyze(EngineConfig.model_validate(d))

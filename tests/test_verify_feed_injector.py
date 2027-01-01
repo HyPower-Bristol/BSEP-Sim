@@ -25,9 +25,10 @@ from bsep_sim.feed.example import EXAMPLE
 from bsep_sim.feed.spec import FeedSystem
 from bsep_sim.injector import cold_flow, design
 from bsep_sim.server.compute import analyse_cooled
+from designs_before import design_path
 
 BAR, PA, G0 = 1e5, 101325.0, 9.80665
-DEMO = "configs/demo_3kN_40bar.yaml"
+DEMO = design_path("demo_3kN_40bar").as_posix()
 SIDES = ("fuel", "ox")
 
 
@@ -131,7 +132,7 @@ def _blowdown(gas_model):
     for s in SIDES:
         d[s]["pressurisation"] = "blowdown"
         d[s].pop("regulator")
-        d[s]["tank"].update(volume=15e-3, head=0.0)
+        d[s]["tank"].update(volume=15e-3, head=0.0, p=57.5e5)
         d[s]["line"] = [dict(kind="orifice", cda=4e-5)]
     return FeedSystem(**d)
 
@@ -247,7 +248,8 @@ def test_hard_start_bound(cooled):
     hand = PA + m * gam * 8.314462618 * Tc / (M * 1e-3 * V)
     assert hand <= u["p_bound"] < 1.02 * hand          # it read 5 % below, with the gamma of the design mixture on a pocket at another one
     before = r.t <= u["t_ignition"]
-    held = np.trapezoid(np.clip(r.series["mdot_ox"][before], 0, None), r.t[before])
+    t, flow = np.append(r.t[before], u["t_ignition"]), np.clip(r.series["mdot_ox"][before], 0, None)          # the stored steps of 1 ms end up to one step before ignition
+    held = np.trapezoid(np.append(flow, flow[-1]), t)
     assert u["held_ox"] == pytest.approx(held, rel=0.1)
 
 

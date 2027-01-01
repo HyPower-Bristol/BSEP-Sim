@@ -221,7 +221,7 @@ def test_cli_tasks_and_a_reduced_fire(tmp_path, capsys):
     t = np.arange(0, 5, 0.1)
     rows = ["t_s,pc[a],lox_mdot[b],fuel_mdot[c],fuel_deliv_p[d],lox_deliv_p[e]"] + [f"{x:.1f},39,0.72,0.6,54.2,46.0" for x in t]
     (tmp_path / "fire.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    a = ["feed", str(DEMO), "--example", "--fire-csv", str(tmp_path / "fire.csv"), "-o", str(tmp_path)]
+    a = ["feed", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--example", "--fire-csv", str(tmp_path / "fire.csv"), "-o", str(tmp_path)]
     assert main(a + ["--p-amb", "1.0", "--tank-fuel", "56.5"]) == 3
     r = json.loads((tmp_path / "feed_calibration.json").read_text(encoding="utf-8"))["sides"]
     assert set(r) == {"fuel"} and r["fuel"]["source"] == "fire (0.6 kg/s)" and r["fuel"]["rows"][0]["mdot"] == pytest.approx(0.6)

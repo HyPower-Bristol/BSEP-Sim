@@ -50,7 +50,7 @@ def test_variants_beside_the_design(cfg):
 def test_every_pair_works_on_the_demo_and_on_an_n2o_engine(cfg):
     """Use takes the liquids' temperatures, the coolant and, where the swirl model has no data, plain holes with it, at an O/F the jacket can take."""
     pairs = [[p, of] for p, of in (("LOX/IPA", 1.9), ("LOX/ETHANOL", 1.7), ("LOX/METHANE", 3.06), ("LOX/RP1", 2.45), ("N2O/IPA", 6.06), ("N2O/ETHANOL", 5.33))]
-    for c in (cfg, io.load(DEMO.parents[1] / "tests/data/release-0.1.0-alpha.1/example_2kN_30bar_n2o_ipa.yaml")):          # as first released: the channels of the one shipped now are too shallow for LOx/IPA
+    for c in (cfg, io.load(ROOT / "tests/data/release-0.1.0-alpha.1/example_2kN_30bar_n2o_ipa.yaml")):          # as first released: the channels of the one shipped now are too shallow for LOx/IPA
         for r in tier3.run_task("st_pairs", c, {"pairs": pairs})["rows"]:
             if c is not cfg and r["pair"] == "N2O/IPA":          # the IPA boils or dries out at the wall down to the last O/F step tried, 0.35 of the one asked
                 assert r["patch"]["operating.of"] == pytest.approx(0.35 * 6.06, abs=1e-3) and r["burnout"] == "PASS" and r["wall_open"] is False

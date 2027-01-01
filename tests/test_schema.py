@@ -78,7 +78,7 @@ def test_newer_version_is_refused(tmp_path):
 
 def test_migrate_dry_run_then_write_keeps_bak_and_comments(tmp_path, capsys):
     f = tmp_path / "c.yaml"
-    f.write_text("".join(ln for ln in (ROOT / "tests/data/designs-before-alpha-2" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8").splitlines(keepends=True) if not ln.startswith("schema_version:")), encoding="utf-8")
+    f.write_text("".join(ln for ln in (ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8").splitlines(keepends=True) if not ln.startswith("schema_version:")), encoding="utf-8")
     before = f.read_text(encoding="utf-8")
     assert cli.main(["migrate", str(f)]) == 0
     assert f.read_text(encoding="utf-8") == before and not (tmp_path / "c.yaml.bak").exists()

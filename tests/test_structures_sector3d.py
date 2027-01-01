@@ -11,9 +11,10 @@ from bsep_sim import cli
 from bsep_sim.engine import analysis, io
 from bsep_sim.server import st_tasks, tier3
 from bsep_sim.structures import sector3d as sec
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = design_path("demo_3kN_40bar")
 
 
 def _config():

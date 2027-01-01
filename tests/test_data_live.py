@@ -134,12 +134,12 @@ def test_rows_that_cannot_be_used(tmp_path):
 @pytest.fixture(scope="module")
 def expected():
     from bsep_sim.engine import offdesign as od
-    return L.expect(od.load_hardware(DEMO), od.FireSetting(pc=39e5, of=1.2, burn=5.0, p_amb=X.P_AMB))
+    return L.expect(od.load_hardware(DEMO), od.FireSetting(pc=39e5, of=1.0, burn=5.0, p_amb=X.P_AMB))
 
 
 def test_what_the_prediction_expects(expected):
     e = expected
-    assert e.value["pc"] == pytest.approx(39e5) and e.value["mdot_ox"] / e.value["mdot_fuel"] == pytest.approx(1.2)
+    assert e.value["pc"] == pytest.approx(39e5) and e.value["mdot_ox"] / e.value["mdot_fuel"] == pytest.approx(1.0)
     assert e.scale["T_jacket_out"] == pytest.approx(e.value["T_jacket_out"] - 293.15) and 1.0 < e.settle["T_jacket_out"] < 4.0        # a band of a temperature is taken of its rise
 
 
@@ -173,7 +173,7 @@ def test_command(tmp_path, capsys):
     write_map(m, D.ChannelMap(**X.MAP))
     a = ["live", str(src), "--map", str(m)]
     assert cli.main(a) != 0                                                                                                  # no engine named
-    b = a + ["--engine", str(DEMO), "--pc", "39", "--of", "1.2", "--p-amb", "1.002", "--once"]
+    b = a + ["--engine", str(DEMO), "--pc", "39", "--of", "1.0", "--p-amb", "1.002", "--once"]
     assert cli.main(b) == 0
     out = capsys.readouterr().out
     assert "no part of the safety" in out and "\nended\n" in out and "NOT CHECKED" in out
