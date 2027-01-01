@@ -353,7 +353,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W40 | Path-traced picture, turntable and build-up video of the finished body with Blender | 3 Works, unchecked |  | Needs Blender 4.0 or later. A look model that the CAD parts do not build |
 | W41 | Build-up animation of the engine with coolant flow from the cooling results, played in the 3-D view and saved as video | 3 Works, unchecked |  | First cooling circuit only. Flow is slowed by a stated factor. Saved as video in Chromium and Firefox 162 and WebKitGTK 2.52. Safari on a Mac is untested |
 | W42 | One solid engine with true surfaces for the Full render look, Blender renders and the build-up | 3 Works, unchecked |  | Not validated against anything. A look model, not the CAD parts, and nothing decorative is strength checked. Needs build123d (-e '.[solid]') |
-| W43 | Cooled wall in 3-D: half of the engine cut along its axis, the throat and the cells of the solver | 3 Works, unchecked | test:tests/test_cfd_cht_sector.py | View only, of the solver in H22. Channel places follow the helix. Straight channels are covered by a test, divided channels are not |
+| W43 | Cooled wall in 3-D: half of the engine cut along its axis, the throat and the cells of the solver | 3 Works, unchecked | test:tests/test_cfd_cht_sector.py | View only, of the solver in H22. Channel places follow the helix. Straight channels are covered by a test. Divided channels were looked at, no test |
 
 ## Cross-cutting
 
