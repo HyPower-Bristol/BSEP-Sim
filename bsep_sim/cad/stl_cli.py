@@ -15,7 +15,7 @@ def add_cli(sub):
     p.add_argument("--unit", default="mm", choices=("mm", "cm", "m", "inch"), help="unit of the file, which an STL does not hold (default mm)")
     p.add_argument("--wall", type=float, default=None, metavar="MM", help="thinnest wall the printer makes (default 0.8)")
     p.add_argument("--gap", type=float, default=None, metavar="MM", help="narrowest gap that powder leaves (default 1)")
-    p.add_argument("--overhang", type=float, default=None, metavar="DEG", help="lowest angle from horizontal without support (default 45)")
+    p.add_argument("--overhang", type=float, default=None, metavar="DEG", help="lowest angle from horizontal without support (default 35, an overhang of 55 from vertical)")
     p.add_argument("--height", type=float, default=None, metavar="MM", help="build height of the printer (default 300)")
     p.add_argument("--json", default=None, metavar="FILE", help="write the whole result")
 

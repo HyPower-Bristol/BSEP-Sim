@@ -28,13 +28,13 @@ In the app it is the card **Check an STL**, on the branch of the same name of th
 | Closed mesh | closed | every edge belongs to two triangles, and all faces point outwards |
 | One body | 1 | pieces that share no edge |
 | Build height | 300 mm | in the build direction |
-| Overhang | 0 mm² | faces more than 3° under 45° from horizontal, in patches wider than 0.6 mm. Faces on the plate do not count |
+| Overhang | 0 mm² | faces more than 3° over 55° from vertical, or over the design's `limits.roof_min` read from vertical, in patches wider than 0.6 mm. Faces on the plate do not count. `--overhang` and the API take the angle from horizontal (35 for 55 from vertical) |
 | Thinnest wall | 0.8 mm | from points on the surface straight into the metal, to the face across |
 | Narrowest gap | 1.0 mm | the same, straight out of the metal |
 | Space that powder cannot leave | 0 mm³ | a grid of metal and void cells, see below |
 | Support | for information | straight columns under the largest overhang patches |
 
-The limits are those of the [parts that the software builds](cad-parts.md#checks). They are usual values for powder bed printing. Ask your printer for theirs and enter them.
+Apart from the overhang, which is the usual print limit or the design's, the limits are those of the [parts that the software builds](cad-parts.md#checks). They are usual values for powder bed printing. Ask your printer for theirs and enter them.
 
 The result also lists the height and the overhang for six build directions.
 
