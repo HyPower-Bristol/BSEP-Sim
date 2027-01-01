@@ -291,10 +291,10 @@
 
   /* ================================================================ 5.6 the 3-D model ================================================================ */
   const field = () => (A.field && A.field.structure) || 'mises';
-  const cad3 = (m, hide) => { if (noWall(m)) return noWall(m); if (!ready3(m) && ['mises', 'util'].includes(field())) return 'Waiting for the wall screen.'; let f = field(); const s = fig(m); if ((f === 'mises' || f === 'util') && !s) return noFig(m); if (f === 'life' && !(m.F && m.F.life)) return 'Life used has no result yet.'; if (f === 'wall_t' && !m.L) return 'The cooling run has no result for this design.'; return { look: [30, 16], at: [(m.xmin + m.xmax) / 2, 0, 0], span: 3 * Math.max(...m.gxs.map(x => rout(m, x))), wide: 1.08 * (m.xmax - m.xmin), cut: 60, hide, field: f }; };
+  const cad3 = (m, hide, dx = 0) => { if (noWall(m)) return noWall(m); if (!ready3(m) && ['mises', 'util'].includes(field())) return 'Waiting for the wall screen.'; let f = field(); const s = fig(m); if ((f === 'mises' || f === 'util') && !s) return noFig(m); if (f === 'life' && !(m.F && m.F.life)) return 'Life used has no result yet.'; if (f === 'wall_t' && !m.L) return 'The cooling run has no result for this design.'; return { look: [30, 16], at: [(m.xmin + m.xmax) / 2 + dx * (m.xmax - m.xmin), 0, 0], span: 3 * Math.max(...m.gxs.map(x => rout(m, x))), wide: (1.16 + 2 * dx) * (m.xmax - m.xmin), cut: 60, hide, field: f }; };
   const bar3 = (d, m) => { const f = field(), N = { mises: 'von Mises, MPa', util: 'Stress / yield', life: 'Life used', wall_t: 'Wall, ' + ku('T') }[f], R = (m.ranges || {})[f]; if (N && R) d.bar(R[0], R[1], N, v => (f === 'wall_t' ? String(Math.round(KIND.T.to(v))) : fmt(v, f === 'util' || f === 'life' ? 2 : 0))); };
   const liner3 = {
-    id: 'st-liner3', title: 'Liner and ribs', sub: () => 'outer wall taken off, drag to turn', h: 360, cad: m => cad3(m, ['closeout', 'inj']),
+    id: 'st-liner3', title: 'Liner and ribs', sub: () => 'outer wall taken off, drag to turn', h: 360, cad: m => cad3(m, ['closeout', 'inj'], 0.09),
     draw(d, m) { bar3(d, m); if (m.S) say(d, 8, d.H - 10, 'Liner ' + C.mmT(m.wallAt(m.xt), 2) + ' at the throat, ' + fmt(C.interp(m.S.x, m.S.n, m.xt), 0) + ' channels', { a: 'start', b: 1 }); }
   };
   const shell3 = {

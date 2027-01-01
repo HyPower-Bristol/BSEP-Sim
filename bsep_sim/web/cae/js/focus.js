@@ -43,7 +43,7 @@
   F.chips = chips;
   /* what the section leaves free: [top, right, bottom, left]. The labels stand in a row above and a row below */
   F.room = (m, W, legend, thick) => { const n = F.now(m); if (!n) return null; const e = safe(() => n.s.room && n.s.room(m, W), [0, 0, 0, 0]), pts = n.tags.filter(t => t.x != null || t.at), up = pts.some(t => !t.low), lo = pts.some(t => t.low), slim = W < 500, sm = !slim && (thick || n.s.note && safe(() => n.s.note(m), '')) ? 14 : 0; return [(up ? 46 : 20) + sm + e[0] + (slim && legend ? 44 : 0), 24 + e[1], (lo ? 50 : 34) + e[2], (legend && !slim ? 130 : 24) + e[3]]; };
-  const small = (n, e, m, W) => { const t = [safe(() => n.s.note && n.s.note(m), ''), e.wk > 1 ? 'wall drawn ×' + e.wk : ''].filter(Boolean).join(', '); return t && W > 500 ? '<text class="sm" x="' + (W - 10) + '" y="' + (q('.ft', q('#vp')) || n.tags.some(t => !t.low) ? 52 : 16) + '" text-anchor="end">' + H(t[0].toUpperCase() + t.slice(1)) + '</text>' : ''; };
+  const small = (n, e, m, W) => { const t = [safe(() => n.s.note && n.s.note(m), ''), e.wk > 1 ? 'wall drawn ×' + e.wk : ''].filter(Boolean).join(', '); return t && W > 500 ? '<text class="sm" x="' + (W - 10) + '" y="' + (q('.ft,.lline', q('#vp')) || n.tags.some(t => !t.low) ? 52 : 16) + '" text-anchor="end">' + H(t[0].toUpperCase() + t.slice(1)) + '</text>' : ''; };
   F.paint = m => {
     const vp = q('#vp'), n = F.now(m), e = C.vpE, W = vp.clientWidth, Hh = vp.clientHeight, slim = W < 500; qa('.vpf', vp).forEach(x => x.remove()); if (!n) return;
     if (e) {
