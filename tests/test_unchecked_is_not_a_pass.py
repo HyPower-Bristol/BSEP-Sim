@@ -293,7 +293,7 @@ def test_flutter_without_a_stiffness_is_a_row_for_each_fin_set():
 def test_the_page_offers_the_stiffness_of_every_fin_set():
     js = (ROOT / "bsep_sim/web/cae/js/st_vehicle.js").read_text(encoding="utf-8")
     fn = re.search(r"  const rowsFor = .*?\n  \};\n", js, re.S).group()
-    pre = "const E={mode:'table'},ENG=[],GRP={},LAB={shear_modulus_psi:'Fin shear modulus'},UN={},WKG={},SEL={};"
+    pre = "const E={mode:'table'},ENG=[],GRP={},LAB={shear_modulus_psi:'Fin shear modulus'},UN={},WKG={},SEL={},nameOf=String;"
     d = cfg(boosters=[BOOSTER], more_fins=[dict(RAW["fins"], shear_modulus_psi=G)]).model_dump(mode="json")
     for o in (d, cfg(boosters=[BOOSTER]).model_dump(mode="json", exclude_none=True)):
         out = subprocess.run(["node", "-e", f"{pre}{fn}console.log(JSON.stringify(rowsFor({json.dumps(o)},'',[],'').filter(r=>/shear/.test(r.p||''))))"], capture_output=True, text=True, encoding="utf-8")
