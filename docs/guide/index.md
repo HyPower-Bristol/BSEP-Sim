@@ -33,7 +33,7 @@ To look something up, go to [Find a feature](find.md). It lists every branch of 
 |---|---|---|
 | :mark-pass: Pass | every limit that is set is met | check that the limits you care about are set |
 | :mark-warn: Check | something needs reading | open the stage and read the message at the top |
-| :mark-fail: Fail | a limit is exceeded | see "When a check fails" on the stage's page |
+| :mark-fail: Fail | a limit is exceeded. After an edit it stays until the stage has been checked again | see "When a check fails" on the stage's page |
 | :mark-stale: Stale | an input it depends on has changed | wait, or press run on that stage |
 | :mark-need: Needs input | a required value is missing or rejected | fill the field shown in red |
 | UNVALIDATED | no measured data back the result | do not base a safety decision on it alone |

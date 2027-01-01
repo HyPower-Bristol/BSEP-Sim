@@ -239,6 +239,26 @@
     return out;
   }
 
+  /* A stage that failed stays failed until the checks that it had then have run again: out of date is no better than failed.
+     mem: { stage: { why, had } }, kept by the caller for one design. has: { stage: [names of the checks with a result for the inputs as they are now] }.
+     Make gives no pass for an engine that fails in Cooling or Structure */
+  const OLD = ', before the last change. Not checked since';
+  function holdFails(S, mem, has) {
+    for (const s of STAGES) {
+      const x = S.stages[s.id], now = has[s.id] || [], m = mem[s.id];
+      if (x.status === 'fail') { mem[s.id] = { why: x.why, had: now }; continue; }
+      if (!m) continue;
+      if (['off', 'coming'].includes(x.status) || ['pass', 'warn'].includes(x.status) && m.had.every(k => now.includes(k))) { delete mem[s.id]; continue; }
+      if (x.status === 'need' || x.status === 'running') continue;
+      const why = m.why + OLD; if (!S.stale.includes(s.id)) S.stale.push(s.id);
+      Object.assign(x, { status: 'fail', base: 'fail', word: WORD.fail, why, old: true, reasons: [{ st: 'fail', text: why }].concat(x.reasons) });
+    }
+    S.count = S.stale.length;
+    const mk = S.stages.make, bad = ['cooling', 'structure'].filter(id => S.stages[id].base === 'fail' || mem[id] && S.stages[id].status === 'running').map(id => SID[id].name);
+    if (bad.length && ['pass', 'warn'].includes(mk.status)) { const t = bad.join(' and ') + (bad.length > 1 ? ' fail' : ' fails') + ', so this engine is not ready to make'; Object.assign(mk, { status: 'warn', base: 'warn', word: WORD.warn, why: mk.status === 'warn' && mk.why ? t + '; ' + mk.why : t, reasons: [{ st: 'warn', text: t }].concat(mk.reasons) }); }
+    return S;
+  }
+
   /* the Next button: first stage after the current one that is on and not Coming */
   function nextStage(id) {
     const i = STAGES.findIndex(s => s.id === id);
@@ -301,6 +321,6 @@
     T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' }), T('R.6e', 'Worked examples', { emb: 'examples' })
   ];
 
-  const API = { ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, num: numOf, slug, bySlug, find, partsOf, DYN, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
+  const API = { holdFails, OLD, ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, num: numOf, slug, bySlug, find, partsOf, DYN, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CAE_STATE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

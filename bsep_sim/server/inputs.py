@@ -35,7 +35,7 @@ class InputError(ValueError):
 
     def __init__(self, errors):
         self.errors = errors if isinstance(errors, list) else [dict(path="", message=str(errors))]
-        super().__init__("; ".join(f"{e['path'] or '(request)'}: {e['message']}" for e in self.errors))
+        super().__init__("; ".join(e["message"] if e["path"] in ("", "body", "file", "path") else f"{e['path']}: {e['message']}" for e in self.errors))
 
 
 class Outdated(InputError):

@@ -21,6 +21,7 @@
     s = s.replace(/^(?:[A-Za-z_.]*(?:Error|Exception|Warning)|Math domain error)\s*:?\s*/, '');
     if (/math domain error/i.test(msg)) return 'These inputs are outside what the solver can calculate (a value of zero or below, or far above the held range).';
     if (/IPA table covers/i.test(s)) return s.replace(/^jacket cannot pass the flow with inlet <= Pc-req \+ 300 bar:\s*/i, 'Inlet pressure above the held IPA property table: ');
+    { const g = /metric '\w+' is not available: the config has no ([\w.]+?)\.?$/.exec(s); if (g) { const r = Object.values((root.CAE || {}).ROWS || {}).flat().find(x => x && x.path === g[1]); return 'This goal needs an input that is not set: ' + ((r && r.lab) || g[1].split('.').pop().replace(/_/g, ' ')) + '.'; } }
     if (/float division by zero|division by zero/i.test(s)) return 'A value of zero makes this calculation undefined.';
     if (/must have different signs/i.test(s)) return /jacket cannot pass the flow/i.test(s) ? 'The jacket cannot pass the flow at this inlet pressure with these channels. Widen the channels, raise the delivery pressure or lower the flow.' : 'The solver found no solution for these inputs.';
     if (/did not converge|no solution|brentq|root/i.test(s) && s.length < 160) return 'The solver found no solution for these inputs.';
@@ -40,7 +41,7 @@
     if (Math.abs(v) > 1e9) return { ok: false, msg: 'Too large to be a real value.' };
     if (o.int && !Number.isInteger(v)) return { ok: false, msg: 'A whole number is needed.' };
     if (o.positive && !(v > 0)) return { ok: false, msg: 'Above zero.' };
-    if (o.lo != null && v < o.lo) return { ok: false, msg: 'At least ' + nf(o.lo, o.lo < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
+    if (o.lo != null && v < o.lo) return { ok: false, msg: o.lo === 0 ? 'Zero or above.' : 'At least ' + nf(o.lo, o.lo < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
     if (o.hi != null && v > o.hi) return { ok: false, msg: 'At most ' + nf(o.hi, o.hi < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
     return { ok: true, v };
   };
@@ -165,7 +166,7 @@
   FIX.noScreen = flags => {
     const no = FIX.noMetal(flags); if (no) return 'no data are held for the ' + no[1].split(', ').map(k => ({ E: 'modulus', nu: "Poisson's ratio", thermal_strain: 'thermal expansion', yield: 'yield strength', uts: 'ultimate strength' }[k] || k)).join(', ') + ' of ' + no[2].replace(/_/g, ' ');
     const f = (flags || []).find(x => /no allowable data|no data for/.test(x)) || '', g = FIX.noData(flags);
-    return /no reduction of area/.test(f) ? 'the strength table holds no reduction of area, which the fatigue life needs' : g ? 'the strength tables run from ' + FIX.T(g.lo) + ' to ' + FIX.T(g.hi) + ', and the wall is at ' + FIX.T(g.T) : 'the wall is outside the material tables';
+    return /no reduction of area/.test(f) ? 'the strength table holds no reduction of area, which the fatigue life needs' : g ? 'the strength tables run from ' + FIX.T(g.lo) + ' to ' + FIX.T(g.hi) + ', and the wall section is at ' + FIX.T(g.T) : 'the wall is outside the material tables';
   };
   /* what a start size of a jacket does not keep, after its wall temperature. T prints a temperature */
   FIX.jacketWhy = (d, T) => (d.limit_K && d.T_wg_max_K > d.limit_K ? ', over its limit of ' + T(d.limit_K) : '') + (d.burnout === 'FAIL' ? ', and the coolant dries out at the wall (' + d.burnout_text.replace(/:.*/, '') + ')' : '');
@@ -232,7 +233,10 @@
       for (const id of ['cooling', 'structure', 'feed', 'make']) { const x = C.state.stages[id]; if (x && !['need', 'coming', 'off'].includes(x.status)) Object.assign(x, { status: 'fail', word: 'Fail', why: 'No cooling result: ' + cf.split(':')[0], cause: null, base: 'fail' }); }
       C.state.stale = C.state.stale.filter(id => C.state.stages[id].status === 'stale'); C.state.count = C.state.stale.length;
     }
-    return C.state;
+    if (A.failFor !== A.ran) { A.failFor = A.ran; A.failed = {}; A.failedBr = {}; }      /* another design has its own list */
+    const own = C.ownRuns(), has = { structure: [C.surv_() && 'pressure', C.tfRows_() && 'fires'].filter(Boolean), injector: ['injector', 'injplate', 'stab'].filter(id => C.taskData(id)) };
+    for (const id in own) has[id] = (has[id] || []).concat(own[id].filter(k => k.run && !k.run.busy).map(k => k.name));
+    return ST.holdFails(C.state, A.failed, has);
   };
 
   /* the banner lists every limit that is exceeded, value against limit */

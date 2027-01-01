@@ -100,6 +100,7 @@
         try {
           if (!(engine.cfg.cooling || []).length) return;
           C.task('stress', 'stress', {}, { run: true, label: 'Structural wall screen', stage: 'structure', done: () => { A.ran.structure = { sig: C.sigs() }; } });
+          if (engine.cfg.structures && !C.STR.stopped('st-surv')) C.task('st-surv', 'survival', {}, { run: true, label: 'Pressure checks', stage: 'structure', done: () => { if (A.stage === 'structure' && C.stx && C.stx.survDone) C.stx.survDone(); C.pageRefresh(); } });
           injectorTasks();
         } catch (e) { /* the pages start the same tasks when opened */ }
       }, 400);

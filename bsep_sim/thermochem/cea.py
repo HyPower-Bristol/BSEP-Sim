@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 with contextlib.redirect_stdout(io.StringIO()):          # rocketcea prints USER_HOME_DIR at import
     from rocketcea import cea_obj as _rc
-    from rocketcea.cea_obj import CEA_Obj, add_new_fuel, add_new_oxidizer
+    from rocketcea.cea_obj import CEA_Obj, add_new_card, fuelCards, oxCards
 
 from bsep_sim.props import ipa, oxygen
 
@@ -263,6 +263,13 @@ def _card_name(prefix, h, T):
     return f"{prefix}_{hashlib.sha1(f'{h:.6f}_{T:.4f}'.encode()).hexdigest()[:10]}"
 
 
+def add_card(cards, name, text):
+    """Put a propellant card into fuelCards or oxCards. A card that is there already is left alone: to add it again empties the cache that rocketcea
+    shares between its objects, and a calculation in another thread then fails with a KeyError."""
+    if cards.get(name) != [f" {x.strip()} " for x in text.split("\n") if x.strip()]:
+        add_new_card(name, text, cards)
+
+
 def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
     """(CEA object, fuel enthalpy, oxidiser enthalpy). fuel_p: fuel_pressure(fuel, fuel_T, pc) of the calculation."""
     from bsep_sim.thermochem import userprop
@@ -294,22 +301,22 @@ def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
         hw = water_card_enthalpy(tf, fuel_p)
         line += f"\nfuel H2O-liq-bsep H 2 O 1 wt%={100 * w:.6f} h,cal={hw / CAL:.4f} t(k)={tf:.3f}"
     fname = _card_name(tag + (f"W{w:.4f}" if w else ""), hf, tf)
-    add_new_fuel(fname, line)
+    add_card(fuelCards, fname, line)
     if ox == "LOX":
         ho = lox_card_enthalpy(ox_T, ox_p)
         to = O2L_T_CEA if ox_T is None else ox_T
         oname = _card_name("LOXB", ho, to)
-        add_new_oxidizer(oname, f"oxid LOX-bsep O 2 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
+        add_card(oxCards, oname, f"oxid LOX-bsep O 2 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
     elif ox == "N2O":
         if ox_T is None:
             raise ValueError("N2O needs its injection temperature ox_T")
         ho, to = n2o_card_enthalpy(ox_T, ox_p), ox_T
         oname = _card_name("N2OB", ho, to)
-        add_new_oxidizer(oname, f"oxid N2O-bsep N 2 O 1 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
+        add_card(oxCards, oname, f"oxid N2O-bsep N 2 O 1 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
     elif userprop.is_user(ox):
         text, ho = userprop.card(ox, "oxid", ox_T)
         oname = _card_name("USRO" + hashlib.sha1(ox.encode()).hexdigest()[:8], ho, ox_T or 0.0)
-        add_new_oxidizer(oname, text)
+        add_card(oxCards, oname, text)
     else:
         raise ValueError(f"oxidiser must be one of {OXIDIZERS}")
     _rc.ROCKETCEA_DATA_DIR = _data_dir()

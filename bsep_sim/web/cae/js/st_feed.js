@@ -69,7 +69,7 @@
   const sel = (path, ch) => '<select data-fp="' + path + '" data-fk="s">' + Object.keys(ch).map(c => '<option value="' + c + '"' + (at(path) === c ? ' selected' : '') + '>' + ch[c] + '</option>').join('') + '</select>';
   C.fsKit = { XK, kn, at, inp, sel };                      // the igniter page uses the same input boxes
   const burnS = () => +A.feedBurn || 5, SIDES = ['fuel', 'ox'], shown = C.cardShown;
-  const burnBox = lab => '<label>' + lab + ' <input class="txt" data-fburn="1" value="' + burnS() + '" style="width:52px;text-align:right" inputmode="decimal" aria-label="' + lab + '"> s</label>';
+  const burnBox = lab => '<label>' + lab + ' <input class="txt" data-fburn="1" value="' + burnS() + '" style="width:52px;text-align:right" inputmode="decimal" aria-label="' + lab + '"> s</label><span class="rg fail" role="alert"></span>';
   const sysCards = () => card('sec-lines', 'feed-line', 'Pressure along the lines', 'from the tank to the engine inlet at the design flow', '<div id="fsLines"></div><div id="ch-fsl"></div><div id="fsBoth"></div>')
     + SIDES.map(s => card('sec-line' + s, 'feed-line', '<span data-side="' + s + '"></span> line and valves', 'pressure from the tank to the engine inlet at the design flow', '<div id="fsLine' + s + '" class="fslines"></div>')).join('')
     + card('sec-gas', 'feed-gas', 'Tanks and pressurant gas', 'what the tanks and bottle hold, and what the burn needs', '<div class="act" id="fsGasB">' + burnBox('Burn') + '</div><div id="fsBars"></div><div id="fsGas"></div><div id="fsSize"></div>')
@@ -140,7 +140,7 @@
         + '<td class="n">' + (n && n[i].v != null ? fmt(n[i].v, 1) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].dp, 2) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].p_out, 1) : '-') + '</td><td class="n"><button class="bt sm" data-fdel="' + s + ':' + i + '" aria-label="Remove">✕</button></td></tr>').join('');
       return '<table class="q mt"><tr class="gh"><th>Part</th><th class="n">m/s</th><th class="n">' + SY.dp + ' ' + ku('P') + '</th><th class="n">p after<br>' + ku('P') + '(abs)</th><th></th></tr>' + rows + '</table><div class="act"><select data-fnew="' + s + '"><option value="">Add a part</option>'
         + Object.keys(NEWP).map(k => '<option value="' + k + '">' + KNAME[k].replace(/<[^>]+>/g, '') + '</option>').join('') + '</select></div>'
-        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P') + (d.margin >= 0 && (d.not_included.length || d.doubts.length) ? ' not checked' : ''), 'feed-line', d.margin < 0 || d.not_included.length || d.doubts.length ? 'fail' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
+        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P') + (d.margin >= 0 && (d.not_included.length || d.doubts.length) ? ' not checked' : ''), 'feed-line', d.margin < 0 ? 'fail' : d.not_included.length || d.doubts.length ? 'need' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
           .concat(d.venturis.length ? [['Venturi flow', fmt(d.venturis[0].flow, 4), 'kg/s', 'feed-venturi'], ['Throat for the design flow', kd('Lmm', d.venturis[0].throat_for_design, 3), ku('Lmm'), 'feed-venturi'], ['Venturi outlet / inlet p', fmt(d.venturis[0].ratio, 2), 'limit ' + fmt(d.venturis[0].recovery, 2), 'feed-venturi', d.venturis[0].ratio > d.venturis[0].recovery ? 'fail' : 'solve']] : []))
           + '<div class="act"><button class="bt sm mainact" data-fuse="' + s + '">Use in the pressure budget</button></div>' : '');
     },
@@ -225,7 +225,7 @@
       if (a === 'seg') { const p = at('feed_system.' + v + '.tank.p'); ed('feed_system.trapped', L.concat([{ name: 'Segment ' + (L.length + 1), side: v, volume: 1e-4, p, limit: 2 * p, T_env: 300 }])); }
     }
   });
-  const parseF = e => { const k = e.dataset.fk, v = e.value.trim(); if (k === 's') return v; if (!v && e.dataset.opt) return null; const x = num(v); return isNum(x) ? kn(k).from(x) : undefined; };
+  const parseF = e => { const k = e.dataset.fk, v = e.value.trim(); if (e.tagName === 'SELECT' || /\.source$/.test(e.dataset.fp)) return v;      /* 's' on a number is seconds */ if (!v && e.dataset.opt) return null; const x = num(v); return isNum(x) ? kn(k).from(x) : undefined; };
   document.addEventListener('change', e => {
     const t = e.target; if (!t.dataset) return;
     if (t.dataset.fp) { const v = parseF(t); if (v === undefined) { t.classList.add('bad'); return; } t.classList.remove('bad'); t.blur();
@@ -336,7 +336,7 @@
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
 
   const setBurn = (v, by) => { A.feedBurn = v; qa('[data-fburn]').forEach(i => { if (i !== by) { i.value = v; i.classList.remove('bad'); } }); if (T1_() && q('#tankTbl') && budget()) ST.feed.tanks(T1_()); sys.draw(); };
-  document.addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.fburn) return; const v = num(e.target.value), ok = isNum(v) && v > 0 && v < 600; e.target.classList.toggle('bad', !ok); if (ok) setBurn(v, e.target); });
+  document.addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.fburn) return; const v = num(e.target.value), ok = isNum(v) && v > 0 && v < 600; e.target.classList.toggle('bad', !ok); const m = e.target.parentElement.nextElementSibling; if (m && m.getAttribute('role') === 'alert') m.textContent = ok ? '' : 'Give a time above 0 and below 600 s.'; if (ok) setBurn(v, e.target); });
   const addPressures = C.addFeedPressures = () => { const pc = engine.cfg.operating.pc; engine.edit('feed', { p_fuel_delivery: pc * 1.5, p_ox_delivery: pc * 1.5, dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: 0.2 }); C.noteChange(); };
   document.addEventListener('click', e => { if (e.target.closest('[data-feedb]')) addPressures(); });
   C.feedViz = { waterfall, budgetItems };

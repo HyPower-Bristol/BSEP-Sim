@@ -107,7 +107,7 @@
       const f = q('#vehForm'); if (!f) return;
       if (A.fl.err) { f.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(A.fl.err) + '</span></div>'; return; }
       if (!f.firstChild || f.dataset.v !== '1') { f.dataset.v = '1'; f.innerHTML = formHTML(A.fl.cfg); q('#vehEngine').innerHTML = engHTML(); q('#vehLim').innerHTML = limHTML(); q('#vehOptBox').innerHTML = optHTML(); q('#vehSprBox').innerHTML = sprHTML(); }
-      q('#vehName').textContent = A.fl.name; q('#vehNotes').innerHTML = mx.flags(A.fl.notes);
+      q('#vehName').textContent = A.fl.name; q('#vehNotes').innerHTML = (A.fl.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(A.fl.err) + '</span></div>' : '') + mx.flags(A.fl.notes);
       this.pic(); this.out(); this.best(); this.spread();
     }
   };
@@ -243,7 +243,7 @@
       const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
       const r = await api('POST', '/api/upload/vehicle', { name: f.name, data: btoa(s), flight: A.fl.cfg });
       A.fl = { cfg: r.config, ex: A.fl.ex, name: r.name + ', from ' + r.source, notes: r.notes }; if (r.whole) E.mode = 'table'; delete A.tk.flight; delete A.tk.flight_spread; C.log('Vehicle file ' + f.name + ' opened.', 'k'); redraw(); refreshState(); m.textContent = '';
-    } catch (x) { m.textContent = ''; A.fl.notes = []; q('#vehNotes').innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(x.message) + '</span></div>'; }
+    } catch (x) { m.textContent = ''; A.fl.notes = []; A.fl.err = x.message; C.log('Vehicle file ' + f.name + ': ' + x.message, 'e'); redraw(); }
     const i = q('#vehFile'); if (i) i.value = '';
   };
   const lowerStage = c => {                    // a copy of the top stage's engine and tanks below it, for the user to edit
