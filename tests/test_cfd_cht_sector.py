@@ -279,6 +279,7 @@ def test_the_cut_meets_the_channels_where_the_helix_puts_them(cut):
 def test_the_picture_shows_the_solved_temperatures(cut):
     _, r, d, _ = cut
     w = d["windows"][0]
+    assert w["x_hot"][[0, -1]] == pytest.approx(w["x"][[0, -1]])            # two sections meet without a gap
     assert np.isfinite(w["T"]).all() and np.isfinite(w["hot"]).all()
     assert w["hot"].max() == pytest.approx(r.summary["T_wg_max"], abs=6)
     assert w["T"][:, 0] == pytest.approx(w["T"][:, 0].clip(w["hot"].min() - 1, w["hot"].max() + 1))    # the cut starts on the hot face
@@ -290,9 +291,11 @@ def test_the_drawn_grid_stays_in_the_metal(cut):
     from shapely.geometry import LineString, Polygon
     *_, d, _ = cut
     assert len(d["mesh"]) > 100
-    gas = [Polygon(np.column_stack((c["x"], c["r"]))).buffer(-2e-5) for c in d["channels"]]
+    gas = [Polygon(np.column_stack((c["x"], c["r"]))).buffer(-2e-5) for c in d["channels"] if c["side"] >= 0]
     assert all(g.is_valid and g.area > 0 for g in gas)
     assert not any(LineString(v).intersects(g) for v in d["mesh"][::7] for g in gas)
+    low = [Polygon(np.column_stack((c["x"], c["r"]))) for c in d["channels"] if c["side"] < 0 and -0.01 < c["x"].mean() < 0.01]
+    assert low and all(any(LineString(v).intersects(g.centroid.buffer(3e-4)) for v in d["mesh"]) for g in low)      # metal in the upper cut: its grid is drawn
 
 
 def test_odd_counts_and_straight_channels(cut, eng):

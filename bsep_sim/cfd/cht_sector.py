@@ -575,7 +575,7 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
 
     The cut runs through the axis, so it meets one helical channel after another. `windows`: for each run the stations x, r of the hot face with
     the outward normal (ex, er) and the thickness H of the wall, T (stations, nz) from the hot face to the outer face, and the hot face behind
-    the cut, hot (every second station, nc values over one pitch). Metal values are carried on into the channels, which are drawn over them:
+    the cut, hot (every second station and the last, nc values over one pitch). Metal values are carried on into the channels, which are drawn over them:
     `channels` holds each outline (x, r), the bulk temperature of the coolant in it and the side of the axis it is on (1 up, -1 down, 0 both).
     With an odd number of channels the lower cut differs from the upper one: T_low. `mesh`: the lines of the solver's grid in the cut between
     the stations x_close (default: about one throat radius to both sides of the throat). Nothing here is solved again: values are read off the grid in straight lines between cell centres."""
@@ -632,7 +632,8 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
             cuts.append(map_coordinates(T, [i[:, None] * one, (j[:, None] * mp["nn"] - 0.5) * one, k], order=1, mode="nearest"))
         r, ex, er, _, _ = point(x, 0.0)
         # the hot face behind the cut, over one pitch
-        xh, mh = x[::2], m[::2]
+        o = np.unique(np.r_[np.arange(0, len(x), 2), len(x) - 1])                 # the last one too, or sections do not meet
+        xh, mh = x[o], m[o]
         i, j = place(mh[:, None], (np.arange(nc) / nc)[None, :])
         Th = map_coordinates(hot, [i, j * mp["nn"] - 0.5], order=1, mode="nearest")
         windows.append(dict(x=x, r=r, ex=ex, er=er, H=H, T=cuts[0], T_low=cuts[-1], x_hot=xh, r_hot=np.interp(xh, cx, cr), hot=Th, n_channels=int(mp["n_channels"])))
@@ -671,7 +672,7 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
         # the grid of the solver in the cut: layers along the wall, and the sides of the cells across it
         a, b = max(x_lo, x_close[0]), min(x_hi, x_close[1])
         if a < b:
-            gas = unary_union([Polygon(np.column_stack(o[:2])).buffer(0) for o in own])
+            gas = unary_union([Polygon(np.column_stack(o[:2])).buffer(0) for o in own if o[3] >= 0])      # the grid is that of the upper cut
             xs = np.linspace(a, b, 400)
             top = np.interp(np.interp(xs, mp["x_prof"], mp["m_prof"]), m_s[::-1], H_s[::-1])
             lines = [np.column_stack(point(xs[top > v], v)[3:]) for v in np.arange(0.0, H_s.max(), dy) if (top > v).sum() > 1]
