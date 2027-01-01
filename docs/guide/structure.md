@@ -12,7 +12,7 @@ This stage checks whether the cooled wall survives. It covers the stress while f
 
 <figure markdown>
 ![The Structure stage with the wall coloured by von Mises stress and the list of its branches](../img/app/structure.webp)
-<figcaption>The Structure stage with the demo engine at a mixture ratio of 1.2, where the hot face yielded in every fire. The red cross is that shakedown check. The demo engine now runs at 1.0, and the check passes. The amber marks are checks to read.</figcaption>
+<figcaption>The Structure stage with the demo engine. The amber marks are checks to read. The hot face yields in the first fire and then stays elastic.</figcaption>
 </figure>
 
 ## What loads the wall
@@ -117,7 +117,7 @@ A thicker liner makes the hot face hotter and weaker. The pressure margins barel
 | Creep life used | Share of the time to rupture used by all the fires |
 | Throat growth | How much the hot throat opens, and what that does to chamber pressure and thrust |
 
-A yield factor below 1 is normal for a cooled chamber. The elastic stress at the throat of the demo engine is about 1,600 MPa, twice the yield strength of the metal there. The face yields a small amount instead. The Melan ratio then says whether it yields again on later fires. Below 1, as on the demo engine, it stays elastic from fire to fire.
+A yield factor below 1 is normal for a cooled chamber. The elastic stress at the throat of the demo engine is about 1,750 MPa, more than twice the yield strength of the metal there. The face yields a small amount instead. The Melan ratio then says whether it yields again on later fires. Below 1, as on the demo engine, it stays elastic from fire to fire.
 
 <figure markdown>
 ![Hot-face stress against yield strength along the engine, and the ratio of the two](../img/app/structure-stress.webp)
