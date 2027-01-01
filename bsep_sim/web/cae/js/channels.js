@@ -48,7 +48,7 @@
   const altName = id => (id === run_().result.r.best_id ? 'the optimised channels' : 'design ' + id);
   /* why the search turned a design down, in words: "channel_min_mm 0.99831 >= 1 violated" */
   const WHY = { channel_min_mm: 'smallest channel, mm', rib_min_mm: 'thinnest rib, mm', liner_min_mm: 'thinnest liner, mm', pressure_margin_bar: 'spare fuel pressure, bar', T_wg_max_K: 'hot wall, K' };
-  const why = t => String(t || 'A limit is not met').replace(/(\w+) (-?[\d.e+-]+) (>=|<=) (-?[\d.e+-]+) violated\.?/g, (_, k, v, o, l) => 'the search found ' + (WHY[k] || k) + ': ' + (+v).toPrecision(4).replace(/\.?0+$/, '') + ', the limit is at ' + (o === '>=' ? 'least ' : 'most ') + l).replace(/^./, c => c.toUpperCase());
+  const why = t => String(t || 'A limit is not met').replace(/(\w+) (-?[\d.e+-]+) (>=|<=) (-?[\d.e+-]+) violated\.?/g, (_, k, v, o, l) => 'the search found ' + (WHY[k[0].toLowerCase() + k.slice(1)] || WHY[k] || k) + ': ' + (+v).toPrecision(4).replace(/\.?0+$/, '') + ', the limit is at ' + (o === '>=' ? 'least ' : 'most ') + l).replace(/^./, c => c.toUpperCase());
   const altCool = () => (V.alt && !V.alt.err ? V.alt.cfg.cooling[0] : null), refCool = () => (V.ref ? [].concat(JSON.parse(V.ref.cfg)[0])[0] : null), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const ghost = () => { const a = altCool(), b = refCool(), c = c0(); return V.hide ? null : a && !same(a, c) ? { c: a, n: altName(V.alt.id) } : b && !same(b, c) ? { c: b, n: 'the channels you started from' } : null; };
   /* works one design of the search out with the full model, without taking it */
