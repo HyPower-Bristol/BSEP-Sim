@@ -217,6 +217,6 @@ Where the design has a roof or rounded corners, the app solves the cell a second
 | Corner radius 0.4 mm | 1219.5 | 2203 | 1310 |
 | Roof 0.4 mm out, corner radius 0.2 mm | 1208.5 | 2216 | 1458 |
 
-Rounded corners take away metal surface that the coolant touches, so the hot face runs hotter than the rectangle says. With a radius the stress at the corner settles: 1302, 1396 and 1434 MPa on three meshes, each twice as fine, so the value of the app is about 3 % low. UNVALIDATED. The hot-wall check above still uses the rectangle and reads NOT CHECKED for such a channel, but a peak above the limit with the printed shape fails the page Wall cell.
+Rounded corners take away metal surface that the coolant touches, so the hot face runs hotter than the rectangle says. With a radius the stress at the corner settles: 1302, 1396 and 1434 MPa on three meshes, each twice as fine, so the value of the app is about 3 % low. UNVALIDATED. The hot-wall check above reads NOT CHECKED for such a channel where the wall comes close to the limit, and its note says that the printed shape can run hotter, but a peak above the limit with the printed shape fails the page Wall cell.
 
-The picture along the engine solves the same cell at about 40 stations on a mesh half as fine, which changes the hot face by 0.1 %.
+The picture along the engine solves the same cell at about 40 stations on a mesh half as fine, which changes the hot face by 0.1 %. It draws straight lines between them. At 46 more stations solved in between, the line was off by at most 1.5 % in stress and 2 K in temperature, both where the chamber starts to narrow. The wall is cut through the middle of a rib, and the hot face behind it shows the highest value across the channel: 2,187 MPa against 2,108 MPa in the cut.

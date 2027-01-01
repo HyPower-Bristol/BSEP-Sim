@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from bsep_sim.engine import io
+from bsep_sim.engine import analysis, io
 from bsep_sim.server import tier3
 from bsep_sim.structures import printed_cell as pc
 
@@ -57,8 +57,8 @@ def test_a_rectangle_gives_the_half_cell():
     d = tier3.run_task("wall2d", _design(), {})["stations"][0]
     assert d["printed"] is None and d["printed_note"] is None
     row = min(tier3.run_task("wall_line", _design(), {"n": 2})["stations"], key=lambda r: abs(r["x_mm"] - d["x_mm"]))
-    assert row["x_mm"] == pytest.approx(d["x_mm"]) and row["T_hot"] == pytest.approx(d["fe"]["T_wg_max"], abs=0.3)
-    assert row["vm_hot"] == pytest.approx(max(d["mesh"]["vm_MPa"]), rel=2e-3)
+    assert row["x_mm"] == pytest.approx(d["x_mm"]) and row["hot"]["T"] == pytest.approx(d["fe"]["T_wg_max"], abs=0.3)
+    assert row["hot"]["vm_MPa"] == pytest.approx(max(d["mesh"]["vm_MPa"]), rel=2e-3)
 
 
 def test_rounded_corners_make_the_wall_hotter_and_come_with_the_rectangle():
@@ -81,6 +81,13 @@ def test_the_stations_along_the_wall_are_solved_ones():
     x = [r["x_mm"] for r in d["stations"]]
     assert 4 <= len(x) <= 5 and x == sorted(x) and set(np.round(x, 9)) <= set(np.round(d["x_mm"], 9)) and not d["skipped"]
     for r in d["stations"]:
-        assert len(r["T"]) == len(r["vm_MPa"]) == len(r["depth_mm"]) and max(r["T"]) <= r["T_hot"] + 1e-9
+        assert len(r["T"]) == len(r["vm_MPa"]) == len(r["depth_mm"]) and max(r["T"]) <= r["hot"]["T"] + 1e-9 and max(r["vm_MPa"]) <= r["hot"]["vm_MPa"] + 1e-9
     with pytest.raises(Exception, match="2 to 120"):
         tier3.run_task("wall_line", _design(), {"n": 1})
+
+
+def test_the_note_beside_the_limit_says_that_the_printed_shape_runs_hotter():
+    from bsep_sim.heat import wall_section as ws
+    say = {k: analysis.analyze(_design(**kw)).wall_judged for k, kw in (("plain", {}), ("round", dict(corner_fillet=0.3e-3)))}
+    assert not say["plain"].printed and ws.PRINTED not in say["plain"].text()
+    assert say["round"].printed and say["round"].text().endswith(ws.PRINTED) and say["round"].limit == say["plain"].limit
