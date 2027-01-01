@@ -6,14 +6,15 @@ body{height:auto;overflow:visible}
 body{min-height:100%}
 .app{height:auto;min-height:100vh}
 .body{align-items:flex-start;min-height:0}
-.ctx{position:sticky;top:0;z-index:30}
-.left{position:sticky;top:32px;height:calc(100vh - 32px);align-self:flex-start}
-.toolbox{position:sticky;top:32px;height:calc(100vh - 32px);align-self:flex-start}
-.dockT{position:sticky;top:32px;height:calc(100vh - 32px);align-self:flex-start}
-.center{align-self:stretch;min-height:calc(100vh - 32px)}
+:root{--head:90px}      /* menus 24, toolbar 34, module bar 32: they stay while the page scrolls */
+.menubar{position:sticky;top:0;z-index:32}.tb#tb1{position:sticky;top:24px;z-index:31}.ctx{position:sticky;top:58px;z-index:30}
+.left{position:sticky;top:var(--head);height:calc(100vh - var(--head));align-self:flex-start}
+.toolbox{position:sticky;top:var(--head);height:calc(100vh - var(--head));align-self:flex-start}
+.dockT{position:sticky;top:var(--head);height:calc(100vh - var(--head));align-self:flex-start}
+.center{align-self:stretch;min-height:calc(100vh - var(--head))}
 .page{flex:1 0 auto;min-height:0}
 .content{overflow:visible;flex:1 0 auto}
-.app.narrow:not(.dock-off) .left{position:fixed;top:32px;bottom:0;height:auto;left:13px}
+.app.narrow:not(.dock-off) .left{position:fixed;top:var(--head);bottom:0;height:auto;left:13px}
 .foot{position:sticky;bottom:0;z-index:35;margin-top:auto}
 /* console: one-line bar until opened */
 .msg{height:auto}
@@ -113,3 +114,6 @@ table.dt tr.pick{cursor:pointer}
 input.chv.bad{border:1px solid var(--crit);background:#fff4f4}.ferr{font-size:11px;white-space:normal}
 @media(max-width:760px){#results,#inspector,.side .panelbox{overflow-x:auto}}
 details.notes>summary{cursor:pointer;padding:4px 8px;font-size:12px}
+
+/* a low window keeps the module bar alone */
+@media (max-height:620px){:root{--head:32px}.menubar,.tb#tb1{position:static}.menubar{position:relative}.ctx{top:0}}

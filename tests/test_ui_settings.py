@@ -32,3 +32,10 @@ def test_the_best_mixture_of_the_design_lies_on_its_own_sweep():
     best = tier3.run_task("propellant_compare", cfg, dict(pairs=["LOX/METHANE"], own=True))["rows"][0]
     lo, mid, hi = (r["isp_amb_ideal"] for r in sweep(cfg, {"of": [best["of"] - 0.1, best["of"], best["of"] + 0.1]}, [("isp_amb_eff", "max")]).rows)
     assert mid == pytest.approx(best["isp_amb_s"], abs=0.1) and mid > max(lo, hi)
+
+
+def test_the_face_plate_inputs_have_an_entry_range():
+    """A thickness of -7 mm was taken into the design, which could then not be saved."""
+    from bsep_sim.server.schema import _range
+    assert _range("injector_face.thickness", {"gt": 0, "le": 0.1}) == [1e-4, 0.1]
+    assert _range("injector_face.gallery_height", {"gt": 0}) == [1e-4, 0.1] and _range("injector_face.T_limit", {"gt": 0}) == [300.0, 3000.0]

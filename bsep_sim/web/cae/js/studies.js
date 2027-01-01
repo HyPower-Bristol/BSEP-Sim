@@ -206,6 +206,11 @@
     const bad = (m) => { C.log(m, 'w'); S.msg = m; render(); };
     if (!engine.s.t1) return bad('Wait for the first calculation of this design.');
     if (['sweep', 'optimise', 'pareto', 'best'].includes(method) && !vars.length) return bad('No Range chip is in use. Set a stage to Vary, or set Range chips in the input tables.');
+    for (const v of vars) if (!v.choice) {
+      const least = v.path === 'chamber.eps' ? 1 : 0, open = FASTAX[v.path];      /* pressures, ratios and lengths. An angle may start at 0 */
+      if (!(v.hi > v.lo)) return bad('Range of ' + v.label + ': the lowest value must be below the highest.');
+      if (open ? !(v.lo > least) : v.lo < 0 && v.hi > 0 && cfgVal(v.path) >= 0) return bad('Range of ' + v.label + ': the lowest value must be ' + (open ? 'above ' : 'at least ') + least + '.');
+    }
     if (['optimise', 'best'].includes(method) && S.goals.length < 1) return bad('Choose a goal.');
     if (method === 'pareto' && S.goals.length < 2) return bad('A trade-off needs two goals.');
     if (['optimise', 'pareto', 'best', 'whatif', 'materials', 'opmap', 'solve'].includes(method) && !(engine.cfg.cooling || []).length) return bad('This study needs a cooling circuit.');
@@ -237,6 +242,7 @@
     const d = defRange(r) || [], sp = Object.assign({ min: state === 'range' ? d[0] : null, max: state === 'range' ? d[1] : null }, old && old.state === state ? { min: old.min, max: old.max } : {}, o || {}); if (state === 'range' && !(sp.max > sp.min)) return false; A.vars[key] = { state, stage, k: r.k, core: r.core || null, min: sp.min, max: sp.max, n: 5 }; return true;
   };
   const FASTAX = { 'operating.of': 'of', 'operating.pc': 'pc', 'chamber.eps': 'eps', 'chamber.l_star': 'l_star' };
+  const SWPATH = Object.fromEntries(Object.entries(FASTAX).map(([p, k]) => [k, p]));
   const lin = (lo, hi, n) => Array.from({ length: n }, (_, i) => lo + (hi - lo) * i / Math.max(1, n - 1));
   const runSweep = async (run, vars) => {
     const vs = vars.slice(0, 4); run.task = 'sweep'; startJob(run);
@@ -367,10 +373,12 @@
     const rest_ = ax.slice(1), combos = (() => { let cs = [{}]; for (const a of rest_) { const nx = []; for (const c of cs) for (const v of a.values) nx.push(Object.assign({}, c, { [a.key === 'pc' ? 'pc_bar' : a.key]: v })); cs = nx; } return cs; })();
     const lab = c => rest_.map(a => a.key === 'pc' ? fmt(KIND.P.to(c.pc_bar * 1e5), 0) + ' ' + ku('P') + '(abs)' : (a.label.split(' ')[0] + ' ' + fnum(c[a.key], 2))).join(', ') || col.label;
     const ser = combos.map((c, i) => { const rows = d.rows.filter(r => Object.keys(c).every(k => Math.abs(r[k] - c[k]) < 1e-9)).sort((a, b) => a[xk] - b[xk]); return { n: lab(c), c: combos.length <= 6 ? KC[i] : ramp(i, combos.length), x: rows.map(r => r[xk]), y: rows.map(r => r[ck]) }; });
-    const xs = d.rows.map(r => r[xk]);
+    const xs = d.rows.map(r => r[xk]), can = ax.every(a => SWPATH[a.key]), c1 = run.cfg0 || engine.cfg, nowX = { of: c1.operating.of, pc_bar: c1.operating.pc / 1e5, eps: c1.chamber.eps, l_star: c1.chamber.l_star }[xk];
+    /* the design the sweep was started from, where it is on the one curve */
+    const one = ser.length === 1 && ser[0], here = one && nowX >= Math.min(...one.x) && nowX <= Math.max(...one.x) ? { x: nowX, y: C.interp(one.x, one.y, nowX), label: 'This design', dy: 18 } : null;
     const h = '<div class="xyt">' + cap('sweep', 'Sweep: ' + H(col.label), (combos.length > 6 ? 'one hue, light to dark with the second variable' : 'one hue per curve'), '<select id="st-col">' + cols.map(c => '<option value="' + c.key + '"' + (c.key === ck ? ' selected' : '') + '>' + H(c.label) + '</option>').join('') + '</select>') + '<div class="cbd"><div id="st-sw"></div></div></div>'
-      + '<div class="xyt">' + cap('sweep', 'Points', d.rows.length + ' rows') + '<div class="cbd scrolly">' + dtable(ax.map(a => [H(a.label) + (a.unit && a.unit !== '-' ? ', ' + H(a.unit) : ''), 1]).concat([[H(col.label) + (col.unit && col.unit !== '-' ? ', ' + H(col.unit) : ''), 1]]), d.rows.slice(0, 200).map(r => ({ cells: ax.map(a => fnum(r[a.key === 'pc' ? 'pc_bar' : a.key], 3)).concat([fnum(r[ck], dig(r[ck]) + 1)]), cls: (r.optimum || []).includes(ck) ? 'sel' : '' }))) + '</div></div>';
-    return { html: h, after: () => { const host = q('#st-sw'); C.chart(host, { h: 230, series: ser, xlo: Math.min(...xs), xhi: Math.max(...xs), unit: col.unit, xlab: x.label + (x.unit && x.unit !== '-' ? ', ' + x.unit : ''), dec: dig(Math.max(...ser.flatMap(s => s.y.filter(isFinite)))) > 1 ? 1 : 2, marks: combos.length > 2 ? [] : (d.optimum || []).filter(o => o.column === ck).map(o => ({ x: o.x, y: o.value, label: fnum(o.x, 2), dy: -9 })), tipTitle: v => fmt(v, 2) }); const sel = q('#st-col'); if (sel) sel.onchange = () => { S.col = sel.value; render(); }; } };
+      + '<div class="xyt">' + cap('sweep', 'Points', d.rows.length + ' rows') + '<div class="cbd scrolly">' + dtable(ax.map(a => [H(a.label) + (a.unit && a.unit !== '-' ? ', ' + H(a.unit) : ''), 1]).concat([[H(col.label) + (col.unit && col.unit !== '-' ? ', ' + H(col.unit) : ''), 1]]).concat(can ? [['']] : []), d.rows.slice(0, 200).map((r, i) => ({ cells: ax.map(a => fnum(r[a.key === 'pc' ? 'pc_bar' : a.key], 3)).concat([fnum(r[ck], dig(r[ck]) + 1)]).concat(can ? ['<button class="bt sm" data-swuse="' + i + '">Use</button>'] : []), cls: (r.optimum || []).includes(ck) ? 'sel' : '' }))) + '</div></div>';
+    return { html: h, after: () => { const host = q('#st-sw'); C.chart(host, { h: 230, series: ser, xlo: Math.min(...xs), xhi: Math.max(...xs), unit: col.unit, xlab: x.label + (x.unit && x.unit !== '-' ? ', ' + x.unit : ''), dec: dig(Math.max(...ser.flatMap(s => s.y.filter(isFinite)))) > 1 ? 1 : 2, marks: (here ? [here] : []).concat(combos.length > 2 ? [] : (d.optimum || []).filter(o => o.column === ck).map(o => ({ x: o.x, y: o.value, label: fnum(o.x, 2), dy: -9 }))), tipTitle: v => fmt(v, 2) }); qa('[data-swuse]', C.q('#st-res') || document).forEach(b => b.onclick = () => { const r = d.rows[+b.dataset.swuse], ch = {}; ax.forEach(a => { ch[SWPATH[a.key]] = a.key === 'pc' ? r.pc_bar * 1e5 : r[a.key]; }); usePatchChecked(ch, ax.map(a => a.label.split(' ')[0] + ' ' + fnum(r[a.key === 'pc' ? 'pc_bar' : a.key], 3)).join(', '), 'Sweep'); }); const sel = q('#st-col'); if (sel) sel.onchange = () => { S.col = sel.value; render(); }; } };
   };
   /* tornado bars about the base value. one: a single bar from the low to the high end (a range need not hold the base value) */
   C.tornado = (rows, one, unit) => {      /* unit: the one of the result as the server gives it */

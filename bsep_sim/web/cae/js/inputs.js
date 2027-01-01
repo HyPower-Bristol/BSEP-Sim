@@ -13,7 +13,7 @@
     combustion: [
       { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
       { k: 'eta', lab: 'c* efficiency', path: 'operating.eta_cstar', kind: '', dp: 4, wk: 'perf', hint: 'assumed' }, { k: 'fuel', lab: 'Fuel', path: 'operating.fuel', type: 'choice', req: 1, wk: 'prop-cards' }, { k: 'ox', lab: 'Oxidiser', path: 'operating.oxidizer', type: 'choice', req: 1, wk: 'prop-cards' },
-      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' },
+      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf', sub: v => (v > 330 && (engine.cfg.cooling || []).length ? 'as it leaves the cooling jacket for the injector' : '') },
       { k: 'fp', lab: 'Fuel enthalpy taken at', path: 'operating.fuel_p', type: 'choice', pick: () => fuelPChoices(), wk: 'fuel-pressure', hide: () => fuelPOff() },
       { k: 'fpv', lab: 'Enthalpy pressure', path: 'operating.fuel_p', kind: 'P', plain: 1, wk: 'fuel-pressure', basis: 'abs', hide: () => typeof cfgVal('operating.fuel_p') !== 'number' },
       { k: 'oT', lab: 'Oxidiser tank T', path: 'operating.ox_T', kind: 'T', wk: 'n2o-feed', hide: () => (engine.cfg.operating || {}).oxidizer !== 'N2O' },

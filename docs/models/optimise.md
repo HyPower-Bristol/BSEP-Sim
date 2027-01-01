@@ -50,7 +50,7 @@ An input takes part when its state is **Range**. **Limit** keeps a result inside
 
 | Method | Use it for | Time |
 |---|---|---|
-| Sweep | a map over up to four inputs | seconds without cooling, minutes with it |
+| Sweep | a map over up to four inputs. The number of points is set per input, the design is marked on the curve, and **Use** beside a point takes it into the design | seconds without cooling, minutes with it |
 | Optimise | one best design | minutes |
 | Pareto | a trade-off between two goals | minutes |
 | What-if | which inputs matter. See [Sensitivity](sensitivity-presets.md) | about a minute |
