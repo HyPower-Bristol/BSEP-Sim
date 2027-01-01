@@ -49,7 +49,8 @@ const CAE = window.CAE = {};
   };
   GL.ok = GL.pass; GL.failed = GL.fail.replace(/\bfail\b/, 'failed');
   const CHIPG = {
-    fixed: '<svg viewBox="0 0 12 12" class="sg"><rect x="2.5" y="5.2" width="7" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
+    fixed: '<svg viewBox="0 0 12 12" class="sg"><circle cx="6" cy="6" r="2.2" fill="currentColor"/></svg>',      /* no lock: the value can be typed over, a study leaves it alone */
+    locked: '<svg viewBox="0 0 12 12" class="sg"><rect x="2.5" y="5.2" width="7" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
     solve: '<svg viewBox="0 0 12 12" class="sg"><path d="M2 4h8M2 8h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     range: '<svg viewBox="0 0 12 12" class="sg"><path d="M1.5 6h9M3.5 3.8 1.3 6l2.2 2.2M8.5 3.8 10.7 6 8.5 8.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     target: '<svg viewBox="0 0 12 12" class="sg"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="6" cy="6" r="1.4" fill="currentColor"/></svg>',
@@ -91,7 +92,7 @@ const CAE = window.CAE = {};
     /* a key of the design file in the words of its input: structures.n_fires is its label, structures.flange has none and reads 'flange' */
     const KEY = /\b(?:structures|injector|feed|cooling|limits|operating|chamber|gas_side|losses)(?:\.(?:\d+|[a-z][A-Za-z0-9_]*))+/g;
     const words = p => { if (/\.(?:py|md|csv|json|ya?ml)$/.test(p)) return p; const row = Object.values(C.ROWS || {}).flat().find(r => r.path === p), m = row ? String(row.lab).replace(/<[^>]*>/g, '') : typeof labelOf === 'function' ? labelOf(p, meta(p)) : p, w = m === p ? p.split('.').pop().replace(/_/g, ' ') : m.replace(/ \([^)]*\)$/, ''); return /^[A-Z][a-z]/.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w; };
-    C.unitText = s => { const x = t.text(s); return typeof x === 'string' ? x.replace(/\s*\([a-z_]+\/[^()]*\.(?:py|md|csv|ya?ml)\b[^()]*\)/g, '').replace(KEY, words) : x; }; C.unitLabel = t.label; }      /* free text and labels, unit_text.js */
+    C.unitText = s => { const x = t.text(s); return typeof x === 'string' ? (window.CAE_FIX ? CAE_FIX.names(x) : x).replace(/\s*\([a-z_]+\/[^()]*\.(?:py|md|csv|ya?ml)\b[^()]*\)/g, '').replace(KEY, words) : x; }; C.unitLabel = t.label; }      /* free text and labels, unit_text.js */
   /* rows of tables built by several helpers get their wiki link here: first cell of each row under the container */
   const LINKS = [['#libTbl', 'liner-registry'], ['#survBody', 'stress'], ['#printedBody', 'st-printed'], ['#feBody', 'wall-temp'],
     ['#injTbl', 'injector'], ['#injSpray', 'injector-friction'], ['#chugTbl', 'acoustics'], ['#tankTbl', 'feed'], ['#msParts', 'mass-volumes']];

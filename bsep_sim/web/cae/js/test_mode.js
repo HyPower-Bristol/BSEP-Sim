@@ -70,7 +70,7 @@
   /* ---------------- input tables: row specs ---------------- */
   /* row: id, lab (html), wk, kind (unit kind), scale + unit (own unit), get(), set(si|null), opt (blank allowed), ph, dp, sel [[value,label]], text (read-only value html),
      chip ('fixed' default, 'locked', 'solve', 'limit', 'need'), after() */
-  const CHIPS = { locked: [CHIPG.fixed, 'Locked'], fixed: [CHIPG.fixed, 'Fixed'], solve: [CHIPG.solve, 'Solve'], limit: [CHIPG.limit, 'Limit'], need: [CHIPG.need, 'Needs input'], range: [CHIPG.range, 'Range'] };
+  const CHIPS = { locked: [CHIPG.locked, 'Locked'], fixed: [CHIPG.fixed, 'Fixed'], solve: [CHIPG.solve, 'Solve'], limit: [CHIPG.limit, 'Limit'], need: [CHIPG.need, 'Needs input'], range: [CHIPG.range, 'Range'] };
   const shownV = r => { const v = r.get ? r.get() : null; if (v == null || (typeof v === 'number' && !isFinite(v))) return ''; if (typeof v !== 'number') return String(v); const k = r.kind; return sig(r.scale ? v * r.scale : (k ? KIND[k].to(v) : v), r.dp || 5); };
   const unitOf = r => (r.kind ? ku(r.kind) + (r.basis ? '(' + r.basis + ')' : '') : (r.unit || ''));
   TM.row = r => {

@@ -231,10 +231,11 @@
   };
 
   /* ---------------- 1.3 the gas along the engine ---------------- */
-  const PANELS = [['Gas temperature', 'gas_t', m => x => KIND.T.to(m.tgas(x)), () => ku('T'), 0], ['Gas pressure', 'pc', m => x => KIND.P.to(m.pwall(x) * 1e5), () => ku('P') + '(abs)', 1], ['Mach number', 'mach', m => x => m.mach(x), () => '', 2]];
+  const PANELS = [['Gas temperature', 'gas_t', g => x => KIND.T.to(g.T(x)), () => ku('T'), 0], ['Gas pressure', 'pc', g => x => KIND.P.to(g.p(x)), () => ku('P') + '(abs)', 1], ['Mach number', 'mach', g => x => g.M(x), () => '', 2]];
   const gasAlong = {
-    id: 'gas-x', noScale: true, title: 'Gas along the engine', wide: true, x: true, h: 640, sub: () => '1-D isentropic with the chamber gamma, so the exit temperature differs from the equilibrium one on Composition', box: m => [m.xmin, 0, m.xmax, outer(m, m.xmin)],
+    id: 'gas-x', noScale: true, title: 'Gas along the engine', wide: true, x: true, h: 640, sub: () => '1-D, CEA, the same solution as on Composition', box: m => [m.xmin, 0, m.xmax, outer(m, m.xmin)],
     draw(d, m) {
+      const gas = C.gasAlong(m); if (!gas) return 'The gas along the engine is being worked out.';
       const L = 52, Rp = 20, sc = (d.W - L - Rp) / (Math.max(...each(m).map(g => g.xmax)) - Math.min(...each(m).map(g => g.xmin)) + 16), R = Math.max(...each(m).map(g => outer(g, g.xmin))), eng = Math.min(260, 2 * R * sc), top = 8, mid = top + eng / 2;
       px(d, m.xmin - 16, m.xmax, L, Rp); const k = Math.min(d.s, eng / 2 / R), y = r => Y(d, mid - r * k), prof = V.wall(m, m.xmin, m.xmax);
       d.path(prof.map(p => [p[0], y(p[1])]).concat(prof.slice().reverse().map(p => [p[0], y(-p[1])])), { fill: V.COL.gas, c: 'none' });
@@ -243,7 +244,7 @@
       if (k < d.s * 0.98) d.textPx(d.X(m.xmin) + 6, mid - 6, 'radius drawn ' + fmt(k / d.s, 2) + ' times the length scale', { a: 'start', c: 'soft' });
       const xs = prof.map(p => p[0]), gap = 30, h = (d.H - top - eng - 40 - 3 * gap) / 3, narrow = d.W < 560;
       PANELS.forEach(([name, f, fn, unit, dp], i) => {
-        const pt = top + eng + gap + i * (h + gap), vals = each(m).flatMap(g => g.cx.map(fn(g))), hi = Math.max(...vals) * 1.16, lo = 0, fm = fn(m), yy = panel(d, pt, h, lo, hi, name + (unit() ? ', ' + unit() : ''));
+        const pt = top + eng + gap + i * (h + gap), vals = each(m).flatMap(z => { const g = C.gasAlong(z); return g ? z.cx.map(fn(g)) : []; }), hi = Math.max(...vals) * 1.16, lo = 0, fm = fn(gas), yy = panel(d, pt, h, lo, hi, name + (unit() ? ', ' + unit() : ''));
         d.path(xs.map(x => [x, yy(fm(x))]), { c: 'mod', w: 2.4, f }); d.path([[m.xt, yy(lo)], [m.xt, yy(hi)]], { c: 'line', dash: '3 4', same: true });
         [[m.xmin, 'start', 6], [m.xt, 'start', 6], [m.xmax, 'end', -2]].forEach(([x, a, dx]) => { const v = fm(x); d.circle(x, yy(v), 3 / d.s, { fill: 'var(--mod)', c: 'none' }); txt(d, d.X(x) + dx, d.Y(yy(v)) + (v > 0.7 * hi ? 17 : -8), fmt(v, dp === 1 && v > 10 ? 1 : dp), { a, f }); });
         if (i === 0) txt(d, d.X(m.xt), pt - 5, 'throat', { c: 'soft' });
@@ -253,11 +254,12 @@
   };
   const cur = m => clamp(A.cursor == null ? m.xt : A.cursor, m.xmin, m.xmax);
   const gasAt = {
-    id: 'gas-at', title: 'Gas at the key stations', at: true, wide: true, h: 190, noScale: true, sub: () => '1-D. The last column follows the pointer on the charts',
+    id: 'gas-at', title: 'Gas at the key stations', at: true, wide: true, h: 190, noScale: true, sub: () => '1-D, CEA. The last column follows the pointer on the charts',
     box: m => { const x = cur(m); return [x - 1, -m.rAt(x), x + 1, m.rAt(x)]; },
     draw(d, m) {
+      const gas = C.gasAlong(m); if (!gas) return 'The gas along the engine is being worked out.';
       px(d); const narrow = d.W < 560, x = cur(m), cols = [['Injector face', m.xmin], ['Throat', m.xt], ['Exit', m.xmax], ['x = ' + C.mmT(x, 1), x]], x0 = narrow ? 8 : 24, first = narrow ? 82 : 190, w = (d.W - x0 - first) / 4;
-      const rows = [['Diameter', q => 'Ø' + (narrow ? C.mmT(2 * m.rAt(q), 1).replace(/ \S+$/, '') : C.mmT(2 * m.rAt(q), 1)), 'dt contr eps'], [narrow ? 'A / At' : 'Area / throat area', q => fmt(Math.pow(m.rAt(q) / m.rt, 2), 2), 'eps'], ['Temperature', q => C.T(m.tgas(q)), 'gas_t'], ['Pressure', q => (narrow ? C.barT(m.pwall(q), m.pwall(q) < 2 ? 2 : 1) : bar(m.pwall(q) * 1e5)), 'pc'], ['Mach number', q => fmt(m.mach(q), 2), 'mach']];
+      const rows = [['Diameter', q => 'Ø' + (narrow ? C.mmT(2 * m.rAt(q), 1).replace(/ \S+$/, '') : C.mmT(2 * m.rAt(q), 1)), 'dt contr eps'], [narrow ? 'A / At' : 'Area / throat area', q => fmt(Math.pow(m.rAt(q) / m.rt, 2), 2), 'eps'], ['Temperature', q => C.T(gas.T(q)), 'gas_t'], ['Pressure', q => (narrow ? C.barT(gas.p(q) / 1e5, gas.p(q) < 2e5 ? 2 : 1) : bar(gas.p(q))), 'pc'], ['Mach number', q => fmt(gas.M(q), 2), 'mach']];
       cols.forEach(([n], i) => txt(d, x0 + first + w * (i + 1) - 8, 18, n, { a: 'end', b: 1, sz: narrow ? 11 : null, c: i === 3 ? 'mod' : 'ink' }));
       rows.forEach(([n, get, f], j) => { const y = 46 + j * 30; line(d, [[x0, y - 19], [d.W - 8, y - 19]], { c: 'line', w: 1, same: true }); txt(d, x0, y, n, { a: 'start', c: 'soft', sz: narrow ? 11 : null }); cols.forEach(([, q], i) => txt(d, x0 + first + w * (i + 1) - 8, y, get(q), { a: 'end', sz: narrow ? 11 : null, f })); });
     }
@@ -484,7 +486,7 @@
   add('1.2', m => [pcT(m), thr(m, 'Throat', dia(2 * m.rt), { f: 'dt' }), exit_(m, 'Thrust', C.forceT(m.t1.perf.thrust, 0), { f: 'thrust' }), face(m, 'Mass flow', flow(m.t1.perf.mdot), { f: 'md', low: true }), tcT(m), ofT(m)], (d, m) => { fx.zone(d, m, m.xmin, m.xt); faceLine(d, m); });
   add('1.3', m => { const p = m.t1.perf; return [tcT(m), exit_(m, 'γ', fmt(p.gamma, 3)), thr(m, 'c*', fmt(p.cstar, 0) + ' m/s'), face(m, 'Molar mass', fmt(p.mw, 2) + ' g/mol', { low: true }), ofT(m)]; }, (d, m) => { fx.zone(d, m, m.xmin, m.xt); });
   const STS = m => [['Chamber', m.xmin + 0.3 * (m.xt - m.xmin)], ['Throat', m.xt], ['Exit', m.xmax]], stations = (d, m) => STS(m).forEach(([, x]) => fx.stn(d, m, x));
-  add('1.3/x', m => STS(m).map(([n, x], i) => fx.p(m, x, { t: n, v: C.T(m.tgas(x)) + ', ' + bar(m.pwall(x) * 1e5), f: i === 1 ? 'gas_t' : 'pc' })).concat(fx.p(m, m.xmax, { t: 'Exit Mach', v: fmt(m.mach(m.xmax), 2), low: true, f: 'mach' })), stations);
+  add('1.3/x', m => { const g = C.gasAlong(m); return g ? STS(m).map(([n, x], i) => fx.p(m, x, { t: n, v: C.T(g.T(x)) + ', ' + bar(g.p(x)), f: i === 1 ? 'gas_t' : 'pc' })).concat(fx.p(m, m.xmax, { t: 'Exit Mach', v: fmt(g.M(m.xmax), 2), low: true, f: 'mach' })) : [fx.wait(m, 'Gas temperature')]; }, stations);
   add('1.3/of', m => {
     const p = m.t1.perf, d = ofRows(m), best = typeof d !== 'string' && d.rows.reduce((a, b) => (b.cstar_ideal > a.cstar_ideal ? b : a));
     return [tcT(m), ofT(m), thr(m, 'Ideal c*', fmt(p.cstar_ideal, 0) + ' m/s'), best ? exit_(m, 'Best c* at O/F', fmt(best.of, 2), { f: 'of' }) : fx.wait(m, 'Best c*'), face(m, 'Mass flow', flow(p.mdot), { f: 'md', low: true })];

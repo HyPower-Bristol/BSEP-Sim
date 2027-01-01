@@ -69,14 +69,16 @@ const xs = rows.map(r => r.of), ys = rows.map(r => r.isp_amb_eff), gain = Math.m
   /* ---- 1.3 the gas ---- */
   const GY = [['tc_K', 'Chamber temperature', 'T'], ['gamma', 'γ', ''], ['mw', 'Molar mass, g/mol', ''], ['cstar_ideal', 'Ideal c*, m/s', '']];
   /* the gas along the engine from CEA, the same solution as the products at the throat and the exit. The main view colours its gas with the chamber's γ held constant */
-  const along = () => { const m = C.model, x = engine.s.t1.geometry.contour_x_mm, n = 90, xs = Array.from({ length: n }, (_, i) => x[0] + (x[x.length - 1] - x[0]) * i / (n - 1)); return { xs, t: C.task('gasalong', 'gas_products', { along: xs.map(v => +((v < m.xt ? -1 : 1) * Math.max(1, Math.pow(m.rAt(v) / m.rt, 2))).toFixed(5)) }, { run: true, auto: true, label: 'Gas along the engine', stage: 'combustion' }) }; };
+  const along = (m = C.model) => { const x = m.t1.geometry.contour_x_mm, n = 90, xs = Array.from({ length: n }, (_, i) => x[0] + (x[x.length - 1] - x[0]) * i / (n - 1)); return { xs, t: m.task('gasalong', 'gas_products', { along: xs.map(v => +((v < m.xt ? -1 : 1) * Math.max(1, Math.pow(m.rAt(v) / m.rt, 2))).toFixed(5)) }, { run: true, auto: true, label: 'Gas along the engine', stage: 'combustion' }) }; };
+  /* the same as functions of x for the views: { T K, p Pa, M, basis }, or null while it runs */
+  C.gasAlong = m => { const { xs, t } = along(m), a = t && t.d && !t.busy && t.d.along, f = y => x => C.interp(xs, y, x); return a ? { T: f(a.T_K), p: f(a.p_Pa), M: f(a.mach), basis: t.d.basis } : null; };
   const drawGas = () => {
     const m = C.model, p = T1() && T1().perf; if (!m || !p) return;
     if (shown('sec-gasx')) {
-      const { xs, t } = along(), d = t && t.d && !t.busy ? t.d : null, a = d && d.along, one = (h, nm, c, ys, unit, dec, xl) => C.chart(q(h), { h: 118, series: [{ n: nm, c, x: xs, y: ys, w: 1.9 }], xlo: xs[0], xhi: xs[xs.length - 1], unit, dec, zero: true, sync: true, xlab: xl });
-      if (!a) { q('#ch-gT').innerHTML = wait(t); q('#ch-gp').innerHTML = q('#ch-gM').innerHTML = ''; put(q('#gasxT'), ''); }
-      else { one('#ch-gT', 'Gas temperature', '--s2', a.T_K.map(v => KIND.T.to(v)), ku('T'), 0, null); one('#ch-gp', 'Gas pressure', '--s1', a.p_Pa.map(v => KIND.P.to(v)), ku('P') + '(abs)', 1, null); one('#ch-gM', 'Mach number', '--s7', a.mach, '', 1, 'x, mm from the throat');
-        put(q('#gasxT'), '<div class="hint">CEA, ' + H(d.basis) + ': ' + d.stations.slice(1).map(s => kd('T', s.T_K, 0) + ' ' + ku('T') + ' at the ' + s.name).join(' and ') + ', as on <a class="wk" tabindex="0" role="link" data-brgo="1.3/mix">Composition</a>. Upstream of the throat the curve joins CEA at the chamber and the throat.</div><div class="hint">The colours of the main view hold γ at its chamber value of ' + fmt(p.gamma, 3) + '. That reads too hot in the nozzle: ' + kd('T', m.Tc / (1 + (m.gam - 1) / 2 * Math.pow(m.mach(m.xmax), 2)), 0) + ' ' + ku('T') + ' at the exit, because γ rises as the gas cools. The CEA values here are the better ones.</div>'); }
+      const { t } = along(), d = t && t.d && !t.busy ? t.d : null;
+      if (!(d && d.along)) put(q('#gasxT'), wait(t));
+      else {
+        put(q('#gasxT'), '<div class="hint">CEA, ' + H(d.basis) + ': ' + d.stations.slice(1).map(s => kd('T', s.T_K, 0) + ' ' + ku('T') + ' at the ' + s.name).join(' and ') + ', as on <a class="wk" tabindex="0" role="link" data-brgo="1.3/mix">Composition</a>. Upstream of the throat the curves above join CEA at the chamber and the throat.</div><div class="hint">The colours of the engine picture hold γ at its chamber value of ' + fmt(p.gamma, 3) + '. That reads too hot in the nozzle: ' + kd('T', m.Tc / (1 + (m.gam - 1) / 2 * Math.pow(m.mach(m.xmax), 2)), 0) + ' ' + ku('T') + ' at the exit, because γ rises as the gas cools. The CEA values here are the better ones.</div>'); }
     }
     if (shown('sec-gasof')) { const t = swOf(), d = t && t.d && t.d.optimum ? t.d : null, g = GY.find(a => a[0] === S.gy); put(q('#gyTools'), seg('gySeg', GY.map(a => [a[0], a[1].replace(/,.*/, '')]), S.gy));
     if (!d) q('#ch-gof').innerHTML = wait(t); else { const pc = engine.cfg.operating.pc / 1e5, rows = d.rows.filter(r => !r.frozen && Math.abs(r.pc_bar - pc) < .5), yy = rows.map(r => r[S.gy]); C.chart(q('#ch-gof'), { h: 170, series: [{ n: g[1].replace(/,.*/, ''), c: '--s2', x: rows.map(r => r.of), y: yy, w: 2 }], xlo: rows[0].of, xhi: rows[rows.length - 1].of, unit: g[2] === 'T' ? ku('T') : '', dec: S.gy === 'gamma' ? 3 : S.gy === 'mw' ? 1 : 0, xlab: 'O/F at ' + kd('P', pc * 1e5, 0) + ' ' + ku('P'), marks: [{ x: p.of, y: { tc_K: p.tc, gamma: p.gamma, mw: p.mw, cstar_ideal: p.cstar_ideal }[S.gy], label: 'This design', dy: -10 }], tipTitle: v => 'O/F ' + fmt(v, 2) }); }
@@ -106,7 +108,7 @@ const xs = rows.map(r => r.of), ys = rows.map(r => r.isp_amb_eff), gain = Math.m
   C.CB = {
     html: () => card('sec-fuel', 'prop-cards', 'Held fuels', '', '<div id="fuelTbl"></div>') + card('sec-ox', 'prop-cards', 'Held oxidisers', '', '<div id="oxTbl"></div>') + card('sec-pairs', 'prop-compare', 'Propellant pairs', 'each at its best O/F', '<div class="htools act" id="prTools"></div><div id="prTbl"></div><div id="ch-pr"></div>')
       + card('sec-point', 'perf', 'Where this point lies', '', '<div id="ch-pt"></div><div id="ptTxt"></div>')
-      + card('sec-gasx', 'perf', 'Gas along the engine', 'one-dimensional, CEA', '<div id="ch-gT"></div><div id="ch-gp"></div><div id="ch-gM"></div><div id="gasxT"></div>')
+      + card('sec-gasx', 'perf', 'Gas along the engine', 'one-dimensional, CEA', '<div id="gasxT"></div>')
       + card('sec-gasof', 'perf', 'Gas over O/F', '', '<div class="act" id="gyTools"></div><div id="ch-gof"></div>')
       + card('sec-swp', 'sweep', 'Sweep over a range', 'without a look at the cooling', '<div class="htools act" id="swTools"></div><div id="ch-swp"></div><div id="swTbl"></div>'),
     draw() { [() => drawProp('fuel', 'fuel'), () => drawProp('ox', 'ox'), drawPairs, drawPoint, drawGas, drawSweep].forEach(f => { try { f(); } catch (e) { console.error(e); } }); }

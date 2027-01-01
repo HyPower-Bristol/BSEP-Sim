@@ -11,12 +11,14 @@
   const C = root.CAE; if (!C || typeof document === 'undefined') return;
   const { q, qa, H } = C; let R = null;
   const FIELD = [[/mises|utilis/i, 'stress'], [/life/i, 'life'], [/overhang/i, 'fig-printability'], [/element/i, 'injector-layout'], [/margin/i, 'fig-coolant-margin'], [/heat|flux|^q\b/i, 'heat-load'], [/wall|coolant|^T/i, 'wall-temp'], [/mach|gas|pressure|speed/i, 'perf']];
-  const badge = (topic, why) => {
+  /* said in words on a card, as n/5 in a narrow cell. It is about the method, not about the value beside it */
+  const SAID = { 2: 'Method partly checked', 3: 'Method not checked', 4: 'Method verified', 5: 'Method validated' };
+  const badge = (topic, why, long) => {
     const r = R.topics[topic], e = document.createElement('span'); if (!r) return null; const inp = r.rank === 'input'; e.dataset.why = why || '';
     if (why && !inp) { e.className = 'rk ri'; e.dataset.rk = topic; e.tabIndex = 0; e.setAttribute('role', 'button'); e.title = 'No rank: ' + why; e.setAttribute('aria-label', e.title); e.textContent = '-'; return e; }
     e.className = 'rk ' + (inp ? 'ri' : 'r' + r.rank); e.dataset.rk = topic; e.tabIndex = 0; e.setAttribute('role', 'button');
-    e.title = (inp ? r.name : 'Rank ' + r.rank + ' of 5. ' + r.name + (r.feature ? '\n' + r.feature : '') + (r.notes ? '\n' + r.notes : '') + (r.evidence ? '\nEvidence: ' + r.evidence : ''));
-    e.setAttribute('aria-label', e.title); e.textContent = inp ? 'input' : r.rank; return e;
+    e.title = (inp ? r.name : 'How well this calculation has been checked: ' + r.rank + ' of 5, ' + r.name.toLowerCase() + '. It says nothing about whether the value is good.' + (r.feature ? '\n' + r.feature : '') + (r.notes ? '\n' + r.notes : '') + (r.evidence ? '\nEvidence: ' + r.evidence : ''));
+    e.setAttribute('aria-label', e.title); e.textContent = inp ? 'input' : long ? SAID[r.rank] || r.rank + '/5' : r.rank + '/5'; return e;
   };
   const words = el => { const x = el.cloneNode(true); qa('.rk, td.s[class*="s-"]', x).forEach(b => b.remove()); qa('td, b', x).forEach(t => t.append(' ')); return x.textContent; };      /* the text without the badge and the state chip. A plain td.s holds the verdict of the row and stays */
   /* why a card has no result to rank: its title or a banner says so, or it holds a message and neither a chart nor a table of results */
@@ -27,10 +29,10 @@
     return got ? undefined : words(msg).replace(/\s+/g, ' ').trim().slice(0, 240) || 'no result';
   };
   const topicOf = el => { const x = el && [...el.querySelectorAll('[data-wkgo]')].find(n => !n.closest('.rfl') && R.topics[n.dataset.wkgo]); return x ? x.dataset.wkgo : null; };
-  const own = (host, topic, put, why) => { const old = [...host.children].find(x => x.classList.contains('rk')); if (old && old.dataset.rk === topic && old.dataset.why === (why || '')) return; if (old) old.remove(); const b = topic && badge(topic, why); if (b) put(b); };
+  const own = (host, topic, put, why, long) => { const old = [...host.children].find(x => x.classList.contains('rk')); if (old && old.dataset.rk === topic && old.dataset.why === (why || '')) return; if (old) old.remove(); const b = topic && badge(topic, why, long); if (b) put(b); };
   const mark = () => {
     if (!R) return; const page = q('#page'); if (!page) return;
-    qa('.cap', page).forEach(c => own(c, topicOf(c), b => { const at = [...c.children].filter(x => x.matches('[data-wkgo]')).pop(); if (at) at.after(b); else c.append(b); }, cardOpen(c)));
+    qa('.cap', page).forEach(c => own(c, topicOf(c), b => { const at = [...c.children].filter(x => x.matches('[data-wkgo]')).pop(); if (at) at.after(b); else c.append(b); }, cardOpen(c), true));
     qa('table.q tr', page).forEach(tr => {
       if (tr.classList.contains('rfl')) return;
       const s = tr.querySelector(':scope > td.s'); if (!s) return; const t = (tr.dataset.r || s.classList.contains('s-fixed') || s.classList.contains('s-limit') && !('res' in tr.dataset)) && !s.classList.contains('s-solve') ? null : topicOf(tr);      // an input that is solved for is a result, and so is a value beside its limit (data-res)

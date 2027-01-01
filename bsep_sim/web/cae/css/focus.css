@@ -2,6 +2,7 @@
    SPDX-License-Identifier: GPL-3.0-or-later */
 /* BSEP-Sim/CAE: the page's numbers on the picture of the engine, and the strip that stays in sight (js/focus.js) */
 .vpf{--ink:#fff;--ink2:#e3eaf4;--axis:#dfe7f2;--crit:#ff8b80;color:#fff}.vpf text{font:12px var(--font)}
+.typedn{display:block;color:var(--warn,#8a5a00);padding:1px 0}
 svg.vpf.v3{position:absolute;inset:0;z-index:6;pointer-events:none}svg.vpf.v3 .ft{pointer-events:auto}
 .vpf path.ld{stroke:#fff;stroke-width:1;fill:none}.vpf circle.ld{fill:#fff;stroke:#0e1117;stroke-width:.8}
 .ft rect{fill:#0f1c33;fill-opacity:.9;stroke:#8fa3c2;stroke-width:.8}.ft text{fill:#dbe4f2;font-size:11px;text-anchor:middle}.ft .v{fill:#fff;font-size:12px;font-weight:600}

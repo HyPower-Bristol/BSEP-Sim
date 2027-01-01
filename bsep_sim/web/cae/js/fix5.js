@@ -18,6 +18,9 @@
   /* what a goal of the optimiser is missing in this design, from the reason the server gives (optimise/metrics.py why_not) */
   FIX.goalNeeds = why => [[/mdot_fuel_max/, 'a fuel flow limit'], [/mdot_ox_max/, 'a LOx flow limit'], [/structures block/, 'a structures check with the built-in IN718 strength data'], [/losses block/, 'the nozzle losses'], [/cooling block/, 'a cooling jacket'],
     [/feed block/, 'feed pressures'], [/bell nozzle/, 'a bell nozzle'], [/flight/, 'a vehicle, which only a study file can give'], [/metric_params(?!.*flight)/, 'factors that only a study file can give']].filter(x => x[0].test(why)).map(x => x[1]).join(' and ') || String(why).replace(/\.$/, '');
+  /* names of the program in the words of the pages */
+  const NAMES = [[/\beta_c\*\^2/g, '(c* efficiency)²'], [/\beta_c(?:star\b|\*)/g, 'c* efficiency'], [/\bT_wg_max(?:_K)?\b/g, 'peak hot wall'], [/\bT_wc_max(?:_K)?\b/g, 'peak channel wall'], [/\bCf_amb\b/g, 'The thrust coefficient at ambient'], [/\bfuel_p_margin\b|\bpressure_margin_bar\b/g, 'spare fuel pressure'], [/\bjacket_dp(?:_bar)?\b/g, 'jacket pressure drop'], [/\bfeed\.path_fuel\b/g, 'the fuel line'], [/\bfeed\.path_ox\b/g, 'the oxidiser line'], [/\bcollector\.temperature\b/g, 'the coolant temperature in the ring']];
+  FIX.names = s => NAMES.reduce((a, [k, w]) => a.replace(k, w), s);
   FIX.plain = msg => {
     let s = String(msg == null ? '' : msg).trim(); if (!s) return 'The calculation did not finish.';
     if (/Traceback|^\s*File "|\bat 0x[0-9a-f]+/m.test(s)) return 'The calculation failed for these inputs.';
@@ -29,7 +32,7 @@
     if (/must have different signs/i.test(s)) return /jacket cannot pass the flow/i.test(s) ? 'The jacket cannot pass the flow at this inlet pressure with these channels. Widen the channels, raise the delivery pressure or lower the flow.' : 'The solver found no solution for these inputs.';
     if (/did not converge|no solution|brentq|root/i.test(s) && s.length < 160) return 'The solver found no solution for these inputs.';
     if (/^\W*$/.test(s)) return 'The calculation failed for these inputs.';
-    s = s.replace(/\s+/g, ' ');
+    s = FIX.names(s.replace(/\s+/g, ' '));
     return s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
   };
 

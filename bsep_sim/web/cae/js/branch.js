@@ -202,7 +202,8 @@
       else if (!two && up) { col.prepend(...up.children); up.remove(); if (bn) q('#body').prepend(bn); }
     }
     /* the picture is as tall as the column beside it, within reason */
-    const vp = q('#vp'), tall = has && !!v.side && !q('.lcol', tl) && !!q('.side', ic) ? Math.min(460, Math.max(A.vpH, ic.offsetHeight)) : v && v.vp ? Math.min(v.vp, A.vpH) : A.vpH; let dr = false; if (vp) vp.classList.toggle('low', tall < 240); if (vp && vp.style.height !== tall + 'px') { vp.style.height = tall + 'px'; dr = true; }
+    const low = innerHeight < 860 && innerWidth > 700 && A.vpH === 300 && k && C.views && C.views.at && C.views.at(k.id).length ? 244 : A.vpH;      /* a laptop: the first view of the page stands in the same window */
+    const vp = q('#vp'), tall = has && !!v.side && !q('.lcol', tl) && !!q('.side', ic) ? Math.min(460, Math.max(low, ic.offsetHeight)) : v && v.vp ? Math.min(v.vp, A.vpH) : low; let dr = false; if (vp) vp.classList.toggle('low', tall < 240); if (vp && vp.style.height !== tall + 'px') { vp.style.height = tall + 'px'; dr = true; }
     /* a few inputs beside the picture would leave a blank block under them: they stand under it instead, in columns, and the picture takes the whole width */
     const w = has && W > 700 && !ic.hidden && !q('.side', ic) && ![...ic.querySelectorAll('input[type=radio]')].some(e => e.offsetParent) && rowsOf(A.stage, v).length <= 7;
     if (top.classList.contains('wide') !== !!w) { top.classList.toggle('wide', !!w); dr = true; }
