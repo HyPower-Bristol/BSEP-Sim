@@ -49,7 +49,7 @@
     '3.3/tables': V('', 'sec-compare', false, [['material-compare', 'Comparing materials']], 'assign'),
     '3.3/design': V('liner lim', 'sec-matcmp', false, [['study-materials', 'Materials in this design'], ['material-whatif', 'Other liners']], 'wall_t'),
     '3.3/best': V('liner', 'sec-matbest', false, [['study-materials', 'Materials in this design'], ['optimise', 'Optimiser']], 'wall_t'),
-    '4.1': V('cool tin pin ff', 'sec-ccmp', false, [['coolant-props', 'Coolant']], 'coolant_t', 1),
+    '4.1': V('cool tin cmd pin ff', 'sec-ccmp', false, [['coolant-props', 'Coolant']], 'coolant_t', 1),
     '4.3': V('n hx wth wch wex hth hch hex wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']], 'coolant_t', 1),
     '4.3/w': V('n wth wch wex wprof', 'sec-chw', ['#sec-channels'], [['channels', 'Channels']], 'wall_t', 1),
     '4.3/h': V('n hth hch hex hprof', 'sec-chh', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t', 1),
@@ -314,8 +314,8 @@
 
   /* where the value that is missing is entered: in the table beside the picture, or on another branch */
   C.needWhere = () => {
-    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.';
-    const to = order(k.id).find(x => { const w = viewOf(x.id); return w && (r ? w.rows.includes(r.k) : w.form); }); return to ? 'Set it on <button class="bt sm" data-brgo="' + to.id + '">' + H(title(to)) + '</button>' : '';
+    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.'; if (!r) return '';      /* the reason names a setting that no row here holds */
+    const to = order(k.id).find(x => { const w = viewOf(x.id); return w && w.rows.includes(r.k); }); return to ? 'Set it on <button class="bt sm" data-brgo="' + to.id + '">' + H(title(to)) + '</button>' : '';
   };
 
   /* ---- the address ---- */
@@ -327,7 +327,7 @@
     if (A.mode === 'test') out.push(['mode', 'test'], ['node', A.node]); else { out.push(['stage', A.stage]); if (A.node && A.node !== A.stage) out.push(['node', (/^r:/.test(A.node) ? 'r:' : '') + ST.slug(A.node.replace(/^r:/, ''))]); }
     return '#' + out.concat([...p]).map(([k, v]) => k + (v === '' ? '' : '=' + encodeURIComponent(v))).join('&');
   };
-  const sync = () => { if (from || !window.__caeBooted) return; const a = address(); if (a === location.hash) return; history[location.hash ? 'pushState' : 'replaceState'](null, '', a); };
+  const sync = () => { if (from || !window.__caeBooted) return; const a = address(); if (a === location.hash) return; history[location.hash ? 'pushState' : 'replaceState'](null, '', a); }; C.syncAddress = sync;
   C.openNode = async id => {
     id = (/^r:/.test(id) ? 'r:' : '') + ST.bySlug(id.replace(/^r:/, ''));
     if (/^r:/.test(id)) { if (A.mode === 'test') await C.setMode('design'); return C.openResult(id.slice(2)); }

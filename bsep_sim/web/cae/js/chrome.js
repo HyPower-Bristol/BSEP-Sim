@@ -36,7 +36,7 @@
     [['Save mine under another name', 'as', 1], ['Save mine on top', 'over'], ['Open the other one', 'open'], ['Cancel', 'cancel']], { w: 620, on: k => {
       if (k === 'over') saveAt(n, true); if (k === 'open') C.openDesign('design', n).catch(x => C.log(x.message, 'e')); if (k === 'as') { C.saveDialog(n + '_mine'); return false; }
     } });
-  const saveAt = (n, over) => engine.save(n, over).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => { if (e.status === 409 && e.body) outdated(n, e); else C.log(e.message, 'e'); });
+  const saveAt = (n, over) => engine.save(n, over).then(() => { C.log('Model saved as ' + n, 'k'); C.syncAddress(); C.pageRefresh(); }, e => { if (e.status === 409 && e.body) outdated(n, e); else C.log(e.message, 'e'); });
   C.save = () => { const s = engine.s.src || {}; if (s.kind === 'design') return saveAt(s.name); C.saveDialog(); };
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
 

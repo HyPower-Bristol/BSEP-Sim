@@ -24,8 +24,9 @@ This stage works out how hot the wall gets when the fuel flows through channels 
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
-| Coolant | `cooling[0].coolant` | IPA | Properties and limits differ by coolant. IPA has been worked on most |
-| Coolant inlet T | `cooling[0].T_in` | 293.15 K | |
+| Coolant | `cooling[0].coolant` | IPA | The fuel, the oxidiser or water. IPA has been worked on most. Oxygen is worked with the Spencer-Rousar formula, because the oxygen data reject the usual one: it reads the wall far too cold |
+| Coolant inlet T | `cooling[0].T_in` | 293.15 K | Set again when the coolant changes: 90 K for oxygen |
+| Water flow | `cooling[0].mdot` | not shown | Only with water, which has its own supply. It starts from the flow and the inlet pressure of the last coolant |
 | Channels | `cooling[0].n_channels` | 24 | |
 | Helix | `cooling[0].helix_deg` | 30° | Angle to the engine axis along the wall. A larger angle gives longer and narrower channels |
 | Width, height | `cooling[0].width`, `.height` | 1.4 × 1.4 mm at the throat | Given at the chamber, throat and exit |

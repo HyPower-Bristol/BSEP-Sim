@@ -685,6 +685,14 @@ def _march_circuit(res, k, gas, p_in):
 # represents their tube data above about 10,000, and below it no single line does (air, surface properties). The transient model leaves it there too. Spencer-Rousar: the lowest
 # Reynolds number of the held oxygen tests (data/validation/sc_oxygen_spencer_residuals.csv).
 RE_RANGE = {"dittus_boelter": 1.0e4, "spencer_rousar": 1.8e5, "liu_winterton": 1.0e4}          # the last one rests on Dittus-Boelter
+REJECTED = "LOX with Dittus-Boelter: rejected on O2 data (+113 % bias near 60 bar), so the wall reads far too cold. Use spencer_rousar"
+
+
+def correlation_rejected(k) -> bool:
+    """The data held for this coolant speak against the chosen correlation, so no station of the circuit is checked."""
+    return k.coolant == "LOX" and k.correlation == "dittus_boelter"
+
+
 RE_NAME = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar", "liu_winterton": "Dittus-Boelter"}
 RE_LAMINAR = 2300.0
 
@@ -696,15 +704,18 @@ def _coolant_reynolds(res):
     j = int(np.argmin(a["Re"]))
     n, low, hot = 0, [], max(rows, key=lambda r: r[2]["T_wg"].max())
     for k, q, b in rows:
-        lim = RE_RANGE[q["cfg"].correlation]
+        lim = np.inf if correlation_rejected(q["cfg"]) else RE_RANGE[q["cfg"].correlation]
         n += len(b["Re"])
         low += [(k, q, x, re) for x, re in zip(b["x"], b["Re"]) if re < lim]
     h = int(np.argmax(hot[2]["T_wg"]))
-    hot_low = bool(hot[2]["Re"][h] < RE_RANGE[hot[1]["cfg"].correlation])
+    hot_low = correlation_rejected(hot[1]["cfg"]) or bool(hot[2]["Re"][h] < RE_RANGE[hot[1]["cfg"].correlation])
     res.summary.update(coolant_Re_min=float(a["Re"][j]), coolant_Re_min_x_mm=float(a["x"][j] * 1e3), coolant_not_checked_stations=float(len(low)), coolant_stations=float(n),
                        coolant_not_checked_at_hottest=float(hot_low))
     for k in sorted({r[0] for r in low}):
         mine = [r for r in low if r[0] == k]
+        if correlation_rejected(mine[0][1]["cfg"]):
+            res.flags.append(f"COOLANT SIDE: NOT CHECKED at all {len(mine)} stations of circuit {k + 1}. {REJECTED}")
+            continue
         q, xs, lim = mine[0][1], [r[2] * 1e3 for r in mine], RE_RANGE[mine[0][1]["cfg"].correlation]
         re = min(r[3] for r in mine)
         name = RE_NAME[q["cfg"].correlation]
@@ -1053,7 +1064,7 @@ def _regen(res: EngineResult):
             need = o.pc * (1 + (f.dp_inj_over_pc_fuel if fu else f.dp_inj_over_pc_ox)) + \
                 (f.dp_orifice_fuel if fu else f.dp_orifice_ox)
             p_in, c = _first_inlet(res, k, gas, need)          # bracket: raise the inlet until the jacket can pass the flow
-            prev = None
+            prev, choked = None, 0.0            # choked: the highest inlet found too low for the jacket to pass the flow
             for _ in range(25):                 # secant on the outlet-pressure miss (the jacket drop depends on the inlet state)
                 err = c["p_out"] - need
                 if abs(err) < 1e3:
@@ -1065,7 +1076,16 @@ def _regen(res: EngineResult):
                         slope = 1.0
                 prev = (p_in, err)
                 p_in = max(p_in - err / slope, need * 1.0001)
-                c = _march_circuit(res, k, gas, p_in)
+                while True:
+                    if p_in <= choked:
+                        p_in = 0.5 * (choked + prev[0])
+                    try:
+                        c = _march_circuit(res, k, gas, p_in)
+                        break
+                    except (ValueError, RuntimeError):
+                        if prev[0] - p_in < 1e4:
+                            raise
+                        choked = p_in
             c["converged_err_Pa"] = c["p_out"] - need
             if abs(c["converged_err_Pa"]) > 5e3:
                 res.flags.append(f"JACKET OUTLET PRESSURE NOT CONVERGED: circuit {len(res.circuits)} outlet misses the injector "
@@ -1139,13 +1159,17 @@ def _integral_wall(res, gas, core, tol=1.0, max_iter=10):
         circuits = []
         for k in cfg.cooling:
             if k.p_in is not None:
-                p_in = k.p_in
-            elif f is None:
+                circuits.append(_march_circuit(res, k, gas, k.p_in))
+                continue
+            if f is None:
                 return                           # the main solve raises its own error for a missing feed block
-            else:
-                fu = k.coolant in FUEL_COOLANTS
-                p_in = (o.pc * (1 + (f.dp_inj_over_pc_fuel if fu else f.dp_inj_over_pc_ox)) + (f.dp_orifice_fuel if fu else f.dp_orifice_ox)) * 1.1 + 5e5
-            circuits.append(_march_circuit(res, k, gas, p_in))
+            fu = k.coolant in FUEL_COOLANTS
+            need = o.pc * (1 + (f.dp_inj_over_pc_fuel if fu else f.dp_inj_over_pc_ox)) + (f.dp_orifice_fuel if fu else f.dp_orifice_ox)
+            try:
+                c = _march_circuit(res, k, gas, need * 1.1 + 5e5)
+            except (ValueError, RuntimeError):   # a jacket that needs more than this to pass the flow
+                c = _first_inlet(res, k, gas, need)[1]
+            circuits.append(c)
         x, ts = _gas_surface_profile(res, circuits)
         d = core.wall_residual(x, ts)
         res.summary["integral_wall_iterations"] = it + 1
@@ -1532,7 +1556,7 @@ def _screen_lox(res, c, leg):
     out = ["LOX coolant: IN718 maximum coolant-side wall temperature in high-pressure O2 not yet set from data "
            f"(max T_wc here {a['T_wc'].max():.0f} K): UNVALIDATED"]
     if c["cfg"].correlation == "dittus_boelter":
-        out.append("LOX with Dittus-Boelter: rejected on O2 data (+113 % bias near 60 bar); use spencer_rousar")
+        out.append(REJECTED)
     if a["T_b"].max() > 148.9:
         out.append("O2 bulk above 148.9 K: Hendricks region IV (near-pseudo-critical) at some stations")
     return out

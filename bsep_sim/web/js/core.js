@@ -121,12 +121,12 @@ async function api(method, url, body) {
   try { r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }) }
   catch (e) { throw new ApiError('The calculation server is not reachable.', null, 0) }
   const ct = r.headers.get('content-type') || '';
-  if (!r.ok) { let j = null; try { j = await r.json() } catch (e) { } const er = j && j.error; throw new ApiError(er ? er.message : 'Server error ' + r.status, er, r.status) }
+  if (!r.ok) { let j = null; try { j = await r.json() } catch (e) { } const er = j && j.error; throw new ApiError(er ? er.message || String(er) : 'Server error ' + r.status, er, r.status) }
   return ct.includes('json') ? r.json() : r.text();
 }
 async function download(url, body, name) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) { let j = null; try { j = await r.json() } catch (e) { } throw new ApiError(j && j.error ? j.error.message : 'Export failed', j && j.error, r.status) }
+  if (!r.ok) { let j = null; try { j = await r.json() } catch (e) { } throw new ApiError(j && j.error ? j.error.message || String(j.error) : 'Export failed', j && j.error, r.status) }
   const cd = r.headers.get('content-disposition') || '', m = /filename="([^"]+)"/.exec(cd);
   saveBlob(await r.blob(), name || (m && m[1]) || 'export.txt');
 }

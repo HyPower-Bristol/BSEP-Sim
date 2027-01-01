@@ -1,6 +1,11 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Faults found by changing every setting through the page, the parts that hold outside a browser."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -39,3 +44,89 @@ def test_the_face_plate_inputs_have_an_entry_range():
     from bsep_sim.server.schema import _range
     assert _range("injector_face.thickness", {"gt": 0, "le": 0.1}) == [1e-4, 0.1]
     assert _range("injector_face.gallery_height", {"gt": 0}) == [1e-4, 0.1] and _range("injector_face.T_limit", {"gt": 0}) == [300.0, 3000.0]
+
+
+def test_a_goal_that_the_design_cannot_run_is_marked_with_its_reason():
+    from starlette.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    c = TestClient(create_app())
+    cfg = c.get("/api/presets/demo_3kN_40bar").json()["config"]
+    goals = {m["name"]: m for m in c.post("/api/metrics", json={"config": cfg}).json()["optimiser"]}
+    assert goals["isp_ideal_s"]["available"]
+    assert not goals["mdot_fuel_margin_kg_s"]["available"] and "mdot_fuel_max" in goals["mdot_fuel_margin_kg_s"]["why"]
+    cfg["feed"]["mdot_fuel_max"] = 2.0
+    goals = {m["name"]: m for m in c.post("/api/metrics", json={"config": cfg}).json()["optimiser"]}
+    assert goals["mdot_fuel_margin_kg_s"]["available"]
+
+
+def _pair(ox, fuel, **jacket):
+    d = new_engine(dict(name="x", fuel=fuel, oxidizer=ox, thrust_N=3000, pc_bar=30, of=3.3, cooled=True))
+    d["cooling"][0].update(helix_deg=30, curvature="taylor", **jacket)
+    return d
+
+
+def test_the_hand_checks_run_with_a_coating_and_the_curvature_factor_together():
+    """The two together stopped the hand checks with an AttributeError, so the whole cooling run failed."""
+    from bsep_sim.validation import handcalc
+    res = an.analyze(EngineConfig.model_validate(dict(_pair("N2O", "IPA"), coating=dict(thickness=5e-5, conductivity=1.0))))
+    assert len(handcalc._fault_and_coating(res)) == 2
+
+
+def test_the_integral_gas_side_raises_the_inlet_pressure_of_a_jacket_that_needs_it():
+    """Its first guess of the inlet pressure let the pressure fall below zero in a three-pass jacket, which the other gas-side model solves."""
+    d = _pair("N2O", "ETHANOL", layout="multi_pass", passes=3)
+    k = d["cooling"][0]
+    k["n_channels"] = k["n_channels"] // 6 * 6
+    res = an.analyze(EngineConfig.model_validate(dict(d, gas_side=dict(model="integral"))))
+    assert res.circuits[0]["p_in"] > 1.3 * res.circuits[0]["p_out"]
+
+
+def test_a_jacket_that_chokes_at_a_low_inlet_pressure_finds_the_one_that_works():
+    """The search for the inlet pressure stepped from 116 down to 72 bar, where this methane jacket chokes, and gave up. It works at 90 bar."""
+    d = new_engine(dict(name="x", fuel="METHANE", oxidizer="LOX", thrust_N=3000, pc_bar=30, of=2.6, cooled=True))
+    d["cooling"][0].update(helix_deg=30, curvature="taylor", roof_overhang_deg=45, roof_shape="parallelogram", roof_helix_at="closeout", build="nozzle_down", ra_kind="areal_filtered",
+                           roughness_orientation=dict(curve="kasperovich2021_lsm_opt", mix="ra"))
+    d["chamber"].update(divergent="cone", alpha_deg=15)
+    d.update(liner="GRCop42_LPBF_HIP", gas_side=dict(d.get("gas_side") or {}, model="integral"))
+    c = an.analyze(EngineConfig.model_validate(d)).circuits[0]
+    assert abs(c["converged_err_Pa"]) < 5e3
+
+
+def test_oxygen_in_the_channels_is_never_judged_with_the_formula_its_data_reject():
+    """Dittus-Boelter put the wall of the demo at 976 K with oxygen in the channels, a pass. Spencer-Rousar, which is for oxygen, gives 1,614 K."""
+    cfg = EngineConfig.model_validate(store.get_preset("demo_3kN_40bar"))
+    d = cfg.model_dump()
+    d["cooling"][0].update(coolant="LOX", T_in=90.17)
+    res = an.analyze(EngineConfig.model_validate(d))
+    assert res.summary["coolant_not_checked_stations"] == res.summary["coolant_stations"] and res.summary["coolant_not_checked_at_hottest"]
+    assert any(f.startswith("COOLANT SIDE: NOT CHECKED at all") for f in res.flags)
+    lox = next(r for r in tier3.run_task("st_coolants", cfg, {})["rows"] if r["coolant"] == "LOX")
+    assert lox["patch"]["cooling.0.correlation"] == "spencer_rousar" and lox["T_wg_max_K"] > 1500 and lox["wall_ok"] is False
+
+
+EDIT = """
+const isNum=v=>typeof v==='number'&&Number.isFinite(v),clone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o)),log=()=>{},api=async()=>({});
+global.WebSocket=function(){};global.location={host:'x'};
+const getPath=(o,p)=>p.split('.').reduce((c,s)=>c==null?undefined:c[s],o),setPath=(o,p,v)=>{const s=p.split('.');let c=o;for(const k of s.slice(0,-1)){if(c[k]==null)c[k]={};c=c[k]}c[s[s.length-1]]=v};
+%s
+engine.load({operating:{pc:4e6,of:1.2},chamber:{eps:6},liner:'IN718',cooling:[{coolant:'IPA',T_in:300,correlation:'liu_winterton'}]},{kind:'new'});
+engine.s.t2={circuits:[{mdot:.7,p_in:6e6}]};
+const out={},k=()=>{const c=engine.cfg.cooling[0];return [c.T_in,c.correlation,c.mdot==null?null:c.mdot,c.p_in==null?null:c.p_in]};
+for(const c of ['LOX','WATER','IPA']){engine.edit('cooling.0.coolant',c);out[c]=k()}
+engine.edit('cooling.0.correlation','liu_winterton');engine.edit({'operating.fuel':'METHANE'});out.METHANE=k();
+console.log(JSON.stringify(out));process.exit(0)
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_a_coolant_brings_its_temperature_supply_and_formula():
+    """Water could be picked but asked for a flow that no box held, and oxygen kept the formula its data reject."""
+    src = (Path(__file__).parents[1] / "bsep_sim/web/js/engine.js").read_text(encoding="utf-8")
+    r = subprocess.run(["node", "-e", EDIT.replace("%s", src)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["LOX"] == [90.17, "spencer_rousar", None, None]
+    assert out["WATER"] == [293.15, "dittus_boelter", 0.7, 6e6]
+    assert out["IPA"] == [293.15, "dittus_boelter", None, None]
+    assert out["METHANE"] == [111, "dittus_boelter", None, None]

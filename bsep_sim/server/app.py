@@ -216,6 +216,13 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def get_metrics():
         return JSON(catalog.metrics())
 
+    @app.post("/api/metrics")
+    async def metrics_of_design(request: Request):
+        """The optimiser's goals, each with available and why for the config sent with the request."""
+        from bsep_sim.optimise import list_metrics
+        d = await body(request)
+        return JSON(dict(optimiser=list_metrics(d.get("config") or {})))
+
     @app.get("/api/heatloads")
     async def get_heatloads():
         return JSON(dict(heat_loads=catalog.heat_loads()))

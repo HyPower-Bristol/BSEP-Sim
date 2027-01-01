@@ -436,6 +436,9 @@ def st_coolants(cfg, p, ctx):
         if nm != now:
             patch.update({"cooling.0.T_in": float((o.fuel_T if nm == o.fuel else o.ox_T if nm == o.oxidizer else None) or COOLANT_T[nm]),
                           "cooling.0.mdot": None if prop else mdot, "cooling.0.p_in": None if prop else p_in})
+            held = cfg.cooling[0].correlation          # Dittus-Boelter reads oxygen far too cold, Spencer-Rousar is for oxygen only, and no boiling limit is held for LOx, methane and RP-1
+            if nm == "LOX" or held == "spencer_rousar" or held == "liu_winterton" and nm in ("METHANE", "RP1"):
+                patch["cooling.0.correlation"] = "spencer_rousar" if nm == "LOX" else "dittus_boelter"
         c2, err = _variant(cfg, patch) if prop or nm == "WATER" else (None, "Cools the jacket only when it is the fuel")
         row = dict(coolant=nm, supply="fuel" if nm == o.fuel else "oxidiser" if nm == o.oxidizer else "own", T_in_K=c2.cooling[0].T_in if c2 else None, patch=patch)
         if c2 is None:
