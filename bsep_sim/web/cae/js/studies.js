@@ -35,12 +35,8 @@
   const rowByKey = key => { for (const s in C.ROWS) { const r = C.ROWS[s].find(x => rowKey(x) === key); if (r) return r; } return null; };
   const METRIC_OF = { 'limit:T_wg_max': 'T_wg_max_K', 'solved:fuel_p_margin': 'pressure_margin_bar', 'solved:jacket_dp': 'jacket_dp_bar' };
   /* a change of the chips is one step of undo, like an edit of a value */
-  const chipStep = f => { const was = JSON.stringify(A.vars), r = f(); if (JSON.stringify(A.vars) !== was) { engine.mark('chips' + performance.now(), JSON.parse(was)); keepChips(); } return r; };
-  engine.chips = v => { const now = A.vars; A.vars = v; keepChips(); return now; };
-  /* the chips, and the Solve and Target of the core quantities, are no part of a design file. A saved design gets them back when it is opened again in this browser */
-  let home = null; const chipKey = n => 'CaeChips:' + n, kept = n => { try { return JSON.parse(ls.get(chipKey(n), '')) || {}; } catch (e) { return {}; } };
-  const keepChips = saved => { if (home) { const k = kept(home); ls.set(chipKey(home), JSON.stringify({ vars: A.vars, states: saved ? engine.states : k.states, version: saved ? engine.s.src.version : k.version })); } };
-  C.keptStates = (name, version) => { const k = kept(name); return k.version === version ? k.states : null; };      /* a version saved elsewhere since then has values of its own */
+  const chipStep = f => { const was = JSON.stringify(A.vars), r = f(); if (JSON.stringify(A.vars) !== was) { engine.mark('chips' + performance.now(), JSON.parse(was)); } return r; };
+  engine.holdModes(() => A.vars, v => { A.vars = v; });      /* they go into the design file when it is saved */
   C.solvable = key => !!METRIC_OF[key];      /* the targets that Solve to a target takes */
   C.varOf = r => { const v = A.vars[rowKey(r)] || null; return v && v.state === 'range' && !C.canRange(r) ? null : v; };      /* a Range set before a profile of points came has nothing to move */
   C.chipEff = (r, e0) => { const v = C.varOf(r); return v ? { state: v.state, spec: v } : e0; };
@@ -221,8 +217,12 @@
       if (!(v.hi > v.lo)) return bad('Range of ' + v.label + ': the lowest value must be below the highest.');
       if (open ? !(v.lo > least) : v.lo < 0 && v.hi > 0 && cfgVal(v.path) >= 0) return bad('Range of ' + v.label + ': the lowest value must be ' + (open ? 'above ' : 'at least ') + least + '.');
     }
-    const held = vars.find(v => /^feed\.p_(fuel|ox)_delivery$/.test(v.path));      /* spec.py BLOCKED: what the stand gives is a limit, not a design choice */
-    if (held && (['optimise', 'pareto', 'best'].includes(method) || method === 'sweep' && !fastSweep())) return bad(held.label + ' is what the stand supplies, so an optimiser may not choose it. Set Feed to Hold (or its chip to Fixed), and use the limit on spare fuel pressure.');
+    if (['optimise', 'pareto', 'best'].includes(method) || method === 'sweep' && !fastSweep()) {      /* spec.py BLOCKED: limits of the stand, assumptions and model constants are no design choices */
+      const held = vars.find(v => /^feed\.(p_(fuel|ox)_delivery|mdot_(fuel|ox)_max)$/.test(v.path)), assumed = vars.filter(v => /^(operating\.eta_cstar$|gas_side\.|deposit\.|losses\.|structures\.)/.test(v.path));
+      if (held) return bad(held.label + ' is what the stand supplies, so an optimiser may not choose it. Set Feed to Hold (or its chip to Fixed), and give the study a limit on it instead.');
+      if (assumed.length) return bad(assumed.map(v => v.label).join(', ') + ': an optimiser or a sweep of whole designs may not choose this. Assumptions, loads and the Structure inputs are given, not searched. Set the chip to Fixed for this study.');
+    }
+    if (['optimise', 'pareto', 'best'].includes(method) && A.stLimits && vars.length > A.stLimits.variables) return bad(vars.length + ' inputs are on Range and a study on this page takes ' + A.stLimits.variables + ' at most. Set some to Fixed, or a stage to Hold.');
     if (['optimise', 'best'].includes(method) && S.goals.length < 1) return bad('Choose a goal.');
     if (method === 'pareto' && S.goals.length < 2) return bad('A trade-off needs two goals.');
     if (['optimise', 'pareto', 'best', 'whatif', 'materials', 'opmap', 'solve'].includes(method) && !(engine.cfg.cooling || []).length) return bad('This study needs a cooling circuit.');
@@ -316,8 +316,8 @@
     usePatch(ch, label, source); return true;
   };
   C.useStudyDesign = use; C.usePatchChecked = usePatchChecked;
-  engine.on('load', d => { const src = engine.s.src || {}; home = src.kind === 'design' ? src.name : null; if (d && d.saved) return keepChips(true);      /* the same design under its saved name: its chips, versions and studies stay */
-    A.vars = (home && kept(home).vars) || {}; A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
+  engine.on('load', d => { if (d && d.saved) return;      /* the same design under its saved name: its versions and studies stay */
+    A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
 
   /* ================================================================== ghost on the engine body ================================================================== */
   const ghost = async (cfg, label) => { try { const t1 = await api('POST', '/api/tier1', { config: cfg }); A.ghost = { x: t1.geometry.contour_x_mm, r: t1.geometry.contour_r_mm, label }; } catch (e) { A.ghost = null; C.log('Ghost: ' + e.message, 'w'); } C.drawView(); };

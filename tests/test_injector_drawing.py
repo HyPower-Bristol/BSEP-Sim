@@ -95,5 +95,5 @@ def test_app_marks_start_values_and_unvalidated_results():
     from pathlib import Path
     s = (Path(drawing.__file__).parents[1] / "web/cae/js/st_inj.js").read_text(encoding="utf-8")
     assert "Start values, not design values: " in s and "startNote(); };" in s
-    for label in ("Spray half-angle, unvalidated", "Combined sheet half-angle, unvalidated", "Mass median drop µm, unvalidated"):
+    for label in ("Spray half-angle, unvalidated", "Combined sheet half-angle, unvalidated", "Mass median drop, µm, unvalidated"):
         assert label in s
