@@ -88,12 +88,12 @@ This is the stage that decides whether the engine survives while it burns.
 
 <figure markdown>
 ![Charts of the wall and coolant temperature, heat flux and coolant pressure along the engine](../img/app/cooling-charts.webp)
-<figcaption>Cooling. The dashed line is the 1,255 K limit and the peak is at the throat.</figcaption>
+<figcaption>Cooling. The dashed red line is the 1,255 K limit and the dashed yellow line is the 2-D wall section. The peak is at the throat.</figcaption>
 </figure>
 
 | Result | Demo engine | What it means |
 |---|---|---|
-| Hot wall, peak | 1,164 K | 91 K below the limit |
+| Hot wall, peak | 1,191 K | 64 K below the limit. This is the 2-D wall section, which the limit is judged on. The cooling run alone gives 1,164 K |
 | Coolant out | 404 K | the IPA warms by 111 K in the jacket |
 | Heat flux, peak | 10.16 MW/m² | at the throat |
 | Δp jacket | 7.4 bar | pressure the feed system has to supply |
@@ -110,7 +110,7 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 The list of limits then has `FAIL hot wall temperature: 1373 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). In the app, **No silica layer** under **Heat-load basis** shows the same. [Cooling](cooling.md#choosing-the-heat-load-basis) explains the other choices.
 
 !!! note "Not checked"
-    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under **2-D wall section**.
+    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. The cooling run also reads 28 K below the [2-D wall section](../models/heat-wall-section.md) of the same wall, so the app judges the limit on the section.
 
 ## 6. Structure, injector, feed and make
 
@@ -126,7 +126,7 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 | :stage-structure: Structure | fail, shakedown 1.72 against at most 1 | The hot face yields in every fire. That is normal for a cooled chamber, and it means that the number of fires is limited. How many it survives is not known: **What limits the life** gives no value for fatigue on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
 | :stage-feed: Feed | not checked | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side, before the losses of the fittings and manifolds. They are blank in the demo design, so the true margin is smaller |
-| :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
+| :stage-make: Make | amber, Structure fails | An engine with a failed stage is not ready to make. The overhang and the ribs have no print limit in this design, so they are not checked. The liner is 0.80 mm against a least value of 0.80 mm |
 
 !!! note "Not checked"
     The fatigue life reads **NOT CHECKED**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. The injector passes its layout checks, but one gap is only 0.07 mm. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) has the details.
@@ -159,7 +159,7 @@ Go to :app-combustion:. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press 
 |---|---|---|
 | Isp delivered | 226.0 s | 238.1 s |
 | Fuel flow | 0.602 kg/s | 0.523 kg/s |
-| Hot wall, peak | 1,164 K | 1,298 K |
+| Hot wall, peak, cooling run | 1,164 K | 1,298 K |
 | Coolant out | 404 K | 438 K |
 | Δp jacket | 7.4 bar | 5.7 bar |
 | Spare fuel pressure | 15.1 bar | 16.8 bar |
@@ -168,7 +168,7 @@ The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 
 
 Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall of the cooling run drops to 1,254 K, 1 K under its limit. The stage still fails, with **Hot wall 1,290 K > 1,255 K limit** from the 2-D wall section. The spare fuel pressure falls to 13.4 bar.
 
-The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions where it comes close to the limit. The silica layer may not form either. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
+The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions where the cooling run is inside the limit. The silica layer may not form either. Undo both changes with **Ctrl+Z** until **Steady result** in the tree reads 1,191 K again.
 
 ## 9. Build the design report
 

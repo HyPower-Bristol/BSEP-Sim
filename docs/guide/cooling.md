@@ -59,7 +59,7 @@ Each branch of the model tree has its own inputs, picture and main action.
 
 ### Choosing the heat-load basis
 
-The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**.
+The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**. The temperatures in the tables of this page come from the cooling run. The [2-D wall section](../models/heat-wall-section.md) reads 28 K more on the demo engine, and that is the value in the tree.
 
 | Basis | Hot wall, peak | Use it to answer |
 |---|---|---|

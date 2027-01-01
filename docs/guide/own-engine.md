@@ -22,7 +22,7 @@ The software tries some channel sizes at this mixture ratio and finds none that 
 <figcaption>New engine. The mixture ratio starts at 0.9, where the jacket keeps its limit. This page types a higher one.</figcaption>
 </figure>
 
-The software takes the example engine with the same propellants and scales it, then picks the coolest of the channel sizes it tried. This table shows what the window gives for each propellant pair at 2 kN and 30 bar, with the mixture ratio it offers. The walls hold, and the performance is lower than at the best mixture ratio.
+The software takes the example engine with the same propellants and scales it, then picks the coolest of the channel sizes it tried. This table shows what the window gives for each propellant pair at 2 kN and 30 bar, with the mixture ratio it offers. The temperatures are those of the cooling run. The walls hold, and the performance is lower than at the best mixture ratio.
 
 | Propellants | Mixture ratio | Hot wall, peak | Limit |
 |---|---:|---:|---:|
@@ -62,14 +62,14 @@ The limit is still 20 K away. Smaller channels would get there, but 1.0 mm is ab
 
 ## 4. Pay with performance
 
-Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas is cooler and there is 9 % more fuel to cool with. The wall falls to 1,177 K, and the specific impulse with it, by 8 s.
+Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas is cooler and there is 9 % more fuel to cool with. The wall falls to 1,177 K in the cooling run, and the specific impulse with it, by 8 s. Now that the cooling run is inside the limit, the app solves the wall in two dimensions as well. That gives 1,220 K, which is the value in the tree and the dashed yellow line in the chart.
 
 <figure markdown>
 ![Wall temperature along the engine after step 4, below its limit](../img/app/own-engine-cooling.webp)
-<figcaption>The wall after step 4. The peak is at the throat, 78 K below the limit.</figcaption>
+<figcaption>The wall after step 4. The peak of the 2-D wall section is at the throat, 35 K below the limit.</figcaption>
 </figure>
 
-| After | Hot wall, peak | Burnout margin | Spare fuel pressure | Isp with nozzle divergence |
+| After | Hot wall, cooling run | Burnout margin | Spare fuel pressure | Isp with nozzle divergence |
 |---|---:|---:|---:|---:|
 | Step 1, as created | 1,524 K | 0.53 | 38.6 bar | 221.2 s |
 | Step 2, orifice of 14 bar | 1,525 K | no boiling | 24.6 bar | 221.2 s |
@@ -77,7 +77,7 @@ Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas i
 | Step 3, helix | 1,275 K | no boiling | 17.5 bar | 221.2 s |
 | Step 4, mixture ratio 1.1 | 1,177 K | no boiling | 16.2 bar | 213.2 s |
 
-The bar still warns that the wall is only 78 K under its limit. The one-dimensional value reads 28 K low on the demo engine and 80 K low on one of the examples, so this margin is thin. [Cooling](cooling.md#hot-wall-over-its-limit) has more ways to lower the wall, each with its cost.
+**Hot wall under its limit** reads 35 K. The cooling run alone would promise 78 K. It reads 28 K low on the demo engine and 80 K low on one of the examples, so go by the 2-D value. [Cooling](cooling.md#hot-wall-over-its-limit) has more ways to lower the wall, each with its cost.
 
 ## 5. Finish the design file
 
@@ -127,7 +127,7 @@ The design is a first draft, and these points need an answer before anyone makes
 
 | Open point | What to do |
 |---|---|
-| The hot wall is at 1,191 K, and 1,228 K in the [2-D wall section](../models/heat-wall-section.md), 27 K below the limit | look for more margin |
+| The hot wall is at 1,228 K in the [2-D wall section](../models/heat-wall-section.md), 27 K below the limit. The cooling run gives 1,191 K | look for more margin |
 | The coolant formula is outside its range at 7 of 60 stations | the hottest point is not one of them. [Cooling](cooling.md) explains the range |
 | The hot face yields in every fire, and its life is not known | see [Structure](structure.md) |
 | The wall is hotter than the held conductivity data, which end at 993 K | the last value is used above that. No better data are held |

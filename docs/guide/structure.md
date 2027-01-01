@@ -135,7 +135,7 @@ The **Bree diagram** shows for every station whether the wall stays elastic, set
 <figcaption>Wall FE solves conduction and stress in the section at the hottest station.</figcaption>
 </figure>
 
-The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference. The second picture switches between von Mises, hoop and axial stress and stress over yield. Grey marks a place hotter than the strength data, which is NOT CHECKED.
+The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The tree shows the two-dimensional value at **Steady result**, because the limit is judged on it. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference. The second picture switches between von Mises, hoop and axial stress and stress over yield. Grey marks a place hotter than the strength data, which is NOT CHECKED.
 
 <figure markdown>
 ![One channel pitch of the wall in 3-D, coloured by von Mises stress, hot face on top](../img/app/structure-sector.webp)

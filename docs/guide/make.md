@@ -29,6 +29,8 @@ The app gives the overhang from vertical: 0° is a vertical wall and 90° is a f
 
 The usual limit for a laser powder bed is an overhang of 55°, held as `limits.roof_min` of 35°. Ask your printer for theirs. A design without a limit reads NOT CHECKED, and **Set the usual print limits** fills in the missing ones. The printed channel has more overhang than its sections. [Print limits](../models/print-limits.md) explains why, and the table on the right shows both.
 
+Make shows an amber triangle while Cooling or Structure fails, with the reason in the bar: an engine that fails there is not ready to make, whatever its print checks say.
+
 ## Inputs
 
 | Input | Config field | Demo engine | Notes |
