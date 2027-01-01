@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, cfd, studies, changed, walkthrough, own_engine, finish, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -397,6 +397,23 @@ def cfd(b, url):
     b.shot(OUT / "cfd-video.webp", "#cvCanvas")
 
 
+def clips(b, url):
+    """The videos in the pages, each stopped at one frame."""
+    open_demo(b, url)
+    b.size(1440, 1700, 1.5)
+    for node, host, frame, name in (("2.5/in", "#flClip", 125, "video-nozzle"), ("4.4", "#layClip", 60, "video-coolant")):
+        b.js(f"CAE.openNode('{node}')")
+        b.wait(SETTLED, 200)
+        b.js(f"document.querySelector('{host}').scrollIntoView({{block:'center'}})")
+        b.wait(f"!!document.querySelector('{host} input')", 60)
+        b.js(f"(()=>{{const s=document.querySelector('{host} input');s.value={frame};s.dispatchEvent(new Event('input'))}})()")
+        b.wait(f"!!document.querySelector('{host} .clhas')", 60)
+        time.sleep(1)
+        b.js(f"(()=>{{document.querySelector('{host} .clbig').style.display='none';document.querySelector('{host}').scrollIntoView({{block:'center'}})}})()")
+        time.sleep(1)
+        b.shot(OUT / f"{name}.webp", f"{host} figure")
+
+
 def results(b, url):
     open_demo(b, url)
     b.js("CAE.setTab('results')")
@@ -556,12 +573,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, sector=sector, cfd=cfd, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, cfd=cfd, clips=clips, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, cfd, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

@@ -64,24 +64,37 @@
     texture('face', o.picture); const order = (o.skin ? [0, 1] : [2, 0, 1]); order.forEach(i => show('face', g3.face[i], V)); return G.cv;
   };
 
+  /* a closed surface of revolution */
+  const round = (X, R) => grid(X.length, 121, (i, j) => { const n = X.length, a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), sl = (R[b] - R[a]) / (X[b] - X[a]), k = Math.hypot(1, sl), t = TAU * j / 120; return [X[i], R[i] * Math.cos(t), R[i] * Math.sin(t), -sl / k, Math.cos(t) / k, Math.sin(t) / k, 0, 0]; });
   /* the surface of the manifold with one normal a corner, and the streamlines as tubes of radius r */
   const ring = (m, r, gap, top) => {
     const P = m.surface.positions, T = m.surface.triangles, N = new Float32Array(P.length);
     for (let i = 0; i < T.length; i += 3) { const [a, b, c] = [3 * T[i], 3 * T[i + 1], 3 * T[i + 2]], u = [0, 1, 2].map(k => P[b + k] - P[a + k]), w = [0, 1, 2].map(k => P[c + k] - P[a + k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const o of [a, b, c]) for (let k = 0; k < 3; k++) N[o + k] += n[k]; }
     const v = new Float32Array(P.length / 3 * 8); for (let i = 0; i < P.length / 3; i++) v.set([P[3 * i], P[3 * i + 1], P[3 * i + 2], N[3 * i], N[3 * i + 1], N[3 * i + 2], 0, 0], 8 * i);
+    return { glass: { v, t: new Uint32Array(T) }, tubes: tubes(m.paths, r, gap, top, 0.618) };
+  };
+  /* lines [x, y, z, value, time] as tubes of radius r. shift: how far the marks of one line are moved against those of the line before */
+  const tubes = (paths, r, gap, top, shift) => {
     const tv = [], tt = [], SIDES = 7;
-    m.paths.forEach((l, n0) => {
+    paths.forEach((l, n0) => {
       const base = tv.length / 8; let side = null; l.forEach((p, i) => {
         const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], t = [0, 1, 2].map(k => b[k] - a[k]), lt = Math.hypot(...t) || 1; t.forEach((_, k) => { t[k] /= lt; });
         let u = side || (Math.abs(t[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]); const d = u[0] * t[0] + u[1] * t[1] + u[2] * t[2]; u = u.map((c, k) => c - d * t[k]); const lu = Math.hypot(...u) || 1; side = u = u.map(c => c / lu); const w = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]];
-        for (let j = 0; j < SIDES; j++) { const c = Math.cos(TAU * j / SIDES), s = Math.sin(TAU * j / SIDES), n = u.map((x, k) => x * c + w[k] * s); tv.push(p[0] + r * n[0], p[1] + r * n[1], p[2] + r * n[2], n[0], n[1], n[2], Math.min(0.998, Math.max(0.002, p[3] / top)), p[4] / gap + n0 * 0.618); if (i) { const k = base + i * SIDES + j, k2 = base + i * SIDES + (j + 1) % SIDES; tt.push(k - SIDES, k2 - SIDES, k2, k - SIDES, k2, k); } }
+        for (let j = 0; j < SIDES; j++) { const c = Math.cos(TAU * j / SIDES), s = Math.sin(TAU * j / SIDES), n = u.map((x, k) => x * c + w[k] * s); tv.push(p[0] + r * n[0], p[1] + r * n[1], p[2] + r * n[2], n[0], n[1], n[2], Math.min(0.998, Math.max(0.002, p[3] / top)), p[4] / gap + n0 * shift); if (i) { const k = base + i * SIDES + j, k2 = base + i * SIDES + (j + 1) % SIDES; tt.push(k - SIDES, k2 - SIDES, k2, k - SIDES, k2, k); } }
       });
     });
-    return { glass: { v, t: new Uint32Array(T) }, tubes: { v: new Float32Array(tv), t: new Uint32Array(tt) } };
+    return { v: new Float32Array(tv), t: new Uint32Array(tt) };
   };
   /* o: { R, centre, s, off, w, h, deep, table, at, gap, top, tube } */
   const manifold = (m, o) => {
     if (!start()) return null; const { gl } = G; begin(o.w, o.h); const g3 = m.g3 || (m.g3 = ring(m, o.tube, o.gap, o.top)); texture('table', o.table); show('tube', g3.tubes, o, { at: o.at }); gl.enable(gl.BLEND); gl.depthMask(false); show('glass', g3.glass, o); gl.depthMask(true); return G.cv;
   };
-  C.flow3d = { cutaway, manifold };
+  /* the cooled wall of an engine: the liner as metal and the coolant in its channels as tubes. d: { g: answer of the task geom3d, paths: [[x, y, z, 0 to 1, s], ...] in mm }, o: { yaw, swing (all it must fit at, so that the size stays the same), pitch, w, h, table, at, gap } */
+  const jacket = (d, o) => {
+    if (!start()) return null; const { gl } = G, e = d.g, X = e.x_mm, x0 = X[0], x1 = X[X.length - 1], top = Math.max(...e.r_mm.map((r, i) => r + e.t_mm[i] + e.h_mm[i])), L = x1 - x0; begin(o.w, o.h);
+    const w = e.w_normal_mm.map((b, i) => 0.5 * Math.min(b, e.h_mm[i])), rad = Math.min(...w.filter(v => v > 0)), m = d.g3 || (d.g3 = { whole: round(X, e.r_mm.map((r, i) => r + e.t_mm[i])), tubes: tubes(d.paths, rad, o.gap, 1, 0) });
+    const R = turn(o.yaw, o.pitch), s = Math.min(...o.swing.map(a => turn(a, o.pitch)).map(R => Math.min(0.94 * o.w / (L * Math.abs(R[0][0]) + 2 * top * Math.abs(R[0][2])), 0.94 * o.h / (2 * top * Math.hypot(R[1][1], R[1][2]) + L * Math.abs(R[1][0]))))), V = { R, centre: [(x0 + x1) / 2, 0, 0], s, off: [0, 0], w: o.w, h: o.h, deep: 2 * L };
+    texture('table', o.table); show('metal', m.whole, V, { base: [0.34, 0.37, 0.42] }); show('tube', m.tubes, V, { at: o.at }); gl.disable(gl.BLEND); return G.cv;
+  };
+  C.flow3d = { cutaway, manifold, jacket };
 })(window.CAE);

@@ -139,6 +139,17 @@ On every engine fire it was compared with, the model predicted more coolant heat
 <figcaption>On the demo engine all three settle.</figcaption>
 </figure>
 
+### Coolant along the channels
+
+**Manifolds and jacket** has a video under the layout drawing. Marks run along every channel at the coolant speed of each place, slowed by the factor beside the slider, and the colour is the
+coolant temperature. It is drawn from the cooling run of the open design, so it follows your changes, and a yellow line says when the run is out of date. It shows where the coolant hurries and where it
+lingers. It is not a flow field: the run has one speed and one temperature for a section of the channel.
+
+<figure markdown>
+![The liner of the demo engine with its spiral channels, coloured by coolant temperature, and the player under it](../img/app/video-coolant.webp)
+<figcaption>Coolant in the channels of the demo engine, from the nozzle end to the injector. The outer wall is left off.</figcaption>
+</figure>
+
 ## When a check fails
 
 ### Hot wall over its limit

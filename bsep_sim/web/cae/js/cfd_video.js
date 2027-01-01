@@ -81,17 +81,21 @@
   const on = () => A.emb && A.emb.page === PAGE && A.tab === 'results' && A.mode === 'design';
 
   /* ---- data ---- */
+  const kept = {}, once = (k, f) => kept[k] || (kept[k] = f().catch(e => { delete kept[k]; throw e; }));      /* read once, for this page and for the videos in the others */
+  const movie = src => once(src, async () => {
+    const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'), fluid = bytes(m.fluid), dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bytes(v)]));
+    m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.frames = null; m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.play = P.schedule(m.times); m.cache = new Map(); m.lines = null; return m;
+  }), ringData = () => once('manifold', () => api('GET', '/api/cfd/movie?kind=manifold'));
   const load = async () => {
     const src = S.src; S.movie = null; S.err = ''; S.frame = 0; draw();
     try {
-      const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'); if (src !== S.src) return;
-      const fluid = bytes(m.fluid), dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bytes(v)]));
-      m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.play = P.schedule(m.times); m.cache = new Map(); m.lines = null; S.movie = m;
+      const m = await movie(src); if (src !== S.src) return;
+      S.movie = m;
     } catch (e) { if (src === S.src) S.err = e.message; }
     draw();
   };
   const loadManifold = async () => {
-    try { const d = await api('GET', '/api/cfd/movie?kind=manifold'); S.man = d; } catch (e) { S.err = e.message; }
+    try { S.man = await ringData(); } catch (e) { S.err = e.message; }
     draw();
   };
   const runs = async () => { try { const d = await api('GET', '/api/cfd/jobs'); S.runs = d.jobs.filter(j => j.name === 'nozzle_startup' && (j.state === 'finished' || j.state === 'stopped')); } catch (e) { S.runs = []; } draw(); };
@@ -100,7 +104,7 @@
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   /* 256 colours of a quantity: inferno for the temperature and viridis for the rest, or the rainbow (field_plot.js) */
   /* 'lines': thin lines on the dark background, so without the dark end of the colours */
-  const tables = {}, table = key => { const k = A.cmap + (key === 'T') + (key === 'lines'); return tables[k] || (tables[k] = (key === 'lines' ? C.fieldPal('field', 366).slice(110) : C.fieldPal(key === 'T' ? 'heat' : 'field', 256)).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))); };
+  const tables = {}, table = key => { const k = A.cmap + (key === 'T' || (/^(lines|warm)$/.test(key) ? key : '')); return tables[k] || (tables[k] = (key === 'lines' ? C.fieldPal('field', 366).slice(110) : key === 'warm' ? C.fieldPal('heat', 366).slice(110) : C.fieldPal(key === 'T' ? 'heat' : 'field', 256)).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))); };
   const field = (m, key, f) => (f < 0 ? m.S : m.F[f])[key], isLook = key => !!LOOKS[key];
   /* the last row in the gas at each column */
   const wallRow = m => m.wr || (m.wr = Int32Array.from({ length: m.nx }, (_, i) => { let j = 0; while (j < m.nr - 1 && m.fluidB[(j + 1) * m.nx + i]) j++; return j; }));
@@ -238,14 +242,19 @@
     if (pic) g.drawImage(pic, 0, 0, W, TALL); else NO3D(g); if (!isLook(key)) text(g, 'Outer side of the jet: where the gas passes Mach 1. The cut shows the field.', W - 40, 1010, 21, DIM, 'right');
   };
 
-  /* the built-in fuel manifold: the ring as glass, streamlines of the settled flow coloured by speed, marks that run along them, and a held close-up */
-  const manifold = (g, m, phase, cv) => {
+  /* times along the lines of the manifold, its size and its middle, once */
+  const timed = m => {
     if (!m.paths) {
       m.paths = m.lines.map(l => { let t = 0; return l.map((p, i) => { if (i) t += Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1], p[2] - l[i - 1][2]) / 1000 / Math.max(p[3], 0.05 * m.v_top); return [p[0], p[1], p[2], p[3], t]; }); });
       const V = m.surface.positions; let R = 0, x0 = 1e9, x1 = -1e9; for (let i = 0; i < V.length; i += 3) { R = Math.max(R, Math.hypot(V[i + 1], V[i + 2])); x0 = Math.min(x0, V[i]); x1 = Math.max(x1, V[i]); } m.R = R; m.xc = (x0 + x1) / 2;
       const times = m.paths.map(l => l[l.length - 1][4]).sort((a, b) => a - b); m.period = times[times.length >> 1];
     }
-    const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase * 1.6 + 0.3, th = Math.atan2(m.focus[2], m.focus[1]), k = cv.width / W;
+    return m;
+  };
+  /* the built-in fuel manifold: the ring as glass, streamlines of the settled flow coloured by speed, marks that run along them, and a held close-up */
+  const manifold = (g, m, phase, cv) => {
+    timed(m);
+    const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase + 0.3, th = Math.atan2(m.focus[2], m.focus[1]), k = cv.width / W;
     let turnTo = -Math.PI / 2 - th - wide; turnTo -= TAU * Math.round(turnTo / TAU);     /* the passage comes to the front by the shorter way round */
     const spin = wide + turnTo * z, tilt = mix(0.82, 0.62), c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 470 / m.R * mix(1, 3.6), R = [[0, c, -sn], [st, ct * sn, ct * c], [ct, -st * sn, -st * c]];     /* right, up, towards the viewer */
     const f = R.map(r => r[1] * m.focus[1] + r[2] * m.focus[2]), pic = C.flow3d.manifold(m, { w: cv.width, h: cv.height, R, centre: [m.xc, 0, 0], s: s * k, off: [-f[0] * s * z * k, (mix(0, -20) + f[1] * s * z) * k], deep: 3 * m.R, table: table('lines'), at: phase * 13, gap: m.period / 4, top: m.v_top, tube: 0.24 });
@@ -302,5 +311,13 @@
   });
   C.natPages[PAGE] = { title: 'Results: CFD videos', stage: 'nozzle', mount: () => { runs(); if (!S.movie) load(); else draw(); }, after: () => draw() };
   const after = C.STATE.RESULTS.findIndex(x => x.id === 'R.2d'); C.STATE.RESULTS.splice(after + 1, 0, { id: 'R.2e', label: 'CFD videos', emb: PAGE });
-  C.cfdVideo = { S, load, save };
+  /* ---- the pictures alone, without words and scale, for the videos in the pages (clips.js). The canvas is w wide in units of 1920 ---- */
+  const clear = cv => { const g = cv.getContext('2d'); g.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); g.globalAlpha = 1; g.fillStyle = BG; g.fillRect(0, 0, W, W); return [g, { x: 0, y: 0, w: W, h: W * cv.height / cv.width }]; };
+  const HELD = 24, FADE = 15;      /* frames: the end of the start-up stands still, then fades into its beginning, so that the loop has no jump */
+  const startup = (cv, m, key, i) => { const [g, box] = clear(cv), n = m.play.length; section(g, m, key, m.play[Math.min(i, n - 1)], box); const a = (i - n - HELD + 1) / (FADE + 1); if (a > 0) { g.globalAlpha = a; g.fillStyle = BG; g.fillRect(0, 0, W, W); section(g, m, key, m.play[0], box); g.globalAlpha = 1; } };
+  const flow = (cv, m, key, phase) => { const [g, box] = clear(cv); body(g, m, 'stream', key, phase, -1, box); };
+  const view3 = (a, tilt) => { const c = Math.cos(a), s = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt); return [[0, c, -s], [st, ct * s, ct * c], [ct, -st * s, -st * c]]; };
+  const turning = (cv, m, phase) => { const [g] = clear(cv); timed(m); const w = cv.width, h = cv.height, pic = C.flow3d.manifold(m, { w, h, R: view3(TAU * phase + 0.3, 0.82), centre: [m.xc, 0, 0], s: 0.56 * h / m.R, off: [0, 0], deep: 3 * m.R, table: table('lines'), at: phase * 12, gap: m.period / 4, top: m.v_top, tube: 0.24 }); if (pic) g.drawImage(pic, 0, 0, W, W * h / w); else NO3D(g); };
+  const jacket = (cv, d, phase, marks) => { const [g] = clear(cv), w = cv.width, h = cv.height, pic = C.flow3d.jacket(d, { w, h, yaw: -0.5 + 0.35 * Math.sin(TAU * phase), swing: [-0.85, -0.5, -0.15], pitch: 0.3, table: table('warm'), at: phase * marks, gap: d.time / marks }); if (pic) g.drawImage(pic, 0, 0, W, W * h / w); else NO3D(g); };
+  C.cfdVideo = { S, load, save, movie, ring: ringData, table, startup, flow, turning, jacket, length: m => m.play.length + HELD + FADE, time: (m, i) => 1e3 * m.times[m.play[Math.min(i, m.play.length - 1)]] };
 })(typeof window !== 'undefined' ? window : globalThis);
