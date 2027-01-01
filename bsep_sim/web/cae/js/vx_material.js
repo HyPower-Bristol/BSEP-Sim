@@ -14,6 +14,7 @@
   /* the property curves of a material, from the same store as the cards (br_material.js) */
   const waiting = new Set(), redraw = n => (A.mcurves[n] === null ? setTimeout(redraw, 200, n) : (waiting.delete(n), V.draw(), C.drawView()));
   const curves = n => {
+    if (!n) return false;      /* a design without a cooling jacket has no liner */
     const all = (A.mcurves = A.mcurves || {}); if (all[n] === null && !waiting.has(n)) { waiting.add(n); setTimeout(redraw, 200, n); }      /* a card asked first: it redraws only itself */
     if (all[n] !== undefined) return all[n]; all[n] = null;
     fetch('/api/materials/' + encodeURIComponent(n) + '/curves?n=60').then(r => (r.ok ? r.json() : Promise.reject(new Error('none')))).then(d => { all[n] = d; }, () => { all[n] = false; }).then(() => { C.BM.draw(); V.draw(); C.drawView(); }); return null;
@@ -123,7 +124,7 @@
       if (!m.L) return; const x = hot(m), a = along(m, 'T_wg', x), L = limit(m, m.cfg.liner);
       const two = m.t2.summary && m.t2.summary.wall_judged_T_max, margin = v => (L == null ? '' : v > L ? dT(v - L) + ' above' : dT(L - v) + ' under'), narrow = d.W < 420;
       /* one short line for each value where the picture is narrow */
-      const rows = [['Hottest wall ' + T(a), 'at x = ' + C.mmT(x, 1), margin(a), a]].concat(two ? [['Judged wall ' + T(two), '', margin(two), two]] : []).flatMap(z => (narrow ? [[z[0].replace(' wall', '') + (z[2] && ', ' + z[2]), z[3]]] : [[z[0] + (z[1] ? ' ' + z[1] : '')], [z[2] && z[2] + ' the limit', z[3]]])).filter(z => z[0]);
+      const rows = [['Hottest wall ' + T(a), 'at x = ' + C.mmT(x, 1), margin(a), a]].concat(two ? [['Judged wall ' + T(two), '', margin(two), two]] : []).flatMap(z => (d.W < 240 ? [[z[0].replace(' wall', '')], [z[2], z[3]]] : narrow ? [[z[0].replace(' wall', '') + (z[2] && ', ' + z[2]), z[3]]] : [[z[0] + (z[1] ? ' ' + z[1] : '')], [z[2] && z[2] + ' the limit', z[3]]])).filter(z => z[0]);
       d.raw('<rect x="3" y="' + (d.H - 23 - 16 * (rows.length - 1)) + '" width="' + (narrow ? 190 : 250) + '" height="' + (16 * rows.length + 3) + '" rx="4" fill="#fff" opacity=".9"/>');
       rows.forEach((z, i) => d.textPx(8, d.H - 10 - 16 * (rows.length - 1 - i), z[0], { a: 'start', sz: 11, b: z[1] != null, c: z[1] != null && z[1] > L ? 'bad' : 'ink', f: z[1] != null ? 'lim' : '' }));
     } };
@@ -131,11 +132,11 @@
     draw(d, m) {
       if (!m.L) return need; const L = limit(m, m.cfg.liner), xs = m.L.x, v = m.L.T_wg, lo = Math.min(...m.L.T_wc), hi = Math.max(...v, L || 0), y0 = lo - (hi - lo) * 0.3, y1 = hi + (hi - lo) * 0.18;
       d.frame(m.xmin, TK(y0), m.xmax, TK(y1), { free: true, pad: [44, 16, 44, 54] }); const rm = m.rAt(m.xmin), gh = (TK(lo) - TK(y0)) * 0.85; d.path([[m.xmin, TK(y0)]].concat(m.gxs.map(x => [x, TK(y0) + m.rAt(x) / rm * gh]), [[m.xmax, TK(y0)]]), { fill: 'var(--grid)', c: 'none' });
-      d.ticks({ x: 'x from the throat, ' + ku('Lmm'), y: ku('T'), fx: u => String(+KIND.Lmm.to(u / 1e3).toPrecision(3)) });
+      d.ticks({ x: 'x from the throat, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: ku('T'), fx: u => String(+KIND.Lmm.to(u / 1e3).toPrecision(3)) });
       if (L != null) d.path(xs.map((x, i) => [x, TK(v[i])]).concat(xs.map(x => [x, TK(L)]).reverse()), { fill: Math.max(...v) > L ? 'var(--crit)' : 'var(--mod)', c: 'none', op: 0.12 });
       d.path(xs.map((x, i) => [x, TK(v[i])]), { c: 'ink', w: 2.4 }); d.path(xs.map((x, i) => [x, TK(m.L.T_wc[i])]), { c: 'soft', w: 1.4 });
       d.key([['var(--ink)', 'Hot face'], ['var(--ink2)', 'Channel side']]);
-      if (L != null) { d.path([[m.xmin, TK(L)], [m.xmax, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.text(m.xmin, TK(L + (y1 - y0) * 0.025), 'Limit ' + T(L), { c: 'bad', f: 'lim' }); }
+      if (L != null) { d.path([[m.xmin, TK(L)], [m.xmax, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.text(m.xmin, TK(L + (y1 - y0) * 0.025), 'Limit ' + T(L), { a: 'start', c: 'bad', f: 'lim' }); }
       const i = v.indexOf(Math.max(...v)), x = xs[i], right = d.X(x) > d.W / 2; d.note(x, TK(v[i]), right ? -30 : 30, 30, 'Hottest ' + T(v[i]), {}); if (L != null) d.textPx(d.W - 8, 16, v[i] > L ? 'Most over the limit, 1-D: ' + dT(v[i] - L) : 'Least room, 1-D: ' + dT(L - v[i]), { a: 'end', b: 1, c: v[i] > L ? 'bad' : 'ink' }); const j = judged(m); if (L != null && j) d.textPx(d.W - 8, 30, 'Judged wall: ' + dT(Math.abs(j.margin)) + (j.margin < 0 ? ' over' : ' under'), { a: 'end', c: j.margin < 0 ? 'bad' : 'ink', sz: 11 });
     } };
 
@@ -168,7 +169,7 @@
       const on = picked(m); if (!on.length) return 'Tick one or more materials to see them here.'; const s = dropState(m, on); if (s) return s;
       const x = st(m), tw = m.wallAt(x), t1 = 2 * tw, ts = Array.from({ length: 13 }, (_, i) => t1 * i / 12), l = on.map((n, i) => ({ n, i, now: drop(m, n), p: ts.map(t => { const a = drop(m, n, t); return a && [t, TD(a.v)]; }).filter(Boolean) })).filter(a => a.now);
       if (!l.length) return 'No conductivity is held for the picked materials.'; const y1 = Math.max(...l.map(a => a.p[a.p.length - 1][1])) * 1.06, small = d.W < 520;
-      d.frame(0, 0, t1, y1, { free: true, pad: small ? [40 + 17 * l.length, 16, 44, 54] : [34, 260, 44, 54] }); d.ticks({ x: 'Liner thickness, ' + ku('Lmm'), y: ku('dT'), fx: u => String(+KIND.Lmm.to(u / 1e3).toPrecision(2)) });
+      d.frame(0, 0, t1, y1, { free: true, pad: small ? [40 + 17 * l.length, 16, 44, 54] : [34, 260, 44, 54] }); d.ticks({ x: 'Liner thickness, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: ku('dT'), fx: u => String(+KIND.Lmm.to(u / 1e3).toPrecision(3)) });
       d.path([[tw, 0], [tw, y1]], { c: 'mod', w: 1.6, dash: '5 4', same: true }); d.textPx(d.X(tw) - 6, d.Y(y1 * 0.94), 'Now ' + C.mmT(tw, 2), { a: 'end', c: 'mod' });
       l.forEach(a => { d.path(a.p, { c: colOf(a.i), w: 2.4, f: 'liner' }); dot(d, tw, TD(a.now.v), colOf(a.i)); });
       l.slice().sort((a, b) => b.now.v - a.now.v).forEach((a, j) => { const px = small ? 10 : d.W - 250, py = small ? 16 + j * 17 : 44 + j * 34; d.raw('<path d="M' + px + ' ' + (py - 4) + 'h14" stroke="' + colOf(a.i) + '" stroke-width="3"/>'); const t = nm(a.n); d.textPx(px + 20, py, (t.length > 34 ? t.slice(0, 33) + '…' : t), { a: 'start', sz: 11, f: 'liner' }); if (!small) d.textPx(px + 20, py + 14, d.both(dT(a.now.v) + ' now', 'n' + a.i), { a: 'start', sz: 11, c: 'soft' }); });
@@ -242,7 +243,7 @@
         if (!z) { d.textPx(cx, ty + ch / 2, 'No design found', { c: 'bad' }); return; }
         const p = pitch(z), half = p, H1 = z.tw + z.h, H2 = H1 + m.shellT, R = (x0, y0, x1, y1, fill, o) => d.path([[px(x0), py(y0)], [px(x1), py(y0)], [px(x1), py(y1)], [px(x0), py(y1)]], Object.assign({ fill, c: 'ink', w: 0.8 }, o));
         R(-half, 0, half, H1, d.hatch(col), { f: 'liner' }); R(-half, H1, half, H2, d.hatch(col, true)); [-p / 2, p / 2].forEach(u => R(u - cut(z) / 2, z.tw, u + cut(z) / 2, H1, V.COL.fluid));
-        const y = ty + ch - foot + 14; d.textPx(cx, y, 'Liner ' + C.mmT(z.tw, 2) + (cw < 270 ? '' : ', channel ' + fmt(KIND.Lmm.to(z.w / 1e3), 2) + ' × ' + C.mmT(z.h, 2)), { sz: 11 });
+        const y = ty + ch - foot + 14; d.textPx(cx, y, 'Liner ' + C.mmT(z.tw, 2) + (cw < 270 ? '' : ', channel ' + fmt(KIND.Lmm.to(z.w / 1e3), U.l === 'in' ? 3 : 2) + ' × ' + C.mmT(z.h, 2)), { sz: 11 });
         const below = (cw < 220 ? [Math.round(z.n) + ' channels', a.t != null ? 'Hot wall ' + T(a.t) : ''] : [Math.round(z.n) + ' channels' + (a.t != null ? ', hot wall ' + T(a.t) : '')]).filter(Boolean); below.forEach((t, j) => d.textPx(cx, y + 14 + 14 * j, t, { sz: 11 }));
         d.textPx(cx, y + 14 + 14 * below.length, i === 0 ? 'This design' : a.bad ? 'Limits not met' : a.open ? 'Limits met, not all checked' : 'Limits met', { sz: 11, c: a.bad ? 'bad' : i === 0 ? 'mod' : 'soft' });
       });

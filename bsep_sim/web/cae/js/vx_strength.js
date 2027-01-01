@@ -463,7 +463,7 @@
     id: 'pd-move', title: 'Movement of the bore along the engine', h: 300, wide: true, x: true, noScale: true, sub: m => (dist(m) ? 'outward is plus' : ''),
     draw(d, m) {
       const p = dist(m); if (!p) return noDist(m); const l = distRows(p), u = v => KIND.Lmm.to(v / 1e3), tol = p.tolerance != null ? p.tolerance * 1e3 : null, all = l.flatMap(r => [r.cut, r.plate]).concat(tol != null ? [tol, -tol] : [], [0]), lo = u(Math.min(...all)), hi = u(Math.max(...all)), q = 0.12 * (hi - lo || 1);
-      d.frame(l[0].x, lo - q, l[l.length - 1].x, hi + q, { free: true, pad: [40, 24, 44, 62] }); d.ticks({ x: 'x from the throat, ' + ku('Lmm'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)), y: 'Movement, ' + ku('Lmm'), fy: v => String(+v.toPrecision(3)) });
+      d.frame(l[0].x, lo - q, l[l.length - 1].x, hi + q, { free: true, pad: [40, 24, 44, 62] }); d.ticks({ x: 'x from the throat, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)), y: 'Movement, ' + ku('Lmm'), fy: v => String(+v.toPrecision(3)) });
       d.path([[l[0].x, 0], [l[l.length - 1].x, 0]], { c: 'soft', same: true });
       if (tol != null) [-1, 1].forEach(s => d.path([[l[0].x, u(s * tol)], [l[l.length - 1].x, u(s * tol)]], { c: 'bad', dash: '6 4' }));
       d.path(l.map(r => [r.x, u(r.plate)]), { c: 'soft', w: 1.6, dash: '4 3' }); d.path(l.map(r => [r.x, u(r.cut)]), { c: 'mod', w: 2.4 });

@@ -137,6 +137,7 @@
         const label = it.querySelector('.nt').textContent;
         step = name + ' tree: ' + label;
         (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
+        const vx = document.querySelector('#vx'); if (vx) { const o = new MutationObserver(() => { }); o.observe(vx.parentElement, { childList: true }); CAE.views.draw(); if (o.takeRecords().some(r => [...r.removedNodes].includes(vx))) note('VIEWS are moved when drawn again: the focus is lost, and WebKit scrolls the page while a view plays'); o.disconnect(); }
         if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
           if (!location.hash.endsWith('node=' + encodeURIComponent(CAE.STATE.slug(id)))) note('ADDRESS is ' + location.hash);
 if ([...document.querySelectorAll('#body,.topl>.lcol,#inpcol>.side')].map(e => e.innerText).join('').trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');

@@ -245,7 +245,7 @@
       const s = trState(m); if (s) return s; if (!m.L) return need; const r = tr(m), x = st(m), tw = m.wallAt(x), h = m.hAt(x), co = m.shellT, ms = moments(r, up), TK = v => KIND.T.to(v);
       const sets = ms.map(t => { const i = frameAt(r, t); return { t: r.frames.t[i], v: ['T_wg', 'T_wc', 'T_b', 'T_co'].map(k => TK(row(r, k, i, x))) }; }), all = sets.flatMap(z => z.v), [y0, y1] = span(all, 0.16), X1 = tw + h + co, x0 = -0.3 * tw;
       d.frame(x0, y0, X1, y1, { free: true, pad: [46, 14, 44, 54] }); box(d, x0, y0, 0, y1, V.COL.gas); box(d, 0, y0, tw, y1, d.hatch(V.COL.liner), { f: 'liner' }); box(d, tw, y0, tw + h, y1, V.COL.fluid); box(d, tw + h, y0, X1, y1, d.hatch(V.COL.shell, true));
-      d.ticks({ x: 'Depth from the hot face, ' + ku('Lmm'), y: ku('T'), fx: v => (v < 0 ? '' : String(+KIND.Lmm.to(v / 1e3).toPrecision(3))) });
+      d.ticks({ x: 'Depth from the hot face, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: ku('T'), fx: v => (v < 0 ? '' : String(+KIND.Lmm.to(v / 1e3).toPrecision(3))) });
       sets.forEach((z, j) => { const [a, b, c, o] = z.v, k = Math.min(0.08, 0.3 * tw); d.path([[0, a], [tw, b], [tw + k, c], [tw + h - k, c], [tw + h, o], [X1, o]], { c: MOMS[j], w: 2.2 }); });
       times(d, sets);
       d.textPx(d.X(tw / 2), d.Y(y0) - 8, 'Liner', {}); d.textPx(d.X(tw + h / 2), d.Y(y0) - 8, 'Coolant', {}); d.textPx(d.X(tw + h + co / 2), d.Y(y0) - 8, 'Outer wall', {});
@@ -254,7 +254,7 @@
   const runView = (id, up) => ({ id: 'run-' + id, title: 'Hot wall along the engine', sub: () => '1-D, at the same moments, engine wall below', h: 340, x: true, noScale: true, box: engineBox,
     draw(d, m) {
       const s = trState(m); if (s) return s; const r = tr(m), ms = moments(r, up), TK = v => KIND.T.to(v), X = r.frames.x_mm, sets = ms.map(t => { const i = frameAt(r, t); return { t: r.frames.t[i], v: r.frames.T_wg[i].map(TK), wc: r.frames.T_wc[i] }; });
-      const all = sets.flatMap(z => z.v), [a, b] = span(all, 0.06), y0 = a - (b - a) * 0.28, y1 = b + (b - a) * 0.08; chart(d, m.xmin, y0, m.xmax, y1, { x: 'x from the throat, ' + ku('Lmm'), y: ku('T'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) }, [46, 16, 44, 54]); ghost(d, m, y0, (a - y0) * 0.9);
+      const all = sets.flatMap(z => z.v), [a, b] = span(all, 0.06), y0 = a - (b - a) * 0.28, y1 = b + (b - a) * 0.08; chart(d, m.xmin, y0, m.xmax, y1, { x: 'x from the throat, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: ku('T'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) }, [46, 16, 44, 54]); ghost(d, m, y0, (a - y0) * 0.9);
       sets.forEach((z, j) => { const [xs, ys] = sorted(X, z.v); d.path(xs.map((x, i) => [x, ys[i]]), { c: MOMS[j], w: 2 }); });
       times(d, sets);
       const L = lim(m); if (L && TK(L) < y1) { d.path([[m.xmin, TK(L)], [m.xmax, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(m.xmin) + 4, d.Y(TK(L)) - 7, 'Limit ' + T(L), { a: 'start', c: 'bad' }); }
@@ -402,7 +402,7 @@
       const pts = []; if (r) pts.push([-tc, along(r.x_mm, r.T_surface, x), 'Coating face'], [0, along(r.x_mm, r.T_metal, x), 'Metal hot face']); else pts.push([0, at(m, 'T_wg', x), 'Hot face']);
       pts.push([tw, at(m, 'T_wc', x), 'Channel side']); const Tb = at(m, 'T_b', x), all = pts.map(p => TK(p[1])).concat(TK(Tb)), [y0, y1] = span(all, 0.2);
       d.frame(x0, y0, x1, y1, { free: true, pad: [46, 24, 44, 54] }); box(d, x0, y0, -tc - dep, y1, V.COL.gas); if (dep) box(d, -tc - dep, y0, -tc, y1, '#6b6258', { f: '' }); if (tc) box(d, -tc, y0, 0, y1, d.hatch('#e8d9a0', true), { f: 'o_ct o_coat' }); box(d, 0, y0, tw, y1, d.hatch(V.COL.liner), { f: 'liner' }); box(d, tw, y0, x1, y1, V.COL.fluid);
-      d.ticks({ x: 'Depth from the metal face, ' + ku('Lmm'), y: ku('T'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(2)) });
+      d.ticks({ x: 'Depth from the metal face, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: ku('T'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) });
       const line = pts.map(p => [p[0], TK(p[1])]); d.path(line.concat([[tw + 0.05 * tw, TK(Tb)], [x1, TK(Tb)]]), { c: 'ink', w: 2.4 });
       pts.forEach((p, i) => d.note(p[0], TK(p[1]), 20, i === pts.length - 1 ? -20 : i === 0 ? 24 : 34, p[2] + ' ' + T(p[1]), {}));
       d.note((tw + x1) / 2, TK(Tb), 0, -18, 'Coolant ' + T(Tb), {});

@@ -37,3 +37,4 @@
 #vxcmp .act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0}#vxcmp select{max-width:260px}
 .vxk i{display:inline-block;width:22px;height:0;border-top:2px solid var(--ink);margin-right:5px;vertical-align:4px}.vxk.o{color:#a21caf}.vxk.o i{border-top:2px dashed #a21caf}
 .vxct{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:4px 16px;margin-top:5px;overflow-x:auto}.vxct table{width:100%;align-self:start}.vxct td:first-child{white-space:nowrap}
+@media (max-width:760px){.vx figcaption{flex-wrap:wrap}.vx figcaption b{white-space:normal;min-width:0;flex:1 1 40%}.vx figcaption .sub{order:1;flex:1 1 100%;white-space:normal}.vx figcaption .sub:empty{display:none}}

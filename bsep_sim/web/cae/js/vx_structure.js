@@ -120,7 +120,7 @@
       const s = fig(m); if (!s || !m.S) return noFig(m); const x = stX(m, s), i = near(s.g.x_mm, x), g = s.g, tw = m.wallAt(x), hot = g.sigma_mis[i] - g.sigma_th[i], cold = g.sigma_mis[i] + g.sigma_th[i], sy = g.sy_hot[i]; if (s.u[i] == null) return noFig(m);
       const lo = Math.min(hot, -sy), hi = Math.max(cold, sy), r = hi - lo; d.frame(0, lo - 0.14 * r, tw, hi + 0.14 * r, { free: true, pad: [24, 24, 44, 60] });
       d.path([[0, d.y0], [tw, d.y0], [tw, d.y1], [0, d.y1]], { fill: d.hatch(V.COL.liner), c: 'none', op: 0.35 });
-      d.ticks({ x: 'Depth from the hot face, ' + ku('Lmm'), y: 'Axial stress, MPa', ny: 6, fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) });
+      d.ticks({ x: 'Depth from the hot face, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: 'Axial stress, MPa', ny: 6, fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) });
       d.path([[0, 0], [tw, 0]], { c: 'soft', same: true });
       [sy, -sy].forEach(v => d.path([[0, v], [tw, v]], { c: 'bad', dash: '6 4' })); say(d, d.X(tw) - 4, d.Y(sy) - 6, 'Yield at the hot face ±' + MPa(sy), { a: 'end', c: 'bad', f: 'cond' });
       d.path([[0, g.sigma_mis[i]], [tw, g.sigma_mis[i]]], { c: 'mod', dash: '3 3', f: 'co ts' }); say(d, d.X(0) + 6, d.Y(g.sigma_mis[i]) - 7, 'From the outer wall ' + MPa(g.sigma_mis[i]), { a: 'start', f: 'co ts', c: 'mod' });

@@ -160,7 +160,7 @@
       if (sat.length) d.path(sat.filter(q => q[0] > t0 && q[1] > p0).map(q => [tx(q[0]), yy(q[1])]), { c: 'bad', w: 2.4 });
       txt(d, d.X(tx(t0)) + 8, 34, 'Liquid', { a: 'start', b: 1, c: col }); txt(d, d.X(d.x1) - 6, 34, 'Supercritical', { a: 'end', c: 'soft' });
       /* a number stands at its point. Where two would cover each other, the second steps aside and a line leads back to its true place */
-      const seen = []; const list = pts.map(q => { const true_ = [d.X(tx(q.T)), d.Y(yy(q.p))], at = true_.slice(); while (seen.some(o => Math.hypot(o[0] - at[0], o[1] - at[1]) < 18)) at[0] += 20; seen.push(at); if (at[0] !== true_[0]) { line(d, [true_, at], { c: 'soft', w: 1, same: true }); d.circle(tx(q.T), yy(q.p), 2.5 / d.s, { fill: col, c: 'none' }); } return [at[0], at[1], stateText(q), col, s.f]; });
+      const seen = []; const list = pts.map(q => { const true_ = [d.X(tx(q.T)), d.Y(yy(q.p))], at = true_.slice(); const step = true_[0] > d.W - 60 ? -20 : 20; while (seen.some(o => Math.hypot(o[0] - at[0], o[1] - at[1]) < 18)) at[0] += step;      /* leftwards by the right edge, so that a number stays on the picture */ seen.push(at); if (at[0] !== true_[0]) { line(d, [true_, at], { c: 'soft', w: 1, same: true }); d.circle(tx(q.T), yy(q.p), 2.5 / d.s, { fill: col, c: 'none' }); } return [at[0], at[1], stateText(q), col, s.f]; });
       seen.forEach(p_ => d.boxes.push([p_[0] - 10, p_[1] - 10, p_[0] + 10, p_[1] + 10]));
       const mark = (T, p, t, dx, dy) => { d.circle(tx(T), yy(p), 4 / d.s, { fill: '#fff', c: 'ink', w: 1.6, same: false }); d.note(tx(T), yy(p), dx, dy, t, {}); };
       mark(r.boil, atm, 'Boils at 1 atm, ' + C.T(r.boil), 14, -8); mark(r.T_crit, r.p_crit, 'Critical point, ' + C.T(r.T_crit) + ', ' + bar(r.p_crit), tx(r.T_crit) > (d.x0 + d.x1) / 2 ? -14 : 14, 24);
@@ -249,7 +249,7 @@
         [[m.xmin, 'start', 6], [m.xt, 'start', 6], [m.xmax, 'end', -2]].forEach(([x, a, dx]) => { const v = fm(x); d.circle(x, yy(v), 3 / d.s, { fill: 'var(--mod)', c: 'none' }); txt(d, d.X(x) + dx, d.Y(yy(v)) + (v > 0.7 * hi ? 17 : -8), fmt(v, dp === 1 && v > 10 ? 1 : dp), { a, f }); });
         if (i === 0) txt(d, d.X(m.xt), pt - 5, 'throat', { c: 'soft' });
       });
-      xaxis(d, d.H - 40, nice(m.xmin, m.xmax, narrow ? 4 : 9), v => String(+KIND.Lmm.to(v / 1e3).toPrecision(4)), 'x from the throat, ' + ku('Lmm'));
+      const ux = KIND.Lmm.to(1e-3); xaxis(d, d.H - 40, nice(m.xmin * ux, m.xmax * ux, narrow ? 4 : 9).map(v => v / ux), v => String(+KIND.Lmm.to(v / 1e3).toPrecision(4)), 'x from the throat, ' + ku('Lmm'));
     }
   };
   const cur = m => clamp(A.cursor == null ? m.xt : A.cursor, m.xmin, m.xmax);
@@ -310,7 +310,7 @@
       const g = geoSweep(m, 'vx-pof', { of: [p.of] }); if (typeof g === 'string') return g;
       const mine = Object.assign({}, near, g.rows[0], { of: p.of, mine: true }), l = [rows[0], mine, best, rows[rows.length - 1]].sort((a, b) => a.of - b.of);
       const split = r => (tank ? [r.mdot_ox * burn / ox.rho * 1000, r.mdot_fuel * burn / fu.rho * 1000] : [r.mdot_ox, r.mdot_fuel]);
-      const P = [['Chamber temperature, ' + ku('T'), r => [KIND.T.to(r.tc_K)], 0, 'of'], ['Isp at sea level, s', r => [r.isp_amb_eff], 1, 'of'], [tank ? 'Tank volume, L' : 'Mass flow, ' + ku('M'), r => (tank ? split(r) : split(r).map(v => KIND.M.to(v))), tank ? 1 : 3, 'of md'], ['Throat diameter, ' + ku('Lmm'), r => [KIND.Lmm.to(r.d_t_mm / 1e3)], 1, 'dt']];
+      const P = [['Chamber temperature, ' + ku('T'), r => [KIND.T.to(r.tc_K)], 0, 'of'], ['Isp at sea level, s', r => [r.isp_amb_eff], 1, 'of'], [tank ? 'Tank volume, L' : 'Mass flow, ' + ku('M'), r => (tank ? split(r) : split(r).map(v => KIND.M.to(v))), tank ? 1 : 3, 'of md'], ['Throat diameter, ' + ku('Lmm'), r => [KIND.Lmm.to(r.d_t_mm / 1e3)], U.l === 'in' ? 3 : 1, 'dt']];
       px(d); const narrow = d.W < 700, cols = narrow ? 2 : 4, cw = d.W / cols, ch = d.H / (narrow ? 2 : 1);
       P.forEach(([name, get, dp, f], k) => { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch, base = y + ch - 40, top = y + 50, vmax = Math.max(...l.map(r => get(r).reduce((a, b) => a + b, 0))), sc = (base - top) / vmax, bw = Math.min(44, (cw - 20) / 4 - 8), step = (cw - 16) / 4;
         txt(d, x + cw / 2, y + 16, name, { b: 1 }); if (k === 2) txt(d, x + cw / 2, y + 32, 'oxidiser blue, fuel orange', { c: 'soft', sz: 11 });

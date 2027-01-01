@@ -66,7 +66,8 @@
   const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   /* text in px. Every label keeps its box, so that one placed later with K.note can keep clear of it */
   K.textPx = function (x, y, t, o) {
-    o = o || {}; const a = o.a || 'middle', w = width(t, o.sz); x = a === 'start' ? Math.min(x, this.W - w - 3) : a === 'end' ? Math.max(x, w + 3) : Math.max(w / 2 + 3, Math.min(this.W - w / 2 - 3, x)); const l = a === 'start' ? x : a === 'end' ? x - w : x - w / 2;
+    o = o || {}; const a = o.a || 'middle'; let w = width(t, o.sz); if (w > this.W - 6) { const sz = Math.max(8, Math.floor((o.sz || 11.3) * (this.W - 6) / w * 10) / 10); o = Object.assign({}, o, { sz }); w = width(t, sz); }      /* a line longer than the picture, on a phone, is set smaller */
+    x = a === 'start' ? Math.min(x, this.W - w - 3) : a === 'end' ? Math.max(x, w + 3) : Math.max(w / 2 + 3, Math.min(this.W - w / 2 - 3, x)); const l = a === 'start' ? x : a === 'end' ? x - w : x - w / 2;
     this.boxes.push([l - 2, y - 11, l + w + 2, y + 4]);
     return this.raw('<text x="' + N(x) + '" y="' + N(y) + '" text-anchor="' + a + '" fill="' + tone(o.c) + '"' + (o.b ? ' font-weight="600"' : '') + (o.sz ? ' style="font-size:' + o.sz + 'px"' : '') + '>' + t + '</text>', o.f);
   };
@@ -109,12 +110,12 @@
   /* a handle that can be dragged. o: f feature, axis 'x' or 'y', on(v, done): the place of the handle in the unit of the drawing while it moves and at the end.
      CAE.views.set(path, value) puts a value into the design from there: the cheap results follow while it moves, and the whole drag is one step of Undo */
   K.drag = function (x, y, o) { if (this.other) return this; const i = this.drags.push(Object.assign({ x, y }, o)) - 1; return this.raw('<circle data-drag="' + i + '" class="grip ' + o.axis + '" cx="' + N(this.X(x)) + '" cy="' + N(this.Y(y)) + '" r="5.5"><title>Drag to change</title></circle>', o.f); };
-  /* scales of a chart in a free frame: lines and numbers at round values. o: x and y names with their units, nx and ny how many, fx and fy how a number is written */
+  /* scales of a chart in a free frame: lines and numbers at round values. o: x and y names with their units, ux how many of the unit of the x name make one of the drawing, so that the numbers are round ones in it, nx and ny how many, fx and fy how a number is written */
   K.ticks = function (o) {
     if (this.other) return this; const nice = (a, b, n) => { const s0 = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(s0))), s = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= s0 * 0.999), t = []; for (let v = Math.ceil(a / s - 1e-9) * s; v <= b + s * 1e-9; v += s) t.push(Math.abs(v) < s * 1e-9 ? 0 : v); return t; };
     const fm = v => String(+v.toPrecision(6)), L = this.X(this.x0), R = this.X(this.x1), B = this.Y(this.y0), T = this.Y(this.y1); let w = 0;
     if (o.y != null) nice(this.y0, this.y1, o.ny || 4).forEach(v => { const t = (o.fy || fm)(v); w = Math.max(w, width(t, 11)); this.raw('<path d="M' + N(L) + ' ' + N(this.Y(v)) + 'H' + N(R) + '" stroke="var(--grid)" fill="none"/>').textPx(L - 5, this.Y(v) + 4, t, { a: 'end', sz: 11, c: 'soft' }); });
-    if (o.x != null) nice(this.x0, this.x1, o.nx || 5).forEach(v => { this.raw('<path d="M' + N(this.X(v)) + ' ' + N(B) + 'v4" stroke="var(--axis)" fill="none"/>').textPx(this.X(v), B + 16, (o.fx || fm)(v), { sz: 11, c: 'soft' }); });
+    const ux = o.ux || 1; if (o.x != null) nice(this.x0 * ux, this.x1 * ux, o.nx || 5).map(v => v / ux).forEach(v => { this.raw('<path d="M' + N(this.X(v)) + ' ' + N(B) + 'v4" stroke="var(--axis)" fill="none"/>').textPx(this.X(v), B + 16, (o.fx || fm)(v), { sz: 11, c: 'soft' }); });
     this.raw('<path d="M' + N(L) + ' ' + N(T) + 'V' + N(B) + 'H' + N(R) + '" stroke="var(--axis)" fill="none"/>'); if (o.x) this.textPx((L + R) / 2, B + 31, o.x, { c: 'soft' }); if (o.y) this.textPx(Math.max(4, L - w - 6), T - 9, o.y, { a: 'start', c: 'soft' }); return this;
   };
   /* a colour key along the top: [[colour, name]] */
@@ -176,7 +177,7 @@
     const tl = q('#top>.topl'); if (!tl) return; let el = q('#vx'); const m = C.model; shown = A.mode === 'design' && !A.emb ? now() : [];
     const ct = q('#content'), own = shown.length && ct.clientWidth > 860 && !q('.lcol', tl) ? qa(INP).filter(e => e.offsetParent) : [], next = !own.length ? '' : own.some(e => e.dataset.fit || e.dataset.col) ? 'above' : 'beside'; if (next !== beside) { beside = next; ct.classList.toggle('beside', next === 'beside'); ct.classList.toggle('above', next === 'above'); }      /* to see a change as it is typed: the views stay in sight beside the inputs of a card, and a card with few inputs goes above them */
     if (!shown.length) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'vx'; } const up = q('.lcol', tl) ? q('#vp') : q('#top'); if (up.nextElementSibling !== el) up.after(el);      /* the whole width under the picture and the inputs, or under the picture alone where a column of cards stands beside it */
+    if (!el) { el = document.createElement('div'); el.id = 'vx'; } let up = q('.lcol', tl) ? q('#vp') : q('#top'); if (up.nextElementSibling && up.nextElementSibling.id === 'vxcmp') up = up.nextElementSibling; if (up.nextElementSibling !== el) up.after(el);      /* the whole width under the picture and the inputs, or under the picture alone where a column of cards stands beside it. Behind the compare bar: a move on every draw takes the focus away */
     const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; const n = shown.filter(v => !v.wide).length; el.style.setProperty('--n', n === 4 ? 2 : n || 1); el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span>' + (v.play ? '<button class="bt sm" data-vxplay="' + v.id + '">Play</button>' : '') + '<button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
     el.dataset.n = shown.length;
     for (const v of shown) { const f = q('figure[data-v="' + v.id + '"]', el), on = big.has(v.id), b = q('[data-vxbig]', f); f.classList.toggle('big', on); if (b.textContent !== (on ? 'Smaller' : 'Larger')) b.textContent = on ? 'Smaller' : 'Larger'; }

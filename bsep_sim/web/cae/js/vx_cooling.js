@@ -18,7 +18,7 @@
   const through = { id: 'through', title: 'Temperature through the wall', sub: m => (m.L ? where(m) : ''), h: 300, at: true, noScale: true,
     draw(d, m) {
       if (!m.L) return need; const x = st(m), [a, b, c] = ['T_wg', 'T_wc', 'T_b'].map(k => KIND.T.to(at(m, k, x))), tw = m.wallAt(x), h = m.hAt(x), L = lim(m) && KIND.T.to(lim(m)), x0 = -0.35 * (tw + h * 0.5), x1 = tw + h * 0.5; d.frame(x0, Math.min(c, b) - 40, x1, Math.max(a, L || a) + 60, { free: true, pad: [30, 20, 44, 52] });
-      const B = (p, q, f) => d.path([[p, d.y0], [q, d.y0], [q, d.y1], [p, d.y1]], { fill: f, c: 'none' }); B(x0, 0, V.COL.gas); B(0, tw, d.hatch(V.COL.liner)); B(tw, x1, V.COL.fluid); d.ticks({ x: 'Depth from the hot face, ' + ku('Lmm'), y: ku('T'), fx: v => (v < 0 ? '' : String(+KIND.Lmm.to(v / 1e3).toPrecision(3))) });
+      const B = (p, q, f) => d.path([[p, d.y0], [q, d.y0], [q, d.y1], [p, d.y1]], { fill: f, c: 'none' }); B(x0, 0, V.COL.gas); B(0, tw, d.hatch(V.COL.liner)); B(tw, x1, V.COL.fluid); d.ticks({ x: 'Depth from the hot face, ' + ku('Lmm'), ux: KIND.Lmm.to(1e-3), y: ku('T'), fx: v => (v < 0 ? '' : String(+KIND.Lmm.to(v / 1e3).toPrecision(3))) });
       if (L) { d.path([[x0, L], [x1, L]], { c: 'bad', dash: '6 4', same: true }); d.textPx(d.X(x1) - 4, d.Y(L) - 6, 'Limit ' + C.T(lim(m)), { a: 'end', c: 'bad' }); }
       const t = Math.min(0.06, 0.25 * tw); d.path([[0, a], [tw, b], [tw + t, c + (b - c) * 0.25], [tw + 3 * t, c], [x1, c]], { c: 'ink', w: 2.2 }); d.note(0, a, -8, 30, 'Hot face ' + C.T(KIND.T.from(a))); d.note(tw, b, 14, -14, 'Channel wall ' + C.T(KIND.T.from(b))); d.textPx(d.X((tw + x1) / 2), d.Y(c) - 10, 'Coolant ' + C.T(KIND.T.from(c))); d.textPx(d.X(x0 / 2), d.H - 54, 'Gas', { c: 'soft' });
     } };

@@ -99,3 +99,15 @@ def test_solids_are_closed():
     assert half == pytest.approx(want / 2, rel=2e-3)
     assert push == pytest.approx(7 * 5)
     assert tube == pytest.approx(3.14159265 * 3 * 10, rel=2e-3)
+
+
+def test_ticks_are_round_in_the_unit_of_the_axis_name():
+    # 25.4 mm to the inch: a chart drawn in mm that says inches puts its numbers at 1, 2, 3 in
+    r = _node("const d=new K(400,300).frame(0,0,100,1,{free:true});const seen=[];d.ticks({x:'x, in',ux:1/25.4,fx:v=>{seen.push(v/25.4);return ''}});console.log(JSON.stringify(seen))")
+    assert r and all(abs(v - round(v)) < 1e-9 for v in r)
+
+
+def test_a_line_longer_than_the_picture_is_set_smaller_and_stays_inside():
+    r = _node("const d=new K(320,100).frame(0,0,1,1);d.textPx(160,50,'Pressure lost from the ring to the port: 0.35 bar, an estimate');"
+              "console.log(JSON.stringify([d.boxes[0],d.svg('a').includes('font-size')]))")
+    assert r[0][0] >= 0 and r[0][2] <= 320 and r[1]
