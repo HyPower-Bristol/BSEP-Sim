@@ -143,7 +143,7 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 Read these before you read the picture.
 
 - The [shock positions failed their check](../verification/plume-cfd.md#larger-block). No rocket plume was measured.
-- The solver is inviscid, takes the outside air as exhaust gas at 300 K and often does not settle. The table under the picture says for each point whether it converged, and the flags of the solver are listed. The pale part of the picture, behind the dashed line, is where the pressure still changes by more than 10 % from one step of the solver to later ones. Shock diamonds drawn there are an impression, not a result.
+- The solver is inviscid, takes the outside air as exhaust gas at 300 K and often does not settle. The table under the picture says for each point whether it converged, and the flags of the solver are listed. The pale part of the picture, behind the dashed line, is where the pressure still changes by more than 10 % from one step of the solver to later ones. Do not read values off the shock diamonds drawn there.
 - Where the nozzle separates, at a low chamber pressure or altitude, this frictionless picture does not show the separation correctly. The 1-D separation check is stated beside each point. At a very low outside pressure that check reads NOT CHECKED.
 - A point with a chamber pressure at or below the outside pressure has no solution and shows the error.
 - The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 3.5 behind it and 1.6 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
