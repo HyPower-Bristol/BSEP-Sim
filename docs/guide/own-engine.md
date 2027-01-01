@@ -27,8 +27,8 @@ The software takes the example engine with the same propellants and scales it. N
 | LOx and IPA | 1.5 | 1,805 K | 1,255 K |
 | LOx and methane | 3.0 | 1,322 K | 1,255 K |
 | LOx and RP-1 | 2.3 | 1,680 K | 1,255 K |
-| Nitrous oxide and ethanol | 3.0 | 1,192 K | 1,255 K |
-| Nitrous oxide and IPA | 3.5 | 1,278 K | 1,255 K |
+| Nitrous oxide and ethanol | 3.0 | 1,154 K | 1,255 K |
+| Nitrous oxide and IPA | 3.5 | 1,192 K | 1,255 K |
 
 With a mixture ratio of 1.2 the engine here starts at 1,524 K. :app-cooling: and :app-structure: have a red cross.
 

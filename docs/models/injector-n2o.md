@@ -105,7 +105,7 @@ The flow given is that of the liquid alone. At 15 °C and 36 bar, 10 % of the ma
 
 Fixed hardware freezes the area of a nitrous oxide injector with the same flux as the sizing above, \(C_d A = \dot m / G\). This is the drilled area times \(C_d\). A fire turns the flux round for the pressure drop at its own flow (`drop` in `injector/n2o.py`). LOx and the fuel keep Eq. (1).
 
-| 2 kN nitrous oxide and IPA example, 15 °C, 36 to 30 bar, 0.7957 kg/s | Frozen CdA |
+| 2 kN nitrous oxide and IPA example as it was at O/F 3.0, 15 °C, 36 to 30 bar, 0.7957 kg/s | Frozen CdA |
 |---|---:|
 | First version, density of the vapour, 91 kg/m³ | 76.28 mm² |
 | Second version, liquid formula, 877 kg/m³ | 24.53 mm² |
