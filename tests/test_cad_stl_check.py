@@ -58,10 +58,10 @@ def test_overhang_of_a_lying_tube_by_hand(tmp_path):
     """The crown of the bore: a strip of 2 x 42 degrees of arc hangs flatter than 42 degrees. The belly of the outside is the same strip less what lies on the plate, which
     counts up to 0.12 mm high: acos(1 - 0.12/14) = 7.5 degrees each way. 30 x (10 x 1.466 + 14 x 1.204) = 946 mm2."""
     m = trimesh.creation.annulus(10, 14, 30, sections=360)
-    r = K.check(save(tmp_path, m), build="+x")
+    r = K.check(save(tmp_path, m), build="+x", lim=dict(overhang_deg=45))      # 45 from horizontal, typed
     want = 30 * (10 * math.radians(84) + 14 * (math.radians(84) - 2 * math.acos(1 - 0.12 / 14)))
     assert want == pytest.approx(946, abs=1)
-    assert rows(r)["overhang area below the limit"]["value"] == pytest.approx(want, rel=0.02) and rows(r)["overhang area below the limit"]["state"] == "fail"
+    assert rows(r)["overhang area over the limit"]["value"] == pytest.approx(want, rel=0.02) and rows(r)["overhang area over the limit"]["state"] == "fail"
     b = {x["build"]: x for x in r["builds"]}
     assert b["+z"]["overhang_mm2"] == 0 and b["+z"]["height"] == 30 and b["+x"]["height"] == pytest.approx(28, abs=0.01) and b["-y"]["overhang_mm2"] == pytest.approx(want, rel=0.02)
 
@@ -71,11 +71,11 @@ def test_same_verdict_as_the_parts_the_software_builds(tmp_path):
     m = trimesh.creation.cone(12, 9, sections=90)
     m.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [1, 0, 0]))                                                                 # on its tip: 36.9 degrees all round
     f = save(tmp_path, m)
-    r, L = K.check(f), K.limits()
+    r, L = K.check(f, lim=dict(overhang_deg=45)), dict(K.limits(), overhang_deg=45)      # the parts are drawn to 45
     rep = dict(part="x", stl=str(f), topology=dict(watertight=True, components=1, inner_shells=0), voxel_mm=0.1, volume_mm3=1.0, bbox_min=[0] * 3, bbox_max=[1] * 3)
     c = next(x for x in checks.check(rep, L)["rows"] if x["name"].startswith("overhang"))
-    assert (c["value"], c["state"]) == (rows(r)["overhang area below the limit"]["value"], "fail")
-    assert L == {k: params.DEFAULTS[v] for k, v in dict(height="height_limit", overhang_deg="overhang_limit", min_wall="min_wall", min_channel="min_channel").items()}
+    assert (c["value"], c["state"]) == (rows(r)["overhang area over the limit"]["value"], "fail")
+    assert K.limits() == dict({k: params.DEFAULTS[v] for k, v in dict(height="height_limit", min_wall="min_wall", min_channel="min_channel").items()}, overhang_deg=checks.USUAL_ROOF)
 
 
 def test_trapped_powder(tmp_path):
@@ -189,3 +189,24 @@ def test_a_file_cut_short_is_incomplete(tmp_path):
         K.check(f)
     f.write_bytes(b"solid made by a program that starts a binary file this way".ljust(80, b"\0") + b[80:])          # some do
     assert len(K.load(f).faces) == n
+
+
+def test_the_limit_of_the_design_is_the_default_of_the_check(tmp_path, monkeypatch):
+    """Without a design limit the usual one holds, 55 degrees from vertical. A cone on its tip at 53.1 passes it, and fails a design limit of 45."""
+    from bsep_sim.server import stl_tasks
+    m = trimesh.creation.cone(12, 9, sections=90)
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [1, 0, 0]))
+    f = save(tmp_path, m)
+    monkeypatch.setattr(stl_tasks, "_file", lambda p: f)
+
+    class Ctx:
+        def progress(self, *a):
+            pass
+
+    class Cfg:
+        limits_profile, limits = None, None
+    row = lambda cfg, p={}: rows(stl_tasks.stl_check(cfg, dict(p, name=f.name), Ctx()))["overhang area over the limit"]
+    assert row(Cfg())["state"] == "pass" and "55 deg from vertical" in row(Cfg())["note"]
+    Cfg.limits = {"roof_min": {"min": 45.0}}
+    assert row(Cfg())["state"] == "fail" and "45 deg from vertical" in row(Cfg())["note"]
+    assert row(Cfg(), {"limits": {"overhang_deg": 35.0}})["state"] == "pass"      # a typed limit comes first

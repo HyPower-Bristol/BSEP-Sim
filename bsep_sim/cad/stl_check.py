@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bsep_sim.cad.checks import _tri_dist, overhang, row, size_row, support
+from bsep_sim.cad.checks import USUAL_ROOF, _tri_dist, overhang, row, size_row, support
 
 UNITS = dict(mm=1.0, cm=10.0, m=1000.0, inch=25.4)
 BUILDS = {"+x": (0, 1), "-x": (0, -1), "+y": (1, 1), "-y": (1, -1), "+z": (2, 1), "-z": (2, -1)}
@@ -28,7 +28,7 @@ CELLS = 40_000_000              # cells of the powder grid
 
 def limits():
     from bsep_sim.cad.params import DEFAULTS as D
-    return dict(height=D["height_limit"], overhang_deg=D["overhang_limit"], min_wall=D["min_wall"], min_channel=D["min_channel"])
+    return dict(height=D["height_limit"], overhang_deg=USUAL_ROOF, min_wall=D["min_wall"], min_channel=D["min_channel"])
 
 
 def _trimesh():
@@ -212,8 +212,8 @@ def check(path, build="+z", unit="mm", lim=None, spacing=SPACING, cells=CELLS):
     add("build height, mm", round(float(size[2]), 2), L["height"], bool(size[2] <= L["height"]), f"build direction {build}")
     tri = m.triangles.astype(np.float32)
     oh = overhang(tri, L["overhang_deg"])
-    add("overhang area below the limit, mm2", round(oh["significant_mm2"], 2), 0.0, not oh["significant_mm2"] > 0,
-        f"more than {oh['noise_deg']:g} deg under {L['overhang_deg']:g} deg from horizontal, in patches wider than 0.6 mm" + (f". The flattest is at {oh['significant_min_angle_deg']:.0f} deg" if oh["significant_mm2"] > 0 else ""))
+    add("overhang area over the limit, mm2", round(oh["significant_mm2"], 2), 0.0, not oh["significant_mm2"] > 0,
+        f"more than {oh['noise_deg']:g} deg over {90 - L['overhang_deg']:g} deg from vertical, in patches wider than 0.6 mm" + (f". The largest overhang is {90 - oh['significant_min_angle_deg']:.0f} deg" if oh["significant_mm2"] > 0 else ""))
     sp = support(tri, oh)
     add("support needed, mm3", round(sp["volume_mm3"], 1), None, True, f"straight columns under the largest patches ({len(sp['patches'])}, of which {sum(q['on'] == 'part' for q in sp['patches'])} above the part itself)" if sp["patches"] else "no patch needs support")
     p, f, gap = points(m, spacing)

@@ -282,7 +282,7 @@ def _checks(out):
     rows = [_c("length", d["total_length"] <= lim["length"] * (1 + 1e-6), f"{d['total_length'] * 1e3:.1f} mm, limit {lim['length'] * 1e3:.1f} mm"),
             _c("exit diameter", None if not lim["exit_diameter"] else d["exit_diameter"] <= lim["exit_diameter"] * (1 + 1e-6),
                f"{d['exit_diameter'] * 1e3:.1f} mm, " + (f"limit {lim['exit_diameter'] * 1e3:.1f} mm" if lim["exit_diameter"] else "no limit was given")),
-            _c("steepest wall", d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis at the steepest point of the wall, limit {lim['angle']:g} deg. Printed along the axis that is {90 - d['theta_n']:.1f} deg from horizontal"),
+            _c("steepest wall", d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis at the steepest point of the wall, limit {lim['angle']:g} deg. Printed along the axis that is an overhang of {d['theta_n']:.1f} deg from vertical"),
             _c(PRINT, None, "not run"),
             _c("separation at sea level", None if d["margin"] is None else d["margin"] >= lim["margin"],
                "outside the range of the criterion" if d["margin"] is None else f"exit pressure {d['margin']:.2f} times the separation pressure (Schmucker), limit {lim['margin']:g}"),
@@ -316,7 +316,7 @@ def check_print(cfg, out):
             got = {who: print_check(c) for who, c in pair.items()}
             last = got["best" if out["better"] else "start"]
             out["print"] = {who: {k: float(r[k]) for k in ("min_overhang_deg", "liner_min_mm", "rib_min_mm", "width_min_mm", "closeout_min_mm") if r.get(k) is not None} for who, r in got.items()}
-            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"smallest overhang {last['min_overhang_deg']:.1f} deg from horizontal, rib {last['rib_min_mm']:.2f} mm, channel width {last['width_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
+            row = _c(PRINT, not last["violations"], ". ".join(last["violations"]) or f"largest overhang {90 - last['min_overhang_deg']:.1f} deg from vertical, rib {last['rib_min_mm']:.2f} mm, channel width {last['width_min_mm']:.2f} mm, liner {last['liner_min_mm']:.2f} mm")
             if last["violations"] and got["start"]["violations"]:
                 row["detail"] += ". The starting design fails this check as well"
         except (ValueError, RuntimeError) as ex:

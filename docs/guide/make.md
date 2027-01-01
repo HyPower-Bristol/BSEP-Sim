@@ -27,7 +27,7 @@ A channel is a hole inside the part, and the metal over it is built on nothing. 
 
 The app gives the overhang from vertical: 0° is a vertical wall and 90° is a flat ceiling, so larger is harder to print. The config file holds the same angle from horizontal, as in the drawing above. The two add up to 90°, so a roof at 60° in the file reads 30° of overhang.
 
-The usual limit for a laser powder bed is an overhang of 55°, held as `limits.roof_min` of 35°. Ask your printer for theirs. A design without a limit reads NOT CHECKED, and **Set the usual print limits** fills in the missing ones. The printed channel has more overhang than its sections. [Print limits](../models/print-limits.md) explains why, and the table on the right shows both.
+The usual limit for a laser powder bed is an overhang of 55°, held as `limits.roof_min` of 35°. Ask your printer for theirs. A design without a limit reads NOT CHECKED, and **Set the usual print limits** fills in the missing ones. Every page of the app and every check gives the overhang from vertical against this one limit. The one exception is the check of a built [CAD part](../models/cad-parts.md#checks), which is held to 45° from vertical, or to your limit where that is stricter, because the parts are drawn to it. The printed channel has more overhang than its sections. [Print limits](../models/print-limits.md) explains why, and the table on the right shows both.
 
 ## Inputs
 
@@ -98,11 +98,11 @@ The mass is a lower bound, because it holds only the parts that the software dra
 | Data zip | the contour and tables together |
 | Design YAML | the config, to open again or share |
 
-STL files of the gas volume, the liner and the channels come from **CAD parts**, card **Design surfaces**, or from `bsep export`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+STL files of the gas volume, the liner and the channels come from **CAD export** under Make (**Write** on the Surfaces line, then **Download** beside each file, with its size), or from `bsep export`. A downloaded file is named for the design and the part, for example `demo_3kN_40bar_gas.stl`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
 
 ### Printable parts
 
-**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
+**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. The size of each built file is shown before the download. This needs extra software on a Mac or a Windows computer, which the page helps you install. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
 
 :app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 

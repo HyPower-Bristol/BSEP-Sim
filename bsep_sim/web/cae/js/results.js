@@ -187,7 +187,7 @@
   };
   /* [state, check] of the limits of one design that are broken or not checked: r is { t1, t2 } of the server */
   const cmpOpen = r => {
-    const s = (r.t2 || {}).summary || {}, L = [...new Map(((r.t1 || {}).limits || []).concat((r.t2 || {}).limits || []).map(l => [l.name, l])).values()], out = L.filter(l => !l.ok).map(l => ['Failed', l.label]);
+    const s = (r.t2 || {}).summary || {}, L = [...new Map(((r.t1 || {}).limits || []).concat((r.t2 || {}).limits || []).map(l => [l.name, C.shownLimit(l)])).values()], out = L.filter(l => !l.ok).map(l => ['Failed', l.label]);
     if (r.t2 && !L.some(l => l.name === 'T_wg_max')) out.push(['Not checked', 'Peak hot-wall temperature: no strength limit is held for this liner']);
     if (!r.t2) out.push(['Not checked', 'Hot wall and coolant: there is no cooling result']);
     L.filter(l => l.ok && l.close).forEach(l => out.push(['Not checked', l.label + ': close to the limit, and the one-dimensional value can read low']));
@@ -273,8 +273,8 @@
   };
   const messages = () => {
     const out = [], t1 = T1(), t2 = T2(), push = (sev, text, src) => out.push({ sev, text, src });
-    for (const l of [...(t1 ? t1.limits || [] : []), ...(t2 ? t2.limits || [] : [])]) if (l.ok === null) push('warn', C.unitText(l.not_checked) + '.', l.name); else if (!l.ok) { const k = l.unit === 'K' ? 'T' : l.unit === 'Pa' ? 'P' : l.unit === 'm' ? 'Lmm' : ''; const f = v => k ? kv(k, v) : fmt(v, 2) + ' ' + l.unit; push('err', l.label + ': ' + f(l.value) + ' is ' + (l.max != null && l.value > l.max ? 'above the limit of ' + f(l.max) : 'below the limit of ' + f(l.min)) + '. Source: ' + l.source + '.', l.name); }
-    if (t1) for (const c of t1.circuits || []) for (const k of (c.printability || {}).checks || []) if (!k.ok) push('err', k.label + ' is ' + (k.unit === 'm' ? C.mmT(k.value * 1e3, 2) + ', floor ' + C.mmT(k.min * 1e3, 2) : fmt(k.value, 2) + ' ' + (k.unit || 'mm') + ', limit ' + fmt(k.min, 2)) + ' (circuit ' + (c.index + 1) + '). Source: ' + k.source + '.', k.name);
+    for (let l of [...(t1 ? t1.limits || [] : []), ...(t2 ? t2.limits || [] : [])]) if (l.ok === null) push('warn', C.unitText(l.not_checked) + '.', l.name); else if (!l.ok) { l = C.shownLimit(l); const k = l.unit === 'K' ? 'T' : l.unit === 'Pa' ? 'P' : l.unit === 'm' ? 'Lmm' : ''; const f = v => k ? kv(k, v) : fmt(v, 2) + ' ' + l.unit; push('err', l.label + ': ' + f(l.value) + ' is ' + (l.max != null && l.value > l.max ? 'above the limit of ' + f(l.max) : 'below the limit of ' + f(l.min)) + '. Source: ' + l.source + '.', l.name); }
+    if (t1) for (const c of t1.circuits || []) for (let k of (c.printability || {}).checks || []) if (!k.ok) push('err', (k = C.shownLimit(k)).label + ' is ' + (k.unit === 'm' ? C.mmT(k.value * 1e3, 2) + ', floor ' + C.mmT(k.min * 1e3, 2) : fmt(k.value, 2) + ' ' + (k.unit || 'mm') + ', limit ' + fmt(k.min != null ? k.min : k.max, 2)) + ' (circuit ' + (c.index + 1) + '). Source: ' + k.source + '.', k.name);
     if (t1 && t1.feed) for (const [s, nm] of [['fuel', 'Fuel'], ['ox', 'Oxidiser']]) if (t1.feed[s] && t1.feed[s].available_for_jacket < 0) push('err', nm + ' delivery pressure is short by ' + kv('P', -t1.feed[s].available_for_jacket) + ' before the jacket.', 'feed');
     const hand = engine.s.hand; if (hand) for (const r of hand.rows) if (r.status === 'does not line up') push('warn', 'Hand check "' + r.quantity + '" does not line up: ' + (r.note || ''), 'hand');
     for (const f of [...(t1 ? t1.flags : []), ...(t2 ? t2.flags : []), ...(engine.s.losses ? engine.s.losses.flags || [] : [])]) push(/UNVALIDATED|extrapolat|STRUCTURES|FEED|WALL SUPERHEAT|NOT_|not converged/i.test(f) ? 'warn' : 'info', f, f);

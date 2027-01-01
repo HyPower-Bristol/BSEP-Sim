@@ -260,6 +260,8 @@ def result_limit_rows(res):
 
 
 def _limit_row(c):
+    if c["name"] == "roof_min":      # held from horizontal, read as overhang from vertical, as on every page of the app
+        c = dict(c, label="Channel roof overhang from vertical, as printed", value=90.0 - c["value"], min=None, max=None if c["min"] is None else 90.0 - c["min"])
     f, u = SHOWN.get(c["unit"], (1.0, c["unit"]))
     crit = " and ".join(f"{s} {num(c[b] * f, 4)} {u}" for s, b in ((">=", "min"), ("<=", "max")) if c[b] is not None)
     return [c["label"], f"{num(c['value'] * f, 4)} {u}", f"{crit} ({c['source']})", "PASS" if c["ok"] else "FAIL", "Design limits"]
