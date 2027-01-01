@@ -143,6 +143,13 @@ def test_cad_files_join_the_body_features(cfg, tmp_path):
     assert [r[1] for r in engraving.check_rows(P)][:2] == [True, True]
 
 
+def test_the_marks_of_the_showcase_are_inside_the_print_limits():
+    """The six on the CAD parts pass. The four that only the full render draws are NOT CHECKED, no pass and no fail."""
+    rows = engraving.check_rows(params.build_params(ROOT / "configs/showcase_4kN.yaml"))
+    assert [ok for _, ok, _ in rows] == [True] * 6 + [None] * 4, rows
+    assert all("full render only" in why for _, ok, why in rows if ok is None)
+
+
 def test_the_render_gets_the_lettering_unmirrored(cfg):
     marked = EngineConfig.model_validate(dict(cfg.model_dump(), engraving=spec(dict(text="L", size=0.02), dict(text="R", place="flange", size=0.006))))
     P = params.build_params(marked)

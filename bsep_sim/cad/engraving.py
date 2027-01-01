@@ -588,7 +588,7 @@ def cad_meshes(P, node_kind):
 
 
 def check_rows(P):
-    """[(mark name, ok, what)] for the part check: the print limits and the wall left under a cut."""
+    """[(mark name, ok, what)] for the part check: the print limits and the wall left under a cut. ok is None, NOT CHECKED, for a mark that the CAD parts leave out."""
     spec = P.get("engraving") or {}
-    return [(m["name"], not (m.get("error") or m["warnings"]), m.get("error") or " ".join(m["warnings"]) or "within the print limits")
+    return [(m["name"], None if m["place"] in RENDER_ONLY else not (m.get("error") or m["warnings"]), m.get("error") or " ".join(m["warnings"]) or "within the print limits")
             for m in build(P, spec, h=0.25)]
