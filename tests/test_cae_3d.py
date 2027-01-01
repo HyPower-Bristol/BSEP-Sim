@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """BSEP-Sim/CAE round 4, the 3-D engine viewport (web/cae/js/view3d.js, css/view3d.css, server/cae_geom3d.py)."""
+import json
 import re
 import shutil
 import subprocess
@@ -99,3 +100,14 @@ def test_finish_follows_the_material_and_the_choice():
     r = subprocess.run(["node", "-e", js, str(CAE / "js" / "view3d.js")], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "[true,true,true,true,true,true,true]"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_outer_wall_carries_the_heat_flux():
+    """The side view of a cut engine shows the outer wall only, so it needs the value too (regions: gas, liner, coolant, shell)."""
+    js = ("global.window=global;global.kd=global.ku=()=>'';global.niceTicks=(a,b)=>[a,b];global.interp=()=>1;global.CAE={A:{},interp:()=>1,dispU:(f,u)=>u,pressRange:()=>[0,1]};require(process.argv[1]);"
+          "const g={x:Float64Array.of(0,1),n:2},m={L:{x:[0,1],T_wg:[1,2],T_wc:[1,2],T_b:[1,2],q_MW_m2:[1,2],p_bar:[1,2]}};"
+          "console.log(JSON.stringify(['q','T_wg','p'].map(f=>CAE.view3d._build.fieldProfile(f,m,g).P.map(v=>!!v))));")
+    r = subprocess.run(["node", "-e", js, str(CAE / "js" / "view3d.js")], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [[False, True, True, True]] * 3

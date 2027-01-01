@@ -169,7 +169,7 @@ bsep datasheet configs/demo_3kN_40bar.yaml
 
 It holds performance, dimensions, wall temperatures, spare pressure, structural margins and print checks. Every row has a status for this engine, the evidence for the model and a source.
 
-The first row, **Design checks**, is the verdict of `bsep run` on the same design. It names every failed check, the checks that are open and those that need a decision, also where the sheet has no row for them. Examples are the coolant burnout margin, the limits of a coating and a stretch of wall outside the cooling jacket. Pressure-part checks that are open are counted. With `bsep report --datasheet` it holds the checks of start and stop as well.
+The first row, **Design checks**, is the verdict of `bsep run` on the same design. It names every failed check, the checks that are open and those that need a decision, also where the sheet has no row for them. Examples are the coolant burnout margin, the limits of a coating and a stretch of wall outside the cooling jacket. Pressure-part checks that are open are counted, without the fatigue life and the wall outside the jacket, which are named on their own. The row under Structures gives the same count. With `bsep report --datasheet` it holds the checks of start and stop as well.
 
 Limits of the design on the throat, the exit, the length and the spare pressures (`limits.fuel_p_margin`, `limits.ox_p_margin`) stand in their rows. A least spare pressure counts in the check of `bsep run` too. It is 0 or more, and a file with a negative one is refused. A value outside its limit is printed bold and red. In the app a sheet says that it is old when the inputs have changed since.
 
@@ -184,7 +184,7 @@ Where the hot wall comes close to its limit it is [judged with the 2-D wall sect
 
 If the design has a silica layer, the wall temperature is also given without it.
 
-The column **Evidence for the model (1 to 5)** holds the [validation rank](../status/index.md) of the model behind the number, with the id of its row, read from `docs/status/features.csv` each time a sheet is built. A value set in the design file has a dash. It says nothing about this engine and is never drawn in a pass colour. The heat flux has 5 because its model has been compared with measurements, and the heat flux of this engine still reads "not compared with a test". A result also has a dash when the comparison of its model was made on something else. The hot-wall temperature and the jacket pressure drop are such results: the cooling march was compared by heat flux and by the temperature rise of the coolant. The reason is in the source column.
+The column **Evidence for the model (1 to 5)** holds the [validation rank](../status/index.md) of the model behind the number in words, such as **4 Verified**. The report and the app take it from the same place (`bsep_sim/ranks.py`), so a number has one rank everywhere. A value set in the design file has a dash. It says nothing about this engine and is never drawn in a pass colour. The results of the cooling march have 4. The march was compared with measured heat flux, and no wall temperature was measured on a compared engine, as the source column says beside the wall temperature.
 
 When the design gives the throat, as a radius or with an imported contour, the throat is the input and the thrust is the calculated value.
 

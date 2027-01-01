@@ -52,7 +52,7 @@ The page says which of these is missing. The rest of the app works without them.
 
 1. Finish the design. It needs a `cooling` block and `structures.closeout_thickness`.
 2. Open **CAD parts** and choose a part. Build the coupon ring first, because it is small and shows whether your printer can make the channels.
-3. Read the checks, then download the STL.
+3. Read the checks, then download the STL. The button shows its size, and the file is named for the design and the part, for example `demo_3kN_40bar_coupon-ring.stl`.
 
 | Part | Voxel | What it is |
 |---|---:|---|
@@ -104,7 +104,7 @@ With `gas_wall` the demo engine loses up to 5 % of the width behind the throat, 
 |---|---|
 | Closed mesh, one body, no hidden voids | none allowed |
 | Height of the build | 300 mm |
-| Overhang more than 3° under 45° from horizontal | 0 mm² |
+| Overhang more than 3° over 45° from vertical, or over the design's `limits.roof_min` where that is stricter | 0 mm² |
 | Thinnest liner, closeout and rib | 0.8 mm |
 | Channels open at every height | the number in the design. Where a channel divides, the count must double at the tip of the divider and stay doubled |
 | Narrowest channel | 1.0 mm |
@@ -112,6 +112,8 @@ With `gas_wall` the demo engine loses up to 5 % of the width behind the throat, 
 | Coolant sealed from the gas and the outside | sealed |
 | Space that powder cannot leave | 0 mm³ |
 | Support needed | for information |
+
+The overhang limit of the parts is stricter than the usual print limit of 55° from vertical: the parts are drawn to hold 45°, with chamfers, teardrop bores and pointed roofs, so they print without support.
 
 **Fail** means that the measured size is under the limit. **Not checked** means that it could not be measured, or that the voxels are too coarse to show it. A wall of 0.8 mm needs voxels of 0.26 mm or less, a channel of 1.0 mm needs 0.33 mm and the overhangs need 0.3 mm. A line for information has no limit and is not counted as passed. A part passes when no line fails and none is left unchecked.
 
