@@ -92,14 +92,14 @@ def printed_differs(cfg_cool):
 
 
 def stress_fields(m, T1, E, nu, eth, w, b, t, h, dp):
-    """Nodal (xx hoop, zz axial, vm) stresses in Pa and eps_z of the generalized-plane-strain solve of
-    verify_wall_fea.solve_elastic on the Q1 mesh m with nodal temperatures T1 (same recovery as fea_cell)."""
-    from skfem import Basis, BilinearForm, ElementQuad1, ElementQuad2, ElementVector, FacetBasis, LinearForm, asm
+    """Nodal (xx hoop, zz axial, vm) stresses in Pa, eps_z and the nodal displacements (2, nodes) in m of the generalized-plane-strain solve of
+    verify_wall_fea.solve_elastic on the Q1 mesh m with nodal temperatures T1 . The stresses are read at the 2 x 2 Gauss points
+    of each cell, carried to its corners and averaged at the nodes, which leaves no ripples beside the sharp channel corners."""
+    from skfem import Basis, ElementQuad1, ElementQuad2, ElementVector, FacetBasis
     from skfem.helpers import sym_grad
-    from scipy.sparse.linalg import spsolve
     _, fea = _tools()
-    ib_s = Basis(m, ElementVector(ElementQuad2()), intorder=4)
-    ib_t = Basis(m, ElementQuad1(), intorder=4)
+    ib_s = Basis(m, ElementVector(ElementQuad2()), intorder=3)
+    ib_t = Basis(m, ElementQuad1(), intorder=3)
     eth_q = np.vectorize(eth)(np.asarray(ib_t.interpolate(T1)))
     eps = 1e-12
     f = m.facets_satisfying
@@ -115,19 +115,13 @@ def stress_fields(m, T1, E, nu, eth, w, b, t, h, dp):
     comp = {"xx": 2 * mu * G[0, 0] + lam * (tr + ez) - th3, "yy": 2 * mu * G[1, 1] + lam * (tr + ez) - th3,
             "xy": 2 * mu * G[0, 1], "zz": (lam + 2 * mu) * ez + lam * tr - th3}
 
-    @BilinearForm
-    def mass(u_, v_, _):
-        return u_ * v_
-
-    @LinearForm
-    def proj(v_, w_):
-        return w_["s"] * v_
-
-    M = asm(mass, ib_t).tocsc()
-    nod = {k: spsolve(M, asm(proj, ib_t, s=np.asarray(s))) for k, s in comp.items()}
+    fit = lambda p: np.stack([np.ones(p.shape[1]), p[0], p[1], p[0] * p[1]], axis=1)                      # noqa: E731
+    W = fit(m.refdom.p) @ np.linalg.inv(fit(ib_t.quadrature[0]))
+    shared = np.bincount(m.t.ravel())
+    nod = {k: np.bincount(m.t.ravel(), weights=(W @ np.asarray(s).T).ravel()) / shared for k, s in comp.items()}
     vm = np.sqrt(0.5 * ((nod["xx"] - nod["yy"]) ** 2 + (nod["yy"] - nod["zz"]) ** 2 + (nod["zz"] - nod["xx"]) ** 2)
                  + 3 * nod["xy"] ** 2)
-    return nod["xx"], nod["zz"], vm, float(ez)
+    return nod["xx"], nod["zz"], vm, float(ez), u[ib_s.nodal_dofs]
 
 
 def _stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st):
@@ -142,11 +136,11 @@ def _stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st):
     ws = cw.wall_stress(p_coolant=pc, p_gas=pg, T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), t=t, ell=w, w=b,
                         r=r, T_closeout=Tb, T_start=T_start, tensile_condition=ten, modulus_condition=mod,
                         allow_extrapolation=True, expansion_condition=exp)
-    hoop, axial, vm, ez = stress_fields(
+    hoop, axial, vm, ez, move = stress_fields(
         m, T, ws.E, ws.nu, lambda T_: al.thermal_strain(T_, True, exp) - al.thermal_strain(T_start, True, exp),
         w, b, t, h, pc - pg)
     sy = np.vectorize(lambda T_: al.yield_strength(T_, ten, True))(T)
-    return dict(hoop=hoop / 1e6, axial=axial / 1e6, vm=vm / 1e6, sy=sy / 1e6, dp_bar=(pc - pg) / 1e5, tensile=ten,
+    return dict(move=move, hoop=hoop / 1e6, axial=axial / 1e6, vm=vm / 1e6, sy=sy / 1e6, dp_bar=(pc - pg) / 1e5, tensile=ten,
                 expansion=exp, modulus=mod, T_end=float(al.range_K(ten)[1]))
 
 

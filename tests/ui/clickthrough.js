@@ -256,7 +256,7 @@ if ([...document.querySelectorAll('#body,.topl>.lcol,#inpcol>.side')].map(e => e
     }
     if (seen.size < 5) note('SECTOR looks the same in two colours');
     document.querySelector('#s3x').value = '40'; document.querySelector('#s3run').click(); await sleep(100); await wait(done('st-sec3')); await settle(); if (st() !== 'warn') note('SECTOR at a cold place gives ' + st());
-    CAE.openNode('5.3/cell'); await wait(done('st-fe')); await settle(); const cv = () => document.querySelector('#feV').toDataURL(), was = cv(); document.querySelector('[data-fek="use"]').click(); if (cv() === was) note('WALL CELL does not change its stress field');
+    CAE.openNode('5.3/cell'); await wait(done('st-fe')); await settle(); const cv = () => document.querySelector('#feV canvas').toDataURL(), was = cv(); document.querySelector('[data-fek="use"]').click(); if (cv() === was) note('WALL CELL does not change its stress field');
     CAE.openNode('5.3/sector'); engine.edit('operating.pc', engine.cfg.operating.pc * 0.97); await sleep(300); if (!pic().hidden || st() === 'pass') note('SECTOR of the old design stays on the page'); engine.undo(); await settle(); return [step];
   };
 
