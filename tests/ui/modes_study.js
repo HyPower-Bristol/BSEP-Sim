@@ -16,13 +16,13 @@ const R = (s, k) => [s, k, 'range'], CASES = {
   'sweep of two stages': { set: [R('nozzle', 'eps'), R('cooling', 'n')], method: 'sweep' },
   'value now outside its range': { set: [['cooling', 'n', 'range', { min: 27, max: 30 }]] },
   'solve on thrust, range on cooling': { set: [R('cooling', 'n')], q: ['d_t', 'fixed'] },
-  'all free': { all: 1 } };
+  'twelve free, the most a page runs': { all: 12, design: 1 }, 'all free, refused: an assumption': { all: 99 }, 'all design inputs free, refused: too many': { all: 99, design: 1 } };
 const run = async c => {
   const C = CAE, A = C.A, sl = ms => new Promise(r => setTimeout(r, ms)), flat = (o, p = '', out = {}) => { if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => flat(v, p ? p + '.' + k : k, out)); else out[p] = o; return out; };
   C.setTab('studies'); await C.selectNode('ST.board'); await sl(500); A.vars = {}; const S = C.study;
   if (c.q) { engine.setQ(c.q[0], { state: c.q[1], value: engine.cur(c.q[0]) }); await sl(1500); }
   const taken = [];
-  if (c.all) for (const s of ['combustion', 'nozzle', 'cooling', 'structure', 'injector']) for (const r of C.ROWS[s]) { if (r.head || r.html || r.type === 'choice' || r.hide && r.hide() || r.core && !['pc', 'of', 'eps'].includes(r.core) || !C.canRange(r) || C.rowVal(r) == null) continue; if (C.setChip(s, r.k, 'range')) taken.push(s + ' ' + r.k); }
+  if (c.all) for (const s of ['combustion', 'nozzle', 'cooling', 'structure', 'injector']) for (const r of C.ROWS[s]) { if (r.head || r.html || r.type === 'choice' || r.hide && r.hide() || r.core && !['pc', 'of', 'eps'].includes(r.core) || !C.canRange(r) || C.rowVal(r) == null || c.design && /^(operating\.eta_cstar|gas_side|deposit|structures)/.test(r.path || '') || taken.length >= c.all) continue; if (C.setChip(s, r.k, 'range')) taken.push(s + ' ' + r.k); }
   for (const [s, k, st, o] of c.set || []) { if (k === 'liner') { A.vars.liner = { state: 'range', stage: s, k, core: null }; continue; } const v = C.rowVal(C.ROWS[s].find(x => x.k === k || x.core === k)); if (!C.setChip(s, k, st, o || (st === 'limit' ? { min: v * 0.5, max: v * 2 } : undefined))) return { fail: 'could not set ' + s + ' ' + k }; }
   if (c.wall) A.vars['limit:T_wg_max'] = { stage: 'cooling', k: 'lim', ...c.wall };
   if (c.liners) A.materials = A.materials.filter(m => m.thermal_complete).slice(0, c.liners);      /* the app tries every liner, over 50 minutes */

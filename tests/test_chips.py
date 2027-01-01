@@ -194,6 +194,16 @@ def test_every_input_offering_range_is_covered():
     assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | {"operating.oxidizer"} | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
 
 
+def test_a_range_the_optimiser_may_not_use_is_named_before_the_run():
+    """The optimiser refuses assumptions and stand limits. The page says so with the name of the input, not its path in the file."""
+    from bsep_sim.optimise.spec import BLOCKED
+    js = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
+    caught = [re.compile(x.replace("\\/", "/")) for x in re.findall(r"(?:const held = vars\.find|assumed = vars\.filter)\(v => /(.+?)/\.test", js)]
+    assert len(caught) == 2
+    refused = [p for p in rows_offering_range() if p != "liner" and any(re.match(b, p) for b, _ in BLOCKED)]
+    assert "operating.eta_cstar" in refused and [p for p in refused if not any(c.search(p) for c in caught)] == []
+
+
 def test_a_label_that_changes_no_result_offers_no_range():
     """How the roughness was measured changes the flag and no number, so a study over it would show the same row three times."""
     text = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")

@@ -215,8 +215,12 @@
       if (!(v.hi > v.lo)) return bad('Range of ' + v.label + ': the lowest value must be below the highest.');
       if (open ? !(v.lo > least) : v.lo < 0 && v.hi > 0 && cfgVal(v.path) >= 0) return bad('Range of ' + v.label + ': the lowest value must be ' + (open ? 'above ' : 'at least ') + least + '.');
     }
-    const held = vars.find(v => /^feed\.p_(fuel|ox)_delivery$/.test(v.path));      /* spec.py BLOCKED: what the stand gives is a limit, not a design choice */
-    if (held && (['optimise', 'pareto', 'best'].includes(method) || method === 'sweep' && !fastSweep())) return bad(held.label + ' is what the stand supplies, so an optimiser may not choose it. Set Feed to Hold (or its chip to Fixed), and use the limit on spare fuel pressure.');
+    if (['optimise', 'pareto', 'best'].includes(method) || method === 'sweep' && !fastSweep()) {      /* spec.py BLOCKED: limits of the stand, assumptions and model constants are no design choices */
+      const held = vars.find(v => /^feed\.(p_(fuel|ox)_delivery|mdot_(fuel|ox)_max)$/.test(v.path)), assumed = vars.filter(v => /^(operating\.eta_cstar$|gas_side\.|deposit\.|losses\.|structures\.)/.test(v.path));
+      if (held) return bad(held.label + ' is what the stand supplies, so an optimiser may not choose it. Set Feed to Hold (or its chip to Fixed), and give the study a limit on it instead.');
+      if (assumed.length) return bad(assumed.map(v => v.label).join(', ') + ': an optimiser or a sweep of whole designs may not choose this. Assumptions, loads and the Structure inputs are given, not searched. Set the chip to Fixed for this study.');
+    }
+    if (['optimise', 'pareto', 'best'].includes(method) && A.stLimits && vars.length > A.stLimits.variables) return bad(vars.length + ' inputs are on Range and a study on this page takes ' + A.stLimits.variables + ' at most. Set some to Fixed, or a stage to Hold.');
     if (['optimise', 'best'].includes(method) && S.goals.length < 1) return bad('Choose a goal.');
     if (method === 'pareto' && S.goals.length < 2) return bad('A trade-off needs two goals.');
     if (['optimise', 'pareto', 'best', 'whatif', 'materials', 'opmap', 'solve'].includes(method) && !(engine.cfg.cooling || []).length) return bad('This study needs a cooling circuit.');
