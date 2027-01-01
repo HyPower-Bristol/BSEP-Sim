@@ -89,9 +89,9 @@
         CAE.editRow(stage, i, 1);
         const radio = document.querySelector('input[name=st][value="' + st + '"]'); if (!radio) continue;
         radio.click();
-        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered, and an input that is blank or zero has none to offer */
+        /* a Limit takes 1 to 2 and a Target 1, or values inside what the input accepts; a Range keeps the span offered, and an input that is blank or zero has none to offer */
         const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
-        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else { const hi = b.dataset.mm === 'max', to = v => (kind && KIND[kind] ? KIND[kind].to(v) : v), R = st === 'range' && CAE.rowRange(r), lo = R && to(R[0]), up = R && to(R[1]); b.value = !R || (lo <= 1 && up >= 2) ? (hi ? '2' : '1') : String(sig(lo + (up - lo) * (hi ? 0.5 : 0.25), 4)); } });
+        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else { const hi = b.dataset.mm === 'max', to = v => (kind && KIND[kind] ? KIND[kind].to(v) : v), R = CAE.rowRange(r), [lo, up] = R ? [to(R[0]), to(R[1])].sort((x, y) => x - y) : []; b.value = !R || (lo <= 1 && up >= 2) ? (hi ? '2' : '1') : String(sig(lo + (up - lo) * (hi ? 0.5 : 0.25), 4)); } });
         const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
         const ok = button('OK'); if (!ok) continue;
         ok.click(); await settle(); done.states++;
