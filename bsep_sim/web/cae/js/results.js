@@ -119,7 +119,7 @@
     } else if (HM.view === 'jacket') {
       const t = task('hm-jacket', 'cht_jacket', { quality: 'fast' }, false), d = t && t.d || (t && t.prev), s = d && d.summary;
       tools = '<button class="bt def sm" id="hm-jacket">Solve the whole cooled wall</button>';
-      body = taskBox(t, 'Solving the cooled wall') + (d ? '<div id="hmv"></div><div class="hint">The metal round every channel, solved in three dimensions with the coolant as one temperature a section, so a channel has one colour. The cut runs through the axis and meets the channels where they wind past it. ' + C.wk('cht-jacket', 'How it is solved') + '</div>'
+      body = taskBox(t, 'Solving the cooled wall') + (d ? '<div id="hmv"></div><div class="hint">UNVALIDATED: no measured wall has been compared. The metal round every channel is solved in three dimensions, with the corner radius and roof angle set in the design. The coolant is one temperature a section, so a channel has one colour. The cut runs through the axis and meets the channels where they wind past it. ' + C.wk('cht-jacket', 'How it is solved') + '</div>'
         : '<div class="empty">' + (t && t.busy ? 'One pitch of the wall over the whole length, about a minute.' : 'Press Solve for the temperature in the whole cooled wall, cut in half. About a minute.') + '</div>');
       if (d) { draw = () => C.jacketPics(q('#hmv'), d.picture); info = '<div class="two"><div>' + kv_('Hottest wall', kd('T', s.T_wg_max, 0), ku('T')) + kv_('at x', kd('Lmm', s.x_T_wg_max, 1), ku('Lmm')) + kv_('Coolant at the outlet', kd('T', s.T_out, 0), ku('T')) + kv_('Pressure drop', kd('P', s.dp, 2), ku('P')) + '</div><div></div></div>'; }
     } else {

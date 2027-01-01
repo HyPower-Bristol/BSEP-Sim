@@ -99,7 +99,8 @@
   /* ---- drawing on any canvas ---- */
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   /* 256 colours of a quantity: inferno for the temperature and viridis for the rest, or the rainbow (field_plot.js) */
-  const tables = {}, table = key => { const k = A.cmap + (key === 'T'); return tables[k] || (tables[k] = C.fieldPal(key === 'T' ? 'heat' : 'field', 256).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))); };
+  /* 'lines': thin lines on the dark background, so without the dark end of the colours */
+  const tables = {}, table = key => { const k = A.cmap + (key === 'T') + (key === 'lines'); return tables[k] || (tables[k] = (key === 'lines' ? C.fieldPal('field', 366).slice(110) : C.fieldPal(key === 'T' ? 'heat' : 'field', 256)).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))); };
   const field = (m, key, f) => (f < 0 ? m.S : m.F[f])[key], isLook = key => !!LOOKS[key];
   /* the last row in the gas at each column */
   const wallRow = m => m.wr || (m.wr = Int32Array.from({ length: m.nx }, (_, i) => { let j = 0; while (j < m.nr - 1 && m.fluidB[(j + 1) * m.nx + i]) j++; return j; }));
@@ -247,13 +248,13 @@
     const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase * 1.6 + 0.3, th = Math.atan2(m.focus[2], m.focus[1]), k = cv.width / W;
     let turnTo = -Math.PI / 2 - th - wide; turnTo -= TAU * Math.round(turnTo / TAU);     /* the passage comes to the front by the shorter way round */
     const spin = wide + turnTo * z, tilt = mix(0.82, 0.62), c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 470 / m.R * mix(1, 3.6), R = [[0, c, -sn], [st, ct * sn, ct * c], [ct, -st * sn, -st * c]];     /* right, up, towards the viewer */
-    const f = R.map(r => r[1] * m.focus[1] + r[2] * m.focus[2]), pic = C.flow3d.manifold(m, { w: cv.width, h: cv.height, R, centre: [m.xc, 0, 0], s: s * k, off: [-f[0] * s * z * k, (mix(0, -20) + f[1] * s * z) * k], deep: 3 * m.R, table: table('v'), at: phase * 13, gap: m.period / 4, top: m.v_top, tube: 0.16 });
+    const f = R.map(r => r[1] * m.focus[1] + r[2] * m.focus[2]), pic = C.flow3d.manifold(m, { w: cv.width, h: cv.height, R, centre: [m.xc, 0, 0], s: s * k, off: [-f[0] * s * z * k, (mix(0, -20) + f[1] * s * z) * k], deep: 3 * m.R, table: table('lines'), at: phase * 13, gap: m.period / 4, top: m.v_top, tube: 0.24 });
     if (pic) g.drawImage(pic, 0, 0, W, TALL); else NO3D(g);
     const band = g.createLinearGradient(0, 0, 0, 190); band.addColorStop(0.65, BG); band.addColorStop(1, 'rgba(13,17,23,0)'); g.fillStyle = band; g.fillRect(0, 0, W, 190);    /* the close-up runs under the title */
     if (z > 0.9) text(g, 'Close-up: jacket channels into the ring, and one passage out', 40, 150, 28);
     header(g, VIEWS.manifold, 'One settled solution (time average). Motion here is not change in time. Fuel from the ' + m.channels + ' jacket channels into the ring and out through ' + m.passages + ' passages.', m);
     const foot = g.createLinearGradient(0, 900, 0, TALL); foot.addColorStop(0, 'rgba(13,17,23,0)'); foot.addColorStop(0.35, BG); g.fillStyle = foot; g.fillRect(0, 900, W, 180);
-    scale(g, 'v', { label: 'Speed', unit: 'm/s', lo: 0, hi: m.v_top }, 40, 990, 760, 24);
+    scale(g, 'lines', { label: 'Speed', unit: 'm/s', lo: 0, hi: m.v_top }, 40, 990, 760, 24);
     text(g, 'Pressure drop ' + m.dp_bar.toFixed(2) + ' bar, channel flows within ' + (100 * m.spread).toFixed(1) + ' % of each other.' + (m.settled ? '' : ' Not settled.'), W - 40, 1010, 22, DIM, 'right');
   };
 

@@ -53,7 +53,7 @@ The flow is stepped in time until it stops changing, on a coarse grid first and 
 | One value of \(\gamma\) for the whole field | no reactions along the nozzle |
 | Supersonic at the exit | a result marked `SUBSONIC_EXIT` should not be used |
 | Throat wall radius up to about 4 throat radii | at 8 the solution did not converge |
-| The jet does not settle behind its first shocks | the app shows 3.5 exit diameters of it on the flow field |
+| The jet does not settle behind its first shocks | the solver compares the pressure over its last 400 iterations. From where it swings by more than 10 % the picture is pale and marked. On the demo engine that is 0.75 exit diameters behind the nozzle. By 1 to 1.5 diameters the swing is 24 %, and beyond 3.5, where the picture ends, over 100 % |
 | The plume mixes with exhaust gas, where a real one mixes with air | use its shape as a picture only. It never settles, because its edges are unstable |
 
 ## Use in the software

@@ -58,3 +58,4 @@ def test_plume_point_is_cropped_and_flagged(cfg):
     assert m["quads"].max() == len(m["x"]) - 1 and all(len(v) == len(m["x"]) and np.isfinite(v).all() for v in m["v"].values())
     assert out["one_d"]["p_amb"] == atmosphere.pressure(10e3) and out["one_d"]["pc"] == 16e5
     assert any(f.startswith("PLUME_SHOCKS_FAILED") for f in out["flags"])
+    assert 0.25 <= out["summary"]["plume_settled_d"] <= 3                     # the jet at the exit holds still, the shocks behind it do not

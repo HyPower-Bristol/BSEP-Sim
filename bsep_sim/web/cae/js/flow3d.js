@@ -18,7 +18,7 @@
     /* glass: seen best where it is edge on */
     glass: 'vec3 n=normalize(vN);float e=pow(1.0-abs(n.z),2.2),h=pow(max(dot(n.z<0.0?-n:n,normalize(vec3(-0.35,0.55,0.75))),0.0),60.0);float a=0.05+0.42*e;gl_FragColor=vec4(vec3(0.62,0.75,0.90)*a+0.35*h,a+0.35*h);',
     /* a tube: vA.x speed over the top of the scale, vA.y time of flight over the gap between two marks */
-    tube: LIGHT.replace('HARD', '30.0') + 'float q=fract(vA.y-uF),m=smoothstep(0.62,0.97,q)*(1.0-smoothstep(0.97,1.0,q));vec3 c=texture2D(uT,vec2(vA.x,0.5)).rgb;c=c*(0.34+0.14*up+0.42*d)+0.10*h;c=mix(c,c*1.25+vec3(0.55),0.75*m);gl_FragColor=vec4(c,1.0);'
+    tube: LIGHT.replace('HARD', '30.0') + 'float q=fract(vA.y-uF),m=smoothstep(0.62,0.97,q)*(1.0-smoothstep(0.97,1.0,q));vec3 c=texture2D(uT,vec2(vA.x,0.5)).rgb;c=c*(0.70+0.12*up+0.34*d)+0.10*h;c=mix(c,c*1.25+vec3(0.55),0.75*m);gl_FragColor=vec4(c,1.0);'
   };
   let G = null;
   const start = () => {

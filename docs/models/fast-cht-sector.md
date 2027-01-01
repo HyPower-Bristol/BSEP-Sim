@@ -70,7 +70,7 @@ With `curvature: true` the coefficient is raised on the outside of the bend and 
 - The cut runs through the axis, so it meets the channels where they wind past it.
 - A channel has one colour, the mean temperature of its coolant at that place.
 - The picture reads the solved values off the grid in straight lines. It adds no result of its own.
-- A channel whose width changes along the engine is solved with the width at each place.
+- A channel whose width changes along the engine is solved with the width at each place. One width for the whole stretch gave nearly the same hot wall: 1,134 against 1,136 K on the demo engine. The pressure drop was 1.96 against 2.56 bar.
 
 The same from Python:
 
@@ -93,7 +93,7 @@ Around the throat of the demo engine it gives
 | +10 mm | 1,043 K | 1,078 K | 648 K |
 | +20 mm | 992 K | 1,057 K | 630 K |
 
-The march gives a peak of 1,163 K. It is higher because Eq. (3) has the factor for the hot wall, which raises the cooling, and the march does not. With the same coolant coefficient a [2-D section](../verification/wall-2d-conduction.md) comes out hotter than the march. The metal over the ribs is 20 to 65 K hotter than the mean at the same station. The gap is smallest at the throat, where the ribs are thinnest.
+The march gives a peak of 1,163 K. It is higher because Eq. (3) has the factor for the hot wall, which raises the cooling, and the march does not. The [2-D section](heat-wall-section.md), which has the coefficient of the march, gives 1,191 K. Without the factor the 3-D solver gives 1,194 K, so the two agree to 3 K and the other 52 K come from the factor. No measurement says which is right, and the checks of the wall use the hotter 2-D value. With the same coolant coefficient a [2-D section](../verification/wall-2d-conduction.md) comes out hotter than the march. The metal over the ribs is 20 to 65 K hotter than the mean at the same station. The gap is smallest at the throat, where the ribs are thinnest.
 
 <a id="hand-calculation"></a>
 <a id="independent-2-d-finite-element-check"></a>

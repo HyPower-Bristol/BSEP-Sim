@@ -183,7 +183,7 @@
   /* the plume over altitude and chamber pressure: one solve of the fast solver per point, kept by C.task until the design changes, so the sliders only draw */
   const PL = S.pl, PL_ALT = { 10: [0, 3, 6, 10], 20: [0, 5, 10, 20], 40: [0, 10, 20, 30, 40], 86: [0, 20, 40, 60, 86] };
   const plPc = () => [PL.low, (PL.low + 100) / 2, 100].map(v => +(v / 100 * engine.cfg.operating.pc / 1e5).toFixed(3)), plAlt = () => PL_ALT[PL.top];
-  const plTask = (alt, pc, run) => C.task('nz-pl-' + alt + '-' + pc, 'flow', { plume: true, quality: 'fast', alt_km: alt, pc_bar: pc, crop_d: 6, crop_r: 3 }, { run, label: 'Plume at ' + alt + ' km, ' + kd('P', pc * 1e5, 1) + ' ' + ku('P'), stage: 'nozzle' });
+  const plTask = (alt, pc, run) => C.task('nz-pl-' + alt + '-' + pc, 'flow', { plume: true, quality: 'fast', alt_km: alt, pc_bar: pc, crop_d: 4, crop_r: 3 }, { run, label: 'Plume at ' + alt + ' km, ' + kd('P', pc * 1e5, 1) + ' ' + ku('P'), stage: 'nozzle' });
   const plPts = () => plAlt().flatMap((alt, a) => plPc().map((pc, p) => { const t = plTask(alt, pc, false); return { alt, pc, a, p, t: t && !t.old ? t : null }; })), plSolved = x => !!(x.t && x.t.d), plDone = x => plSolved(x) || !!(x.t && x.t.err);
   const plRun = async () => {
     if (PL.run) { PL.run.stop = true; if (PL.run.now && PL.run.now.busy) engine.cancel('flow'); PL.run = null; C.pageRefresh(true); return; }
@@ -207,7 +207,7 @@
     put(q('#plTbl'), '<div class="hint">Ambient ' + sig(KIND.P.to(o1.p_amb), 3) + ' ' + ku('P') + '(abs) (US Standard Atmosphere 1976). Nozzle flow by the 1-D separation check: ' + plSep(o1) + (o1.separated ? '. This inviscid picture does not show the separation correctly' : '') + '. Solver: ' + plOne(me) + '.</div>' + (d.flags || []).map(f => '<div class="hint">' + H(C.unitText(f)) + '</div>').join('') + tbl);
     const k = [me.t.key, PL.q, done, A.cmap, host.clientWidth, JSON.stringify(U)].join('|'); if (host._k === k) return; host._k = k;
     const all = []; pts.forEach(x => { const m = x.t && x.t.d && x.t.d.mesh; if (m) m.v[PL.q].forEach((v, i) => { if (m.x[i] > xe) all.push(v); }); }); all.sort((u, v) => u - v); const lo = all[0], hi = all[Math.floor(0.99 * (all.length - 1))], de = 2 * g.contour_r_mm[g.contour_r_mm.length - 1];      /* one colour scale over the solved points, of the plume alone, the top 1 % in its last colour */
-    C.flowPics(host, d, { q: PL.q, whole: true, lo, hi, above: C.fieldPal(PL.q === 'T' ? 'heat' : 'field').slice(-1)[0], wall: { x: g.contour_x_mm, r: g.contour_r_mm }, view: [-2 * de, xe + 6 * de, -1.6 * de, 1.6 * de] });
+    C.flowPics(host, d, { q: PL.q, whole: true, lo, hi, above: C.fieldPal(PL.q === 'T' ? 'heat' : 'field').slice(-1)[0], wall: { x: g.contour_x_mm, r: g.contour_r_mm }, view: [-2 * de, xe + 3.5 * de, -1.6 * de, 1.6 * de] });
   };
   document.addEventListener('input', e => { if (e.target.id === 'plA') PL.a = +e.target.value; else if (e.target.id === 'plP') PL.p = +e.target.value; else return; drawPlume(); });
 

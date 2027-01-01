@@ -101,5 +101,6 @@ def png(f, out):
             ax.spines[["top", "right"]].set_visible(False)
             ax.set(aspect="equal", xlabel=f["labels"][0].replace(", mm", " [mm]"), ylabel=f["labels"][1].replace(", mm", " [mm]"))
         fig.suptitle(f["title"], fontweight="bold")
+        fig.supxlabel("UNVALIDATED", fontsize=9, ha="right", x=0.99, color="#8a5a00")
         fig.savefig(out, format="png")
     return out

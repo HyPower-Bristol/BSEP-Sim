@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -523,7 +524,7 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
         n_first = FIRST_ORDER_IT if (lev == 0 and plume) else 0
         tol = TOL_FINAL if final else TOL_COARSE
         nst = STALL_IT[plume] // 20
-        hist, ints, state = [], [], "max_iterations"
+        hist, ints, state, last = [], [], "max_iterations", deque(maxlen=21)
         for it in range(MAX_IT[lev]):
             Us, res = sol.step(Us, CFL if it >= n_first else 1.5, it < n_first)
             it_total += 1
@@ -534,6 +535,9 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
             if it % 20 == 0:
                 hist.append(res)
                 ints.append(blocks[0].exit_integrals())
+                if final and plume:
+                    u = Us[1]
+                    last.append((g - 1) * (u[3] - 0.5 * (u[1] ** 2 + u[2] ** 2) / u[0]))
                 if progress:
                     progress((lev + min(1.0, it / MAX_IT[lev])) / len(levels),
                              f"level {lev + 1}/{len(levels)}, iteration {it}, residual {max(res):.1e}")
@@ -582,10 +586,25 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
               iterations=it_total, seconds=time.perf_counter() - t_start, converged=bool(nz_ok and pl_ok),
               nozzle_converged=bool(nz_ok), integral_drift=drift, levels=levels_out)
     if plume:
-        sm.update(residual_plume=float(res_final[1]))
+        sm.update(residual_plume=float(res_final[1]), plume_settled_d=_settled(blocks[1], last, contour))
     return FlowField(out, wall, sm, flags)
 
 
+def _settled(b, last, contour):
+    """How far behind the exit the jet holds still, in exit diameters: up to the first quarter diameter where the pressure of the last 400 iterations
+    swings by more than SETTLED of its mean, averaged over the cells within 1.5 exit radii of the axis. None: still further than the grid goes."""
+    P, d = np.array(last), 2 * float(contour.r[-1])
+    mid = lambda v: 0.25 * (v[1:, 1:] + v[:-1, 1:] + v[1:, :-1] + v[:-1, :-1])      # noqa: E731
+    x, r = (v if v.shape == P.shape[1:] else mid(v) for v in (b.x, b.r))
+    swing, x = np.ptp(P, axis=0) / P.mean(axis=0), (x - contour.x_exit) / d
+    for a in np.arange(0.0, float(x.max()), 0.25):
+        q = (x >= a) & (x < a + 0.25) & (r < 0.75 * d)
+        if q.any() and swing[q].mean() > SETTLED:
+            return float(a)
+    return None
+
+
+SETTLED = 0.10
 MAX_IT = (2500, 2500, 4000)
 STALL_IT = {False: 600, True: 400}     # iterations without a 30 percent residual drop = stalled (plume: shorter)
 FIRST_ORDER_IT = 300

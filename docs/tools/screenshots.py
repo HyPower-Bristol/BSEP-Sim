@@ -377,7 +377,7 @@ def cfd(b, url):
     time.sleep(1.5)
     b.shot(OUT / "nozzle-flow.webp", "#flMap")
     b.js("CAE.openNode('2.5/plume')")
-    b.js("void CAE.task('nz-pl-0-'+(engine.cfg.operating.pc/1e5),'flow',{plume:true,quality:'fast',alt_km:0,pc_bar:engine.cfg.operating.pc/1e5,crop_d:6,crop_r:3},{run:true,label:'Plume',stage:'nozzle'})")
+    b.js("void CAE.task('nz-pl-0-'+(engine.cfg.operating.pc/1e5),'flow',{plume:true,quality:'fast',alt_km:0,pc_bar:engine.cfg.operating.pc/1e5,crop_d:4,crop_r:3},{run:true,label:'Plume',stage:'nozzle'})")
     b.wait(SETTLED, 200)
     b.js("(()=>{const p=document.querySelector('#plP');p.value=p.max;p.dispatchEvent(new Event('input',{bubbles:true}));CAE.pageRefresh(true)})()")
     time.sleep(1.5)
