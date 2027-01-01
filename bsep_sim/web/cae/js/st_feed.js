@@ -225,7 +225,7 @@
       if (a === 'seg') { const p = at('feed_system.' + v + '.tank.p'); ed('feed_system.trapped', L.concat([{ name: 'Segment ' + (L.length + 1), side: v, volume: 1e-4, p, limit: 2 * p, T_env: 300 }])); }
     }
   });
-  const parseF = e => { const k = e.dataset.fk, v = e.value.trim(); if (k === 's') return v; if (!v && e.dataset.opt) return null; const x = num(v); return isNum(x) ? kn(k).from(x) : undefined; };
+  const parseF = e => { const k = e.dataset.fk, v = e.value.trim(); if (e.tagName === 'SELECT' || /\.source$/.test(e.dataset.fp)) return v;      /* 's' on a number is seconds */ if (!v && e.dataset.opt) return null; const x = num(v); return isNum(x) ? kn(k).from(x) : undefined; };
   document.addEventListener('change', e => {
     const t = e.target; if (!t.dataset) return;
     if (t.dataset.fp) { const v = parseF(t); if (v === undefined) { t.classList.add('bad'); return; } t.classList.remove('bad'); t.blur();

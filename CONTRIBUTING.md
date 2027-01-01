@@ -73,3 +73,9 @@ Before a tag, run the click-through of the app and commit its result, `tests/ui/
 bsep serve --port 8765
 node tests/ui/run.js
 ```
+
+`tests/ui/settings.js` changes every control of the pages that you name and lists what moved, what was refused and what broke:
+
+```
+node tests/ui/settings.js out.json demo_3kN_40bar 4.3,4.5
+```
