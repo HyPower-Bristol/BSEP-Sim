@@ -911,7 +911,7 @@ def test_overhang_view_shows_bad_angles_hot():
     src = (ROOT / "bsep_sim" / "web" / "cae" / "js" / "view.js").read_text(encoding="utf-8")
     fn = next(ln for ln in src.splitlines() if ln.strip().startswith("C.overhangRange"))
     band = next(ln for ln in src.splitlines() if ln.strip().startswith("const band = "))
-    code = ("const C={},NB=()=>12,palN=n=>Array.from({length:n},(_,i)=>i);" + fn + band +
+    code = ("const C={},NB=()=>12,palN=n=>Array.from({length:n},(_,i)=>i),fieldCols=()=>palN(NB());" + fn + band +
             "const m={ranges:{roof:C.overhangRange({checks:[{name:'roof_min',min:35}]})}};"
             "console.log(JSON.stringify([m.ranges.roof,[0,30,45,55,70].map(a=>band('roof',a,m)),C.overhangRange(null)]))")
     out = subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout

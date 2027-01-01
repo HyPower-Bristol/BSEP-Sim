@@ -20,7 +20,7 @@
     const ul = l => (l.length ? '<ul class="flagl">' + l.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : ''), all = list || [], loud = all.filter(f => LOUD.test(f)), rest = all.filter(f => !LOUD.test(f)); if (rest.length < 3) return ul(all);
     return ul(loud) + '<details class="notes"' + (A.notesOpen ? ' open' : '') + '><summary>' + rest.length + ' notes on the model</summary>' + ul(rest) + '</details>';
   };
-  document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.notes')) A.notesOpen = e.target.open; }, true);
+  document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.notes')) A[e.target.classList.contains('tables') ? 'sprayOpen' : 'notesOpen'] = e.target.open; }, true);
   /* is the card on the screen: a card of a branch that is not open does no work */
   C.cardShown = id => { const e = q('#' + id); return !!(e && e.offsetParent); };
   /* a page that waits for a block or a switch: what it holds after that, and the way in. The main action of the branch is the same button, so on a branch page the one
@@ -271,7 +271,7 @@
       const els = card('sec-els', k === 'orifice' ? 'orifice' : typed() ? 'injector-types' : 'injector', k === 'orifice' ? 'Orifice injector' : 'Injector elements', k === 'orifice' ? 'holes per side, sized at the design point' : typed() ? TYPES[typeOf()].toLowerCase() + ', sized at the design point' : 'swirl elements, sized at the design point', '<div id="injTypeBox"></div><div id="injTbl"></div>');
       const spray = k === 'orifice' ? (p.ox === 'N2O' ? card('sec-spray', 'n2o-eq', 'N2O flow models and jets', 'SPI, HEM and NHNE for the chosen holes', '<div id="n2oMod"></div><div id="orJets"></div>') : card('sec-spray', 'orifice', 'Jets', 'velocity and momentum at the design point', '<div id="orJets"></div>'))
         : typed() ? card('sec-spray', 'injector-types', 'Jets and mixing', 'velocity, momentum and mixing at the design point', '<div id="injJets"></div>')
-        : c(has, 'sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<div id="injSpray"></div><div id="injJets"></div>', ANY, ['Velocity and momentum of each jet', 'Cone angle and film']);
+        : c(has, 'sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<details class="notes tables"' + (A.sprayOpen ? ' open' : '') + '><summary>Tables: film, pressure drop and jet velocities</summary><div id="injSpray"></div><div id="injJets"></div></details>', ANY, ['Velocity and momentum of each jet', 'Cone angle and film']);
       return skeleton(els
         + c(has, 'sec-types', 'injector-types', 'Element types', 'each type sized for this engine from start values', '<div class="act"><button class="bt sm def mainact" id="injCmp">Compare element types</button></div><div id="cmpBars"></div><div id="cmpTbl"></div>', ANY, ['Passage sizes of each element type for this engine', 'Which types can be built'])
         + '<div class="xyt needx" id="sec-ring">' + cap('injector-layout', 'Ring', 'elements of this ring on the face') + '<div class="cbd"><div id="ringDraw"></div><div id="ringTbl"></div></div></div>'

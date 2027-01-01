@@ -159,7 +159,7 @@ def test_a_high_model_rank_does_not_read_as_a_pass_for_this_engine(demo_ds, monk
     """The heat flux: its model is checked, and this engine has not been fired."""
     from bsep_sim.report import pdf
     w = by(demo_ds, "Peak hot-wall heat flux")
-    assert w.rank.startswith("4") and w.status == "UNVALIDATED" and w.engine == "not compared with a test"
+    assert w.rank.startswith("5") and w.status == "UNVALIDATED" and w.engine == "not compared with a test"
     html = D.to_html(demo_ds)
     row = next(r for r in html.split("<tr>") if "Peak hot-wall heat flux" in r)
     cells = re.findall(r'<td class="([^"]*)">([^<]*)</td>', row)

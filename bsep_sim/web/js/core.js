@@ -41,8 +41,11 @@ const KIND = {
   Lm: { to: v => U.l === 'in' ? v / 0.0254 : v, from: v => U.l === 'in' ? v * 0.0254 : v, u: () => U.l === 'in' ? 'in' : 'm' },
   Lum: { to: v => U.l === 'in' ? v * 1e3 / 0.0254 : v * 1e6, from: v => U.l === 'in' ? v * 0.0254 / 1e3 : v / 1e6, u: () => U.l === 'in' ? 'mil' : 'µm' },
   F: { to: v => v * UNITS.f[U.f][0], from: v => v / UNITS.f[U.f][0], u: () => UNITS.f[U.f][1] },
-  M: { to: v => v * UNITS.m[U.m][0], from: v => v / UNITS.m[U.m][0], u: () => UNITS.m[U.m][1] }
+  M: { to: v => v * UNITS.m[U.m][0], from: v => v / UNITS.m[U.m][0], u: () => UNITS.m[U.m][1] },
+  Ov: { to: v => 90 - v, from: v => 90 - v, u: () => '°', flip: true }      // a roof angle is held from horizontal and shown as overhang from vertical
 };
+/* a print check or limit as it is shown: the floor of the roof angle reads as a ceiling of the overhang */
+const shownCheck = k => (k.name !== 'roof_min' ? k : Object.assign({}, k, { label: 'Overhang from vertical', value: 90 - k.value, min: null, max: k.min == null ? null : 90 - k.min }));
 const kdig = (k, v) => { const a = Math.abs(v); if (k === 'P') return a >= 100 ? 0 : a >= 1 ? 1 : 2; if (k === 'T' || k === 'dT') return a >= 100 ? 0 : 1; return dig(v) };
 const kd = (k, si, dp) => { if (!isNum(si)) return '-'; const v = KIND[k] ? KIND[k].to(si) : si; return fmt(v, dp === undefined || ((k === 'P' || k === 'T' || k === 'dT') && dp > 0) ? kdig(k, v) : dp) };   // one precision per kind: pressure 100+ whole, else 1 (2 below 1); temperature whole above 100
 const infoBtn = t => '<button type="button" class="infob" data-info="' + String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" aria-label="More information" aria-expanded="false">i</button>';

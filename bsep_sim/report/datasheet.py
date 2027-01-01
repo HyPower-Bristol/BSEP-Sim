@@ -30,7 +30,7 @@ LEGEND = ("Design checks: the same table as in the report.  input: set in the de
 # start of the quantity -> the topic of ranks.py that holds the rank of its model ("" = a value of the design file)
 TOPIC = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "delivered", "Isp, sea level, delivered": "delivered", "Isp, sea level": "perf", "Chamber pressure": "", "O/F": "",
          "Total propellant flow": "perf", "Fuel flow": "perf", "Oxidiser flow": "perf", "Throat diameter, given": "", "Throat diameter": "contour", "Exit diameter": "contour", "Engine length": "contour",
-         "Characteristic length": "", "Thrust, sea level, 1-D": "perf", "Peak hot-wall": "wall-temp", "Coolant outlet": "wall-temp", "Jacket pressure drop": "wall-temp", "Coolant Reynolds number": "coolant-range",
+         "Characteristic length": "", "Thrust, sea level, 1-D": "perf", "Peak hot-wall heat flux": "heat-flux", "Peak hot-wall": "wall-temp", "Coolant outlet": "wall-temp", "Jacket pressure drop": "wall-temp", "Coolant Reynolds number": "coolant-range",
          "Critical over actual heat flux": "boiling", "Fuel pressure margin": "feed", "Oxidiser pressure margin": "feed", "Min yield": "stress", "Minimum yield": "stress", "Hot-face Melan": "stress",
          "Wall LCF": "life", "Smallest channel": "print-limits", "Minimum rib": "print-limits", "Liner thickness": "print-limits", "Dry mass": "mass-volumes", "Jacket volume": "mass-trapped",
          "Pressure-part checks": "st-proof-burst", "Design checks": ""}

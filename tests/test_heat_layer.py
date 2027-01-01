@@ -141,7 +141,7 @@ def test_the_card():
     d = json.loads(json.dumps(tier3.TASKS["layer"](cfg, {}, Ctx())))
 
     def show(c, ans):
-        job = dict(script="r16_layer.js", cfg=json.loads(c.model_dump_json()), tasks={} if ans is None else dict(layer=ans), ids=["layerBody", "layer-r", "layer-K"], steps=[{"card": "layer"}, {"stage": "cooling"}])
+        job = dict(script="r16_layer.js", cfg=json.loads(c.model_dump_json()), tasks={} if ans is None else dict(layer=ans), ids=["layerBody", "layer-key", "layer-r", "layer-K"], steps=[{"card": "layer"}, {"stage": "cooling"}])
         p = subprocess.run([shutil.which("node"), str(ROOT / "tests/cae_cards.js")], input=json.dumps(job), capture_output=True, text=True, encoding="utf-8")
         assert p.returncode == 0, p.stderr[-500:]
         return json.loads(p.stdout)

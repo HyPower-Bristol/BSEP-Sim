@@ -253,7 +253,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
 
     @app.get("/api/collector")
     def collector_mesh(r_in: float, x_head: float, area: float, n_channels: int, side: float | None = None, side_end: float | None = None,
-                       blend: float | None = None, passages: int | None = None, bore: float | None = None, angle: float | None = None, version: str | None = None, stl: bool = False):
+                       blend: float | None = None, passages: int | None = None, bore: float | None = None, angle: float | None = None, version: str | None = None, stl: bool = False, name: str = ""):
         """The built-in manifold's inner fluid volume (mm in, mm out; side, side_end, blend and bore in mm, angle in deg)."""
         try:
             if not (0 < r_in < 2000 and abs(x_head) < 1e4 and 0 < area < 1e6 and 0 < n_channels < 5000 and all(v is None or 0 <= v <= 50 for v in (side, side_end, blend, bore))
@@ -269,7 +269,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
         except ValueError as e:
             return JSON(dict(error=str(e)), status_code=400)
         if stl:
-            return Response(collector.stl(V, F), media_type="model/stl", headers={"Content-Disposition": "attachment; filename=manifold_fluid_volume.stl"})
+            stem = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in name)[:60] or "engine"
+            return Response(collector.stl(V, F), media_type="model/stl", headers={"Content-Disposition": f'attachment; filename="{stem}_manifold_fluid_volume.stl"'})
         return JSON(dict(_tris(V, F), sizes=used, volume_mm3=volume, tuned=collector.tuned(n_channels, area)))
 
     eng_params = {}      # as body_params below, for the engraving page

@@ -29,6 +29,7 @@
   const nameNow = () => { const id = current(); if (id === 'custom') return 'edited heat load'; if (id === 'design') return 'design heat load' + (H_.name ? ' (' + H_.name + ')' : ''); return OPTS.find(o => o.id === id).name + ', what-if'; };
   const apply = id => {
     const o = patches().find(x => x.id === id); if (!o) return; const p = o.patch;
+    engine.s.lastEdit.path = null;      /* each choice is its own step of Undo, also when two come within a second */
     engine.edit({ 'gas_side.scale': p.scale, 'gas_side.ratio_table': p.table, 'gas_side.model': p.model, 'gas_side.ratio_smooth': id === 'design' && !!((engine.base || {}).gas_side || {}).ratio_smooth, deposit: p.deposit ? JSON.parse(JSON.stringify(p.deposit)) : null });
     C.log('Heat-load basis: ' + o.lab + (id === 'design' ? '' : ' (what-if)') + '.', 'k');
   };

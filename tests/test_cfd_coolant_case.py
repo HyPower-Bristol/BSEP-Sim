@@ -210,7 +210,9 @@ def test_section_pictures(case, tmp_path):
     ps, rho = cc.planes(tmp_path / "p")
     f = cc.fields.load(tmp_path / "p", next(p for p in ps if p.name == "throat"), rho)
     assert len(f["x"]) == nw * nh and len(f["triangles"]) and f["speed"] == pytest.approx(5) and f["p"] == pytest.approx(2)
-    assert np.ptp(f["x"]) < case.meta["w"][0] * 1e3
+    s = case.meta["cut_s"]["throat"]
+    w, h, t = (np.interp(s, case.meta["s"], case.meta[k]) * 1e3 for k in ("w", "h", "t"))
+    assert np.ptp(f["x"]) == pytest.approx(w) and (f["y"].min(), f["y"].max()) == pytest.approx((t, t + h))      # up to the four walls
 
 
 def test_section_temperatures(case, tmp_path):

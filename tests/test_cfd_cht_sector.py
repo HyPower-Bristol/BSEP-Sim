@@ -309,3 +309,26 @@ def test_odd_counts_and_straight_channels(cut, eng):
     runs, _ = cs.solve_jacket(res, "fast", windows=[win], return_field=True, helix=0.0)
     one = cs.wall_section(runs, res.contour)["channels"]
     assert len(one) == 1 and one[0]["side"] == 1 and np.ptp(one[0]["x"]) == pytest.approx(38e-3, rel=0.05)
+
+
+@pytest.mark.parametrize("r1", [30e-3, 60e-3, 15e-3])      # cylinder, widening and narrowing cone
+def test_hot_map_stripe_follows_the_pitch_where_the_radius_changes(r1):
+    """A hot face that depends on the place across the pitch alone: the map must wrap it by the pitches wound so far, worked out here by hand."""
+    from types import SimpleNamespace
+    r0, t, beta, n, nn, L = 30e-3, 0.8e-3, math.radians(40.0), 20, 64, 0.08
+    x = np.linspace(0.0, L * 0.9, 400)
+    m = x / 0.9                                                             # meridian arc
+    s = np.linspace(-0.01, L / math.cos(beta) + 0.01, 900)
+    r_s = r0 + (r1 - r0) * np.clip((L - s * math.cos(beta)) / L, 0, 1)
+    T = np.tile(1000 + 100 * np.cos(2 * math.pi * ((np.arange(nn) + 0.5) / nn - 0.5)), (s.size, 1))
+    mp = dict(m_prof=m, x_prof=x, x_r=x, r_c=r0 + (r1 - r0) * m / L, liner=t, n_channels=n, beta=beta, m_hi=L, s=s, s0=s[0], ds=s[1] - s[0], nn=nn,
+              pitch_n=2 * math.pi * (r_s + t) / n * math.cos(beta), T_hot=T, q_hot=T)
+    out = cs.hot_wall_map(SimpleNamespace(maps=mp, stations=dict(x=np.array([0.01, 0.06]))), 30, 32)
+    mq = out["x"] / 0.9
+    r = r0 + (r1 - r0) * mq / L
+    if r1 == r0:
+        turned = (mq - L) / (r0 + t)
+    else:
+        turned = L / (r1 - r0) * np.log((r + t) / (r1 + t))
+    u = turned * n * math.tan(beta) / (2 * math.pi) + out["c"][None, :].T
+    assert out["T_hot"] == pytest.approx(1000 + 100 * np.cos(2 * math.pi * u.T), abs=0.5)

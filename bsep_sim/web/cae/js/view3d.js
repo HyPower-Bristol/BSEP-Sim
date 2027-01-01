@@ -438,15 +438,15 @@
     for (const k in this.caps) { applyField(this.caps[k].mesh, this.F); this.pushVal(this.caps[k].mesh); }
   };
   VP.lutUpdate = function () {
-    const gl = this.gl, pal = (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT), key = A.cmap + '|' + C.NB(); if (this.lutKey === key) return; this.lutKey = key;
-    const nb = C.NB(), px = new Uint8Array(nb * 4); C.palN(nb).forEach((h, i) => { const c = hex(h); px.set([c[0] * 255, c[1] * 255, c[2] * 255, 255].map(Math.round), i * 4); });
+    const gl = this.gl, f = this.F && this.F.id, cols = C.fieldCols(f), key = cols[0] + cols[cols.length - 1] + '|' + cols.length; if (this.lutKey === key) return; this.lutKey = key;
+    const nb = C.NB(), px = new Uint8Array(nb * 4); cols.forEach((h, i) => { const c = hex(h); px.set([c[0] * 255, c[1] * 255, c[2] * 255, 255].map(Math.round), i * 4); });
     gl.bindTexture(gl.TEXTURE_2D, this.lut); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, nb, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   };
   VP.renderLegend = function () {
     const F = this.F, el = this.leg; if (!F) { el.hidden = true; el.innerHTML = ''; return; }
     const pal = A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT, lv = []; for (let i = 6; i >= 0; i--) lv.push(F.lo + (F.hi - F.lo) * i / 6);
-    el.hidden = false; el.innerHTML = '<div class="lt">' + H(F.name) + '</div><div class="lsc"><div>' + C.swatch(C.palN(C.NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(F.id, v) + '</span></div>').join('') + '</div></div><div class="lu">' + H(F.unit || '') + '</div>'
-      + (this.st.flow ? '<div class="lk"><div class="lu" style="margin-top:4px;border-top:1px solid #bbb;padding-top:3px">Particles: coolant T, K</div><div class="pgrad" style="background:linear-gradient(90deg,' + pal.join(',') + ')"></div><div class="prow"><span>' + Math.round(this.tbRange()[0]) + '</span><span>' + Math.round(this.tbRange()[1]) + '</span></div></div>' : '') + C.legStrip(H(F.name + (F.unit ? ', ' + F.unit : '')), F.lo, F.hi, v => fmtv(F.id, v));
+    el.hidden = false; el.innerHTML = '<div class="lt">' + H(F.name) + '</div><div class="lsc"><div>' + C.swatch(C.fieldCols(F.id)) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(F.id, v) + '</span></div>').join('') + '</div></div><div class="lu">' + H(F.unit || '') + '</div>'
+      + (this.st.flow ? '<div class="lk"><div class="lu" style="margin-top:4px;border-top:1px solid #bbb;padding-top:3px">Particles: coolant T, K</div><div class="pgrad" style="background:linear-gradient(90deg,' + pal.join(',') + ')"></div><div class="prow"><span>' + Math.round(this.tbRange()[0]) + '</span><span>' + Math.round(this.tbRange()[1]) + '</span></div></div>' : '') + C.legStrip(H(F.name + (F.unit ? ', ' + F.unit : '')), F.lo, F.hi, v => fmtv(F.id, v), C.fieldCols(F.id));
   };
   VP.tbRange = function () { const L = this.model && this.model.L; if (!L) return [293, 600]; const a = L.T_b.filter(Number.isFinite); return [Math.min(...a), Math.max(...a)]; };
 
@@ -512,7 +512,7 @@
   };
   /* the Metal and Full render looks of the plain view draw the finished engine (js/hero.js) in place of the engine's parts and caps */
   VP.hero = function () {
-    if ((this.opts.ext && this.g && !this.g.nb) || !(C.HERO && V.looks && this.shiny() && !this.F && this.g)) return false; const look = V.looks.look(), s = this.st;
+    if ((this.opts.ext && this.g && (!this.g.nb || this.g.raw.bare)) || !(C.HERO && V.looks && this.shiny() && !this.F && this.g)) return false; const look = V.looks.look(), s = this.st;
     return look === 'full' || (look === 'metal' && (this.bu || this.whole || (s.liner && s.closeout && s.alpha >= 0.98 && !s.axial && !s.cross && !s.gas && !s.flow)) && !(C.FIT && C.FIT.paint()));      // cut open or taken apart, the Metal look shows the engine's own parts
   };
   VP.heroDraws = function () {
@@ -789,9 +789,9 @@
     const gr = x.createLinearGradient(0, 0, 0, h), dark = V.looks && V.looks.look() === 'full'; gr.addColorStop(0, cv('--body-top')); gr.addColorStop(0.45, cv('--body-mid')); gr.addColorStop(0.82, '#9fb2cc'); gr.addColorStop(1, cv('--body-bot')); x.fillStyle = gr; x.fillRect(0, 0, w, h); if (dark) V.looks.paint(x, w, h);
     x.drawImage(this.acc && !this.acc.hidden ? this.acc : this.canvas, 0, 0, w, h); x.drawImage(this.tri, 12 * k, h - 132 * k, 120 * k, 120 * k);
     const F = this.F; if (F) {
-      const pal = A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT, bx = 14 * k, by = 12 * k, bw = 96 * k, bh = 12 * 13 * k + 34 * k; x.fillStyle = '#fff'; x.fillRect(bx, by, bw, bh); x.strokeStyle = '#444'; x.strokeRect(bx, by, bw, bh);
+      const bx = 14 * k, by = 12 * k, bw = 96 * k, bh = 12 * 13 * k + 34 * k; x.fillStyle = '#fff'; x.fillRect(bx, by, bw, bh); x.strokeStyle = '#444'; x.strokeRect(bx, by, bw, bh);
       x.fillStyle = '#000'; x.font = (11.5 * k) + 'px Verdana,sans-serif'; x.fillText(F.name, bx + 8 * k, by + 15 * k); x.font = (10 * k) + 'px Verdana,sans-serif';
-      { const nb = C.NB(), pn = C.palN(nb); for (let i = 0; i < nb; i++) { x.fillStyle = pn[nb - 1 - i]; x.fillRect(bx + 8 * k, by + (24 + i * 144 / nb) * k, 15 * k, 144 / nb * k + 0.6 * k); } }
+      { const nb = C.NB(), pn = C.fieldCols(F.id); for (let i = 0; i < nb; i++) { x.fillStyle = pn[nb - 1 - i]; x.fillRect(bx + 8 * k, by + (24 + i * 144 / nb) * k, 15 * k, 144 / nb * k + 0.6 * k); } }
       x.fillStyle = '#000'; for (let i = 0; i <= 12; i++) x.fillText(fmtv(F.id, F.lo + (F.hi - F.lo) * (12 - i) / 12), bx + 30 * k, by + (26 + i * 12) * k); x.fillText(F.unit || '', bx + 8 * k, by + (24 + 13 * 12 + 8) * k);
     }
     x.fillStyle = '#fff'; x.font = (10.5 * k) + 'px Verdana,sans-serif'; const L = this._cap.split('\n'); L.forEach((l, i) => x.fillText(l, 140 * k, h - (12 + (L.length - 1 - i) * 14) * k)); return c;
@@ -836,7 +836,7 @@
 
   /* a signature of the geometry itself, so an edit that leaves the engine shape alone does not rebuild the GPU meshes */
   const sum = a => { let t = 0; for (const v of a || []) t += v == null ? 0 : v; return Math.round(t * 1e4) / 1e4; };
-  const geomSig = G => [G.n_stations, G.n_channels, G.x_mm[0], G.x_mm[G.x_mm.length - 1], sum(G.r_mm), sum(G.h_mm), sum(G.t_mm), sum(G.w_circ_mm), sum(G.floor_normal_mm), sum(G.apex_mm), sum(G.phase_rad), sum(G.branches), sum(G.roof_apex_frac), G.closeout_mm, G.manifold ? G.manifold.inlet_area_mm2 : 0].join('|');
+  const geomSig = G => [G.bare, G.n_stations, G.n_channels, G.x_mm[0], G.x_mm[G.x_mm.length - 1], sum(G.r_mm), sum(G.h_mm), sum(G.t_mm), sum(G.w_circ_mm), sum(G.floor_normal_mm), sum(G.apex_mm), sum(G.phase_rad), sum(G.branches), sum(G.roof_apex_frac), G.closeout_mm, G.manifold ? G.manifold.inlet_area_mm2 : 0].join('|');
   const setGeom = (S, G) => { const key = geomSig(G); if (key === S.sceneKey) return; S.setGeometry(G, key); if (S.g && (S.st.xc === 0 || S.st.xc < S.g.x0 || S.st.xc > S.g.x1)) S.st.xc = S.g.xt; };
 
   /* the stage viewport (view.js calls this when the toggle is 3-D) */
@@ -845,10 +845,10 @@
     if (!S) { S = stageViewer = new Viewer('stage'); S.opts = {}; }
     attach(S, vp); noteWipe(vp);
     S.opts.test = test; S.opts.title = (engine.cfg && engine.cfg.name) || 'engine'; S.model = m; S.msg.hidden = true; S.msg.innerHTML = '';
-    const long = !test && A.stage === 'extension' && C.extGeom ? C.extGeom(m) : null; S.opts.ext = !test && A.stage === 'extension' ? C.extNote(!!long) + (long ? ', nor are the channels' : '') : '';
-    const cool = !long && engine.cfg && (engine.cfg.cooling || []).length, t = cool ? taskG() : null;
+    const cool = engine.cfg && (engine.cfg.cooling || []).length, t = cool ? taskG() : null;
+    const long = !test && A.stage === 'extension' && C.extGeom ? C.extGeom(m, t && t.d) : null; S.opts.ext = !test && A.stage === 'extension' ? C.extNote(!!long) : '';
     if (long) setGeom(S, long); else if (!cool) setGeom(S, fallbackG(m)); else if (t.d) setGeom(S, t.d); else if (!S.g && t.prev) setGeom(S, t.prev);
-    if (cool && !t.d) S.fail(t.err ? t.err : S.g ? 'Updating the 3-D geometry' : 'Building the 3-D geometry', !t.err);
+    if (cool && !long && !t.d) S.fail(t.err ? t.err : S.g ? 'Updating the 3-D geometry' : 'Building the 3-D geometry', !t.err);
     const st = A.stage, f = A.field[st]; if (S.stageSeen !== st + '|' + f) { S.stageSeen = st + '|' + f; S.override = null; }
     const fid = S.override || f; S.fieldList = fieldChoices(m, st);
     S.opts.setField = id => { S.override = id; S.setField(id, C.model || m); S.invalidate(); };

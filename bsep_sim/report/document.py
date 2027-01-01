@@ -647,7 +647,7 @@ def layout(d) -> Doc:
         kk = [["q max", num(sm["q_max"] / 1e6), "MW/m²"], ["T_wg max", num(sm["T_wg_max"]), "K"],
               ["T_wc max", num(sm["T_wc_max"]), "K"], ["heat into the jacket", num(sm["Q_jacket"] / 1e3), "kW"],
               ["coolant velocity max", num(sm["u_max"]), "m/s"], ["Bartz driving T0", num(sm["T0_gas"]), "K"]]
-        kk_t = ["wall-temp"] * len(kk)
+        kk_t = ["heat-flux"] + ["wall-temp"] * (len(kk) - 1)
         for k, lab, u, f in (("manifold_min_over_mean", "manifold channel flow min/mean", "-", 1),
                              ("manifold_dp_entry_exit_bar", "manifold entry/exit dp", "bar", 1),
                              ("chf_margin_min", "CHF margin min", "-", 1), ("boil_chf_margin_min", "CHF margin min, boiling floor", "-", 1),

@@ -126,7 +126,7 @@
   };
   const still = async (S, out, n, job) => { for (let i = 0; i < n; i++) { if (job.stop) throw new Stopped(); sample(S, out, i, backdrop); job.on && job.on(i + 1, n, out); await tick(); } };
   const legend = (S, out) => {      // a field needs its scale in the picture
-    const F = S.F; if (!F) return; const x = out.getContext('2d'), k = out.height / 720, nb = C.NB(), pn = C.palN(nb), bx = 24 * k, by = 24 * k;
+    const F = S.F; if (!F) return; const x = out.getContext('2d'), k = out.height / 720, nb = C.NB(), pn = C.fieldCols(F.id), bx = 24 * k, by = 24 * k;
     x.fillStyle = '#fff'; x.fillRect(bx, by, 130 * k, 224 * k); x.fillStyle = '#000'; x.font = (13 * k) + 'px Verdana,sans-serif'; x.fillText(F.name, bx + 8 * k, by + 18 * k); x.font = (11 * k) + 'px Verdana,sans-serif';
     for (let i = 0; i < nb; i++) { x.fillStyle = pn[nb - 1 - i]; x.fillRect(bx + 8 * k, by + (28 + i * 168 / nb) * k, 16 * k, 168 / nb * k + 0.6 * k); }
     x.fillStyle = '#000'; for (let i = 0; i <= 12; i++) x.fillText(S.fmtField(F.lo + (F.hi - F.lo) * (12 - i) / 12), bx + 32 * k, by + (32 + i * 14) * k); x.fillText(F.unit || '', bx + 8 * k, by + 214 * k);

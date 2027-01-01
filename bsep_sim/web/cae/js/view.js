@@ -107,8 +107,10 @@
   const NB = () => A.nb || 256;
   const swatch = (pal, dir) => { const n = pal.length; return '<div class="lsw" style="background:linear-gradient(to ' + (dir || 'top') + ',' + pal.map((c, i) => c + ' ' + (i / n * 100).toFixed(3) + '% ' + ((i + 1) / n * 100).toFixed(3) + '%').join(',') + ')"></div>'; };
   /* the same key as one line of height, for a view narrower than SLIM: css/responsive.css shows this one there and the tall one elsewhere */
-  const SLIM = 500, legStrip = (name, lo, hi, f) => '<div class="ls"><div class="lsh">' + name + '</div>' + swatch(palN(NB()), 'right') + '<div class="lsn">' + [0, 1, 2, 3, 4].map(i => '<span>' + f(lo + (hi - lo) * i / 4) + '</span>').join('') + '</div></div>';
-  const band = (f, v, m) => { const [lo, hi] = m.ranges[f], n = NB(); return palN(n)[Math.max(0, Math.min(n - 1, Math.floor((v - lo) / ((hi - lo) || 1) * n)))]; };
+  const SLIM = 500, legStrip = (name, lo, hi, f, pal) => '<div class="ls"><div class="lsh">' + name + '</div>' + swatch(pal || palN(NB()), 'right') + '<div class="lsn">' + [0, 1, 2, 3, 4].map(i => '<span>' + f(lo + (hi - lo) * i / 4) + '</span>').join('') + '</div></div>';
+  /* temperatures in the inferno of the app, every other quantity in the viridis of the solved fields, both the rainbow when Spectrum is set to it */
+  const fieldCols = f => (!f || TF.has(f) ? palN(NB()) : C.fieldPal('field'));
+  const band = (f, v, m) => { const [lo, hi] = m.ranges[f], n = NB(); return fieldCols(f)[Math.max(0, Math.min(n - 1, Math.floor((v - lo) / ((hi - lo) || 1) * n)))]; };
   const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
   const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
   const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
@@ -206,10 +208,10 @@
   function legend(f, m) {
     if (empty(f, m)) return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="margin-top:3px;color:#444;font-size:11px">' + (C.coolNone && C.coolNone() ? 'No jacket' : C.coolFail && C.coolFail() ? 'No cooling result' : 'No result') + '</div></div>';
     if (['plain', 'assign', 'elements'].includes(f) || f === 'press' && !m.L) return '';
-    const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 6; i >= 0; i--) lv.push(lo + (hi - lo) * i / 6);
+    const [lo, hi] = m.ranges[f], lv = []; for (let i = 6; i >= 0; i--) lv.push(lo + (hi - lo) * i / 6);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');
-    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div class="lsc"><div>' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + (f === 'roof' ? ' from vertical<br>' + C.overLimitText() : '') + '</div>'
-      + legStrip(FNAME[f] + (unit ? ', ' + unit : '') + (f === 'roof' ? ' from vertical, ' + C.overLimitText() : ''), lo, hi, v => fmtv(f, v)) + '</div>';
+    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div class="lsc"><div>' + swatch(fieldCols(f)) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + (f === 'roof' ? ' from vertical<br>' + C.overLimitText() : '') + '</div>'
+      + legStrip(FNAME[f] + (unit ? ', ' + unit : '') + (f === 'roof' ? ' from vertical, ' + C.overLimitText() : ''), lo, hi, v => fmtv(f, v), fieldCols(f)) + '</div>';
   }
   C.overLimitText = () => { const c = ((engine.s.t1 || {}).circuits || [])[0], l = C.overhangLimit(c && c.printability); return (l.set ? 'print limit ' : 'usual limit ') + fmt(l.v, 0) + '°'; };
   function keyLegend(f, m) {
@@ -276,6 +278,6 @@
   /* the stage field switch and spectrum toggle live in the content header, so they take the stage accent */
   C.setField = k => { A.field[A.stage] = k; log('vp.odbDisplay.setPrimaryVariable(variableLabel=\'' + FNAME[k] + '\')'); C.renderHead(); C.drawView(); };
   const log = m => C.log(m);
-  C.fieldName = FNAME; C.RAINBOW = RAINBOW; C.PERCEPT = PERCEPT; C.palN = palN; C.dispV = dispV; C.dispU = dispU; C.swatch = swatch; C.legStrip = legStrip; C.SLIM = SLIM; C.NB = NB;
+  C.fieldName = FNAME; C.RAINBOW = RAINBOW; C.PERCEPT = PERCEPT; C.palN = palN; C.fieldCols = fieldCols; C.dispV = dispV; C.dispU = dispU; C.swatch = swatch; C.legStrip = legStrip; C.SLIM = SLIM; C.NB = NB;
   C.viewValue = value;
 })(CAE);

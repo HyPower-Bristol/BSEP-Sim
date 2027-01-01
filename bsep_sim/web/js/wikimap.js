@@ -46,6 +46,7 @@ const WIKIMAP = {
   'view-heat-balance': ['models/result-views/#heat-balance', 'Heat from the gas, into the coolant and into the wall, with what does not close.'],
   'view-circuit': ['models/result-views/#cooling-circuit', 'The cooling circuit in the direction of flow, with the share of the pressure drop at every station.'],
   'view-map2': ['models/result-views/#map-over-two-inputs', 'One result over two inputs, with a line where each limit of the design is reached.'],
+  'heat-flux': ['models/regen-cooling/#march', 'Gas-side heat flux at the hot wall, from the cooling march.'],
   'wall-temp': ['models/regen-cooling/#march', 'Hot-wall temperature along the engine, from the cooling march.'],
   'wall-limit': ['models/structures-chamber/', 'The hot-wall limit: where the held strength data end.'],
   'head-end': ['models/heat-injector-face/#head-end-wall', 'Heat flux on the wall near the injector from a chamber measured with LOx/ethanol and GOx/ethanol. UNVALIDATED.'],

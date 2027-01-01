@@ -485,6 +485,15 @@ def from_engine(res, window_mm=(-22.5, 20.5), circuit=0, closeout=None, p_ref=No
                       window=(x_lo, x_hi))
 
 
+def _wound(mp, xs, rs):
+    """(m, pitches): how many pitches the channel has wound round the engine from the top of the window to meridian arc m, on the contour (xs, rs).
+    The pitch follows the radius, so this is an integral along the wall."""
+    m = np.linspace(mp["m_prof"][0], mp["m_prof"][-1], 4000)
+    r = np.interp(0.5 * (m[1:] + m[:-1]), mp["m_prof"], np.interp(mp["x_prof"], xs, rs)) + mp["liner"]
+    w = np.r_[0.0, np.cumsum(np.diff(m) / r)]
+    return m, (w - np.interp(mp["m_hi"], m, w)) * mp["n_channels"] * math.tan(mp["beta"]) / (2 * math.pi)
+
+
 def hot_wall_map(res, nx=120, nc=48):
     """Hot-face temperature and heat flux on a regular grid over one circumferential pitch: x [m] (nx), c = fraction of the pitch (nc), arrays (nx, nc).
     The helical channel crosses the map diagonally; NaN where the window plane cuts the sector."""
@@ -493,21 +502,14 @@ def hot_wall_map(res, nx=120, nc=48):
     cb, sb = math.cos(mp["beta"]), math.sin(mp["beta"])
     x_out = np.linspace(res.stations["x"][0] - 0.5e-3, res.stations["x"][-1] + 0.5e-3, nx)
     m_out = np.interp(x_out, mp["x_prof"], mp["m_prof"])
-    r_out = np.interp(x_out, mp["x_r"], mp["r_c"])
-    pc = 2.0 * math.pi * (r_out + mp["liner"]) / mp["n_channels"]
     frac = (np.arange(nc) + 0.5) / nc
-    mq = (mp["m_hi"] - m_out)[:, None]
-    c = frac[None, :] * pc[:, None]
-    sig = mq * cb + c * sb
-    n = -mq * sb + c * cb
-    pn = pc * cb
-    k = np.rint(n / pn[:, None])
-    n = n - k * pn[:, None]
-    shift = pn * math.tan(mp["beta"])
-    sig = sig - k * shift[:, None]
-    i = (sig - mp["s0"]) / mp["ds"] - 0.5
-    pn_s = np.interp(sig, mp["s"], mp["pitch_n"])
-    j = (n / pn_s + 0.5) * mp["nn"] - 0.5
+    # u: place across the pitch, -0.5 to 0.5 from the channel centre. The same mapping as wall_section below
+    u = np.interp(m_out, *_wound(mp, mp["x_r"], mp["r_c"]))[:, None] + frac[None, :]
+    u = u - np.rint(u)
+    m_s = mp["m_hi"] - mp["s"] * cb                                          # centre line of slab
+    n = u * np.interp(m_out, m_s[::-1], mp["pitch_n"][::-1])[:, None]
+    i = ((mp["m_hi"] - m_out[:, None] + n * sb) / cb - mp["s0"]) / mp["ds"] - 0.5      # slab along the channel
+    j = (u + 0.5) * mp["nn"] - 0.5
     out = {}
     for name in ("T_hot", "q_hot"):
         arr = np.nan_to_num(mp[name], nan=-1.0)
@@ -587,7 +589,7 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
     windows, channels, mesh = [], [], []
     for (lo, hi), _, res in runs:
         mp, f = res.maps, res.sections
-        cb, sb, tb = math.cos(mp["beta"]), math.sin(mp["beta"]), math.tan(mp["beta"])
+        cb, sb = math.cos(mp["beta"]), math.sin(mp["beta"])
         x = np.unique(np.r_[np.linspace(lo * 1e-3, hi * 1e-3, max(2, int((hi - lo) * 1e-3 / dx[0]))),
                             np.linspace(*np.clip(x_close, lo * 1e-3, hi * 1e-3), int((x_close[1] - x_close[0]) / dx[1]))])
         dy = float(f["z"][1] - f["z"][0])
@@ -601,9 +603,7 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
 
         # how many pitches the channel has wound round the engine from the top of the window to m, and the slab and place across the
         # pitch (0 to 1) of a point at m that lies `c` pitches round from the cut
-        m_f = np.linspace(mp["m_prof"][0], mp["m_prof"][-1], 4000)
-        wound = np.r_[0.0, np.cumsum(np.diff(m_f) / (np.interp(0.5 * (m_f[1:] + m_f[:-1]), mp["m_prof"], np.interp(mp["x_prof"], cx, cr)) + mp["liner"]))]
-        wound = (wound - np.interp(mp["m_hi"], m_f, wound)) * mp["n_channels"] * tb / (2 * math.pi)
+        m_f, wound = _wound(mp, cx, cr)
         pitch = lambda m: np.interp(m, m_s[::-1], mp["pitch_n"][::-1])         # noqa: E731
         slab = lambda m, n: ((mp["m_hi"] - m + n * sb) / cb - mp["s0"]) / mp["ds"]  # noqa: E731
 

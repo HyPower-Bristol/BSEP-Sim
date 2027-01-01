@@ -36,6 +36,13 @@
     return s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
   };
 
+  /* why Solve to a target failed: the input under its label on the page, no Python names. bar: turns the Pa of a pressure into the unit on the screen */
+  FIX.solveWhy = (msg, path, label, bar) => {
+    let s = String(msg).replace(/^quantities: /i, '').replace(/\{'([\w.]+)': (?:np\.float64\()?([-+\d.e]+)\)?\}/g, '$1 = $2').replace(/\b[A-Za-z]*(?:Error|Exception): /g, '').split(path).join(label);
+    if (bar) s = s.replace(/\b\d+(\.\d+)?e\+0\d\b/g, v => bar(+v));
+    return s;
+  };
+
   /* ---------------- input checks at the field ---------------- */
   /* core quantity and field ranges that stop a non-physical value before it is sent; SI after conversion */
   FIX.RANGE = { thrust: [10, 1e6, 'N'], pc: [2e5, 4e7, 'bar(abs)'], of: [0.3, 20, ''], eps: [1.5, 500, ''], d_t: [1e-3, 0.5, 'mm'], mdot: [1e-3, 500, 'kg/s'], pe: [1e3, 5e6, 'bar(abs)'] };
@@ -293,12 +300,13 @@
     return C.waterfall(d.chain.items, 's', 1) + (note ? '<div class="hint">' + H(note) + '</div>' : '');
   };
   /* margin to the hot-wall limit, as a number */
-  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T }; };
-  C.wallMarginRow = wm => ['Hot wall ' + kd('T', wm.limit - wm.margin, 0) + ' ' + ku('T') + ', ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit of ' + kd('T', wm.limit, 0) + ' ' + ku('T') + ' by', kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
+  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T, two: t2.summary.wall_judged_solved > 0 }; };
+  C.wallMarginRow = wm => ['Hot wall ' + kd('T', wm.limit - wm.margin, 0) + ' ' + ku('T') + (wm.two ? ', judged on the 2-D section' : '') + ', ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit of ' + kd('T', wm.limit, 0) + ' ' + ku('T') + ' by', kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
-  C.scrollToEl = el => { if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 12 - (q('#ctx') ? q('#ctx').offsetHeight + parseFloat(getComputedStyle(q('#ctx')).top || 0) : 32) - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pin') || 0); window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
+  C.scrollToEl = el => { if (!el) return; const go = () => { const top = el.getBoundingClientRect().top + window.scrollY - 12 - (q('#ctx') ? q('#ctx').offsetHeight + parseFloat(getComputedStyle(q('#ctx')).top || 0) : 32) - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pin') || 0); window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); };
+    go(); if (C.focus && C.focus.pin) { C.focus.pin(); go(); } el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
   const content = q('#content'); if (content) Object.defineProperty(content, 'scrollTop', { get() { return window.scrollY; }, set(v) { window.scrollTo(0, v); }, configurable: true });
 
   /* ---------------- console: a one-line bar until opened or a message arrives ---------------- */

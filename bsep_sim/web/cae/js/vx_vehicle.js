@@ -395,7 +395,7 @@
         for (const a of [0, 0.25, -0.25, 0.5, -0.5].map(v => side + v)) { const x = R * Math.cos(a), y = R * Math.sin(a), px = d.X(x), py = d.Y(y); if (px > 30 && px < d.W - 30 && py > 14 && py < d.H - 44 && !d.boxes.some(b => px + 24 > b[0] && px - 24 < b[2] && py + 4 > b[1] && py - 11 < b[3])) { d.text(x, y, metres(R), { c: 'soft' }); break; } }
       }
       d.raw('<path d="M' + (d.W - 18) + ' 46V18l-5 9M' + (d.W - 18) + ' 18l5 9" stroke="var(--ink)" fill="none" stroke-width="1.6"/>'); d.textPx(d.W - 18, 60, 'N', { b: true });
-      d.textPx(8, d.H - 22, r.ok + ' flights, rings every ' + metres(step) + ' from the pad', { a: 'start', c: 'soft' });
+      d.textPx(8, d.H - 22, r.ok + ' flights' + (r.ok < r.n ? ', ' + (r.n - r.ok) + ' refused' : '') + ', rings every ' + metres(step) + ' from the pad', { a: 'start', c: 'soft' });
       if (isNum(max)) d.textPx(8, d.H - 6, 'Red ring: most allowed, ' + metres(max), { a: 'start', c: 'bad', f: 'fl:checks.max_landing_distance' });
     }
   };
@@ -457,7 +457,7 @@
     const r = spread(m).d, max = (c.checks || {}).max_landing_distance;
     if (!r) return [d && d.summary.landing_distance_m != null && T('Landing distance', metres(d.summary.landing_distance_m), 'body', { bad: failed(d, /^Landing distance/) }), d && d.summary.landing_speed != null && T('Landing speed', fmt(d.summary.landing_speed, 1) + ' m/s', 'nose', { bad: failed(d, /^Landing speed/) }), T('Landing spread', 'not flown yet', 'eng', { low: true })];
     const l = r.east.map((x, i) => Math.hypot(x, r.north[i])).sort((a, b) => a - b), e = r.ellipse;
-    return [l.length && T('95 % land within', metres(l[Math.ceil(0.95 * l.length) - 1]), 'ring'), T('Ellipse centre out', metres(Math.hypot(e.east, e.north)), 'centre'), T('Two sigma ellipse', fmt(2 * e.a, 0) + ' by ' + fmt(2 * e.b, 0) + ' m', 'edge'), isNum(max) && T('Inside the limit', fmt(100 * l.filter(v => v <= max).length / l.length, 0) + ' %', 'ring', { bad: l[l.length - 1] > max, f: 'fl:checks.max_landing_distance' }), T('Flights', String(r.ok), 'pad')];
+    return [l.length && T('95 % land within', metres(l[Math.ceil(0.95 * l.length) - 1]), 'ring'), T('Ellipse centre out', metres(Math.hypot(e.east, e.north)), 'centre'), T('Two sigma ellipse', fmt(2 * e.a, 0) + ' by ' + fmt(2 * e.b, 0) + ' m', 'edge'), isNum(max) && T('Inside the limit', fmt(100 * l.filter(v => v <= max).length / l.length, 0) + ' %', 'ring', { bad: l[l.length - 1] > max, f: 'fl:checks.max_landing_distance' }), T('Flights', r.ok < r.n ? r.ok + ' of ' + r.n + ', ' + (r.n - r.ok) + ' refused' : String(r.ok), 'pad', { bad: r.ok < r.n })];
   });
 
   /* a label of a vehicle input goes to its box: 'fl:body.radius' is the box data-fl="body.radius" */

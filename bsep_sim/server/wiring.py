@@ -139,6 +139,10 @@ def _steps(ctx):
 def global_sensitivity(cfg, p, ctx):
     from bsep_sim.optimise import global_sens as gs
     try:
+        if p.get("list"):                                    # the inputs that a run would move, without running it
+            sel, held = gs.spans(cfg)
+            return dict(task="global_sensitivity", held=held, inputs=[dict(name=s["inp"].name, label=s["inp"].label, unit=s["inp"].unit, lo=s["range"].lo, hi=s["range"].hi,
+                                                                          source=s["range"].source, note=s["range"].note) for s in sel])
         r = gs.analyse(cfg, p.get("method", "morris"), n=_whole(p, "n", 2, 256), inputs=_names(p, "inputs", gs.MAX_CORNERS), outputs=_names(p, "outputs", 8), workers=1,
                        stations=_whole(p, "stations", *inputs.STATIONS, default=40), progress=_steps(ctx))
     except ValueError as e:

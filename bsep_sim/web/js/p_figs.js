@@ -123,22 +123,22 @@ figAdd({
 const dKx = v => KIND.dT.to(v);
 
 /* 3. printability margins along x */
-const PRN = [['roof_deg', 'Channel roof angle from horizontal', 'deg', 'roof_min', 1, 0], ['rib_mm', 'Rib between channels', 'mm', 'rib_min', 0, 1], ['width_mm', 'Channel width and height', 'mm', 'channel_min', 0, 1], ['wall_mm', 'Liner thickness', 'mm', 'liner_min', 0, 1]];
+const PRN = [['roof_deg', 'Overhang from vertical', 'deg', 'roof_min', 1, 0], ['rib_mm', 'Rib between channels', 'mm', 'rib_min', 0, 1], ['width_mm', 'Channel width and height', 'mm', 'channel_min', 0, 1], ['wall_mm', 'Liner thickness', 'mm', 'liner_min', 0, 1]];
 figAdd({
   id: 'printability', page: 'cooling', title: 'Printability along the engine', wiki: 'fig-printability',
   draw(body, G) {
     const t = T1(), c = t.circuits[0], s = c.sections, pr = c.printability, x = s.x_mm.map(figXc), chk = Object.fromEntries(((pr && pr.checks) || []).map(k => [k.name, k])), panels = [];
     const legend = [];
     PRN.forEach(([k, name, unit, lim, a, b]) => {
-      const mm = unit === 'mm', f = v => mm ? KIND.Lmm.to(v * 1e-3) : v, y = nz(s[k]).map(f), ser = [{ x, y, cls: 'k1', w: 'thick', name: k === 'width_mm' ? 'Width' : name }];
+      const mm = unit === 'mm', over = k === 'roof_deg', f = v => mm ? KIND.Lmm.to(v * 1e-3) : over ? 90 - v : v, y = nz(s[k]).map(f), ser = [{ x, y, cls: 'k1', w: 'thick', name: k === 'width_mm' ? 'Width' : name }];
       if (k === 'width_mm') ser.push({ x, y: nz(s.height_mm).map(f), cls: 'k2', dash: 'd1', name: 'Height' });
-      const l = chk[lim], lv = l && l.min != null ? (mm ? KIND.Lmm.to(l.min) : l.min) : null;
-      panels.push({ ser, ylab: name + ', ' + (mm ? ul() : unit), unit: mm ? ul() : unit, dp: mm ? 2 : 0, limits: lv != null ? [figLim(lv, 'Lower limit ' + fmt(lv, mm ? 2 : 0) + (l.ok ? '' : ': not met'), !l.ok)] : [], bands: lv != null ? [{ y0: -1e9, y1: lv, cls: 'band-bad' }] : [], rangeExtra: lv != null ? [{ y: [lv * .85] }] : [], yfmt: (v, dp) => fmt(v, mm ? (dp === undefined ? 1 : dp) : 0) });
+      const l = chk[lim], lv = l && l.min != null ? (mm ? KIND.Lmm.to(l.min) : f(l.min)) : null;      /* the overhang has a ceiling where the others have a floor */
+      panels.push({ ser, ylab: name + ', ' + (mm ? ul() : unit), unit: mm ? ul() : unit, dp: mm ? 2 : 0, limits: lv != null ? [figLim(lv, (over ? 'Upper limit ' : 'Lower limit ') + fmt(lv, mm ? 2 : 0) + (l.ok ? '' : ': not met'), !l.ok)] : [], bands: lv != null ? [over ? { y0: lv, y1: 1e9, cls: 'band-bad' } : { y0: -1e9, y1: lv, cls: 'band-bad' }] : [], rangeExtra: lv != null ? [{ y: [lv * (over ? 1.15 : .85)] }] : [], yfmt: (v, dp) => fmt(v, mm ? (dp === undefined ? 1 : dp) : 0) });
     });
     panels.legend = figLegHTML([{ cls: 'k1', name: 'Value' }, { cls: 'k2', dash: 'd1', name: 'Channel height (width panel)' }]);
     figPanels(body, 'fg-printability', G, panels, 'prn');
     const mark = pr && pr.within_limits;
-    body.insertAdjacentHTML('beforeend', '<div class="figkv">' + kvi('Shallowest roof', fmt(pr.min_roof_deg, 0), 'deg at x ' + Lm(pr.min_roof_x_mm * 1e-3, 0) + ' ' + ul()) + kvi('Thinnest rib tip', Lm(pr.min_rib_tip, 2), ul()) + kvi('Smallest channel', Lm(pr.min_channel, 2), ul()) + kvi('Print direction', pr.build === 'nozzle_down' ? 'Nozzle down' : 'Nozzle up', '') + '</div>');
+    body.insertAdjacentHTML('beforeend', '<div class="figkv">' + kvi('Largest overhang', fmt(90 - pr.min_roof_deg, 0), 'deg at x ' + Lm(pr.min_roof_x_mm * 1e-3, 0) + ' ' + ul()) + kvi('Thinnest rib tip', Lm(pr.min_rib_tip, 2), ul()) + kvi('Smallest channel', Lm(pr.min_channel, 2), ul()) + kvi('Print direction', pr.build === 'nozzle_down' ? 'Nozzle down' : 'Nozzle up', '') + '</div>');
     return { sub: mark ? 'Every limit is met. Limits are the ones set for this design, sourced in the checks.' : 'A limit is not met: the shaded side of the panel.' }
   }
 });
@@ -147,15 +147,15 @@ figAdd({
 figAdd({
   id: 'roof-hist', page: 'cooling', title: 'Overhang angle by area', wiki: 'fig-printability',
   draw(body, G) {
-    const c = T1().circuits[0], s = c.sections, pr = c.printability, chk = (pr.checks || []).find(k => k.name === 'roof_min'), lim = chk && chk.min != null ? chk.min : 35, n = s.x_mm.length, bins = Array(12).fill(0), w0 = 5, lo0 = 30;
-    for (let i = 0; i < n; i++) { const dx = i === 0 ? s.x_mm[1] - s.x_mm[0] : i === n - 1 ? s.x_mm[n - 1] - s.x_mm[n - 2] : (s.x_mm[i + 1] - s.x_mm[i - 1]) / 2, a = s.roof_deg[i]; if (!isNum(a)) continue; const w = dx * s.width_mm[i] * s.n_channels[i], k = clamp(Math.floor((a - lo0) / w0), 0, 11); bins[k] += w }
+    const c = T1().circuits[0], s = c.sections, pr = c.printability, chk = (pr.checks || []).find(k => k.name === 'roof_min'), lim = 90 - (chk && chk.min != null ? chk.min : 35), n = s.x_mm.length, bins = Array(18).fill(0), w0 = 5, lo0 = 0;
+    for (let i = 0; i < n; i++) { const dx = i === 0 ? s.x_mm[1] - s.x_mm[0] : i === n - 1 ? s.x_mm[n - 1] - s.x_mm[n - 2] : (s.x_mm[i + 1] - s.x_mm[i - 1]) / 2, a = 90 - s.roof_deg[i]; if (!isNum(a)) continue; const w = dx * s.width_mm[i] * s.n_channels[i], k = clamp(Math.ceil((a - lo0) / w0 - 1e-9) - 1, 0, 17);      /* an angle on a bin edge, such as the limit, counts below it */ bins[k] += w }
     const tot = bins.reduce((a, b) => a + b, 0), pc = bins.map(v => v / tot * 100), mx = Math.max(...pc) * 1.15;
-    body.innerHTML = '<div class="chart" id="fg-roof-hist"></div>'; const W = body.clientWidth || 600, H = 230, ml = 58, mr = 12, mt = 24, mb = 40, bw = (W - ml - mr) / 12, Y = v => mt + (1 - v / mx) * (H - mt - mb);
+    body.innerHTML = '<div class="chart" id="fg-roof-hist"></div>'; const W = body.clientWidth || 600, H = 230, ml = 58, mr = 12, mt = 24, mb = 40, bw = (W - ml - mr) / 18, Y = v => mt + (1 - v / mx) * (H - mt - mb);
     let svg = niceTicks(0, mx, 4).map(t => '<line class="grid" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(t) + '" y2="' + Y(t) + '"/><text x="' + (ml - 8) + '" y="' + (Y(t) + 4) + '" text-anchor="end">' + fmt(t, 0) + '</text>').join('') + '<text x="6" y="12">Share of roof area, %</text>';
-    pc.forEach((v, i) => { const a0 = lo0 + i * w0, below = a0 + w0 <= lim; svg += '<rect class="' + (below ? 'bad-fill' : 'accent-fill') + '" x="' + (ml + i * bw + 2) + '" y="' + Y(v) + '" width="' + (bw - 4) + '" height="' + (H - mb - Y(v)) + '"><title>' + a0 + ' to ' + (a0 + w0) + ' deg: ' + fmt(v, 1) + ' % of the roof area</title></rect><text x="' + (ml + i * bw + bw / 2) + '" y="' + (H - mb + 16) + '" text-anchor="middle">' + a0 + '</text>' });
-    const xl = ml + (lim - lo0) / w0 * bw; svg += '<line class="lim-bad" x1="' + xl + '" x2="' + xl + '" y1="' + mt + '" y2="' + (H - mb) + '"/><text class="hl t-err" x="' + (xl + 6) + '" y="' + (mt + 12) + '">Limit ' + fmt(lim, 0) + ' deg</text><text x="' + (W - mr) + '" y="' + (H - 6) + '" text-anchor="end">Roof angle from horizontal, deg (bins of 5)</text>';
+    pc.forEach((v, i) => { const a0 = lo0 + i * w0, past = a0 >= lim; svg += '<rect class="' + (past ? 'bad-fill' : 'accent-fill') + '" x="' + (ml + i * bw + 2) + '" y="' + Y(v) + '" width="' + (bw - 4) + '" height="' + (H - mb - Y(v)) + '"><title>' + a0 + ' to ' + (a0 + w0) + ' deg: ' + fmt(v, 1) + ' % of the roof area</title></rect><text x="' + (ml + i * bw + bw / 2) + '" y="' + (H - mb + 16) + '" text-anchor="middle">' + a0 + '</text>' });
+    const xl = ml + (lim - lo0) / w0 * bw; svg += '<line class="lim-bad" x1="' + xl + '" x2="' + xl + '" y1="' + mt + '" y2="' + (H - mb) + '"/><text class="hl t-err" x="' + (xl + 6) + '" y="' + (mt + 12) + '">Limit ' + fmt(lim, 0) + ' deg</text><text x="' + (W - mr) + '" y="' + (H - 6) + '" text-anchor="end">Overhang from vertical, deg (bins of 5)</text>';
     figCustom('fg-roof-hist', W, H, svg, () => ({ head: ['angle_from_deg', 'angle_to_deg', 'percent_of_roof_area'], rows: pc.map((v, i) => [lo0 + i * w0, lo0 + (i + 1) * w0, +v.toFixed(3)]) }));
-    return { sub: 'Roof area taken as channel width x length along the axis x number of channels. ' + fmt(pc.filter((_, i) => lo0 + (i + 1) * w0 <= lim).reduce((a, b) => a + b, 0), 1) + ' % lies under the limit.' }
+    return { sub: 'Roof area taken as channel width x length along the axis x number of channels. ' + fmt(pc.filter((_, i) => lo0 + i * w0 >= lim).reduce((a, b) => a + b, 0), 1) + ' % lies over the limit.' }
   }
 });
 
@@ -175,7 +175,7 @@ figAdd({
       const yy = oy + H0 * sc + 18; svg += '<text x="' + (ox + pitch * sc) + '" y="' + yy + '" text-anchor="middle" class="strong">Hot wall ' + LS(L.T_wg[li]) + '</text><text x="' + (ox + pitch * sc) + '" y="' + (yy + 17) + '" text-anchor="middle">Coolant-side wall ' + LS(L.T_wc[li]) + '</text><text x="' + (ox + pitch * sc) + '" y="' + (yy + 34) + '" text-anchor="middle">Coolant ' + LS(L.T_b[li]) + '</text><text x="' + (ox + pitch * sc) + '" y="' + (Y(0) - 6 + 0) + '" text-anchor="middle" class="cap" style="display:none"></text></g>';
       rows.push([s.x_mm[i], w, h, tw, pitch, s.roof_deg[i], L.T_wg[li], L.T_wc[li], L.T_b[li]])
     });
-    body.innerHTML = '<div class="chart" id="fg-xs-strip"></div>'; figCustom('fg-xs-strip', W, H, svg, () => ({ head: ['x_mm', 'width_mm', 'height_mm', 'liner_mm', 'pitch_mm', 'roof_deg', 'T_hot_wall_K', 'T_coolant_wall_K', 'T_coolant_K'], rows }));
+    body.innerHTML = '<div class="chart" id="fg-xs-strip"></div>'; figCustom('fg-xs-strip', W, H, svg, () => ({ head: ['x_mm', 'width_mm', 'height_mm', 'liner_mm', 'pitch_mm', 'roof_deg_from_horizontal', 'T_hot_wall_K', 'T_coolant_wall_K', 'T_coolant_K'], rows }));
     $('fg-xs-strip').querySelectorAll('g').forEach((g, k) => { g.style.cursor = 'pointer'; g.onclick = () => setStation(s.x_mm[ix[k]]) });
     return { sub: 'Channel shape from the section table (two channels and the rib between), temperatures from the march. The 2-D field is on Heatmaps.' }
   }

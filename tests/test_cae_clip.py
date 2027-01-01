@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIPS, DATA = ROOT / "bsep_sim/web/cae/js/clips.js", ROOT / "data/verification/plume_startup"
@@ -25,6 +26,8 @@ def test_the_stored_runs_are_of_the_engine_the_page_compares_with():
     demo = node("console.log(JSON.stringify(K.DEMO))")
     m, ring = (json.loads(gzip.decompress((DATA / f"{n}.json.gz").read_bytes())) for n in ("demo", "manifold"))
     assert demo["pc"] == m["gas"]["p0"] and demo["channels"] == ring["channels"]
+    op = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))["operating"]
+    assert demo["of"] == op["of"]
     assert demo["d_exit"] == pytest.approx(m["d_exit"], rel=1e-4) and demo["x_exit"] == pytest.approx(m["x_exit"], rel=1e-4)
 
 
@@ -50,3 +53,37 @@ def test_the_second_half_of_a_divided_channel_starts_when_the_coolant_gets_there
     half = [line for line in d["lines"] if len(line) == 5]
     assert len(d["lines"]) == 6 and len(half) == 3
     assert half[0][0][4] == pytest.approx(0.015) and half[0][-1][4] == pytest.approx(0.035)      # from 30 to 70 mm
+
+
+PAGE = """
+let runs = [], opt = null, loaded = [];
+global.api = async () => ({ jobs: runs });
+Object.assign(window.CAE, { H: t => t, clip: (h, o) => { opt = o; }, cfdVideo: { movie: async src => (loaded.push(src), { src }) } });
+const K2 = (delete require.cache[require.resolve(%s)], require(%s), window.CAE.clips);
+const host = { firstChild: {}, lastChild: {}, isConnected: true }, tick = () => new Promise(r => setImmediate(r));
+"""
+
+
+def page(js):
+    p = json.dumps(str(CLIPS))
+    return node(PAGE % (p, p) + "(async () => {" + js + "})();")
+
+
+def test_a_run_that_finishes_while_the_app_is_open_takes_the_place_of_the_loaded_video():
+    d = page("""
+    K2.nozzle(host); await opt.load(); const before = opt.key; K2.nozzle(host); await tick(); const same = opt.key;
+    runs = [{ id: 'new', name: 'nozzle_startup', state: 'finished', created: 1 }]; K2.nozzle(host); await tick(); const after = opt.key; await opt.load();
+    console.log(JSON.stringify({ before, same, after, loaded }));""")
+    assert d["before"] == d["same"] != d["after"] and d["loaded"] == ["demo", "new"]
+
+
+def test_the_videos_say_when_the_mixture_or_the_wall_differ():
+    d = page("""
+    const wall = { x: [0, 0.05], r: [0.02, 0.03] }, g = { d_e: 0.0617536, x_exit: 0.0590898, contour_x_mm: [0, 50], contour_r_mm: [20, 30] };
+    window.CAE.A = {}; global.engine = { s: { t1: { geometry: g, perf: { tc: 2550 } } }, cfg: { operating: { pc: 40e5, of: 1.2, eta_cstar: 0.93 }, cooling: [{ n_channels: 24 }] } };
+    K2.nozzle(host); await opt.load(); const said = () => [opt.stale({ wall, gas: {} }), opt.stale(null)];
+    const own = said(); engine.cfg.operating.of = 2; const mix = said(); engine.cfg.operating.of = 1.2; g.contour_r_mm = [20, 31]; const bell = said();
+    console.log(JSON.stringify({ own, mix, bell }));""")
+    assert d["own"] == ["", ""]
+    assert all("mixture" in t for t in d["mix"])
+    assert d["bell"][0].endswith("nozzle wall.") and d["bell"][1] == ""

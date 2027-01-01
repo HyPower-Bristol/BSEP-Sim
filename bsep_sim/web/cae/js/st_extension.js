@@ -120,11 +120,17 @@
   };
   { const o = SS.computeState; SS.computeState = m => o(Object.assign({ extension: C.extState() }, m)); }
 
-  /* the shape for the main view while this stage is open: the wall of the chamber and of the extension as last worked out, without channels. null before a run, and once an input has changed */
-  C.extGeom = m => {
+  /* the shape for the main view while this stage is open: the wall of the chamber and of the extension as last worked out, null before a run, and once an input has changed.
+     jk is the 3-D geometry of the jacket (task geom3d): with it the chamber keeps its channels, and the extension has none */
+  C.extGeom = (m, jk) => {
     const t = A.tk.ext, v = load(); if (!v.on || !t || !t.d || t.busy || X.ran !== sigOf(v) || !t.d.geometry) return null;
     const g = t.d.geometry, k = Math.max(1, Math.floor(g.contour_xr.length / 300)), p = g.contour_xr.filter((a, i, l) => i % k === 0 || i === l.length - 1), x = p.map(a => a[0] * 1e3), xj = g.joint_x * 1e3, on = s => x.map(a => (a <= xj ? s(a) : Math.max(.3, v.thick - m.shellT))), none = x.map(() => 0);
-    return { n_stations: x.length, n_channels: 0, flow_dir: -1, x_mm: x, r_mm: p.map(a => a[1] * 1e3), t_mm: on(a => m.wallAt(a) + m.hAt(a)), h_mm: none, w_circ_mm: none, floor_normal_mm: none, apex_mm: none, branches: x.map(() => 1), helix_deg: none, phase_rad: none, roof_apex_frac: x.map(() => .5), roof_angle_deg: x.map(() => 90), closeout_mm: m.shellT, manifold: null };
+    const G = { bare: true, n_stations: x.length, n_channels: 0,      /* bare: the finished parts of the engine are not put on this shape */
+       flow_dir: -1, x_mm: x, r_mm: p.map(a => a[1] * 1e3), t_mm: on(a => m.wallAt(a) + m.hAt(a)), h_mm: none, w_circ_mm: none, floor_normal_mm: none, apex_mm: none, branches: x.map(() => 1), helix_deg: none, phase_rad: none, roof_apex_frac: x.map(() => .5), roof_angle_deg: x.map(() => 90), closeout_mm: m.shellT, manifold: null };
+    if (!jk) return G;
+    const inside = a => a >= jk.x_mm[0] && a <= jk.x_mm[jk.x_mm.length - 1], keys = ['t_mm', 'h_mm', 'w_circ_mm', 'floor_normal_mm', 'apex_mm', 'helix_deg', 'phase_rad', 'roof_apex_frac', 'roof_angle_deg'];
+    keys.forEach(k => { G[k] = x.map((a, i) => (inside(a) ? C.interp(jk.x_mm, jk[k], a) : (G[k] || [])[i] || 0)); }); G.branches = x.map(a => (inside(a) ? Math.round(C.interp(jk.x_mm, jk.branches, a)) : 1));
+    return Object.assign(G, { n_channels: jk.n_channels, flow_dir: jk.flow_dir });
   };
 
   /* the same for the section drawing: the model of the engine, carried on to the end of the extension */

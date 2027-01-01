@@ -57,7 +57,7 @@
 
   const bareCard = () => card('sec-ststart', 'stress', 'This design has no structures check', '', '<div class="hint">NOT CHECKED. A structures check compares the stress of the cooled wall with its strength. It needs an outer wall and a strength table, and starts from:</div><ul class="hint"><li>an outer wall of 1 mm</li><li>wrought IN718 plate, Haynes data</li></ul><div class="act"><button class="bt sm def mainact" id="addSt">Add a structures check</button></div>');
   const designHTML = () => skeleton(
-    bareCard() + C.coolStart.html() + C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
+    bareCard() + C.coolStart.html() + C.STR.loads()
     + C.STR.worst() + card('sec-stress', 'fig-stress-allow', 'Hot-face stress against yield', 'components along the engine', '<div id="ch-sig"></div><div id="sigTbl"></div>', '<span class="lgb" id="sig-leg"></span>')
     + card('sec-util', 'stress', 'Utilisation', 'hot-face von Mises over yield. Above 1 the hot face yields each fire', '<div id="ch-util"></div><div id="utilTbl"></div>')
     + card('sec-bree', 'fig-bree', 'Bree diagram', 'every station. Pressure stress over yield across, thermal stress over yield up', '<div id="ch-bree"></div>', '<span class="hint" style="padding:0">injector end light, exit dark, throat ringed</span>')
@@ -113,7 +113,7 @@
       }, 500);
       this.side(t);
       const k = kindCase();
-      if (k === 'design') { this.glance(t); this.charts(t, f); this.window(); this.survival(); this.printed(); this.fe(); this.tf(); this.sector(); if (C.meshDraw) C.meshDraw(); if (q('#tf-c1') && q('#tf-c1').offsetParent) this.tfCharts(); C.STR.draw(t, f && f.d ? f.d : null); }
+      if (k === 'design') { this.charts(t, f); this.window(); this.survival(); this.printed(); this.fe(); this.tf(); this.sector(); if (C.meshDraw) C.meshDraw(); if (q('#tf-c1') && q('#tf-c1').offsetParent) this.tfCharts(); C.STR.draw(t, f && f.d ? f.d : null); }
       else if (k === 'fires') { this.glance(t); this.tf(); this.tfCharts(); }
       else this.caseCharts();
     },

@@ -7,23 +7,29 @@
   const { q, A } = C, V = C.cfdVideo, TAU = 2 * Math.PI, css = t => t.filter((_, i) => i % 15 === 0).map(c => 'rgb(' + c + ')'), T1 = () => engine.s.t1;
   const wide = C.H('Results, CFD videos'), more = '<a class="wk" role="link" tabindex="0" data-clip="all">' + wide + '</a> has the other views and saves them.';
   /* the engine of the stored runs (data/verification/plume_startup): what tells whether it is the open one. Held to the data by tests/test_cae_clip.py */
-  const DEMO = { pc: 40e5, d_exit: 0.0617536, x_exit: 0.0590898, channels: 24 };
+  const DEMO = { pc: 40e5, of: 1.2, d_exit: 0.0617536, x_exit: 0.0590898, channels: 24 };
   const differs = (r, what) => {
     const g = T1() && T1().geometry, c = engine.cfg; if (!g || !c) return ''; const off = (a, b) => Math.abs(a / b - 1) > 0.005, L = [];
-    if (off(c.operating.pc, r.pc)) L.push('chamber pressure'); if (off(g.d_e, r.d_exit)) L.push('exit diameter'); if (off(g.x_exit, r.x_exit)) L.push('nozzle length'); if (r.channels && ((c.cooling || [])[0] || {}).n_channels !== r.channels) L.push('number of channels');
+    const o = c.operating; if (off(o.pc, r.pc)) L.push('chamber pressure');
+    /* the demo runs are of LOx and IPA at one O/F. A run of the user holds the gas temperature of its mixture, T0 = Tc eta_c*^2 (cfd/gas_wall.py) */
+    if (r.of ? off(o.of, r.of) || (o.fuel || 'IPA') !== 'IPA' || (o.oxidizer || 'LOX') !== 'LOX' : r.T0 && Math.abs(r.T0 / (T1().perf.tc * o.eta_cstar ** 2) - 1) > 0.01) L.push('mixture');
+    if (r.wall && r.wall.x.some((x, i) => x * 1e3 >= g.contour_x_mm[0] && x * 1e3 <= g.contour_x_mm[g.contour_x_mm.length - 1] && off(C.interp(g.contour_x_mm, g.contour_r_mm, x * 1e3), r.wall.r[i] * 1e3))) L.push('nozzle wall'); if (off(g.d_e, r.d_exit)) L.push('exit diameter'); if (off(g.x_exit, r.x_exit)) L.push('nozzle length'); if (r.channels && ((c.cooling || [])[0] || {}).n_channels !== r.channels) L.push('number of channels');
     return L.length ? 'Not the open design. This run is of ' + what + '. Different here: ' + L.join(', ') + '.' : '';
   };
   /* ---- nozzle ---- */
-  const N = { view: 'time', src: null };
-  const newest = async () => { if (N.src) return N.src; try { const j = (await api('GET', '/api/cfd/jobs')).jobs.filter(x => x.name === 'nozzle_startup' && x.state === 'finished').sort((a, b) => b.created - a.created)[0]; N.src = j ? j.id : 'demo'; } catch (e) { N.src = 'demo'; } return N.src; };
+  const N = { view: 'time', src: null, gen: 0 };
+  const newest = async () => { try { const j = (await api('GET', '/api/cfd/jobs')).jobs.filter(x => x.name === 'nozzle_startup' && x.state === 'finished').sort((a, b) => b.created - a.created)[0]; return j ? j.id : 'demo'; } catch (e) { return N.src || 'demo'; } };
+  /* each time the page is drawn: a run that has finished since a video was loaded takes its place */
+  const renew = async host => { const src = await newest(); if (!N.src || src === N.src || !host.isConnected) return; N.src = src; N.gen++; host.lastChild.innerHTML = ''; nozzle(host); };
   const nozzle = host => {
     if (!host) return; const time = N.view === 'time'; if (!host.firstChild) host.innerHTML = '<div class="seg" id="clipNz"></div><div></div>';
     host.firstChild.innerHTML = [['time', 'Start-up'], ['stream', 'Settled flow']].map(([k, t]) => '<button data-clipnz="' + k + '" class="' + (k === N.view ? 'on' : '') + '">' + t + '</button>').join('');
-    C.clip(host.lastChild, { id: 'nz-' + N.view, title: time ? 'The nozzle starting up, Mach number' : 'Gas running through the nozzle, Mach number', status: 'UNVALIDATED', aspect: 3.05, poster: '/cae/img/clip-' + N.view + '.webp',
-      frames: m => (time && m ? V.length(m) : 240), fps: 30, load: async () => V.movie(await newest()), aria: 'Mach number in the nozzle and the plume',
+    if (N.src) renew(host);
+    C.clip(host.lastChild, { id: 'nz-' + N.view, key: 'run' + N.gen, title: time ? 'The nozzle starting up, Mach number' : 'Gas running through the nozzle, Mach number', status: 'UNVALIDATED', aspect: 3.05, poster: '/cae/img/clip-' + N.view + '.webp',
+      frames: m => (time && m ? V.length(m) : 240), fps: 30, load: async () => V.movie(N.src = await newest()), aria: 'Mach number in the nozzle and the plume',
       paint: (cv, m, i) => (time ? V.startup(cv, m, 'mach', i) : V.flow(cv, m, 'mach', i / 240)), says: time ? (m, i) => 't = ' + V.time(m, i).toFixed(2) + ' ms' + (V.time(m, i) > 1.05 ? ', sped up' : '') : null,
       scale: m => ({ name: m.quantities.mach.label, unit: '', lo: m.quantities.mach.lo, hi: m.quantities.mach.hi, colours: css(V.table('mach')) }),
-      stale: m => (m && N.src !== 'demo' ? differs({ pc: m.gas.p0, d_exit: m.d_exit, x_exit: m.x_exit }, 'an earlier design') : differs(Object.assign({}, DEMO, { channels: 0 }), 'the demo engine')),
+      stale: m => (m && N.src !== 'demo' ? differs({ pc: m.gas.p0, T0: m.gas.T0, d_exit: m.d_exit, x_exit: m.x_exit, wall: m.wall }, 'an earlier design') : differs(Object.assign({}, DEMO, { channels: 0, wall: m && m.wall }), 'the demo engine')),
       note: (time ? 'Time-resolved OpenFOAM run from still air. The chamber pressure rises on a straight line over 0.8 ms, which is chosen and not a valve. After 1.05 ms the video speeds up.' : 'One settled solution of OpenFOAM. The marks run with the gas, but the flow does not change with time.') + ' One gas, frictionless walls.', more });
   };
   /* ---- fuel manifold ---- */

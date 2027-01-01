@@ -80,11 +80,20 @@ def test_no_result_ranks_above_its_feature():
 
 def test_only_a_compared_result_shows_validated():
     """The measurements in the repository are of heat flux (H01) and of the flow and cone angle of swirl elements (I01). No wall temperature was compared."""
-    assert sorted(t for t in ranks.TOPIC if ranks.of_topic(t)["rank"] == 5) == ["injector", "injector-valid"]
+    assert sorted(t for t in ranks.TOPIC if ranks.of_topic(t)["rank"] == 5) == ["heat-flux", "injector", "injector-valid"]
     for key in ("T_wg_max", "T_wc_max", "c0_T_out"):
         assert ranks.of_key(key)["rank"] < 5
     assert ranks.features()["H01"]["rank"] == 5 and ranks.text("wall-temp") == "4 Verified" and "heat flux" in ranks.of_topic("wall-temp")["notes"]
     assert "No fired engine has given a wall temperature" in (ROOT / "docs/models/regen-cooling.md").read_text(encoding="utf-8")
+
+
+def test_the_heat_flux_has_the_rank_of_its_feature_in_the_app_and_the_report():
+    """The measurements of H01 are of heat flux. The coolant outlet was not held to them and stays below."""
+    from bsep_sim.report import datasheet
+    five = f"5 {ranks.NAMES[5]}"
+    assert ranks.text(ranks.topic_of_key("q_max")) == datasheet._rank("Peak hot-wall heat flux") == ranks.text("heat-flux") == five
+    assert datasheet._rank("Peak hot-wall T") == datasheet._rank("Coolant outlet temperature") == ranks.text("wall-temp") != five
+    assert "'MW/m²', 'heat-flux'], [SY.dp" in (ROOT / "bsep_sim/web/cae/js/stages2.js").read_text(encoding="utf-8")
 
 
 def test_no_rank_beside_not_checked_in_the_report():
@@ -106,7 +115,7 @@ def test_no_rank_beside_not_checked_in_a_whole_report():
                 if ranks.unchecked(r):
                     seen += 1
                     assert r[-1] == "-", r
-                elif r[-1].startswith("5"):
+                elif r[-1].startswith("5") and r[0] != "q max":      # the heat flux was compared
                     raise AssertionError(f"a table of the demo engine shows a compared result: {r}")
     assert seen >= 2 and f
 

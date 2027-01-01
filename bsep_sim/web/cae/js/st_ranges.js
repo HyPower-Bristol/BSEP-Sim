@@ -17,11 +17,19 @@
 
   /* ---- stated ranges ---- */
   const at = (d, x) => Object.keys(x).map(k => { const i = d.inputs.find(z => z.name === k); return short(i.label) + ' ' + f4(uv(i.unit, x[k])) + ' ' + un(i.unit); }).join(', ');
+  /* the inputs with their ranges: of a run, or of the design as it is before one */
+  const ranges = d => '<div class="cbd" style="overflow-x:auto"><table class="dt"><thead><tr><th>Input</th><th class="n">Low</th><th class="n">High</th><th>Source</th></tr></thead><tbody>' + d.inputs.map(i => '<tr><td>' + short(i.label) + (un(i.unit) ? ', ' + H(un(i.unit)) : '') + '</td><td class="n">' + f4(uv(i.unit, i.lo)) + '</td><td class="n">' + f4(uv(i.unit, i.hi)) + '</td><td>' + tx(i.source) + '<div class="hint">' + tx(i.note) + '</div></td></tr>').join('')
+    + d.held.map(x => { const i = ((A.senMeta || {}).inputs || []).find(z => z.name === x[0]); return '<tr><td>' + (i ? short(i.label) : H(x[0])) + '</td><td class="n" colspan="2">held</td><td class="hint">' + tx(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  const list = () => {
+    const v = engine.s.v; if (R.busy || R.d || R.lv === v || none()) return; R.lv = v; R.list = null;
+    engine.run('global_sensitivity', { list: true }).then(d => { R.list = d; }, e => { if (e.superseded) R.lv = null; else R.list = { err: e.message }; }).then(() => { if (R.list) render(); });
+  };
   const pageGlobal = () => {
+    list();
     const d = R.d, old = d && R.v !== engine.s.v;
     let h = '<div class="xyt">' + cap('global-sensitivity', 'Stated ranges', 'all inputs that have a range with a source, moved together') + '<div class="cbd">' + (none() || '<div class="rowf"><label>Method</label><select id="gs-m">' + [['morris', 'Morris, about 30 analyses'], ['sobol', 'Sobol, about 130 analyses']].map(m => '<option value="' + m[0] + '"' + (R.method === m[0] ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select></div><div class="act"><button class="bt def" id="gs-run"' + (R.busy ? ' disabled' : '') + '>Run</button></div><div class="hint">' + (R.method === 'morris' ? 'Morris moves every input over its stated range, one after another from several starts, and ranks the inputs by how much each moves a result.' : 'Sobol moves all inputs together and gives the share of the spread of a result that each one causes.') + ' The step study of What-if sensitivity moves one input by a step of your choice. This one uses ranges with a source, which the run lists. Results: hot wall, coolant outlet temperature, jacket pressure drop' + (engine.cfg.feed ? ' and fuel pressure to spare' : '') + ', each with its lowest and highest value.</div>')
       + (R.busy ? prog('global_sensitivity') : '') + (R.err ? bad(R.err) : '') + (old ? warn('The design changed since this run.') : '') + '</div></div>';
-    if (!d) return h;
+    if (!d) return R.busy || !R.list || R.lv !== engine.s.v ? h : h + (R.list.err ? bad(R.list.err) : '<div class="xyt">' + cap('stated-ranges', 'Ranges a run would use', R.list.inputs.length + ' inputs move') + ranges(R.list) + '</div>');
     const outs = Object.keys(d.outputs); if (!outs.includes(R.out)) R.out = outs.includes('T_wg_max_K') ? 'T_wg_max_K' : outs[0];
     const o = d.outputs[R.out], w = d.worst[R.out], rows = d.order[R.out].map(n => d.rows.find(r => r.output === R.out && r.input === n)), mo = d.method === 'morris', dv = v => v == null ? '-' : f4(ud(o.unit, v));
     h += '<div class="xyt">' + cap('global-sensitivity', short(o.label), un(o.unit)) + '<div class="cbd"><div class="rowf"><label>Result</label><select id="gs-o" style="max-width:100%;min-width:0">' + outs.map(k => '<option value="' + k + '"' + (k === R.out ? ' selected' : '') + '>' + H(d.outputs[k].label) + '</option>').join('') + '</select></div>'
@@ -29,8 +37,7 @@
       + '<div style="overflow-x:auto"><table class="dt"><thead><tr><th>Input</th>' + (mo ? '<th class="n">Mean effect</th><th class="n">Mean size</th><th class="n">Spread of the effect</th>' : '<th class="n">Alone</th><th class="n">With interactions</th><th class="n">95 % limits</th>') + '</tr></thead><tbody>'
       + rows.map(r => '<tr><td>' + short(r.input_label) + '</td>' + (mo ? [r.mu, r.mu_star, r.sigma].map(v => '<td class="n">' + dv(v) + '</td>').join('') : '<td class="n">' + fmt(r.first, 2) + '</td><td class="n">' + fmt(r.total, 2) + '</td><td class="n">' + fmt(r.total_lo, 2) + ' to ' + fmt(r.total_hi, 2) + '</td>') + '</tr>').join('') + '</tbody></table></div>'
       + '<div class="hint">' + (mo ? 'Change of the result over the whole range of one input. A spread as large as the mean means that the effect depends on the other inputs.' : 'Share of the variance over the ranges.') + ' ' + H(d.label.split('. ').slice(1).join('. ')) + '</div>' + d.notes.map(n => '<div class="hint">' + tx(n) + '</div>').join('') + '</div></div>';
-    h += '<div class="xyt">' + cap('stated-ranges', 'Ranges used', d.n_runs + ' analyses, ' + d.n_failed + ' failed') + '<div class="cbd" style="overflow-x:auto"><table class="dt"><thead><tr><th>Input</th><th class="n">Low</th><th class="n">High</th><th>Source</th></tr></thead><tbody>' + d.inputs.map(i => '<tr><td>' + short(i.label) + (un(i.unit) ? ', ' + H(un(i.unit)) : '') + '</td><td class="n">' + f4(uv(i.unit, i.lo)) + '</td><td class="n">' + f4(uv(i.unit, i.hi)) + '</td><td>' + tx(i.source) + '<div class="hint">' + tx(i.note) + '</div></td></tr>').join('')
-      + d.held.map(x => { const i = ((A.senMeta || {}).inputs || []).find(z => z.name === x[0]); return '<tr><td>' + (i ? short(i.label) : H(x[0])) + '</td><td class="n" colspan="2">held</td><td class="hint">' + tx(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    h += '<div class="xyt">' + cap('stated-ranges', 'Ranges used', d.n_runs + ' analyses, ' + d.n_failed + ' failed') + ranges(d) + '</div>';
     return h;
   };
   const runGlobal = async () => {

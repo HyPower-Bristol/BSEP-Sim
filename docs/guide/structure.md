@@ -174,7 +174,7 @@ A printed condition is never credited with more strength than the wrought table,
 
 These are the values of the app, which uses the rupture tests of the alloy itself. It assumes that the hot face stays at its yield stress for the whole fire, which is the worst case. The tests stop at 1,173 K, below the hottest point of this wall, so the first row reads NOT CHECKED. In every row the largest value is 46 mm behind the throat, where the wall is at 1,032 K. Life scatters by a factor of 12 between tests, so the check already fails when the value comes within that factor of 100 %.
 
-The summary of `bsep run` uses a general curve for the alloy instead and gives 0.65 % for the first row.
+`bsep run` prints both. `surv_creep_fraction_hotface` in the summary uses a general curve for the alloy at one station and gives 0.65 % for the first row. The line under the summary gives the value that the app and the creep check judge.
 
 ## When a check fails
 

@@ -20,7 +20,7 @@ INPUT = "input"
 _BY_FEATURE = {
     "L01": "perf perf-valid", "L09": "prop-compare", "L17": "sens sens-table", "E20": "sens-tornado", "E04": "contour", "E06": "moc", "L13": "handcalc hand-performance hand-geometry hand-nozzle hand-stability hand-gas hand-cooling hand-structures hand-feed hand-injector hand-transient",
     "L02": "sweep", "E07": "delivered bl-loss kinetics", "E08": "separation", "E10": "throttle", "E14": "feed", "E17": "mass-volumes",
-    "H01": "wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-anim-section fig-anim-flow",
+    "H01": "heat-flux wall-temp fig-stacked fig-wall-budget fig-heat-split fig-jacket-flow fig-gas-side fig-anim-section fig-anim-flow",
     "H02": "coolant-props prop-coolants fig-coolant-props", "H03": "cooling-layout fig-cool-sweep", "H04": "film", "H05": "radiation silica",
     "H06": "heat-load heat-valid fig-heat-cases", "H07": "channels", "H09": "fault", "H10": "transient fig-anim-startup", "H11": "profile-table engine-sequence",
     "H12": "boiling fig-coolant-margin", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
@@ -90,7 +90,8 @@ KEY = [(k, t) for t, ks in {
     "ipa-decomp": "ipa_decomp_*",
     "fault": "fault_*",
     "cooling-layout": "manifold_*",
-    "wall-temp": "T_wg_max T_wc_max T0_gas Q_jacket q_max u_max x_T_wg_max c?_*",
+    "heat-flux": "q_max",
+    "wall-temp": "T_wg_max T_wc_max T0_gas Q_jacket u_max x_T_wg_max c?_*",
     "feed": "fuel_p_* ox_p_* fuel_jacket_dp_add_* ox_jacket_dp_add_* water_jacket_dp_add_*",
     "life": "min_life x_min_life",
     "st-trapped": "surv_trapped_* post_cutoff_*",

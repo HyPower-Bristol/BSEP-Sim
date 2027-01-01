@@ -644,6 +644,7 @@ def _sections(folder, meta):
     two = lambda n: np.r_[_spread(n // 2, GRADE) / 2, 0.5 + _spread(n // 2, 1 / GRADE)[1:] / 2]       # noqa: E731
     yn, zn = two(nw), two(nh)
     ym, zm = 0.5 * (yn[1:] + yn[:-1]), 0.5 * (zn[1:] + zn[:-1])
+    ym[[0, -1]], zm[[0, -1]] = (0, 1), (0, 1)      # the cells along a wall are drawn with their value up to it
     out.mkdir(parents=True, exist_ok=True)
     for name, s in meta["cut_s"].items():
         seg = int(np.clip(np.searchsorted(sv, s) - 1, 0, n_seg - 1))
