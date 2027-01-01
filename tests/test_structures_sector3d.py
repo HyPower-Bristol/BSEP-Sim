@@ -166,8 +166,8 @@ def test_server_and_command_line(tmp_path, capsys):
 
 
 def test_the_picture_is_the_closed_outside_of_the_sector(res, solved):
-    """Every quad runs round its four corners, and every edge belongs to two quads."""
-    u = sec.surface(solved, res)
+    """Every quad runs round its four corners, and every edge belongs to two quads. At the brick corners the finer picture has the solved values."""
+    u = sec.surface(solved, res, sub=1)
     p, q = np.array(u["p"]), np.array(u["quads"])
     a, b, c, d = (p[q[:, i]] for i in range(4))
     assert (np.sum(np.cross(b - a, c - b) * np.cross(c - b, d - c), axis=1) > 0).all()
@@ -181,10 +181,22 @@ def test_the_picture_is_the_closed_outside_of_the_sector(res, solved):
     j = int(np.argmin(np.linalg.norm(p, axis=1)))                                                             # the middle of the hot face over the channel
     assert u["T"][j] == pytest.approx(r["T"], abs=0.01) and u["vm"][j] == pytest.approx(r["vm"] / 1e6, abs=0.01)
     assert u["hoop"][j] == pytest.approx(r["hoop"] / 1e6, abs=0.01) and u["use"][j] == pytest.approx(r["use"], rel=1e-3)
+    f = sec.surface(solved, res)
+    fp, fq = np.array(f["p"]), np.array(f["quads"])
+    edges = np.sort(np.concatenate([fq[:, [i, (i + 1) % 4]] for i in range(4)]), axis=1)
+    assert len(fq) == 16 * len(q) == len(f["side"]) and set(np.unique(edges, axis=0, return_counts=True)[1]) == {2}
+    at = [int(np.argmin(np.linalg.norm(fp - x, axis=1))) for x in p]
+    assert np.abs(fp[at] - p).max() < 2e-4
+    for k in ("T", "vm", "hoop", "axial"):
+        assert np.array(f[k])[at] == pytest.approx(np.array(u[k]), abs=0.02)
+    z = f["axis"]                                                        # the next channel starts where this one ends
+    turned = np.stack([fp[:, 0], math.cos(f["angle"]) * fp[:, 1] - math.sin(f["angle"]) * (fp[:, 2] - z), math.sin(f["angle"]) * fp[:, 1] + math.cos(f["angle"]) * (fp[:, 2] - z) + z], axis=1)
+    near = np.linalg.norm(turned[:, None] - fp[None], axis=2).min(axis=1)
+    assert np.sum(near < 1e-3) == (4 * (solved["sector"].grid[1]) + 1) * (4 * solved["sector"].grid[2] + 1)
 
 
 def test_the_picture_gives_no_strength_outside_the_data(res, solved):
-    hot = dict(solved, T_vertex=solved["T_vertex"] + 300.0)
+    hot = dict(solved, T=solved["T"] + 300.0)
     u = sec.surface(hot, res)
     none = [t for t, v in zip(u["T"], u["use"]) if v is None]
     assert none and len(none) < len(u["use"]) and min(none) > max(t for t, v in zip(u["T"], u["use"]) if v is not None) - 1e-6
