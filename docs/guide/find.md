@@ -138,19 +138,20 @@ The guide is [Make](make.md).
 |---|---|---|
 | 9.1 Printability | check overhangs, ribs, channels and liner | [Print limits](../models/print-limits.md) |
 | 9.2 Geometry | see the main dimensions, a section at any station, areas and volumes | [Geometry export](../models/geometry-export.md) |
-| 9.3 CAD export | download the contour, the channels and an STL | [Geometry export](../models/geometry-export.md) |
-| 9.4 Mass and volume | read the mass of each part, and the volumes to fill and purge | [Mass and volumes](../models/mass-volumes.md) |
-| 9.5 As-built and Freeze | lock a copy of the design for a test | [As-built engine](../models/as-built.md) |
-| 9.6 CAD parts | build printable solids of the chamber, injector and other parts | [CAD parts](../models/cad-parts.md) |
-| 9.7 Check an STL | find holes and thin walls in a mesh from any program | [STL check](../models/stl-check.md) |
-| 9.8 Read a chamber from an STL | turn a mesh back into a contour | [STL geometry](../models/stl-geometry.md) |
-| 9.9 Fittings | put ports with standard threads on the parts | [CAD parts](../models/cad-parts.md) |
-| 9.10 Fuel outlet | shape the collector where the fuel leaves the jacket | [CAD parts](../models/cad-parts.md) |
-| 9.11 Body features | add throat supports, a scalloped flange and ribs | [CAD parts](../models/cad-parts.md) |
+| 9.3 Mass and volume | read the mass of each part, and the volumes to fill and purge | [Mass and volumes](../models/mass-volumes.md) |
+| 9.4 Mounting | choose how the engine is held | [CAD parts](../models/cad-parts.md) |
+| 9.5 Fittings | put ports with standard threads on the parts | [CAD parts](../models/cad-parts.md) |
+| 9.6 Fuel outlet | shape the collector where the fuel leaves the jacket | [CAD parts](../models/cad-parts.md) |
+| 9.7 Body features | add throat supports, a scalloped flange and ribs | [CAD parts](../models/cad-parts.md) |
+| 9.8 Isogrid | put a stiffening or decorative grid on the outside | [CAD parts](../models/cad-parts.md) |
+| 9.9 Engraving | put text and a logo on the part | [CAD parts](../models/cad-parts.md) |
+| 9.10 CAD parts | build printable solids of the chamber, injector and other parts | [CAD parts](../models/cad-parts.md) |
+| 9.11 CAD export | download the contour, the channels and an STL | [Geometry export](../models/geometry-export.md) |
 | 9.12 Pictures and video | render the engine, and film how it is built up | [Figures](../models/figures.md) |
-| 9.13 Mounting | choose how the engine is held | [CAD parts](../models/cad-parts.md) |
-| 9.14 Isogrid | put a stiffening or decorative grid on the outside | [CAD parts](../models/cad-parts.md) |
-| 9.15 Engraving | put text and a logo on the part | [CAD parts](../models/cad-parts.md) |
+| 9.13 Check an STL | find holes and thin walls in a mesh from any program | [STL check](../models/stl-check.md) |
+| 9.14 Read a chamber from an STL | turn a mesh back into a contour | [STL geometry](../models/stl-geometry.md) |
+| 9.15 As-built and Freeze | lock a copy of the design for a test | [As-built engine](../models/as-built.md) |
+| 9.16 Print check | see the finished engine on the build plate, and whether it can be printed | [CAD parts](../models/cad-parts.md#checks) |
 
 ### 10 Vehicle
 

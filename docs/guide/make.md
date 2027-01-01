@@ -8,7 +8,9 @@ facts:
 ---
 # Make
 
-This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. The print checks and the mass cover the liner, ribs and closeout. The flange, the ring manifolds and the injector plates are drawn on the CAD parts page. The last pages of the stage [shape the finished engine](#shaping-the-finished-engine).
+This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. The print checks and the mass cover the liner, ribs and closeout. The flange, the ring manifolds and the injector plates are drawn on the CAD parts page. Under **On the outside** you [shape the finished engine](#shaping-the-finished-engine), and the last page, [Print check](#print-check), shows it standing on the build plate.
+
+The main picture stays on every page. Under it, most pages have drawings and close-ups of their own, such as one lug with its dimensions or the channel roof as it is printed. A drawing opens larger with **Larger**, and a 3-D picture turns when you drag it.
 
 <figure markdown>
 ![The Make stage with the engine coloured by overhang and the print checks](../img/app/make.webp)
@@ -264,7 +266,7 @@ The drawings are flow lines with rolled-up eddies, a band of shock diamonds, a s
 
 **Mounting**, **Body features**, **Engraving** and **Fuel outlet** (built-in manifold) show strength checks under their inputs. Each row reads PASS, FAIL or NOT CHECKED and updates as you edit. All of them are UNVALIDATED: they are hand formulas with no test data behind them.
 
-A row reads NOT CHECKED until it has what it needs, and the row names what is missing:
+A row reads NOT CHECKED until it has what it needs. With three or more of them, the page says how many checks a few values would run and marks those boxes in yellow. Press a name to go to its box. The full list stays under **Every check that is NOT CHECKED, and why**. These are the inputs:
 
 | Input | Config field | Needed for |
 |---|---|---|
@@ -282,6 +284,32 @@ A row reads NOT CHECKED until it has what it needs, and the row names what is mi
 | Manifold shell temperature | `collector.temperature` | built-in manifold |
 
 Never passed: the chamber wall under lugs as a whole (only its bending between the channel ribs can be worked out, and can only fail), bending of the bulkhead and of the ribs, fatigue, marks cut in the flange rim and the topology manifold. The [method and factors](../models/cad-parts.md#mount-and-flange-strength) are on the model page.
+
+## Print check
+
+The last page of the stage shows the finished engine nozzle up on the build plate, as it is printed, with its mounts, ports, ribs and lettering. An arrow gives the build direction. Turn it by dragging, cut it open, colour the overhang, or move the slider to see it grow layer by layer.
+
+Until the **Engine assembly** is built as a part, the picture is a drawing and the verdict reads NOT CHECKED. **Build the engine part** makes the part, which needs PicoGK on a Mac or Windows. The page then lists its checks in groups:
+
+| Group | What it holds |
+|---|---|
+| Fits the printer | width and height against the plate size and build height that you enter. They are kept in this browser and not in the design |
+| Holds itself up | overhang, and support that would be needed |
+| Walls and channels | thinnest liner, rib and outer wall, narrowest channel, and the print limits of the design |
+| Solid, sealed and free of powder | closed surface, one piece, no closed hollows, powder can leave, coolant sealed |
+| Lettering | each mark against the smallest stroke and the deepest cut |
+| Ports and bolts | ports, fittings and bolt holes |
+
+A problem with a known place has a number in the list and the same number on the metal. Press it to fly there. A ring round the engine means that only the height is known.
+
+| Verdict | Meaning |
+|---|---|
+| Not ready to print | at least one check fails |
+| NOT CHECKED | the part is not built, or there is no cooling jacket to print |
+| Not a pass yet | nothing fails, but some checks could not be made |
+| Ready for a trial print | every check was made and passes |
+
+Mount, rib and flange strength is listed but is not part of this verdict. A pass is no promise that the print comes out well: warping, residual stress and the printer's own settings are not checked here. Inspect the finished part.
 
 ## When a check fails
 
