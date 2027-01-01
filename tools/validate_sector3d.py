@@ -37,12 +37,13 @@ def main():
     quiet.known()
     a, b = [], []
     for helix, res, x in cases():
-        d = sec.solve(res, x)
+        d = sec.solve(res, x, **sec.CHECKED)
         with tempfile.TemporaryDirectory() as tmp:
             c = sec.cross_check(d, res, tmp)
         for r in c["rows"]:
             a.append(dict(helix_deg=helix, x_mm=round(d["x"] * 1e3, 1), point=r["point"], T_K=round(r["T"], 1), T_calculix_K=round(r["T_ccx"], 1), vm_MPa=round(r["vm"] / 1e6, 1),
                           vm_calculix_MPa=round(r["vm_ccx"] / 1e6, 1), vm_ratio=round(r["vm"] / r["vm_ccx"], 4), max_displacement_difference_pct=round(100 * c["d_u_max"] / c["u_max"], 3)))
+        d = sec.solve(res, x)
         for r in sec.against_2d(d, res)["rows"]:
             b.append(dict(helix_deg=helix, x_mm=round(d["x"] * 1e3, 1), quantity=r["label"], unit=r["unit"], sector=round(r["sector"], 1), cell_2d=round(r["cell"], 1),
                           ratio=round(r["sector"] / r["cell"], 4)))

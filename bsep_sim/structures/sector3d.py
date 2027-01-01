@@ -4,8 +4,9 @@
 input decks for Abaqus or CalculiX (docs/models/structures-sector3d.md). SI units.
 
 Mesh: bricks round one rectangular channel, half a rib on each side, from x0 to x1. The channel follows its helix. The two cut faces
-are one pitch apart and tied by cyclic symmetry: u(+) = R u(-), R the rotation by one pitch. The plane x0 does not move along
-x and the plane x1 stays plane and carries no net force, like a slice of a long wall.
+are one pitch apart and tied by cyclic symmetry: u(+) = R u(-), R the rotation by one pitch. The first plane does not move along
+x and the last stays plane and carries no net force, like a slice of a long wall. Those two cuts bend the stress near them, so one
+more pitch is solved at each end and left out of the result (Sector.part).
 Heat: conduction with k(T), the gas-side flux of the engine's own model on the hot face, the coolant film of the cooling march on the
 four channel walls, no heat through the outside. Quadratic bricks (27 nodes).
 Stress: elastic, E(T), thermal strain from T_start, gauge pressures on the hot face and in the channel, nothing outside.
@@ -40,6 +41,7 @@ class Sector:
     leg: int = 0
     n_round: int = 0                 # channels round the wall at the sector, all legs and branches
     floor: np.ndarray = None         # True for the channel facets on the liner
+    part: tuple = None               # first and last plane of the part that is reported, the rest keeps the cut ends away from it
 
 
 def station(res, x=None):
@@ -59,9 +61,10 @@ def station(res, x=None):
     return max(found)[1:]
 
 
-def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0, leg=0):
+def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0, leg=0, ends=1.0):
     """Mesh of one pitch round x_mid [m]. n: bricks over half a rib, the channel, half a rib. nr: over the liner, the channel height and
-    the closeout. length: axial length [m], 1.5 channel pitches unless given."""
+    the closeout. length, nx: axial length [m] and bricks of the part that is reported, 1.5 channel pitches unless given. ends: pitches solved
+    beyond it on each side, less where the jacket ends or the channels split."""
     from skfem import MeshHex
     c = res.circuits[circuit]
     ch, con = c["channels"], res.contour
@@ -69,8 +72,8 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0, l
     if not t_co:
         raise ValueError("the 3-D sector needs structures.closeout_thickness")
     r_mid = float(con.radius(x_mid))
-    if length is None:
-        length = 1.5 * 2 * math.pi * r_mid / (ch.n_wall * ch.branches(x_mid))
+    p_mid = 2 * math.pi * r_mid / (ch.n_wall * ch.branches(x_mid))
+    length = 1.5 * p_mid if length is None else length
     a = c["legs"][leg].arrays()
     lo, hi = float(a["x"].min()), float(a["x"].max())
     if length >= hi - lo:
@@ -79,6 +82,15 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0, l
     xs = np.linspace(x0, x0 + length, nx + 1)
     if len({ch.branches(x) for x in np.linspace(xs[0], xs[-1], 41)}) > 1:
         raise ValueError(f"the channels split or join between x = {xs[0] * 1e3:.1f} and {xs[-1] * 1e3:.1f} mm: the sector holds one kind of channel, choose another place")
+    first = 0
+    if ends:
+        one = lambda u, v: len({ch.branches(x) for x in np.linspace(u, v, 41)}) == 1                         # noqa: E731
+        room = lambda free, test: next((f for f in (ends * p_mid * np.array([1, 0.75, 0.5, 0.25])) if f <= free and test(f)), 0.0)     # noqa: E731
+        before, after = room(xs[0] - lo, lambda f: one(xs[0] - f, xs[0])), room(hi - xs[-1], lambda f: one(xs[-1], xs[-1] + f))
+        k0, k1 = (math.ceil(3 * f / p_mid) for f in (before, after))
+        xs = np.concatenate([np.linspace(xs[0] - before, xs[0], k0 + 1)[:-1], xs, np.linspace(xs[-1], xs[-1] + after, k1 + 1)[1:]])
+        first = k0
+    part, nx = (first, first + nx), len(xs) - 1
     n_round = ch.n_wall * ch.branches(xs[0])                             # every leg and branch has its own channel in the wall
     r = np.array([float(con.radius(x)) for x in xs])
     slope = np.gradient(r, xs)
@@ -106,7 +118,7 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0, l
     pts = np.array([P[:, i, j, k] for i, j, k in used]).T
     conn = np.array([[ident[i + a, j + b, k + c_] for a, b, c_ in SK] for i, j, k in cells]).T
     m = MeshHex(pts, conn)
-    s = Sector(m, np.array(used).T, (nt, nd, nx), pitch, xs, r=r, circuit=circuit, leg=leg, n_round=n_round)
+    s = Sector(m, np.array(used).T, (nt, nd, nx), pitch, xs, r=r, circuit=circuit, leg=leg, n_round=n_round, part=part)
     f = s.index[:, m.facets]                                             # (3, 4, facets)
     edge = np.zeros(m.facets.shape[1], bool)
     edge[m.boundary_facets()] = True
@@ -324,8 +336,8 @@ POINTS = dict(hot_channel=("hot face, over the channel", "c", 0), hot_rib=("hot 
 
 def _mid(s):
     """Planes along x that the named points are read on. With an odd number of bricks, the two either side of the middle, so every mesh is read at one place."""
-    nx = len(s.x) - 1
-    return sorted({nx // 2, (nx + 1) // 2})
+    both = sum(s.part)
+    return sorted({both // 2, (both + 1) // 2})
 
 
 def _at(s, where, depth, nr, n, k):
@@ -336,12 +348,12 @@ def _at(s, where, depth, nr, n, k):
     return int(hit[0])
 
 
-def solve(res, x_mid=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, length=None):
+def solve(res, x_mid=None, n=(2, 6, 2), nr=(4, 3, 2), nx=8, length=None, ends=1.0):
     """The sector round x_mid [m] (the hottest station unless given): dict(sector, T, stress, rows, march, two_d, ...)."""
     if res.regen is None or not res.circuits:
         raise ValueError("the 3-D sector needs a cooling circuit")
     circuit, leg, x_mid = station(res, x_mid)
-    s = build(res, x_mid, length, n, nr, nx, circuit, leg)
+    s = build(res, x_mid, length, n, nr, nx, circuit, leg, ends)
     bc = _boundary(res, s)
     ib, T = temperatures(res, s, bc)
     P, tab = _properties(res)
@@ -357,18 +369,23 @@ def solve(res, x_mid=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, length=None):
         sy = float("nan") if P.take() else sy                            # outside the strength data: no comparison
         rows.append(dict(point=key, label=label, T=at(Tv), vm=at(st["vm"]), hoop=at(st["tt"]), axial=at(st["xx"]), yield_=float(sy),
                          use=float(at(st["vm"]) / sy)))
-    face = [q for q in np.nonzero((s.index[1] == 0) & (s.index[2] == nx // 2))[0]]
+    face = [q for q in np.nonzero((s.index[1] == 0) & (s.index[2] == sum(s.part) // 2))[0]]
     face.sort(key=lambda q: s.index[0, q])
     th = np.unwrap([math.atan2(s.mesh.p[2, q], s.mesh.p[1, q]) for q in face])
     profile = dict(pitch=[float(v) for v in (th - 0.5 * (th[0] + th[-1])) / s.angle], T=[float(Tv[q]) for q in face], vm=[float(st["vm"][q]) for q in face])
     for t in (float(T.min()), float(T.max())):
         P.E(t), P.strain(t)
     outside = P.take()
-    hot = np.unique(s.mesh.facets[:, s.facets["hot"]])
+    hot = np.nonzero((s.index[1] == 0) & (s.index[2] >= s.part[0]) & (s.index[2] <= s.part[1]))[0]
+    x0, x1 = (float(s.x[k]) for k in s.part)
+    q = s.mesh.facets[:, s.facets["hot"]]                                # mean by area: the bricks over the rib and the channel differ in width
+    q = q[:, ((s.index[2, q] >= s.part[0]) & (s.index[2, q] <= s.part[1])).all(axis=0)]
+    P_ = s.mesh.p[:, q]
+    area = 0.5 * sum(np.linalg.norm(np.cross(P_[:, i] - P_[:, 0], P_[:, j] - P_[:, 0], axis=0), axis=0) for i, j in ((1, 2), (2, 3)))
     march = {k: float(bc["march"](k)(xm)) for k in ("T_wg", "T_wc", "T_b")}
     helix = res.circuits[circuit]["channels"].helix
-    return dict(sector=s, n=n, nr=nr, basis=ib, T=T, T_vertex=Tv, stress=st, table=tab, bc=bc, outside=outside, profile=profile, x=xm, x0=float(s.x[0]), x1=float(s.x[-1]), rows=rows, march=march,
-                T_max=float(Tv[hot].max()), T_mean_hot=float(np.mean(Tv[hot])), nodes=int(ib.N), bricks=int(s.mesh.t.shape[1]), T_start=P.T_start,
+    return dict(sector=s, n=n, nr=nr, basis=ib, T=T, T_vertex=Tv, stress=st, table=tab, bc=bc, outside=outside, profile=profile, x=xm, x0=x0, x1=x1, rows=rows, march=march,
+                T_max=float(Tv[hot].max()), T_mean_hot=float(np.average(Tv[q].mean(axis=0), weights=area)), nodes=int(ib.N), bricks=int(s.mesh.t.shape[1]), T_start=P.T_start,
                 helix_deg=math.degrees(helix(xm)) if helix else 0.0, liner=res.config.liner, circuit=circuit, leg=leg, n_round=s.n_round)
 
 
@@ -407,7 +424,7 @@ def decks(d, res):
     N = pts.shape[1]
     ib = d["basis"]
     Tn = np.concatenate([d["T"][ib.nodal_dofs[0]], d["T"][ib.edge_dofs[0]]])
-    note = f"** one channel pitch, x {d['x0'] * 1e3:.3f} to {d['x1'] * 1e3:.3f} mm from the throat, {res.config.name}, liner {res.config.liner}. SI units, K\n"
+    note = f"** one channel pitch, x {s.x[0] * 1e3:.3f} to {s.x[-1] * 1e3:.3f} mm from the throat, {res.config.name}, liner {res.config.liner}. SI units, K\n"
     lines = lambda kind: "\n".join(f"{i + 1}, " + ", ".join(str(q + 1) for q in b[:15]) + ",\n" + ", ".join(str(q + 1) for q in b[15:]) for i, b in enumerate(bricks))   # noqa: E731
     mesh = note + "*NODE, NSET=NALL\n" + "\n".join(f"{i + 1}, {p[0]:.9e}, {p[1]:.9e}, {p[2]:.9e}" for i, p in enumerate(pts.T)) + "\n"
     ids = np.arange(1, bricks.shape[0] + 1)
@@ -544,15 +561,18 @@ def against_2d(d, res):
 
 
 def surface(d, res, sub=4):
-    """The outside of the sector for a picture. Every brick face is cut into sub x sub quads and the quadratic fields of the solve are read at their
+    """The outside of the reported part of the sector for a picture, cut free of the two ends. Every brick face is cut into sub x sub quads and the quadratic fields of the solve are read at their
     corners. quads: point numbers in order round each, side: the flat side of the sector each quad lies on, p [mm]: along the engine, across the pitch and
     up towards the gas (the hot face over the channel is 0), at each point T [K], vm, hoop and axial [MPa] and use, von Mises over yield (None outside the
     strength data). lines: the brick edges as pairs of points, rim: those between two sides. angle [rad] and axis [mm]: the next channel is
     this one turned by angle round the line at y = 0, z = axis."""
     from skfem import ElementHex2, FacetBasis
     s, st = d["sector"], d["stress"]
-    fac = s.mesh.boundary_facets()
-    grid = s.index[:, s.mesh.facets[:, fac]]                             # (3, 4, facets)
+    grid, outer = s.index[:, s.mesh.facets], np.zeros(s.mesh.facets.shape[1], bool)
+    outer[s.mesh.boundary_facets()] = True
+    at_cut = [(grid[2] == k).all(axis=0) for k in s.part]
+    fac = np.nonzero((outer & (grid[2] >= s.part[0]).all(axis=0) & (grid[2] <= s.part[1]).all(axis=0)) | at_cut[0] | at_cut[1])[0]
+    grid = grid[:, :, fac]                              # (3, 4, facets)
     flat = np.argmin(np.ptp(grid, axis=1), axis=0)                       # the axis a face does not span
     _, side = np.unique(np.stack([flat, np.take_along_axis(grid[:, 0], flat[None], axis=0)[0]]), axis=1, return_inverse=True)
     m, g = sub + 1, np.linspace(0.0, 1.0, sub + 1)
@@ -569,7 +589,7 @@ def surface(d, res, sub=4):
     lo, hi = np.full(len(lines), 10**6), np.full(len(lines), -1)
     np.minimum.at(lo, where.ravel(), who), np.maximum.at(hi, where.ravel(), who)
     x, y, z = X[:, first]
-    face = np.nonzero((s.index[1] == 0) & (s.index[2] == s.grid[2] // 2))[0]
+    face = np.nonzero((s.index[1] == 0) & (s.index[2] == sum(s.part) // 2))[0]
     face = face[np.argsort(s.index[0, face])][len(face) // 2]            # over the middle of the channel
     t0, r0 = math.atan2(s.mesh.p[2, face], s.mesh.p[1, face]), math.hypot(s.mesh.p[1, face], s.mesh.p[2, face])
     pos = np.stack([x - d["x"], -(-math.sin(t0) * y + math.cos(t0) * z), r0 - (math.cos(t0) * y + math.sin(t0) * z)]) * 1e3
@@ -592,7 +612,10 @@ def shape(d, res):
     if d["outside"]:
         flags.append("the stress uses " + ", ".join(d["outside"]) + " outside the data: NOT CHECKED")
     from bsep_sim.ui.wallcell import printed_differs
-    c = res.circuits[d["circuit"]]
+    c, s = res.circuits[d["circuit"]], d["sector"]
+    near = min(s.x[s.part[0]] - s.x[0], s.x[-1] - s.x[s.part[1]]) / (s.angle * float(np.mean(s.r)))
+    if near < 0.9:
+        flags.append(f"the cut end of the solved piece is only {near:.1f} channel pitches from the part on show, so the stress at that edge is set by the cut and not by the engine")
     if len(c["legs"]) > 1:
         flags.append("the channels beside this one belong to another leg of the same circuit. They are taken at the coolant state of this one")
     if printed_differs(c["cfg"]):
@@ -608,13 +631,14 @@ def add_cli(sub):
                                       "(docs/models/structures-sector3d.md)")
     c.add_argument("config")
     c.add_argument("--x-mm", type=float, default=None, help="middle of the sector, mm from the throat (default: the hottest station)")
-    c.add_argument("--fine", action="store_true", help="a finer mesh, about 5 times slower")
+    c.add_argument("--fine", action="store_true", help="a finer mesh, about twice as slow")
     c.add_argument("--decks", default=None, metavar="FOLDER", help="write mesh.inp, heat.inp and stress.inp")
     c.add_argument("--solver", choices=("abaqus", "calculix"), default="abaqus", help="solver the decks are for")
     c.add_argument("--check", action="store_true", help="run the decks in CalculiX and compare (needs ccx)")
 
 
-FINE = dict(n=(4, 6, 4), nr=(5, 4, 3))
+CHECKED = dict(n=(2, 4, 2), nr=(3, 3, 2), nx=6, ends=0)          # the model that was compared with CalculiX: cut right at the ends of the reported part
+FINE = dict(n=(3, 6, 3), nr=(4, 3, 2), nx=10)
 
 
 def run_cli(a):

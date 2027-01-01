@@ -27,7 +27,7 @@ def res():
 
 @pytest.fixture(scope="module")
 def solved(res):
-    return sec.solve(res, -0.05)
+    return sec.solve(res, -0.05, **sec.CHECKED)
 
 
 def _node(s, i, j, k):
@@ -103,8 +103,9 @@ def test_hoop_force_balances_the_gas_pressure(res):
     assert total == pytest.approx(p * s.r[0] * (s.x[-1] - s.x[0]), rel=0.02)
 
 
-def test_against_the_2d_cell(res, solved):
-    two = sec.against_2d(solved, res)
+def test_against_the_2d_cell(res):
+    """With the cut ends left out: on the piece cut at its own ends the mean reads 2 % high."""
+    two = sec.against_2d(sec.solve(res, -0.05), res)
     r = {q["label"]: q["sector"] / q["cell"] for q in two["rows"]}
     assert len(r) == 6 and r["hot face, mean temperature"] == pytest.approx(1, abs=0.01) and r["hot face, highest temperature"] == pytest.approx(1, abs=0.01)
     assert r["hot face, over the channel, von Mises stress"] == pytest.approx(1, abs=0.05)
@@ -157,7 +158,7 @@ def test_server_and_command_line(tmp_path, capsys):
     cfg = io.load(DEMO)
     d = st_tasks.TASKS["sector3d"](cfg, dict(x_mm=-50, decks="calculix"), tier3.Ctx())
     assert len(d["rows"]) == 4 and set(d["decks"]) == {"mesh.inp", "heat.inp", "stress.inp"} and "@" not in d["decks"]["heat.inp"]
-    assert len(d["profile"]["T"]) == 9 and d["profile"]["pitch"][0] == pytest.approx(-0.5) and any("UNVALIDATED" in f for f in d["flags"])
+    assert len(d["profile"]["T"]) == 11 and d["profile"]["pitch"][0] == pytest.approx(-0.5) and any("UNVALIDATED" in f for f in d["flags"])
     with pytest.raises(ValueError, match="x_mm"):
         st_tasks.TASKS["sector3d"](cfg, dict(x_mm="throat"), tier3.Ctx())
     assert cli.main(["sector", str(DEMO), "--x-mm", "-50", "--decks", str(tmp_path / "d")]) == 0
@@ -195,6 +196,24 @@ def test_the_picture_is_the_closed_outside_of_the_sector(res, solved):
     assert np.sum(near < 1e-3) == (4 * (solved["sector"].grid[1]) + 1) * (4 * solved["sector"].grid[2] + 1)
 
 
+def test_the_cut_ends_are_kept_out_of_the_result(res):
+    """The stress at the cut is set by the cut. One more pitch is solved at each end and only the middle is reported and drawn."""
+    d = sec.solve(res, -0.002, n=(2, 4, 2), nr=(3, 3, 2), nx=6)
+    s, u, vm = d["sector"], sec.surface(d, res), d["stress"]["vm"] / 1e6
+    assert s.part == (3, 9) and len(s.x) == 13 and d["x0"] == s.x[3] and d["x1"] == s.x[9] and d["x"] == pytest.approx(s.x[6])
+    ends, part = np.isin(s.index[2], (0, 12)), (s.index[2] >= 3) & (s.index[2] <= 9)
+    assert vm[ends].max() > 1.4 * vm[part].max() and max(u["vm"]) < 1.03 * vm[part].max()
+    p, q = np.array(u["p"]), np.array(u["quads"])
+    assert np.ptp(p[:, 0]) == pytest.approx((d["x1"] - d["x0"]) * 1e3, abs=1e-3) and not any("cut end" in f for f in sec.shape(d, res)["flags"])
+    edges = np.sort(np.concatenate([q[:, [i, (i + 1) % 4]] for i in range(4)]), axis=1)
+    assert set(np.unique(edges, axis=0, return_counts=True)[1]) == {2}
+
+
+def test_a_sector_at_the_end_of_the_jacket_says_so(res):
+    d = sec.solve(res, -0.2, n=(1, 2, 1), nr=(2, 2, 1), nx=2)
+    assert d["sector"].part[0] == 0 and any("cut end" in f for f in sec.shape(d, res)["flags"])
+
+
 def test_the_picture_gives_no_strength_outside_the_data(res, solved):
     hot = dict(solved, T=solved["T"] + 300.0)
     u = sec.surface(hot, res)
@@ -220,7 +239,9 @@ def test_a_liner_without_strength_data_is_refused(res):
 
 @pytest.mark.parametrize("change, x, n", [(dict(layout="up_and_back"), -0.05, 2), (dict(split_outside=[-1.5, 1.5]), -0.15, 2)])
 def test_every_leg_and_branch_has_its_own_channel(change, x, n):
-    """Both had one channel for two pitches, twice as wide as built, and a hot face about 300 K too hot."""
+    """Both had one channel for two pitches, twice as wide as built, and a hot face about 300 K too hot.
+
+    The mean over the area is 5 to 6 % above the 1-D march and within 1 % of the 2-D cell."""
     d = _config()
     d.cooling[0] = d.cooling[0].model_copy(update=change)
     r = analysis.analyze(type(d).model_validate(d.model_dump(mode="json")))
@@ -228,7 +249,7 @@ def test_every_leg_and_branch_has_its_own_channel(change, x, n):
     ch, radius = r.circuits[0]["channels"], float(r.contour.radius(x))
     w = ch.section(x, radius)[0]
     assert out["n_round"] == n * ch.n and out["sector"].angle == pytest.approx(2 * math.pi / (n * ch.n))
-    assert out["T_mean_hot"] == pytest.approx(out["march"]["T_wg"], rel=0.06) and w < 2 * math.pi * radius / out["n_round"]
+    assert out["T_mean_hot"] == pytest.approx(out["march"]["T_wg"], rel=0.07) and w < 2 * math.pi * radius / out["n_round"]
 
 
 def test_a_place_outside_the_jacket_or_across_a_split_is_refused(res):
