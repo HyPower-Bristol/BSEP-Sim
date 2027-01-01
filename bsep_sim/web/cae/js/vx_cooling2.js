@@ -413,7 +413,7 @@
     } };
   const coatSec = { id: 'coatsec', title: 'Where the coating sits', when: m => !!m.cfg.coating, sub: here, h: 300, at: true, box: wallBox,
     draw(d, m) {
-      if (!m.L) return need; const x = st(m), ct = m.cfg.coating, tc = ct.thickness * 1e3, c = cellAt(d, m, x, { pad: [30, 110, 20, 40], n: 3, gas: 1 }); if (!c) return need;
+      if (!m.L) return need; if (!m.cfg.coating) return 'No coating in this design'; const x = st(m), ct = m.cfg.coating, tc = ct.thickness * 1e3, c = cellAt(d, m, x, { pad: [30, 110, 20, 40], n: 3, gas: 1 }); if (!c) return need;
       d.path(c.arc(c.r, -c.half, c.half).concat(c.arc(c.r - tc, c.half, -c.half)), { fill: '#e8d9a0', c: 'ink', w: 0.8, f: 'o_ct' }); const e = c.half * c.r; d.dim(c.at(e, -tc, 0), c.at(e, 0, 0), 10, C.umT(tc * 1e3, 0), { f: 'o_ct', along: 'y', side: 1 }); d.dim(c.at(e, 0, 0), c.at(e, c.tw, 0), 10, C.mmT(c.tw, 2), { f: 'wl', along: 'y', side: 1, pos: 0.7 });
       d.note(...c.at(-e * 0.5, -tc / 2, 0), 0, 34, 'Coating over channels and ribs', { f: 'o_coat' });
     } };

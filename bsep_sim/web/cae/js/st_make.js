@@ -23,7 +23,7 @@
     return pts;
   }
 
-  const sec = () => { const t = T1_(), c = t && t.circuits && t.circuits[0]; return c && c.sections && isNum(c.sections.width_mm[0]) ? c : null; };
+  const sec = () => { const t = T1_(), c = t && t.circuits && t.circuits[0]; return c && c.sections && !c.sections.width_mm.includes(null) ? c : null; };
   const sortSec = s0 => { const o = [...s0.x_mm.keys()].sort((a, b) => s0.x_mm[a] - s0.x_mm[b]), s = {}; for (const k in s0) s[k] = Array.isArray(s0[k]) ? o.map(i => s0[k][i]) : s0[k]; return s; };
   const chk = (pr, n) => ((pr && pr.checks) || []).find(k => k.name === n) || null;
   const idxNear = (xs, x) => { let b = 0, d = 1e18; xs.forEach((v, i) => { const e = Math.abs(v - x); if (e < d) { d = e; b = i; } }); return b; };
