@@ -85,12 +85,12 @@
   const meshes = done => {
     if (!spec()) return null;
     now = JSON.stringify(engine.cfg);
-    const e = got[now]; if (e) return e.d;
+    const e = got[now]; if (e) { if (!e.d && !e.err && done) e.wait.add(done); return e.d; }
     const keys = Object.keys(got); if (keys.length > 5) keys.forEach(k => delete got[k]);
-    const n = got[now] = { d: null, err: null };
+    const n = got[now] = { d: null, err: null, wait: new Set(done ? [done] : []) };
     fetch('/api/engraving', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"config":' + now + '}' }).then(r => r.json()).then(d => {
       if (d.error) n.err = d.error; else n.d = d.marks.map(m => m.positions ? Object.assign(m, { positions: floats(m.positions), normals: floats(m.normals) }) : m), n.checks = d.checks;
-    }, err => { n.err = String(err); }).then(() => { render(); done && done(); });
+    }, err => { n.err = String(err); }).then(() => { render(); n.wait.forEach(f => f()); });
     render();
     return null;
   };
