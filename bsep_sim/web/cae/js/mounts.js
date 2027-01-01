@@ -42,6 +42,11 @@
   const LABEL = { trunnion: { station: 'Pivot position along the engine', rise: 'Actuator vehicle end above the flange' }, gimbal: { station: 'Actuator lug position', rise: 'Pivot height above the flange' },
     struts: { rise: 'Frame ring height above the flange' }, plate: { bore: 'Frame bolt hole diameter', angle: 'Angle of the first frame bolt' } };
 
+  /* the fields stand in these groups. A key that no group names is part of the shape */
+  const GROUPS = [['Shape and place'], ['Loads', /^(load_|vibration|natural|engine_mass|pin_clamp|actuator_force)/], ['Strength of the mount', /^(temperature|part_|bolt_)/], ['Vehicle side', /^vehicle_/]];
+  /* the server names a missing input by its key. The page names it by its label */
+  const named = s => String(s).replace(/mount\.(\w+)/g, (a, k) => (FIELDS[k] ? '\u201c' + FIELDS[k][0].replace(/ \((blank|class).*/, '') + '\u201d' : a));
+
   function mountHtml(mount, len, kinds) {
     const L = len || { u: () => 'mm', to: v => v * 1000 };
     const K = kinds || { T: { u: () => 'K', to: v => v }, F: { u: () => 'N', to: v => v } }, type = mount ? mount.type : '';
@@ -49,15 +54,17 @@
     t += '<div class="note">' + TYPES.find(x => x[0] === type)[3] + '</div>';
     if (!mount) return t;
     const input = (key, value, lo, hi) => '<input class="v3sel" type="number" data-mount="' + key + '" value="' + value + '" min="' + lo + '" max="' + hi + '" step="any">';
-    const row = (label, inner) => '<label class="v3r"><span>' + label + '</span>' + inner + '</label>';
-    if (COUNT[type]) t += row(COUNT[type][3], input('count', fmt(mount.count), COUNT[type][1], COUNT[type][2]));
+    const row = (label, inner, u) => '<label class="v3r"><span>' + label + '</span>' + inner + '<i>' + (u || '') + '</i></label>';
+    const at = GROUPS.map(() => '');
+    if (COUNT[type]) at[0] += row(COUNT[type][3], input('count', fmt(mount.count), COUNT[type][1], COUNT[type][2]));
     for (const key of (SHOWN[type] + ' ' + NEEDS[type]).split(' ')) {
       const [label, lo, hi, unit] = FIELDS[key], v = mount[key], show = x => (unit === 'mm' ? fmt(L.to(x / 1000)) : x);
       const lim = x => (K[unit] ? fmt(K[unit].to(x)) : show(x));
       const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit === '%' ? fmt(v * 100) : K[unit] ? fmt(K[unit].to(v)) : fmt(v / (PA[unit] || 1));
-      t += row(((LABEL[type] || {})[key] || label) + ', ' + (unit === 'mm' ? L.u() : unit === 'x' ? 'times' : K[unit] ? K[unit].u() : unit), input(key, value, lim(lo), lim(hi)));
+      const [name, blank] = ((LABEL[type] || {})[key] || label).split(/ \((?=blank: )|\)$/), g = GROUPS.findIndex(x => x[1] && x[1].test(key));
+      at[Math.max(g, 0)] += row(name + (blank ? '<small>' + blank + '</small>' : ''), input(key, value, lim(lo), lim(hi)), unit === 'mm' ? L.u() : unit === 'x' ? 'times' : K[unit] ? K[unit].u() : unit);
     }
-    return t;
+    return t + '<div class="mgs">' + GROUPS.map((x, i) => (at[i] ? '<div class="mg"><b>' + x[0] + '</b>' + at[i] + '</div>' : '')).join('') + '</div>';
   }
 
   /* one edit: a new type (value '' is none), or one field. Lengths arrive in mm, positions in percent. */
@@ -86,7 +93,7 @@
         + (spec() && e && !d && !e.err ? '<div class="note">Drawing. The first time takes a few seconds.</div>' : '')
         + (spec() && e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
         + (spec() && d && d.rows.length ? '<table class="dt"><tbody>' + d.rows.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '')
-        + (spec() && d ? C.checkTable(d.checks) : '')
+        + (spec() && d ? C.checkTable(d.checks.map(r => [r[0], r[1], named(r[2])])) : '')
         + (spec() && d ? d.notes.map(t => '<div class="note">' + H(t) + '</div>').join('') : '')
         + (spec() && (spec().type === 'plate' || spec().type === 'gimbal') ? '<div class="act"><button class="bt sm" data-mount-stl>Download the ' + (spec().type === 'plate' ? 'plate' : 'pivot head') + ' as STL</button></div>' : '')
         + (spec() ? '<div class="note">Preview in the Plain 3-D view. Lugs and pins are added to the Engine assembly and jacket parts built under CAD parts. Loads are statics only: no friction, inertia or thrust offset (cover them with the load factor), and random vibration only if a level is given. The checks are hand formulas, UNVALIDATED. No result changes.</div>' : '');

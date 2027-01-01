@@ -397,7 +397,7 @@
     },
     chug(t1, k) {
       const r = mx.auto('stab', 'stability', {}, 'Chug screen', 'injector'), d = r.d, host = q('#ch-chug'); if (!host) return; if (d) this.modes(d.acoustics || {});
-      if (!d) { host.innerHTML = mx.note(r); return; }
+      if (!d) { host.innerHTML = r.t && r.t.err ? mx.note(r) : C.waitBox('Calculating', 'chart'); return; }
       const it = A.tk.injector, ic = it && it.d && it.d.chug, s = ic && isNum(ic.dp_fuel_over_pc) ? ic : d;           /* the injector's own pressure drops */
       const gm = d.gain_map || [], cur = s.dp_fuel_over_pc, xs = gm.map(g => g.dp_over_pc), ys = gm.map(g => Math.min(g.gain_sum, 12));
       C.chart(host, { h: 150, series: [{ n: 'Gain sum', c: '--s5', x: xs, y: ys }], xlo: xs[0], xhi: xs[xs.length - 1], ylo: 0, yhi: 12, limit: { y: 1, label: 'Gain sum 1' }, mark: { x: cur, y: Math.min(s.gain_sum, 12), label: fmt(s.gain_sum, 2) + ' now' }, dec: 1, xlab: 'Δp / pc', tipTitle: x => 'Δp/pc ' + fmt(x, 2), right: 24 });

@@ -61,3 +61,14 @@ table.q td.v+td:not(.s,.v){padding-left:12px}
 /* the headings of the vehicle's parts stand on one line, with or without a button */
 .vform tr.gh th{height:24px;vertical-align:middle}.vform tr.gh .bt{height:18px;min-height:0;line-height:16px;padding:0 7px;font-size:11px;vertical-align:middle}
 @media (max-width:600px){#expandBody,#mlPrev{overflow-x:auto}#mlPrev td,#mlPrev th{white-space:normal!important}#mcAdd{width:210px}#plSl label{display:flex}#plSl input{flex:1;min-width:0;width:0}#plSl output{white-space:nowrap}.vp .legend.lline{display:block}}
+/* the fields of a mount stand in groups, with their boxes in line */
+#mountBox .mgs{columns:300px 3;column-gap:28px;margin:10px 0 2px}#mountBox .mg{break-inside:avoid;padding-bottom:12px}#mountBox .dt td.n{white-space:nowrap}
+#mountBox .mg>b{display:block;color:var(--mod);margin-bottom:2px}
+#mountBox .mg .v3r{display:grid;grid-template-columns:minmax(0,1fr) 72px 40px;gap:8px;margin:0;padding:3px 0;border-top:1px solid #ececef}
+#mountBox .mg .v3r input{width:100%;min-width:0;text-align:right}
+#mountBox .mg i{font-style:normal;color:var(--ink3);font-size:11px}#mountBox .mg small{display:block;color:var(--ink3);font-size:11px}
+/* the reason a button is off goes on a line of its own where it is long, so that the links stay in the first line */
+.brbar .hint.why{order:1;flex-basis:100%}
+/* on a phone a table that is wider than its card scrolls, and a shade at the edge says that there is more */
+@media (max-width:600px){#page .xyt :has(>table){overflow-x:auto;background:linear-gradient(to left,#fff 40%,#fff0) right/36px 100% no-repeat local,linear-gradient(to left,#0003,#0000) right/12px 100% no-repeat scroll}
+table.dt :is(td,th){padding-left:3px;padding-right:3px}#sec-lifesum td:last-child{min-width:180px}#sec-library table.q :is(th,td):is(:nth-child(4),:nth-child(5)){display:none}#plTbl .bt{height:auto}table.q td.v input::placeholder{font-size:10.5px}}

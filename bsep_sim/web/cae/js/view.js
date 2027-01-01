@@ -260,7 +260,7 @@
       C.setCursor(Math.max(m.xmin, Math.min(m.xmax, x)), 'vp');
     });
     svg.addEventListener('mouseleave', () => { pr.hidden = true; });
-    svg.addEventListener('wheel', ev => { ev.preventDefault(); const k0 = z.k, k1 = Math.max(0.4, Math.min(8, k0 * (ev.deltaY < 0 ? 1.15 : 1 / 1.15))); const r = svg.getBoundingClientRect(), cx_ = ev.clientX - r.left, cy_ = ev.clientY - r.top; z.x = cx_ - (cx_ - z.x) * k1 / k0; z.y = cy_ - (cy_ - z.y) * k1 / k0; z.k = k1; C.drawView(); }, { passive: false });
+    svg.addEventListener('wheel', ev => { if (!C.wheelZooms(svg, ev)) return; ev.preventDefault(); const k0 = z.k, k1 = Math.max(0.4, Math.min(8, k0 * (ev.deltaY < 0 ? 1.15 : 1 / 1.15))); const r = svg.getBoundingClientRect(), cx_ = ev.clientX - r.left, cy_ = ev.clientY - r.top; z.x = cx_ - (cx_ - z.x) * k1 / k0; z.y = cy_ - (cy_ - z.y) * k1 / k0; z.k = k1; C.drawView(); }, { passive: false });
     svg.addEventListener('dblclick', () => { A.vz = { k: 1, x: 0, y: 0 }; C.drawView(); });
   };
 
