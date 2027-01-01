@@ -33,7 +33,7 @@
       { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables', hide: () => !(engine.cfg.structures && engine.cfg.liner) },
       { k: 'ra', lab: 'As-built Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }],
     cooling: [
-      { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props', only: c => { const o = engine.cfg.operating || {}; return c === 'WATER' || c === (o.fuel || 'IPA') || c === (o.oxidizer || 'LOX') || c === engine.cfg.cooling[0].coolant; } },      /* water or what the engine burns */ { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
+      { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props', only: coolantHere }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
       { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
       { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, ph: '0', wk: 'silica' },
       { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'rk', lab: 'Measured as', path: 'cooling.0.ra_kind', type: 'choice', opt: 1, noVar: 1, wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
@@ -94,6 +94,8 @@
   const chamber = () => (engine.cfg || {}).chamber || {}, isToc = () => !chamber().contour_xr && chamber().divergent === 'toc', isTic = () => !chamber().contour_xr && (isToc() || chamber().divergent === 'tic');
   const isFile = () => !!chamber().contour_xr, isCone = () => chamber().divergent === 'cone';
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
+  /* an engine is cooled with water or with what it burns */
+  function coolantHere(c) { const o = engine.cfg.operating || {}; return c === 'WATER' || c === (o.fuel || 'IPA') || c === (o.oxidizer || 'LOX') || c === engine.cfg.cooling[0].coolant; }
   /* the pressure of the fuel enthalpy: left to the program, ahead of the injector, or a pressure of your own that starts at the one ahead of the injector */
   const fuelPOff = () => cfgVal('operating.fuel_p') == null && ['RP1', 'USER'].includes(cfgVal('operating.fuel'));
   const fuelPChoices = () => { const v = cfgVal('operating.fuel_p'), f = (engine.cfg || {}).feed, own = typeof v === 'number' ? v : Math.round(cfgVal('operating.pc') * (1 + ((f || {}).dp_inj_over_pc_fuel || 0))); return [['', '1 atm or automatic'], ['injector', 'Ahead of the injector'], [String(own), 'Own pressure']]; };

@@ -130,3 +130,23 @@ def test_a_coolant_brings_its_temperature_supply_and_formula():
     assert out["WATER"] == [293.15, "dittus_boelter", 0.7, 6e6]
     assert out["IPA"] == [293.15, "dittus_boelter", None, None]
     assert out["METHANE"] == [111, "dittus_boelter", None, None]
+
+
+def test_modes_of_the_inputs_travel_in_the_file_and_change_no_result():
+    """Range, Limit and Target of an input are kept for the app: the design, its hash and its comparison stay the same, and a mode that is none is refused."""
+    import pytest
+    from pydantic import ValidationError
+
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.engine.provenance import manifest
+    from bsep_sim.project import history
+    from bsep_sim.server import store
+    plain = store.opened("preset", "demo_3kN_40bar")["config"]
+    modes = dict(inputs={"cooling.0.n_channels": dict(state="range", stage="cooling", k="n", min=20, max=30, n=5), "limit:T_wg_max": dict(state="target", value=1100.0)},
+                 core=dict(pc=dict(state="solve")), at=dict(pc=4e6))
+    a, b = EngineConfig.model_validate(plain), EngineConfig.model_validate(dict(plain, modes=modes))
+    assert manifest(a)["config_sha256"] == manifest(b)["config_sha256"] and "modes" not in manifest(b)["config"]
+    assert history.diff(plain, dict(plain, modes=modes)) == []
+    assert EngineConfig.model_validate(b.model_dump()).modes == b.modes
+    with pytest.raises(ValidationError):
+        EngineConfig.model_validate(dict(plain, modes=dict(inputs=dict(x=dict(state='"><img src=x>')))))

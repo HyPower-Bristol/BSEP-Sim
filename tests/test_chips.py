@@ -367,7 +367,12 @@ def test_saving_keeps_the_chips():
     handler = src[src.index("  engine.on('load', ") + len("  engine.on('load', "):]
     handler = handler[:handler.index("\n\n")].rstrip().removesuffix(");")
     save = re.search(r"async save\(name, over\) \{.*?\n.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
-    out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler};
-      const E = {{cfg: {{}}}}, whole = () => '', clone = x => x, normalise = x => x, key = () => '', send = () => 0, api = async () => 0, emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{}}), {save}}};
-      (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const kept = Object.keys(A.vars).length; load(); console.log(JSON.stringify([kept, Object.keys(A.vars).length, seen])); }})();""")
-    assert out == [1, 0, ["load", "saved"]]
+    js = (web / "js" / "engine.js").read_text(encoding="utf-8")
+    modes = js[js.index("  const coreAt = "):js.index("\n", js.index("  const takeModes = "))]
+    out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler}, isNum = x => typeof x === 'number', clone = x => JSON.parse(JSON.stringify(x));
+      const L = {{modes: () => A.vars}}, E = {{cfg: {{}}, states: {{pc: {{state: 'solve'}}}}}}; let file; {modes}
+      const whole = () => '', normalise = x => x, key = () => '', send = () => 0, api = async (m, u, b) => (file = b.config), emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{operating: {{pc: 4e6}}}}), {save}}};
+      (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const hand = clone(file); hand.operating.pc = 5e6;
+        console.log(JSON.stringify([A.vars, E.states, 'modes' in E.cfg, takeModes(clone(file)), takeModes(hand), seen])); }})();""")
+    chips, core = {"k": {"state": "limit", "max": 1}}, {"pc": {"state": "solve"}}
+    assert out == [chips, core, False, {"inputs": chips, "core": core}, {"inputs": chips, "core": {}}, ["load", "saved"]]      # a pressure changed by hand in the file is not solved again

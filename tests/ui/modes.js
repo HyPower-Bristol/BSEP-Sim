@@ -19,7 +19,7 @@ const inPage = async stage => {
     const modes = [...m.querySelectorAll('input[name=st]:not(:disabled)')].map(x => x.value), first = (q('input[name=st]:checked', m) || {}).value; C.closeDialog(); rec('modes', true, modes.join(', '));
     const shown = () => C.rowState(r), before = cfg(), cBefore = core(), held = C.rowVal(r), kk = C.rowKindOf(r), to = x => (KIND[kk] ? KIND[kk].to(x) : x), from = x => (KIND[kk] ? KIND[kk].from(x) : x), choice = r.type === 'choice';
     const home = async () => { while (engine.s.undo.length > depth) engine.undo(); A.vars = {}; if (r.core && Object.keys(engine.states).length) engine.clearStates(); if (r.core) await calm(); if (!r.core && cfg() !== before) return false; return true; }, depth = engine.s.undo.length;
-    const lim0 = C.rowRange && C.rowRange(r), guess = to(lim0 ? (lim0[0] > 0 ? Math.sqrt(lim0[0] * lim0[1]) : (lim0[0] + lim0[1]) / 2) : 1);      /* for a box that opens empty */
+    const lim0 = C.rowRange && C.rowRange(r), kk0 = kk, guess = to(lim0 ? (lim0[0] > 0 ? Math.sqrt(lim0[0] * lim0[1]) : (lim0[0] + lim0[1]) / 2) : kk0 === 'T' ? 1000 : (KIND[kk0] || {}).flip ? 45 : 1);      /* for a box that opens empty */
     const now = typeof held === 'number' && isFinite(held) && held !== 0 ? to(held) : null, f = (x, d = 4) => String(+x.toPrecision(d));
     for (const st of modes) {
       m = openRow(i); const b = pick(m, st); if (b.length && b.every(x => x.value === '') && st !== 'solve') { const c = now || guess; b.forEach((x, j) => { x.value = f(b.length === 1 ? c : r.int ? Math.max(1, Math.round(c)) + j : c + (j ? 0.1 : -0.1) * Math.abs(c)); }); }

@@ -95,7 +95,7 @@ def _walk(a, b, path, out):
 def diff(a, b) -> list[dict]:
     """[{path, change, old, new}] from design a to design b (dicts or EngineConfig). A block that only one of them has is one row."""
     out = []
-    _walk(_plain(a), _plain(b), "", out)
+    _walk(*({k: v for k, v in _plain(x).items() if k != "modes"} for x in (a, b)), "", out)      # modes: how the app treats an input, no part of the engine
     return out
 
 

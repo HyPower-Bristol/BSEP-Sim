@@ -14,7 +14,7 @@
     q('#title').innerHTML = '<img class="lg" src="/cae/img/bsep-mark.svg" alt=""><span>BSEP-Sim/CAE 2026 [' + H(nm) + (d ? ' *' : '') + '] [Viewport: 1]</span><span class="sp"></span><span class="tm" id="conn">' + (engine.s.conn === 'open' ? 'Connected' : 'Connecting') + '</span>';
   };
   const listDesigns = async () => { const p = await api('GET', '/api/presets'), d = await api('GET', '/api/designs'); return { presets: p.presets, designs: d.designs }; };
-  C.openDesign = async (kind, name) => { const d = await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(name)); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(d.config, { kind, name, version: d.version }, kind === 'design' && C.keptStates ? C.keptStates(name, d.version) : null); ls.set('Last', kind + ':' + name); C.log('The project "' + name + '" has been opened.'); if ((d.changes || []).length) C.log('It is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.', 'k'); C.pageRefresh(true); };
+  C.openDesign = async (kind, name) => { const d = await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(name)); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(d.config, { kind, name, version: d.version }); ls.set('Last', kind + ':' + name); C.log('The project "' + name + '" has been opened.'); if ((d.changes || []).length) C.log('It is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.', 'k'); C.pageRefresh(true); };
   /* asks before unsaved edits are dropped: opening another design empties the undo list too */
   C.keepEdits = go => {
     if (!(engine.dirty && engine.dirty())) { go(); return; }
@@ -43,7 +43,7 @@
   const sa = (t, f, k) => ({ t, f, k });
   const PROP = r => ['fuel', 'ox', 'fT', 'fp', 'fpv'].includes(r.k);
   const editItems = (stage, only) => (C.ROWS[stage] || []).map((r, i) => [r, i]).filter(([r]) => !r.head && !r.html && (!only || only(r))).map(([r, i]) => sa('Edit ' + String(r.lab).replace(/<[^>]+>/g, '') + '...', () => C.editRow(stage, i, 0)));
-  const exp = (f, w, lab) => sa(lab, async () => { try { await download('/api/export/' + f, Object.assign(engine.body(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + f); C.log('Exported ' + lab, 'k'); } catch (e) { C.log(e.message, 'e'); } });
+  const exp = (f, w, lab) => sa(lab, async () => { try { await download('/api/export/' + f, Object.assign(engine.file(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + f); C.log('Exported ' + lab, 'k'); } catch (e) { C.log(e.message, 'e'); } });
   const goSec = (id, sec) => sa(sec.label, () => C.gotoStage(id, sec.id));
   const STUDY = {
     combustion: [sa('O/F sweep', () => C.gotoStage('combustion', 'sec-sweeps')), sa('Jacket curves...', () => { C.gotoStage('combustion', 'sec-window'); C.runWindow(); }), sa('Apply best point', C.applyBest)],
