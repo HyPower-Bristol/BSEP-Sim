@@ -142,7 +142,7 @@ The structural checks put the hottest point in place of the whole hot face. That
 <figcaption>The section at the hottest station of the demo engine, half a channel and half a rib to each side.</figcaption>
 </figure>
 
-The cell at the hottest station (temperature and stress, thermocouple readings) is this ring section, solved with scikit-fem and drawn unrolled. It was flat before.
+The cell at the hottest station (temperature and stress, thermocouple readings) is this ring section, solved with scikit-fem and drawn unrolled. The stress of quadratic elements is read at the 2 x 2 Gauss points of each cell, carried to its corners and averaged at the nodes. On the demo engine that is within 0.2 % of the least-squares fit used before, without its ripples beside the channel corners. The corners are sharp, so the stress at the corner node itself rises with a finer mesh and is not a strength figure. The cell was flat before.
 
 | Design | March | Flat cell, before | Ring cell, now | Change | Peak hot-face von Mises, before and now |
 |---|---|---|---|---|---|
