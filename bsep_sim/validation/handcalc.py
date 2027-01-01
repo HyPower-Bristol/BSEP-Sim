@@ -1157,7 +1157,7 @@ def _fault_and_coating(res):
     S, out, k, cool, st = "Survival options", [], circ["cfg"], circ["cool"], _st(res)
 
     def balance(m_ratio, i, Tb):
-        like = SimpleNamespace(contour=res.contour, liner=res.liner, circuits=[{**circ, "mdot": circ["mdot"] * m_ratio}])
+        like = SimpleNamespace(config=cfg, contour=res.contour, liner=res.liner, circuits=[{**circ, "mdot": circ["mdot"] * m_ratio}])
         g = _Gas(res)
         if cfg.coating is not None:
             g.R_dep += cfg.coating.resistance

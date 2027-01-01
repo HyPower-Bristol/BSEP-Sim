@@ -57,7 +57,7 @@
     draw(host) {
       const mk = C.mkViz, c = mk && mk.sec(); if (!c) return wait(host);
       const s = mk.sortSec(c.sections), i = mk.idxNear(s.x_mm, xNow()), ci = (engine.cfg.cooling || [])[0] || {}, co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
-      if (!C.isNum(s.width_mm[i])) { host.innerHTML = '<div class="hint">The channels do not fit with these sizes.</div>'; return; }
+      if (!isNum(s.width_mm[i])) { host.innerHTML = '<div class="hint">The channels do not fit with these sizes.</div>'; return; }
       host.innerHTML = mk.sectionSVG(s, i, 'Channel section', svgW(host), 200, co, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3);
       const sp = ci.split_outside; if (sp) host.insertAdjacentHTML('beforeend', '<div class="hint" style="padding:2px 0 0">Split upstream of x ' + C.mmT(sp[0] * C.model.rt, 1) + ' and downstream of ' + C.mmT(sp[1] * C.model.rt, 1) + '.</div>');
     }

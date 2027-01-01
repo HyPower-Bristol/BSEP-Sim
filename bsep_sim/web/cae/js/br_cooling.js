@@ -16,7 +16,7 @@
 
   /* ---- inputs that belong to these branches and had no row on this stage ---- */
   C.ROWS.cooling.push({ k: 'lay', lab: 'Layout', path: CH + 'layout', type: 'choice', wk: 'cooling-layout' }, { k: 'pas', lab: 'Passes', path: CH + 'passes', kind: '', int: 1, wk: 'cooling-layout', hide: () => c0().layout !== 'multi_pass' }, { k: 'dirn', lab: 'Flow direction', path: CH + 'direction', type: 'choice', wk: 'cooling-layout' },
-    { k: 'pin', lab: 'Coolant inlet pressure', path: CH + 'p_in', kind: 'P', opt: 1, ph: 'solved', wk: 'cooling-layout', basis: 'abs' }, { k: 'ff', lab: 'Share of the flow', path: CH + 'flow_fraction', kind: '', dp: 2, wk: 'cooling-layout' });
+    { k: 'cmd', lab: 'Water flow', path: CH + 'mdot', kind: 'M', wk: 'cooling-layout', hide: () => c0().coolant !== 'WATER' }, { k: 'pin', lab: 'Coolant inlet pressure', path: CH + 'p_in', kind: 'P', opt: 1, ph: 'solved', wk: 'cooling-layout', basis: 'abs' }, { k: 'ff', lab: 'Share of the flow', path: CH + 'flow_fraction', kind: '', dp: 2, wk: 'cooling-layout' });
   const tr = (k, lab, f) => ({ k, lab, path: 'transient.' + f, kind: '', unit: 's', opt: 1, noVar: 1, wk: 'transient', hide: () => !/^4\.6/.test(C.here()) });
   C.ROWS.cooling.push(tr('tld', 'Oxidiser lead', 'ox_lead'), tr('trp', 'Pressure ramp', 'pc_ramp'), tr('tbn', 'Burn', 'burn'), tr('tsd', 'Shutdown ramp', 'shutdown_ramp'), tr('tfl', 'Fuel after the oxidiser at cut-off', 'fuel_lag'));
   const late = () => {      /* rows of Make that the roof and the print limits need here too. They are the same inputs */
