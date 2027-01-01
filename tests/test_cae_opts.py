@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 JS = ROOT / "bsep_sim" / "web" / "cae" / "js"
 NODE = shutil.which("node")
 PRESET = "demo_3kN_40bar"
-ON = {"gas_side.roughness": {"ks": 25e-6, "finished_from": -0.05, "finished_to": 0.0},
+ON = {"operating.of": 1.2, "gas_side.roughness": {"ks": 25e-6, "finished_from": -0.05, "finished_to": 0.0},
       "coating": {"thickness": 100e-6, "conductivity": 0.9, "bond_thickness": 50e-6, "bond_conductivity": 5.0, "bond_T_limit": 1100.0, "surface_T_limit": 1800.0},
       "screens": {"axial_conduction": True, "ipa_decomposition": True}}
 

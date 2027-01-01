@@ -88,7 +88,7 @@ def test_the_comparison_is_written_with_its_marks(tmp_path, capsys):
 
 def test_the_comparison_marks_what_failed_and_what_is_open(tmp_path, capsys):
     """The wall of the 1 kN example is at 1798 K, above melting, and the table of results alone does not say so."""
-    ex = ROOT / "configs/example_1kN_50bar.yaml"
+    ex = ROOT / "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml"
     assert cli.main(["diff", str(DEMO), str(ex), "-o", str(tmp_path)]) == 0
     out, md = capsys.readouterr().out, (tmp_path / "design_diff.md").read_text(encoding="utf-8")
     assert re.search(r"A, demo_3kN_40bar: 1 failed, \d+ not checked, [1-9]\d* need a decision, [1-9]\d* rest on an assumption", out)

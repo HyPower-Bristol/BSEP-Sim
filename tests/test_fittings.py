@@ -9,6 +9,7 @@ import trimesh
 from bsep_sim.cad import params
 from bsep_sim.cad.fittings import (BODY_AF_IN, BSPP_MAJOR, HAND_TIGHT_IN, NPT_MAJOR, SIZES, THREADS, TPI, TUBE_NUT_AF_IN, bore, files, frame, maker, mesh, placed, plain,
                                    port, ports, rows, solid)
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,7 +56,7 @@ def test_a_half_inch_parallel_port_is_the_one_the_parts_had():
 
 
 def with_fittings(name="demo_3kN_40bar", **fits):
-    cfg, _ = params.load_config(ROOT / "configs" / f"{name}.yaml")
+    cfg, _ = params.load_config(design_path(name))
     more = fits.pop("more", {})
     return type(cfg).model_validate(cfg.model_dump(exclude_none=True) | more | dict(fittings=fits))
 

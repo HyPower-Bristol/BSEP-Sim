@@ -165,7 +165,7 @@ Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
 | Save picture, Save video | 1920 x 1080 |
 
 The start-up and the settled flow also play on the page **Inside the nozzle**, under the picture and its table, as Mach number. Press **Play**. Nothing is loaded before that. The
-video shows your newest finished start-up run, or else the stored run of the demo engine at a mixture ratio of 1.2, and a yellow line above it says when that is not the open design and what differs. A change of mixture ratio alone gets no such line.
+video shows your newest finished start-up run, or else the stored run of the demo engine at a mixture ratio of 1.2, and a yellow line above it says when that is not the open design and what differs.
 
 <figure markdown>
 ![The start-up video on the page Inside the nozzle, with its play button, slider, time and colour scale](../img/app/video-nozzle.webp)

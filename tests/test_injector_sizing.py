@@ -232,7 +232,7 @@ def test_elements_option_has_the_limit_of_the_config(n, tmp_path, capsys):
 # ---------- 249: what was left ----------
 @pytest.mark.parametrize("where, key", [("orifice_injector", "cd_ox"), ("orifice_injector", "cd_fuel")])
 def test_tiny_coefficients_are_refused_by_name(where, key):
-    d = io.load(ROOT / "configs/example_2kN_30bar_lox_rp1.yaml").model_dump(mode="json")
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/example_2kN_30bar_lox_rp1.yaml").model_dump(mode="json")
     d[where][key] = 1e-300
     with pytest.raises(ValidationError, match=f"{key}[\\s\\S]*greater than or equal to 0.001"):
         EngineConfig.model_validate(d)

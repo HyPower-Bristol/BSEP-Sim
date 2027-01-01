@@ -74,7 +74,7 @@ While a loss of the line is left out, such as a turn, the page names it and the 
 
 ## Lines, tanks and valves
 
-The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit. The stage then reads **Fail**, for two reasons. The fuel line of the example delivers 55.1 bar where the engine needs 58.2 bar, and it has no relief valve. Enter a relief valve under **Shut-in liquid**, or remove that segment.
+The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit. The stage then reads **Fail**, because the fuel line of the example has no relief valve. Enter a relief valve under **Shut-in liquid**, or remove that segment.
 
 <figure markdown>
 ![The Lines and valves card with the pressure lost in each part](../img/app/feed-lines.webp)
@@ -100,9 +100,9 @@ A regulator keeps the tank pressure constant from a separate bottle. A blowdown 
 
 | Example system, burn of 5 s | Regulated | Blowdown |
 |---|---:|---:|
-| Chamber pressure at the end | 40.0 bar | 30.5 bar |
-| O/F at the end | 1.10 | 1.35 |
-| Peak hot wall at the end | 1,083 K | 1,250 K. A fire at this point fails the hot wall and the critical heat flux |
+| Chamber pressure at the end | 40.1 bar | 30.7 bar |
+| O/F at the end | 1.00 | 1.26 |
+| Peak hot wall at the end | 979 K | 1,191 K. A fire at this point fails the critical heat flux |
 
 The blowdown tanks here hold 15 L, and the regulated tanks of the example 6 L. If you only switch the example to blowdown there is too little gas, and the chamber pressure falls to 14 bar.
 
@@ -115,7 +115,7 @@ Blowdown needs fewer parts. The mixture moves towards LOx as the pressure falls,
 <figcaption>A start of the example system. The peaks come when the liquid reaches the injector.</figcaption>
 </figure>
 
-Liquid that runs into an empty line stops hard at the injector. In the example the peak is 119 bar with a tank at 57.5 bar. A slower valve or a restriction next to it lowers the peak: with valves that open in 50 ms it is 185 bar. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
+Liquid that runs into an empty line stops hard at the injector. In the example the peak is 123 bar with a tank at 60.8 bar. A slower valve or a restriction next to it lowers the peak: with valves that open in 50 ms it is 192 bar. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
 
 ## When a check fails
 
@@ -144,7 +144,7 @@ The LOx side has no jacket, so only the lines, the orifice and the injector take
 
 ```bash
 bsep run configs/demo_3kN_40bar.yaml                                       # pressure budget
-bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn. Exit code 3: the made-up fuel line is too small and has no relief valve
+bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn. Exit code 3: the made-up fuel line has no relief valve
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both  # start and stop
 ```
 

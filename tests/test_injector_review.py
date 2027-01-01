@@ -118,7 +118,7 @@ def test_swirl_chamber_inside_the_annulus_cannot_be_built(res):
 
 # ---------- 5: gas at the wall with a fuel film ----------
 def test_wall_gas_with_a_fuel_film_uses_what_the_elements_run_at():
-    cfg = io.load(ROOT / "configs/example_1kN_50bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml")
     d = cfg.model_dump(mode="json")
     d["film"] = dict(fraction=0.05, state="gas", slot_height=0.3e-3, u_c=30.0)
     d["injector"] = d.get("injector") or dict(n_elements=6, t_post=0.5e-3)

@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from bsep_sim.server import compute, inputs, store, tier3  # noqa: E402
 from bsep_sim.server.app import create_app  # noqa: E402
+from designs_before import design_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 STATES_JS = ROOT / "bsep_sim" / "web" / "js" / "states.js"
@@ -213,7 +214,7 @@ def test_a_label_that_changes_no_result_offers_no_range():
 
 
 def demo(also=None, preset="demo_3kN_40bar"):
-    d = inputs.normalise(yaml.safe_load(next(p for p in (ROOT / f"tests/data/designs-before-alpha-2/{preset}.yaml", ROOT / f"configs/{preset}.yaml") if p.is_file()).read_text(encoding="utf-8")))
+    d = inputs.normalise(yaml.safe_load(design_path(preset).read_text(encoding="utf-8")))
     for path, v in (also or {}).items():
         inputs.set_path(d, path, v)
     cfg, errs = inputs.validate(d)

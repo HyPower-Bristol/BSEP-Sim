@@ -59,7 +59,7 @@ def test_stored_topology_belongs_to_the_demo_jacket_only():
 
 def test_versions_side_by_side():
     import yaml
-    got = cfd_jobs.collector_versions(yaml.safe_load(Path(cases.DEMO).read_text(encoding="utf-8")))
+    got = cfd_jobs.collector_versions(cases.demo_cfg().model_dump(mode="json"))
     v = {x["key"]: x for x in got["versions"]}
     assert list(v) == ["simple", "tuned", "topology"] and all("error" not in x for x in v.values())
     assert v["simple"]["flow"]["agree"] and v["simple"]["flow"]["settled"] and v["topology"]["passages"] == 6

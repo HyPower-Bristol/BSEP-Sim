@@ -20,7 +20,7 @@ from bsep_sim.stand import readings as R
 from bsep_sim.stand import water as W
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2" / "demo_3kN_40bar.yaml"
 PA = 101325.0
 
 

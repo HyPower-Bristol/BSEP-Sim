@@ -12,6 +12,7 @@ import yaml
 from bsep_sim.engine import analysis, io
 from bsep_sim.engine.config import EngineConfig, Operating
 from bsep_sim.thermochem import cea
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 R_CH4 = 518.26                          # J/(kg K), the gas constant of SP-3074
@@ -57,7 +58,7 @@ def test_methane_state_names():
 
 
 def _methane(T, pc=30e5, **op):
-    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_lox_methane.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/example_2kN_30bar_lox_methane.yaml").read_text(encoding="utf-8"))
     d["operating"].update(fuel_T=T, pc=pc, **op)
     d.update(cooling=None, structures=None, transient=None, losses=None)
     return EngineConfig.model_validate(d)
@@ -214,7 +215,7 @@ def test_a_throat_under_0p6_runs_with_the_uniform_start_as_the_message_says():
 @pytest.mark.parametrize("name", ["example_2kN_30bar_lox_rp1", "example_2kN_30bar_lox_methane", "demo_3kN_40bar"])
 def test_the_nozzle_check_takes_the_fuel_temperature_of_the_design(name):
     """It took every fuel at 298.15 K. The RP-1 example, whose fuel leaves the jacket at 580 K, read 2.9 s too low for a nozzle that flows full."""
-    cfg = io.load(ROOT / f"configs/{name}.yaml")
+    cfg = io.load(design_path(name))
     r = analysis.analyze(cfg, run_regen=False)
     o, full = cfg.operating, r.perf.cstar * (r.perf.cf_vac - cfg.operating.p_amb * cfg.chamber.eps / cfg.operating.pc) * cfg.operating.eta_cstar / 9.80665
     assert not r.summary["nozzle_separated"] and r.summary["isp_sl_nozzle"] == pytest.approx(full, abs=0.03)

@@ -14,6 +14,7 @@ pytest.importorskip("fastapi")
 
 from bsep_sim.engine.config import LIMIT_SIDES, check_limits  # noqa: E402
 from bsep_sim.server import compute, inputs, store  # noqa: E402
+from designs_before import design_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 JS = ROOT / "bsep_sim" / "web" / "cae" / "js"
@@ -21,7 +22,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not i
 
 
 def cfg(patch=None, preset="demo_3kN_40bar"):
-    c, errs = inputs.validate(inputs.apply_patch(inputs.normalise(yaml.safe_load(next(p for p in (ROOT / f"tests/data/designs-before-alpha-2/{preset}.yaml", ROOT / f"configs/{preset}.yaml") if p.is_file()).read_text(encoding="utf-8"))), patch or {}))
+    c, errs = inputs.validate(inputs.apply_patch(inputs.normalise(yaml.safe_load(design_path(preset).read_text(encoding="utf-8"))), patch or {}))
     assert c is not None, errs
     for k in c.cooling or []:
         k.n_stations = 40

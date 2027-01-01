@@ -156,7 +156,7 @@ The shape is a plain one made from the standard thread sizes. To use a maker's m
 <figcaption>The built-in manifold with the stored 3-D flow check of the demo engine at a mixture ratio of 1.2.</figcaption>
 </figure>
 
-**Check the flow** shows the 3-D CFD result for the shape and can colour it by wall pressure or speed. A shape without a stored result can be run on your computer if OpenFOAM is installed. **Fuel through the built-in manifold** is a video of streamlines in the ring of the demo engine at a mixture ratio of 1.2. It says so when the chamber pressure, nozzle size or channel count of your design differ. A change of mixture ratio alone gets no such line. UNVALIDATED. **Compare the versions in 3-D** puts the three side by side.
+**Check the flow** shows the 3-D CFD result for the shape and can colour it by wall pressure or speed. A shape without a stored result can be run on your computer if OpenFOAM is installed. **Fuel through the built-in manifold** is a video of streamlines in the ring of the demo engine at a mixture ratio of 1.2. It says so when the chamber pressure, mixture ratio, nozzle size or channel count of your design differ. UNVALIDATED. **Compare the versions in 3-D** puts the three side by side.
 
 <figure markdown>
 ![The simple, shape-tuned and topology-optimised manifolds side by side with their CFD numbers](../img/app/make-manifold-compare.webp)

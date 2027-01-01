@@ -123,7 +123,7 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 | Stage | Demo engine | What it means |
 |---|---|---|
-| :stage-structure: Structure | amber, yield factor 0.45 | The shakedown check passes, 0.91 against at most 1. The hot face yields on the first fire and then stays elastic from fire to fire. The amber note says that it yields each fire, because it comes from a simpler screen of one fire from a stress-free start. **What limits the life** gives no value for fatigue on this engine |
+| :stage-structure: Structure | amber, yield factor 0.45 | The shakedown check passes, 0.91 against at most 1. The hot face yields on the first fire and then stays elastic from fire to fire. The stage is amber because of that first yield. **What limits the life** gives no value for fatigue on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.57 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
 | :stage-feed: Feed | not checked | 12.3 bar to spare on the fuel side and 24.0 bar on the LOx side, before the losses of the fittings and manifolds. They are blank in the demo design, so the true margin is smaller |
 | :stage-make: Make | amber | The overhang and the ribs have no print limit in this design, so they are not checked. The liner is 0.80 mm against a least value of 0.80 mm |

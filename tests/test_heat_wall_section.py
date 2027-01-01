@@ -12,6 +12,7 @@ from scipy.optimize import brentq
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import wall_section as ws
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 CELL = dict(h_c=20000.0, T_b=320.0, w=1.2e-3, p=3.0e-3, t=0.8e-3, h=1.4e-3)
@@ -221,7 +222,7 @@ def test_public_designs_and_the_stated_shortfall_of_the_1d_wall():
         def progress(self, *a):
             pass
     for name, (_, ring) in CELLS.items():
-        c = io.load(ROOT / f"configs/{name}.yaml")
+        c = io.load(design_path(name))
         s = tier3.TASKS["wall2d"](c, {}, Ctx())["stations"][0]
         assert s["fe"]["T_wg_max"] == pytest.approx(ring, abs=1.5), name
         gap[name] = s["fe"]["T_wg_max"] - s["march"]["T_wg"]

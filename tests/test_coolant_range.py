@@ -10,13 +10,14 @@ import yaml
 from bsep_sim.engine import analysis, hardware
 from bsep_sim.engine import offdesign as od
 from bsep_sim.engine.config import EngineConfig
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 BAR = 1e5
 
 
 def config(name="demo_3kN_40bar", **cooling):
-    d = yaml.safe_load(next(p for p in (ROOT / f"tests/data/designs-before-alpha-2/{name}.yaml", ROOT / f"configs/{name}.yaml") if p.is_file()).read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None, orifice_injector=None)
     d["cooling"][0].update(n_stations=40, **cooling)
     return d

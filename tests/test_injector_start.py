@@ -8,6 +8,7 @@ import pytest
 from bsep_sim.engine import analysis, io
 from bsep_sim.injector import start
 from bsep_sim.server import tier3
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 CD = dict(cd_ox=0.7, cd_fuel=0.7)
@@ -18,7 +19,7 @@ JETS = dict(CD, included_angle_deg=60.0, free_length_over_d=6.0)
 def engines():
     out = {}
     for name in ("demo_3kN_40bar", "example_2kN_30bar_lox_methane", "example_2kN_30bar_n2o_ipa"):
-        cfg = io.load(ROOT / "configs" / f"{name}.yaml").model_copy(update=dict(losses=None, structures=None, transient=None))
+        cfg = io.load(design_path(name)).model_copy(update=dict(losses=None, structures=None, transient=None))
         out[name] = cfg, analysis.analyze(cfg)
     return out
 

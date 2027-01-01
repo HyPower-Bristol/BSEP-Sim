@@ -42,7 +42,7 @@ On **Late ignition**, enter the time from both propellants in the chamber to the
 
 ## Time the start
 
-**Run the start** uses the valves of the [Feed stage](feed.md) and gives the time of each event, with a bar for the time each one is on. The checks fail when the igniter is late, stops before the engine lights, or is still on when the engine pressure can push gas back into it. Shut or purge a torch that runs below the chamber pressure. The demo torch runs at 10 bar, so its start keeps this flag: the engine passes 5.6 bar 0.5 ms after it lights, which is too short a time to shut a torch valve. The demo valves bring both propellants in within 1 ms, and the start has no hard start.
+**Run the start** uses the valves of the [Feed stage](feed.md) and gives the time of each event, with a bar for the time each one is on. The checks fail when the igniter is late, stops before the engine lights, or is still on when the engine pressure can push gas back into it. Shut or purge a torch that runs below the chamber pressure. The demo torch runs at 10 bar, so its start keeps this flag: the engine passes 5.6 bar 0.8 ms after it lights, which is too short a time to shut a torch valve. The demo valves bring both propellants in within 1 ms, and the start has no hard start.
 
 ```bash
 bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example     # exit code 3: the made-up delay of 10 ms can give a hard start

@@ -161,7 +161,7 @@ def test_gaseous_methane_behind_the_plate_does_not_boil():
     cool = regen.CoolPropCoolant("Methane")
     ts = cool.t_sat(38e5)
     assert 175.0 < ts < 190.0
-    d = io.load(ROOT / "configs/example_2kN_30bar_lox_methane.yaml").model_dump(mode="json")
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/example_2kN_30bar_lox_methane.yaml").model_dump(mode="json")
     d.update(structures=None, transient=None, losses=None, cooling=None, coating=None, deposit=None, injector_face=dict(thickness=3e-3, gallery_height=3e-3, T_limit=1000.0))
     for T, boils in ((111.0, True), (300.0, False)):
         d["operating"]["fuel_T"] = T
