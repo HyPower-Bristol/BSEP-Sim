@@ -20,7 +20,7 @@
     model: () => (X && X.m) || null, name: () => (X ? X.name : ''), side: () => side, now: () => X,
     async set(o) {
       const x = X = { name: o.name, cfg: arr(o.cfg), trying: !!o.trying, tasks: {}, busy: true }; diff.k = ''; bar();
-      const build = () => { x.m = C.modelOf(x.cfg, x.t1, x.t2 || null); x.m.task = taskOf(x); x.m.ranges = C.model && C.model.ranges;      /* one colour scale for both */
+      const build = () => { x.m = C.modelOf(x.cfg, x.t1, x.t2 || null); x.m.task = taskOf(x); Object.defineProperty(x.m, 'ranges', { get: () => C.model && C.model.ranges });      /* one colour scale for both */
         A.ghost = { x: x.t1.geometry.contour_x_mm, r: x.t1.geometry.contour_r_mm, label: x.name }; C.drawView(); };
       try {
         const b = { config: engine.noFault(x.cfg) }; x.t1 = await api('POST', '/api/tier1', b); if (X !== x) return; build();

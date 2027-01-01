@@ -4,13 +4,14 @@
 /* BSEP-Sim/CAE: the views of a branch. The picture of the whole engine stays at the top of every page. Under it a branch can have views of its own, such as a close-up
    with live dimensions or a section, each to scale and drawn from the open design. Every view has a letter, and a frame with that letter on the engine shows where it is.
 
-   CAE.views.add('2.2/throat', [{
+   CAE.views.add('2.2/throat', [{           // or '1.4/*': every page under 1.4 that has no views of its own. Its list can be a function of the id
      id: 'thr', title: 'Throat',
      sub: m => 'half section',              // optional, beside the title
-     box: m => [x0, r0, x1, r1],            // optional, the frame on the engine: mm from the throat and from the axis
+     box: m => [x0, r0, x1, r1],            // optional, the frame on the engine: mm from the throat and from the axis. null: no frame yet
      when: m => true,                       // optional, false leaves the view out
      left: true,                            // the letter at the left corner of the frame, where the right one is taken
-     h: 260, wide: false,                   // height in px. wide: a row of its own
+     h: 260, wide: false,                   // height in px, a tenth less on a phone (the drawing reads d.W and d.H). wide: a row of its own
+     noScale: true,                         // a chart or a schematic, which has no scale to state
      x: true, at: true,                     // x: runs along the engine in mm, so it shares the station line. at: a section at the station, drawn again when it moves
      draw(d, m) { ... }                     // d: the drawing kit below, m: CAE.model. Return a text to show it in place of a drawing that cannot be made yet
      cad: m => ({ ... })                    // in place of draw: a picture of the 3-D model, see js/views3.js. With it, draw(d, m) only writes the labels
@@ -45,8 +46,10 @@
   const D = function (k, pts, close) { return pts.map((p, i) => (i ? 'L' : 'M') + N(k.X(p[0])) + ' ' + N(k.Y(p[1]))).join('') + (close ? 'Z' : ''); };
   /* the outline of the design that is compared. Where it is the same as the open one it adds nothing */
   K.outline = function (d) { if (!this.g.some(s => s.includes(' d="' + d + '"') || s.includes(d))) this.g.push('<path' + (this.cut ? ' clip-path="url(#vxo' + this.u + ')"' : '') + ' d="' + d + '" fill="none" stroke="' + OTHER + '" stroke-width="1.5" stroke-dasharray="6 3" class="oth"/>'); return this; };
+  /* what two forms of a label share at the start and at the end, with the number between them whole: 'TC1 923 K' and 'TC1 888 K' give ['TC1 ', '888', ' K'] */
+  const split = (t, o) => { let a = 0, b = 0; while (a < t.length && t[a] === o[a]) a++; while (a && /[\w.,\u2212-]/.test(t[a - 1])) a--; while (b < Math.min(t.length, o.length) - a && t[t.length - 1 - b] === o[o.length - 1 - b]) b++; while (b && /[\w.,]/.test(t[t.length - b]) && /[\w.,]/.test(t[t.length - b - 1] || ' ')) b--; return [t.slice(0, a), o.slice(a, o.length - b), t.slice(t.length - b)]; };
   /* the size a label has in the compared design, in brackets behind it. said: the labels of a pass in their order, by feature */
-  K.both = function (t, f) { const k = (f || '') + '#' + (this.nth[f || ''] = (this.nth[f || ''] || 0) + 1); this.said[k] = t; const o = this.was && this.was[k]; if (!o || o === t) return t; const u = /\D*$/.exec(t)[0], e = o.endsWith(u) ? o.slice(0, o.length - u.length) : o, p = /^\D*/.exec(t)[0]; return t.slice(0, t.length - (e === o ? 0 : u.length)) + ' <tspan fill="' + OTHER + '">(' + (e.startsWith(p) ? e.slice(p.length) : e) + ')</tspan>' + (e === o ? '' : u); };
+  K.both = function (t, f) { const k = (f || '') + '#' + (this.nth[f || ''] = (this.nth[f || ''] || 0) + 1); this.said[k] = t; const o = this.was && this.was[k]; if (!o || o === t) return t; const [n, v, u] = split(t, o); return t.slice(0, t.length - u.length) + ' <tspan fill="' + OTHER + '">(' + v + ')</tspan>' + u; };
   /* a line through points. o: c colour, w width, dash, f feature, fill, close, op */
   K.path = function (pts, o) {
     o = o || {}; const d = D(this, pts, o.close || o.fill); if (this.other) return o.c === 'none' || o.same ? this : this.outline(d);
@@ -146,8 +149,9 @@
   K.bar = function (lo, hi, t, f) { if (this.other) return this; const nb = C.NB(), p = C.palN(nb), x = this.W - 50, y0 = 30, h = this.H - 52; f = f || (v => String(Math.round(v))); for (let i = 0; i < nb; i++) this.raw('<rect x="' + x + '" y="' + N(y0 + h - (i + 1) * h / nb) + '" width="10" height="' + N(h / nb + 0.6) + '" fill="' + p[i] + '"/>'); for (let i = 0; i <= 4; i++) this.textPx(x + 14, y0 + h - h * i / 4 + 4, f(lo + (hi - lo) * i / 4), { a: 'start', sz: 11 }); return this.textPx(this.W - 4, 16, t, { a: 'end' }); };
 
   const V = C.views = { of: {}, Kit, wall, layers, cell, ramp, COL, OTHER };
-  V.add = (id, list) => { V.of[id] = (V.of[id] || []).concat(list); };
-  const now = () => { const k = C.nodeNow && C.nodeNow(), m = C.model; if (!k || k.res || !m || C.gated && C.gated(k.id)) return []; return (V.of[k.id] || []).filter(v => !v.when || v.when(m)).map((v, i) => Object.assign({ L: String.fromCharCode(65 + i) }, v)); };
+  V.add = (id, list) => { V.of[id] = typeof list === 'function' ? list : (V.of[id] || []).concat(list); };
+  V.at = id => { const l = V.of[id] || V.of[id.replace(/\/.*/, '/*')] || []; return typeof l === 'function' ? l(id) : l; };
+  const now = () => { const k = C.nodeNow && C.nodeNow(), m = C.model; if (!k || k.res || !m || C.gated && C.gated(k.id)) return []; return V.at(k.id).filter(v => !v.when || v.when(m)).map((v, i) => Object.assign({ L: String.fromCharCode(65 + i) }, v)); };
   if (typeof document === 'undefined') return;
   const { q, qa } = C, big = new Set(); let shown = [], stick = '';
   const draw1 = (fig, v, m) => {
@@ -165,16 +169,18 @@
     const tl = q('#top>.topl'); if (!tl) return; let el = q('#vx'); const m = C.model; shown = A.mode === 'design' && !A.emb ? now() : [];
     if (!shown.length) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'vx'; } const up = q('.lcol', tl) ? q('#vp') : q('#top'); if (up.nextElementSibling !== el) up.after(el);      /* the whole width under the picture and the inputs, or under the picture alone where a column of cards stands beside it */
-    const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span><button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
+    const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; const n = shown.filter(v => !v.wide).length; el.style.setProperty('--n', n === 4 ? 2 : n || 1); el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span><button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
     el.dataset.n = shown.length;
     for (const v of shown) { const f = q('figure[data-v="' + v.id + '"]', el), on = big.has(v.id), b = q('[data-vxbig]', f); f.classList.toggle('big', on); if (b.textContent !== (on ? 'Smaller' : 'Larger')) b.textContent = on ? 'Smaller' : 'Larger'; }
     for (const v of shown) draw1(q('figure[data-v="' + v.id + '"]', el), v, m);
     marks(m); mark(stick); station();
   };
+  /* a result that arrives is drawn at once */
+  let soon = 0; const at0 = C.afterTask; C.afterTask = function () { at0 && at0.apply(this, arguments); if (!shown.length) return; cancelAnimationFrame(soon); soon = requestAnimationFrame(V.draw); };
   /* the frames on the picture of the whole engine */
   const marks = m => {
     const g = q('#vpg'), e = C.vpE; if (!g || !e) return; qa('.vxm', g).forEach(x => x.remove()); const t = document.createElementNS('http://www.w3.org/2000/svg', 'g'), used = qa('text', g).map(x => { const b = x.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; }); t.setAttribute('class', 'vxm');
-    t.innerHTML = shown.filter(v => v.box).map(v => { const [a, b, c, d] = v.box(m), x = e.X(Math.min(a, c)), y = e.Y(Math.max(b, d)), w = Math.abs(c - a) * e.s, h = Math.abs(d - b) * e.s, spot = (v.left ? [[0, 0], [0, h], [w / 2, 0], [w, 0]] : [[w, 0], [0, 0], [w / 2, 0], [w, h]]).map(p => [x + p[0], y + p[1]]), box_ = p => [p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10], [lx, ly] = spot.find(p => !used.some(u => hits(box_(p), u))) || spot[0]; used.push(box_([lx, ly])); return '<g data-vxto="' + v.id + '"><title>' + H(v.L + ': ' + v.title) + '</title><rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(w) + '" height="' + N(h) + '" rx="3"/><circle cx="' + N(lx) + '" cy="' + N(ly) + '" r="9"/><text x="' + N(lx) + '" y="' + N(ly + 4) + '">' + v.L + '</text></g>'; }).join(''); g.appendChild(t);
+    t.innerHTML = shown.map(v => [v, v.box && v.box(m)]).filter(k => k[1]).map(([v, [a, b, c, d]]) => { const x = e.X(Math.min(a, c)), y = e.Y(Math.max(b, d)), w = Math.abs(c - a) * e.s, h = Math.abs(d - b) * e.s, spot = (v.left ? [[0, 0], [0, h], [w / 2, 0], [w, 0]] : [[w, 0], [0, 0], [w / 2, 0], [w, h]]).map(p => [x + p[0], y + p[1]]), box_ = p => [p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10], [lx, ly] = spot.find(p => !used.some(u => hits(box_(p), u))) || spot[0]; used.push(box_([lx, ly])); return '<g data-vxto="' + v.id + '"><title>' + H(v.L + ': ' + v.title) + '</title><rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(w) + '" height="' + N(h) + '" rx="3"/><circle cx="' + N(lx) + '" cy="' + N(ly) + '" r="9"/><text x="' + N(lx) + '" y="' + N(ly + 4) + '">' + v.L + '</text></g>'; }).join(''); g.appendChild(t);
   };
   /* a feature, marked in every view and in the inputs */
   const mark = f => { qa('#vx .hot,#inpcol tr.vxhot').forEach(e => e.classList.remove('hot', 'vxhot')); if (!f) return; for (const k of f.split(' ')) { qa('#vx [data-f~="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('hot')); qa('#inpcol tr[data-r="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('vxhot')); } };

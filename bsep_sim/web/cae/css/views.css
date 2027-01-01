@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
    SPDX-License-Identifier: GPL-3.0-or-later */
 /* BSEP-Sim/CAE: the views of a branch under the picture of the engine (js/views.js) */
-#vx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px;margin-bottom:8px}.topl>#vx{margin:8px 0 0}
+#vx{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(min(300px,100%),100%/var(--n,9) - 8px),1fr));gap:8px;margin-bottom:8px}.topl>#vx{margin:8px 0 0}
 #vx:empty{display:none}
 .vx{margin:0;border:1px solid var(--card-line);background:#fff;min-width:0;display:flex;flex-direction:column}
 .vx.big,.vx.row{grid-column:1/-1}

@@ -51,7 +51,7 @@ def test_drawing_ids_do_not_change_from_one_draw_to_the_next():
 def test_every_view_belongs_to_a_branch_and_its_file_is_loaded():
     html = (CAE / "index.html").read_text(encoding="utf-8")
     order = re.findall(r'<script src="/cae/js/([\w.]+)"', html)
-    branches = set(re.findall(r"^    '([\d./a-z]+)': ", (JS / "branch.js").read_text(encoding="utf-8"), re.M))
+    branches = set(re.findall(r"^    '([\d./a-z*]+)': ", (JS / "branch.js").read_text(encoding="utf-8"), re.M))
     for f in sorted(JS.glob("vx_*.js")):
         assert f.name in order and order.index("branch.js") < order.index("views.js") < order.index(f.name), f.name
         ids = re.findall(r"V\.add\('([^']+)'", f.read_text(encoding="utf-8"))
@@ -71,6 +71,17 @@ def test_the_compared_design_is_an_outline_with_its_sizes_in_brackets():
     assert r[1] == 1                                   # the line that moved. The one that is the same and the fill without an edge are left out
     assert "R 5 <tspan" in r[0] and "(8)</tspan> mm" in r[0] and "L 10 <tspan" not in r[0]
     assert r[2] == 8                                   # the frame holds both
+
+
+def test_brackets_hold_the_whole_number_of_the_other_design():
+    r = _node("const f=(a,b)=>{const x=new K(300,200),y=new K(300,200);x.both(a,'t');y.was=x.said;return y.both(b,'t').replace(/<[^>]+>/g,'')};"
+              "console.log(JSON.stringify([f('TC1 888 K','TC1 923 K'),f('\u00d825.21 mm','\u00d825.33 mm'),f('1,163 K','1,244 K'),f('Wall 5 mm','Wall 5 mm')]))")
+    assert r == ["TC1 923 (888) K", "\u00d825.33 (25.21) mm", "1,244 (1,163) K", "Wall 5 mm"]
+
+
+def test_lines_made_from_the_design_get_the_views_of_their_page():
+    r = _node("const V=C.views;V.add('1.4/*',id=>[{id}]);V.add('1.4/of',[{id:'own'}]);console.log(JSON.stringify([V.at('1.4/s3'),V.at('1.4/of'),V.at('1.4')]))")
+    assert r == [[{"id": "1.4/s3"}], [{"id": "own"}], []]
 
 
 def test_solids_are_closed():
