@@ -19,9 +19,16 @@ SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two 
 DEMO = EXAMPLES / "demo_3kN_40bar.yaml"
 
 
+def demo_cfg():
+    """The demo engine as the recorded runs took it, at a mixture ratio of 1.2. It ships at 1.0 since alpha 2."""
+    from bsep_sim.engine import io
+    cfg = io.load(DEMO)
+    return cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=dict(of=1.2))))
+
+
 @functools.lru_cache(1)
 def _demo():
-    return manifold_case.from_config(DEMO)
+    return manifold_case.from_config(demo_cfg())
 
 
 def _demo_ring(cell, iterations):
@@ -44,9 +51,8 @@ COLLECTOR = re.compile(r"demo_collector_c(\d{3})(?:_s(\d+))?(?:_e(\d+))?(?:_b(\d
 
 @functools.lru_cache(1)
 def _demo_analysis():
-    from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
-    cfg = io.load(DEMO)
+    cfg = demo_cfg()
     return cfg, analyze(cfg)
 
 
@@ -68,9 +74,8 @@ BELL = dict(divergent="toc", eps=5.3662, l_frac=1.19988, r_t=0.01260539992838706
 
 
 def _demo_plume(cells, startup=None, **chamber):
-    from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
-    cfg = io.load(DEMO)
+    cfg = demo_cfg()
     cfg = cfg.model_copy(update=dict(chamber=cfg.chamber.model_copy(update=chamber)))
     return plume_case.from_engine(analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None))), cells, passes=6.0, startup=startup)
 
@@ -177,16 +182,15 @@ ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_acro
 
 
 def _demo_orifice():
-    from bsep_sim.engine import io
-    cfg = io.load(DEMO)
+    cfg = demo_cfg()
     d = cfg.model_dump(mode="json", exclude_defaults=True)
     d.pop("injector")           # the demo's swirl injector needs a two-phase run, so plain holes stand in for it
     cfg = type(cfg).model_validate(dict(d, orifice_injector=dict(n_holes_ox=12, n_holes_fuel=12, cd_ox=0.75, cd_fuel=0.75)))
     return orifice_case.from_config(cfg, 12, "ox")
 
 
-CASES.update(demo_gas_side_coarse=lambda: gas_case.from_config(DEMO, 40), demo_coolant_coarse=lambda: coolant_case.from_config(DEMO, 8),
-             demo_coolant_medium=lambda: coolant_case.from_config(DEMO, 12),
+CASES.update(demo_gas_side_coarse=lambda: gas_case.from_config(demo_cfg(), 40), demo_coolant_coarse=lambda: coolant_case.from_config(demo_cfg(), 8),
+             demo_coolant_medium=lambda: coolant_case.from_config(demo_cfg(), 12),
              demo_orifice_coarse=_demo_orifice)
 TITLES.update(demo_gas_side_coarse="Gas side of the demo engine, coarse mesh", demo_coolant_coarse="One cooling channel of the demo engine, coarse mesh",
               demo_coolant_medium="One cooling channel of the demo engine, medium mesh",

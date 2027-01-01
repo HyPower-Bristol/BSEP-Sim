@@ -168,7 +168,7 @@ def shown(path):
     return p.relative_to(ROOT.resolve()).as_posix() if p.is_relative_to(ROOT.resolve()) else p.name
 
 
-def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):
+def main(cfg="tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", scale=1.0):
     cfg_path = ROOT / cfg
     closeout, left_out = design(cfg_path)
     note(left_out)
@@ -203,4 +203,4 @@ def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    main(a[0] if a else "configs/demo_3kN_40bar.yaml", float(a[1]) if len(a) > 1 else 1.0)
+    main(a[0] if a else "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", float(a[1]) if len(a) > 1 else 1.0)

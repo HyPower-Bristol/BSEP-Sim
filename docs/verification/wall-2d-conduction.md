@@ -13,6 +13,8 @@ moved:
 
 The cooling march sends the heat straight through the liner and treats a rib as a thin fin. A finite-element solution of the same section shows what that leaves out. The numbers here are those of a flat section. The [ring section](../models/heat-wall-section.md) that the app uses has the right area and gives a smaller gap. Read this page before you compare the hot-wall temperature of a design with a material limit.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 The section is half a channel pitch, cut square to the channel, with the liner, the rib and the closeout. Gas and coolant are those of the march at the same station. The demo engine is run without its silica layer and without radiation, because the finite-element tools have neither. For a design that has one of them, or a coating, a fuel film, a rough hot wall or a heat-load table, the tools print a note and name it in the column `left_out` of the result.
 
 ## Temperature

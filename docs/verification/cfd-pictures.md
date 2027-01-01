@@ -10,6 +10,8 @@ facts:
 
 The full results of a run on GitHub are deleted after seven days. These small pictures are kept. Each shows the pressure on the left and the speed on the right, for the finest mesh of the plan of that comparison. The coarser meshes are in the same folder.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 Two runs on a finer mesh have no picture here. The Mach 1.5 jet was run once more with 64,845 cells, after its results were known. It was 4.6 % off, reads **NOT CHECKED** and is on [its page](plume-cfd.md). The square ring has a steady run with 1.44 million cells, whose flow did not settle. The pictures of the rings are from the runs in time.
 
 All runs use the demo engine, made-up rings or published air jets.

@@ -12,6 +12,8 @@ facts:
 
 A coolant below its critical pressure can boil at the wall. A little boiling cools well. Above a certain heat flux the bubbles join into a film of vapour, the liquid no longer touches the wall, and the wall temperature jumps. That heat flux is the critical heat flux. A cooled chamber that reaches it burns through.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 IPA cannot boil above 47.6 bar, so a jacket kept above that pressure is safe from this failure.
 
 <a id="source"></a>

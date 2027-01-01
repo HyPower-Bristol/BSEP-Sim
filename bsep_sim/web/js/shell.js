@@ -76,6 +76,7 @@ function messages() {
     const q = st.summary;
     const req = st.conditions.required_sf_yield;
     if (isNum(q.min_sf_yield) && q.min_sf_yield < (req || 1)) { if (req) push('err', 'Yield safety factor ' + fmt(q.min_sf_yield, 2) + ' is below the required ' + req + ' (at x = ' + Lm(q.x_min_sf_yield, 1) + ' ' + ul() + ').', 'structures', 'yield safety factor', 'Yield factor ' + fmt(q.min_sf_yield, 2) + ' of ' + req + ' required');
+      else if (q.max_melan_hot <= 1) push('warn', 'The hot face yields in the first fire (thermal-stress yield factor ' + fmt(q.min_sf_yield, 2) + ') and then stays elastic from fire to fire.', 'structures', 'thermal yielding', 'Hot face yields in the first fire, then stays elastic');
       else push('warn', 'The hot face yields on every fire (thermal-stress yield factor ' + fmt(q.min_sf_yield, 2) + '), as the hot face of a regeneratively cooled chamber does. Life decides, not this factor.', 'structures', 'thermal yielding', 'Hot face yields each fire. Life decides') }
     if (isNum(q.min_sf_rib) && q.min_sf_rib < 1) push('err', 'The ribs fail under the pressure load: factor ' + fmt(q.min_sf_rib, 2) + '.', 'structures', 'rib under pressure', 'Ribs fail under pressure: factor ' + fmt(q.min_sf_rib, 2))
     const ft = st.fatigue; if (ft && ft.status === 'FAIL') push('err', 'Estimated life ' + fmt(ft.value) + ' fires, wanted ' + ft.limit + '.', 'structures', 'fatigue life', 'Life ' + fmt(ft.value) + ' fires, ' + ft.limit);

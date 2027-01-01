@@ -22,7 +22,7 @@ BAR = 1e5
 
 
 def config(**transient):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["losses"] = None
     d["transient"].update(transient)
     return EngineConfig.model_validate(d)

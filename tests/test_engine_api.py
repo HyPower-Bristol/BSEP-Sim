@@ -13,18 +13,18 @@ from bsep_sim.thermochem import cea
 
 
 def _cfg(**chamber):
-    d = io.load("configs/e4_like.yaml").model_dump()
+    d = io.load("tests/data/designs-before-alpha-2/e4_like.yaml").model_dump()
     d["cooling"] = None
     d["chamber"].update(chamber)
     return EngineConfig.model_validate(d)
 
 
 def test_schema_rejects_bad_input():
-    d = io.load("configs/e4_like.yaml").model_dump()
+    d = io.load("tests/data/designs-before-alpha-2/e4_like.yaml").model_dump()
     d["chamber"]["r_t"] = 0.02                       # both thrust and r_t
     with pytest.raises(ValidationError):
         EngineConfig.model_validate(d)
-    d = io.load("configs/e4_like.yaml").model_dump()
+    d = io.load("tests/data/designs-before-alpha-2/e4_like.yaml").model_dump()
     d["operating"]["typo"] = 1.0
     with pytest.raises(ValidationError):
         EngineConfig.model_validate(d)
@@ -56,7 +56,7 @@ def test_cli_run_writes_folder(tmp_path):
 
 
 def test_up_and_back_auto_inlet_and_budget():
-    d = io.load("configs/e4_like.yaml").model_dump()
+    d = io.load("tests/data/designs-before-alpha-2/e4_like.yaml").model_dump()
     d["cooling"][0].update(layout="up_and_back", direction="co", p_in=None, n_stations=30)
     d["feed"] = dict(p_fuel_delivery=81.325e5, p_ox_delivery=96.325e5, dp_inj_over_pc_fuel=0.2,
                      dp_inj_over_pc_ox=0.2, mdot_fuel_max=1.3, mdot_ox_max=7.0)
@@ -73,7 +73,7 @@ def test_up_and_back_auto_inlet_and_budget():
 
 def test_film_block_schema_and_direction():
     import copy
-    d = io.load("configs/e4_like.yaml").model_dump()
+    d = io.load("tests/data/designs-before-alpha-2/e4_like.yaml").model_dump()
     d["cooling"][0]["n_stations"] = 30
     bad = copy.deepcopy(d)
     bad["film"] = dict(fraction=0.1)                  # gas film without injector geometry
@@ -89,7 +89,7 @@ def test_film_block_schema_and_direction():
 
 
 def test_multi_pass_three_legs_series_flow():
-    d = io.load("configs/e4_like.yaml").model_dump()
+    d = io.load("tests/data/designs-before-alpha-2/e4_like.yaml").model_dump()
     d["cooling"][0].update(layout="multi_pass", passes=3, n_channels=48, n_stations=20, p_in=None)
     d["feed"] = dict(p_fuel_delivery=81e5, p_ox_delivery=96e5, dp_inj_over_pc_fuel=0.2, dp_inj_over_pc_ox=0.2)
     bad = dict(d, cooling=[dict(d["cooling"][0], n_channels=47)])

@@ -117,7 +117,7 @@ def scan_rows():
     from bsep_sim.engine import analysis, io
     from bsep_sim.injector import design
     from bsep_sim.thermochem import cea
-    base, rows = io.load(ROOT / "configs/demo_3kN_40bar.yaml"), []
+    base, rows = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), []
     base = base.model_copy(update=dict(losses=None, structures=None, transient=None))
     for xo, xf in DROPS:
         cfg = base.model_copy(update=dict(feed=base.feed.model_copy(update=dict(dp_inj_over_pc_ox=xo, dp_inj_over_pc_fuel=xf))))
@@ -151,7 +151,7 @@ def type_scan_rows():
     from bsep_sim.engine import analysis, io
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.injector import design
-    base, rows = io.load(ROOT / "configs/demo_3kN_40bar.yaml"), []
+    base, rows = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), []
     base = base.model_copy(update=dict(losses=None, structures=None, transient=None))
     res, pc = analysis.analyze(base), base.operating.pc
     cd = dict(cd_ox=CD, cd_fuel=CD)
@@ -178,7 +178,7 @@ def cold_fuel_rows(temperatures=(283.15, 293.15)):
     from bsep_sim.engine.hardware import freeze
     from bsep_sim.engine.offdesign import FireSetting, predict_fire
     from bsep_sim.thermochem import cea
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump()
     for k in ("cooling", "structures", "transient", "losses", "limits"):
         d.pop(k)
     hw = freeze(EngineConfig.model_validate(d))

@@ -22,9 +22,10 @@ from bsep_sim.engine import analysis, io
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.optimise import Constraint, Method, Objective, Study, StudySpec, Variable, problems, run_study, sweeps
 from bsep_sim.optimise.problem import Problem, StateError
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = design_path("demo_3kN_40bar")
 G0, PSI, ATM, ETA = 9.80665, 6894.757293168, 101325.0, 0.93
 SOLVE = {"state": "solve"}
 

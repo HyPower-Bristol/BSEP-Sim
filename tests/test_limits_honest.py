@@ -14,13 +14,14 @@ from bsep_sim.engine import offdesign as od
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.server import compute
 from bsep_sim.stability import chug
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 BAR = 1e5
 
 
 def demo(**top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(top)
     return d
 
@@ -72,7 +73,7 @@ def test_whose_limit_it_is(liner, entry, want):
 @pytest.mark.parametrize("name", ["example_2kN_30bar_lox_rp1", "example_1kN_50bar"])
 def test_in718_with_no_typed_limit_is_held_to_its_material(name):
     """Both designs type no hot-wall limit. Their walls are far above the 1255 K held for IN718, and bsep fire fails them against it."""
-    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     assert "T_wg_max" not in (d.get("limits") or {})
     d.update(structures=None, transient=None, losses=None)
     d["cooling"][0]["n_stations"] = 40
@@ -259,7 +260,7 @@ def test_the_jacket_orifice_reaches_the_grid(monkeypatch, capsys):
         seen.update(base)
         raise ValueError("stop here")
     monkeypatch.setattr(od, "envelope_grid", stop)
-    cli.main(["envelope", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--pc", "30,40", "--of", "1.2,1.4", "--jacket-orifice-mm2", "6.3"])
+    cli.main(["envelope", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), "--pc", "30,40", "--of", "1.2,1.4", "--jacket-orifice-mm2", "6.3"])
     assert seen["jacket_orifice_cda"] == pytest.approx(6.3e-6)
 
 
@@ -316,7 +317,7 @@ def test_a_fire_with_a_small_margin_is_in_caution(hw, capsys):
 
 def test_a_study_does_not_count_a_small_margin_as_ok():
     from bsep_sim.optimise import Study, StudySpec
-    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_lox_methane.yaml").read_text(encoding="utf-8"))          # turbulent coolant, so only the wall is open
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/example_2kN_30bar_lox_methane.yaml").read_text(encoding="utf-8"))          # turbulent coolant, so only the wall is open
     d.update(structures=None, transient=None, losses=None)
     d["cooling"][0]["n_stations"] = 30
 

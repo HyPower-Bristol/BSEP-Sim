@@ -229,7 +229,7 @@ def test_named_cases_build_and_unknown_is_refused(tmp_path):
 
 def test_demo_ring_matches_the_recorded_prediction():
     rec = json.loads((Path(__file__).parents[1] / "data/verification/manifold_ring/demo_ring_prediction.json").read_text(encoding="utf-8"))
-    ring = mc.from_config(cases.DEMO)
+    ring = mc.from_config(cases.demo_cfg())
     assert ring.n == 24 and ring.side ** 2 == pytest.approx(24 * ring.a_stub, rel=1e-6)
     assert mc.predict(ring)[0]["port_total"] == pytest.approx(rec["cases"][0]["port_total"], rel=1e-3)
 

@@ -12,6 +12,8 @@ facts:
 
 The supply pressure is what the propellant needs at the delivery point. The jacket march gives the drop inside the channels and the injector model the drop of the holes. Between them and the delivery point sit the inlet fitting, the ring manifolds and the turns into and out of the channels. Leaving one out makes the supply pressure too low, which is the unsafe side.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 Each of them has an input. A blank one is never taken as zero: it is listed as "not included" and the supply pressure and its margin read NOT CHECKED. A margin that is already below zero stays a failure, because a missing loss can only make it worse.
 
 Code: `bsep_sim/engine/supply.py`, inputs `feed.path_fuel` and `feed.path_ox`, `bsep run`, card Fittings, manifolds and turns on the Feed stage, under Pressure budget, Fittings and manifolds.

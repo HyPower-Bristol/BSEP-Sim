@@ -14,7 +14,7 @@ from bsep_sim.engine import offdesign as od
 from bsep_sim.engine.hardware import Hardware
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 TABLE = """Inspection of a made-up part;;;;
 quantity;x [mm];value;unit;fluid
 Throat diameter;;25,30;mm;

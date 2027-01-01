@@ -14,7 +14,7 @@ from bsep_sim.engine.config import EngineConfig
 from bsep_sim.optimise import Study, StudySpec, global_sens as gs
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 ERR = [dict(input="of", plus_minus=2.0, percent=True, kind="limit", source="flow meter data sheet"), dict(input="pc", plus_minus=0.4, kind="limit", source="transducer data sheet")]
 
 

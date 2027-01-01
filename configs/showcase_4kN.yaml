@@ -1,13 +1,13 @@
 # Showcase engine (made up, not a team design): the 4 kN LOx/IPA engine of the pictures and the build-up animation, a short wide chamber
-# in GRCop-84 with lugs, twelve bolts and engraving. It shows what the solid model of the full render can draw. It has not been
-# optimised, and nothing decorative on it is strength checked.
+# in CuCrZr with lugs, twelve bolts and engraving. It shows what the solid model of the full render can draw. It has not been
+# optimised, and nothing decorative on it is strength checked. The marks on
+# the chamber, nozzle and flange are inside the print limits of the CAD parts, the others are drawn in the full render only.
 # Units are SI throughout (Pa, K, m, N, kg/s).
-# Fails: Shakedown, thermal and pressure stress: 2.10 (at most 1). Six engravings are outside the print limits of the CAD parts
 schema_version: 2
 name: showcase_4kN
 operating:
   pc: 4.0e6
-  of: 1.2
+  of: 0.85                       # fuel rich: the hot wall stays elastic from fire to fire
   eta_cstar: 0.93
 chamber:
   thrust: 4000.0
@@ -56,8 +56,8 @@ feed:
 structures:
   skip_life_without_ra: true
   closeout_thickness: 0.0025
-  meop_g: 6000000.0
-liner: GRCop84_wrought
+  meop_g: 7200000.0              # the fuel supply of 72 bar, which a closed valve puts on the jacket
+liner: CuCrZr_wrought_SAA
 gas_side:
   scale: 1.0
   radiation: true
@@ -91,37 +91,37 @@ engraving:
     copies: 1
     text: BSEP-SIM
     place: chamber
-    size: 0.012
+    size: 0.0105
     station: 0.5
-    angle: 118
+    angle: 345
     tilt: -90.0
   - mode: raised
     depth: 0.0006
     copies: 1
     art: contour
     place: chamber
-    size: 0.011
+    size: 0.016
     station: 0.5
-    angle: 92
+    angle: 8
     tilt: -90.0
   - mode: raised
     depth: 0.0005
     copies: 1
     art: plate
     place: chamber
-    size: 0.03
+    size: 0.07
     station: 0.5
-    angle: 190
-    tilt: -90.0
+    angle: 135
+    tilt: 0.0
   - mode: raised
     depth: 0.0005
     copies: 1
     art: streams
-    place: chamber
-    size: 0.06
-    station: 0.45
-    angle: 277.0
-    tilt: -90.0
+    place: nozzle
+    size: 0.03
+    station: 0.5
+    angle: 300.0
+    tilt: 0.0
   - mode: raised
     depth: 0.0005
     copies: 1
@@ -129,14 +129,14 @@ engraving:
     place: chamber
     size: 0.03
     station: 0.5
-    angle: 40
+    angle: 275
     tilt: -90.0
   - mode: raised
     depth: 0.0005
-    copies: 35
+    copies: 20
     art: band
     place: flange
-    size: 0.0085
+    size: 0.012
     angle: 0
     station: 0.5
   - mode: raised

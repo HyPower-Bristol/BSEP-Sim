@@ -191,7 +191,7 @@ def test_bottle_volume_needed_ends_at_the_limit():
     g = S.GasSystem(fs, V)
     for _ in range(30):
         g.step({s: v / 30 for s, v in vol.items()})
-    assert g.bottle.p == pytest.approx(66.5 * BAR, rel=2e-3)              # 57.5 - 1.0 droop + 10 across the regulator
+    assert g.bottle.p == pytest.approx(69.8 * BAR, rel=2e-3)              # 60.8 - 1.0 droop + 10 across the regulator
 
 
 def test_a_burn_far_longer_than_the_tanks_ends_with_a_volume():
@@ -211,11 +211,11 @@ def test_bottle_volume_needed_is_not_floored():
     fs = FeedSystem(**d)
     vol = dict(fuel=5e-5, ox=5e-5)
     V = S.bottle_volume_needed(fs, vol)
-    ideal = sum(G.bottle_volume_ideal(54.5 * BAR, v, 300 * BAR, 64.5 * BAR, "N2", "adiabatic") for v in vol.values())
+    ideal = sum(G.bottle_volume_ideal(p * BAR, vol[s], 300 * BAR, 67.8 * BAR, "N2", "adiabatic") for s, p in (("fuel", 57.8), ("ox", 54.5)))
     g = S.GasSystem(fs, V)
     for _ in range(30):
         g.step({s: v / 30 for s, v in vol.items()})
-    assert V < 0.3 * ideal and g.bottle.p == pytest.approx(64.5 * BAR, rel=1e-2)
+    assert V < 0.3 * ideal and g.bottle.p == pytest.approx(67.8 * BAR, rel=1e-2)
 
 
 def test_regulator_area_against_ideal_choked_flow():
@@ -252,14 +252,14 @@ def test_size_flags_a_short_supply(demo):
 @pytest.mark.slow
 def test_regulated_burn_holds_the_engine(demo):
     b = S.burn(demo[1], FeedSystem(**EXAMPLE), 5.0)
-    assert b.series["pc"][0] == pytest.approx(b.series["pc"][1], rel=1e-4) and b.series["p_tank_fuel"][0] == pytest.approx(56.5 * BAR)      # the droop is there from the first point
+    assert b.series["pc"][0] == pytest.approx(b.series["pc"][1], rel=1e-4) and b.series["p_tank_fuel"][0] == pytest.approx(59.8 * BAR)      # the droop is there from the first point
     s = b.summary
     assert s["end"] == "burn time reached" and s["regulated_until"] is None
     assert abs(s["pc_drift"]) < 0.02 and s["of_end"] == pytest.approx(s["of_start"], rel=0.01)
     r = {c["quantity"]: c["ratio"] for c in b.checks}
     assert r["Chamber pressure at the end, full cooling march"] == pytest.approx(1.0, abs=2e-3)
     assert r["Bottle pressure at the end"] == pytest.approx(1.0, abs=5e-3)
-    rho = L.liquid("IPA", 293.15, 57.5e5).rho                                      # liquid out of the tank = integral of the flow
+    rho = L.liquid("IPA", 293.15, 60.8e5).rho                                      # liquid out of the tank = integral of the flow
     assert (5.0e-3 - s["liquid_left_fuel"]) * rho == pytest.approx(s["used_fuel"], rel=2e-3)
 
 
@@ -273,7 +273,7 @@ def test_helium_burn_at_another_ambient_pressure(demo):
     from bsep_sim.engine.offdesign import FireSetting, predict_fire
     d, s = hw.design, b.series
     fire = predict_fire(hw, FireSetting(pc=float(s["pc"][0]), of=float(s["of"][0])), fast=True).performance["thrust"]
-    assert s["thrust"][0] == pytest.approx(fire, rel=2e-3) and fire < 0.99 * d.thrust * s["pc"][0] / d.pc          # the losses are in it
+    assert s["thrust"][0] == pytest.approx(fire, rel=2e-3) and fire < 0.995 * d.thrust * s["pc"][0] / d.pc          # the losses are in it
     pa, Ae = hw.config.operating.p_amb, hw.throat_area * hw.config.chamber.eps
     assert (s["thrust"][-1] + pa * Ae) / s["pc"][-1] == pytest.approx((s["thrust"][0] + pa * Ae) / s["pc"][0], rel=1e-9)
     assert any("DESIGN ASSUMPTION" in f for f in b.flags)
@@ -311,11 +311,11 @@ def test_venturi_sets_the_lox_flow_in_the_burn(demo):
 
 
 def test_a_burn_time_far_past_the_liquid_ends_when_the_tank_is_empty(demo):
-    """The longest fire on a stand tank can be 249.6 s, while the fuel here lasts (5.0 - 0.15) L x 781 kg/m3 / 0.60 kg/s = 6.3 s."""
+    """The longest fire on a stand tank can be 249.6 s, while the fuel here lasts (5.0 - 0.15) L x 791 kg/m3 / 0.721 kg/s = 5.3 s."""
     fs = FeedSystem(**EXAMPLE)
     a, b = (S.burn(demo[1], fs, d) for d in (249.6, 8.0))
-    assert a.summary["burn"] == pytest.approx(4.85e-3 * 781.0 / 0.60, rel=0.01) and a.summary["burn"] == pytest.approx(b.summary["burn"], rel=1e-6)
-    assert any(f.startswith("FEED: the burn stops at 6.3") and f.endswith("of 249.6 s: fuel used up") for f in a.flags)
+    assert a.summary["burn"] == pytest.approx(4.85e-3 * 791.0 / 0.721, rel=0.01) and a.summary["burn"] == pytest.approx(b.summary["burn"], rel=1e-6)
+    assert any(f.startswith("FEED: the burn stops at 5.3") and f.endswith("of 249.6 s: fuel used up") for f in a.flags)
     assert a.summary["p_bottle_end"] == pytest.approx(b.summary["p_bottle_end"], rel=1e-6)
     assert next(c for c in a.checks if c["quantity"] == "Bottle pressure at the end")["ratio"] == pytest.approx(1.0, abs=2e-3)
 

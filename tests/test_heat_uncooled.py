@@ -15,7 +15,7 @@ from bsep_sim.heat import uncooled as U
 from bsep_sim.validation import handcalc as H
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 CU = U.Wall.constant(350.0, 420.0, 8900.0)
 
 

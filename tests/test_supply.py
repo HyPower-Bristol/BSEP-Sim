@@ -14,9 +14,10 @@ import yaml
 
 from bsep_sim.engine import analysis, hardware as H, offdesign as od, supply
 from bsep_sim.engine.config import EngineConfig
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+DEMO = design_path("demo_3kN_40bar")
 FUEL = dict(inlet_fitting=dict(fitting="exit", bore=0.010), inlet_manifold=dict(fitting="elbow_90", bore=0.010, paths=2), turn_in=dict(K=0.5, source="sharp-edged entry"),
             turn_out=dict(fitting="exit"), injector_manifold=dict(dp=2.0e4, mdot_ref=0.6, source="cold flow"))
 OX = dict(inlet_fitting=dict(fitting="exit", bore=0.010), injector_manifold=dict(fitting="tee", bore=0.020))

@@ -12,7 +12,7 @@ from bsep_sim.injector.plain_orifice import cd_ultimate
 from bsep_sim.textio import EXAMPLES
 from bsep_sim.validation import outside
 
-DEMO = EXAMPLES / "demo_3kN_40bar.yaml"
+DEMO = EXAMPLES.parent / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 def variant(**injector):

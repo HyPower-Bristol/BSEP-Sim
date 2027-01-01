@@ -12,6 +12,8 @@ facts:
 
 A throttle map runs one engine at several chamber pressures. The hardware does not change, and the flows are scaled to match. Use it to see how gently an engine could be started or tested.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="what-it-does"></a>
 ## Run a map
 

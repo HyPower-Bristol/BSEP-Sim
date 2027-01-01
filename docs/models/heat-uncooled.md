@@ -12,6 +12,8 @@ facts:
 
 Heat-sink, radiation-cooled, ablative and film-only chambers on the same engine and gas side as the cooled design.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 The gas side carries the known errors of [Bartz](heat-gas-side.md). The hand calculations are in `bsep handcalc CONFIG`, group "Chamber without a jacket".
 
 ## Use

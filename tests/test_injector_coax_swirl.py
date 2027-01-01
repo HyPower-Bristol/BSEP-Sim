@@ -21,7 +21,7 @@ OUTER = sw.SwirlGeometry(R_n=3.75e-3, R_in=3.25e-3, r_in=0.43e-3, n=4)
 
 
 def _config(**injector):
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["injector"].update(injector)
     return EngineConfig.model_validate(d)
 

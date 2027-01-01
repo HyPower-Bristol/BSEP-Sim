@@ -85,9 +85,9 @@ def test_stored_result_is_matched_by_shape(tmp_path, monkeypatch):
 
 
 def test_stored_demo_run_is_the_demo_manifold():
-    """The stored run goes with today's demo engine, and its two mesh sizes are what the verdict says of them."""
+    """The stored run goes with the demo engine before alpha 2, and its two mesh sizes are what the verdict says of them."""
     s = json.loads(Path(cfd_jobs.STORED).read_text(encoding="utf-8"))
-    c = cc.from_config(cases.DEMO)
+    c = cc.from_config(cases.demo_cfg())
     from dataclasses import asdict
     for r in (s["coarse"], s["medium"]):
         assert cc.same_shape(r["ring"], asdict(c))

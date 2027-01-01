@@ -12,6 +12,8 @@ facts:
 
 Results, CFD videos plays a start-up of the nozzle and plume computed with OpenFOAM, and moving views of the settled flow at its end. All of it is UNVALIDATED.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## The run
 
 `bsep_sim/cfd/plume_case.py` with `startup` (case `demo_startup`, or Results, Solver runs, "Start-up of the nozzle and plume of this engine"): the time-resolved

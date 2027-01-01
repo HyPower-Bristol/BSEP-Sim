@@ -21,7 +21,7 @@ from bsep_sim.heat import manifold as mf
 
 # Port pressure in 3-D CFD over that of the 1-D model with the ring speed kept, finest settled runs, and the limits written before them (docs/verification/manifold-cfd-results.md)
 PRESSURE_3D = (dict(ring="Square test ring", over=0.030, limit=0.02, status="FAILED", why="The model leaves out the lost speed of the port jet and the uneven flow in a short branch"),
-               dict(ring="Ring of the demo engine", over=0.026, limit=0.05, status="pass", why="The same two losses, on longer branches"))
+               dict(ring="Ring of the demo engine", over=0.026, limit=0.05, status="pass", why="The same two losses, on longer branches. The run is of the demo engine at a mixture ratio of 1.2"))
 
 
 @dataclass(frozen=True)

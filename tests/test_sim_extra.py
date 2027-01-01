@@ -16,7 +16,7 @@ from bsep_sim.engine.config import Transient
 from bsep_sim.heat import regen
 from bsep_sim.heat import thermocouple as tcm
 
-DESIGN = "configs/demo_3kN_40bar.yaml"
+DESIGN = "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 H5 = input_file("data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5")
 FAST = dict(n_stations=12, t_after=1.0, closeout_thickness=1.0e-3)
 

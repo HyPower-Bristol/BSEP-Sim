@@ -21,6 +21,8 @@ moved:
 
 The models in this software are fast because they are simple. This page is for checking one of them with a full 3-D flow solution. The software writes the case, runs it, follows it and puts the result beside its own answer.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 OpenFOAM is a separate program and is optional. Everything else works without it. In the app the runs are on the Results tab under **Solver runs**. They can be started, stopped, carried on and compared there. OpenFOAM itself is installed outside the app.
 
 ## Before you start

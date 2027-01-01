@@ -13,9 +13,10 @@ from bsep_sim.engine.analysis import analyze
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import wall_section
 from bsep_sim.optimise import sensitivity as se, surrogate as su
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = design_path("demo_3kN_40bar")
 BOX = {"of": (1.0, 1.5), "pc": (30.0, 45.0)}
 
 

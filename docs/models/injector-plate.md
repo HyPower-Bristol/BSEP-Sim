@@ -12,6 +12,8 @@ facts:
 
 The face plate closes the chamber and carries the elements. The dome closes the propellant space behind it. Both have to hold the feed pressure, and the holes take away part of the metal of the plate.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Load
 
 The worst moment is not the fire. While the engine runs, the chamber pushes back and the plate carries only the injector pressure drop. In a leak test, just before ignition, or when the flame goes out with the valves open, the full propellant pressure acts with nothing on the other side.

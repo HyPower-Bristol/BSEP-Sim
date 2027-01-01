@@ -11,6 +11,7 @@ from bsep_sim.engine import analysis, io
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import head_end as he
 from bsep_sim.validation import handcalc as H
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,7 +36,7 @@ def test_ratio_between_and_beyond_the_stations():
 
 
 def _cfg(cool=None, base="demo_3kN_40bar", **over):
-    d = io.load(ROOT / f"configs/{base}.yaml").model_dump(mode="json")
+    d = io.load(design_path(base)).model_dump(mode="json")
     d.update(structures=None, transient=None, losses=None, injector=None, screens=dict(head_end=True))
     d["cooling"][0]["n_stations"] = 40
     d["cooling"][0].update(cool or {})

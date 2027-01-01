@@ -155,7 +155,7 @@
     } else if (m.stress && m.stress.summary) add('structure', 'warn', 'Pressure parts NOT CHECKED: no result of the survival checks yet');
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
-      const req = cond.required_sf_yield; if (typeof sd.min_sf_yield === 'number') { if (req && sd.min_sf_yield < req) add('structure', 'fail', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < ' + nf(req, 2) + ' required'); else if (sd.min_sf_yield < 1) add('structure', 'warn', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < 1.00, the hot face yields each fire'); }
+      const req = cond.required_sf_yield; if (typeof sd.min_sf_yield === 'number') { if (req && sd.min_sf_yield < req) add('structure', 'fail', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < ' + nf(req, 2) + ' required'); else if (sd.min_sf_yield < 1) add('structure', 'warn', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < 1.00, the hot face yields ' + (sd.max_melan_hot <= 1 ? 'in the first fire, then stays elastic' : 'each fire')); }
       if (typeof sd.max_melan_hot === 'number' && sd.max_melan_hot > 1) add('structure', 'warn', 'Melan ratio ' + nf(sd.max_melan_hot, 2) + ' > 1.00 at the hot face');
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
       const ft = m.stress.fatigue; if (ft && ft.status === 'FAIL' && !(ck && ck.rows.some(r => r.name === ft.name))) add('structure', 'fail', 'Life ' + nf(ft.value, 0) + ' fires (' + ft.limit + ')');

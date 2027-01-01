@@ -12,6 +12,8 @@ facts:
 
 Water vapour and carbon dioxide at 2,000 K and above radiate enough heat to matter in the chamber, where the gas is dense and slow. At the throat the gas is thin, and convection is far larger. This model adds the radiated heat to the [convective heat flux](heat-gas-side.md). It is off unless the design switches it on, and the demo engine does.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="what-it-does"></a>
 ## Equations
 

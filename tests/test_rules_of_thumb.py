@@ -10,12 +10,13 @@ import yaml
 from bsep_sim.engine import analysis, rules
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.validation.handcalc import mach_from_eps
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def cfg(name="demo_3kN_40bar", chamber=None, feed=None, **top):
-    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None)
     if d.get("cooling"):
         d["cooling"][0]["n_stations"] = 40

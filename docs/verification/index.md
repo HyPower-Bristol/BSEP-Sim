@@ -111,7 +111,7 @@ These results have no measured data behind them. The software marks them UNVALID
 | First shock of a free air jet, OpenFOAM | measured in NASA TR R-6 | a sonic jet 1.3 % off. Jets at Mach 1.5, 2 and 2.5 are 9.9, 17 and 19 % off and **failed** the limit of 5 %. One at Mach 3 is 3.4 % off | [Nozzle and plume CFD](plume-cfd.md) |
 | First shock of 45 air jets, 2-D nozzle flow | measured in NASA TR R-6 | 80 % within 10 %, **failed** its limit of 90 % | [Nozzle and plume CFD](plume-cfd.md) |
 
-[Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up and 5 differ for a stated reason.
+[Hand calculations](hand-calcs.md) compares 72 results with a textbook formula. 65 line up and 7 differ for a stated reason.
 
 ## Removed results
 

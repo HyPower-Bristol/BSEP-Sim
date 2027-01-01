@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nozzle extensions, cut-backs and swaps on frozen hardware, and the leftover hardware inputs (DXF import, as-built channels,
 regulated tank, plan traces, one IPA table). Every simulation quantity has a hand calculation next to it. Case: the demo engine
-at 40 bar (configs/demo_3kN_40bar.yaml frozen as hardware), the docs/models/nozzle-extension.md worked examples."""
+at 40 bar (tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml frozen as hardware), the docs/models/nozzle-extension.md worked examples."""
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,7 +27,7 @@ S60 = FireSetting(pc=40 * BAR, of=1.2, eta_cstar=0.93)
 
 @pytest.fixture(scope="module")
 def hw():
-    return freeze(io.load(ROOT / "configs/demo_3kN_40bar.yaml"))
+    return freeze(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"))
 
 
 @pytest.fixture(scope="module")
@@ -711,7 +711,7 @@ def test_optimiser_macro_exposes_extension_variables():
     from bsep_sim.optimise import macros
     assert "extension" in macros.MACROS
     macros.check_macros({"extension": {"shape": "conical"}}, ["@extension.eps"])
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     base = analyze(EngineConfig.model_validate(d), run_regen=False)
     macros.apply_macros(d, {"extension": {"shape": "conical"}}, {"extension.eps": 20.0})
     r = analyze(EngineConfig.model_validate(d), run_regen=False)
@@ -720,10 +720,10 @@ def test_optimiser_macro_exposes_extension_variables():
     assert r.summary["length_mm"] > base.summary["length_mm"]
     assert r.summary["nozzle_separated"] == 1.0                                              # eps 20 at 60 bar, sea level
     # length instead of area ratio
-    d2 = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d2 = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     macros.apply_macros(d2, {"extension": {"shape": "conical"}}, {"extension.length": 0.04})
     assert d2["chamber"]["eps"] > base.config.chamber.eps
-    d3 = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d3 = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="does not exceed"):
         macros.apply_macros(d3, {"extension": {"shape": "conical"}}, {"extension.eps": 5.0})
 
@@ -732,7 +732,7 @@ def test_optimiser_macro_exposes_extension_variables():
 
 def test_cli_extension_and_fire_envelope_flags(capsys, tmp_path):
     from bsep_sim import cli
-    hwf = str(freeze(io.load(ROOT / "configs/demo_3kN_40bar.yaml")).save(tmp_path / "demo.hardware.yaml"))
+    hwf = str(freeze(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")).save(tmp_path / "demo.hardware.yaml"))
     out = tmp_path / "e.json"
     rc = cli.main(["extension", hwf, "--pc", "40", "--of", "1.2", "--eta", "0.93", "--extend", "eps=25,emissivity=0.85,thickness_mm=1.5",
                    "--no-losses", "--no-new", "--alt-km", "0,10", "--json", str(out)])

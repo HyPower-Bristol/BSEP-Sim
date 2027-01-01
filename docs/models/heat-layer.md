@@ -12,6 +12,8 @@ facts:
 
 The gas next to the wall is slowed and cooled in a thin layer. It grows along the barrel, is squeezed to less than a millimetre at the throat and grows again behind it. This page draws it on the wall to scale and marks how strongly the flow has accelerated, with the heat flux that was measured there over the prediction of the same model.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Method
 
 The thickness \(\delta\) comes from the [integral boundary-layer model](heat-gas-integral.md) on the wall temperatures of the cooling march, whatever gas side the march itself uses. Its profiles follow the 1/7 power of the distance from the wall.

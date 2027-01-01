@@ -114,7 +114,7 @@ def dx_on(ib, f):          # every u_x dof on the boundary set (vertex and Q2 ed
     return np.concatenate([np.asarray(d.nodal.get("u^1", []), int), np.asarray(d.facet.get("u^1", []), int)])
 
 
-def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0, stations=("max q", "chamber", "exit")):
+def main(cfg="tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", scale=1.0, stations=("max q", "chamber", "exit")):
     closeout, left_out = w2.design(ROOT / cfg)
     w2.note(left_out)
     res, gas = w2.run_engine(ROOT / cfg, scale)
@@ -214,4 +214,4 @@ def fea_cell(m1, T1, E, nu, eth, w, b, t, h, dp, thermal=True, pressure=True):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    main(a[0] if a else "configs/demo_3kN_40bar.yaml", float(a[1]) if len(a) > 1 else 1.0)
+    main(a[0] if a else "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", float(a[1]) if len(a) > 1 else 1.0)

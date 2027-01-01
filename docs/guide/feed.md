@@ -48,12 +48,12 @@ An orifice between the jacket outlet and the injector holds the jacket at a high
 
 | Fuel orifice Δp | Jacket outlet pressure | Spare fuel pressure |
 |---:|---:|---:|
-| **0** | **48 bar** | **15.1 bar** |
-| 5 bar | 53 bar | 10.1 bar |
-| 10 bar | 58 bar | 5.1 bar |
-| 20 bar | 68 bar | −4.9 bar, not enough |
+| **0** | **48 bar** | **12.3 bar** |
+| 5 bar | 53 bar | 7.3 bar |
+| 10 bar | 58 bar | 2.3 bar |
+| 20 bar | 68 bar | −7.7 bar, not enough |
 
-The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
+The [test walkthrough](walkthrough-test.md) shows a fire where one helps.
 
 ## Results
 
@@ -74,7 +74,7 @@ While a loss of the line is left out, such as a turn, the page names it and the 
 
 ## Lines, tanks and valves
 
-The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit. The stage then reads **Fail**, because the fuel line of the example has no relief valve. Enter one under **Shut-in liquid**, or remove that segment.
+The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit. The stage then reads **Fail**, because the fuel line of the example has no relief valve. Enter a relief valve under **Shut-in liquid**, or remove that segment.
 
 <figure markdown>
 ![The Lines and valves card with the pressure lost in each part](../img/app/feed-lines.webp)
@@ -100,9 +100,9 @@ A regulator keeps the tank pressure constant from a separate bottle. A blowdown 
 
 | Example system, burn of 5 s | Regulated | Blowdown |
 |---|---:|---:|
-| Chamber pressure at the end | 40.0 bar | 30.5 bar |
-| O/F at the end | 1.19 | 1.39 |
-| Peak hot wall at the end | 1,158 K | 1,276 K, over the limit |
+| Chamber pressure at the end | 40.1 bar | 30.7 bar |
+| O/F at the end | 1.00 | 1.26 |
+| Peak hot wall at the end | 979 K | 1,191 K. A fire at this point fails the critical heat flux |
 
 The blowdown tanks here hold 15 L, and the regulated tanks of the example 6 L. If you only switch the example to blowdown there is too little gas, and the chamber pressure falls to 14 bar.
 
@@ -115,7 +115,7 @@ Blowdown needs fewer parts. The mixture moves towards LOx as the pressure falls,
 <figcaption>A start of the example system. The peaks come when the liquid reaches the injector.</figcaption>
 </figure>
 
-Liquid that runs into an empty line stops hard at the injector. In the example the peak is 123 bar with a tank at 57.5 bar. A slower valve or a restriction next to it lowers the peak: with valves that open in 50 ms it is 192 bar. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
+Liquid that runs into an empty line stops hard at the injector. In the example the peak is 123 bar with a tank at 60.8 bar. Its valves take 0.5 s to open, and with 50 ms the peak is 192 bar. A slower valve or a restriction next to it lowers the peak. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
 
 ## When a check fails
 
@@ -125,10 +125,10 @@ These changes help, in the order to try them.
 
 | Change | What it gains on the demo engine | What it costs |
 |---|---|---|
-| Smoother channels, Ra 5 µm in place of 10 µm | 4.1 bar | finishing the inside of the channels |
-| Injector Δp/p<sub>c</sub> 0.15 in place of 0.20 | 2.0 bar | the engine is closer to [chug](injector.md#stability) |
-| Helix 15° in place of 30° | 2.6 bar | hot wall 29 K hotter |
-| Straight channels | 3.2 bar | hot wall 39 K hotter |
+| Smoother channels, Ra 5 µm in place of 10 µm | 5.6 bar | finishing the inside of the channels |
+| Injector Δp/p<sub>c</sub> 0.15 in place of 0.20 | 2.0 bar | the engine is closer to [chug](injector.md#stability), and the critical heat flux check fails |
+| Helix 15° in place of 30° | 3.6 bar | hot wall 20 K hotter |
+| Straight channels | 4.4 bar | hot wall 27 K hotter |
 
 ### Not enough LOx pressure
 

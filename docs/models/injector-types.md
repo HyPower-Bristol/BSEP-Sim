@@ -17,6 +17,8 @@ moved:
 
 The default element is the [coaxial swirl element](injector-swirl.md). Nine other types can be sized in its place, with the same flows and pressure drops.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 | `type` | Oxidiser | Fuel |
 |---|---|---|
 | `like_doublet`, `like_triplet` | 2 or 3 jets that meet at one point | the same, at a second point |

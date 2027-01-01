@@ -9,6 +9,7 @@ import yaml
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.injector import design
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +26,7 @@ FACE = {"chamber_bore_d_mm", "plate_outer_d_mm", "plate_thickness_mm"}
 
 
 def _config(name="demo_3kN_40bar", **injector):
-    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     if injector:
         d["injector"].update(injector)
     return EngineConfig.model_validate(d)

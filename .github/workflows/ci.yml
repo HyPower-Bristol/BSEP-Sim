@@ -64,6 +64,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/fresh"
           "$RUNNER_TEMP/fresh/bin/pip" install dist/*.whl
           mkdir "$RUNNER_TEMP/work" && cp configs/*.yaml "$RUNNER_TEMP/work"
+          cp tests/data/designs-before-alpha-2/example_1kN_50bar.yaml "$RUNNER_TEMP/work/hot_1kN_50bar.yaml"
       - run: |
           "$RUNNER_TEMP/fresh/bin/bsep" run example_2kN_30bar_n2o_ethanol90.yaml -o run
           "$RUNNER_TEMP/fresh/bin/bsep" report demo_3kN_40bar.yaml --quick -o report || test $? -eq 3
@@ -72,7 +73,7 @@ jobs:
       - name: a design with a failed check ends with code 3 and writes its results
         run: |
           code=0
-          "$RUNNER_TEMP/fresh/bin/bsep" run example_1kN_50bar.yaml -o hot || code=$?
+          "$RUNNER_TEMP/fresh/bin/bsep" run hot_1kN_50bar.yaml -o hot || code=$?
           echo "exit code $code"
           test "$code" -eq 3
           for f in summary.json flags.txt manifest.json contour.csv stations.csv; do test -s "hot/$f"; done

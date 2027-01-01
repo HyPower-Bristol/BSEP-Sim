@@ -1985,7 +1985,8 @@ def transient_checks(res, run) -> list[HandCheck]:
                 "Pc ramp: 0.1 -> 0.95 Pc_nom (from the run)": f"{t_on:.3f} -> {t_full:.3f} s"},
                t95, s["t_Twg95_s"], "s",
                "Within 50 %: a single lag for a wall with Bi of order 1 and a coolant side that also warms. The 95 % time is set mostly by the Pc ramp.",
-               (0.67, 1.5), why="Bi is of order 1, so a lumped wall is only a rough guide to the diffusion-limited response"),
+               (0.67, 1.5), why="Bi is of order 1, so a lumped wall is only a rough guide to the diffusion-limited response" +
+               (f". The wall also rises {s['Twg_overshoot_K']:.0f} K past its steady value in the start, so it gets to 95 % of it sooner" if s["Twg_overshoot_K"] >= 1 else "")),
            ]
     np.hypot(np.diff(st["x"][:1 + len(res.regen.x) - 1]), np.diff(np.asarray(res.contour.radius(st["x"][:len(res.regen.x)]))))
     a = res.regen.arrays()

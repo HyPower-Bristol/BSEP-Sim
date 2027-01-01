@@ -13,6 +13,8 @@ no_source: "it compares sizes with the user's own limits"
 
 A design can be right on paper and too small to bore or too long for the machine. This check compares the throat, the exit and the length with your own limits, and works out what would fit.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Use
 
 ```bash

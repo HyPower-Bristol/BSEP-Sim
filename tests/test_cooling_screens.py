@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def rows(**top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None, **top)
     d["cooling"][0]["n_stations"] = 60
     res = analysis.analyze(EngineConfig.model_validate(d), ipa_table=True)          # tabulated IPA: the fault what-if runs about fifteen marches

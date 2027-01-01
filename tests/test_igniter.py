@@ -21,7 +21,7 @@ from bsep_sim.igniter.example import EXAMPLE
 from bsep_sim.igniter.spec import IgniterStage, Torch
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 A02 = math.pi / 4 * (0.2 * 0.0254) ** 2                    # 0.2 in torch bore
 R_O2 = G.R_U / G.MOLAR["O2"]
 

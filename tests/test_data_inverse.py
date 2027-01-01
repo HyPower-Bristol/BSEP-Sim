@@ -13,6 +13,7 @@ from scipy.signal import fftconvolve
 from scipy.special import erfc
 
 from bsep_sim.data import example_log as X, inverse as iv, kalman as kf
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 K, RHO, CP = 20.0, 8170.0, 500.0
@@ -142,7 +143,7 @@ def test_changing_properties_against_the_startup_model():
 
     from bsep_sim.engine import analysis
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8"))
     d["transient"]["closeout_thickness"] = 1e-3
     run = analysis.transient(analysis.analyze(EngineConfig.model_validate(dict(d, structures=None, losses=None))), keep_nodes=True)
     R = run.result

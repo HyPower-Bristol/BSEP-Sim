@@ -11,6 +11,7 @@ import yaml
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.injector import design, elements as el, layout, types
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 LB, FT, IN, PSI = 0.45359237, 0.3048, 0.0254, 6894.757293168
@@ -52,7 +53,7 @@ ELEMENT = dict(
 
 
 def _config(kind, name="demo_3kN_40bar", **extra):
-    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     d.pop("orifice_injector", None)
     block = json.loads(json.dumps(CASES[kind]))
     for k, v in extra.items():
@@ -63,7 +64,7 @@ def _config(kind, name="demo_3kN_40bar", **extra):
 
 @pytest.fixture(scope="module")
 def res():
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     return analysis.analyze(EngineConfig.model_validate(d))
 
 
@@ -378,7 +379,7 @@ def test_a_saved_config_loads_again(kind):
 
 
 def test_bi_swirl_still_needs_its_post_and_refuses_an_element_block():
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     for block in (dict(n_elements=6), dict(n_elements=6, t_post=5e-4, element=dict(cd_ox=0.7))):
         with pytest.raises(ValueError):
             EngineConfig.model_validate(dict(d, injector=block))

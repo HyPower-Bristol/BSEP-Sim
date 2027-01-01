@@ -15,6 +15,8 @@ moved:
 
 The hot face of a cooled wall wants to expand by more than one percent, and the cold closeout does not let it. The stress that results is far above yield in most engines. The wall survives because it yields a little and stays in place. This page covers the stress, the check for repeated yielding and the life. [Proof, burst, buckling and creep](structures-survival.md) have their own page.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure markdown>
 ![Section through the liner, two channels and the closeout with the loads on each part](../img/diagrams/wall-loads.svg){.diagram}
 <figcaption>The parts of the wall and what loads them.</figcaption>

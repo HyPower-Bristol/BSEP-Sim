@@ -14,9 +14,9 @@ from bsep_sim import cli
 from bsep_sim.engine import analysis, band, io
 from bsep_sim.engine.config import EngineConfig, Injector, Transient
 
-E4 = "configs/e4_like.yaml"
-DEMO = "configs/demo_3kN_40bar.yaml"
-EXAMPLE = "configs/example_1kN_50bar.yaml"
+E4 = "tests/data/designs-before-alpha-2/e4_like.yaml"
+DEMO = "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
+EXAMPLE = "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml"
 
 
 def _coarse(n=20, **top):
@@ -75,7 +75,7 @@ def test_cli_model_error_is_one_line(tmp_path, capsys):
 def test_example_config_uses_every_block():
     cfg = io.load(EXAMPLE)
     assert all(getattr(cfg, k) is not None for k in ("cooling", "feed", "structures", "transient", "injector"))
-    for f in ("configs/demo_3kN_40bar.yaml", "configs/demo_3kN_40bar.yaml"):
+    for f in ("tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"):
         assert io.load(f).injector.n_elements >= 1
 
 

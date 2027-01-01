@@ -31,7 +31,7 @@ Measured values go in **As-built measurements**. The two that matter most are th
 
 Open :app-predict_fire:. Under **Give two of**, choose the pair of values you will control. This can be the chamber pressure and mixture ratio, the two flows, or the two delivery pressures. The software solves the rest.
 
-Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
+Leave the chamber pressure at 40 bar and O/F at 1.0, and press **Predict fire**.
 
 <figure markdown>
 ![The predicted fire at 40 bar with thrust, pressures and wall temperature](../img/app/test-predict.webp)
@@ -40,20 +40,20 @@ Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 
 | Result | At 40 bar |
 |---|---|
-| Thrust | 2,933 N |
-| Isp | 226.0 s |
-| Fuel pressure to set at the stand | 55.9 bar(g) |
+| Thrust | 2,938 N |
+| Isp | 208.5 s |
+| Fuel pressure to set at the stand | 58.7 bar(g) |
 | LOx pressure to set at the stand | 47.0 bar(g) |
-| Peak hot wall | 1,191 K |
+| Peak hot wall | 1,005 K |
 
 The verdict is **Not fully checked, see the checks**. The table of limit checks under the results gives the value, the limit and its source for each one.
 
 | State | On this fire |
 |---|---|
-| Close | the hot wall, 64 K below 1,255 K. The [2-D wall section](../models/heat-wall-section.md) gives this value, and the cooling run alone gives 1,164 K |
+| Within | the hot wall, 250 K below 1,255 K. The [2-D wall section](../models/heat-wall-section.md) gives this value, and the cooling run alone gives 981 K |
 | Not checked | the coolant side at the cold inlet, where the flow is below the range of its formula |
 | Not checked | the two delivery pressures, because the losses of the fittings and manifolds are blank in the demo design |
-| UNVALIDATED | chug. The gain sum is 2.5, and the only delay that was measured belongs to ethanol and another injector |
+| UNVALIDATED | chug. The gain sum is 2.6, and the only delay that was measured belongs to ethanol and another injector |
 | No limit held | the coolant-side wall and the coolant outlet, where decomposition of IPA is the concern |
 
 The software cannot call such a fire safe. Someone has to judge the open rows before it is lit.
@@ -63,22 +63,22 @@ The software cannot call such a fire safe. Someone has to judge the open rows be
 It is natural to plan the first fire at a lower pressure. Change the chamber pressure to 35 bar and predict again. The command line gives the same answer.
 
 ```bash
-bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
+bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.0 --eta 0.93
 ```
 
 | Result | 40 bar | 35 bar |
 |---|---|---|
-| Thrust | 2,933 N | 2,528 N |
-| Fuel pressure to set | 55.9 bar(g) | 47.0 bar(g) |
-| Peak hot wall | 1,191 K | 1,178 K |
-| Critical heat flux margin | not needed | 0.63, below 1 |
-| Verdict | a check is open | **fail** |
+| Thrust | 2,938 N | 2,532 N |
+| Fuel pressure to set | 58.7 bar(g) | 49.2 bar(g) |
+| Peak hot wall | 1,005 K | 995 K |
+| Critical heat flux margin | not needed | 1.06, close to 1 |
+| Verdict | a check is open | a check is open |
 
-A fire that fails a limit ends the command with [exit code 3](../models/design-report.md#exit-codes).
+Neither fire fails a limit, so the command ends with exit code 0. A fire that fails one ends it with [exit code 3](../models/design-report.md#exit-codes).
 
-The lower pressure is worse. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux is higher than the wall can pass into a boiling liquid without burning out.
+The lower pressure is not a clear gain. The wall is only 10 K cooler. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux comes within 6 % of what the wall can pass into a boiling liquid without burning out.
 
-Raising the pressure in the jacket fixes this without raising the chamber pressure. **Jacket restrictor** adds an orifice at the jacket outlet, at the cost of more delivery pressure. The low-pressure fires of a real campaign should be checked this way before anyone plans to start gently.
+Raising the pressure in the jacket removes this risk without raising the chamber pressure. **Jacket restrictor** adds an orifice at the jacket outlet, at the cost of more delivery pressure. The low-pressure fires of a real campaign should be checked this way before anyone plans to start gently.
 
 ## 4. Map the envelope
 
@@ -89,10 +89,10 @@ Open :app-envelope: and press **Draw the map** to see every combination of chamb
 <figcaption>The map of the demo engine. The circle is the fire of step 2.</figcaption>
 </figure>
 
-The map fills in between the fires it has solved, and it takes the worse of two neighbours where one of them can boil. The design point itself is always one of the solved fires. On the first map it reads **Not shown to be safe**, as in step 2, and the cells just below 40 bar read **Over a limit**, because the next fire solved below it is at 32 bar and fails. No cell is marked as allowed, since chug is not shown to be stable anywhere. Predict every fire you plan on its own, as in step 2.
+The map fills in between the fires it has solved, and it takes the worse of two neighbours where one of them can boil. The design point itself is always one of the solved fires. On the first map it reads **Not shown to be safe**, as in step 2, and so do the cells below it at the same mixture ratio. The cells above 40 bar, the design chamber pressure, read **Over a limit**. No cell is marked as allowed, since chug is not shown to be stable anywhere. Predict every fire you plan on its own, as in step 2.
 
 ```bash
-bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:7 --of 1.0:1.4:5 --eta 0.93
+bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:7 --of 0.8:1.2:5 --eta 0.93
 ```
 
 ## 5. Write the test plan
@@ -102,11 +102,11 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:7 --of 1.0:1.4:5 --eta 0.93
 Press **Build the plan** with the fires it suggests, which are at 24, 32 and 40 bar. This takes a few minutes, because every fire is solved at four heat loads.
 
 <figure markdown>
-![The test plan with three fires, two of which fail](../img/app/test-plan.webp)
-<figcaption>The suggested plan for the demo engine. The first two fires fail for the reason found in step 3.</figcaption>
+![The test plan with three fires](../img/app/test-plan.webp)
+<figcaption>The suggested plan for the demo engine. No fire fails a limit, and each has open checks.</figcaption>
 </figure>
 
-The plan marks the 24 and 32 bar fires as failed, and the lines under each fire say which limit it passes and which checks are open. The jacket needs a restrictor, or the campaign needs a different first step.
+The plan marks all three fires as not checked, and the lines under each fire say which checks are open. The 32 bar fire also has a critical heat flux margin of 1.12, close to the limit of 1. A restrictor on the jacket is worth trying before that fire.
 
 The fuel lag starts at 2 s, or at the value the design holds. A plan with a shorter lag is never marked as within every limit, because the stand asks for at least 2 s of fuel after the LOx valve closes. The fuel used in that time is on the pre-fire sheet beside the amount set aside for start and stop.
 
@@ -122,7 +122,7 @@ The range of readings comes from how far the model missed on other engines. It i
 </figure>
 
 !!! warning "After cut-off, never close the fuel jacket"
-    Liquid trapped in a hot jacket can pass the maximum design pressure after a kelvin or two of warming. The plan and the sheet work it out for your design: 1.6 K for the demo engine, against up to 265 K that its hot metal can give. Where the numbers cannot be worked out, the sheet says so and prints none. The sequence needs a vent, a relief valve or a flowing purge.
+    Liquid trapped in a hot jacket can pass the maximum design pressure after a kelvin or two of warming. The plan and the sheet work it out for your design: 1.3 K for the demo engine, against up to 189 K that its hot metal can give. Where the numbers cannot be worked out, the sheet says so and prints none. The sequence needs a vent, a relief valve or a flowing purge.
 
 ## 6. Compare with the measurement
 

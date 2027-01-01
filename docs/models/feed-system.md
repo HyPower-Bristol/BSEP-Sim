@@ -119,7 +119,7 @@ feed_system:
   bottle: {volume: 0.010, p: 300.0e5, T: 293.15}
   fuel:
     pressurisation: regulated      # or blowdown
-    tank: {volume: 6.0e-3, liquid: 5.0e-3, p: 57.5e5, unusable: 0.03, head: 0.4}
+    tank: {volume: 6.0e-3, liquid: 5.0e-3, p: 60.8e5, unusable: 0.03, head: 0.4}
     regulator: {dp_min: 10.0e5, droop: 1.0e5}
     line:
     - {kind: fitting, type: entrance, d: 15.75e-3}
@@ -134,18 +134,18 @@ These parts replace `dp_lines_fuel` and `dp_lines_ox` of the [feed block](../gui
 <a id="demo-engine-configsdemo_3kn_40baryaml-with---example"></a>
 ### The demo engine
 
-Regulated tanks of 6 L at 57.5 bar with a 10 L bottle at 300 bar, against blowdown tanks of 15 L.
+Regulated tanks of 6 L, the fuel at 60.8 bar and the LOx at 57.5 bar, with a 10 L bottle at 300 bar, against blowdown tanks of 15 L.
 
 | Burn of 5 s, start to end | Regulated | Blowdown |
 |---|---:|---:|
-| Chamber pressure | 40.0 to 40.0 bar | 40.6 to 30.5 bar |
-| O/F | 1.19 to 1.19 | 1.19 to 1.39 |
-| Thrust | 3,002 to 3,002 N | 3,046 to 2,217 N |
-| Peak hot wall | 1,158 to 1,158 K | 1,158 to 1,276 K |
-| Tank pressure at the end, fuel and LOx | 56.5 and 56.5 bar | 38.5 and 40.5 bar |
-| Bottle | 300 to 194 bar. 3.8 L would do | none |
+| Chamber pressure | 40.1 to 40.1 bar | 40.6 to 30.7 bar |
+| O/F | 1.00 to 1.00 | 1.00 to 1.26 |
+| Thrust | 2,975 to 2,975 N | 3,019 to 2,208 N |
+| Peak hot wall | 979 to 979 K | 982 to 1,191 K |
+| Tank pressure at the end, fuel and LOx | 59.8 and 56.5 bar | 38.8 and 40.6 bar |
+| Bottle | 300 to 181 bar. 4.5 L would do | none |
 
-The blowdown engine drifts towards more LOx as the pressure falls. Its wall ends 21 K above the limit of 1,255 K, although the chamber pressure is lower. A blowdown engine has to be checked at the end of its burn.
+The blowdown engine drifts towards more LOx as the pressure falls. Its wall ends 209 K hotter than it starts, although the chamber pressure is lower. A blowdown engine has to be checked at the end of its burn.
 
 ## Assumptions and valid range
 

@@ -13,6 +13,7 @@ from bsep_sim.engine import analysis as an
 from bsep_sim.engine import hardware
 from bsep_sim.engine import offdesign as od
 from bsep_sim.engine.config import EngineConfig
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 BAR = 1e5
@@ -20,7 +21,7 @@ FLAG = "JACKET PRESSURE DROP CAN READ LOW"
 
 
 def config(name="demo_3kN_40bar", stations=30, **cooling):
-    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None, orifice_injector=None)
     d["cooling"][0].update(n_stations=stations, **cooling)
     return EngineConfig.model_validate(d)

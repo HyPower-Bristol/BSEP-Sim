@@ -17,6 +17,8 @@ moved:
 
 The cooling march gives one wall temperature at each station. In the real part the metal over a rib is hotter than the metal over a channel. This model solves the conduction in one channel pitch, along a stretch of the engine, and shows that difference.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Equations
 
 The wall is unrolled flat and cut along one channel pitch. Heat conducts through the metal,

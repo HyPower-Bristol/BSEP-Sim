@@ -10,6 +10,8 @@ facts:
 
 One table that puts a design beside the ranges a design handbook gives. A value outside a range is a reason to look. It is no failure, and nothing in the design changes.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 `--no-jacket` skips the cooling march.
 
 In the app: Nozzle and chamber, the Sizing checks branch.

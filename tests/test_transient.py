@@ -7,6 +7,7 @@ import pytest
 
 from bsep_sim.heat import regen
 from bsep_sim.heat import transient as tr
+from designs_before import design_path
 
 
 class FlatContour:                      # radius 2 m: liner effectively planar
@@ -157,7 +158,7 @@ def demo():
     from pathlib import Path
 
     from bsep_sim.engine import analysis, io
-    c = io.load(Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").model_copy(update=dict(losses=None))
+    c = io.load(design_path("demo_3kN_40bar")).model_copy(update=dict(losses=None))
     return analysis.analyze(c)
 
 

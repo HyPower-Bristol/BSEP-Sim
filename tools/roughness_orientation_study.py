@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Coolant-channel roughness by print orientation (heat.roughness_orientation; docs/models/heat-roughness-orientation.md).
 Writes runs/<config stem>/coolant_roughness_orientation.csv: jacket dp, fuel-feed spare, peak hot-wall T for the single-Ra case and
-the face-wise cases. Usage: roughness_orientation_study.py [config.yaml]  (default configs/demo_3kN_40bar.yaml)"""
+the face-wise cases. Usage: roughness_orientation_study.py [config.yaml]  (default tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml)"""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -53,7 +53,7 @@ def run(args):
 
 
 if __name__ == "__main__":
-    cfgfile = str(ROOT / (sys.argv[1] if len(sys.argv) > 1 else "configs/demo_3kN_40bar.yaml"))
+    cfgfile = str(ROOT / (sys.argv[1] if len(sys.argv) > 1 else "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"))
     with ProcessPoolExecutor(4) as ex:
         rows = list(ex.map(run, [(cfgfile, n, r) for n, r in cases()]))
     df = pd.DataFrame(rows)

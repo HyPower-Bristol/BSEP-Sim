@@ -15,6 +15,8 @@ moved:
 
 Ahn and Lee measured the flow, and [@yoon2018swirl] the spray angle, of coaxial swirl elements on water. The elements are of the size used in a student engine. The predictions were made before the measured points were read from the figures.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## The tests
 
 | Item | Value |

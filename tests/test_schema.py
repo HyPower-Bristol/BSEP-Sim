@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _real = lambda d: sorted(p for p in d.glob("*.yaml") if not p.name.startswith("._"))  # noqa: E731  (exFAT AppleDouble files)
 RELEASE = ROOT / "tests/data/release-0.1.0-alpha.1"             # the example files and the fields of that release, never edited
 RELEASED = sorted(p for p in RELEASE.glob("*.yaml") if p.name != "flight_example.yaml")
-OLD_DEMO, DEMO = RELEASE / "demo_3kN_40bar.yaml", ROOT / "configs/demo_3kN_40bar.yaml"
+OLD_DEMO, DEMO = RELEASE / "demo_3kN_40bar.yaml", ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 CONFIGS = [p for p in _real(ROOT / "configs") if p.name != "flight_example.yaml"]
 HARDWARE = _real(ROOT / "configs" / "hardware") + _real(ROOT / "data" / "uploads" / "hardware")
 
@@ -60,7 +60,7 @@ def test_old_and_stamped_files_give_identical_results(tmp_path):
 
 
 def test_single_cooling_mapping_becomes_a_list():
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.pop("schema_version")
     d["cooling"] = d["cooling"][0]
     new, changes = migrate.upgrade(d)
@@ -70,7 +70,7 @@ def test_single_cooling_mapping_becomes_a_list():
 
 
 def test_newer_version_is_refused(tmp_path):
-    d = yaml.safe_load((ROOT / "configs" / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2" / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
     (tmp_path / "f.yaml").write_text(yaml.safe_dump({**d, "schema_version": migrate.CONFIG_VERSION + 1}), encoding="utf-8")
     with pytest.raises(io.ConfigError, match="saved by a newer version of BSEP-Sim .schema version 3, this program reads up to 2.. Update"):
         io.load(tmp_path / "f.yaml")
@@ -78,7 +78,7 @@ def test_newer_version_is_refused(tmp_path):
 
 def test_migrate_dry_run_then_write_keeps_bak_and_comments(tmp_path, capsys):
     f = tmp_path / "c.yaml"
-    f.write_text("".join(ln for ln in (ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8").splitlines(keepends=True) if not ln.startswith("schema_version:")), encoding="utf-8")
+    f.write_text("".join(ln for ln in (ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8").splitlines(keepends=True) if not ln.startswith("schema_version:")), encoding="utf-8")
     before = f.read_text(encoding="utf-8")
     assert cli.main(["migrate", str(f)]) == 0
     assert f.read_text(encoding="utf-8") == before and not (tmp_path / "c.yaml.bak").exists()
@@ -95,7 +95,7 @@ def test_migrate_dry_run_then_write_keeps_bak_and_comments(tmp_path, capsys):
 
 def test_migrate_hardware_stamps_file_and_nested_config(tmp_path):
     from bsep_sim.engine.hardware import freeze
-    h = freeze(io.load(ROOT / "configs" / "demo_3kN_40bar.yaml"))
+    h = freeze(io.load(ROOT / "tests/data/designs-before-alpha-2" / "demo_3kN_40bar.yaml"))
     f = tmp_path / "h.hardware.yaml"
     h.save(f)
     d = yaml.safe_load(f.read_text(encoding="utf-8"))
@@ -108,7 +108,7 @@ def test_migrate_hardware_stamps_file_and_nested_config(tmp_path):
 
 
 def test_migrate_structural_change_rewrites_from_data(tmp_path, capsys):
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.pop("schema_version")
     d["cooling"] = d["cooling"][0]
     f = tmp_path / "c.yaml"
@@ -126,7 +126,7 @@ def test_migrate_rejects_non_engine_file(tmp_path, capsys):
 
 def test_hardware_save_load_roundtrip_carries_version(tmp_path):
     from bsep_sim.engine.hardware import freeze
-    h = freeze(io.load(ROOT / "configs" / "demo_3kN_40bar.yaml"))
+    h = freeze(io.load(ROOT / "tests/data/designs-before-alpha-2" / "demo_3kN_40bar.yaml"))
     h.save(tmp_path / "x.yaml")
     assert yaml.safe_load((tmp_path / "x.yaml").read_text(encoding="utf-8"))["schema_version"] == migrate.HARDWARE_VERSION
     assert Hardware.load(tmp_path / "x.yaml").fingerprint() == h.fingerprint()
@@ -178,7 +178,7 @@ def same_inlet(old, new):
 
 @pytest.mark.parametrize("name", ["demo_3kN_40bar", "e4_like"])
 def test_a_release_file_gives_the_results_of_its_migrated_copy(name):
-    old, new = (io.load(d / f"{name}.yaml") for d in (RELEASE, ROOT / "configs"))
+    old, new = (io.load(d / f"{name}.yaml") for d in (RELEASE, ROOT / "tests/data/designs-before-alpha-2"))
     same_meop(old, new)
     a, b = (analyze(c, ipa_table=True) for c in (old, new))
     assert repr(a.summary) == repr(b.summary) and a.flags == b.flags          # repr: a missing life is NaN in both
@@ -188,7 +188,7 @@ def test_a_release_hardware_file_opens(capsys):
     h = Hardware.load(RELEASE / "hardware/demo_3kN_40bar.hardware.yaml")
     err = capsys.readouterr().err
     assert "schema_version 1 -> 2" in err and "config.schema_version 1 -> 2" in err
-    now = Hardware.load(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml")
+    now = Hardware.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.hardware.yaml")
     same_meop(h.config, now.config)
     same_inlet(h.config, now.config)
     assert h == now
@@ -304,7 +304,7 @@ def test_the_app_lists_the_changes_of_an_old_design_and_leaves_the_file(designs,
 
 def test_the_app_refuses_a_newer_design_in_plain_words(designs, tmp_path):
     from bsep_sim.server import inputs
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     (tmp_path / "new.yaml").write_text(yaml.safe_dump({**d, "schema_version": 9}), encoding="utf-8")
     with pytest.raises(inputs.InputError, match="saved by a newer version of BSEP-Sim"):
         designs.opened("design", "new")

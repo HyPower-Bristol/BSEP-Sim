@@ -27,8 +27,8 @@ The software takes the example engine with the same propellants and scales it, t
 | Propellants | Mixture ratio | Hot wall, peak | Limit |
 |---|---:|---:|---:|
 | LOx and IPA | 0.9 | 972 K | 1,255 K |
-| LOx and methane | 2.1 | 1,179 K | 1,255 K |
-| LOx and RP-1 | 1.2 | 1,013 K | 1,255 K |
+| LOx and methane | 2.1 | 1,170 K | 1,255 K |
+| LOx and RP-1 | 1.2 | 968 K | 1,255 K |
 | Nitrous oxide and ethanol | 2.0 | 915 K | 1,255 K |
 | Nitrous oxide and IPA | 2.5 | 1,021 K | 1,255 K |
 
@@ -77,7 +77,7 @@ Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas i
 | Step 3, helix | 1,275 K | no boiling | 17.5 bar | 221.2 s |
 | Step 4, mixture ratio 1.1 | 1,177 K | no boiling | 16.2 bar | 213.2 s |
 
-**Hot wall under its limit** reads 35 K. The cooling run alone would promise 78 K. It reads 28 K low on the demo engine and 80 K low on one of the examples, so go by the 2-D value. [Cooling](cooling.md#hot-wall-over-its-limit) has more ways to lower the wall, each with its cost.
+**Hot wall under its limit** reads 35 K. The cooling run alone would promise 78 K. It reads 25 K low on the demo engine and 33 K low on the LOx and methane example, so go by the 2-D value. [Cooling](cooling.md#hot-wall-over-its-limit) has more ways to lower the wall, each with its cost.
 
 ## 5. Finish the design file
 

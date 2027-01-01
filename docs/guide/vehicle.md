@@ -76,16 +76,16 @@ These flights show how much each input matters. The first row is the example veh
 
 | Change | Apogee | Maximum Mach | Rail speed | Static margin |
 |---|---:|---:|---:|---:|
-| **None** | **6,470 m** | **1.36** | **26.8 m/s** | **5.8** |
-| Burn time 6 s | 4,853 m | 1.13 | 27.8 m/s | 6.0 |
-| Burn time 10 s | 8,359 m | 1.58 | 25.8 m/s | 5.7 |
-| 5 kg lighter | 7,049 m | 1.54 | 28.8 m/s | 5.5 |
-| 5 kg heavier | 5,947 m | 1.22 | 25.1 m/s | 6.1 |
-| Body radius 100 mm in place of 76 mm | 5,173 m | 1.21 | 26.8 m/s | 2.9 |
-| Fin span 100 mm in place of 150 mm | 6,865 m | 1.39 | 26.8 m/s | 2.9 |
-| Rail 3 m in place of 6 m | 6,459 m | 1.36 | 18.9 m/s | 5.8 |
-| Elevation 80° in place of 85° | 6,207 m | 1.36 | 26.8 m/s | 5.8 |
-| Wind 6 m/s in place of 3 m/s | 6,366 m | 1.36 | 26.8 m/s | 5.8 |
+| **None** | **6,400 m** | **1.35** | **26.5 m/s** | **5.8** |
+| Burn time 6 s | 4,820 m | 1.12 | 27.6 m/s | 5.9 |
+| Burn time 10 s | 8,242 m | 1.57 | 25.5 m/s | 5.7 |
+| 5 kg lighter | 6,965 m | 1.53 | 28.4 m/s | 5.4 |
+| 5 kg heavier | 5,895 m | 1.21 | 24.8 m/s | 6.0 |
+| Body radius 100 mm in place of 76 mm | 5,137 m | 1.21 | 26.5 m/s | 2.8 |
+| Fin span 100 mm in place of 150 mm | 6,787 m | 1.38 | 26.5 m/s | 2.8 |
+| Rail 3 m in place of 6 m | 6,389 m | 1.35 | 18.7 m/s | 5.8 |
+| Elevation 80° in place of 85° | 6,138 m | 1.35 | 26.5 m/s | 5.8 |
+| Wind 6 m/s in place of 3 m/s | 6,297 m | 1.35 | 26.5 m/s | 5.8 |
 
 ## How far to trust the flight
 

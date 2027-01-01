@@ -9,6 +9,8 @@ facts:
 ---
 # Nozzle and plume CFD
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Question and answer
 
 Does the OpenFOAM plume case put the first shock of a jet where it was measured, and how close is the fast plume solver of the app?

@@ -12,6 +12,8 @@ facts:
 
 This study changes the nozzle of an engine that already exists. The chamber, throat, injector and flow stay as they are, so only what the nozzle does with the gas changes. It answers whether a longer nozzle pays, from what altitude, and whether it can be fired on the ground.
 
+Demo engine results and plots on this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="in-one-paragraph"></a>
 <figure markdown>
 ![Specific impulse against altitude for the demo engine as built and with extensions to area ratios of 8, 12 and 20](../img/figures/extension.svg){.diagram}

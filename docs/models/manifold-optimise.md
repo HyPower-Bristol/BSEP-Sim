@@ -12,6 +12,8 @@ facts:
 
 Finds the number of ports and the header size of a ring inlet manifold that feeds the cooling channels evenly. It uses the 1-D network of [manifold flow distribution](../verification/manifold-distribution.md), with wall friction from [@colebrook1939turbulent]. The 3-D check is in [Ring shape checked with 3-D flow](../verification/manifold-optimisation.md).
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 [Jacket manifold shape](manifold-shape.md), `bsep manifold`, answers a different question. It looks for the smallest ring for a given spread, with a section that may taper, one ring at a time. This page keeps the section constant, counts the inlet and the outlet ring together, and can judge the chosen ring with 3-D runs.
 
 ## What it does

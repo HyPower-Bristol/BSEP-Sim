@@ -99,8 +99,8 @@ bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both
 ```yaml
 feed_system:
   start:
-    ox: {open_at: 0.0025, open_time: 0.5, close_at: 0.0, close_time: 0.02, volume: 0.5e-4}
-    fuel: {open_at: 0.0, open_time: 0.5, close_at: 0.02, close_time: 0.02, volume: 1.0e-4}
+    ox: {open_at: 0.0029, open_time: 0.5, close_at: 0.0, close_time: 0.02, volume: 0.5e-4}
+    fuel: {open_at: 0.0025, open_time: 0.5, close_at: 0.02, close_time: 0.02, volume: 1.0e-4}
     ignition_at: 0.0
     ignition_delay: 0.0006
     duration: 0.6
@@ -110,33 +110,33 @@ feed_system:
 
 ### The demo engine
 
-The feed system is made up. The fuel valve opens first and the LOx valve 2.5 ms later, both in 0.5 s, so that both propellants reach the chamber within 1 ms.
+The feed system is made up. The fuel valve opens first and the LOx valve 0.4 ms later, both in 0.5 s, so that both propellants reach the chamber within 1 ms.
 
 | | Fuel | LOx |
 |---|---:|---:|
-| Wave speed | 1,193 m/s | 930 m/s |
+| Wave speed | 1,195 m/s | 930 m/s |
 | Reaches the chamber | 132 ms | 132 ms |
 | Highest pressure in the start | 123 bar | 96 bar |
-| Rise for a sudden stop | 37 bar | 34 bar |
-| Highest pressure in a stop of 20 ms | 73 bar | 72 bar |
-| Collected before it lights at 133 ms | 1.5 g | 0.6 g |
+| Rise for a sudden stop | 44 bar | 34 bar |
+| Highest pressure in a stop of 20 ms | 77 bar | 72 bar |
+| Collected before it lights at 133 ms | 1.6 g | 0.6 g |
 | Warming of the shut-in line to 100 bar | 4.6 K | 2.3 K |
 
-**The peaks in the start** are up to twice the tank pressure of 57.5 bar. With valves that open in 50 ms they reach 192 bar. They come from liquid running through an empty line and hitting the injector. A slower valve, a restriction near the valve or a filled line brings them down.
+**The peaks in the start** are up to twice the tank pressure, which is 60.8 bar for the fuel. With valves that open in 50 ms they reach 192 bar. They come from liquid running through an empty line and hitting the injector. A slower valve, a restriction near the valve or a filled line brings them down.
 
 **The hard-start pressure** is 26 bar for the 1.6 g that can burn in the 0.6 ms before it lights. About 2.5 g gives the normal chamber pressure at this fuel-rich mixture. The valve times and the delay decide the result:
 
 | LOx valve opens after the fuel valve | Opening stroke | Delay | Collected, fuel and LOx | Can burn | Pressure |
 |---:|---:|---:|---:|---:|---|
-| 2.5 ms | 0.5 s | 0.6 ms | 1.5 g and 0.6 g | 1.6 g | 26 bar |
-| 6 ms | 0.5 s | 0.6 ms | 5.6 g and 0.6 g | 1.6 g | 26 bar, and the fuel that waits is flagged |
-| 0 | 0.5 s | 0.6 ms | 0.9 g and 3.5 g | 4.1 g | 88 bar, a hard start |
-| 2.5 ms | 0.5 s | 1.0 ms | 2.1 g and 1.2 g | 2.8 g | 46 bar, a hard start |
-| 100 ms before it | 50 ms | 10 ms | 12 g and 135 g | 55 g | 1,193 bar, a hard start |
+| 0.4 ms | 0.5 s | 0.6 ms | 1.6 g and 0.6 g | 1.6 g | 26 bar |
+| 3.5 ms | 0.5 s | 0.6 ms | 5.6 g and 0.6 g | 1.6 g | 26 bar, and the fuel that waits is flagged |
+| 2.5 ms before it | 0.5 s | 0.6 ms | 0.9 g and 4.0 g | 4.4 g | 95 bar, a hard start |
+| 0 | 0.5 s | 1.0 ms | 1.6 g and 1.2 g | 2.7 g | 46 bar, a hard start |
+| 100 ms before it | 50 ms | 10 ms | 14 g and 132 g | 62 g | 1,338 bar, a hard start |
 
 - More than the design flow enters while the chamber is empty, so a delay that passes at full flow on the [igniter page](igniter.md#delay) can fail here.
 - LOx that comes first raises the pressure. Fuel that comes first does not, but it waits and burns later.
-- The start stays inside its limits while the LOx valve opens 1.8 to 3.0 ms after the fuel valve. Real valves can vary by more than that, so measure their times.
+- The start stays inside its limits while the LOx valve opens 0 to 0.6 ms after the fuel valve. At 0.2 ms before it there is a hard start, and at 1.0 ms after it too much fuel waits. Real valves can vary by more than that, so measure their times.
 - The delay of 0.6 ms is made up. No measured delay of a torch-lit LOx/IPA engine is held here.
 
 ## Verification

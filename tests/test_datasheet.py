@@ -15,8 +15,8 @@ from bsep_sim.engine.analysis import analyze
 from bsep_sim.report import datasheet as D
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
-EX = ROOT / "configs/example_1kN_50bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
+EX = ROOT / "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml"
 
 
 def pages(path):
@@ -29,7 +29,7 @@ def demo_ds():
     cfg = cfg.model_copy(update=dict(limits={**cfg.limits, "rib_min": dict(min=0.8e-3, unit="m", label="Rib between channels", source="typical LPBF printable floor")}))
     res = analyze(cfg, ipa_table=True)
     bare = analyze(cfg.model_copy(update=dict(deposit=None)), ipa_table=True)
-    return D.build(cfg, res=res, bare=bare, config_path="configs/demo_3kN_40bar.yaml")
+    return D.build(cfg, res=res, bare=bare, config_path="tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
 
 
 def by(ds, text):
@@ -87,7 +87,7 @@ def test_report_pdf_keeps_caveats_units_and_figures(tmp_path):
     from bsep_sim.report import document
     from bsep_sim.report.collect import ReportData
     cfg = io.load(DEMO)
-    d = ReportData(cfg, analyze(cfg, ipa_table=True), "configs/demo_3kN_40bar.yaml", band_note="skipped", transient_note="skipped")
+    d = ReportData(cfg, analyze(cfg, ipa_table=True), "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", band_note="skipped", transient_note="skipped")
     d.timings = {"total_s": 1}
     paths = document.write(d, tmp_path / "rep", formats=("html", "pdf"))
     doc = document.layout(d)
@@ -205,7 +205,7 @@ def test_a_result_does_not_borrow_the_evidence_of_another(demo_ds):
 def test_with_a_given_throat_the_thrust_is_the_result():
     """The same engine with the throat radius in the file: the throat is the input and the thrust is calculated, with evidence of its own."""
     from bsep_sim.engine.config import EngineConfig
-    c = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    c = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     d = c.model_dump(mode="json")
     d["chamber"].update(thrust=None, r_t=0.0126)
     d.update(cooling=None, structures=None, transient=None, injector=None, deposit=None, losses=None)

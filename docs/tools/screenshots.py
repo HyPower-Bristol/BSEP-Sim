@@ -294,7 +294,7 @@ def extension(b, url):
 
 
 def changed(b, url):
-    """The walkthrough's one change, O/F 1.2 to 1.4."""
+    """The walkthrough's one change, O/F 1.0 to 1.4."""
     open_demo(b, url)
     stage(b, "combustion")
     b.js("""(()=>{const e=document.querySelector('#inspector tr[data-r=of] input');e.focus();e.value='1.4';

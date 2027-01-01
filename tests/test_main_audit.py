@@ -17,9 +17,10 @@ from bsep_sim.engine import analysis, io
 from bsep_sim.engine import offdesign as od
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import CdAValue, density, freeze
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO, METHANE, BARE = (str(ROOT / f"configs/{n}.yaml") for n in ("demo_3kN_40bar", "example_2kN_30bar_lox_methane", "example_2kN_30bar_n2o_ethanol90"))
+DEMO, METHANE, BARE = (str(ROOT / f"tests/data/designs-before-alpha-2/{n}.yaml") for n in ("demo_3kN_40bar", "example_2kN_30bar_lox_methane", "../../../configs/example_2kN_30bar_n2o_ethanol90"))
 
 
 def config(path=DEMO, n_stations=24, **change):
@@ -186,7 +187,7 @@ def test_a_fire_uses_the_fuel_temperature_of_the_design():
 @pytest.mark.parametrize("name, pc, of", [("example_2kN_30bar_lox_methane", 30, 3.0), ("example_2kN_30bar_n2o_ethanol", 30, 4.0), ("example_2kN_30bar_n2o_ipa", 30, 4.5)])
 def test_every_example_can_be_fired_at_its_design_point(name, pc, of):
     """These three stopped: cold methane was called a gas, and the temperature of the N2O in the design was not used."""
-    hw = freeze(config(str(ROOT / f"configs/{name}.yaml")))
+    hw = freeze(config(str(design_path(name))))
     o = hw.config.operating
     p = od.predict_fire(hw, od.FireSetting(pc=o.pc, of=o.of, eta_cstar=0.9), fast=True)
     assert p.setting["ox_T"] == o.ox_T and p.setting["fuel_T"] == hw.config.fuel_supply_T
@@ -257,7 +258,7 @@ def test_a_fuel_on_its_vapour_line_is_not_solved(cold_methane):
 
 def test_a_jacket_balance_that_swings_is_settled():
     """The 1 kN example at 40 bar swung between two states of the hot IPA. It read 60.1 bar of supply pressure, with a jacket outlet at 58.9 bar where its own fuel density needs 48.1."""
-    hw = od.load_hardware(ROOT / "configs/example_1kN_50bar.yaml")
+    hw = od.load_hardware(ROOT / "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml")
     for eta in (0.94, 0.93):                                                          # the second one stepped into boiling on its way
         p = od.predict_fire(hw, od.FireSetting(pc=40e5, of=hw.config.operating.of, eta_cstar=eta), fast=True)
         assert p.ok, p.infeasible
@@ -317,7 +318,7 @@ def test_the_app_starts_a_fire_from_the_jacket_inlet_temperature():
 
 
 def test_the_model_tree_opens_for_an_engine_without_a_feed_block():
-    """The feed stage of the main app stopped with a TypeError on configs/e4_like.yaml."""
+    """The feed stage of the main app stopped with a TypeError on tests/data/designs-before-alpha-2/e4_like.yaml."""
     from bsep_sim.server import compute
-    assert compute.tier1(io.load(ROOT / "configs/e4_like.yaml"))["feed"] is None
+    assert compute.tier1(io.load(ROOT / "tests/data/designs-before-alpha-2/e4_like.yaml"))["feed"] is None
     assert "'7.1': () => T1() && T1().feed ?" in (ROOT / "bsep_sim/web/cae/js/chrome.js").read_text(encoding="utf-8")

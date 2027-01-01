@@ -16,7 +16,7 @@ from bsep_sim.geometry.contour import cone_length
 from bsep_sim.optimise import nozzle as N
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 KEPT = ROOT / "data/verification/nozzle_optimise"
 
 

@@ -218,7 +218,7 @@ def _plain(o):
     return o
 
 
-def main(cfg="configs/demo_3kN_40bar.yaml", scale=0.271):
+def main(cfg="tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", scale=0.271):
     OUT.mkdir(parents=True, exist_ok=True)
     res, gas = w2.run_engine(ROOT / cfg, scale)
     st = res.regen.arrays()
@@ -289,4 +289,4 @@ def main(cfg="configs/demo_3kN_40bar.yaml", scale=0.271):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    main(a[0] if a else "configs/demo_3kN_40bar.yaml", float(a[1]) if len(a) > 1 else 0.271)
+    main(a[0] if a else "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", float(a[1]) if len(a) > 1 else 0.271)

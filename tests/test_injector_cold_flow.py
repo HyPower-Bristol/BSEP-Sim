@@ -149,7 +149,7 @@ def test_bad_tables_say_what_is_wrong(coax, text, why):
 
 
 def test_server_task_and_cli(tmp_path, capsys):
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     d = tier3.TASKS["cold_flow_reduction"](cfg, dict(points=_made(18e-6), source="water 1"), None)
     assert d["circuits"]["fuel"]["cda_mm2"] == pytest.approx(18, rel=1e-4) and d["external"]["source"] == "water 1"
     with pytest.raises(inputs.InputError):
@@ -157,7 +157,7 @@ def test_server_task_and_cli(tmp_path, capsys):
     f = tmp_path / "points.csv"
     f.write_text(_made(18e-6), encoding="utf-8")
     new = tmp_path / "new.yaml"
-    assert cli.main(["coldflow", str(ROOT / "configs/demo_3kN_40bar.yaml"), str(f), "-o", str(tmp_path / "o.json"), "--write-config", str(new)]) == 0
+    assert cli.main(["coldflow", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), str(f), "-o", str(tmp_path / "o.json"), "--write-config", str(new)]) == 0
     assert "design 18.338 mm2" in capsys.readouterr().out
     written = json.loads((tmp_path / "o.json").read_text(encoding="utf-8"))
     assert written["circuits"]["fuel"]["cda_mm2"] == pytest.approx(d["circuits"]["fuel"]["cda_mm2"])

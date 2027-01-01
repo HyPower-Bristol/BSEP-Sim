@@ -93,7 +93,7 @@ The film on the wall uses the same enthalpy as the rest of the fuel when its los
 
 The software warns when the two states differ by more than 20 kJ/kg of fuel. RP-1 and your own propellants have no pressure term.
 
-All engines with a stored baseline and `e4_like` were run both ways. The changes are those from 1 atm to `injector`.
+All engines with a stored baseline and `e4_like` were run both ways. The changes are those from 1 atm to `injector`. The LOx engines are the [designs before alpha 2](../index.md#the-demo-engine-before-alpha-2).
 
 | Engine | Fuel at, K | Isp, s | change | c\*, m/s | change | Hot wall, K | change | Flow, % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -20,7 +20,7 @@ from bsep_sim.server import store
 from bsep_sim.server.inputs import InputError
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 def demo(**change):

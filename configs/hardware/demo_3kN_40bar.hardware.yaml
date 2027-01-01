@@ -1,16 +1,17 @@
 # BSEP-Sim as-built engine file (bsep_sim.engine.hardware). Edit the as_built block after
-# measuring; the frozen design block is the record of what was built.
+# measuring. The frozen design block is the record of what was built.
 format: bsep-as-built-engine/1
 schema_version: 2
 name: demo_3kN_40bar
 config:
   schema_version: 2
   name: demo_3kN_40bar
-  operating: {pc: 4000000.0, of: 1.2, eta_cstar: 0.93, p_amb: 101325.0, ipa_dfh_source: chao_rossini_1965, fuel_T: 293.15,
-    fuel: IPA, fuel_water: 0.0, oxidizer: LOX, ox_T: null, ox_p: null, frozen: false}
+  operating: {pc: 4000000.0, of: 1.0, eta_cstar: 0.93, p_amb: 101325.0, ipa_dfh_source: chao_rossini_1965, fuel_T: 293.15,
+    fuel_p: null, fuel: IPA, fuel_water: 0.0, user_fuel: null, user_oxidizer: null, oxidizer: LOX, ox_T: null, ox_p: null,
+    frozen: false, freeze_eps: null, finite_area: false}
   chamber: {thrust: 3000.0, r_t: null, eps: 6.0, contraction: 6.0, l_star: 1.1, theta_conv_deg: 35.0, r_cu_over_rt: 1.0, r1_over_rt: 1.5,
     r2_over_rt: 0.8, divergent: parabola, alpha_deg: null, theta_n_deg: 24.0, theta_e_deg: 9.0, l_frac: 0.85, moc_gamma: null,
-    lambda_div: null, contour_xr: null}
+    moc_start: transonic, contour_file: null, lambda_div: null, contour_xr: null}
   cooling:
   - coolant: IPA
     mdot: null
@@ -27,6 +28,7 @@ config:
     split_outside: null
     roughness: 0.0
     ra: 1.0e-05
+    ra_kind: null
     roof_gable_deg: 0.0
     roof_overhang_deg: null
     roof_overhang_points: null
@@ -40,21 +42,34 @@ config:
     T_in: 293.15
     flow_fraction: 1.0
     correlation: dittus_boelter
+    curvature: none
     n_stations: 120
     manifold: null
   feed: {p_fuel_delivery: 7200000.0, p_ox_delivery: 7200000.0, dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: 0.2, dp_lines_fuel: 150000.0,
-    dp_lines_ox: 0.0, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, mdot_fuel_max: null, mdot_ox_max: null}
+    dp_lines_ox: 0.0, dp_lines_note_fuel: null, dp_lines_note_ox: null, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, path_fuel: null,
+    path_ox: null, mdot_fuel_max: null, mdot_ox_max: null}
+  feed_system: null
+  manifold_shape: null
+  igniter: null
   structures: {tensile_condition: wrought_Haynes_plate, modulus_condition: wrought_SM_T4, expansion_condition: wrought_Haynes,
     skip_life_without_ra: true, T_start: 293.15, closeout_thickness: 0.0015, RA_pct: null, required_sf_yield: null, required_cycles: null,
-    meop_g: 7200000.0, proof_factor: null, burst_factor: null, printed: wrought, n_fires: 3, burn_time: 5.0, header_wall: null,
-    flange: null, injector_plate: null}
+    meop_g: 7200000.0, relief_g: null, proof_factor: null, burst_factor: null, printed: wrought, n_fires: null, burn_time: null,
+    header_wall: null, flange: null, joints: null, injector_plate: null, flaw: null, print_strain: null, injector_dome: null}
   film: null
   deposit: {thickness: 2.5e-05, conductivity: 0.62}
   coating: null
   channel_fault: null
   screens: null
-  gas_side: {scale: 1.0, ratio_table: null, radiation: true, roughness: null, model: bartz, integral_cf: adiabatic, integral_n: 0.1,
-    integral_re_theta0: 425.0}
+  fittings: null
+  collector: null
+  body: null
+  isogrid: null
+  mount: null
+  engraving: null
+  look: null
+  modes: null
+  gas_side: {scale: 1.0, ratio_table: null, ratio_smooth: false, radiation: true, roughness: null, model: bartz, integral_cf: adiabatic,
+    integral_n: 0.1, integral_re_theta0: 425.0}
   transient:
     profile: ramp
     ox_lead: 0.5
@@ -63,7 +78,8 @@ config:
     shutdown_ramp: 0.1
     fuel_lag: 0.0
     p_hold: 101325.0
-    t_after: 6.0
+    t_after: null
+    soak_time: null
     ael_file: null
     channels: {pc: PTX101, fuel_mdot: M730, ox_mdot: M801, inj_p: PTX105}
     n_stations: 40
@@ -72,26 +88,29 @@ config:
     re_turb: 10000.0
     table: null
     table_file: null
-  injector: {n_elements: 6, cone_ox_deg: 120.7, n_inlets_ox: 2, n_inlets_fuel: 3, rbar_in_ox: 1.0, rbar_in_fuel: 1.1, t_post: 0.0005,
-    resize_to_friction: true}
+  injector: {n_elements: 6, type: coax_swirl, element: null, cone_ox_deg: 120.7, n_inlets_ox: 2, n_inlets_fuel: 3, rbar_in_ox: 1.0,
+    rbar_in_fuel: 1.1, t_post: 0.0005, resize_to_friction: true, layout: null, external: null, high_frequency: null}
   orifice_injector: null
+  injector_face: null
   losses: {boundary_layer: true, kinetics: true, t_wall_over_t0: null}
+  uncooled: null
   limits_profile: null
   limits:
     T_wg_max: {max: 1255.0, unit: K, label: Peak hot-wall temperature, source: end of the held IN718 tensile data}
     liner_min: {min: 0.0008, unit: m, label: Liner thickness, source: typical LPBF minimum wall}
     channel_min: {min: 0.001, unit: m, label: Smallest channel dimension, source: typical LPBF powder-removal limit}
+  stated_errors: null
   liner: IN718_wrought_Haynes
   gas_side_constant: bartz_1957
-r_t: 0.012605399928385571
-design: {pc: 4000000.0, of: 1.2, eta_cstar: 0.93, mdot_fuel: 0.6015650898576566, mdot_ox: 0.7218781078291879, thrust: 3000.0,
-  p_jacket_out: 4800300.186762498, T_jacket_out: 404.4060570992029, dp_jacket: 736795.602445432, dp_lines_fuel: 150000.0,
-  dp_lines_ox: 0.0, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, rho_fuel_inj: 672.5685465948565, rho_ox_inj: 1151.3952731665227}
-cda_fuel: {value: 1.833810087252468e-05, kind: designed, fluid: IPA, T: null, dp: 800000.0, source: 'design flow 0.6016 kg/s,
-    dp 8 bar = 0.2 Pc, rho 672.6 kg/m3'}
-cda_ox: {value: 1.6818670368996846e-05, kind: designed, fluid: LOX, T: null, dp: 800000.0, source: 'design flow 0.7219 kg/s,
+r_t: 0.01262195601937393
+design: {pc: 4000000.0, of: 1.0, eta_cstar: 0.93, mdot_fuel: 0.7183769934114955, mdot_ox: 0.7183769934114955, thrust: 3000.0,
+  p_jacket_out: 4800727.949713257, T_jacket_out: 368.33247849594113, dp_jacket: 1023914.231943381, dp_lines_fuel: 150000.0,
+  dp_lines_ox: 0.0, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, rho_fuel_inj: 717.6661925707466, rho_ox_inj: 1151.3952731665224}
+cda_fuel: {value: 2.119977149424919e-05, kind: designed, fluid: IPA, T: null, dp: 800000.0, source: 'design flow 0.7184 kg/s,
+    dp 8 bar = 0.2 Pc, rho 717.7 kg/m3'}
+cda_ox: {value: 1.673709968735866e-05, kind: designed, fluid: LOX, T: null, dp: 800000.0, source: 'design flow 0.7184 kg/s,
     dp 8 bar = 0.2 Pc, rho 1151.4 kg/m3'}
-k_lines_fuel: 414501.4064984855
+k_lines_fuel: 290660.7758989242
 k_lines_ox: 0.0
 orifice_cda_fuel: null
 orifice_cda_ox: null
@@ -108,13 +127,14 @@ stand:
   ox_tank_L: 157.0
   fuel_start_stop_kg: 1.0
   thrust_max: 10000.0
-  source: {p_fuel_max: config feed.p_fuel_delivery (design delivery pressure; stand confirmation may be pending), p_ox_max: config
+  source: {p_fuel_max: 'config feed.p_fuel_delivery (design delivery pressure, stand confirmation may be pending)', p_ox_max: config
       feed.p_ox_delivery, mdot_fuel_max: config feed.mdot_fuel_max, mdot_ox_max: config feed.mdot_ox_max, fuel_tank_L: 'AEL
       ICD AEDN-1904 issue 2 p9: 9 kg of IPA', ox_tank_L: 'AEL ICD AEDN-1904 issue 2 p8: 180 kg of LOx', thrust_max: AEL ICD
       AEDN-1904 issue 2 p2}
 limits:
   T_wg_caution: 1033.0
   T_wg_limit: 1255.0
+  T_wg_ceiling: null
   T_wc_limit: null
   T_coolant_out_limit: null
   pc_max: 4000000.0
@@ -135,6 +155,7 @@ as_built:
   channel_height: null
   wall_thickness: null
   roughness_ra: null
+  roughness_kind: null
   channel_circuit: 0
   channel_source: ''
   cda_fuel: null
@@ -143,4 +164,4 @@ as_built:
   jacket_dp: []
   notes: ''
 notes: ''
-frozen_from: demo_3kN_40bar; design point Pc 40 bar, O/F 1.2
+frozen_from: demo_3kN_40bar. Design point Pc 40 bar, O/F 1

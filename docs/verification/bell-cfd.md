@@ -11,6 +11,8 @@ facts:
 
 The bell was chosen with the characteristic net and checked with the software's own [2-D nozzle flow](../models/fast-cfd.md). Both leave out the turbulence and the plume. This page puts the starting nozzle and the chosen bell through OpenFOAM, which shares no code with either.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Plan
 
 This section was written on 2026-12-22, before the runs.
