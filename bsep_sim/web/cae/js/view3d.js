@@ -522,12 +522,13 @@
   /* inlet and outlet fittings (config `fittings`, js/fittings.js), plain view only: on the tapped bosses that the CAD parts build */
   VP.fitDraws = function (hero, build) {      // `build`: with the two walls that only the build-up shows
     const F = (engine.cfg && engine.cfg.fittings) || {}, K = (engine.cfg && engine.cfg.collector) || {}, man = K.route === 'manifold', g = this.g, gl = this.gl, out = [], want = {};
-    if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate();
+    if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate(), bare = this.solids;      // `solids`: a picture of a part brings its own (js/views3.js)
+    if (bare) Object.assign(want, bare());
     /* a mesh whose positions are already in view coordinates */
     const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
     const solid = hero && hero.meshes.some(M => /^body-/.test(M.name));      // the solid engine brings its own raised engraving, and the two walls of the build-up
     if (hero) { for (const M of hero.meshes) if (M.finish !== 'cut' && (build || !/^build-/.test(M.name))) want['hero-' + M.name] = { key: ['hero', M.name, this.sceneKey, hero.key].join('|'), group: 'hero-' + M.finish, P: M.P, N: M.N, index: M.index, tint: M.tint, colour: hero.colour, shade: hero.mottle && hero.colour.map((c, i) => Math.pow(hero.mottle[i] / c, 1 / 2.2)), turn: p => p, shift: [this.g.x0, 0, 0] }; }
-    else if (this.shiny()) {
+    else if (!bare && this.shiny()) {
       const B = C.BODY && C.BODY.meshes(redraw), bodyKey = B ? JSON.stringify(engine.cfg) : '';
       for (const port of ['inlet', 'outlet']) {      /* on the bosses that the CAD parts build (/api/body `ports`): the middle of the face, then the way out of it */
         const spec = F[port], at = B && B.ports && B.ports[port]; if (!spec || !at) continue; const M = C.FIT.mesh(spec, redraw); if (!M) continue;
@@ -542,7 +543,7 @@
         want.manifold = { key: ['paint', this.sceneKey, F3.name, lo, hi].join('|'), group: 'col', P, N, val, turn: v => v, shift: [0, 0, 0] }; }
       else if (man) { const M = C.FIT.manifold(g, redraw); if (M) want.manifold = Object.assign({ key: ['manifold', this.sceneKey, JSON.stringify(M.sizes)].join('|'), group: 'col' }, asIs(M)); }
     }
-    if (hero || this.shiny()) {      /* engraving, on the engine's own parts and on the finished body of the Full render look */
+    if (!bare && (hero || this.shiny())) {      /* engraving, on the engine's own parts and on the finished body of the Full render look */
       const E = C.ENGRAVE && C.ENGRAVE.meshes(redraw), engKey = E ? JSON.stringify(engine.cfg) : '';
       for (const M of (E || [])) if (M.positions && !(solid && M.mode !== 'cut')) {
         const cut = M.mode === 'cut', full = hero && !cut;
@@ -550,7 +551,7 @@
           tint: full ? new Float32Array(M.positions.length / 3) : undefined, colour: full ? hero.colour : undefined };
       }
     }
-    for (const name in this.fitCache) if (want[name] ? want[name].key !== this.fitCache[name].key : !this.bu) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
+    for (const name in this.fitCache) if (want[name] ? want[name].key !== this.fitCache[name].key : !this.bu && !bare) { const e = this.fitCache[name]; this.disposeMesh(e.mesh); delBuf(gl, e.ib); delete this.fitCache[name]; this.needFit = true; this.invalidate(); }
     for (const name in want) {
       const w = want[name]; let e = this.fitCache[name];
       if (!e) {
@@ -562,7 +563,7 @@
         if (w.tint) { for (let i = 0; i < w.tint.length; i++) e.mesh.val[i] = -1 - w.tint[i]; this.pushVal(e.mesh); e.colour = w.colour; e.shade = w.shade; }
         this.needFit = true; this.invalidate();      // the view grows to hold it
       }
-      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: w.group === 'engcut' ? 1 : 0, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, shade: e.shade, whole: !!hero || w.group === 'col' });      // the axial cut takes the features off with the wall they stand on
+      out.push({ field: e.field, mesh: e.mesh, ib: e.ib, n: e.n, base: w.group === 'col' ? 'coolant' : 'shell', id: 0, alpha: 1, tr: false, off: 0, hi: w.group === 'engcut' || w.paint ? 1 : 0, paint: w.paint, fin: w.fin, reg: 3, t: 0, name: 'fit-' + name, group: w.group, colour: e.colour, shade: e.shade, whole: !!hero || !!bare || w.group === 'col' });      // the axial cut takes the features off with the wall they stand on
     }
     return out;
   };
@@ -572,7 +573,7 @@
     const gl = this.gl, u = P.u;
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
-      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1, 1.08, 1.1][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map((c, i) => Math.min((d.colour[0] > 2 * d.colour[1] ? [1.7, 2.5, 2.6][i] : 1.6) * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / Math.min(this.canvas.height, 1080)); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.paint ? d.paint : d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
+      if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap && !this.tone ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); gl.uniform1f(u.uMetal, this.metal(d) && !d.field ? 1 : 0); if (this.metal(d) && !d.field) { const f = d.fin ? d.fin.slice() : this.tone && this.tone(d) ? this.tone(d) : d.group === 'hero-body' ? [srgb(d.colour.map((c, i) => c * (d.colour[0] > 2 * d.colour[1] ? [1, 1.08, 1.1][i] : 1.3))), 0.5, 0.25, 0.15, 0] : finishOf(this.liner || (engine.cfg && engine.cfg.liner), d.group, d.cap, this.st.fin); if (d.group === 'hero-steel' && V.looks.look() === 'full') f[0] = '#bcc0c9'; if (f[0] === 'faced') f[0] = srgb(d.colour.map((c, i) => Math.min((d.colour[0] > 2 * d.colour[1] ? [1.7, 2.5, 2.6][i] : 1.6) * c, 0.9))); gl.uniform3fv(u.uBase, hex(f[0])); gl.uniform3fv(u.uShade, d.group === 'hero-steel' ? [0.45, 0.45, 0.48] : d.shade || [0.62, 0.54, 0.6]); gl.uniform1f(u.uRough, f[1]); gl.uniform1f(u.uLamp, d.group === 'hero-steel' ? 1 : d.group === 'hero-blast' ? 0.4 : 0); gl.uniform3f(u.uFin, f[2], f[3], f[4]); gl.uniform1f(u.uPx, 2 * this.halfH() / Math.min(this.canvas.height, 1080)); } if (d.group === 'body' && d.name.startsWith('fit-eng') && this.metal(d)) gl.uniform3fv(u.uBase, hex(finishOf(engine.cfg && engine.cfg.liner, d.group, d.cap, this.st.fin)[0]).map(c => c * 0.68)); if (d.hi) gl.uniform3f(u.uFlat, ...(d.paint ? d.paint : d.group === 'engcut' ? [0.2, 0.11, 0.08] : [0.86, 0.12, 0.12])); }
       gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0); gl.uniform1f(u.uXOn, d.clip != null || this.st.cross ? 1 : 0); gl.uniform1f(u.uXc, d.clip != null ? d.clip : this.st.xc); gl.uniform1f(u.uXLoOn, d.lo != null ? 1 : 0); gl.uniform1f(u.uXLo, d.lo || 0); gl.uniform1f(u.uArc, d.arc != null ? d.arc : 0); gl.uniform3fv(u.uShift, d.shift || [0, 0, 0]);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
@@ -874,5 +875,5 @@
   V.stats = () => ({ ...COUNT, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null });
   V.disposeAll = () => { [stageViewer, resViewer].forEach(S => S && S.dispose()); stageViewer = resViewer = null; };
   V.gl = { makeGL, program, buf, delBuf, mul, ortho, lookAt, CLIP };      // shared with cad.js
-  V._Viewer = Viewer; V._build = { finishOf, prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
+  V._Viewer = Viewer; V._build = { finishOf, geomSig, fallbackG, prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
 })(CAE);

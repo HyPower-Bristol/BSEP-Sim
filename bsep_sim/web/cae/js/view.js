@@ -49,19 +49,19 @@
     if (f.fuel) out.push('Injector ' + P(t1.perf.pc + f.fuel.injector_dp) + ' fuel, ' + P(t1.perf.pc + f.ox.injector_dp) + ' ' + (ox === 'LOX' ? 'LOx' : ox)); out.push('Chamber ' + P(t1.perf.pc));
     return out;
   };
-  C.buildModel = () => {
-    const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
+  /* the shape and the values along the engine of one design: its config and the two answers of the server. The open design, or one it is compared with (js/compare.js) */
+  C.modelOf = (cfg, t1, t2) => {
     const g = t1.geometry, stride = Math.max(1, Math.floor(g.contour_x_mm.length / 380));
     const cx = [], cr = []; for (let i = 0; i < g.contour_x_mm.length; i += stride) { cx.push(g.contour_x_mm[i]); cr.push(g.contour_r_mm[i]); }
     const last = g.contour_x_mm.length - 1; if (cx[cx.length - 1] !== g.contour_x_mm[last]) { cx.push(g.contour_x_mm[last]); cr.push(g.contour_r_mm[last]); }
     const rt = g.r_t * 1e3, perf = t1.perf, gam = perf.gamma, Tc = perf.tc, pc = perf.pc / 1e5;
     const c0 = t1.circuits && t1.circuits[0], sec = c0 && c0.sections;
-    const shellT = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
+    const shellT = ((cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
     const leg = t2 && t2.circuits && t2.circuits[0] && t2.circuits[0].legs && t2.circuits[0].legs[0];
     const L = leg ? (() => { const o = {}; const ix = leg.x_mm.map((x, i) => i).sort((a, b) => leg.x_mm[a] - leg.x_mm[b]); o.x = ix.map(i => leg.x_mm[i]); for (const k of ['T_wg', 'T_wc', 'T_b', 'p_bar', 'q_MW_m2', 'velocity', 'h_c']) o[k] = ix.map(i => leg[k][i]); return o; })() : null;
     const S = sec ? (() => { const [x, w] = sorted(sec.x_mm, sec.wall_mm); return { x, w, h: sorted(sec.x_mm, sec.height_mm)[1], roof: sorted(sec.x_mm, sec.roof_deg)[1], n: sorted(sec.x_mm, sec.n_channels)[1], wid: sorted(sec.x_mm, sec.width_mm)[1], rib: sorted(sec.x_mm, sec.rib_mm)[1] }; })() : null;
     let xt = 0, rmin = 1e9; cx.forEach((x, i) => { if (cr[i] < rmin) { rmin = cr[i]; xt = x; } });
-    const m = { cx, cr, rt, xt, xmin: cx[0], xmax: cx[cx.length - 1], gam, Tc, pc, S, L, shellT, wall0: 0.8, lockout: null };
+    const m = { cfg, t1, t2, cx, cr, rt, xt, xmin: cx[0], xmax: cx[cx.length - 1], gam, Tc, pc, S, L, shellT, wall0: 0.8, lockout: null };
     m.rAt = x => interp(cx, cr, x);
     m.wallAt = x => S ? interp(S.x, S.w, x) : m.wall0;
     m.hAt = x => S ? interp(S.x, S.h, x) : 0;
@@ -72,7 +72,11 @@
     m.angle = x => { const d = (m.rAt(x + 0.5) - m.rAt(x - 0.5)) / 1; return Math.atan(Math.abs(d)) * 180 / Math.PI; };
     m.rmax = m.rAt(m.xmin) + m.wallAt(m.xmin) + m.hAt(m.xmin) + shellT;
     m.gxs = (() => { const a = []; for (let i = 0; i < cx.length; i += 2) a.push(cx[i]); if (a[a.length - 1] !== cx[cx.length - 1]) a.push(cx[cx.length - 1]); return a; })();
-    m.x0inj = m.xmin - 22;
+    m.x0inj = m.xmin - 22; return m;
+  };
+  C.buildModel = () => {
+    const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
+    const m = C.modelOf(engine.cfg, t1, t2), { S, L, pc, Tc } = m, c0 = t1.circuits && t1.circuits[0]; m.task = C.task;
     /* structure screen (fig_stress) when the task has been run */
     const fs = A.figStress && A.figStress.key === engine.key() ? A.figStress.d : null;
     if (fs && fs.stations) { const g_ = fs.stations, [sx, vm] = sorted(g_.x_mm, arr(g_.vm_hot)), sy = sorted(g_.x_mm, arr(g_.sy_hot))[1]; m.F = { x: sx, vm, util: vm.map((v, i) => v / sy[i]) }; }
