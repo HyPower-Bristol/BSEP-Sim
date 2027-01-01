@@ -40,6 +40,7 @@ OPTION = {
     "--of": "mixture ratio of the planned fires", "--burn": "length of each fire, s", "--test-id": "row of the tests file to use",
 }
 FIELD = {
+    "modes.inputs": "State of each input, by the name of its field",
     "operating.of": "mass of oxidiser over mass of fuel", "name": "name of the design, used for the result folders", "operating.ipa_dfh_source": "source of the enthalpy of formation of IPA",
     "chamber.theta_conv_deg": "half angle of the cone before the throat", "chamber.divergent": "shape of the nozzle after the throat",
     "chamber.theta_n_deg": "angle of the bell just after the throat", "chamber.theta_e_deg": "angle of the bell at the exit",
@@ -82,6 +83,7 @@ PLACE = {"chamber": "at the chamber", "throat": "at the throat", "exit": "at the
          "points": "as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m"}
 UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
+    "modes": "The state of each input in the app: Solve, Range, Limit or Target, with its values. The app writes it on save. No solver reads it. See [The app](../ui.md).",
     "fittings": "Fittings of the coolant ports, drawn on the 3-D view. Their size and thread set the tapped ports of the CAD parts. No solver reads them. See [CAD parts](../models/cad-parts.md#fittings).",
     "body": "Outside features of the body. No solver reads them. The scalloped flange has a strength check, the ribs have none. See [CAD parts](../models/cad-parts.md#body-features).",
     "isogrid": "A rib pattern on the outer shell. No solver reads it. See [CAD parts](../models/cad-parts.md#isogrid).",
