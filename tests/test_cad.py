@@ -700,6 +700,14 @@ def test_a_coarse_mesh_is_not_checked_and_never_passes(tmp_path):
     assert checks.size_row("rib", 0.31, 0.8, 1.0)["state"] == "fail" and checks.size_row("rib", 0.75, 0.8, 0.2)["state"] == "fail"
 
 
+def test_a_wall_at_its_limit_is_told_from_a_thin_one():
+    """The demo's 0.80 mm liner reads 0.7994 on a 0.25 mm mesh: flat triangles with edges up to a voxel's diagonal take up to 0.25^2 / (4 x 12.6) = 0.0012 mm off the throat. That is no fail and no pass either."""
+    chord = 0.25 ** 2 / (4 * 12.605)
+    near, thin, over = (checks.size_row("min liner", v, 0.8, 0.25, chord=chord) for v in (0.79935, 0.7987, 0.8001))
+    assert near["state"] == "not checked" and not near["ok"] and near["limit"] == 0.8 and near["note"].startswith("At the limit within the accuracy of the built part, 0.0012 mm")
+    assert thin["state"] == "fail" and over["state"] == "pass"
+
+
 def test_a_size_that_cannot_be_measured_is_shown_as_not_checked(tmp_path):
     """A solid tube has no channel faces to measure: every row is still there, and none of them passes."""
     f = tmp_path / "solid.stl"

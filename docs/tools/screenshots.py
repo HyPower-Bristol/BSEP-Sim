@@ -302,11 +302,13 @@ def changed(b, url):
 ENGINE = "/Finished engine, a look model/.test(document.querySelector('#vp').innerText)"
 FINISH = {                                                                    # picture: (branch, part of the design file, its settings, card, height to cut at)
     "make-body": ("9.11", "body", dict(ribs=dict(count=4, start=0.55, end=0.8, height=4e-3, width=3e-3, bridge=True), scallop=6e-3), "#sec-body", 800),
-    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 758),
-    "make-mounting": ("9.13", "mount", dict(type="gimbal"), "#sec-mount", 900),
-    "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1000),
+    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 1100),
+    "make-mounting": ("9.13", "mount", dict(type="gimbal"), "#sec-mount", None),
+    "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1400),
     "make-engraving": ("9.15", "engraving", dict(marks=[dict(text="BSEP", place="chamber", mode="cut", size=0.014, depth=1e-3, angle=40)]), "#sec-engrave", 800),
-    "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 800),
+    "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 1000),
+    "make-print-check": ("9.16", "mount", dict(type="lugs"), "#sec-plate", None),
+    "make-views": ("9.13", "mount", dict(type="gimbal"), "#vx", None),
 }
 
 
@@ -316,14 +318,14 @@ def finish(b, url, only=None):
         if only and name not in only:
             continue
         open_demo(b, url)
-        b.size(1420, 2000, 1.5)
+        b.size(1420, 2000 if height else 3200, 1.5)
         b.js(f"engine.edit({json.dumps(key)},{json.dumps(settings)});1")
         time.sleep(1)
         branch(b, node)
         b.js("(e=>e&&/3-D/.test(e.textContent)&&e.click())(document.querySelector('#bract'))")
-        b.wait(ENGINE, 180)
+        b.wait(ENGINE if height else "CAE.HERO.settled()", 180)
         time.sleep(3)
-        b.shot(OUT / f"{name}.webp", f"#vp,{sel}", height=height)
+        b.shot(OUT / f"{name}.webp", f"#vp,{sel}" if height else sel, height=height)
     if only and "make-full-render" not in only:
         return
     open_demo(b, url)

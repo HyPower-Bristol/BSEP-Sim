@@ -18,7 +18,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 8 | 11 | 1 | 0 |
+| CAD and manufacturing | 0 | 8 | 12 | 1 | 0 |
 | CFD and FEA | 0 | 4 | 3 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 3 | 36 | 3 | 0 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **145** | **91** | **42** | **3** |
+| **All** | **3** | **145** | **92** | **42** | **3** |
 
 ## Learning and basic performance
 
@@ -185,6 +185,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C17 | Engraving: lettering, SVG logos and patterns on the body, raised or cut | 3 Works, unchecked |  | Print warnings come from workshop settings with no standard behind them. Strength is checked only for cut marks under coolant pressure (C20). Built with PicoGK on the demo engine. All part checks pass |
 | C18 | Coolant inlet and outlet fittings and the tapped ports for them | 3 Works, unchecked |  | The size sets the tapped hole and boss in the CAD parts. The fittings are a separate mesh in place, a plain shape unless a maker's file is given. Boss stress is NOT CHECKED and the mass leaves them out |
 | C19 | Built-in fuel outlet manifold in simple, shape-tuned and topology-optimised versions | 3 Works, unchecked |  | UNVALIDATED. The simple and shape-tuned versions are in the CAD parts, with passages through the flange and holes in the injector face plate. The topology version cannot be printed and exists for the demo engine only. The shell stress is a hand bound (C20). Pressure drop and sealing are NOT CHECKED |
+| C21 | Print check of the finished engine on the build plate: verdict, problem places on the metal, fit in the printer | 3 Works, unchecked | test:tests/test_cae_print_check.py::test_print_check_passes_only_when_everything_was_checked | Gathers the checks of the built Engine assembly and the print limits. Needs the part, so PicoGK on a Mac or Windows. Warping, residual stress and printer settings are not part of it |
 
 ## Test day (fixed hardware)
 

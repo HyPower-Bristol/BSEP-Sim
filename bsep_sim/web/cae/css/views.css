@@ -17,6 +17,12 @@
 .vx.lit{box-shadow:0 0 0 1px var(--mod);border-color:var(--mod)}
 .vxst{stroke:var(--crit);stroke-width:1;stroke-dasharray:4 3;fill:none;pointer-events:none}
 #inpcol tr.vxhot>td{background:color-mix(in srgb,var(--mod) 12%,#fff)}
+/* the inputs of a card beside the views */
+#content.beside{display:grid;align-content:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 8px}#content.beside>*{grid-column:1/-1;min-width:0}
+#content.beside>#vx{grid-column:1;grid-template-columns:minmax(0,1fr);align-self:start;position:sticky;top:calc(var(--head) + 4px);max-height:calc(100vh - var(--head) - 60px);overflow:auto;overscroll-behavior:auto}#content.beside>#body{grid-column:2;align-self:start}
+#content.beside #mountBox .mnt{width:80px}#content.beside #mountBox .mgs{columns:230px 2;column-gap:18px}
+#content.above{display:flex;flex-direction:column}#content.above>*{flex:none;min-width:0}#content.above>#vx{order:1;margin-top:8px}#content.above>#vx~:not(#body){order:2}
+.vx.wait .vxb{opacity:.45}
 /* on the engine */
 .vxm g{cursor:pointer}.vxm rect{fill:transparent;stroke:#fff;stroke-width:1.2;stroke-dasharray:5 3;vector-effect:non-scaling-stroke}
 .vxm circle{fill:#fff;stroke:#0e1117;stroke-width:.8}.vxm text{fill:#0e1117;font:600 11px var(--font);text-anchor:middle}

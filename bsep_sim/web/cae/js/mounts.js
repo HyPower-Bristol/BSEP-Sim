@@ -44,8 +44,6 @@
 
   /* the fields stand in these groups. A key that no group names is part of the shape */
   const GROUPS = [['Shape and place'], ['Loads', /^(load_|vibration|natural|engine_mass|pin_clamp|actuator_force)/], ['Strength of the mount', /^(temperature|part_|bolt_)/], ['Vehicle side', /^vehicle_/]];
-  /* the server names a missing input by its key. The page names it by its label */
-  const named = s => String(s).replace(/mount\.(\w+)/g, (a, k) => (FIELDS[k] ? '\u201c' + FIELDS[k][0].replace(/ \((blank|class).*/, '') + '\u201d' : a));
 
   function mountHtml(mount, len, kinds) {
     const L = len || { u: () => 'mm', to: v => v * 1000 };
@@ -92,11 +90,12 @@
       box.innerHTML = mountHtml(spec(), KIND.Lmm, { T: KIND.T, F: KIND.F })
         + (spec() && e && !d && !e.err ? '<div class="note">Drawing. The first time takes a few seconds.</div>' : '')
         + (spec() && e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
+        + (spec() && d ? C.checkTable(d.checks) : '')
         + (spec() && d && d.rows.length ? '<table class="dt"><tbody>' + d.rows.map(r => '<tr><td>' + H(r[0]) + '</td><td class="n">' + H(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '')
-        + (spec() && d ? C.checkTable(d.checks.map(r => [r[0], r[1], named(r[2])])) : '')
         + (spec() && d ? d.notes.map(t => '<div class="note">' + H(t) + '</div>').join('') : '')
         + (spec() && (spec().type === 'plate' || spec().type === 'gimbal') ? '<div class="act"><button class="bt sm" data-mount-stl>Download the ' + (spec().type === 'plate' ? 'plate' : 'pivot head') + ' as STL</button></div>' : '')
         + (spec() ? '<div class="note">Preview in the Plain 3-D view. Lugs and pins are added to the Engine assembly and jacket parts built under CAD parts. Loads are statics only: no friction, inertia or thrust offset (cover them with the load factor), and random vibration only if a level is given. The checks are hand formulas, UNVALIDATED. No result changes.</div>' : '');
+      C.checkInputs(box);
     });
   };
   const apply = next => {

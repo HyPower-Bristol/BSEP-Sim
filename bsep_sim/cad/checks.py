@@ -166,11 +166,14 @@ def row(name, value, limit, ok, note=""):
     return dict(name=name, value=value, limit=limit, ok=bool(ok), state=state, note=note)
 
 
-def size_row(name, value, limit, voxel, note="", digits=4):
+def size_row(name, value, limit, voxel, note="", digits=4, chord=0.0):
     """Row for a smallest size measured on the mesh. A size under the limit fails at any voxel size. A size at or over it passes only where the limit is at least three voxels
-    across: a coarser mesh cannot show that the size is there."""
+    across: a coarser mesh cannot show that the size is there. `chord`: what flat triangles take off the curved surface, mm. A size under the limit by no more than that is at the
+    limit and not decided: no pass and no fail."""
     if value is None or not math.isfinite(value):
         return row(name, None, limit, None, "could not be measured on this mesh, " + note)
+    if limit - chord <= value < limit:
+        return row(name, round(value, digits), limit, None, f"At the limit within the accuracy of the built part, {chord:.2g} mm for flat triangles on this curve. Make the wall thicker for a margin. " + note)
     if value < limit:
         return row(name, round(value, digits), limit, False, note)
     if voxel > limit / 3.0 + 1e-9:

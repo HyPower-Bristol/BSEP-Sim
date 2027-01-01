@@ -14,6 +14,7 @@
      whole: true,                           // the finished engine with its fittings and mounts
      solids: () => [{ id, key, P, N, group | fin | paint }]   // parts of your own in the same axes, made with CAE.views.solid. key: changes when the shape does.
                                             // group 'body' (printed like the wall), 'mach' (machined), 'fit' (steel), 'col' (fuel). fin: [colour, roughness, grain, layers, turning marks]. paint: [r, g, b] flat
+     asPart: true                           // with whole: never the finished engine, which smooths over small raised marks and adds its own ribs and fittings
      engine: false                          // only the solids
    })
    draw(d, m) then writes the labels: d.note(...d.at([x, y, z]), dx, dy, text, { f }). Return a text from cad(m) when there is nothing to show yet. */
@@ -66,7 +67,7 @@
   const S2 = [null, null], turned = {}; let timer = 0, quiet = false; const again = () => { if (quiet) return; clearTimeout(timer); timer = setTimeout(V.draw, 80); };
   const viewer = i => {
     if (S2[i]) return S2[i]; const S = S2[i] = new V3._Viewer('views'); S.opts = {}; S.autoCut = null; S.camSet = true; S.shot = [64, 64]; S.invalidate = () => { if (!quiet) S.n = (S.n || 0) + 1; again(); };      // a part that has loaded since: the picture is drawn again
-    S.tone = d => tone(S, d); S.drawShadow = () => { }; S.updateBar = S.syncPanel = S.renderLegend = () => { }; S.hero = () => !!(S.spec && S.spec.whole && C.HERO && !S.F && i === 0); return S;
+    S.tone = d => tone(S, d); S.drawShadow = () => { }; S.updateBar = S.syncPanel = S.renderLegend = () => { }; S.hero = () => !!(S.spec && S.spec.whole && !S.spec.asPart && C.HERO && !S.F && i === 0); return S;
   };
   /* a cut face is matt and in the colours of the sections, so that a 3-D picture and a drawing read the same. The walls of the channels are blue */
   const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.72).toString(16).padStart(2, '0')).join('');

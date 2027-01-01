@@ -115,7 +115,7 @@ With `gas_wall` the demo engine loses up to 5 % of the width behind the throat, 
 
 The overhang limit of the parts is stricter than the usual print limit of 55° from vertical: the parts are drawn to hold 45°, with chamfers, teardrop bores and pointed roofs, so they print without support.
 
-**Fail** means that the measured size is under the limit. **Not checked** means that it could not be measured, or that the voxels are too coarse to show it. A wall of 0.8 mm needs voxels of 0.26 mm or less, a channel of 1.0 mm needs 0.33 mm and the overhangs need 0.3 mm. A line for information has no limit and is not counted as passed. A part passes when no line fails and none is left unchecked.
+**Fail** means that the measured size is under the limit. **Not checked** means that it could not be measured, or that the voxels are too coarse to show it. A liner or outer wall that is under the limit by less than the flat triangles of the mesh take off the curve (at most voxel² / (4 × throat radius), 0.0012 mm on the demo engine) reads **Not checked**, with the note that it is at the limit within the accuracy of the built part. The limit itself does not move: make the wall a little thicker for a margin. A wall of 0.8 mm needs voxels of 0.26 mm or less, a channel of 1.0 mm needs 0.33 mm and the overhangs need 0.3 mm. A line for information has no limit and is not counted as passed. A part passes when no line fails and none is left unchecked.
 
 The seal check matters because a mesh can be closed and still leak. Its surface simply continues through the hole.
 

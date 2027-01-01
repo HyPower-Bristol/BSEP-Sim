@@ -94,7 +94,7 @@
     render();
     return null;
   };
-  const render = () => {
+  const render = () => { const b = q('#engBox'); if (b) C.keepFocus(b, fill); }, fill = () => {
     const el = q('#engBox'); if (!el) return;
     const e = spec() ? got[now] : null;
     if (e && e.d) shown = e.d, checks = e.checks || [];      // the last warnings stay up while the next drawing loads, so the page does not jump
@@ -104,6 +104,7 @@
       + (e && e.err ? '<div class="note">Not shown: ' + H(e.err) + '</div>' : '')
       + (message ? '<div class="note">' + H(message) + '</div>' : '')
       + '<div class="note">Preview in the Plain 3-D view, where a cut shows as dark lettering on the surface. The CAD parts (Engine assembly, Flange or a jacket) raise or cut it for real, except at places marked full render only. No result changes. The print limits are workshop settings with no standard behind them. The strength check covers cut marks under coolant pressure, UNVALIDATED.</div>';
+    C.checkInputs(el);
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   /* turns the camera to a mark: in the view, angle 0 is +y and 90 is +z */
