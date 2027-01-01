@@ -31,7 +31,7 @@
   /* ================================================================ the drawing kit ================================================================ */
   const TONE = { ink: 'var(--ink)', soft: 'var(--ink2)', line: 'var(--axis)', mod: 'var(--mod)', bad: 'var(--crit)' };
   const OTHER = '#a21caf';
-  const Kit = function (W, Hh, id) { this.W = W; this.H = Hh; this.g = []; this.boxes = []; this.defs = {}; this.u = id || ''; this.drags = []; this.said = []; this.nth = {}; };
+  const Kit = function (W, Hh, id) { this.W = W; this.H = Hh; this.g = []; this.boxes = []; this.lines = []; this.defs = {}; this.u = id || ''; this.drags = []; this.said = []; this.nth = {}; };
   const K = Kit.prototype;
   /* o: pad [top, right, bottom, left] in px, free: each axis has its own scale, clip: a close-up, so the outline of the other design ends at the edges of this one */
   K.frame = function (x0, y0, x1, y1, o) {
@@ -53,7 +53,7 @@
   K.both = function (t, f) { const k = (f || '') + '#' + (this.nth[f || ''] = (this.nth[f || ''] || 0) + 1); this.said[k] = t; const o = this.was && this.was[k]; if (!o || o === t) return t; const [n, v, u] = split(t, o); return t.slice(0, t.length - u.length) + ' <tspan fill="' + OTHER + '">(' + v + ')</tspan>' + u; };
   /* a line through points. o: c colour, w width, dash, f feature, fill, close, op */
   K.path = function (pts, o) {
-    o = o || {}; const d = D(this, pts, o.close || o.fill); if (this.other) return o.c === 'none' || o.same ? this : this.outline(d);
+    o = o || {}; const d = D(this, pts, o.close || o.fill); if (this.other) return o.c === 'none' || o.same ? this : this.outline(d); if (!o.fill && o.c !== 'none') for (let i = 1; i < pts.length; i++) this.lines.push([...pts[i - 1], ...pts[i]].map((v, j) => (j % 2 ? this.Y(v) : this.X(v))));
     return this.raw((o.f && !o.fill ? '<path d="' + d + '" class="hit"/>' : '') + '<path d="' + d + '" fill="' + (o.fill || 'none') + '" stroke="' + (o.c === 'none' ? 'none' : tone(o.c)) + '" stroke-width="' + (o.w || 1.2) + '"' + (o.dash ? ' stroke-dasharray="' + o.dash + '"' : '') + (o.op ? ' opacity="' + o.op + '"' : '') + (o.fill ? ' class="ar"' : '') + '/>', o.f);
   };
   K.circle = function (x, y, r, o) { o = o || {}; if (this.other) { const R = N(r * this.s); return o.c === 'none' || o.same ? this : this.outline('M' + N(this.X(x) - r * this.s) + ' ' + N(this.Y(y)) + 'a' + R + ' ' + R + ' 0 1 0 ' + N(2 * r * this.s) + ' 0a' + R + ' ' + R + ' 0 1 0 ' + N(-2 * r * this.s) + ' 0'); } return this.raw('<circle cx="' + N(this.X(x)) + '" cy="' + N(this.Y(y)) + '" r="' + N(r * this.s) + '" fill="' + (o.fill || 'none') + '" stroke="' + (o.c === 'none' ? 'none' : tone(o.c)) + '" stroke-width="' + (o.w || 1.2) + '"' + (o.dash ? ' stroke-dasharray="' + o.dash + '"' : '') + (o.fill ? ' class="ar"' : '') + '/>', o.f); };
@@ -97,10 +97,12 @@
     k.textPx(cx + (R + 6) * Math.cos(m), cy - (R + 6) * Math.sin(m) + (Math.abs(Math.sin(m)) < 0.16 ? (b > f ? -6 : 15) : 4), t, { a: right ? 'start' : 'end' }); this.boxes.push(...k.boxes);
     return this.raw(LN('M' + N(cx) + ' ' + N(cy) + 'L' + P(f, R + 10), ' stroke-dasharray="5 3"') + LN('M' + P(f, R) + 'A' + R + ' ' + R + ' 0 0 ' + (b > f ? 0 : 1) + ' ' + P(b, R)) + '<path class="hit" d="M' + P(f, R) + 'A' + R + ' ' + R + ' 0 0 ' + (b > f ? 0 : 1) + ' ' + P(b, R) + '"/>' + k.g.join(''), o.f);
   };
-  /* a name with a line to a point. dx, dy: where the text goes from there, in px. It moves up or down until it is clear of the texts before it */
+  /* whether a straight line runs through a box, looked at every 3 px */
+  const runs = (l, b) => { const n = Math.ceil(Math.hypot(l[2] - l[0], l[3] - l[1]) / 3) || 1; if (Math.max(l[0], l[2]) < b[0] || Math.min(l[0], l[2]) > b[2]) return false; for (let i = 0; i <= n; i++) { const x = l[0] + (l[2] - l[0]) * i / n, y = l[1] + (l[3] - l[1]) * i / n; if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return true; } return false; };
+  /* a name with a line to a point. dx, dy: where the text goes from there, in px. It moves up or down until it is clear of the texts before it, and in a chart of the curves drawn before it too, where there is room for that */
   K.note = function (x, y, dx, dy, t, o) {
     o = o || {}; t = this.both(t, o.f); if (this.other) return this; const px = this.X(x), py = this.Y(y), a = dx < 0 ? 'end' : 'start', w = width(t); let tx = Math.max(a === 'end' ? w + 4 : 4, Math.min(a === 'end' ? this.W - 4 : this.W - w - 4, px + dx)), ty = py + dy;
-    const at = v => [a === 'end' ? tx - w - 2 : tx - 2, v - 11, a === 'end' ? tx + 2 : tx + w + 2, v + 4], free = v => v > 11 && v < this.H - 3 && !this.boxes.some(b => hits(at(v), b)); for (let i = 1; i < 24 && !free(ty); i++) { const v = py + dy + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 8; if (free(v)) { ty = v; break; } }
+    const at = v => [a === 'end' ? tx - w - 2 : tx - 2, v - 11, a === 'end' ? tx + 2 : tx + w + 2, v + 4], free = v => v > 11 && v < this.H - 3 && !this.boxes.some(b => hits(at(v), b)); const find = (ok, n) => { for (let i = 0; i < n; i++) { const v = py + dy + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (n > 24 ? 4 : 8); if (ok(v)) return v; } return null; }, clear = this.chart ? find(v => free(v) && !this.lines.some(l => runs(l, at(v))), 33) : null; ty = clear != null ? clear : find(free, 24) ?? ty;
     const k = new Kit(this.W, this.H); k.textPx(tx, ty, t, { a }); this.boxes.push(...k.boxes);
     return this.raw(LN('M' + N(px) + ' ' + N(py) + 'L' + N(tx + (a === 'end' ? 3 : -3)) + ' ' + N(ty - 4)) + '<circle cx="' + N(px) + '" cy="' + N(py) + '" r="2" fill="currentColor"/>' + k.g.join(''), o.f);
   };
@@ -147,7 +149,7 @@
   /* the 2-D results are drawn in the colours that the page is set to. v between lo and hi */
   const ramp = (v, lo, hi) => { const nb = C.NB(), p = C.palN(nb); return p[Math.max(0, Math.min(nb - 1, Math.floor((v - lo) / ((hi - lo) || 1) * nb)))]; };
   /* the colour bar of ramp(), upright at the right edge. t: name with its unit, f: how a number is written */
-  K.bar = function (lo, hi, t, f) { if (this.other) return this; const nb = C.NB(), p = C.palN(nb), x = this.W - 50, y0 = 30, h = this.H - 52; f = f || (v => String(Math.round(v))); for (let i = 0; i < nb; i++) this.raw('<rect x="' + x + '" y="' + N(y0 + h - (i + 1) * h / nb) + '" width="10" height="' + N(h / nb + 0.6) + '" fill="' + p[i] + '"/>'); for (let i = 0; i <= 4; i++) this.textPx(x + 14, y0 + h - h * i / 4 + 4, f(lo + (hi - lo) * i / 4), { a: 'start', sz: 11 }); return this.textPx(this.W - 4, 16, t, { a: 'end' }); };
+  K.bar = function (lo, hi, t, f) { if (this.other) return this; const nb = C.NB(), p = C.palN(nb), x = this.W - 50, y0 = 30, h = this.H - 52; f = f || (v => String(Math.round(v))); if (this.at) this.raw('<rect x="' + (x - 8) + '" y="0" width="58" height="' + (h + 38) + '" fill="#fff" opacity=".82"/>'); for (let i = 0; i < nb; i++) this.raw('<rect x="' + x + '" y="' + N(y0 + h - (i + 1) * h / nb) + '" width="10" height="' + N(h / nb + 0.6) + '" fill="' + p[i] + '"/>'); for (let i = 0; i <= 4; i++) this.textPx(x + 14, y0 + h - h * i / 4 + 4, f(lo + (hi - lo) * i / 4), { a: 'start', sz: 11 }); return this.textPx(this.W - 4, 16, t, { a: 'end' }); };
 
   const V = C.views = { of: {}, Kit, wall, layers, cell, ramp, COL, OTHER };
   V.add = (id, list) => { V.of[id] = typeof list === 'function' ? list : (V.of[id] || []).concat(list); };
@@ -158,7 +160,7 @@
   /* inputs that sit in a card of the page and not in the table beside the picture: attribute -> the feature of the views that it sets, or the view (v) */
   const CARD = ['mount', 'body', 'iso', 'eng', 'fit', 'col'], INP = CARD.map(k => '#body [data-' + k + ']').join(), feat = e => { const d = e.dataset, k = CARD.find(c => d[c] !== undefined); return k === 'eng' ? { v: 'mark' + parseInt(d.eng, 10) } : k === 'fit' ? { v: 'fit-' + d.fit } : k ? { f: d[k] } : {}; };
   const draw1 = (fig, v, m) => {
-    const host = q('.vxb', fig), full = Math.floor(host.clientWidth), on = big.has(v.id); if (full < 60) return; const g = C.compare && C.compare.model(), side = g && (C.compare.side() || v.cad), W = side ? Math.floor((full - 9) / 2) : full, Hh = Math.round(Math.min((v.h || 260) * (W < 420 ? 0.9 : 1), beside === 'beside' ? Math.max(200, (innerHeight - 166) / 2 - 28) : 1e4) * (on ? 1.7 : 1)), kit = k => new Kit(W, Hh, v.id + (k || ''));
+    const host = q('.vxb', fig), full = Math.floor(host.clientWidth), on = big.has(v.id); if (full < 60) return; const g = C.compare && C.compare.model(), side = g && (C.compare.side() || v.cad), W = side ? Math.floor((full - 9) / 2) : full, Hh = Math.round(Math.min((v.h || 260) * (W < 420 ? 0.9 : 1), beside === 'beside' ? Math.max(200, (innerHeight - 166) / 2 - 28) : 1e4) * (on ? 1.7 : 1)), kit = k => Object.assign(new Kit(W, Hh, v.id + (k || '')), { chart: v.noScale });
     const run = (d, x) => { try { if (v.cad) { d.frame(0, 0, W, Hh, { pad: [0, 0, 0, 0] }); const t = V.cad(v, x, d); if (typeof t === 'string') return t; } return v.draw ? v.draw(d, x) : null; } catch (e) { console.error(e); return 'Not available for this design.'; } };
     let d = kit(), t, h; const name = T => '<div class="vxn' + (T ? ' o' : '') + '">' + H(T || 'This design') + '</div>', pic = (D_, T, k) => (typeof T === 'string' ? '<div class="empty" style="height:' + (/^(Calculat|Build|Siz|Solv|Runn|Wait)\w*ing\b/.test(T) ? Hh : 90) + 'px">' + H(T) + '</div>' : (v.cad ? '<div class="vxc" style="height:' + Hh + 'px"><canvas data-c="' + (k || 0) + '"></canvas>' : '') + D_.svg(v.title) + (v.cad ? '</div>' : ''));
     if (g) {      /* once for each design to find the frame that holds both, then the picture */

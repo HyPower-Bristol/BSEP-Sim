@@ -44,8 +44,9 @@ table.q td.v+td:not(.s,.v){padding-left:12px}
 .top.wide{grid-template-columns:minmax(0,1fr)}
 .top.wide .inpcol table.q,.top.wide .inpcol table.q>tbody{display:grid}
 .top.wide .inpcol table.q>tbody{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));column-gap:28px}
-.top.wide .inpcol table.q tr{display:grid;grid-template-columns:minmax(0,1fr) auto 76px;border-bottom:1px solid #eceef1}
-.top.wide .inpcol table.q tr.gh,.top.wide .inpcol table.q tr:has(>[colspan]){grid-column:1/-1;grid-template-columns:minmax(0,1fr);border-bottom:0}
+.top.wide .inpcol table.q>tbody:not(:has(>tr:nth-child(4))){grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr))}      /* two inputs: wider places, so the names stay on one line */
+.top.wide .inpcol table.q tr{display:grid;grid-template-columns:minmax(0,1fr) auto 76px;border-bottom:1px solid #eceef1;max-width:560px}
+.top.wide .inpcol table.q tr.gh,.top.wide .inpcol table.q tr:has(>[colspan]){grid-column:1/-1;grid-template-columns:minmax(0,1fr);border-bottom:0;max-width:none}
 .top.wide .inpcol table.q td{width:auto;height:auto;min-height:23px;border:0;align-content:center;line-height:1.25}
 
 /* the colour scale: seven values, each beside its colour */

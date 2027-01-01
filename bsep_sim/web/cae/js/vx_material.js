@@ -110,7 +110,7 @@
       const hi = Math.max(a, L || 0), y0 = TK(c - (hi - c) * 0.12), y1 = TK(hi + (hi - c) * 0.22), X0 = -0.45 * tw, X1 = tw + h;
       d.frame(X0, y0, X1, y1, { free: true, pad: [24, 14, 62, 54] }); rect(d, X0, y0, 0, y1, V.COL.gas); rect(d, 0, y0, tw, y1, d.hatch(matCol(n)), { f: 'liner' }); rect(d, tw, y0, X1, y1, V.COL.fluid); d.ticks({ y: ku('T') });
       d.path([[0, TK(a)], [tw, TK(b)], [tw + 0.08 * h, TK(c + (b - c) * 0.25)], [tw + 0.22 * h, TK(c)], [X1, TK(c)]], { c: 'ink', w: 2.6 });
-      if (L) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(tw) - 4, d.Y(TK(L)) - 6, 'Limit ' + T(L), { a: 'end', c: 'bad', f: 'lim' }); }
+      if (L) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(tw) - 4, d.Y(TK(L)) - 7, 'Limit ' + T(L), { a: 'end', c: 'bad', f: 'lim' }); }
       dot(d, 0, TK(a), 'var(--ink)'); d.note(0, TK(a), 18, 30, 'Hot face ' + T(a), {}); dot(d, tw, TK(b), 'var(--ink)'); d.note(tw, TK(b), 16, -14, 'Channel side ' + T(b), {}); d.note(tw + 0.6 * h, TK(c), 0, -20, 'Coolant ' + T(c), {});
       const by = d.H - 44; if (d.X(0) - d.X(X0) > 30) d.textPx(d.X(X0 / 2), by, 'Gas', { c: 'soft' }); d.textPx(d.X(tw / 2), by, 'Liner ' + C.mmT(tw, 2), { f: 'liner' }); d.textPx(d.X(tw + h / 2), by, small ? 'Channel' : 'Channel ' + C.mmT(h, 2), { c: 'soft' });
       const y = D && D.curves.yield, at_ = t => (y && inside(y, t) ? fmt(val(y, t), 0) + ' ' + y.unit : 'no data'), ys = ['hot face ' + at_(a), 'channel side ' + at_(b)];
@@ -122,9 +122,9 @@
     draw(d, m) {
       if (!m.L) return; const x = hot(m), a = along(m, 'T_wg', x), L = limit(m, m.cfg.liner);
       const two = m.t2.summary && m.t2.summary.wall_judged_T_max, margin = v => (L == null ? '' : v > L ? dT(v - L) + ' above' : dT(L - v) + ' under'), narrow = d.W < 420;
-      /* two lines for each value where the picture is narrow: side by side with a compared design */
-      const rows = [['Hottest wall ' + T(a), 'at x = ' + C.mmT(x, 1), margin(a), a]].concat(two ? [['Judged wall ' + T(two), '', margin(two), two]] : []).flatMap(z => (narrow ? [[z[0]], [z[1]], [z[2] && z[2] + ' the limit', z[3]]] : [[z[0] + (z[1] ? ' ' + z[1] : '')], [z[2] && z[2] + ' the limit', z[3]]])).filter(z => z[0]);
-      d.raw('<rect x="3" y="' + (d.H - 22 - 16 * (rows.length - 1)) + '" width="' + (narrow ? 132 : 250) + '" height="' + (16 * rows.length + 18) + '" rx="4" fill="#fff" opacity=".9"/>');
+      /* one short line for each value where the picture is narrow */
+      const rows = [['Hottest wall ' + T(a), 'at x = ' + C.mmT(x, 1), margin(a), a]].concat(two ? [['Judged wall ' + T(two), '', margin(two), two]] : []).flatMap(z => (narrow ? [[z[0].replace(' wall', '') + (z[2] && ', ' + z[2]), z[3]]] : [[z[0] + (z[1] ? ' ' + z[1] : '')], [z[2] && z[2] + ' the limit', z[3]]])).filter(z => z[0]);
+      d.raw('<rect x="3" y="' + (d.H - 23 - 16 * (rows.length - 1)) + '" width="' + (narrow ? 190 : 250) + '" height="' + (16 * rows.length + 3) + '" rx="4" fill="#fff" opacity=".9"/>');
       rows.forEach((z, i) => d.textPx(8, d.H - 10 - 16 * (rows.length - 1 - i), z[0], { a: 'start', sz: 11, b: z[1] != null, c: z[1] != null && z[1] > L ? 'bad' : 'ink', f: z[1] != null ? 'lim' : '' }));
     } };
   const room = { id: 'room', title: 'Room along the engine', sub: () => '1-D run, engine wall below', h: 300, wide: true, x: true, noScale: true, box: m => [m.xmin, 0, m.xmax, top(m, m.xmin)],

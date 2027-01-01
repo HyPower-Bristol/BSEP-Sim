@@ -102,7 +102,7 @@
       const names = (x, up, t, o) => txt(d, x, d.y0 + (d.y1 - d.y0) * (small && up ? 0.1 : 0.03), t, o); d.ticks({ y: ku('T') }); names((x0 - film) / 2, 0, 'Gas', { c: 'soft' }); names(-film / 2, 1, 'Gas film', { c: 'soft', f: 'sil' }); names(tw / 2, 0, (small ? '' : 'Liner ') + C.mmT(tw, 2), { f: 'wl' }); names((tw + x1) / 2, 1, small ? 'Coolant' : cname(m)[0].toUpperCase() + cname(m).slice(1), {});
       const k = Math.min(0.08, 0.3 * tw); d.path([[x0, TK(Taw)], [-film, TK(Taw)], [-film * 0.45, TK(a) + (TK(Taw) - TK(a)) * 0.35], [0, TK(a)], [tw, TK(b)], [tw + k, TK(c) + (TK(b) - TK(c)) * 0.25], [tw + 3 * k, TK(c)], [x1, TK(c)]], { c: 'ink', w: 2.4 });
       d.note(-film * 1.35, TK(Taw), 0, 26, 'Gas drives with ' + T(Taw), { f: 'sc' }); d.note(0, TK(a), small ? -10 : 14, small ? 30 : 46, 'Hot face ' + T(a), { f: 'lim' }); d.note(tw, TK(b), 24, -20, 'Channel side ' + T(b)); d.note((tw + x1) / 2 + 0.1, TK(c), 0, -22, 'Bulk ' + T(c), { f: 'tin' });
-      const L = lim(m); if (L) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); txt(d, tw, TK(L) + (d.y1 - d.y0) * 0.02, 'Limit ' + T(L), { a: 'end', c: 'bad' }); }
+      const L = lim(m); if (L) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(tw) - 4, d.Y(TK(L)) - 7, 'Limit ' + T(L), { a: 'end', c: 'bad' }); }
       const qc = fig(f, 'q_conv', x), qr = fig(f, 'q_rad', x), yq = TK(c) + (TK(Taw) - TK(c)) * 0.17; arrow(d, [-film * 1.5, yq], [-0.04 * film, yq], '#c9702b', 3.5, 'sc'); if (!small) txt(d, -film * 0.75, yq + (d.y1 - d.y0) * 0.04, 'Convection ' + q2(qc), { f: 'sc' });
       if (qr > 0) { const yr = TK(c) + (TK(Taw) - TK(c)) * 0.06; arrow(d, [-film * 1.5, yr], [-0.04 * film, yr], '#b45309', 1.4, 'ra'); if (!small) txt(d, -film * 0.75, yr + (d.y1 - d.y0) * 0.035, 'Radiation ' + q2(qr), { f: 'ra' }); }
       const hg = 'h gas ' + fmt(fig(f, 'h_g', x), 0) + ' W/(m² K)';
@@ -249,7 +249,7 @@
       sets.forEach((z, j) => { const [a, b, c, o] = z.v, k = Math.min(0.08, 0.3 * tw); d.path([[0, a], [tw, b], [tw + k, c], [tw + h - k, c], [tw + h, o], [X1, o]], { c: MOMS[j], w: 2.2 }); });
       times(d, sets);
       d.textPx(d.X(tw / 2), d.Y(y0) - 8, 'Liner', {}); d.textPx(d.X(tw + h / 2), d.Y(y0) - 8, 'Coolant', {}); d.textPx(d.X(tw + h + co / 2), d.Y(y0) - 8, 'Outer wall', {});
-      const L = lim(m); if (L && TK(L) < y1) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(tw) + 4, d.Y(TK(L)) - 5, 'Limit ' + T(L), { a: 'start', c: 'bad' }); }
+      const L = lim(m); if (L && TK(L) < y1) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(tw) + 4, d.Y(TK(L)) - 7, 'Limit ' + T(L), { a: 'start', c: 'bad' }); }
     } });
   const runView = (id, up) => ({ id: 'run-' + id, title: 'Hot wall along the engine', sub: () => '1-D, at the same moments, engine wall below', h: 340, x: true, noScale: true, box: engineBox,
     draw(d, m) {
@@ -257,7 +257,7 @@
       const all = sets.flatMap(z => z.v), [a, b] = span(all, 0.06), y0 = a - (b - a) * 0.28, y1 = b + (b - a) * 0.08; chart(d, m.xmin, y0, m.xmax, y1, { x: 'x from the throat, ' + ku('Lmm'), y: ku('T'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) }, [46, 16, 44, 54]); ghost(d, m, y0, (a - y0) * 0.9);
       sets.forEach((z, j) => { const [xs, ys] = sorted(X, z.v); d.path(xs.map((x, i) => [x, ys[i]]), { c: MOMS[j], w: 2 }); });
       times(d, sets);
-      const L = lim(m); if (L && TK(L) < y1) { d.path([[m.xmin, TK(L)], [m.xmax, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); txt(d, m.xmin, TK(L), 'Limit ' + T(L), { a: 'start', c: 'bad' }); }
+      const L = lim(m); if (L && TK(L) < y1) { d.path([[m.xmin, TK(L)], [m.xmax, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(m.xmin) + 4, d.Y(TK(L)) - 7, 'Limit ' + T(L), { a: 'start', c: 'bad' }); }
     } });
   V.add('4.6/up', [depthView('up', true), runView('up', true)]);
   V.add('4.6/down', [depthView('down', false), runView('down', false)]);
@@ -408,7 +408,7 @@
       d.note((tw + x1) / 2, TK(Tb), 0, -18, 'Coolant ' + T(Tb), {});
       const lay = [[-tc - dep, -tc, 'Deposit ' + C.umT(dep * 1e3, 0), ''], [-tc, 0, 'Coating ' + C.umT(tc * 1e3, 0), 'o_ct'], [0, tw, 'Liner ' + C.mmT(tw, 2), 'wl']].filter(l => l[1] > l[0]);
       lay.forEach((l, i) => d.note((l[0] + l[1]) / 2, y1 - (y1 - y0) * 0.02, i === lay.length - 1 ? 0 : 20, -20, l[2], { f: l[3] }));
-      const L = lim(m); if (L && TK(L) < y1) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true }); txt(d, tw, TK(L) - (y1 - y0) * 0.05, 'Limit ' + T(L), { a: 'end', c: 'bad' }); }
+      const L = lim(m); if (L && TK(L) < y1) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true }); d.textPx(d.X(tw) - 4, d.Y(TK(L)) - 7, 'Limit ' + T(L), { a: 'end', c: 'bad' }); }
       if (ct) d.textPx(d.W - 6, d.H - 8, 'Coating ' + fmt(ct.conductivity, 2) + ' W/(m K)', { a: 'end', c: 'soft' });
     } };
   const coatSec = { id: 'coatsec', title: 'Where the coating sits', when: m => !!m.cfg.coating, sub: here, h: 300, at: true, box: wallBox,

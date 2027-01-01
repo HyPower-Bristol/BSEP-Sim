@@ -51,7 +51,7 @@
   };
   const wall3 = {
     id: 'nz-wall3', title: 'Wall pressure on the engine', sub: () => '3-D, drag to turn', h: 320, box: m => [-m.rt, 0, m.xmax, top(m, m.xmax) + 1],
-    cad: m => ({ look: [34, 16], at: [m.xmax - 1.9 * re(m), 0, 0], span: 3.6 * re(m), wide: 5.4 * re(m), cut: 60, field: 'wall_p' }),
+    cad: m => ({ look: [34, 16], at: [m.xmax - 1.3 * re(m), 0, 0], span: 3.6 * re(m), wide: 5.8 * re(m), cut: 60, field: 'wall_p' }),
     draw(d, m) { const R = re(m), r = (m.ranges || {}).wall_p; if (r) d.bar(KIND.P.to(r[0] * 1e5), KIND.P.to(r[1] * 1e5), ku('P') + '(abs)'); d.note(...d.at([m.xmax, -R, 0]), -30, 30, 'Exit ' + bar(m.t1.perf.pe / 1e5), { f: 'pe' }); d.note(...d.at([0, -m.rt, 0]), -50, 44, 'Throat ' + bar(m.pwall(0), 1)); }
   };
 
