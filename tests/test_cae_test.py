@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from bsep_sim.engine.hardware import FUEL_HOLD_MIN
 from bsep_sim.server import cae_test, inputs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,7 +62,10 @@ def test_inbox_accept_reject_once(data):
 def test_stand_and_safety_items():
     s = cae_test.stand()
     assert s["stand"]["p_fuel_max"] == pytest.approx(90e5 + 101325) and "AEDN-1904" in s["stand"]["source"]["p_fuel_max"]
-    assert s["safety"]["proof_bar_g"] == 135 and s["safety"]["trapped_ipa_bar_per_K"] == 10
+    assert s["safety"]["proof_bar_g"] == 135 and s["safety"]["fuel_hold_min_s"] == FUEL_HOLD_MIN == 2
+    assert not re.search(r"\d+(\.\d+)? K", " ".join(i["text"] for i in s["safety"]["items"]))          # the heating that a design can take comes from its own prediction
+    plan = (JS / "test_plan.js").read_text(encoding="utf-8")
+    assert f"const HOLD = {FUEL_HOLD_MIN:g};" in plan and "fuel_lag: HOLD" in plan
     assert any("Never close the fuel jacket" in i["text"] for i in s["safety"]["items"])
 
 

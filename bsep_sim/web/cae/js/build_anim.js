@@ -240,7 +240,7 @@
     try {
       return await L.video(S, job, Object.assign({ frames: TOTAL * FPS, fps: FPS, samples: L.look() === 'full' ? 6 : 3, overlay: overlay(S),
         frame: f => { if (!S.bu) throw new Error('The animation was closed.'); setTime(S, f / FPS); if (S.st.flow) S.stepParticles(1 / FPS); } }, o));
-    } finally { if (mine) B.stop(S); else { S.bu.size = null; B.seek(S, t); } }
+    } finally { if (mine) B.stop(S); else if (S.bu) { S.bu.size = null; B.seek(S, t); }      /* closed by the person: cancelled */ }
   };
 
   const viewer = e => [V.stageView(), V.resView()].find(S => S && S.root.contains(e.target));

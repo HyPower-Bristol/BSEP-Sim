@@ -53,7 +53,7 @@
       { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
     igniter: [], vehicle: [], extension: [],
     make: [
-      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels', acts: () => shaped() }, { k: 'ov', lab: 'Largest overhang, design', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', opt: 1, seed: 60, wk: 'channels' },
+      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels', acts: () => shaped() }, { k: 'ov', lab: 'Largest overhang from vertical, design', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', opt: 1, seed: 60, wk: 'channels' },
       { k: 'fil', lab: 'Corner radius', path: 'cooling.0.corner_fillet', kind: 'Lmm', dp: 3, wk: 'channels' }]
   };
   /* the print direction moves a result only where the roof is shaped, or where the roughness comes from the print angle */
@@ -215,7 +215,7 @@
           const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);
           if (C.commitVar && C.commitVar(r, st, root, kk)) return C.afterEdit();
           if (st === 'fixed') { return engine.setCore(r.core, si), C.afterEdit(); }
-          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') { const tv = q('[data-mm=value]', root), t = tv ? num(tv.value) : NaN; spec = { state: 'target', value: isNum(t) ? (kk ? KIND[kk].from(t) : t) : si }; }
+          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') { const tv = q('[data-mm=value]', root), t = tv && tv.value !== tv.defaultValue ? num(tv.value) : NaN;      /* left as shown: the full value, not the rounded one */ spec = { state: 'target', value: isNum(t) ? (kk ? KIND[kk].from(t) : t) : si }; }
           else if (st === 'range') spec = { state: 'range', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : cur_ * 0.8, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : cur_ * 1.2, n: 15 };
           else spec = { state: 'limit', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : undefined, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : undefined };
           engine.setQ(r.core, spec); C.log(nm + ': ' + CHIPW[st]); C.afterEdit();

@@ -42,13 +42,13 @@ Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 | Isp | 226.0 s |
 | Fuel pressure to set at the stand | 55.9 bar(g) |
 | LOx pressure to set at the stand | 47.0 bar(g) |
-| Peak hot wall | 1,164 K |
+| Peak hot wall | 1,191 K |
 
 The verdict is **Not fully checked, see the checks**. The table of limit checks under the results gives the value, the limit and its source for each one.
 
 | State | On this fire |
 |---|---|
-| Close | the hot wall, 91 K below 1,255 K |
+| Close | the hot wall, 64 K below 1,255 K. The [2-D wall section](../models/heat-wall-section.md) gives this value, and the cooling run alone gives 1,164 K |
 | Not checked | the coolant side at the cold inlet, where the flow is below the range of its formula |
 | Not checked | the two delivery pressures, because the losses of the fittings and manifolds are blank in the demo design |
 | UNVALIDATED | chug. The gain sum is 2.5, and the only delay that was measured belongs to ethanol and another injector |
@@ -68,7 +68,7 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
 |---|---|---|
 | Thrust | 2,933 N | 2,528 N |
 | Fuel pressure to set | 55.9 bar(g) | 47.0 bar(g) |
-| Peak hot wall | 1,164 K | 1,154 K |
+| Peak hot wall | 1,191 K | 1,178 K |
 | Critical heat flux margin | not needed | 0.63, below 1 |
 | Verdict | a check is open | **fail** |
 
@@ -104,11 +104,15 @@ Press **Build the plan** with the fires it suggests, which are at 24, 32 and 40 
 <figcaption>The suggested plan for the demo engine. The first two fires fail for the reason found in step 3.</figcaption>
 </figure>
 
-The plan marks the 24 and 32 bar fires as failed. The jacket needs a restrictor, or the campaign needs a different first step.
+The plan marks the 24 and 32 bar fires as failed, and the lines under each fire say which limit it passes and which checks are open. The jacket needs a restrictor, or the campaign needs a different first step.
+
+The fuel lag starts at 2 s, or at the value the design holds. A plan with a shorter lag is never marked as within every limit, because the stand asks for at least 2 s of fuel after the LOx valve closes. The fuel used in that time is on the pre-fire sheet beside the amount set aside for start and stop.
+
+**Fast mode** leaves out the boundary-layer and kinetics losses, so its thrust reads a little higher than Predict fire.
 
 The range of readings comes from how far the model missed on other engines. It is not an uncertainty for this engine. The model has not under-predicted the coolant heating on any engine so far, so a reading above the top of the range is a reason to stop.
 
-:app-pre_fire_sheet: puts the settings, expected readings, red lines and sign-off lines on one page to print.
+:app-pre_fire_sheet: puts the settings, expected readings, red lines and sign-off lines on one page to print. Each red line has the predicted value beside its limit, and reads **Not checked** with the reason where the prediction could not judge it. The peak hot wall is the value held to the limit, with the heat that spreads sideways in the wall, and the value of the 1-D run stands beside it.
 
 <figure markdown>
 ![The pre-fire sheet for the demo engine](../img/app/test-sheet.webp)
@@ -116,7 +120,7 @@ The range of readings comes from how far the model missed on other engines. It i
 </figure>
 
 !!! warning "After cut-off, never close the fuel jacket"
-    Liquid trapped in a hot jacket can pass the maximum design pressure after less than 1 K of warming. The sequence needs a vent, a relief valve or a flowing purge.
+    Liquid trapped in a hot jacket can pass the maximum design pressure after a kelvin or two of warming. The plan and the sheet work it out for your design: 1.6 K for the demo engine, against up to 265 K that its hot metal can give. Where the numbers cannot be worked out, the sheet says so and prints none. The sequence needs a vent, a relief valve or a flowing purge.
 
 ## 6. Compare with the measurement
 

@@ -309,6 +309,7 @@ def fire(cfg, p, ctx):
     ctx.own_progress()          # the solve repeats the cooling march several times: the one-march count would read as "taking longer than estimated"
     ctx.progress(None, "predicting the fire: several cooling marches, about 20 s")
     pred = od.predict_fire(h, S)
+    pred.trapped = od.jacket_closed_in(h, pred)
     return dict(task="fire", hardware=h.name, **pred.to_dict())
 
 
@@ -404,9 +405,12 @@ def _setting(od, d, path="setting"):
         raise inputs.InputError([plain_setting_error(z, path) for z in e.errors()]) from e
 
 
+PLAN_S = {False: 27, True: 15}      # s for one fire at one heat load, by fast mode. Measured: 27 s in full, 2 to 13 s fast with the computer idle and 16 s on a laptop running other calculations
+
+
 def plan(cfg, p, ctx):
     """Test plan: each planned fire predicted at every heat-load factor of the spread, with settings, expected sensor ranges, abort limits
-    and the go / stop rule against the previous fire (engine.offdesign.plan_fires). Slow: measured about 27 s per prediction (one fire at four heat loads, 108 s) on the development computer."""
+    and the go / stop rule against the previous fire (engine.offdesign.plan_fires). Slow: PLAN_S seconds for one fire at one heat load, as most heat loads take several predictions to match."""
     from bsep_sim.engine import offdesign as od
     fires = p.get("fires")
     if not isinstance(fires, list) or not 1 <= len(fires) <= 6:
@@ -415,14 +419,17 @@ def plan(cfg, p, ctx):
     ctx.progress(0.05, "freezing the design as hardware")
     h = _hardware(cfg, p)
     fs = [_setting(od, f, f"fires.{i}") for i, f in enumerate(fires)]
-    ctx.progress(0.1, f"{len(fs)} fire(s) at 4 heat loads each, about {len(fs) * 4 * (4 if p.get('fast', False) else 27)} s in all")
+    minutes = math.ceil(len(fs) * 4 * PLAN_S[bool(p.get("fast", False))] / 60)
+    ctx.progress(0.1, f"{len(fs)} fire(s) at 4 heat loads each, about {max(2, minutes)} minutes in all")
     nf = len(od.DEFAULT_SPREAD)
     done = [0]
+    t0 = time.monotonic()
     orig = od._plan_job
 
     def counted(job):
         k = done[0]
-        ctx.progress(0.1 + 0.85 * k / (len(fs) * nf), f"fire {k // nf + 1} of {len(fs)}, heat load {k % nf + 1} of {nf}")
+        left = f", about {(time.monotonic() - t0) / k * (len(fs) * nf - k) / 60:.1f} minutes left at this rate" if k >= 2 else ""
+        ctx.progress(0.1 + 0.85 * k / (len(fs) * nf), f"fire {k // nf + 1} of {len(fs)}, heat load {k % nf + 1} of {nf}{left}")
         ctx.check()
         r = orig(job)
         done[0] += 1
@@ -961,13 +968,15 @@ def report(cfg, p, ctx):
     from bsep_sim.report.document import fuller, write
     name = re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60]
     out = inputs.RUNS / f"{name}_report"
+    ctx.own_progress()          # the stages are named here: the count of the cooling march would run to the end and start again
+    say = lambda s: (ctx.check(), ctx.progress(None, s))          # noqa: E731
     d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), sensitivity=bool(p.get("sensitivity", False)), workers=1,
-              progress=lambda s: (ctx.check(), ctx.progress(None, s)))
+              progress=say)
     kept = fuller(out, d)
     if kept:            # a shorter report does not write over a fuller one, made here or on the command line
         note = f"The report in {out.relative_to(inputs.ROOT)} also has {' and '.join(kept)}, so it was kept and this one is beside it."
         out = out.with_name(out.name + "_short")
-    paths = write(d, out, formats=("html", "md", "pdf") if p.get("pdf") else ("html", "md"))
+    paths = write(d, out, formats=("html", "md", "pdf") if p.get("pdf") else ("html", "md"), progress=say)
     return dict(task="report", note=note if kept else None, files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
                 seconds=d.timings.get("total_s"))
 

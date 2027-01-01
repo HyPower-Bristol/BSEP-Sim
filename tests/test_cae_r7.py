@@ -49,7 +49,7 @@ def test_pressure_labels_state_the_basis():
     feed = _js("st_feed.js")
     assert "fd.p_fuel_limit - 101325" in feed and "ku('P') + '(g)'" in feed and "'(abs)'" in feed
     plan = _js("test_plan.js")
-    assert "bar(g)" in plan and "Fuel delivery pressure at this fuel flow" in plan and "bar(abs)" in plan
+    assert "bar(g)" in plan and "Fuel delivery pressure, limit of this design" in plan and "bar(abs)" in plan
 
 
 def test_red_line_formatter_shows_delivery_as_gauge():

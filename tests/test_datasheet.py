@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from bsep_sim import cli
+from bsep_sim import cli, ranks
 from bsep_sim.engine import io
 from bsep_sim.engine.analysis import analyze
 from bsep_sim.report import datasheet as D
@@ -112,22 +112,54 @@ def _table():
 
 
 def test_every_number_has_the_rank_of_its_model(demo_ds):
-    t = _table()
-    assert set(D.FEATURE.values()) - {""} <= set(t)
+    """The words of ranks.py, which the report prints too. The sheet had a table of its own, and gave no rank to the wall temperature that the report ranked 4."""
+    assert set(D.TOPIC.values()) - {""} <= set(ranks.TOPIC)
     for r in demo_ds.rows:
-        assert r.rank == "-" or r.rank.split() == [t[r.rank.split()[1]]["rank"], r.rank.split()[1]], r.quantity
-    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Design checks", "Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*",      # values of the design file
-                                                                                                "Peak hot-wall T", "Coolant Reynolds number", "Jacket pressure drop"}      # no comparison of their own
-    assert by(demo_ds, "Isp, sea level, delivered").rank.endswith("E07") and by(demo_ds, "Fuel pressure margin").rank.endswith("E14")
+        assert r.rank == "-" or re.fullmatch(r"[2-5] (Validated|Verified|Works, unchecked|Partial)", r.rank), r.quantity
+    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Design checks", "Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*"}      # values of the design file
     html = D.to_html(demo_ds)
-    assert html.index("<th>This engine</th>") < html.index("<th>Evidence for the model (1 to 5)</th>") and html.count('<td class="r">') == len(demo_ds.rows) and by(demo_ds, "Peak hot-wall heat flux").rank in html
+    assert html.index("<th>This engine</th>") < html.index("<th>Evidence for the model (1 to 5)</th>") and html.count('<td class="r">') == len(demo_ds.rows)
+
+
+@pytest.mark.parametrize("quantity, key", [("WITH the assumed 25 um silica", "T_wg_max"), ("Peak hot-wall heat flux", "q_max"), ("Coolant outlet", "c0_T_out"), ("Jacket pressure drop", "c0_dp"), ("Coolant Reynolds", "coolant_Re_min"),
+                                           ("Total propellant flow", "mdot"), ("Throat diameter", "d_t_mm"), ("Isp, sea level, delivered", "isp_sl_delivered"), ("Fuel pressure margin", "fuel_p_margin"), ("Min yield", "min_sf_yield")])
+def test_the_sheet_and_the_report_give_one_rank(demo_ds, quantity, key):
+    assert by(demo_ds, quantity).rank == ranks.text(ranks.topic_of_key(key))
+
+
+def test_the_pressure_part_checks_are_counted_once(demo_ds):
+    """11 in the verdict and 12 under Structures: fatigue has a row of its own and was in the second count."""
+    assert int(re.search(r"(\d+) pressure-part check", demo_ds.rows[0].source)[1]) == int(re.search(r"(\d+) not checked", by(demo_ds, "Pressure-part checks").value)[1])
+
+
+def test_no_setting_names_bare_codes_or_dashes_for_units(demo_ds):
+    text = " ".join(" ".join((r.value, r.rank, r.limit, r.check, r.source)) for r in demo_ds.rows) + D.LEGEND + " ".join(D.caveats(demo_ds))
+    assert not re.search(r"\bconfig [a-z]|[a-z]+_[a-z]|\b[A-Z]\d\d\b|\bbsep\b", text)
+    assert by(demo_ds, "O/F").value == "1.2" and not any(r.value.endswith(" -") for r in demo_ds.rows)
+
+
+def test_the_wall_margin_is_that_of_the_hotter_value(demo_ds):
+    r = by(demo_ds, "WITH the assumed 25 um silica")
+    assert r.check.startswith("inside by 63.") and "in the 2-D section" in r.check and "2-D section 1191 K" in r.source          # 1255 - 1191, not 1255 - 1164
+
+
+def test_the_drawings_keep_one_scale_and_the_legend_is_off_the_curves(demo_ds):
+    import matplotlib.pyplot as plt
+    w = {k: float(re.search(r'width="([\d.]+)pt"', v)[1]) for k, v in D.svg_figures(demo_ds).items()}
+    assert max(w.values()) / min(w.values()) < 1.05, w                                           # the section was cut to a third of the width, and its text grew when it was spread out again
+    fig, ax = plt.subplots(figsize=(5.4, 2.6))
+    D.draw_wall(ax, demo_ds)
+    fig.tight_layout()
+    fig.canvas.draw()
+    assert ax.get_legend().get_window_extent().y1 < ax.get_window_extent().y0
+    plt.close(fig)
 
 
 def test_a_high_model_rank_does_not_read_as_a_pass_for_this_engine(demo_ds, monkeypatch, tmp_path):
-    """The heat flux: its model has rank 5, and this engine has not been fired."""
+    """The heat flux: its model is checked, and this engine has not been fired."""
     from bsep_sim.report import pdf
     w = by(demo_ds, "Peak hot-wall heat flux")
-    assert w.rank.startswith("5") and w.status == "UNVALIDATED" and w.engine == "not compared with a test"
+    assert w.rank.startswith("4") and w.status == "UNVALIDATED" and w.engine == "not compared with a test"
     html = D.to_html(demo_ds)
     row = next(r for r in html.split("<tr>") if "Peak hot-wall heat flux" in r)
     cells = re.findall(r'<td class="([^"]*)">([^<]*)</td>', row)
@@ -145,13 +177,10 @@ def test_a_high_model_rank_does_not_read_as_a_pass_for_this_engine(demo_ds, monk
 
 
 def test_the_rank_follows_the_table(tmp_path, monkeypatch):
-    f = tmp_path / "features.csv"
-    f.write_text("id,rank\nH01,2\n", encoding="utf-8")
-    monkeypatch.setattr(D, "FEATURES", f)
-    assert D._rank("Peak hot-wall heat flux", D._ranks()) == "2 H01" and D._rank("Chamber pressure Pc", D._ranks()) == "-"
-    monkeypatch.setattr(D, "FEATURES", tmp_path / "none.csv")
-    assert D._rank("Peak hot-wall heat flux", D._ranks()) == "? H01"
-    assert D._rank("Something new", {}) == "?"
+    monkeypatch.setattr(ranks, "features", lambda: {"H01": dict(rank=2, name=ranks.NAMES[2], feature="", evidence="", notes="")})
+    assert D._rank("Peak hot-wall heat flux") == "2 Partial" and D._rank("Chamber pressure Pc") == "-"
+    monkeypatch.setattr(ranks, "features", dict)
+    assert D._rank("Peak hot-wall heat flux") == ranks.NOT_SHOWN and D._rank("Something new") == "?"
 
 
 def test_a_long_check_wraps_and_bold_text_stays_in_its_column():
@@ -167,11 +196,10 @@ def test_a_long_check_wraps_and_bold_text_stays_in_its_column():
 
 
 def test_a_result_does_not_borrow_the_evidence_of_another(demo_ds):
-    """H01 is validated for heat flux and coolant temperature rise. The wall temperature and the jacket pressure drop of no engine were compared."""
-    for q in ("bare wall, NO silica", "WITH the assumed 25 um silica", "Jacket pressure drop"):
+    """The march is validated for heat flux. The wall temperature of no engine was compared, so it does not read 5 Validated."""
+    for q in ("bare wall, NO silica", "WITH the assumed 25 um silica"):
         r = by(demo_ds, q)
-        assert r.rank == "-" and "No rank: no " in r.source and "measured on a compared engine" in r.source and r.engine == "not compared with a test"
-    assert by(demo_ds, "Coolant outlet temperature").rank.split()[1] == "H01" and "No rank" not in by(demo_ds, "Coolant outlet temperature").source
+        assert _table()["H01"]["rank"] == "5" and r.rank == "4 Verified" and "no wall temperature was measured on a compared engine" in r.source and r.engine == "not compared with a test"
 
 
 def test_with_a_given_throat_the_thrust_is_the_result():
@@ -184,8 +212,8 @@ def test_with_a_given_throat_the_thrust_is_the_result():
     ds = D.build(EngineConfig.model_validate(d))
     f, t = by(ds, "Thrust, sea level, 1-D, from the throat"), by(ds, "Throat diameter")
     hand = 3000.0 * (0.0126 / 0.0126054) ** 2                                                     # thrust goes with the throat area
-    assert float(f.value.split()[0]) == pytest.approx(hand, rel=1e-3) and f.status == "cross-checked" and f.rank.split()[1] == "E02" and "chamber.thrust" not in f.source
-    assert t.value == "25.2 mm" and t.status == "input" and t.rank == "-" and "chamber.r_t" in t.source
+    assert float(f.value.split()[0]) == pytest.approx(hand, rel=1e-3) and f.status == "cross-checked" and f.rank == ranks.text("perf") and "set in the design" not in f.source
+    assert t.value == "25.2 mm" and t.status == "input" and t.rank == "-" and "throat radius" in t.source
     assert not any("design target" in r.quantity for r in ds.rows)
     d["chamber"].update(thrust=3000.0, r_t=None)
     ds = D.build(EngineConfig.model_validate(d))
@@ -196,7 +224,7 @@ def test_every_row_that_the_sheet_can_have_names_its_feature():
     """Read from the code, so that a new row without a feature is found although no example shows it."""
     code = (ROOT / "bsep_sim/report/datasheet.py").read_text(encoding="utf-8")
     names = re.findall(r'(?:add\("[A-Z][a-z]+", |wall_row\()f?"([^"]+)"', code) + ["Fuel flow", "Oxidiser flow", "Smallest channel dimension", "Minimum rib between channels", "Liner thickness, minimum"]
-    assert len(names) > 28 and [n for n in names if n != "{nm} flow" and D._rank(n, {}) == "?" ] == []
+    assert len(names) > 28 and [n for n in names if n != "{nm} flow" and D._rank(n) == "?" ] == []
 
 
 @pytest.mark.parametrize("name", [p.stem for p in sorted((ROOT / "configs").glob("*.yaml")) if "flight" not in p.stem])
@@ -335,7 +363,7 @@ def test_a_value_outside_its_limit_is_bold_and_red_in_the_pdf_and_the_table_ends
     D.to_pdf(ds, tmp_path / "s.pdf")
     red = [s for _, s, w, c in seen if w == "bold" and c == pdf.COLOR["bad"]]
     assert any("OUTSIDE by 59.8 mm" in s.replace("\n", " ") for s in red) and any("FAILED:" in s for s in red) and not any("inside by" in s for s in red)
-    legend = next(y for y, s, *_ in reversed(seen) if s.startswith("Design checks: the table"))
+    legend = next(y for y, s, *_ in reversed(seen) if s.startswith("Design checks: the same table"))
     assert ends[-1] <= legend
 
 
