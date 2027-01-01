@@ -133,7 +133,7 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 ## 7. Start and stop
 
-All stages so far describe the engine while it burns steadily. The time after shutdown is a separate case, and the marks in the list do not cover it.
+All stages so far describe the engine while it burns steadily. The time after shutdown is a separate case, and the marks in the list cover it only after you have run it.
 
 Open :app-structure:. In the bar at the top, open the list next to **Case** and choose **Shutdown**. The calculation takes about half a minute.
 
@@ -144,7 +144,7 @@ Open :app-structure:. In the bar at the top, open the list next to **Case** and 
 
 **Wall superheat** in this list is how long the wall is hotter than the boiling point, added up over the whole run.
 
-The fuel stops while the wall is still hot. What is left in the jacket boils 0.1 s later. The software has no model for that, so nothing after that moment can be trusted. Remember this result, because the report will bring it up again. Set **Case** back to **Design point**.
+The fuel stops while the wall is still hot. What is left in the jacket boils 0.1 s later. The software has no model for that, so nothing after that moment can be trusted. Remember this result, because the report will bring it up again. :app-cooling: now has a red cross for it, which stays until a new run of this case does not boil. Set **Case** back to **Design point**.
 
 ## 8. Change one input and read what fails
 
