@@ -41,6 +41,7 @@ from __future__ import annotations
 import math
 import re
 import subprocess
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -429,6 +430,7 @@ def build(res, cells_across, circuit=0, iterations=ITERATIONS, tables=None, name
                 mdot_total=float(q["mdot"]),
                 T_in=T_in, length=float(g["s"][-1]), counts=list(counts), s=[float(v) for v in g["s"]], x=[float(v) for v in g["x"]], tanb=[float(v) for v in g["tanb"]],
                 w=[float(v) for v in g["w"]], h=[float(v) for v in g["h"]], t=[float(v) for v in g["t"]], half_pitch=[float(v) for v in _pitch(g, 0.0) / 2],
+                c=[float(v) for v in g["c"]], half_outside=[float(v) for v in _pitch(g, g["t"] + g["h"] + g["c"]) / 2],
                 cut_s={k: float(v) for k, v in at.items()}, h_g=[float(v) for v in g["h_g"]], T_drive=[float(v) for v in g["T_drive"]],
                 properties=props, march=march, design=design_of(res.config),
                 section=("rectangle of the flow area of the channel, height kept. The gable, roof and fillets are not meshed, so the wetted area differs"
@@ -655,11 +657,85 @@ def _sections(folder, meta):
             (out / f"{f}_{name}.raw").write_text(f"# {f}  FACE_DATA {len(ids)}\n#\n{rows}\n", encoding="utf-8", newline="\n")
 
 
+def _node_values(y, z, T, metal):
+    """Triangles of a section with a value at every corner. y, z: corners (nz + 1, ny + 1), T and metal: cells (nz, ny). Metal and coolant have
+    corners of their own, so that their edge stays sharp. A corner gets the mean of the cells round it, each carried there on its own slope."""
+    yc, zc = (0.25 * (v[1:, 1:] + v[:-1, 1:] + v[1:, :-1] + v[:-1, :-1]) for v in (y, z))
+    k, j = np.indices(T.shape)
+    slope = []
+    for axis, c in ((1, yc), (0, zc)):
+        ends = []
+        for step in (-1, 1):
+            kk, jj = (k, np.clip(j + step, 0, T.shape[1] - 1)) if axis else (np.clip(k + step, 0, T.shape[0] - 1), j)
+            same = metal[kk, jj] == metal
+            ends.append((np.where(same, kk, k), np.where(same, jj, j)))
+        run = c[ends[1]] - c[ends[0]]
+        slope.append(np.divide(T[ends[1]] - T[ends[0]], run, out=np.zeros(T.shape), where=run > 0))
+    node = np.arange(y.size).reshape(y.shape)
+    corner = [node[:-1, :-1], node[:-1, 1:], node[1:, 1:], node[1:, :-1]]
+    ids = np.stack([c + np.where(metal, 0, y.size) for c in corner])
+    at = np.stack([T + slope[0] * (y.ravel()[c] - yc) + slope[1] * (z.ravel()[c] - zc) for c in corner])
+    used, ids = np.unique(ids, return_inverse=True)
+    ids = ids.reshape(4, -1)
+    v = np.bincount(ids.ravel(), at.ravel()) / np.bincount(ids.ravel())
+    return y.ravel()[used % y.size], z.ravel()[used % y.size], np.vstack((ids[[0, 1, 2]].T, ids[[0, 2, 3]].T)), v
+
+
+def _temperatures(folder, meta):
+    """(iteration, {section: (y, z, triangles, T)}) in m and K of the newest complete time: metal and coolant of one pitch."""
+    nx, nr, nw, nl, nh, nc = meta["counts"]
+    sv, two = np.array(meta["s"]), lambda n: np.r_[_spread(n // 2, GRADE) / 2, 0.5 + _spread(n // 2, 1 / GRADE)[1:] / 2]
+    ny, nz, n_seg = 2 * nr + nw, nl + nh + nc, len(sv) - 1
+    metal = np.ones((nz, ny), bool)
+    metal[nl:nl + nh, nr:nr + nw] = False
+    for t, d in _times(folder)[::-1]:
+        try:
+            Ts, Tf = (kelvin(meta, _entry(d / region / "T")) for region in ("solid", "fluid"))
+        except (OSError, ValueError):
+            continue
+        if Ts.size != n_seg * nx * metal.sum() or Tf.size != n_seg * nx * nw * nh:
+            continue
+        out = {}
+        for name, s in meta["cut_s"].items():
+            seg = int(np.clip(np.searchsorted(sv, s) - 1, 0, n_seg - 1))
+            i = int(np.clip((s - sv[seg]) / (sv[seg + 1] - sv[seg]) * nx, 0, nx - 1))
+            w, h, liner, close, half, out_half = (np.interp(s, sv, meta[k]) for k in ("w", "h", "t", "c", "half_pitch", "half_outside"))
+            T, at = np.empty((nz, ny)), seg * nx * int(metal.sum())
+            T[~metal] = Tf[seg * nx * nw * nh + i::nx][:nw * nh]
+            for k0, k1 in ((0, nl), (nl, nl + nh), (nl + nh, nz)):                     # blocks as _mesh lists them
+                for j0, j1 in ((0, nr), (nr, nr + nw), (nr + nw, ny)):
+                    if metal[k0, j0]:
+                        n = (k1 - k0) * (j1 - j0)
+                        T[k0:k1, j0:j1] = Ts[at + i:at + n * nx:nx].reshape(k1 - k0, j1 - j0)
+                        at += n * nx
+            z = np.r_[np.linspace(0, liner, nl + 1), liner + two(nh)[1:] * h, liner + h + np.linspace(0, close, nc + 1)[1:]]
+            wide = half + (out_half - half) * z / z[-1]
+            u = np.linspace(0, 1, nr + 1)
+            y = np.array([np.r_[-b + u * (b - w / 2), (two(nw)[1:] - 0.5) * w, w / 2 + u[1:] * (b - w / 2)] for b in wide])
+            out[name] = _node_values(y, np.repeat(z[:, None], ny + 1, 1), T, metal)
+        return t, out
+    raise of.OpenFOAMError(f"no temperatures in {folder} yet: they are written {WRITES} times in a run")
+
+
+def _temperature(folder, meta, name):
+    """The section `name` for fields.load, on the scale of all three."""
+    t, cuts = _temperatures(folder, meta)
+    y, z, tri, T = cuts[name]
+    ends = [float(f(c[3].min() if f is min else c[3].max() for c in cuts.values())) for f in (min, max)]
+    return dict(iteration=t, x=y * 1e3, y=z * 1e3, triangles=tri, temperature=T,
+                quantities=dict(temperature=dict(label="temperature of metal and coolant", unit="K", range=ends)))
+
+
 def planes(folder):
     """(planes, density) of the field pictures: sections across the channel. Pressures are in Pa above the outlet's."""
-    _sections(folder, of.status(folder)["meta"])
-    return [fields.Plane(n, f"Channel section near the {n}" if n != "throat" else "Channel section at the throat", (1, 2), ("n, mm", "z, mm"),
-                         lambda a, b: np.ones_like(a, bool)) for n in PLANES], 1.0
+    meta = of.status(folder)["meta"]
+    _sections(folder, meta)
+    near = {n: f"near the {n}" if n != "throat" else "at the throat" for n in PLANES}
+    flow = [fields.Plane(n, f"Channel section {near[n]}", (1, 2), ("n, mm", "z, mm"), lambda a, b: np.ones_like(a, bool)) for n in PLANES]
+    if "half_outside" not in meta:              # a case written before the temperatures were drawn
+        return flow, 1.0
+    heat = [fields.Plane(f"T_{n}", f"Temperature {near[n]}", (1, 2), ("n, mm", "z, mm"), None, partial(_temperature, folder, meta, n)) for n in PLANES]
+    return heat + flow, 1.0
 
 
 def outside_result(folder):

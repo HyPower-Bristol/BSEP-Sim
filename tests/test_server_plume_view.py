@@ -3,6 +3,7 @@
 """The plume view of the web app: the `flow` task at another chamber pressure (pc_bar) and altitude (alt_km)."""
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -50,9 +51,11 @@ def test_chamber_pressure_below_ambient_says_so(cfg):
 
 @pytest.mark.slow
 def test_plume_point_is_cropped_and_flagged(cfg):
-    out = tier3.run_task("flow", cfg, dict(plume=True, alt_km=10, pc_bar=16, nx=200, nr=100, crop_d=10, crop_r=3))
+    out = tier3.run_task("flow", cfg, dict(plume=True, alt_km=10, pc_bar=16, crop_d=6, crop_r=3))
     d_e_mm = 2 * an.analyze(cfg).contour.r[-1] * 1e3
-    assert abs(out["r"]).max() <= 3 * d_e_mm and set(out["grids"]) == {"mach", "T", "p"}
-    assert out["grids"]["p"]["z"].shape == (len(out["r"]), len(out["x"]))
+    m, x_e = out["mesh"], an.analyze(cfg).contour.x_exit * 1e3
+    assert "grids" not in out and m["r"].min() == 0 and 2.9 * d_e_mm < m["r"].max() < 3.3 * d_e_mm and 5.9 * d_e_mm < m["x"].max() - x_e < 6.4 * d_e_mm
+    assert m["quads"].max() == len(m["x"]) - 1 and all(len(v) == len(m["x"]) and np.isfinite(v).all() for v in m["v"].values())
     assert out["one_d"]["p_amb"] == atmosphere.pressure(10e3) and out["one_d"]["pc"] == 16e5
     assert any(f.startswith("PLUME_SHOCKS_FAILED") for f in out["flags"])
+    assert 0.25 <= out["summary"]["plume_settled_d"] <= 3                     # the jet at the exit holds still, the shocks behind it do not

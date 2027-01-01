@@ -51,6 +51,28 @@ def flow_grids(field, x_crop_mm=None, nx=420, nr=150):
     return dict(x=np.asarray(x)[keep] * 1e3, r=np.asarray(r) * 1e3, grids=out)
 
 
+def _sig(v, n=5):
+    """v with n significant digits, so that the JSON stays short and a near vacuum keeps its value."""
+    v = np.asarray(v, float)
+    k = 10.0 ** (n - 1 - np.floor(np.log10(np.maximum(np.abs(v), 1e-30))))
+    return np.round(v * k) / k
+
+
+def flow_mesh(field, x_crop_mm=None, r_crop_mm=None):
+    """The mesh of the solver for the pictures (euler2d.mesh) in the units of flow_grids: x, r in mm (r >= 0), the four nodes of every cell and one
+    value a node. The crops leave out the cells that lie wholly outside."""
+    from bsep_sim.cfd import euler2d
+    m = euler2d.mesh(field, tuple(QUANTITIES))
+    x, r, t = m["x"] * 1e3, m["r"] * 1e3, m["quads"]
+    if x_crop_mm is not None:
+        t = t[x[t].min(1) < x_crop_mm]
+    if r_crop_mm is not None:
+        t = t[r[t].min(1) < r_crop_mm]
+    used, t = np.unique(t, return_inverse=True)
+    return dict(x=np.round(x[used], 4), r=np.round(r[used], 4), quads=t.ravel(),
+                v={q: _sig(m["values"][q][used] * f) for q, (_, _, f) in QUANTITIES.items()})
+
+
 def _tools():
     t = str(ROOT / "tools")
     if t not in sys.path:
@@ -219,7 +241,8 @@ def closeout_thickness(res):
 def engine_section(res, exaggerate=1.0, show_gas=True, nx=480, ny=420):
     """Raster of the upper+lower half section of the engine. Layers outward from the axis: gas core, liner
     (T_wg to T_wc), coolant channel (T_b), closeout (grey), uncooled wall (light grey). Layer thicknesses scaled by
-    `exaggerate`; the gas core radius is always true."""
+    `exaggerate`; the gas core radius is always true. `layers` has the edges of the layers (mm) and their temperatures along x,
+    for a picture without a raster."""
     if res.regen is None:
         raise ValueError("no cooling result: add a cooling circuit and analyse first")
     con, ch, c0 = res.contour, res.channels, res.circuits[0]
@@ -252,7 +275,9 @@ def engine_section(res, exaggerate=1.0, show_gas=True, nx=480, ny=420):
     Z[chan] = B(Tb)[chan]
     G[(Y >= y2) & (Y < y3) & cooled] = 1.0
     G[(Y >= r) & (Y < y1) & ~cooled] = 2.0
-    return dict(x=xs * 1e3, y=y * 1e3, z=np.round(Z, 0), grey=G, exaggerate=k, closeout_assumed=co_assumed,
+    mm, K = (lambda v: np.round(v * 1e3, 4)), (lambda v: np.round(v, 1))       # noqa: E731
+    layers = dict(r=mm(r), liner=mm(y1), channel=mm(y2), closeout=mm(y3), cooled=cooled, T_gas=K(gas_core_T(res, xs)) if show_gas else None, T_wg=K(Twg), T_wc=K(Twc), T_b=K(Tb))
+    return dict(layers=layers, x=xs * 1e3, y=y * 1e3, z=np.round(Z, 0), grey=G, exaggerate=k, closeout_assumed=co_assumed,
                 closeout_mm=co * 1e3, gas_core="1-D isentropic gas temperature" if show_gas else "hidden",
                 zmin=float(np.nanmin(Z)), zmax=float(np.nanmax(Z)))
 

@@ -69,7 +69,7 @@ class SectorCase:
     h_g: np.ndarray          # effective gas-side coefficient [W/m2K] at those stations
     t_drive: object          # gas driving temperature [K]: a number, or an array on x
     n_channels: int
-    width: float             # channel width, normal to the channel [m]
+    width: object            # channel width, normal to the channel [m]: a number, or an array on x
     liner: float             # hot face to channel floor, radial [m]
     closeout: float          # channel ceiling to outer surface [m]
     helix: float             # channel angle to the generatrix [rad]
@@ -225,7 +225,8 @@ def solve(case: SectorCase, quality="standard", *, bins_mm=1.0, tol_K=0.05, max_
     ds, dy = g.ds, g.dy
     progress(0.02, "geometry")
     # --- section signed distance, per slab -----------------------------------------------------------------------
-    V = np.stack([section_polygon(c.width, float(h), c.liner, c.gable, c.fillet) for h in g.h_i])
+    w_i = np.interp(g.x_c, c.x, np.broadcast_to(np.asarray(c.width, float), np.shape(c.x)))
+    V = np.stack([section_polygon(float(w), float(h), c.liner, c.gable, c.fillet) for w, h in zip(w_i, g.h_i)])
     nc, zc = g.nc, np.broadcast_to(g.z[None, None, :], g.nc.shape)
     phi, E = _signed_distance_rounded(V, c.fillet, nc, zc)
     area_f, per_f = _poly_props(E, c.fillet)
@@ -425,7 +426,7 @@ def solve(case: SectorCase, quality="standard", *, bins_mm=1.0, tol_K=0.05, max_
                    cells=m_un, grid=dict(ns=ns, nn=nn, ny=ny, **q), outer_iterations=it_done, converged=bool(converged),
                    solve_seconds=time.perf_counter() - t_start, section_area_mm2=float(area_f[ns // 2] * 1e6),
                    wetted_check=float(bc_A[(bc_slab == ns // 2)].sum() / (per_f[ns // 2] * ds)) if np.any(bc_slab == ns // 2) else None)
-    maps.update(m_prof=g.m_prof, x_prof=g.x_prof, s0=float(g.s[0]), ds=ds, nn=nn, liner=c.liner, n_channels=c.n_channels, r_c=c.r_hot, x_r=c.x)
+    maps.update(m_prof=g.m_prof, x_prof=g.x_prof, s0=float(g.s[0]), ds=ds, nn=nn, liner=c.liner, closeout=c.closeout, n_channels=c.n_channels, r_c=c.r_hot, x_r=c.x)
     res = SectorResult(summary, stations, maps, flags=[] if converged else ["NOT_CONVERGED"])
     if return_field:
         res.sections = Tfield
@@ -444,7 +445,7 @@ def from_engine(res, window_mm=(-22.5, 20.5), circuit=0, closeout=None, p_ref=No
     ch, cfg = q["channels"], q["cfg"]
     leg = q["legs"][0].arrays()
     o = np.argsort(leg["x"])
-    xa = {k: np.asarray(v)[o] for k, v in leg.items() if np.ndim(v) == 1}
+    xa = {k: np.asarray(v)[o] for k, v in leg.items() if np.shape(v) == np.shape(o)}
     x_lo, x_hi = window_mm[0] * 1e-3, window_mm[1] * 1e-3
     if q["x_range"][0] > x_lo - 2e-3 or q["x_range"][1] < x_hi + 2e-3:
         raise ValueError("window is not inside the circuit span with 2 mm to spare")
@@ -467,7 +468,9 @@ def from_engine(res, window_mm=(-22.5, 20.5), circuit=0, closeout=None, p_ref=No
     g1, g2, _ = ch.roof_facets(xc)
     clo = closeout if closeout is not None else (res.config.structures.closeout_thickness if res.config.structures is not None and
                                                  res.config.structures.closeout_thickness else 1.0e-3)
-    width_n = float(ch.width(xc)) * math.cos(helix)
+    width_n = np.array([float(ch.width(float(v))) for v in x]) * math.cos(helix)
+    if np.ptp(width_n) < 1e-9:
+        width_n = float(width_n[0])
     i_hi = int(np.argmin(np.abs(xa["x"] - x_hi)))
     p_mean = float(np.mean(xa["p"][(xa["x"] >= x_lo) & (xa["x"] <= x_hi)]))
     cool = q["cool"]
@@ -565,3 +568,122 @@ def solve_jacket(res, quality="fast", circuit=0, windows=None, progress=None, ch
         windows_mm=[w for w, _, _ in runs], cells=sum(r.summary["cells"] for _, _, r in runs),
         solve_seconds=sum(r.summary["solve_seconds"] for _, _, r in runs), converged=all(r.summary["converged"] for _, _, r in runs))
     return runs, summ
+
+
+def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=24):
+    """The solved jacket (`solve_jacket` with return_field=True) as a picture of the engine cut in half along its axis, SI units.
+
+    The cut runs through the axis, so it meets one helical channel after another. `windows`: for each run the stations x, r of the hot face with
+    the outward normal (ex, er) and the thickness H of the wall, T (stations, nz) from the hot face to the outer face, and the hot face behind
+    the cut, hot (every second station and the last, nc values over one pitch). Metal values are carried on into the channels, which are drawn over them:
+    `channels` holds each outline (x, r), the bulk temperature of the coolant in it and the side of the axis it is on (1 up, -1 down, 0 both).
+    With an odd number of channels the lower cut differs from the upper one: T_low. `mesh`: the lines of the solver's grid in the cut between
+    the stations x_close (default: about one throat radius to both sides of the throat). Nothing here is solved again: values are read off the grid in straight lines between cell centres."""
+    from scipy.ndimage import distance_transform_edt, map_coordinates
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import unary_union
+    cx, cr = np.asarray(contour.x, float), np.asarray(contour.r, float)
+    x_close = x_close or (-1.1 * float(cr.min()), 0.85 * float(cr.min()))
+    windows, channels, mesh = [], [], []
+    for (lo, hi), _, res in runs:
+        mp, f = res.maps, res.sections
+        cb, sb, tb = math.cos(mp["beta"]), math.sin(mp["beta"]), math.tan(mp["beta"])
+        x = np.unique(np.r_[np.linspace(lo * 1e-3, hi * 1e-3, max(2, int((hi - lo) * 1e-3 / dx[0]))),
+                            np.linspace(*np.clip(x_close, lo * 1e-3, hi * 1e-3), int((x_close[1] - x_close[0]) / dx[1]))])
+        dy = float(f["z"][1] - f["z"][0])
+        hole = np.isnan(f["T"])
+        dn = float(np.diff(f["n"][0, :2, 0])[0])
+        near = distance_transform_edt(hole, sampling=(mp["ds"], dn, dy), return_distances=False, return_indices=True)
+        hot = np.where(np.isnan(mp["T_hot"]), f["T"][tuple(near)][:, :, 0], mp["T_hot"])
+        T = np.concatenate((hot[:, :, None], f["T"][tuple(near)]), 2)          # the surface value, then the cells
+        H_s = np.array([v[:, 1].max() for v in f["V"]]) + (float(mp["closeout"]))
+        m_s = mp["m_hi"] - f["s"] * cb                                          # centre line of slab i
+
+        # how many pitches the channel has wound round the engine from the top of the window to m, and the slab and place across the
+        # pitch (0 to 1) of a point at m that lies `c` pitches round from the cut
+        m_f = np.linspace(mp["m_prof"][0], mp["m_prof"][-1], 4000)
+        wound = np.r_[0.0, np.cumsum(np.diff(m_f) / (np.interp(0.5 * (m_f[1:] + m_f[:-1]), mp["m_prof"], np.interp(mp["x_prof"], cx, cr)) + mp["liner"]))]
+        wound = (wound - np.interp(mp["m_hi"], m_f, wound)) * mp["n_channels"] * tb / (2 * math.pi)
+        pitch = lambda m: np.interp(m, m_s[::-1], mp["pitch_n"][::-1])         # noqa: E731
+        slab = lambda m, n: ((mp["m_hi"] - m + n * sb) / cb - mp["s0"]) / mp["ds"]  # noqa: E731
+
+        def place(m, c=0.0):
+            u = np.interp(m, m_f, wound) + c
+            u = u - np.rint(u)
+            return slab(m, u * pitch(m)), u + 0.5
+
+        def point(xs, z):                                                       # z off the hot face, along its normal
+            h = 2e-4
+            a, b = np.interp(xs - h, cx, cr), np.interp(xs + h, cx, cr)
+            a, b = np.where(xs - h < cx[0], b, a), np.where(xs + h > cx[-1], a, b)
+            g = np.hypot(2 * h, b - a)
+            ex, er = -(b - a) / g, 2 * h / g
+            return np.interp(xs, cx, cr), ex, er, xs + z * ex, np.interp(xs, cx, cr) + z * er
+
+        m = np.interp(x, mp["x_prof"], mp["m_prof"])
+        H = np.interp(m, m_s[::-1], H_s[::-1])
+        odd = mp["n_channels"] % 2                                              # then the lower cut is half a pitch round from the upper one
+        z = np.linspace(0.0, 1.0, nz)[None, :] * H[:, None]
+        k = np.where(z < dy / 2, z / (dy / 2), 1 + (z - dy / 2) / dy)
+        one = np.ones_like(z)
+        cuts = []
+        for c in (0.0, 0.5)[:1 + odd]:
+            i, j = place(m, c)
+            cuts.append(map_coordinates(T, [i[:, None] * one, (j[:, None] * mp["nn"] - 0.5) * one, k], order=1, mode="nearest"))
+        r, ex, er, _, _ = point(x, 0.0)
+        # the hot face behind the cut, over one pitch
+        o = np.unique(np.r_[np.arange(0, len(x), 2), len(x) - 1])                 # the last one too, or sections do not meet
+        xh, mh = x[o], m[o]
+        i, j = place(mh[:, None], (np.arange(nc) / nc)[None, :])
+        Th = map_coordinates(hot, [i, j * mp["nn"] - 0.5], order=1, mode="nearest")
+        windows.append(dict(x=x, r=r, ex=ex, er=er, H=H, T=cuts[0], T_low=cuts[-1], x_hot=xh, r_hot=np.interp(xh, cx, cr), hot=Th, n_channels=int(mp["n_channels"])))
+
+        # the channels in the cut
+        rr, E = f["fillet"], _offset_vertices(f["V"], f["fillet"])
+        side = np.roll(E, -1, axis=1) - E
+        out = np.stack((side[..., 1], -side[..., 0]), -1) / np.linalg.norm(side, axis=-1, keepdims=True)     # outward, of the side after a corner
+        t = np.linspace(0.0, 1.0, 13)[None, None, :, None]
+        arc = np.roll(out, 1, axis=1)[:, :, None] * (1 - t[:, :, ::2]) + out[:, :, None] * t[:, :, ::2]
+        arc = E[:, :, None] + rr * arc / np.linalg.norm(arc, axis=-1, keepdims=True)
+        line = (E + rr * out)[:, :, None] * (1 - t) + (np.roll(E, -1, axis=1) + rr * out)[:, :, None] * t
+        rings = np.concatenate((arc, line), 2).reshape(len(E), -1, 2)           # round each corner, then along the side to the next
+        own, x_lo, x_hi = [], lo * 1e-3, hi * 1e-3
+        to_x = lambda mm: np.interp(mm, mp["m_prof"], mp["x_prof"])       # noqa: E731
+        if sb < 1e-6:                                                           # straight channels: the cut runs along the middle of one
+            edge = [point(x, np.interp(m, m_s[::-1], e[::-1]))[3:] for e in (f["V"][:, :, 1].min(1), f["V"][:, :, 1].max(1))]
+            own.append((np.r_[edge[0][0], edge[1][0][::-1]], np.r_[edge[0][1], edge[1][1][::-1]], float(np.mean(f["Tb"])), 1 if odd else 0))
+        else:
+            m_lo, m_hi = np.interp([x_lo, x_hi], mp["x_prof"], mp["m_prof"])
+            k = np.arange(rings.shape[1])
+            for q in np.arange(int(np.floor(wound[0])) - 1, 2, 0.5 if odd else 1.0):
+                mc, n = np.full(len(k), float(np.interp(-q, -wound[::-1], m_f[::-1]))), np.zeros(len(k))
+                if not wound[0] - 1 < q < wound[-1] + 1:
+                    continue
+                for _ in range(12):                                             # the pitch and the section change along the wall
+                    a = np.clip(np.rint(slab(mc, n)).astype(int), 0, len(rings) - 1)
+                    r_i = np.interp(to_x(mc), cx, cr)
+                    n = rings[a, k, 0] * (r_i + mp["liner"]) / (r_i + rings[a, k, 1])
+                    mc = np.interp(q + n / pitch(mc), wound, m_f)
+                if mc.max() > m_lo and mc.min() < m_hi:
+                    xx, rx = point(np.clip(to_x(mc), x_lo, x_hi), rings[a, k, 1])[3:]
+                    own.append((xx, rx, float(f["Tb"][int(np.median(a))]), 0 if not odd else 1 if q == int(q) else -1))
+        channels += [dict(x=a, r=b, T=t, side=c) for a, b, t, c in own]
+
+        # the grid of the solver in the cut: layers along the wall, and the sides of the cells across it
+        a, b = max(x_lo, x_close[0]), min(x_hi, x_close[1])
+        if a < b:
+            gas = unary_union([Polygon(np.column_stack(o[:2])).buffer(0) for o in own if o[3] >= 0])      # the grid is that of the upper cut
+            xs = np.linspace(a, b, 400)
+            top = np.interp(np.interp(xs, mp["x_prof"], mp["m_prof"]), m_s[::-1], H_s[::-1])
+            lines = [np.column_stack(point(xs[top > v], v)[3:]) for v in np.arange(0.0, H_s.max(), dy) if (top > v).sum() > 1]
+            mm = np.linspace(*np.interp([a, b], mp["x_prof"], mp["m_prof"]), 20000)
+            i, j = place(mm)
+            for v in (i + 0.5, j * mp["nn"]):
+                at = np.flatnonzero((np.diff(np.floor(v)) != 0) & (np.abs(np.diff(v)) < 0.5))
+                for q in at:
+                    w = to_x(mm[q])
+                    lines.append(np.column_stack(point(np.full(2, w), np.array([0.0, np.interp(mm[q], m_s[::-1], H_s[::-1])]))[3:]))
+            for w in lines:
+                w = LineString(w).difference(gas)
+                mesh += [np.asarray(v.coords) for v in getattr(w, "geoms", [w]) if v.length > 1e-6]
+    return dict(windows=windows, channels=channels, mesh=mesh)
