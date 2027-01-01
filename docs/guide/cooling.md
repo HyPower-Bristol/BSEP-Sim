@@ -71,7 +71,7 @@ The page **Channels** holds everything about the channels. The row of results at
 <figcaption>The channels of the demo engine, with the search beside them.</figcaption>
 </figure>
 
-**Along the engine** draws width, depth and liner from the injector to the exit with the print limits, and under it the hot wall, the rib or another result. The same points can be dragged there. **Set by more points** replaces the three sizes by as many points as you need. Roof and corners, split channels and a spiral that varies are under **More settings**. **Every limit** at the end of the page lists each limit, what this design has and where the limit comes from.
+**Along the engine** first shows the channels and ribs laid flat, to scale, with their spiral and where they split. A channel or rib that is thinner than its print limit is red. Below it are width, depth and liner from the injector to the exit with the print limits, and under it the hot wall, the rib or another result. The same points can be dragged there. **Set by more points** replaces the three sizes by as many points as you need. Roof and corners, split channels and a spiral that varies are under **More settings**. **Every limit** at the end of the page lists each limit, what this design has and where the limit comes from.
 
 The hot wall on this page is the hottest point of the 2-D wall, the value that is held to the limit. The search runs a quicker model, so the temperatures of its designs are estimates until you click one.
 
