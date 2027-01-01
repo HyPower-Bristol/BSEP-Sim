@@ -1,0 +1,33 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: the views of a branch under the picture of the engine (js/views.js) */
+#vx{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(min(300px,100%),100%/var(--n,9) - 8px),1fr));gap:8px;margin-bottom:8px}.topl>#vx{margin:8px 0 0}
+#vx:empty{display:none}
+.vx{margin:0;border:1px solid var(--card-line);background:#fff;min-width:0;display:flex;flex-direction:column}
+.vx.big,.vx.row{grid-column:1/-1}
+.vx figcaption{display:flex;align-items:center;gap:7px;min-height:25px;padding:1px 4px 1px 7px;border-bottom:1px solid var(--td-line)}
+.vx figcaption i{flex:none;width:17px;height:17px;border-radius:50%;background:var(--mod);color:#fff;font:600 11px/17px var(--font);text-align:center}
+.vx figcaption .sub{color:var(--ink3);min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vx figcaption b{white-space:nowrap}.vx figcaption .bt{min-width:0;flex:none}
+.vxb{min-width:0}.vxb svg{display:block;max-width:100%;color:var(--ink2)}
+.vx text{font-size:12px;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
+.vx [data-f]{cursor:pointer}
+.vx .hit{fill:none;stroke:transparent;stroke-width:12px;pointer-events:stroke}
+.vx g.hot{color:var(--mod)}.vx g.hot text{font-weight:600}.vx g.hot path:not(.hit){stroke-width:2px}.vx g.hot .ar{stroke:var(--mod);stroke-width:2.4px}
+.vx.lit{box-shadow:0 0 0 1px var(--mod);border-color:var(--mod)}
+.vxst{stroke:var(--crit);stroke-width:1;stroke-dasharray:4 3;fill:none;pointer-events:none}
+#inpcol tr.vxhot>td{background:color-mix(in srgb,var(--mod) 12%,#fff)}
+/* on the engine */
+.vxm g{cursor:pointer}.vxm rect{fill:transparent;stroke:#fff;stroke-width:1.2;stroke-dasharray:5 3;vector-effect:non-scaling-stroke}
+.vxm circle{fill:#fff;stroke:#0e1117;stroke-width:.8}.vxm text{fill:#0e1117;font:600 11px var(--font);text-anchor:middle}
+.vxm g.lit rect{stroke:#ffe27a;stroke-width:2;stroke-dasharray:none}.vxm g.lit circle{fill:#ffe27a}
+/* two designs side by side, and the 3-D pictures */
+.vx2{display:grid;grid-template-columns:1fr 1fr;gap:0}.vx2>div+div{border-left:1px solid var(--td-line)}.vx2>div{min-width:0}
+.vxn{padding:2px 7px;font-weight:600}.vxn.o,.vxct .o{color:#a21caf}
+.vxc{position:relative;cursor:grab;touch-action:pan-y}.vxc canvas,.vxc svg{position:absolute;inset:0}.vxc svg{pointer-events:none}.vxc svg [data-f]{pointer-events:auto}
+.grip{fill:#fff;stroke:var(--mod);stroke-width:2;touch-action:none}.grip.x{cursor:ew-resize}.grip.y{cursor:ns-resize}.vxdrag{user-select:none}.vxdrag .grip{fill:var(--mod)}
+/* the bar that compares (js/compare.js) */
+#vxcmp{border:1px solid var(--card-line);background:#fff;padding:3px 7px;margin-bottom:8px}.topl>#vxcmp{margin:8px 0 0}
+#vxcmp .act{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0}#vxcmp select{max-width:260px}
+.vxk i{display:inline-block;width:22px;height:0;border-top:2px solid var(--ink);margin-right:5px;vertical-align:4px}.vxk.o{color:#a21caf}.vxk.o i{border-top:2px dashed #a21caf}
+.vxct{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:4px 16px;margin-top:5px;overflow-x:auto}.vxct table{width:100%;align-self:start}.vxct td:first-child{white-space:nowrap}
