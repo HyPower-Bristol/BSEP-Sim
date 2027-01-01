@@ -56,6 +56,8 @@ Each branch of the model tree has its own inputs, picture and main action.
 | Flow field | the two-dimensional gas flow beside the one-dimensional values, the field inside the nozzle, and the exhaust on a deflector | runs the flow solver |
 | Plume | the exhaust and its shock diamonds over altitude and chamber pressure, [indicative only](#plume) | computes the plume points |
 | Sweeps | one input over a range against thrust coefficient, exit pressure, size and separation margin. You can add, copy and rename sweeps | new sweep |
+| Chamber Mach and freeze point | the pressure lost in the chamber, and the specific impulse if the reactions stop at a point | switches the finite-area chamber on |
+| Sizing checks | the design beside published rules of thumb | saves the values |
 | Cut-back and swap | the cut or the new divergent part drawn on the wall, thrust and separation | works out the change |
 
 ### Choosing the area ratio
@@ -78,8 +80,8 @@ The contraction ratio sets the shape of that volume. A larger value makes the ch
 ## Results
 
 <figure markdown>
-![Charts of the contour radius, Mach number and wall pressure along the engine](../img/app/nozzle-charts.webp)
-<figcaption>Contour, Mach number and wall pressure along the demo engine. The dashed line is the pressure outside.</figcaption>
+![Charts of the wall pressure and the Mach number along the engine](../img/app/nozzle-charts.webp)
+<figcaption>Wall pressure near the exit and along the whole demo engine, and the Mach number. The dashed lines are the pressure outside and the one at which the flow would separate.</figcaption>
 </figure>
 
 | Result | What to look for |

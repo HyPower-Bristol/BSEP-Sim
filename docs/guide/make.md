@@ -87,22 +87,25 @@ The mass is a lower bound, because it holds only the parts that the software dra
 
 ## Export
 
-| Button | File |
-|---|---|
-| Contour CSV | inside wall, with x and radius in mm |
-| Channels CSV | width, height, liner, rib, pitch and helix angle at each station |
-| Stations CSV | temperature, pressure and stress at each station |
-| Contour DXF | contour and jacket lines for CAD, in mm |
-| Contour DXF, boundary-layer allowance | the wall moved outwards by the [boundary layer](../models/nozzle-moc.md#boundary-layer-allowance) |
-| Build the datasheet | the engine on one page, as PDF and HTML |
-| Data zip | the contour and tables together |
-| Design YAML | the config, to open again or share |
+**CAD export** lists every file with a look into it before you download it.
 
-STL files of the gas volume, the liner and the channels come from **CAD parts**, card **Design surfaces**, or from `bsep export`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+| File | What is in it |
+|---|---|
+| Contour, csv | inside wall: x, radius, area ratio and segment, in mm |
+| Channels, csv | width, height, liner, rib, pitch, helix angle and flow area at each station |
+| Stations, csv | heat flux, temperatures, pressure and speed of the cooling run |
+| Contour, dxf | contour and jacket lines for CAD, on their own layers, in mm |
+| Contour, boundary-layer allowance, dxf | the wall moved outwards by the [boundary layer](../models/nozzle-moc.md#boundary-layer-allowance) |
+| Design, yaml | the whole engine file, to open again or to share |
+| Everything, zip | the files above with a summary |
+| Surfaces, stl | gas volume, liner and channels as closed surfaces, in mm |
+| Datasheet, pdf | the engine on one page, also as HTML |
+
+`bsep export` writes the contour, channel and STL files. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
 
 ### Printable parts
 
-**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
+**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on an Apple silicon Mac or a Windows computer. The page says what is missing and helps you install it. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
 
 :app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
@@ -272,7 +275,7 @@ A row reads NOT CHECKED until it has what it needs, and the row names what is mi
 | Vehicle bracket or bulkhead thickness and strengths | `mount.vehicle_t`, `vehicle_yield`, `vehicle_uts` | the vehicle's side of each joint |
 | Frame bolt strengths | `mount.bolt_proof`, `bolt_uts` | thrust plate (class 8.8 is 580 and 800 MPa) |
 | Temperature for the body checks, rib load | `body.temperature`, `rib_load` | scalloped flange and ribs (rib load blank: the thrust) |
-| Seal diameter and flange screws | `structures.flange`, under Structure, Bolted joint and face plate | scalloped flange and the screws under a gimbal |
+| Seal diameter and flange screws | `structures.flange`, under Structure, Joint and face plate | scalloped flange and the screws under a gimbal |
 | Wall temperature under cut marks | `engraving.temperature` | cut marks |
 | Manifold shell temperature | `collector.temperature` | built-in manifold |
 
@@ -317,7 +320,7 @@ The Plain colour shows the engine as a finished part, in the Metal look by defau
 The solid engine needs one more package:
 
 ```bash
-pip install -e '.[solid]'
+pip install -e '.[solid]'        # in the BSEP-Sim folder
 ```
 
 Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.

@@ -30,7 +30,8 @@ Go from a fresh install to a finished design report with the demo engine.
 
 [Design walkthrough](guide/walkthrough.md)<br>
 [Start your own engine](guide/own-engine.md)<br>
-[Stage by stage](guide/index.md)
+[Stage by stage](guide/index.md)<br>
+[Find a feature](guide/find.md)
 </div>
 <div class="panel st-test" markdown>
 ### :icon-lock: Predict a test

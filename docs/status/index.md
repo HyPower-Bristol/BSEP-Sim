@@ -18,7 +18,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 8 | 11 | 0 | 1 |
+| CAD and manufacturing | 0 | 8 | 11 | 1 | 0 |
 | CFD and FEA | 0 | 4 | 3 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
@@ -32,9 +32,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 35 | 5 | 2 |
+| Views of results | 0 | 3 | 36 | 3 | 0 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **142** | **90** | **43** | **6** |
+| **All** | **3** | **145** | **91** | **42** | **3** |
 
 ## Learning and basic performance
 
@@ -51,7 +51,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | L09 | Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA) | 4 Verified | registry:equilibrium<br>test:tests/test_verify_performance.py::test_pair_table_ethanol_row_against_sp125 | Ideal values. A second equilibrium solver agrees on every listed pair with a known heat of formation, and the ethanol row agrees with NASA SP-125 |
 | L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 2 Partial | test:tests/test_verify_performance.py::test_ideal_performance_against_sp125 | LOx/methane, LOx/RP-1 and N2O pairs run. H2 and H2O2 only as a user-defined propellant, without cooling or swirl injector. LOx with RP-1 and H2, and H2O2 with RP-1, are within 1 % of NASA SP-125 |
 | L11 | Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction) | 4 Verified | registry:equilibrium<br>test:tests/test_verify_performance.py::test_ideal_performance_against_sp125 | Ethanol or IPA with up to 50 % water, performance only. Cooling and injector sizing are refused. Checked up to 30 % water |
-| L12 | Combustion product list (mole fractions chamber, throat, exit) | 3 Works, unchecked | test:tests/test_verify_performance.py::test_product_list_keeps_the_atoms_of_the_feed | bsep gas prints them and writes a CSV. The report and the app do not show them. The atom balance holds. No second source for the split between species |
+| L12 | Combustion product list (mole fractions chamber, throat, exit) | 3 Works, unchecked | test:tests/test_verify_performance.py::test_product_list_keeps_the_atoms_of_the_feed | bsep gas prints them and writes a CSV. The app shows them under Gas properties, Composition. The report does not. The atom balance holds. No second source for the split between species |
 | L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only. Of 71 hand checks 66 line up and 5 differ for a stated reason. They cover the demo engine, the example rocket and the manifold CFD |
 | L14 | Plain-language help, glossary, guided 'new engine' wizard | 2 Partial |  | No guided wizard |
 | L15 | Unit switch (bar/psi, N/lbf, mm/in, K/C) | 4 Verified | test:tests/test_performance_checks.py::test_unit_switch_of_the_app | against the exact definitions |
@@ -174,7 +174,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C07 | Import as-built measurements (throat diameter, wall, channel section, Ra) | 3 Works, unchecked |  | As-built measurements in Test mode |
 | C08 | Metal volume and mass, coolant volume | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
 | C09 | 3-D engine view with channels | 3 Works, unchecked |  | view only |
-| C10 | Dimensioned drawing sheet (PDF) with key dimensions | 1 Not built |  | Only the injector has a dimensioned drawing, as SVG. No sheet of the chamber and no PDF |
+| C10 | Dimensioned drawing sheet (PDF) with key dimensions | 2 Partial |  | The app draws the chamber with its main dimensions under Geometry, Drawing, and saves the picture. The injector has its own drawing. No drawing sheet and no PDF |
 | C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 4 Verified | test:tests/test_cad_stl_geometry.py::test_a_jacket_by_hand<br>test:tests/test_verify_files.py::test_C11_a_chamber_drawn_and_meshed_by_gmsh_comes_back | In the app and as bsep readstl. The demo engine comes back within 0.02 mm. No drawing of another program was tried |
 | C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 4 Verified | test:tests/test_cad_stl_check.py::test_a_tube_by_hand<br>test:tests/test_cad_stl_check.py::test_overhang_of_a_lying_tube_by_hand<br>test:tests/test_cad_stl_check.py::test_a_tilted_plate_and_a_slot | Runs on any STL file in the app and as bsep printcheck. The overhang angle agrees with known cones in a test |
 | C13 | Printable parts of the cooled engine as solid meshes | 3 Works, unchecked |  | bsep cad, needs PicoGK on a Mac or Windows |
@@ -323,17 +323,17 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W10 | 3-D wall surface (T, q, coolant T) with helical channels | 3 Works, unchecked |  | view only |
 | W11 | CFD gallery with 'withdrawn' tags | 3 Works, unchecked |  | view only |
 | W12 | Standard sweep plots with optimum marked and the current design shown | 3 Works, unchecked |  | view only |
-| W13 | Two-variable colour map with limit contours and feasible region (Isp over Pc and O/F, wall T over angle and height) | 2 Partial |  | Hot wall and Isp over chamber pressure and O/F under Studies. No other pair of variables and no contour lines |
+| W13 | Two-variable colour map with limit contours and feasible region (Isp over Pc and O/F, wall T over angle and height) | 3 Works, unchecked | test:tests/test_result_views.py::test_map_points_are_the_results_of_the_design_itself | Any two inputs under Results, Map over two inputs, with a line where each limit is reached. Points agree with the design run on its own |
 | W14 | Pareto plot, click a point to load that design | 3 Works, unchecked |  | view only |
 | W15 | Operating-point map on (Pc, O/F) or (p_ox, p_fuel) with limit lines and the current point | 3 Works, unchecked |  | view only |
 | W16 | Throttle chart (thrust, Isp, T_wg, margins vs Pc) | 3 Works, unchecked |  | view only |
 | W17 | Test envelope map | 3 Works, unchecked |  | view only |
 | W18 | Feed-pressure waterfall: delivery, lines, jacket, orifice, injector, Pc, with margin | 3 Works, unchecked |  | view only |
 | W19 | Isp loss waterfall (ideal, divergence, boundary layer, kinetics, c* efficiency, separation) | 3 Works, unchecked |  | view only |
-| W20 | Cooling-circuit schematic and channel table by station (velocity, Re, dP share) | 2 Partial |  | No circuit schematic |
+| W20 | Cooling-circuit schematic and channel table by station (velocity, Re, dP share) | 4 Verified | test:tests/test_result_views.py::test_circuit_table_adds_up_and_follows_the_flow | Results, Cooling circuit. Speeds agree with flow over open area and the pressure drops add up |
 | W21 | Channel section drawing at a station (rectangle, teardrop, fillet, true shape) | 3 Works, unchecked |  | view only |
-| W22 | Unrolled wall map (T_wg vs x and channel-to-rib position) | 1 Not built |  | No unrolled wall map |
-| W23 | Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage) | 1 Not built |  | The heat split of the Cooling results shows gas and radiation. No diagram with coolant and wall |
+| W22 | Unrolled wall map (T_wg vs x and channel-to-rib position) | 4 Verified | test:tests/test_result_views.py::test_wall_map_agrees_with_the_finite_element_cell_of_the_app | Results, Wall map. Within 1 K of the app's second wall solver. No measured wall map is held |
+| W23 | Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage) | 4 Verified | test:tests/test_result_views.py::test_steady_heat_balance_closes_and_agrees_with_hand_values | Results, Heat balance. Closes to 0.01 % steady and 0.2 % over a whole fire. No measured balance is held |
 | W24 | Property plots (coolant cp, rho, k, mu against T and p, and material curves) | 3 Works, unchecked |  | Liner curves on the Material stage, coolant curve at the pressure of the design |
 | W25 | Stability map (chug gains against dP/Pc and lag, acoustic modes) | 3 Works, unchecked |  | view only |
 | W26 | Injector element drawing and section, spray cone | 3 Works, unchecked |  | view only |

@@ -15,6 +15,14 @@ This stage adds up the pressure lost between the propellant supply and the chamb
 <figcaption>The pressure path of the demo engine. The fuel cools the wall on its way, so its path is longer.</figcaption>
 </figure>
 
+## The pages of this stage
+
+| Branch | What it shows |
+|---|---|
+| Pressure budget | what each side loses on the way to the chamber, and what is spare |
+| Stand tanks | whether the tanks of the stand hold enough for the fire |
+| All others | your own pipes, valves and tanks, [described below](#lines-tanks-and-valves) |
+
 ## Inputs
 
 | Input | Config field | Demo engine | Notes |
@@ -60,7 +68,7 @@ The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
 | Pressure needed | the lowest delivery pressure that runs the engine at this point |
 | Flow | propellant flow, to compare with what the supply can give |
 
-**Stand limits** and **Stand tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore these two cards. In test mode, :app-stand: checks a fire against a stand that you enter yourself. See [Test stand](../models/stand.md).
+**Stand limits**, on the pressure budget, and **Stand tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore both. In test mode, :app-stand: checks a fire against a stand that you enter yourself. See [Test stand](../models/stand.md).
 
 ## Lines, tanks and valves
 
@@ -71,14 +79,14 @@ The first design needs only the pressures above. Once you have chosen pipes, val
 <figcaption>Pressure lost in each part of the example system, from the tank to the engine.</figcaption>
 </figure>
 
-| Card | What it answers |
+| Branch | What it answers |
 |---|---|
 | Lines and valves | How much pressure does each part take, and how small could it be? |
 | Tanks and pressurant gas | Is there enough propellant and gas for the burn? |
 | Burn | How do chamber pressure, O/F and wall temperature drift as the tanks empty? |
 | Start and stop | How high do the pressure waves go when the valves move? |
 | Shut-in liquid | How much can a line that is closed at both ends warm up before it is over its limit? |
-| Jacket manifold | How small can the ring be that feeds the channels evenly? [Method](../models/manifold-shape.md) |
+| Jacket ring manifold | How small can the ring be that feeds the channels evenly? [Method](../models/manifold-shape.md) |
 | Test sequence | When do chill-down, purge, valves and igniter happen? [Method](../models/sequence.md) |
 | Calibrate from a fire | What do measured pressures say about the line loss and the orifice? [Method](../models/feed-calibration.md) |
 

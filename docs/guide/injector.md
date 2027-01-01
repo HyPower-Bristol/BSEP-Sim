@@ -15,6 +15,19 @@ This stage sizes the elements that spray the propellants into the chamber. The d
 <figcaption>The Injector stage with the demo engine. The amber mark comes from the chug screen.</figcaption>
 </figure>
 
+## The pages of this stage
+
+| Branch | What it shows |
+|---|---|
+| Elements, Element count | the type and size of the elements, and a table over their number |
+| Spray and jets, Sheets and recess | films, cone angles, jets, and where the two sheets meet |
+| Face layout | the elements on the face, with every clearance |
+| Gas at the wall, c\* efficiency | the mixture beside the wall, and the efficiency you entered beside published values |
+| Stability: Chug, High frequency | the two stability screens and the chamber modes |
+| Boiling at the injector, Face plate, Plate and dome stress | propellant that flashes, and the heat and pressure on the plate |
+| Cold flow: Prediction, From a test | what water should give, and what your test gave |
+| Orifice calculator | one plain hole, for any fluid |
+
 ## How the element works
 
 <figure markdown>
@@ -130,7 +143,7 @@ The type list offers impinging jets, a showerhead, shear and single swirl coaxia
 
 ### Use an injector you already have
 
-A measured discharge coefficient, cone angle or dimensions go under `injector.external` in the design file. The **Cold-flow test** card can also put a measured C<sub>d</sub> into the design. The engine then uses those in place of the sized ones. See [Finished injectors](../models/injector-geometry.md).
+A measured discharge coefficient, cone angle or dimensions go under `injector.external` in the design file. The page **Cold flow: From a test** can also put a measured C<sub>d</sub> into the design. The engine then uses those in place of the sized ones. See [Finished injectors](../models/injector-geometry.md).
 
 ### Size plain holes
 
@@ -143,7 +156,7 @@ The **Orifice calculator** works for any liquid or gas and does not depend on th
 <figcaption>Predicted water flow through each circuit. Compare it with the stand before the first fire.</figcaption>
 </figure>
 
-Flow each circuit separately and record the flow at several pressures. **Cold-flow test** on this stage, or `bsep coldflow`, turns the readings into a CdA. It takes off the zero reading and the loss in the line, and can put the result into the design. [Reduce a cold-flow test](../models/injector-cold-flow.md) shows how.
+Flow each circuit separately and record the flow at several pressures. **Cold flow: From a test** on this stage, or `bsep coldflow`, turns the readings into a CdA. It takes off the zero reading and the loss in the line, and can put the result into the design. [Reduce a cold-flow test](../models/injector-cold-flow.md) shows how.
 
 ## Stability
 

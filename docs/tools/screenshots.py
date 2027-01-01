@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, studies, changed, walkthrough, own_engine, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, studies, changed, walkthrough, own_engine, finish, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -293,6 +293,45 @@ def changed(b, url):
     b.shot(OUT / "cooling-of14.webp", "#sec-wall")
 
 
+ENGINE = "/Finished engine, a look model/.test(document.querySelector('#vp').innerText)"
+FINISH = {                                                                    # picture: (branch, part of the design file, its settings, card, height to cut at)
+    "make-body": ("9.11", "body", dict(ribs=dict(count=4, start=0.55, end=0.8, height=4e-3, width=3e-3, bridge=True), scallop=6e-3), "#sec-body", 800),
+    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 800),
+    "make-mounting": ("9.13", "mount", dict(type="gimbal"), "#sec-mount", 900),
+    "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1000),
+    "make-engraving": ("9.15", "engraving", dict(marks=[dict(text="BSEP", place="chamber", mode="cut", size=0.02, depth=1e-3)]), "#sec-engrave", 800),
+    "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 800),
+}
+
+
+def finish(b, url, only=None):
+    """The pages that shape the outside of the engine, each with one feature on. The exact solid takes up to a minute each."""
+    for name, (node, key, settings, sel, height) in FINISH.items():
+        if only and name not in only:
+            continue
+        open_demo(b, url)
+        b.size(1420, 2000, 1.5)
+        b.js(f"engine.edit({json.dumps(key)},{json.dumps(settings)});1")
+        time.sleep(1)
+        branch(b, node)
+        b.js("(e=>e&&/3-D/.test(e.textContent)&&e.click())(document.querySelector('#bract'))")
+        b.wait(ENGINE, 180)
+        time.sleep(3)
+        b.shot(OUT / f"{name}.webp", f"#vp,{sel}", height=height)
+    if only and "make-full-render" not in only:
+        return
+    open_demo(b, url)
+    b.size(1420, 900, 1.5)
+    b.js(f"engine.edit('body',{json.dumps(FINISH['make-body'][2])});engine.edit('fittings',{json.dumps(FINISH['make-fittings'][2])});1")
+    time.sleep(1)
+    branch(b, "9.12")
+    b.js("""(()=>{const e=[...document.querySelectorAll('#page select')].find(e=>[...e.options].some(o=>o.text==='Full render'));
+            e.value=[...e.options].find(o=>o.text==='Full render').value;e.dispatchEvent(new Event('change',{bubbles:true}))})()""")
+    b.wait(ENGINE, 180)
+    time.sleep(6)
+    b.shot(OUT / "make-full-render.webp", "#vp")
+
+
 def own_engine(b, url):
     """The page about a new engine: the window with the five answers, and the wall after the changes of step 4."""
     open_demo(b, url)
@@ -304,7 +343,7 @@ def own_engine(b, url):
     b.shot(OUT / "new-engine.webp", "[data-shot]")
     b.js("document.querySelector('#neOF').value='1.2'")
     b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='Create').click()")
-    b.wait("document.querySelector('#neAny')")          # no jacket holds at 1.2: the page keeps it
+    b.wait("!!document.querySelector('#neAny')")          # no jacket holds at 1.2: the page keeps it
     b.js("document.querySelector('#neAny').click()")
     b.wait("engine.cfg.name==='my_engine'")
     b.wait(SETTLED)
@@ -474,12 +513,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, sector=sector, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, studies, changed, walkthrough, own_engine, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

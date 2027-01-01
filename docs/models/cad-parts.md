@@ -1,6 +1,5 @@
 ---
 stage: make
-no_source: "the page describes how the software makes solids"
 facts:
   Gives: Solid parts of the cooled engine as STL files, each with a check of its mesh
   features: [C13, C12, C03]
@@ -396,3 +395,7 @@ added features has a strength check.
 
     python -m bsep_sim.cad.hero configs/demo_3kN_40bar.yaml out_dir
     blender -b -P bsep_sim/cad/hero_scene.py -- out_dir picture.png 64
+
+## References
+
+<!-- references -->

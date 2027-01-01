@@ -107,7 +107,7 @@ The result at the throat rests on one assumption. The design counts on a 25 µm 
 bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 ```
 
-The list of limits then has `FAIL hot wall temperature: 1373 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
+The list of limits then has `FAIL hot wall temperature: 1373 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). In the app, **No silica layer** under **Heat-load basis** shows the same. [Cooling](cooling.md#choosing-the-heat-load-basis) explains the other choices.
 
 !!! note "Not checked"
     No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under **2-D wall section**.
@@ -118,18 +118,18 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 <figure markdown>
 ![The list of checks on the Structure stage](../img/app/structure-checks.webp)
-<figcaption>Structure. <b>Checks at a glance</b> lists every check with its value and state.</figcaption>
+<figcaption>Structure. <b>All checks</b>, under <b>Pressure parts and joints</b>, lists every check with its value and state.</figcaption>
 </figure>
 
 | Stage | Demo engine | What it means |
 |---|---|---|
-| :stage-structure: Structure | fail, shakedown 1.59 against at most 1 | The hot face yields in every fire. That is normal for a cooled chamber, and it means that the number of fires is limited. How many it survives is not known, because Life reads **Not assessed** on this engine |
+| :stage-structure: Structure | fail, shakedown 1.72 against at most 1 | The hot face yields in every fire. That is normal for a cooled chamber, and it means that the number of fires is limited. How many it survives is not known: **What limits the life** gives no value for fatigue on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
 | :stage-feed: Feed | not checked | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side, before the losses of the fittings and manifolds. They are blank in the demo design, so the true margin is smaller |
 | :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
 
 !!! note "Not checked"
-    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. The injector passes its layout checks, but one gap is only 0.07 mm. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) has the details.
+    The fatigue life reads **NOT CHECKED**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. The injector passes its layout checks, but one gap is only 0.07 mm. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) has the details.
 
 ## 7. Start and stop
 
@@ -172,7 +172,7 @@ The cooling run leaves out the heat that has to travel sideways from a rib to th
 
 ## 9. Build the design report
 
-The full report comes from the command line. It takes about half a minute.
+Build the full report on the command line. It takes a minute or two.
 
 ```bash
 bsep report configs/demo_3kN_40bar.yaml
@@ -185,8 +185,8 @@ Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its o
 <figcaption>The report opens with its checks.</figcaption>
 </figure>
 
-!!! warning "The report in the app leaves out the shutdown"
-    :app-report: in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
+!!! note "The same report from the app"
+    :app-report: in the app builds the report too, in the same folder. Tick **Include start-up and shutdown (slow)** first. Without it the failure below is missing from the report.
 
 The first table is the part to discuss at a design review.
 
@@ -250,7 +250,7 @@ Four things are open.
 
 - **The injector.** Every layout check passes, but the fuel air core clears the LOx post by only 0.07 mm. That is thin for a printed part. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows what widens it.
 - **The 20 bar.** The calculation assumes that something holds this pressure at the jacket outlet after the fire. It does not say what, and that hardware is not designed here. A relief valve alone does not do it. The outlet is at about 48 bar during the fire, so a valve set to 20 bar would be open through every fire. After the fire the jacket drains through the injector.
-- **How many fires the chamber takes.** Life reads **Not assessed**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
+- **How many fires the chamber takes.** The fatigue life reads **NOT CHECKED**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
 - **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.
 
 Your file is also in the app, under :app-open:.
