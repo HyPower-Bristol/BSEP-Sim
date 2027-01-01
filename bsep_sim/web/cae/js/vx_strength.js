@@ -266,7 +266,7 @@
   const flange = m => st(m).flange;
   const flangeRes = m => { const s = surv(m); return s && s.optional && s.optional.flange; };
   const fforces = {
-    id: 'ps-fl', title: 'Forces at the flange', h: 340, noScale: true, when: m => !!flange(m), sub: () => 'schematic, not to scale',
+    id: 'ps-fl', title: 'Forces at the flange', h: 340, noScale: true, when: m => !!flange(m), sub: () => 'schematic',
     draw(d, m) {
       const f = flange(m), r = flangeRes(m); if (!r) return noSurv(m); const narrow = d.W < 520, W = narrow ? d.W * 0.5 : d.W * 0.52, x0 = W * 0.18, x1 = W * 0.9, cx = W * 0.64, y = d.H / 2, t = 34; d.frame(0, 0, d.W, d.H, { pad: [0, 0, 0, 0] });
       const R = (a, b, c, e, fill) => d.raw('<rect x="' + n1(a) + '" y="' + n1(b) + '" width="' + n1(c - a) + '" height="' + n1(e - b) + '" fill="' + fill + '" stroke="currentColor"/>');
