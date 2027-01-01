@@ -30,9 +30,13 @@ def stl_files(cfg, p, ctx):
 
 def stl_check(cfg, p, ctx):
     from bsep_sim.cad import stl_check as sc
+    from bsep_sim.engine.wall_limit import design_limits
     f, lim = _file(p), p.get("limits") or {}
     if not isinstance(lim, dict) or set(lim) - set(sc.limits()) or any(isinstance(v, bool) for v in lim.values()):
         raise inputs.InputError([dict(path="limits", message="one of " + ", ".join(sc.limits()))])
+    own = (design_limits(cfg).get("roof_min") or {}).get("min")      # the design's print limit, unless one is typed
+    if own is not None:
+        lim = dict({"overhang_deg": own}, **lim)
     ctx.progress(0.1, "measuring the mesh")
     try:
         r = sc.check(f, p.get("build", "+z"), p.get("unit", "mm"), lim)

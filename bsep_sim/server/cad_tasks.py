@@ -16,6 +16,7 @@ Result fields (additive, so the UI can render a part card from one payload):
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from bsep_sim.server import inputs
@@ -62,6 +63,7 @@ def _publish(res):
     d = Path(res["params_json"]).parent.name
     url = lambda f: f"/files/cad/{d}/{Path(f).name}"
     res["urls"] = dict(stl=url(res["stl"]), result=url("result.json"), params=url("params.json"), preview=url("preview.mesh") if res.get("preview") else None)
+    res["bytes"] = {k: Path(res[k]).stat().st_size for k in ("stl", "fittings") if res.get(k) and Path(res[k]).is_file()}      # shown before the download
     if res.get("fittings"):      # beside an assembly: the bought parts, placed on it
         res["urls"].update(fittings=url(res["fittings"]), fittings_preview=url("fittings.mesh"))
     return res
@@ -78,6 +80,19 @@ def cad_file(folder, name):
     return p
 
 
+def download_name(d, file):
+    """The name a file of build folder d is saved under: design and part. The stored name carries the parameter hash, which the cache needs and the reader does not."""
+    from bsep_sim.cad import cache, tree
+    m = json.loads((Path(d) / cache.MARK).read_text(encoding="utf-8"))
+    design = "".join(c if c.isalnum() or c in "_-" else "_" for c in m.get("config") or "design")[:40]
+    f, node = Path(file), tree.BY_NAME.get(m.get("node"))
+    stem = f.stem
+    if node:
+        part, stem = node.name.replace("_", "-"), dict(result="checks", params="parameters").get(stem, stem)
+        stem = part + stem[len(node.kind):] if stem.startswith(node.kind) else f"{part}_{stem}"      # a mesh is stored under the builder's name for the part
+    return f"{design}_{stem}{f.suffix}"
+
+
 def add_routes(app):
     from fastapi.responses import FileResponse
 
@@ -85,8 +100,8 @@ def add_routes(app):
     async def cad_file_route(folder: str, name: str):
         p = cad_file(folder, name)
         if p.suffix == ".stl":
-            return FileResponse(p, media_type="model/stl", filename=f"{folder}.stl" if p.stem in folder else f"{folder}_{p.name}")
-        return FileResponse(p, media_type=FILES[name], headers={"Cache-Control": "no-cache"})
+            return FileResponse(p, media_type="model/stl", filename=download_name(p.parent, name))
+        return FileResponse(p, media_type=FILES[name], headers={"Cache-Control": "no-cache"}, filename=download_name(p.parent, name) if p.suffix == ".json" else None)
 
 
 def cad_part(cfg, p, ctx):
@@ -120,7 +135,7 @@ def cad_surfaces(cfg, p, ctx):
         cache.used(d)
     cache.prune(tree.OUT, keep=d)
     for f in files:
-        f["url"] = f"/files/cad/{d.name}/{f['file']}"
+        f.update(url=f"/files/cad/{d.name}/{f['file']}", bytes=(d / f["file"]).stat().st_size)
     return dict(task="cad_surfaces", files=files, cache=cache.info(tree.OUT))
 
 

@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+USUAL_ROOF = 35.0             # deg from horizontal, the usual print limit of a laser powder bed, for a design without limits.roof_min
 OVERHANG_VOXEL = 0.3          # mm, half the width of the narrowest overhang patch that counts
 
 
@@ -94,7 +95,7 @@ def _patches(V, area, ang, mask, merge=1e-3):
     return At, dh, amin, cx
 
 
-def overhang(V, limit=45.0, bed_tol=0.12, noise=3.0, min_span=0.6, top=6, z_from=None):
+def overhang(V, limit=45.0, bed_tol=0.12, noise=3.0, min_span=0.6, top=6, z_from=None, usual=USUAL_ROOF):
     """Down-facing faces below `limit` deg from horizontal, excluding faces lying on the plate, of an STL path or a triangle array. A face counts as a failure when
     it is more than `noise` deg under the limit (covers voxel normal noise and the 42.8 deg a constant-pitch helix leaves on a 45 deg gable) and its patch is wider
     than `min_span` mm (hydraulic diameter of the plan view; a 0.2 mm corner fillet has a shallow arc about 0.3 mm wide that is not a bridge)."""
@@ -118,7 +119,7 @@ def overhang(V, limit=45.0, bed_tol=0.12, noise=3.0, min_span=0.6, top=6, z_from
         hard.append((B[down][k], ar[k], ang[k]))
     total, cum = float(hist.sum()), np.cumsum(hist)
     under = lambda a: float(cum[int(round(a * 100)) - 1])
-    out = dict(limit_deg=limit, noise_deg=noise, down_area_mm2=total, under_35_mm2=under(35.0), below_limit_mm2=below, below_limit_less_noise_mm2=float(sum(h[1].sum() for h in hard)),
+    out = dict(limit_deg=limit, noise_deg=noise, down_area_mm2=total, under_print_mm2=under(usual), below_limit_mm2=below, below_limit_less_noise_mm2=float(sum(h[1].sum() for h in hard)),
                min_angle_deg=amin if total > 0 else None, significant_mm2=0.0, significant_min_angle_deg=None, patches=[])
     if total > 0:
         out["angle_p1_deg"], out["angle_p5_deg"] = (float(np.searchsorted(cum, q * total) / 100) for q in (0.01, 0.05))
@@ -196,21 +197,26 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     add("build height mm", round(zhi - zlo, 2), limits["height"], zhi - zlo <= limits["height"], f"z {zlo:.2f} to {zhi:.2f}")
     voxel = float(report.get("voxel_mm") or 0.0)
     bed = max(0.12, 0.75 * voxel)      # the mesher bevels the edge on the plate within its first voxel layer
-    oh = overhang(oh_stl or report["stl"], limits["overhang_deg"], bed_tol=bed, z_from=(zlo - 0.1) if oh_stl else None)
-    n_ = f"{oh['significant_mm2']:.1f} mm2 more than {oh['noise_deg']:g} deg under the {limits['overhang_deg']:g} deg limit in patches wider than 0.6 mm; {oh.get('within_noise_band_mm2', 0):.0f} mm2 within the {oh['noise_deg']:g} deg band (gable roofs are 42.8 deg on a constant-pitch helix); shallowest face {oh['min_angle_deg'] if oh['min_angle_deg'] is None else round(oh['min_angle_deg'], 1)} deg"
+    printed = limits.get("print_deg", USUAL_ROOF)
+    lim = max(limits["overhang_deg"], printed)      # the parts are drawn to hold overhang_deg: a looser print limit does not loosen their check
+    oh = overhang(oh_stl or report["stl"], lim, bed_tol=bed, z_from=(zlo - 0.1) if oh_stl else None, usual=printed)
+    flat = "none" if oh["min_angle_deg"] is None else f"{90 - oh['min_angle_deg']:.1f} deg"      # all angles in the notes are overhang from vertical
+    n_ = (f"{oh['significant_mm2']:.1f} mm2 more than {oh['noise_deg']:g} deg over the {90 - lim:g} deg limit from vertical in patches wider than 0.6 mm; "
+          f"{oh.get('within_noise_band_mm2', 0):.0f} mm2 within the {oh['noise_deg']:g} deg band (gable roofs are 47.2 deg on a constant-pitch helix); largest overhang {flat}"
+          + (f". This limit is stricter than the {90 - printed:g} deg print limit because the parts are drawn to hold it, with chamfers and pointed roofs" if lim > printed and not machined else ""))
     if machined:
-        add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), None, True, "machined part, not printed: informational. " + n_)
+        add("overhang area over the limit, mm2", round(oh["significant_mm2"], 2), None, True, "machined part, not printed: informational. " + n_)
     else:
         coarse = voxel > OVERHANG_VOXEL + 1e-9
-        add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), 0.0, False if oh["significant_mm2"] > 0 else None if coarse else True,
+        add("overhang area over the limit, mm2", round(oh["significant_mm2"], 2), 0.0, False if oh["significant_mm2"] > 0 else None if coarse else True,
             (f"{voxel:g} mm voxels are too coarse to show a 0.6 mm patch: build at {OVERHANG_VOXEL:g} mm or finer, " if coarse else "") + n_ + (f", {oh_note}" if oh_note else ""))
     if not machined:
         oh["support"] = sp = support(oh_stl or report["stl"], oh)
         on = sum(q["on"] == "part" for q in sp["patches"])
         add("support needed, mm3", round(sp["volume_mm3"], 1), None, True, f"informational: straight columns under the {len(sp['patches'])} largest overhang patches, {on} of them standing on the part itself" if sp["patches"] else "no overhang patch needs support")
     if oh["down_area_mm2"] > 0:
-        add("down-facing area under 35 deg, % of down-facing", round(100 * oh["under_35_mm2"] / oh["down_area_mm2"], 2), None, True,
-            f"{oh['under_35_mm2']:.0f} of {oh['down_area_mm2']:.0f} mm2; informational (the usual LPBF limit is 35 deg); includes the 0.2 mm fillets and voxel normal noise")
+        add(f"down-facing area over {90 - printed:g} deg from vertical, % of down-facing", round(100 * oh["under_print_mm2"] / oh["down_area_mm2"], 2), None, True,
+            f"{oh['under_print_mm2']:.0f} of {oh['down_area_mm2']:.0f} mm2. Informational, against the {'design' if 'print_deg' in limits else 'usual'} print limit. Includes the 0.2 mm fillets and voxel normal noise")
     out = dict(part=report["part"], rows=rows, overhang=oh, volume_mm3=report["volume_mm3"], bbox=[report["bbox_min"], report["bbox_max"]])
     if deep:
         d = deep

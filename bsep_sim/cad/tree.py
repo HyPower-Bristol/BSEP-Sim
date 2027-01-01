@@ -395,7 +395,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     if not any(True for _ in _checks.blocks(rep["stl"])):
         raise _build.ToolchainError(f"{node.label}: the builder wrote an empty mesh at {voxel:g} mm voxels")
     ctx and ctx.progress(0.80, "print checks")
-    limits = dict(height=P["limits"]["height"], overhang_deg=P["limits"]["overhang_deg"], min_wall=P["limits"]["min_wall"])
+    limits = {k: v for k, v in P["limits"].items() if k != "min_channel"}
     oh_stl, oh_note = None, ""
     if node.support:
         ctx and ctx.progress(0.7, "meshing with the neighbours it sits on")

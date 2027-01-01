@@ -998,3 +998,41 @@ def test_the_example_engines_leave_a_built_channel_over_its_limit():
         for c in io.load(f).cooling or []:
             for size in (c.width, c.height):
                 assert min(v for v in (size.model_dump().values() if hasattr(size, "model_dump") else [size]) if v) >= 1.04e-3, f.name
+
+
+def test_downloads_are_named_for_design_and_part(tmp_path, monkeypatch):
+    """The stored names carry the parameter hash for the cache. The names offered to the reader do not."""
+    from bsep_sim.server import cad_tasks
+
+    def build(folder, node, *files):
+        d = tmp_path / folder
+        cache.start(d, config="demo 3kN", node=node)
+        return [cad_tasks.download_name(d, f) for f in files]
+    assert build("a_0123456789_surfaces", "surfaces", "gas.stl", "channels.stl") == ["demo_3kN_gas.stl", "demo_3kN_channels.stl"]
+    assert build("b", "coupon_ring", "coupon_ring.stl", "params.json", "result.json") == ["demo_3kN_coupon-ring.stl", "demo_3kN_coupon-ring_parameters.json", "demo_3kN_coupon-ring_checks.json"]
+    assert build("c", "chamber", "jacket_chamber.stl", "jacket_chamber_finish.stl") == ["demo_3kN_chamber.stl", "demo_3kN_chamber_finish.stl"]
+    assert build("d", "assembly", "assembly.stl", "fittings.stl") == ["demo_3kN_assembly.stl", "demo_3kN_assembly_fittings.stl"]
+    assert build("e", "fittings", "fittings.stl") == ["demo_3kN_fittings.stl"]
+
+
+def test_a_part_is_judged_by_the_stricter_of_its_drawing_and_the_print_limit(tmp_path):
+    """A cone on its tip hangs 53.1 degrees from vertical all round. The parts are drawn to 45, so a looser print limit (55) does not pass it, and a stricter one (30) is what fails it."""
+    trimesh = pytest.importorskip("trimesh")
+    m = trimesh.creation.cone(12, 9, sections=90)
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [1, 0, 0]))
+    m.export(tmp_path / "cone.stl")
+    rep = dict(part="x", stl=str(tmp_path / "cone.stl"), topology=dict(watertight=True, components=1, inner_shells=0), voxel_mm=0.1, volume_mm3=1.0, bbox_min=[0] * 3, bbox_max=[1] * 3)
+
+    def row(**limits):
+        r = checks.check(rep, dict(height=280, overhang_deg=45, min_wall=0.8, **limits))["rows"]
+        return next(x for x in r if x["name"].startswith("overhang area")), next(x for x in r if x["name"].startswith("down-facing"))
+    a, b = row()
+    assert not a["ok"] and "45 deg limit from vertical" in a["note"] and "stricter than the 55 deg print limit" in a["note"] and "largest overhang 53.1 deg" in a["note"]
+    assert b["name"].startswith("down-facing area over 55 deg from vertical") and b["value"] == 0
+    a, b = row(print_deg=60.0)      # 30 from vertical
+    assert not a["ok"] and "30 deg limit from vertical" in a["note"] and "stricter than" not in a["note"] and b["value"] == 100
+
+
+def test_the_design_print_limit_reaches_the_part_checks():
+    lim = lambda roof: params.build_params(EngineConfig.model_validate(dict(copy.deepcopy(DEMO), **({"limits": {"roof_min": {"min": roof}}} if roof else {}))))["limits"]
+    assert "print_deg" not in lim(None) and "print_deg" not in lim(35.0) and lim(50.0)["print_deg"] == 50.0 and lim(50.0)["overhang_deg"] == 45.0

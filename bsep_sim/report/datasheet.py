@@ -7,10 +7,9 @@ Status of a number: `input` (set by the config, or computed from config values b
 validation/handcalc.py lines up, status read live), `validated` (compared with a measurement of THIS engine with a stated residual: assigned
 only when the registry holds one for it; none yet for the design), `UNVALIDATED` (everything else). No uncertainty is shown: none is held.
 
-Rank of a number: the validation rank (1 to 5) of the model behind it, read from docs/status/features.csv each time a sheet is built."""
+Rank of a number: the words of bsep_sim/ranks.py, which the report and the app use too, so a number has one rank everywhere."""
 from __future__ import annotations
 
-import csv
 import html
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -19,25 +18,22 @@ from pathlib import Path
 
 import numpy as np
 
+from bsep_sim import ranks
+
 STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn", "not compared with a test": "warn", "failed": "bad", "open": "warn", "passed": "ok"}
 HEAD_ENGINE, HEAD_MODEL = "This engine", "Evidence for the model (1 to 5)"
 CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "FAILED:": "bad", "above": "warn", "n/a": "info", "none": "info", "NOT": "warn"}
-LEGEND = ("Design checks: the table behind bsep run and the report.  input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
+LEGEND = ("Design checks: the same table as in the report.  input: set in the design or computed from its values by geometry.  cross-checked: a hand calculation lines up, no measurement.  "
           "validated: compared with a measurement of this engine, residual stated (none yet).  not compared with a test: UNVALIDATED, a model result with no measurement on this engine.  "
-          "Evidence for the model: how well the model has been checked in general, on other engines or by calculation, 5 validated, 4 verified, 3 works unchecked, 2 partial, with its row in docs/status. "
-          "It says nothing about this engine. A dash is a value you set, or a result whose model has no comparison of its own, with the reason under source.")
-FEATURES = Path(__file__).resolve().parents[2] / "docs/status/features.csv"
-# start of the quantity -> the feature row of the model that gives it ("" = a value of the design file)
-FEATURE = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "E07", "Isp, sea level, delivered": "E07", "Isp, sea level": "L01", "Chamber pressure": "", "O/F": "", "Total propellant flow": "E01",
-           "Fuel flow": "E01", "Oxidiser flow": "E01", "Throat diameter, given": "", "Throat diameter": "E01", "Exit diameter": "E04", "Engine length": "E04", "Characteristic length": "",
-           "Thrust, sea level, 1-D": "E02", "Coolant outlet": "H01", "Peak hot-wall heat flux": "H01", "Critical over actual heat flux": "H12", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
-           "Min yield": "S01", "Minimum yield": "S01", "Hot-face Melan": "S01", "Wall LCF": "S03", "Smallest channel": "C05", "Minimum rib": "C05", "Liner thickness": "C05",
-           "Dry mass": "E17", "Jacket volume": "H16", "Pressure-part checks": "S10", "Design checks": ""}
-
-
-# results of a model whose row in features.csv was compared for something else (H01: heat flux and coolant temperature rise) -> why they have no rank
-NO_RANK = {"Peak hot-wall T": "no wall temperature was measured on a compared engine", "Jacket pressure drop": "no drop of a jacket alone was measured on a compared engine",
-           "Coolant Reynolds number": "not compared on its own"}
+          "Evidence for the model: how well the model has been checked in general, on other engines or by calculation: 5 Validated against a measurement, 4 Verified against a calculation or published values, 3 Works, unchecked, 2 Partial. "
+          "It says nothing about this engine. A dash is a value set in the design.")
+# start of the quantity -> the topic of ranks.py that holds the rank of its model ("" = a value of the design file)
+TOPIC = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "delivered", "Isp, sea level, delivered": "delivered", "Isp, sea level": "perf", "Chamber pressure": "", "O/F": "",
+         "Total propellant flow": "perf", "Fuel flow": "perf", "Oxidiser flow": "perf", "Throat diameter, given": "", "Throat diameter": "contour", "Exit diameter": "contour", "Engine length": "contour",
+         "Characteristic length": "", "Thrust, sea level, 1-D": "perf", "Peak hot-wall": "wall-temp", "Coolant outlet": "wall-temp", "Jacket pressure drop": "wall-temp", "Coolant Reynolds number": "coolant-range",
+         "Critical over actual heat flux": "boiling", "Fuel pressure margin": "feed", "Oxidiser pressure margin": "feed", "Min yield": "stress", "Minimum yield": "stress", "Hot-face Melan": "stress",
+         "Wall LCF": "life", "Smallest channel": "print-limits", "Minimum rib": "print-limits", "Liner thickness": "print-limits", "Dry mass": "mass-volumes", "Jacket volume": "mass-trapped",
+         "Pressure-part checks": "st-proof-burst", "Design checks": ""}
 
 
 @dataclass
@@ -68,21 +64,11 @@ class Datasheet:
     created: str = ""
 
 
-def _ranks():
-    """{feature id: rank} of the status table, empty when the package is installed without its docs."""
-    if not FEATURES.is_file():
-        return {}
-    with FEATURES.open(encoding="utf-8", newline="") as f:
-        return {r["id"]: r["rank"] for r in csv.DictReader(f)}
-
-
-def _rank(quantity, ranks):
-    if quantity.startswith(tuple(NO_RANK)):
-        return "-"
-    f = next((f for start, f in FEATURE.items() if quantity.startswith(start)), None)
-    if f is None:                                               # a row without its feature is found by tests/test_datasheet.py. The sheet is still written
+def _rank(quantity):
+    t = next((t for start, t in TOPIC.items() if quantity.startswith(start)), None)
+    if t is None:                                               # a row without its topic is found by tests/test_datasheet.py. The sheet is still written
         return "?"
-    return "-" if not f else f"{ranks.get(f, '?')} {f}"
+    return ranks.text(t) if t else "-"
 
 
 def _bare_job(cfg):
@@ -116,13 +102,16 @@ def _own(L):
     return f", limit: {str(L.get('source') or 'the design file')[:50]}" if L else ""
 
 
+BARE = "Wall outside the cooling jacket"
+
+
 def verdict_row(d) -> Row:
     """The first row: the failed and the open checks of this design, and those a person has to decide on. d: collect.ReportData, whose table of checks
     gives `bsep run` and `bsep report` their exit code too."""
     from bsep_sim.report.document import checks, sort_checks
     from bsep_sim.structures import checks as parts
-    k, bare = sort_checks(checks(d)), "Wall outside the cooling jacket"
-    own = {r["name"] for r in parts.of(d.res)["rows"]} - {parts.FATIGUE, bare} if d.cfg.structures is not None and d.res.regen is not None else set()
+    k, bare = sort_checks(checks(d)), BARE
+    own = {r["name"] for r in parts.of(d.res)["rows"]} - {parts.FATIGUE, BARE} if d.cfg.structures is not None and d.res.regen is not None else set()
     few = [r[0] + (f" ({r[1]})" if r[0] == bare else "") for r in k["open"] if r[0] not in own]
     n = len(k["open"]) - len(few)
     if n:
@@ -223,14 +212,14 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
         except mt.MetricError:
             return None
 
-    R, ranks = [], _ranks()
-    if not ranks:
-        notes.append("The ranks are not shown: docs/status/features.csv is not in this installation.")
+    R = []
+    if not ranks.features():
+        notes.append("The ranks are not shown: the table of the ranks is not in this installation.")
 
     def add(group, q, v, unit, status, limit, check, source):
-        why = next((w for start, w in NO_RANK.items() if q.startswith(start)), None)
-        source += f". No rank: {why}" if why else ""
-        R.append(Row(group, q, f"{v} {unit}".strip() if v is not None else "not available", status, limit, check, source, _rank(q, ranks)))
+        if q.startswith("Peak hot-wall T") and ranks.features():
+            source += ". Not ranked as validated: no wall temperature was measured on a compared engine"
+        R.append(Row(group, q, f"{v} {unit}".strip() if v is not None else "not available", status, limit, check, source, _rank(q)))
 
     R.append(verdict_row(data or ReportData(cfg, res)))
     own = {k: prof.get(k) or {} for k in ("throat_diameter", "exit_diameter", "length")}
@@ -244,7 +233,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
     st, src = hand("Thrust", "thrust")
     sized = c.thrust is not None and not c.contour_xr            # else the throat is given and the thrust follows from it
     if sized:
-        add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "config chamber.thrust. " + src)
+        add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "set in the design. " + src)
     else:
         add("Performance", "Thrust, sea level, 1-D, from the throat", _g(sm["thrust_sl"]), "N", st, "none held", "n/a", "from throat, Pc, Cf; " + src)
     if "isp_sl_delivered" in sm:
@@ -258,32 +247,32 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
     if "isp_sl_delivered" in sm:
         add("Performance", f"Isp, sea level, delivered (c* eff. {eta:g}, input)", _g(sm["isp_sl_delivered"]), "s", "UNVALIDATED", "none held", "n/a",
             f"ideal less {delivered_losses(sm)}. Mixing in c* input")
-    add("Performance", "Chamber pressure Pc", _g(o.pc / 1e5), "bar", "input", "design value", "n/a", "config operating.pc")
-    add("Performance", "O/F (oxidiser / fuel mass)", _g(o.of), "-", "input", "none held", "n/a", "config operating.of")
+    add("Performance", "Chamber pressure Pc", _g(o.pc / 1e5), "bar", "input", "design value", "n/a", "set in the design")
+    add("Performance", "O/F (oxidiser / fuel mass)", _g(o.of), "", "input", "none held", "n/a", "set in the design")
     st, src = hand("Propellant mass flow", "flow")
     f = cfg.feed
     add("Performance", "Total propellant flow", _g(res.mdot), "kg/s", st, "none held", "n/a", src)
     for nm, v, key, lab in (("Fuel", res.mdot_fuel, "mdot_fuel_max", "fuel"), ("Oxidiser", res.mdot_ox, "mdot_ox_max", "ox")):
         mx = getattr(f, key) if f else None
         lt, ck = _lim(v, hi=mx, unit="kg/s")
-        add("Performance", f"{nm} flow", _g(v), "kg/s", st, lt if mx else "none held", ck if mx else "n/a", "O/F split" + (f", limit: config feed.{key}" if mx else ""))
+        add("Performance", f"{nm} flow", _g(v), "kg/s", st, lt if mx else "none held", ck if mx else "n/a", "O/F split" + (", limit: set in the design" if mx else ""))
     st, src = hand("Propellant mass flow", "throat")
     if sized:
         size_row("Throat diameter", sm["d_t_mm"], st, "from thrust, Pc, c*. " + src, own["throat_diameter"])
     else:
-        size_row("Throat diameter, given", sm["d_t_mm"], "input", "config chamber." + ("contour_xr" if c.contour_xr else "r_t"), own["throat_diameter"])
+        size_row("Throat diameter, given", sm["d_t_mm"], "input", "set in the design, as " + ("a wall from a file" if c.contour_xr else "the throat radius"), own["throat_diameter"])
     st, src = hand("Exit radius", "exit")
     size_row(f"Exit diameter (area ratio {c.eps:g})", 2 * sm["r_e_mm"], st, src, own["exit_diameter"])
     st, src = hand("Injector face to throat length from L*", "length")
     size_row("Engine length, injector face to exit", sm["length_mm"], st, src, own["length"])
     lstar = prof.get("l_star") or {}
     lt, ck = _lim(sm["l_star_m"], lo=lstar.get("min"), unit="m")
-    add("Geometry", "Characteristic length L*", _g(sm["l_star_m"]), "m", "input", lt if lstar else "none held", ck if lstar else "n/a", "config chamber.l_star" + _own(lstar))
+    add("Geometry", "Characteristic length L*", _g(sm["l_star_m"]), "m", "input", lt if lstar else "none held", ck if lstar else "n/a", "set in the design" + _own(lstar))
 
     cooled = res.regen is not None
     if cooled:
         r2 = reg.get("r2s26_steady")
-        blind = ("R2S26 blind, other engines: coolant rise pred/meas " + r2["headline"].split("dT_pred/dT_meas ")[-1].split(" ")[0] + " (r2s26_steady)") if r2 and r2["status"].startswith("VALIDATED") else "no measured fire is held in this copy"
+        blind = ("Run blind on other engines that fired, coolant temperature rise predicted over measured: " + r2["headline"].split("dT_pred/dT_meas ")[-1].split(" ")[0] + "") if r2 and r2["status"].startswith("VALIDATED") else "no measured fire is held in this copy"
         gas = getattr(res, "gas_side_label", "Bartz as published")
         lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
         tw = sm["T_wg_max"]
@@ -305,6 +294,8 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
                 ck = f"OUTSIDE by {_g(two - hold, 3)} K in the 2-D section"
             elif ck.startswith("inside") and j.open:
                 ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low. Not checked in 2-D: {j.why}"
+            elif ck.startswith("inside") and two is not None and two > v:          # the margin is that of the hotter value
+                ck = ck.replace(f"inside by {_g(hold - v, 3)} K", f"inside by {_g(hold - two, 3)} K in the 2-D section")
             if soot_layer(of.config) and not ck.startswith("OUTSIDE"):
                 ck = f"NOT A CLEAR PASS: {SOOT_SHORT}" + (f". {ck}" if ck != "n/a" else "")
             if of.config.coating is not None:
@@ -320,18 +311,18 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
             wall_row("Peak hot-wall T (no silica layer in this design)", tw, f"1-D march, gas side {gas[:60]}")
         if "coolant_Re_min" in sm:
             v, crit, n = coolant_range(res)
-            add("Thermal", "Coolant Reynolds number, lowest", v, "-", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm. Range: NACA Report 1020 for Dittus-Boelter"
+            add("Thermal", "Coolant Reynolds number, lowest", v, "", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm. Range: NACA Report 1020 for Dittus-Boelter"
                 if "Dittus" in crit else f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm. Range: the held oxygen tests")
         from bsep_sim.heat import boiling
         b = boiling.burnout(sm)
         if b is not None:
             ck = {"PASS": "inside", "FAIL": f"OUTSIDE, {b['text']}", "REVIEW": f"NOT A CLEAR PASS, {b['text']}", "NOT CHECKED": f"NOT CHECKED, {b['text']}"}[b["status"]]
-            add("Thermal", "Critical over actual heat flux, lowest", "-" if b["margin"] is None else _g(b["margin"], 3), "-", "UNVALIDATED", f">= {boiling.LIMIT:g} (caution {boiling.CAUTION:g})", ck,
+            add("Thermal", "Critical over actual heat flux, lowest", "-" if b["margin"] is None else _g(b["margin"], 3), "", "UNVALIDATED", f">= {boiling.LIMIT:g} (caution {boiling.CAUTION:g})", ck,
                 "Meyer 1998 for alcohols" + (", the relation of Celata for water" if any(c["cfg"].coolant == "WATER" for c in res.circuits) else ""))
         tout = metric("T_coolant_out_K")
         lt = lim.source.get("T_coolant_out_limit", "none held")
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",
-            "1-D march. " + blind)
+            "1-D march: " + blind)
         from bsep_sim.engine.analysis import jacket_dp_short
         low = next((jacket_dp_short(sm, p) for p in ("fuel", "ox") if sm.get(f"{p}_jacket_dp_add_median")), "")          # above zero: too smooth for the model
         add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", f"NOT CHECKED, can read low, {low}" if low else "n/a", "Darcy march. No measurement on this engine")
@@ -353,13 +344,13 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
         from bsep_sim.structures import checks as parts
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
-            lt, ck = _lim(sm["min_sf_yield"], lo=s.required_sf_yield, unit="") if s.required_sf_yield else ("none set (structures.required_sf_yield)", "n/a")
+            lt, ck = _lim(sm["min_sf_yield"], lo=s.required_sf_yield, unit="") if s.required_sf_yield else ("none set in the design", "n/a")
             if sm.get("structures_beyond_data") and not ck.startswith("OUTSIDE"):
                 ck = "NOT CHECKED"                               # a strength, modulus or expansion is used outside its data
-            add("Structures", "Min yield safety factor, steady (hot face)", _g(sm["min_sf_yield"], 3), "-", "UNVALIDATED", lt, ck,
+            add("Structures", "Min yield safety factor, steady (hot face)", _g(sm["min_sf_yield"], 3), "", "UNVALIDATED", lt, ck,
                 "station screen, held IN718 data" + (". Wall above the held creep data" if tw > 1033 else ""))
             if "max_melan_hot" in sm:
-                add("Structures", "Hot-face Melan ratio (>1 = cyclic plasticity)", _g(sm["max_melan_hot"], 3), "-", "UNVALIDATED", "<= 1",
+                add("Structures", "Hot-face Melan ratio (>1 = cyclic plasticity)", _g(sm["max_melan_hot"], 3), "", "UNVALIDATED", "<= 1",
                     ("NOT CHECKED" if sm.get("structures_beyond_data") else "inside") if sm["max_melan_hot"] <= 1 else f"OUTSIDE by {sm['max_melan_hot'] - 1:.3g}",
                     "shakedown screen")
             lcf = parts.fatigue_row(res)
@@ -368,15 +359,16 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
         else:
             add("Structures", "Minimum yield safety factor, steady", None, "", "UNVALIDATED", "-", "n/a", "wall temperature outside the material tables")
         cl = parts.of(res)
-        bad, left = cl["failed"], len(cl["not_checked"])
+        other = {parts.FATIGUE, BARE}                           # these two have their own place on the sheet, so both counts leave them out
+        bad, left = [n for n in cl["failed"] if n not in other], len([n for n in cl["not_checked"] if n not in other])
         add("Structures", "Pressure-part checks", f"{len(bad)} failed, {left} not checked", "", "UNVALIDATED", "none failed", "OUTSIDE" if bad else parts.NOT if left else "inside",
-            "FAIL: " + ", ".join(bad) if bad else "listed by bsep checks")
+            "FAIL: " + ", ".join(bad) if bad else "each one is listed in the report and on the Structure page")
     if cooled:
         cmin, rmin = metric("channel_min_mm"), metric("rib_min_mm")
         tmin = min(float(ci["channels"].wall(x)) for ci in res.circuits for lg in ci["legs"] for x in lg.arrays()["x"]) * 1e3
         for lab, v, key, src in (("Smallest channel dimension", cmin, "channel_min", "narrowest place of the 3-D channel"),
                                  ("Minimum rib between channels", rmin, "rib_min", "lowest on the 3-D channel"),
-                                 ("Liner thickness, minimum", tmin, "liner_min", "config cooling.wall")):
+                                 ("Liner thickness, minimum", tmin, "liner_min", "set in the design")):
             L = prof.get(key) or {}
             lt, ck = _lim(v, lo=None if L.get("min") is None else L["min"] * 1e3, unit="mm")
             add("Printability", lab, _g(v, 3), "mm", "input", lt if L else "none held", ck if L else "n/a", src + _own(L))
@@ -436,9 +428,7 @@ def draw_section(ax, res):
     ax.add_patch(plt_rect((0, t), land / 2, h, "#cfd6dd"))
     ax.add_patch(plt_rect((land / 2 + w, t), land / 2, h, "#cfd6dd"))
     ax.add_patch(plt_rect((land / 2, t), w, h, "#dbe7f3"))
-    ax.text(land / 2 + w / 2, t + h / 2, "channel", ha="center", va="center", fontsize=5.5)
-    ax.text(tot / 2, t / 2, "liner", ha="center", va="center", fontsize=5.5)
-    ax.text(tot / 2, -0.08 * tot, f"hot gas below. Channel {w:.2f} x {h:.2f} mm, liner {t:.2f} mm,\nrib to the next channel {land:.2f} mm (one pitch shown)", ha="center", va="top", fontsize=6, color=MUTED)
+    ax.text(tot / 2, -0.08 * tot, f"One pitch, hot gas below. Channel (blue) {w:.2f} x {h:.2f} mm,\nliner {t:.2f} mm, rib to the next channel {land:.2f} mm", ha="center", va="top", fontsize=6, color=MUTED)
     ax.set_xlim(-0.03 * tot, 1.03 * tot)
     ax.set_ylim(-0.45 * tot, t + h + 0.05 * tot)
     ax.set_aspect("equal")
@@ -446,9 +436,9 @@ def draw_section(ax, res):
     ax.axis("off")
 
 
-def plt_rect(xy, w, h, fc):
+def plt_rect(xy, w, h, fc, ec=None, **kw):
     from matplotlib.patches import Rectangle
-    return Rectangle(xy, w, h, facecolor=fc, edgecolor=INK, lw=0.6)
+    return Rectangle(xy, w, h, facecolor=fc, edgecolor=ec or INK, lw=0.6, **kw)
 
 
 def draw_wall(ax, ds):
@@ -458,7 +448,7 @@ def draw_wall(ax, ds):
         ax.axis("off")
         return
     lim, _, _ = _limits(ds.cfg)
-    for r_, col, ls, lab in ((res, C2, "-", "hot wall, with the assumed silica layer" if ds.cfg.deposit else "hot wall"), (ds.bare, C4, "--", "hot wall, bare (no layer)")):
+    for r_, col, ls, lab in ((res, C2, "-", "hot wall, assumed silica layer" if ds.cfg.deposit else "hot wall"), (ds.bare, C4, "--", "hot wall, bare (no layer)")):
         if r_ is None or r_.regen is None:
             continue
         st = stations(r_)
@@ -473,7 +463,7 @@ def draw_wall(ax, ds):
     ax.set_xlabel("x from throat (mm)")
     ax.set_ylabel("temperature (K)")
     ax.set_title("Wall temperature, model as built (UNVALIDATED)")
-    ax.legend(loc="center left", bbox_to_anchor=(0.0, 0.40), fontsize=6, frameon=False)
+    ax.legend(loc="upper left", bbox_to_anchor=(-0.1, -0.32), ncols=2, fontsize=6, columnspacing=1.0, handlelength=1.6, frameon=False, borderaxespad=0)          # below the axis, clear of every curve
 
 
 def _style():
@@ -487,10 +477,11 @@ def svg_figures(ds):
     out = {}
     with plt.rc_context(_style()):
         for name, fn, size in (("contour", lambda a: draw_contour(a, ds.res), (5.4, 2.1)), ("section", lambda a: draw_section(a, ds.res), (5.4, 1.5)),
-                               ("wall", lambda a: draw_wall(a, ds), (5.4, 2.4))):
+                               ("wall", lambda a: draw_wall(a, ds), (5.4, 2.6))):
             fig, ax = plt.subplots(figsize=size)
             fn(ax)
             fig.tight_layout()
+            fig.add_artist(plt_rect((0, 0), 1, 1, "none", ec="none", transform=fig.transFigure))          # every drawing keeps its full width: cut to its content, the narrow section was shown with text 2 to 3 times as large
             out[name] = fg._svg(fig)
     return out
 
@@ -546,7 +537,7 @@ def caveats(ds):
                    "The bare-wall row is the same model without it. Both are UNVALIDATED.")
     if getattr(ds.res, "regen", None) is not None:
         out.append("Peak wall temperature, coolant outlet and jacket pressure drop come from a 1-D march whose gas-side basis is not validated on this engine. "
-                   "On engines that fired the model over-predicted coolant pickup (registry r2s26_steady).")
+                   "On engines that fired the model over-predicted coolant pickup.")
     return out + list(ds.notes)
 
 
@@ -586,11 +577,11 @@ def to_pdf(ds, path):
     y = top
     fig = pg.pages[0]
     with plt.rc_context(_style()):
-        for fn, h in ((lambda a: draw_contour(a, ds.res), 1.5), (lambda a: draw_section(a, ds.res), 1.35), (lambda a: draw_wall(a, ds), 2.2)):
+        for fn, h in ((lambda a: draw_contour(a, ds.res), 1.5), (lambda a: draw_section(a, ds.res), 1.35), (lambda a: draw_wall(a, ds), 1.95)):
             ax = fig.add_axes([(rx + 0.45) / Wp, 1 - (y + h - 0.32) / Hp, (rw - 0.6) / Wp, (h - 0.6) / Hp])
             fn(ax)
             y += h
-    ny = y + 0.12
+    ny = y + 0.52          # below the legend of the wall chart
     for n in caveats(ds):
         lines = pg.meas.wrap(n, rw, 6.2)
         pg.text(rx, ny, "\n".join(lines), 6.2, color="#59636e", linespacing=1.3)
