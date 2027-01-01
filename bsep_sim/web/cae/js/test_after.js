@@ -54,7 +54,7 @@
     async after() {
       this.fillIn(); const a = TM.af; if (!a) return;                    /* no frozen copy is open yet */
       if (!a.fires) { try { a.fires = (await engine.run('datafiles', { fires: true })).files.map(f => Object.assign({ path: f }, fireInfo(f))).filter(x => x.kind); } catch (e) { if (!e.superseded) C.log('Fires: ' + e.message, 'w'); a.fires = []; } }
-      if (!a.files) { try { a.files = (await engine.run('datafiles', { q: 'uploads/' })).files; } catch (e) { a.files = []; } }
+      if (!a.files) { try { a.files = (await engine.run('datafiles', { q: 'uploads/' })).files; if (a.path && /uploads\//.test(a.path) && !a.files.includes(a.path)) a.files.unshift(a.path); } catch (e) { a.files = a.files || []; } }
       if (!a.hwfiles) { try { a.hwfiles = (await engine.run('hardware_files', {})).files; } catch (e) { a.hwfiles = []; } }
       if (A.mode === 'test' && A.node === 'T6') { this.fillIn(); this.update(); }
     },
@@ -118,7 +118,7 @@
   });
   document.addEventListener('change', async e => {
     if (A.mode !== 'test' || A.node !== 'T6' || e.target.id !== 'afUpIn') return; const f = e.target.files[0], m = q('#afUpMsg'); if (!f) return; e.target.value = ''; m.textContent = 'Uploading ' + f.name + '.';
-    try { const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed'); m.textContent = 'Stored as ' + j.path + '.'; TM.af.files = (await engine.run('datafiles', { q: 'uploads/' })).files; pick(j.path); }
+    try { const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed'); m.textContent = 'Stored as ' + j.path + '.'; TM.af.files = [j.path].concat((TM.af.files || []).filter(x => x !== j.path)); pick(j.path); }      /* the list may still be on its way: the upload is chosen without it */
     catch (er) { m.textContent = ''; C.log('Upload: ' + er.message, 'e'); }
   });
 
