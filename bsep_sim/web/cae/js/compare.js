@@ -49,7 +49,7 @@
   };
   const options = () => A.versions.map(v => ['v' + v.n, 'V' + v.n + ': ' + v.label]).concat((C.studyBests ? C.studyBests() : []).map((b, i) => ['b' + i, b.name]));
   const bar = P.bar = () => {
-    const tl = q('#top>.topl'), n = C.nodeNow && C.nodeNow(), on = tl && n && !n.res && A.mode === 'design' && !A.emb && C.model && !(C.gated && C.gated(n.id)) && A.stage !== 'home'; let el = q('#vxcmp'); if (!on) { if (el) el.remove(); return; }
+    const tl = q('#top>.topl'), n = C.nodeNow && C.nodeNow(), on = tl && n && !n.res && !(C.branchView(n.id) || {}).own && A.mode === 'design' && !A.emb && C.model && !(C.gated && C.gated(n.id)) && A.stage !== 'home'; let el = q('#vxcmp'); if (!on) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'vxcmp'; } const vx = q('#vx'), up = q('.lcol', tl) ? q('#vp') : q('#top'); if (vx ? vx.previousElementSibling !== el : up.nextElementSibling !== el) { if (vx) vx.before(el); else up.after(el); }
     const B = (k, t, c) => '<button class="bt sm' + (c ? ' def' : '') + '" data-vc="' + k + '">' + t + '</button>';
     const h = '<div class="act"><b>Compare</b>' + (X ? '<span class="vxk"><i></i>This design</span><span class="vxk o"><i></i>' + H(X.name) + '</span><span class="seg">' + [['over', 'Overlay'], ['side', 'Side by side']].map(([k, t]) => '<button data-vc="' + k + '" class="' + ((k === 'side') === side ? 'on' : '') + '">' + t + '</button>').join('') + '</span>' + B('keep', X.trying ? 'Keep the change' : 'Keep this design', 1) + B('take', X.trying ? 'Go back' : 'Use ' + H(X.name)) + B('more', open ? 'Hide the table' : 'Show the table') + B('full', 'Compare designs')

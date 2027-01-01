@@ -141,7 +141,7 @@
   /* the Haynes tables of wrought IN718 reach higher than the ones a design starts with */
   const HAYNES = 1173, haynes = { get label() { return 'Use the Haynes tables, to ' + kd('T', HAYNES, 0) + ' ' + ku('T'); }, run: () => { engine.edit({ 'structures.tensile_condition': 'wrought_Haynes_plate', 'structures.expansion_condition': 'wrought_Haynes', 'structures.skip_life_without_ra': true }); C.log('Strength and expansion of wrought IN718 from the Haynes tables. They hold no reduction of area, so the fatigue life is left out.', 'k'); C.noteChange(); } };
   /* no held table reaches this wall, so the design has to get cooler */
-  const cooler = { label: 'Cool the wall: optimise the channels', run: () => C.openNode('4.13') };
+  const cooler = { label: 'Cool the wall: optimise the channels', run: () => C.openNode('4.3') };
   C.structFix = id => {
     const t = /^5\.[2-4]/.test(id) && !need() && stress(); if (!t || !(t.summary.structures_ok === 0 || t.summary.structures_ok === false)) return null; if ((t.flags || []).some(f => /no reduction of area/.test(f))) return noRA;
     const g = CAE_FIX.noData(t.flags), top = T2() && T2().summary.T_wg_max; return g && g.T > g.hi && top <= HAYNES && /718/.test(engine.cfg.liner || 'IN718') && cfgS().tensile_condition !== 'wrought_Haynes_plate' ? haynes : g && g.T > g.hi ? cooler : null;

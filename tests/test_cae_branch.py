@@ -86,10 +86,11 @@ def test_numbers_come_from_the_place_and_addresses_keep_working():
     js = (f"const S = require({json.dumps(str(JS / 'state.js'))}); S.DYN['1.4'] = () => [{{id: '1.4/of', label: 'O/F'}}];"
           "const ids = S.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(S.partsOf(k))).map(k => k.id));"
           "console.log(JSON.stringify({num: S.num('4.3'), sub: [S.num('1.1/pairs'), S.slug('1.1/pairs'), S.num('1.4/of')], back: ids.every(i => S.bySlug(S.slug(i)) === i && S.bySlug(i) === i),"
-          "one: new Set(ids.map(S.slug)).size === ids.length, gone: S.bySlug('combustion-sweeps/deleted'), stage: S.bySlug('cooling'), none: S.find('99.9')}))")
+          "one: new Set(ids.map(S.slug)).size === ids.length, gone: S.bySlug('combustion-sweeps/deleted'), stage: S.bySlug('cooling'), moved: ['4.13', '4.3/w', 'cooling-channels/widths', 'cooling-optimise-the-channels'].map(S.bySlug), none: S.find('99.9')}))")
     d = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert d["num"] == "4.2" and d["sub"] == ["1.1.3", "combustion-propellants/compare-pairs", "1.4.1"] and d["back"] and d["one"]
     assert d["gone"] == "1.4" and d["stage"] == "cooling" and d["none"] is None
+    assert d["moved"] == ["4.3"] * 4      # the pages that the channel page took in
 
 
 def test_pressure_picture_runs_over_the_jacket_alone():
@@ -123,7 +124,6 @@ def test_results_stand_beside_the_inputs(data):
     """The results of a branch are moved under its inputs, so what reads the cards of a page must look there too (branch.js, C.place)."""
     index = (WEB / "cae" / "index.html").read_text(encoding="utf-8")
     assert index.index("css/pages.css") > index.index("css/cad.css")
-    for node in ("4.3/w", "4.3/h", "4.3/hx", "4.3/split", "4.3/roof"):
-        assert data["view"][node]["side"] == ["#sec-channels"], node      # the channel is drawn beside its sizes
+    assert data["view"]["4.3"]["own"] and not any(k.startswith("4.3/") or k == "4.13" for k in data["view"])      # one page for the channels, with its inputs on it
     click = (WEB.parents[1] / "tests" / "ui" / "clickthrough.js").read_text(encoding="utf-8")
     assert "#body [id^=" not in click and "'#body .skelw" not in click

@@ -321,7 +321,7 @@
       return { id: f, name: nameOf(f), unit: unitOf(f), lo: rg[0], hi: rg[1], P: prof };
     }
     if (f === 'wall_t' && L) {  /* through-wall: hot face to coolant side, coolant at bulk T */
-      const g0 = mk(Lk('T_wg')), g1 = mk(Lk('T_wc')), tb = mk(Lk('T_b')), rg = m.ranges.wall_t || [290, 1300];
+      const g0 = mk(m.hot ? x => interp(L.x, m.hot, x) : Lk('T_wg')), g1 = mk(Lk('T_wc')), tb = mk(Lk('T_b')), rg = m.ranges.wall_t || [290, 1300];
       return { id: f, name: nameOf(f), unit: ku('T'), lo: rg[0], hi: rg[1], P: [null, [g0, g1], [tb, tb], [tb, tb]] };
     }
     let any = false;

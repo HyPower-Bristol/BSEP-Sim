@@ -7,7 +7,7 @@ facts:
   Command line: "`bsep print-limits`"
   Known error: Agrees with hand values at the throat and in the barrel. The width that the rule `gas_wall` draws behind the throat within 1.2 %
   Not covered: UNVALIDATED against printed parts. Warping, powder removal along the whole channel, and where a channel divides in two
-  Used in: "[Cooling stage](../guide/cooling.md), Print limits. [Make stage](../guide/make.md). Every study. Config `limits`, `limits_profile`"
+  Used in: "[Cooling stage](../guide/cooling.md), Channels. [Make stage](../guide/make.md). Every study. Config `limits`, `limits_profile`"
   Code: "`bsep_sim/engine/print_limits.py`, `bsep_sim/geometry/printcheck.py`, tests in `tests/test_print_limits.py`"
 ---
 # Print limits of the channels
@@ -19,7 +19,7 @@ bsep print-limits configs/demo_3kN_40bar.yaml --profile lpbf_in718
 bsep print-limits design.yaml --fit -o fitted.yaml
 ```
 
-The command exits with 3 when a limit is not met. In the app, open **Cooling, Channels, Print limits**. The app gives the roof as an overhang from vertical, which is 90° less the angle here.
+The command exits with 3 when a limit is not met. In the app, open **Cooling, Channels** and scroll to **Every limit**. The app gives the roof as an overhang from vertical, which is 90° less the angle here.
 
 | Limit | In the design file | Typical, `lpbf_in718` |
 |---|---|---|

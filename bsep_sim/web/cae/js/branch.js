@@ -50,14 +50,7 @@
     '3.3/design': V('liner lim', 'sec-matcmp', false, [['study-materials', 'Materials in this design'], ['material-whatif', 'Other liners']], 'wall_t'),
     '3.3/best': V('liner', 'sec-matbest', false, [['study-materials', 'Materials in this design'], ['optimise', 'Optimiser']], 'wall_t'),
     '4.1': V('cool tin cmd pin ff', 'sec-ccmp', false, [['coolant-props', 'Coolant']], 'coolant_t', 1),
-    '4.3': V('n hx wth wch wex hth hch hex wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']], 'coolant_t', 1),
-    '4.3/w': V('n wth wch wex wprof', 'sec-chw', ['#sec-channels'], [['channels', 'Channels']], 'wall_t', 1),
-    '4.3/h': V('n hth hch hex hprof', 'sec-chh', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t', 1),
-    '4.3/hx': V('n hx', 'sec-chx', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t', 1),
-    '4.3/split': V('n lay rib', 'sec-csp', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t'),
-    '4.3/roof': V('dir roof roofps gab fil', 'sec-crf', ['#sec-channels'], [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
-    '4.3/limits': V('lch lrib lli lroof', 'sec-plim', false, [['print-limits', 'Print limits'], ['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
-    '4.13': V('n lim', 'sec-chopt', false, [['optimise', 'Optimiser'], ['channels', 'Channels']], 'wall_t'),
+    '4.3': Object.assign(V('n hx wth wch wex hth hch hex wl wprof hprof lay rib dir roof roofps gab fil lch lrib lli lroof lim', 'sec-chs sec-plim', false, [['channels', 'Channels'], ['optimise', 'Optimiser'], ['print-limits', 'Print limits'], ['fig-printability', 'Printability']], 'wall_t', 1), { own: 1, vp: 200 }),      /* own: the page holds its inputs itself (js/channels.js), so there is no table of them beside the picture */
     '4.4': V('lay pas dirn pin ff dpj', 'sec-lay', false, [['cooling-layout', 'Jacket layout'], ['manifold-shape', 'Ring manifold']], 'press', 1),
     '4.2': V('ra sil sc hl lim', 'sec-gsb sec-gas', false, [['heat-load', 'Heat load'], ['gas-integral', 'Gas side']], 'q', 1),
     '4.5': V('cool tin n wl sc lim', 'sec-fe', true, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'wall_t', 1),
@@ -202,13 +195,13 @@
     const xy = q('#body>.xy'), ic = q('#inpcol'), top = q('#top'), tl = q('#top>.topl'), k = kid(), v = k && viewOf(k.id); if (!ic || !tl) return;
     const side = q(SIDE), col = q('#body>.xy>.lcol'), has = !!v && !k.res && !v.form && !C.gated(k.id) && rowsOf(A.stage, v).length > 0, W = q('#content').clientWidth;
     if (xy && side && col) {
-      const on = (has ? !!v.side && !v.flat : !k && !!wide()) && W > 900, two = on && (k ? !!v && (v.side === true || /^(4\.3|7\.1)$/.test(k.id)) : A.stage in LEFT), id = k ? k.id : A.stage, bn = q('#banner'); let up = q('.lcol', tl);
+      const on = (has ? !!v.side && !v.flat : !k && !!wide()) && W > 900, two = on && (k ? !!v && (v.side === true || k.id === '7.1') : A.stage in LEFT), id = k ? k.id : A.stage, bn = q('#banner'); let up = q('.lcol', tl);
       if (on && !ic.contains(side)) { const si = q('#body #sec-inputs'); if (si) ic.appendChild(si); ic.appendChild(side); ic.hidden = false; top.classList.remove('one'); } else if (!on && ic.contains(side)) xy.appendChild(side);
       if (two && !up) { up = document.createElement('div'); up.className = 'lcol'; if (bn) tl.appendChild(bn); tl.appendChild(up); up.append(...(id in LEFT ? (LEFT[id] ? col.querySelectorAll(':scope>' + LEFT[id]) : []) : [...col.children])); }
       else if (!two && up) { col.prepend(...up.children); up.remove(); if (bn) q('#body').prepend(bn); }
     }
     /* the picture is as tall as the column beside it, within reason */
-    const vp = q('#vp'), tall = has && !!v.side && !q('.lcol', tl) && !!q('.side', ic) ? Math.min(460, Math.max(A.vpH, ic.offsetHeight)) : v && v.vp ? Math.min(v.vp, A.vpH) : A.vpH; let dr = false; if (vp && vp.style.height !== tall + 'px') { vp.style.height = tall + 'px'; dr = true; }
+    const vp = q('#vp'), tall = has && !!v.side && !q('.lcol', tl) && !!q('.side', ic) ? Math.min(460, Math.max(A.vpH, ic.offsetHeight)) : v && v.vp ? Math.min(v.vp, A.vpH) : A.vpH; let dr = false; if (vp) vp.classList.toggle('low', tall < 240); if (vp && vp.style.height !== tall + 'px') { vp.style.height = tall + 'px'; dr = true; }
     /* a few inputs beside the picture would leave a blank block under them: they stand under it instead, in columns, and the picture takes the whole width */
     const w = has && W > 700 && !ic.hidden && !q('.side', ic) && ![...ic.querySelectorAll('input[type=radio]')].some(e => e.offsetParent) && rowsOf(A.stage, v).length <= 7;
     if (top.classList.contains('wide') !== !!w) { top.classList.toggle('wide', !!w); dr = true; }
@@ -218,7 +211,7 @@
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */
   const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, get structure() { return C.coolNone && C.coolNone() ? 'sec-cstart' : bare('5.1') ? 'sec-ststart' : 'sec-worst sec-lifesum sec-margins'; }, injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', igniter: 'sec-ign sec-igeng', get make() { return C.coolNone && C.coolNone() ? 'sec-cstart sec-geo' : 'sec-print sec-geo sec-mass'; } };
   const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && (!C.state || A.stage === 'cooling' || ['structure', 'make'].includes(A.stage) && C.coolNone() || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (['cooling', 'structure'].includes(A.stage) && C.coolNone()) return rules(A.stage, DRY); return pre || l.some(x => q('#' + x)) ? LCOL + '>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
-  const rowsOf = (stage, v) => v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
+  const rowsOf = (stage, v) => (v.own ? [] : v.rows).filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
     const rows = rowsOf(stage, v);
@@ -239,7 +232,7 @@
   /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
     const s = ST.SID[A.stage], foot = q('#brfoot'), old = q('#brbar'); const rp = /^r:/.test(A.node || '') ? 'r:' : ''; if (!k) { if (old) old.remove(); if (foot) foot.remove(); if (wide()) { const g = ST.TREE.find(x => x.stage === A.stage); table(g.kids, 'Branches of ' + s.n + '  ' + s.name, rp); return; } const x = q('#brparts'); if (x) x.remove(); return; }
-    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : (viewOf(k.id) === DRY ? C.noJacketAct && C.noJacketAct() : viewOf(k.id) === BARE ? C.addStruct : C.structFix && C.structFix(k.id)) || o.act, why = act && !k.res && C.gated(k.id) && !/^4\.(1|13)$/.test(k.id) ? 'No cooling result' : act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
+    const o = C.brOf(k.id), act = k.res ? { label: 'Open in Model', run: () => { A.tab = 'model'; C.selectNode(k.id); } } : (viewOf(k.id) === DRY ? C.noJacketAct && C.noJacketAct() : viewOf(k.id) === BARE ? C.addStruct : C.structFix && C.structFix(k.id)) || o.act, why = act && !k.res && C.gated(k.id) && !/^4\.[13]$/.test(k.id) ? 'No cooling result' : act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
     const html = '<button class="bt sm" id="brall">' + (k.res ? 'Results of ' : 'All of ') + s.n + ' ' + H(s.name) + '</button>' + (k.f.p ? '<button class="bt sm" data-brgo="' + rp + k.f.k.id + '">' + H(title(k.f.k)) + '</button>' : '') + '<b>' + H(title(k)) + '</b>' + (act ? '<button class="bt def" id="bract"' + (why || busy ? ' disabled' : '') + (why ? ' title="' + H(why) + '"' : '') + '>' + H(busy ? act.doing || 'Running' : act.label) + '</button>' + (busy && act.cancel ? '<button class="bt sm" id="brcancel">Cancel</button>' : '') + (why ? '<span class="hint' + (why.length > 60 ? ' why' : '') + '">' + H(why) + '</span>' : '') : '') + '<span class="sp"></span><span>Wiki:</span>' + viewOf(k.id).wiki.map(w => C.wk(w[0], H(w[1]))).join('');
     let el = old; if (!el) { el = document.createElement('div'); el.id = 'brbar'; el.className = 'brbar'; q('#content').insertBefore(el, q('#content').firstChild); }
     if (el._h !== html) { el._h = html; C.keepFocus(el, () => { el.innerHTML = html; }); q('#brall').onclick = () => (/^r:/.test(A.node || '') ? C.openResult(A.stage) : C.gotoStage(A.stage)); const b = q('#bract'), cn = q('#brcancel'); if (b) b.onclick = () => { act.run(); bar(k); }; if (cn) cn.onclick = () => { act.cancel(); bar(k); }; }
@@ -264,7 +257,7 @@
     const all = [own].concat(ST.partsOf(f.k).map(x => { const [st, w] = one(x.id, ST.find(x.id)); return [st, w && st !== 'pass' ? x.label + ': ' + w : w]; })), bad = WORST.map(w => all.find(x => x[0] === w)).find(Boolean); return bad || all.find(x => x[0] === 'pass') || own;
   };
   /* why a branch has no result for the design as it is now, or ''. What a page still holds is then of the design before, so it gives no pass and no value */
-  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.(?!14$)|5\.|7\.1(\/|$))/, GEOM = /^4\.(3\/|13$|7$)/;
+  const NEEDS = /^(3\.2$|3\.3\/(design|best)|4\.(?!14$)|5\.|7\.1(\/|$))/, GEOM = /^4\.[37]$/;
   C.noResult = id => { if (!NEEDS.test(id) || C.coolNone() && !/^[45]\./.test(id)) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
   /* one gate for a refused design: a page that rests on the cooling run shows no card at all, only why and its inputs. The pages that hold the shape of the channels stay */
   const GATE = /^(3\.2$|3\.3\/(design|best)|4\.(?!14$)|5\.[1-5]|6\.(?!5$)|7\.|8\.[23]|9\.(1|4|5|6)|11\.)/, GSTAGE = ['cooling', 'structure', 'feed', 'make'];
@@ -272,14 +265,14 @@
   const SHUT = '\n' + LCOL + '>*,' + SIDE + '>*{display:none!important}';
   const cssOf = (k, v) => rules(A.stage, v) + (C.gated(k.id) ? SHUT : '');
   /* pages that work a result out on request do not carry the verdict of the steady run */
-  const ASKED = /^(3\.3|4\.1[34]$|4\.6|4\.7)/;
+  const ASKED = /^(3\.3|4\.14$|4\.6|4\.7)/;
   const one = (id, f) => {
     const g = f.g, v = viewOf(id), o = C.brOf(id), sg = g && C.state && C.state.stages[g.stage]; if (!sg) return [null, ''];
     if (sg.status === 'off' || sg.status === 'idle' && ST.SID[g.stage].optional) return ['idle', 'Off'];
     if (o.act && o.act.busy && o.act.busy()) return ['running', o.act.doing || 'Running'];
     const k = f.p || f.k, gap = ((typeof k.input === 'function' ? k.input(engine.cfg) : k.input) || []).filter(p => { const x = p.split('.').reduce((a, y) => (a == null ? a : a[y]), engine.cfg), r = (C.ROWS[g.stage] || []).find(y => y.path === p); return (x == null || x === '') && (!r || C.rowState(r) === 'need'); }); if (gap.length) return ['need', 'Needs ' + (typeof meta === 'function' && meta(gap[0]) && meta(gap[0]).label || gap[0].split('.').pop().replace(/_/g, ' '))];
     const none = GEOM.test(id) ? '' : C.noResult(id); if (none && !(ASKED.test(id) && /\//.test(id))) return ['fail', none]; if (!none && C.gated(id)) return [null, ''];      /* no tick on a page that shows nothing */
-    if (GEOM.test(id) && C.coolFail() && (/channel width/i.test(C.coolFail()) ? /^4\.3\/w$/ : /channel (height|depth)/i.test(C.coolFail()) ? /^4\.3\/h$/ : /^$/).test(id)) return ['fail', C.coolFail()];      /* the page that holds the input to change */
+    if (GEOM.test(id) && C.coolFail() && id === '4.3' && /channel (width|height|depth)/i.test(C.coolFail())) return ['fail', C.coolFail()];      /* the page that holds the input to change */
     if (o.st) { const own = o.st(); if (own) return own; }
     if (ASKED.test(id) || GEOM.test(id) && C.noResult(id)) return [null, '']; if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
     C.FLAG_ = window.CAE_FLAG || C.FLAG_; const rs = (sg.reasons || []).filter(r => about(id, r)), bad = rs.filter(r => r.st === 'fail'), all = bad.length ? bad : rs.filter(r => r.st === 'warn');
@@ -314,7 +307,7 @@
 
   /* where the value that is missing is entered: in the table beside the picture, or on another branch */
   C.needWhere = () => {
-    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.'; if (!r) return '';      /* the reason names a setting that no row here holds */
+    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.own && r && v.rows.includes(r.k)) return 'Set it on this page.'; if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.'; if (!r) return '';      /* the reason names a setting that no row here holds */
     const to = order(k.id).find(x => { const w = viewOf(x.id); return w && w.rows.includes(r.k); }); return to ? 'Set it on <button class="bt sm" data-brgo="' + to.id + '">' + H(title(to)) + '</button>' : '';
   };
 

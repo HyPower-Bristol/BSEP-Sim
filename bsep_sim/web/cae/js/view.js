@@ -78,7 +78,8 @@
   };
   C.buildModel = () => {
     const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
-    const m = C.modelOf(engine.cfg, t1, t2), { S, L, pc, Tc } = m, c0 = t1.circuits && t1.circuits[0]; m.task = C.task;
+    const m = C.modelOf(engine.cfg, t1, t2), { S, L, pc, Tc } = m; if (C.hotWall) m.hot = C.hotWall(L);      /* the 2-D wall where a page has solved it along the engine */
+    const c0 = t1.circuits && t1.circuits[0]; m.task = C.task;
     /* structure screen (fig_stress) when the task has been run */
     const fs = A.figStress && A.figStress.key === engine.key() ? A.figStress.d : null;
     if (fs && fs.stations) { const g_ = fs.stations, [sx, vm] = sorted(g_.x_mm, arr(g_.vm_hot)), sy = sorted(g_.x_mm, arr(g_.sy_hot))[1]; m.F = { x: sx, vm, util: vm.map((v, i) => v / sy[i]) }; }
@@ -88,7 +89,7 @@
     m.ranges.mach = [0, Math.max(1, Math.ceil(ex(0, m.mach)[1] * 2) / 2)];
     m.ranges.gas_t = nice(Math.floor(ex(0, m.tgas)[0] / 50) * 50, Math.ceil(Tc / 50) * 50);
     m.ranges.wall_p = [0, Math.ceil(pc / 10) * 10];
-    m.ranges.wall_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_wg) / 10) * 10) : [290, 1300];
+    m.ranges.wall_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...(m.hot || L.T_wg)) / 10) * 10) : [290, 1300];
     m.ranges.mises = m.F ? nice(0, Math.max(...m.F.vm)) : [0, 1];
     m.ranges.util = m.F ? nice(0, Math.max(...m.F.util)) : [0, 1];
     m.ranges.coolant_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_b) / 10) * 10) : [290, 400];
@@ -121,7 +122,7 @@
       case 'mach': return reg === 'core' ? m.mach(x) : null;
       case 'gas_t': return reg === 'core' ? m.tgas(x) : null;
       case 'wall_p': return reg === 'core' ? m.pwall(x) : null;
-      case 'wall_t': { if (!sub_) return null; const Twg = near(m.L.x, m.L.T_wg), Twc = near(m.L.x, m.L.T_wc), Tb = near(m.L.x, m.L.T_b); return reg === 'liner' ? Twg + (Twc - Twg) * t : reg === 'coolant' ? Tb : reg === 'shell' ? Tb : 293; }
+      case 'wall_t': { if (!sub_) return null; const Twg = near(m.L.x, m.hot || m.L.T_wg), Twc = near(m.L.x, m.L.T_wc), Tb = near(m.L.x, m.L.T_b); return reg === 'liner' ? Twg + (Twc - Twg) * t : reg === 'coolant' ? Tb : reg === 'shell' ? Tb : 293; }
       case 'coolant_t': return sub_ && reg === 'coolant' ? near(m.L.x, m.L.T_b) : null;
       case 'q': return sub_ && reg === 'liner' ? near(m.L.x, m.L.q_MW_m2) : null;
       case 'mises': case 'util': case 'life': { if (!m.F) return null; if (f === 'life' && !m.F.life) return null; if (reg === 'liner') return f === 'mises' ? near(m.F.x, m.F.vm) : f === 'life' ? near(m.F.x, m.F.life) : near(m.F.x, m.F.util); return null; }

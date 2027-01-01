@@ -43,9 +43,7 @@ Each branch of the model tree has its own inputs, picture and main action.
 | Branch | What it shows | Main action |
 |---|---|---|
 | Coolant | this jacket with each coolant | takes the coolest wall within the limits |
-| Channels: Widths, Depths, Spiral | the dimension along the engine as points to drag or type, with the print limit drawn in | optimises the channels |
-| Channels: Split, Roof and corners, Print limits | twice the channels away from the throat, the true section, and what the printer can make | |
-| Optimise the channels | each channel input held, optimised or limited, with the material and the coolant held | optimises |
+| Channels | the sizes at the chamber, the throat and the exit, the search for better ones, and every limit | finds better channels |
 | Manifolds and jacket | layout, flow direction, pressures and flow in one channel | sizes the ring manifold |
 | Coating, Hot-wall roughness, Screens | the design with and without | switches it on or off |
 | Gas side | the heat flux split, and the hot wall if the heat load is off | saves the values |
@@ -57,6 +55,25 @@ Each branch of the model tree has its own inputs, picture and main action.
 | Wall near the injector | the head end beside a chamber that was measured | switches it on or off |
 | Channel fault | one channel that is blocked, narrowed or rough | runs the fault |
 | Thermocouples | what a thermocouple in the wall would read | predicts the readings |
+
+### Designing the channels
+
+The page **Channels** holds everything about the channels. The row of results at its top stays in view: hot wall, spare fuel pressure, jacket pressure drop, smallest channel, thinnest rib and thinnest liner, each with its limit and with the change since you started.
+
+**Set by hand.** Three sections to scale show a channel at the chamber, the throat and the exit. Drag an edge of a channel, or type the width, depth and liner under it. The results follow while you drag, and one Undo takes a drag back. A dashed outline shows the channels you started from. With a spiral the channel runs at an angle, so it is narrower across than the width you type. Both are shown.
+
+**Let the program find them.** Choose what you want, tick what may change, and press **Find better channels**. The goal is the coolest hot wall, the least pressure drop, or the trade-off between the two. The search keeps to the limits beside it and never changes the material or the coolant. When it ends, the designs it likes best are solved in full, and the first one that is better than yours is shown beside yours. If none is better, the page says so.
+
+**Compare, then take it.** The table gives the results and the sizes of both, and the optimised channels are drawn as a dashed outline on yours. Nothing changes until you press **Take the optimised channels**. **Go back to my channels** brings yours back.
+
+<figure markdown>
+![The channel page with the sections to change by hand on the left and the search on the right](../img/app/cooling-channels.webp)
+<figcaption>The channels of the demo engine, with the search beside them.</figcaption>
+</figure>
+
+**Along the engine** draws width, depth and liner from the injector to the exit with the print limits, and under it the hot wall, the rib or another result. The same points can be dragged there. **Set by more points** replaces the three sizes by as many points as you need. Roof and corners, split channels and a spiral that varies are under **More settings**. **Every limit** at the end of the page lists each limit, what this design has and where the limit comes from.
+
+The hot wall on this page is the hottest point of the 2-D wall, the value that is held to the limit. The search runs a quicker model, so the temperatures of its designs are estimates until you click one.
 
 ### Choosing the heat-load basis
 
@@ -109,7 +126,7 @@ On every engine fire it was compared with, the model predicted more coolant heat
 
 ### Split against not split
 
-**Channels > Split** can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The pressure lost where the channels split and merge is counted and has its own row. It takes a sudden change of flow area, so a tapered rib loses less, and it has not been compared with a measured channel: UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
+**Split channels**, under **More settings** on the page **Channels**, can double the channels away from the throat. **Compare split and not split** runs the other layout with the same throat section and changes the channel depth away from the throat until both jackets have the same pressure drop. The table gives channel count, peak hot wall, coolant outlet temperature, coolant speed, flow area, smallest rib and width, and the print limits. It needs a single pass layout. The pressure lost where the channels split and merge is counted and has its own row. It takes a sudden change of flow area, so a tapered rib loses less, and it has not been compared with a measured channel: UNVALIDATED. See [Regenerative cooling](../models/regen-cooling.md).
 
 ![The split and unsplit channels side by side at one jacket pressure drop](../img/app/cooling-split.webp)
 

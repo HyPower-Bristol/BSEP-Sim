@@ -170,7 +170,7 @@
     if (engine.cfg.feed && engine.cfg.feed.mdot_fuel_max != null && !L.some(x => x.metric === 'mdot_fuel_margin_kg_s')) L.push({ metric: 'mdot_fuel_margin_kg_s', op: '>=', limit: 0, source: 'Feed block: the stand fuel flow limit' });
     return L; };
   /* limits held for the design that are not solver constraints: floors on a Range, and the Structure checks on the chosen design */
-  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; const no = engine.cfg.cooling ? [['rib_min', 'rib'], ['liner_min', 'liner'], ['channel_min', 'channel size'], ['roof_min', 'overhang']].filter(x => (ld[x[0]] || {}).min == null).map(x => x[1]) : []; if (no.length) out.push(['Print limits: ' + no.join(', '), 'not checked', 'the design holds none, set them on the Print limits page of the channels']); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
+  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; const no = engine.cfg.cooling ? [['rib_min', 'rib'], ['liner_min', 'liner'], ['channel_min', 'channel size'], ['roof_min', 'overhang']].filter(x => (ld[x[0]] || {}).min == null).map(x => x[1]) : []; if (no.length) out.push(['Print limits: ' + no.join(', '), 'not checked', 'the design holds none, set them on the Channels page of Cooling']); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
   const specFor = (vars, method, goals, base) => {
     const sz = SIZE[S.size], m = method === 'grid' ? { name: 'grid', levels: sz.grid } : method === 'nsga2' ? { name: 'nsga2', popsize: sz.nsga2[0], generations: sz.nsga2[1] } : { name: 'de', popsize: sz.de[0], maxiter: sz.de[1] };
     const spec = { name: 'cae_study', description: 'Study started from BSEP-Sim/CAE on ' + (engine.cfg.name || 'the design'), variables: vars.map(v => v.choice ? { path: v.path, kind: 'choice', choices: v.choice, label: v.label } : { path: v.path, low: Math.max(v.lo, floorOf(v.path) == null ? -Infinity : floorOf(v.path)), high: Math.max(v.hi, floorOf(v.path) == null ? -Infinity : floorOf(v.path) * 1.05), kind: v.int ? 'int' : 'float', label: v.label, unit: v.unit, scale: 1, levels: method === 'grid' && v.pts ? v.n : null }),
@@ -195,7 +195,7 @@
       throw e;
     }
     if (by) { S.sel = run.id; return finish(run, 'Cancelled', 'stopped by ' + by); }
-    const n_ = run.result.r.info; if (n_.n_designs > 5 && n_.elapsed_s > 0) try { localStorage.setItem('bsepCaeDesignS', (n_.elapsed_s / n_.n_designs).toFixed(3)); } catch (e) { /* private window */ }
+    const n_ = run.result.r.info; if (n_.n_designs > 5 && n_.elapsed_s > 0) try { const was = +localStorage.getItem('bsepCaeDesignS'), one = n_.elapsed_s / n_.n_designs; localStorage.setItem('bsepCaeDesignS', (was ? (was + one) / 2 : one).toFixed(3)); } catch (e) { /* private window */ }
     finish(run, 'Completed');
   };
   const resumeRun = async run => {
@@ -247,7 +247,7 @@
   C.studyCancel = node => { const r = C.studyOf(node); if (r) cancelRun(r); };
   C.studyLimits = () => limitsNow(); C.studyLabel = n => mlabel(n); C.studyValue = (n, v) => mval(n, v); C.studyMetrics = () => { if (!A.metrics) loadMetrics(); return metricsList(); };
   /* the designs a search works out: population x inputs for the start and each round, and the check of each round. The time is that of the last runs here */
-  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), k_ = z => (z.de[0] * n + 1) * (z.de[1] + 1); return { now: S.size, rate: r, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, k_(z)])) }; }; C.studySetSize = v => { S.size = v; };
+  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), of = f => Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, f(z) + 1 + 2 * n])); return { now: S.size, rate: r, designs: of(z => Math.max(5, z.de[0] * n) * (z.de[1] + 1)), pareto: of(z => 2 * Math.floor(Math.max(8, z.nsga2[0] * n) / 2) * (z.nsga2[1] + 1)) };      /* the designs of the search, the one it starts from and a look on both sides of the best */ }; C.studySetSize = v => { S.size = v; };
   C.studyView = (host, run, head) => { const v = resultView(run); host.innerHTML = (head || '') + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
   C.setChip = (stage, k, state, o) => chipStep(() => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
     const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
