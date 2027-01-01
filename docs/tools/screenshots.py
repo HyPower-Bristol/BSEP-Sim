@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, views, design, igniter, vehicle, extension, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -143,6 +143,15 @@ def window(b, url):
         d.style.cssText='position:fixed;z-index:99999;width:24px;height:24px;border-radius:12px;background:#c8102e;color:#fff;font:600 14px/24px Arial;text-align:center;box-shadow:0 0 0 2px #fff;'
         +'left:'+(n==5?r.left+r.width/2-12:thin?r.left+r.width*0.74:r.right-34)+'px;top:'+(thin?r.top+r.height/2-12:n==5||n==4?r.top+r.height*0.75:r.top+8)+'px';document.body.appendChild(d);return n+' ok'}))(%s)""" % json.dumps(BADGES)))
     b.shot(OUT / "window.webp")
+
+
+def views(b, url):
+    """A page with its own views under the engine."""
+    open_demo(b, url)
+    b.size(1440, 1000, 1.5)
+    branch(b, "2.2/throat")
+    checked(b)
+    b.shot(OUT / "views-page.webp")
 
 
 def entry(b, tab, name):
@@ -575,12 +584,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, sector=sector, cfd=cfd, clips=clips, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, cfd=cfd, clips=clips, stand=stand, home=home, window=window, views=views, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, views, design, igniter, vehicle, extension, feed, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

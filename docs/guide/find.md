@@ -4,6 +4,8 @@ Every branch of the app and what it is for, in the order of the tree on the left
 
 The name of a stage opens an overview with a few cards and a list of its branches. A click on a branch shows its own inputs and results. Some branches open further, for example Pressure parts and joints into proof, buckling and creep.
 
+How to read the pictures, and how to compare two designs, is in [Read the pictures of a page](views.md).
+
 ## Design
 
 ### 1 Combustion

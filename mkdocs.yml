@@ -122,6 +122,7 @@ nav:
   - User guide:
       - guide/index.md
       - Find a feature: guide/find.md
+      - Read the pictures of a page: guide/views.md
       - The app: ui.md
       - Design stages:
           - 1 Combustion: guide/combustion.md

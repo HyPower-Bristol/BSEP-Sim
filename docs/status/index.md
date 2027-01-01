@@ -32,9 +32,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 3 | 37 | 3 | 0 |
+| Views of results | 0 | 3 | 40 | 3 | 0 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **145** | **93** | **42** | **3** |
+| **All** | **3** | **145** | **96** | **42** | **3** |
 
 ## Learning and basic performance
 
@@ -355,6 +355,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W41 | Build-up animation of the engine with coolant flow from the cooling results, played in the 3-D view and saved as video | 3 Works, unchecked |  | First cooling circuit only. Flow is slowed by a stated factor. Saved as video in Chromium and Firefox 162 and WebKitGTK 2.52. Safari on a Mac is untested |
 | W42 | One solid engine with true surfaces for the Full render look, Blender renders and the build-up | 3 Works, unchecked |  | Not validated against anything. A look model, not the CAD parts, and nothing decorative is strength checked. Needs build123d (-e '.[solid]') |
 | W43 | Cooled wall in 3-D: half of the engine cut along its axis, the throat and the cells of the solver | 3 Works, unchecked | test:tests/test_cfd_cht_sector.py | View only, of the solver in H22. Channel places follow the helix. Straight channels are covered by a test. Divided channels were looked at, no test |
+| W44 | Views made for each page of the tree: sections to scale, 3-D cuts and charts that follow the inputs, with labels that lead to the input | 3 Works, unchecked |  | Schematic views say so. Looked at in Chromium on a laptop and a phone size. Numbers come from the same results as the tables, not checked one by one |
+| W45 | Engine picture that marks what the page is about, with its numbers, and a small copy that stays in sight while scrolling | 3 Works, unchecked |  | Design, Studies, Results and Test mode. In Test mode the numbers are those of the frozen copy |
+| W46 | Compare the open design with an earlier version, an optimised design or an example, drawn over it or side by side, on every page | 3 Works, unchecked |  | One other design at a time |
 
 ## Cross-cutting
 
