@@ -128,9 +128,9 @@
   /* ---------------- mesh viewer ---------------- */
   const VS = 'attribute vec3 aP;attribute vec3 aN;uniform mat4 uMVP;varying vec3 vN;varying vec3 vP;void main(){vN=aN;vP=aP;gl_Position=uMVP*vec4(aP,1.0);}';
   /* the mesh is closed, so where a cut opens it the back faces are the inside of the metal: they are drawn in one flat colour and read as the cut face */
-  const FS = 'precision highp float;varying vec3 vN;varying vec3 vP;uniform vec3 uCol;uniform vec3 uCut;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uRight;uniform vec2 uAx;uniform float uOn;uniform float uZ;uniform float uOv;uniform float uBed;'
+  const FS = 'precision highp float;varying vec3 vN;varying vec3 vP;uniform vec3 uCol;uniform vec3 uCut;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uRight;uniform vec2 uAx;uniform float uOn;uniform float uZ;uniform float uOv;uniform float uBed;uniform float uHot;'
     + 'void main(){if(uOn>0.5&&dot(vP.xy,uAx)>0.0)discard;if(vP.z>uZ)discard;if(!gl_FrontFacing){gl_FragColor=vec4(uCut,1.0);return;}'
-    + 'vec3 n=normalize(vN),c=uCol;if(uOv>0.5&&n.z<-0.02&&vP.z>uBed){float t=clamp((90.0-degrees(acos(clamp(-n.z,-1.0,1.0))))/45.0,0.0,1.0);c=t<0.5?mix(vec3(0.20,0.42,0.78),vec3(0.95,0.80,0.25),t*2.0):mix(vec3(0.95,0.80,0.25),vec3(0.80,0.12,0.10),t*2.0-1.0);}if(dot(n,uEye)<0.0)n=-n;vec3 k=normalize(uEye+0.55*uUp-0.5*uRight);float d=max(dot(n,k),0.0),s=pow(max(dot(n,normalize(k+uEye)),0.0),40.0);gl_FragColor=vec4(c*(0.34+0.72*d)+0.14*s,1.0);}';
+    + 'vec3 n=normalize(vN),c=uCol;if(uOv>0.5&&n.z<-0.02&&vP.z>uBed){float t=clamp((90.0-degrees(acos(clamp(-n.z,-1.0,1.0))))/45.0,0.0,1.0);c=t<0.5?mix(vec3(0.20,0.42,0.78),vec3(0.95,0.80,0.25),t*2.0):mix(vec3(0.95,0.80,0.25),vec3(0.80,0.12,0.10),t*2.0-1.0);}if(dot(n,uEye)<0.0)n=-n;vec3 k=normalize(uEye+0.55*uUp-0.5*uRight);float d=max(dot(n,k),0.0),s=pow(max(dot(n,normalize(k+uEye)),0.0),40.0);gl_FragColor=vec4(c*(0.34+0.72*d)+0.14*s,1.0);if(uHot>0.0&&vP.z>uZ-uHot)gl_FragColor=vec4(mix(vec3(1.0,0.42,0.05),vec3(1.0,0.93,0.62),clamp((vP.z-uZ)/uHot+1.0,0.0,1.0)),1.0);}';
   const hexRGB = h => { const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255) : null; };
   class Mesh {
     constructor(host, name, prog) {

@@ -307,6 +307,8 @@ FINISH = {                                                                    # 
     "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1000),
     "make-engraving": ("9.15", "engraving", dict(marks=[dict(text="BSEP", place="chamber", mode="cut", size=0.014, depth=1e-3, angle=40)]), "#sec-engrave", 800),
     "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 800),
+    "make-print-check": ("9.16", "mount", dict(type="lugs"), "#sec-plate", None),
+    "make-views": ("9.13", "mount", dict(type="gimbal"), "#vx", None),
 }
 
 
@@ -321,9 +323,9 @@ def finish(b, url, only=None):
         time.sleep(1)
         branch(b, node)
         b.js("(e=>e&&/3-D/.test(e.textContent)&&e.click())(document.querySelector('#bract'))")
-        b.wait(ENGINE, 180)
+        b.wait(ENGINE if height else "CAE.HERO.settled()", 180)
         time.sleep(3)
-        b.shot(OUT / f"{name}.webp", f"#vp,{sel}", height=height)
+        b.shot(OUT / f"{name}.webp", f"#vp,{sel}" if height else sel, height=height)
     if only and "make-full-render" not in only:
         return
     open_demo(b, url)

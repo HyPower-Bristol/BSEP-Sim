@@ -234,6 +234,11 @@ The coolant is drawn as streaks on a dark background. Their colour is the coolan
 <figcaption>A gimbal mount. The card gives the loads and the room needed to swing.</figcaption>
 </figure>
 
+<figure markdown>
+![Close-ups of the lug, the pivot, the swing and the flange](../img/app/make-views.webp)
+<figcaption>The drawings under the main picture follow the kind of mount and its sizes.</figcaption>
+</figure>
+
 A gimbal or trunnion mount also checks the actuators against the flange and rings over the whole swing. The thrust plate and the pivot head can be saved as STL. Equal sharing of load is assumed, with no friction, inertia, thrust offset or vibration. The mount parts have [strength checks](#mount-and-flange-strength), UNVALIDATED. The rules are on the [CAD parts page](../models/cad-parts.md#mounting).
 
 ## Isogrid
@@ -287,9 +292,14 @@ Never passed: the chamber wall under lugs as a whole (only its bending between t
 
 ## Print check
 
-The last page of the stage shows the finished engine nozzle up on the build plate, as it is printed, with its mounts, ports, ribs and lettering. An arrow gives the build direction. Turn it by dragging, cut it open, colour the overhang, or move the slider to see it grow layer by layer.
+The last page of the stage shows the finished engine nozzle up on the build plate, as it is printed, with its mounts, ports, ribs and lettering. An arrow gives the build direction. Turn it by dragging, cut it open, colour the overhang, or move the slider to stop at any layer. **Play the print** grows the engine layer by layer. The newest layer glows, and each problem lights up with its name when the print reaches it. Play goes slower there, so there is time to read it.
 
-Until the **Engine assembly** is built as a part, the picture is a drawing and the verdict reads NOT CHECKED. **Build the engine part** makes the part, which needs PicoGK on a Mac or Windows. The page then lists its checks in groups:
+<figure markdown>
+![The finished engine standing nozzle up on the build plate, with the verdict and the checks beside it](../img/app/make-print-check.webp)
+<figcaption>The demo engine with side lugs, before its part is built. Nothing is passed yet.</figcaption>
+</figure>
+
+Until the **Engine assembly** is built as a part, the picture is a look model, whose flange outline, ribs and lips can differ from the part, and the verdict reads NOT CHECKED. **Build the engine part** makes the part, which needs PicoGK on a Mac or Windows. The page then lists its checks in groups:
 
 | Group | What it holds |
 |---|---|
