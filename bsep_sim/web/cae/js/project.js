@@ -43,7 +43,7 @@
       + '<div style="margin-top:10px"><label for="pkN">Notes</label><br><textarea id="pkN" rows="5" style="width:100%"></textarea></div><div id="pkL" style="max-height:30vh;overflow:auto"></div></div>', [['Show what goes in', 'ok', 1], ['Cancel', 'cancel']], { w: 600, on: (k, m) => {
         if (k !== 'ok') return;
         const ok = q('[data-b="ok"]', m), box = q('#pkL', m);
-        const b = Object.assign(engine.body(), { hardware: q('#pkHw', m).value || null, measured: [...q('#pkM', m).selectedOptions].map(o => o.value), report: q('#pkR', m).checked, versions: q('#pkV', m).checked ? n : null, notes: q('#pkN', m).value });
+        const b = Object.assign(engine.file(), { hardware: q('#pkHw', m).value || null, measured: [...q('#pkM', m).selectedOptions].map(o => o.value), report: q('#pkR', m).checked, versions: q('#pkV', m).checked ? n : null, notes: q('#pkN', m).value });
         const now = JSON.stringify(b);
         if (box.dataset.seen !== now) {                                   // the list first. A change after it asks for the list again
           api('POST', '/api/project/contents', b).then(d => {

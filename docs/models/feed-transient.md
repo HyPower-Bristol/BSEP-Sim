@@ -51,7 +51,7 @@ p = p_{amb} + \frac{m \, \gamma \, R \, T_c}{V} \tag{3}
 
 \(R T_c\) and the frozen \(\gamma\) are those of the collected mixture itself, burnt at the chamber pressure. The factor \(\gamma\) is there because the volume is closed: the gas does no work, so it ends hotter than in the chamber.
 
-The result estimates the even pressure, and the real one can be higher or lower. Liquid that has not evaporated burns slowly and lowers it. A pressure wave or a detonation can go higher at one place, and so can a cold, dense gas. None of these is worked out, so it is UNVALIDATED. For 10.5 g in 549 cm³ the estimate is 1 to 5 % above an equilibrium at constant volume (Cantera), at mixture ratios of 0.7 to 3.6.
+The result is an estimate of the even pressure, and the real peak can be lower or higher. Liquid that has not evaporated burns slowly and lowers it. A pressure wave or a detonation can go higher at one place, and so can a cold, dense gas. None of these is worked out, so it is UNVALIDATED. For 10.5 g in 549 cm³ the estimate is 1 to 5 % above an equilibrium at constant volume (Cantera), at mixture ratios of 0.7 to 3.6.
 
 It is worked out only if you give the time of the igniter, a delay above 0 and the volume behind the pipes. Without them the result says that the screen did not run.
 
