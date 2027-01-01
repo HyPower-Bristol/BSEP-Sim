@@ -21,6 +21,7 @@ cad/outlet.py,test_outlet.py,cad-parts.md,test:tests/test_outlet.py::test_sectio
 cad/params.py,test_cad.py,,test:tests/test_cad.py::test_split_nose_position_by_hand,alpha
 cad/plates.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_built_plate_matches_the_block_and_the_hand_volume,
 cad/preview.py,,,no-numbers,alpha
+cad/sketch.py,test_cae_print_check.py,cad-parts.md,no-numbers,
 cad/solid.py,test_solid.py,cad-parts.md,no-numbers,
 cad/stl_check.py,test_cad_stl_check.py,stl-check.md,test:tests/test_cad_stl_check.py::test_a_tube_by_hand,
 cad/stl_geometry.py,test_cad_stl_geometry.py,stl-geometry.md,test:tests/test_cad_stl_geometry.py::test_a_jacket_by_hand,
