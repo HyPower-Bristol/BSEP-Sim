@@ -43,7 +43,7 @@
   /* the wall cut across at a station (V.cell), one channel and half a rib on each side, with the labels in a column on the right. l: [point in (t, y), text, feature, tone] */
   const cell = (d, m, x, o) => {
     const narrow = d.W < 520, c = V.cell(d, m, x, { n: 1, gas: o.gas == null ? 1.1 : o.gas, pad: [o.top || 22, narrow ? d.W * 0.52 : d.W * 0.5, 10, o.left || (narrow ? 8 : 40)], liner: o.liner, fill: o.fill }); if (!c) return null;
-    c.e = c.half * c.r; c.tx = Math.max(...[c.tw, c.tw + c.h, c.H].map(y => d.X(c.at(c.e, y)[0]))) + (narrow ? 12 : 44); return c;
+    c.e = c.half * c.r; c.tx = Math.max(...[c.tw, c.tw + c.h, c.H].map(y => d.X(c.at(c.e, y)[0]))) + (narrow ? 26 : 44); return c;
   };
   /* broken into lines that fit w px */
   const wrap = (t, w) => t.split(' ').reduce((l, s) => { const last = l[l.length - 1]; if (last && (last.length + s.length + 1) * 6.6 <= w) l[l.length - 1] = last + ' ' + s; else l.push(s); return l; }, []);
@@ -181,7 +181,7 @@
       const heat = vm <= sh ? [[0, 0], [-vm, -vm]] : [[0, 0], [-sh, -sh], [-vm, -sh]], cool = over ? [heat[heat.length - 1], [-vm + sh + sc, sc], [0, sc]] : [heat[heat.length - 1], [0, vm <= sh ? 0 : res]];
       d.path(heat, { c: 'var(--crit)', w: 2.4 }); d.path(cool, { c: '#1d4ed8', w: 2.4 });
       say(d, d.X(-vm) + 2, d.Y(-Math.min(sh, vm)) + 16, 'End of the fire', { a: 'start', c: 'bad' }); say(d, d.X(0) - 4, d.Y(over ? sc : Math.max(res, 0)) - (over ? 20 : 8), over ? 'Yields again when cold' : 'Cold: stays elastic', { a: 'end', c: 'mod' });
-      say(d, d.X(d.x0 * 0.4), d.Y(sc * 0.45), 'Melan ratio ' + fmt(mel, 2) + (mel > 1 ? ': plastic cycling' : ': shakes down'), { b: 1, c: mel > 1 ? 'bad' : 'ink' });
+      say(d, over ? d.X(-vm + sh + sc * 0.3) + 14 : d.X(d.x0 * 0.4), d.Y(sc * (over ? 0.3 : 0.45)) + 4, 'Melan ratio ' + fmt(mel, 2) + (mel > 1 ? ': plastic cycling' : ': shakes down'), { a: over ? 'start' : 'middle', b: 1, c: mel > 1 ? 'bad' : 'ink' });
     }
   };
 

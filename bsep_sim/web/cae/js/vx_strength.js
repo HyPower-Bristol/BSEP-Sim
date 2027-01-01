@@ -44,7 +44,7 @@
   /* the wall cut across at a station, one channel, its labels in a column. l: [point (t, y) in mm, lines, feature, tone] */
   const cell = (d, m, x, o) => {
     o = o || {}; const narrow = d.W < 520, c = V.cell(d, m, x, { n: 1, gas: o.gas == null ? 1.1 : o.gas, pad: [o.top || 22, narrow ? d.W * 0.52 : d.W * 0.5, o.bot || 10, o.left || (narrow ? 26 : 50)], liner: o.liner, fill: o.fill }); if (!c) return null;
-    c.e = c.half * c.r; c.tx = Math.max(...[c.tw, c.tw + c.h, c.H].map(y => d.X(c.at(c.e, y)[0]))) + (narrow ? 12 : 40); c.px = (t, y) => P(d, c.at(t, y));
+    c.e = c.half * c.r; c.tx = Math.max(...[c.tw, c.tw + c.h, c.H].map(y => d.X(c.at(c.e, y)[0]))) + (narrow ? 26 : 40); c.px = (t, y) => P(d, c.at(t, y));
     c.labels = l => column(d, c.tx, l.filter(Boolean).map(a => [c.px(a[0][0], a[0][1]), a[1], a[2], a[3]])); return c;
   };
   const noCell = 'The cooling run has no result for this design.';
@@ -418,7 +418,7 @@
       if (al != null) d.path(ell(al), { c: '#1d4ed8', w: 2, dash: '6 3', close: true });
       d.path([[-half, 0.8 * t], [half, 0.8 * t]], { c: 'bad', dash: '3 4' });
       d.dim([-half, 0], [-half, t], -4, '', {}); say(d, d.X(-half) + 8, d.Y(t / 2) + 4, 'liner ' + C.mmT(t, 2), { a: 'start', f: 'ts' }); say(d, d.X(half) - 6, d.Y(0.8 * t) - 5, '0.8 of the wall, counted as through', { a: 'end', c: 'bad' });
-      say(d, 8, d.Y(-0.3 * t) + 4, 'Gas, hot face, 2-D ' + C.T(r.T_wg), { a: 'start' }); say(d, 8, d.Y(1.25 * t) + 4, 'Coolant side ' + C.T(r.T_wc), { a: 'start' });
+      say(d, d.X(-half) + 8, d.Y(-0.3 * t) + 4, 'Gas, hot face, 2-D ' + C.T(r.T_wg), { a: 'start' }); say(d, d.X(-half) + 8, d.Y(1.25 * t) + 4, 'Coolant side ' + C.T(r.T_wc), { a: 'start' });
       para(d, 8, d.H - 8, [al != null ? ['Dashed: largest flaw that survives ' + f.n_fires + ' fires, ' + C.mmT(al, 3) + ' deep, ' + C.mmT(2 * al / asp, 3) + ' long', { b: 1, f: 'fires', c: 'mod' }] : ['No largest flaw: no station lies inside the crack growth data', { b: 1, c: 'bad' }],
         a0 != null ? ['Dark: your flaw, ' + C.mmT(a0, 3) + ' deep' + (isNum(f.fires) ? ', lasts ' + fmt(f.fires, 0) + ' fires' : ''), { c: isNum(f.fires) && f.fires < f.n_fires ? 'bad' : 'ink' }] : ['No flaw depth is given (structures.flaw.depth), so none is drawn', { c: 'soft' }], ['Strain range of a fire ' + fmt(r.strain * 100, 2) + ' %', { f: 'ts', c: 'soft' }]], { up: true });
     }
