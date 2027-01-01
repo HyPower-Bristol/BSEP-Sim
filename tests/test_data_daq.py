@@ -433,7 +433,7 @@ def test_names_and_units_from_a_file_are_text_in_the_charts():
     code = r"""
 const fs = require('fs'), made = [];
 const node = () => { const n = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, on: {}, kids: [], appendChild(c) { this.kids.push(c); }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; }, offsetWidth: 50, clientWidth: 600, getBoundingClientRect: () => ({ left: 0, width: 600 }), isConnected: true }; made.push(n); return n; };
-global.window = global; global.document = { createElement: node };
+global.window = global; global.document = { createElement: t => (t === 'canvas' ? { getContext: () => ({ measureText: s => ({ width: 6 * s.length }) }) } : node()), body: {} }; global.getComputedStyle = () => ({ fontFamily: 'x' });
 global.KIND = { T: { u: () => 'K', to: v => v }, P: { u: () => 'bar', to: v => v } }; global.fmt = v => String(v); global.niceTicks = (a, b) => [a, b];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 global.CAE = { el: (n, a, t) => Object.assign(node(), { tag: n, text: t }), cv: x => x, interp: (x, y, v) => y[0], H: esc, A: {}, conv: () => null };
