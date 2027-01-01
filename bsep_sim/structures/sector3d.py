@@ -261,8 +261,12 @@ def _properties(res):
     return P, dict(T=grid, E=E, nu=nu, strain=e)
 
 
+def _mises(c):
+    return np.sqrt(0.5 * ((c["xx"] - c["rr"]) ** 2 + (c["rr"] - c["tt"]) ** 2 + (c["tt"] - c["xx"]) ** 2) + 3 * (c["xr"] ** 2 + c["rt"] ** 2 + c["tx"] ** 2))
+
+
 def stresses(res, s, ib, T, bc=None, table=None):
-    """dict(u, S (6, vertices) [Pa] in x, r, theta axes: xx, rr, tt, xr, rt, tx, vm) of the elastic solve."""
+    """dict(u, field (the same stresses on every node of the quadratic bricks), S (6, vertices) [Pa] in x, r, theta axes: xx, rr, tt, xr, rt, tx, vm) of the elastic solve."""
     from skfem import Basis, BilinearForm, ElementHex2, ElementVector, FacetBasis, LinearForm, asm
     from skfem.helpers import ddot, dot, sym_grad, trace
     from scipy.sparse.linalg import splu
@@ -306,12 +310,12 @@ def stresses(res, s, ib, T, bc=None, table=None):
     # stresses at the nodes: least-squares projection on the quadratic brick, which keeps the gradient through the thin liner
     nb = Basis(s.mesh, ElementHex2(), intorder=4)
     mass = splu(asm(BilinearForm(lambda a, b, w: a * b), nb).tocsc())
-    out = {k: mass.solve(asm(LinearForm(lambda t, w: w["v"] * t), nb, v=S[a, b]))[nb.nodal_dofs[0]]
-           for k, (a, b) in dict(xx=(0, 0), rr=(1, 1), tt=(2, 2), xr=(0, 1), rt=(1, 2), tx=(2, 0)).items()}
-    out["vm"] = np.sqrt(0.5 * ((out["xx"] - out["rr"]) ** 2 + (out["rr"] - out["tt"]) ** 2 + (out["tt"] - out["xx"]) ** 2)
-                        + 3 * (out["xr"] ** 2 + out["rt"] ** 2 + out["tx"] ** 2))
+    field = {k: mass.solve(asm(LinearForm(lambda t, w: w["v"] * t), nb, v=S[a, b]))
+             for k, (a, b) in dict(xx=(0, 0), rr=(1, 1), tt=(2, 2), xr=(0, 1), rt=(1, 2), tx=(2, 0)).items()}
+    out = {k: v[nb.nodal_dofs[0]] for k, v in field.items()}
+    out["vm"] = _mises(out)
     vertex = u[vb.nodal_dofs]                                            # (3, corner nodes)
-    return dict(u=vertex, **out)
+    return dict(u=vertex, field=field, **out)
 
 
 POINTS = dict(hot_channel=("hot face, over the channel", "c", 0), hot_rib=("hot face, over the middle of the rib", "r", 0),
@@ -539,34 +543,45 @@ def against_2d(d, res):
     return dict(rows=rows, why="")
 
 
-def surface(d, res):
-    """The outside of the sector for a picture: quads of node numbers (corners in order round each), node positions [mm] along the engine, across the
-    pitch and up towards the gas (the hot face over the channel is 0), and at each node T [K], vm, hoop and axial [MPa] and use, von Mises over yield (None outside the strength data)."""
+def surface(d, res, sub=4):
+    """The outside of the sector for a picture. Every brick face is cut into sub x sub quads and the quadratic fields of the solve are read at their
+    corners. quads: point numbers in order round each, side: the flat side of the sector each quad lies on, p [mm]: along the engine, across the pitch and
+    up towards the gas (the hot face over the channel is 0), at each point T [K], vm, hoop and axial [MPa] and use, von Mises over yield (None outside the
+    strength data). lines: the brick edges as pairs of points, rim: those between two sides. angle [rad] and axis [mm]: the next channel is
+    this one turned by angle round the line at y = 0, z = axis."""
+    from skfem import ElementHex2, FacetBasis
     s, st = d["sector"], d["stress"]
-    f = s.mesh.facets[:, s.mesh.boundary_facets()]
-    nodes, quads = np.unique(f, return_inverse=True)
-    quads = quads.reshape(f.shape)
-    grid = s.index[:, nodes][:, quads]                                   # (3, 4, quads)
-    mid = grid.mean(axis=1, keepdims=True)
-    up = grid > mid
-    flat = np.argmin(np.ptp(grid, axis=1), axis=0)                       # the axis a quad does not span
-    a, b = np.where(flat == 0, 1, 0), np.where(flat == 2, 1, 2)
-    k = np.arange(quads.shape[1])
-    ua, ub = up[a, :, k].T, up[b, :, k].T
-    quads = np.take_along_axis(quads, np.argsort(np.where(ub, 3 - ua, ua), axis=0, kind="stable"), axis=0)
-    x, y, z = s.mesh.p[:, nodes]
+    fac = s.mesh.boundary_facets()
+    grid = s.index[:, s.mesh.facets[:, fac]]                             # (3, 4, facets)
+    flat = np.argmin(np.ptp(grid, axis=1), axis=0)                       # the axis a face does not span
+    _, side = np.unique(np.stack([flat, np.take_along_axis(grid[:, 0], flat[None], axis=0)[0]]), axis=1, return_inverse=True)
+    m, g = sub + 1, np.linspace(0.0, 1.0, sub + 1)
+    fb = FacetBasis(s.mesh, ElementHex2(), facets=fac, quadrature=(np.stack([np.tile(g, m), np.repeat(g, m)]), np.ones(m * m)))
+    at = lambda v: np.asarray(fb.interpolate(v)).ravel()                                                     # noqa: E731
+    X = np.asarray(fb.global_coordinates()).reshape(3, -1)
+    _, first, same = np.unique(np.round(X / 1e-9).astype(np.int64), axis=1, return_index=True, return_inverse=True)
+    same = same.reshape(len(fac), m, m)
+    quads = np.stack([same[:, :-1, :-1], same[:, :-1, 1:], same[:, 1:, 1:], same[:, 1:, :-1]], axis=-1).reshape(-1, 4)
+    edge = np.stack([same[:, 0], same[:, -1], same[:, :, 0], same[:, :, -1]], axis=1)                        # (faces, 4, m)
+    pair = np.sort(np.stack([edge[..., :-1], edge[..., 1:]], axis=-1), axis=-1)
+    lines, where = np.unique(pair.reshape(-1, 2), axis=0, return_inverse=True)
+    who = np.repeat(side.ravel(), 4 * sub)
+    lo, hi = np.full(len(lines), 10**6), np.full(len(lines), -1)
+    np.minimum.at(lo, where.ravel(), who), np.maximum.at(hi, where.ravel(), who)
+    x, y, z = X[:, first]
     face = np.nonzero((s.index[1] == 0) & (s.index[2] == s.grid[2] // 2))[0]
     face = face[np.argsort(s.index[0, face])][len(face) // 2]            # over the middle of the channel
     t0, r0 = math.atan2(s.mesh.p[2, face], s.mesh.p[1, face]), math.hypot(s.mesh.p[1, face], s.mesh.p[2, face])
     pos = np.stack([x - d["x"], -(-math.sin(t0) * y + math.cos(t0) * z), r0 - (math.cos(t0) * y + math.sin(t0) * z)]) * 1e3
-    P, vm, use = _properties(res)[0], st["vm"][nodes], []
+    T, c = at(d["T"])[first], {k: at(v)[first] for k, v in st["field"].items()}
+    P, vm, use = _properties(res)[0], _mises(c), []
     P.take()
-    for q, v in zip(nodes, vm):
-        sy = P.Sy(float(d["T_vertex"][q]))
-        use.append(None if P.take() else float(v / sy))
+    for q, v in zip(T, vm):
+        sy = P.Sy(float(q))
+        use.append(None if P.take() else round(float(v / sy), 4))
     r_ = lambda v, n: np.round(np.asarray(v, float), n).tolist()                                             # noqa: E731
-    return dict(quads=quads.T.tolist(), p=r_(pos.T, 4), T=r_(d["T_vertex"][nodes], 2), vm=r_(vm / 1e6, 2), hoop=r_(st["tt"][nodes] / 1e6, 2), axial=r_(st["xx"][nodes] / 1e6, 2),
-                use=[None if v is None else round(v, 4) for v in use])
+    return dict(quads=quads.tolist(), side=np.repeat(side.ravel(), sub * sub).tolist(), p=r_(pos.T, 4), T=r_(T, 2), vm=r_(vm / 1e6, 2), hoop=r_(c["tt"] / 1e6, 2),
+                axial=r_(c["xx"] / 1e6, 2), use=use, lines=lines.tolist(), rim=lines[lo != hi].tolist(), angle=float(s.angle), axis=r0 * 1e3)
 
 
 def shape(d, res):

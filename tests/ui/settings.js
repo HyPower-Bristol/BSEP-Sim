@@ -34,7 +34,7 @@ async function open(browser, bad, preset = 'demo_3kN_40bar') {
 }
 const quiet = (page, max = 60000) => page.evaluate(async max => { const sl = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now(); await sl(350); let calm = 0;
   while (Date.now() - t0 < max && calm < 3) { const busy = Object.values(CAE.A.tk).some(t => t && t.busy) || CAE.study.runs.some(r => r.status === 'Running') || (engine.s.valid.ok && !engine.s.serverError && !(engine.ready2() || CAE.coolNone())) || [...document.querySelectorAll('#body .skelw')].some(e => e.offsetParent); calm = busy ? 0 : calm + 1; await sl(120); } return calm >= 3; }, max);
-const SKIP = /brgo=|#brall|\[f=|\[c=(rainbow|perc)|\[n=(12|24|48|96)\]|\[v3=|\[act=|openEmb=|goto=|#nextbtn|#freezeBtn|btn-x|v3=rec|cvx=video/;      // links, menus and files that other tests cover
+const SKIP = /brgo=|#brall|\[f=|\[c=(rainbow|perc)|\[n=(12|24|48|96|256)\]|\[v3=|\[act=|openEmb=|goto=|#nextbtn|#freezeBtn|btn-x|v3=rec|cvx=video/;      // links, menus and files that other tests cover
 const group = k => { const m = /\[([a-z0-9]+)=([^:&\]]+:)?/i.exec(k); return /mcmp=|mpk=|nzuse=|plpt=|pruse=|ccuse=|gal=|cadsel=|wiget=|prset=|mcmpadd=|rnfe=|vrestore=|vshow=/.test(k) && m ? k.split(' ')[0] + ' ' + m[1] + (m[2] || '') : null; };
 (async () => {
   const b = await chromium.launch(), bad = [], rec = []; let pg, seen = new Set(), groups = {}, base, files = 0;

@@ -35,3 +35,4 @@ table.q.cad-c td{vertical-align:top}table.q.cad-c .hint{padding:0;white-space:no
 #engBox .v3h{font-weight:bold;margin:6px 0 3px}
 #engBox .v3l{display:inline-block;margin-right:16px}
 #engBox .eng-warn{color:var(--bad-ink)}
+.s3box{position:relative;border:1px solid #dfe2e7}.s3box .cad-v{height:clamp(280px,min(58vh,90vw),680px);background:#fff;margin-right:100px}.s3sc{position:absolute;right:14px;top:16px;bottom:22px;width:78px;pointer-events:none}.s3nm{font-size:11.5px;color:var(--ink);text-align:right;white-space:nowrap;position:absolute;right:0}.s3bar{position:absolute;top:26px;bottom:0;left:0;width:16px;outline:1px solid var(--ink2)}.s3bar>*{position:absolute;left:23px;transform:translateY(-50%);font-size:11.5px;font-style:normal;color:var(--ink2);white-space:nowrap}.s3bar>b{color:var(--ink);font-weight:600}.s3bar>*::before{content:"";position:absolute;left:-10px;width:8px;top:50%;border-top:1px solid var(--ink2)}
