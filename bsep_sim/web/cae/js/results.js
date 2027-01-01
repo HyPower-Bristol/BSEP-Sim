@@ -97,25 +97,6 @@
   const lutAt = f => { const cols = (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT).map(hexRGB), t = Math.max(0, Math.min(1, f)) * (cols.length - 1), i = Math.min(cols.length - 2, Math.floor(t)), u = t - i; return cols[i].map((v, k) => Math.round(v + (cols[i + 1][k] - v) * u)); };
   const HM = { view: 'engine', exag: 1, gas: true, q: 'mach', wallq: 'T', plume: false, quality: 'fast' };
   const FQ = { mach: ['Mach number', ''], T: ['Static gas temperature', 'K'], p: ['Static gas pressure', 'bar(abs)'], rho: ['Gas density', 'kg/m³'], speed: ['Gas speed', 'm/s'] };
-  /* d: { x0, x1, y0, y1, nx, ny, z[j][i] (j grows with y), lo, hi, contour:{x,r}, sym, probe(x,y) } */
-  const heat = (host, d, o) => {
-    const W = host.clientWidth; if (W < 100) return; const Hh = o.h || 330, dpr = window.devicePixelRatio || 1; host.innerHTML = '<canvas></canvas><div class="hprobe" hidden></div>';
-    const cvs = host.firstElementChild; cvs.width = Math.round(W * dpr); cvs.height = Math.round(Hh * dpr); cvs.style.width = W + 'px'; cvs.style.height = Hh + 'px'; const g = cvs.getContext('2d'); g.scale(dpr, dpr);
-    const pad = 22, s = Math.min((W - 2 * pad) / (d.x1 - d.x0), (Hh - 2 * pad - 14) / (d.y1 - d.y0)), cx = (d.x0 + d.x1) / 2, cy = (d.y0 + d.y1) / 2, X = x => W / 2 + (x - cx) * s, Y = y => (Hh - 14) / 2 - (y - cy) * s, xi = px => (px - W / 2) / s + cx, yi = py => ((Hh - 14) / 2 - py) / s + cy;
-    g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh); const img = g.createImageData(Math.round(W * dpr), Math.round(Hh * dpr)), IW = img.width, a = img.data, dx = (d.x1 - d.x0) / (d.nx - 1), dy = (d.y1 - d.y0) / (d.ny - 1), lut = Array.from({ length: 256 }, (_, i) => lutAt(i / 255));
-    for (let py = 0; py < img.height; py++) { const j = Math.round((yi(py / dpr) - d.y0) / dy); if (j < 0 || j >= d.ny) continue; for (let px = 0; px < IW; px++) { const i = Math.round((xi(px / dpr) - d.x0) / dx); if (i < 0 || i >= d.nx) continue; const z = d.z[j][i], k = (py * IW + px) * 4; let c; if (z != null && isFinite(z)) c = lut[Math.max(0, Math.min(255, Math.round((z - d.lo) / ((d.hi - d.lo) || 1) * 255)))]; else if (d.grey && d.grey[j][i]) c = d.grey[j][i] === 1 ? [140, 149, 159] : [201, 209, 217]; else continue; a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; a[k + 3] = 255; } }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (d.contour) { g.strokeStyle = '#111'; g.lineWidth = 1.3; (d.sym === false ? [1] : [1, -1]).forEach(sg => { g.beginPath(); d.contour.x.forEach((x, i) => { const px = X(x), py = Y(sg * d.contour.r[i]); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }); }
-    if (d.lines) { const path = (l, sg) => { g.beginPath(); l.x.forEach((x, i) => { const px = X(x), py = Y(sg * l.r[i]); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); }, both = (ls, w, c) => { g.lineWidth = w; g.strokeStyle = c; ls.forEach(l => { path(l, 1); path(l, -1); }); };
-      both(d.lines.streamlines, 2.2, 'rgba(255,255,255,.6)'); both(d.lines.streamlines, 1, '#1f2328'); if (d.lines.sonic) { both([d.lines.sonic], 5, '#fff'); both([d.lines.sonic], 2.6, '#1f2328'); } g.lineWidth = 1; }
-    g.strokeStyle = '#555'; g.setLineDash([10, 3, 2, 3]); g.beginPath(); g.moveTo(0, Math.round(Y(0)) + .5); g.lineTo(W, Math.round(Y(0)) + .5); g.stroke(); g.setLineDash([]);
-    const stn = () => { if (!o.station || A.cursor == null) return; g.strokeStyle = '#d62d2d'; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(Math.round(X(A.cursor)) + .5, 0); g.lineTo(Math.round(X(A.cursor)) + .5, Hh - 14); g.stroke(); g.setLineDash([]); }; stn();
-    g.fillStyle = '#444'; g.font = '11px sans-serif'; g.textBaseline = 'middle'; const step = [1, 2, 5, 10, 20, 25, 50, 100].find(v => v * s >= 55) || 100; g.strokeStyle = '#888'; g.lineWidth = 1; g.fillStyle = '#fff'; g.fillRect(0, Hh - 14, W, 14); g.fillStyle = '#444';
-    for (let x = Math.ceil(xi(0) / step) * step; X(x) < W - 70; x += step) { const px = Math.round(X(x)) + .5; g.beginPath(); g.moveTo(px, Hh - 14); g.lineTo(px, Hh - 10); g.stroke(); g.fillText(fmt(x, 0), px + 3, Hh - 6); } g.textAlign = 'right'; g.fillText(o.xlab || 'x, mm', W - 4, Hh - 6);
-    const pr = host.lastElementChild; cvs.onmousemove = e => { const r = cvs.getBoundingClientRect(), x = xi(e.clientX - r.left), y = yi(e.clientY - r.top), t = d.probe && d.probe(x, y); if (t) { pr.hidden = false; pr.textContent = t; pr.style.left = Math.min(W - 200, e.clientX - r.left + 12) + 'px'; pr.style.top = (e.clientY - r.top + 12) + 'px'; } else pr.hidden = true; if (x >= d.x0 && x <= d.x1 && o.station) C.setCursor(x, 'hm'); };
-    cvs.onmouseleave = () => { pr.hidden = true; }; cvs.onclick = e => { const r = cvs.getBoundingClientRect(), x = xi(e.clientX - r.left); if (o.station) C.setCursor(Math.max(d.x0, Math.min(d.x1, x)), 'hm'); };
-    return { redrawStation: () => { /* the cursor line is repainted on the next draw */ } };
-  };
   const legendBar = (lo, hi, f, title) => '<div class="lgd"><span class="lt">' + H(title) + '</span><span>' + f(lo) + '</span><i style="background:linear-gradient(90deg,' + (A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT).join(',') + ')"></i><span>' + f(hi) + '</span></div>';
   const pgHeat = () => {
     const seg = '<div class="seg" data-hv="1">' + [['engine', 'Whole engine'], ['wall', 'Wall section'], ['jacket', 'Cooled wall, 3-D solve'], ['flow', 'Gas flow']].map(v => '<button data-v="' + v[0] + '" class="' + (HM.view === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</div>';
@@ -123,9 +104,9 @@
     if (HM.view !== 'flow' && !cool()) return { html: '<div class="xyt"><div class="cbd">' + seg + '</div></div>' + needCool() };
     if (HM.view === 'engine') {
       tools = '<label>Layer thickness <select data-hx="1">' + [1, 3, 5, 10].map(x => '<option value="' + x + '"' + (x === HM.exag ? ' selected' : '') + '>' + (x === 1 ? 'True scale' : x + ' times') + '</option>').join('') + '</select></label><label><input type="checkbox" data-hgas="1"' + (HM.gas ? ' checked' : '') + '> Gas core</label>';
-      const t = task('hm-engine', 'engine_section', { exaggerate: HM.exag, show_gas: HM.gas, nx: 520, ny: 360 }), d = t && t.d || (t && t.prev), tg = T1().geometry;
-      body = d ? '<div id="hmv"></div>' + legendBar(d.zmin, d.zmax, v => fmt(kT(v), 0), 'Temperature, ' + ku('T')) + '<div class="hint">Closeout and uncooled wall are grey. ' + (d.exaggerate === 1 ? 'True scale.' : 'Wall layers drawn ' + d.exaggerate + ' times thicker.') + ' Click sets the station.</div>' : '<div class="empty">' + (t && t.err ? H(t.err) : 'Calculating') + '</div>';
-      if (d) draw = () => { const nx = d.x.length, ny = d.y.length; heat(q('#hmv'), { x0: d.x[0], x1: d.x[nx - 1], y0: d.y[0], y1: d.y[ny - 1], nx, ny, z: d.z, grey: d.grey, lo: d.zmin, hi: d.zmax, contour: { x: tg.contour_x_mm, r: tg.contour_r_mm }, probe: (x, y) => { const i = Math.round((x - d.x[0]) / ((d.x[nx - 1] - d.x[0]) / (nx - 1))), j = Math.round((y - d.y[0]) / ((d.y[ny - 1] - d.y[0]) / (ny - 1))); if (i < 0 || j < 0 || i >= nx || j >= ny) return null; const z = d.z[j][i]; return z == null ? (d.grey[j][i] === 1 ? 'Channel closeout' : d.grey[j][i] === 2 ? 'Uncooled wall' : null) : fmt(kT(z), 0) + ' ' + ku('T') + ' at x ' + C.mmT(x, 1); } }, { station: true, h: 340 }); };
+      const t = task('hm-engine', 'engine_section', { exaggerate: HM.exag, show_gas: HM.gas, nx: 900, ny: 10 }), d = t && t.d || (t && t.prev), tg = T1().geometry;
+      body = d ? '<div id="hmv"></div><div class="hint">Closeout and uncooled wall are grey. ' + (d.exaggerate === 1 ? 'True scale.' : 'Wall layers drawn ' + d.exaggerate + ' times thicker.') + ' Click sets the station.</div>' : '<div class="empty">' + (t && t.err ? H(t.err) : 'Calculating') + '</div>';
+      if (d) draw = () => C.enginePic(q('#hmv'), d);
       body = taskBox(t) + body;
     } else if (HM.view === 'wall') {
       tools = '<div class="seg" data-hwq="1">' + [['T', 'Temperature'], ['vm', 'Von Mises stress']].map(v => '<button data-v="' + v[0] + '" class="' + (HM.wallq === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</div><button class="bt def sm" id="hm-wall">Solve at the station x = ' + C.mmT(A.cursor == null ? T2().summary.T_wg_max_x_mm : A.cursor, 1) + '</button>';
@@ -403,7 +384,7 @@
   Object.keys(PG).forEach(register);
   /* more pages of this tab from other files (result_views.js): id, title, page() -> { html, draw, wire }, the stage whose field the viewport shows */
   C.resPage = (id, title, page, stage) => { PG[id] = page; TITLES[id] = title; SHOWS[id] = stage; register(id); };
-  C.resKit = { heat, task, taskBox, legendBar, dt, kv_, needCool, cool, lutAt, render, xr };
+  C.resKit = { task, taskBox, legendBar, dt, kv_, needCool, cool, lutAt, render, xr };
   ST.RESULTS.length = 0;
   [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.4b', 'What-if sensitivity', 'r:sens'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.5c', 'Safety case', 'r:safety'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify'], ['R.6e', 'Worked examples', 'r:examples']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));

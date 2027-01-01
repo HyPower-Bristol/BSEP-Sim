@@ -115,7 +115,10 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 
 ### Studies on this stage
 
-- **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock.
+- **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock. **Flow field > Inside the nozzle** shows the whole nozzle, the throat enlarged and the cells of the solver, all on one colour scale. Click the picture, then turn the wheel to zoom.
+
+![Mach number in the demo nozzle, with streamlines, the line of Mach 1, the throat enlarged and the cells of the solver](../img/app/nozzle-flow.webp)
+
 - **Cut-back and swap** compares a shorter or a different nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it. A bolt-on extension has [its own stage](extension.md).
 - **Isp against altitude** shows the gain from sea level to vacuum with this nozzle.
 
@@ -143,7 +146,7 @@ Read these before you read the picture.
 - The solver is inviscid, takes the outside air as exhaust gas at 300 K and often does not settle. The table under the picture says for each point whether it converged, and the flags of the solver are listed.
 - Where the nozzle separates, at a low chamber pressure or altitude, this frictionless picture does not show the separation correctly. The 1-D separation check is stated beside each point. At a very low outside pressure that check reads NOT CHECKED.
 - A point with a chamber pressure at or below the outside pressure has no solution and shows the error.
-- The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 3 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
+- The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 6 behind it and 1.6 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
 - The colour scale is the same for all solved points. It leaves out the highest 1 % of the values.
 
 ## CFD videos

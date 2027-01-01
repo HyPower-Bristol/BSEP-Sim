@@ -170,7 +170,7 @@ W03,Views of results,Heat flux and coolant pressure along x,3,Works-unchecked,,v
 W04,Views of results,Structures margin along x,3,Works-unchecked,,view only
 W05,Views of results,Residual band curve,3,Works-unchecked,,view only
 W06,Views of results,"Transient traces, and start-up stress against time",3,Works-unchecked,,view only
-W07,Views of results,"Gas-flow heatmap with plume (Mach, T, p, speed)",3,Works-unchecked,,view only
+W07,Views of results,"Gas-flow heatmap with plume (Mach, T, p, speed)",3,Works-unchecked,test:tests/test_cfd_euler2d.py,"View only, drawn on the cells of the solver"
 W08,Views of results,"Whole-engine temperature picture (gas, liner, channel, closeout)",3,Works-unchecked,,view only
 W09,Views of results,Wall cross-section 2-D temperature and von Mises at a station (slider),3,Works-unchecked,,view only
 W10,Views of results,"3-D wall surface (T, q, coolant T) with helical channels",3,Works-unchecked,,view only
@@ -283,3 +283,4 @@ W41,Views of results,"Build-up animation of the engine with coolant flow from th
 W42,Views of results,"One solid engine with true surfaces for the Full render look, Blender renders and the build-up",3,Works-unchecked,,"Not validated against anything. A look model, not the CAD parts, and nothing decorative is strength checked. Needs build123d (-e '.[solid]')"
 X26,Cross-cutting,"Mesh check of the cooling march, the wall cell and the 3-D sector on three meshes",3,Works-unchecked,test:tests/test_verify_files.py::test_X26_grid_convergence_index_against_the_published_example,"Grid convergence index, the peak wall read between stations and the sector read at one place on every mesh. It judges the mesh only and says nothing about the model. It reproduces quoted values of the Celik 2008 example, not re-read from the paper"
 D10,CFD and FEA,"CFD videos: nozzle start-up over time and views of the settled flow, saved as picture or video",3,Works-unchecked,,"UNVALIDATED. One gas, frictionless walls, chosen pressure ramp. Stored run for the demo engine"
+W43,Views of results,"Cooled wall in 3-D: half of the engine cut along its axis, the throat and the cells of the solver",3,Works-unchecked,test:tests/test_cfd_cht_sector.py,"View only, of the solver in H22. Channel places follow the helix. Straight channels are covered by a test, divided channels are not"

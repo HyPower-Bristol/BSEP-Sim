@@ -79,6 +79,10 @@ Streamlines of the built-in manifold of the demo engine, from the stored coarse 
 [collector CFD](../verification/collector-cfd.md)), in `data/verification/plume_startup/manifold.json.gz`. They start in the holes of the 24 jacket channels
 and follow the time-averaged velocity. Some lines stop inside the ring where the flow is slow. The surface drawn is the design shape of the flow space.
 
+## Colours and axes
+
+Temperature is drawn in inferno and everything else in viridis, or all in the rainbow when Spectrum is set to it. The axes are in mm. The stored points are joined by a smooth curve, which adds no detail to the solution. The schlieren and glow looks are for the eye only.
+
 ## Export
 
 A PNG or a video, 1920 x 1080, drawn frame by frame and then recorded by the browser (MP4 where it can, else WebM).

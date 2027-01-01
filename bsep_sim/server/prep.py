@@ -205,7 +205,8 @@ def closeout_thickness(res):
 def engine_section(res, exaggerate=1.0, show_gas=True, nx=480, ny=420):
     """Raster of the upper+lower half section of the engine. Layers outward from the axis: gas core, liner
     (T_wg to T_wc), coolant channel (T_b), closeout (grey), uncooled wall (light grey). Layer thicknesses scaled by
-    `exaggerate`; the gas core radius is always true."""
+    `exaggerate`; the gas core radius is always true. `layers` has the edges of the layers (mm) and their temperatures along x,
+    for a picture without a raster."""
     if res.regen is None:
         raise ValueError("no cooling result: add a cooling circuit and analyse first")
     con, ch, c0 = res.contour, res.channels, res.circuits[0]
@@ -238,7 +239,9 @@ def engine_section(res, exaggerate=1.0, show_gas=True, nx=480, ny=420):
     Z[chan] = B(Tb)[chan]
     G[(Y >= y2) & (Y < y3) & cooled] = 1.0
     G[(Y >= r) & (Y < y1) & ~cooled] = 2.0
-    return dict(x=xs * 1e3, y=y * 1e3, z=np.round(Z, 0), grey=G, exaggerate=k, closeout_assumed=co_assumed,
+    mm, K = (lambda v: np.round(v * 1e3, 4)), (lambda v: np.round(v, 1))       # noqa: E731
+    layers = dict(r=mm(r), liner=mm(y1), channel=mm(y2), closeout=mm(y3), cooled=cooled, T_gas=K(gas_core_T(res, xs)) if show_gas else None, T_wg=K(Twg), T_wc=K(Twc), T_b=K(Tb))
+    return dict(layers=layers, x=xs * 1e3, y=y * 1e3, z=np.round(Z, 0), grey=G, exaggerate=k, closeout_assumed=co_assumed,
                 closeout_mm=co * 1e3, gas_core="1-D isentropic gas temperature" if show_gas else "hidden",
                 zmin=float(np.nanmin(Z)), zmax=float(np.nanmax(Z)))
 

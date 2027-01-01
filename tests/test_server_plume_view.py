@@ -3,6 +3,7 @@
 """The plume view of the web app: the `flow` task at another chamber pressure (pc_bar) and altitude (alt_km)."""
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 

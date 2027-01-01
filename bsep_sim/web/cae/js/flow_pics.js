@@ -3,8 +3,9 @@
 "use strict";
 /* BSEP-Sim/CAE: the pictures of a CFD solve, three views on one colour scale: the whole of it, the throat, and the throat with the cells of the solver.
      C.flowPics(host, d, o)   the gas flow: d is the answer of the task `flow`. o { q, lines (draw the streamlines), wall { x, r }, station, view, lo, hi, above, whole (only the first view) }
+     C.enginePic(host, d)     the layers of the one-dimensional march: d is the answer of the task `engine_section`
      C.jacketPics(host, d)    the cooled wall: d is `picture` of the task `cht_jacket`
-   Both draw with C.fieldPlot (field_plot.js). Called again on the same host they keep the zoom. */
+   They draw with C.fieldPlot (field_plot.js). Called again on the same host they keep the zoom. */
 (function (C) {
   const { H, q, A } = C, FQ = { mach: ['Mach number'], T: ['Gas temperature', 'T', KIND.T.to, 'heat'], p: ['Gas pressure', 'P', v => KIND.P.to(v * 1e5)], rho: ['Gas density', 'kg/m³'], speed: ['Gas speed', 'm/s'] };
   C.flowName = k => { const f = FQ[k], u = f[2] ? ku(f[1]) + (k === 'p' ? '(abs)' : '') : f[1] || ''; return { name: f[0], unit: u, disp: f[2] || null, map: f[3] || 'field' }; };
@@ -16,6 +17,10 @@
   const ends = C.ends = v => { let a = Infinity, b = -Infinity; for (const x of v) if (x != null) { if (x < a) a = x; if (x > b) b = x; } return [a, b]; };
   const pair = (x, r, s) => x.map((v, i) => [v, (s || 1) * r[i]]);
 
+  /* a click sets the station, a drag does not */
+  const stations = (a, box) => { a._box = box; if (a._st) return; a._st = true; let at = null; a.addEventListener('pointerdown', ev => { at = [ev.clientX, ev.clientY]; }); a.addEventListener('click', ev => { if (!at || Math.hypot(ev.clientX - at[0], ev.clientY - at[1]) > 4) return; const r = a.getBoundingClientRect(), x = a._plot.T.inv([ev.clientX - r.left, ev.clientY - r.top])[0]; C.setCursor(Math.max(a._box[0], Math.min(a._box[1], x)), 'hm'); }); };
+  const stationLine = box => (A.cursor == null ? [] : [{ pts: [[A.cursor, box[2]], [A.cursor, box[3]]], c: '#d3232a', w: 1.5, dash: [4, 3] }]);
+
   C.flowPics = (host, d, o) => {
     const m = d.mesh, N = C.flowName(o.q), v = m.v[o.q], f = N.disp || (x => x), c = f(0), k = f(1) - c, [lo, hi] = o.lo != null ? [o.lo, o.hi] : C.roundEnds(...ends(v).map(f)).map(x => (x - c) / k);
     const w = o.wall, de = w && 2 * w.r[w.r.length - 1], box = o.view || (d.plume && w ? [ends(m.x)[0], w.x[w.x.length - 1] + 3.5 * de, -1.1 * de, 1.1 * de] : [...ends(m.x), -ends(m.r)[1], ends(m.r)[1]]),      /* the jet up to where the solver still settles */
@@ -23,12 +28,20 @@
     const [a, b, e] = cards(host, 'flow' + !!three, [H(N.name) + (d.plume ? ', nozzle and plume' : ', whole nozzle')].concat(three ? [H(N.name) + ' at the throat', 'The cells of the solver, same place'] : []));
     const over = (close) => { const L = [], l = o.lines && d.lines, both = (x, r, s) => (close ? [1] : [1, -1]).forEach(g => L.push(Object.assign({ pts: pair(x, r, g) }, s)));
       if (l) { l.streamlines.forEach(s => { both(s.x, s.r, { c: 'rgba(0,0,0,.28)', w: close ? 3 : 2.4 }); both(s.x, s.r, { c: 'rgba(255,255,255,.9)', w: close ? 1.3 : 1 }); }); if (l.sonic) { both(l.sonic.x, l.sonic.r, { c: '#fff', w: 5 }); both(l.sonic.x, l.sonic.r, { c: '#15181d', w: 2.4 }); if (close) { const i = Math.floor(l.sonic.x.length * 0.35); L.push({ label: 'Mach 1', at: [l.sonic.x[i] + 0.06 * rt, l.sonic.r[i]], align: 'left', bold: true }); } } }
-      if (w) both(w.x, w.r, { w: close ? 2.6 : 2 }); if (!close) L.push({ pts: [[box[0], 0], [box[1], 0]], c: 'rgba(20,20,20,.55)', w: 0.8, dash: [10, 3, 2, 3] }); if (o.station && A.cursor != null && !close) L.push({ pts: [[A.cursor, box[2]], [A.cursor, box[3]]], c: '#d3232a', w: 1.5, dash: [4, 3] }); return L; };
+      if (w) both(w.x, w.r, { w: close ? 2.6 : 2 }); if (!close) L.push({ pts: [[box[0], 0], [box[1], 0]], c: 'rgba(20,20,20,.55)', w: 0.8, dash: [10, 3, 2, 3] }); if (o.station && !close) L.push(...stationLine(box)); return L; };
     const all = Object.assign({ x: m.x, y: m.r, quads: m.quads, v, lo, hi, name: N.name, unit: N.unit, disp: N.disp, map: N.map, above: o.above, marks: false, outline: false, xname: 'x', yname: 'r' });
     const p = C.fieldPlot(a, Object.assign({}, all, { mirror: 'y', over: over(false), view: box, h: height(a, box, true, 170, 440), spots: three ? [{ x: 0.15 * rt, y: 0, r: 1.5 * rt }] : null, aria: N.name + ' of the gas' }));
     if (three) { C.fieldPlot(b, Object.assign({}, all, { over: over(true), view: near, h: height(b, near, false, 180, 420), scale: false, frame: true })); C.fieldPlot(e, Object.assign({}, all, { over: w ? [{ pts: pair(w.x, w.r), w: 2.6 }] : null, view: near, h: height(e, near, false, 180, 420), scale: false, frame: true, mesh: true, meshC: '#ffffff' })); }
-    if (o.station && !a._st) { a._st = true; let at = null; a.addEventListener('pointerdown', ev => { at = [ev.clientX, ev.clientY]; }); a.addEventListener('click', ev => { if (!at || Math.hypot(ev.clientX - at[0], ev.clientY - at[1]) > 4) return; const r = a.getBoundingClientRect(), t = a._plot.T, x = t.inv([ev.clientX - r.left, ev.clientY - r.top])[0]; C.setCursor(Math.max(box[0], Math.min(box[1], x)), 'hm'); }); }
+    if (o.station) stations(a, box);
     return p;
+  };
+
+  /* the engine in layers: gas, liner, coolant, and closeout or uncooled wall in grey (answer of `engine_section`) */
+  C.enginePic = (host, d) => {
+    const L = d.layers, n = d.x.length, x = [], y = [], v = [], Q = [], band = (lo, hi, a, b, on) => { const n0 = x.length; for (let i = 0; i < n; i++) { x.push(d.x[i], d.x[i]); y.push(lo ? lo[i] : 0, hi[i]); v.push(a && a[i], b && b[i]); if (i && (!on || (on(i) && on(i - 1)))) { const k = n0 + 2 * i; Q.push(k - 2, k, k + 1, k - 1); } } }, cool = i => L.cooled[i], bare = i => !L.cooled[i];
+    if (L.T_gas) band(null, L.r, L.T_gas, L.T_gas); band(L.r, L.liner, L.T_wg, L.T_wc, cool); band(L.liner, L.channel, L.T_b, L.T_b, cool); band(L.channel, L.closeout, null, null, cool); band(L.r, L.liner, null, null, bare);
+    const top = Math.max(...L.closeout), box = [d.x[0], d.x[n - 1], -top, top], lines = [1, -1].flatMap(s => [L.r, L.liner, L.channel, L.closeout].map((e, i) => ({ pts: pair(d.x, e, s).filter((_, j) => i < 2 || L.cooled[j]), w: i ? 0.8 : 1.6 })));
+    C.fieldPlot(host, { x, y, v, quads: Uint32Array.from(Q), mirror: 'y', lo: d.zmin, hi: d.zmax, name: 'Temperature', unit: ku('T'), disp: KIND.T.to, map: 'heat', dec: 0, marks: false, outline: false, xname: 'x', yname: 'r', view: box, h: height(host, box, true, 190, 480), over: lines.concat(stationLine(box)), aria: 'Temperature in the whole engine' }); stations(host, box);
   };
 
   /* the cut wall of both sides, and the hot face seen behind it, as one mesh */

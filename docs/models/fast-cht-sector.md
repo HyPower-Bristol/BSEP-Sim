@@ -63,7 +63,16 @@ With `curvature: true` the coefficient is raised on the outside of the bend and 
 <a id="whole-jacket"></a>
 ## Use in the software
 
-The app has no card for this solver. Use Python.
+**Results > Heatmaps > Cooled wall, 3-D solve** solves the whole jacket and shows half of the engine cut along its axis, with the hot face behind the cut, the throat enlarged and the cells of the solver in the same place. It takes one to three minutes.
+
+![Temperature in the cooled wall of the demo engine, cut in half, with the throat and the cells enlarged](../img/app/cooled-wall-3d.webp)
+
+- The cut runs through the axis, so it meets the channels where they wind past it.
+- A channel has one colour, the mean temperature of its coolant at that place.
+- The picture reads the solved values off the grid in straight lines. It adds no result of its own.
+- A channel whose width changes along the engine is solved with the width at each place.
+
+The same from Python:
 
 ```python
 from bsep_sim.cfd import cht_sector as cs

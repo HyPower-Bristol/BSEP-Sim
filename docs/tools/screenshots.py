@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, studies, changed, walkthrough, own_engine, finish, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, cfd, studies, changed, walkthrough, own_engine, finish, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -364,6 +364,38 @@ def own_engine(b, url):
     b.shot(OUT / "own-engine-cooling.webp", "#sec-wall")
 
 
+def cfd(b, url):
+    """The flow field, the plume, the cooled wall in 3-D and the CFD videos. The solves take about six minutes."""
+    open_demo(b, url)
+    stage(b, "nozzle")
+    b.size(1440, 1300, 1.5)
+    b.js("CAE.openNode('2.5/in')")
+    b.js("void CAE.task('nz-flow','flow',{plume:false,quality:'fine'},{run:true,label:'Gas flow, 2-D',stage:'nozzle'})")
+    b.wait("!!(CAE.A.tk['nz-flow']||{}).d", 200)
+    b.js("document.querySelector('#flF [data-v=fine]').click()")
+    b.js("CAE.pageRefresh(true)")
+    time.sleep(1.5)
+    b.shot(OUT / "nozzle-flow.webp", "#flMap")
+    b.js("CAE.openNode('2.5/plume')")
+    b.js("void CAE.task('nz-pl-0-'+(engine.cfg.operating.pc/1e5),'flow',{plume:true,quality:'fast',alt_km:0,pc_bar:engine.cfg.operating.pc/1e5,crop_d:6,crop_r:3},{run:true,label:'Plume',stage:'nozzle'})")
+    b.wait(SETTLED, 200)
+    b.js("(()=>{const p=document.querySelector('#plP');p.value=p.max;p.dispatchEvent(new Event('input',{bubbles:true}));CAE.pageRefresh(true)})()")
+    time.sleep(1.5)
+    b.shot(OUT / "nozzle-plume.webp", "#plMap")
+    b.js("CAE.openEmbed('r:heat')")
+    b.wait("!!document.querySelector('[data-hv] [data-v=jacket]')", 60)
+    b.js("document.querySelector('[data-hv] [data-v=jacket]').click()")
+    b.js("document.querySelector('#hm-jacket').click()")
+    b.wait("!!document.querySelector('#hmv .fp-c canvas')", 400)
+    time.sleep(1.5)
+    b.shot(OUT / "cooled-wall-3d.webp", "#hmv")
+    b.js("CAE.openEmbed('r:video')")
+    time.sleep(6)
+    b.size(1440, 900, 1.5)
+    time.sleep(1.5)
+    b.shot(OUT / "cfd-video.webp")
+
+
 def results(b, url):
     open_demo(b, url)
     b.js("CAE.setTab('results')")
@@ -520,12 +552,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, sector=sector, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, cfd=cfd, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, cfd, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)
