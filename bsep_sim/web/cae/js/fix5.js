@@ -15,13 +15,16 @@
   FIX.oldSheet = t => (t && t.d && t.old ? 'This sheet is old. The inputs have changed since it was built at ' + t.d.created + '. It shows the design as it was then, and so do its PDF and HTML. Build it again.' : null);
 
   /* ---------------- plain wording: no exception text in the UI ---------------- */
+  /* what a goal of the optimiser is missing in this design, from the reason the server gives (optimise/metrics.py why_not) */
+  FIX.goalNeeds = why => [[/mdot_fuel_max/, 'a fuel flow limit'], [/mdot_ox_max/, 'a LOx flow limit'], [/structures block/, 'a structures check with the built-in IN718 strength data'], [/losses block/, 'the nozzle losses'], [/cooling block/, 'a cooling jacket'],
+    [/feed block/, 'feed pressures'], [/bell nozzle/, 'a bell nozzle'], [/flight/, 'a vehicle, which only a study file can give'], [/metric_params(?!.*flight)/, 'factors that only a study file can give']].filter(x => x[0].test(why)).map(x => x[1]).join(' and ') || String(why).replace(/\.$/, '');
   FIX.plain = msg => {
     let s = String(msg == null ? '' : msg).trim(); if (!s) return 'The calculation did not finish.';
     if (/Traceback|^\s*File "|\bat 0x[0-9a-f]+/m.test(s)) return 'The calculation failed for these inputs.';
     s = s.replace(/^(?:[A-Za-z_.]*(?:Error|Exception|Warning)|Math domain error)\s*:?\s*/, '');
     if (/math domain error/i.test(msg)) return 'These inputs are outside what the solver can calculate (a value of zero or below, or far above the held range).';
     if (/IPA table covers/i.test(s)) return s.replace(/^jacket cannot pass the flow with inlet <= Pc-req \+ 300 bar:\s*/i, 'Inlet pressure above the held IPA property table: ');
-    { const g = /metric '\w+' is not available: the config has no ([\w.]+?)\.?$/.exec(s); if (g) { const r = Object.values((root.CAE || {}).ROWS || {}).flat().find(x => x && x.path === g[1]); return 'This goal needs an input that is not set: ' + ((r && r.lab) || g[1].split('.').pop().replace(/_/g, ' ')) + '.'; } }
+    { const g = /metric '(\w+)' is not available: (.+)/.exec(s); if (g) return 'This goal needs ' + FIX.goalNeeds(g[2]) + '.'; }
     if (/float division by zero|division by zero/i.test(s)) return 'A value of zero makes this calculation undefined.';
     if (/must have different signs/i.test(s)) return /jacket cannot pass the flow/i.test(s) ? 'The jacket cannot pass the flow at this inlet pressure with these channels. Widen the channels, raise the delivery pressure or lower the flow.' : 'The solver found no solution for these inputs.';
     if (/did not converge|no solution|brentq|root/i.test(s) && s.length < 160) return 'The solver found no solution for these inputs.';

@@ -39,3 +39,17 @@ def test_the_face_plate_inputs_have_an_entry_range():
     from bsep_sim.server.schema import _range
     assert _range("injector_face.thickness", {"gt": 0, "le": 0.1}) == [1e-4, 0.1]
     assert _range("injector_face.gallery_height", {"gt": 0}) == [1e-4, 0.1] and _range("injector_face.T_limit", {"gt": 0}) == [300.0, 3000.0]
+
+
+def test_a_goal_that_the_design_cannot_run_is_marked_with_its_reason():
+    from starlette.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    c = TestClient(create_app())
+    cfg = c.get("/api/presets/demo_3kN_40bar").json()["config"]
+    goals = {m["name"]: m for m in c.post("/api/metrics", json={"config": cfg}).json()["optimiser"]}
+    assert goals["isp_ideal_s"]["available"]
+    assert not goals["mdot_fuel_margin_kg_s"]["available"] and "mdot_fuel_max" in goals["mdot_fuel_margin_kg_s"]["why"]
+    cfg["feed"]["mdot_fuel_max"] = 2.0
+    goals = {m["name"]: m for m in c.post("/api/metrics", json={"config": cfg}).json()["optimiser"]}
+    assert goals["mdot_fuel_margin_kg_s"]["available"]

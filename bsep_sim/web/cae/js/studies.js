@@ -147,7 +147,7 @@
   };
   const activeVars = () => { const any = STG.some(s => S.board[s] !== 'hold'); return C.studyVars().filter(v => !any || S.board[v.stage] === 'vary' || (S.board[v.stage] === 'compare' && v.choice) || (v.stage === 'combustion' && S.method === 'opmap')); };
   const metricsList = () => (A.metrics || []);
-  const loadMetrics = async () => { if (A.metrics) return; try { A.metrics = (await api('GET', '/api/metrics')).optimiser.filter(m => !m.name.includes('<')); } catch (e) { A.metrics = []; } render(); };
+  const loadMetrics = async () => { const key = engine.key(); if (A.metrics && A.metricsKey === key) return; A.metricsKey = key; try { A.metrics = (await api('POST', '/api/metrics', { config: engine.cfg })).optimiser.filter(m => !m.name.includes('<')); } catch (e) { A.metrics = []; } render(); };
   const UDISP = { K: () => ku('T'), bar: () => ku('P'), Pa: () => ku('P') };
   const mlabel = n => { const m = metricsList().find(x => x.name === n); return m ? m.label + (m.unit && m.unit !== '-' ? ' (' + (UDISP[m.unit] ? UDISP[m.unit]() : (C.conv(m.unit) || { u: m.unit }).u) + ')' : '') : String(n).replace(/_K$/, '').replace(/_bar$/, '').replace(/_/g, ' '); };
   /* a metric value in the display unit (K and bar and Pa metrics follow the unit settings) */
@@ -455,7 +455,7 @@
     return '<table class="dt"><thead><tr><th>Stage</th><th>Input</th><th class="n">From</th><th class="n">To</th><th class="n">Points</th><th>Use</th><th></th></tr></thead><tbody>' + vs.map(v => { const on = S.board[v.stage] === 'vary' || (S.board[v.stage] === 'compare' && v.choice); return '<tr class="' + (on ? '' : 'dim') + '"><td>' + H(sname(v.stage).replace(' and chamber', '')) + '</td><td>' + H(v.label) + '</td>' + (v.choice ? '<td class="n" colspan="3">' + v.choice.length + ' options</td>' : ['lo', 'hi'].map(k => '<td class="n"><input class="vin" data-vk="' + v.key + '" data-f="' + k + '" value="' + sig(kvals(v.kind, v[k]), 4) + '"> <u>' + H(v.unit) + '</u></td>').join('') + '<td class="n"><input class="vin sm" data-vk="' + v.key + '" data-f="n" value="' + v.n + '"></td>') + '<td>' + (on ? 'In use' : 'Held') + '</td><td><button class="bt sm" data-vclear="' + v.key + '">Clear</button></td></tr>'; }).join('') + '</tbody></table>';
   };
   const goalsHTML = () => {
-    const ms = metricsList(), opt = sel => ms.map(m => '<option value="' + m.name + '"' + (m.name === sel ? ' selected' : '') + (m.available === false ? ' disabled' : '') + '>' + H(mlabel(m.name)) + '</option>').join('');
+    if (A.metricsKey !== engine.key()) setTimeout(loadMetrics, 0); const ms = metricsList(), opt = sel => ms.map(m => '<option value="' + m.name + '"' + (m.name === sel ? ' selected' : '') + (m.available === false ? ' disabled' : '') + '>' + H(mlabel(m.name) + (m.available === false ? ', needs ' + CAE_FIX.goalNeeds(m.why) : '')) + '</option>').join('');
     const two = S.method === 'pareto', goals = S.goals;
     return '<div class="gl-list">' + goals.map((g, i) => '<div class="grow"><select data-gm="' + i + '" aria-label="Goal ' + (i + 1) + '">' + opt(g.metric) + '</select>' + segB('gs-' + i, [['min', 'Lowest'], ['max', 'Highest']], g.sense) + (goals.length > 1 ? '<button class="ib" data-gdel="' + i + '" title="Remove">' + ico_('cut') + '</button>' : '') + '</div>').join('') + (goals.length < 3 ? '<button class="bt sm" data-gadd="1">Add a goal</button>' : '') + '</div>';
   };
