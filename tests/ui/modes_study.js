@@ -22,10 +22,10 @@ const run = async c => {
   C.setTab('studies'); await C.selectNode('ST.board'); await sl(500); A.vars = {}; const S = C.study;
   if (c.q) { engine.setQ(c.q[0], { state: c.q[1], value: engine.cur(c.q[0]) }); await sl(1500); }
   const taken = [];
-  if (c.all) for (const s of ['combustion', 'nozzle', 'cooling', 'structure', 'injector']) for (const r of C.ROWS[s]) { if (r.head || r.html || r.type === 'choice' || r.hide && r.hide() || !C.canRange(r) || C.rowVal(r) == null) continue; if (C.setChip(s, r.k, 'range')) taken.push(s + ' ' + r.k); }
-  for (const [s, k, st, o] of c.set || []) { const v = C.rowVal(C.ROWS[s].find(x => x.k === k || x.core === k)); if (!C.setChip(s, k, st, o || (st === 'limit' ? { min: v * 0.5, max: v * 2 } : undefined))) return { fail: 'could not set ' + s + ' ' + k }; }
+  if (c.all) for (const s of ['combustion', 'nozzle', 'cooling', 'structure', 'injector']) for (const r of C.ROWS[s]) { if (r.head || r.html || r.type === 'choice' || r.hide && r.hide() || r.core && !['pc', 'of', 'eps'].includes(r.core) || !C.canRange(r) || C.rowVal(r) == null) continue; if (C.setChip(s, r.k, 'range')) taken.push(s + ' ' + r.k); }
+  for (const [s, k, st, o] of c.set || []) { if (k === 'liner') { A.vars.liner = { state: 'range', stage: s, k, core: null }; continue; } const v = C.rowVal(C.ROWS[s].find(x => x.k === k || x.core === k)); if (!C.setChip(s, k, st, o || (st === 'limit' ? { min: v * 0.5, max: v * 2 } : undefined))) return { fail: 'could not set ' + s + ' ' + k }; }
   if (c.wall) A.vars['limit:T_wg_max'] = { stage: 'cooling', k: 'lim', ...c.wall };
-  if (c.liners) A.vars.liner = { ...A.vars.liner, choices: ['IN718', ...A.materials.map(m => m.name).filter(x => x !== 'IN718')].slice(0, c.liners) };
+  if (c.liners) A.materials = A.materials.filter(m => m.thermal_complete).slice(0, c.liners);      /* the app tries every liner, over 50 minutes */
   Object.keys(S.board).forEach(k => { S.board[k] = 'hold'; }); S.method = c.method || 'optimise'; S.goals = [{ metric: 'T_wg_max_K', sense: 'min' }]; S.size = 'quick'; S.msg = ''; C.pageRefresh(true); await sl(600);
   const vs = C.studyVars(), before = JSON.parse(JSON.stringify(engine.cfg)), n0 = S.runs.length, t0 = performance.now(); document.querySelector('#st-run').click(); await sl(1500);
   if (S.runs.length === n0) return { inputs: vs.length, fail: 'not started: ' + S.msg };
