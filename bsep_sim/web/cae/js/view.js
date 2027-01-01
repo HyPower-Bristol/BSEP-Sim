@@ -153,7 +153,7 @@
     const hasField = !['plain', 'assign', 'elements'].includes(f) && !o.steel;
     if (hasField && ['mach', 'gas_t', 'wall_p'].includes(f)) {
       const acc = {}; for (let k = 0; k < xs.length - 1; k++) { const xm = (xs[k] + xs[k + 1]) / 2, c = regionColor(f, 'core', xm, 0, m, o); (acc[c] = acc[c] || []).push(D([[X(xs[k]), Y(0)], [X(xs[k + 1]), Y(0)], [X(xs[k + 1]), Y(m.rAt(xs[k + 1]))], [X(xs[k]), Y(m.rAt(xs[k]))]])); }
-      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + c + '" stroke="' + c + '" stroke-width=".6"/>';
+      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + c + '" stroke="' + c + '" stroke-width="1.4"/>';
     }
     ['liner', 'coolant', 'shell'].forEach(reg => {
       const acc = {}, nl = hasField ? NL[reg] : 1;
@@ -161,7 +161,7 @@
         const xa_ = xs[k], xb_ = xs[k + 1], xm = (xa_ + xb_) / 2;
         for (let l = 0; l < nl; l++) { const t0 = l / nl, t1 = (l + 1) / nl, c = regionColor(f, reg, xm, (t0 + t1) / 2, m, o); (acc[c] = acc[c] || []).push(D([P(reg, k, t0), P(reg, k + 1, t0), P(reg, k + 1, t1), P(reg, k, t1)])); }
       }
-      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : c) + '" stroke-width=".5"/>';
+      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : c) + '" stroke-width="' + (o.wire ? '.5' : '1.2') + '"/>';
       g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + P(reg, i, 1).map(v => v.toFixed(1)).join(',')).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".8"/>';
     });
     g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ',' + Y(m.rAt(x)).toFixed(1)).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width="1.2"/>';
