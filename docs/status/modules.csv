@@ -274,6 +274,7 @@ structures/life.py,test_structures_life.py,engine-api.md,test:tests/test_structu
 structures/mount_checks.py,test_mount_checks.py,cad-parts.md,test:tests/test_mount_checks.py::test_pin_shear_is_the_hand_value,
 structures/print_strain.py,test_structures_print_strain.py,structures-print-strain.md,test:tests/test_structures_print_strain.py::test_cylinder_against_shell_theory,
 structures/printed.py,test_structures_survival.py,structures-survival.md,,alpha
+structures/printed_cell.py,test_structures_printed_cell.py,heat-wall-section.md,test:tests/test_structures_printed_cell.py::test_a_rectangle_gives_the_half_cell,
 structures/ratchet.py,test_structures_ratchet.py,structures-ratcheting.md,test:tests/test_structures_ratchet.py::test_the_return_map_ratchets_as_the_closed_form,
 structures/rupture.py,test_structures_checks.py,creep.md,test:tests/test_structures_checks.py::test_in718_relation_against_ruptures_not_used_in_it,
 structures/sector3d.py,test_structures_sector3d.py,structures-sector3d.md,test:tests/test_structures_sector3d.py::test_hoop_force_balances_the_gas_pressure,

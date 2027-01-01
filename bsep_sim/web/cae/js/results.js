@@ -130,8 +130,8 @@
     } else if (HM.view === 'wall') {
       tools = '<div class="seg" data-hwq="1">' + [['T', 'Temperature'], ['vm', 'Von Mises stress']].map(v => '<button data-v="' + v[0] + '" class="' + (HM.wallq === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</div><button class="bt def sm" id="hm-wall">Solve at the station x = ' + C.mmT(A.cursor == null ? T2().summary.T_wg_max_x_mm : A.cursor, 1) + '</button>';
       const t = task('hm-wall', 'wall2d', { x_mm: [Math.round((A.cursor == null ? T2().summary.T_wg_max_x_mm : A.cursor) * 100) / 100] }, false), d = t && t.d;
-      if (d) { const s = d.stations[0]; body = '<div id="hmv" style="max-width:560px"></div><div class="hint">Hot gas at the top, one channel with half a rib on each side. Ring section drawn unrolled, rectangular channel.' + (d.stress_note ? ' Temperatures only: the 2-D stress uses IN718 tables.' : '') + '</div>';
-        draw = () => C.wallPlot(q('#hmv'), s, HM.wallq === 'vm' && s.mesh.vm_MPa ? 'vm_MPa' : 'T', { h: 460 });
+      if (d) { const s = d.stations[0]; body = '<div id="hmv" style="max-width:560px"></div><div class="hint">Hot gas at the top, one channel with half a rib on each side. Ring section drawn unrolled, ' + (s.printed ? 'with the printed channel shape (UNVALIDATED). The table is for a rectangular channel.' : 'rectangular channel.') + (d.stress_note ? ' Temperatures only: the 2-D stress uses IN718 tables.' : '') + '</div>';
+        draw = () => C.wallPlot(q('#hmv'), C.wallCell(s), HM.wallq === 'vm' && s.mesh.vm_MPa ? 'vm_MPa' : 'T', { h: 460 });
         info = dt([['Station'], ['Temperature', 1], ['Stress', 1]], (s.points || []).map(p => ({ cells: [H(p.point), fmt(kT(p.T), 0) + ' ' + ku('T'), p.vm != null ? fmt(p.vm, 0) + ' MPa' : '-'] }))); }
       else body = '<div class="empty">' + (t && t.busy ? 'Solving' : 'Press Solve for the 2-D temperature and stress in the wall at the station.') + '</div>';
       body = taskBox(t, 'Solving the wall cell') + body;

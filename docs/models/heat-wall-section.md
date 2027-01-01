@@ -4,7 +4,7 @@ facts:
   Predicts: The hot-wall temperature with the heat that spreads sideways in the liner and the ribs
   features: [H17]
   Known error: Within 1 K of an independent finite-element solution in 18 cases
-  Not covered: UNVALIDATED. No held test measured a hot wall over wide ribs. Roof angles, fillets and two-pass jackets read NOT CHECKED. No heat flows along the engine
+  Not covered: UNVALIDATED. No held test measured a hot wall over wide ribs. Roof angles, fillets and two-pass jackets read NOT CHECKED in the limit check, the app shows a separate cell for the first two. No heat flows along the engine
   Used in: "Every check of the hot wall against a limit. For the whole wall: [Cooling stage](../guide/cooling.md), 2-D wall section, config `screens.wall_section`"
   Code: "`bsep_sim/heat/wall_section.py`, tests in `tests/test_heat_wall_section.py`"
 ---
@@ -204,3 +204,19 @@ With the option on also: `wall2d_T_wg_max`, `wall2d_x_mm`, `wall2d_over_march_at
 ## References
 
 <!-- references -->
+
+### The printed channel shape
+
+Where the design has a roof or rounded corners, the app solves the cell a second time with that shape (`bsep_sim/structures/printed_cell.py`). It is one whole pitch between two rib centres, because a roof makes the two side walls different. The two rib centres are tied to each other. Loads, films and material are those of the half cell. The cooling march already counts the area and the wetted wall of the printed channel.
+
+| Demo engine, x −2 mm, coolant coefficient held | Hot-face peak, K | Hot-face stress, MPa | Highest on the channel wall, MPa |
+|---|---|---|---|
+| Rectangle, half cell | 1191.4 | 2188 | sharp corner, no value |
+| Rectangle, this solver | 1191.4 | 2186 | sharp corner, no value |
+| Corner radius 0.2 mm | 1204.7 | 2198 | 1396 |
+| Corner radius 0.4 mm | 1219.5 | 2203 | 1310 |
+| Roof 0.4 mm out, corner radius 0.2 mm | 1208.5 | 2216 | 1458 |
+
+Rounded corners take away metal surface that the coolant touches, so the hot face runs hotter than the rectangle says. With a radius the stress at the corner settles: 1302, 1396 and 1434 MPa on three meshes, each twice as fine, so the value of the app is about 3 % low. UNVALIDATED. The hot-wall check above still uses the rectangle and reads NOT CHECKED for such a channel, but a peak above the limit with the printed shape fails the page Wall cell.
+
+The picture along the engine solves the same cell at about 40 stations on a mesh half as fine, which changes the hot face by 0.1 %.

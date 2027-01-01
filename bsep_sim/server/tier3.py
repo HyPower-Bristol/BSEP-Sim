@@ -86,19 +86,76 @@ def wall2d(cfg, p, ctx):
         except NoData as e:
             stress, note = None, str(e)
         tri = np.hstack([m.t[[0, 1, 2]], m.t[[0, 2, 3]]]).T
+        differs, real, why = prep.printed_differs(cfg.cooling[0]), None, None
+        if differs:
+            try:
+                real = _printed(prep.printed_cell(res, i, st, closeout))
+            except ValueError as e:
+                why = f"NOT CHECKED with the printed channel shape: {e}"
         out.append(dict(x_mm=x * 1e3, width_mm=w * 1e3, rib_mm=b * 1e3, liner_mm=t * 1e3, height_mm=h * 1e3, closeout_mm=closeout * 1e3,
                         pitch_mm=(w + b) * 1e3, closeout_assumed=not (s is not None and s.closeout_thickness),
                         march=dict(T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), q_MW_m2=float(st["q"][i]) * 1e-6, T_b=Tb),
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
-                        mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
-                                  **({k: None for k in ("vm_MPa", "hoop_MPa", "axial_MPa", "use", "move_um")} if stress is None else dict(
-                                      vm_MPa=stress["vm"], hoop_MPa=stress["hoop"], axial_MPa=stress["axial"], move_um=stress["move"] * 1e6,
-                                      use=[float(v / s) if q <= stress["T_end"] else None for v, s, q in zip(stress["vm"], stress["sy"], T)])),
+                        mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, **_cell_fields(m, T, stress),
                                   note="half cell about the channel centre line (x = 0), mirror for the full cell. Hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))
-                        if prep.printed_differs(cfg.cooling[0]) else None))
+                        if differs else None, printed=real, printed_note=why))
     return dict(task="wall2d", stations=out, stress_note=note)
+
+
+def _cell_fields(m, T, s):
+    """The fields of a wall cell as plain numbers for the page."""
+    return dict(T=T, **({k: None for k in ("vm_MPa", "hoop_MPa", "axial_MPa", "use", "move_um")} if s is None else dict(
+        vm_MPa=s["vm"], hoop_MPa=s["hoop"], axial_MPa=s["axial"], move_um=s["move"] * 1e6, use=[float(v / y) if q <= s["T_end"] else None for v, y, q in zip(s["vm"], s["sy"], T)])))
+
+
+def _printed(cell):
+    """The cell with the printed channel shape: its mesh over one whole pitch, and the highest values on the hot face and on the channel wall."""
+    m, T, s, line, edges = cell
+    hot, wet = np.unique(m.facets[:, edges["hot"]]), np.unique(m.facets[:, np.concatenate([edges[k] for k in ("floor", "sides", "lid")])])
+    hot = hot[np.argsort(m.p[0, hot])]
+    at = None if s is None else int(wet[np.argmax(s["vm"][wet])])
+    return dict(T_wg_max=float(T[hot].max()), T_wg_mean=float(np.trapezoid(T[hot], m.p[0, hot]) / np.ptp(m.p[0, hot])),
+                vm_hot=None if s is None else float(s["vm"][hot].max()), vm_wet=None if s is None else float(s["vm"][at]), wet_mm=None if s is None else (m.p[:, at] * 1e3).tolist(), outline_mm=line * 1e3,
+                mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=np.hstack([m.t[[0, 1, 2]], m.t[[0, 2, 3]]]).T, whole=True, **_cell_fields(m, T, s)))
+
+
+def wall_line(cfg, p, ctx):
+    """Temperature and stress of the wall at many stations along the first cooled leg, each from its own 2-D cell with the printed channel shape: the values through the
+    wall at the middle of a rib, and the highest on the hot face. Nothing is worked out between the stations."""
+    from bsep_sim.structures import printed_cell as pc
+    _need_cooling(cfg)
+    n = p.get("n", 40)
+    if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 120:
+        raise inputs.InputError([dict(path="n", message="2 to 120 stations")])
+    res = _res(cfg, ctx)
+    st, s = res.regen.arrays(), cfg.structures
+    w2, _ = prep._tools()
+    closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
+    o = np.argsort(st["x"])
+    xs = st["x"][o]
+    rs = np.array([float(res.contour.radius(float(x))) for x in xs])
+    close = np.cumsum(0.3 + (rs.min() / rs) ** 2)                        # the stations lie closer together round the throat
+    near = np.searchsorted(close, np.linspace(close[0], close[-1], min(n, len(o)))).clip(0, len(o) - 1)
+    at = sorted({int(np.argmax(st["T_wg"])), *o[near].tolist()}, key=lambda i: st["x"][i])
+    rows, skipped = [], []
+    for k, i in enumerate(at):
+        ctx.check()
+        x = float(st["x"][i])
+        ctx.progress(0.05 + 0.93 * k / len(at), f"wall cell {k + 1} of {len(at)}, x = {x * 1e3:.0f} mm")
+        try:
+            m, T, f, _, edges = prep.printed_cell(res, i, st, closeout, pc.LIGHT)
+        except ValueError as e:
+            skipped.append(dict(x_mm=x * 1e3, why=str(e)))
+            continue
+        rib = np.nonzero(m.p[0] >= m.p[0].max() - 1e-12)[0]
+        rib = rib[np.argsort(m.p[1, rib])]
+        hot = np.unique(m.facets[:, edges["hot"]])
+        v = _cell_fields(m, T, f)
+        rows.append(dict(x_mm=x * 1e3, r_mm=float(res.contour.radius(x)) * 1e3, depth_mm=m.p[1, rib] * 1e3, T_hot=float(T[hot].max()), vm_hot=None if f is None else float(f["vm"][hot].max()),
+                         **{q: None if v[q] is None else [v[q][j] for j in rib] for q in ("T", "vm_MPa", "hoop_MPa", "axial_MPa", "use")}))
+    return dict(task="wall_line", stations=rows, skipped=skipped, x_mm=xs * 1e3, r_mm=rs * 1e3, circuits=len(res.circuits), printed=prep.printed_differs(cfg.cooling[0]))
 
 
 def engine_section(cfg, p, ctx):
@@ -1245,12 +1302,12 @@ def fixes(cfg, p, ctx):
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed. Nothing is extrapolated.")
 
 
-TASKS = dict(wall2d=wall2d, engine_section=engine_section, flow=flow, surface=surface, transient=transient, throttle=throttle,
+TASKS = dict(wall2d=wall2d, wall_line=wall_line, engine_section=engine_section, flow=flow, surface=surface, transient=transient, throttle=throttle,
              stress=stress, three_fires=three_fires, fire=fire, envelope=envelope, plan=plan, restrictor=restrictor, delivered=delivered, fixes=fixes, after_fire=after_fire, ael_channels=ael_channels, datafiles=datafiles, hardware_files=hardware_files, problem=problem, cold_flow=cold_flow, heat_spread=heat_spread, nozzle=nozzle, optimise=optimise, studies=studies, sweep=sweep, report=report,
              handcalc=handcalc, verify=verify, fires=fires, examples=examples, table_check=table_check, injector=injector, stability=stability,
              gallery=gallery)
 DESCRIPTIONS = {
-    "wall2d": "2-D wall sections (temperature, stress) at chosen stations", "engine_section": "whole-engine temperature section grid",
+    "wall2d": "2-D wall sections (temperature, stress) at chosen stations", "wall_line": "temperature and stress of the wall along the engine, one 2-D cell to a station", "engine_section": "whole-engine temperature section grid",
     "flow": "gas-flow field grid (Mach, T, p, speed)", "surface": "3-D wall surface data with channel paths",
     "transient": "start-up, firing and shutdown of circuit 0 (stress optional)", "throttle": "fixed hardware at other chamber pressures",
     "stress": "wall margin screen (yield, shakedown, life)", "three_fires": "three-fire survival check of the IN718 wall (limit load, creep, fatigue, ratchet, melting)",
