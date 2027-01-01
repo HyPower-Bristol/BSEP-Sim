@@ -29,7 +29,7 @@ SAFETY = dict(
     proof_bar_g=135.0,
     fuel_hold_min_s=FUEL_HOLD_MIN,
     items=[
-        dict(id="jacket", text="Never close the fuel jacket in after cut-off. The hot metal heats the trapped fuel and its pressure climbs by several bar per K.",
+        dict(id="jacket", text="Never close the fuel jacket in after cut-off. The hot metal heats the trapped fuel and its pressure climbs steeply with every degree.",
              source="docs/models/structures-survival.md"),
         dict(id="vent", text="After cut-off the fuel jacket needs a vent, a relief valve or a flowing purge. The AEL sequence has to provide one.", source="AEL sequence requirement"),
         dict(id="proof", text="Proof test pressure 135 bar(g).", source="AEL stand limits"),

@@ -344,7 +344,7 @@
       d.frame(-R, -R, R, R, { pad: [20, 130, 30, 20] }); d.circle(0, 0, R, { fill: '#f0a868', c: 'ink', w: 2 }); d.circle(0, 0, Math.max(0, R - D), { fill: V.COL.gas, c: 'mod', w: 1 });
       d.note(R * Math.cos(0.75), R * Math.sin(0.75), 40, -14, 'Layer ' + C.mmT(D, 2), {}); d.note((R - D / 2) * Math.cos(-0.6), (R - D / 2) * Math.sin(-0.6), 40, 14, fmt(100 * (1 - Math.pow((R - D) / R, 2)), 0) + ' % of the area', {}); d.text(0, R * 0.12, 'Core gas', { b: 1 });
       d.dim([-R, -R * 0.25], [R, -R * 0.25], 0, 'Ø' + C.mmT(2 * R, 1), { f: 'dt' });
-      d.textPx(d.W / 2 - 55, d.H - 22, 'Displacement thickness ' + C.mmT(Ds, 3), { c: 'soft' }); d.textPx(d.W / 2 - 55, d.H - 6, 'Acceleration K ' + fmt(1e6 * b.K[i], 2) + ' millionths', { c: 'soft' });
+      d.textPx(d.W / 2 - 55, d.H - 22, 'Displacement thickness ' + C.mmT(Ds, 3), { c: 'soft' }); d.textPx(d.W / 2 - 55, d.H - 6, 'Acceleration parameter ' + fmt(1e6 * b.K[i], 2) + ' millionths', { c: 'soft' });
     } };
   V.add('4.16', [layAlong, layCross]);
 
