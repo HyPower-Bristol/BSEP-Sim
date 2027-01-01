@@ -37,7 +37,7 @@ Each branch of the model tree has its own inputs, picture and main action.
 | Propellants: Fuel, Oxidiser | density, boiling and critical point, heat capacity and viscosity of every held propellant | goes to the comparison |
 | Propellants: Compare pairs | the held pairs at this pressure and area ratio, each at its best mixture ratio, and a button that takes one | compares every pair |
 | Operating point | where the design lies on the curve of specific impulse, and where the losses go | sets the best mixture ratio |
-| Gas properties | the gas along the engine, over the mixture ratio, and its composition | saves the values |
+| Gas properties | the gas along the engine from CEA, over the mixture ratio, and its composition | saves the values |
 | Sweeps | one input over a range. You can add, copy and rename sweeps | new sweep |
 | Operating window | the mixture ratios this cooling jacket allows, and a button that takes the best of them | runs the jacket curves |
 

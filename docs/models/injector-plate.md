@@ -66,6 +66,7 @@ A dome lower than 0.7 of its radius squeezes its rim inwards and bends. Equation
 - Thin plate theory. A plate thicker than 0.3 of its radius reads **NOT CHECKED**, and so does a dome thicker than 0.1 or lower than half its radius.
 - The deflection leaves out shear. It reads 1 to 4 % low at \(t/a\) of 0.1, and up to 15 % low at 0.2.
 - A part without `T` or `material` is shown for the start temperature and the liner material, and reads **NOT CHECKED**.
+- With an [injector face](heat-injector-face.md) in the design, the hot face that check finds is compared with `T`. A plate entered colder than its hottest face, or with another thickness than the face check has, reads **NOT CHECKED** and names both values. A FAIL stays a FAIL. The real plate is cooler at its back, so the hot face is the safe side for `T`.
 - Strength used outside its data does not give a pass. For a printed engine, a part of the liner material has its strength multiplied by the [printed ratio](structures-survival.md). It can fail, and otherwise reads **NOT CHECKED**.
 - No thermal stress. A face plate that is hot on one side carries more than this.
 

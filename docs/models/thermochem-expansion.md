@@ -28,6 +28,10 @@ In the app: Combustion, Gas properties, Composition, card Combustion products. T
 
 CEA's mole fractions for the engine's Pc, O/F, area ratio and expansion setting. Species below 10⁻⁵ at every station are left out of the list.
 
+### Along the engine
+
+The card Gas along the engine takes its temperature, pressure and velocity from CEA at up to 200 area ratios, with the same expansion as the products. The app task is `gas_products` with `along`, a list of area ratios with the chamber side negative. The exit is then the exit of the products table, 1,229 K on the demo engine at equilibrium. The gas colours of the main view and the field of the cooling run keep one value of gamma for the whole engine and read 1,294 K there. The CEA value is the better one, because gamma changes as the gas cools and reacts.
+
 ## Finite-area combustor
 
 The standard CEA chamber has infinite area, so the gas burns at rest. In a real chamber the gas is heated while it moves, and that costs stagnation pressure. CEA's finite-area option [@gordon1994computer] solves the equilibrium state at the end of a cylinder of constant area, where momentum is conserved:

@@ -316,7 +316,7 @@ def view_mesh(P, config=None, h=1.5, stop=lambda: False):
     except ImportError:
         why = solid.INSTALL
     except Exception as e:      # noqa: BLE001 - a kernel failure of any kind: the simpler body is still right to show
-        why = f"The detailed engine could not be built for this design ({type(e).__name__}), so the simpler body is shown."
+        why = f"The detailed engine could not be built for this design ({e if isinstance(e, ValueError) or 'missing' in str(e) else type(e).__name__}), so the simpler body is shown."
     else:
         if got is None:
             return None

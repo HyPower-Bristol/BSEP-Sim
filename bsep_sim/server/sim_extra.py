@@ -277,14 +277,20 @@ def transient_profile(cfg, p, ctx):
 
 
 def gas_products(cfg, p, ctx):
-    """Combustion products at chamber, throat and exit, finite-area combustor and freeze-point table. params: freeze_eps [area ratios, 1 = throat] (up to 8)."""
+    """Combustion products at chamber, throat and exit, finite-area combustor and freeze-point table. params: freeze_eps [area ratios, 1 = throat] (up to 8),
+    along [area ratios, negative upstream of the throat] (up to 200) for the gas along the engine."""
     from bsep_sim.thermochem import expansion
     fz = p.get("freeze_eps", [1.0, 1.5, 2.0, 3.0])
     if not isinstance(fz, list) or len(fz) > 8 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 1.0 <= v < 1000.0 for v in fz):
         raise inputs.InputError([dict(path="freeze_eps", message="a list of up to 8 area ratios from 1 (the throat)")])
+    xs = p.get("along", [])
+    if not isinstance(xs, list) or len(xs) > 200 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 1.0 <= abs(v) < 1000.0 for v in xs):
+        raise inputs.InputError([dict(path="along", message="a list of up to 200 area ratios of size 1 or more, negative upstream of the throat")])
     ctx.progress(0.2, "combustion products")
     out = dict(task="gas_products", **expansion.products(cfg))
     out["freeze"] = expansion.freeze_table(cfg, fz)
+    if xs:
+        out["along"] = expansion.along(cfg, xs)
     return out
 
 

@@ -101,7 +101,7 @@ The discharge coefficient was too high for every element tested with water. The 
 
 **Held cold-flow residual** on the spray card applies those errors to your design. With the largest one the demo engine needs 12.9 bar across the injector in place of 8.0 bar, and spare fuel pressure falls from 15.1 to 10.2 bar.
 
-The cone angle in the table comes from the free-surface formula. It over-predicted the visible cone by 18 to 36°. The exit-angle formula came within 7.2° and was chosen after those data had been seen. [Swirl elements](../models/injector-swirl.md) gives both.
+The cone angle in the table comes from the free-surface formula. It over-predicted the visible cone by 18 to 36°. The exit-angle formula came within 7.2° and was chosen after those data had been seen. The table of elements has both: **Cone at exit** is the one drawn, **Free surface** the one of the formula. [Swirl elements](../models/injector-swirl.md) gives both.
 
 ### Where the two sheets meet
 
@@ -167,7 +167,7 @@ Flow each circuit separately and record the flow at several pressures. **Cold fl
 
 **Chug** is a slow oscillation in which chamber pressure and propellant flow drive each other. The gain sum measures how strongly they are coupled. Below 1 the engine is stable for any delay between injection and burning. Above 1 the answer depends on that delay, which is not known for LOx and IPA.
 
-**Chamber modes** are the frequencies at which the gas can ring. Compare them with a pressure recording. The predictions were 3 to 27 % above the peaks measured in published test chambers. The **High-frequency screen** says which modes the combustion could drive, and what a cavity or baffle would change. It is a way to rank designs, and only a test shows that an engine is stable. See [High-frequency stability](../models/stability-high-frequency.md).
+**Chamber modes** are the frequencies at which the gas can ring. Both stability pages list the same ones. Compare them with a pressure recording. The predictions were 3 to 27 % above the peaks measured in published test chambers. The **High-frequency screen** says which modes the combustion could drive, and what a cavity or baffle would change. It is a way to rank designs, and only a test shows that an engine is stable. See [High-frequency stability](../models/stability-high-frequency.md).
 
 ## When a check fails
 

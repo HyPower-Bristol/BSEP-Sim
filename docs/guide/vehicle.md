@@ -24,6 +24,8 @@ This stage flies a rocket with the engine you designed. It is optional and start
 
 The inputs of the vehicle stand under the drawing, one table for each part. Your browser keeps them. **Save the vehicle** writes them to a file, with the engine and tanks of the vehicle table. An engine design is not in that file. Give it to `bsep flight` with `--engine`. **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
+A tank, mass or nozzle that reaches outside the body is named above the drawing, and the stage fails until it fits. The flight is still worked out, for a rocket that cannot be built. The engine in the vehicle table is not your open design unless **Thrust** is set to **Design point held**, and the page says which one flies.
+
 ## The vehicle
 
 <figure markdown>

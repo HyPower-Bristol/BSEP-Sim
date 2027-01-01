@@ -61,7 +61,7 @@ Near 650 °C slow cycles let the crack grow about seven times faster than quick 
 
 | Assumption or limit | Consequence |
 |---|---|
-| No growth data above 922 K | hotter stations read NOT CHECKED. The wall there is weaker and the crack grows faster |
+| No growth data above 922 K | hotter stations read NOT CHECKED, and the app does not start the run when every station is hotter. The wall there is weaker and the crack grows faster |
 | The whole cycle opens the crack | a bound. The hot half of the cycle presses the crack shut |
 | Only the tensile part opens it | given beside the bound, for comparison |
 | The exponent comes from a single pull, and cycles can change it | not known by how much |

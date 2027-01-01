@@ -110,6 +110,8 @@ f = \frac{c}{2\pi} \sqrt{ \left( \frac{\alpha_{mn}}{R} \right)^2 + \left( \frac{
 
 The gas is taken as fully burnt from the injector on. It is cooler near the injector in reality, which lowers the frequency. The effect of the convergent is left to the length you choose.
 
+For an engine the app lists the modes of the [high-frequency screen](stability-high-frequency.md) on both stability pages. They take the sound speed that the c* efficiency leaves, \(c = \eta_{c^*} c_{CEA}\), and solve the converging part with the cylinder, so the first longitudinal mode is not the one of a closed cylinder. Equation (5) with the full length is used only for a chamber without a cylindrical part. Until alpha 2 the chug page used Eq. (5) with the ideal sound speed and read higher than the other page.
+
 ## Verification
 
 - The closed form of Eq. (4) agrees with counting the growing solutions of Eq. (1) on a Nyquist curve.

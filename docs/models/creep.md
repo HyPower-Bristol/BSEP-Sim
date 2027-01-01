@@ -28,6 +28,8 @@ For IN718 the tests of [@chen2021creep718] give a second life ([survival page](s
 
 A pass needs all of this: `n_fires` and `burn_time` given, an unprinted liner, a stress no higher than tested, the temperature between the coolest and the hottest test at every station, and a life used below 1 after it is multiplied by the spread of the tests. The spread is two standard deviations of the IN718 fit, a factor of 12 on life. It is 10 for GRCop-84, the farthest points of the source's figure from its line, and 3 for NARloy-Z, whose coated and uncoated specimens differ by up to 2.7. Outside the tests the number is shown and the result reads NOT CHECKED.
 
+The share shown is the highest along the wall. That is not always at the hottest station, because the stress is held at yield and a cooler station carries a higher one. On the demo engine the highest share is 5.8 %.
+
 ## Test against ruptures not used in the fit
 
 | Chen et al. 2021, IN718 disc | Measured, h | Relation, h | Ratio |

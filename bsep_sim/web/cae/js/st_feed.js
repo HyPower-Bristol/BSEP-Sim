@@ -335,8 +335,9 @@
   };
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
 
-  const setBurn = (v, by) => { A.feedBurn = v; qa('[data-fburn]').forEach(i => { if (i !== by) { i.value = v; i.classList.remove('bad'); } }); if (T1_() && q('#tankTbl') && budget()) ST.feed.tanks(T1_()); sys.draw(); };
+  const setBurn = (v, by, back) => { if (!back) engine.mark('feedBurn'); A.feedBurn = v; qa('[data-fburn]').forEach(i => { if (i !== by) { i.value = v; i.classList.remove('bad'); } }); if (T1_() && q('#tankTbl') && budget()) ST.feed.tanks(T1_()); sys.draw(); };
   document.addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.fburn) return; const v = num(e.target.value), ok = isNum(v) && v > 0 && v < 600; e.target.classList.toggle('bad', !ok); const m = e.target.parentElement.nextElementSibling; if (m && m.getAttribute('role') === 'alert') m.textContent = ok ? '' : 'Give a time above 0 and below 600 s.'; if (ok) setBurn(v, e.target); });
+  engine.holdPage(() => burnS(), v => { if (v !== burnS()) setBurn(v, null, true); });      /* the fire time is undone with the design */
   const addPressures = C.addFeedPressures = () => { const pc = engine.cfg.operating.pc; engine.edit('feed', { p_fuel_delivery: pc * 1.5, p_ox_delivery: pc * 1.5, dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: 0.2 }); C.noteChange(); };
   document.addEventListener('click', e => { if (e.target.closest('[data-feedb]')) addPressures(); });
   C.feedViz = { waterfall, budgetItems };
@@ -354,9 +355,11 @@
   const addFs = { label: 'Start from the demo system', doing: 'Adding', busy: busy('fs-add'), run: addSystem, off: C.demoFeedOff }, withFs = act => C.actOr(fs, addFs, act), addFeed = { label: 'Add the feed pressures', run: addPressures }, withFeed = act => C.actOr(() => !!engine.cfg.feed, addFeed, act);
   /* the least delivery pressure of a side, up to the next 0.1 bar */
   const least_ = s => { const b = budget(); return !b || s === b.side && b.jdp == null ? null : Math.ceil((b.f[s].delivery - b[s].spare) / 1e4 - 1e-6) * 1e4; };
-  const setLeast = l => ({ label: l.length > 1 ? 'Set the least delivery' : 'Set the least ' + (l[0] === 'fuel' ? 'fuel' : 'oxidiser') + ' delivery', run: () => { const ch = {}; l.forEach(s => { const p = least_(s); if (p != null) ch['feed.p_' + s + '_delivery'] = p; }); engine.edit(ch); C.noteChange(); C.log('Delivery set to the pressure that is needed, to the next 0.1 bar (one undoable edit).', 'k'); },
-    off: () => (l.some(s => least_(s) == null) ? 'Waiting for Cooling' : l.every(s => Math.abs(least_(s) - budget().f[s].delivery) < 1e3) ? 'The delivery is the least that works' : '') });
-  const spareState = s => () => { const b = budget(); if (!b || s === b.side && b.jdp == null) return null; const v = b[s].spare; return v < 0 ? ['fail', 'Short by ' + kd('P', -v, 2) + ' ' + ku('P')] : ['pass', 'Pressure to spare']; };
+  /* what the budget of these sides leaves out. With a loss missing the least delivery is a lower bound, never one that works */
+  const openLoss = C.openLoss = l => l.map(s => C.supplyLeft(C.supplyBudget(s))).filter(Boolean)[0] || '';
+  const setLeast = l => ({ label: l.length > 1 ? 'Set the least delivery' : 'Set the least ' + (l[0] === 'fuel' ? 'fuel' : 'oxidiser') + ' delivery', run: () => { const ch = {}; l.forEach(s => { const p = least_(s); if (p != null) ch['feed.p_' + s + '_delivery'] = p; }); engine.edit(ch); C.noteChange(); C.log('Delivery set to the pressure that the entered losses need, to the next 0.1 bar (one undoable edit).' + (openLoss(l) ? ' NOT CHECKED. ' + openLoss(l) : ''), openLoss(l) ? 'w' : 'k'); },
+    off: () => (l.some(s => least_(s) == null) ? 'Waiting for Cooling' : l.every(s => Math.abs(least_(s) - budget().f[s].delivery) < 1e3) ? (openLoss(l) ? 'The least for the losses entered, NOT CHECKED: some losses are not included' : 'The delivery is the least that works') : '') });
+  const spareState = s => () => { const b = budget(); if (!b || s === b.side && b.jdp == null) return null; const v = b[s].spare; return v < 0 ? ['fail', 'Short by ' + kd('P', -v, 2) + ' ' + ku('P')] : openLoss([s]) ? ['warn', 'NOT CHECKED. ' + openLoss([s])] : ['pass', 'Pressure to spare']; };
   const about = s => () => { const b = budget(); return b ? kd('P', b.f[s].delivery, 1) + ' delivered, ' + kd('P', b.f[s].delivery - b[s].spare, 1) + ' ' + ku('P') + '(abs) needed' : 'Delivery, drops and spare'; };
   C.branch('7.1', { act: withFeed(setLeast(SIDES)), key: () => { const b = budget(); return b && (b.none || b.jdp != null) ? signed(Math.min(b.fuel.spare, b.ox.spare)) : ''; } });
   SIDES.forEach(s => C.branch('7.1/' + s, { act: withFeed(setLeast([s])), key: () => { const b = budget(); return b && !(s === b.side && b.jdp == null) ? signed(b[s].spare) : ''; }, st: spareState(s), about: about(s) }));

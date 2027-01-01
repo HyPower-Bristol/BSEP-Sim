@@ -7,7 +7,7 @@
   const { q, qa, H, SY, GL, CHIPG, A, wk, cv, rTable, card, skeleton, emptyMsg } = C, ST = C.STAGE, SS = C.STATE, mx = C.mx;
   const START = {
     on: false, pc: null, of: null, target: 'eps', val: 15, shape: 'conical', alpha: '', thetaE: 10, material: 'IN718', thick: 1.5, cooling: 'radiation', emis: '', burn: 5, ring: 'no',
-    fsStrength: 1, fsBuckling: 1, fsJoint: 1, flange: 'no', nBolts: 12, boltArea: 14.2, boltProof: 580, boltUts: 800, preload: 150, sealLoad: 2, sealD: '', boltD: '', outerD: '', flangeT: 6, TFlange: '', TBolt: '', TSeal: ''
+    fsStrength: 1, fsBuckling: 1, fsJoint: 1, flange: 'no', nBolts: 12, boltAngles: '', boltOffsetX: '', boltOffsetY: '', boltArea: 14.2, boltProof: 580, boltUts: 800, preload: 150, sealLoad: 2, sealD: '', boltD: '', outerD: '', flangeT: 6, TFlange: '', TBolt: '', TSeal: ''
   };
   const X = A.ext = { name: null, v: Object.assign({}, START), ran: null };
   const name = () => (engine.cfg && engine.cfg.name) || '';
@@ -93,7 +93,7 @@
       s.joint = { n_bolts: nB, bolt_stress_area: v.boltArea * 1e-6, bolt_proof_strength: v.boltProof * 1e6, bolt_uts: v.boltUts * 1e6, preload_stress: v.preload === '' ? null : v.preload * 1e6, gasket_load: v.sealLoad === '' ? null : v.sealLoad * 1e3,
         seal_diameter: v.sealD * 1e-3, bolt_circle: v.boltD * 1e-3, outer_diameter: v.outerD * 1e-3, thickness: v.flangeT * 1e-3 };
       if (typed) s.joint.bolt_angles = typed;
-      const oxVal = v.boltOffsetX === '' ? 0 : +v.boltOffsetX, oyVal = v.boltOffsetY === '' ? 0 : +v.boltOffsetY;
+      const offset = x => (x == null || String(x).trim() === '' ? 0 : +x), oxVal = offset(v.boltOffsetX), oyVal = offset(v.boltOffsetY);
       if (oxVal !== 0 || oyVal !== 0) s.joint.bolt_offset = [oxVal * 1e-3, oyVal * 1e-3];
       [['TSeal', 'T_seal_max'], ['TFlange', 'T_flange'], ['TBolt', 'T_bolt']].forEach(([a, b]) => { if (v[a] !== '') s.joint[b] = +v[a]; });
     }
@@ -119,6 +119,20 @@
     return { status: 'pass', why: 'Run' };
   };
   { const o = SS.computeState; SS.computeState = m => o(Object.assign({ extension: C.extState() }, m)); }
+
+  /* the shape for the main view while this stage is open: the wall of the chamber and of the extension as last worked out, without channels. null before a run, and once an input has changed */
+  C.extGeom = m => {
+    const t = A.tk.ext, v = load(); if (!v.on || !t || !t.d || t.busy || X.ran !== sigOf(v) || !t.d.geometry) return null;
+    const g = t.d.geometry, k = Math.max(1, Math.floor(g.contour_xr.length / 300)), p = g.contour_xr.filter((a, i, l) => i % k === 0 || i === l.length - 1), x = p.map(a => a[0] * 1e3), xj = g.joint_x * 1e3, on = s => x.map(a => (a <= xj ? s(a) : Math.max(.3, v.thick - m.shellT))), none = x.map(() => 0);
+    return { n_stations: x.length, n_channels: 0, flow_dir: -1, x_mm: x, r_mm: p.map(a => a[1] * 1e3), t_mm: on(a => m.wallAt(a) + m.hAt(a)), h_mm: none, w_circ_mm: none, floor_normal_mm: none, apex_mm: none, branches: x.map(() => 1), helix_deg: none, phase_rad: none, roof_apex_frac: x.map(() => .5), roof_angle_deg: x.map(() => 90), closeout_mm: m.shellT, manifold: null };
+  };
+
+  /* the same for the section drawing: the model of the engine, carried on to the end of the extension */
+  C.extModel = m => {
+    const g = C.extGeom(m); if (!g) return null; const at = k => x => C.interp(g.x_mm, g[k], x), x = g.x_mm, xj = m.xmax;
+    return Object.assign({}, m, { cx: x, cr: g.r_mm, xmax: x[x.length - 1], rAt: at('r_mm'), wallAt: v => (v <= xj ? m.wallAt(v) : at('t_mm')(v)), hAt: v => (v <= xj ? m.hAt(v) : 0), gxs: m.gxs.concat(x.filter(v => v > xj + 1e-3)) });
+  };
+  C.extNote = on => (on ? 'With the extension as last worked out. The flange is not drawn' : 'The engine without the extension: it is drawn once Evaluate has worked it out');
 
   /* ---- drawing: half section of the chamber and the extension ---- */
   const sectionSVG = (d, W) => {

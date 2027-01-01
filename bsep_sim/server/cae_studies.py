@@ -570,7 +570,7 @@ def _range_row(cfg, stage, ctx):
             if not sv["assessed"]:
                 row["notes"].append("The survival checks did not run: " + str(sv["why"]).removeprefix("SURVIVAL:").strip().rstrip(".") + ".")
             else:
-                row.update(ms_proof=sv["min_MS_proof"], ms_burst=sv["min_MS_burst"], creep=max(sv["creep"]["fraction_hotface"], default=None))
+                row.update(ms_proof=sv["min_MS_proof"], ms_burst=sv["min_MS_burst"], creep=sv["creep"]["liner_screen"]["fraction"])
     if stage == "injector" and (cfg.injector or cfg.orifice_injector) is not None:
         from bsep_sim.server import tier3
         r = tier3.injector(cfg, {}, ctx)
