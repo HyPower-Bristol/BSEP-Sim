@@ -590,7 +590,7 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
         cb, sb, tb = math.cos(mp["beta"]), math.sin(mp["beta"]), math.tan(mp["beta"])
         x = np.unique(np.r_[np.linspace(lo * 1e-3, hi * 1e-3, max(2, int((hi - lo) * 1e-3 / dx[0]))),
                             np.linspace(*np.clip(x_close, lo * 1e-3, hi * 1e-3), int((x_close[1] - x_close[0]) / dx[1]))])
-        dy, z_c = float(f["z"][1] - f["z"][0]), f["z"]
+        dy = float(f["z"][1] - f["z"][0])
         hole = np.isnan(f["T"])
         dn = float(np.diff(f["n"][0, :2, 0])[0])
         near = distance_transform_edt(hole, sampling=(mp["ds"], dn, dy), return_distances=False, return_indices=True)

@@ -153,7 +153,7 @@ Read these before you read the picture.
 
 Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
 
-![The CFD videos page with the start-up of the demo engine](../img/app/cfd-video.webp)
+![One frame of the start-up of the demo engine: Mach number in the nozzle and plume, and along the axis](../img/app/cfd-video.webp)
 
 | Control | What it gives |
 |---|---|

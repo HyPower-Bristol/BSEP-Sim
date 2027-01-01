@@ -390,10 +390,11 @@ def cfd(b, url):
     time.sleep(1.5)
     b.shot(OUT / "cooled-wall-3d.webp", "#hmv")
     b.js("CAE.openEmbed('r:video')")
-    time.sleep(6)
-    b.size(1440, 900, 1.5)
+    b.wait("!!document.querySelector('#cvSlider')", 60)
+    time.sleep(3)
+    b.js("(()=>{const s=document.querySelector('#cvSlider');s.value=150;s.dispatchEvent(new Event('input',{bubbles:true}))})()")
     time.sleep(1.5)
-    b.shot(OUT / "cfd-video.webp")
+    b.shot(OUT / "cfd-video.webp", "#cvCanvas")
 
 
 def results(b, url):
