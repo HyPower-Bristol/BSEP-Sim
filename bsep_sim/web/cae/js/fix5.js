@@ -85,7 +85,7 @@
     const below = typeof l.min === 'number' && l.value < l.min; const lim = below ? l.min : l.max;
     const lim0 = below ? l.min : l.max; while (dp < 6 && nf(l.value * k, dp) === nf(lim0 * k, dp)) dp++;   // a failing value must not print equal to its limit
     const val = v => (mm ? FIX.mm(v * k, dp) : nf(v * k, dp) + ' ' + u);
-    return (SHORT[l.name] || l.label || l.name) + ' ' + val(l.value) + ' ' + (below ? '<' : '>') + ' ' + val(lim) + (printLimit ? ' print limit' : ' limit');
+    return (SHORT[l.name] || l.label || l.name) + ' ' + val(l.value) + ' ' + (below ? '<' : '>') + ' ' + val(lim) + (printLimit ? ' print limit' : ' limit') + (l.name === 'roof_min' ? ', from vertical' : '');
   };
   /* the note over an open result page: why the design on screen has no result, else ''. t1, t2: the first results and the cooling march belong to it */
   FIX.refusal = m => {
@@ -96,7 +96,7 @@
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
     if (m.refused) m = Object.assign({}, m, { t2: null, stress: null, surv: null, tf: null });      // the march has no answer: what stands is of the design before
-    const t1 = m.t1, t2 = m.t2; ((t2 && t2.print_3d) || []).forEach(r => { if (r.ok === false) { const tx = (r.unit === 'deg' ? 'Overhang ' + fmt(90 - r.value, 1) + '\u00b0 > ' + fmt(90 - r.limit, 1) + '\u00b0' : r.label + ' ' + fmt(r.value, 2) + ' ' + r.unit + ' < ' + fmt(r.limit, 2) + ' ' + r.unit) + ' on the 3-D channel'; add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+    const t1 = m.t1, t2 = m.t2; ((t2 && t2.print_3d) || []).forEach(r => { if (r.ok === false) { const tx = (r.unit === 'deg' ? 'Overhang ' + fmt(90 - r.value, 1) + '\u00b0 > ' + fmt(90 - r.limit, 1) + '\u00b0 from vertical' : r.label + ' ' + fmt(r.value, 2) + ' ' + r.unit + ' < ' + fmt(r.limit, 2) + ' ' + r.unit) + ' on the 3-D channel'; add('make', 'fail', tx); add('cooling', 'fail', tx); } });
     /* one width that does not fit is refused at many stations: the first of each side of the throat stands for them */
     const wide = l => { const got = {}; return l.filter(s => { const g = /exceeds the pitch.* at x = ([-\d.e+]+) m/.exec(s && s.message ? s.message : s), k = g ? (+g[1] < 0 ? 'up' : 'down') : null; if (!k) return true; if (got[k]) return false; return got[k] = true; }); };
     if (t1) {
@@ -291,7 +291,7 @@
   };
   /* margin to the hot-wall limit, as a number */
   C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T }; };
-  C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
+  C.wallMarginRow = wm => ['Hot wall ' + kd('T', wm.limit - wm.margin, 0) + ' ' + ku('T') + ', ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit of ' + kd('T', wm.limit, 0) + ' ' + ku('T') + ' by', kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
@@ -441,8 +441,8 @@
   };
   const rows = C.ROWS.cooling, at = rows.findIndex(r => r.k === 'hx') + 1;
   rows.splice(at, 0, dimRow('wth', 'Width, throat', 'width', 'throat'), dimRow('wch', 'Width, chamber', 'width', 'chamber'), dimRow('wex', 'Width, exit', 'width', 'exit'), dimRow('hth', 'Height, throat', 'height', 'throat'), dimRow('hch', 'Height, chamber', 'height', 'chamber'), dimRow('hex', 'Height, exit', 'height', 'exit'), ribRow,
-    { k: 'roof', lab: 'Largest overhang', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', seed: 60, opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
-  const mk = C.ROWS.make; if (mk) { mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Overhang, print limit', limit: 'roof_min', kind: 'Ov', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
+    { k: 'roof', lab: 'Largest overhang from vertical', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', seed: 60, opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
+  const mk = C.ROWS.make; if (mk) { mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Overhang from vertical, print limit', limit: 'roof_min', kind: 'Ov', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
   const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => (C.matName(engine.cfg.liner || 'none')) + ' (same as the liner)', wk: 'liner' });
   CHIPG.assumed = CHIPG.fixed; CHIPW.assumed = 'Assumed'; CHIPG.warn = '<svg viewBox="0 0 12 12" class="sg"><path d="M6 1.6 11 10.4H1Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 4.8v2.6M6 8.7v.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>'; CHIPW.warn = 'Check';
   /* profile rows: height and width along x */

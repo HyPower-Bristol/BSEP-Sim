@@ -17,23 +17,41 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.concurrency import run_in_threadpool
 
+from bsep_sim.engine.hardware import FUEL_HOLD_MIN
 from bsep_sim.server import inputs
 
 MAX_CONFIG = 5 * 2 ** 20
 CAL_KINDS = ("eta_cstar", "heat_factor", "cda_fuel", "cda_ox")
 
-# Safety items of Test day (AEL J1 stand limits).
+# Safety items of Test day (AEL J1 stand limits). The pressure rise of trapped fuel belongs to the fire: engine/offdesign.py jacket_closed_in works it out
+# with the prediction, and its text takes the place of the jacket item.
 SAFETY = dict(
     proof_bar_g=135.0,
-    meop_bar_g=90.0,
-    trapped_ipa_bar_per_K=10.0,
+    fuel_hold_min_s=FUEL_HOLD_MIN,
     items=[
-        dict(id="jacket", text="Never close the fuel jacket in after cut-off. Trapped IPA gains about 10 bar per K: 0.9 K of heating from the delivery pressure reaches MEOP and 5.4 K of heating reaches the proof pressure. Soak-back would heat it by 210 K or more.",
-             source="trapped-liquid pressure rise, hand calculation"),
+        dict(id="jacket", text="Never close the fuel jacket in after cut-off. The hot metal heats the trapped fuel and its pressure climbs by several bar per K.",
+             source="docs/models/structures-survival.md"),
         dict(id="vent", text="After cut-off the fuel jacket needs a vent, a relief valve or a flowing purge. The AEL sequence has to provide one.", source="AEL sequence requirement"),
         dict(id="proof", text="Proof test pressure 135 bar(g).", source="AEL stand limits"),
-        dict(id="lox", text="LOx closes at cut-off. IPA flow is held for at least 2 s after it.", source="AEL stand limits"),
+        dict(id="lox", text=f"The oxidiser closes at cut-off. The fuel flow is held for at least {FUEL_HOLD_MIN:g} s after it.", source="AEL stand limits"),
     ])
+
+
+def trapped(coolant, T0, p0, dT, meop, proof) -> dict:
+    """Coolant shut in at T0 [K] and p0 [Pa abs] and heated by dT [K]: the pressure, and the heating that reaches the MEOP and the proof pressure [Pa abs]."""
+    from bsep_sim.feed import trapped as tr
+    from bsep_sim.feed.relief import fluid
+    if not (dT >= 0 and p0 > 0 and T0 > 0):
+        raise inputs.InputError([dict(path="dT", message="a pressure above zero and a heating of zero or more")])
+    try:
+        f = fluid(coolant)
+        if T0 + dT > f.T_max:
+            raise ValueError(f"the {coolant} data ends at {f.T_max:.0f} K")
+        return dict(p=tr.pressure(f, T0, p0, T0 + dT), K_to_meop=tr.rise_to(f, T0, p0, meop), K_to_proof=tr.rise_to(f, T0, p0, proof), capped_at=tr.P_TOP)
+    except KeyError as e:
+        raise inputs.InputError([dict(path="coolant", message=f"no property data is held for {coolant}")]) from e
+    except (ValueError, RuntimeError) as e:
+        raise inputs.InputError([dict(path="T0", message=str(e))]) from e
 
 
 def _root() -> Path:
@@ -267,3 +285,7 @@ def add_routes(app, JSON) -> None:
     @app.get("/api/cae/test/stand")
     async def test_stand():
         return JSON(stand())
+
+    @app.get("/api/cae/test/trapped")
+    async def test_trapped(coolant: str, T0: float, p0: float, dT: float, meop: float, proof: float):
+        return JSON(await run_in_threadpool(trapped, coolant, T0, p0, dT, meop, proof))

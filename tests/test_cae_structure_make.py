@@ -104,3 +104,9 @@ def test_three_fire_page_knows_whether_the_design_can_run_it():
 
 def test_missing_print_limits_are_not_a_pass():
     assert "NOT CHECKED: no print limit is set" in SRC["br_make.js"]
+
+
+@needs_node
+def test_a_failed_overhang_limit_is_listed_from_vertical():
+    got = node("const C = { overhang: v => 90 - v };" + fn("view.js", "  C.shownLimit = ") + "console.log(JSON.stringify(C.shownLimit({name: 'roof_min', unit: 'deg', value: 30, min: 35, max: null})))")
+    assert (got["value"], got["max"], got["min"]) == (60, 55, None) and "from vertical" in got["label"]

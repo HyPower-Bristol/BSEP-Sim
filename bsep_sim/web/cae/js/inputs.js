@@ -53,7 +53,7 @@
       { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
     igniter: [], vehicle: [], extension: [],
     make: [
-      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels', acts: () => shaped() }, { k: 'ov', lab: 'Largest overhang, design', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', opt: 1, seed: 60, wk: 'channels' },
+      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels', acts: () => shaped() }, { k: 'ov', lab: 'Largest overhang from vertical, design', path: 'cooling.0.roof_overhang_deg', kind: 'Ov', opt: 1, seed: 60, wk: 'channels' },
       { k: 'fil', lab: 'Corner radius', path: 'cooling.0.corner_fillet', kind: 'Lmm', dp: 3, wk: 'channels' }]
   };
   /* the print direction moves a result only where the roof is shaped, or where the roughness comes from the print angle */

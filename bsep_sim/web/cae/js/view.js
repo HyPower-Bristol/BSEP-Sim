@@ -35,6 +35,8 @@
   C.withChip = pr => { const v = (A.vars || {})['limit:roof_min']; return v && v.state === 'limit' && v.min != null ? { checks: [{ name: 'roof_min', min: v.min }] } : pr; };
   C.overhang = v => 90 - v;      /* a roof angle from horizontal, as it is stored, and the overhang from vertical, as it is shown */
   C.overhangLimit = pr0 => { const pr = C.withChip(pr0); const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return { v: 90 - (k && k.min != null ? k.min : 35), set: !!(k && k.min != null) }; };      /* set: false = the design holds no limit, and the usual one of the process stands in for the scale */
+  /* a limit entry as it is shown: the roof angle is held from horizontal with a floor, and read as an overhang from vertical with a ceiling */
+  C.shownLimit = l => (l.name !== 'roof_min' ? l : Object.assign({}, l, { label: 'Overhang from vertical', value: C.overhang(l.value), min: null, max: l.min == null ? null : C.overhang(l.min) }));
   C.overhangRange = pr => { const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return [0, 90 - (k && k.min != null ? Math.min(k.min, 85) : 35)]; };
 
   /* the coolant pressure over the range of the jacket alone: it falls by a few bar in it, or by a tenth of a bar, and the scale ends on the numbers of the station table.
