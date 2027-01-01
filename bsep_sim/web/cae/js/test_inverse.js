@@ -7,7 +7,7 @@
   const { q, H, GL, A, SY } = C, TM = C.TM, W = {}, F = {};
   const flags = l => (l && l.length ? '<ul class="flagl">' + l.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : '');
   const reset = () => { Object.assign(W, { tc: {}, mat: 'IN718', far: '', r: null, L: null, h: null, Tc: null, last: null, msg: '' }); Object.assign(F, { inj: false, last: null }); }; reset();
-  const names = () => Object.keys((TM.td.map || {}).thermocouples || {});
+  const names = () => Object.entries((TM.td.map || {}).thermocouples || {}).filter(x => !x[1].coolant).map(x => x[0]);
   const row = n => { if (!W.tc[n]) { const e = TM.td.wall && TM.td.wall.depths[n]; W.tc[n] = { on: true, d: e == null ? null : e, lag: e == null ? null : 0 }; } return W.tc[n]; };
   const box = (id, v, k, ph, w) => '<input class="txt" style="width:' + (w || 60) + 'px;text-align:right" data-iv="' + id + '" data-k="' + (k || '') + '" value="' + (v == null ? '' : +(k ? KIND[k].to(v) : v).toPrecision(5)) + '" placeholder="' + (ph || '') + '" aria-label="' + H(id) + '">' + (k ? ' ' + ku(k) : '');
   const inputs_ = () => {
