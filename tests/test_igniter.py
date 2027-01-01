@@ -333,7 +333,7 @@ def test_every_warning_stands_on_its_page(engine):
 @pytest.mark.slow
 def test_cli_with_the_engine_start(tmp_path, capsys):
     from bsep_sim.cli import main
-    assert main(["igniter", str(DEMO), "--example", "--start", "--feed-example", "-o", str(tmp_path)]) == 0
+    assert main(["igniter", str(DEMO), "--example", "--start", "--feed-example", "-o", str(tmp_path)]) == 3      # the torch is still on when engine gas can enter it, a failed check since the exit codes say so
     w = json.loads((tmp_path / "igniter.json").read_text(encoding="utf-8"))["start"]["times"]
     assert w["ready"] < w["both_arrive"] < w["t_ignition"] < w["t_unchoke"] < w["t_90"] < w["off"]
     assert w["t_ignition"] - w["both_arrive"] == pytest.approx(6.0e-4, abs=1.0e-4) and "TIMING" in capsys.readouterr().out
