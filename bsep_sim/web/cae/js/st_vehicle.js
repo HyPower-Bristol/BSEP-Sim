@@ -181,7 +181,7 @@
   /* the results block, kept separate so its destructuring is plain */
   ST.vehicle.out = function () {
     const o = q('#vehOut'); if (!o) return; const t = flightRun(), tk = q('#vehTanks'), ch = q('#vehChecks'); q('#vehTh').hidden = !(t && t.d); const none = () => { tk.innerHTML = ''; ch.innerHTML = ''; };
-    if (!t) { o.innerHTML = '<div class="hint">Not run. About 15 s.</div>'; none(); tk.innerHTML = ch.innerHTML = '<div class="hint">No flight yet. Fly the vehicle for the numbers of this page.</div>'; return; }
+    if (!t) { o.innerHTML = '<div class="hint">Not run. Fly the vehicle, about 15 s, for its altitude, Mach number, dynamic pressure, acceleration and static margin against time.</div>'; none(); tk.innerHTML = ch.innerHTML = '<div class="hint">No flight yet. Fly the vehicle for the numbers of this page.</div>'; return; }
     if (t.busy) { o.innerHTML = emptyMsg('Flying, about 15 s'); return; }
     if (t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return none(); }
     const d = t.d; if (!d) return; const s = d.summary, h = d.history, w = 'flight', stale = A.flRan !== keyOf();

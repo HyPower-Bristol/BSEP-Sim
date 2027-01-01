@@ -36,7 +36,7 @@
       + '<canvas style="width:100%;flex:1;min-height:260px;cursor:grab;touch-action:none"></canvas><div style="' + cols + '">'
       + d.versions.map(v => '<div>' + rows(v, d.dp_jacket).map(r => '<div class="v3l">' + H(r[0]) + ': <b>' + H(String(r[1])) + '</b></div>').join('')
         + (v.error ? '' : '<div class="act"><button class="bt sm" data-coluse="' + v.key + '">Use this version</button></div>') + '</div>').join('')
-      + '</div><div class="v3l">Fluid volumes, seen from the injector. Drag to turn, scroll to zoom. CFD is UNVALIDATED: no measurement exists. The unsupported roof is a cavity ceiling flatter than 40 deg when built from the injector end.</div>';
+      + '</div><div class="v3l">Fluid volumes, seen from the injector. Drag to turn, click and scroll to zoom. CFD is UNVALIDATED: no measurement exists. The unsupported roof is a cavity ceiling flatter than 40 deg when built from the injector end.</div>';
     document.body.appendChild(box);
     const cv = box.querySelector('canvas'), gl = cv.getContext('webgl');
     if (!gl) { cv.replaceWith(document.createTextNode('This browser gives no 3-D drawing.')); }
@@ -76,7 +76,7 @@
     cv.onpointerdown = e => { last = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
     cv.onpointerup = () => { last = null; };
     cv.onpointermove = e => { if (!last) return; yaw += (e.clientX - last[0]) / 150; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - last[1]) / 150)); last = [e.clientX, e.clientY]; draw(); };
-    cv.onwheel = e => { e.preventDefault(); zoom = Math.max(0.5, Math.min(8, zoom * Math.exp(-e.deltaY / 500))); draw(); };
+    cv.onwheel = e => { if (!C.wheelZooms(cv, e)) return; e.preventDefault(); zoom = Math.max(0.5, Math.min(8, zoom * Math.exp(-e.deltaY / 500))); draw(); };
     new ResizeObserver(draw).observe(box);
     draw();
   };

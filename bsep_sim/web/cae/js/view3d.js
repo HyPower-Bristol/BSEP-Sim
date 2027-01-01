@@ -718,7 +718,7 @@
     });
     const up = e => { ptr.delete(e.pointerId); if (drag && !drag.moved && drag.mode !== 'pinch' && e.button === 0) S.clickAt(e); if (ptr.size < 2 && drag && drag.mode === 'pinch') drag = null; else if (!ptr.size) drag = null; S.invalidate(); };
     cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up); cvs.addEventListener('pointerleave', () => { S.probe.hidden = true; });
-    cvs.addEventListener('wheel', e => { e.preventDefault(); const r = rect(); S.zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    cvs.addEventListener('wheel', e => { if (!C.wheelZooms(cvs, e)) return; e.preventDefault(); const r = rect(); S.zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     cvs.addEventListener('dblclick', () => S.fit());
     S.root.addEventListener('click', e => { const b = e.target.closest('[data-v3]'); if (b) S.act(b.dataset.v3, b); });
     S.root.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.v3r) S.setRange(t.dataset.v3r, +t.value); });

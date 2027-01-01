@@ -46,7 +46,7 @@
   /* d: answer of 'sector3d', or nothing while it is not solved for this design */
   const draw = d => {
     const h = q('#s3pic'), s = d && d.surface; if (!h) return; h.hidden = !s; if (!s) return;
-    if (!h.firstChild) h.innerHTML = '<div class="act"><span id="s3seg"></span><button class="bt sm" id="s3home">Reset the view</button></div><div class="cad-v" id="s3gl"></div><div class="act" id="s3leg"></div><div class="hint">Hot face on top, channel in the middle. Drag to turn, shift and drag to move, scroll to zoom. The shape is the cold one. Stress is elastic.</div>';
+    if (!h.firstChild) h.innerHTML = '<div class="act"><span id="s3seg"></span><button class="bt sm" id="s3home">Reset the view</button></div><div class="cad-v" id="s3gl"></div><div class="act" id="s3leg"></div><div class="hint">Hot face on top, channel in the middle. Drag to turn, shift and drag to move, click and scroll to zoom. The shape is the cold one. Stress is elastic.</div>';
     q('#s3seg').innerHTML = seg('s3k', S.k, true); q('#s3leg').innerHTML = legend(S.k, s[S.k]);
     const g = q('#s3gl'); if (!S.view || S.view.host !== g) { if (S.view) S.view.end(); S.view = make(g); } S.view.set(s); S.view.paint(S.k);
   };

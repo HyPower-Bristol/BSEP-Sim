@@ -110,6 +110,15 @@ const CAE = window.CAE = {};
      act.busy() is true while the main action runs, act.off() gives the reason it cannot run now, or ''. */
   /* C.branchLine[parent] = id => the same object, for lines that come and go. C.brOf(id) reads both */
   /* the name of a held material in words: CuCrZr_LPBF_solution_aged_RT -> CuCrZr LPBF, solution aged, room temperature data */
+  /* the wheel over a picture scrolls the page until the picture is clicked. Then it zooms, until the pointer leaves. With Ctrl or Cmd, a pinch, or where nothing can scroll it always zooms */
+  const pic = e => e.closest && (e.closest('#vp,.v3root') || (e.closest('canvas') || {}).parentElement); let armed = null;
+  document.addEventListener('pointerdown', e => { armed = pic(e.target) || null; }, true);
+  document.addEventListener('pointerover', e => { if (armed && !armed.contains(e.target)) armed = null; }, true);
+  C.wheelZooms = (el, e) => {
+    if (e.ctrlKey || e.metaKey || document.fullscreenElement || armed && armed === pic(el)) return true;
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 1 && (p === document.documentElement || /auto|scroll/.test(getComputedStyle(p).overflowY))) return false;
+    return true;
+  };
   C.matName = n => { if (!n) return ''; const w = [[/solutionannealed/, 'solution annealed'], [/twostepaged/, 'two-step aged'], [/stressrelief(\d+)C/, 'stress relieved at $1 °C'], [/annealed(\d+)C/, 'annealed at $1 °C'], [/asbuilt/, 'as built'], [/direct_aged/, 'direct aged'], [/solution_aged/, 'solution aged'], [/_(\d+)deg/, ' at $1°'], [/_RT$/, ', room temperature data'], [/_SAA/, ', solution annealed and aged'], [/_HIP/, ', hot isostatic pressed'], [/wrought_Haynes$/, 'wrought, Haynes data']]; let t = String(n); w.forEach(([a, b]) => { t = t.replace(a, b); }); t = t.replace(/_/g, ' ').replace(/ ,/g, ','); return t.replace(/^(\w+) (LPBF|wrought) (?=\w)/, '$1 $2, '); };
   C.here = () => String(A.node || '').replace(/^r:/, '');      /* the branch on the screen, under Model or under Results */
   C.oxName = () => { const x = ((typeof engine !== 'undefined' && engine.cfg && engine.cfg.operating) || {}).oxidizer || 'LOX'; return { LOX: 'LOx' }[x] || x; };

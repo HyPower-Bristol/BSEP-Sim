@@ -134,13 +134,13 @@
   class Mesh {
     constructor(host, name, prog) {
       const G = C.view3d.gl; this.G = G; this.host = host; this.cam = { yaw: -0.7, pitch: 0.32, z: 1, px: 0, py: 0 };
-      host.innerHTML = '<canvas class="cad-cv" tabindex="0" aria-label="' + (name || 'Built part') + ' in 3-D. Drag to turn, shift and drag to move, scroll to zoom."></canvas><div class="cad-mk"></div><div class="cad-msg"></div>';
+      host.innerHTML = '<canvas class="cad-cv" tabindex="0" aria-label="' + (name || 'Built part') + ' in 3-D. Drag to turn, shift and drag to move, click and scroll to zoom."></canvas><div class="cad-mk"></div><div class="cad-msg"></div>';
       this.cv = q('canvas', host); this.mk = q('.cad-mk', host); this.gl = G.makeGL(this.cv); if (!this.gl) { this.say('WebGL is not available in this browser, so the 3-D view cannot start.'); return; }
       this.P = G.program(this.gl, ...(prog || [VS, FS, ['aP', 'aN']])); let last = null; const c = this.cv, cm = this.cam;
       c.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY, e.shiftKey || e.button === 1 || e.button === 2]; c.setPointerCapture(e.pointerId); });
       c.addEventListener('pointermove', e => { if (!last) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; last[0] = e.clientX; last[1] = e.clientY; if (last[2]) { const k = 2 * this.half() / c.clientHeight; cm.px -= dx * k; cm.py += dy * k; } else { cm.yaw -= dx * 0.008; cm.pitch = Math.max(-1.55, Math.min(1.55, cm.pitch + dy * 0.008)); } this.draw(); });
       ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, () => { last = null; })); c.addEventListener('contextmenu', e => e.preventDefault());
-      c.addEventListener('wheel', e => { e.preventDefault(); cm.z = Math.max(0.3, Math.min(60, cm.z * Math.exp(-e.deltaY * 0.0015))); this.draw(); }, { passive: false }); c.addEventListener('dblclick', () => this.fit());
+      c.addEventListener('wheel', e => { if (!C.wheelZooms(c, e)) return; e.preventDefault(); cm.z = Math.max(0.3, Math.min(60, cm.z * Math.exp(-e.deltaY * 0.0015))); this.draw(); }, { passive: false }); c.addEventListener('dblclick', () => this.fit());
       c.addEventListener('keydown', e => { const k = { ArrowLeft: ['yaw', 0.1], ArrowRight: ['yaw', -0.1], ArrowUp: ['pitch', 0.1], ArrowDown: ['pitch', -0.1] }[e.key]; if (k) { e.preventDefault(); cm[k[0]] = k[0] === 'pitch' ? Math.max(-1.55, Math.min(1.55, cm.pitch + k[1])) : cm.yaw + k[1]; this.draw(); } else if (e.key === '+' || e.key === '-') { cm.z *= e.key === '+' ? 1.2 : 1 / 1.2; this.draw(); } });
       this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host);
     }
