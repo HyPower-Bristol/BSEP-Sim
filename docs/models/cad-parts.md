@@ -1,5 +1,6 @@
 ---
 stage: make
+no_source: "the page describes how the software makes solids"
 facts:
   Gives: Solid parts of the cooled engine as STL files, each with a check of its mesh
   features: [C13, C12, C03]
