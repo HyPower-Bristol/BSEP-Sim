@@ -461,6 +461,8 @@
   const reduce = () => { const text = q('#cfText').value, m = q('#cfMsg'); if (!text.trim()) { m.textContent = 'Paste or load the test points first.'; return; } m.textContent = ''; coldRun(text, ''); };
 
   document.addEventListener('input', e => { if (e.target.id === 'cfText') { A.cfText = e.target.value; C.branchBar(); } if (e.target.id === 'cfSource') A.cfSource = e.target.value; });
+  /* a blockage is the share of the ring that slots take. Round ports have none, so it goes and comes back with the shape */
+  document.addEventListener('change', e => { const el = e.target; if (!el.dataset || el.dataset.p !== 'injector.element.port') return; e.stopImmediatePropagation(); engine.edit({ 'injector.element.port': el.value || null, 'injector.element.blockage': el.value === 'slot' && isNum(((engine.cfg.injector || {}).element || {}).n_ports) ? 0.5 : null }); C.afterEdit(); }, true);
   document.addEventListener('change', e => {
     if (e.target.id === 'cfFluid') { A.cfFluid = e.target.value; return; }
     if (e.target.id === 'cfFile') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) { q('#cfMsg').textContent = 'The file is over 200 kB.'; return; } f.text().then(t => { q('#cfText').value = A.cfText = t; q('#cfSource').value = A.cfSource = f.name; }); return; }

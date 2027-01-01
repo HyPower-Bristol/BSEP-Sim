@@ -292,7 +292,7 @@ Make > Mounting chooses how the engine is held (config `mount`, off by default):
 - Cut marks: the closeout left under the deepest cut, under the coolant MEOP: clamped strip over one channel plus thin-cylinder hoop, at `engraving.temperature`, proof and burst factors. No thermal stress or notch factor.
 - Manifold shell: the flat sides of the roofed section under the coolant MEOP, each at most the pinned moment p l^2/8 over its width, plus p H / 2t from the sides next to it, at `collector.temperature`. The topology version is NOT CHECKED.
 - Materials: printed lugs and pins use the liner's data at `mount.temperature` (the flange at `body.temperature`), with the printed ratio of `structures.printed`. Separate parts and pins use `mount.part_yield`, `part_uts` and `part_E`.
-- Flange and its screws need `structures.flange` (entered under Structure, Bolted joint and face plate) and a pressure (`structures.meop_g` or a feed block).
+- Flange and its screws need `structures.flange` (entered under Structure, Joint and face plate) and a pressure (`structures.meop_g` or a feed block).
 - NOT CHECKED: shell bending of the chamber wall under lugs and pins, since no method here takes a channelled wall.
 - NOT CHECKED: bending of the bulkhead and of the ribs, and fatigue, for which there are no S-N data for the printed metal.
 - NOT CHECKED: flange-rim marks, the chamber wall inside the manifold ring and the CAD shape as built.

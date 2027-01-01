@@ -272,7 +272,7 @@ A row reads NOT CHECKED until it has what it needs, and the row names what is mi
 | Vehicle bracket or bulkhead thickness and strengths | `mount.vehicle_t`, `vehicle_yield`, `vehicle_uts` | the vehicle's side of each joint |
 | Frame bolt strengths | `mount.bolt_proof`, `bolt_uts` | thrust plate (class 8.8 is 580 and 800 MPa) |
 | Temperature for the body checks, rib load | `body.temperature`, `rib_load` | scalloped flange and ribs (rib load blank: the thrust) |
-| Seal diameter and flange screws | `structures.flange`, under Structure, Bolted joint and face plate | scalloped flange and the screws under a gimbal |
+| Seal diameter and flange screws | `structures.flange`, under Structure, Joint and face plate | scalloped flange and the screws under a gimbal |
 | Wall temperature under cut marks | `engraving.temperature` | cut marks |
 | Manifold shell temperature | `collector.temperature` | built-in manifold |
 
