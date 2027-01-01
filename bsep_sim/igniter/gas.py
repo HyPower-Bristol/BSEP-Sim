@@ -64,8 +64,8 @@ def torch_gas(fuel, of, p, T_fuel, p_fuel, T_ox, p_ox):
     c, h, o = FORMULA[fuel]
     form = " ".join(f"{e} {n}" for e, n in zip("CHO", (c, h, o)) if n)
     fn, on = cea._card_name("TF" + fuel, hf, T_fuel), cea._card_name("TOX", ho, T_ox)
-    cea.add_new_fuel(fn, f"fuel {fuel}-torch {form} wt%=100. h,cal={hf / cea.CAL:.4f} t(k)={T_fuel:.3f}")
-    cea.add_new_oxidizer(on, f"oxid O2-torch O 2 wt%=100. h,cal={ho / cea.CAL:.4f} t(k)={T_ox:.3f}")
+    cea.add_card(cea.fuelCards, fn, f"fuel {fuel}-torch {form} wt%=100. h,cal={hf / cea.CAL:.4f} t(k)={T_fuel:.3f}")
+    cea.add_card(cea.oxCards, on, f"oxid O2-torch O 2 wt%=100. h,cal={ho / cea.CAL:.4f} t(k)={T_ox:.3f}")
     cea._rc.ROCKETCEA_DATA_DIR = cea._data_dir()
     k, pp = cea.CEA_Obj(oxName=on, fuelName=fn), p * cea.PSIA_PER_PA
     _, cs, Tr = k.get_IvacCstrTc(Pc=pp, MR=of, eps=2.0)
