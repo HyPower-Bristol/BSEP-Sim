@@ -7,7 +7,7 @@
    CAE.views.add('2.2/throat', [{
      id: 'thr', title: 'Throat',
      sub: m => 'half section',              // optional, beside the title
-     box: m => [x0, r0, x1, r1],            // optional, the frame on the engine: mm from the throat and from the axis
+     box: m => [x0, r0, x1, r1],            // optional, the frame on the engine: mm from the throat and from the axis. null: no frame yet
      when: m => true,                       // optional, false leaves the view out
      left: true,                            // the letter at the left corner of the frame, where the right one is taken
      h: 260, wide: false,                   // height in px. wide: a row of its own
@@ -163,7 +163,7 @@
     const tl = q('#top>.topl'); if (!tl) return; let el = q('#vx'); const m = C.model; shown = A.mode === 'design' && !A.emb ? now() : [];
     if (!shown.length) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'vx'; } const up = q('.lcol', tl) ? q('#vp') : q('#top'); if (up.nextElementSibling !== el) up.after(el);      /* the whole width under the picture and the inputs, or under the picture alone where a column of cards stands beside it */
-    const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span><button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
+    const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; const n = shown.filter(v => !v.wide).length; el.style.setProperty('--n', n === 4 ? 2 : n || 1); el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span><button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
     el.dataset.n = shown.length;
     for (const v of shown) { const f = q('figure[data-v="' + v.id + '"]', el), on = big.has(v.id), b = q('[data-vxbig]', f); f.classList.toggle('big', on); if (b.textContent !== (on ? 'Smaller' : 'Larger')) b.textContent = on ? 'Smaller' : 'Larger'; }
     for (const v of shown) draw1(q('figure[data-v="' + v.id + '"]', el), v, m);
@@ -172,7 +172,7 @@
   /* the frames on the picture of the whole engine */
   const marks = m => {
     const g = q('#vpg'), e = C.vpE; if (!g || !e) return; qa('.vxm', g).forEach(x => x.remove()); const t = document.createElementNS('http://www.w3.org/2000/svg', 'g'), used = qa('text', g).map(x => { const b = x.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; }); t.setAttribute('class', 'vxm');
-    t.innerHTML = shown.filter(v => v.box).map(v => { const [a, b, c, d] = v.box(m), x = e.X(Math.min(a, c)), y = e.Y(Math.max(b, d)), w = Math.abs(c - a) * e.s, h = Math.abs(d - b) * e.s, spot = (v.left ? [[0, 0], [0, h], [w / 2, 0], [w, 0]] : [[w, 0], [0, 0], [w / 2, 0], [w, h]]).map(p => [x + p[0], y + p[1]]), box_ = p => [p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10], [lx, ly] = spot.find(p => !used.some(u => hits(box_(p), u))) || spot[0]; used.push(box_([lx, ly])); return '<g data-vxto="' + v.id + '"><title>' + H(v.L + ': ' + v.title) + '</title><rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(w) + '" height="' + N(h) + '" rx="3"/><circle cx="' + N(lx) + '" cy="' + N(ly) + '" r="9"/><text x="' + N(lx) + '" y="' + N(ly + 4) + '">' + v.L + '</text></g>'; }).join(''); g.appendChild(t);
+    t.innerHTML = shown.map(v => [v, v.box && v.box(m)]).filter(k => k[1]).map(([v, [a, b, c, d]]) => { const x = e.X(Math.min(a, c)), y = e.Y(Math.max(b, d)), w = Math.abs(c - a) * e.s, h = Math.abs(d - b) * e.s, spot = (v.left ? [[0, 0], [0, h], [w / 2, 0], [w, 0]] : [[w, 0], [0, 0], [w / 2, 0], [w, h]]).map(p => [x + p[0], y + p[1]]), box_ = p => [p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10], [lx, ly] = spot.find(p => !used.some(u => hits(box_(p), u))) || spot[0]; used.push(box_([lx, ly])); return '<g data-vxto="' + v.id + '"><title>' + H(v.L + ': ' + v.title) + '</title><rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(w) + '" height="' + N(h) + '" rx="3"/><circle cx="' + N(lx) + '" cy="' + N(ly) + '" r="9"/><text x="' + N(lx) + '" y="' + N(ly + 4) + '">' + v.L + '</text></g>'; }).join(''); g.appendChild(t);
   };
   /* a feature, marked in every view and in the inputs */
   const mark = f => { qa('#vx .hot,#inpcol tr.vxhot').forEach(e => e.classList.remove('hot', 'vxhot')); if (!f) return; for (const k of f.split(' ')) { qa('#vx [data-f~="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('hot')); qa('#inpcol tr[data-r="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('vxhot')); } };

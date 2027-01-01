@@ -10,6 +10,7 @@
      cut: 90,                               // takes off the half of the engine on this side: 0 above, 90 in front. cross: x takes off everything after x
      hide: ['closeout'],                    // of liner, chan, closeout, inj. alpha: 0.3 makes the outer wall clear, gas: true shows the gas
      field: 'T_wg',                         // a result in colour, of the fields of the 3-D view
+     flip: true,                            // the picture upside down, for lettering on the far side
      whole: true,                           // the finished engine with its fittings and mounts
      solids: () => [{ id, key, P, N, group | fin | paint }]   // parts of your own in the same axes, made with CAE.views.solid. key: changes when the shape does.
                                             // group 'body' (printed like the wall), 'mach' (machined), 'fit' (steel), 'col' (fuel). fin: [colour, roughness, grain, layers, turning marks]. paint: [r, g, b] flat
@@ -64,7 +65,8 @@
   /* ================================================================ the pictures ================================================================ */
   const S2 = [null, null], turned = {}; let timer = 0, quiet = false; const again = () => { if (quiet) return; clearTimeout(timer); timer = setTimeout(V.draw, 80); };
   const viewer = i => {
-    if (S2[i]) return S2[i]; const S = S2[i] = new V3._Viewer('views'); S.opts = {}; S.autoCut = null; S.camSet = true; S.shot = [64, 64]; S.invalidate = again; S.tone = d => tone(S, d); S.drawShadow = () => { }; S.updateBar = S.syncPanel = S.renderLegend = () => { }; S.hero = () => !!(S.spec && S.spec.whole && C.HERO && !S.F && i === 0); return S;
+    if (S2[i]) return S2[i]; const S = S2[i] = new V3._Viewer('views'); S.opts = {}; S.autoCut = null; S.camSet = true; S.shot = [64, 64]; S.invalidate = () => { if (!quiet) S.n = (S.n || 0) + 1; again(); };      // a part that has loaded since: the picture is drawn again
+    S.tone = d => tone(S, d); S.drawShadow = () => { }; S.updateBar = S.syncPanel = S.renderLegend = () => { }; S.hero = () => !!(S.spec && S.spec.whole && C.HERO && !S.F && i === 0); return S;
   };
   /* a cut face is matt and in the colours of the sections, so that a 3-D picture and a drawing read the same. The walls of the channels are blue */
   const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.72).toString(16).padStart(2, '0')).join('');
@@ -74,7 +76,7 @@
   /* before the labels: the camera of the picture, so that d.at() finds a point of the model on it */
   V.cad = (v, m, d) => {
     const s = v.cad(m); if (typeof s === 'string') return s; const g = geom(m); if (!g.d && s.engine !== false) return g.err || 'Building the 3-D geometry'; const S = V3._Viewer.prototype, cam = camera(v, s, d.W, d.H), me = { cam, size: () => [d.W, d.H], g: { x0: m.xmin, x1: m.xmax }, basis: S.basis, halfH: S.halfH }, M = S.matrices.call(me).MVP;
-    d.spec = s; d.at = p => { const c = [0, 1, 3].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]); return [(c[0] / c[2] + 1) / 2 * d.W, (c[1] / c[2] + 1) / 2 * d.H]; };
+    d.spec = s; d.at = p => { const c = [0, 1, 3].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]); const k = s.flip ? -1 : 1; return [(k * c[0] / c[2] + 1) / 2 * d.W, (k * c[1] / c[2] + 1) / 2 * d.H]; };
   };
   const paint = (v, cv, m, i, W, H) => {
     const s = v.cad(m), g = geom(m), x = cv.getContext('2d'), k = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(W * k), h = Math.round(H * k); if (typeof s === 'string' || (!g.d && s.engine !== false)) return;
@@ -85,7 +87,7 @@
       if (S.fid !== (s.field || 'plain') || S.fm !== m) { S.fid = s.field || 'plain'; S.fm = m; S.setField(S.fid, m); }
       S.solids = s.whole ? null : () => Object.fromEntries(parts.map(p => [v.id + '-' + p.id, { key: [v.id, p.id, p.key, S.sceneKey].join('|'), group: p.group || 'fit', fin: p.fin, paint: p.paint, P: p.P, N: p.N, turn: n => n, shift: [0, 0, 0] }]));
       S.cam = cam; S.lodUntil = 0; S.draw(); if (S.glFailed) return;
-      cv.width = w; cv.height = h; const b = x.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#f6f8fb'); b.addColorStop(1, '#d5dde8'); x.fillStyle = b; x.fillRect(0, 0, w, h); x.drawImage(S.canvas, 0, 0); cv._k = key;
+      cv.width = w; cv.height = h; const b = x.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#f6f8fb'); b.addColorStop(1, '#d5dde8'); x.fillStyle = b; x.fillRect(0, 0, w, h); if (s.flip) x.setTransform(-1, 0, 0, -1, w, h); x.drawImage(S.canvas, 0, 0); cv._k = key;
     } finally { quiet = false; }
   };
   V.cadPaint = (v, host, W, H) => { const m = [C.model, C.compare && C.compare.model()]; host.querySelectorAll('canvas').forEach(c => { c.style.width = W + 'px'; c.style.height = H + 'px'; const i = +c.dataset.c; if (m[i]) try { paint(v, c, m[i], i, W, H); } catch (e) { console.error(e); } }); };

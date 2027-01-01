@@ -174,6 +174,7 @@
     '9.15': V('', 'sec-engrave', false, [['make-engraving', 'Engraving']], 'plain'),
     '9.6': V('', 'sec-cad-list sec-cad-store', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.6/*': V('', 'sec-cad-part sec-cad-view sec-cad-checks', false, [['cad-parts', 'CAD parts']], 'plain'),
+    '9.16': V('', 'sec-plate', false, [['print-check', 'Print check'], ['cad-parts', 'CAD parts']], 'plain', 1),
     '9.7': V('', 'sec-stl', false, [['stl-check', 'Print check of a file']], 'plain'),
     '9.8': V('', 'sec-stlgeo', false, [['stl-geometry', 'Geometry from a file']], 'plain'),
     '10.1': Object.assign(V('', 'sec-veh', true, [['flight', 'Vehicle']], 'plain'), { flat: 1 }),      /* flat: the right column is a long table, so it takes the whole width under the cards */
@@ -189,7 +190,7 @@
   };
   const css = document.createElement('style'); css.id = 'branchcss'; document.head.appendChild(css);
   const DRY = V('', 'sec-cstart', false, [['cooling-layout', 'Jacket layout'], ['channels', 'Channels']], 'plain');      /* every Cooling page of an engine without a jacket */
-  const WET = /^(1\.5$|4\.(?!14$)|5\.[1-5]|9\.(1|4|6)(\/|$)|9\.2\/section$)/;      /* pages that work on the jacket: without one they show the way to it */
+  const WET = /^(1\.5$|4\.(?!14$)|5\.[1-5]|9\.(1|4|6|16)(\/|$)|9\.2\/section$)/;      /* pages that work on the jacket: without one they show the way to it */
   const BARE = V('', 'sec-ststart', false, [['stress', 'Wall stress'], ['st-proof-burst', 'Proof and burst']], 'plain'), bare = id => /^5\.[1-5]/.test(id) && !(C.coolNone && C.coolNone()) && !(engine.cfg || {}).structures;      /* a cooled design without a structures block */
   const viewOf = C.branchView = id => (bare(id) ? BARE : null) || (WET.test(id) && C.coolNone && C.coolNone() ? DRY : null) || VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
   const kid = () => { const n = C.here(); if (A.mode !== 'design' || A.emb || n === A.stage) return null; const f = ST.find(n); return f && f.stage === A.stage && viewOf(n) ? Object.assign({ f, res: /^r:/.test(A.node) }, f.p || f.k) : null; };
