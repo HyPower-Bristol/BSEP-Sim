@@ -146,7 +146,7 @@
     return kind === 'steel' ? FINISH.steel : FINISH[family(mat)][kind];
   };
 
-  const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang', '°'], util: ['Utilisation', ''] };
+  const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang from vertical', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
   const fmtv0 = (f, v) => f === 'life' ? (v && v < 0.02 ? v.toFixed(5) : v.toFixed(3)) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' || f === 'press' ? v.toFixed(1) : String(Math.round(v)));
@@ -317,7 +317,7 @@
     if (own[f] || cool) {
       if (!L) return null; const k = f === 'coolant_t' ? 'T_b' : f === 'press' ? 'p_bar' : own[f], fn = Lk(k), a = mk(fn), fin = Array.from(a).filter(Number.isFinite);
       const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' || f === 'press' ? C.pressRange(Array.from(L.p_bar)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
-      const prof = cool ? [null, null, [a, a], null] : f === 'q' ? [null, [a, a], [a, a], null] : [null, [a, a], [a, a], [a, a]];
+      const prof = cool ? [null, null, [a, a], null] : [null, [a, a], [a, a], [a, a]];      /* the outer wall takes the station's value too: the side view sees nothing else */
       return { id: f, name: nameOf(f), unit: unitOf(f), lo: rg[0], hi: rg[1], P: prof };
     }
     if (f === 'wall_t' && L) {  /* through-wall: hot face to coolant side, coolant at bulk T */
@@ -608,7 +608,7 @@
     const gl = this.gl, g = this.g, x = A.cursor; if (x == null || !g || x < g.x0 || x > g.x1) return; const E = gAt(g, g.sOf(x)), r_ = E.rout + 0.6, a = new Float32Array(97 * 3);
     for (let j = 0; j <= 96; j++) { const t = TAU * j / 96; a[j * 3] = x; a[j * 3 + 1] = r_ * Math.cos(t); a[j * 3 + 2] = r_ * Math.sin(t); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ringBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, a); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    gl.uniform1f(PL.u.uClipOn, 0); gl.uniform4f(PL.u.uCol, 1, 0.95, 0.35, 1); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.LINE_STRIP, 0, 97); gl.enable(gl.DEPTH_TEST);
+    gl.uniform1f(PL.u.uClipOn, 1); gl.uniform4f(PL.u.uCol, 1, 0.95, 0.35, 1); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.LINE_STRIP, 0, 97); gl.enable(gl.DEPTH_TEST);
   };
   /* planned thermocouples (r8_tc.js, C.tcMarks3): a radial leader from the outside to the deepest junction and a dot per depth, drawn over the solids.
      Angle 0 is the channel centre (the helix phase at the station); a rib centre is half a pitch round. */
@@ -796,12 +796,13 @@
     }
     x.fillStyle = '#fff'; x.font = (10.5 * k) + 'px Verdana,sans-serif'; const L = this._cap.split('\n'); L.forEach((l, i) => x.fillText(l, 140 * k, h - (12 + (L.length - 1 - i) * 14) * k)); return c;
   };
-  VP.snapshot = function () { this.draw(); this.compose().toBlob(bl => { if (bl) saveBlob(bl, 'bsep_3d_' + (this.fieldId || 'plain') + '.png'); }); };
+  const shot = (S, ext) => ((engine.cfg && engine.cfg.name) || 'engine').replace(/[^\w.-]+/g, '_') + '_3d_' + (S.fieldId || 'plain') + '.' + ext;      /* design and view */
+  VP.snapshot = function () { this.draw(); this.compose().toBlob(bl => { if (bl) saveBlob(bl, shot(this, 'png')); }); };
   VP.startRec = function () {
     if (!videoTypes(true).length) { C.log('This browser cannot record the 3-D view.', 'w'); return; }
     this.draw(); const cv_ = this.recCanvas = this.compose(), stream = cv_.captureStream(30), mime = videoTypes(true)[0], ext = /mp4/.test(mime) ? 'mp4' : 'webm';
     const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
-    mr.onstop = () => { const bl = new Blob(chunks, { type: 'video/' + ext }); this.lastRec = bl.size; if (!this.recDiscard) { if (bl.size > 1000) saveBlob(bl, 'bsep_3d_' + (this.fieldId || 'plain') + '.' + ext); else C.log('Not saved: the recording is empty.', 'w'); } this.rec = null; this.updateBar(); };
+    mr.onstop = () => { const bl = new Blob(chunks, { type: 'video/' + ext }); this.lastRec = bl.size; if (!this.recDiscard) { if (bl.size > 1000) saveBlob(bl, shot(this, ext)); else C.log('Not saved: the recording is empty.', 'w'); } this.rec = null; this.updateBar(); };
     this.rec = { mr, t0: performance.now(), canvas: cv_ }; this.recDiscard = false; mr.start(250); this.updateBar(); this.invalidate();
   };
   VP.recFrame = function () { const r = this.rec; if (!r) return; const c = this.compose(), x = r.canvas.getContext('2d'); if (c.width === r.canvas.width && c.height === r.canvas.height) { x.clearRect(0, 0, c.width, c.height); x.drawImage(c, 0, 0); } this.updateBar(); };

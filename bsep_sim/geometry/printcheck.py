@@ -376,8 +376,8 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
     out["rib_full_width_mm"] = worst("rib_full_width_mm", min) if known else None
     v = []
     if out["min_overhang_deg"] < L["overhang_deg"] - L["overhang_tol_deg"]:
-        v.append(f"down-facing surface {out['min_overhang_deg']:.1f} deg from horizontal at x = {out['min_overhang_x_mm']:.1f} mm "
-                 f"({out['area_under_limit_mm2']:.2f} mm2 under {L['overhang_deg'] - L['overhang_tol_deg']:.1f} deg per channel)")
+        v.append(f"overhang {90 - out['min_overhang_deg']:.1f} deg from vertical at x = {out['min_overhang_x_mm']:.1f} mm "
+                 f"({out['area_under_limit_mm2']:.2f} mm2 over {90 - L['overhang_deg'] + L['overhang_tol_deg']:.1f} deg per channel)")
     if out["liner_min_mm"] < L["liner_mm"] - 3e-3:
         v.append(f"liner {out['liner_min_mm']:.3f} mm < {L['liner_mm']} mm")
     if out["rib_min_mm"] < L["rib_mm"] - 3e-3:

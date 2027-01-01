@@ -28,6 +28,7 @@ from bsep_sim.cad import fittings as _fittings
 from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import outlet as _outlet
 from bsep_sim.cad.artwork import plate_rows
+from bsep_sim.cad.checks import USUAL_ROOF
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 1
@@ -416,6 +417,7 @@ def exit_ports(ring_, tab, zc0, p, fitting=None):
 def build_params(cfg, **over):
     """The whole parameter set for one config (config path or EngineConfig)."""
     from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.wall_limit import design_limits
     cfgo, src = load_config(cfg)
     why = unsupported(cfgo)
     if why:
@@ -528,11 +530,12 @@ def build_params(cfg, **over):
         except ValueError as e:      # the jacket, rings and flange do not depend on the elements: only the plates are refused, with this reason
             inj_note = str(e)
     fin = cfgo.gas_side.roughness if cfgo.gas_side else None
+    roof = (design_limits(cfgo).get("roof_min") or {}).get("min")      # the design's print limit, from horizontal. Absent from the result where it is the usual one
     z_fin = [0.0, float(fin.finished_to) * 1e3 + tab["x_throat_c"]] if getattr(fin, "finished_from", None) == "injector" and getattr(fin, "finished_to", None) is not None else None
     arrs = {k_: np.round(tab[k_], 5).tolist() for k_ in ("z", "r", "m", "t", "h", "w", "t1", "t2", "fap", "rl", "Phi", "tb")}
     out = dict(
         version=VERSION, config=src, name=cfgo.name, units="mm", frame=dict(zc0=flT, lefthand=True, beta_mode="screw", phase_deg=p["phase_deg"]),
-        limits=dict(height=p["height_limit"], overhang_deg=p["overhang_limit"], min_wall=p["min_wall"], min_channel=p["min_channel"]),
+        limits=dict(height=p["height_limit"], overhang_deg=p["overhang_limit"], min_wall=p["min_wall"], min_channel=p["min_channel"], **({} if roof in (None, USUAL_ROOF) else dict(print_deg=float(roof)))),
         wall=dict(dz=DZ, L=L, x_throat_c=tab["x_throat_c"], r_t=tab["r_t"], n9=n9, helix_deg=tab["helix_deg"], clo=tab["clo"], fillet=tab["fillet"], **arrs,
                   ro=np.round(tab["ro"], 5).tolist(), split=tab["split"], split_exit=tab["split_exit"], ends=sl, lean=tab["lean"], branches=[int(tab["branches"][0]), int(tab["branches"][-1])],
                   angle_rule=p["angle_rule"]),

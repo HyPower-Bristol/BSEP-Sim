@@ -35,6 +35,21 @@ def pressure(f, T0, p0, T, gas_fraction=0.0, **pipe):
     return max(p, floor) if math.isfinite(floor) else p            # with liquid in it the segment cannot be below the vapour pressure
 
 
+def rise_to(f, T0, p0, limit):
+    """Warming [K] that takes the liquid, shut in at (T0, p0) in a rigid volume with no gas, to the pressure `limit`. 0 when it is there already,
+    None when the limit is not reached inside the property data."""
+    if limit <= p0:
+        return 0.0
+    g = lambda T: pressure(f, T0, p0, T) - limit      # noqa: E731
+    lo, step = T0, 1.0
+    while lo < f.T_max:
+        hi = min(lo + step, f.T_max)
+        if g(hi) >= 0:
+            return brentq(g, lo, hi, xtol=1e-4) - T0
+        lo, step = hi, 2.0 * step
+    return None
+
+
 def assess(seg, name, T0, p_amb=101325.0, points=40):
     """One shut-in segment (spec.Trapped). -> dict with the curve p(T), the temperature and time to the limit, and the relief."""
     f = fluid(name)

@@ -43,7 +43,7 @@ LPBF_IN718_LIMITS = {
     "fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
     "liner_min": dict(min=0.8e-3, unit="m", label="Liner thickness", source="typical LPBF minimum wall"),
     "channel_min": dict(min=1.0e-3, unit="m", label="Smallest channel dimension", source="typical LPBF powder-removal limit"),
-    "roof_min": dict(min=35.0, unit="deg", label="Channel roof angle from horizontal, as printed", source="typical LPBF limit: under 35 deg is a pure overhang"),
+    "roof_min": dict(min=35.0, unit="deg", label="Channel roof angle from horizontal, as printed", source="typical LPBF limit: an overhang past 55 deg from vertical needs support"),
     "rib_min": dict(min=0.8e-3, unit="m", label="Rib between channels (normal)", source="typical LPBF printable floor"),
     "closeout_min": dict(min=0.8e-3, unit="m", label="Closeout thickness", source="typical LPBF minimum wall"),
 }

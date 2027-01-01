@@ -79,7 +79,7 @@
 
   const flips = r => !!(KIND[C.rowKindOf(r)] || {}).flip;
   /* the roof angle comes from horizontal, and is shown as overhang from vertical */
-  const columns = d => d.columns.map(k => (k.key === 'roof' ? Object.assign({}, k, { label: 'Largest overhang', kind: 'Ov' }) : k));
+  const columns = d => d.columns.map(k => (k.key === 'roof' ? Object.assign({}, k, { label: 'Largest overhang from vertical', kind: 'Ov' }) : k));
   C.rangeColumns = columns;
   const rangeTask = c => {
     const r = c.r, paths = r.core ? [CORE[r.core].path] : r.multi ? r.multi : [r.path || r.rp];
