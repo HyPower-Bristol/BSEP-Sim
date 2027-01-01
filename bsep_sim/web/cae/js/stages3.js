@@ -13,7 +13,7 @@
   });
 
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-exp]'); if (b) { const [f, w] = b.dataset.exp.split(':'); try { await download('/api/export/' + f, Object.assign(engine.body(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + (f === 'zip' ? 'zip' : f)); C.log('Exported ' + f + (w ? ' ' + w : ''), 'k'); } catch (er) { C.log(er.message, 'e'); } }
+    const b = e.target.closest('[data-exp]'); if (b) { const [f, w] = b.dataset.exp.split(':'); try { await download('/api/export/' + f, Object.assign(engine.file(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + (f === 'zip' ? 'zip' : f)); C.log('Exported ' + f + (w ? ' ' + w : ''), 'k'); } catch (er) { C.log(er.message, 'e'); } }
     if (e.target.closest('#freezeBtn')) C.freeze(); if (e.target.closest('#toTest')) C.setMode('test');
   });
 })(CAE);

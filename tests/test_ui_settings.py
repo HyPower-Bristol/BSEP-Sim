@@ -130,3 +130,36 @@ def test_a_coolant_brings_its_temperature_supply_and_formula():
     assert out["WATER"] == [293.15, "dittus_boelter", 0.7, 6e6]
     assert out["IPA"] == [293.15, "dittus_boelter", None, None]
     assert out["METHANE"] == [111, "dittus_boelter", None, None]
+
+
+def test_modes_of_the_inputs_travel_in_the_file_and_change_no_result():
+    """Range, Limit and Target of an input are kept for the app: the design, its hash and its comparison stay the same, and a mode that is none is refused."""
+    import pytest
+    from pydantic import ValidationError
+
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.engine.provenance import manifest
+    from bsep_sim.project import history
+    from bsep_sim.server import store
+    plain = store.opened("preset", "demo_3kN_40bar")["config"]
+    modes = dict(inputs={"cooling.0.n_channels": dict(state="range", stage="cooling", k="n", min=20, max=30, n=5), "limit:T_wg_max": dict(state="target", value=1100.0)},
+                 core=dict(pc=dict(state="solve")), at=dict(pc=4e6))
+    a, b = EngineConfig.model_validate(plain), EngineConfig.model_validate(dict(plain, modes=modes))
+    assert manifest(a)["config_sha256"] == manifest(b)["config_sha256"] and "modes" not in manifest(b)["config"]
+    assert history.diff(plain, dict(plain, modes=modes)) == []
+    assert EngineConfig.model_validate(b.model_dump()).modes == b.modes
+    with pytest.raises(ValidationError):
+        EngineConfig.model_validate(dict(plain, modes=dict(inputs=dict(x=dict(state='"><img src=x>')))))
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_the_end_of_an_allowed_range_can_be_typed_as_it_is_shown():
+    """1 bar came out as 99,999.99999999999 Pa, so "Between 1 and 1000 bar" refused 1, and 14.5 psi for 14.504."""
+    src = (Path(__file__).parents[1] / "bsep_sim/web/js/fields.js").read_text(encoding="utf-8")
+    fn = next(x for x in src.splitlines() if x.startswith("function rangeError"))
+    js = ("const KIND={P:{to:v=>v*1e-5,from:v=>v/1e-5}},sig=(v,n)=>String(+v.toPrecision(n)),m={range:[1e5,1e8],k:'P',unitTxt:'bar'};" + fn
+          + "console.log(JSON.stringify([rangeError(m,1/1e-5),rangeError(m,1000/1e-5),rangeError(m,14.5*6894.757293),rangeError(m,0.99e5),rangeError(m,1.01e8),rangeError({range:[0,1]},1.001)]))")
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out[:3] == ["", "", ""] and all(out[3:])

@@ -42,13 +42,13 @@ Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 | Isp | 226.0 s |
 | Fuel pressure to set at the stand | 55.9 bar(g) |
 | LOx pressure to set at the stand | 47.0 bar(g) |
-| Peak hot wall | 1,164 K |
+| Peak hot wall | 1,191 K |
 
 The verdict is **Not fully checked, see the checks**. The table of limit checks under the results gives the value, the limit and its source for each one.
 
 | State | On this fire |
 |---|---|
-| Close | the hot wall, 91 K below 1,255 K |
+| Close | the hot wall, 64 K below 1,255 K. The [2-D wall section](../models/heat-wall-section.md) gives this value, and the cooling run alone gives 1,164 K |
 | Not checked | the coolant side at the cold inlet, where the flow is below the range of its formula |
 | Not checked | the two delivery pressures, because the losses of the fittings and manifolds are blank in the demo design |
 | UNVALIDATED | chug. The gain sum is 2.5, and the only delay that was measured belongs to ethanol and another injector |
@@ -68,7 +68,7 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
 |---|---|---|
 | Thrust | 2,933 N | 2,528 N |
 | Fuel pressure to set | 55.9 bar(g) | 47.0 bar(g) |
-| Peak hot wall | 1,164 K | 1,154 K |
+| Peak hot wall | 1,191 K | 1,178 K |
 | Critical heat flux margin | not needed | 0.63, below 1 |
 | Verdict | a check is open | **fail** |
 

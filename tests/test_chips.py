@@ -194,6 +194,16 @@ def test_every_input_offering_range_is_covered():
     assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | {"operating.oxidizer"} | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
 
 
+def test_a_range_the_optimiser_may_not_use_is_named_before_the_run():
+    """The optimiser refuses assumptions and stand limits. The page says so with the name of the input, not its path in the file."""
+    from bsep_sim.optimise.spec import BLOCKED
+    js = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
+    caught = [re.compile(x.replace("\\/", "/")) for x in re.findall(r"(?:const held = vars\.find|assumed = vars\.filter)\(v => /(.+?)/\.test", js)]
+    assert len(caught) == 2
+    refused = [p for p in rows_offering_range() if p != "liner" and any(re.match(b, p) for b, _ in BLOCKED)]
+    assert "operating.eta_cstar" in refused and [p for p in refused if not any(c.search(p) for c in caught)] == []
+
+
 def test_a_label_that_changes_no_result_offers_no_range():
     """How the roughness was measured changes the flag and no number, so a study over it would show the same row three times."""
     text = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
@@ -367,7 +377,12 @@ def test_saving_keeps_the_chips():
     handler = src[src.index("  engine.on('load', ") + len("  engine.on('load', "):]
     handler = handler[:handler.index("\n\n")].rstrip().removesuffix(");")
     save = re.search(r"async save\(name, over\) \{.*?\n.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
-    out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler};
-      const E = {{cfg: {{}}}}, whole = () => '', clone = x => x, normalise = x => x, key = () => '', send = () => 0, api = async () => 0, emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{}}), {save}}};
-      (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const kept = Object.keys(A.vars).length; load(); console.log(JSON.stringify([kept, Object.keys(A.vars).length, seen])); }})();""")
-    assert out == [1, 0, ["load", "saved"]]
+    js = (web / "js" / "engine.js").read_text(encoding="utf-8")
+    modes = js[js.index("  const coreAt = "):js.index("\n", js.index("  const takeModes = "))]
+    out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler}, isNum = x => typeof x === 'number', clone = x => JSON.parse(JSON.stringify(x));
+      const L = {{modes: () => A.vars}}, E = {{cfg: {{}}, states: {{pc: {{state: 'solve'}}}}}}; let file; {modes}
+      const whole = () => '', normalise = x => x, key = () => '', send = () => 0, api = async (m, u, b) => (file = b.config), emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{operating: {{pc: 4e6}}}}), {save}}};
+      (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const hand = clone(file); hand.operating.pc = 5e6;
+        console.log(JSON.stringify([A.vars, E.states, 'modes' in E.cfg, takeModes(clone(file)), takeModes(hand), seen])); }})();""")
+    chips, core = {"k": {"state": "limit", "max": 1}}, {"pc": {"state": "solve"}}
+    assert out == [chips, core, False, {"inputs": chips, "core": core}, {"inputs": chips, "core": {}}, ["load", "saved"]]      # a pressure changed by hand in the file is not solved again

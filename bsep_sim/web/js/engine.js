@@ -19,7 +19,12 @@ const engine = (() => {
   let ws = null, retry = 0;
   const emit = (e, d) => (L[e] || []).forEach(f => { try { f(d) } catch (x) { console.error(e, x) } });
   const key = () => JSON.stringify([E.cfg && Object.assign({}, E.cfg, { look: undefined }), E.states]);      // the look changes no result
-  const whole = () => JSON.stringify([E.cfg, E.states]);
+  const whole = () => JSON.stringify([E.cfg, E.states, L.modes ? Object.entries(L.modes()).filter(([, v]) => !v.auto) : 0]);
+  /* the Range, Limit, Target and Solve of the inputs travel in the design file as `modes`. They are taken out when it is opened, so no calculation is asked again for them.
+     at: the core values they belong to. A file whose values were changed by hand keeps those, and not the solved set of before */
+  const coreAt = c => { const o = c.operating || {}, h = c.chamber || {}, at = {}; for (const [k, v] of Object.entries({ pc: o.pc, of: o.of, eps: h.eps, thrust: h.thrust, r_t: h.r_t })) if (isNum(v)) at[k] = v; return at };
+  const withModes = cfg => { const inputs = L.modes ? L.modes() : {}, c = clone(cfg); delete c.modes; if (Object.keys(inputs).length || Object.keys(E.states).length) c.modes = { inputs: clone(inputs), core: clone(E.states), at: coreAt(c) }; return c };
+  const takeModes = c => { const m = c.modes || {}; delete c.modes; const now = coreAt(c), at = m.at || {}, same = Object.keys(at).every(k => now[k] == null || Math.abs(now[k] - at[k]) <= 1e-6 * Math.abs(at[k])); const tidy = d => Object.fromEntries(Object.entries(d || {}).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).filter(([, x]) => x != null))])); return { inputs: tidy(m.inputs), core: same ? tidy(m.core) : {} } };
   /* a design with a channel_fault block would run the multi-minute what-if inside every tier-2 march; live recalculations and tasks go without it (only the cae_fault task runs it, from its own parameters) */
   const noFault = c => { c = JSON.parse(JSON.stringify(c)); delete c.channel_fault; return c };
   const normalise = c => { c = clone(c); if (c.cooling && !Array.isArray(c.cooling)) c.cooling = [c.cooling]; return c };
@@ -40,7 +45,7 @@ const engine = (() => {
   /* with quantity states the server works some core values out; the design held here takes them, so tables, sweeps and saves agree */
   function takeSolved(t1) {
     const v = t1.quantities && t1.quantities.values; if (!v || !Object.keys(E.states).length) return;
-    const set = (p, x) => { if (isNum(x)) setPath(E.cfg, p, x) };
+    const set = (p, x) => { const was = getPath(E.cfg, p); if (isNum(x) && !(isNum(was) && Math.abs(x - was) <= 1e-9 * Math.abs(x))) setPath(E.cfg, p, x) };      // a last digit is no edit
     set('operating.pc', v.pc); set('operating.of', v.of); set('chamber.eps', v.eps);
     if (E.cfg.chamber.r_t != null) set('chamber.r_t', v.d_t / 2); else set('chamber.thrust', v.thrust)
   }
@@ -65,15 +70,16 @@ const engine = (() => {
   }
   const pushUndo = (path, chips) => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
   const cur = k => { const p = E.t1 && E.t1.perf, g = E.t1 && E.t1.geometry; if (!p) return null; return { thrust: p.thrust, d_t: g.d_t, mdot: p.mdot, pc: p.pc, of: p.of, eps: p.eps, pe: p.pe }[k] };
+  const swapModes = v => { const now = clone(L.modes()); L.setModes(v); return now };
   const api_ = {
     on(e, f) { (L[e] = L[e] || []).push(f) }, get s() { return E }, key, connect, cur, emit,
     get cfg() { return E.cfg }, get states() { return E.states }, get base() { return E.base },
-    noFault, body() { return { config: clone(E.cfg), states: clone(E.states) } },
+    noFault, holdModes(get, set) { L.modes = get; L.setModes = set }, file() { return { config: withModes(E.cfg), states: clone(E.states) } }, body() { return { config: clone(E.cfg), states: clone(E.states) } },
     dirty() { return E.saved !== null && whole() !== E.saved },
     stale1() { return E.v1 !== E.v }, stale2() { return E.v2 !== E.v }, blocked() { return !E.valid.ok && E.valid.v === E.v },
     ready2() { return E.v2 === E.v && !!E.t2 },
     get(path) { return getPath(E.cfg, path) },
-    load(cfg, src, states) { E.cfg = normalise(cfg); if ((E.cfg.cooling || []).length && !E.cfg.liner) { E.cfg.liner = 'IN718'; log('info', 'The design names no liner. It is worked with IN718, and its limit is the one shown.') } E.states = clone(states || {}); E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = whole(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: clone(E.states) }); emit('load') },
+    load(cfg, src, states) { E.cfg = normalise(cfg); const m = takeModes(E.cfg); if (L.setModes) L.setModes(m.inputs); if ((E.cfg.cooling || []).length && !E.cfg.liner) { E.cfg.liner = 'IN718'; log('info', 'The design names no liner. It is worked with IN718, and its limit is the one shown.') } E.states = clone(states || m.core); E.src = src || { kind: 'new' }; E.undo = []; E.redo = []; E.t1 = E.t2 = E.hand = E.losses = null; E.v1 = E.v2 = E.vh = E.vl = -1; E.saved = whole(); E.base = clone(E.cfg); send({ config: clone(E.cfg), states: clone(E.states) }); emit('load') },
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell. Otherwise Isp has no shape loss and says so.') }
@@ -114,8 +120,8 @@ const engine = (() => {
     clearStates() { if (!Object.keys(E.states).length) return; pushUndo('qclear'); E.states = {}; send({ states: {} }); emit('edit', ['states']) },
     /* chips: the Range, Limit and Target of the inputs, held by the page. An entry has them only where they were changed, so the undo of a value leaves them as they are */
     mark(path, chips) { pushUndo(path, chips) },
-    undo() { if (!E.undo.length) return; const s = JSON.parse(E.undo.pop()); E.redo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && api_.chips(s.chips) })); E.cfg = s.cfg; E.states = s.states; E.lastEdit = { path: null, at: 0 }; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['undo']) },
-    redo() { if (!E.redo.length) return; const s = JSON.parse(E.redo.pop()); E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && api_.chips(s.chips) })); E.cfg = s.cfg; E.states = s.states; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['redo']) },
+    undo() { if (!E.undo.length) return; const s = JSON.parse(E.undo.pop()); E.redo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && swapModes(s.chips) })); E.cfg = s.cfg; E.states = s.states; E.lastEdit = { path: null, at: 0 }; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['undo']) },
+    redo() { if (!E.redo.length) return; const s = JSON.parse(E.redo.pop()); E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && swapModes(s.chips) })); E.cfg = s.cfg; E.states = s.states; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['redo']) },
     recalc() { E.v1 = E.v2 = -1; send({ config: clone(E.cfg), states: clone(E.states) }) },
     run(name, params) {                                             // tier-3 task on the current inputs; the same task asked again cancels the older one
       if (E.tasks[name]) { E.tasks[name].reject(Object.assign(new Error('superseded'), { superseded: true })); delete E.tasks[name] }
@@ -128,7 +134,7 @@ const engine = (() => {
     cancel(name) { const p = E.tasks[name]; if (p) { delete E.tasks[name]; p.reject(Object.assign(new Error('cancelled'), { superseded: true })) } if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cancel', task: name })); delete E.tprog[name] },
     async resolved() { const r = await api('POST', '/api/validate', api_.body()); if (!r.ok) throw new ApiError(r.errors.map(e => e.message).join('; ')); return r.config },
     async save(name, over) {                                        // over: on top of a version that this page has not seen (the server refuses it otherwise, status 409)
-      const cfg = await api_.resolved(); cfg.name = name; const s = E.src || {}, r = await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg, base: over ? null : s.kind === 'design' && s.name === name ? s.version : 0 }); E.cfg = normalise(cfg); E.src = { kind: 'design', name, version: r.version }; E.saved = whole(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: clone(E.states) }) },
+      const cfg = await api_.resolved(); cfg.name = name; delete cfg.modes; const s = E.src || {}, r = await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: withModes(cfg), base: over ? null : s.kind === 'design' && s.name === name ? s.version : 0 }); E.cfg = normalise(cfg); E.src = { kind: 'design', name, version: r.version }; E.saved = whole(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: clone(E.states) }) },
     markSaved(src) { E.src = src; E.saved = whole(); emit('saved') }
   };
   return api_;
