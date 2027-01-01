@@ -266,7 +266,7 @@ Make > Body features adds outside ribs (throat supports) and a scalloped flange 
 
 ## Mounting
 
-Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it.
+Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it. `cad/sketch.py` gives the sizes of the drawings on this and the other Make pages.
 
 - Lugs, strut pads, actuator lugs and trunnion pins stand on the wall between the manifold rings. The Engine assembly and jacket parts include them. They print without support: a lug bore is a teardrop with a 50 degree roof, pointed up the build direction, and a trunnion pin has a keel under it that falls back to the lug. Drill the bores and turn the pins to size. A lug near the flange may reach down beside the outlet boss as long as a spanner still turns on it.
 - The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
