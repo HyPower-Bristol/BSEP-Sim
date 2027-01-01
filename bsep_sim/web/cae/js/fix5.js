@@ -344,16 +344,21 @@
   C.rowRange = r => { if (r.core) return FIX.RANGE[r.core] || null; const p = r.rp || r.path || (r.multi && r.multi[1]), m = p && typeof meta === 'function' && meta(p); return (m && m.range) || null; };
   const outside = (r, si, kk, unit) => { const R = r && C.rowRange(r); return R ? rangeError({ range: R, k: kk && KIND[kk] ? kk : '', unitTxt: kk && KIND[kk] ? ku(kk) : unit || '' }, si) : ''; };
   const rowOf = el => { const tr = el.closest('tr[data-r]'), t = el.closest('table.q[data-inp]'); return tr && t ? (C.ROWS[t.dataset.inp] || []).find(x => x.k === tr.dataset.r) : null; };
-  /* the boxes of the chip dialog that a design is worked with: the value, and both ends of a Range. '' when they are right */
+  /* one end of a Range or a Limit, or a Target, as typed in the unit on the screen. '' when it is right. A limit may be no whole number */
+  C.chipError = (r, text, limit) => { const v = FIX.checkNumber(text, { int: !!r.int && !limit }), kk = C.rowKindOf(r); if (!v.ok) return v.msg; const si = KIND[kk] ? KIND[kk].from(v.v) : v.v; return outside(r, si, kk, C.rowUnitOf(r)) || ((r.limit || kk === 'T') && !(si > 0) ? (kk === 'T' ? 'A temperature must be above absolute zero.' : 'The value must be above 0.') : ''); };
+  /* the boxes of the chip dialog that a design is worked with: the value, and the ends of a Range or a Limit, and a Target. '' when they are right */
   C.dialogError = (r, root, kk) => {
-    const on = q('input[name=st]:checked', root), rad = on && on.value === 'range' && on.closest('.rad'), dv = q('#dv', root), unit = C.rowUnitOf ? C.rowUnitOf(r) : '';
-    for (const el of (rad ? qa('[data-mm]', rad) : dv && !dv.disabled ? [dv] : [])) {
-      if (el.value.trim() === '') continue; const v = FIX.checkNumber(el.value, { int: !!r.int }); el.classList.toggle('bad', false);
-      const e = !v.ok ? v.msg : outside(r, kk && KIND[kk] ? KIND[kk].from(v.v) : v.v, kk, unit); if (e) { el.classList.add('bad'); el.focus(); return e; }
+    const on = q('input[name=st]:checked', root), st = on && on.value, rad = on && ['range', 'limit', 'target'].includes(st) && !r.asLimit && on.closest('.rad'), dv = q('#dv', root), boxes = rad ? qa('[data-mm]', rad) : dv && !dv.disabled ? [dv] : [];
+    for (const el of boxes) {
+      el.classList.remove('bad'); if (el.value.trim() === '') continue; const e = C.chipError(r, el.value, st === 'limit'); if (e) { el.classList.add('bad'); el.focus(); return e; }
     }
-    if (rad && r.type !== 'choice') { const [a, b] = qa('[data-mm]', rad); if (a && b) { if (a.value.trim() === '' || b.value.trim() === '') { (a.value.trim() === '' ? a : b).focus(); return 'Give the lowest and the highest value.'; } if (!(num(b.value) > num(a.value))) { b.focus(); return 'The highest value must lie above the lowest.'; } } }
-    const bx = on && qa('[data-mm]', on.closest('.rad')); if (on && on.value === 'limit' && bx.length === 2 && bx.every(x => x.value.trim() === '')) { bx[0].focus(); return 'Give a lowest or a highest value.'; }
-    if (on && on.value === 'target' && bx.length === 1 && !isNum(num(bx[0].value))) { bx[0].focus(); return 'Give the value to aim at.'; }
+    if (!rad || !boxes.length) return '';
+    const blank = boxes.filter(x => x.value.trim() === ''), [a, b] = boxes;
+    if (st === 'target') { if (blank.length) { a.focus(); return 'Give the value to aim at.'; } return ''; }
+    if (st === 'range' && blank.length) { blank[0].focus(); return 'Give the lowest and the highest value.'; }
+    if (blank.length === 2 && r.limit) return '';      /* a limit that the design has anyway: both blank gives it back */
+    if (blank.length === 2) { a.focus(); return 'Give a lowest or a highest value.'; }
+    if (!blank.length && !(num(b.value) > num(a.value))) { b.focus(); return 'The highest value must lie above the lowest.'; }
     return '';
   };
   const check = el => {

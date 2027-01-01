@@ -34,6 +34,13 @@
   const stageOfRow = r => Object.keys(C.ROWS).find(s => C.ROWS[s].includes(r));
   const rowByKey = key => { for (const s in C.ROWS) { const r = C.ROWS[s].find(x => rowKey(x) === key); if (r) return r; } return null; };
   const METRIC_OF = { 'limit:T_wg_max': 'T_wg_max_K', 'solved:fuel_p_margin': 'pressure_margin_bar', 'solved:jacket_dp': 'jacket_dp_bar' };
+  /* a change of the chips is one step of undo, like an edit of a value */
+  const chipStep = f => { const was = JSON.stringify(A.vars), r = f(); if (JSON.stringify(A.vars) !== was) { engine.mark('chips' + performance.now(), JSON.parse(was)); keepChips(); } return r; };
+  engine.chips = v => { const now = A.vars; A.vars = v; keepChips(); return now; };
+  /* the chips, and the Solve and Target of the core quantities, are no part of a design file. A saved design gets them back when it is opened again in this browser */
+  let home = null; const chipKey = n => 'CaeChips:' + n, kept = n => { try { return JSON.parse(ls.get(chipKey(n), '')) || {}; } catch (e) { return {}; } };
+  const keepChips = saved => { if (home) { const k = kept(home); ls.set(chipKey(home), JSON.stringify({ vars: A.vars, states: saved ? engine.states : k.states, version: saved ? engine.s.src.version : k.version })); } };
+  C.keptStates = (name, version) => { const k = kept(name); return k.version === version ? k.states : null; };      /* a version saved elsewhere since then has values of its own */
   C.solvable = key => !!METRIC_OF[key];      /* the targets that Solve to a target takes */
   C.varOf = r => { const v = A.vars[rowKey(r)] || null; return v && v.state === 'range' && !C.canRange(r) ? null : v; };      /* a Range set before a profile of points came has nothing to move */
   C.chipEff = (r, e0) => { const v = C.varOf(r); return v ? { state: v.state, spec: v } : e0; };
@@ -89,9 +96,10 @@
     if (s === 'target') return '<span style="margin-left:auto">' + inp('value', sp.value) + ' ' + H(u) + '</span>';
     return '';
   };
-  C.chipNote = r => (r.limit || r.solved ? 'Limit: checked against the value now and in studies. Target: the value a study aims at.' : r.type === 'choice' ? 'Range works the design with every option and lists the results on this page.' : 'Range works the design over the span and lists the results on this page. Studies vary it over the same span. Limit checks the value against the span.');
+  C.chipNote = r => (r.limit || r.solved ? 'Limit: checked against the value now and in studies.' + (r.limit ? ' Both boxes blank gives the limit of the material back.' : '') + ' Target: the value a study aims at.' : r.type === 'choice' ? 'Range works the design with every option and lists the results on this page.' : 'Range works the design over the span and lists the results on this page. Studies vary it over the same span. Limit checks the value against the span.');
   /* returns true when the chip dialog's OK was handled here (the caller then does nothing else) */
-  C.commitVar = (r, st, root, kk) => {
+  C.commitVar = (r, st, root, kk) => chipStep(() => commit(r, st, root, kk));
+  const commit = (r, st, root, kk) => {
     const key = rowKey(r); if (r.asLimit) return false; if (!st) return !!(r.limit || r.solved);
     if (r.core && st !== 'range') { delete A.vars[key]; return false; }
     if (r.core && engine.states[r.core] && engine.states[r.core].state !== 'fixed') engine.setQ(r.core, null);      /* a Range starts from the value held now */
@@ -138,13 +146,13 @@
   ];
   const METHODS = [['sweep', 'Sweep', 'Grid of up to four Range chips'], ['optimise', 'Optimise', 'One best design'], ['pareto', 'Pareto', 'Trade-off between two goals'], ['whatif', 'What-if', 'Tornado, one input at a time'],
     ['materials', 'Compare materials', 'Same design, each liner'], ['best', 'Best per material', 'Optimise each liner'], ['opmap', 'O/F and p_c map', 'Fixed hardware'], ['solve', 'Solve to a target', 'One unknown, one Target']];
-  const applyTpl = t => {
+  const applyTpl = t => chipStep(() => {
     S.tpl = t.id; STG.forEach(id => { S.board[id] = 'hold'; }); Object.assign(S.board, t.board); S.method = t.method; if (t.goals) S.goals = t.goals.map(g => Object.assign({}, g));
     STG.forEach(id => { if (S.board[id] === 'vary') suggest(id); if (S.board[id] === 'compare') suggest(id); });
     if (t.id === 'pareto') { ['combustion', 'cooling'].forEach(id => suggest(id)); }
     if (t.id === 'solve') { suggest('combustion'); const k = A.vars['q:of'] ? 'q:of' : null; if (k) A.vars['q:pc'] && delete A.vars['q:pc']; if (!A.vars['limit:T_wg_max'] || A.vars['limit:T_wg_max'].state !== 'target') { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, l = ld.T_wg_max && ld.T_wg_max.max || ld.T_wg_melt && ld.T_wg_melt.max; if (l) A.vars['limit:T_wg_max'] = { state: 'target', stage: 'cooling', k: 'lim', value: Math.round(l - 55) }; else C.log('No hot-wall limit is held for ' + engine.cfg.liner + ', so no wall target is set.', 'w'); } }
     C.log('Study template "' + t.t + '": board set, ' + C.studyVars().length + ' Range chip(s) in use.'); render();
-  };
+  });
   const activeVars = () => { const any = STG.some(s => S.board[s] !== 'hold'); return C.studyVars().filter(v => !any || S.board[v.stage] === 'vary' || (S.board[v.stage] === 'compare' && v.choice) || (v.stage === 'combustion' && S.method === 'opmap')); };
   const metricsList = () => (A.metrics || []);
   const loadMetrics = async () => { const key = engine.key(); if (A.metrics && A.metricsKey === key) return; A.metricsKey = key; try { A.metrics = (await api('POST', '/api/metrics', { config: engine.cfg })).optimiser.filter(m => !m.name.includes('<')); } catch (e) { A.metrics = []; } render(); };
@@ -211,6 +219,8 @@
       if (!(v.hi > v.lo)) return bad('Range of ' + v.label + ': the lowest value must be below the highest.');
       if (open ? !(v.lo > least) : v.lo < 0 && v.hi > 0 && cfgVal(v.path) >= 0) return bad('Range of ' + v.label + ': the lowest value must be ' + (open ? 'above ' : 'at least ') + least + '.');
     }
+    const held = vars.find(v => /^feed\.p_(fuel|ox)_delivery$/.test(v.path));      /* spec.py BLOCKED: what the stand gives is a limit, not a design choice */
+    if (held && (['optimise', 'pareto', 'best'].includes(method) || method === 'sweep' && !fastSweep())) return bad(held.label + ' is what the stand supplies, so an optimiser may not choose it. Set Feed to Hold (or its chip to Fixed), and use the limit on spare fuel pressure.');
     if (['optimise', 'best'].includes(method) && S.goals.length < 1) return bad('Choose a goal.');
     if (method === 'pareto' && S.goals.length < 2) return bad('A trade-off needs two goals.');
     if (['optimise', 'pareto', 'best', 'whatif', 'materials', 'opmap', 'solve'].includes(method) && !(engine.cfg.cooling || []).length) return bad('This study needs a cooling circuit.');
@@ -237,10 +247,10 @@
   /* the designs a search works out: population x inputs for the start and each round, and the check of each round. The time is that of the last runs here */
   C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), k_ = z => (z.de[0] * n + 1) * (z.de[1] + 1); return { now: S.size, rate: r, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, k_(z)])) }; }; C.studySetSize = v => { S.size = v; };
   C.studyView = (host, run, head) => { const v = resultView(run); host.innerHTML = (head || '') + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
-  C.setChip = (stage, k, state, o) => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
+  C.setChip = (stage, k, state, o) => chipStep(() => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
     const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
     const d = defRange(r) || [], sp = Object.assign({ min: state === 'range' ? d[0] : null, max: state === 'range' ? d[1] : null }, old && old.state === state ? { min: old.min, max: old.max } : {}, o || {}); if (state === 'range' && !(sp.max > sp.min)) return false; A.vars[key] = { state, stage, k: r.k, core: r.core || null, min: sp.min, max: sp.max, n: 5 }; return true;
-  };
+  });
   const FASTAX = { 'operating.of': 'of', 'operating.pc': 'pc', 'chamber.eps': 'eps', 'chamber.l_star': 'l_star' };
   const SWPATH = Object.fromEntries(Object.entries(FASTAX).map(([p, k]) => [k, p]));
   const lin = (lo, hi, n) => Array.from({ length: n }, (_, i) => lo + (hi - lo) * i / Math.max(1, n - 1));
@@ -304,8 +314,8 @@
     usePatch(ch, label, source); return true;
   };
   C.useStudyDesign = use; C.usePatchChecked = usePatchChecked;
-  engine.on('load', d => { if (d && d.saved) return;      /* the same design under its saved name: its chips, versions and studies stay */
-    A.vars = {}; A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
+  engine.on('load', d => { const src = engine.s.src || {}; home = src.kind === 'design' ? src.name : null; if (d && d.saved) return keepChips(true);      /* the same design under its saved name: its chips, versions and studies stay */
+    A.vars = (home && kept(home).vars) || {}; A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
 
   /* ================================================================== ghost on the engine body ================================================================== */
   const ghost = async (cfg, label) => { try { const t1 = await api('POST', '/api/tier1', { config: cfg }); A.ghost = { x: t1.geometry.contour_x_mm, r: t1.geometry.contour_r_mm, label }; } catch (e) { A.ghost = null; C.log('Ghost: ' + e.message, 'w'); } C.drawView(); };
@@ -567,7 +577,7 @@
     qa('[data-tpl]', root).forEach(b => b.onclick = () => applyTpl(TPL.find(t => t.id === b.dataset.tpl)));
     qa('[data-seg]', root).forEach(sg => qa('button', sg).forEach(b => b.onclick = () => {
       const id = sg.dataset.seg, v = b.dataset.v;
-      if (id.startsWith('b-')) { const st = id.slice(2); S.board[st] = v; S.tpl = null; if (v !== 'hold') suggest(st); C.log('Study board: ' + sname(st) + ' ' + v.toUpperCase() + '.'); }
+      if (id.startsWith('b-')) { const st = id.slice(2); S.board[st] = v; S.tpl = null; if (v !== 'hold') chipStep(() => suggest(st)); C.log('Study board: ' + sname(st) + ' ' + v.toUpperCase() + '.'); }
       else if (id.startsWith('gs-')) S.goals[+id.slice(3)].sense = v; else if (id === 'size') S.size = v;
       render();
     }));
@@ -576,12 +586,12 @@
     qa('[data-gadd]', root).forEach(b => b.onclick = () => { const m = metricsList().find(x => x.available !== false && !S.goals.some(g => g.metric === x.name)); S.goals.push({ metric: m ? m.name : 'isp_ideal_s', sense: 'max' }); render(); });
     qa('[data-gdel]', root).forEach(b => b.onclick = () => { S.goals.splice(+b.dataset.gdel, 1); render(); });
     qa('[data-goto]', root).forEach(b => b.onclick = () => { A.tab = 'model'; C.gotoStage(b.dataset.goto); });
-    qa('[data-vclear]', root).forEach(b => b.onclick = () => { delete A.vars[b.dataset.vclear]; render(); });
-    qa('input.vin', root).forEach(i => i.onchange = () => { const v = A.vars[i.dataset.vk]; if (!v) return; const x = num(i.value); if (!isNum(x)) return; const f = i.dataset.f; if (f === 'n') { v.n = Math.max(2, Math.min(12, Math.round(x))); v.pts = true; } else { const r = rowByKey(i.dataset.vk), k = kindFor(r); v[f === 'lo' ? 'min' : 'max'] = k ? KIND[k].from(x) : x; } if (!(v.max > v.min)) C.log('Range needs a lowest value below its highest.', 'w'); render(); });
+    qa('[data-vclear]', root).forEach(b => b.onclick = () => { chipStep(() => delete A.vars[b.dataset.vclear]); render(); });
+    qa('input.vin', root).forEach(i => i.onchange = () => { const v = A.vars[i.dataset.vk]; if (!v) return; const x = num(i.value), f = i.dataset.f, bad = f === 'n' ? (isNum(x) ? '' : 'Not a number.') : C.chipError(rowByKey(i.dataset.vk), i.value); if (bad) { C.log('Range of ' + strip(rowByKey(i.dataset.vk).lab) + ': ' + bad, 'w'); i.classList.add('bad'); i.title = bad; return; } chipStep(() => { if (f === 'n') { v.n = Math.max(2, Math.min(12, Math.round(x))); v.pts = true; } else { const r = rowByKey(i.dataset.vk), k = kindFor(r); v[f === 'lo' ? 'min' : 'max'] = k ? KIND[k].from(x) : x; } }); if (!(v.max > v.min)) C.log('Range needs a lowest value below its highest.', 'w'); render(); });
     qa('[data-wi]', root).forEach(i => i.onchange = () => { i.checked ? S.wi.add(i.dataset.wi) : S.wi.delete(i.dataset.wi); });
     const rb = q('#st-rob', root); if (rb) rb.onchange = () => { S.robust = rb.checked; };
     const st = q('#st-step', root); if (st) st.onchange = () => { S.step = +st.value; };
-    const ca = q('#vclearall', root); if (ca) ca.onclick = () => { A.vars = {}; C.log('All Range, Limit and Target chips cleared.'); C.pageRefresh(true); render(); };
+    const ca = q('#vclearall', root); if (ca) ca.onclick = () => { chipStep(() => { A.vars = {}; }); C.log('All Range, Limit and Target chips cleared.'); C.pageRefresh(true); render(); };
     const rn = q('#st-run', root); if (rn) rn.onclick = () => go(); const cr = q('#co-run', root); if (cr) cr.onclick = coRun;
     qa('[data-cancel]', root).forEach(b => b.onclick = () => { const r = S.runs.find(x => x.id === +b.dataset.cancel); if (r) cancelRun(r); });
     qa('[data-resume]', root).forEach(b => b.onclick = () => { const r = S.runs.find(x => x.id === +b.dataset.resume); if (r) resumeRun(r); });

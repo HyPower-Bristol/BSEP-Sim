@@ -127,10 +127,10 @@
       C.pageRefresh(true); return r;
     } catch (e) { C.log('Freeze failed: ' + e.message, 'e'); return null; }
   };
-  const stash = () => { A.design = { cfg: clone(engine.cfg), states: clone(engine.states), src: engine.s.src, saved: engine.s.saved, dirty: !!(engine.dirty && engine.dirty()), base: engine.base ? clone(engine.base) : null }; };
+  const stash = () => { A.design = { cfg: clone(engine.cfg), states: clone(engine.states), src: engine.s.src, saved: engine.s.saved, dirty: !!(engine.dirty && engine.dirty()), base: engine.base ? clone(engine.base) : null, vars: A.vars }; };
   const unstash = () => {
     const d = A.design; if (!d) return; A.design = null; A.ran = {};
-    engine.load(d.cfg, d.src); Object.assign(engine.states, d.states); engine.s.saved = d.saved; if (Object.keys(d.states).length) engine.recalc();
+    engine.load(d.cfg, d.src, d.states); A.vars = d.vars || {}; engine.s.saved = d.saved;
   };
   const loadFrozen = () => { engine.load(clone(A.frozen.cfg), { kind: 'frozen', name: A.frozen.name }); if (Object.keys(A.frozen.states || {}).length) { Object.assign(engine.states, clone(A.frozen.states)); engine.recalc(); } TM.initFire(); };
   TM.open = async file => {

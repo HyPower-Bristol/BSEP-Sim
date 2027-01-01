@@ -20,15 +20,32 @@ LOx: assigned enthalpy = CEA O2(L) value at 90.17 K (-12979 J/mol, thermo.inp, M
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import io
+import threading
 from dataclasses import dataclass
 
 with contextlib.redirect_stdout(io.StringIO()):          # rocketcea prints USER_HOME_DIR at import
     from rocketcea import cea_obj as _rc
-    from rocketcea.cea_obj import CEA_Obj, add_new_card, fuelCards, oxCards
+    from rocketcea.cea_obj import add_new_card, fuelCards, oxCards
 
 from bsep_sim.props import ipa, oxygen
+
+# The Fortran CEA keeps its last answer in memory that the whole process shares, and each call of rocketcea runs it and then reads that memory. With
+# two threads in it at once (the app draws the 3-D body while it works the numbers) one gets the numbers of the other, without an error.
+LOCK = threading.RLock()
+
+
+def _alone(f):
+    @functools.wraps(f)
+    def call(*a, **k):
+        with LOCK:
+            return f(*a, **k)
+    return call
+
+
+CEA_Obj = type("CEA_Obj", (_rc.CEA_Obj,), {k: _alone(f) for k, f in vars(_rc.CEA_Obj).items() if callable(f)})
 
 CAL = 4.184                     # J per thermochemical calorie (CEA convention)
 PSIA_PER_PA = 1.0 / 6894.757293168
@@ -263,6 +280,7 @@ def _card_name(prefix, h, T):
     return f"{prefix}_{hashlib.sha1(f'{h:.6f}_{T:.4f}'.encode()).hexdigest()[:10]}"
 
 
+@_alone
 def add_card(cards, name, text):
     """Put a propellant card into fuelCards or oxCards. A card that is there already is left alone: to add it again empties the cache that rocketcea
     shares between its objects, and a calculation in another thread then fails with a KeyError."""
@@ -270,6 +288,7 @@ def add_card(cards, name, text):
         add_new_card(name, text, cards)
 
 
+@_alone
 def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
     """(CEA object, fuel enthalpy, oxidiser enthalpy). fuel_p: fuel_pressure(fuel, fuel_T, pc) of the calculation."""
     from bsep_sim.thermochem import userprop

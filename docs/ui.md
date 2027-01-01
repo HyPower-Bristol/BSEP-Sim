@@ -54,7 +54,9 @@ Type a new value and press Enter. The whole engine is recalculated at once. Each
 | Range | A study may vary it between two values |
 | Target | A result that a study should reach |
 
-Click the state to change it. Ctrl+Z and Ctrl+Shift+Z undo and redo any edit.
+Click the state to change it. Ctrl+Z and Ctrl+Shift+Z undo and redo any edit, and any change of a state.
+
+The states are not part of the design file. A saved design keeps its ranges, limits and targets in the browser it was saved in, and gets them back when it is opened there again.
 
 If a value cannot work, its field turns red with the reason under it. The results on screen are then those of the last good design, and a banner says so.
 
