@@ -153,7 +153,7 @@ The **Orifice calculator** works for any liquid or gas and does not depend on th
 
 <figure markdown>
 ![Predicted water flow through each circuit against pressure drop](../img/app/injector-cold.webp)
-<figcaption>Predicted water flow through each circuit. Compare it with the stand before the first fire.</figcaption>
+<figcaption>Predicted water flow through each circuit, after a press on Run the cold flow. Compare it with the stand before the first fire.</figcaption>
 </figure>
 
 Flow each circuit separately and record the flow at several pressures. **Cold flow: From a test** on this stage, or `bsep coldflow`, turns the readings into a CdA. It takes off the zero reading and the loss in the line, and can put the result into the design. [Reduce a cold-flow test](../models/injector-cold-flow.md) shows how.

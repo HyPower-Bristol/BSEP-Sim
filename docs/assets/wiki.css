@@ -337,3 +337,11 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
   [data-md-color-scheme] .md-typeset .facts table:not([class]) td:first-child{width:auto;padding:.3rem .5rem 0;font-size:.6rem;border-top:1px solid var(--td-line)}
 }
 @media print{[data-md-color-scheme] .md-typeset{font-size:.6rem}[data-md-color-scheme] .md-typeset .chead .seg{display:none}}
+/* a page without headings has no table of contents */
+.md-sidebar--secondary:not(:has(.md-nav__item)){visibility:hidden}
+
+/* long commands wrap on a screen that is wide enough, and scroll on a phone */
+@media (min-width:60em){[data-md-color-scheme] .md-typeset pre>code{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:2rem}}
+/* a text column at the end of a table stays wide enough to read, the table scrolls */
+.md-typeset td:last-child:not([style*=right]){min-width:6rem}
+@media (max-width:59.99em){.md-typeset td:nth-child(n+4):last-child:not([style*=right]){min-width:10rem}}

@@ -49,8 +49,8 @@ Each stage has a mark. A mark compares a result with a limit. It does not say ho
 The first stage sets what the engine burns and how hard it runs.
 
 <figure markdown>
-![The Combustion stage with inputs on the right and the specific impulse curve below the engine](../img/app/combustion.webp)
-<figcaption>Combustion. Inputs are at the top right, results below them.</figcaption>
+![The Combustion stage with the inputs on the right and the branches of the stage below the engine](../img/app/combustion.webp)
+<figcaption>Combustion. Inputs are at the top right, results below them. The branches of the stage are under the engine.</figcaption>
 </figure>
 
 | Result | Demo engine | What it means |
@@ -59,7 +59,7 @@ The first stage sets what the engine burns and how hard it runs.
 | Isp ideal, sea level | 248.5 s | perfect combustion and a perfect nozzle |
 | Isp, where it goes | 17.4 s lost in combustion | more than all the nozzle losses together |
 
-The curve shows that the best mixture ratio for performance is near 1.9. The demo engine runs at 1.2 because a fuel-rich flame is cooler. Step 8 shows what happens when you move it.
+Open **Sweeps, O/F** in the tree. The curve shows that the best mixture ratio for performance is near 1.9. The demo engine runs at 1.2 because a fuel-rich flame is cooler. Step 8 shows what happens when you move it.
 
 !!! note "Not checked"
     The **c\* efficiency** of 0.93 is an assumption. No model here predicts it well enough to use, so it stays an assumption until a fire gives you the real value. The amber triangle on this stage is a reminder that part of the result has not been validated. It stays amber for the demo engine whatever you enter.

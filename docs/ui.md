@@ -39,7 +39,7 @@ The first time it opens, the app shows a made-up demo engine of 3 kN that burns 
 | 5 | Shortcuts | Jumps to the main actions of the stage |
 | 6 | Viewport | The engine, coloured by a result. Point at it to read a value |
 | 7 | Inputs | Every input of the stage |
-| 8 | Cards | Charts, tables and checks. The ⓘ opens the wiki page behind a card |
+| 8 | Cards | The branches of the stage, each with its state. Inside a branch, its charts, tables and checks. The ⓘ opens the wiki page behind a card |
 | 9 | Command line and messages | Messages from the app, and short commands such as `run cooling` or `undo` |
 
 ## Change an input

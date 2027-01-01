@@ -90,6 +90,10 @@ def cards(b, only=None):
                 branch(b, node)
             if st == "structure":
                 checked(b)
+            if "injector-cold" in todo:
+                b.js("document.querySelector('#coldRun').click()")
+                b.wait("CAE.A.tk.cold && CAE.A.tk.cold.d")
+                time.sleep(1)
             for name, (*_, sel, height) in todo.items():
                 b.shot(OUT / f"{name}.webp", sel, height=height)
     b.size(1440, 900)
@@ -124,7 +128,7 @@ def design(b, url):
     cards(b)
 
 
-BADGES = {1: "#menubar", 2: "#tb1", 3: "#ctx", 4: "#tree", 5: "#toolbox", 6: "#page svg", 7: "#inspector", 8: "#page [id^=sec-]:not(#sec-inputs)", 9: "#prompt"}
+BADGES = {1: "#menubar", 2: "#tb1", 3: "#ctx", 4: "#tree", 5: "#toolbox", 6: "#page svg", 7: "#inspector", 8: "#brparts, #page [id^=sec-]:not(#sec-inputs)", 9: "#prompt"}
 
 
 def window(b, url):
@@ -132,6 +136,8 @@ def window(b, url):
     open_demo(b, url)
     b.size(1440, 900, 1.5)
     stage(b, "nozzle")
+    b.wait("!/calculating/i.test(document.querySelector('#page').innerText)", 120)
+    time.sleep(1)
     print(b.js("""(m=>Object.entries(m).map(([n,s])=>{const e=[...document.querySelectorAll(s)].find(x=>x.getBoundingClientRect().height>12&&x.getBoundingClientRect().width>12);
         if(!e)return n+' missing';const r=e.getBoundingClientRect(),d=document.createElement('div');d.textContent=n;const thin=r.height<60;
         d.style.cssText='position:fixed;z-index:99999;width:24px;height:24px;border-radius:12px;background:#c8102e;color:#fff;font:600 14px/24px Arial;text-align:center;box-shadow:0 0 0 2px #fff;'
@@ -296,10 +302,10 @@ def changed(b, url):
 ENGINE = "/Finished engine, a look model/.test(document.querySelector('#vp').innerText)"
 FINISH = {                                                                    # picture: (branch, part of the design file, its settings, card, height to cut at)
     "make-body": ("9.11", "body", dict(ribs=dict(count=4, start=0.55, end=0.8, height=4e-3, width=3e-3, bridge=True), scallop=6e-3), "#sec-body", 800),
-    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 800),
+    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 758),
     "make-mounting": ("9.13", "mount", dict(type="gimbal"), "#sec-mount", 900),
     "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1000),
-    "make-engraving": ("9.15", "engraving", dict(marks=[dict(text="BSEP", place="chamber", mode="cut", size=0.02, depth=1e-3)]), "#sec-engrave", 800),
+    "make-engraving": ("9.15", "engraving", dict(marks=[dict(text="BSEP", place="chamber", mode="cut", size=0.014, depth=1e-3, angle=40)]), "#sec-engrave", 800),
     "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 800),
 }
 
@@ -325,10 +331,11 @@ def finish(b, url, only=None):
     b.js(f"engine.edit('body',{json.dumps(FINISH['make-body'][2])});engine.edit('fittings',{json.dumps(FINISH['make-fittings'][2])});1")
     time.sleep(1)
     branch(b, "9.12")
+    b.js("(e=>e&&/3-D/.test(e.textContent)&&e.click())(document.querySelector('#bract'))")
+    b.wait(ENGINE, 180)
     b.js("""(()=>{const e=[...document.querySelectorAll('#page select')].find(e=>[...e.options].some(o=>o.text==='Full render'));
             e.value=[...e.options].find(o=>o.text==='Full render').value;e.dispatchEvent(new Event('change',{bubbles:true}))})()""")
-    b.wait(ENGINE, 180)
-    time.sleep(6)
+    time.sleep(30)  # the full render has no caption to wait for
     b.shot(OUT / "make-full-render.webp", "#vp")
 
 

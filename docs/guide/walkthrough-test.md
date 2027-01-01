@@ -44,7 +44,7 @@ Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 | LOx pressure to set at the stand | 47.0 bar(g) |
 | Peak hot wall | 1,164 K |
 
-The verdict is **No limit exceeded, but a check is open**. The table of limit checks under the results gives the value, the limit and its source for each one.
+The verdict is **Not fully checked, see the checks**. The table of limit checks under the results gives the value, the limit and its source for each one.
 
 | State | On this fire |
 |---|---|
