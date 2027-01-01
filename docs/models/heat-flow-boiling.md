@@ -12,6 +12,8 @@ facts:
 
 A wall hotter than the boiling point makes small bubbles in the coolant next to it, although the bulk is still cold. The bubbles stir the liquid and carry heat away, so the wall gets colder than the single-phase formula says. That holds up to the critical heat flux. Beyond it vapour covers the wall and the wall temperature jumps.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 This option adds both. It matters for water at any usual jacket pressure, for ethanol below 63 bar and for IPA below 48 bar. Above the critical pressure nothing boils and the result does not change.
 
 <a id="equations"></a>

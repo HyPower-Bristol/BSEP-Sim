@@ -77,23 +77,23 @@ The hot wall on this page is the hottest point of the 2-D wall, the value that i
 
 ### Choosing the heat-load basis
 
-The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**. The temperatures in the tables of this page come from the cooling run. The [2-D wall section](../models/heat-wall-section.md) reads 28 K more on the demo engine, and that is the value in the tree.
+The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**. The temperatures in the tables of this page come from the cooling run. The [2-D wall section](../models/heat-wall-section.md) reads 25 K more on the demo engine, and that is the value in the tree.
 
 | Basis | Hot wall, peak | Use it to answer |
 |---|---|---|
-| As in this design | 1,164 K | does the design pass with its own assumptions |
-| No silica layer | 1,373 K, fails | does the wall hold if the layer does not form |
-| Measured nozzle, no silica layer | 1,152 K | what a nozzle measured with heated air suggests for a clean wall. Not a test of the missing layer |
-| 2.3x less heat | 895 K | what the wall may do if this engine behaves like others that fired |
-| Integral boundary layer | 1,041 K | does a different theory of the gas side agree |
+| As in this design | 981 K | does the design pass with its own assumptions |
+| No silica layer | 1,149 K | does the wall hold if the layer does not form |
+| Measured nozzle, no silica layer | 975 K | what a nozzle measured with heated air suggests for a clean wall. Not a test of the missing layer |
+| 2.3x less heat | 766 K | what the wall may do if this engine behaves like others that fired |
+| Integral boundary layer | 877 K | does a different theory of the gas side agree |
 
 The values are for the demo engine. Design to the first one, and check the engine without its silica layer as well. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
 
-!!! warning "The demo engine relies on its silica layer"
-    With the layer taken out and nothing else changed, the wall reaches 1,373 K and fails. The command line gives the same answer:
+!!! warning "The demo engine still relies on its silica layer"
+    With the layer taken out and nothing else changed, the wall rises from 981 K to 1,149 K in the cooling run, and from 1,005 K to 1,173 K in the 2-D wall section. That is still under the limit, but the hot face then yields in every fire. The [shakedown check](structure.md#results) reads 1.65, above its limit of 1. The command line gives the same temperatures:
 
     ```bash
-    bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
+    bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.0 --eta 0.93 --pdms off
     ```
 
 ## Results
@@ -112,11 +112,11 @@ The values are for the demo engine. Design to the first one, and check the engin
 | Δp jacket | pressure the tanks must supply on top of the chamber and injector |
 | Spare fuel pressure | what is left of the delivery pressure. Negative means the engine cannot reach its chamber pressure |
 
-**Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 28 K for the demo engine, because the metal over a rib is further from the coolant. Wide ribs make the difference larger, up to 149 K at the injector end of the demo engine.
+**Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 25 K for the demo engine, because the metal over a rib is further from the coolant. Wide ribs make the difference larger, up to 118 K at the injector end of the demo engine.
 
 **Stations judged in 2-D** appears when the wall comes close to its limit. The app then solves the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) at every one of those stations by itself, draws them in the wall chart and compares the hottest one with the limit. If the section cannot be solved, for example with rounded channel corners, the wall reads **Check**. Switch **2-D wall section** on under Screens to see it along the whole engine.
 
-**Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has about 4,800 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
+**Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has about 5,700 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
 
 **Coolant margin** compares the coolant with its pseudo-critical temperature. The other cards below it are switched on when you need them. They cover start-up and shutdown, thermocouples, [roughness](../models/heat-roughness.md), a [coating, axial conduction and a blocked channel](../models/heat-survival-screens.md).
 
@@ -158,21 +158,21 @@ These changes were made one at a time to the demo engine. The first row is the s
 
 | Change | Hot wall, peak | Δp jacket | Cost |
 |---|---|---|---|
-| None | 1,164 K | 7.4 bar | |
-| Channel height at the throat 1.4 to 1.0 mm | 1,126 K | 11.7 bar | pressure, and 1.0 mm is the printing limit |
-| Channel width at the throat 1.4 to 1.2 mm | 1,149 K | 9.0 bar | pressure |
-| Liner 0.8 to 0.6 mm | 1,115 K | 7.4 bar | below the 0.8 mm printing limit of this design |
-| Liner 0.8 to 1.0 mm | 1,206 K | 7.4 bar | hotter, but easier to print |
-| 28 channels | 1,163 K | 5.4 bar | none on temperature. Lower pressure drop |
-| 20 channels | 1,166 K | 10.6 bar | pressure |
-| O/F 1.2 to 1.0 | 981 K | 10.2 bar | 17.5 s of specific impulse |
-| Chamber pressure 40 to 30 bar | 1,115 K | 8.7 bar | 7.9 s of specific impulse |
+| None | 981 K | 10.2 bar | |
+| Channel height at the throat 1.4 to 1.0 mm | 953 K | 16.4 bar | pressure, and 1.0 mm is the printing limit |
+| Channel width at the throat 1.4 to 1.2 mm | 971 K | 12.5 bar | pressure |
+| Liner 0.8 to 0.6 mm | 941 K | 10.3 bar | below the 0.8 mm printing limit of this design |
+| Liner 0.8 to 1.0 mm | 1,015 K | 10.2 bar | hotter, but easier to print |
+| 28 channels | 981 K | 7.5 bar | none on temperature. Lower pressure drop |
+| 20 channels | 982 K | 14.7 bar | pressure |
+| O/F 1.0 to 1.2 | 1,164 K | 7.4 bar | none in specific impulse, which rises by 17.5 s. The hot face then yields in every fire |
+| Chamber pressure 40 to 30 bar | 944 K | 12.1 bar | 7.4 s of specific impulse |
 
-At the throat the liner takes about 350 K of the drop and the coolant film about 490 K. That is why the liner thickness matters as much as the channel size. **What-if sensitivity** under Studies makes the same table for your own design.
+At the throat the liner takes about 300 K of the drop and the coolant film about 370 K. That is why the liner thickness matters as much as the channel size. **What-if sensitivity** under Studies makes the same table for your own design.
 
 ### No spare fuel pressure
 
-- Reduce the jacket pressure drop. Smoother channels are the largest gain. At an Ra of 5 µm in place of 10 µm the demo engine needs 3.3 bar in place of 7.4 bar, with the same wall temperature.
+- Reduce the jacket pressure drop. Smoother channels are the largest gain. At an Ra of 5 µm in place of 10 µm the demo engine needs 4.6 bar in place of 10.2 bar, with the same wall temperature.
 - Keep channels narrow only near the throat, where the heat flux is.
 - Lower the chamber pressure or the injector pressure drop. A lower injector drop makes chug more likely.
 

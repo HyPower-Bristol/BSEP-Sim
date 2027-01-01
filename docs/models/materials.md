@@ -10,6 +10,8 @@ facts:
 ---
 # Materials: library, comparison and other liners
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="the-library"></a>
 ## The library
 

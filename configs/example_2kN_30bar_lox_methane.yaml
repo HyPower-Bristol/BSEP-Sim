@@ -1,5 +1,4 @@
 # Worked example (not a team design): 2 kN LOx/methane at 30 bar, methane regen (CoolProp Methane), plain-orifice injector. UNVALIDATED cooling (docs/models/propellants.md).
-# Fails: Hot-wall temperature: 1322 K (at most 1089 K)
 schema_version: 2
 chamber:
   contraction: 6.0
@@ -39,16 +38,17 @@ cooling:
 feed:
   dp_inj_over_pc_fuel: 0.2
   dp_inj_over_pc_ox: 0.2
+  dp_orifice_fuel: 1.0e6   # between jacket and injector: keeps the methane above its critical pressure of 46 bar in the jacket
   p_fuel_delivery: 6000000.0
   p_ox_delivery: 6000000.0
 name: example_2kN_30bar_lox_methane
 operating:
   eta_cstar: 0.9
   fuel: METHANE
-  of: 3.0
+  of: 1.7                # fuel rich, so that the jacket gets enough coolant to keep the hot wall under its limit
   oxidizer: LOX
   pc: 3000000.0
-  fuel_T: 460.0
+  fuel_T: 203.0          # the jacket outlet temperature
 structures:
   closeout_thickness: 0.001
 transient:

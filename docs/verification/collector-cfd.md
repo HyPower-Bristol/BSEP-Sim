@@ -4,6 +4,8 @@ The built-in manifold (`collector: {route: manifold}`) takes the fuel from the c
 through four passages to the injector. This page records a 3-D run of it for the demo engine
 (`configs/demo_3kN_40bar.yaml`). **UNVALIDATED**: no measurement exists. No constant is fitted.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Model
 
 - `bsep_sim/cfd/collector_case.py`, OpenFOAM 2606, `pimpleFoam`, k-omega SST with wall functions, time-resolved. The steady

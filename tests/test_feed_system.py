@@ -20,7 +20,7 @@ from bsep_sim.feed.example import EXAMPLE
 from bsep_sim.feed.spec import FeedSystem
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 BAR, PSI, FT, IN, LB = 1e5, 6894.757, 0.3048, 0.0254, 0.45359237
 G0 = 9.80665
 WATER = L.Liquid("water", 293.15, 998.2, 1.002e-3, 2339.0)

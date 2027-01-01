@@ -17,7 +17,7 @@ JS = ROOT / "bsep_sim/web/cae/js"
 
 @pytest.fixture(scope="module")
 def demo():
-    return io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    return io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
 
 
 def test_every_table_and_liner_is_listed_with_a_source():

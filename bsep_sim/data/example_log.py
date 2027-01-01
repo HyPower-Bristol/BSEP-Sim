@@ -7,7 +7,7 @@ import numpy as np
 
 NAME = "made_up_logger.csv"
 # steady values of the made-up fire: absolute pressures Pa, kg/s, N, K
-TRUTH = dict(pc=39.0e5, mdot_ox=0.722, mdot_fuel=0.602, thrust=2880.0, p_fuel_delivery=57.5e5, p_ox_delivery=47.6e5, T_jacket_out=402.0, T_jacket_in=293.15)
+TRUTH = dict(pc=39.0e5, mdot_ox=0.718, mdot_fuel=0.718, thrust=2880.0, p_fuel_delivery=60.4e5, p_ox_delivery=47.6e5, T_jacket_out=366.0, T_jacket_in=293.15)
 P_AMB = 1.002e5
 CELL_ZERO = 35.0                 # N the load cell reads before the fire
 THROAT = 25.21e-3                # m
@@ -21,7 +21,7 @@ MAP = dict(name="Made-up logger", time="Time", time_unit="ms", delimiter=";", he
 
 
 # the wall of the two thermocouples: depth of each and its liner, flux at the full burn, and the coolant side that made the readings
-WALL = dict(material="IN718", depths=(0.2e-3, 0.6e-3), thickness=0.8e-3, flux=9.0e6, coolant=(20.0e3, 293.15))
+WALL = dict(material="IN718", depths=(0.2e-3, 0.6e-3), thickness=0.8e-3, flux=6.8e6, coolant=(20.0e3, 293.15))
 
 
 def wall_readings(t, level):
@@ -43,7 +43,7 @@ def series(rate=500.0, end=11.0, noise=1.0, seed=7):
     n = lambda v: noise * 0.003 * v * rng.standard_normal(len(t))                 # noqa: E731
     T = TRUTH
     out = dict(pc=P_AMB + (T["pc"] - P_AMB) * level + n(T["pc"]), mdot_ox=T["mdot_ox"] * lead + n(T["mdot_ox"]), mdot_fuel=T["mdot_fuel"] * lead + n(T["mdot_fuel"]), thrust=T["thrust"] * level + n(T["thrust"]),
-               p_fuel_delivery=61e5 - (61e5 - T["p_fuel_delivery"]) * lead + n(T["p_fuel_delivery"]), p_ox_delivery=50e5 - (50e5 - T["p_ox_delivery"]) * lead + n(T["p_ox_delivery"]))
+               p_fuel_delivery=64e5 - (64e5 - T["p_fuel_delivery"]) * lead + n(T["p_fuel_delivery"]), p_ox_delivery=50e5 - (50e5 - T["p_ox_delivery"]) * lead + n(T["p_ox_delivery"]))
     warm = np.where(t < SHUTDOWN, 1 - np.exp(-np.clip(t - IGNITION, 0, None) / 0.15), np.exp(-np.clip(t - SHUTDOWN, 0, None) / 1.5))
     out["T_jacket_in"] = np.full(len(t), T["T_jacket_in"]) + noise * 0.2 * rng.standard_normal(len(t))
     out["T_jacket_out"] = T["T_jacket_in"] + (T["T_jacket_out"] - T["T_jacket_in"]) * warm + noise * 0.3 * rng.standard_normal(len(t))

@@ -13,6 +13,8 @@ moved:
 
 A study tries many designs and compares them. Use one when changing inputs by hand on the stage pages is too slow, or when two goals pull against each other.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure markdown>
 ![The study board with its templates, the role of each stage, the method, the goal and the limits](../img/app/study-board.webp)
 <figcaption>The study board on the Studies tab.</figcaption>

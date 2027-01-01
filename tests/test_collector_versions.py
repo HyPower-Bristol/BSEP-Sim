@@ -28,7 +28,7 @@ def test_opening_passage_by_hand():
 
 
 def test_tuned_is_the_screened_demo_shape():
-    c = cc.from_config(cases.DEMO)
+    c = cc.from_config(cases.demo_cfg())
     t = collector.tuned(c.n, c.n * c.area * 1e6)
     assert t["passages"] == 4 and t["bore"] == pytest.approx(6e-3, abs=2e-5) and t["side"] == pytest.approx(8e-3, abs=2e-5)
 
@@ -46,7 +46,7 @@ def test_printable_leaves_no_metal_without_metal_below():
 
 
 def test_stored_topology_belongs_to_the_demo_jacket_only():
-    c = cc.from_config(cases.DEMO, version="topology")
+    c = cc.from_config(cases.demo_cfg(), version="topology")
     V, F, made, volume = collector.topology_at(c.r_in * 1e3, 0.0, c.n)
     assert made["passages"] == c.passages == 6 and volume > 0
     assert V[:, 0].min() == pytest.approx(-collector.FLANGE_T, abs=1e-3)

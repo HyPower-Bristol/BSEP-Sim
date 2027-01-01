@@ -12,6 +12,8 @@ facts:
 
 A chamber is bolted to its injector, and sometimes to its nozzle. Pressure tries to push the two parts away from each other. The bolts are tightened beforehand so that the faces stay pressed together, because a joint that opens lets hot gas past the seal.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Equations
 
 Tightening gives each bolt a preload. A nominal value is chosen as a share of the yield load, or it follows from a torque ([@chambers1995preloaded], Eqs. 1 to 16).

@@ -89,7 +89,7 @@ def test_mesh_and_inputs():
 
 
 def _run(**k):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(transient=None, losses=None, injector=None, screens=k.pop("screens", None))
     d["cooling"][0].update(k)
     return analysis.analyze(EngineConfig.model_validate(d))
@@ -146,7 +146,7 @@ def test_where_the_gap_of_the_flat_section_comes_from(runs):
 
 def test_the_server_puts_it_beside_the_limit():
     from bsep_sim.server import compute
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["screens"] = dict(wall_section=True)
     d["cooling"][0]["n_stations"] = 40
     d["limits"]["T_wg_max"].update(max=1170.0)

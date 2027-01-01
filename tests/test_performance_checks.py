@@ -27,7 +27,7 @@ USSA = {6356766.0 * h / (6356766.0 - h): 100.0 * p for h, p in ((0, 1013.25), (1
 
 
 def cfg(chamber=None, cooling=None, **top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None)
     d["chamber"].update(chamber or {})
     d["cooling"][0]["n_stations"] = 40
@@ -179,7 +179,7 @@ def test_geometry_trade_volumes(trade):
 
 def test_hot_throat_growth():
     """E23: free growth from the printed mean expansion of IN718, Pc at fixed flow from the area, thrust from the thrust equation."""
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(transient=None, losses=None, injector=None)
     d["cooling"][0]["n_stations"] = 40
     res = analysis.analyze(EngineConfig.model_validate(d))

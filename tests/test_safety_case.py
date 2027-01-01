@@ -13,7 +13,7 @@ from bsep_sim.report import collect, document
 from bsep_sim.report import safety_case as sc
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 EXAMPLES = [p.stem for p in sorted((ROOT / "configs").glob("*.yaml")) if "flight" not in p.stem]
 
 
@@ -38,7 +38,7 @@ def _with(**kw):
 
 @pytest.fixture(scope="module")
 def demo():
-    return collect.build(io.load(DEMO), config_path="configs/demo_3kN_40bar.yaml", band=False, transient=False)
+    return collect.build(io.load(DEMO), config_path="tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", band=False, transient=False)
 
 
 @pytest.mark.parametrize("name", EXAMPLES)
@@ -142,7 +142,7 @@ def test_command_and_exit_codes(tmp_path, capsys, monkeypatch):
             assert cli.main(["safety-case", str(DEMO), "--strict"]) == code, (status, section)
             assert cli.main(["safety-case", str(DEMO)]) == 0
         capsys.readouterr()
-    assert cli.main(["safety-case", str(ROOT / "configs/example_1kN_50bar.yaml"), "--quick", "-o", str(tmp_path / "b")]) == 3
+    assert cli.main(["safety-case", str(ROOT / "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml"), "--quick", "-o", str(tmp_path / "b")]) == 3
     assert "FAILED: " in capsys.readouterr().out
 
 
@@ -164,7 +164,7 @@ def test_every_note_of_the_analysis_is_on_the_page(tmp_path):
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.report.collect import ReportData
     from bsep_sim.report.document import severity
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     r = analyze(cfg, ipa_table=True)
     s = sc.from_report(ReportData(cfg, r))
     md = sc.write(s, tmp_path, formats=("md",))["md"].read_text(encoding="utf-8")
@@ -177,7 +177,7 @@ def test_a_required_factor_below_one_needs_a_decision():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.report.collect import ReportData
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump(mode="json")
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump(mode="json")
     d["structures"]["required_sf_yield"] = 0.05
     cfg = EngineConfig.model_validate(d)
     row = next(x for x in sc.from_report(ReportData(cfg, analyze(cfg, ipa_table=True))).rows if x["check"] == "Wall yield, steady")

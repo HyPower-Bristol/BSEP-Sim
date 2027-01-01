@@ -12,6 +12,8 @@ facts:
 
 Printed metal has pores and places where layers did not fuse. Every fire strains the hot face, and a flaw there can grow until coolant leaks into the chamber. This page follows one flaw through the wall. It answers how large a flaw may be at the start, so that it can be compared with what your inspection can find.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Equations
 
 The flaw is half an ellipse at the hot face, with depth \(a\) and half length \(c\). In a fire the hot face wants to expand, and the cold closeout holds it back. The strain range is the difference in free expansion between the hot face and the coolant. In both directions of the wall it gives a stress range

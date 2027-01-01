@@ -17,7 +17,7 @@ from bsep_sim.engine.config import Manifold
 from bsep_sim.optimise import ring as R
 
 DATA = Path(__file__).resolve().parents[1] / "data/verification/manifold_ring"
-DEMO = Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml"
+DEMO = Path(__file__).resolve().parents[1] / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 START = mc.RingCase(**json.loads((DATA / "demo_ring_prediction.json").read_text(encoding="utf-8"))["ring"])
 
 

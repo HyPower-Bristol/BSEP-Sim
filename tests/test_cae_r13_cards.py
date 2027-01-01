@@ -27,7 +27,7 @@ class Ctx:
 
 
 def _cfg(**over):
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump(mode="json")
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump(mode="json")
     d.update(structures=None, transient=None, losses=None, **over)
     if d["cooling"]:
         d["cooling"][0]["n_stations"] = 40

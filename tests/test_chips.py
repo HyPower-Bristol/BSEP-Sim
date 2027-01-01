@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 pytest.importorskip("fastapi")
 
@@ -54,7 +55,7 @@ class Design:
 
     def __init__(self, client):
         self.client = client
-        self.cfg = inputs.normalise(store.get_preset("demo_3kN_40bar"))
+        self.cfg = inputs.normalise(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
         self.cfg.pop("cooling", None)           # the core set does not depend on the jacket, and the march is slow
         self.cfg.pop("losses", None)
         self.states = {}
@@ -212,7 +213,7 @@ def test_a_label_that_changes_no_result_offers_no_range():
 
 
 def demo(also=None, preset="demo_3kN_40bar"):
-    d = inputs.normalise(store.get_preset(preset))
+    d = inputs.normalise(yaml.safe_load(next(p for p in (ROOT / f"tests/data/designs-before-alpha-2/{preset}.yaml", ROOT / f"configs/{preset}.yaml") if p.is_file()).read_text(encoding="utf-8")))
     for path, v in (also or {}).items():
         inputs.set_path(d, path, v)
     cfg, errs = inputs.validate(d)
@@ -256,7 +257,7 @@ def test_range_numbers_match_the_pages():
 
 
 def test_range_point_with_no_solution_is_reported_not_raised():
-    cfg, _ = inputs.validate(store.get_preset("demo_3kN_40bar"))
+    cfg, _ = inputs.validate(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
     cfg.cooling[0].n_stations = 40
     out = tier3.run_task("st_range", cfg, dict(paths=["cooling.0.n_channels"], values=[40, 100000]))
     assert "error" not in out["rows"][0] and out["rows"][1]["error"]
@@ -301,7 +302,7 @@ def test_every_input_of_the_element_types_is_covered():
 
 
 def _typed(kind, **more):
-    d = inputs.normalise(store.get_preset("demo_3kN_40bar"))
+    d = inputs.normalise(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
     block = json.loads(json.dumps(dict(TYPES[kind], type=kind, high_frequency=HIGH)))
     for k, v in more.items():
         block["element"][k] = v

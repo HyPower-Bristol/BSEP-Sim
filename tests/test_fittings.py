@@ -102,7 +102,7 @@ def test_only_ports_that_exist_get_a_fitting():
     both = dict(inlet=dict(size="1/2"), outlet=dict(size="1/2"))
     P = params.build_params(with_fittings(more=dict(collector=dict(route="manifold")), **both))
     assert [q["fitting"]["port"] for _, q in ports(P)] == ["inlet"]
-    assert ports(params.build_params(ROOT / "configs" / "demo_3kN_40bar.yaml")) == []
+    assert ports(params.build_params(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")) == []
     # coolant that runs with the gas enters at the injector end
     cfg = with_fittings(inlet=dict(size="3/4"))
     cfg.cooling[0].direction = "co"
@@ -125,7 +125,7 @@ def test_fittings_part_needs_no_part_builder(tmp_path, monkeypatch):
     assert all((Path(r["stl"]).parent / files_[k].split("/")[-1]).is_file() for k in ("stl", "preview", "result", "params"))
     assert np.allclose(t.reshape(-1, 3).max(0), r["bbox"][1], atol=1e-3) and tree.build_node(cfg, "fittings")["cached"]
     with pytest.raises(params.CadInputError, match="no fitting is chosen"):
-        tree.build_node(ROOT / "configs" / "demo_3kN_40bar.yaml", "fittings")
+        tree.build_node(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", "fittings")
 
 
 def test_api_gives_the_checks_and_the_stl():
@@ -191,7 +191,7 @@ def test_fittings_change_no_result():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
 
-    cfg = load_config(Path(__file__).parents[1] / "configs" / "demo_3kN_40bar.yaml")[0]
+    cfg = load_config(Path(__file__).parents[1] / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")[0]
     assert cfg.fittings is None      # off by default
     on = EngineConfig.model_validate(cfg.model_dump(exclude_unset=True) | dict(fittings=dict(inlet=dict(size="1/2"))))
     assert analyze(on, run_regen=False).perf == analyze(cfg, run_regen=False).perf
@@ -216,7 +216,7 @@ def test_a_port_with_no_fitting_follows_the_size_of_the_engine():
 @pytest.mark.parametrize("extra", [dict(isogrid=dict(pattern="iso")), dict(mount=dict(type="lugs"))])
 def test_the_spanner_clears_ribs_and_mounts(extra):
     """GitHub #428: the check left them out. The ports move out to clear a rib pattern, and one that is too near fails."""
-    c, _ = params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    c, _ = params.load_config(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     P = params.build_params(type(c).model_validate(c.model_dump(exclude_none=True) | dict(fittings=dict(inlet=dict(size="1/2"), outlet=dict(size="1/2"))) | extra))
     room = lambda: {r["name"]: r for r in rows(P) if "spanner" in r["name"]}
     assert all(r["state"] == "pass" for r in room().values()) and len(room()) == 2
@@ -228,7 +228,7 @@ def test_the_spanner_clears_ribs_and_mounts(extra):
 def test_a_final_print_is_forecast_and_refused_where_it_does_not_fit(monkeypatch):
     """GitHub #429. By hand: the inlet ring took 446 MB at 0.1 mm, four times its 111 MB at 0.2 mm."""
     from bsep_sim.cad import tree
-    P = params.build_params(params.load_config(ROOT / "configs" / "demo_3kN_40bar.yaml")[0])
+    P = params.build_params(params.load_config(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")[0])
     ring = tree.BY_NAME["exit_ring"]
     fine, coarse = (tree.forecast(P, ring, h) for h in (0.1, 0.2))
     assert fine["stl_bytes"] == pytest.approx(446e6, rel=0.1) and coarse["stl_bytes"] == pytest.approx(111e6, rel=0.1)
@@ -238,7 +238,7 @@ def test_a_final_print_is_forecast_and_refused_where_it_does_not_fit(monkeypatch
     monkeypatch.setattr(tree, "machine_bytes", lambda: 4e9)
     monkeypatch.setattr(tree._build, "run_part", lambda *a, **k: pytest.fail("built"))
     with pytest.raises(params.CadInputError, match="GB of memory and this machine has 4 GB"):
-        tree.build_node(ROOT / "configs" / "demo_3kN_40bar.yaml", "assembly", voxel=0.1)
+        tree.build_node(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", "assembly", voxel=0.1)
 
 
 @pytest.mark.parametrize("part, voxel, seconds, triangles, gb", [
@@ -249,6 +249,6 @@ def test_a_final_print_is_forecast_and_refused_where_it_does_not_fit(monkeypatch
 def test_the_forecast_is_within_a_factor_of_two_of_builds_on_a_mac(part, voxel, seconds, triangles, gb):
     """Builds of the demo engine on GitHub's Mac, 31 Dec 2026 (tools/cad_sizes.py). The assembly had lugs, marks and isogrid on it."""
     from bsep_sim.cad import params, tree
-    f = tree.forecast(params.build_params("configs/demo_3kN_40bar.yaml"), tree.BY_NAME[part], voxel)
+    f = tree.forecast(params.build_params("tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), tree.BY_NAME[part], voxel)
     for shown, built in ((f["seconds"], seconds), (f["stl_bytes"], 84 + 50 * triangles), (f["memory_bytes"], gb * 1e9)):
         assert 0.5 < shown / built < 2.0, (part, voxel, shown, built)

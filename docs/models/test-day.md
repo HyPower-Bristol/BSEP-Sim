@@ -10,6 +10,8 @@ facts:
 ---
 # Test mode
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="in-one-paragraph"></a>
 Design mode sizes an engine to reach a thrust. Test mode takes an engine that has been built and asks what it will do at the settings you choose. After the fire it compares the prediction with the data and uses what it learns for the next one.
 

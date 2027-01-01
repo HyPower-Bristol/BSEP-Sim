@@ -12,6 +12,8 @@ facts:
 
 The software knows the shape of the liner, ribs, channels and closeout, so it can add up their volumes. The result is the mass of the cooled shell. A finished engine weighs more.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="model"></a>
 ## Equations
 

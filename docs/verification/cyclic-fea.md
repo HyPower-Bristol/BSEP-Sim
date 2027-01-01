@@ -14,6 +14,8 @@ moved:
 
 The hot face of a chamber usually yields in every fire. What decides its life is how much it strains each time and whether the strain adds up. This model takes a section of the wall through several fires and gives both.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## The model
 
 | Item | Choice |

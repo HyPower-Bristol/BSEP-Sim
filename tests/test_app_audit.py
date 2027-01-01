@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 pytest.importorskip("fastapi")
 
@@ -20,7 +21,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not i
 
 
 def cfg(patch=None, preset="demo_3kN_40bar"):
-    c, errs = inputs.validate(inputs.apply_patch(inputs.normalise(store.get_preset(preset)), patch or {}))
+    c, errs = inputs.validate(inputs.apply_patch(inputs.normalise(yaml.safe_load(next(p for p in (ROOT / f"tests/data/designs-before-alpha-2/{preset}.yaml", ROOT / f"configs/{preset}.yaml") if p.is_file()).read_text(encoding="utf-8"))), patch or {}))
     assert c is not None, errs
     for k in c.cooling or []:
         k.n_stations = 40
@@ -63,7 +64,7 @@ def test_the_oxidiser_margin_is_a_limit_of_every_design():
     ({"T_wg": {"max": 900}}, "did you mean T_wg_max?"), ({"T_wg_max": 900}, "is no limit. Give the number"), ({"rib_min": {"unit": "m"}}, "needs a minimum"), ({"T_wg_max": {"max": "hot"}}, "is not a number"),
     ({"T_wg_max": {"max": float("nan")}}, "is not a number"), ({"wall": {"max": 1}}, "no such limit"), ({"l_star": {}}, "needs a minimum or a maximum")])
 def test_a_limit_that_nothing_would_check_is_refused(bad, says):
-    d = inputs.normalise(store.get_preset("demo_3kN_40bar"))
+    d = inputs.normalise(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
     d["limits"] = bad
     c, errs = inputs.validate(d)
     assert c is None and says in errs[0]["message"], errs
@@ -118,18 +119,18 @@ def heat_choices(c):
 def test_no_silica_layer_is_the_same_engine_without_the_layer():
     """Issue 293: the choice also set the scale and a measured-nozzle table, so the demo engine passed at 1,152 K. Without the layer alone it fails at 1,373 K."""
     from bsep_sim.engine import offdesign as od
-    c = inputs.validate(inputs.normalise(store.get_preset("demo_3kN_40bar")))[0]
+    c = inputs.validate(inputs.normalise(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))))[0]
     p = heat_choices(c)["nosilica"]["patch"]
     assert p == dict(scale=c.gas_side.scale, table=c.gas_side.ratio_table, model=c.gas_side.model, deposit=None)
     d = inputs.apply_patch(json.loads(c.model_dump_json()), {"gas_side.scale": p["scale"], "gas_side.ratio_table": p["table"], "gas_side.model": p["model"], "deposit": p["deposit"]})
     app = compute.tier2(inputs.validate(d)[0], dict(hand_checks=False))["summary"]["T_wg_max"]
-    fire = od.predict_fire(od.load_hardware(ROOT / "configs" / "demo_3kN_40bar.yaml"), od.FireSetting(pc=40e5, of=1.2, eta_cstar=0.93, pdms=False))
+    fire = od.predict_fire(od.load_hardware(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), od.FireSetting(pc=40e5, of=1.2, eta_cstar=0.93, pdms=False))
     assert app == pytest.approx(fire.thermal["T_wg_max"], abs=1.0) and app > 1255
 
 
 @needs_node
 def test_the_measured_nozzle_choice_says_what_it_is_and_a_bare_design_has_no_layer_to_drop():
-    c = inputs.validate(inputs.normalise(store.get_preset("demo_3kN_40bar")))[0]
+    c = inputs.validate(inputs.normalise(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))))[0]
     ch = heat_choices(c)
     assert ch["jpl"]["lab"] == "Measured nozzle, no silica layer" and "jpl" in ch["jpl"]["patch"]["table"] and ch["jpl"]["patch"]["deposit"] is None
     assert "nosilica" not in heat_choices(cfg({"deposit": None})) and "nosilica" not in heat_choices(cfg({"deposit.thickness": 0}))

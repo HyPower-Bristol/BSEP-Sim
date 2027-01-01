@@ -81,7 +81,7 @@ def test_cell_input_checks():
 
 
 def _run(face, **top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector_face=face, **top)
     d["cooling"][0]["n_stations"] = 40
     return analysis.analyze(EngineConfig.model_validate(d))
@@ -133,7 +133,7 @@ def test_the_live_server_accepts_a_face_plate():
     class Ctx:
         def progress(self, *a):
             pass
-    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["injector_face"] = dict(thickness=3e-3, gallery_height=3e-3)
     on = EngineConfig.model_validate(d)
     off = on.model_copy(update=dict(injector_face=None))
@@ -143,7 +143,7 @@ def test_the_live_server_accepts_a_face_plate():
 
 
 def _demo_with_plate():
-    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["injector_face"] = dict(thickness=4e-3, gallery_height=4e-3)
     return d
 

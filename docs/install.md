@@ -58,10 +58,10 @@ Run every command after the first from the `BSEP-Sim` folder.
     .venv/bin/bsep run configs/demo_3kN_40bar.yaml
     ```
 
-    The summary of the demo engine should show a `T_wg_max` of 1163, the peak hot-wall temperature in K.
+    The summary of the demo engine should show a `T_wg_max` of 981, the peak hot-wall temperature in K.
 
-    !!! note "The run ends with FAILED, and the installation works"
-        The last lines are `FAILED: Shakedown, thermal and pressure stress`, the checks that were not made or need a decision, and `The calculation finished`. The wall of the demo engine yields at every fire, and the program reports that as a failed check with [exit code 3](models/design-report.md#exit-codes). A crash looks different: it says `bsep run:` and the name of an error, or `Traceback`, and ends with code 1 or 2.
+    !!! note "Open checks at the end are expected"
+        The last lines list the checks that were not made (`NOT CHECKED:`) or need a decision (`NEEDS A DECISION:`). The run ends with [exit code 0](models/design-report.md#exit-codes). A crash looks different: it says `bsep run:` and the name of an error, or `Traceback`, and ends with code 1 or 2.
 
 Leave the folder where it is. The program reads its data and the wiki from there.
 

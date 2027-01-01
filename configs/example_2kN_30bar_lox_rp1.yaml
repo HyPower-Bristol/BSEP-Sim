@@ -1,5 +1,4 @@
 # Worked example (not a team design): 2 kN LOx/RP-1 at 30 bar. Coolant properties are n-dodecane (surrogate), UNVALIDATED (docs/models/propellants.md).
-# Fails: Hot-wall temperature: 1663 K (at most 1089 K)
 schema_version: 2
 chamber:
   contraction: 6.0
@@ -45,10 +44,10 @@ name: example_2kN_30bar_lox_rp1
 operating:
   eta_cstar: 0.9
   fuel: RP1
-  of: 2.2
+  of: 1.2                # fuel rich, so that the jacket gets enough coolant to keep the hot wall under its limit
   oxidizer: LOX
   pc: 3000000.0
-  fuel_T: 580.0
+  fuel_T: 393.0          # the jacket outlet temperature
 structures:
   closeout_thickness: 0.001
 transient:

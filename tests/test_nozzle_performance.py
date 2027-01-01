@@ -157,7 +157,7 @@ def test_side_load_against_every_held_reading():
 def test_side_load_over_a_start():
     from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     res = analyze(cfg, run_regen=False)
     r = sl.start_ramp(res.contour, 40e5, 101325.0, res.perf.gamma_chamber)
     c = [x["ceiling"] for x in r["rows"]]

@@ -12,6 +12,8 @@ facts:
 
 A bend in a cooling channel changes how well the coolant takes up heat. So does a hot wall next to coolant above its critical pressure. This page covers a factor for the first and a check for the second.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 Both are off by default, and with them off no result changes. The curvature factor is used by the cooling march, the transient, the thermocouple reading, the 2-D wall cell and the jacket pressure drop of the test-day tools. The hand calculations are in `bsep handcalc CONFIG`, group "Cooling".
 
 ## Use

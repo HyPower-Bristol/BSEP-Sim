@@ -12,6 +12,8 @@ facts:
 
 A sensor on the hot face would change the wall it is meant to measure, so the hot-wall temperature has to be worked out from a reading deeper in the wall. This tool gives the reading to expect at a depth, and turns a reading back into a hot-wall temperature.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="forward-what-a-tc-reads"></a>
 ## Reading at a depth
 

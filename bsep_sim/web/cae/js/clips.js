@@ -7,10 +7,10 @@
   const { q, A } = C, V = C.cfdVideo, TAU = 2 * Math.PI, css = t => t.filter((_, i) => i % 15 === 0).map(c => 'rgb(' + c + ')'), T1 = () => engine.s.t1;
   const wide = C.H('Results, CFD videos'), more = '<a class="wk" role="link" tabindex="0" data-clip="all">' + wide + '</a> has the other views and saves them.';
   /* the engine of the stored runs (data/verification/plume_startup): what tells whether it is the open one. Held to the data by tests/test_cae_clip.py */
-  const DEMO = { pc: 40e5, d_exit: 0.0617536, x_exit: 0.0590898, channels: 24 };
+  const DEMO = { of: 1.2, pc: 40e5, d_exit: 0.0617536, x_exit: 0.0590898, channels: 24 };
   const differs = (r, what) => {
     const g = T1() && T1().geometry, c = engine.cfg; if (!g || !c) return ''; const off = (a, b) => Math.abs(a / b - 1) > 0.005, L = [];
-    if (off(c.operating.pc, r.pc)) L.push('chamber pressure'); if (off(g.d_e, r.d_exit)) L.push('exit diameter'); if (off(g.x_exit, r.x_exit)) L.push('nozzle length'); if (r.channels && ((c.cooling || [])[0] || {}).n_channels !== r.channels) L.push('number of channels');
+    if (off(c.operating.pc, r.pc)) L.push('chamber pressure'); if (r.of && off(c.operating.of, r.of)) L.push('mixture ratio'); if (off(g.d_e, r.d_exit)) L.push('exit diameter'); if (off(g.x_exit, r.x_exit)) L.push('nozzle length'); if (r.channels && ((c.cooling || [])[0] || {}).n_channels !== r.channels) L.push('number of channels');
     return L.length ? 'Not the open design. This run is of ' + what + '. Different here: ' + L.join(', ') + '.' : '';
   };
   /* ---- nozzle ---- */
@@ -23,7 +23,7 @@
       frames: m => (time && m ? V.length(m) : 240), fps: 30, load: async () => V.movie(await newest()), aria: 'Mach number in the nozzle and the plume',
       paint: (cv, m, i) => (time ? V.startup(cv, m, 'mach', i) : V.flow(cv, m, 'mach', i / 240)), says: time ? (m, i) => 't = ' + V.time(m, i).toFixed(2) + ' ms' + (V.time(m, i) > 1.05 ? ', sped up' : '') : null,
       scale: m => ({ name: m.quantities.mach.label, unit: '', lo: m.quantities.mach.lo, hi: m.quantities.mach.hi, colours: css(V.table('mach')) }),
-      stale: m => (m && N.src !== 'demo' ? differs({ pc: m.gas.p0, d_exit: m.d_exit, x_exit: m.x_exit }, 'an earlier design') : differs(Object.assign({}, DEMO, { channels: 0 }), 'the demo engine')),
+      stale: m => (m && N.src !== 'demo' ? differs({ pc: m.gas.p0, d_exit: m.d_exit, x_exit: m.x_exit }, 'an earlier design') : differs(Object.assign({}, DEMO, { channels: 0 }), 'the demo engine at a mixture ratio of 1.2')),
       note: (time ? 'Time-resolved OpenFOAM run from still air. The chamber pressure rises on a straight line over 0.8 ms, which is chosen and not a valve. After 1.05 ms the video speeds up.' : 'One settled solution of OpenFOAM. The marks run with the gas, but the flow does not change with time.') + ' One gas, frictionless walls.', more });
   };
   /* ---- fuel manifold ---- */
@@ -31,7 +31,7 @@
     if (!host) return; host.hidden = !builtIn; if (!builtIn) return;
     C.clip(host, { id: 'ring', title: 'Fuel through the built-in manifold', status: 'UNVALIDATED', aspect: 16 / 9, poster: '/cae/img/clip-ring.webp', frames: 360, fps: 30, load: () => V.ring(), aria: 'Streamlines in the fuel manifold, coloured by speed',
       paint: (cv, m, i) => V.turning(cv, m, i / 360), scale: m => ({ name: 'Speed', unit: 'm/s', lo: 0, hi: m.v_top, colours: css(V.table('lines')) }),
-      stale: () => { const c = engine.cfg.collector || {}, m = engine.cfg.manifold_shape || {}; return differs(DEMO, 'the demo engine') || ((m.ring === 'outlet' && m.side_port) || ['side', 'side_end', 'blend', 'passages', 'bore', 'angle'].some(k => c[k]) ? 'Not the open design. This run is of the manifold with its automatic sizes.' : ''); },
+      stale: () => { const c = engine.cfg.collector || {}, m = engine.cfg.manifold_shape || {}; return differs(DEMO, 'the demo engine at a mixture ratio of 1.2') || ((m.ring === 'outlet' && m.side_port) || ['side', 'side_end', 'blend', 'passages', 'bore', 'angle'].some(k => c[k]) ? 'Not the open design. This run is of the manifold with its automatic sizes.' : ''); },
       note: 'OpenFOAM run of the demo engine, averaged over time. The marks run with the fuel, from the 24 jacket channels into the ring and out through 4 passages. The flow does not change with time.', more });
   };
   /* ---- coolant along the channels, from the cooling run ---- */

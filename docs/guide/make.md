@@ -49,12 +49,12 @@ The shape of the channel changes the cooling as well as the printing. These were
 
 | Change | Overhang on the straight wall | Peak hot wall | Jacket pressure drop |
 |---|---:|---:|---:|
-| **Demo engine, helix 30°** | **30°** | **1,164 K** | **7.4 bar** |
-| Straight channels | 0° | 1,202 K | 4.2 bar |
-| Helix 45° | 45° | 1,119 K | 16.5 bar |
-| Helix 60° | 60°, over the limit | 1,063 K | 68.8 bar, more than the supply has |
-| Corner radius 0.2 mm | 30° | 1,177 K | 7.0 bar |
-| Corner radius 0.4 mm | 30° | 1,185 K | 7.4 bar |
+| **Demo engine, helix 30°** | **30°** | **981 K** | **10.2 bar** |
+| Straight channels | 0° | 1,008 K | 5.8 bar |
+| Helix 45° | 45° | 949 K | 23.0 bar, more than the supply has |
+| Helix 60° | 60°, over the limit | 907 K | 95.5 bar, more than the supply has |
+| Corner radius 0.2 mm | 30° | 991 K | 9.8 bar |
+| Corner radius 0.4 mm | 30° | 997 K | 10.3 bar |
 
 ## Results
 
@@ -127,7 +127,7 @@ These pages add to the outside of the engine or change how it is drawn. Each is 
 | [Isogrid](#isogrid) | rib patterns on the outer shell | yes | checked in Functional mode, UNVALIDATED |
 | [Engraving](#engraving) | lettering, logos, patterns | yes | [partly checked](#mount-and-flange-strength), UNVALIDATED |
 
-The CAD parts with these features print without support: the overhang check on a built demo engine finds none with any mount, any rib pattern or lettering. Open the 3-D view to see a feature. The pictures below show the demo engine.
+The CAD parts with these features print without support: the overhang check on a demo engine built at a mixture ratio of 1.2 finds none with any mount, any rib pattern or lettering. Open the 3-D view to see a feature. The pictures below show the demo engine.
 
 ## Fittings
 
@@ -153,17 +153,19 @@ The shape is a plain one made from the standard thread sizes. To use a maker's m
 
 <figure markdown>
 ![The fuel outlet card with the built-in manifold and its stored CFD result](../img/app/make-fuel-outlet.webp)
-<figcaption>The built-in manifold with the stored 3-D flow check of the demo engine.</figcaption>
+<figcaption>The built-in manifold with the stored 3-D flow check of the demo engine at a mixture ratio of 1.2.</figcaption>
 </figure>
 
-**Check the flow** shows the 3-D CFD result for the shape and can colour it by wall pressure or speed. A shape without a stored result can be run on your computer if OpenFOAM is installed. **Fuel through the built-in manifold** is a video of streamlines in the ring of the demo engine, and says so when your design is another one. UNVALIDATED. **Compare the versions in 3-D** puts the three side by side.
+**Check the flow** shows the 3-D CFD result for the shape and can colour it by wall pressure or speed. A shape without a stored result can be run on your computer if OpenFOAM is installed. **Fuel through the built-in manifold** is a video of streamlines in the ring of the demo engine at a mixture ratio of 1.2. It says so when the chamber pressure, nozzle size or channel count of your design differ. A change of mixture ratio alone gets no such line. UNVALIDATED. **Compare the versions in 3-D** puts the three side by side.
 
 <figure markdown>
 ![The simple, shape-tuned and topology-optimised manifolds side by side with their CFD numbers](../img/app/make-manifold-compare.webp)
-<figcaption>The three versions for the demo engine.</figcaption>
+<figcaption>The three versions for the demo engine at a mixture ratio of 1.2.</figcaption>
 </figure>
 
-| Demo engine, finer mesh | Simple | Shape-tuned | Topology |
+The stored flow runs below were made for the demo engine at a mixture ratio of 1.2. The ring of the demo engine at 1.0 differs a little, so the app shows no stored result for it.
+
+| Demo engine at O/F 1.2, finer mesh | Simple | Shape-tuned | Topology |
 |---|---:|---:|---:|
 | Total pressure lost | 0.58 bar | 0.49 bar | 0.29 bar |
 | Channel flows differ by | 0.8 % | 0.4 % | 0.7 % |
@@ -367,6 +369,6 @@ pip install -e '.[solid]'        # in the BSEP-Sim folder
 
 Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.
 
-It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its strength checks use data for extruded, not printed, GRCop-84, and its hot wall yields at each firing. Six of its engravings are outside the print limits.
+It is a look model. The CAD parts are still the ones to print, and nothing decorative on it is strength checked. [What differs from the CAD parts](../models/cad-parts.md#solid-engine-of-the-full-render) is listed on the model page. `configs/showcase_4kN.yaml` is a made-up example that shows most of it. Its strength checks use data for wrought CuCrZr. No printed metal is covered. Its hot wall stays elastic from fire to fire. The engravings on the chamber, nozzle and flange are inside the print limits of the CAD parts, and the others are drawn in the full render only.
 
 For a path-traced picture or a turntable video, use **Pictures and video** on this stage. That needs Blender on the computer running the app.

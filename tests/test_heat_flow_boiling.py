@@ -120,7 +120,7 @@ def test_critical_heat_flux_values():
 def test_the_default_and_a_supercritical_jacket_do_not_change():
     a, b = analysis.analyze(engine("dittus_boelter")), analysis.analyze(engine())
     x, y = (r.circuits[0]["legs"][0].arrays() for r in (a, b))
-    assert a.config.cooling[0].correlation == io.load(ROOT / "configs/demo_3kN_40bar.yaml").cooling[0].correlation == "dittus_boelter"
+    assert a.config.cooling[0].correlation == io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").cooling[0].correlation == "dittus_boelter"
     for k in ("T_wg", "T_wc", "T_b", "p", "h_c", "psi_floor"):
         assert np.array_equal(x[k], y[k]), k
     assert "boil_stations" not in a.summary and b.summary["boil_stations"] == 0 and "single-phase one" in boiling_flags(b)[0] and not boiling_flags(a)

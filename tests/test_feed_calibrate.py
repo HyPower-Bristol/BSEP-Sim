@@ -21,7 +21,7 @@ from bsep_sim.feed.example import EXAMPLE, FIRES
 from bsep_sim.feed.spec import FeedSystem, Fire, FirePoint
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 TRUE = dict(fuel=(1.3, None), ox=(0.85, 1.6e-5))
 
 

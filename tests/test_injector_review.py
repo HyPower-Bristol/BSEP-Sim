@@ -186,7 +186,7 @@ def test_refusal_reaches_the_server_and_the_command_line(demo, tmp_path, capsys)
     assert ok["path"] == "injector.external" and "known" in ok["value"]["source"]
     f, new = tmp_path / "p.csv", tmp_path / "new.yaml"
     f.write_text(PSI_AS_BAR, encoding="utf-8")
-    args = ["coldflow", str(ROOT / "configs/demo_3kN_40bar.yaml"), str(f), "-o", str(tmp_path / "o.json"), "--write-config", str(new)]
+    args = ["coldflow", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), str(f), "-o", str(tmp_path / "o.json"), "--write-config", str(new)]
     assert cli.main(args) != 0 and not new.exists() and "--accept" in capsys.readouterr().err
     assert cli.main([*args, "--accept", "known"]) == 0 and "known" in io.load(new).injector.external.source
 
@@ -226,7 +226,7 @@ def test_spreadsheet_leftovers_are_read():
 
 
 def test_missing_file_is_a_message(tmp_path, capsys):
-    assert cli.main(["coldflow", str(ROOT / "configs/demo_3kN_40bar.yaml"), str(tmp_path / "none.csv")]) != 0
+    assert cli.main(["coldflow", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), str(tmp_path / "none.csv")]) != 0
     err = capsys.readouterr().err
     assert "cannot read the cold-flow table" in err and "Traceback" not in err
 

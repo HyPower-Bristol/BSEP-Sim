@@ -400,7 +400,7 @@ def test_own_nozzle_is_not_judged_when_it_cannot_be(change, word):
 def test_case_of_an_own_nozzle():
     """The demo engine through the engine door gives the named medium case, with both answers written beside it. A choked throat by hand: 1.3272 kg/s."""
     from pathlib import Path
-    demo = Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml"
+    demo = Path(__file__).resolve().parents[1] / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
     a, b = cases.build_engine(demo, "nozzle_plume"), cases.build("demo_plume_medium")
     assert a.cells == b.cells and a.files["system/blockMeshDict"] == b.files["system/blockMeshDict"] and a.meta["cells_across"] == 88 and a.meta["separated"] is False
     p = cases.predict_case(a)

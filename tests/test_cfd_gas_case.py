@@ -15,7 +15,7 @@ from bsep_sim.engine import io
 from bsep_sim.textio import EXAMPLES
 from bsep_sim.validation import outside
 
-DEMO = EXAMPLES / "demo_3kN_40bar.yaml"
+DEMO = EXAMPLES.parent / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 GAS = dict(p0=4e6, T0=2200.0, gamma=1.2, R=440.0, mu0=8e-5, pr=0.6)
 
 

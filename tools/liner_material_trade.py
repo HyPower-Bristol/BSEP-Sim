@@ -72,7 +72,7 @@ def row(cfg0, name):
 
 
 def main():
-    cfg_path = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg_path = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     cfg0 = io.load(cfg_path)
     out = Path(sys.argv[2] if len(sys.argv) > 2 else ROOT / "runs" / cfg0.name / "liner_material_trade.csv")
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,8 @@ facts:
 
 This page gives the loads that one engine puts on its test stand. The exhaust pushes on a deflector and heats it, and the plume radiates to the surfaces beside it.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Use
 
 ```bash

@@ -18,7 +18,7 @@ from bsep_sim.report import document as D
 from bsep_sim.report.collect import LEFT_OUT, ReportData
 from bsep_sim.server import compute
 
-DEMO, SMALL = "configs/demo_3kN_40bar.yaml", "configs/example_1kN_50bar.yaml"
+DEMO, SMALL = "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", "configs/example_1kN_50bar.yaml"
 ALSI = "AlSi10Mg_LPBF_asbuilt_0deg"             # no strength limit and no melting temperature held
 UNCOOLED = dict(cooling=None, structures=None, deposit=None, gas_side=None, transient=None, losses=None, limits=None)
 

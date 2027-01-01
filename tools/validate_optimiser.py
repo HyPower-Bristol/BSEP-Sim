@@ -51,7 +51,7 @@ def below(feature, check, unit, limit, result, how):
 
 def demo(**sets):
     import yaml
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     for k, v in sets.items():
         d[k] = v
     return d

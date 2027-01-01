@@ -59,7 +59,7 @@
   const designHTML = () => skeleton(
     bareCard() + C.coolStart.html() + C.STR.loads() + card('sec-glance', 'stress', 'Checks at a glance', 'click a row for its section', '<div id="glance"></div>')
     + C.STR.worst() + card('sec-stress', 'fig-stress-allow', 'Hot-face stress against yield', 'components along the engine', '<div id="ch-sig"></div><div id="sigTbl"></div>', '<span class="lgb" id="sig-leg"></span>')
-    + card('sec-util', 'stress', 'Utilisation', 'hot-face von Mises over yield. Above 1 the hot face yields each fire', '<div id="ch-util"></div><div id="utilTbl"></div>')
+    + card('sec-util', 'stress', 'Utilisation', 'hot-face von Mises over yield. Above 1 the hot face yields, in each fire if the Melan ratio is above 1 too', '<div id="ch-util"></div><div id="utilTbl"></div>')
     + card('sec-bree', 'fig-bree', 'Bree diagram', 'every station. Pressure stress over yield across, thermal stress over yield up', '<div id="ch-bree"></div>', '<span class="hint" style="padding:0">injector end light, exit dark, throat ringed</span>')
     + card('sec-window', 'fig-thick-window', 'Liner thickness window', 'stress and yield at the throat against liner thickness', '<div id="ch-win"></div>')
     + card('sec-printed', 'st-printed', 'Printed IN718 condition', 'pick a row to use it. Strength ratios to the wrought table', '<div id="printedBody"></div>')
@@ -138,7 +138,7 @@
       const d = t.d, s = d.summary, c = d.conditions, sv = C.taskData('st-surv'), tfT = C.fresh('tf', { case: SC.tfCase || 'asis' }), tf = (tfT && tfT.d) || (C.taskData('st-tfc') && C.taskData('st-tfc').found ? C.taskData('st-tfc') : null), ok = s.structures_ok !== 0 && s.structures_ok !== false;
       if (!ok || !isNum(s.min_sf_yield)) { const no = CAE_FIX.noMetal(d.flags); h.innerHTML = '<div class="banner' + (no ? '">' + GL.warn : ' bad">' + GL.fail) + '<span>' + H(no ? CAE_FIX.screenRow(d.flags)[1] : (d.flags || [])[0] || 'The wall screen has no result for this design.') + '</span></div>'; return; }
       const sf = s.min_sf_yield, req = c.required_sf_yield, hot = s.max_melan_hot, shk = s.max_shakedown_ratio, rows = [
-        glance(sf >= (req || 1) ? (s.structures_beyond_data ? 'idle' : 'pass') : (req ? 'fail' : 'warn'), 'Yield factor, hot face', 'stress', nf(sf), '', s.structures_beyond_data ? 'Strength, modulus or expansion is used beyond its data' : sf < 1 ? 'Below 1: the hot face yields each fire (elastic screen)' : '', 'sec-stress', s.structures_beyond_data && sf >= (req || 1) ? 'NOT CHECKED' : null),
+        glance(sf >= (req || 1) ? (s.structures_beyond_data ? 'idle' : 'pass') : (req ? 'fail' : 'warn'), 'Yield factor, hot face', 'stress', nf(sf), '', s.structures_beyond_data ? 'Strength, modulus or expansion is used beyond its data' : sf < 1 ? 'Below 1: the hot face yields ' + (hot <= 1 ? 'in the first fire, then stays elastic' : 'each fire') + ' (elastic screen)' : '', 'sec-stress', s.structures_beyond_data && sf >= (req || 1) ? 'NOT CHECKED' : null),
         glance(hot <= 1 ? (s.structures_beyond_data ? 'idle' : 'pass') : 'warn', 'Melan ratio, hot face', 'stress', nf(hot), '', hot > 1 ? 'Cyclic plasticity at the hot face' : '', 'sec-bree', s.structures_beyond_data && hot <= 1 ? 'NOT CHECKED' : null),
         glance(shk <= 1 ? (s.structures_beyond_data ? 'idle' : 'pass') : 'warn', 'Shakedown ratio', 'stress', nf(shk), '', '', 'sec-bree', s.structures_beyond_data && shk <= 1 ? 'NOT CHECKED' : null),
         lifeTile(s, d.fatigue)];

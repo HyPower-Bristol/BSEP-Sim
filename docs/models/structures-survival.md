@@ -12,6 +12,8 @@ facts:
 
 These checks ask whether the chamber survives its pressure test, its fires and what happens after them. The [stress page](structures-chamber.md) covers yield and fatigue. Pressures here are gauge.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="1-s10-proof-and-burst"></a>
 <figure markdown>
 ![Proof and burst margins, buckling, creep, throat growth and trapped liquid of the demo engine](../img/app/structure-survival.webp)

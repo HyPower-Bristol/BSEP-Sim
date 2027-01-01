@@ -12,6 +12,8 @@ facts:
 
 This model gives the convective heat transfer coefficient between the combustion gas and the wall. It is the closed-form nozzle equation of [@bartz1957simple], and it is the default gas side of the [cooling march](regen-cooling.md). It sets the heat load on the wall, so its error passes straight into the predicted wall temperature.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="model"></a>
 ## Equations
 

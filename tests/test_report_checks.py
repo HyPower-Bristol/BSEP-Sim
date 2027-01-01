@@ -17,7 +17,7 @@ from bsep_sim.report import collect, diff, document
 from bsep_sim.validation import registry
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 KNOWN_FAILS = set()
 
 

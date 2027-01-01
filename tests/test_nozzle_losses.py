@@ -88,7 +88,7 @@ def bartz_mach(eps, g):
 def demo_contour():
     from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
-    cfg = io.load("configs/demo_3kN_40bar.yaml")
+    cfg = io.load("tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     return analyze(cfg.model_copy(update=dict(cooling=None, feed=None, structures=None, injector=None,
                                               transient=None, losses=None)), run_regen=False)
 
@@ -146,7 +146,7 @@ def test_losses_block_off_by_default_and_assembles_delivered_isp():
     from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import NozzleLosses
-    cfg = io.load("configs/demo_3kN_40bar.yaml").model_copy(update=dict(losses=None))
+    cfg = io.load("tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_copy(update=dict(losses=None))
     bare = cfg.model_copy(update=dict(cooling=None, feed=None, structures=None, injector=None, transient=None))
     a = analyze(bare)
     assert "isp_sl_delivered" not in a.summary and cfg.losses is None

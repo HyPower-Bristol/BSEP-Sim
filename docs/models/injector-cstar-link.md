@@ -15,6 +15,8 @@ moved:
 
 The c\* efficiency of a design is an input, and the specific impulse follows it directly. The injector decides most of it. No model here predicts it well enough, so this check puts your value beside what others have reached.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="what-is-compared"></a>
 ## What is compared
 

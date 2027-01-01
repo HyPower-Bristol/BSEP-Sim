@@ -10,6 +10,8 @@ facts:
 
 Three results of the Structure stage worked but had only their own tests. This page compares each with something that was made separately.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Plan, written before the first run
 
 Engine: the demo, `configs/demo_3kN_40bar.yaml`. Stations: the hottest one and the throat.

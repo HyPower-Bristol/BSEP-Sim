@@ -12,6 +12,8 @@ facts:
 
 A printed wall is rough. Where the bumps are taller than the slow layer next to the wall, they stir the gas and let more heat through. This option multiplies the [gas-side heat flux](heat-gas-side.md) by a factor for that. The roughness of the cooling channels is a separate input on the Cooling stage.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="model"></a>
 ## Equations
 

@@ -14,7 +14,7 @@ from test_injector_geometry import _config as coax
 from test_injector_types import _config
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 @pytest.fixture(scope="module")

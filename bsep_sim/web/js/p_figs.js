@@ -348,7 +348,7 @@ figAdd({
     if (st.sigma_mis.some(v => isNum(v) && v !== 0)) ser.push({ x, y: nz(st.sigma_mis).map(Math.abs), cls: 'k5', dash: 'd3', name: 'Closeout mismatch (size)' });
     body.innerHTML = '<div class="chart" id="fg-stress-allow"></div>' + figLegHTML(ser); const r = figRange(ser, .06);
     chartCore('fg-stress-allow', figBase(G, { aspect: .36, maxH: 340, series: ser.map(s => ({ x: s.x, y: s.y, cls: s.cls, dash: s.dash, w: s.w, label: s.name })), lo: 0, hi: r[1], ylab: 'Stress, MPa', yfmt: v => fmt(v, 0), vlines: [{ x: 0, label: 'Throat', cls: 'kn' }], tip: figTip(G, ser, 'MPa', 0), csv: () => ({ head: ['x_mm', 'T_hot_wall_K', 'von_Mises_hot_MPa', 'yield_MPa', 'thermal_MPa', 'pressure_hoop_MPa', 'closeout_mismatch_MPa'], rows: st.x_mm.map((v, i) => [v, st.T_wg[i], st.vm_hot[i], st.sy_hot[i], st.sigma_th[i], st.sigma_p[i], st.sigma_mis[i]]) }) }));
-    return { sub: 'Elastic screen at the hot face. Where the stress lies above the yield line the hot face yields every fire. Yield is the held value at the local temperature.' }
+    return { sub: 'Elastic screen at the hot face. Where the stress lies above the yield line the hot face yields. Yield is the held value at the local temperature.' }
   }
 });
 const BREEB = { elastic: x => 1 - x, shake: x => x <= .5 ? 2 : null, ratchet: x => x <= .5 ? 1 / x : 4 * (1 - x) };

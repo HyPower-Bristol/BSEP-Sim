@@ -32,7 +32,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not i
 def methane(**change):
     """The LOX/methane example without cooling. Its reactants are standard CEA cards and its fluids are in CoolProp, so the raw programs give
     every number."""
-    d = json.loads(io.load(ROOT / "configs/example_2kN_30bar_lox_methane.yaml").model_dump_json())
+    d = json.loads(io.load(ROOT / "tests/data/designs-before-alpha-2/example_2kN_30bar_lox_methane.yaml").model_dump_json())
     for k in ("cooling", "structures", "deposit", "gas_side", "transient", "losses", "limits", "injector"):
         d[k] = None
     for k, v in change.items():
@@ -43,7 +43,7 @@ def methane(**change):
 
 @pytest.fixture(scope="module")
 def demo_hw():
-    d = json.loads(io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump_json())
+    d = json.loads(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump_json())
     d["cooling"][0]["n_stations"] = 40
     d.update(losses=None, transient=None, structures=None)
     return freeze(EngineConfig.model_validate(d))
@@ -323,7 +323,7 @@ def test_W19_isp_losses_add_up_from_ideal_to_delivered():
 def test_W18_feed_pressure_steps_add_up():
     """Delivery less lines, orifice, injector and chamber is what is left for the jacket, by hand from the feed block of the demo."""
     from bsep_sim.server import compute
-    d = json.loads(io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump_json())
+    d = json.loads(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump_json())
     d["feed"].update(dp_lines_fuel=1.5e5, dp_orifice_fuel=2.5e5)
     t = compute.tier1(EngineConfig.model_validate(d))
     f, pc = d["feed"], d["operating"]["pc"]
@@ -342,7 +342,7 @@ def test_W01_contour_against_circles_and_lines():
     """Demo engine: throat from the thrust equation, exit from the area ratio, arc radii 1.5 and 0.8 of the throat, a 35 deg cone, and the chamber
     volume from trapezoids."""
     from bsep_sim.server import compute
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     g, c = compute.tier1(cfg, geometry_points=400)["geometry"], cfg.chamber
     x, r = np.array(g["contour_x_mm"]) * 1e-3, np.array(g["contour_r_mm"]) * 1e-3
     rt = r.min()
@@ -409,7 +409,7 @@ def test_X10_exported_files_hold_the_engine_worked_out_by_hand():
     import io as sio
 
     from bsep_sim.server import app
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     rows = list(csv.DictReader(sio.StringIO(app._export_geometry(cfg, "csv", "contour"))))
     x, r = (np.array([float(q[k]) for q in rows]) for k in ("x_mm", "r_mm"))
     dxf = dxf_lines(app._export_geometry(cfg, "dxf", "contour"))
@@ -434,7 +434,7 @@ def test_X17_live_result_against_the_full_property_model():
     """The live page uses a table of the coolant. The same designs are run with the property model itself, for four inputs changed in turn."""
     from bsep_sim.engine import analysis
     from bsep_sim.server import compute
-    base = json.loads(io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump_json())
+    base = json.loads(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump_json())
     base.update(losses=None, transient=None, structures=None)
     base["cooling"][0]["n_stations"] = 40
     seen = []

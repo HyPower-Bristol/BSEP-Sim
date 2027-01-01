@@ -10,6 +10,8 @@ facts:
 
 These tools start from a finished design. The first finds which inputs matter most. The second makes a new design from it. The third puts it on one page.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="sensitivity"></a>
 <a id="sensitivity-bsep-sensitivity-config-bsep_simoptimisesensitivitypy"></a>
 ## Sensitivity

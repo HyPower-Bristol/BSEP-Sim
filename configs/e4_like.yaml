@@ -1,10 +1,9 @@
 # Illustrative E4-like case (not the E4 as-built: see tools/e4_regen_case.py for the CAD geometry run)
-# Fails: Hot-wall temperature: 1555 K (at most 1255 K). Coolant CHF margin: 0.61 (at least 1)
 schema_version: 2
 name: e4_like
 operating:
   pc: 2.0e6
-  of: 1.6
+  of: 0.95               # fuel rich: the IPA boils on the hot wall in this jacket, and at 1.6 the wall dried out (burnout margin 0.61)
   eta_cstar: 0.95
 chamber:
   thrust: 5000

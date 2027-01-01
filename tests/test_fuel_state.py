@@ -90,7 +90,7 @@ def test_methane_has_no_step_at_the_critical_temperature(pc):
 def test_the_default_is_unchanged_and_the_option_reaches_every_cea_call(monkeypatch):
     seen, obj = [], cea._obj
     monkeypatch.setattr(cea, "_obj", lambda dfh, T, p, *a, **k: seen.append(p) or obj(dfh, T, p, *a, **k))
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     a = analysis.analyze(cfg)
     assert set(seen) == {cea.P_ATM} and cfg.operating.prop["fuel"] == "IPA"
     seen.clear()
@@ -149,14 +149,14 @@ def test_on_the_vapour_line_the_fuel_is_a_liquid(name, T, call):
 
 
 def test_two_engines_from_the_same_operating_block_keep_their_own_injector():
-    a = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    a = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     o = a.operating
     b = EngineConfig.model_validate({**a.model_dump(), "operating": o, "feed": {**a.feed.model_dump(), "dp_inj_over_pc_fuel": 0.35}})
     assert (a.operating._inj_over_pc, b.operating._inj_over_pc) == pytest.approx((1.2, 1.35))
 
 
 def test_an_engine_without_a_feed_block_says_which_pressure_it_uses():
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump()
     d.update(feed=None, cooling=None, structures=None, transient=None, losses=None, injector=None, deposit=None)
     d["operating"]["fuel_p"] = "injector"
     f = " ".join(analysis.analyze(EngineConfig.model_validate(d)).flags)
@@ -165,7 +165,7 @@ def test_an_engine_without_a_feed_block_says_which_pressure_it_uses():
 
 def test_the_film_loss_uses_the_pressure_of_the_fuel():
     """The film took its enthalpy at 1 atm, so ideal c* fell by 1.5 % while thrust, flow and throat stayed."""
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump()
     d.update(film=dict(fraction=0.1, state="liquid"), structures=None, transient=None, losses=None, injector=None, deposit=None)
     r = []
     for p in (None, "injector"):
@@ -185,7 +185,7 @@ def test_the_app_can_set_the_fuel_pressure():
 
 
 def test_hot_ipa_warns_that_1_atm_is_another_state():
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump()
     d.update(cooling=None, structures=None, transient=None, losses=None, injector=None, deposit=None)
     for T, op, want in ((293.15, {}, False), (480.0, {}, True), (480.0, dict(fuel_p="injector"), False)):
         c = copy.deepcopy(d)
@@ -194,7 +194,7 @@ def test_hot_ipa_warns_that_1_atm_is_another_state():
 
 
 def _tic(r1, start="uniform", **more):
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump()
     d["chamber"].update(divergent="tic", moc_start=start, r1_over_rt=r1, theta_n_deg=None, theta_e_deg=None)
     d["cooling"][0]["n_stations"] = 30
     d.update(structures=None, transient=None, injector=None, **more)
@@ -226,7 +226,7 @@ def test_a_fire_above_the_fuel_pressure_of_the_design_is_solved():
     """fuel_p of 48 bar in the design ended a fire at 50 bar in a validation error. A fire has its own pressure ahead of the injector."""
     from bsep_sim.engine import offdesign as od
     from bsep_sim.engine.hardware import freeze
-    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump()
     d["cooling"][0]["n_stations"] = 30
     out = []
     for p in (48e5, "injector"):

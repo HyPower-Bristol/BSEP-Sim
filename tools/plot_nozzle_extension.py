@@ -33,7 +33,7 @@ def nozzles(hw, pc_bar, eps=EPS):
 
 def numbers():
     """(altitude [m], {area ratio: gain in Isp [s] at 40 bar}, chamber pressures [bar], {area ratio: exit over separation pressure at sea level})."""
-    hw = freeze(io.load(ROOT / "configs/demo_3kN_40bar.yaml"))
+    hw = freeze(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"))
     n = nozzles(hw, 40.0)
     e0 = min(n)
     z = np.linspace(0, 40e3, 81)

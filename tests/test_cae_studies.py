@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 JS = [ROOT / "bsep_sim" / "web" / "cae" / "js" / n for n in ("studies.js", "results.js")]
@@ -46,7 +47,7 @@ def test_tasks_registered_and_run():
     from bsep_sim.server import tier3
     assert "st_materials" in tier3.TASKS and "st_opmap" in tier3.TASKS
     from bsep_sim.server import store
-    cfg_d = store.get_preset("demo_3kN_40bar")
+    cfg_d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     from bsep_sim.server import inputs
     cfg, errs = inputs.validate(cfg_d)
     assert cfg is not None, errs

@@ -20,7 +20,7 @@ BAR = 1e5
 
 
 def demo(**top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(top)
     return d
 
@@ -259,7 +259,7 @@ def test_the_jacket_orifice_reaches_the_grid(monkeypatch, capsys):
         seen.update(base)
         raise ValueError("stop here")
     monkeypatch.setattr(od, "envelope_grid", stop)
-    cli.main(["envelope", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--pc", "30,40", "--of", "1.2,1.4", "--jacket-orifice-mm2", "6.3"])
+    cli.main(["envelope", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), "--pc", "30,40", "--of", "1.2,1.4", "--jacket-orifice-mm2", "6.3"])
     assert seen["jacket_orifice_cda"] == pytest.approx(6.3e-6)
 
 

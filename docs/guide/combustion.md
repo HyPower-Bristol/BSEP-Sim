@@ -21,7 +21,7 @@ This stage sets the operating point. Everything else in the design follows from 
 |---|---|---|---|
 | Thrust | `chamber.thrust` | 3000 N | Ideal thrust at the ambient pressure, used to size the throat. Delivered thrust is lower |
 | Chamber pressure, p<sub>c</sub> | `operating.pc` | 40 bar(abs) | At the injector end. In Pa in the config file |
-| Mixture ratio, O/F | `operating.of` | 1.2 | LOx mass flow divided by fuel mass flow |
+| Mixture ratio, O/F | `operating.of` | 1.0 | LOx mass flow divided by fuel mass flow |
 | c\* efficiency | `operating.eta_cstar` | 0.93 | Measured c\* divided by ideal. An assumption until a fire gives it. Below 0.909 the thrust and Isp carry a [caution](../verification/performance-checks.md#delivered-thrust-coefficient-against-measurement) |
 | Fuel | `operating.fuel` | IPA | IPA, ethanol, methane or RP-1. The app warns where cooling with the fuel is unvalidated |
 | Oxidiser | `operating.oxidizer` | LOx | LOx or nitrous oxide. Nitrous oxide needs its tank temperature |
@@ -47,9 +47,9 @@ This one number has a large effect. It scales the specific impulse directly, and
 
 | c\* efficiency | Isp delivered | Hot wall, peak |
 |---|---|---|
-| 0.90 | 218.8 s | 1,112 K |
-| 0.93 | 226.0 s | 1,164 K |
-| 0.96 | 233.3 s | 1,215 K |
+| 0.90 | 201.8 s | 937 K |
+| 0.93 | 208.5 s | 981 K |
+| 0.96 | 215.2 s | 1,025 K |
 
 A high value flatters the performance and is hard on the wall. Use the value you hope for when you check the cooling, and a lower one when you check the thrust. The [injector efficiency model](../models/injector-cstar-model.md) was far too high on both fires it could be scored against, so do not use it to choose this input.
 
@@ -83,7 +83,7 @@ A high value flatters the performance and is hard on the wall. Use the value you
 
 | You see | Cause | What to do |
 |---|---|---|
-| Amber triangle, "Check: Throat Cd 0.9946 is not validated" | part of the result is unvalidated | read the list under **Warnings** on the Results tab. Changing inputs does not clear it |
+| Amber triangle, "Check: Throat Cd 0.9945 is not validated" | part of the result is unvalidated | read the list under **Warnings** on the Results tab. Changing inputs does not clear it |
 | Needs input | a field is empty or was rejected | the field is red with the reason under it. Nitrous oxide needs an oxidiser temperature |
 | "CEA returned no solution" | the mixture is too lean or too rich to burn | move O/F towards the range of the sweep |
 | Hot wall over its limit | gas too hot, or too little fuel for the jacket | see below |
@@ -98,7 +98,7 @@ The mixture ratio is the strongest control on this stage. Lowering it cools the 
 | 1.2 | 226.0 s | 1,164 K | 7.4 bar |
 | 1.4 | 238.1 s | 1,298 K | 5.7 bar |
 
-Lowering the chamber pressure also helps, by less. At 30 bar the wall is at 1,115 K and the specific impulse falls to 218.1 s. Low pressure brings its own risk with IPA, which can boil in the jacket below 47.6 bar. If performance matters more than simplicity, look at the channels first. [Cooling](cooling.md#when-a-check-fails) lists what each change buys.
+Lowering the chamber pressure also helps, by less. At 30 bar the wall is at 944 K and the specific impulse falls to 201.2 s. Low pressure brings its own risk with IPA, which can boil in the jacket below 47.6 bar. If performance matters more than simplicity, look at the channels first. [Cooling](cooling.md#when-a-check-fails) lists what each change buys.
 
 ## More for this stage
 
@@ -123,7 +123,7 @@ bsep sweep configs/demo_3kN_40bar.yaml --of 1.0:2.0:6 --pc 20:40:3 --eps 4 6 8  
 ```yaml
 operating:
   pc: 4.0e6          # chamber pressure, Pa
-  of: 1.2            # oxidiser to fuel mass ratio
+  of: 1.0            # oxidiser to fuel mass ratio
   eta_cstar: 0.93    # assumed c* efficiency
 chamber:
   thrust: 3000.0     # ideal thrust at ambient pressure, N

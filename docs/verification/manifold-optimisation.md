@@ -9,6 +9,8 @@ facts:
 ---
 # Ring shape checked with 3-D flow
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Question and answer
 
 Does a ring shape chosen with the 1-D model feed the channels more evenly in a 3-D flow solution, by more than the solution changes with the mesh?

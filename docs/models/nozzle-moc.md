@@ -12,6 +12,8 @@ facts:
 
 `chamber.divergent` picks the shape of the bell. All of them have the same area ratio and the same length definition, `l_frac` times the length of a 15° cone.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 | Value | Bell | Wall angles |
 |---|---|---|
 | `toc` | the contour with the greatest thrust for its length and exit radius | solved |
