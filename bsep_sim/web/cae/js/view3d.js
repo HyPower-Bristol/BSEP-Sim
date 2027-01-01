@@ -512,7 +512,7 @@
   };
   /* the Metal and Full render looks of the plain view draw the finished engine (js/hero.js) in place of the engine's parts and caps */
   VP.hero = function () {
-    if (!(C.HERO && V.looks && this.shiny() && !this.F && this.g)) return false; const look = V.looks.look(), s = this.st;
+    if ((this.opts.ext && this.g && !this.g.nb) || !(C.HERO && V.looks && this.shiny() && !this.F && this.g)) return false; const look = V.looks.look(), s = this.st;
     return look === 'full' || (look === 'metal' && (this.bu || this.whole || (s.liner && s.closeout && s.alpha >= 0.98 && !s.axial && !s.cross && !s.gas && !s.flow)) && !(C.FIT && C.FIT.paint()));      // cut open or taken apart, the Metal look shows the engine's own parts
   };
   VP.heroDraws = function () {
@@ -636,8 +636,8 @@
   };
   VP.updateCaption = function () {
     const o = this.opts, F = this.F, s = this.st, t = [], slim = this.root.clientWidth < C.SLIM;
-    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero() && !this.bu) t.push(C.HERO.caption()); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
-    const n = t.length; t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
+    t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); if (this.hero() && !this.bu) t.push(C.HERO.caption()); t.push(o.test ? (A.frozen ? 'Frozen copy, geometry locked' : 'The open design, not frozen') : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
+    if (o.ext) t.push(o.ext); const n = t.length; t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (F && F.id === 'press' && this.model && this.model.pressNote && !o.test) { t[1] += ', ' + ku('P') + '(abs)'; t.push(...this.model.pressNote); }
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
     const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => kd('Lmm', v.x * 1e-3, U.l === 'in' ? 2 : 1)).join(', ') + ' ' + ku('Lmm') + ', depths ' + tcm[0].depths.map(v => sig(KIND.Lmm.to(v * 1e-3), 3)).join(', ') + ' ' + ku('Lmm'));
@@ -845,8 +845,9 @@
     if (!S) { S = stageViewer = new Viewer('stage'); S.opts = {}; }
     attach(S, vp); noteWipe(vp);
     S.opts.test = test; S.opts.title = (engine.cfg && engine.cfg.name) || 'engine'; S.model = m; S.msg.hidden = true; S.msg.innerHTML = '';
-    const cool = engine.cfg && (engine.cfg.cooling || []).length, t = cool ? taskG() : null;
-    if (!cool) setGeom(S, fallbackG(m)); else if (t.d) setGeom(S, t.d); else if (!S.g && t.prev) setGeom(S, t.prev);
+    const long = !test && A.stage === 'extension' && C.extGeom ? C.extGeom(m) : null; S.opts.ext = !test && A.stage === 'extension' ? C.extNote(!!long) + (long ? ', nor are the channels' : '') : '';
+    const cool = !long && engine.cfg && (engine.cfg.cooling || []).length, t = cool ? taskG() : null;
+    if (long) setGeom(S, long); else if (!cool) setGeom(S, fallbackG(m)); else if (t.d) setGeom(S, t.d); else if (!S.g && t.prev) setGeom(S, t.prev);
     if (cool && !t.d) S.fail(t.err ? t.err : S.g ? 'Updating the 3-D geometry' : 'Building the 3-D geometry', !t.err);
     const st = A.stage, f = A.field[st]; if (S.stageSeen !== st + '|' + f) { S.stageSeen = st + '|' + f; S.override = null; }
     const fid = S.override || f; S.fieldList = fieldChoices(m, st);

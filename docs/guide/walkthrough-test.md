@@ -18,6 +18,8 @@ The geometry of a built engine is fixed, so test mode works on a locked copy of 
 
 Open :app-make:, find :app-freeze_card: and press :app-freeze:. Then press **Test** in the bar at the top. The list on the left changes to the steps of a test, and the bar reads **Frozen**.
 
+Without a frozen copy the pages of a fire say so and the design shown is the open one, which can still change. Only a frozen copy reads **Frozen** or **Locked**.
+
 <figure markdown>
 ![Test mode with the frozen copy of the demo engine and the as-built measurements](../img/app/test-as-built.webp)
 <figcaption>T0 As-built. The geometry is locked. Measurements of the real part go in at the top right.</figcaption>

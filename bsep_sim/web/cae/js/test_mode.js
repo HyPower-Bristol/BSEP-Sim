@@ -176,10 +176,10 @@
   const rc0 = C.renderContent;
   C.renderContent = () => {
     if (A.mode !== 'test') { rc0(); TM.afterDesign(); return; }
+    if (A.frozen) TM.asked = null; else if (A.node !== 'T0') { TM.asked = A.node; A.node = 'T0'; }
     C.clearCharts(); C.onCursor(cursorFn); C.renderHead(); const c = q('#content'); if (!c) return; c.scrollTop = 0; TM.specs = {};
     const n = TM.nodes[A.node] || TM.nodes.T0;
-    if (!A.frozen && A.node !== 'T0') A.node = 'T0';
-    q('#body').innerHTML = A.frozen || A.node === 'T0' ? (TM.nodes[A.node] || n).html() : ''; C.mountTop();
+    q('#body').innerHTML = A.frozen || A.node === 'T0' ? (TM.asked ? '<div class="banner" id="t0Asked">' + GL.warn + '<span>' + TM.asked + ' needs a frozen copy, and none is open. Choose one here, or make one with Freeze as built in 9 Make.</span></div>' : '') + (TM.nodes[A.node] || n).html() : ''; C.mountTop();
     if (n.after) n.after(); TM.update();
   };
   TM.update = () => { if (A.mode !== 'test') return; const n = TM.nodes[A.node]; const bn = q('#tmBanner'); if (bn) bn.innerHTML = TM.frameHTML(); if (n && n.update) { try { n.update(); } catch (e) { console.error(e); } } };

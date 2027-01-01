@@ -221,20 +221,21 @@
   /* ---- draw ---- */
   C.drawView = () => {
     const vp = q('#vp'); if (!vp) return; const W = vp.clientWidth, H_ = vp.clientHeight; if (W < 50) return;
-    const m = C.model || C.buildModel(); const st = A.stage, test = A.mode === 'test';
+    let m = C.model || C.buildModel(); const st = A.stage, test = A.mode === 'test', own = st === 'extension' && !test;
     vp.classList.remove('plain');
     if (A.view === '3d' && m && C.view3d) { C.vpE = null; if (C.view3d.draw(vp, m)) return; }
     if (C.view3d) C.view3d.park();
     if (!m) { vp.innerHTML = '<div style="color:#fff;padding:20px;font-family:var(--vfont)">Waiting for the first calculation</div>'; return; }
+    const long = own && C.extModel(m); if (long) m = long;      /* the stage that lengthens the nozzle draws it */
     let f = A.field[st]; if (!FIELDS[st].some(a => a[0] === f)) f = A.field[st] = FIELDS[st][0][0];
     const o = { f, steel: test, wire: A.wire, thick: ['material', 'structure'].includes(st) ? 2 : st === 'cooling' || f === 'press' ? 3 : 1 };
-    const tb = f === 'press' && !test ? [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', 'Primary var: ' + FNAME[f] + ', ' + ku('P') + '(abs)'].concat(m.pressNote.map(x => (/^Jacket/.test(x) ? x + ', wall drawn x' + o.thick : x))).join('\n') : [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' && ['mises', 'util'].includes(f) ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + '1.0' + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
+    const tb = f === 'press' && !test ? [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', 'Primary var: ' + FNAME[f] + ', ' + ku('P') + '(abs)'].concat(m.pressNote.map(x => (/^Jacket/.test(x) ? x + ', wall drawn x' + o.thick : x))).join('\n') : [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? (A.frozen ? 'Frozen copy, geometry locked' : 'The open design, not frozen') : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' && ['mises', 'util'].includes(f) ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + '1.0' + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(own ? [C.extNote(!!long)] : []).concat(st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
     o.lines = tb.split('\n').length;
     let inner, e = null;
     const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
     { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + dims(e, m, W) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
     C.vpE = e;
-    vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
+    vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test && A.frozen ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
     C.wireView(m, e, o);
     C.updateViewCursor();
   };

@@ -378,10 +378,10 @@ def test_W25_stability_page_against_the_printed_formulas():
     a = out["acoustics"]
     mw, gam = _cea().get_Chamber_MolWt_gamma(Pc=o.pc / PSI, MR=o.of)
     sound = math.sqrt(gam * 8314.462618 / mw * _cea().get_Tcomb(Pc=o.pc / PSI, MR=o.of) / 1.8)
-    assert a["c"] == pytest.approx(sound, rel=5e-3)
-    for mode, z in (("1T", 1.8412), ("2T", 3.0542), ("1R", 3.8317)):
-        assert a["modes"][mode] == pytest.approx(z * a["c"] / (math.pi * a["D_mm"] * 1e-3), rel=1e-3), mode
-    assert a["modes"]["1L"] == pytest.approx(a["c"] / (2 * a["L_mm"] * 1e-3), rel=1e-6)
+    assert a["c_ideal"] == pytest.approx(sound, rel=5e-3) and a["c"] == pytest.approx(a["c_ideal"] * o.eta_cstar, rel=1e-6)
+    for mode, z in (("1T", 1.8412), ("2T", 3.0542), ("1R", 3.8317)):      # the converging part moves them a little from those of a closed cylinder
+        assert a["modes"][mode] == pytest.approx(z * a["c"] / (math.pi * a["D_mm"] * 1e-3), rel=0.01), mode
+    assert a["modes"]["1L"] == pytest.approx(a["c"] / (2 * a["L_mm"] * 1e-3), rel=0.12)
 
 
 # ---------- files that leave the app ----------

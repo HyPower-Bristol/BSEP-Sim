@@ -343,6 +343,8 @@ For these pictures alone, a design without `structures.closeout_thickness` gets 
 
 Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so. That happens at the inlet boss with a 1/4 or 3/8 inch inlet fitting. With a 3/4 inch one the outlet and fin blends go too, and a seam can show between the inner wall and the outside.
 
+With many bolts the hollows between the petals would be deeper than the flange is wide. The outline is then round. From 16 bolts up that is the case on the demo engine. After the parts are joined, points inside each of them are looked up in the finished body. If one is missing the body is refused, the simpler one is drawn and the caption names the part.
+
 The CAD parts are still made by PicoGK and are the ones to print. These differ in the solid engine and are not in the CAD parts:
 
 - the rounded shape over the manifold rings

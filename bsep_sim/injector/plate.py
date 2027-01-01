@@ -115,6 +115,35 @@ def _part(block, path, cfg, factors, T_start, stress, thin, power, side):
     return dict(out, pressure=p, basis=basis, proof=proof, burst=burst, Sy=sy, Su=su, MS=sy / proof["stress"] - 1, MS_burst=su / burst["stress"] - 1, beyond=P.take(), needed=None if None in need else max(need))
 
 
+def hot_face(res):
+    """Hottest temperature of the gas face from the face plate check (heat.injector_face), K, or None when the design has no such check. Raises ValueError when it has
+    one without a result."""
+    if res.config.injector_face is None:
+        return None
+    if "face_T_max" not in res.summary:
+        from bsep_sim.heat import injector_face
+        res = copy.copy(res)
+        res.summary, res.flags = dict(res.summary), []
+        injector_face.run(res)
+    return res.summary["face_T_max"]
+
+
+def _against_the_face_check(res, ip):
+    """What the face plate check says against the temperature and the thickness this plate is judged at, or ''."""
+    try:
+        T = hot_face(res)
+    except (ValueError, KeyError, RuntimeError) as e:
+        return f"the face plate check gives no temperature to hold this against ({e})"
+    if T is None:
+        return ""
+    out, t = [], res.config.injector_face.thickness
+    if ip.T is not None and ip.T < T - 0.5:
+        out.append(f"the strength is taken at {ip.T:.0f} K and the face plate check puts the hot face at up to {T:.0f} K")
+    if abs(t - ip.thickness) > 0.01 * ip.thickness:
+        out.append(f"the plate is {ip.thickness * 1e3:.3g} mm here and {t * 1e3:.3g} mm in the face plate check")
+    return ", and ".join(out)
+
+
 def assess(res, factors, T_start):
     """{"injector_plate": part, "injector_dome": part} for the blocks the design has. MS is None when there is no result, and `why` then
     holds the reason. A `why` beside a margin means that a pass is not to be believed."""
@@ -130,6 +159,9 @@ def assess(res, factors, T_start):
         r.update(ligament=e, ligament_source="structures.injector_plate.ligament_efficiency" if ip.ligament_efficiency is not None else "the element layout, one circle for each element")
         if e is None and r["MS"] is not None:
             r["why"] = why + ". Shown for a plate without holes"
+        other = _against_the_face_check(res, ip) if r["MS"] is not None else ""
+        if other:
+            r["why"] = f"{r['why']}. {other[0].upper()}{other[1:]}" if r["why"] else other
         f = cfg.feed
         if f is not None:                                   # while firing
             dp = max(f.dp_inj_over_pc_ox if k == "ox" else f.dp_inj_over_pc_fuel for k in ((ip.behind,) if ip.behind else ("ox", "fuel"))) * cfg.operating.pc

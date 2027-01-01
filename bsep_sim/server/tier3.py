@@ -1094,7 +1094,7 @@ def stability(cfg, p, ctx):
     """Chug gains and the unconditional-stability test for the feed pressure drops, the gain map against dP/Pc, and the
     chamber's acoustic modes. Dead times are not held for LOx/IPA, so there is no stability limit here, only the screen."""
     import math
-    from bsep_sim.stability import acoustics, chug
+    from bsep_sim.stability import chug, high_frequency
     from bsep_sim.thermochem import cea
     if cfg.feed is None:
         raise ValueError("no feed block in the config: the injector pressure drops (dP / Pc) set the chug gains")
@@ -1121,10 +1121,7 @@ def stability(cfg, p, ctx):
         gg = chug.gains(x, x, o.of, nu)
         curve.append(dict(dp_over_pc=x, gain_sum=abs(gg.A_o) + abs(gg.B_f), K=gg.A_o + gg.B_f))
     out["gain_map"] = curve
-    c = acoustics.sound_speed_gamma(pf.gamma_chamber, pf.mw_chamber * 1e-3, pf.tc)
-    D, L = 2 * float(res.contour.r[0]), float(-res.contour.x_injector)
-    out["acoustics"] = dict(c=c, D_mm=D * 1e3, L_mm=L * 1e3, modes=acoustics.all_modes(c, D, L),
-                            note="gas at the ideal chamber temperature. The length is injector face to throat")
+    out["acoustics"] = high_frequency.chamber_modes(res)
     out["flags"] = ["screening check: no dead time is held for LOX/IPA or for a swirl element (stability/chug.py)"]
     return out
 
