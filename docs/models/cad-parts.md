@@ -115,7 +115,7 @@ With `gas_wall` the demo engine loses up to 5 % of the width behind the throat, 
 
 The overhang limit of the parts is stricter than the usual print limit of 55° from vertical: the parts are drawn to hold 45°, with chamfers, teardrop bores and pointed roofs, so they print without support.
 
-**Fail** means that the measured size is under the limit. **Not checked** means that it could not be measured, or that the voxels are too coarse to show it. A wall of 0.8 mm needs voxels of 0.26 mm or less, a channel of 1.0 mm needs 0.33 mm and the overhangs need 0.3 mm. A line for information has no limit and is not counted as passed. A part passes when no line fails and none is left unchecked.
+**Fail** means that the measured size is under the limit. **Not checked** means that it could not be measured, or that the voxels are too coarse to show it. A liner or outer wall that is under the limit by less than the flat triangles of the mesh take off the curve (at most voxel² / (4 × throat radius), 0.0012 mm on the demo engine) reads **Not checked**, with the note that it is at the limit within the accuracy of the built part. The limit itself does not move: make the wall a little thicker for a margin. A wall of 0.8 mm needs voxels of 0.26 mm or less, a channel of 1.0 mm needs 0.33 mm and the overhangs need 0.3 mm. A line for information has no limit and is not counted as passed. A part passes when no line fails and none is left unchecked.
 
 The seal check matters because a mesh can be closed and still leak. Its surface simply continues through the hole.
 
@@ -266,7 +266,7 @@ Make > Body features adds outside ribs (throat supports) and a scalloped flange 
 
 ## Mounting
 
-Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it.
+Make > Mounting chooses how the engine is held (config `mount`, off by default): side lugs, struts, a fixed thrust plate, a head-end gimbal with two actuators, or trunnion pins with one actuator. `cad/mounts.py` draws it. `cad/sketch.py` gives the sizes of the drawings on this and the other Make pages.
 
 - Lugs, strut pads, actuator lugs and trunnion pins stand on the wall between the manifold rings. The Engine assembly and jacket parts include them. They print without support: a lug bore is a teardrop with a 50 degree roof, pointed up the build direction, and a trunnion pin has a keel under it that falls back to the lug. Drill the bores and turn the pins to size. A lug near the flange may reach down beside the outlet boss as long as a spanner still turns on it.
 - The thrust plate and the gimbal pivot head are separate parts on the flange bolt circle. The page downloads each as an STL. The oxidiser feed has to pass round the pivot head.
@@ -342,6 +342,8 @@ For these pictures alone, a design without `structures.closeout_thickness` gets 
 `cad/solid.py` builds the engine as exact solids with build123d on the OpenCascade kernel (`pip install -e '.[solid]'`, run from the BSEP-Sim folder). It holds the flange with bolt holes and seal groove, the channel wall, both manifold rings, throat fins, mount lugs and threaded ports, joined with rounded roots into one closed solid that follows the numbers of the design. Thin ring ribs, channel ribs, threads, fittings and engraving are drawn as their own meshes. The 3-D view, the Blender picture and turntable and the build-up animation all draw it. Its flange has petals wider than the CAD part's: 2 hole diameters of metal round each bolt where the pitch leaves room, and never under 1.5, the nominal and least edge distance given for NASA RP-1228 (Barrett 1990). The figures come from a search extract: the page itself has not been read. The CAD part's own flange has about 1.1 and no check of it.
 
 Without build123d, or when a design cannot be built by the kernel, `cad/hero.py` draws the earlier, simpler body and the caption under the view says why. A blend that does not fit is left out and the caption says so. That happens at the inlet boss with a 1/4 or 3/8 inch inlet fitting. With a 3/4 inch one the outlet and fin blends go too, and a seam can show between the inner wall and the outside.
+
+With many bolts the hollows between the petals would be deeper than the flange is wide. The outline is then round. From 16 bolts up that is the case on the demo engine. After the parts are joined, points inside each of them are looked up in the finished body. If one is missing the body is refused, the simpler one is drawn and the caption names the part.
 
 The CAD parts are still made by PicoGK and are the ones to print. These differ in the solid engine and are not in the CAD parts:
 

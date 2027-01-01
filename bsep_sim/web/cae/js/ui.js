@@ -127,10 +127,21 @@ const CAE = window.CAE = {};
   C.BR = {}; C.branch = (id, o) => Object.assign(C.BR[id] = C.BR[id] || {}, o);
 
   /* draws a part of the page again and gives the focus back to the same control: the one with the same id, else the same data, else the same place */
+  /* typing goes on in the new box where it was in the old one. What is not in the design yet stays as typed, and so does "0.60" for 0.6. The cursor keeps its place, at the end in a
+     number box. A box that nobody typed in is selected whole */
+  let keeping = false;
+  const typedOn = (a, to) => {
+    if (!a._typed) { to.select(); return; } const at = a.selectionStart, num = a.type === 'number'; if (a._open || (num && a.value !== '' && Number(to.value) === Number(a.value))) to.value = a.value;
+    to._typed = true; to._open = a._open; to._kept = true; if (num) to.type = 'text'; const e = at == null ? to.value.length : at; to.setSelectionRange(e, e); if (num) to.type = 'number';
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('input', e => { e.target._typed = e.target._open = true; }, true); document.addEventListener('change', e => { e.target._open = false; }, true);
+    document.addEventListener('focusout', e => { const t = e.target; if (keeping) return; if (t._kept && t._open) t.dispatchEvent(new Event('change', { bubbles: true })); t._typed = false; });      // the browser sends no change for a value that was carried over
+  }
   C.keepFocus = (host, draw_) => {
     const a = document.activeElement, F = 'a[href],button,input,select,textarea,[tabindex]'; if (!a || a === host || !host.contains(a)) return draw_();
     const mark = e => e.tagName + '|' + e.id + '|' + Object.entries(e.dataset).filter(([k]) => k !== 't').map(x => x.join('=')).join('&') + '|' + (e.parentElement ? e.parentElement.id : ''), m = mark(a), n = [...host.querySelectorAll(F)].indexOf(a), same = [...host.querySelectorAll(F)].filter(e => mark(e) === m).indexOf(a);
-    draw_(); const all = [...host.querySelectorAll(F)], to = all.filter(e => mark(e) === m)[same] || (all[n] && all[n].tagName === a.tagName ? all[n] : all.slice(0, n).reverse().find(e => e.tagName === a.tagName && !e.disabled) || null); if (to && !to.disabled) to.focus({ preventScroll: true }); else if (to || all[n]) { const e = all.slice(n).find(x => !x.disabled); if (e) e.focus({ preventScroll: true }); }
+    keeping = true; try { draw_(); } finally { keeping = false; } const all = [...host.querySelectorAll(F)], to = all.filter(e => mark(e) === m)[same] || (all[n] && all[n].tagName === a.tagName ? all[n] : all.slice(0, n).reverse().find(e => e.tagName === a.tagName && !e.disabled) || null); if (to && !to.disabled) { to.focus({ preventScroll: true }); if (to !== a && to.tagName === 'INPUT' && a.type === to.type && /^(number|text)$/.test(a.type)) typedOn(a, to); } else if (to || all[n]) { const e = all.slice(n).find(x => !x.disabled); if (e) e.focus({ preventScroll: true }); }
   };
   C.symLink = html => { let s = String(html); if (/<\w+ /.test(s)) return s; SYMS.forEach(([t, id], n) => { s = s.replace(new RegExp('(^|[\\s(>])' + t.replace(/[*/]/g, '\\$&') + '(?=$|[\\s,.)<])'), (m, a) => a + '\u0001' + n + '\u0002'); });
     return s.replace(/\u0001(\d+)\u0002/g, (m, n) => '<span class="syl" data-wkgo="sym-' + SYMS[n][1] + '" title="' + H(WIKIMAP['sym-' + SYMS[n][1]][1]) + '">' + SYMS[n][0] + '</span>'); };
@@ -140,7 +151,7 @@ const CAE = window.CAE = {};
 
   /* ---- application state ---- */
   const A = C.A = {
-    mode: 'design', stage: 'combustion', node: null, tab: 'model', view: '2d', cmap: 'rainbow', nb: 48, open: new Set(), cursor: null, wire: false,
+    mode: 'design', stage: 'combustion', node: null, tab: 'model', view: '2d', cmap: 'perceptual', nb: 256, open: new Set(), cursor: null, wire: false,
     field: { combustion: 'mach', nozzle: 'mach', material: 'assign', cooling: 'wall_t', structure: 'mises', injector: 'elements', feed: 'press', igniter: 'plain', make: 'roof', vehicle: 'plain', extension: 'plain' },
     cs: 'Design point', ran: {}, edits: {}, sig: {}, pending: {}, running: {}, stress: null, materials: null, hist: [], hi: 0, jobs: [], jobSeq: 0, emb: null,
     frozen: null, vpH: 270, notes: {}, mat: null

@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, studies, changed, walkthrough, own_engine, finish, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -209,7 +209,7 @@ def sector(b, url):
     stage(b, "structure")
     b.size(1440, 1800, 2)
     b.js("CAE.openNode('5.3/cell')")
-    b.wait("!!document.querySelector('#feV')", 60)
+    b.wait("!!document.querySelector('#feV') && !!(CAE.A.tk['st-line'] || {}).d", 100)
     time.sleep(1.5)
     b.shot(OUT / "structure-fe.webp", "#sec-fe")
     b.js("CAE.openNode('5.3/sector')")
@@ -302,11 +302,13 @@ def changed(b, url):
 ENGINE = "/Finished engine, a look model/.test(document.querySelector('#vp').innerText)"
 FINISH = {                                                                    # picture: (branch, part of the design file, its settings, card, height to cut at)
     "make-body": ("9.11", "body", dict(ribs=dict(count=4, start=0.55, end=0.8, height=4e-3, width=3e-3, bridge=True), scallop=6e-3), "#sec-body", 800),
-    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 758),
-    "make-mounting": ("9.13", "mount", dict(type="gimbal"), "#sec-mount", 900),
-    "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1000),
+    "make-fittings": ("9.9", "fittings", dict(inlet=dict(size="1/2", thread="NPT"), outlet=dict(size="3/8", thread="BSPP")), "#sec-fittings", 1100),
+    "make-mounting": ("9.13", "mount", dict(type="gimbal"), "#sec-mount", None),
+    "make-isogrid": ("9.14", "isogrid", dict(mode="functional", pattern="iso"), "#sec-iso", 1400),
     "make-engraving": ("9.15", "engraving", dict(marks=[dict(text="BSEP", place="chamber", mode="cut", size=0.014, depth=1e-3, angle=40)]), "#sec-engrave", 800),
-    "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 800),
+    "make-fuel-outlet": ("9.10", "collector", dict(route="manifold"), "#sec-collector", 1000),
+    "make-print-check": ("9.16", "mount", dict(type="lugs"), "#sec-plate", None),
+    "make-views": ("9.13", "mount", dict(type="gimbal"), "#vx", None),
 }
 
 
@@ -316,14 +318,14 @@ def finish(b, url, only=None):
         if only and name not in only:
             continue
         open_demo(b, url)
-        b.size(1420, 2000, 1.5)
+        b.size(1420, 2000 if height else 3200, 1.5)
         b.js(f"engine.edit({json.dumps(key)},{json.dumps(settings)});1")
         time.sleep(1)
         branch(b, node)
         b.js("(e=>e&&/3-D/.test(e.textContent)&&e.click())(document.querySelector('#bract'))")
-        b.wait(ENGINE, 180)
+        b.wait(ENGINE if height else "CAE.HERO.settled()", 180)
         time.sleep(3)
-        b.shot(OUT / f"{name}.webp", f"#vp,{sel}", height=height)
+        b.shot(OUT / f"{name}.webp", f"#vp,{sel}" if height else sel, height=height)
     if only and "make-full-render" not in only:
         return
     open_demo(b, url)
@@ -362,6 +364,56 @@ def own_engine(b, url):
     b.size(1440, 3000, 2)
     stage(b, "cooling")
     b.shot(OUT / "own-engine-cooling.webp", "#sec-wall")
+
+
+def cfd(b, url):
+    """The flow field, the plume, the cooled wall in 3-D and the CFD videos. The solves take about six minutes."""
+    open_demo(b, url)
+    stage(b, "nozzle")
+    b.size(1440, 1300, 1.5)
+    b.js("CAE.openNode('2.5/in')")
+    b.js("void CAE.task('nz-flow','flow',{plume:false,quality:'fine'},{run:true,label:'Gas flow, 2-D',stage:'nozzle'})")
+    b.wait("!!(CAE.A.tk['nz-flow']||{}).d", 200)
+    b.js("document.querySelector('#flF [data-v=fine]').click()")
+    b.js("CAE.pageRefresh(true)")
+    time.sleep(1.5)
+    b.shot(OUT / "nozzle-flow.webp", "#flMap")
+    b.js("CAE.openNode('2.5/plume')")
+    b.js("void CAE.task('nz-pl-0-'+(engine.cfg.operating.pc/1e5),'flow',{plume:true,quality:'fast',alt_km:0,pc_bar:engine.cfg.operating.pc/1e5,crop_d:4,crop_r:3},{run:true,label:'Plume',stage:'nozzle'})")
+    b.wait(SETTLED, 200)
+    b.js("(()=>{const p=document.querySelector('#plP');p.value=p.max;p.dispatchEvent(new Event('input',{bubbles:true}));CAE.pageRefresh(true)})()")
+    time.sleep(1.5)
+    b.shot(OUT / "nozzle-plume.webp", "#plMap")
+    b.js("CAE.openEmbed('r:heat')")
+    b.wait("!!document.querySelector('[data-hv] [data-v=jacket]')", 60)
+    b.js("document.querySelector('[data-hv] [data-v=jacket]').click()")
+    b.js("document.querySelector('#hm-jacket').click()")
+    b.wait("!!document.querySelector('#hmv .fp-c canvas')", 400)
+    time.sleep(1.5)
+    b.shot(OUT / "cooled-wall-3d.webp", "#hmv")
+    b.js("CAE.openEmbed('r:video')")
+    b.wait("!!document.querySelector('#cvSlider')", 60)
+    time.sleep(3)
+    b.js("(()=>{const s=document.querySelector('#cvSlider');s.value=150;s.dispatchEvent(new Event('input',{bubbles:true}))})()")
+    time.sleep(1.5)
+    b.shot(OUT / "cfd-video.webp", "#cvCanvas")
+
+
+def clips(b, url):
+    """The videos in the pages, each stopped at one frame."""
+    open_demo(b, url)
+    b.size(1440, 1700, 1.5)
+    for node, host, frame, name in (("2.5/in", "#flClip", 125, "video-nozzle"), ("4.4", "#layClip", 60, "video-coolant")):
+        b.js(f"CAE.openNode('{node}')")
+        b.wait(SETTLED, 200)
+        b.js(f"document.querySelector('{host}').scrollIntoView({{block:'center'}})")
+        b.wait(f"!!document.querySelector('{host} input')", 60)
+        b.js(f"(()=>{{const s=document.querySelector('{host} input');s.value={frame};s.dispatchEvent(new Event('input'))}})()")
+        b.wait(f"!!document.querySelector('{host} .clhas')", 60)
+        time.sleep(1)
+        b.js(f"(()=>{{document.querySelector('{host} .clbig').style.display='none';document.querySelector('{host}').scrollIntoView({{block:'center'}})}})()")
+        time.sleep(1)
+        b.shot(OUT / f"{name}.webp", f"{host} figure")
 
 
 def results(b, url):
@@ -460,8 +512,11 @@ def theory(b, url):
     b.wait(f"document.querySelectorAll('#sec-tc table tr').length>14 && {SETTLED}", 240)
     time.sleep(2)
     b.shot(OUT / "cooling-tc.webp", "#sec-tc")
-    branch(b, "4.3")
+    stage(b, "cooling")
     b.shot(OUT / "cooling-cell.webp", "#sec-fe")
+    branch(b, "4.3")
+    b.wait("/Up to date/.test((document.querySelector('#chsB')||{}).innerText||'')", 60)
+    b.shot(OUT / "cooling-channels.webp", "#sec-chs")
     stage(b, "structure")
     branch(b, "5.2/bree")
     b.shot(OUT / "structure-bree.webp", "#sec-bree")
@@ -520,12 +575,12 @@ def stand(b, url):
     print(b.js("document.querySelector('#page').innerText.slice(0,6000)"))
 
 
-GROUPS = dict(theory=theory, sector=sector, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
+GROUPS = dict(theory=theory, sector=sector, cfd=cfd, clips=clips, stand=stand, home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, own_engine=own_engine, finish=finish, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, sector, cfd, clips, studies, changed, walkthrough, own_engine, finish, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

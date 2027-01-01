@@ -630,7 +630,13 @@ def creep_screen(secs, P, s):
     open_ = [r for r in rows if r["liner"]["fraction"] is None or not r["liner"]["inside"]]
     # a station that uses up its life, the spread of the tests counted, is shown before one that is only open
     pick = top if top is not None and (top["liner"]["fraction"] * (top["liner"]["spread"] if top["liner"]["inside"] else 1.0) >= 1 or not open_) else next((r for r in open_ if math.isnan(r["T"])), None) or max(open_, key=lambda r: r["T"])
-    return dict(n_fires=n, burn_time=burn, blank=blank, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
+    show = pick["liner"]
+    # the hottest station is the one outside the tests, and another can still use more of its life: the value is the highest along the engine
+    if top is not None and show["fraction"] is not None and top["liner"]["fraction"] > show["fraction"]:
+        show = dict(top["liner"], inside=False, why=(show["why"] or "a station is outside the rupture tests") + f". The highest life used is at x = {top['x'] * 1e3:.0f} mm, {top['T']:.0f} K"
+                    + (f", where {top['liner']['why']}" if top["liner"]["why"] and top["liner"]["why"] != show["why"] else ""))
+        pick = top
+    return dict(n_fires=n, burn_time=burn, blank=blank, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(show, x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
                 above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0) if in718 else 0.0, rows=rows)
 
 

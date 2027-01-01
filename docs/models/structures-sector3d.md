@@ -11,7 +11,7 @@ no_source: "the page describes a finite-element model of this software and its c
 ---
 # 3-D sector of the cooled wall
 
-One channel pitch of the wall with its contour, channel section and helix, over an axial length of 1.5 pitches. It is solved in BSEP-Sim with scikit-fem, on Mac, Linux and Windows, in about 10 s. The same model can be saved as input files for Abaqus or CalculiX.
+One channel pitch of the wall with its contour, channel section and helix, over an axial length of 1.5 pitches. It is solved in BSEP-Sim with scikit-fem, on Mac, Linux and Windows, in about 20 s. The same model can be saved as input files for Abaqus or CalculiX.
 
 ```
 bsep sector configs/demo_3kN_40bar.yaml                                  the hottest station
@@ -26,9 +26,9 @@ The app has the same on the page Wall FE > 3-D sector: the solved sector as a pi
 ## The model
 
 - **Pitch.** The wall over the number of channels at that place, with every leg and branch counted. The sector takes the hottest leg, and a flag says that its neighbours belong to another one. A place where channels split or join is refused, and so is one outside the jacket.
-- **Mesh.** Bricks with 27 nodes: 8 round the pitch, 8 through the wall, 6 along x. The channel is a rectangle. Roof shape and corner fillets are left out, and a flag says so.
+- **Mesh.** Bricks with 27 nodes: 10 round the pitch, 9 through the wall, 8 along x in the part that is reported. The channel is a rectangle. Roof shape and corner fillets are left out, and a flag says so.
 - **Cut faces.** One pitch apart and tied by cyclic symmetry, u(+) = R u(−), with R the rotation by one pitch. A helical channel keeps its real shape.
-- **Ends.** The first plane does not move along x. The second stays plane and carries no net force.
+- **Ends.** The first plane does not move along x. The second stays plane and carries no net force. Both cuts bend the stress and the heat flow near them, so one more pitch is solved at each end and left out of the result and of the picture. Where the jacket ends sooner, or the channels split, less is added and a flag says so.
 - **Heat.** Steady conduction with k(T). The hot face takes the heat flux of the engine's gas-side model, the four channel walls the coolant film of the cooling march.
 - **Stress.** Elastic with E(T), thermal strain from `structures.T_start`, gas and coolant pressure over ambient.
 
@@ -51,7 +51,18 @@ The files were run in CalculiX 2.21. They were not run in Abaqus, for lack of a 
 | Von Mises stress, hot face over the channel | −0.8 to +0.8 % |
 | Von Mises stress, the other three points | −4.2 to +0.0 % |
 
-A finer mesh (`--fine`) moves the stress on the hot face by about 1 % and at the channel floor by up to 6 %.
+These runs had the cut right at the ends of the reported part, on a mesh of 6 bricks along x. They compare two solvers on one mesh, which the longer piece does not change. It was not run in CalculiX.
+
+A finer mesh (`--fine`) moves the stress on the hot face by 0.1 %, over the rib and at the channel floor by about 1 %, and the peak temperature by 1 K.
+
+**The cut ends.** Demo engine, x −2 mm. The stress at the cut is a product of the cut: it grows with the length of the piece and with a finer mesh, while the middle settles.
+
+| Solved length, pitches | Hot face over the channel, MPa | Highest at the cut, MPa |
+|---|---|---|
+| 1.5, as before | 2012 | 3122 |
+| 3 | 2057 | 3515 |
+| 4 | 2062 | 3785 |
+| 4, finer along x | 2060 | 4178 |
 
 **Exact cases.** A uniform temperature rise gives free expansion without stress in the twisted sector. Gas pressure p alone gives a hoop force of p r per unit length across the cut. Heat into the hot face equals heat into the coolant within 0.1 %.
 
@@ -59,12 +70,12 @@ A finer mesh (`--fine`) moves the stress on the hot face by about 1 % and at the
 
 | Demo engine, helix 30° | x −50 mm, 3-D | 2-D | x −2 mm, 3-D | 2-D |
 |---|---|---|---|---|
-| Hot face, highest, K | 1071 | 1068 | 1202 | 1191 |
-| Hot face, mean, K | 985 | 979 | 1174 | 1180 |
-| Von Mises over the channel, MPa | 1164 | 1122 | 2012 | 2161 |
-| Von Mises at the channel floor, MPa | 284 | 336 | 673 | 527 |
+| Hot face, highest, K | 1059 | 1068 | 1208 | 1191 |
+| Hot face, mean, K | 984 | 979 | 1188 | 1180 |
+| Von Mises over the channel, MPa | 1112 | 1122 | 2060 | 2161 |
+| Von Mises at the channel floor, MPa | 252 | 336 | 663 | 527 |
 
-The temperatures agree within 1 %. The stress on the hot face is 4 % higher in 3-D in the chamber and 7 % lower at the throat. At the channel floor the two differ by up to 28 %. An earlier Abaqus sector of another design was 15 % below its 2-D cell at the throat. The 2-D cell takes one modulus for the whole wall.
+The temperatures agree within 1.4 %. The stress on the hot face is 1 % lower in 3-D in the chamber and 5 % lower at the throat. At the channel floor the two differ by up to 26 %. With straight channels the mean temperature differs by up to 2.3 %, the hot-face stress by up to 7 % and the channel floor by up to 33 % (`sector3d_vs_2d.csv`). An earlier Abaqus sector of another design was 15 % below its 2-D cell at the throat. The 2-D cell takes one modulus for the whole wall.
 
 Where the wall is outside the strength data, the comparison with yield reads NOT CHECKED. A flag says so too when the modulus or the expansion is outside its data.
 
@@ -72,4 +83,4 @@ Where the wall is outside the strength data, the comparison with yield reads NOT
 
 - Elastic, one steady state. The three-fire life still comes from the 2-D cyclic slice.
 - Rectangular channel, one channel per pitch, no branch or manifold.
-- The ends are planes of a long wall, so the sector says nothing about flanges or the start of the channels.
+- The mean strain along x is that of a long wall, so the sector says nothing about flanges or the start of the channels.

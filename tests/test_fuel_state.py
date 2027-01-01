@@ -59,7 +59,7 @@ def test_methane_state_names():
 def _methane(T, pc=30e5, **op):
     d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_lox_methane.yaml").read_text(encoding="utf-8"))
     d["operating"].update(fuel_T=T, pc=pc, **op)
-    d.update(cooling=None, structures=None, transient=None)
+    d.update(cooling=None, structures=None, transient=None, losses=None)
     return EngineConfig.model_validate(d)
 
 

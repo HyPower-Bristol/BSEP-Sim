@@ -109,7 +109,7 @@ table.dt tr.pick{cursor:pointer}
 #c3 .act{row-gap:4px}.vp.v3tall{max-height:62vh}
 #f3seg{flex-wrap:wrap;height:auto}#f3seg button{white-space:nowrap;min-height:22px}
 @media (max-width:600px){table.q.wide{min-width:560px}#msParts,#msHand{overflow-x:auto}#msParts table,#msHand table{min-width:500px}.mkf thead{display:none}.mkf tr{display:grid;grid-template-columns:auto 1fr auto;border-top:1px solid #ececef}.mkf td{border:0}.mkf td:nth-child(3){grid-row:2;grid-column:1/-1}#brparts tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-top:1px solid #ececef;padding:3px 0}#brparts td{border:0;padding:1px 6px}#brparts td b{white-space:normal}#brparts td:nth-child(2),#brparts td:nth-child(4){grid-column:1/-1}#brparts td:nth-child(2){grid-row:2;color:var(--ink2)}#brparts td:empty{display:none}.mkb{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 8px}.mkb .mkt{grid-column:1/-1;grid-row:2}}
-.fecells{display:flex;gap:18px;padding:6px 8px;flex-wrap:wrap}.fecells canvas{max-width:100%;height:auto}
+.fecells{display:flex;gap:18px;padding:6px 8px;flex-wrap:wrap}.fecells>div{flex:3 1 285px;min-width:0}.fecells>.fen{flex:2 1 250px;max-width:460px}.feh{display:flex;align-items:center;gap:8px;min-height:34px;padding:0;flex-wrap:wrap}.fplot{position:relative;min-width:0}.fplot canvas{display:block;width:100%;cursor:crosshair}.fpics{display:flex;flex-wrap:wrap;gap:10px 14px;background:#fff}.fpics figure{margin:0;flex:1 1 100%;min-width:0}.fpics figure.half{flex:1 1 320px}.fpics figcaption{font-weight:600;padding:4px 6px 2px}.fp-tip{position:absolute;pointer-events:none;background:#fff;border:1px solid #888;padding:2px 6px;font-size:11.5px;line-height:1.35;white-space:nowrap;z-index:3}
 #frzSt .brst{white-space:nowrap}#msHand td.tm-st,table.q.cad-c td.cad-st{padding-left:14px}
 #sec-pairs tr.prc td{padding-top:0;font-size:11px;color:#666;border-top:0}
 input.chv.bad{border:1px solid var(--crit);background:#fff4f4}.ferr{font-size:11px;white-space:normal}
@@ -118,3 +118,11 @@ details.notes>summary{cursor:pointer;padding:4px 8px;font-size:12px}
 
 /* a low window keeps the module bar alone */
 @media (max-height:620px){:root{--head:32px}.title,.menubar,.tb#tb1{position:static}.menubar{position:relative}.ctx{top:0}}
+
+/* a video in a page (js/clip.js) */
+.clip{margin:12px 0 4px;max-width:1100px}.clip figcaption{padding:0 2px 5px}.clst{color:#8a5a00;font-size:12px;margin-left:4px}
+.clbox{position:relative;background:#0d1117;border-radius:6px;overflow:hidden;cursor:pointer}.clbox canvas,.clbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.clhas .clbox img{display:none}
+.clbig{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border:0;border-radius:50%;background:rgba(13,17,23,.72);box-shadow:0 0 0 1.5px rgba(255,255,255,.75);cursor:pointer}.clbig span{display:block;margin:0 0 0 22px;border:solid transparent;border-width:11px 0 11px 18px;border-left-color:#fff;width:0;height:0}.clon .clbig{display:none}
+@media(max-width:600px){.clbig{transform:scale(.7)}}
+.clbar{display:flex;align-items:center;gap:10px;padding:6px 2px 2px}.clbar input{flex:1;min-width:60px}.clgo{min-width:58px}.clsay{min-width:84px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}
+.clkey{display:flex;align-items:center;gap:8px;padding:2px;font-size:12.5px}.clkey i{flex:0 1 260px;height:10px;border-radius:2px}.clkey u{text-decoration:none;font-variant-numeric:tabular-nums}.clof .clbox canvas,.clof .clbox img{filter:saturate(.45)}

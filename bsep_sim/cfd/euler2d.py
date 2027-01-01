@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -523,7 +524,7 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
         n_first = FIRST_ORDER_IT if (lev == 0 and plume) else 0
         tol = TOL_FINAL if final else TOL_COARSE
         nst = STALL_IT[plume] // 20
-        hist, ints, state = [], [], "max_iterations"
+        hist, ints, state, last = [], [], "max_iterations", deque(maxlen=21)
         for it in range(MAX_IT[lev]):
             Us, res = sol.step(Us, CFL if it >= n_first else 1.5, it < n_first)
             it_total += 1
@@ -534,6 +535,9 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
             if it % 20 == 0:
                 hist.append(res)
                 ints.append(blocks[0].exit_integrals())
+                if final and plume:
+                    u = Us[1]
+                    last.append((g - 1) * (u[3] - 0.5 * (u[1] ** 2 + u[2] ** 2) / u[0]))
                 if progress:
                     progress((lev + min(1.0, it / MAX_IT[lev])) / len(levels),
                              f"level {lev + 1}/{len(levels)}, iteration {it}, residual {max(res):.1e}")
@@ -582,10 +586,25 @@ def solve(contour, *, p0, T0, gamma, R, p_amb=101325.0, plume=False, quality="fa
               iterations=it_total, seconds=time.perf_counter() - t_start, converged=bool(nz_ok and pl_ok),
               nozzle_converged=bool(nz_ok), integral_drift=drift, levels=levels_out)
     if plume:
-        sm.update(residual_plume=float(res_final[1]))
+        sm.update(residual_plume=float(res_final[1]), plume_settled_d=_settled(blocks[1], last, contour))
     return FlowField(out, wall, sm, flags)
 
 
+def _settled(b, last, contour):
+    """How far behind the exit the jet holds still, in exit diameters: up to the first quarter diameter where the pressure of the last 400 iterations
+    swings by more than SETTLED of its mean, averaged over the cells within 1.5 exit radii of the axis. None: still further than the grid goes."""
+    P, d = np.array(last), 2 * float(contour.r[-1])
+    mid = lambda v: 0.25 * (v[1:, 1:] + v[:-1, 1:] + v[1:, :-1] + v[:-1, :-1])      # noqa: E731
+    x, r = (v if v.shape == P.shape[1:] else mid(v) for v in (b.x, b.r))
+    swing, x = np.ptp(P, axis=0) / P.mean(axis=0), (x - contour.x_exit) / d
+    for a in np.arange(0.0, float(x.max()), 0.25):
+        q = (x >= a) & (x < a + 0.25) & (r < 0.75 * d)
+        if q.any() and swing[q].mean() > SETTLED:
+            return float(a)
+    return None
+
+
+SETTLED = 0.10
 MAX_IT = (2500, 2500, 4000)
 STALL_IT = {False: 600, True: 400}     # iterations without a 30 percent residual drop = stalled (plume: shorter)
 FIRST_ORDER_IT = 300
@@ -617,6 +636,37 @@ def _node_values(q):
             s[di:di + q.shape[0], dj:dj + q.shape[1]] += q
             c[di:di + q.shape[0], dj:dj + q.shape[1]] += 1
     return s / c
+
+
+def mesh(field, quantities=("mach", "p", "T", "rho", "speed")):
+    """The solver's own mesh as one mesh of the half plane r >= 0, for a picture at the full resolution of the solution:
+    dict(x, r (node positions, m), quads (n, 4), values {quantity: one value a node}). Nodes that two blocks share are one node, so
+    there is no seam. A node holds the mean of the cells around it. On the wall the values are carried on in a straight line from the
+    last two cells (not in the plume, whose edges hold jumps)."""
+    X, R, quads, count, sums, n0 = [], [], [], [], {q: [] for q in quantities}, 0
+    for b in field.blocks:
+        ni, nj = b["x"].shape
+        k = n0 + np.arange(ni * nj).reshape(ni, nj)
+        quads.append(np.stack([k[s].ravel() for s in (np.s_[:-1, :-1], np.s_[1:, :-1], np.s_[1:, 1:], np.s_[:-1, 1:])], 1))
+        X.append(b["x"].ravel())
+        R.append(b["r"].ravel())
+        n = np.full((ni, nj), 4.0)
+        n[[0, -1]] /= 2
+        n[:, [0, -1]] /= 2
+        count.append(n.ravel())
+        for q in quantities:
+            v = _node_values(b[q])
+            if b["name"] != "plume" and nj > 3:
+                v[:, -1] += v[:, -1] - _node_values(0.5 * (b[q][:, 1:] + b[q][:, :-1]))[:, -1]
+            sums[q].append(v.ravel() * n.ravel())
+        n0 += ni * nj
+    X, R, count = (np.concatenate(v) for v in (X, R, count))
+    size = max(np.ptp(X), np.ptp(R)) * 1e-9
+    _, first, same = np.unique(np.round(np.column_stack((X, R)) / size), axis=0, return_index=True, return_inverse=True)
+    same = same.ravel()
+    total = np.bincount(same, count)
+    return dict(x=X[first], r=R[first], quads=same[np.concatenate(quads)],
+                values={q: np.bincount(same, np.concatenate(v)) / total for q, v in sums.items()})
 
 
 def _resample(field, quantity, x, r):

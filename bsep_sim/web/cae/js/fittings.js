@@ -92,8 +92,8 @@
     api('POST', '/api/collector/check', { config: engine.noFault(engine.cfg) }).then(d => { strength[k] = d.rows; colRender(); }, e => { strength[k] = [['Manifold shell, coolant pressure', 'NOT CHECKED', e.message]]; colRender(); });
     return strength[k];
   };
-  const colRender = () => {
-    const box = q('#colBox'); if (!box) return;
+  const colRender = () => { const b = q('#colBox'); if (b) C.keepFocus(b, colFill); }, colFill = () => {
+    const box = q('#colBox'); if (!box) return; C.clips.ring(q('#colClip'), route() === 'manifold');
     const e = route() === 'manifold' ? got[colUrl] : null, d = e && e.d, s = d && d.sizes, why = route() === 'manifold' ? colWhy || (e && e.err) : '';
     const html = C.collector.collectorHtml(col(), s ? { side: s.side / 1e3, side_end: s.side_end / 1e3, blend: s.blend / 1e3, passages: s.passages, d: s.d / 1e3 } : null, d && d.tuned);
     box.innerHTML = html + (why ? '<div class="note">Not shown: ' + H(why) + '</div>' : '')
@@ -101,6 +101,7 @@
       + '<div class="note">' + (route() === 'manifold' ? 'Preview in the Plain 3-D view. Automatic sizes come from the channel flow area. A ring kept under Feed, Jacket ring manifold, with Ring set to Outlet, is used here.'
         : 'Choose the outlet fitting under Fittings: its size sets the thread and the boss of this port. The line from it to the injector is not drawn or checked.') + '</div>'
       + (route() === 'manifold' && !why ? C.checkTable(checks()) + cfdHtml() : '');
+    C.checkInputs(box);
   };
   const show = () => { if (A.view !== '3d') C.setView('3d'); else C.drawView(); const v = C.view3d && C.view3d.stageView(); if (v && v.st.axial) v.setCheck('axial', false); };
   document.addEventListener('change', async e => {
@@ -147,7 +148,7 @@
     if (port === 'outlet' && route() === 'manifold') t += '<div class="note">Not used: the fuel leaves by the built-in manifold.</div>';
     return t + (m && m.err ? '<div class="note">Not shown: ' + H(m.err) + '</div>' : m && !m.d ? '<div class="note">Loading</div>' : '');
   };
-  const render = () => {
+  const render = () => { const b = q('#fitBox'); if (b) C.keepFocus(b, fill); }, fill = () => {
     const box = q('#fitBox'); if (!box) return;
     const on = (engine.cfg.cooling || []).length && (spec('inlet') || (spec('outlet') && route() !== 'manifold')), rows = on ? fitChecks() : null;
     box.innerHTML = row('inlet', 'Coolant inlet') + row('outlet', 'Coolant outlet')
@@ -165,5 +166,5 @@
   const chosen = () => ['inlet', 'outlet'].filter(spec).length;
   C.branch('9.9', { act: { label: 'Show in 3-D', run: () => { C.setView('3d'); const v = C.view3d.stageView(); if (v) { v.setCheck('axial', false); v.fit(); } }, off: () => (chosen() ? '' : 'Choose a size first') }, key: () => chosen() + ' of 2 chosen', st: () => ['idle', ''] });
   C.branch('9.10', { act: { label: 'Show in 3-D', run: () => { show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (engine.cfg.cooling ? '' : 'This engine has no cooling jacket to take fuel from') }, key: () => (route() === 'manifold' ? 'built-in manifold' : 'outside port'), st: () => ['idle', ''] });
-  C.FIT = { mesh, key, manifold, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', 'make-fittings', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', 'make-outlet', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div>') };
+  C.FIT = { mesh, key, manifold, paint, render: () => { render(); colRender(); load(); }, html: () => C.card('sec-fittings', 'make-fittings', 'Fittings', 'coolant inlet and outlet', '<div id="fitBox"></div>') + C.card('sec-collector', 'make-outlet', 'Fuel outlet', 'from the cooling jacket to the injector', '<div id="colBox"></div><div id="colClip"></div>') };
 })(CAE);

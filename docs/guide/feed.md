@@ -68,6 +68,8 @@ The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
 | Pressure needed | the lowest delivery pressure that runs the engine at this point |
 | Flow | propellant flow, to compare with what the supply can give |
 
+While a loss of the line is left out, such as a turn, the page names it and the spare reads **NOT CHECKED**. The pressure needed is then a lower limit, not the lowest pressure that works.
+
 **Stand limits**, on the pressure budget, and **Stand tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore both. In test mode, :app-stand: checks a fire against a stand that you enter yourself. See [Test stand](../models/stand.md).
 
 ## Lines, tanks and valves

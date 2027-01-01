@@ -51,21 +51,20 @@ The guide is [Cooling](cooling.md).
 | Branch | Use it to | Theory |
 |---|---|---|
 | 4.1 Coolant | choose the coolant and its inlet temperature | [Cooling march](../models/regen-cooling.md) |
-| 4.2 Channels | set number, width, depth, spiral, splits, roof and corners, and check them against print limits | [Print limits](../models/print-limits.md) |
-| 4.3 Optimise the channels | let the app search for channels that hold the wall and the pressure drop | [Studies](../models/optimise.md) |
-| 4.4 Manifolds and jacket | set how many passes the coolant makes and which way it flows | [Cooling march](../models/regen-cooling.md) |
-| 4.5 Coating | put a thermal barrier on the hot wall | [Coating](../models/heat-survival-screens.md) |
-| 4.6 Gas side | choose the heat-load basis, film cooling, soot or silica layer and radiation | [Gas side](../models/heat-gas-side.md), [Film cooling](../models/heat-film.md) |
-| 4.7 Steady result | read wall temperature, coolant temperature, heat flux and pressure along the engine | [Cooling march](../models/regen-cooling.md), [Wall section](../models/heat-wall-section.md) |
-| 4.8 Start-up and shutdown | follow the wall and the coolant through a start and a stop, and the heat that soaks back afterwards | [Start and stop](../models/transient-regen.md), [Soak-back](../models/heat-soak-back.md) |
-| 4.9 Sweeps and sensitivity | vary one input, or find which input moves the wall most | [Sensitivity](../models/sensitivity-presets.md) |
-| 4.10 Boundary layer | see how thick the hot gas layer is and where it may turn laminar | [Boundary layer](../models/heat-layer.md) |
-| 4.11 Chamber without a jacket | work out a heat-sink, radiation-cooled or ablative wall | [Uncooled walls](../models/heat-uncooled.md) |
-| 4.12 Hot-wall roughness | add the extra heat of a rough printed wall | [Roughness](../models/heat-roughness.md) |
-| 4.13 Wall near the injector | check the wall at the head end of the chamber | [Injector face heat](../models/heat-injector-face.md) |
-| 4.14 Screens | switch on extra checks: heat along the liner, fuel breaking down, curved channels, boiling | [Survival screens](../models/heat-survival-screens.md) |
-| 4.15 Channel fault | see what one blocked, narrowed or rough channel does | [Survival screens](../models/heat-survival-screens.md) |
-| 4.16 Thermocouples | correct a thermocouple reading for where it sits in the wall | [Thermocouples](../models/thermocouple.md) |
+| 4.2 Channels | set the sizes by hand at the chamber, the throat and the exit, let the app search for better ones, compare the two, and check every limit | [Print limits](../models/print-limits.md), [Studies](../models/optimise.md) |
+| 4.3 Manifolds and jacket | set how many passes the coolant makes and which way it flows | [Cooling march](../models/regen-cooling.md) |
+| 4.4 Coating | put a thermal barrier on the hot wall | [Coating](../models/heat-survival-screens.md) |
+| 4.5 Gas side | choose the heat-load basis, film cooling, soot or silica layer and radiation | [Gas side](../models/heat-gas-side.md), [Film cooling](../models/heat-film.md) |
+| 4.6 Steady result | read wall temperature, coolant temperature, heat flux and pressure along the engine | [Cooling march](../models/regen-cooling.md), [Wall section](../models/heat-wall-section.md) |
+| 4.7 Start-up and shutdown | follow the wall and the coolant through a start and a stop, and the heat that soaks back afterwards | [Start and stop](../models/transient-regen.md), [Soak-back](../models/heat-soak-back.md) |
+| 4.8 Sweeps and sensitivity | vary one input, or find which input moves the wall most | [Sensitivity](../models/sensitivity-presets.md) |
+| 4.9 Boundary layer | see how thick the hot gas layer is and where it may turn laminar | [Boundary layer](../models/heat-layer.md) |
+| 4.10 Chamber without a jacket | work out a heat-sink, radiation-cooled or ablative wall | [Uncooled walls](../models/heat-uncooled.md) |
+| 4.11 Hot-wall roughness | add the extra heat of a rough printed wall | [Roughness](../models/heat-roughness.md) |
+| 4.12 Wall near the injector | check the wall at the head end of the chamber | [Injector face heat](../models/heat-injector-face.md) |
+| 4.13 Screens | switch on extra checks: heat along the liner, fuel breaking down, curved channels, boiling | [Survival screens](../models/heat-survival-screens.md) |
+| 4.14 Channel fault | see what one blocked, narrowed or rough channel does | [Survival screens](../models/heat-survival-screens.md) |
+| 4.15 Thermocouples | correct a thermocouple reading for where it sits in the wall | [Thermocouples](../models/thermocouple.md) |
 
 ### 5 Structure
 
@@ -138,19 +137,20 @@ The guide is [Make](make.md).
 |---|---|---|
 | 9.1 Printability | check overhangs, ribs, channels and liner | [Print limits](../models/print-limits.md) |
 | 9.2 Geometry | see the main dimensions, a section at any station, areas and volumes | [Geometry export](../models/geometry-export.md) |
-| 9.3 CAD export | download the contour, the channels and an STL | [Geometry export](../models/geometry-export.md) |
-| 9.4 Mass and volume | read the mass of each part, and the volumes to fill and purge | [Mass and volumes](../models/mass-volumes.md) |
-| 9.5 As-built and Freeze | lock a copy of the design for a test | [As-built engine](../models/as-built.md) |
-| 9.6 CAD parts | build printable solids of the chamber, injector and other parts | [CAD parts](../models/cad-parts.md) |
-| 9.7 Check an STL | find holes and thin walls in a mesh from any program | [STL check](../models/stl-check.md) |
-| 9.8 Read a chamber from an STL | turn a mesh back into a contour | [STL geometry](../models/stl-geometry.md) |
-| 9.9 Fittings | put ports with standard threads on the parts | [CAD parts](../models/cad-parts.md) |
-| 9.10 Fuel outlet | shape the collector where the fuel leaves the jacket | [CAD parts](../models/cad-parts.md) |
-| 9.11 Body features | add throat supports, a scalloped flange and ribs | [CAD parts](../models/cad-parts.md) |
+| 9.3 Mass and volume | read the mass of each part, and the volumes to fill and purge | [Mass and volumes](../models/mass-volumes.md) |
+| 9.4 Mounting | choose how the engine is held | [CAD parts](../models/cad-parts.md) |
+| 9.5 Fittings | put ports with standard threads on the parts | [CAD parts](../models/cad-parts.md) |
+| 9.6 Fuel outlet | shape the collector where the fuel leaves the jacket | [CAD parts](../models/cad-parts.md) |
+| 9.7 Body features | add throat supports, a scalloped flange and ribs | [CAD parts](../models/cad-parts.md) |
+| 9.8 Isogrid | put a stiffening or decorative grid on the outside | [CAD parts](../models/cad-parts.md) |
+| 9.9 Engraving | put text and a logo on the part | [CAD parts](../models/cad-parts.md) |
+| 9.10 CAD parts | build printable solids of the chamber, injector and other parts | [CAD parts](../models/cad-parts.md) |
+| 9.11 CAD export | download the contour, the channels and an STL | [Geometry export](../models/geometry-export.md) |
 | 9.12 Pictures and video | render the engine, and film how it is built up | [Figures](../models/figures.md) |
-| 9.13 Mounting | choose how the engine is held | [CAD parts](../models/cad-parts.md) |
-| 9.14 Isogrid | put a stiffening or decorative grid on the outside | [CAD parts](../models/cad-parts.md) |
-| 9.15 Engraving | put text and a logo on the part | [CAD parts](../models/cad-parts.md) |
+| 9.13 Check an STL | find holes and thin walls in a mesh from any program | [STL check](../models/stl-check.md) |
+| 9.14 Read a chamber from an STL | turn a mesh back into a contour | [STL geometry](../models/stl-geometry.md) |
+| 9.15 As-built and Freeze | lock a copy of the design for a test | [As-built engine](../models/as-built.md) |
+| 9.16 Print check | see the finished engine on the build plate, and whether it can be printed | [CAD parts](../models/cad-parts.md#checks) |
 
 ### 10 Vehicle
 

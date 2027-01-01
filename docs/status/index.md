@@ -18,7 +18,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 8 | 11 | 1 | 0 |
+| CAD and manufacturing | 0 | 8 | 12 | 1 | 0 |
 | CFD and FEA | 0 | 4 | 3 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
@@ -32,9 +32,9 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 3 | 36 | 3 | 0 |
+| Views of results | 0 | 3 | 37 | 3 | 0 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **145** | **91** | **42** | **3** |
+| **All** | **3** | **145** | **93** | **42** | **3** |
 
 ## Learning and basic performance
 
@@ -109,7 +109,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H14 | Wall-temperature inverse: 'what gas-side ratio keeps T_wg at or below X' | 4 Verified | test:tests/test_verify_cooling.py::test_gas_ratio_for_a_wall_temperature_by_hand |  |
 | H15 | Thermocouple placement: reading at a back-face depth vs wall T and q | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_1d_slab_hand_calc_band<br>test:tests/test_sim_extra.py::test_junction_lag_analytic |  |
 | H16 | Jacket volume, trapped coolant mass, purge time | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_purge_ideal_gas_and_validation |  |
-| H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 %. The Abaqus and MATLAB files are listed in docs/verification/abaqus-wall-cell.md |
+| H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 %. The Abaqus and MATLAB files are listed in docs/verification/abaqus-wall-cell.md. All for a plain rectangular channel: a roof or rounded corners are solved too, UNVALIDATED |
 | H18 | Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit) | 2 Partial | test:tests/test_verify_cooling.py::test_coating_over_deposit_is_the_series_wall<br>test:tests/test_verify_cooling.py::test_bond_coat_is_part_of_the_series_wall | Bond-line and surface temperature check against the user's limits. No spall model |
 | H19 | Axial (meridional) conduction in the wall at the throat | 2 Partial | test:tests/test_verify_cooling.py::test_axial_screen_against_the_conservative_ring_equation | Screen is 1-2 K at the throat of a 2 kN 60 bar test case |
 | H20 | Injector face and head-end heat flux and face-plate temperature | 3 Works, unchecked | test:tests/test_verify_cooling.py::test_face_plate_against_the_annular_fin | UNVALIDATED: the flux range comes from another propellant and pressure. The plate conduction is checked by hand |
@@ -149,7 +149,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial | test:tests/test_verify_structures.py::test_grcop84_conductivity_against_the_1997_measurements<br>test:tests/test_verify_structures.py::test_narloyz_strength_against_independent_tests<br>test:tests/test_verify_structures.py::test_in718_strength_and_modulus_against_a_forged_bar_at_649C | Strength against temperature is held for GRCop-84, OFHC copper, wrought CuCrZr, Haynes 230 and Haynes 282. Printed CuCrZr and AlSi10Mg have room-temperature strength at most, and GRCop-42 has none. Extruded GRCop-84 yield reads 13 to 15 % below a NASA regression, and its ultimate strength follows the lower of the two sources |
 | S06 | Outer shell, closeout, flange and bolt sizing, burst and proof pressure | 2 Partial | test:tests/test_verify_structures.py::test_closeout_sizing_against_lame_and_the_clamped_strip<br>test:tests/test_verify_structures.py::test_flange_bolts_and_clamped_plate_by_hand | Outer shell sizing |
 | S07 | Material browser (property curves with source and valid range) | 4 Verified | test:tests/test_verify_structures.py::test_browser_shows_the_rows_of_its_files | Library on the Material stage, with the span and source of each property. Checks that the curves are the rows of the data files |
-| S08 | 3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks | 4 Verified | test:tests/test_verify_structures.py::test_3d_sector_solver_against_the_exact_thick_cylinder | bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine, elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d |
+| S08 | 3-D sector of the wall with its helix, solved here, with Abaqus and CalculiX decks | 4 Verified | test:tests/test_verify_structures.py::test_3d_sector_solver_against_the_exact_thick_cylinder | bsep sector and the page 3-D sector of the app. Displacement within 0.2 % and stress within 4.2 % of CalculiX on the demo engine (piece without the extra pitch at each end), elastic, UNVALIDATED for a chamber. The decks of tools/ were run in Abaqus, see the registry checks abaqus and abaqus_3d |
 | S09 | Primary versus secondary load split (burst vs thermal-strain) | 4 Verified | test:tests/test_verify_structures.py::test_load_split_keeps_pressure_and_heat_apart | bsep checks lists pressure and thermal loads apart |
 | S10 | Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor | 4 Verified | test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values |  |
 | S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |
@@ -185,6 +185,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C17 | Engraving: lettering, SVG logos and patterns on the body, raised or cut | 3 Works, unchecked |  | Print warnings come from workshop settings with no standard behind them. Strength is checked only for cut marks under coolant pressure (C20). Built with PicoGK on the demo engine. All part checks pass |
 | C18 | Coolant inlet and outlet fittings and the tapped ports for them | 3 Works, unchecked |  | The size sets the tapped hole and boss in the CAD parts. The fittings are a separate mesh in place, a plain shape unless a maker's file is given. Boss stress is NOT CHECKED and the mass leaves them out |
 | C19 | Built-in fuel outlet manifold in simple, shape-tuned and topology-optimised versions | 3 Works, unchecked |  | UNVALIDATED. The simple and shape-tuned versions are in the CAD parts, with passages through the flange and holes in the injector face plate. The topology version cannot be printed and exists for the demo engine only. The shell stress is a hand bound (C20). Pressure drop and sealing are NOT CHECKED |
+| C21 | Print check of the finished engine on the build plate: verdict, problem places on the metal, fit in the printer | 3 Works, unchecked | test:tests/test_cae_print_check.py::test_print_check_passes_only_when_everything_was_checked | Gathers the checks of the built Engine assembly and the print limits. Needs the part, so PicoGK on a Mac or Windows. Warping, residual stress and printer settings are not part of it |
 
 ## Test day (fixed hardware)
 
@@ -305,7 +306,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 4 Verified | test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector<br>test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand | UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling |
 | D08 | Run, stop and read OpenFOAM cases from the software | 4 Verified | test:tests/test_verify_openfoam.py::test_stored_duct_run_against_the_fourier_series<br>test:tests/test_verify_openfoam.py::test_a_real_run_ends_or_stops_as_its_log_says | A real run and stop agree with the solver log, and the stored duct runs agree with the exact answers. The run test is skipped where OpenFOAM is missing |
 | D09 | 3-D CFD of the built-in fuel manifold | 3 Works, unchecked |  | UNVALIDATED. Stored runs for the demo engine. The shape-tuned version did not settle on the fine mesh. The topology version did not settle and its two meshes do not agree |
-| D10 | CFD videos: nozzle start-up over time and views of the settled flow, saved as picture or video | 3 Works, unchecked |  | UNVALIDATED. One gas, frictionless walls, chosen pressure ramp. Stored run for the demo engine |
+| D10 | CFD videos: nozzle start-up over time and views of the settled flow, saved as picture or video and played in the nozzle flow, jacket layout and fuel outlet pages | 3 Works, unchecked |  | UNVALIDATED. One gas, frictionless walls, chosen pressure ramp. Stored run for the demo engine |
 
 ## Views of results
 
@@ -317,7 +318,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W04 | Structures margin along x | 3 Works, unchecked |  | view only |
 | W05 | Residual band curve | 3 Works, unchecked |  | view only |
 | W06 | Transient traces, and start-up stress against time | 3 Works, unchecked |  | view only |
-| W07 | Gas-flow heatmap with plume (Mach, T, p, speed) | 3 Works, unchecked |  | view only |
+| W07 | Gas-flow heatmap with plume (Mach, T, p, speed) | 3 Works, unchecked | test:tests/test_cfd_euler2d.py | View only, drawn on the cells of the solver |
 | W08 | Whole-engine temperature picture (gas, liner, channel, closeout) | 3 Works, unchecked |  | view only |
 | W09 | Wall cross-section 2-D temperature and von Mises at a station (slider) | 3 Works, unchecked |  | view only |
 | W10 | 3-D wall surface (T, q, coolant T) with helical channels | 3 Works, unchecked |  | view only |
@@ -353,6 +354,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W40 | Path-traced picture, turntable and build-up video of the finished body with Blender | 3 Works, unchecked |  | Needs Blender 4.0 or later. A look model that the CAD parts do not build |
 | W41 | Build-up animation of the engine with coolant flow from the cooling results, played in the 3-D view and saved as video | 3 Works, unchecked |  | First cooling circuit only. Flow is slowed by a stated factor. Saved as video in Chromium and Firefox 162 and WebKitGTK 2.52. Safari on a Mac is untested |
 | W42 | One solid engine with true surfaces for the Full render look, Blender renders and the build-up | 3 Works, unchecked |  | Not validated against anything. A look model, not the CAD parts, and nothing decorative is strength checked. Needs build123d (-e '.[solid]') |
+| W43 | Cooled wall in 3-D: half of the engine cut along its axis, the throat and the cells of the solver | 3 Works, unchecked | test:tests/test_cfd_cht_sector.py | View only, of the solver in H22. Channel places follow the helix. Straight channels are covered by a test. Divided channels were looked at, no test |
 
 ## Cross-cutting
 

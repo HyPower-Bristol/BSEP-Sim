@@ -286,7 +286,7 @@ def size_rows(P, node, stl, voxel, window=None, ctx=None):
         note = f"{span(key)}. Shortest distance between the two surfaces, from all {a.get('n', 0)} mesh vertices on them" + (f". Thinnest at x_c {a['z'] - zc0:.1f} mm" if a else "")
         if key == "closeout" and w["ends"]:
             note += ". The slots into the rings and the wedge over each are left out"
-        rows.append(_checks.size_row(name, a.get("min"), lim["min_wall"], voxel, note))
+        rows.append(_checks.size_row(name, a.get("min"), lim["min_wall"], voxel, note, chord=voxel ** 2 / (4.0 * min(w["r"]))))      # the sagitta on the throat of the longest edge of a mesh, the diagonal of a voxel's face
     cuts = f"{span('channels')}. {s['heights']} cuts {s['step']:.3f} mm apart"
     rows.append(_checks.size_row("min rib mm (mesh)", s["rib"], lim["min_wall"], voxel, f"{cuts}, each followed round {len(_walls.DEPTHS)} circles between the floor and the roof of the channels"
                                  + (f". Thinnest at x_c {s['rib_z'] - zc0:.1f} mm" if s["rib_z"] is not None else "")))

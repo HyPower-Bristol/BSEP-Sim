@@ -171,7 +171,7 @@ bsep sector CONFIG [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `--x-mm X_MM` | Middle of the sector, mm from the throat (default: the hottest station) |  |
-| `--fine` | A finer mesh, about 5 times slower |  |
+| `--fine` | A finer mesh, about twice as slow |  |
 | `--decks FOLDER` | Write mesh.inp, heat.inp and stress.inp |  |
 | `--solver abaqus\|calculix` | Solver the decks are for | `abaqus` |
 | `--check` | Run the decks in CalculiX and compare (needs ccx) |  |

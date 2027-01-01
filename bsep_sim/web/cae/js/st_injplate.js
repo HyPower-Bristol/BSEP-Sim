@@ -21,8 +21,8 @@
 
   /* ---- start values, one undoable edit each ---- */
   const add = k => { const g = (C.T1_() || {}).geometry || {}, l = (engine.cfg.injector || {}).layout || {}, r = +((g.r_c || 0.03).toPrecision(3));
-    put(k, k === P ? { radius: r, thickness: l.plate_thickness || +(r / 4).toPrecision(2), T: 600, material: STEEL } : { radius: r, thickness: +(r / 15).toPrecision(2), height: r, T: 293.15, material: STEEL, behind: 'ox' }); C.noteChange();
-    C.log(NAME[k] + ' added with start values. Replace them with your own.', 'k'); };
+    put(k, k === P ? { radius: r, thickness: l.plate_thickness || +(r / 4).toPrecision(2), material: STEEL } : { radius: r, thickness: +(r / 15).toPrecision(2), height: r, T: 293.15, material: STEEL, behind: 'ox' }); C.noteChange();
+    C.log(NAME[k] + ' added with start values. Replace them with your own.' + (k === P ? ' The plate reads NOT CHECKED until you give its temperature.' : ''), 'k'); };
   const drop = k => { put(k, null); C.noteChange(); };
   /* the thickness that both parts need, up to the next 0.1 mm */
   const short = () => { const d = data(); return d ? Object.keys(d.parts).filter(k => d.parts[k].needed > d.parts[k].thickness) : []; };

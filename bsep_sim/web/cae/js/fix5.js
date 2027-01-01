@@ -400,7 +400,7 @@
   let refused = null;
   const sayRefused = () => {
     if (!refused) return; if (engine.key() !== refused.key) { refused = null; return; }
-    const n = q('#content table.q[data-inp="' + CSS.escape(refused.inp) + '"] tr[data-r="' + CSS.escape(refused.k) + '"] input'); if (!n || n === document.activeElement || n.closest('tr').nextElementSibling?.classList.contains('ferr')) return;
+    const l = qa('#content table.q[data-inp="' + CSS.escape(refused.inp) + '"] tr[data-r="' + CSS.escape(refused.k) + '"] input'), n = l.find(x => x.offsetParent) || l[0]; if (!n || n === document.activeElement || n.closest('tr').nextElementSibling?.classList.contains('ferr')) return;
     msgRow(n, refused.text); n.classList.remove('bad'); n.removeAttribute('aria-invalid');
   };
   document.addEventListener('input', e => { const tr = refused && e.target.closest && e.target.closest('#content table.q[data-inp] tr[data-r]'); if (tr && tr.dataset.r === refused.k) refused = null; }, true);

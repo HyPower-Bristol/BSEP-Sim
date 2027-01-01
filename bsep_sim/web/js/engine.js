@@ -12,7 +12,7 @@ const CORE = {
 };
 const SIZE_FAM = ['thrust', 'd_t', 'mdot'], EPS_FAM = ['eps', 'pe'];       // which chips share a degree of freedom
 const engine = (() => {
-  const L = {}, E = {
+  const L = { page: () => undefined, setPage() { } }, E = {
     cfg: null, states: {}, src: null, saved: null, v: 0, conn: 'connecting', t1: null, t2: null, hand: null, losses: null, v1: -1, v2: -1, vh: -1, vl: -1, t2stage: '',
     valid: { ok: true, errors: [], v: -1 }, serverError: null, stage: '', frac: 0, undo: [], redo: [], tasks: {}, tprog: {}, lastEdit: { path: null, at: 0 }, sentAt: {}, lat: {}
   };
@@ -68,13 +68,15 @@ const engine = (() => {
     else if (m.type === 'error') { E.serverError = m.error; E.errWhere = m.where; if (m.where === 'tier2') { E.t2 = E.hand = E.losses = null; E.v2 = -1 } emit('servererror') }      // the cooling result of the design before belongs to nothing on the screen
     else if (m.type === 'stale') return;
   }
-  const pushUndo = (path, chips) => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
+  const pushUndo = (path, chips) => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips, page: L.page() })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
   const cur = k => { const p = E.t1 && E.t1.perf, g = E.t1 && E.t1.geometry; if (!p) return null; return { thrust: p.thrust, d_t: g.d_t, mdot: p.mdot, pc: p.pc, of: p.of, eps: p.eps, pe: p.pe }[k] };
+  const pageBack = s => { if (s.page !== undefined) L.setPage(s.page) };
   const swapModes = v => { const now = clone(L.modes()); L.setModes(v); return now };
   const api_ = {
     on(e, f) { (L[e] = L[e] || []).push(f) }, get s() { return E }, key, connect, cur, emit,
     get cfg() { return E.cfg }, get states() { return E.states }, get base() { return E.base },
-    noFault, holdModes(get, set) { L.modes = get; L.setModes = set }, file() { return { config: withModes(E.cfg), states: clone(E.states) } }, body() { return { config: clone(E.cfg), states: clone(E.states) } },
+    noFault, holdModes(get, set) { L.modes = get; L.setModes = set }, holdPage(get, set) { L.page = get; L.setPage = set },      // holdPage: an input that the page keeps beside the design, undone with it
+    file() { return { config: withModes(E.cfg), states: clone(E.states) } }, body() { return { config: clone(E.cfg), states: clone(E.states) } },
     dirty() { return E.saved !== null && whole() !== E.saved },
     stale1() { return E.v1 !== E.v }, stale2() { return E.v2 !== E.v }, blocked() { return !E.valid.ok && E.valid.v === E.v },
     ready2() { return E.v2 === E.v && !!E.t2 },
@@ -120,8 +122,8 @@ const engine = (() => {
     clearStates() { if (!Object.keys(E.states).length) return; pushUndo('qclear'); E.states = {}; send({ states: {} }); emit('edit', ['states']) },
     /* chips: the Range, Limit and Target of the inputs, held by the page. An entry has them only where they were changed, so the undo of a value leaves them as they are */
     mark(path, chips) { pushUndo(path, chips) },
-    undo() { if (!E.undo.length) return; const s = JSON.parse(E.undo.pop()); E.redo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && swapModes(s.chips) })); E.cfg = s.cfg; E.states = s.states; E.lastEdit = { path: null, at: 0 }; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['undo']) },
-    redo() { if (!E.redo.length) return; const s = JSON.parse(E.redo.pop()); E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && swapModes(s.chips) })); E.cfg = s.cfg; E.states = s.states; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['redo']) },
+    undo() { if (!E.undo.length) return; const s = JSON.parse(E.undo.pop()); E.redo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && swapModes(s.chips), page: L.page() })); pageBack(s); E.cfg = s.cfg; E.states = s.states; E.lastEdit = { path: null, at: 0 }; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['undo']) },
+    redo() { if (!E.redo.length) return; const s = JSON.parse(E.redo.pop()); E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states, chips: s.chips && swapModes(s.chips), page: L.page() })); pageBack(s); E.cfg = s.cfg; E.states = s.states; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['redo']) },
     recalc() { E.v1 = E.v2 = -1; send({ config: clone(E.cfg), states: clone(E.states) }) },
     run(name, params) {                                             // tier-3 task on the current inputs; the same task asked again cancels the older one
       if (E.tasks[name]) { E.tasks[name].reject(Object.assign(new Error('superseded'), { superseded: true })); delete E.tasks[name] }

@@ -120,7 +120,7 @@ def test_the_form_asks_for_what_the_part_needs():
 
 def test_no_broken_picture_before_the_first_fields():
     js = (CAE / "js/solver_runs.js").read_text(encoding="utf-8")
-    assert "document.addEventListener('error'" in js and "}, true);" in js and "The first picture comes when the solver writes its fields." in js
+    assert "<img" not in js and "The first picture comes when the solver writes its fields." in js
 
 
 def test_a_case_solved_in_time_has_a_readable_time_axis():

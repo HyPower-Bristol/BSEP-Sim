@@ -88,12 +88,12 @@ A margin of 0 means the part just meets its limit. MEOP does not include pressur
 
 | Change | Peak hot wall, section | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **1.3 %** | **1.49 kg** |
-| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 4.8 % | 1.58 kg |
+| **Demo engine** | **1,191 K** | **0.07** | **1.71** | **3.67** | **5.8 %** | **1.49 kg** |
+| Liner 1.0 mm | 1,229 K | 0.05 | 1.82 | 3.64 | 5.9 % | 1.58 kg |
 | Liner 1.2 mm | 1,264 K, above the limit | not checked | not checked | not checked | not checked | 1.66 kg |
-| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 1.3 % | 1.20 kg |
-| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 1.3 % | 1.71 kg |
-| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 1.3 % | 2.14 kg |
+| Closeout 0.8 mm | 1,192 K | 0.08 | 1.53 | 1.52 | 5.9 % | 1.20 kg |
+| Closeout 2.0 mm | 1,191 K | 0.07 | 1.79 | 5.18 | 5.9 % | 1.71 kg |
+| Closeout 3.0 mm | 1,191 K | 0.07 | 1.90 | 8.14 | 5.8 % | 2.14 kg |
 
 A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.2 mm the hottest point passes 1,255 K, and the checks stop because no strength data are held above that. The cooling run alone gives 1,245 K there. All checks on this stage use the hottest point of the [wall section](../models/heat-wall-section.md#which-checks-use-the-hotter-wall).
 
@@ -135,16 +135,18 @@ The **Bree diagram** shows for every station whether the wall stays elastic, set
 <figcaption>Wall FE solves conduction and stress in the section at the hottest station.</figcaption>
 </figure>
 
-The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The tree shows the two-dimensional value at **Steady result**, because the limit is judged on it. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference. The second picture switches between von Mises, hoop and axial stress and stress over yield. Grey marks a place hotter than the strength data, which is NOT CHECKED.
+The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The tree shows the two-dimensional value at **Steady result**, because the limit is judged on it. The metal over a rib is further from the coolant than the metal over a channel. The checks above already count that difference. The second picture switches between von Mises, hoop and axial stress and stress over yield. The third shows the mesh at the ringed channel corner. Tick **Shape under load** to see how the section moves, drawn larger than it is, with the cold shape dashed. The picture above them is the whole wall cut through the middle of a rib, with this section ringed. Behind the cut is the hot face, with the highest value across the channel at each place. About 40 stations are solved in 25 s and marked along the bottom, with straight lines in between. The colours follow **Spectrum** and **Bands** above the engine picture. Grey marks a place hotter than the strength data, which is NOT CHECKED.
+
+A channel with a roof or rounded corners is drawn and solved with that shape. **Channel** switches to the plain rectangle, and the table gives the peaks of both. The printed shape is UNVALIDATED. On the demo engine with a corner radius of 0.3 mm the section is about 20 K hotter than the rectangle, because less metal touches the coolant. The hot-wall limit does not judge that shape: it reads NOT CHECKED where the wall comes close, and the note beside it says so.
 
 <figure markdown>
-![One channel pitch of the wall in 3-D, coloured by von Mises stress, hot face on top](../img/app/structure-sector.webp)
+![Three channel pitches of the wall in 3-D, coloured by von Mises stress, hot face on top](../img/app/structure-sector.webp)
 <figcaption>The 3-D sector of the demo engine at its hottest station.</figcaption>
 </figure>
 
-**3-D sector** solves one channel pitch with its helix, at the hottest station or at a place you give. Drag the picture to turn it and choose the colour above it. It peaks at 1,203 K on the demo engine. The page compares it with the section and judges the peak against the hot-wall limit. A finer mesh takes about five times as long and moves the hot-face stress by about 1 %. The stress is elastic, so a value above yield only measures the strain. The [model page](../models/structures-sector3d.md) has the checks and the limits.
+**3-D sector** solves one channel pitch with its helix, at the hottest station or at a place you give. Drag the picture to turn it and choose the colour above it. The channels beside the solved one are copies of it. It peaks at 1,208 K on the demo engine. The two cut ends are solved and left out, because the stress there comes from the cut. The page compares it with the section and judges the peak against the hot-wall limit. A finer mesh takes about twice as long and moves the hot-face stress by less than 1 %. The stress is elastic, so a value above yield only measures the strain. The [model page](../models/structures-sector3d.md) has the checks and the limits.
 
-**Check the mesh** under **Wall FE** and under **3-D sector** solves each on three meshes and says whether the result settles. On the demo engine the wall cell settles. The 3-D sector's peak temperature settles. Its highest von Mises reads unclear: the coarse mesh is 22 MPa low and the two finer ones agree to 0.1 MPa, a shape that gives no error band. A fourth mesh of 2,496 bricks gives 2 MPa less. On this engine read the peak hot-face stress of the sector to about 1 %, and the stress at the channel floor and outside the wall, which are still rising on the mesh shown, as about 3 % low. The check judges the mesh only.
+**Check the mesh** under **Wall FE** and under **3-D sector** solves each on three meshes and says whether the result settles. On the demo engine the wall cell settles. The 3-D sector reads unclear: its peak temperature still falls by 1 K from mesh to mesh, and its highest von Mises moves by 2 MPa in 2,060 without a pattern that gives an error band. Read the peak temperature to about 5 K and the hot-face stress to about 1 %. The check judges the mesh only.
 
 ### Printed material
 
@@ -164,13 +166,13 @@ A printed condition is never credited with more strength than the wrought table,
 
 | Fires | Burn time | Creep life used |
 |---:|---:|---:|
-| **3** | **5 s** | **1.3 %** |
+| **3** | **5 s** | **5.8 %** |
 | 10 | 5 s | 19 % |
 | 3 | 20 s | 23 % |
 | 10 | 20 s | 78 % |
 | 100 | 5 s | 194 %, over the limit |
 
-These are the values of the app, which uses the rupture tests of the alloy itself. It assumes that the hot face stays at its yield stress for the whole fire, which is the worst case. The tests stop at 1,173 K, below the hottest point of this wall, so the first row reads NOT CHECKED. In the others the largest value is 46 mm behind the throat, where the wall is at 1,032 K. Life scatters by a factor of 12 between tests, so the check already fails when the value comes within that factor of 100 %.
+These are the values of the app, which uses the rupture tests of the alloy itself. It assumes that the hot face stays at its yield stress for the whole fire, which is the worst case. The tests stop at 1,173 K, below the hottest point of this wall, so the first row reads NOT CHECKED. In every row the largest value is 46 mm behind the throat, where the wall is at 1,032 K. Life scatters by a factor of 12 between tests, so the check already fails when the value comes within that factor of 100 %.
 
 The summary of `bsep run` uses a general curve for the alloy instead and gives 0.65 % for the first row.
 

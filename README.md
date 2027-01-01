@@ -8,7 +8,7 @@ Every model comes from a cited source and nothing is tuned to data. Each result 
 flagged UNVALIDATED where it has none. Where the model has been run blind against engines that fired, the report shows
 the held residual next to the prediction. Error bands come only from those residuals or from a stated measurement error.
 
-This is an alpha release. Interfaces and results can change between releases, and the release notes list every result that moved.
+This is an alpha release. Interfaces and results can change between releases, and the [release notes](docs/releases/v0.1.0-alpha.2.md) list every result that moved.
 
 The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. New users should start with the
 [design walkthrough](https://hypower-bristol.github.io/BSEP-Sim/guide/walkthrough/), which goes from a fresh install to a
@@ -34,7 +34,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 8 | 11 | 1 | 0 |
+| CAD and manufacturing | 0 | 8 | 12 | 1 | 0 |
 | CFD and FEA | 0 | 4 | 3 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
@@ -48,9 +48,9 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 3 | 36 | 3 | 0 |
+| Views of results | 0 | 3 | 37 | 3 | 0 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **145** | **91** | **42** | **3** |
+| **All** | **3** | **145** | **93** | **42** | **3** |
 <!-- status:end -->
 
 ## Install
@@ -91,7 +91,7 @@ This installs the latest version on `main`. To install a release, clone its tag.
 [releases page](https://github.com/HyPower-Bristol/BSEP-Sim/releases).
 
 ```bash
-git clone --branch v0.1.0-alpha.1 https://github.com/HyPower-Bristol/BSEP-Sim.git
+git clone --branch v0.1.0-alpha.2 https://github.com/HyPower-Bristol/BSEP-Sim.git
 ```
 
 To update a clone of `main`, run `git pull`. To move a release clone to a newer release, run `git fetch --tags` and

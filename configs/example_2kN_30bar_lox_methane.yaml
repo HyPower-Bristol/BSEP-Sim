@@ -60,3 +60,4 @@ orifice_injector:
   n_holes_fuel: 24
   cd_ox: 0.7
   cd_fuel: 0.7
+losses: {}

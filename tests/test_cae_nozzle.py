@@ -101,7 +101,7 @@ def test_the_characteristic_net_closes_its_group():
 
 def test_the_flow_field_is_drawn_on_its_own_branch():
     src = (JS / "br_nozzle.js").read_text(encoding="utf-8")
-    assert "C.resKit.heat(" in src and "C.resKit = { heat," in (JS / "results.js").read_text(encoding="utf-8")
+    assert src.count("C.flowPics(") == 2 and "C.flowPics(" in (JS / "results.js").read_text(encoding="utf-8")
     assert "data-open-emb" not in (JS / "stages.js").read_text(encoding="utf-8").split("ST.nozzle = {")[1].split("/* ---- size limits")[0]
 
 

@@ -167,6 +167,7 @@ class Job:
     def __init__(self, cfg, kind, blender):
         self.cfg, self.kind, self.blender = cfg, kind, blender
         self.state, self.step, self.frac, self.error, self.proc = "running", "Starting", 0.0, None, None
+        self.notes = []      # what the picture leaves out, as hero.py prints it
         self.t0 = self.t1 = time.time()
         self.name = "".join(c if c.isalnum() or c in "._-" else "_" for c in cfg.name)[:40].strip(".") or "engine"
         self.name = f"{self.name}_{kind}_{int(self.t0 * 1000)}.{KINDS[kind]['ext']}"
@@ -174,7 +175,7 @@ class Job:
 
     def view(self):
         done = self.state == "done"
-        return dict(state=self.state, kind=self.kind, step=self.step, frac=round(self.frac, 3), error=self.error, name=self.name if done else None,
+        return dict(state=self.state, kind=self.kind, step=self.step, frac=round(self.frac, 3), error=self.error, notes=self.notes, name=self.name if done else None,
                     url="/files/render/" + self.name if done else None, seconds=round((time.time() if self.state == "running" else self.t1) - self.t0))
 
     def cancel(self):
@@ -222,7 +223,7 @@ class Job:
                 design = Path(tmp) / "design.yaml"
                 design.write_text(yaml.safe_dump(self.cfg.model_dump(mode="json"), sort_keys=False), encoding="utf-8")
                 self.step = "Building the body"
-                self.call([sys.executable, "-m", "bsep_sim.cad.hero", str(design), tmp])
+                self.call([sys.executable, "-m", "bsep_sim.cad.hero", str(design), tmp], lambda line: self.notes.append(line.split(":", 1)[1].strip()) if line.startswith("not in the render:") else None)
                 self.step, self.frac = "Starting Blender", 0.1
                 OUT.mkdir(parents=True, exist_ok=True)
                 part = OUT / ("part_" + self.name)

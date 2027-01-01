@@ -95,7 +95,7 @@
   const isFile = () => !!chamber().contour_xr, isCone = () => chamber().divergent === 'cone';
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   /* an engine is cooled with water or with what it burns */
-  function coolantHere(c) { const o = engine.cfg.operating || {}; return c === 'WATER' || c === (o.fuel || 'IPA') || c === (o.oxidizer || 'LOX') || c === engine.cfg.cooling[0].coolant; }
+  function coolantHere(c) { const o = engine.cfg.operating || {}; return c === 'WATER' || c === (o.fuel || 'IPA') || c === (o.oxidizer || 'LOX') || c === ((engine.cfg.cooling || [])[0] || {}).coolant; }
   /* the pressure of the fuel enthalpy: left to the program, ahead of the injector, or a pressure of your own that starts at the one ahead of the injector */
   const fuelPOff = () => cfgVal('operating.fuel_p') == null && ['RP1', 'USER'].includes(cfgVal('operating.fuel'));
   const fuelPChoices = () => { const v = cfgVal('operating.fuel_p'), f = (engine.cfg || {}).feed, own = typeof v === 'number' ? v : Math.round(cfgVal('operating.pc') * (1 + ((f || {}).dp_inj_over_pc_fuel || 0))); return [['', '1 atm or automatic'], ['injector', 'Ahead of the injector'], [String(own), 'Own pressure']]; };

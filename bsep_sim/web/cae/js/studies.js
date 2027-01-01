@@ -161,6 +161,7 @@
   const munit = n => { const m = metricsList().find(x => x.name === n); return m && m.unit !== '-' ? m.unit : ''; };
 
   /* ================================================================== runs ================================================================== */
+  const CLOSEST = 40;      /* designs spent on a feasible one near the starting design */
   const SIZE = { quick: { de: [4, 3], nsga2: [6, 3], grid: 3, lhs: 12 }, standard: { de: [5, 6], nsga2: [8, 6], grid: 4, lhs: 30 }, thorough: { de: [8, 10], nsga2: [12, 10], grid: 5, lhs: 60 } };
   /* Solve for a Target chip, from the card on a stage page */
   C.solveFor = () => { S.method = 'solve'; S.tpl = 'solve'; STG.forEach(id => { S.board[id] = 'hold'; }); C.openEmbed('st:board', 'ST.solve'); };
@@ -170,11 +171,11 @@
     if (engine.cfg.feed && engine.cfg.feed.mdot_fuel_max != null && !L.some(x => x.metric === 'mdot_fuel_margin_kg_s')) L.push({ metric: 'mdot_fuel_margin_kg_s', op: '>=', limit: 0, source: 'Feed block: the stand fuel flow limit' });
     return L; };
   /* limits held for the design that are not solver constraints: floors on a Range, and the Structure checks on the chosen design */
-  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; const no = engine.cfg.cooling ? [['rib_min', 'rib'], ['liner_min', 'liner'], ['channel_min', 'channel size'], ['roof_min', 'overhang']].filter(x => (ld[x[0]] || {}).min == null).map(x => x[1]) : []; if (no.length) out.push(['Print limits: ' + no.join(', '), 'not checked', 'the design holds none, set them on the Print limits page of the channels']); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
+  const heldNotes = () => { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, out = []; const no = engine.cfg.cooling ? [['rib_min', 'rib'], ['liner_min', 'liner'], ['channel_min', 'channel size'], ['roof_min', 'overhang']].filter(x => (ld[x[0]] || {}).min == null).map(x => x[1]) : []; if (no.length) out.push(['Print limits: ' + no.join(', '), 'not checked', 'the design holds none, set them on the Channels page of Cooling']); if (engine.cfg.structures) out.push(['Structure: yield factor, proof, burst and buckling margins', 'checked on the chosen design after the search', 'Structure page, same hardware']); return out; };
   const specFor = (vars, method, goals, base) => {
     const sz = SIZE[S.size], m = method === 'grid' ? { name: 'grid', levels: sz.grid } : method === 'nsga2' ? { name: 'nsga2', popsize: sz.nsga2[0], generations: sz.nsga2[1] } : { name: 'de', popsize: sz.de[0], maxiter: sz.de[1] };
     const spec = { name: 'cae_study', description: 'Study started from BSEP-Sim/CAE on ' + (engine.cfg.name || 'the design'), variables: vars.map(v => v.choice ? { path: v.path, kind: 'choice', choices: v.choice, label: v.label } : { path: v.path, low: Math.max(v.lo, floorOf(v.path) == null ? -Infinity : floorOf(v.path)), high: Math.max(v.hi, floorOf(v.path) == null ? -Infinity : floorOf(v.path) * 1.05), kind: v.int ? 'int' : 'float', label: v.label, unit: v.unit, scale: 1, levels: method === 'grid' && v.pts ? v.n : null }),
-      objectives: goals.map(g => ({ metric: g.metric, sense: g.sense })), constraints: limitsNow().map(o => ({ metric: o.metric, op: o.op, limit: o.limit })), method: Object.assign({ seed: 1, closest_evals: method === 'grid' ? 0 : 40 }, m), ipa_table: true, set: { 'cooling.0.n_stations': 40, structures: null, transient: null, injector: null } };
+      objectives: goals.map(g => ({ metric: g.metric, sense: g.sense })), constraints: limitsNow().map(o => ({ metric: o.metric, op: o.op, limit: o.limit })), method: Object.assign({ seed: 1, closest_evals: method === 'grid' ? 0 : CLOSEST }, m), ipa_table: true, set: { 'cooling.0.n_stations': 40, structures: null, transient: null, injector: null } };
     if (S.robust && method !== 'grid') spec.stated_ranges = true;
     if (base) spec.base = base; return spec;
   };
@@ -185,6 +186,7 @@
   const startJob = run => { run.job = C.jobStart(run.label, run.stage, () => cancelRun(run), run.task, () => (run.frac != null ? run.frac : (engine.s.tprog[run.task] || {}).frac)); C.log('The job "' + run.label + '" has been submitted for analysis.'); render(); };
   /* one optimiser run. After a stop the server gives the designs done so far, and Resume sends the same study again, which goes on from them */
   const baseNow = async () => { const c = engine.noFault(await engine.resolved()); if (c.cooling && !Array.isArray(c.cooling)) c.cooling = [c.cooling]; return c; };      // kept with the run, so a later edit does not change what Resume does
+  const keepRate = n_ => { if (n_.n_designs > 5 && n_.elapsed_s > 0) try { const was = +localStorage.getItem('bsepCaeDesignS'), one = n_.elapsed_s / n_.n_designs; localStorage.setItem('bsepCaeDesignS', (was ? (was + one) / 2 : one).toFixed(3)); } catch (e) { /* private window */ } };
   const runSpec = async (run, spec, vars) => {
     run.task = 'optimise'; run.spec = spec;
     const show = r => { run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : r.pareto_ids[0] != null ? r.pareto_ids[0] : null; };
@@ -195,7 +197,7 @@
       throw e;
     }
     if (by) { S.sel = run.id; return finish(run, 'Cancelled', 'stopped by ' + by); }
-    const n_ = run.result.r.info; if (n_.n_designs > 5 && n_.elapsed_s > 0) try { localStorage.setItem('bsepCaeDesignS', (n_.elapsed_s / n_.n_designs).toFixed(3)); } catch (e) { /* private window */ }
+    keepRate(run.result.r.info);
     finish(run, 'Completed'); const b = run.result.r, c = b.best_id != null && b.configs[String(b.best_id)]; if (!run.from && c && !c.error && pid()) ghost(c, 'best design');      /* beside the open one, on the picture of the engine */
   };
   const resumeRun = async run => {
@@ -247,7 +249,9 @@
   C.studyCancel = node => { const r = C.studyOf(node); if (r) cancelRun(r); };
   C.studyLimits = () => limitsNow(); C.studyLabel = n => mlabel(n); C.studyValue = (n, v) => mval(n, v); C.studyMetrics = () => { if (!A.metrics) loadMetrics(); return metricsList(); };
   /* the designs a search works out: population x inputs for the start and each round, and the check of each round. The time is that of the last runs here */
-  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), k_ = z => (z.de[0] * n + 1) * (z.de[1] + 1); return { now: S.size, rate: r, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, k_(z)])) }; }; C.studySetSize = v => { S.size = v; };
+  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), of = f => Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, f(z) + 1 + 2 * n])); return { now: S.size, rate: r, designs: of(z => Math.max(5, z.de[0] * n) * (z.de[1] + 1)), pareto: of(z => 2 * Math.floor(Math.max(8, z.nsga2[0] * n) / 2) * (z.nsga2[1] + 1)) };      /* the designs of the search, the one it starts from and a look on both sides of the best */ }; C.studySetSize = v => { S.size = v; };
+  /* every material: the search, up to CLOSEST designs near the starting one. While it runs, the pace of the materials done */
+  C.bestTime = (n, run) => { const z = C.studySize(n), m = matChoices([]).length, guess = localStorage.getItem('bsepCaeDesignS') == null, done = run && run.result && run.result.items ? run.result.items.length : 0, each = done ? (run.tItem - run.t0) / 1000 / done : (z.designs[z.now] + CLOSEST) * z.rate, s = Math.max(0, m * each - (run ? (Date.now() - run.t0) / 1000 : 0)); return { m, from: guess ? 'a first guess, no search has run on this computer yet' : 'going by the last search on this computer', text: s < 90 ? 'about ' + Math.max(10, Math.round(s / 10) * 10) + ' s' : s < 5400 ? 'about ' + Math.round(s / 60) + ' min' : 'about ' + fmt(s / 3600, 1) + ' h' }; };
   C.studyView = (host, run, head) => { const v = resultView(run); host.innerHTML = (head || '') + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
   C.setChip = (stage, k, state, o) => chipStep(() => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
     const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
@@ -276,8 +280,8 @@
     for (let i = 0; i < names.length; i++) {
       if (run.cancelled) throw new Error('cancelled'); run.frac = i / names.length; run.msg = names[i];
       const base = clone(run.cfg0); base.liner = names[i]; if (base.cooling && !Array.isArray(base.cooling)) base.cooling = [base.cooling];
-      try { const r = await engine.run('optimise', { spec: specFor(vs, 'de', S.goals.slice(0, 1), base) }); if (r.info.stopped_by) C.log(C.matName(names[i]) + ' was stopped by ' + r.info.stopped_by + '.', 'w'); items.push({ liner: names[i], r }); } catch (e) { if (e && e.superseded) throw e; items.push({ liner: names[i], err: e.message }); }
-      render();
+      try { const r = await engine.run('optimise', { spec: specFor(vs, 'de', S.goals.slice(0, 1), base) }); if (r.info.stopped_by) C.log(C.matName(names[i]) + ' was stopped by ' + r.info.stopped_by + '.', 'w'); items.push({ liner: names[i], r }); keepRate(r.info); } catch (e) { if (e && e.superseded) throw e; items.push({ liner: names[i], err: e.message }); }
+      run.tItem = Date.now(); render();
     }
     finish(run, 'Completed');
   };
@@ -509,7 +513,7 @@
     const left = (own ? pic : '<div class="xyt">' + cap('study-board', 'Board', 'Hold keeps a stage. Vary moves its ranges. Compare tries each option') + '<div class="cbd">' + board() + tpls + '</div></div><div class="xyt">' + cap('chip-states', 'Variables', 'from the inputs whose chip is Range') + '<div class="cbd" id="st-vars">' + varsTable() + '</div></div>' + pic) + '<div id="st-res"></div>';
     const inputs = m === 'whatif' ? wiList() : m === 'solve' ? solveHTML() : ['opmap', 'materials'].includes(m) ? '' : goalsHTML();
     const side = '<div class="panelbox stp"><table class="q"><tr class="gh"><th>' + (own ? (m === 'whatif' ? 'Inputs to move' : 'The problem') : (METHODS.find(x => x[0] === m) || [0, ''])[1]) + '</th></tr></table>' + inputs + (['optimise', 'pareto', 'best'].includes(m) || m === 'sweep' && !fastSweep() ? '<div class="rowf"><label>Size</label>' + segB('size', [['quick', 'Quick'], ['standard', 'Standard'], ['thorough', 'Thorough']], S.size) + '</div>' : '')
-      + '<div class="act"><button class="bt def" id="st-run">Run</button><span class="hint">' + (miss ? '<b>' + H(miss) + '</b>' : est ? (m === 'optimise' ? 'up to ' : 'about ') + fmt(est) + ' designs' + (m === 'sweep' && !fastSweep() ? ', a cooling run each' : '') : '') + '</span></div><div class="hint">' + H(GIVES[m]()) + '</div>' + (S.msg ? '<div class="banner bad">' + GL.warn + '<span>' + H(S.msg) + '</span></div>' : '') + '</div>'
+      + '<div class="act"><button class="bt def" id="st-run">Run</button><span class="hint">' + (miss ? '<b>' + H(miss) + '</b>' : est ? (m === 'optimise' ? 'up to ' : 'about ') + fmt(est) + ' designs' + (m === 'sweep' && !fastSweep() ? ', a cooling run each' : '') : m === 'best' && activeVars().length ? (t => t.m + ' materials, ' + t.text)(C.bestTime(activeVars().filter(v => v.path !== 'liner').length)) : '') + '</span></div><div class="hint">' + H(GIVES[m]()) + '</div>' + (S.msg ? '<div class="banner bad">' + GL.warn + '<span>' + H(S.msg) + '</span></div>' : '') + '</div>'
       + (S.runs.length ? '<div class="panelbox stp"><table class="q"><tr class="gh"><th>Runs</th></tr></table><div id="st-runs">' + runsHTML() + '</div></div>' : '')
       + (ms.length ? fold('meth', 'Method', '<div class="meths">' + ms.map(x => '<label class="mr' + (m === x[0] ? ' on' : '') + '"><input type="radio" name="meth" value="' + x[0] + '"' + (m === x[0] ? ' checked' : '') + '><span><b>' + x[1] + '</b><em>' + x[2] + '</em></span></label>').join('') + '</div>', whole) : '')
       + (limited() ? fold('lim', 'Limits', limitsHTML() + (engine.cfg.cooling && ['optimise', 'pareto'].includes(m) ? '<div class="rowf"><label><input type="checkbox" id="st-rob"' + (S.robust ? ' checked' : '') + '> ' + wk('robust-ranges', 'Meet them over the stated ranges') + '</label></div><div class="hint">Each design is run at every corner of the ranges, five times as many runs for two of them.</div>' : '') + (A.stLimits ? '<div class="hint">Limits of a run: ' + fmt(A.stLimits.designs) + ' designs, ' + A.stLimits.minutes + ' minutes, ' + fmt(A.stLimits.memory_mb / 1000, 1) + ' GB of added memory, ' + fmt(A.stLimits.sweep_points) + ' points in a fast sweep. ' + wk('study-limits', 'All limits') + '</div>' : ''), !whole) : '');

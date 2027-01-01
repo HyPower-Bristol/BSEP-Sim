@@ -68,6 +68,7 @@
     if (j.state === 'failed') h += '<div class="note" role="status">The render failed: <pre style="white-space:pre-wrap">' + H(j.error) + '</pre></div>';
     if (j.state === 'done') h += (j.kind === 'still' ? '<img alt="The full render" src="' + H(j.url) + '" style="max-width:100%;max-height:520px">' : '<video controls loop src="' + H(j.url) + '" style="max-width:100%"></video>')
       + '<div class="note" role="status">Rendered in ' + clock(j.seconds) + '. <a href="' + H(j.url) + '" download="' + H(j.name) + '">Save ' + H(j.name) + '</a></div>';
+    if ((j.notes || []).length) h += '<div class="banner" id="heroNotes">' + C.GL.warn + '<span>Not in the picture as designed: ' + H(j.notes.map(n => n.replace(/\.$/, '')).join('. ')) + '.</span></div>';
     return h;
   };
   let shown = '';

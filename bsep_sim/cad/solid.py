@@ -313,11 +313,11 @@ def flange(E):
     low = min(E.pcd + 0.10 * E.lobe, E.pcd * math.cos(half) + 0.75 * R)      # the hollows stop outside the bolt circle, so every hole has metal behind and beside it
     low = max(low, E.head.top - 1.0)
     room = 2 * (R + E.pcd * math.cos(half) - low)
+    rv = (low ** 2 + E.pcd ** 2 - 2 * E.pcd * low * math.cos(half) - R ** 2) / room if room > 0.2 else 0.0      # radius of the hollow. Under zero: many bolts, whose lobes already overlap further out than the hollow
     edges = []
-    if room <= 0.2:
+    if rv < 1.0:
         edges = [b.CenterArc((0, 0, 0), E.pcd + R, 0, 360)]
     else:
-        rv = (low ** 2 + E.pcd ** 2 - 2 * E.pcd * low * math.cos(half) - R ** 2) / room
         for k in range(n):
             a = E.phase + 2 * k * half
             c, v, w = (np.array(_polar(r, x)) for r, x in ((E.pcd, a), (low + rv, a + half), (low + rv, a - half)))
@@ -525,6 +525,48 @@ def groove(E):
 BOSS_ROOTS = (1.6, 1.3, 1.0, 0.5)      # mm. Above these the kernel can work for minutes on a boss on the ring and return nothing
 
 
+def _within(points, V, F):
+    """How many times the closed surface goes round each point, about 1 in metal and 0 outside (solid angles of the triangles, Van Oosterom and Strackee 1983)."""
+    out = []
+    for p in np.atleast_2d(points):
+        a, c, d = (V[F[:, k]] - p for k in range(3))
+        A, C, D = (np.linalg.norm(x, axis=1) for x in (a, c, d))
+        dot = lambda x, y: np.einsum("ij,ij->i", x, y)
+        out.append(np.arctan2(dot(a, np.cross(c, d)), A * C * D + dot(a, c) * D + dot(c, d) * A + dot(d, a) * C).sum() / (2 * math.pi))
+    return np.array(out)
+
+
+def _metal(M):
+    """{part: points that lie in its metal} of the finished engine, clear of every hole and channel."""
+    E, out = M.E, {}
+    turn = [E.phase + 2 * math.pi * k / E.bolts for k in range(E.bolts)]
+    out["flange"] = [_polar(E.pcd + 0.25 * E.hole + 0.5 * E.lobe, a, 0.5 * E.t) for a in turn]
+    rings = [_polar(float(r), a, -float(u)) for u, r in zip(np.linspace(0.2, 0.8, 4) * E.L, np.interp(np.linspace(0.2, 0.8, 4) * E.L, E.u, 0.5 * (E.rt + E.ro))) for a in (0.3, 2.4, 4.5)]
+    out["outer wall"] = rings
+    out["inner wall"] = [_polar(float(np.interp(-z, E.u, 0.5 * (E.rg + E.rl))), math.atan2(y, x), z) for x, y, z in rings]
+    for name, tool, _ in M.tools:
+        V, _, F = merge([t[1:] for t in triangles(tool, 0.5, 0.5)])
+        lo, hi = V.min(axis=0), V.max(axis=0)
+        q = lo + np.random.default_rng(0).random((400, 3)) * (hi - lo)
+        r = np.hypot(q[:, 0], q[:, 1])
+        q = q[(r > E.outside(-q[:, 2]) + 0.1) & (q[:, 2] < -0.1)]
+        for c in M.holes:      # (point, direction, radius) of what is drilled through it
+            away = q - c[0]
+            q = q[np.linalg.norm(away - np.outer(away @ c[1], c[1]), axis=1) > c[2]]
+        q = q[:60][_within(q[:60], V, F) > 0.5] if len(q) else q
+        if len(q):
+            out.setdefault(name.replace(" root", ""), []).extend(q[:6])
+    return out
+
+
+def missing(M, shape):
+    """The parts that the finished shape lacks, and "bore" where the gas path is filled. Looks at the triangles that are drawn: the kernel's own test of a broken solid can be wrong."""
+    V, _, F = merge([t[1:] for t in triangles(shape, 0.3, 0.5)])
+    lost = [name for name, points in M.metal.items() if (_within(points, V, F) < 0.5).any()]
+    bore = [(0.0, 0.0, -float(u)) for u in np.linspace(0.1, 0.9, 5) * M.E.L]
+    return lost + ["bore"] * bool((_within(bore, V, F) > 0.5).any())
+
+
 class Model:
     """The built engine: `outside` (one solid), `inner` wall, one channel rib `rib` and its copies, and what to call their faces."""
 
@@ -575,6 +617,12 @@ class Model:
                 n, c = np.array([-math.sin(a), math.cos(a), 0]), np.array([g["eye"] * math.cos(a), g["eye"] * math.sin(a), -g["uc"]])
                 cut.append(_cylinder(c - 30 * n, c + 30 * n, r))
                 cut += [_cylinder(c + k * n * (half + 0.01), c + k * n * (half - 0.8), r + 0.8, r) for k in (1, -1)]
+        self.holes = [(p["face"], p["d"], p["tap"] + 1.8) for p in self.ports]
+        self.holes += [(a, (c - a) / np.linalg.norm(c - a), r + 1.0) for a, c, r in (p["passage"] for p in self.ports if "passage" in p)]
+        self.holes += [(np.array(_polar(E.pcd, E.phase + 2 * math.pi * k / E.bolts)), np.array([0.0, 0.0, 1.0]), 1.2 * E.hole) for k in range(E.bolts)]
+        if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
+            self.holes += [(np.array([g["eye"] * math.cos(a), g["eye"] * math.sin(a), -g["uc"]]), np.array([-math.sin(a), math.cos(a), 0]), r + 1.0) for a in lugs_at(E)]
+        self.metal = _metal(self)
         for room in (1.05, 0.98, 1.12, 0.90):      # a cut that only grazes the ring spoils the solid
             self.outside = s - (cut + bolt_holes(E, room))
             if self.outside.is_valid:
@@ -588,11 +636,16 @@ class Model:
             except Exception:      # noqa: BLE001 - the kernel gives up: try the next order
                 continue
             if got.is_valid and got.volume > self.outside.volume and _drawable(got.wrapped):      # a failed join can also be empty
-                self.whole = got
-                break
+                lost = missing(self, got)
+                if not lost:
+                    self.whole = got
+                    break
         if self.whole is None:
             notes.append("The inner wall and the outside could not be joined into one solid: a seam can show in the bore.")
             self.whole = b.Compound([self.outside, self.inner])
+            lost = missing(self, self.whole)
+            if lost:      # the kernel calls a solid valid that has lost a part: never shown as the finished engine
+                raise ValueError("parts are missing from the finished body: " + ", ".join(lost))
 
     def _with_collars(self, s, add, notes):
         """The body with everything that stands on it, and the collars of the slanted ports. A collar added to the blended body can give a broken solid: then each goes

@@ -214,6 +214,38 @@ def products(cfg):
                 finite_area=dict(contraction=fa.contraction, mach=fa.mach, pinj_over_pend=fa.pinj_over_pend, pinj_over_pinf=fa.pinj_over_pinf, T_end_K=fa.T_end, applied=o.finite_area))
 
 
+def along(cfg, eps):
+    """Mach number, temperature (K) and pressure (Pa) at area ratios `eps`, negative upstream of the throat, as `products` has them at the throat and the exit.
+    Downstream every point is a CEA solution. Upstream CEA is asked at the chamber and the throat only: between them T0/T - 1 goes with the square of the Mach number and
+    p with a power of T, both through CEA's two ends."""
+    o = cfg.operating
+    chamber, throat, _ = products(cfg)["stations"]
+    pn, T0, Tt = chamber["p_Pa"], chamber["T_K"], throat["T_K"]
+    c, ps, fz = _obj(o.ipa_dfh_source, o.fuel_T, o.prop, pn), pn * cea.PSIA_PER_PA, 1 if o.frozen else 0
+    g = 2.0 * (T0 / Tt - 1.0) + 1.0
+    power = math.log(pn / throat["p_Pa"]) / math.log(T0 / Tt)
+    ratio = lambda M: (2.0 / (g + 1.0) * (1.0 + (g - 1.0) / 2.0 * M * M)) ** ((g + 1.0) / (2.0 * (g - 1.0))) / M          # noqa: E731
+    out = dict(mach=[], T_K=[], p_Pa=[])
+    for e in eps:
+        if abs(e) <= 1.0 + 1e-4:
+            M, T, p = 1.0, Tt, throat["p_Pa"]
+        elif e < 0:
+            M = brentq(lambda m: ratio(m) + e, 1e-4, 1.0)
+            T = T0 / (1.0 + (g - 1.0) / 2.0 * M * M)
+            p = pn * (T / T0) ** power
+        elif o.freeze_eps is not None and not o.frozen and e > o.freeze_eps:
+            f = frozen_from(pn, o.of, o.freeze_eps, e, dfh=o.ipa_dfh_source, fuel_T=o.fuel_T, prop=o.prop)
+            Mw, cp, *_ = mixture(f.x, f.T_e)
+            M, T, p = f.u_e / math.sqrt(cp / (cp - RU / Mw) * RU / Mw * f.T_e), f.T_e, pn / f.pc_over_pe
+        else:
+            T = float(c.get_Temperatures(Pc=ps, MR=o.of, eps=e, frozen=fz)[2]) / 1.8
+            p = pn / float(c.get_PcOvPe(Pc=ps, MR=o.of, eps=e, frozen=fz))
+            M = float(c.get_MachNumber(Pc=ps, MR=o.of, eps=e, frozen=fz))
+        for k, v in zip(out, (M, T, p)):
+            out[k].append(float(v))
+    return out
+
+
 def freeze_table(cfg, eps_f):
     """Ideal vacuum and ambient Isp (no c* efficiency) and exit temperature: equilibrium, each freeze area ratio, frozen at the chamber."""
     from bsep_sim.engine.analysis import chamber_contraction

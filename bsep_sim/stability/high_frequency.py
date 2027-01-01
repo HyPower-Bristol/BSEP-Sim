@@ -279,6 +279,20 @@ def _chamber(res):
     return dict(gamma=float(pf.gamma_chamber), length=length / radius, x_nozzle=even / radius, r_nozzle=np.interp(even, xn, rn) / radius), radius, length, c
 
 
+def chamber_modes(res):
+    """Frequencies of the chamber modes, the same ones as in the high-frequency screen: gas at the sound speed that the c* efficiency leaves, with the
+    converging part solved. A chamber with no cylinder has no such solution and takes the closed cylinder to the throat, 1L included."""
+    chamber, radius, length, c = _chamber(res)
+    total, ideal = float(-res.contour.x_injector), c / res.config.operating.eta_cstar
+    if chamber["length"] < 0.05:
+        modes, how = acoustics.all_modes(c, 2 * radius, total), "The chamber is taken as a closed cylinder from the injector face to the throat"
+    else:
+        modes = {z["mode"]: float(z["w0"]) * c / radius / (2 * math.pi) for z in zones(chamber)}
+        how = "The converging part of the nozzle is solved with the cylinder"
+    return dict(c=c, c_ideal=ideal, D_mm=2e3 * radius, L_mm=total * 1e3, modes=modes,
+                note=f"gas at the sound speed of this engine: the ideal {ideal:.0f} m/s times the c* efficiency. {how}. Engines on test rang up to 20 % lower")
+
+
 def _passages(out):
     """[(key, dp [Pa], rho, velocity, passage length [m])] of the built injector. A swirl nozzle's liquid inertia is left out."""
     fl, rows = out["fluids"], out.get("resized") or out["elements"]

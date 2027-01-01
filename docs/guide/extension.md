@@ -20,6 +20,8 @@ This stage bolts a longer nozzle onto the finished engine. The chamber, throat, 
 
 Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change the nozzle itself.
 
+After a run the section and the 3-D view draw the extension on the engine, without its flange. Change an input and it goes until you run again.
+
 ## Read the result
 
 | Card | What to look for |
@@ -45,6 +47,8 @@ IN718 passes up to 1,255 K, but its creep and fatigue data end at 1,033 K. The s
 |---|---|
 | The wall is hotter than the held data | choose another material or cooling, or a shorter extension |
 | No flange is given | switch the bolted flange on and enter the bolts, the seal and the preload |
+
+A blank bolt angle or offset counts as 0, the round and centred pattern.
 
 A radiation-cooled wall of any material other than bare C-103 or carbon-carbon needs an emissivity. The stage reads **Needs input** until you enter one.
 
