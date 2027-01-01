@@ -684,6 +684,16 @@ Lettering, logos and patterns on the body. No solver reads them. See [CAD parts]
 | `engraving.max_depth` | Tallest raised or deepest cut mark before a warning, m (a workshop setting) |  | `0.001` |
 | `look` | Look of the 3-D view, pictures and videos (default metal). Display only: no solver reads it: `simple`, `metal`, `full` |  |  |
 
+## `modes`
+
+The state of each input in the app: Solve, Range, Limit or Target, with its values. The app writes it on save. No solver reads it. See [The app](../ui.md).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `modes.inputs` | State of each input, by the name of its field |  |  |
+| `modes.core` | Solve, Fixed or Target of the core quantities |  |  |
+| `modes.at` | Values of the core quantities that `core` belongs to. With other values in the file, `core` is left out |  |  |
+
 ## `gas_side`
 
 Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md).

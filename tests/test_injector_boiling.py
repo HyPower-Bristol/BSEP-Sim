@@ -153,11 +153,11 @@ def test_one_n2o_injector_has_one_area(ox_T):
     assert hw.cda_ox.value == pytest.approx(0.66 * drilled, rel=1e-6)
     assert hw.cda_ox.value == pytest.approx(float(res.mdot_ox) / by_hand(ox_T, 36e5, 30e5), rel=2e-3)
     assert hw.cda_ox.value > 1.1 * float(res.mdot_ox) / math.sqrt(2 * hw.design.rho_ox_inj * 6e5)         # the liquid formula gives too little area
-    p = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.0), fast=True, suggest_backpressure=False)        # no oxidiser temperature typed: the design's
+    p = od.predict_fire(hw, od.FireSetting(pc=30e5, of=res.config.operating.of), fast=True, suggest_backpressure=False)        # no oxidiser temperature typed: the design's
     assert p.injector["dp_ox"] == pytest.approx(6e5, rel=1e-3)
     row = {c.name: c for c in p.checks}["oxidiser boiling at the injector"]
     assert row.status == ("not checked" if ox_T > 280 else "ok") and "boil" in row.note
-    more = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.4), fast=True, suggest_backpressure=False)
+    more = od.predict_fire(hw, od.FireSetting(pc=30e5, of=1.13 * res.config.operating.of), fast=True, suggest_backpressure=False)
     P = more.performance
     assert P["mdot_ox"] / by_hand(ox_T, 30e5 + more.injector["dp_ox"], 30e5) == pytest.approx(hw.cda_ox.value, rel=2e-3)
     fires = od.compare_fire(hw, od.Measured(label="made up", source="", window=(0, 1), p_amb=101325.0, pc=30e5, mdot_ox=P["mdot_ox"], mdot_fuel=P["mdot_fuel"], p_ox_manifold=38e5), infer_heat=False, startup=False)
