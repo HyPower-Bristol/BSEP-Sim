@@ -16,7 +16,9 @@
   let last = null, err = null, timer = 0, busy = null, stage = '';
   const full = () => C.view3d.looks.look() === 'full';
   const read = d => ({ key: d.shape + (d.draft ? ' draft' : ''), shape: d.shape, draft: d.draft, solid: d.solid, colour: d.colour, mottle: d.mottle, notes: d.notes || [], meshes: d.meshes.map(m => ({ name: m.name, finish: m.finish, P: data(m.positions, Float32Array), N: data(m.normals, Float32Array), tint: data(m.tint, Float32Array), index: data(m.index, Uint32Array) })) });
-  const ask = async (me, done) => {
+  /* every picture that asked is drawn again: the main view and the close-ups of a page wait for the same engine */
+  const ask = async me => {
+    const done = () => { const l = me.wait; me.wait = new Set(); l.forEach(f => f && f()); };
     const key = me.key;
     const post_ = o => post('/api/render/body', Object.assign({ config: JSON.parse(key), page: PAGE }, o)).then(r => { if (r.error) throw new Error(r.error); return r; });
     const keep = (r, draft) => { const ks = Object.keys(got); if (ks.length > 3) ks.forEach(k => { if (got[k] !== last) delete got[k]; }); got[r.shape] = read(Object.assign({ draft }, r)); };
@@ -36,7 +38,8 @@
   const meshes = done => {
     const key = JSON.stringify(config()), s = shapes[key], have = s && got[s];
     if (have) last = have;
-    if ((!have || have.draft) && !(busy && busy.key === key) && !(err && err[0] === key)) { clearTimeout(timer); const me = busy = { key }; stage = ''; timer = setTimeout(() => ask(me, done), full() ? 150 : 600); }
+    if ((!have || have.draft) && busy && busy.key === key) busy.wait.add(done);
+    if ((!have || have.draft) && !(busy && busy.key === key) && !(err && err[0] === key)) { clearTimeout(timer); const me = busy = { key, wait: new Set([done]) }; stage = ''; timer = setTimeout(() => ask(me), full() ? 150 : 600); }
     if (full()) return err && err[0] === key ? null : last;
     const M = s ? have : last;      // until the server has named the shape it is most likely the same one
     return M && M.solid && !M.draft ? M : null;

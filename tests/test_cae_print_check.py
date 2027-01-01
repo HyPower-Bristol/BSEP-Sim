@@ -90,6 +90,18 @@ def test_long_lists_of_unchecked_rows_name_the_values_to_fill_in():
     assert "data-ckgo" not in _node("body.js", f"console.log(JSON.stringify(C.checkTable({json.dumps(rows[:3])})))")
 
 
+def test_every_picture_that_waits_for_the_same_engine_is_drawn_again():
+    """The main view and the close-ups ask for one engine. The one that asked second used to wait for good."""
+    before = """
+    Object.assign(engine.cfg, { mount: { type: 'lugs' } }); C.view3d = { looks: { look: () => 'metal' }, gl: {} }; C.escHtml = C.H; const calls = { a: 0, b: 0 };
+    global.fetch = async (u, o) => ({ ok: true, json: async () => (/render.body/.test(u) ? (JSON.parse(o.body).peek ? { shape: 's' } : { shape: 's', solid: true, colour: [], mottle: [], meshes: [] }) : { meshes: [], notes: [] }), });
+    """
+    hero = _node("hero.js", "C.HERO.meshes(() => calls.a++); C.HERO.meshes(() => calls.b++); setTimeout(() => console.log(JSON.stringify([C.HERO.settled(), calls])), 900);", before)
+    assert hero[0] and hero[1]["a"] and hero[1]["b"]
+    body = _node("body.js", "C.BODY.meshes(() => calls.a++); C.BODY.meshes(() => calls.b++); setTimeout(() => console.log(JSON.stringify(calls)), 50);", before)
+    assert body == {"a": 1, "b": 1}
+
+
 @pytest.fixture(scope="module")
 def body_api():
     yaml = pytest.importorskip("yaml")
