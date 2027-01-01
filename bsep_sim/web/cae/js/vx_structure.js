@@ -129,8 +129,8 @@
       say(d, d.X(tw) - 4, d.Y(-sy) + 15, 'Minus is compression', { a: 'end', c: 'soft' });
     }
   };
-  /* before a 3-D picture: the geometry asked with a redraw when it lands, and the compared design on the colour scale of now (it keeps the one of the moment it was solved) */
-  const ready3 = m => { if (m === C.model) m.task('g3d', 'geom3d', { nx: 220 }, { run: true, label: '3-D geometry', done: () => V.draw() }); else if (C.model && C.model.F) m.ranges = C.model.ranges; return m === C.model || !!(C.model && C.model.F); };
+  /* before a 3-D picture: the geometry asked with a redraw when it lands */
+  const ready3 = m => { if (m === C.model) m.task('g3d', 'geom3d', { nx: 220 }, { run: true, label: '3-D geometry', done: () => V.draw() }); return m === C.model || !!(C.model && C.model.F); };
   const open3 = (id, title, field, sub) => ({
     id, title, h: 330, sub: () => sub,
     cad: m => (!ready3(m) ? 'Waiting for the wall screen.' : field === 'wall_t' ? (m.L ? { look: [28, 18], at: [0.15 * m.rt, 0, 0], span: 5 * m.rt, cut: 60, field } : 'The cooling run has no result for this design.') : fig(m) && m.S ? { look: [28, 18], at: [0.15 * m.rt, 0, 0], span: 5 * m.rt, cut: 60, field } : noFig(m)),

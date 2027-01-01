@@ -9,10 +9,10 @@
     const el = e.target; if (!el.matches || !el.matches('#page input') || /checkbox|radio|range|file/.test(el.type)) return;
     const want = num(el.value), key = same(el), lo = num(el.min), hi = num(el.max), old = el.parentElement && el.parentElement.querySelector(':scope > .typedn'); if (old) old.remove(); if (want == null || !key || /[^\d.,eE+\s-]/.test(el.value)) return;
     let said = false; const look = () => {
-      const now = document.querySelector('#page ' + key), got = now && now !== document.activeElement ? num(now.value) : null; if (said || got == null || Math.abs(got - want) <= 0.006 * Math.max(Math.abs(want), Math.abs(got))) return; said = true;
+      const now = document.querySelector('#page ' + key), got = now && now !== document.activeElement ? num(now.value) : null; if (got == null || Math.abs(got - want) <= 0.006 * Math.max(Math.abs(want), Math.abs(got))) return;
       const why = hi != null && want > hi ? ', the most this field takes' : lo != null && want < lo ? ', the least this field takes' : ', the nearest value this page can use', text = el.value + ' became ' + now.value + why + '.';
-      const n = document.createElement('span'); n.className = 'hint typedn'; n.setAttribute('role', 'status'); n.textContent = text; now.after(n); C.log(text, 'w');
+      const n = document.createElement('span'); n.className = 'hint typedn'; n.setAttribute('role', 'status'); n.textContent = text; if (!now.parentElement.querySelector(':scope > .typedn')) now.after(n); if (!said) C.log(text, 'w'); said = true;
     };
-    setTimeout(look, 150); setTimeout(look, 1200);
+    [150, 1200, 4000].forEach(t => setTimeout(look, t));      /* a page may draw its card again when a model is ready */
   }, true);
 })(CAE);

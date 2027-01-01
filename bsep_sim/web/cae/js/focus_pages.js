@@ -77,7 +77,7 @@
       const y = 20 + i * h, f = r.f || (v => sig(v, 4)), at = v => x0 + (v - r.lo) / ((r.hi - r.lo) || 1) * (x1 - x0), t = r.t + (r.u ? ', ' + r.u : ''), k = Math.floor(L / 6.4); d.textPx(L - 2, y + 13, H(t.length > k ? t.slice(0, k - 1) + '…' : t), { a: 'end', sz: 11.5 });
       if (r.say) return d.textPx(x0, y + 13, H(r.say), { a: 'start', sz: 11.5, c: 'soft' });
       d.raw('<rect x="' + N(x0) + '" y="' + (y + 3) + '" width="' + N(x1 - x0) + '" height="12" rx="2" fill="var(--k1)" opacity=".28"/>').textPx(x0 - 6, y + 13, f(r.lo), { a: 'end', sz: 11.5 }).textPx(x1 + 6, y + 13, f(r.hi), { a: 'start', sz: 11.5 });
-      if (isNum(r.now)) { const out = r.now < r.lo || r.now > r.hi, x = Math.max(x0, Math.min(x1, at(r.now))); d.raw('<path d="M' + N(x) + ' ' + y + 'v18" stroke="' + (out ? 'var(--crit)' : 'var(--ink)') + '" stroke-width="2"/>').textPx(x + 6, y + 13, f(r.now) + (out ? ', outside' : ''), { a: 'start', sz: 11.5, b: 1, c: out ? 'bad' : 'ink' }); }
+      if (isNum(r.now)) { const out = r.now < r.lo || r.now > r.hi, x = Math.max(x0, Math.min(x1, at(r.now))); d.raw('<path d="M' + N(x) + ' ' + y + 'v18" stroke="' + (out ? 'var(--crit)' : 'var(--ink)') + '" stroke-width="2"/>').textPx(x + 6, y + 13, x1 - x0 < 130 ? '' : f(r.now) + (out ? ', outside' : ''), { a: 'start', sz: 11.5, b: 1, c: out ? 'bad' : 'ink' }); }
     });
     return d.svg(label);
   };

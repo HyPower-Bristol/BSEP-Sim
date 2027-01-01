@@ -116,7 +116,7 @@
   const section = { id: 'steady', title: 'Wall coloured by temperature', sub: here, h: 320, at: true, box: wallBox,
     draw(d, m) {
       if (!m.L) return need; const x = st(m), [a, b, c] = ['T_wg', 'T_wc', 'T_b'].map(k => at(m, k, x)), r = (m.ranges && m.ranges.wall_t) || [c, a];
-      const cc = cellAt(d, m, x, { pad: [40, 90, 22, 90], n: 1, gas: 0.9, liner: col(m, (a + b) / 2), fill: () => col(m, c), shell: '#cfd4dc' }); if (!cc) return need; const e = cc.half * cc.r;
+      const cc = cellAt(d, m, x, { pad: [60, 90, 22, 90], n: 1, gas: 0.9, liner: col(m, (a + b) / 2), fill: () => col(m, c), shell: '#cfd4dc' }); if (!cc) return need; const e = cc.half * cc.r;
       d.note(...cc.at(-e * 0.4, 0, 0), -10, 28, 'Hot wall ' + T(a), { f: 'lim' }); d.note(...cc.at(-cc.w * 0.2, cc.tw, 0), -cc.w * d.s, -(cc.h + cc.co) * d.s - 16, 'Channel wall ' + T(b)); d.note(...cc.at(cc.w * 0.1, cc.tw + cc.h / 2, 0), cc.w * d.s, -(cc.h / 2 + cc.co) * d.s - 16, 'Coolant ' + T(c), { f: 'cool tin' });
       d.dim(cc.at(e, 0, 0), cc.at(e, cc.tw, 0), 12, C.mmT(cc.tw, 2), { f: 'wl', along: 'y', side: 1, pos: 0.2 }); d.dim(cc.at(e, cc.tw, 0), cc.at(e, cc.tw + cc.h, 0), 12, C.mmT(cc.h, 2), { along: 'y', side: 1, pos: 0.75 });
       d.key([[col(m, r[0]), T(r[0])], [col(m, (r[0] + r[1]) / 2), T((r[0] + r[1]) / 2)], [col(m, r[1]), T(r[1])]]);
