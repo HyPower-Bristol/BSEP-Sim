@@ -266,7 +266,15 @@
     return v && v.ck && ['pass', 'warn', 'fail'].includes(sg.status) ? ['pass', 'Within the limits that are set'] : [null, ''];
   };
   /* a stage in the tree is as bad as the worst of its branches: a failed shutdown shows on 4 Cooling too */
-  C.stageShown = (g, sg) => { if (!['pass', 'warn'].includes(sg.status)) return [sg.status, sg.why || '']; for (const k of g.kids) for (const x of [k].concat(ST.partsOf(k))) { const [st, w] = one(x.id, ST.find(x.id)); if (st === 'fail') return ['fail', ST.num(x.id) + ' ' + x.label + ': ' + w]; } return [sg.status, sg.why || '']; };
+  C.stageShown = (g, sg) => {
+    if (!['pass', 'warn', 'stale'].includes(sg.status)) return [sg.status, sg.why || '']; const F = A.failedBr = A.failedBr || {}; let bad = null;
+    for (const k of g.kids) for (const x of [k].concat(ST.partsOf(k))) {
+      const [st, w] = one(x.id, ST.find(x.id)), name = ST.num(x.id) + ' ' + x.label + ': ';
+      if (st === 'fail') { F[x.id] = w; bad = bad || name + w; }
+      else if (F[x.id]) { if (['stale', 'running'].includes(st) || st === 'warn' && /NOT CHECKED/.test(w) || !st && /^[45]\./.test(x.id)) bad = bad || name + F[x.id] + ST.OLD; else delete F[x.id]; }      /* a branch that failed and has not run again is no better than failed */
+    }
+    return bad ? ['fail', bad] : [sg.status, sg.why || ''];
+  };
   /* a stage that is off, or without its block, shows one card with the way in: the branch then shows the whole stage */
   const there = v => !v.secs.length || v.secs.some(x => { const e = q('#' + x); return e && !e.hidden; });
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */

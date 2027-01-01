@@ -322,7 +322,7 @@ def contour_import(cfg, p, ctx):
         xr = read_contour_file(f, unit, **kw)
         ch = import_contour(cfg, f, unit, **kw).chamber
     except ValueError as e:
-        raise inputs.InputError([dict(path="file", message=str(e))]) from e
+        raise inputs.InputError([dict(path="file", message=str(e).replace(str(f), f.name))]) from e
     step = max(1, len(xr) // 400)
     return dict(task="contour_import", file=f.name, unit=unit, n=len(xr), x_mm=[float(a) * 1e3 for a in xr[::step, 0]], r_mm=[float(a) * 1e3 for a in xr[::step, 1]],
                 r_t=ch.r_t, eps=ch.eps, contraction=ch.contraction, l_star=ch.l_star, length=float(xr[-1, 0] - xr[0, 0]),

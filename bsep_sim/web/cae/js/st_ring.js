@@ -16,7 +16,7 @@
       const i = q('#rgIn'), o = q('#rgOut'), ch = q('#rgCh'); if (!i) return; const k = (engine.cfg.cooling || [])[0], s = S(), a = document.activeElement, t = A.tk['ring-opt'];
       if (!k) { i.innerHTML = '<div class="empty">This engine has no cooling jacket.</div>'; o.innerHTML = ''; ch.hidden = true; return; }
       if (!(a && a.closest('#rgIn') && a.tagName === 'INPUT')) i.innerHTML = '<div class="act"><label>Find <select data-rg="goal"><option value="even"' + (s.goal === 'even' ? ' selected' : '') + '>the most even flow</option><option value="small"' + (s.goal === 'small' ? ' selected' : '') + '>the smallest ring</option></select></label><label>Inlet ports up to ' + box('ports', s.ports, '', 36) + '</label>'
-        + (man() ? '<label>Outlet ports up to ' + box('out', s.out, 'as now', 50) + '</label>' : '') + '<label>Largest volume ' + box('vol', s.vol, 'as now') + ' mL</label><label>Largest spread ' + box('spread', s.spread, s.goal === 'small' ? 'as now' : 'none') + ' %</label><label>Largest side ' + box('side', s.side == null ? null : +KIND.Lmm.to(s.side).toPrecision(5), 'none') + ' ' + ku('Lmm') + '</label><button class="bt sm def mainact" id="rgRun">Find the ring</button></div>';
+        + (man() ? '<label>Outlet ports up to ' + box('out', s.out, 'as now', 50) + '</label>' : '') + '<label>Largest volume ' + box('vol', s.vol, 'as now') + ' mL</label><label>Largest spread ' + box('spread', s.spread, s.goal === 'small' ? 'as now' : 'none') + ' %</label><label>Largest side ' + box('side', s.side == null ? null : +KIND.Lmm.to(s.side).toPrecision(5), 'none') + ' ' + ku('Lmm') + '</label><button class="bt sm def mainact" id="rgRun">Find the ring</button><span class="rg fail" role="alert" id="rgErr"></span></div>';
       if (t && t.busy) { o.innerHTML = C.progBox('manifold_optimise', 'Ring, about 30 s'); ch.hidden = true; return; }
       if (t && t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; ch.hidden = true; return; }
       const d = t && t.d; ch.hidden = !d; if (!d) { o.innerHTML = ''; return; }
@@ -34,7 +34,7 @@
   };
   document.addEventListener('change', e => {
     const k = e.target.dataset && e.target.dataset.rg; if (!k) return; const s = S(), v = e.target.value.trim(), x = num(v); if (k === 'goal') { s.goal = v; M.draw(); return; }
-    const count = k === 'ports' || k === 'out', ok = (v === '' && k !== 'ports') || (isNum(x) && x > 0 && (!count || (Number.isInteger(x) && x <= 12))); e.target.classList.toggle('bad', !ok); if (!ok) return;
+    const count = k === 'ports' || k === 'out', ok = (v === '' && k !== 'ports') || (isNum(x) && x > 0 && (!count || (Number.isInteger(x) && x <= 12))); e.target.classList.toggle('bad', !ok); if (q('#rgErr')) q('#rgErr').textContent = ok ? '' : count ? 'Ports: a whole number from 1 to 12.' : 'Give a number above zero.'; if (!ok) return;
     s[k] = v === '' ? null : k === 'side' || k === 'outlet' ? KIND.Lmm.from(x) : x; if (k !== 'outlet') setTimeout(() => M.draw(), 0);
   });
   const find = () => { if (document.querySelector('#rgIn .bad')) return; C.task('ring-opt', 'manifold_optimise', params(), { run: true, label: 'Ring, ports and size', stage: 'feed', done: () => M.draw() }); M.draw(); }, tk = () => A.tk['ring-opt'];

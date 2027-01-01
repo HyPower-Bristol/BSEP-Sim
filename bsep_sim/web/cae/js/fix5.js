@@ -40,7 +40,7 @@
     if (Math.abs(v) > 1e9) return { ok: false, msg: 'Too large to be a real value.' };
     if (o.int && !Number.isInteger(v)) return { ok: false, msg: 'A whole number is needed.' };
     if (o.positive && !(v > 0)) return { ok: false, msg: 'Above zero.' };
-    if (o.lo != null && v < o.lo) return { ok: false, msg: 'At least ' + nf(o.lo, o.lo < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
+    if (o.lo != null && v < o.lo) return { ok: false, msg: o.lo === 0 ? 'Zero or above.' : 'At least ' + nf(o.lo, o.lo < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
     if (o.hi != null && v > o.hi) return { ok: false, msg: 'At most ' + nf(o.hi, o.hi < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
     return { ok: true, v };
   };
@@ -232,7 +232,10 @@
       for (const id of ['cooling', 'structure', 'feed', 'make']) { const x = C.state.stages[id]; if (x && !['need', 'coming', 'off'].includes(x.status)) Object.assign(x, { status: 'fail', word: 'Fail', why: 'No cooling result: ' + cf.split(':')[0], cause: null, base: 'fail' }); }
       C.state.stale = C.state.stale.filter(id => C.state.stages[id].status === 'stale'); C.state.count = C.state.stale.length;
     }
-    return C.state;
+    if (A.failFor !== A.ran) { A.failFor = A.ran; A.failed = {}; A.failedBr = {}; }      /* another design has its own list */
+    const own = C.ownRuns(), has = { structure: [C.surv_() && 'pressure', C.tfRows_() && 'fires'].filter(Boolean), injector: ['injector', 'injplate', 'stab'].filter(id => C.taskData(id)) };
+    for (const id in own) has[id] = (has[id] || []).concat(own[id].filter(k => k.run && !k.run.busy).map(k => k.name));
+    return ST.holdFails(C.state, A.failed, has);
   };
 
   /* the banner lists every limit that is exceeded, value against limit */

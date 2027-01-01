@@ -69,7 +69,7 @@
   const sel = (path, ch) => '<select data-fp="' + path + '" data-fk="s">' + Object.keys(ch).map(c => '<option value="' + c + '"' + (at(path) === c ? ' selected' : '') + '>' + ch[c] + '</option>').join('') + '</select>';
   C.fsKit = { XK, kn, at, inp, sel };                      // the igniter page uses the same input boxes
   const burnS = () => +A.feedBurn || 5, SIDES = ['fuel', 'ox'], shown = C.cardShown;
-  const burnBox = lab => '<label>' + lab + ' <input class="txt" data-fburn="1" value="' + burnS() + '" style="width:52px;text-align:right" inputmode="decimal" aria-label="' + lab + '"> s</label>';
+  const burnBox = lab => '<label>' + lab + ' <input class="txt" data-fburn="1" value="' + burnS() + '" style="width:52px;text-align:right" inputmode="decimal" aria-label="' + lab + '"> s</label><span class="rg fail" role="alert"></span>';
   const sysCards = () => card('sec-lines', 'feed-line', 'Pressure along the lines', 'from the tank to the engine inlet at the design flow', '<div id="fsLines"></div><div id="ch-fsl"></div><div id="fsBoth"></div>')
     + SIDES.map(s => card('sec-line' + s, 'feed-line', '<span data-side="' + s + '"></span> line and valves', 'pressure from the tank to the engine inlet at the design flow', '<div id="fsLine' + s + '" class="fslines"></div>')).join('')
     + card('sec-gas', 'feed-gas', 'Tanks and pressurant gas', 'what the tanks and bottle hold, and what the burn needs', '<div class="act" id="fsGasB">' + burnBox('Burn') + '</div><div id="fsBars"></div><div id="fsGas"></div><div id="fsSize"></div>')
@@ -336,7 +336,7 @@
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
 
   const setBurn = (v, by) => { A.feedBurn = v; qa('[data-fburn]').forEach(i => { if (i !== by) { i.value = v; i.classList.remove('bad'); } }); if (T1_() && q('#tankTbl') && budget()) ST.feed.tanks(T1_()); sys.draw(); };
-  document.addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.fburn) return; const v = num(e.target.value), ok = isNum(v) && v > 0 && v < 600; e.target.classList.toggle('bad', !ok); if (ok) setBurn(v, e.target); });
+  document.addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.fburn) return; const v = num(e.target.value), ok = isNum(v) && v > 0 && v < 600; e.target.classList.toggle('bad', !ok); const m = e.target.parentElement.nextElementSibling; if (m && m.getAttribute('role') === 'alert') m.textContent = ok ? '' : 'Give a time above 0 and below 600 s.'; if (ok) setBurn(v, e.target); });
   const addPressures = C.addFeedPressures = () => { const pc = engine.cfg.operating.pc; engine.edit('feed', { p_fuel_delivery: pc * 1.5, p_ox_delivery: pc * 1.5, dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: 0.2 }); C.noteChange(); };
   document.addEventListener('click', e => { if (e.target.closest('[data-feedb]')) addPressures(); });
   C.feedViz = { waterfall, budgetItems };
