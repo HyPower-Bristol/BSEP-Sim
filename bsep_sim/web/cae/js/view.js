@@ -144,8 +144,8 @@
     const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, slim = W < SLIM, vs = 1;      /* the lines of text stand below the drawing, and the key of a narrow view above it */
     const rout = Math.max(m.rmax, ...m.gxs.map(x => m.rAt(x) + (m.wallAt(x) + m.hAt(x) + m.shellT) * WK));
     /* the key stands left of the engine, the throat label above it, the length and the lines of text below it */
-    const side = o.f === 'press' && W > 900, ML = side ? 330 : o.f === 'assign' ? (W > 900 ? 320 : 64) : W > 450 ? 180 : 64, head = o.f === 'assign' && W <= 900 ? 58 : 26, foot = side ? 34 : 34 + 15 * (o.lines || 3);
-    const s = Math.min((W - ML - 70) / (xb - xa), slim ? (H_ / 2 - 72) / rout : (H_ - head - foot) / 2 / rout), cy = slim ? H_ / 2 - 5 : Math.max(head + rout * s, Math.min(H_ / 2 - 8, H_ - foot - rout * s)), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
+    const Q = o.room, side = !Q && o.f === 'press' && W > 900, MR = Q ? Q[1] : 70, ML = Q ? Q[3] : side ? 330 : o.f === 'assign' ? (W > 900 ? 320 : 64) : W > 450 ? 180 : 64, head = Q ? Q[0] : o.f === 'assign' && W <= 900 ? 58 : 26, foot = Q ? Q[2] : side ? 34 : 34 + 15 * (o.lines || 3);
+    const s = Math.min((W - ML - MR) / (xb - xa), slim && !Q ? (H_ / 2 - 72) / rout : (H_ - head - foot) / 2 / rout), cy = slim && !Q ? H_ / 2 - 5 : Math.max(head + rout * s, Math.min(Q ? (head + H_ - foot) / 2 : H_ / 2 - 8, H_ - foot - rout * s)), left = ML + Math.max(0, (W - ML - MR) - (xb - xa) * s) / 2;
     const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
     const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
     const xs = NB() > 12 ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs;
@@ -183,7 +183,7 @@
     }
     const half = '<g id="half">' + g + '</g>';
     const axisL = '<line x1="' + (X(xa) - 14) + '" x2="' + (X(xb) + 14) + '" y1="' + cy + '" y2="' + cy + '" stroke="#fff" stroke-width=".7" stroke-dasharray="14 3 2 3" opacity=".6"/>';
-    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left, wk: WK, rout };
+    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left, wk: WK, rout, W, H: H_, leg: o.leg };
   }
   const dims = (e, m, W) => {
     const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;
@@ -229,11 +229,12 @@
     const o = { f, steel: test, wire: A.wire, thick: ['material', 'structure'].includes(st) ? 2 : st === 'cooling' || f === 'press' ? 3 : 1 };
     const tb = f === 'press' && !test ? [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', 'Primary var: ' + FNAME[f] + ', ' + ku('P') + '(abs)'].concat(m.pressNote.map(x => (/^Jacket/.test(x) ? x + ', wall drawn x' + o.thick : x))).join('\n') : [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' && ['mises', 'util'].includes(f) ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + '1.0' + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
     o.lines = tb.split('\n').length;
+    const key = test ? '' : legend(f, m) || keyLegend(f, m); o.leg = !!key; o.room = C.focus ? C.focus.room(m, W, !!key, o.thick > 1) : null;      /* the page's own labels take the place of the sizes of the engine (focus.js) */
     let inner, e = null;
     const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
-    { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + dims(e, m, W) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
+    { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + (o.room ? '' : dims(e, m, W)) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
     C.vpE = e;
-    vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
+    vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + key + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock"' + (o.room ? ' hidden' : '') + '>' + tb + '</div><div class="probe" id="probe" hidden></div>';
     C.wireView(m, e, o);
     C.updateViewCursor();
   };

@@ -295,7 +295,7 @@
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
-  C.scrollToEl = el => { if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 12 - (q('#ctx') ? q('#ctx').offsetHeight + parseFloat(getComputedStyle(q('#ctx')).top || 0) : 32); window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
+  C.scrollToEl = el => { if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 12 - (q('#ctx') ? q('#ctx').offsetHeight + parseFloat(getComputedStyle(q('#ctx')).top || 0) : 32) - parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pin') || 0); window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
   const content = q('#content'); if (content) Object.defineProperty(content, 'scrollTop', { get() { return window.scrollY; }, set(v) { window.scrollTo(0, v); }, configurable: true });
 
   /* ---------------- console: a one-line bar until opened or a message arrives ---------------- */

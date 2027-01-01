@@ -1,0 +1,18 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: the page's numbers on the picture of the engine, and the strip that stays in sight (js/focus.js) */
+.vpf{--ink:#fff;--ink2:#e3eaf4;--axis:#dfe7f2;--crit:#ff8b80;color:#fff}.vpf text{font:12px var(--font)}
+svg.vpf.v3{position:absolute;inset:0;z-index:6;pointer-events:none}svg.vpf.v3 .ft{pointer-events:auto}
+.vpf path.ld{stroke:#fff;stroke-width:1;fill:none}.vpf circle.ld{fill:#fff;stroke:#0e1117;stroke-width:.8}
+.ft rect{fill:#0f1c33;fill-opacity:.9;stroke:#8fa3c2;stroke-width:.8}.ft text{fill:#dbe4f2;font-size:11px;text-anchor:middle}.ft .v{fill:#fff;font-size:12px;font-weight:600}
+.ft.bad rect{fill:#7f1d1d;stroke:#ffb4ab}.ft[data-f]{cursor:pointer}.ft.hot rect{stroke:#ffe27a;stroke-width:2}
+.hi{fill:none;stroke:#ffe27a;stroke-width:2.2}
+.chead.nofield .cs:is(:has(#cseg),:has(#nbseg)){display:none}
+#pin{position:sticky;top:var(--head);z-index:20;height:0;margin:0 -10px}#pin[hidden]{display:none}
+.pin{display:flex;align-items:stretch;background:#fff;border-bottom:1px solid var(--card-line);box-shadow:0 3px 6px #0002;box-sizing:border-box}
+.pin .pv{padding:0;border:0;flex:none;cursor:pointer;background:linear-gradient(180deg,var(--body-top),#6f86a8)}.pin .pv svg,.pin .pv canvas{display:block}
+.pn{display:flex;flex:1;min-width:0;overflow:hidden;align-items:center;padding:0 14px;gap:6px 26px;flex-wrap:wrap}
+.pn div{display:flex;flex-direction:column}.pn span{font-size:11px;color:var(--ink3)}.pn b{font-size:15px}.pn .bad b{color:var(--crit)}
+.vp.vpon :is(.tri,.vtri){display:none}
+.vpf .sm{fill:#e3eaf4;font-size:11px}
+@media (max-width:700px){.pn{padding:0 8px;gap:2px 12px;align-content:center}.pn b{font-size:12.5px}.pn span{font-size:10.5px}}
