@@ -61,9 +61,9 @@ def _run(folder, case, n, p_of_frame):
 def test_the_video_data_holds_every_frame_and_the_mean_of_the_last(tmp_path, startup):
     _run(tmp_path / "r", startup, 20, lambda i: 1e5 * (i + 1))
     m = json.loads(gzip.decompress(movie.packed(tmp_path / "r")))
-    assert len(m["frames"]) == 11 == len(m["times"])          # all up to 0.8 ms, then every eighth and the last
+    assert len(m["frames"]) == len(m["times"]) == 20          # a run with frames this far apart keeps them all
     q = m["quantities"]["p"]
-    byte = np.frombuffer(base64.b64decode(m["steady"]["fields"]["p"]), np.uint8)[0]
+    byte = movie.undiff(m["steady"]["fields"]["p"], m["nr"])[0, 0]
     assert np.exp(np.log(q["lo"]) + byte / 255 * np.log(q["hi"] / q["lo"])) == pytest.approx(18.5, rel=0.02)   # frames 17 to 20 bar
     assert m["steady"]["change"] == pytest.approx(2 / 18.5, rel=1e-3)     # 19.5 against 17.5 bar: not settled, and it says so
     fluid = np.frombuffer(base64.b64decode(m["fluid"]), np.uint8).reshape(m["nr"], m["nx"])
@@ -82,7 +82,28 @@ def test_too_few_frames_and_an_ordinary_run_are_refused(tmp_path, startup):
 def test_the_stored_demo_run_is_complete():
     m = json.loads(gzip.decompress(movie.DEMO.read_bytes()))
     assert m["state"] == "finished" and len(m["frames"]) >= 80 and m["end"] == pytest.approx(cases.STARTUP_FINE[1], rel=1e-2)
-    assert len(base64.b64decode(m["frames"][-1]["mach"])) == m["nx"] * m["nr"]
+    assert movie.undiff(m["frames"][-1]["mach"], m["nr"]).shape == (m["nr"], m["nx"])
+    gaps = np.diff([t for t in m["times"] if t <= movie.EARLY])
+    assert gaps.max() < 4.1e-6                                 # close enough in time that a moving shock glides
+    assert np.diff(m["times"]).max() < 1.1 * movie.LATE
+
+
+def test_a_field_comes_back_from_its_text_in_python_and_in_the_page():
+    rng = np.random.default_rng(1)
+    a = np.vstack((np.zeros(9), np.full(9, 255.0), rng.uniform(-20, 300, (4, 9))))       # jumps over the whole range, and values off the scale
+    s, want = movie._diff(a, 0.0, 255.0), np.clip(np.round(a), 0, 255).astype(np.uint8)
+    assert (movie.undiff(s, 6) == want).all()
+    if shutil.which("node"):
+        js = f"const P = require({json.dumps(str(JS))}); console.log(JSON.stringify([...P.undiff({json.dumps(s)}, 9)]));"
+        assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) == want.ravel().tolist()
+
+
+def test_the_time_between_kept_frames_grows_without_a_jump():
+    t = np.arange(1, 1000) * 4.002e-6
+    k = t[movie._kept(t)]
+    d = np.diff(k)
+    assert d[k[1:] <= movie.EARLY].max() < 4.1e-6 and k[-1] == t[-1] and d.max() < 1.1 * movie.LATE
+    assert np.diff(d[:-1]).max() < 4.1e-6                       # one step of the run at a time
 
 
 def test_the_stored_manifold_streamlines_run_from_the_holes_to_the_passages():
@@ -112,9 +133,9 @@ def test_a_streamline_follows_the_flow_and_stops_at_the_edge():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_the_start_of_the_video_runs_slower():
-    js = f"const P = require({json.dumps(str(JS))}), t = [0.4e-3, 0.8e-3, 0.85e-3]; console.log(JSON.stringify([P.schedule(t), P.rate(t, 1, 20)]));"
-    order, rate = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    assert order == [0, 0, 0, 1, 1, 1, 2, 2] and rate == pytest.approx(0.4e-3 * 20 / 3)
+    js = f"const P = require({json.dumps(str(JS))}), t = [0.4e-3, 0.8e-3, 1.1e-3], u = [4e-6, 8e-6, 12e-6]; console.log(JSON.stringify([P.schedule(t), P.rate(t, 1, 30), P.schedule(u)]));"
+    order, rate, fine = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert order == [0, 0, 0, 1, 1, 1, 2] and rate == pytest.approx(0.4e-3 * 30 / 3) and fine == [0, 1, 2]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -123,3 +144,10 @@ def test_the_field_fades_outside_the_jet_and_stays_whole_in_the_nozzle():
       console.log(JSON.stringify([P.fade(m, 0, 0.03), P.fade(m, 0.15, 0.0), P.fade(m, 0.15, 0.08), P.fade(m, 0.4, 0.0), P.glow(300, 0, 1, 3000), P.glow(3000, 3, 2, 3000), P.still(0), P.still(1), P.closeup(0), P.closeup(0.7), P.closeup(1)]));"""
     inside, axis, side, end, cold, hot, rest, moving, start, held, last = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     assert (inside, axis, side, end) == (1, 1, 0, 0) and cold[3] == 0 and hot[3] == 1 and (rest, moving) == (0, 1) and (start, held, last) == (0, 1, 0)
+
+
+def test_a_field_is_read_between_cells_and_at_the_nearest_cell_outside():
+    x, y = (a.ravel() for a in np.meshgrid(np.linspace(0, 1, 6), np.linspace(0, 1, 5)))
+    y[3] += 1e-16                                            # a cell a hair off the edge of the mesh, as in real runs
+    cells, w = movie._weights(np.column_stack((x, y)), np.array([[0.33, 0.41], [1.0, 1.0], [2.0, 0.5]]))
+    assert ((2 * x + 3 * y)[cells] * w).sum(1) == pytest.approx([0.66 + 1.23, 5.0, 2.0 + 1.5])
