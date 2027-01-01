@@ -106,11 +106,11 @@ def shown_config(cfg) -> dict:
         if isinstance(o, list):
             return [cut(v) for v in o]
         return ntpath.basename(o) if isinstance(o, str) and (posixpath.isabs(o) or re.match(r"[A-Za-z]:[\\/]|\\\\", o)) else o
-    return cut(json.loads(cfg.model_dump_json()))
+    return cut(json.loads(cfg.model_dump_json(exclude={"modes"})))
 
 
 def manifest(cfg) -> dict:
-    code, conf = code_version(), json.loads(cfg.model_dump_json())
+    code, conf = code_version(), json.loads(cfg.model_dump_json(exclude={"modes"}))      # modes: kept for the app, no result depends on them
     return dict(created=datetime.now(timezone.utc).isoformat(), python=platform.python_version(), git=code["git"], code=dict(code),
                 packages={n: _version(n) for n in PACKAGES}, data=dict(data_version()),
                 config_sha256=_sha(json.dumps(conf, sort_keys=True, separators=(",", ":")).encode()), input_files=input_files(cfg),

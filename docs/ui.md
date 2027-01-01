@@ -56,7 +56,7 @@ Type a new value and press Enter. The whole engine is recalculated at once. Each
 
 Click the state to change it. Ctrl+Z and Ctrl+Shift+Z undo and redo any edit, and any change of a state.
 
-The states are not part of the design file. A saved design keeps its ranges, limits and targets in the browser it was saved in, and gets them back when it is opened there again.
+The states are saved in the design file under `modes`, so whoever opens it gets the same ranges, limits and targets. No calculation reads them. Alpha 1 refuses a file that holds them: remove the `modes` block to open it there.
 
 If a value cannot work, its field turns red with the reason under it. The results on screen are then those of the last good design, and a banner says so.
 
