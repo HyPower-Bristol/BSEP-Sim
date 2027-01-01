@@ -257,7 +257,7 @@ The stress in the boss from the coolant pressure and from a tightened taper thre
 Make > Body features adds outside ribs (throat supports) and a scalloped flange (config `body`, everything off by default). It also sets the flange thickness (`flange_t`) and bolt count (`bolts`), which the CAD parts use, and the number of thin ring ribs of the full render (`ring_ribs`). `cad/body.py` makes each one as a signed distance, blends ribs into the wall with the chosen fillet radius and meshes it (`cad/body_shapes.py`). The 3-D view draws those solids, and the Engine assembly, Flange and jacket parts add the same solids in the part builder, so the print checks and volumes include them.
 
 - Ribs are kept between the two manifold rings, so that no passage is filled. The card says when one was shortened.
-- The rim stands 1.5 hole diameters outside the bolt circle (`structures/joints.py`, NASA-STD-5020 [@nasa2012std5020], page 20 and section A.5). It was about one diameter before, so flanges are 6.6 mm wider across with M6 bolts.
+- The rim stands 1.5 hole diameters outside the bolt circle (`structures/joints.py`, NASA-STD-5020, [source](structures-joints.md#assumptions-and-valid-range)). It was about one diameter before, so flanges are 6.6 mm wider across with M6 bolts.
 - Scallop depth is limited so that it does not reach the head ring. The check **Bolt holes to the edge of the flange** takes the shortest way from a hole's centre to the scalloped rim and wants the same 1.5.
 - Where a rib meets a manifold ring, the joint is not blended.
 - The outside ribs (direct stress only) and the scalloped flange are checked under Mount and flange strength. No solver result changes.
