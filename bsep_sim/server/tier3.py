@@ -155,11 +155,8 @@ def flow(cfg, p, ctx):
     d_e = 2 * float(res.contour.r[-1]) * 1e3
     x_crop = (res.contour.x_exit * 1e3 + float(p.get("crop_d", 4.7)) * d_e) if plume else None
     mesh = prep.flow_mesh(field, x_crop, float(p["crop_r"]) * d_e if p.get("crop_r") else None)
-    g = prep.flow_grids(field, x_crop_mm=x_crop, nx=int(min(p.get("nx", 420), 700)),
-                        nr=int(min(p.get("nr", 150), 300)))
-    if p.get("crop_r"):                         # the plume view: rows within crop_r exit diameters of the axis, and the quantities it draws
-        keep = np.abs(g["r"]) <= float(p["crop_r"]) * d_e
-        g["r"], g["grids"] = g["r"][keep], {k: dict(v, z=v["z"][keep]) for k, v in g["grids"].items() if k in ("mach", "T", "p")}
+    # the plume view draws the mesh alone
+    g = {} if p.get("crop_r") else prep.flow_grids(field, x_crop_mm=x_crop, nx=int(min(p.get("nx", 420), 700)), nr=int(min(p.get("nr", 150), 300)))
     from bsep_sim.nozzle import flow_lines
     L = flow_lines.lines(field)
     mm = lambda q: dict(x=np.round(np.asarray(q["x"]) * 1e3, 3), r=np.round(np.asarray(q["r"]) * 1e3, 3))

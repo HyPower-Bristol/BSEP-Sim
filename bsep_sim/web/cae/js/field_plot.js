@@ -9,7 +9,7 @@
                  'diverging' or 'app'            bands  number of colours, else the app's   above, below   colours past hi and lo
      yDown, mirror 'x' or 'y' (the other half across x = 0 or y = 0), view [x0, x1, y0, y1] in mm, h  height in px
      round       false keeps the scale at the ends of v. Otherwise, and without lo and hi, it runs to round values
-     lines (true: contour lines at the ticks of the scale), mesh (cell edges, 'half' for the mirrored half only), marks (highest and lowest value), outline, axes     each true or false
+     lines (true: contour lines at the ticks of the scale), mesh (cell edges, 'half' for the mirrored half only, in the colour meshC), marks (highest and lowest value), outline, axes     each true or false
      ghost { x, y }    the same mesh before it moved, drawn as a dashed outline
      spots [{ x, y, r }]   red rings round places of interest        frame   a red frame, for the close-up of such a place
      over [{ pts [[x, y], ...], c, w, dash, close, fill, label, at [x, y] }]      lines and words on top, in mm
@@ -96,7 +96,7 @@
       gl.uniform1i(u.uLut, 0); gl.uniform1f(u.uNB, pal.length); gl.uniform3f(u.uTick, st ? tk[0].t : 0, st || 1, !o.lines || !st ? 0 : 1); col('uAbove', o.above); col('uBelow', o.below); gl.uniform4f(u.uNone, 0.72, 0.73, 0.75, Math.max(1, k * 0.8)); gl.uniform4f(u.uEdge, 0, 0, 0, 0); gl.uniform4f(u.uS, sx, sy, -T.cx * sx, -T.cy * sy);
       const at = (i, b, n, s, f) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, s, f); }; at(0, this.b.p, 2, 0, 0); at(1, this.b.v, 1, 8, 0); at(2, this.b.v, 1, 8, 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.b.i); this.copies.forEach(m => { gl.uniform4f(u.uM, m[0], m[1], 0, 0); gl.drawElements(gl.TRIANGLES, this.t.length, gl.UNSIGNED_INT, 0); });
-      if (o.mesh && this.E) { if (!this.b.e) this.b.e = buf(gl.ELEMENT_ARRAY_BUFFER, this.E.all); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.b.e); gl.uniform4f(u.uEdge, 0, 0, 0, Math.min(0.5, 0.16 + 0.14 * k)); this.copies.slice(o.mesh === 'half' ? -1 : 0).forEach(m => { gl.uniform4f(u.uM, m[0], m[1], 0, 0); gl.drawElements(gl.LINES, this.E.all.length, gl.UNSIGNED_INT, 0); }); }
+      if (o.mesh && this.E) { if (!this.b.e) this.b.e = buf(gl.ELEMENT_ARRAY_BUFFER, this.E.all); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.b.e); gl.uniform4f(u.uEdge, ...rgb(o.meshC || '#000000'), Math.min(0.5, 0.16 + 0.14 * k)); this.copies.slice(o.mesh === 'half' ? -1 : 0).forEach(m => { gl.uniform4f(u.uM, m[0], m[1], 0, 0); gl.drawElements(gl.LINES, this.E.all.length, gl.UNSIGNED_INT, 0); }); }
       return c;
     }
     draw() {
@@ -121,7 +121,7 @@
         const x = X(o.x[i]), y = Y(o.y[i]), side = x > L + pw * 0.62 ? -1 : 1, yy = y + 17 > Tp + ph - 8 ? y - 13 : Math.max(y, Tp) + 13; if (x < L - 1 || x > L + pw + 1 || y < Tp - 1 || y > Tp + ph + 1) return; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1.6; g.stroke(); font(12, 1); say(t + this.txt(i === this.ends.b ? this.ends.hi : this.ends.lo), x + side * 9, yy + 4, side > 0 ? 'left' : 'right', '#111', 'rgba(255,255,255,.9)'); });
       if (o.frame) { g.strokeStyle = '#d3232a'; g.lineWidth = 2.5; g.strokeRect(L, Tp, pw, ph); } else if (ax) { g.beginPath(); g.moveTo(L - 0.5, Tp); g.lineTo(L - 0.5, Tp + ph + 0.5); g.lineTo(L + pw, Tp + ph + 0.5); g.stroke(); }
       g.strokeStyle = ink2; g.lineWidth = 1; if (ax) {
-        const f = KIND.Lmm.to, d = m => f(m * 1e-3), un = ku('Lmm'), a = T.inv([L, Tp + ph]), b = T.inv([L + pw, Tp]), one = d(1), tick = (p, q_, n) => { const l = niceTicks(Math.min(p, q_) * one, Math.max(p, q_) * one, n), e = l.length > 1 ? clampN(Math.ceil(-Math.log10(l[1] - l[0]) - 1e-9), 0, 4) : 1; return l.map(t => [t / one, fmt(t, e)]); }; font(11.5); g.beginPath();
+        const f = KIND.Lmm.to, d = m => f(m * 1e-3), un = ku('Lmm'), a = T.inv([L, Tp + ph]), b = T.inv([L + pw, Tp]), one = d(1), tick = (p, q_, n) => { const l = niceTicks(Math.min(p, q_) * one, Math.max(p, q_) * one, n), e = l.length > 1 ? clampN(Math.ceil(-Math.log10(l[1] - l[0]) - 1e-9), 0, 4) : 1; return l.map(t => [t / one, fmt(+t.toFixed(e) || 0, e)]); }; font(11.5); g.beginPath();
         tick(a[0], b[0], clampN(Math.round(pw / 55), 3, 8)).forEach(([x, t]) => { const p = X(x); if (p < L - 1 || p > L + pw + 1) return; g.moveTo(p, Tp + ph); g.lineTo(p, Tp + ph + 4); say(t, p, Tp + ph + 16, 'center'); }); tick(a[1], b[1], clampN(Math.round(ph / 46), 2, 9)).forEach(([y, t]) => { const p = Y(y); if (p < Tp - 1 || p > Tp + ph + 1) return; g.moveTo(L - 4, p); g.lineTo(L, p); say(t, L - 7, p + 4, 'right'); }); g.stroke();
         say((o.xname ? o.xname + ' ' : '') + '[' + un + ']', L + pw / 2, h - 5, 'center'); g.save(); g.translate(11, Tp + ph / 2); g.rotate(-Math.PI / 2); say((o.yname ? o.yname + ' ' : '') + '[' + un + ']', 0, 0, 'center'); g.restore();
       }

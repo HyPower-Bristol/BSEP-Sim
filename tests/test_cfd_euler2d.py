@@ -129,8 +129,8 @@ def test_the_picture_mesh_is_one_mesh_with_the_values_of_the_cells():
         xc, rc = 0.25 * (x[1:, 1:] + x[:-1, 1:] + x[1:, :-1] + x[:-1, :-1]), 0.25 * (r[1:, 1:] + r[:-1, 1:] + r[1:, :-1] + r[:-1, :-1])
         return dict(name=name, x=x, r=r, mach=1 + xc + 2 * rc)
     m = E.mesh(SimpleNamespace(blocks=[block("chamber_fill", 0.0), block("nozzle", 1.0)]), ("mach",))
-    assert len(m["x"]) == 17 * 7 and m["tri"].shape == (2 * 2 * 8 * 6, 3)              # the shared edge once
+    assert len(m["x"]) == 17 * 7 and m["quads"].shape == (2 * 8 * 6, 4)              # the shared edge once
     v, inner = m["values"]["mach"], (m["x"] > 0.01) & (m["x"] < 1.99) & (m["r"] > 0.01)
     assert v[inner] == pytest.approx((1 + m["x"] + 2 * m["r"])[inner], abs=1e-9)        # exact for a straight field, on the wall too
-    a, b, c = (np.column_stack((m["x"], m["r"]))[m["tri"][:, k]] for k in range(3))
-    assert 0.5 * abs(np.cross(b - a, c - a)).sum() == pytest.approx(2.0)
+    x, r = (m[k][m["quads"]] for k in ("x", "r"))
+    assert 0.5 * (x * np.roll(r, -1, 1) - r * np.roll(x, -1, 1)).sum() == pytest.approx(2.0)          # every cell once, all one way round

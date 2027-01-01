@@ -264,14 +264,16 @@ def cut(eng):
 
 def test_the_cut_meets_the_channels_where_the_helix_puts_them(cut):
     res, r, d, win = cut
-    ch, n = res.circuits[0]["channels"], r.maps["n_channels"]
-    mid = np.sort([c["x"].mean() for c in d["channels"] if c["x"].min() > win[0] * 1e-3 and c["x"].max() < win[1] * 1e-3])
+    n = r.maps["n_channels"]
+    mid = np.sort([0.5 * (c["x"].min() + c["x"].max()) for c in d["channels"] if c["side"] >= 0 and c["x"].min() > win[0] * 1e-3 and c["x"].max() < win[1] * 1e-3])
     assert len(mid) >= 3
+    turns = []
     for a, b in zip(mid, mid[1:]):                                       # one pitch of angle between two channels of the cut
         x = np.linspace(a, b, 400)
         s = np.hypot(np.gradient(x), np.gradient(np.interp(x, res.contour.x, res.contour.r)))
-        turn = np.sum(np.tan([ch.helix(v) for v in x]) * s / (np.interp(x, res.contour.x, res.contour.r) + r.maps["liner"]))
-        assert turn == pytest.approx(2 * np.pi / n, rel=0.08)
+        turn = np.sum(math.tan(r.maps["beta"]) * s / (np.interp(x, res.contour.x, res.contour.r) + r.maps["liner"]))
+        turns.append(turn * n / (2 * np.pi))
+    assert turns == pytest.approx(np.ones(len(turns)), abs=0.15) and np.mean(turns) == pytest.approx(1, abs=0.05)       # the middle of an outline lies a little off its centre line
 
 
 def test_the_picture_shows_the_solved_temperatures(cut):
@@ -291,3 +293,16 @@ def test_the_drawn_grid_stays_in_the_metal(cut):
     gas = [Polygon(np.column_stack((c["x"], c["r"]))).buffer(-2e-5) for c in d["channels"]]
     assert all(g.is_valid and g.area > 0 for g in gas)
     assert not any(LineString(v).intersects(g) for v in d["mesh"][::7] for g in gas)
+
+
+def test_odd_counts_and_straight_channels(cut, eng):
+    """An odd number of channels puts the lower cut half a pitch from the upper one. A cut along a straight channel shows that one alone."""
+    res, r, d, win = cut
+    assert r.maps["n_channels"] % 2 == 1
+    up, low = (sorted(c["x"].mean() for c in d["channels"] if c["side"] == k) for k in (1, -1))
+    inside = [v for v in low if up[0] < v < up[-1]]
+    assert len(up) >= 3 and inside and all(min(abs(v - u) for u in up) > 0.25 * np.min(np.diff(up)) for v in inside)
+    assert not np.allclose(d["windows"][0]["T"], d["windows"][0]["T_low"])
+    runs, _ = cs.solve_jacket(res, "fast", windows=[win], return_field=True, helix=0.0)
+    one = cs.wall_section(runs, res.contour)["channels"]
+    assert len(one) == 1 and one[0]["side"] == 1 and np.ptp(one[0]["x"]) == pytest.approx(38e-3, rel=0.05)

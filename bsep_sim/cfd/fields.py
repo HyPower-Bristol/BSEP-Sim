@@ -91,7 +91,7 @@ def png(f, out):
     side = min(max(5.2 * wide + 1.6, 3.6), 11)
     fig = Figure(figsize=(11, len(qs) * min(max(9.2 / wide + 1, 2.4), 5)) if stacked else (len(qs) * side, 5.8 if wide < 1.8 else 9.2 / wide + 1.2), dpi=200, layout="constrained")
     FigureCanvasAgg(fig)
-    with rc_context({"font.family": ["Arial", "Liberation Sans", "DejaVu Sans"]}):
+    with rc_context({"font.family": ["Arial", "DejaVu Sans"]}):
         for i, (k, q) in enumerate(qs.items()):
             ax = fig.add_subplot(len(qs) if stacked else 1, 1 if stacked else len(qs), i + 1)
             lo, hi = q.get("range", (None, None))

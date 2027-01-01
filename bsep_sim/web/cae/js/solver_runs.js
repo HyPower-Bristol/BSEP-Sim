@@ -83,7 +83,16 @@
   const picHTML = () => {
     const j = S.job; if (!j) return ''; const ps = j.planes || []; if (!ps.length) return '<div class="empty">' + (P.live(j.state) ? 'The first picture comes when the solver writes its fields.' : 'This run has written no fields.') + '</div>';
     const p = ps.find(x => x.name === S.planeName) || ps[0];
-    return (ps.length > 1 ? '<div class="seg" data-rnplane="1">' + ps.map(x => '<button data-v="' + H(x.name) + '" class="' + (x === p ? 'on' : '') + '">' + H(x.title) + '</button>').join('') + '</div>' : '') + '<img class="rn-pic" alt="' + H(p.title) + ', pressure and speed" src="/api/cfd/jobs/' + encodeURIComponent(j.id) + '/fields/' + encodeURIComponent(p.name) + '?format=png&t=' + S.picAt + '"><div class="hint">' + H(p.title) + ', pressure in bar and speed.</div>';
+    return (ps.length > 1 ? '<div class="seg" data-rnplane="1">' + ps.map(x => '<button data-v="' + H(x.name) + '" class="' + (x === p ? 'on' : '') + '">' + H(x.title) + '</button>').join('') + '</div>' : '') + '<div class="rn-pic" data-rnpic="' + H(p.name) + '"><div class="empty">Reading the picture.</div></div><div class="hint">' + H(p.title) + '. <a href="/api/cfd/jobs/' + encodeURIComponent(j.id) + '/fields/' + encodeURIComponent(p.name) + '?format=png" download="' + H(j.id + '-' + p.name) + '.png">PNG</a></div>';
+  };
+  /* the fields of the plane on the screen, read again when the solver has written new ones. A quantity has a plot of its own, and a new time keeps its zoom */
+  const DISP = { p: () => ({ unit: ku('P'), disp: v => KIND.P.to(v * 1e5) }), temperature: () => ({ unit: ku('T'), disp: KIND.T.to, map: 'heat', dec: 0 }) };
+  const drawPic = async () => {
+    const h = q('#rnPic [data-rnpic]'); if (!h || !S.job) return; const id = S.sel, key = [id, h.dataset.rnpic, S.picAt].join('|'); let d = S.fld && S.fld.key === key ? S.fld.d : null;
+    if (!d) { if (S.fldBusy === key) return; S.fldBusy = key; try { d = await get('/jobs/' + encodeURIComponent(id) + '/fields/' + encodeURIComponent(h.dataset.rnpic)); S.fld = { key, d }; } catch (e) { if (h.isConnected && !h._plots) h.innerHTML = '<div class="empty">The first picture comes when the solver writes its fields.</div>'; } S.fldBusy = null; if (!d || !h.isConnected || S.sel !== id) return; }
+    const qs = Object.entries(d.quantities), a = C.ends(d.x), b = C.ends(d.y), wide = (a[1] - a[0]) / ((b[1] - b[0]) || 1), ax = d.labels.map(t => t.replace(', mm', '')), now = [key, JSON.stringify(U), A.cmap, C.NB(), h.clientWidth].join('|'); if (h._now === now) return; h._now = now;
+    if (!h._plots) { h._plots = true; h.innerHTML = '<div class="fpics">' + qs.map(([k, o]) => '<figure class="' + (qs.length > 1 && wide < 2.5 ? 'half' : '') + '"><figcaption>' + H(P.words(o.label)) + '</figcaption><div data-rnq="' + H(k) + '"></div></figure>').join('') + '</div>'; }
+    qs.forEach(([k, o]) => { const e = h.querySelector('[data-rnq="' + k + '"]'), r = o.range || []; if (!e) return; C.fieldPlot(e, Object.assign({ x: d.x, y: d.y, tri: d.triangles, v: d[k], lo: r[0], hi: r[1], name: k === 'p' ? 'Pressure' : P.words(k), unit: o.unit, map: 'field', marks: qs.length === 1, xname: ax[0], yname: ax[1], h: Math.round(Math.max(170, Math.min(420, (e.clientWidth - 148) / wide + 46))), aria: P.words(o.label) }, DISP[k] ? DISP[k]() : {})); });
   };
   const tabHTML = () => {
     const j = S.job, r = S.res; if (!j) return ''; if (!r) return '<div class="empty">' + H(S.resErr || (P.live(j.state) ? 'The comparison comes with the first results.' : 'No results yet.')) + '</div>';
@@ -137,7 +146,7 @@
         + '<div class="xyt" id="rn-log">' + cap('cfd-runs', 'Solver log', '') + '<div class="cbd"><details id="rnLogD"><summary>Last lines</summary><pre id="rnLog"></pre></details></div></div></div>';
       q('#rnLogD').addEventListener('toggle', () => { if (q('#rnLogD').open) readLog(); });
     }
-    put('rnHead', headHTML()); put('rnPic', picHTML()); put('rnTab', tabHTML()); put('rnList', listHTML()); put('rnForm', formHTML()); const key = JSON.stringify([S.sel, S.hist && S.hist.residuals.iteration.length, S.hist && S.hist.residuals.iteration.slice(-1), q('#rnRes').clientWidth]); if (key !== S.histKey) { S.histKey = key; drawHist(); }
+    put('rnHead', headHTML()); put('rnPic', picHTML()); drawPic(); put('rnTab', tabHTML()); put('rnList', listHTML()); put('rnForm', formHTML()); const key = JSON.stringify([S.sel, S.hist && S.hist.residuals.iteration.length, S.hist && S.hist.residuals.iteration.slice(-1), q('#rnRes').clientWidth]); if (key !== S.histKey) { S.histKey = key; drawHist(); }
   };
   const readLog = async () => { const e = q('#rnLog'); if (!e || !S.sel) return; try { const d = await get('/jobs/' + encodeURIComponent(S.sel) + '/log'); e.textContent = d.text || 'Empty.'; e.scrollTop = e.scrollHeight; } catch (x) { e.textContent = x.message; } };
 
@@ -172,8 +181,6 @@
     if (k === 'stop') act(k, '', async () => { await post('/jobs/' + encodeURIComponent(S.sel) + '/stop'); S.msg = 'The solver writes its fields and ends at the next iteration.'; await readJob(false); });
     if (k === 'start') act(k, '', async () => { await post('/jobs/' + encodeURIComponent(S.sel) + '/start', { where: S.job.where || 'local' }); await readList(); await readJob(false); });
   });
-  /* the server has no picture before the solver has written its first fields: words in its place, and the next look asks again */
-  document.addEventListener('error', e => { const i = e.target; if (!i || !i.classList || !i.classList.contains('rn-pic')) return; const h = q('#rnPic'); if (h) { h._h = null; h.innerHTML = '<div class="empty">The first picture comes when the solver writes its fields.</div>'; } }, true);
   document.addEventListener('keydown', e => { if (on() && (e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.rnj) { e.preventDefault(); pick(e.target.dataset.rnj); } });
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rnf; if (!k || e.target.tagName !== 'INPUT') return; S.form[k] = e.target.value; const m = formError(); e.target.classList.toggle('bad', !!m && m.startsWith(RANGE[k][2])); if (k === 'cells' || k === 'iters') S.pred = null; });
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.rnf; if (!k || e.target.tagName !== 'SELECT') return; S.form[k] = e.target.value; if (k === 'src') { S.pred = null; if (S.form.src.startsWith('engine:')) S.form.where = 'local'; } S.err = S.msg = ''; e.target.blur(); draw(); });

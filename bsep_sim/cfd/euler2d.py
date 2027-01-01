@@ -620,16 +620,15 @@ def _node_values(q):
 
 
 def mesh(field, quantities=("mach", "p", "T", "rho", "speed")):
-    """The solver's own mesh as one triangle mesh of the half plane r >= 0, for a picture at the full resolution of the solution:
-    dict(x, r (node positions, m), tri (n, 3), values {quantity: one value a node}). Nodes that two blocks share are one node, so
+    """The solver's own mesh as one mesh of the half plane r >= 0, for a picture at the full resolution of the solution:
+    dict(x, r (node positions, m), quads (n, 4), values {quantity: one value a node}). Nodes that two blocks share are one node, so
     there is no seam. A node holds the mean of the cells around it. On the wall the values are carried on in a straight line from the
     last two cells (not in the plume, whose edges hold jumps)."""
-    X, R, tri, count, sums, n0 = [], [], [], [], {q: [] for q in quantities}, 0
+    X, R, quads, count, sums, n0 = [], [], [], [], {q: [] for q in quantities}, 0
     for b in field.blocks:
         ni, nj = b["x"].shape
         k = n0 + np.arange(ni * nj).reshape(ni, nj)
-        a, bb, c, d = (k[s].ravel() for s in (np.s_[:-1, :-1], np.s_[1:, :-1], np.s_[1:, 1:], np.s_[:-1, 1:]))
-        tri += [np.stack((a, bb, c), 1), np.stack((a, c, d), 1)]
+        quads.append(np.stack([k[s].ravel() for s in (np.s_[:-1, :-1], np.s_[1:, :-1], np.s_[1:, 1:], np.s_[:-1, 1:])], 1))
         X.append(b["x"].ravel())
         R.append(b["r"].ravel())
         n = np.full((ni, nj), 4.0)
@@ -647,7 +646,7 @@ def mesh(field, quantities=("mach", "p", "T", "rho", "speed")):
     _, first, same = np.unique(np.round(np.column_stack((X, R)) / size), axis=0, return_index=True, return_inverse=True)
     same = same.ravel()
     total = np.bincount(same, count)
-    return dict(x=X[first], r=R[first], tri=same[np.concatenate(tri)],
+    return dict(x=X[first], r=R[first], quads=same[np.concatenate(quads)],
                 values={q: np.bincount(same, np.concatenate(v)) / total for q, v in sums.items()})
 
 

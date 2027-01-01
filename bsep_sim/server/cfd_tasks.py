@@ -100,9 +100,9 @@ def _picture(runs, contour):
     """cht.wall_section for the app: mm and K, rounded to what a screen shows."""
     d, mm = cht.wall_section(runs, contour), lambda v: np.round(np.asarray(v) * 1e3, 4)
     k = lambda v: np.round(np.asarray(v), 1)                                      # noqa: E731
-    return dict(windows=[dict(x=mm(w["x"]), r=mm(w["r"]), ex=np.round(w["ex"], 5), er=np.round(w["er"], 5), H=mm(w["H"]), T=k(w["T"]), x_hot=mm(w["x_hot"]),
+    return dict(windows=[dict(x=mm(w["x"]), r=mm(w["r"]), ex=np.round(w["ex"], 5), er=np.round(w["er"], 5), H=mm(w["H"]), T=k(w["T"]), T_low=k(w["T_low"]) if w["n_channels"] % 2 else None, x_hot=mm(w["x_hot"]),
                               r_hot=mm(w["r_hot"]), hot=k(w["hot"]), n_channels=w["n_channels"]) for w in d["windows"]],
-                channels=[dict(x=mm(c["x"]), r=mm(c["r"]), T=round(c["T"], 1)) for c in d["channels"]], mesh=[mm(v) for v in d["mesh"]])
+                channels=[dict(x=mm(c["x"]), r=mm(c["r"]), T=round(c["T"], 1), side=c["side"]) for c in d["channels"]], mesh=[mm(v) for v in d["mesh"]])
 
 
 def cht_jacket(cfg, p, ctx):

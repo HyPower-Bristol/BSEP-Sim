@@ -57,17 +57,17 @@ def _sig(v, n=5):
 
 
 def flow_mesh(field, x_crop_mm=None, r_crop_mm=None):
-    """The mesh of the solver for the pictures (euler2d.mesh) in the units of flow_grids: x, r in mm (r >= 0), triangles and one value
-    a node. The crops leave out the triangles that lie wholly outside."""
+    """The mesh of the solver for the pictures (euler2d.mesh) in the units of flow_grids: x, r in mm (r >= 0), the four nodes of every cell and one
+    value a node. The crops leave out the cells that lie wholly outside."""
     from bsep_sim.cfd import euler2d
     m = euler2d.mesh(field, tuple(QUANTITIES))
-    x, r, t = m["x"] * 1e3, m["r"] * 1e3, m["tri"]
+    x, r, t = m["x"] * 1e3, m["r"] * 1e3, m["quads"]
     if x_crop_mm is not None:
         t = t[x[t].min(1) < x_crop_mm]
     if r_crop_mm is not None:
         t = t[r[t].min(1) < r_crop_mm]
     used, t = np.unique(t, return_inverse=True)
-    return dict(x=np.round(x[used], 4), r=np.round(r[used], 4), tri=t.ravel(),
+    return dict(x=np.round(x[used], 4), r=np.round(r[used], 4), quads=t.ravel(),
                 v={q: _sig(m["values"][q][used] * f) for q, (_, _, f) in QUANTITIES.items()})
 
 

@@ -7,11 +7,8 @@
 (function (root) {
   /* ---- pure part, tested in node (tests/test_cfd_video.py) ---- */
   const bytes = s => (typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, 'base64')));
-  const MAPS = typeof module !== 'undefined' && module.exports ? require('./colour_maps.js') : root.CAE.MAPS;
   const P = {
     bytes,
-    /* temperature in inferno, everything else in viridis */
-    table: key => (key === 'T' ? MAPS.inferno : MAPS.viridis),
     UP: 3,
     /* a field of bytes (nr rows from the axis outwards, nx columns) on a grid UP times finer, as floats: a smooth curve through the stored points (Catmull-Rom), first
        along the rows and then across them. The axis is a mirror. wall[i]: the last row in the gas at column i. Rows above it repeat it, so that no colour of the
@@ -101,14 +98,16 @@
 
   /* ---- drawing on any canvas ---- */
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  /* 256 colours of a quantity: inferno for the temperature and viridis for the rest, or the rainbow (field_plot.js) */
+  const tables = {}, table = key => { const k = A.cmap + (key === 'T'); return tables[k] || (tables[k] = C.fieldPal(key === 'T' ? 'heat' : 'field', 256).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))); };
   const field = (m, key, f) => (f < 0 ? m.S : m.F[f])[key], isLook = key => !!LOOKS[key];
   /* the last row in the gas at each column */
   const wallRow = m => m.wr || (m.wr = Int32Array.from({ length: m.nx }, (_, i) => { let j = 0; while (j < m.nr - 1 && m.fluidB[(j + 1) * m.nx + i]) j++; return j; }));
   /* the field of one frame (-1: settled) as a picture of the half plane, r upwards, or of both halves. soft: faded to nothing at the edges and where the gas outside is at rest */
   const image = (m, key, f, both, soft) => {
-    const id = key + ':' + f + ':' + both + ':' + soft; let c = m.cache.get(id); if (c) return c;
+    const id = A.cmap + key + ':' + f + ':' + both + ':' + soft; let c = m.cache.get(id); if (c) return c;
     const up = k => P.finer(field(m, k, f), m.nx, m.nr, wallRow(m)), glow = key === 'glow', A0 = glow ? null : up(key), M = soft && !(key === 'schlieren') && key !== 'p' || glow ? (key === 'mach' ? A0 : up('mach')) : null, T = glow ? up('T') : null, pr = glow ? up('p') : null, { nx, nr } = A0 || M;
-    const h = both ? 2 * nr - 1 : nr, Q = m.quantities, tab = isLook(key) ? null : P.table(key); c = canvas(nx, h); const g = c.getContext('2d'), d = g.createImageData(nx, h), D = d.data, xs = i => m.x0 + (m.x1 - m.x0) * i / (nx - 1);
+    const h = both ? 2 * nr - 1 : nr, Q = m.quantities, tab = isLook(key) ? null : table(key); c = canvas(nx, h); const g = c.getContext('2d'), d = g.createImageData(nx, h), D = d.data, xs = i => m.x0 + (m.x1 - m.x0) * i / (nx - 1);
     if (soft && !m.alpha) m.alpha = Float32Array.from({ length: nx * nr }, (_, k) => P.fade(m, xs(k % nx), m.r1 * Math.floor(k / nx) / (nr - 1)));
     const out = Array.from({ length: nx }, (_, i) => xs(i) > m.x_exit), stop = Array.from({ length: nx }, (_, i) => (out[i] ? nr : (wallRow(m)[Math.floor(i / P.UP)] + 3) * P.UP));
     for (let j = 0; j < nr; j++) for (let i = 0; i < nx; i++) {
@@ -128,7 +127,7 @@
   const seg = (g, x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   /* the colour scale: upright and as tall as the field, or lying under a 3-D view */
   const scale = (g, key, Q, x, y, w, h) => {
-    const up = h > w, tab = P.table(key), L = up ? g.createLinearGradient(0, y + h, 0, y) : g.createLinearGradient(x, 0, x + w, 0); for (let i = 0; i < 256; i++) L.addColorStop(i / 255, 'rgb(' + tab[i] + ')'); g.fillStyle = L; g.fillRect(x, y, w, h); g.strokeStyle = LINE; g.lineWidth = 1.5;
+    const up = h > w, tab = table(key), L = up ? g.createLinearGradient(0, y + h, 0, y) : g.createLinearGradient(x, 0, x + w, 0); for (let i = 0; i < 256; i++) L.addColorStop(i / 255, 'rgb(' + tab[i] + ')'); g.fillStyle = L; g.fillRect(x, y, w, h); g.strokeStyle = LINE; g.lineWidth = 1.5;
     for (const [v, t] of P.ticks(Q, up ? 7 : 6)) if (up) { seg(g, x + w, y + h - t * h, x + w + 8, y + h - t * h); text(g, num3(v), x + w + 14, y + h - t * h + 7, 21); } else { seg(g, x + t * w, y + h, x + t * w, y + h + 8); text(g, num3(v), x + t * w, y + h + 30, 21, INK, 'center'); }
     if (!up) return text(g, name(Q), x, y - 12, 22); g.save(); g.translate(x - 12, y + h / 2); g.rotate(-Math.PI / 2); text(g, name(Q) + (Q.log ? ', log scale' : ''), 0, 0, 21, INK, 'center'); g.restore();
   };
@@ -234,7 +233,7 @@
   const NO3D = g => text(g, 'This view needs WebGL, which this browser does not give.', W / 2, 540, 28, INK, 'center');
   /* a cutaway of the settled flow that swings about the upright axis */
   const turned = (g, m, key, phase, cv) => {
-    const k = cv.width / W, pic = C.flow3d.cutaway(m, { w: cv.width, h: cv.height, s: 1700 / (m.x1 - m.x0) * k, off: [0, 10 * k], yaw: -0.45 + 0.6 * Math.sin(TAU * phase), pitch: 0.36, picture: image(m, key, -1, false, true), skin: isLook(key) ? null : m['skin_' + key] || (m['skin_' + key] = skin(m, key)), table: P.table(key), key });
+    const k = cv.width / W, pic = C.flow3d.cutaway(m, { w: cv.width, h: cv.height, s: 1700 / (m.x1 - m.x0) * k, off: [0, 10 * k], yaw: -0.45 + 0.6 * Math.sin(TAU * phase), pitch: 0.36, picture: image(m, key, -1, false, true), skin: isLook(key) ? null : m['skin_' + key] || (m['skin_' + key] = skin(m, key)), table: table(key), key });
     if (pic) g.drawImage(pic, 0, 0, W, TALL); else NO3D(g); if (!isLook(key)) text(g, 'Outer side of the jet: where the gas passes Mach 1. The cut shows the field.', W - 40, 1010, 21, DIM, 'right');
   };
 
@@ -248,7 +247,7 @@
     const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase * 1.6 + 0.3, th = Math.atan2(m.focus[2], m.focus[1]), k = cv.width / W;
     let turnTo = -Math.PI / 2 - th - wide; turnTo -= TAU * Math.round(turnTo / TAU);     /* the passage comes to the front by the shorter way round */
     const spin = wide + turnTo * z, tilt = mix(0.82, 0.62), c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 470 / m.R * mix(1, 3.6), R = [[0, c, -sn], [st, ct * sn, ct * c], [ct, -st * sn, -st * c]];     /* right, up, towards the viewer */
-    const f = R.map(r => r[1] * m.focus[1] + r[2] * m.focus[2]), pic = C.flow3d.manifold(m, { w: cv.width, h: cv.height, R, centre: [m.xc, 0, 0], s: s * k, off: [-f[0] * s * z * k, (mix(0, -20) + f[1] * s * z) * k], deep: 3 * m.R, table: P.table('v'), at: phase * 13, gap: m.period / 4, top: m.v_top, tube: 0.16 });
+    const f = R.map(r => r[1] * m.focus[1] + r[2] * m.focus[2]), pic = C.flow3d.manifold(m, { w: cv.width, h: cv.height, R, centre: [m.xc, 0, 0], s: s * k, off: [-f[0] * s * z * k, (mix(0, -20) + f[1] * s * z) * k], deep: 3 * m.R, table: table('v'), at: phase * 13, gap: m.period / 4, top: m.v_top, tube: 0.16 });
     if (pic) g.drawImage(pic, 0, 0, W, TALL); else NO3D(g);
     const band = g.createLinearGradient(0, 0, 0, 190); band.addColorStop(0.65, BG); band.addColorStop(1, 'rgba(13,17,23,0)'); g.fillStyle = band; g.fillRect(0, 0, W, 190);    /* the close-up runs under the title */
     if (z > 0.9) text(g, 'Close-up: jacket channels into the ring, and one passage out', 40, 150, 28);

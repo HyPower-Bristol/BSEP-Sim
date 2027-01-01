@@ -576,7 +576,8 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
     The cut runs through the axis, so it meets one helical channel after another. `windows`: for each run the stations x, r of the hot face with
     the outward normal (ex, er) and the thickness H of the wall, T (stations, nz) from the hot face to the outer face, and the hot face behind
     the cut, hot (every second station, nc values over one pitch). Metal values are carried on into the channels, which are drawn over them:
-    `channels` holds each outline (x, r) and the bulk temperature of the coolant in it. `mesh`: the lines of the solver's grid in the cut between
+    `channels` holds each outline (x, r), the bulk temperature of the coolant in it and the side of the axis it is on (1 up, -1 down, 0 both).
+    With an odd number of channels the lower cut differs from the upper one: T_low. `mesh`: the lines of the solver's grid in the cut between
     the stations x_close (default: about one throat radius to both sides of the throat). Nothing here is solved again: values are read off the grid in straight lines between cell centres."""
     from scipy.ndimage import distance_transform_edt, map_coordinates
     from shapely.geometry import LineString, Polygon
@@ -621,17 +622,20 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
 
         m = np.interp(x, mp["x_prof"], mp["m_prof"])
         H = np.interp(m, m_s[::-1], H_s[::-1])
-        i, j = place(m)
+        odd = mp["n_channels"] % 2                                              # then the lower cut is half a pitch round from the upper one
         z = np.linspace(0.0, 1.0, nz)[None, :] * H[:, None]
         k = np.where(z < dy / 2, z / (dy / 2), 1 + (z - dy / 2) / dy)
         one = np.ones_like(z)
-        Tz = map_coordinates(T, [i[:, None] * one, (j[:, None] * mp["nn"] - 0.5) * one, k], order=1, mode="nearest")
+        cuts = []
+        for c in (0.0, 0.5)[:1 + odd]:
+            i, j = place(m, c)
+            cuts.append(map_coordinates(T, [i[:, None] * one, (j[:, None] * mp["nn"] - 0.5) * one, k], order=1, mode="nearest"))
         r, ex, er, _, _ = point(x, 0.0)
         # the hot face behind the cut, over one pitch
         xh, mh = x[::2], m[::2]
         i, j = place(mh[:, None], (np.arange(nc) / nc)[None, :])
         Th = map_coordinates(hot, [i, j * mp["nn"] - 0.5], order=1, mode="nearest")
-        windows.append(dict(x=x, r=r, ex=ex, er=er, H=H, T=Tz, x_hot=xh, r_hot=np.interp(xh, cx, cr), hot=Th, n_channels=int(mp["n_channels"])))
+        windows.append(dict(x=x, r=r, ex=ex, er=er, H=H, T=cuts[0], T_low=cuts[-1], x_hot=xh, r_hot=np.interp(xh, cx, cr), hot=Th, n_channels=int(mp["n_channels"])))
 
         # the channels in the cut
         rr, E = f["fillet"], _offset_vertices(f["V"], f["fillet"])
@@ -646,11 +650,11 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
         to_x = lambda mm: np.interp(mm, mp["m_prof"], mp["x_prof"])       # noqa: E731
         if sb < 1e-6:                                                           # straight channels: the cut runs along the middle of one
             edge = [point(x, np.interp(m, m_s[::-1], e[::-1]))[3:] for e in (f["V"][:, :, 1].min(1), f["V"][:, :, 1].max(1))]
-            own.append((np.r_[edge[0][0], edge[1][0][::-1]], np.r_[edge[0][1], edge[1][1][::-1]], float(np.mean(f["Tb"]))))
+            own.append((np.r_[edge[0][0], edge[1][0][::-1]], np.r_[edge[0][1], edge[1][1][::-1]], float(np.mean(f["Tb"])), 1 if odd else 0))
         else:
             m_lo, m_hi = np.interp([x_lo, x_hi], mp["x_prof"], mp["m_prof"])
             k = np.arange(rings.shape[1])
-            for q in range(int(np.floor(wound[0])) - 1, 2):
+            for q in np.arange(int(np.floor(wound[0])) - 1, 2, 0.5 if odd else 1.0):
                 mc, n = np.full(len(k), float(np.interp(-q, -wound[::-1], m_f[::-1]))), np.zeros(len(k))
                 if not wound[0] - 1 < q < wound[-1] + 1:
                     continue
@@ -661,8 +665,8 @@ def wall_section(runs, contour, x_close=None, nz=36, dx=(0.35e-3, 0.09e-3), nc=2
                     mc = np.interp(q + n / pitch(mc), wound, m_f)
                 if mc.max() > m_lo and mc.min() < m_hi:
                     xx, rx = point(np.clip(to_x(mc), x_lo, x_hi), rings[a, k, 1])[3:]
-                    own.append((xx, rx, float(f["Tb"][int(np.median(a))])))
-        channels += [dict(x=a, r=b, T=t) for a, b, t in own]
+                    own.append((xx, rx, float(f["Tb"][int(np.median(a))]), 0 if not odd else 1 if q == int(q) else -1))
+        channels += [dict(x=a, r=b, T=t, side=c) for a, b, t, c in own]
 
         # the grid of the solver in the cut: layers along the wall, and the sides of the cells across it
         a, b = max(x_lo, x_close[0]), min(x_hi, x_close[1])
