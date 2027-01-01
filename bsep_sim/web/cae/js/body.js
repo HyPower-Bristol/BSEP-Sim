@@ -21,7 +21,7 @@
   };
   /* after the table is on the page: the keys by the names of their boxes, and the boxes that are empty in yellow */
   C.checkInputs = box => {
-    if (!box) return; const find = k => { const [a, b] = k.split('.'); return box.querySelector('[' + BOX[a] + '="' + b + '"]'); }, name = k => { const e = find(k), l = e && e.closest('label'), s = l && q('span', l); return s ? (s.firstChild.textContent || '').replace(/,? \(blank.*|, \S+$/, '') : C.cap(k.split('.')[1].replace(/_/g, ' ')); };
+    if (!box) return; const find = k => { const [a, b] = k.split('.'); return box.querySelector('[' + BOX[a] + '="' + b + '"]'); }, name = k => { const e = find(k), l = e && e.closest('label'), s = l && q('span', l); return s ? (s.firstChild.textContent || '').replace(/,? \(blank.*|, \S+$/, '') : k.split('.')[1].replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); };
     box.querySelectorAll('[data-ckgo]').forEach(b => { const e = find(b.dataset.ckgo); b.textContent = name(b.dataset.ckgo); if (e) e.classList.add('miss'); else b.disabled = true; });
     box.querySelectorAll('table.dt td:last-child').forEach(t => { if (t.textContent.match(KEY)) t.textContent = t.textContent.replace(KEY, k => '\u201c' + name(k) + '\u201d'); });
   };

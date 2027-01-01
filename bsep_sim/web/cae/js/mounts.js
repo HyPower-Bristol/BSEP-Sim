@@ -36,7 +36,7 @@
   /* what the strength checks need, after the shape of each kind */
   const LOADS = 'load_factor load_share vibration_asd natural_frequency vibration_q engine_mass ', VEH = ' vehicle_t vehicle_yield vehicle_uts';
   const NEEDS = { lugs: LOADS + 'pin_clamp temperature part_yield part_uts' + VEH, struts: LOADS + 'pin_clamp temperature part_yield part_uts part_E' + VEH, plate: LOADS + 'part_yield part_uts bolt_proof bolt_uts' + VEH,
-    gimbal: LOADS + 'pin_clamp temperature actuator_force part_yield part_uts part_E' + VEH, trunnion: LOADS + 'temperature actuator_force part_yield part_uts part_E' + VEH };
+    gimbal: LOADS + 'pin_clamp temperature actuator_force part_yield part_uts part_E' + VEH, trunnion: LOADS + 'pin_clamp temperature actuator_force part_yield part_uts part_E' + VEH };
   const SHOWN = { lugs: 'station angle bore lug_t reach fillet', struts: 'station angle bore lug_t reach fillet rise frame_radius rod_d', plate: 'angle bore plate_t plate_radius',
     gimbal: 'swing station angle rise pivot_d plate_t bore lug_t reach fillet rod_d anchor_radius', trunnion: 'swing station actuator_station angle pivot_d rise bore lug_t reach fillet rod_d anchor_radius' };
   const LABEL = { trunnion: { station: 'Pivot position along the engine', rise: 'Actuator vehicle end above the flange' }, gimbal: { station: 'Actuator lug position', rise: 'Pivot height above the flange' },

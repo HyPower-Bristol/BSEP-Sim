@@ -67,3 +67,9 @@ def test_the_stated_ranges_are_listed_before_a_run():
     r = wiring.global_sensitivity(cfg, {"list": True}, None)                  # no context: nothing is run
     assert r["inputs"] and all(i["source"] and i["lo"] < i["hi"] for i in r["inputs"])
     assert {n for n, why in r["held"]} >= {"pc", "of"}
+
+
+def test_a_missing_value_with_no_box_is_named_in_words_and_trunnions_have_the_pin_clamp_box():
+    web = ROOT / "bsep_sim" / "web" / "cae" / "js"
+    assert "C.cap(k.split" not in (web / "body.js").read_text(encoding="utf-8")      # C.cap makes the head of a card
+    assert "trunnion: LOADS + 'pin_clamp " in (web / "mounts.js").read_text(encoding="utf-8")
