@@ -14,6 +14,7 @@
   const xNow = () => (A.cursor != null ? A.cursor : 0);
 
   V.touch = (stage, k) => {
+    if (C.views && C.views.holds(k)) return;
     const r = (C.ROWS[stage] || []).find(x => x.k === k); if (!r) return; const d = V.find(stage, r); if (!d) return;
     const same = A.cv && A.cv.id === d.id && A.cv.stage === stage; A.cv = { id: d.id, stage, row: k }; if (same) V.draw(); else V.refresh(true);
   };

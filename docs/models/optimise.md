@@ -35,7 +35,7 @@ Every design tried is kept with the reason if it failed.
 2. Check the ranges under **Variables**.
 3. Choose a goal and check the limits.
 4. Pick a size and press **Run**.
-5. Look at the result, press **Show on the engine** to compare the shape, and **Use this design** to keep it. That is one edit, which you can undo.
+5. Look at the result, press **Compare with this design** to see both designs in the views of any page, and **Use this design** to keep it. That is one edit, which you can undo.
 
 | Role of a stage | What it does |
 |---|---|
