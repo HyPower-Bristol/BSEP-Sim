@@ -150,3 +150,16 @@ def test_modes_of_the_inputs_travel_in_the_file_and_change_no_result():
     assert EngineConfig.model_validate(b.model_dump()).modes == b.modes
     with pytest.raises(ValidationError):
         EngineConfig.model_validate(dict(plain, modes=dict(inputs=dict(x=dict(state='"><img src=x>')))))
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_the_end_of_an_allowed_range_can_be_typed_as_it_is_shown():
+    """1 bar came out as 99,999.99999999999 Pa, so "Between 1 and 1000 bar" refused 1, and 14.5 psi for 14.504."""
+    src = (Path(__file__).parents[1] / "bsep_sim/web/js/fields.js").read_text(encoding="utf-8")
+    fn = next(x for x in src.splitlines() if x.startswith("function rangeError"))
+    js = ("const KIND={P:{to:v=>v*1e-5,from:v=>v/1e-5}},sig=(v,n)=>String(+v.toPrecision(n)),m={range:[1e5,1e8],k:'P',unitTxt:'bar'};" + fn
+          + "console.log(JSON.stringify([rangeError(m,1/1e-5),rangeError(m,1000/1e-5),rangeError(m,14.5*6894.757293),rangeError(m,0.99e5),rangeError(m,1.01e8),rangeError({range:[0,1]},1.001)]))")
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out[:3] == ["", "", ""] and all(out[3:])

@@ -366,7 +366,7 @@
     if (d.core) {
       const k = d.core, kk = d.k, R = FIX.RANGE[k]; const r0 = FIX.checkNumber(el.value, { positive: true });
       if (!r0.ok) return nm + ': ' + r0.msg; if (!R) return ''; const si = kk && KIND[kk] ? KIND[kk].from(r0.v) : r0.v;
-      if (si < R[0] || si > R[1]) { const u = kk && KIND[kk] ? ku(kk) : R[2], f = x => (kk && KIND[kk] ? KIND[kk].to(x) : x); return nm + ': between ' + nf(f(R[0]), R[0] < 10 ? 2 : 0) + ' and ' + nf(f(R[1]), 0) + (u ? ' ' + u : '') + '.'; }
+      if (rangeError({ range: R, k: kk && KIND[kk] ? kk : '' }, si)) { const u = kk && KIND[kk] ? ku(kk) : R[2], f = x => (kk && KIND[kk] ? KIND[kk].to(x) : x); return nm + ': between ' + nf(f(R[0]), R[0] < 10 ? 2 : 0) + ' and ' + nf(f(R[1]), 0) + (u ? ' ' + u : '') + '.'; }
       return '';
     }
     const rw = rowOf(el), far = v => { const e = outside(rw, d.k && KIND[d.k] ? KIND[d.k].from(v) : v, d.k, rw && C.rowUnitOf ? C.rowUnitOf(rw) : ''); return e ? nm + ': ' + e + '.' : ''; };
