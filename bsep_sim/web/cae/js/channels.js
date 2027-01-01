@@ -242,7 +242,7 @@
   document.addEventListener('change', e => {
     if (!mine(e)) return; const el = e.target, D = el.dataset, v = num(el.value), at = Object.keys(D)[0], t0 = el.value;
     /* a refused value goes back to the last one, and the reason stays under the field until the next change */
-    V.said = null; const bad = m => { V.said = { at: '[data-' + at + '="' + D[at] + '"]', t: '"' + t0 + '" was refused. ' + m }; el.value = el.defaultValue; C.log('Not applied: ' + V.said.t, 'w'); draw(); say(); };
+    V.said = null; const bad = m => { C.refused = el; V.said = { at: '[data-' + at + '="' + D[at] + '"]', t: '"' + t0 + '" was refused. ' + m }; el.value = el.defaultValue; C.log('Not applied: ' + V.said.t, 'w'); draw(); say(); };
     if (D.chsl) { V.slide = false; live({ [CH + D.chsl]: +el.value }, true, 'Channel input changed.'); return; }
     if (D.chz) { const [f, s] = D.chz.split(':'); if (!(v > 0)) return bad('Type a size above zero.'); el.blur(); el.defaultValue = el.value; edit({ [CH + f + '.' + s]: KIND.Lmm.from(v) }, FD[f].n + ' at the ' + s + ' set to ' + el.value + ' ' + um() + '.'); draw(); }
     if (D.chset) { const n = D.chset === 'n_channels'; if (!(n ? v >= 3 : v >= 0 && v < 80)) return bad(n ? 'Type a whole number of 3 or more.' : 'Type an angle from 0 to 79.'); el.defaultValue = el.value; edit({ [CH + D.chset]: n ? Math.round(v) : v }, n ? Math.round(v) + ' channels.' : 'Spiral ' + v + '°.'); draw(); }
