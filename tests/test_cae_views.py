@@ -16,7 +16,7 @@ JS = CAE / "js"
 def _node(code):
     if not shutil.which("node"):
         pytest.skip("node is not installed")
-    out = subprocess.run(["node", "-e", f"const C=require({json.dumps(str(JS / 'views.js'))}),K=C.views.Kit;" + code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(["node", "-e", f"const C=require({json.dumps(str(JS / 'views.js'))}),K=C.views.Kit;" + code], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -80,7 +80,7 @@ def test_solids_are_closed():
             "const vol=s=>{let v=0;for(let i=0;i<s.P.length;i+=9){const [a,b,c,d,e,f,g,h,k]=s.P.slice(i,i+9);v+=(a*(e*k-f*h)-b*(d*k-f*g)+c*(d*h-e*g))/6}return v};"
             "const L=[[0,1],[10,1],[10,3],[4,3],[4,6],[0,6]];"
             "console.log(JSON.stringify([vol(S.turn(L,{n:360})),vol(S.turn(L,{n:360,from:90,to:270,at:[5,40,-30]})),vol(S.push([[0,0],[4,0],[4,1],[1,1],[1,4],[0,4]],5,{dir:[0,1,0],at:[3,2,1]})),vol(S.bar([1,2,3],[1,2,13],2,1,{n:360}))]))") % json.dumps(str(JS / "views3.js"))
-    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     full, half, push, tube = json.loads(out.stdout)
     want = 3.14159265 * (4 * (36 - 1) + 6 * (9 - 1))
