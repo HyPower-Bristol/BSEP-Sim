@@ -130,7 +130,7 @@
     const sv = g('stage'); const sid = sv && ST.SID[sv] ? sv : 'combustion';
     if (g('mode') === 'test') { await C.freeze(); }
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.gotoStage(sid, null, g('emb') || null);
-    if (g('view')) C.setView(g('view')); if (g('cmap')) C.setCmap(g('cmap')); if (g('nb') && [12, 24, 48, 96].includes(+g('nb'))) C.setNB(+g('nb')); if (g('field')) { A.field[A.stage] = g('field'); C.renderHead(); }
+    if (g('view')) C.setView(g('view')); if (g('cmap')) C.setCmap(g('cmap')); if (g('nb') && [12, 24, 48, 96, 256].includes(+g('nb'))) C.setNB(+g('nb')); if (g('field')) { A.field[A.stage] = g('field'); C.renderHead(); }
     if (g('mode') === 'test') await C.setMode('test');
     window.__caeBooted = true; if (g('node')) await C.openNode(g('node')); C.pageRefresh(true);
   })();

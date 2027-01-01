@@ -99,7 +99,7 @@
   const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const palCache = {};
   const palN = (n, cm) => { const base = cm || cmapC(), key = base[0] + n; if (palCache[key]) return palCache[key]; const b = base.map(hx), out = []; for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) * (b.length - 1) : 0, j = Math.min(b.length - 2, Math.floor(t)), u = t - j; out.push('#' + b[j].map((v, k) => Math.round(v + (b[j + 1][k] - v) * u).toString(16).padStart(2, '0')).join('')); } return (palCache[key] = out); };
-  const NB = () => A.nb || 48;
+  const NB = () => A.nb || 256;
   const swatch = (pal, dir) => { const n = pal.length; return '<div class="lsw" style="background:linear-gradient(to ' + (dir || 'top') + ',' + pal.map((c, i) => c + ' ' + (i / n * 100).toFixed(3) + '% ' + ((i + 1) / n * 100).toFixed(3) + '%').join(',') + ')"></div>'; };
   /* the same key as one line of height, for a view narrower than SLIM: css/responsive.css shows this one there and the tall one elsewhere */
   const SLIM = 500, legStrip = (name, lo, hi, f) => '<div class="ls"><div class="lsh">' + name + '</div>' + swatch(palN(NB()), 'right') + '<div class="lsn">' + [0, 1, 2, 3, 4].map(i => '<span>' + f(lo + (hi - lo) * i / 4) + '</span>').join('') + '</div></div>';
@@ -153,7 +153,7 @@
     const hasField = !['plain', 'assign', 'elements'].includes(f) && !o.steel;
     if (hasField && ['mach', 'gas_t', 'wall_p'].includes(f)) {
       const acc = {}; for (let k = 0; k < xs.length - 1; k++) { const xm = (xs[k] + xs[k + 1]) / 2, c = regionColor(f, 'core', xm, 0, m, o); (acc[c] = acc[c] || []).push(D([[X(xs[k]), Y(0)], [X(xs[k + 1]), Y(0)], [X(xs[k + 1]), Y(m.rAt(xs[k + 1]))], [X(xs[k]), Y(m.rAt(xs[k]))]])); }
-      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + c + '" stroke="' + c + '" stroke-width=".6"/>';
+      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + c + '" stroke="' + c + '" stroke-width="1.4"/>';
     }
     ['liner', 'coolant', 'shell'].forEach(reg => {
       const acc = {}, nl = hasField ? NL[reg] : 1;
@@ -161,7 +161,7 @@
         const xa_ = xs[k], xb_ = xs[k + 1], xm = (xa_ + xb_) / 2;
         for (let l = 0; l < nl; l++) { const t0 = l / nl, t1 = (l + 1) / nl, c = regionColor(f, reg, xm, (t0 + t1) / 2, m, o); (acc[c] = acc[c] || []).push(D([P(reg, k, t0), P(reg, k + 1, t0), P(reg, k + 1, t1), P(reg, k, t1)])); }
       }
-      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : c) + '" stroke-width=".5"/>';
+      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : c) + '" stroke-width="' + (o.wire ? '.5' : '1.2') + '"/>';
       g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + P(reg, i, 1).map(v => v.toFixed(1)).join(',')).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".8"/>';
     });
     g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ',' + Y(m.rAt(x)).toFixed(1)).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width="1.2"/>';

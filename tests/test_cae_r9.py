@@ -55,7 +55,7 @@ def test_contour_band_count_is_a_setting_not_twelve_everywhere():
     for name in ("view.js", "stages2.js"):
         assert "/ (hi - lo || 1) * 12" not in (web / name).read_text(encoding="utf-8") and "* 12)))]" not in (web / name).read_text(encoding="utf-8")
     assert "setNB" in (web / "chrome.js").read_text(encoding="utf-8")
-    assert "nb: 48" in (web / "ui.js").read_text(encoding="utf-8")
+    assert "nb: 256" in (web / "ui.js").read_text(encoding="utf-8")
 
 
 def test_limit_check_ignores_float_round_off():

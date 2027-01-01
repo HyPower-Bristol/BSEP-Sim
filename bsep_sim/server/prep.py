@@ -12,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
+from bsep_sim.materials.registry import NoData
+
 ROOT = Path(__file__).resolve().parents[2]
 IMG = ROOT / "docs" / "verification" / "img"
 DEFAULT_CONDITIONS = dict(tensile="wrought_Haynes_plate", modulus="wrought_SM_T4", expansion="wrought_Haynes")
@@ -91,15 +93,23 @@ def printed_differs(cfg_cool):
     return cfg_cool.roof_gable_deg > 0 or bool(cfg_cool.roof_overhang_deg) or cfg_cool.corner_fillet > 0
 
 
+def nodal(m, ib, comp):
+    """Values at the 2 x 2 Gauss points of the basis ib (intorder 3), carried to the corners of each cell and averaged at the nodes of m."""
+    fit = lambda p: np.stack([np.ones(p.shape[1]), p[0], p[1], p[0] * p[1]], axis=1)                      # noqa: E731
+    W = fit(m.refdom.p) @ np.linalg.inv(fit(ib.quadrature[0]))
+    shared = np.bincount(m.t.ravel())
+    return {k: np.bincount(m.t.ravel(), weights=(W @ np.asarray(s).T).ravel()) / shared for k, s in comp.items()}
+
+
 def stress_fields(m, T1, E, nu, eth, w, b, t, h, dp):
-    """Nodal (xx hoop, zz axial, vm) stresses in Pa and eps_z of the generalized-plane-strain solve of
-    verify_wall_fea.solve_elastic on the Q1 mesh m with nodal temperatures T1 (same recovery as fea_cell)."""
-    from skfem import Basis, BilinearForm, ElementQuad1, ElementQuad2, ElementVector, FacetBasis, LinearForm, asm
+    """Nodal (xx hoop, zz axial, vm) stresses in Pa, eps_z and the nodal displacements (2, nodes) in m of the generalized-plane-strain solve of
+    verify_wall_fea.solve_elastic on the Q1 mesh m with nodal temperatures T1 . The stresses are read at the 2 x 2 Gauss points
+    of each cell, carried to its corners and averaged at the nodes, which leaves no ripples beside the sharp channel corners."""
+    from skfem import Basis, ElementQuad1, ElementQuad2, ElementVector, FacetBasis
     from skfem.helpers import sym_grad
-    from scipy.sparse.linalg import spsolve
     _, fea = _tools()
-    ib_s = Basis(m, ElementVector(ElementQuad2()), intorder=4)
-    ib_t = Basis(m, ElementQuad1(), intorder=4)
+    ib_s = Basis(m, ElementVector(ElementQuad2()), intorder=3)
+    ib_t = Basis(m, ElementQuad1(), intorder=3)
     eth_q = np.vectorize(eth)(np.asarray(ib_t.interpolate(T1)))
     eps = 1e-12
     f = m.facets_satisfying
@@ -115,22 +125,14 @@ def stress_fields(m, T1, E, nu, eth, w, b, t, h, dp):
     comp = {"xx": 2 * mu * G[0, 0] + lam * (tr + ez) - th3, "yy": 2 * mu * G[1, 1] + lam * (tr + ez) - th3,
             "xy": 2 * mu * G[0, 1], "zz": (lam + 2 * mu) * ez + lam * tr - th3}
 
-    @BilinearForm
-    def mass(u_, v_, _):
-        return u_ * v_
-
-    @LinearForm
-    def proj(v_, w_):
-        return w_["s"] * v_
-
-    M = asm(mass, ib_t).tocsc()
-    nod = {k: spsolve(M, asm(proj, ib_t, s=np.asarray(s))) for k, s in comp.items()}
+    nod = nodal(m, ib_t, comp)
     vm = np.sqrt(0.5 * ((nod["xx"] - nod["yy"]) ** 2 + (nod["yy"] - nod["zz"]) ** 2 + (nod["zz"] - nod["xx"]) ** 2)
                  + 3 * nod["xy"] ** 2)
-    return nod["xx"], nod["zz"], vm, float(ez)
+    return nod["xx"], nod["zz"], vm, float(ez), u[ib_s.nodal_dofs]
 
 
-def _stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st):
+def _loads(res, x, r, w, b, t, Tb, pc, i, st):
+    """(wall screen of the station, thermal strain from the start temperature, pressure over the gas, tensile, modulus and expansion condition)"""
     from bsep_sim.engine import analysis
     from bsep_sim.structures import allowables as al
     from bsep_sim.structures import chamber_wall as cw
@@ -142,12 +144,40 @@ def _stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st):
     ws = cw.wall_stress(p_coolant=pc, p_gas=pg, T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), t=t, ell=w, w=b,
                         r=r, T_closeout=Tb, T_start=T_start, tensile_condition=ten, modulus_condition=mod,
                         allow_extrapolation=True, expansion_condition=exp)
-    hoop, axial, vm, ez = stress_fields(
-        m, T, ws.E, ws.nu, lambda T_: al.thermal_strain(T_, True, exp) - al.thermal_strain(T_start, True, exp),
-        w, b, t, h, pc - pg)
+    return ws, lambda T_: al.thermal_strain(T_, True, exp) - al.thermal_strain(T_start, True, exp), pc - pg, ten, mod, exp
+
+
+def _stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st):
+    from bsep_sim.structures import allowables as al
+    ws, strain, dp, ten, mod, exp = _loads(res, x, r, w, b, t, Tb, pc, i, st)
+    hoop, axial, vm, ez, move = stress_fields(m, T, ws.E, ws.nu, strain, w, b, t, h, dp)
     sy = np.vectorize(lambda T_: al.yield_strength(T_, ten, True))(T)
-    return dict(hoop=hoop / 1e6, axial=axial / 1e6, vm=vm / 1e6, sy=sy / 1e6, dp_bar=(pc - pg) / 1e5, tensile=ten,
+    return dict(move=move, hoop=hoop / 1e6, axial=axial / 1e6, vm=vm / 1e6, sy=sy / 1e6, dp_bar=dp / 1e5, tensile=ten,
                 expansion=exp, modulus=mod, T_end=float(al.range_K(ten)[1]))
+
+
+def printed_cell(res, i, st, closeout, mesh=None):
+    """The wall cell of station i of the march st with the channel as it is printed (structures.printed_cell): (mesh, T, stress like _stress or
+    None, outline of the channel (points, 2) in m, facets by name). The stress is None without strength data for the liner."""
+    from bsep_sim.structures import allowables as al
+    from bsep_sim.structures import printed_cell as pc
+    ch, x = res.channels, float(st["x"][i])
+    r = float(res.contour.radius(x))
+    w, h, t, _, b, _, _ = ch.section(x, r)
+    hc, Tb, p, psi, half = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i]), float(st["psi_floor"][i]), 0.5 * (w + b)
+    wall = pc.sides(w, h, ch.apex(x, h), ch.roof_facets(x)[2], ch.fillet, "parallelogram" if ch.roof_shape == "parallelogram" and ch.roof else "gable")
+    m, num, grid = pc.mesh(w, b, t, h, closeout, wall, mesh or pc.MESH)
+    edges = pc.edges(m, num, grid)
+    T = pc.temperatures(m, edges, res.gas, x, res.liner.conductivity, w, half, t, hc, Tb, r, psi, float(st["boil"][i]) / psi)
+    line = np.vstack([wall["floor"], wall["right"][1:], wall["lid"][::-1][1:], wall["left"][::-1][1:]]) + [0.0, t]
+    try:
+        ws, strain, dp, ten, _, _ = _loads(res, x, r, w, b, t, Tb, p, i, st)
+        s = pc.stresses(m, edges, T, ws.E, ws.nu, strain, half, dp)
+        sy = np.vectorize(lambda v: al.yield_strength(v, ten, True))(T)
+        s = dict(move=s["move"], **{k: s[k] / 1e6 for k in ("hoop", "axial", "vm")}, sy=sy / 1e6, T_end=float(al.range_K(ten)[1]))
+    except NoData:
+        s = None
+    return m, T, s, line, edges
 
 
 POINTS = {"hot face, channel centre": ("hot_mid", 0.0, 0.0), "hot face, rib side": ("hot_root", 0.5, 0.0),

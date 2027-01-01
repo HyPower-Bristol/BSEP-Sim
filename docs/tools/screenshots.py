@@ -209,7 +209,7 @@ def sector(b, url):
     stage(b, "structure")
     b.size(1440, 1800, 2)
     b.js("CAE.openNode('5.3/cell')")
-    b.wait("!!document.querySelector('#feV')", 60)
+    b.wait("!!document.querySelector('#feV') && !!(CAE.A.tk['st-line'] || {}).d", 100)
     time.sleep(1.5)
     b.shot(OUT / "structure-fe.webp", "#sec-fe")
     b.js("CAE.openNode('5.3/sector')")

@@ -35,7 +35,6 @@ table.q td.v input:not([type=checkbox],[type=radio],.bad):focus{border-color:var
 
 /* the channel at the station, beside its sizes */
 .chnear{width:100%;font-size:12px}.chnear svg{display:block;max-width:100%;height:auto;margin:auto}
-div:has(>#feT),div:has(>#feV){flex:1 1 240px;max-width:420px}#feT,#feV{height:auto}
 #vehForm>.act{padding:6px 0;display:flex;flex-wrap:wrap;gap:6px}
 table.q td.v+td:not(.s,.v){padding-left:12px}
 .vform td.v select{width:164px;padding-left:4px;max-width:100%}
