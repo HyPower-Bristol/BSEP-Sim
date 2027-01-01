@@ -51,7 +51,7 @@ same place on both. Two meshes are not a mesh study.
 
 `bsep_sim/cfd/movie.py` puts pressure, temperature, Mach number and the size of the density gradient of the frames on a regular grid of the half plane, along
 straight lines between cell centres, one byte a value. Inside two cells of the axis it holds the value two cells out, because the wedge solution has a thin
-numerical streak there. All frames up to 0.8 ms are kept and every eighth after that. The highest values are clipped on the colour scale. The settled flow is the
+numerical streak there. All frames up to 1.05 ms are kept, by when the first shock has left the picture. After that the time between kept frames grows to 48 microseconds. The demo run wrote a frame every 4 microseconds, so a moving shock glides. A run of your own writes one every 33. The highest values are clipped on the colour scale. The settled flow is the
 mean of the last fifth of the frames. The page states how much the two halves of that fifth differ in pressure, which is the measure of how settled it is.
 
 Two looks have no scale. **Schlieren look** is brightness from the density gradient. It is not a line-of-sight schlieren image of the round jet. **Glowing plume**
@@ -65,7 +65,7 @@ python -m bsep_sim.cfd.movie RUN_FOLDER OUT.json.gz
 
 | View | What moves | Changes with time in the flow? |
 |---|---|---|
-| Start-up over time | The computed frames. The first 0.8 ms plays slower, and the frame says how much flow one second holds | Yes |
+| Start-up over time | The computed frames. The first 1.05 ms plays slower, and the frame says how much flow one second holds | Yes |
 | Streamlines | Marks spaced equally in time of flight along streamlines | No, one settled solution |
 | Moving slice | A cross-section station along the engine | No |
 | Turned cutaway | The view point, swung about the upright axis | No |

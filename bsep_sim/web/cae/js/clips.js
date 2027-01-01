@@ -21,10 +21,10 @@
     host.firstChild.innerHTML = [['time', 'Start-up'], ['stream', 'Settled flow']].map(([k, t]) => '<button data-clipnz="' + k + '" class="' + (k === N.view ? 'on' : '') + '">' + t + '</button>').join('');
     C.clip(host.lastChild, { id: 'nz-' + N.view, title: time ? 'The nozzle starting up, Mach number' : 'Gas running through the nozzle, Mach number', status: 'UNVALIDATED', aspect: 3.05, poster: '/cae/img/clip-' + N.view + '.webp',
       frames: m => (time && m ? V.length(m) : 240), fps: 30, load: async () => V.movie(await newest()), aria: 'Mach number in the nozzle and the plume',
-      paint: (cv, m, i) => (time ? V.startup(cv, m, 'mach', i) : V.flow(cv, m, 'mach', i / 240)), says: time ? (m, i) => 't = ' + V.time(m, i).toFixed(2) + ' ms' + (V.time(m, i) > 0.8 ? ', sped up' : '') : null,
+      paint: (cv, m, i) => (time ? V.startup(cv, m, 'mach', i) : V.flow(cv, m, 'mach', i / 240)), says: time ? (m, i) => 't = ' + V.time(m, i).toFixed(2) + ' ms' + (V.time(m, i) > 1.05 ? ', sped up' : '') : null,
       scale: m => ({ name: m.quantities.mach.label, unit: '', lo: m.quantities.mach.lo, hi: m.quantities.mach.hi, colours: css(V.table('mach')) }),
       stale: m => (m && N.src !== 'demo' ? differs({ pc: m.gas.p0, d_exit: m.d_exit, x_exit: m.x_exit }, 'an earlier design') : differs(Object.assign({}, DEMO, { channels: 0 }), 'the demo engine')),
-      note: (time ? 'Time-resolved OpenFOAM run from still air. The chamber pressure rises on a straight line over 0.8 ms, which is chosen and not a valve. After 0.8 ms the video runs about 12 times faster.' : 'One settled solution of OpenFOAM. The marks run with the gas, but the flow does not change with time.') + ' One gas, frictionless walls.', more });
+      note: (time ? 'Time-resolved OpenFOAM run from still air. The chamber pressure rises on a straight line over 0.8 ms, which is chosen and not a valve. After 1.05 ms the video speeds up.' : 'One settled solution of OpenFOAM. The marks run with the gas, but the flow does not change with time.') + ' One gas, frictionless walls.', more });
   };
   /* ---- fuel manifold ---- */
   const ring = (host, builtIn) => {

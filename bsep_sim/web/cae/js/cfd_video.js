@@ -29,12 +29,14 @@
       const out = []; if (q.log) { for (let e = Math.floor(Math.log10(q.lo)); e <= Math.log10(q.hi); e++) for (const k of [1, 2, 5]) { const v = k * 10 ** e; if (v >= q.lo * 0.999 && v <= q.hi * 1.001) out.push([+v.toPrecision(3), Math.log(v / q.lo) / Math.log(q.hi / q.lo)]); } return out; }
       const raw = (q.hi - q.lo) / n, e = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].find(k => k * e >= raw * 0.999) * e; for (let v = Math.ceil(q.lo / st - 1e-9) * st; v <= q.hi + 1e-9 * st; v += st) out.push([+v.toPrecision(6), (v - q.lo) / (q.hi - q.lo)]); return out;
     },
-    /* the frames of the start-up video in order. Those up to EARLY seconds are close together in time and each is held longer */
-    EARLY: 0.8e-3,
-    hold: t => (t <= P.EARLY ? 3 : 2),
-    schedule: times => times.flatMap((t, i) => Array(P.hold(t)).fill(i)),
+    /* the bytes of a field from the text that movie.py `_diff` wrote: the change along x of the change along r, moved by 80 */
+    undiff: (s, nx) => { const a = new Uint8Array(s.length); for (let k = 0, sum = 0; k < a.length; k++) { if (k % nx === 0) sum = 0; sum += s.charCodeAt(k) - 80; a[k] = sum + (k >= nx ? a[k - nx] : 0); } return a; },
+    /* the frames of the start-up video in order. Up to EARLY seconds (as in movie.py) the video is slow: a picture of the screen for each 4 microseconds, up to three for a frame */
+    EARLY: 1.05e-3,
+    hold: (times, i) => (times[i] > P.EARLY ? 1 : Math.max(1, Math.min(3, Math.round((times[Math.max(i, 1)] - times[Math.max(i, 1) - 1]) / 4e-6)))),
+    schedule: times => times.flatMap((t, i) => Array(P.hold(times, i)).fill(i)),
     /* seconds of flow that one second of video shows at frame i */
-    rate: (times, i, fps) => (times[Math.max(i, 1)] - times[Math.max(i, 1) - 1]) * fps / P.hold(times[i]),
+    rate: (times, i, fps) => (times[Math.max(i, 1)] - times[Math.max(i, 1) - 1]) * fps / P.hold(times, i),
     /* how much of the field is left at (x, r): all of it in the nozzle, faded towards the edges of the picture and behind the back of the nozzle */
     fade: (m, x, r) => {
       const step = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); }, a = Math.abs(r), re = m.d_exit / 2;
@@ -83,7 +85,7 @@
   /* ---- data ---- */
   const kept = {}, once = (k, f) => kept[k] || (kept[k] = f().catch(e => { delete kept[k]; throw e; }));      /* read once, for this page and for the videos in the others */
   const movie = src => once(src, async () => {
-    const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'), fluid = bytes(m.fluid), dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bytes(v)]));
+    const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'), fluid = bytes(m.fluid), read = m.version > 1 ? s => P.undiff(s, m.nx) : bytes, dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, read(v)]));
     m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.frames = null; m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.play = P.schedule(m.times); m.cache = new Map(); m.lines = null; return m;
   }), ringData = () => once('manifold', () => api('GET', '/api/cfd/movie?kind=manifold'));
   const load = async () => {
@@ -195,10 +197,10 @@
     if (view === 'manifold') return manifold(g, m, phase, cv);
     const time = view === 'time', look = isLook(key), t = time ? m.times[f] : 0;
     if (view === 'turn') turned(g, m, key, phase, cv); else if (look) body(g, m, view, key, phase, f, { x: 0, y: 130, w: view === 'slice' ? 1240 : W, h: 780 }); else plotted(g, m, view, key, phase, f);
-    header(g, VIEWS[view], time ? 'Time-resolved run. Inlet pressure ramp ' + (m.ramp * 1e3).toFixed(1) + ' ms, a chosen one with no valve model. The first ' + P.EARLY * 1e3 + ' ms plays slower.'
+    header(g, VIEWS[view], time ? 'Time-resolved run. Inlet pressure ramp ' + (m.ramp * 1e3).toFixed(1) + ' ms, a chosen one with no valve model. It speeds up after ' + P.EARLY * 1e3 + ' ms.'
       : 'One settled solution (mean of ' + (m.steady.t_from * 1e3).toFixed(2) + ' to ' + (m.steady.t_to * 1e3).toFixed(2) + ' ms, halves differ ' + (m.steady.change * 100).toFixed(1) + ' % in pressure). Motion here is not change in time.', m);
     if (look) text(g, key === 'glow' ? 'A look for presentation: brightness from temperature, speed and pressure. Not a radiation model.' : 'Schlieren look: brightness from the size of the density gradient, clipped. No scale.', 40, 1040, 22); else if (view === 'turn') scale(g, key, m.quantities[key], 40, 990, 760, 24);
-    if (time) { const y = look ? 190 : 156; text(g, 't = ' + (t * 1e3).toFixed(2) + ' ms', look ? 40 : 1190, y, 40); text(g, '1 s of video = ' + (P.rate(m.times, f, 20) * 1e3).toFixed(2) + ' ms of flow', look ? 290 : 1440, y, 21, DIM); if (look) chamberHistory(g, m, t, 1500, 960, 380, 80); else chamberHistory(g, m, t, 1500, 72, 380, 36); }
+    if (time) { const y = look ? 190 : 156; text(g, 't = ' + (t * 1e3).toFixed(2) + ' ms', look ? 40 : 1190, y, 40); text(g, '1 s of video = ' + (P.rate(m.times, f, 30) * 1e3).toFixed(2) + ' ms of flow', look ? 290 : 1440, y, 21, DIM); if (look) chamberHistory(g, m, t, 1500, 960, 380, 80); else chamberHistory(g, m, t, 1500, 72, 380, 36); }
   };
   /* the plot: the field with its axes and scale, and the quantity along the axis below it on the same x axis */
   const plotted = (g, m, view, key, phase, f) => {
@@ -268,7 +270,7 @@
   };
 
   /* ---- the page ---- */
-  const data = () => (S.view === 'manifold' ? S.man : S.movie), frames = m => (S.view === 'time' ? m.play.length : S.view === 'manifold' ? 390 : 240), fps = () => (S.view === 'time' ? 20 : 30);
+  const data = () => (S.view === 'manifold' ? S.man : S.movie), frames = m => (S.view === 'time' ? m.play.length : S.view === 'manifold' ? 390 : 240), fps = () => 30;
   const at = (cv, m, i) => paint(cv, m, S.view, S.q, i / frames(m), S.view === 'time' ? m.play[i] : -1);
   const preview = () => { const cv = q('#cvCanvas'), m = data(); if (cv && m) { const px = Math.max(960, Math.min(1920, Math.round((cv.clientWidth || 1280) * (window.devicePixelRatio || 1)))); if (cv.width !== px) { cv.width = px; cv.height = Math.round(px * 9 / 16); } at(cv, m, Math.min(S.frame, frames(m) - 1)); const s = q('#cvSlider'); if (s) s.value = S.frame; } };
   let timer = 0;
