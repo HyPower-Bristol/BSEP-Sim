@@ -17,10 +17,10 @@
   const throat = {
     id: 'throat', title: 'Throat', sub: () => 'cut along the axis', h: 300, x: true, box: m => { const b = withTop(m, throatBox(m)); b[1] = 0.55 * m.rt; return b; },
     draw(d, m) {
-      const b = withTop(m, throatBox(m)), Z = seg(m), c = ch(m), rt = m.rt, tn = Z.r2 ? angles(m, Z.r2[1])[0] : null; d.frame(b[0], 0, b[2], b[3], { pad: [24, 62, 24, 62] }); V.layers(d, m, b[0], b[2]); d.axis();
-      d.dim([0, 0], [0, rt], -0.01, 'Ø' + mm(2 * rt, 2), { f: 'dt', side: 1 });
-      if (!file(m) && Z.r1 && c.r1_over_rt) { d.path(V.wall(m, Z.r1[0], 0), { c: 'mod', w: 3, f: 'r1' }); d.rad(0, rt + c.r1_over_rt * rt, c.r1_over_rt * rt, -90 - Math.min(c.theta_conv_deg || 30, 40) * 0.6, 'R ' + mm(c.r1_over_rt * rt, 2), { f: 'r1', len: 70, side: -1 }); d.angle(Z.r1[0], m.rAt(Z.r1[0]), 180 - c.theta_conv_deg, deg(c.theta_conv_deg), { from: 180, R: 40, f: 'tc' }); }
-      if (!file(m) && Z.r2 && c.r2_over_rt) { d.path(V.wall(m, 0, Z.r2[1]), { c: 'mod', w: 3, f: 'r2' }); d.rad(0, rt + c.r2_over_rt * rt, c.r2_over_rt * rt, -90 + Math.min(tn, 40) * 0.6, 'R ' + mm(c.r2_over_rt * rt, 2), { f: 'r2', len: 70, side: 1 }); d.angle(Z.r2[1], m.rAt(Z.r2[1]), tn, deg(tn), { R: 40, f: 'tn al' }); }
+      const b = withTop(m, throatBox(m)), Z = seg(m), c = ch(m), rt = m.rt, tn = Z.r2 ? angles(m, Z.r2[1])[0] : null; d.frame(b[0], 0, b[2], b[3], { pad: [16, 62, 24, 62], clip: true }); V.layers(d, m, b[0], b[2]); d.axis();
+      d.dim([0, 0], [0, rt], -0.01, 'Ø' + mm(2 * rt, 2), { f: 'dt', side: 1, pos: 0.25 });
+      if (!file(m) && Z.r1 && c.r1_over_rt) { d.path(V.wall(m, Z.r1[0], 0), { c: 'mod', w: 3, f: 'r1' }); d.note(Z.r1[0] * 0.55, m.rAt(Z.r1[0] * 0.55), -34, 54, 'R ' + mm(c.r1_over_rt * rt, 2), { f: 'r1' }); d.angle(Z.r1[0], m.rAt(Z.r1[0]), 180 - c.theta_conv_deg, deg(c.theta_conv_deg), { from: 180, R: 40, f: 'tc' }); }
+      if (!file(m) && Z.r2 && c.r2_over_rt) { d.path(V.wall(m, 0, Z.r2[1]), { c: 'mod', w: 3, f: 'r2' }); d.note(Z.r2[1] * 0.55, m.rAt(Z.r2[1] * 0.55), 34, 54, 'R ' + mm(c.r2_over_rt * rt, 2), { f: 'r2' }); d.angle(Z.r2[1], m.rAt(Z.r2[1]), tn, deg(tn), { R: 40, f: 'tn al' }); }
     }
   };
   const chamber = {

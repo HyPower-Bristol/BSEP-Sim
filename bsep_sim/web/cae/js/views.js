@@ -31,11 +31,12 @@
   const OTHER = '#a21caf';
   const Kit = function (W, Hh, id) { this.W = W; this.H = Hh; this.g = []; this.boxes = []; this.defs = {}; this.u = id || ''; this.drags = []; this.said = []; this.nth = {}; };
   const K = Kit.prototype;
-  /* o: pad [top, right, bottom, left] in px, sx and sy: a drawing that is stretched on purpose gives both scales itself */
+  /* o: pad [top, right, bottom, left] in px, free: each axis has its own scale, clip: a close-up, so the outline of the other design ends at the edges of this one */
   K.frame = function (x0, y0, x1, y1, o) {
     if (this.other) return this; o = o || {}; this.ext = [x0, y0, x1, y1]; if (this.fit) [x0, y0, x1, y1] = this.fit;      /* two designs in one frame: it holds both */
     const p = o.pad || [26, 30, 30, 30], w = this.W - p[1] - p[3], h = this.H - p[0] - p[2], sx = w / (x1 - x0), sy = h / (y1 - y0), s = Math.min(sx, sy);
-    this.s = o.free ? sx : s; this.sy = o.free ? sy : s; this.ox = p[3] + (w - (x1 - x0) * this.s) / 2; this.oy = p[0] + (h - (y1 - y0) * this.sy) / 2 + (y1 - y0) * this.sy; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; return this;
+    this.s = o.free ? sx : s; this.sy = o.free ? sy : s; this.ox = p[3] + (w - (x1 - x0) * this.s) / 2; this.oy = p[0] + (h - (y1 - y0) * this.sy) / 2 + (y1 - y0) * this.sy; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1;
+    if (o.clip) { const a = this.X(this.ext[0]), b = this.X(this.ext[2]); this.cut = true; this.defs.cut = ['', '<clipPath id="vxo' + this.u + '"><rect x="' + N(a) + '" y="0" width="' + N(b - a) + '" height="' + this.H + '"/></clipPath>']; } return this;
   };
   K.X = function (x) { return this.ox + (x - this.x0) * this.s; };
   K.Y = function (y) { return this.oy - (y - this.y0) * this.sy; };
@@ -43,7 +44,7 @@
   const tone = c => TONE[c] || c || 'currentColor';
   const D = function (k, pts, close) { return pts.map((p, i) => (i ? 'L' : 'M') + N(k.X(p[0])) + ' ' + N(k.Y(p[1]))).join('') + (close ? 'Z' : ''); };
   /* the outline of the design that is compared. Where it is the same as the open one it adds nothing */
-  K.outline = function (d) { if (!this.g.some(s => s.includes(' d="' + d + '"') || s.includes(d))) this.g.push('<path d="' + d + '" fill="none" stroke="' + OTHER + '" stroke-width="1.5" stroke-dasharray="6 3" class="oth"/>'); return this; };
+  K.outline = function (d) { if (!this.g.some(s => s.includes(' d="' + d + '"') || s.includes(d))) this.g.push('<path' + (this.cut ? ' clip-path="url(#vxo' + this.u + ')"' : '') + ' d="' + d + '" fill="none" stroke="' + OTHER + '" stroke-width="1.5" stroke-dasharray="6 3" class="oth"/>'); return this; };
   /* the size a label has in the compared design, in brackets behind it. said: the labels of a pass in their order, by feature */
   K.both = function (t, f) { const k = (f || '') + '#' + (this.nth[f || ''] = (this.nth[f || ''] || 0) + 1); this.said[k] = t; const o = this.was && this.was[k]; if (!o || o === t) return t; const u = /\D*$/.exec(t)[0], e = o.endsWith(u) ? o.slice(0, o.length - u.length) : o, p = /^\D*/.exec(t)[0]; return t.slice(0, t.length - (e === o ? 0 : u.length)) + ' <tspan fill="' + OTHER + '">(' + (e.startsWith(p) ? e.slice(p.length) : e) + ')</tspan>' + (e === o ? '' : u); };
   /* a line through points. o: c colour, w width, dash, f feature, fill, close, op */
@@ -56,7 +57,8 @@
   K.hatch = function (fill, turn) { const id = 'vxh' + this.u + '-' + Object.keys(this.defs).length, k = fill + !!turn; if (!this.defs[k]) this.defs[k] = [id, '<pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(' + (turn ? 135 : 45) + ')"><rect width="6" height="6" fill="' + fill + '"/><path d="M0 0V6" stroke="#0e1117" stroke-opacity=".28" stroke-width="1.1"/></pattern>']; return 'url(#' + this.defs[k][0] + ')'; };
   K.axis = function (y) { y = y || 0; const a = this.X(this.x0) - 10, b = this.X(this.x1) + 10; return this.raw('<path d="M' + N(a) + ' ' + N(this.Y(y)) + 'H' + N(b) + '" stroke="var(--axis)" stroke-dasharray="14 3 2 3" fill="none"/>'); };
   let pen = null; const plain = t => String(t).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x');
-  const width = (t, sz) => { if (pen === null && typeof document !== 'undefined') { pen = document.createElement('canvas').getContext('2d'); pen.font = '600 12px ' + getComputedStyle(document.body).fontFamily; } return pen ? pen.measureText(plain(t)).width * (sz || 12) / 12 : plain(t).length * (sz || 12) * 0.59; };
+  const width = (t, sz) => { if (pen === null && typeof document !== 'undefined') { pen = document.createElement('canvas').getContext('2d'); pen.font = '600 12px ' + getComputedStyle(document.body).fontFamily; } return pen ? pen.measureText(plain(t)).width * (sz || 12) / 11.3 : plain(t).length * (sz || 12) * 0.59; };
+  if (typeof document !== 'undefined' && document.fonts) document.fonts.ready.then(() => { pen = null; if (C.views && C.views.draw) C.views.draw(); });
   const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   /* text in px. Every label keeps its box, so that one placed later with K.note can keep clear of it */
   K.textPx = function (x, y, t, o) {
@@ -75,7 +77,7 @@
     const nx = uy, ny = -ux, h = q => q[0] * nx + q[1] * ny, base = off >= 0 ? Math.max(h(a), h(b)) + off : Math.min(h(a), h(b)) + off, foot = q => { const k = base - h(q); return [q[0] + nx * k, q[1] + ny * k]; }, A_ = foot(a), B_ = foot(b), sg = Math.sign(off) || 1, L = Math.hypot(B_[0] - A_[0], B_[1] - A_[1]), ang = Math.atan2(uy, ux), w = width(t), flat = Math.abs(uy) < 0.35, short = L < 20;
     const ext = (q, Q) => (Math.hypot(Q[0] - q[0], Q[1] - q[1]) < 4 ? '' : 'M' + N(q[0] + nx * 3 * sg) + ' ' + N(q[1] + ny * 3 * sg) + 'L' + N(Q[0] + nx * 4 * sg) + ' ' + N(Q[1] + ny * 4 * sg));
     let s = LN(ext(a, A_) + ext(b, B_), ' opacity=".55"') + (short ? LN('M' + N(A_[0] - ux * 14) + ' ' + N(A_[1] - uy * 14) + 'L' + N(B_[0] + ux * 14) + ' ' + N(B_[1] + uy * 14)) + AR(arrow(A_[0], A_[1], ang) + arrow(B_[0], B_[1], ang + Math.PI)) : LN('M' + N(A_[0]) + ' ' + N(A_[1]) + 'L' + N(B_[0]) + ' ' + N(B_[1])) + AR(arrow(A_[0], A_[1], ang + Math.PI) + arrow(B_[0], B_[1], ang)));
-    const mx = (A_[0] + B_[0]) / 2, my = (A_[1] + B_[1]) / 2, out = flat && L < w + 16, kit = new Kit(this.W, this.H);      /* a text that does not fit between the arrows stands beside them */
+    const mx = (A_[0] + B_[0]) / 2, my = (A_[1] + B_[1]) / 2, out = flat && L < w + 8, kit = new Kit(this.W, this.H);      /* a text that does not fit between the arrows stands beside them */
     const xr = Math.max(A_[0], B_[0]) + 18, xl = Math.min(A_[0], B_[0]) - 18, fits = xr + w < this.W - 4; if (flat && (!out || !fits && xl - w < 4)) kit.textPx(mx, my - 5, t); else if (flat) kit.textPx(fits ? xr : xl, my + 4, t, { a: fits ? 'start' : 'end' }); else { const right = o.side ? o.side > 0 : nx * sg > 0; const k = o.pos == null ? 0.5 : o.pos; kit.textPx(A_[0] + (B_[0] - A_[0]) * k + (right ? 7 : -7), A_[1] + (B_[1] - A_[1]) * k + 4, t, { a: right ? 'start' : 'end' }); }
     this.boxes.push(...kit.boxes); return this.raw('<path class="hit" d="M' + N(A_[0]) + ' ' + N(A_[1]) + 'L' + N(B_[0]) + ' ' + N(B_[1]) + '"/>' + s + kit.g.join(''), o.f);
   };
