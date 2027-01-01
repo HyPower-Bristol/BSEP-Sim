@@ -59,7 +59,8 @@ class Column(_M):
     offset: float = Field(0.0, description="added after the factor, in the unit")
     density: float | None = Field(None, gt=0, description="kg/m3 of the liquid, for a volume flow")
     tare: bool = Field(False, description="take off the mean over tare_window")
-    x: float | None = Field(None, description="wall thermocouple: position from the throat, m")
+    x: float | None = Field(None, description="thermocouple: position from the throat, m, negative towards the injector")
+    coolant: bool = Field(False, description="thermocouple: its tip is in the coolant of the jacket")
 
     @model_validator(mode="after")
     def _ok(self):
@@ -171,10 +172,35 @@ GUESS = (("mdot_ox", r"\b(lox|lo2|ox\w*|n2o|nitrous)\b.*\b(flow|mdot|massflow)|(
          ("T_jacket_in", r"(jacket|coolant|regen).*in.*(temp|\bt\b|°c|degc)"), ("p_jacket_out", r"(jacket|coolant|regen).*out"), ("p_jacket_in", r"(jacket|coolant|regen).*in"))
 
 
-def peek(path, lines=60, tab=None):
+AEL = (".h5", ".hdf5")       # a file of the AEL stands: its channels are the columns, each with its own unit and clock
+
+
+def _peek_ael(p, oxidizer):
+    from bsep_sim.data import ael, stand_maps
+    cols, used = [], set()
+    with ael.AELFile(p) as f:
+        usual = {c: k for k, c in stand_maps.fire_channels(f.meta.get("location"), oxidizer).items()}
+        for cid in f.channel_ids:
+            i, n = f.info(cid), f.timing(cid)["samples"]
+            if not n:
+                continue
+            d = f._h["channels"][cid]["data"]
+            g = usual.get(cid) or next((q for q, rx in GUESS if q == "pc" and re.search(rx, i["name"], re.I)), None)
+            if g in used or (g and i["units"] not in UNITS[QUANTITIES[g][1]]):
+                g = None
+            used.add(g)
+            cols.append(dict(column=cid, label=i["name"], unit=i["units"], sample=[f"{float(x):.5g}" for x in d[:3]], guess=g))
+    if not cols:
+        raise ValueError(f"{p.name} holds no channel that can be read")
+    return dict(file=p.name, sheets=[], sheet=None, delimiter=",", decimal=".", header=None, first=1, columns=cols, time="time", time_unit="s")
+
+
+def peek(path, lines=60, tab=None, oxidizer="LOX"):
     """What a file looks like: dict(delimiter, decimal, header, first, columns = [{column, unit, sample, guess}], map). A proposal from its first lines, for the
-    user to confirm. Only what a header says is proposed."""
+    user to confirm. Only what a header says is proposed. oxidizer: that of the engine, for the flowmeter of an AEL stand."""
     p = Path(path)
+    if p.suffix.lower() in AEL:
+        return _peek_ael(p, oxidizer)
     book = sheet.sheets(p) if sheet.is_workbook(p) else []
     if book and tab is None and len(book) > 1:                      # the first sheet that holds a table
         for n in book:
@@ -290,14 +316,44 @@ def _encoding(path):
 ROWS = 100_000               # rows held as text at a time, so that a long file does not fill the memory
 
 
-def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
-    """The file as SI series. name: what to call it when the stored name is not the user's. Only the columns of the map are read, piece by piece."""
+def _read_ael(p, cmap: ChannelMap):
+    """(rows, t, raw, flags) like _read_text, from a file of the AEL stands. Every channel has its own clock there: all are put on that of the chamber pressure, or of the
+    first channel of the map."""
+    from bsep_sim.data import ael
+    want = {(g, k): c.column.strip() for g in ("channels", "thermocouples", "other") for k, c in getattr(cmap, g).items()}
+    got = {}
+    with ael.AELFile(p) as f:
+        for (_, k), cid in want.items():
+            if cid not in f.channel_ids:
+                raise ValueError(f"{k}: the file has no channel {cid!r}. It has {', '.join(f.channel_ids[:60])}")
+            if cid not in got:
+                c = f.channel(cid)
+                o = np.isfinite(c.time) & np.isfinite(c.data)
+                if o.sum() < 3:
+                    raise ValueError(f"{k}: channel {cid} holds no readings")
+                got[cid] = c.time[o], np.asarray(c.data, float)[o], len(c.time)
+    tr = got[want.get(("channels", "pc")) or next(iter(want.values()))][0]
+    dt = float(np.median(np.diff(tr)))
+    t = tr[0] + dt * np.arange(int(round((tr[-1] - tr[0]) / dt)) + 1)
+    raw = {}
+    for key, cid in want.items():
+        tc, v, n = got[cid]
+        tc, i = np.unique(tc, return_index=True)
+        v = v[i]
+        j = np.clip(np.searchsorted(tc, t, side="right") - 1, 0, len(tc) - 2)
+        step = np.diff(tc)
+        hole = step[j] > GAP * max(dt, float(np.median(step)))
+        raw[key] = np.where(hole & (t > tc[j]) & (t < tc[j + 1]), np.nan, np.interp(t, tc, v, left=np.nan, right=np.nan))
+    return max(g[2] for g in got.values()), t, raw, []
+
+
+def _read_text(p, cmap: ChannelMap, enc):
+    """(rows, t, raw, flags) of a text file or a workbook: the numbers of the mapped columns on one even time grid, as they stand in the file. Only the columns of the map
+    are read, piece by piece."""
     import itertools
 
     import pandas as pd
-    p = Path(path)
     book = sheet.is_workbook(p)
-    enc, sha, size = _encoding(p)
     sep, mark = (",", ".") if book else (cmap.delimiter, cmap.decimal)                      # a sheet comes as comma-separated text, whatever the map says of separators
     whole = sheet.text(p, cmap.sheet) if book else None
     opened = lambda: io.StringIO(whole) if book else open(p, encoding=enc, errors="replace")                       # noqa: E731
@@ -403,6 +459,14 @@ def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
         if hole.any():
             flags.append(f"NOT CHECKED: {int((d > GAP * dt).sum())} gaps, the longest {d.max():.3g} s, hold no data and stay blank")
         t = grid
+    return rows, t, raw, flags
+
+
+def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
+    """The file as SI series. name: what to call it when the stored name is not the user's."""
+    p = Path(path)
+    enc, sha, size = _encoding(p)
+    rows, t, raw, flags = _read_ael(p, cmap) if p.suffix.lower() in AEL else _read_text(p, cmap, enc)
     rec = Record(name or p.name, sha, size, rows, p_amb, cmap, t, {}, flags=flags)
     tw = None
     if cmap.tare_window is not None:
@@ -585,6 +649,8 @@ def measured(rec: Record, win, label=None):
             setattr(m, k, float(np.nanmean(v[sel])))
             m.sd[k] = float(np.nanstd(v[sel], ddof=1))
     for k, (v, x) in rec.tcs.items():
+        if rec.map.thermocouples[k].coolant:                                                 # the comparison knows wall thermocouples only
+            continue
         m.tcs[k] = (float(np.nanmean(v[sel])), x)
     if m.p_jacket_out is not None and m.p_fuel_manifold is None:
         m.p_fuel_manifold = m.p_jacket_out

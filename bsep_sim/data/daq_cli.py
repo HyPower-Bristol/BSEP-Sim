@@ -10,7 +10,7 @@ BAR = 1e5
 
 def add_cli(sub):
     p = sub.add_parser("testdata", help="test data of any logger: channel map, steady window, events and reduced results with their source")
-    p.add_argument("file", help="delimited text file or .xlsx workbook, one row per sample. For an AEL .h5 file the channels are listed")
+    p.add_argument("file", help="delimited text file or .xlsx workbook, one row per sample. An AEL .h5 file is read too: without a map its channels are listed")
     p.add_argument("--sheet", default=None, help="sheet of a workbook (default: the one of the map, or the first)")
     p.add_argument("--map", default=None, metavar="MAP.yaml", help="channel map. Without it the file is described and a map is proposed")
     p.add_argument("--propose", default=None, metavar="MAP.yaml", help="write the proposed map here, to be checked and completed")
@@ -21,6 +21,7 @@ def add_cli(sub):
     p.add_argument("--series", action="store_true", help="also write every sample in SI units")
     p.add_argument("--compare", default=None, metavar="HARDWARE", help="compare the window with the prediction for this engine file or config")
     p.add_argument("--overlay", action="store_true", help="with --compare: also write the predicted traces over the measured ones, overlay.csv and overlay.png (about 20 s)")
+    p.add_argument("--follow", choices=("flows", "pressures"), default=None, help="with --overlay: predict the fire moment by moment from its measured flows or delivery pressures (about a minute)")
     p.add_argument("--inferred", action="store_true", help="with --overlay: predict with the c* efficiency and heat load found from this fire")
     p.add_argument("-o", "--out", default=None, help="folder for results.csv, results.xlsx and map.yaml (default runs/<file>_testdata)")
 
@@ -51,21 +52,23 @@ def proposed(look):
 
 def _list_ael(a):
     from bsep_sim.cli import _table
+    from bsep_sim.data import daq
     from bsep_sim.data.ael import AELFile
-    if a.map or a.window or a.compare:
-        raise ValueError("a channel map is for text files. An AEL file is compared with bsep compare-fire")
     with AELFile(a.file) as f:
         rows = [dict(f.info(c), **f.timing(c)) for c in f.channel_ids]
         print(f"{Path(a.file).name}: {len(rows)} channels" + (f", {f.meta['summary']}" if f.meta.get("summary") else "") + "\n")
     _table([dict(channel=r["id"], name=r["name"], units=r["units"] or "none", samples="unreadable" if r["samples"] is None else r["samples"], per_second="-" if r["rate"] is None else f"{r['rate']:.6g}" + ("" if r["even"] else " mean, uneven"),
                  from_s="-" if r["start"] is None else f"{r['start']:.6g}", to_s="-" if r["end"] is None else f"{r['end']:.6g}") for r in rows])
+    if a.propose:
+        write_map(a.propose, proposed(daq.peek(a.file)))
+        print(f"\nproposed map written to {a.propose}. Check every line")
     return 0
 
 
 def cli_main(a):
     from bsep_sim.cli import _flags, _table
     from bsep_sim.data import daq, export
-    if Path(a.file).suffix.lower() in (".h5", ".hdf5"):
+    if Path(a.file).suffix.lower() in daq.AEL and a.map is None:
         return _list_ael(a)
     if a.map is None:
         look = daq.peek(a.file, tab=a.sheet)
@@ -118,12 +121,13 @@ def cli_main(a):
             raise ValueError("--overlay needs the engine: --compare HARDWARE")
         from bsep_sim.data import overlay
         from bsep_sim.engine.offdesign import load_hardware
-        o = overlay.predict(rec, res, load_hardware(a.compare), inferred=a.inferred)
+        hw = load_hardware(a.compare)
+        o = overlay.follow(rec, res, hw, given=a.follow, inferred=a.inferred) if a.follow else overlay.predict(rec, res, hw, inferred=a.inferred)
         (out / "overlay.csv").write_text(overlay.to_csv(rec, o), encoding="utf-8")
         overlay.draw(rec, res, o, out / "overlay.png")
-        print(f"\npredicted traces {o.label}, clocks set together at ignition:")
+        print(f"\npredicted traces {o.label}, " + (f"each moment from its measured {o.given}:" if a.follow else "clocks set together at ignition:"))
         _table([dict(quantity=r["label"], measured=r["measured"] * k.get(r["unit"], (1, ""))[0], predicted=r["predicted"] * k.get(r["unit"], (1, ""))[0], unit=k.get(r["unit"], (1, r["unit"]))[1], miss_pct="given" if r["given"] else f"{100 * r['miss']:+.1f}",
-                     farthest_apart=r["worst"] * k.get(r["unit"], (1, ""))[0]) for r in o.rows])
+                     farthest_apart=None if r["worst"] is None else r["worst"] * k.get(r["unit"], (1, ""))[0]) for r in o.rows])
         if o.rise["measured"] and o.rise["predicted"]:
             print(f"10 to 90 % of the pressure rise: measured {1e3 * o.rise['measured']:.0f} ms, predicted {1e3 * o.rise['predicted']:.0f} ms")
         res["flags"] = res["flags"] + o.flags

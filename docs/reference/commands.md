@@ -1172,7 +1172,7 @@ bsep testdata FILE [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `FILE` | Delimited text file or .xlsx workbook, one row per sample. For an AEL .h5 file the channels are listed | |
+| `FILE` | Delimited text file or .xlsx workbook, one row per sample. An AEL .h5 file is read too: without a map its channels are listed | |
 | `--sheet SHEET` | Sheet of a workbook (default: the one of the map, or the first) |  |
 | `--map MAP.yaml` | Channel map. Without it the file is described and a map is proposed |  |
 | `--propose MAP.yaml` | Write the proposed map here, to be checked and completed |  |
@@ -1183,6 +1183,7 @@ bsep testdata FILE [options]
 | `--series` | Also write every sample in SI units |  |
 | `--compare HARDWARE` | Compare the window with the prediction for this engine file or config |  |
 | `--overlay` | With --compare: also write the predicted traces over the measured ones, overlay.csv and overlay.png (about 20 s) |  |
+| `--follow flows\|pressures` | With --overlay: predict the fire moment by moment from its measured flows or delivery pressures (about a minute) |  |
 | `--inferred` | With --overlay: predict with the c\* efficiency and heat load found from this fire |  |
 | `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
 

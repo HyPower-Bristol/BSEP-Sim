@@ -7,7 +7,7 @@
   testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
   testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
   asbuilt_import    an inspection table to the as-built record, against the design: params {path, sheet?, hardware?}
-  testdata_overlay  the predicted fire on the clock of the record: params as testdata_read, inferred?, hardware?
+  testdata_overlay  the predicted fire on the clock of the record: params as testdata_read, follow? (flows | pressures: moment by moment from these), inferred?, hardware?
   live_expect       what the prediction says of a planned fire: params {setting: {pc, of, burn, p_amb, eta_cstar?}, hardware?}
   live_read         a growing file against it: params {path, map, expected, band?, until?}. until: only the rows up to that time, to rehearse
   testdata_heatflux heat flux from wall thermocouples: params as testdata_read, and tcs [{name, depth, lag?}], material, radius?, thickness?, far? ("insulated" or [h, T]), start?, stop?
@@ -31,6 +31,7 @@ from bsep_sim.textio import in_data, input_file
 
 _CACHE = {}                          # the last file read
 SUFFIX = (".csv", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")
+RECORD = (*SUFFIX, ".h5", ".hdf5")
 
 
 def file_in_data(p, kinds=SUFFIX):
@@ -50,7 +51,7 @@ def channel_map(p):
 
 def _analyse(p):
     from bsep_sim.data import daq
-    f, m = file_in_data(p), channel_map(p)
+    f, m = file_in_data(p, RECORD), channel_map(p)
     win = p.get("window")
     if win is not None and not (isinstance(win, (list, tuple)) and len(win) == 2 and all(isinstance(x, (int, float)) for x in win)):
         raise inputs.InputError([dict(path="window", message="two times, the start and the end")])
@@ -80,7 +81,7 @@ def testdata_peek(cfg, p, ctx):
     from bsep_sim.data import daq
     from bsep_sim.data.daq_cli import proposed
     try:
-        look = daq.peek(file_in_data(p), tab=p.get("sheet"))
+        look = daq.peek(file_in_data(p, RECORD), tab=p.get("sheet"), oxidizer=cfg.operating.oxidizer if cfg is not None else "LOX")
     except ValueError as e:
         raise _bad("path", e) from e
     from bsep_sim.materials.liner import LINERS
@@ -140,18 +141,20 @@ def testdata_overlay(cfg, p, ctx):
     from bsep_sim.server.tier3 import _hardware
     if p.get("p_amb") is None:
         raise inputs.InputError([dict(path="p_amb", message="give the ambient pressure of the day: the predicted thrust depends on it")])
+    if p.get("follow") not in (None, *overlay.GIVES):
+        raise inputs.InputError([dict(path="follow", message=f"{' or '.join(overlay.GIVES)}, or nothing for one steady point")])
     rec, res = _analyse(p)
     ctx.progress(0.1, "freezing the design")
     hw = _hardware(cfg, p)
-    ctx.progress(0.2, "predicting the fire and its start-up")
+    ctx.progress(0.2, "predicting the fire, moment by moment" if p.get("follow") else "predicting the fire and its start-up")
     try:
-        o = overlay.predict(rec, res, hw, inferred=bool(p.get("inferred")))
+        o = overlay.follow(rec, res, hw, given=p["follow"], inferred=bool(p.get("inferred")), n=24, workers=1, done=lambda s: ctx.progress(0.2 + 0.7 * s, "predicting the fire, moment by moment")) if p.get("follow") else overlay.predict(rec, res, hw, inferred=bool(p.get("inferred")))
     except ValueError as e:
         raise _bad("path", e) from e
     if p.get("format") == "csv":
         return dict(task="testdata_overlay", name=re.sub(r"[^A-Za-z0-9._-]", "_", rec.file.rsplit(".", 1)[0]) + "_overlay.csv", text=overlay.to_csv(rec, o))
     k = max(1, len(o.t) // 500)
-    return dict(task="testdata_overlay", t=o.t[::k].tolist(), series={q: [None if not math.isfinite(x) else float(x) for x in v[::k]] for q, v in o.series.items()}, rows=o.rows, rise=o.rise, label=o.label, flags=o.flags)
+    return dict(task="testdata_overlay", t=o.t[::k].tolist(), series={q: [None if not math.isfinite(x) else float(x) for x in v[::k]] for q, v in o.series.items()}, rows=o.rows, rise=o.rise, label=o.label, flags=o.flags, given=o.given)
 
 
 def live_expect(cfg, p, ctx):

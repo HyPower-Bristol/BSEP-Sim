@@ -60,6 +60,15 @@ J2 = {
 STANDS = {"J1": J1, "J2": J2}
 
 
+def fire_channels(location=None, oxidizer="LOX") -> dict[str, str]:
+    """Channels that the stand itself records in a fire: name in engine.offdesign.Measured -> channel id. location: the one in the file, J1 when it is not
+    a stand above. N2O has its own flowmeter and delivery sensors, and J1 files hold the idle LOx ones as well."""
+    stand, ox = STANDS.get(str(location or "").strip('" '), J1), "n2o" if oxidizer == "N2O" else "lox"
+    want = dict(mdot_ox=f"mdot_{ox}", mdot_fuel="mdot_ipa", thrust="thrust_axial", p_fuel_delivery="p_ipa_delivery", p_ox_delivery=f"p_{ox}_delivery",
+                T_fuel_delivery="T_ipa_delivery", T_ox_delivery=f"T_{ox}_delivery")
+    return {k: stand[q][0] for k, q in want.items() if q in stand}
+
+
 def check(f, stand=J1) -> dict[str, str]:
     """Compare a file against the stand map. Returns quantity -> problem for every
     mapped channel that is absent or whose recorded name/units differ."""
