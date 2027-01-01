@@ -146,28 +146,28 @@
     draw(d, m) {
       const dat = props(m, side); if (typeof dat === 'string') return dat; const r = dat.rows.find(q => q.used); if (!r || r.error || !isNum(r.boil)) return 'No boiling or critical point is held for this propellant.';
       const s = states(m, side), pts = s.l.filter(q => !q.gas && q.T && q.p);
-      let sat = []; if (side === 'fuel' && s.cooled) { const f = task(m, 'fig-cooling', 'fig_cooling', {}, 'Station columns'); if (typeof f !== 'string') sat = f.legs[0].T_sat.map((t, i) => [t, f.legs[0].p_bar[i] * 1e5]).filter(q => q[0] != null).sort((a, b) => a[1] - b[1]); }
+      const sat = r.boiling || [];
       const tx = v => KIND.T.to(v), ly = v => Math.log10(KIND.P.to(v)), Ts = each(m).flatMap(g => { const st = states(g, side).l.filter(q => !q.gas && q.T); const pr = propRow(g, side); return st.map(q => q.T).concat(pr ? [pr.boil, pr.T_crit] : []); }), Ps = each(m).flatMap(g => states(g, side).l.map(q => q.p).concat([(propRow(g, side) || r).p_crit]));
       const t0 = Math.min(...Ts) - 30, t1 = Math.max(...Ts) + 45, p0 = 0.6e5, p1 = Math.max(...Ps) * 2.2, narrow = d.W < 560;
       const foot = lines(d, pts.length) + 10, plotB = d.H - foot - 36;
       px(d, tx(t0), tx(t1), 52, 14); const yy = v => Y(d, plotB - (ly(v) - ly(p0)) / (ly(p1) - ly(p0)) * (plotB - 22)), R = (a, b, c, e, fill) => d.path([[tx(a), yy(c)], [tx(b), yy(c)], [tx(b), yy(e)], [tx(a), yy(e)]], { fill, c: 'none' });
       const col = side === 'fuel' ? FU : OX, atm = 101325;
-      R(t0, r.boil, atm, p1, col + '26'); R(r.T_crit, t1, r.p_crit, p1, '#8892a626');
+      if (sat.length) { const l = sat.filter(q => q[0] > t0 && q[1] > p0); d.path([[t0, p1], [t0, Math.max(p0, l[0][1])], ...l, [r.T_crit, p1]].map(q => [tx(q[0]), yy(q[1])]), { fill: col + '26', c: 'none' }); } R(r.T_crit, t1, r.p_crit, p1, '#8892a626');
       const disp = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(v => v >= KIND.P.to(p0) && v <= KIND.P.to(p1));
       disp.forEach(v => { const y = d.Y(yy(KIND.P.from(v))); d.raw('<path d="M' + d.X(d.x0) + ' ' + y + 'H' + d.X(d.x1) + '" stroke="var(--grid)" fill="none"/>'); d.textPx(d.X(d.x0) - 5, y + 4, String(v), { a: 'end', sz: 11, c: 'soft' }); });
       d.raw('<path d="M' + d.X(d.x0) + ' 20V' + plotB + 'H' + d.X(d.x1) + '" stroke="var(--axis)" fill="none"/>'); d.textPx(4, 13, ku('P') + '(abs)', { a: 'start', c: 'soft' });
       xaxis(d, plotB, nice(d.x0, d.x1, narrow ? 4 : 8), String, 'Temperature, ' + ku('T'));
       d.path([[tx(r.T_crit), yy(p0)], [tx(r.T_crit), yy(p1)]], { c: 'soft', dash: '3 4' }); d.path([[tx(t0), yy(r.p_crit)], [tx(t1), yy(r.p_crit)]], { c: 'soft', dash: '3 4' });
-      if (sat.length > 1) d.path(sat.map(q => [tx(q[0]), yy(q[1])]), { c: 'bad', w: 2.4 });
+      if (sat.length) d.path(sat.filter(q => q[0] > t0 && q[1] > p0).map(q => [tx(q[0]), yy(q[1])]), { c: 'bad', w: 2.4 });
       txt(d, d.X(tx(t0)) + 8, 34, 'Liquid', { a: 'start', b: 1, c: col }); txt(d, d.X(d.x1) - 6, 34, 'Supercritical', { a: 'end', c: 'soft' });
       /* a number stands at its point. Where two would cover each other, the second steps aside and a line leads back to its true place */
       const seen = []; const list = pts.map(q => { const true_ = [d.X(tx(q.T)), d.Y(yy(q.p))], at = true_.slice(); while (seen.some(o => Math.hypot(o[0] - at[0], o[1] - at[1]) < 18)) at[0] += 20; seen.push(at); if (at[0] !== true_[0]) { line(d, [true_, at], { c: 'soft', w: 1, same: true }); d.circle(tx(q.T), yy(q.p), 2.5 / d.s, { fill: col, c: 'none' }); } return [at[0], at[1], stateText(q), col, s.f]; });
       seen.forEach(p_ => d.boxes.push([p_[0] - 10, p_[1] - 10, p_[0] + 10, p_[1] + 10]));
       const mark = (T, p, t, dx, dy) => { d.circle(tx(T), yy(p), 4 / d.s, { fill: '#fff', c: 'ink', w: 1.6, same: false }); d.note(tx(T), yy(p), dx, dy, t, {}); };
       mark(r.boil, atm, 'Boils at 1 atm, ' + C.T(r.boil), 14, -8); mark(r.T_crit, r.p_crit, 'Critical point, ' + C.T(r.T_crit) + ', ' + bar(r.p_crit), tx(r.T_crit) > (d.x0 + d.x1) / 2 ? -14 : 14, 24);
-      if (sat.length > 1) d.note(tx(sat[0][0]), yy(sat[0][1]), -14, 24, 'Boils here along the jacket', {});
+      if (sat.length) { const q = sat[Math.floor(sat.length * 0.45)]; d.note(tx(q[0]), yy(q[1]), 26, 18, 'Boiling line', {}); }
       if (pts.length > 1) line(d, pts.map(q => [d.X(tx(q.T)), d.Y(yy(q.p))]), { c: col, w: 1.2, dash: '5 4' });
-      dots(d, list, d.H - foot + 14); if (!(sat.length > 1)) txt(d, d.X(d.x1) - 6, plotB - 8, narrow ? 'Boiling line not drawn' : 'The boiling line between the two points is not drawn: it is not in the property data', { a: 'end', c: 'soft' });
+      dots(d, list, d.H - foot + 14);
     }
   });
 

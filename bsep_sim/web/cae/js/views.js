@@ -13,6 +13,7 @@
      h: 260, wide: false,                   // height in px, a tenth less on a phone (the drawing reads d.W and d.H). wide: a row of its own
      noScale: true,                         // a chart or a schematic, which has no scale to state
      x: true, at: true,                     // x: runs along the engine in mm, so it shares the station line. at: a section at the station, drawn again when it moves
+     play: { range: m => [0, 5], get: () => t, set: v => { t = v }, s: 8 },   // the view shows a moment: a Play button runs it through the range in s seconds, over and over
      draw(d, m) { ... }                     // d: the drawing kit below, m: CAE.model. Return a text to show it in place of a drawing that cannot be made yet
      cad: m => ({ ... })                    // in place of draw: a picture of the 3-D model, see js/views3.js. With it, draw(d, m) only writes the labels
    }]);
@@ -36,7 +37,7 @@
   K.frame = function (x0, y0, x1, y1, o) {
     if (this.other) return this; o = o || {}; this.ext = [x0, y0, x1, y1]; if (this.fit) [x0, y0, x1, y1] = this.fit;      /* two designs in one frame: it holds both */
     const p = o.pad || [26, 30, 30, 30], w = this.W - p[1] - p[3], h = this.H - p[0] - p[2], sx = w / (x1 - x0), sy = h / (y1 - y0), s = Math.min(sx, sy);
-    this.s = o.free ? sx : s; this.sy = o.free ? sy : s; this.ox = p[3] + (w - (x1 - x0) * this.s) / 2; this.oy = p[0] + (h - (y1 - y0) * this.sy) / 2 + (y1 - y0) * this.sy; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1;
+    this.s = o.free ? sx : s; this.sy = o.free ? sy : s; this.ox = p[3] + (w - (x1 - x0) * this.s) / 2; this.oy = p[0] + (h - (y1 - y0) * this.sy) / 2 + (y1 - y0) * this.sy; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.top = Math.min(this.top == null ? this.H : this.top, this.Y(y1)); this.low = Math.max(this.low || 0, this.Y(y0));
     if (o.clip) { const a = this.X(this.ext[0]), b = this.X(this.ext[2]); this.cut = true; this.defs.cut = ['', '<clipPath id="vxo' + this.u + '"><rect x="' + N(a) + '" y="0" width="' + N(b - a) + '" height="' + this.H + '"/></clipPath>']; } return this;
   };
   K.X = function (x) { return this.ox + (x - this.x0) * this.s; };
@@ -157,7 +158,7 @@
   const draw1 = (fig, v, m) => {
     const host = q('.vxb', fig), full = Math.floor(host.clientWidth), on = big.has(v.id); if (full < 60) return; const g = C.compare && C.compare.model(), side = g && (C.compare.side() || v.cad), W = side ? Math.floor((full - 9) / 2) : full, Hh = Math.round((v.h || 260) * (on ? 1.7 : 1) * (W < 420 ? 0.9 : 1)), kit = k => new Kit(W, Hh, v.id + (k || ''));
     const run = (d, x) => { try { if (v.cad) { d.frame(0, 0, W, Hh, { pad: [0, 0, 0, 0] }); const t = V.cad(v, x, d); if (typeof t === 'string') return t; } return v.draw ? v.draw(d, x) : null; } catch (e) { console.error(e); return 'Not available for this design.'; } };
-    let d = kit(), t, h; const name = T => '<div class="vxn' + (T ? ' o' : '') + '">' + H(T || 'This design') + '</div>', pic = (D_, T, k) => (typeof T === 'string' ? '<div class="empty">' + H(T) + '</div>' : (v.cad ? '<div class="vxc" style="height:' + Hh + 'px"><canvas data-c="' + (k || 0) + '"></canvas>' : '') + D_.svg(v.title) + (v.cad ? '</div>' : ''));
+    let d = kit(), t, h; const name = T => '<div class="vxn' + (T ? ' o' : '') + '">' + H(T || 'This design') + '</div>', pic = (D_, T, k) => (typeof T === 'string' ? '<div class="empty" style="height:' + (/^(Calculat|Build|Siz|Solv|Runn|Wait)\w*ing\b/.test(T) ? Hh : 90) + 'px">' + H(T) + '</div>' : (v.cad ? '<div class="vxc" style="height:' + Hh + 'px"><canvas data-c="' + (k || 0) + '"></canvas>' : '') + D_.svg(v.title) + (v.cad ? '</div>' : ''));
     if (g) {      /* once for each design to find the frame that holds both, then the picture */
       const a = kit(), b = kit('o'), tb = v.cad ? null : run(b, g); if (!v.cad) { run(a, m); if (a.ext && b.ext) d.fit = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(a.ext[i], b.ext[i])); if (!side) d.was = b.said; }
       t = run(d, m); if (side) { const e = kit('o'); e.fit = d.fit; const te = run(e, g); h = '<div class="vx2"><div>' + name() + pic(d, t, 0) + '</div><div>' + name(C.compare.name()) + pic(e, te, 1) + '</div></div>'; } else { if (typeof t !== 'string' && typeof tb !== 'string') { d.other = true; run(d, g); d.other = false; } h = pic(d, t); }
@@ -169,7 +170,7 @@
     const tl = q('#top>.topl'); if (!tl) return; let el = q('#vx'); const m = C.model; shown = A.mode === 'design' && !A.emb ? now() : [];
     if (!shown.length) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'vx'; } const up = q('.lcol', tl) ? q('#vp') : q('#top'); if (up.nextElementSibling !== el) up.after(el);      /* the whole width under the picture and the inputs, or under the picture alone where a column of cards stands beside it */
-    const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; const n = shown.filter(v => !v.wide).length; el.style.setProperty('--n', n === 4 ? 2 : n || 1); el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span><button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
+    const key = shown.map(v => v.id).join() + C.nodeNow().id; if (el._k !== key) { el._k = key; stick = ''; const n = shown.filter(v => !v.wide).length; el.style.setProperty('--n', n === 4 ? 2 : n || 1); el.innerHTML = shown.map(v => '<figure class="vx' + (v.wide ? ' row' : '') + '" data-v="' + v.id + '"><figcaption><i>' + v.L + '</i><b>' + H(v.title) + '</b><span class="sub"></span>' + (v.play ? '<button class="bt sm" data-vxplay="' + v.id + '">Play</button>' : '') + '<button class="bt sm" data-vxbig="' + v.id + '"></button></figcaption><div class="vxb"></div></figure>').join(''); }
     el.dataset.n = shown.length;
     for (const v of shown) { const f = q('figure[data-v="' + v.id + '"]', el), on = big.has(v.id), b = q('[data-vxbig]', f); f.classList.toggle('big', on); if (b.textContent !== (on ? 'Smaller' : 'Larger')) b.textContent = on ? 'Smaller' : 'Larger'; }
     for (const v of shown) draw1(q('figure[data-v="' + v.id + '"]', el), v, m);
@@ -177,6 +178,12 @@
   };
   /* a result that arrives is drawn at once */
   let soon = 0; const at0 = C.afterTask; C.afterTask = function () { at0 && at0.apply(this, arguments); if (!shown.length) return; cancelAnimationFrame(soon); soon = requestAnimationFrame(V.draw); };
+  /* a view of a moment plays when it is asked to, one at a time, and stops when its page is left or hidden */
+  let film = null; const halt = () => { if (!film) return; cancelAnimationFrame(film.raf); const b = q('[data-vxplay="' + film.id + '"]'); if (b) b.textContent = 'Play'; film = null; };
+  const play = id => {
+    const was = film && film.id === id; halt(); if (was) return; const v = shown.find(x => x.id === id), R = v && v.play.range(C.model); if (!R || !(R[1] > R[0])) return; const s = v.play.s || 8; let t0 = null, last = 0, from = v.play.get(); if (from == null || !(from < R[1])) from = R[0]; film = { id };
+    q('[data-vxplay="' + id + '"]').textContent = 'Pause'; const me = film, step = t => { const b = q('[data-vxplay="' + id + '"]'); if (film !== me) return; if (!b || document.hidden) return halt(); if (t0 == null) t0 = t - (from - R[0]) / (R[1] - R[0]) * s * 1000; if (t - last > 45) { last = t; v.play.set(R[0] + (t - t0) / 1000 % s / s * (R[1] - R[0])); V.draw(); } me.raf = requestAnimationFrame(step); }; me.raf = requestAnimationFrame(step);
+  };
   /* the frames on the picture of the whole engine */
   const marks = m => {
     const g = q('#vpg'), e = C.vpE; if (!g || !e) return; qa('.vxm', g).forEach(x => x.remove()); const t = document.createElementNS('http://www.w3.org/2000/svg', 'g'), used = qa('text', g).map(x => { const b = x.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; }); t.setAttribute('class', 'vxm');
@@ -185,7 +192,7 @@
   /* a feature, marked in every view and in the inputs */
   const mark = f => { qa('#vx .hot,#inpcol tr.vxhot').forEach(e => e.classList.remove('hot', 'vxhot')); if (!f) return; for (const k of f.split(' ')) { qa('#vx [data-f~="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('hot')); qa('#inpcol tr[data-r="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('vxhot')); } };
   /* a view along the engine (x: true) shows the station that the other pictures and charts show */
-  const station = () => { const x = A.cursor; for (const v of shown) { if (!v.x) continue; const f = q('#vx figure[data-v="' + v.id + '"]'), d = f && f._d, s = f && q('svg', f); if (!d || !s) continue; let l = q('.vxst', s); if (x == null || x < d.x0 || x > d.x1) { if (l) l.remove(); continue; } if (!l) { l = document.createElementNS('http://www.w3.org/2000/svg', 'path'); l.setAttribute('class', 'vxst'); s.appendChild(l); } l.setAttribute('d', 'M' + N(d.X(x)) + ' 4V' + (d.H - 4)); } for (const v of shown) if (v.at) { const f = q('#vx figure[data-v="' + v.id + '"]'); if (f) draw1(f, v, C.model); } };
+  const station = () => { const x = A.cursor; for (const v of shown) { if (!v.x) continue; const f = q('#vx figure[data-v="' + v.id + '"]'), d = f && f._d, s = f && q('svg', f); if (!d || !s) continue; let l = q('.vxst', s); if (x == null || x < d.x0 || x > d.x1) { if (l) l.remove(); continue; } if (!l) { l = document.createElementNS('http://www.w3.org/2000/svg', 'path'); l.setAttribute('class', 'vxst'); s.appendChild(l); } l.setAttribute('d', 'M' + N(d.X(x)) + ' ' + N(Math.max(4, d.top - 12)) + 'V' + N(Math.min(d.H - 4, d.low + 12))); } for (const v of shown) if (v.at) { const f = q('#vx figure[data-v="' + v.id + '"]'); if (f) draw1(f, v, C.model); } };
   const to = v => q('#vx figure[data-v="' + v + '"]'), lit = (v, on) => { const f = to(v), b = q('.vxm [data-vxto="' + v + '"]'); if (f) f.classList.toggle('lit', on); if (b) b.classList.toggle('lit', on); };
   const row = f => f.split(' ').map(k => q('#inpcol tr[data-r="' + CSS.escape(k) + '"]')).find(r => r && r.offsetParent);
   let over = '';
@@ -194,7 +201,7 @@
     const v = e.target.closest('#vx figure,[data-vxto]'), id = v ? v.dataset.v || v.dataset.vxto : ''; shown.forEach(s => lit(s.id, s.id === id));
   });
   document.addEventListener('click', e => {
-    if (!e.target.closest || !shown.length) return; const b = e.target.closest('[data-vxbig]'); if (b) { const id = b.dataset.vxbig; if (!big.delete(id)) big.add(id); V.draw(); return; }
+    if (!e.target.closest || !shown.length) return; const pl = e.target.closest('[data-vxplay]'); if (pl) return play(pl.dataset.vxplay); const b = e.target.closest('[data-vxbig]'); if (b) { const id = b.dataset.vxbig; if (!big.delete(id)) big.add(id); V.draw(); return; }
     const t = e.target.closest('[data-vxto]'); if (t) { to(t.dataset.vxto).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     const f = e.target.closest('#vx [data-f]'); if (f) { stick = f.dataset.f; mark(stick); const r = row(stick), i = r && r.querySelector('input,select'); if (i) { i.focus(); if (i.select) i.select(); } } else if (stick && e.target.closest('#vx')) { stick = ''; mark(''); }
   });
@@ -205,7 +212,7 @@
   /* dragging a handle */
   V.set = (path, val) => { engine.edit(path, val); };
   let held = null; const moveTo = (e, done) => { const { d, g, x, y } = held, v = g.axis === 'y' ? g.y - (e.clientY - y) / d.sy : g.x + (e.clientX - x) / d.s; held.v = v; if (done) g.on(v, true); else if (!held.raf) held.raf = requestAnimationFrame(() => { if (held) { held.raf = 0; g.on(held.v, false); } }); };
-  document.addEventListener('pointerdown', e => { const c = e.target.closest && e.target.closest('#vx [data-drag]'); if (!c) return; const d = e.target.closest('figure')._d; held = { d, g: d.drags[+c.dataset.drag], x: e.clientX, y: e.clientY }; e.preventDefault(); document.body.classList.add('vxdrag'); });
+  document.addEventListener('pointerdown', e => { const c = e.target.closest && e.target.closest('#vx [data-drag]'); if (!c) return; halt(); const d = e.target.closest('figure')._d; held = { d, g: d.drags[+c.dataset.drag], x: e.clientX, y: e.clientY }; e.preventDefault(); document.body.classList.add('vxdrag'); });
   document.addEventListener('pointermove', e => { if (held) moveTo(e); }); ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (!held) return; moveTo(e, true); cancelAnimationFrame(held.raf); held = null; document.body.classList.remove('vxdrag'); }));
   engine.on('tier1', () => { if (held) { C.buildModel(); V.draw(); } });      /* the page follows a little later */
   const dv = C.drawView; C.drawView = () => { dv(); V.draw(); };

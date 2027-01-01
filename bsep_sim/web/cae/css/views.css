@@ -9,7 +9,7 @@
 .vx figcaption i{flex:none;width:17px;height:17px;border-radius:50%;background:var(--mod);color:#fff;font:600 11px/17px var(--font);text-align:center}
 .vx figcaption .sub{color:var(--ink3);min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vx figcaption b{white-space:nowrap}.vx figcaption .bt{min-width:0;flex:none}
-.vxb{min-width:0}.vxb svg{display:block;max-width:100%;color:var(--ink2)}
+.vxb{min-width:0}.vxb .empty{display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px;color:var(--ink3)}.vxb svg{display:block;max-width:100%;color:var(--ink2)}
 .vx text{font-size:12px;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
 .vx [data-f]{cursor:pointer}
 .vx .hit{fill:none;stroke:transparent;stroke-width:12px;pointer-events:stroke}
