@@ -69,7 +69,7 @@ def test_a_render_reports_progress_and_can_be_cancelled(monkeypatch, tmp_path):
     def call(job, args, watch=None):
         while hold[0] and job.state == "running":
             time.sleep(0.01)
-        if watch and job.state == "running":
+        if "--" in args and job.state == "running":
             watch("Fra:1 Mem:1M | Sample 48/96\n")
             seen.append((job.step, job.frac))
             out = args[args.index("--") + 2]
