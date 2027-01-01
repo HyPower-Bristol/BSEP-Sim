@@ -6,7 +6,7 @@ facts:
   features: [D10]
   Known error: UNVALIDATED. Settled mass flow and vacuum thrust of the demo run agree with the 2-D solver within 1 %
   Not covered: Valves, ignition, combustion, wall friction and flow separation
-  Code: "`bsep_sim/cfd/movie.py`, `bsep_sim/web/cae/js/cfd_video.js`, tests in `tests/test_cfd_video.py`"
+  Code: "`bsep_sim/cfd/movie.py`, `bsep_sim/web/cae/js/cfd_video.js`, `clip.js` and `clips.js` beside it, tests in `tests/test_cfd_video.py` and `tests/test_cae_clip.py`"
 ---
 # CFD videos
 
@@ -73,11 +73,32 @@ python -m bsep_sim.cfd.movie RUN_FOLDER OUT.json.gz
 
 A cross-section and a cutaway are exact copies of the half plane turned about the axis, because the solution is axisymmetric.
 
+## In the pages
+
+| Page | Video | From |
+|---|---|---|
+| Nozzle, flow inside | Start-up, settled flow | The newest finished start-up run, or the stored run of the demo engine |
+| Make, Fuel outlet, with the built-in manifold | Streamlines in the ring | The stored run of the demo engine |
+| Cooling, jacket layout | Coolant along the channels | The cooling run of the open design, no CFD |
+
+A video plays only when asked to, one at a time, and stops when it is out of sight. The stored runs are downloaded at the first Play. A line above the video says when
+it is not of the open design. For the stored runs that is a chamber pressure, exit diameter or nozzle length more than 0.5 % off, or another number of channels for the
+ring. The wall and the mixture are not compared.
+
+The marks in the cooling video run at the coolant speed of each place of the cooling run, all slowed by the same factor, which stands beside the slider. The tubes lie in the middle
+of the channel depth and follow the helix. Their thickness is the smallest channel's, so it does not show the size of the channel at each place.
+
+The end of the start-up is held for 0.8 s and then fades into its first frame. That fade is not flow.
+
 ## Fuel manifold
 
 Streamlines of the built-in manifold of the demo engine, from the stored coarse run of the case `demo_collector_coarse` (the
 [collector CFD](../verification/collector-cfd.md)), in `data/verification/plume_startup/manifold.json.gz`. They start in the holes of the 24 jacket channels
 and follow the time-averaged velocity. Some lines stop inside the ring where the flow is slow. The surface drawn is the design shape of the flow space.
+
+## Colours and axes
+
+Temperature is drawn in inferno and everything else in viridis, or all in the rainbow when Spectrum is set to it. The axes are in mm. The stored points are joined by a smooth curve, which adds no detail to the solution. The schlieren and glow looks are for the eye only.
 
 ## Export
 

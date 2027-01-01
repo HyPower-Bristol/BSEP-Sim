@@ -20,7 +20,8 @@ class Plane:
     title: str
     cols: tuple                 # coordinate columns drawn across and up
     labels: tuple
-    inside: Callable            # (across, up) in mm -> True where there is fluid
+    inside: Callable | None     # (across, up) in mm -> True where there is fluid
+    read: Callable | None = None        # gives the picture itself, where it is not one of the `pictures` files
 
 
 QUANTITIES = {"p": ("static pressure above the exits", "bar"), "speed": ("speed", "m/s")}
@@ -60,6 +61,8 @@ def load(folder, plane, rho, absolute=False):
     absolute: the solver works with absolute pressure, as the compressible one does."""
     from matplotlib.tri import Triangulation
 
+    if plane.read:
+        return dict(plane=plane.name, title=plane.title, labels=list(plane.labels), **plane.read())
     t, p, u = _latest(folder, plane.name)
     a, b = p[:, plane.cols[0]] * 1e3, p[:, plane.cols[1]] * 1e3
     tri = Triangulation(a, b).triangles
@@ -76,19 +79,28 @@ def load(folder, plane, rho, absolute=False):
 
 
 def png(f, out):
-    """Draw a loaded plane, pressure beside speed, to `out` (path or binary file)."""
+    """Draw a loaded plane, its quantities beside each other, to `out` (path or binary file)."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib import rc_context
     from matplotlib.figure import Figure
     from matplotlib.tri import Triangulation
 
     tri = Triangulation(f["x"], f["y"], f["triangles"])
-    tall = np.ptp(f["y"]) > 2 * np.ptp(f["x"])
-    fig = Figure(figsize=(6.5, 6) if tall else (11, 5.2), dpi=110, layout="constrained")
+    qs, wide = f["quantities"], np.ptp(f["x"]) / max(np.ptp(f["y"]), 1e-9)
+    stacked = len(qs) > 1 and wide > 2.5                        # wide pictures go under each other
+    side = min(max(5.2 * wide + 1.6, 3.6), 11)
+    fig = Figure(figsize=(11, len(qs) * min(max(9.2 / wide + 1, 2.4), 5)) if stacked else (len(qs) * side, 5.8 if wide < 1.8 else 9.2 / wide + 1.2), dpi=200, layout="constrained")
     FigureCanvasAgg(fig)
-    for ax, (k, q) in zip(fig.subplots(1, 2), f["quantities"].items()):
-        m = ax.tripcolor(tri, f[k], shading="gouraud", cmap="viridis")
-        fig.colorbar(m, ax=ax, shrink=0.8)
-        ax.locator_params(axis="x", nbins=3 if tall else 7)
-        ax.set(aspect="equal", xlabel=f["labels"][0], ylabel=f["labels"][1], title=f"{q['label']}, {q['unit']}")
-    fig.savefig(out, format="png")
+    with rc_context({"font.family": ["Arial", "DejaVu Sans"]}):
+        for i, (k, q) in enumerate(qs.items()):
+            ax = fig.add_subplot(len(qs) if stacked else 1, 1 if stacked else len(qs), i + 1)
+            lo, hi = q.get("range", (None, None))
+            m = ax.tripcolor(tri, f[k], shading="gouraud", cmap="inferno" if k == "temperature" else "viridis", vmin=lo, vmax=hi, rasterized=True)
+            fig.colorbar(m, ax=ax, label=f"{q['label'][0].upper()}{q['label'][1:]} [{q['unit']}]")
+            ax.locator_params(axis="x", nbins=4 if wide < 0.6 else 7)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.set(aspect="equal", xlabel=f["labels"][0].replace(", mm", " [mm]"), ylabel=f["labels"][1].replace(", mm", " [mm]"))
+        fig.suptitle(f["title"], fontweight="bold")
+        fig.supxlabel("UNVALIDATED", fontsize=9, ha="right", x=0.99, color="#8a5a00")
+        fig.savefig(out, format="png")
     return out

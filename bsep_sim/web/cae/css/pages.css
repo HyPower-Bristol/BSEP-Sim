@@ -33,17 +33,12 @@ table.q td.v input:not([type=checkbox],[type=radio],.bad):focus{border-color:var
 .vform{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:6px 24px;align-items:start}
 #sec-flight .sub2:has(+div:empty){display:none}
 
-/* the channel at the station, beside its sizes */
-.chnear{width:100%;font-size:12px}.chnear svg{display:block;max-width:100%;height:auto;margin:auto}
-div:has(>#feT),div:has(>#feV){flex:1 1 240px;max-width:420px}#feT,#feV{height:auto}
 #vehForm>.act{padding:6px 0;display:flex;flex-wrap:wrap;gap:6px}
 table.q td.v+td:not(.s,.v){padding-left:12px}
 .vform td.v select{width:164px;padding-left:4px;max-width:100%}
 #injDraw>div>*{flex:1 1 420px;min-width:0}#injDraw svg{max-width:100%;height:auto}
 .topl>#banner:empty{display:none}
 @container content (max-width: 520px){table.mt th,table.dt th{white-space:normal}}
-/* while a size is edited the picture of it opens under the engine, so the small one steps back */
-.top:has(#cvis[data-id=channels]:not([hidden])) #sec-channels:has(.chnear){display:none}
 
 /* a page with a few inputs: the picture over the whole width, the inputs in columns under it (C.place in js/branch.js) */
 .top.wide{grid-template-columns:minmax(0,1fr)}
@@ -72,3 +67,33 @@ table.q td.v+td:not(.s,.v){padding-left:12px}
 /* on a phone a table that is wider than its card scrolls, and a shade at the edge says that there is more */
 @media (max-width:600px){#page .xyt :has(>table){overflow-x:auto;background:linear-gradient(to left,#fff 40%,#fff0) right/36px 100% no-repeat local,linear-gradient(to left,#0003,#0000) right/12px 100% no-repeat scroll}
 table.dt :is(td,th){padding-left:3px;padding-right:3px}#sec-lifesum td:last-child{min-width:180px}#sec-library table.q :is(th,td):is(:nth-child(4),:nth-child(5)){display:none}#plTbl .bt{height:auto}table.q td.v input::placeholder{font-size:10.5px}}
+
+/* a low picture: the colour key is as tall as it allows, and the lines of text stand beside it */
+.vp.low:not(.plain) .legend .lsc>div:first-child{margin-top:7px}.vp.low .legend .lsc .lr{height:15px;line-height:15px}.vp.low .legend .lsw{height:90px!important}.vp.low .tblock{left:134px;bottom:6px}.vp.low .tri{display:none}
+
+/* the channel page (js/channels.js). The results stay in view while the page scrolls */
+/* it says itself what is being worked out, so it is not faded and nothing is put above it while a size is dragged */
+.page.stalep #body :is(#sec-chs,#sec-plim) .cbd{opacity:1}#body:has(#chsB .chhand) #banner:has(.stl){display:none}
+#chsB{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.chres{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--head-line);background:#fff;position:sticky;top:var(--head);z-index:5}
+.chr{display:grid;grid-template-columns:1fr auto;padding:4px 10px 3px;border-left:1px solid var(--head-line);align-items:baseline}.chr:first-child{border-left:0}
+.chr span{grid-column:1/-1;font-size:11.5px;color:var(--ink2);display:flex;gap:5px;align-items:center;min-height:16px;white-space:nowrap}.chr span svg{width:13px;height:13px;flex:none}
+.chr b{font-size:18px;font-weight:600;line-height:1.25}.chr small{font-size:11.5px;font-weight:400;color:var(--ink2)}.chr i{font-style:normal;font-size:11px;color:var(--ink3);grid-column:1/-1}.chr u{text-decoration:underline dotted;cursor:help}
+.chr em,.chcmp em{font-style:normal;font-size:12px;color:var(--ink2)}.chr em{grid-column:2;grid-row:2}.chcmp em{margin-left:6px}.chr em.up,.chcmp em.up{color:#0b7a4b}.chr em.dn,.chcmp em.dn,.chcmp td.bad,.chr.bad b{color:var(--crit)}.chres.wait b{opacity:.55}.chcmp+.chcmp,.act+.chcmp{margin-top:8px}
+.chst{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:11.5px;color:var(--ink3);min-height:24px;margin-top:-4px}.chst .sp{flex:1}.chst .bad{color:var(--crit);display:flex;gap:5px}.chgk i{display:inline-block;width:18px;border-top:2px dashed #a21caf;vertical-align:3px;margin-right:5px}
+.chmain{display:grid;grid-template-columns:minmax(0,1fr) min(390px,36%);gap:8px;align-items:start}
+.chbox{border:1px solid var(--head-line);padding:6px 10px 8px;background:#fff;min-width:0}.chbox h4{margin:0 0 4px;font-size:13px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.chbox small{font-weight:400;color:var(--ink3);font-size:11.5px}.chbox h5{margin:6px 0 2px;font-size:12px;display:flex;gap:6px;align-items:center}
+.chbox h5 em{font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--mod);color:#fff;display:grid;place-items:center;font-size:11px}.chbox a,.chres a{color:var(--mod);cursor:pointer}.chbox a:hover,.chres a:hover{text-decoration:underline}.chbox .seg button{white-space:nowrap;padding:0 8px}
+.chtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:4px}.chtop label{font-weight:600}.chtop>i{width:16px}.chtop input[type=range]{width:130px}.chn{display:flex}.chn .chv{width:44px;text-align:center}.chn .bt{padding:0 9px}
+.ch3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.chst1 h5{justify-content:space-between}
+.chsec,.chlane{display:block;touch-action:none;user-select:none}.chsec{margin:auto}.chh .h{fill:#fff;stroke:var(--ink);stroke-width:1.6}.chh:hover .h,.chh:focus .h{fill:var(--mod)}.chh.bad .h{fill:var(--crit);stroke:var(--crit)}.chh:focus,.chh2:focus{outline:none}.chh2:hover .h,.chh2:focus .h{stroke-width:4.5}
+.chtb{width:100%;border-collapse:collapse}.chtb td{padding:2px 4px 2px 0;border-top:1px solid #eceef1;white-space:nowrap}.chtb td:last-child{text-align:right;color:var(--ink3);font-size:11px}.chtb .chv{width:56px}
+.chgo{display:flex;flex-wrap:wrap;gap:1px 14px}.chgo label{white-space:nowrap}.chlim{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;padding:3px 0}.chlim label{display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap}.chlim .chv{width:52px}
+.chgr{padding:3px 0;border-top:1px solid #eceef1}.chgr.one{display:flex;justify-content:space-between;align-items:center}.chgr>label{font-weight:600}.chsp{color:var(--ink2);white-space:nowrap}.chsp .chv{width:50px}.chsp2{display:flex;justify-content:space-between;align-items:center;padding:1px 0 1px 20px;color:var(--ink2)}
+.chbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:2px 0 4px}.chprog{height:8px;background:var(--band);margin:6px 0 4px}.chprog div{height:100%;background:var(--mod)}.chdone{display:flex;gap:6px;align-items:flex-start;padding:4px 0}.chdone svg{width:15px;height:15px;flex:none;margin-top:1px}
+.chfound{display:flex;flex-wrap:wrap;gap:8px 20px;padding-top:6px}.chfound>div{flex:1 1 300px;min-width:0}.chfound>div:first-child{flex:0 1 400px}.chsc{max-width:100%;height:auto}.chsc g[data-chpick]:focus{outline:none}.chsc g[data-chpick]:focus circle:last-child{stroke:var(--ink);stroke-width:2}
+.chl{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.chrow{padding:6px 0 0}.chpts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}.chpts span{font-weight:600}.chpts span:not(:first-child){margin-left:16px}.chptt td{white-space:nowrap}.chptt .chv{width:60px}
+.chmore{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chmore span{font-weight:600}
+#crfIn tr[data-r]:not([data-r=dir],[data-r=roof],[data-r=roofps],[data-r=gab],[data-r=fil]),#crfIn tr[data-r]:not([data-r=dir],[data-r=roof],[data-r=roofps],[data-r=gab],[data-r=fil])+tr:not([data-r]),#crfIn tr.gh{display:none}
+@container content (max-width: 860px){.ch3,.chmain{grid-template-columns:minmax(0,1fr)}.chres{grid-template-columns:repeat(3,minmax(0,1fr))}.chr span,.chst{white-space:normal}}
+@container content (max-width: 520px){.chres{position:static}.chlim{grid-template-columns:1fr}.chr{padding:3px 6px 2px}.chr b{font-size:15px}.chr i,.chr em:empty{display:none}}

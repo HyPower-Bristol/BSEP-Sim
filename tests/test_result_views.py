@@ -57,6 +57,18 @@ def test_wall_map_agrees_with_the_finite_element_cell_of_the_app(cfg, res):
         assert np.abs(mine - theirs).max() < 1.5, st["x_mm"]
 
 
+def test_wall_cell_stress_agrees_with_a_least_squares_recovery(cfg):
+    """The app averages the Gauss-point stresses at the nodes. ui/wallcell.py fits the same solve by least squares over the whole section."""
+    from bsep_sim.ui import wallcell
+    a = tier3.wall2d(cfg, {}, tier3.Ctx())["stations"][0]
+    b = wallcell.solve_station(analysis.analyze(cfg), a["x_mm"])
+    for p, q in zip(a["points"], b["points"]):
+        assert p["point"] == q["point"] and p["vm"] == pytest.approx(q["vm"], rel=3e-3) and p["hoop"] == pytest.approx(q["hoop"], rel=3e-3)
+    m = a["mesh"]
+    x, u = np.asarray(m["x_mm"]), np.asarray(m["move_um"])
+    assert u.shape == (2, len(x)) and np.abs(u[0][x < 1e-9]).max() < 1e-6 and np.ptp(u[0][x > x.max() - 1e-9]) < 1e-6          # both cut faces stay flat
+
+
 def test_wall_map_is_even_about_the_channel_and_hottest_over_the_rib(res):
     m = rv.wall_map(res, n=12)
     assert np.allclose(m["T"], m["T"][:, ::-1]) and m["s"][0] == -0.5 and m["s"][-1] == 0.5 and 0.0 in m["s"]

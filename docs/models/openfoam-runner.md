@@ -41,7 +41,7 @@ bsep cfd run my_case --engine my_engine.yaml --nprocs 4   # write it and run it
 bsep cfd run my_nozzle --engine my_engine.yaml --kind nozzle_plume --nprocs 4   # nozzle and plume of the engine
 bsep cfd status my_case                                   # how far it is
 bsep cfd results my_case                                  # beside the prediction
-bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
+bsep cfd fields my_case my_pictures                       # pressure, speed and temperature as PNG
 ```
 
 An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time, and `--kind nozzle_plume` takes the [nozzle with its plume](#your-own-nozzle). The named cases are ducts with an exact answer, the two rings of [Manifold CFD](../verification/manifold-cfd-results.md), two chosen [ring shapes](../verification/manifold-optimisation.md), and the jets and demo plume of [Nozzle and plume CFD](../verification/plume-cfd.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
@@ -219,7 +219,7 @@ The [calculation server](live-server.md) runs one case at a time, also when the 
 | `POST /api/cfd/jobs` | write a case and start it |
 | `POST /api/cfd/jobs/{id}/start`, `/stop` | carry on or stop |
 | `GET /api/cfd/jobs/{id}/history`, `/results`, `/log` | residuals, checks, end of the log |
-| `GET /api/cfd/jobs/{id}/fields/{plane}` | pressure and speed on a plane. `?format=png` gives a picture |
+| `GET /api/cfd/jobs/{id}/fields/{plane}` | pressure and speed on a plane, and for a coolant run the temperature of metal and coolant. `?format=png` gives a picture |
 | `GET /api/cfd/jobs/{id}/case.zip` | input files |
 
 Send `{"case": "duct_coarse"}` for a named case, or `{"config": {...}, "kind": "manifold_ring"}` for a design. The fields `nprocs`, `time_limit_h` and `where` are optional.

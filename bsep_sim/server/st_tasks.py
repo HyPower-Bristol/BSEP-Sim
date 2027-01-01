@@ -227,7 +227,7 @@ def sector3d(cfg, p, ctx):
     r = copy.copy(res)
     r.config = cfg
     fine = bool(p.get("fine"))
-    ctx.progress(0.3, "3-D conduction and stress, about " + ("50 s" if fine else "10 s"))
+    ctx.progress(0.3, "3-D conduction and stress, about " + ("40 s" if fine else "20 s"))
     d = sec.solve(r, None if x is None else x * 1e-3, **(sec.FINE if fine else {}))
     ctx.check()
     ctx.progress(0.8, "2-D cell for comparison")

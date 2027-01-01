@@ -10,6 +10,7 @@ import pytest
 
 from bsep_sim.cfd import coolant_case as cc
 from bsep_sim.cfd import openfoam as of
+from bsep_sim.cfd.plume_case import _spread
 from bsep_sim.engine import io
 from bsep_sim.engine.analysis import analyze
 from bsep_sim.textio import EXAMPLES
@@ -207,9 +208,40 @@ def test_section_pictures(case, tmp_path):
     (d / "p").write_text(f"internalField nonuniform List<scalar> {n}{{2e5}};\nboundaryField\n{{\n}}\n", encoding="utf-8")
     (d / "U").write_text(f"internalField nonuniform List<vector> {n}{{(5 0 0)}};\nboundaryField\n{{\n}}\n", encoding="utf-8")
     ps, rho = cc.planes(tmp_path / "p")
-    f = cc.fields.load(tmp_path / "p", ps[1], rho)
+    f = cc.fields.load(tmp_path / "p", next(p for p in ps if p.name == "throat"), rho)
     assert len(f["x"]) == nw * nh and len(f["triangles"]) and f["speed"] == pytest.approx(5) and f["p"] == pytest.approx(2)
     assert np.ptp(f["x"]) < case.meta["w"][0] * 1e3
+
+
+def test_section_temperatures(case, tmp_path):
+    """Temperatures that rise in a straight line across the wall come back at the corners of the section, each region with its own side of the channel edge."""
+    fake_run(case, tmp_path / "t", writes=2)
+    m = case.meta
+    nx, nr, nw, nl, nh, nc = m["counts"]
+    liner, h, close = (float(np.interp(m["cut_s"]["throat"], m["s"], m[k])) * 1e3 for k in ("t", "h", "c"))
+    edge = np.r_[_spread(nh // 2, cc.GRADE) / 2, 0.5 + _spread(nh // 2, 1 / cc.GRADE)[1:] / 2]
+    z = [np.linspace(0, liner, nl + 1), liner + edge * h, liner + h + np.linspace(0, close, nc + 1)]
+    mid = [0.5 * (v[1:] + v[:-1]) for v in z]
+    solid, fluid = [], []
+    for k in range(3):                                        # blocks as blockMesh numbers them: rows along the channel, then across, then up
+        for j, ny in enumerate((nr, nw, nr)):
+            water = k == 1 and j == 1
+            (fluid if water else solid).extend(np.repeat(300 + 20 * mid[k] if water else 900 - 100 * mid[k], ny * nx))
+    seg = len(m["s"]) - 1
+    for region, v in (("solid", solid), ("fluid", fluid)):
+        th = np.interp(v, m["theta"]["T"], m["theta"]["theta"])
+        rows = "\n".join(f"{a:.9g}" for a in np.tile(th, seg))
+        (tmp_path / "t/200" / region / "T").write_text(f"internalField nonuniform List<scalar> {len(th) * seg}\n(\n{rows}\n)\n;\nboundaryField\n{{\n}}\n", encoding="utf-8")
+    f = cc.fields.load(tmp_path / "t", next(p for p in cc.planes(tmp_path / "t")[0] if p.name == "T_throat"), 1.0)
+    assert f["iteration"] == 200 and len(f["triangles"]) == 2 * (2 * nr + nw) * (nl + nh + nc) and f["y"].max() == pytest.approx(liner + h + close)
+    metal = abs(f["temperature"] - (900 - 100 * f["y"])) < 0.5
+    assert metal.any() and f["temperature"][~metal] == pytest.approx(300 + 20 * f["y"][~metal], abs=0.5)
+    assert (~metal).sum() == (nw + 1) * (nh + 1) and metal.sum() == (2 * nr + nw + 1) * (nl + nh + nc + 1) - (nw - 1) * (nh - 1)
+    # a run from before these pictures has the flow sections alone
+    job = json.loads((tmp_path / "t/job.json").read_text(encoding="utf-8"))
+    del job["meta"]["half_outside"]
+    of._save(tmp_path / "t", job)
+    assert [p.name for p in cc.planes(tmp_path / "t")[0]] == list(cc.PLANES)
 
 
 @pytest.mark.skipif(of.find_install() is None, reason="needs OpenFOAM")

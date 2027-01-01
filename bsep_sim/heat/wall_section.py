@@ -206,13 +206,19 @@ def station(res, circuit, x, st, closeout, planar=False, start=None):
     return solve(lambda T: res.gas.q(x, T)[0], _k_table(res.liner), at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=psi, lid=(at("boil") if "boil" in st else 1.0) / psi, start=start)
 
 
+def _printed(circuit):
+    """Whether the channels of a circuit have a roof or rounded corners."""
+    ch = circuit["channels"]
+    x = [float(v) for leg in circuit.get("legs", []) for v in leg.arrays()["x"]] or [0.0]
+    return bool(ch.fillet or any(any(ch.roof_facets(v)[:2]) for v in x))          # a helix that varies can need a roof away from the throat
+
+
 def why_not(circuit):
     """Reason a circuit is outside what the section represents, or None."""
-    k, ch = circuit["cfg"], circuit["channels"]
+    k = circuit["cfg"]
     if k.layout != "single":
         return f"layout {k.layout}: neighbouring channels carry coolant at different temperatures"
-    x = [float(v) for leg in circuit.get("legs", []) for v in leg.arrays()["x"]] or [0.0]
-    if ch.fillet or any(any(ch.roof_facets(v)[:2]) for v in x):          # a helix that varies can need a roof away from the throat
+    if _printed(circuit):
         return "channels with a roof angle or corner fillets, the section is rectangular"
     return None
 
@@ -282,6 +288,9 @@ def solved(res, circuit, i, x, st, closeout):
     return kept[key]
 
 
+PRINTED = ("The printed shape can run hotter than a rectangle: 20 K on the demo engine with 0.3 mm corners, UNVALIDATED. The page Wall FE of the app solves it")
+
+
 @dataclass
 class Judged:
     """The hot wall of one result against one limit. state: 'above' (the march is above the limit), 'above in the section', 'clear', 'check' (part of the
@@ -303,6 +312,7 @@ class Judged:
     coarse: bool = False               # above the limit with only some of the due stations solved: the verdict holds, its hottest temperature is an estimate
     x_solved_mm: list = field(default_factory=list)
     T_solved: list = field(default_factory=list)
+    printed: bool = False              # a channel has a roof or rounded corners, which the estimate and the section do not have
 
     @property
     def ok(self):
@@ -313,6 +323,9 @@ class Judged:
         return self.state == "check"
 
     def text(self):
+        return self._text() + (f". {PRINTED}" if self.printed and self.state != "above" else "")
+
+    def _text(self):
         if self.state == "above":
             return f"the run alone gives {self.T_run:.0f} K, above the limit of {self.limit:.0f} K"
         if not self.due:
@@ -352,6 +365,7 @@ def judge(res, limit, closeout=None, circuits=None, n=None):
     i, c, st = max(legs, key=lambda v: v[2]["T_wg"].max())
     T_run, x_run = float(st["T_wg"].max()), 1e3 * float(st["x"][int(np.argmax(st["T_wg"]))])
     out = Judged(float(limit), "clear", T_run, T_run, x_run, max(float((v["T_wg"] + v["gap"]).max()) for _, _, v in legs), sum(len(v["x"]) for _, _, v in legs))
+    out.printed = any(_printed(c) for _, c, _ in legs)
     if T_run > limit:
         out.state = "above"
         return out

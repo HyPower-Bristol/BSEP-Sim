@@ -1,25 +1,25 @@
 helix_deg,x_mm,quantity,unit,sector,cell_2d,ratio
-30.0,-50.0,"hot face, highest temperature",K,1071.1,1068.2,1.0027
-30.0,-50.0,"hot face, mean temperature",K,984.7,979.1,1.0057
-30.0,-50.0,"hot face, over the channel, temperature",K,921.4,924.2,0.997
-30.0,-50.0,"hot face, over the channel, von Mises stress",MPa,1163.6,1122.2,1.0369
-30.0,-50.0,"channel floor, middle, temperature",K,724.8,727.7,0.996
-30.0,-50.0,"channel floor, middle, von Mises stress",MPa,284.1,336.2,0.8449
-30.0,-2.0,"hot face, highest temperature",K,1202.3,1191.4,1.0092
-30.0,-2.0,"hot face, mean temperature",K,1174.1,1179.9,0.9951
-30.0,-2.0,"hot face, over the channel, temperature",K,1180.5,1171.9,1.0073
-30.0,-2.0,"hot face, over the channel, von Mises stress",MPa,2012.1,2161.4,0.931
-30.0,-2.0,"channel floor, middle, temperature",K,821.6,813.0,1.0106
-30.0,-2.0,"channel floor, middle, von Mises stress",MPa,672.6,526.6,1.2772
-0.0,-50.0,"hot face, highest temperature",K,1131.6,1134.2,0.9977
-0.0,-50.0,"hot face, mean temperature",K,1033.3,1025.8,1.0073
-0.0,-50.0,"hot face, over the channel, temperature",K,955.8,957.9,0.9977
-0.0,-50.0,"hot face, over the channel, von Mises stress",MPa,1164.4,1121.0,1.0387
-0.0,-50.0,"channel floor, middle, temperature",K,771.4,773.6,0.9971
-0.0,-50.0,"channel floor, middle, von Mises stress",MPa,255.4,384.4,0.6643
-0.0,-2.0,"hot face, highest temperature",K,1243.5,1231.3,1.0099
-0.0,-2.0,"hot face, mean temperature",K,1211.8,1215.4,0.9971
-0.0,-2.0,"hot face, over the channel, temperature",K,1214.8,1204.6,1.0085
-0.0,-2.0,"hot face, over the channel, von Mises stress",MPa,1950.3,2144.2,0.9096
-0.0,-2.0,"channel floor, middle, temperature",K,879.5,868.9,1.0122
-0.0,-2.0,"channel floor, middle, von Mises stress",MPa,674.4,546.9,1.2331
+30.0,-50.0,"hot face, highest temperature",K,1059.1,1068.2,0.9915
+30.0,-50.0,"hot face, mean temperature",K,984.3,979.1,1.0053
+30.0,-50.0,"hot face, over the channel, temperature",K,919.4,924.2,0.9948
+30.0,-50.0,"hot face, over the channel, von Mises stress",MPa,1112.2,1122.2,0.9911
+30.0,-50.0,"channel floor, middle, temperature",K,722.9,727.7,0.9934
+30.0,-50.0,"channel floor, middle, von Mises stress",MPa,252.0,336.2,0.7495
+30.0,-2.0,"hot face, highest temperature",K,1207.8,1191.4,1.0138
+30.0,-2.0,"hot face, mean temperature",K,1188.1,1179.9,1.0069
+30.0,-2.0,"hot face, over the channel, temperature",K,1180.6,1171.9,1.0074
+30.0,-2.0,"hot face, over the channel, von Mises stress",MPa,2060.5,2161.4,0.9533
+30.0,-2.0,"channel floor, middle, temperature",K,821.9,813.0,1.0109
+30.0,-2.0,"channel floor, middle, von Mises stress",MPa,663.3,526.6,1.2596
+0.0,-50.0,"hot face, highest temperature",K,1132.8,1134.2,0.9988
+0.0,-50.0,"hot face, mean temperature",K,1048.9,1025.8,1.0225
+0.0,-50.0,"hot face, over the channel, temperature",K,955.8,957.9,0.9978
+0.0,-50.0,"hot face, over the channel, von Mises stress",MPa,1167.1,1121.0,1.0411
+0.0,-50.0,"channel floor, middle, temperature",K,771.5,773.6,0.9972
+0.0,-50.0,"channel floor, middle, von Mises stress",MPa,257.0,384.4,0.6686
+0.0,-2.0,"hot face, highest temperature",K,1253.4,1231.3,1.018
+0.0,-2.0,"hot face, mean temperature",K,1233.0,1215.4,1.0145
+0.0,-2.0,"hot face, over the channel, temperature",K,1220.9,1204.6,1.0135
+0.0,-2.0,"hot face, over the channel, von Mises stress",MPa,1997.1,2144.2,0.9314
+0.0,-2.0,"channel floor, middle, temperature",K,886.7,868.9,1.0205
+0.0,-2.0,"channel floor, middle, von Mises stress",MPa,663.2,546.9,1.2128

@@ -7,11 +7,28 @@
 (function (root) {
   /* ---- pure part, tested in node (tests/test_cfd_video.py) ---- */
   const bytes = s => (typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, 'base64')));
-  const STOPS = [[48, 18, 59], [70, 107, 227], [40, 187, 236], [49, 242, 153], [162, 252, 60], [237, 208, 58], [251, 128, 34], [210, 49, 5], [122, 4, 3]];   /* close to "turbo" */
-  const LUT = Array.from({ length: 256 }, (_, i) => { const t = i / 255 * (STOPS.length - 1), k = Math.min(STOPS.length - 2, t | 0), f = t - k; return STOPS[k].map((v, c) => Math.round(v + (STOPS[k + 1][c] - v) * f)); });
   const P = {
-    bytes, LUT,
-    /* the frames of the start-up video in order: those before SLOW seconds are shown three times as long */
+    bytes,
+    UP: 3,
+    /* a field of bytes (nr rows from the axis outwards, nx columns) on a grid UP times finer, as floats: a smooth curve through the stored points (Catmull-Rom), first
+       along the rows and then across them. The axis is a mirror. wall[i]: the last row in the gas at column i. Rows above it repeat it, so that no colour of the
+       metal side runs into the gas */
+    finer: (a, nx, nr, wall) => {
+      const U = P.UP, W = (nx - 1) * U + 1, H = (nr - 1) * U + 1, mid = new Float32Array(W * nr), out = new Float32Array(W * H), w = Array.from({ length: U }, (_, k) => { const t = k / U; return [(-t + 2 * t * t - t * t * t) / 2, (2 - 5 * t * t + 3 * t * t * t) / 2, (t + 4 * t * t - 3 * t * t * t) / 2, (t * t * t - t * t) / 2]; });
+      const at = (j, i) => a[Math.min(j, wall ? wall[i] : j) * nx + i];
+      for (let j = 0; j < nr; j++) for (let i = 0; i < nx; i++) { const b = at(j, i), o = j * W + i * U; if (i === nx - 1) { mid[o] = b; break; } let b1 = b, p = at(j, Math.max(0, i - 1)); const c = at(j, i + 1), d = at(j, Math.min(nx - 1, i + 2)), metal = n => wall && j > wall[n]; if (metal(i) && !metal(i + 1)) b1 = p = c; else if (i && metal(i - 1) && !metal(i)) p = b;      /* the gas behind the lip takes nothing from the metal beside it */
+        for (let k = 0; k < U; k++) mid[o + k] = w[k][0] * p + w[k][1] * b1 + w[k][2] * c + w[k][3] * d; }
+      for (let j = 0; j < nr; j++) {
+        const q0 = (j ? j - 1 : 1) * W, q1 = j * W, q2 = Math.min(nr - 1, j + 1) * W, q3 = Math.min(nr - 1, j + 2) * W;
+        for (let k = 0; k < (j === nr - 1 ? 1 : U); k++) { const [e, f, g, h] = w[k], o = (j * U + k) * W; for (let i = 0; i < W; i++) { const v = e * mid[q0 + i] + f * mid[q1 + i] + g * mid[q2 + i] + h * mid[q3 + i]; out[o + i] = v < 0 ? 0 : v > 255 ? 255 : v; } }
+      }
+      return { a: out, nx: W, nr: H };
+    },
+    /* round values for a scale of quantity q, as [value, place from 0 to 1] */
+    ticks: (q, n = 6) => {
+      const out = []; if (q.log) { for (let e = Math.floor(Math.log10(q.lo)); e <= Math.log10(q.hi); e++) for (const k of [1, 2, 5]) { const v = k * 10 ** e; if (v >= q.lo * 0.999 && v <= q.hi * 1.001) out.push([+v.toPrecision(3), Math.log(v / q.lo) / Math.log(q.hi / q.lo)]); } return out; }
+      const raw = (q.hi - q.lo) / n, e = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].find(k => k * e >= raw * 0.999) * e; for (let v = Math.ceil(q.lo / st - 1e-9) * st; v <= q.hi + 1e-9 * st; v += st) out.push([+v.toPrecision(6), (v - q.lo) / (q.hi - q.lo)]); return out;
+    },
     /* the frames of the start-up video in order. Those up to EARLY seconds are close together in time and each is held longer */
     EARLY: 0.8e-3,
     hold: t => (t <= P.EARLY ? 3 : 2),
@@ -36,6 +53,8 @@
     },
     /* the value of byte b of a quantity */
     value: (q, b) => (q.log ? Math.exp(Math.log(q.lo) + b / 255 * Math.log(q.hi / q.lo)) : q.lo + b / 255 * (q.hi - q.lo)),
+    /* radius of the wall at x */
+    radius: (w, x) => { let i = 1; while (i < w.x.length - 1 && w.x[i] < x) i++; const t = Math.max(0, Math.min(1, (x - w.x[i - 1]) / (w.x[i] - w.x[i - 1]))); return w.r[i - 1] + t * (w.r[i] - w.r[i - 1]); },
     /* velocity of the settled flow at (x, r) in m/s, or null outside the fluid */
     velocity: (m, s, x, r) => {
       const fx = (x - m.x0) / (m.x1 - m.x0) * (m.nx - 1), fr = Math.abs(r) / m.r1 * (m.nr - 1), i = Math.round(fx), j = Math.round(fr);
@@ -62,51 +81,69 @@
   const on = () => A.emb && A.emb.page === PAGE && A.tab === 'results' && A.mode === 'design';
 
   /* ---- data ---- */
+  const kept = {}, once = (k, f) => kept[k] || (kept[k] = f().catch(e => { delete kept[k]; throw e; }));      /* read once, for this page and for the videos in the others */
+  const movie = src => once(src, async () => {
+    const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'), fluid = bytes(m.fluid), dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bytes(v)]));
+    m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.frames = null; m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.play = P.schedule(m.times); m.cache = new Map(); m.lines = null; return m;
+  }), ringData = () => once('manifold', () => api('GET', '/api/cfd/movie?kind=manifold'));
   const load = async () => {
     const src = S.src; S.movie = null; S.err = ''; S.frame = 0; draw();
     try {
-      const m = await api('GET', src === 'demo' ? '/api/cfd/movie' : '/api/cfd/jobs/' + encodeURIComponent(src) + '/movie'); if (src !== S.src) return;
-      const fluid = bytes(m.fluid), dec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bytes(v)]));
-      m.F = m.frames.map(dec); m.S = dec(m.steady.fields); m.flow = { u: bytes(m.steady.u), v: bytes(m.steady.v), umax: m.steady.umax, fluid }; m.fluidB = fluid; m.play = P.schedule(m.times); m.cache = new Map(); m.lines = null; S.movie = m;
+      const m = await movie(src); if (src !== S.src) return;
+      S.movie = m;
     } catch (e) { if (src === S.src) S.err = e.message; }
     draw();
   };
   const loadManifold = async () => {
-    try { const d = await api('GET', '/api/cfd/movie?kind=manifold'); S.man = d; } catch (e) { S.err = e.message; }
+    try { S.man = await ringData(); } catch (e) { S.err = e.message; }
     draw();
   };
   const runs = async () => { try { const d = await api('GET', '/api/cfd/jobs'); S.runs = d.jobs.filter(j => j.name === 'nozzle_startup' && (j.state === 'finished' || j.state === 'stopped')); } catch (e) { S.runs = []; } draw(); };
 
   /* ---- drawing on any canvas ---- */
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  /* the field of one frame (-1: settled) as an image of the half plane, r upwards, or of both halves */
-  const image = (m, key, f, both) => {
-    const id = key + ':' + f + ':' + both; let c = m.cache.get(id); if (c) return c;
-    const { nx, nr } = m, F = f < 0 ? m.S : m.F[f], a = F[key], h = both ? 2 * nr - 1 : nr; c = canvas(nx, h); const g = c.getContext('2d'), d = g.createImageData(nx, h);
-    if (!m.alpha) m.alpha = Float32Array.from({ length: nx * nr }, (_, k) => P.fade(m, m.x0 + (m.x1 - m.x0) * (k % nx) / (nx - 1), m.r1 * Math.floor(k / nx) / (nr - 1)));
-    for (let y = 0; y < h; y++) {
-      const j = both ? Math.abs(nr - 1 - y) : nr - 1 - y;
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i, o = 4 * (y * nx + i); if (!m.fluidB[k]) continue; let col, al = m.alpha[k];
-        if (key === 'glow') { const q = m.quantities; col = P.glow(P.value(q.T, F.T[k]), P.value(q.mach, F.mach[k]), P.value(q.p, F.p[k]), m.gas.T0); al *= col[3]; }
-        else if (key === 'schlieren') { const v = Math.round(12 + 243 * Math.pow(a[k] / 255, 0.7)); col = [v, v, Math.min(255, v + 8)]; }
-        else col = LUT[a[k]];
-        if ((key === 'mach' || key === 'T') && m.x0 + (m.x1 - m.x0) * i / (nx - 1) > m.x_exit) al *= P.still(P.value(m.quantities.mach, F.mach[k]));
-        d.data[o] = col[0]; d.data[o + 1] = col[1]; d.data[o + 2] = col[2]; d.data[o + 3] = Math.round(255 * al);
-      }
+  /* 256 colours of a quantity: inferno for the temperature and viridis for the rest, or the rainbow (field_plot.js) */
+  /* 'lines': thin lines on the dark background, so without the dark end of the colours */
+  const tables = {}, table = key => { const k = A.cmap + (key === 'T' || (/^(lines|warm)$/.test(key) ? key : '')); return tables[k] || (tables[k] = (key === 'lines' ? C.fieldPal('field', 366).slice(110) : key === 'warm' ? C.fieldPal('heat', 366).slice(110) : C.fieldPal(key === 'T' ? 'heat' : 'field', 256)).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)))); };
+  const field = (m, key, f) => (f < 0 ? m.S : m.F[f])[key], isLook = key => !!LOOKS[key];
+  /* the last row in the gas at each column */
+  const wallRow = m => m.wr || (m.wr = Int32Array.from({ length: m.nx }, (_, i) => { let j = 0; while (j < m.nr - 1 && m.fluidB[(j + 1) * m.nx + i]) j++; return j; }));
+  /* the field of one frame (-1: settled) as a picture of the half plane, r upwards, or of both halves. soft: faded to nothing at the edges and where the gas outside is at rest */
+  const image = (m, key, f, both, soft) => {
+    const id = A.cmap + key + ':' + f + ':' + both + ':' + soft; let c = m.cache.get(id); if (c) return c;
+    const up = k => P.finer(field(m, k, f), m.nx, m.nr, wallRow(m)), glow = key === 'glow', A0 = glow ? null : up(key), M = soft && !(key === 'schlieren') && key !== 'p' || glow ? (key === 'mach' ? A0 : up('mach')) : null, T = glow ? up('T') : null, pr = glow ? up('p') : null, { nx, nr } = A0 || M;
+    const h = both ? 2 * nr - 1 : nr, Q = m.quantities, tab = isLook(key) ? null : table(key); c = canvas(nx, h); const g = c.getContext('2d'), d = g.createImageData(nx, h), D = d.data, xs = i => m.x0 + (m.x1 - m.x0) * i / (nx - 1);
+    if (soft && !m.alpha) m.alpha = Float32Array.from({ length: nx * nr }, (_, k) => P.fade(m, xs(k % nx), m.r1 * Math.floor(k / nx) / (nr - 1)));
+    const out = Array.from({ length: nx }, (_, i) => xs(i) > m.x_exit), stop = Array.from({ length: nx }, (_, i) => (out[i] ? nr : (wallRow(m)[Math.floor(i / P.UP)] + 3) * P.UP));
+    for (let j = 0; j < nr; j++) for (let i = 0; i < nx; i++) {
+      if (j > stop[i]) continue; const k = j * nx + i, o = 4 * ((nr - 1 - j) * nx + i); let r, gg, b, al = soft ? m.alpha[k] : 1;
+      if (glow) { const q = P.glow(P.value(Q.T, T.a[k]), P.value(Q.mach, M.a[k]), P.value(Q.p, pr.a[k]), m.gas.T0); r = q[0]; gg = q[1]; b = q[2]; al *= q[3]; }
+      else if (key === 'schlieren') { r = gg = 12 + 243 * Math.pow(A0.a[k] / 255, 0.7); b = Math.min(255, r + 8); }
+      else { const v = A0.a[k], n = Math.min(254, v | 0), t = v - n, u = tab[n], w = tab[n + 1]; r = u[0] + (w[0] - u[0]) * t; gg = u[1] + (w[1] - u[1]) * t; b = u[2] + (w[2] - u[2]) * t; if (M && out[i]) al *= P.still(P.value(Q.mach, M.a[k])); }
+      D[o] = r; D[o + 1] = gg; D[o + 2] = b; D[o + 3] = 255 * al;
     }
-    g.putImageData(d, 0, 0); if (m.cache.size > 300) m.cache.clear(); m.cache.set(id, c); return c;
+    if (both) for (let j = 1; j < nr; j++) D.copyWithin(4 * (nr - 1 + j) * nx, 4 * (nr - 1 - j) * nx, 4 * (nr - j) * nx);
+    g.putImageData(d, 0, 0); if (m.cache.size > 11) m.cache.delete(m.cache.keys().next().value); m.cache.set(id, c); return c;
   };
-  const BG = '#0d1117', INK = '#e6edf3', DIM = '#8b949e';
-  const text = (g, s, x, y, size, col, align) => { g.fillStyle = col || INK; g.font = size + 'px Verdana, sans-serif'; g.textAlign = align || 'left'; g.fillText(s, x, y); g.textAlign = 'left'; };
-  const num3 = v => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : String(+v.toPrecision(3)));
-  const legend = (g, m, key, x, y, w, h) => {
-    if (LOOKS[key]) return text(g, key === 'glow' ? 'A look for presentation: brightness from temperature, speed and pressure. Not a radiation model.' : 'Schlieren look: brightness from the size of the density gradient, clipped. No scale.', x, y + h, 22, INK);
-    const Q = m.quantities[key]; for (let i = 0; i < w; i++) { const c = LUT[Math.round(i / (w - 1) * 255)]; g.fillStyle = 'rgb(' + c + ')'; g.fillRect(x + i, y, 1.5, h); }
-    for (let k = 0; k <= 4; k++) text(g, num3(P.value(Q, k * 63.75)), x + k * w / 4, y + h + 24, 18, INK, k === 0 ? 'left' : k === 4 ? 'right' : 'center');
-    text(g, Q.label + (Q.unit ? ', ' + Q.unit : '') + (Q.log ? ' (log scale)' : ''), x, y - 10, 20, INK);
+  const BG = '#0d1117', INK = '#e6edf3', DIM = '#9aa4b0', LINE = '#6b7684';
+  const text = (g, s, x, y, size, col, align) => { g.fillStyle = col || INK; g.font = size + 'px Arial, Helvetica, sans-serif'; g.textAlign = align || 'left'; g.fillText(s, x, y); g.textAlign = 'left'; };
+  const num3 = v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-GB') : String(+v.toPrecision(3)));
+  const name = Q => Q.label + (Q.unit ? ' [' + Q.unit + ']' : '');
+  const seg = (g, x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  /* the colour scale: upright and as tall as the field, or lying under a 3-D view */
+  const scale = (g, key, Q, x, y, w, h) => {
+    const up = h > w, tab = table(key), L = up ? g.createLinearGradient(0, y + h, 0, y) : g.createLinearGradient(x, 0, x + w, 0); for (let i = 0; i < 256; i++) L.addColorStop(i / 255, 'rgb(' + tab[i] + ')'); g.fillStyle = L; g.fillRect(x, y, w, h); g.strokeStyle = LINE; g.lineWidth = 1.5;
+    for (const [v, t] of P.ticks(Q, up ? 7 : 6)) if (up) { seg(g, x + w, y + h - t * h, x + w + 8, y + h - t * h); text(g, num3(v), x + w + 14, y + h - t * h + 7, 21); } else { seg(g, x + t * w, y + h, x + t * w, y + h + 8); text(g, num3(v), x + t * w, y + h + 30, 21, INK, 'center'); }
+    if (!up) return text(g, name(Q), x, y - 12, 22); g.save(); g.translate(x - 12, y + h / 2); g.rotate(-Math.PI / 2); text(g, name(Q) + (Q.log ? ', log scale' : ''), 0, 0, 21, INK, 'center'); g.restore();
   };
-  const wallPath = (g, m, X, Y, sign) => { g.beginPath(); m.wall.x.forEach((x, i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(sign * m.wall.r[i]))); g.stroke(); };
+  /* left and bottom axes in mm, with round steps */
+  const steps = (lo, hi, n) => P.ticks({ lo, hi }, n).map(t => t[0]);
+  const axes = (g, X, Y, xr, yr, b, labels) => {
+    g.strokeStyle = LINE; g.lineWidth = 1.5; seg(g, b.x, b.y, b.x, b.y + b.h); seg(g, b.x, b.y + b.h, b.x + b.w, b.y + b.h);
+    if (xr) for (const v of steps(xr[0], xr[1], 9)) { seg(g, X(v), b.y + b.h, X(v), b.y + b.h + 8); if (labels[0] != null) text(g, String(v).replace('-', '\u2212'), X(v), b.y + b.h + 32, 21, INK, 'center'); }
+    for (const v of yr) { seg(g, b.x - 8, Y(v), b.x, Y(v)); text(g, num3(v).replace('-', '\u2212'), b.x - 14, Y(v) + 7, 21, INK, 'right'); }
+    if (labels[0]) text(g, labels[0], b.x + b.w / 2, b.y + b.h + 64, 21, INK, 'center'); if (labels[1]) { g.save(); g.translate(b.x - 76, b.y + b.h / 2); g.rotate(-Math.PI / 2); text(g, labels[1], 0, 0, 21, INK, 'center'); g.restore(); }
+  };
   /* the picture blurred by 18 px. Safari has no canvas filter: there it is drawn small and stretched back over itself at 25 small offsets */
   const halo = (g, img, x, y, w, h) => {
     if ('filter' in g) { g.filter = 'blur(18px)'; return g.drawImage(img, x, y, w, h); }
@@ -115,20 +152,30 @@
     for (const dx of [-28, -14, 0, 14, 28]) for (const dy of [-28, -14, 0, 14, 28]) k.drawImage(img, (pad + dx) * sx, (pad + dy) * sy, w * sx, h * sy);
     g.drawImage(t, x - pad, y - pad, w + 2 * pad, h + 2 * pad);
   };
-  /* the flat section, both halves. Returns the maps from metres to pixels */
+  /* the flat section, both halves, its left edge at box.x and its middle in the box. The gas is cut along the wall itself. Returns the maps from metres to pixels */
   const section = (g, m, key, f, box) => {
-    const L = m.x1 - m.x0, s = Math.min(box.w / L, box.h / (2 * m.r1)), w = L * s, h = 2 * m.r1 * s, x0 = box.x + (box.w - w) / 2, y0 = box.y + (box.h - h) / 2;
-    const X = x => x0 + (x - m.x0) * s, Y = r => y0 + h / 2 - r * s; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; const img = image(m, key, f, true); g.drawImage(img, x0, y0, w, h);
+    const L = m.x1 - m.x0, s = Math.min(box.w / L, box.h / (2 * m.r1)), w = L * s, h = 2 * m.r1 * s, x0 = box.x + (box.w - w) / 2, y0 = box.y + (box.h - h) / 2, soft = isLook(key), X = x => x0 + (x - m.x0) * s, Y = r => y0 + h / 2 - r * s, wx = m.wall.x, wr = m.wall.r, n = wx.length, th = 0.045 * m.d_exit;
+    const img = image(m, key, f, true, soft), put = () => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(img, x0 - w / (img.width - 1) / 2, y0 - h / (img.height - 1) / 2, w * img.width / (img.width - 1), h * img.height / (img.height - 1)); };
+    g.save(); g.beginPath(); wx.forEach((x, i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(wr[i]))); g.lineTo(X(m.x_exit), y0); g.lineTo(x0 + w, y0); g.lineTo(x0 + w, y0 + h); g.lineTo(X(m.x_exit), y0 + h); for (let i = n - 1; i >= 0; i--) g.lineTo(X(wx[i]), Y(-wr[i])); g.closePath(); g.clip(); put(); g.restore();
     if (key === 'glow') { g.save(); g.globalCompositeOperation = 'lighter'; halo(g, img, x0, y0, w, h); g.restore(); }
-    g.strokeStyle = INK; g.lineWidth = 3; wallPath(g, m, X, Y, 1); wallPath(g, m, X, Y, -1); 
+    for (const sg of [1, -1]) {                                                       /* the wall as metal, of a drawn thickness */
+      g.beginPath(); wx.forEach((x, i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(sg * wr[i]))); for (let i = n - 1; i >= 0; i--) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), sl = (wr[b] - wr[a]) / (wx[b] - wx[a]), k = th / Math.hypot(1, sl); g.lineTo(X(Math.min(m.x_exit, wx[i] - sl * k)), Y(sg * (wr[i] + k))); }
+      g.closePath(); g.fillStyle = '#8f99a6'; g.fill(); g.strokeStyle = '#dfe5ec'; g.lineWidth = 1.5; g.stroke();
+    }
     return { X, Y, x0, y0, w, h, s };
   };
   const chamberHistory = (g, m, t, x, y, w, h) => {
-    const T = m.times[m.times.length - 1], p = v => m.gas.p_amb + (m.gas.p0 - m.gas.p_amb) * Math.min(1, v / m.ramp);
-    g.strokeStyle = DIM; g.lineWidth = 1; g.strokeRect(x, y, w, h); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath();
-    for (let i = 0; i <= 100; i++) { const u = i / 100 * T; g[i ? 'lineTo' : 'moveTo'](x + w * i / 100, y + h - h * p(u) / m.gas.p0); } g.stroke();
-    g.fillStyle = '#f0b429'; g.beginPath(); g.arc(x + w * t / T, y + h - h * p(t) / m.gas.p0, 6, 0, TAU); g.fill();
-    text(g, 'Total pressure behind the inlet, ' + (p(t) / 1e5).toFixed(1) + ' of ' + (m.gas.p0 / 1e5).toFixed(1) + ' bar', x, y - 8, 18);
+    const T = m.times[m.times.length - 1], p = v => m.gas.p_amb + (m.gas.p0 - m.gas.p_amb) * Math.min(1, v / m.ramp), X = v => x + w * v / T, Y = v => y + h - h * p(v) / m.gas.p0;
+    g.strokeStyle = LINE; g.lineWidth = 1.5; seg(g, x, y, x, y + h); seg(g, x, y + h, x + w, y + h); g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(m.ramp), Y(m.ramp)); g.lineTo(X(T), Y(T)); g.stroke();
+    g.fillStyle = '#f0b429'; g.beginPath(); g.arc(X(t), Y(t), 7, 0, TAU); g.fill();
+    text(g, 'Inlet total pressure ' + (p(t) / 1e5).toFixed(1) + ' of ' + (m.gas.p0 / 1e5).toFixed(1) + ' bar', x - 16, y + h - 2, 21, INK, 'right');
+  };
+  /* the quantity along the axis, under the field and on the same x axis */
+  const axisLine = (g, m, key, f, v, b) => {
+    const Q = m.quantities[key], a = field(m, key, f), t = x => (Q.log ? Math.log(x / Q.lo) / Math.log(Q.hi / Q.lo) : (x - Q.lo) / (Q.hi - Q.lo)), Y = x => b.y + b.h * (1 - t(x)), ty = P.ticks(Q, 4).map(q => q[0]).filter(x => !Q.log || /^[15]/.test(String(x).replace(/^0\.0*/, '')));
+    g.strokeStyle = '#2a323d'; g.lineWidth = 1; ty.forEach(x => seg(g, b.x, Y(x), b.x + b.w, Y(x))); g.setLineDash([6, 6]); g.strokeStyle = LINE; for (const [x, s] of [[0, 'throat'], [m.x_exit, 'exit']]) { seg(g, v.X(x), b.y, v.X(x), b.y + b.h); text(g, s, v.X(x), b.y - 8, 19, DIM, 'center'); } g.setLineDash([]);
+    g.strokeStyle = '#ffd166'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < m.nx; i++) g[i ? 'lineTo' : 'moveTo'](v.X(m.x0 + (m.x1 - m.x0) * i / (m.nx - 1)), b.y + b.h * (1 - a[i] / 255)); g.stroke();
+    axes(g, x => v.X(x / 1e3), Y, [m.x0 * 1e3, m.x1 * 1e3], ty, b, ['x from the throat [mm]', Q.unit ? '[' + Q.unit + ']' : '']);
   };
   /* streamlines, from seeds across the chamber and in the still gas, once */
   const lines = m => {
@@ -140,135 +187,90 @@
   /* one frame of a video: phase runs from 0 to 1 over the clip. f is the run frame for the time view */
   const W = 1920, TALL = 1080;
   const header = (g, title, note, m) => {
-    text(g, title, 40, 58, 36); text(g, note, 40, 98, 22, DIM);
-    text(g, 'UNVALIDATED. ' + m.cells.toLocaleString('en-GB') + ' cells' + (m.lines && m.kind === 'manifold' ? '.' : ', one gas, frictionless walls.'), W - 40, 58, 22, '#f0b429', 'right');
+    text(g, title, 40, 56, 36); text(g, note, 40, 92, 21, DIM);
+    text(g, 'UNVALIDATED. ' + m.cells.toLocaleString('en-GB') + ' cells' + (m.kind === 'manifold' ? '.' : ', one gas, frictionless walls.'), W - 40, 56, 21, '#f0b429', 'right');
   };
   const paint = (cv, m, view, key, phase, f) => {
     const g = cv.getContext('2d'); g.setTransform(cv.width / W, 0, 0, cv.height / TALL, 0, 0); g.fillStyle = BG; g.fillRect(0, 0, W, TALL);
-    if (view === 'manifold') return manifold(g, m, phase);
-    const box = { x: 0, y: 120, w: W, h: 790 };
-    body(g, m, view, key, phase, f, box);
-    header(g, VIEWS[view], view === 'time' ? 'Time-resolved run. Inlet pressure ramp ' + (m.ramp * 1e3).toFixed(1) + ' ms. The ramp is a chosen one with no valve model. The first ' + P.EARLY * 1e3 + ' ms plays slower.'
+    if (view === 'manifold') return manifold(g, m, phase, cv);
+    const time = view === 'time', look = isLook(key), t = time ? m.times[f] : 0;
+    if (view === 'turn') turned(g, m, key, phase, cv); else if (look) body(g, m, view, key, phase, f, { x: 0, y: 130, w: view === 'slice' ? 1240 : W, h: 780 }); else plotted(g, m, view, key, phase, f);
+    header(g, VIEWS[view], time ? 'Time-resolved run. Inlet pressure ramp ' + (m.ramp * 1e3).toFixed(1) + ' ms, a chosen one with no valve model. The first ' + P.EARLY * 1e3 + ' ms plays slower.'
       : 'One settled solution (mean of ' + (m.steady.t_from * 1e3).toFixed(2) + ' to ' + (m.steady.t_to * 1e3).toFixed(2) + ' ms, halves differ ' + (m.steady.change * 100).toFixed(1) + ' % in pressure). Motion here is not change in time.', m);
-    legend(g, m, key, 40, 970, 760, 24);
-    if (view === 'time') {
-      text(g, (m.times[f] * 1e3).toFixed(2) + ' ms', 40, 190, 72);
-      text(g, '1 s of video = ' + (P.rate(m.times, f, 20) * 1e3).toFixed(2) + ' ms of flow', 44, 228, 22, DIM);
-      chamberHistory(g, m, m.times[f], 1340, 950, 540, 90);
-    }
+    if (look) text(g, key === 'glow' ? 'A look for presentation: brightness from temperature, speed and pressure. Not a radiation model.' : 'Schlieren look: brightness from the size of the density gradient, clipped. No scale.', 40, 1040, 22); else if (view === 'turn') scale(g, key, m.quantities[key], 40, 990, 760, 24);
+    if (time) { const y = look ? 190 : 156; text(g, 't = ' + (t * 1e3).toFixed(2) + ' ms', look ? 40 : 1190, y, 40); text(g, '1 s of video = ' + (P.rate(m.times, f, 20) * 1e3).toFixed(2) + ' ms of flow', look ? 290 : 1440, y, 21, DIM); if (look) chamberHistory(g, m, t, 1500, 960, 380, 80); else chamberHistory(g, m, t, 1500, 72, 380, 36); }
+  };
+  /* the plot: the field with its axes and scale, and the quantity along the axis below it on the same x axis */
+  const plotted = (g, m, view, key, phase, f) => {
+    const slice = view === 'slice', Q = m.quantities[key], wide = slice ? 1010 : 1590, v = body(g, m, view, key, phase, f, { x: 130, y: slice ? 250 : 180, w: wide, h: wide * 2 * m.r1 / (m.x1 - m.x0) }), b = { x: v.x0, y: v.y0, w: v.w, h: v.h }, mm = m.r1 * 1e3, yt = steps(-mm, mm, 5);
+    text(g, '(a) ' + Q.label, b.x, b.y - 20, 24); axes(g, x => v.X(x / 1e3), r => v.Y(r / 1e3), [m.x0 * 1e3, m.x1 * 1e3], yt, b, [null, 'r [mm]']); scale(g, key, Q, slice ? 1815 : b.x + b.w + 52, b.y, 24, b.h);
+    const y = b.y + b.h + 74; text(g, '(b) On the axis', b.x, y - 16, 24); axisLine(g, m, key, f, v, { x: b.x, y, w: b.w, h: 1000 - y });
   };
   const body = (g, m, view, key, phase, f, box) => {
-    if (view === 'time') { section(g, m, key, f, box); return; }
+    if (view === 'time') return section(g, m, key, f, box);
     if (view === 'stream') {
-      const v = section(g, m, key, -1, box), all = lines(m), period = Math.max(...all.slice(0, 8).map(l => l[l.length - 1][2])) || 1;
+      const v = section(g, m, key, -1, box), all = lines(m), period = Math.max(...all.slice(0, 8).map(l => l[l.length - 1][2])) || 1; g.save(); g.beginPath(); g.rect(v.x0, v.y0, v.w, v.h); g.clip(); g.lineCap = 'round';
       for (const sign of [1, -1]) for (const [n0, l] of all.entries()) {
-        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.2; g.beginPath(); l.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](v.X(p[0]), v.Y(sign * p[1]))); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1.3; g.beginPath(); l.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](v.X(p[0]), v.Y(sign * p[1]))); g.stroke();
         /* marks spaced equally in time of flight, so they run fast where the gas is fast */
         const T = l[l.length - 1][2], gap = period / 14, slide = ((phase * 4 + n0 * 0.618) % 1) * gap; let i = 1, last = -1e9; g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.beginPath();
         for (let t = slide; t < T; t += gap) { while (l[i][2] < t) i++; const a = l[i - 1], b = l[i], dx = v.X(b[0]) - v.X(a[0]), dy = v.Y(sign * b[1]) - v.Y(sign * a[1]), n = Math.hypot(dx, dy) || 1; if (v.X(a[0]) - last < 55) continue; last = v.X(a[0]); g.moveTo(v.X(a[0]), v.Y(sign * a[1])); g.lineTo(v.X(a[0]) + dx / n * 14, v.Y(sign * a[1]) + dy / n * 14); }
         g.stroke();
       }
-      return;
+      g.restore(); return v;
     }
-    if (view === 'slice') {
-      const v = section(g, m, key, -1, { x: 0, y: 150, w: 1300, h: 760 }), x = m.x0 + (m.x1 - m.x0) * (0.47 - 0.45 * Math.cos(TAU * phase)), i = Math.round((x - m.x0) / (m.x1 - m.x0) * (m.nx - 1));
-      g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(v.X(x), v.y0); g.lineTo(v.X(x), v.y0 + v.h); g.stroke();
-      const cx = 1610, cy = 520, Rp = 280, ring = Rp / (m.nr - 1), img = image(m, key, -1, false);
-      const px = img.getContext('2d').getImageData(i, 0, 1, m.nr).data, disc = g.createRadialGradient(cx, cy, 0, cx, cy, Rp);
-      for (let j = 0; j < m.nr; j++) { const o = 4 * (m.nr - 1 - j); disc.addColorStop(j / (m.nr - 1), 'rgba(' + px[o] + ',' + px[o + 1] + ',' + px[o + 2] + ',' + px[o + 3] / 255 + ')'); }
-      g.fillStyle = disc; g.beginPath(); g.arc(cx, cy, Rp, 0, TAU); g.fill();
-      let jw = 0; while (jw < m.nr - 1 && m.fluidB[(jw + 1) * m.nx + i]) jw++;
-      if (x <= m.x_exit) { g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, ring * (jw + 0.5), 0, TAU); g.stroke(); }
-      text(g, 'Cross-section ' + (x * 1e3).toFixed(0) + ' mm from the throat', cx, 190, 22, INK, 'center');
-      if (!LOOKS[key]) text(g, 'On the axis: ' + num3(P.value(m.quantities[key], m.S[key][i])) + ' ' + m.quantities[key].unit, cx, 850, 22, INK, 'center');
-      return;
-    }
-    turned(g, m, key, -1, phase);
+    /* slice */
+    const v = section(g, m, key, -1, box), x = m.x0 + (m.x1 - m.x0) * (0.47 - 0.45 * Math.cos(TAU * phase)), look = isLook(key); g.strokeStyle = '#fff'; g.lineWidth = 3; seg(g, v.X(x), v.y0, v.X(x), v.y0 + v.h);
+    const cx = look ? 1580 : 1460, Rp = look ? 280 : 230, cy = look ? v.y0 + v.h / 2 : v.y0 + Rp, img = image(m, key, -1, false, look), H2 = img.height, i = Math.round((x - m.x0) / (m.x1 - m.x0) * (img.width - 1)), px = img.getContext('2d').getImageData(i, 0, 1, H2).data, disc = g.createRadialGradient(cx, cy, 0, cx, cy, Rp);
+    const inside = x <= m.x_exit, rw = inside ? P.radius(m.wall, x) : m.r1, last = Math.min(H2 - 1, Math.floor(rw / m.r1 * (H2 - 1))); for (let j = 0; j <= last; j += 2) { const o = 4 * (H2 - 1 - j); disc.addColorStop(j / (H2 - 1), 'rgba(' + px[o] + ',' + px[o + 1] + ',' + px[o + 2] + ',' + px[o + 3] / 255 + ')'); }
+    g.fillStyle = disc; g.beginPath(); g.arc(cx, cy, Rp * rw / m.r1, 0, TAU); g.fill(); if (inside) { const t = 0.045 * m.d_exit / m.r1 * Rp; g.strokeStyle = '#8f99a6'; g.lineWidth = t; g.beginPath(); g.arc(cx, cy, Rp * rw / m.r1 + t / 2, 0, TAU); g.stroke(); } else { g.strokeStyle = LINE; g.lineWidth = 1.5; g.stroke(); }
+    const k = Math.round((x - m.x0) / (m.x1 - m.x0) * (m.nx - 1)), at = 'x = ' + (x * 1e3).toFixed(0) + ' mm'; text(g, look ? 'Cross-section at ' + at : '(c) Cross-section at ' + at, look ? cx : cx - Rp, look ? cy - Rp - 40 : v.y0 - 20, 24, INK, look ? 'center' : 'left'); g.strokeStyle = LINE; g.lineWidth = 1.5;
+    const mm = 20, L = Rp * mm / 1e3 / m.r1; seg(g, cx - L / 2, cy + Rp + 34, cx + L / 2, cy + Rp + 34); text(g, mm + ' mm', cx, cy + Rp + 62, 21, INK, 'center'); if (!look) text(g, 'On the axis: ' + num3(P.value(m.quantities[key], field(m, key, -1)[k])) + ' ' + m.quantities[key].unit, cx, cy + Rp + 110, 22, INK, 'center');
+    return v;
   };
-  /* a cutaway of the flow that swings about the upright axis: the two faces of a removed quarter carry the field, and the wall is a copper shell */
-  const turned = (g, m, key, f, phase) => {
-    const yaw = -0.45 + 0.6 * Math.sin(TAU * phase), pitch = 0.36, xm = (m.x0 + m.x1) / 2, s = 1650 / (m.x1 - m.x0), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), th = 0.07 * m.d_exit;
-    /* x along the engine axis, y up, z towards the viewer at yaw 0 */
-    const turn = (x, y, z) => { const X = x * cy + z * sy, Z = -x * sy + z * cy; return [X, y * cp - Z * sp, Z * cp + y * sp]; };
-    const at = (x, y, z) => { const p = turn(x - xm, y, z); return [960 + p[0] * s, 540 - p[1] * s, p[2]]; };
-    const face = (ay, az) => {                                                       /* the half plane along (ay, az) from the axis, as the image under an affine map */
-      const img = image(m, key, f, false), o = at(m.x0, m.r1 * ay, m.r1 * az), ex = at(m.x1, m.r1 * ay, m.r1 * az), ey = at(m.x0, 0, 0);
-      g.save(); g.imageSmoothingQuality = 'high'; g.transform((ex[0] - o[0]) / img.width, (ex[1] - o[1]) / img.width, (ey[0] - o[0]) / img.height, (ey[1] - o[1]) / img.height, o[0], o[1]); g.drawImage(img, 0, 0); g.restore();
-    };
-    /* lit copper: diffuse light from the upper left front and a narrow highlight */
-    const L = [-0.35, 0.62, 0.70], H2 = [-0.19, 0.34, 0.92], metal = (n, base) => { const v = turn(...n), k = Math.hypot(...v), d = Math.max(0, (v[0] * L[0] + v[1] * L[1] + v[2] * L[2]) / k), h = Math.pow(Math.max(0, (v[0] * H2[0] + v[1] * H2[1] + v[2] * H2[2]) / k), 28); return 'rgb(' + base.map(c => Math.min(255, Math.round(c * (0.28 + 0.85 * d) + 200 * h))).join(',') + ')'; };
-    const poly = (pts, fill) => { g.fillStyle = g.strokeStyle = fill; g.lineWidth = 1; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fill(); g.stroke(); };
-    const X = m.wall.x, R = m.wall.r, n = 90, ang = k => Math.PI / 2 + 1.5 * Math.PI * k / n, pt = (i, a, t) => at(X[i], (R[i] + t) * Math.cos(a), (R[i] + t) * Math.sin(a));
-    const inner = [], outer = [];
-    for (let i = 0; i + 2 < X.length; i += 2) {
-      const slope = (R[i + 2] - R[i]) / (X[i + 2] - X[i]);
-      for (let k = 0; k < n; k++) {
-        const a = ang(k + 0.5), nrm = [-slope, Math.cos(a), Math.sin(a)], seen = turn(...nrm)[2] > 0, t = seen ? th : 0;
-        const q = { pts: [pt(i, ang(k), t), pt(i + 2, ang(k), t), pt(i + 2, ang(k + 1), t), pt(i, ang(k + 1), t)] }; q.z = (q.pts[0][2] + q.pts[2][2]) / 2;
-        const front = turn(0, Math.cos(a), Math.sin(a))[2] > -0.35;      /* a cone can show its outer side from behind the flow, and is then drawn before it */
-        const c = seen ? metal(nrm, [176, 108, 70]) : metal(nrm.map(v => -v), [128, 74, 48]);
-        (seen && front ? outer : inner).push(Object.assign(q, { c }));
-      }
-    }
-    for (const list of [inner, outer]) list.sort((a, b) => a.z - b.z);
-    const ring = (i, sign) => { if (turn(sign, 0, 0)[2] <= 0) return; for (let k = 0; k < n; k++) poly([pt(i, ang(k), 0), pt(i, ang(k), th), pt(i, ang(k + 1), th), pt(i, ang(k + 1), 0)], metal([sign, 0, 0], [196, 126, 84])); };
-    const lip = a => { for (let i = 0; i + 2 < X.length; i += 2) poly([pt(i, a, 0), pt(i + 2, a, 0), pt(i + 2, a, th), pt(i, a, th)], metal([0, -Math.sin(a), Math.cos(a)].map(v => (a > Math.PI ? v : -v)), [214, 142, 96])); };
-    inner.forEach(q => poly(q.pts, q.c));
-    [[1, 0], [0, 1], [-1, 0]].map(d => ({ d, z: at(m.x_exit, m.r1 / 3 * d[0], m.r1 / 3 * d[1])[2] })).sort((a, b) => a.z - b.z).forEach(o => face(o.d[0], o.d[1]));
-    outer.forEach(q => poly(q.pts, q.c)); lip(TAU); lip(Math.PI / 2); ring(0, -1); ring(X.length - 1 - ((X.length - 1) % 2), 1);
+  /* the edge of the jet in the settled flow, where the gas passes Mach 1: what the turned cutaway shows as the outer side of the jet */
+  const skin = (m, key) => {
+    const Q = m.quantities.mach, M = m.S.mach, V = m.S[key], out = { x: [], r: [], v: [], a: [] }; let r = [];
+    for (let i = 0; i < m.nx; i++) { const x = m.x0 + (m.x1 - m.x0) * i / (m.nx - 1); if (x < m.x_exit) continue; let j = m.nr - 1; while (j > 1 && P.value(Q, M[j * m.nx + i]) < 1) j--; const a = P.value(Q, M[j * m.nx + i]), b = P.value(Q, M[Math.min(m.nr - 1, j + 1) * m.nx + i]), t = a > b ? Math.max(0, Math.min(1, (a - 1) / (a - b))) : 0; out.x.push(x); r.push((j + t) / (m.nr - 1) * m.r1); out.v.push((V[j * m.nx + i] * (1 - t) + V[Math.min(m.nr - 1, j + 1) * m.nx + i] * t) / 255); out.a.push(P.fade(m, x + 0.06 * (m.x1 - m.x0), 0)); }
+    for (let n = 0; n < 2; n++) r = r.map((v, i) => (r[Math.max(0, i - 1)] + 2 * v + r[Math.min(r.length - 1, i + 1)]) / 4);
+    out.x.unshift(m.x_exit); r.unshift(m.d_exit / 2); out.v.unshift(out.v[0]); out.a.unshift(1); return Object.assign(out, { r });
+  };
+  const NO3D = g => text(g, 'This view needs WebGL, which this browser does not give.', W / 2, 540, 28, INK, 'center');
+  /* a cutaway of the settled flow that swings about the upright axis */
+  const turned = (g, m, key, phase, cv) => {
+    const k = cv.width / W, pic = C.flow3d.cutaway(m, { w: cv.width, h: cv.height, s: 1700 / (m.x1 - m.x0) * k, off: [0, 10 * k], yaw: -0.45 + 0.6 * Math.sin(TAU * phase), pitch: 0.36, picture: image(m, key, -1, false, true), skin: isLook(key) ? null : m['skin_' + key] || (m['skin_' + key] = skin(m, key)), table: table(key), key });
+    if (pic) g.drawImage(pic, 0, 0, W, TALL); else NO3D(g); if (!isLook(key)) text(g, 'Outer side of the jet: where the gas passes Mach 1. The cut shows the field.', W - 40, 1010, 21, DIM, 'right');
   };
 
-  /* the built-in fuel manifold: the ring as glass, streamlines of the settled flow coloured by speed, marks that run along them, and a held close-up */
-  const manifold = (g, m, phase) => {
-    const V = m.surface.positions, F = m.surface.triangles;
+  /* times along the lines of the manifold, its size and its middle, once */
+  const timed = m => {
     if (!m.paths) {
       m.paths = m.lines.map(l => { let t = 0; return l.map((p, i) => { if (i) t += Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1], p[2] - l[i - 1][2]) / 1000 / Math.max(p[3], 0.05 * m.v_top); return [p[0], p[1], p[2], p[3], t]; }); });
-      let R = 0, x0 = 1e9, x1 = -1e9; for (let i = 0; i < V.length; i += 3) { R = Math.max(R, Math.hypot(V[i + 1], V[i + 2])); x0 = Math.min(x0, V[i]); x1 = Math.max(x1, V[i]); } m.R = R; m.xc = (x0 + x1) / 2;
+      const V = m.surface.positions; let R = 0, x0 = 1e9, x1 = -1e9; for (let i = 0; i < V.length; i += 3) { R = Math.max(R, Math.hypot(V[i + 1], V[i + 2])); x0 = Math.min(x0, V[i]); x1 = Math.max(x1, V[i]); } m.R = R; m.xc = (x0 + x1) / 2;
       const times = m.paths.map(l => l[l.length - 1][4]).sort((a, b) => a - b); m.period = times[times.length >> 1];
-      m.normals = new Float32Array(V.length);                                        /* one normal per corner, so that the shading is smooth */
-      for (let i = 0; i < F.length; i += 3) {
-        const [a, b, c] = [3 * F[i], 3 * F[i + 1], 3 * F[i + 2]], u = [0, 1, 2].map(k => V[b + k] - V[a + k]), w = [0, 1, 2].map(k => V[c + k] - V[a + k]);
-        const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const o of [a, b, c]) for (let k = 0; k < 3; k++) m.normals[o + k] += n[k];
-      }
-      m.skin = canvas(W, TALL);
     }
-    const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase * 1.6 + 0.3, th = Math.atan2(m.focus[2], m.focus[1]);
+    return m;
+  };
+  /* the built-in fuel manifold: the ring as glass, streamlines of the settled flow coloured by speed, marks that run along them, and a held close-up */
+  const manifold = (g, m, phase, cv) => {
+    timed(m);
+    const z = P.closeup(phase), mix = (a, b) => a + (b - a) * z, wide = TAU * phase + 0.3, th = Math.atan2(m.focus[2], m.focus[1]), k = cv.width / W;
     let turnTo = -Math.PI / 2 - th - wide; turnTo -= TAU * Math.round(turnTo / TAU);     /* the passage comes to the front by the shorter way round */
-    const spin = wide + turnTo * z, tilt = mix(0.82, 0.62), c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 510 / m.R * mix(1, 3.4);
-    const flat = (x, y, w) => { const u = y * c - w * sn, v = y * sn + w * c, a = x - m.xc; return [u, v * ct + a * st, a * ct - v * st]; };     /* right, up, towards the viewer */
-    const f = flat(...m.focus), cx = -f[0] * s * z, cy = f[1] * s * z, at = (x, y, w) => { const q = flat(x, y, w); return [960 + q[0] * s + cx, mix(560, 540) - q[1] * s + cy]; };
-    const pts = [], lit = [], N = m.normals;
-    for (let i = 0; i < V.length; i += 3) {
-      const q = flat(V[i] + 0, V[i + 1], V[i + 2]), u = N[i + 1] * c - N[i + 2] * sn, v = N[i + 1] * sn + N[i + 2] * c, d = (N[i] * ct - v * st) / Math.hypot(N[i], u, v);
-      pts.push([960 + q[0] * s + cx, mix(560, 540) - q[1] * s + cy, q[2]]); lit.push(Math.pow(1 - Math.min(1, Math.abs(d)), 1.6));      /* brightest where seen edge-on, like glass */
-    }
-    const tris = []; for (let i = 0; i < F.length; i += 3) tris.push([F[i], F[i + 1], F[i + 2], pts[F[i]][2] + pts[F[i + 1]][2] + pts[F[i + 2]][2]]);
-    tris.sort((a, b) => a[3] - b[3]);
-    const k = m.skin.getContext('2d'); k.clearRect(0, 0, W, TALL); k.lineWidth = 1;
-    for (const t of tris) {
-      const l = (lit[t[0]] + lit[t[1]] + lit[t[2]]) / 3; k.fillStyle = k.strokeStyle = 'rgb(' + Math.round(40 + 140 * l) + ',' + Math.round(52 + 160 * l) + ',' + Math.round(72 + 183 * l) + ')';
-      k.beginPath(); k.moveTo(pts[t[0]][0], pts[t[0]][1]); k.lineTo(pts[t[1]][0], pts[t[1]][1]); k.lineTo(pts[t[2]][0], pts[t[2]][1]); k.closePath(); k.fill(); k.stroke();
-    }
-    g.globalAlpha = 0.5; g.drawImage(m.skin, 0, 0, W, TALL); g.globalAlpha = 1;
-    const col = v => LUT[Math.min(255, Math.round(255 * v / m.v_top))], draw = (seg, width, alpha) => seg.forEach((list, b) => { if (!list.length) return; g.strokeStyle = 'rgba(' + col((b + 0.5) / 24 * m.v_top) + ',' + alpha + ')'; g.lineWidth = width * mix(1, 1.6); g.beginPath(); for (const [a, q] of list) { g.moveTo(...a); g.lineTo(...q); } g.stroke(); });
-    const thin = Array.from({ length: 24 }, () => []), marks = Array.from({ length: 24 }, () => []), bin = v => Math.min(23, Math.floor(24 * v / m.v_top));
-    const gap = m.period / 4;
-    m.paths.forEach((l, n0) => {
-      const P2 = l.map(p => at(p[0], p[1], p[2])); for (let i = 1; i < l.length; i++) thin[bin(l[i][3])].push([P2[i - 1], P2[i]]);
-      let i = 1; for (let t = ((phase * 13 + n0 * 0.618) % 1) * gap; t < l[l.length - 1][4]; t += gap) { while (l[i][4] < t) i++; for (let j = Math.max(1, i - 3); j <= i; j++) marks[bin(l[j][3])].push([P2[j - 1], P2[j]]); }
-    });
-    g.lineCap = 'round'; draw(thin, 2.2, 0.6); g.globalCompositeOperation = 'lighter'; draw(marks, 17, 0.12); g.globalCompositeOperation = 'source-over'; draw(marks, 7, 1); g.lineCap = 'butt';
-    const band = g.createLinearGradient(0, 0, 0, 210); band.addColorStop(0.7, BG); band.addColorStop(1, 'rgba(13,17,23,0)'); g.fillStyle = band; g.fillRect(0, 0, W, 210);    /* the close-up runs under the title */
-    if (z > 0.9) text(g, 'Close-up: jacket channels into the ring, and one passage out', 40, 150, 30);
+    const spin = wide + turnTo * z, tilt = mix(0.82, 0.62), c = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), s = 470 / m.R * mix(1, 3.6), R = [[0, c, -sn], [st, ct * sn, ct * c], [ct, -st * sn, -st * c]];     /* right, up, towards the viewer */
+    const f = R.map(r => r[1] * m.focus[1] + r[2] * m.focus[2]), pic = C.flow3d.manifold(m, { w: cv.width, h: cv.height, R, centre: [m.xc, 0, 0], s: s * k, off: [-f[0] * s * z * k, (mix(0, -20) + f[1] * s * z) * k], deep: 3 * m.R, table: table('lines'), at: phase * 13, gap: m.period / 4, top: m.v_top, tube: 0.24 });
+    if (pic) g.drawImage(pic, 0, 0, W, TALL); else NO3D(g);
+    const band = g.createLinearGradient(0, 0, 0, 190); band.addColorStop(0.65, BG); band.addColorStop(1, 'rgba(13,17,23,0)'); g.fillStyle = band; g.fillRect(0, 0, W, 190);    /* the close-up runs under the title */
+    if (z > 0.9) text(g, 'Close-up: jacket channels into the ring, and one passage out', 40, 150, 28);
     header(g, VIEWS.manifold, 'One settled solution (time average). Motion here is not change in time. Fuel from the ' + m.channels + ' jacket channels into the ring and out through ' + m.passages + ' passages.', m);
-    legend(g, { quantities: { v: { label: 'Speed', unit: 'm/s', lo: 0, hi: m.v_top } } }, 'v', 40, 970, 760, 24);
-    text(g, 'Pressure drop ' + m.dp_bar.toFixed(2) + ' bar, channel flows within ' + (100 * m.spread).toFixed(1) + ' % of each other.' + (m.settled ? '' : ' Not settled.'), W - 40, 1000, 22, DIM, 'right');
+    const foot = g.createLinearGradient(0, 900, 0, TALL); foot.addColorStop(0, 'rgba(13,17,23,0)'); foot.addColorStop(0.35, BG); g.fillStyle = foot; g.fillRect(0, 900, W, 180);
+    scale(g, 'lines', { label: 'Speed', unit: 'm/s', lo: 0, hi: m.v_top }, 40, 990, 760, 24);
+    text(g, 'Pressure drop ' + m.dp_bar.toFixed(2) + ' bar, channel flows within ' + (100 * m.spread).toFixed(1) + ' % of each other.' + (m.settled ? '' : ' Not settled.'), W - 40, 1010, 22, DIM, 'right');
   };
 
   /* ---- the page ---- */
   const data = () => (S.view === 'manifold' ? S.man : S.movie), frames = m => (S.view === 'time' ? m.play.length : S.view === 'manifold' ? 390 : 240), fps = () => (S.view === 'time' ? 20 : 30);
   const at = (cv, m, i) => paint(cv, m, S.view, S.q, i / frames(m), S.view === 'time' ? m.play[i] : -1);
-  const preview = () => { const cv = q('#cvCanvas'), m = data(); if (cv && m) { at(cv, m, Math.min(S.frame, frames(m) - 1)); const s = q('#cvSlider'); if (s) s.value = S.frame; } };
+  const preview = () => { const cv = q('#cvCanvas'), m = data(); if (cv && m) { const px = Math.max(960, Math.min(1920, Math.round((cv.clientWidth || 1280) * (window.devicePixelRatio || 1)))); if (cv.width !== px) { cv.width = px; cv.height = Math.round(px * 9 / 16); } at(cv, m, Math.min(S.frame, frames(m) - 1)); const s = q('#cvSlider'); if (s) s.value = S.frame; } };
   let timer = 0;
   const play = v => {
     S.playing = v; clearInterval(timer); if (v) timer = setInterval(() => { if (!on() || !data() || S.job) return play(false); S.frame = (S.frame + 1) % frames(data()); preview(); }, 1000 / fps());
@@ -281,7 +283,7 @@
       + (man ? '' : sel('src', 'Run', [['demo', 'Demo engine, stored run']].concat(S.runs.map(j => [j.id, 'Your run ' + new Date(j.created * 1000).toLocaleString('en-GB') + (j.state === 'stopped' ? ', stopped early' : '')])))
         + sel('q', 'Colour', (m ? Object.entries(m.quantities).filter(e => e[0] !== 'schlieren').map(([k, v]) => [k, v.label]) : [['mach', 'Mach number']]).concat(Object.entries(LOOKS)))) + '</div>';
     const body = !m ? '<div class="empty">' + (S.err ? GL.fail + ' ' + H(S.err) : 'Reading the run') + '</div>'
-      : '<canvas id="cvCanvas" width="1280" height="720" style="width:100%;border-radius:6px" role="img" aria-label="' + H(VIEWS[S.view]) + '"></canvas>'
+      : '<canvas id="cvCanvas" width="1280" height="720" style="width:100%;aspect-ratio:16/9;border-radius:6px" role="img" aria-label="' + H(VIEWS[S.view]) + '"></canvas>'
         + '<div class="act"><button class="bt sm def" id="cvPlay">' + (S.playing ? 'Pause' : 'Play') + '</button><input id="cvSlider" type="range" min="0" max="' + (frames(m) - 1) + '" value="' + S.frame + '" aria-label="Frame" style="flex:1"><button class="bt sm" data-cvx="png"' + (S.job ? ' disabled' : '') + '>Save picture</button><button class="bt sm" data-cvx="video"' + (S.job || !C.view3d.looks.videoType() ? ' disabled' : '') + '>Save video</button>' + (S.job ? '<button class="bt sm" data-cvx="stop">Cancel</button>' : '') + '</div>'
         + '<div class="hint" id="cvNote" role="status">' + H(S.note || (C.view3d.looks.videoType() ? 'Video is 1080p, ' + (frames(m) / fps()).toFixed(0) + ' s. Keep this window in front while it records.' : 'This browser cannot record video.')) + '</div>';
     return '<div class="natpage" style="--mod:var(--a-neutral)"><div class="xyt">' + cap('cfd-videos', 'CFD videos', 'the nozzle and plume starting up, and the settled flow') + '<div class="cbd">' + controls + body
@@ -309,5 +311,13 @@
   });
   C.natPages[PAGE] = { title: 'Results: CFD videos', stage: 'nozzle', mount: () => { runs(); if (!S.movie) load(); else draw(); }, after: () => draw() };
   const after = C.STATE.RESULTS.findIndex(x => x.id === 'R.2d'); C.STATE.RESULTS.splice(after + 1, 0, { id: 'R.2e', label: 'CFD videos', emb: PAGE });
-  C.cfdVideo = { S, load, save };
+  /* ---- the pictures alone, without words and scale, for the videos in the pages (clips.js). The canvas is w wide in units of 1920 ---- */
+  const clear = cv => { const g = cv.getContext('2d'); g.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); g.globalAlpha = 1; g.fillStyle = BG; g.fillRect(0, 0, W, W); return [g, { x: 0, y: 0, w: W, h: W * cv.height / cv.width }]; };
+  const HELD = 24, FADE = 15;      /* frames: the end of the start-up stands still, then fades into its beginning, so that the loop has no jump */
+  const startup = (cv, m, key, i) => { const [g, box] = clear(cv), n = m.play.length; section(g, m, key, m.play[Math.min(i, n - 1)], box); const a = (i - n - HELD + 1) / (FADE + 1); if (a > 0) { g.globalAlpha = a; g.fillStyle = BG; g.fillRect(0, 0, W, W); section(g, m, key, m.play[0], box); g.globalAlpha = 1; } };
+  const flow = (cv, m, key, phase) => { const [g, box] = clear(cv); body(g, m, 'stream', key, phase, -1, box); };
+  const view3 = (a, tilt) => { const c = Math.cos(a), s = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt); return [[0, c, -s], [st, ct * s, ct * c], [ct, -st * s, -st * c]]; };
+  const turning = (cv, m, phase) => { const [g] = clear(cv); timed(m); const w = cv.width, h = cv.height, pic = C.flow3d.manifold(m, { w, h, R: view3(TAU * phase + 0.3, 0.82), centre: [m.xc, 0, 0], s: 0.56 * h / m.R, off: [0, 0], deep: 3 * m.R, table: table('lines'), at: phase * 12, gap: m.period / 4, top: m.v_top, tube: 0.24 }); if (pic) g.drawImage(pic, 0, 0, W, W * h / w); else NO3D(g); };
+  const jacket = (cv, d, phase, marks) => { const [g] = clear(cv), w = cv.width, h = cv.height, pic = C.flow3d.jacket(d, { w, h, yaw: -0.5 + 0.35 * Math.sin(TAU * phase), swing: [-0.85, -0.5, -0.15], pitch: 0.3, table: table('warm'), at: phase * marks, gap: d.time / marks }); if (pic) g.drawImage(pic, 0, 0, W, W * h / w); else NO3D(g); };
+  C.cfdVideo = { S, load, save, movie, ring: ringData, table, startup, flow, turning, jacket, length: m => m.play.length + HELD + FADE, time: (m, i) => 1e3 * m.times[m.play[Math.min(i, m.play.length - 1)]] };
 })(typeof window !== 'undefined' ? window : globalThis);

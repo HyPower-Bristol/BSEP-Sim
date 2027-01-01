@@ -115,7 +115,10 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 
 ### Studies on this stage
 
-- **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock.
+- **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock. **Flow field > Inside the nozzle** shows the whole nozzle, the throat enlarged and the cells of the solver, all on one colour scale. Click the picture, then turn the wheel to zoom.
+
+![Mach number in the demo nozzle, with streamlines, the line of Mach 1, the throat enlarged and the cells of the solver](../img/app/nozzle-flow.webp)
+
 - **Cut-back and swap** compares a shorter or a different nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it. A bolt-on extension has [its own stage](extension.md).
 - **Isp against altitude** shows the gain from sea level to vacuum with this nozzle.
 
@@ -140,17 +143,17 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 Read these before you read the picture.
 
 - The [shock positions failed their check](../verification/plume-cfd.md#larger-block). No rocket plume was measured.
-- The solver is inviscid, takes the outside air as exhaust gas at 300 K and often does not settle. The table under the picture says for each point whether it converged, and the flags of the solver are listed.
+- The solver is inviscid, takes the outside air as exhaust gas at 300 K and often does not settle. The table under the picture says for each point whether it converged, and the flags of the solver are listed. The pale part of the picture, behind the dashed line, is where the pressure still changes by more than 10 % from one step of the solver to later ones. Do not read values off the shock diamonds drawn there.
 - Where the nozzle separates, at a low chamber pressure or altitude, this frictionless picture does not show the separation correctly. The 1-D separation check is stated beside each point. At a very low outside pressure that check reads NOT CHECKED.
 - A point with a chamber pressure at or below the outside pressure has no solution and shows the error.
-- The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 3 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
+- The solved region ends 10 exit diameters behind the nozzle and 5 to each side, and the picture shows 3.5 behind it and 1.6 to each side. Its edges disturb the flow near them, the more so at altitude, where the plume is wide.
 - The colour scale is the same for all solved points. It leaves out the highest 1 % of the values.
 
 ## CFD videos
 
 Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
 
-![The CFD videos page with the start-up of the demo engine](../img/app/cfd-video.webp)
+![One frame of the start-up of the demo engine: Mach number in the nozzle and plume, and along the axis](../img/app/cfd-video.webp)
 
 | Control | What it gives |
 |---|---|
@@ -160,6 +163,14 @@ Results, CFD videos shows the nozzle and plume of an OpenFOAM run. UNVALIDATED.
 | Colour | Mach number, pressure, temperature, a schlieren look or a glowing plume look |
 | Fuel manifold: streamlines | The flow through the built-in fuel manifold of the demo engine |
 | Save picture, Save video | 1920 x 1080 |
+
+The start-up and the settled flow also play on the page **Inside the nozzle**, under the picture and its table, as Mach number. Press **Play**. Nothing is loaded before that. The
+video shows your newest finished start-up run, or else the stored run of the demo engine, and a yellow line above it says when that is not the open design and what differs.
+
+<figure markdown>
+![The start-up video on the page Inside the nozzle, with its play button, slider, time and colour scale](../img/app/video-nozzle.webp)
+<figcaption>The start-up of the demo engine on the page Inside the nozzle, 0.5 ms after the pressure starts to rise. UNVALIDATED.</figcaption>
+</figure>
 
 What the run leaves out is in [CFD videos](../models/cfd-video.md).
 

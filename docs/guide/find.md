@@ -51,21 +51,20 @@ The guide is [Cooling](cooling.md).
 | Branch | Use it to | Theory |
 |---|---|---|
 | 4.1 Coolant | choose the coolant and its inlet temperature | [Cooling march](../models/regen-cooling.md) |
-| 4.2 Channels | set number, width, depth, spiral, splits, roof and corners, and check them against print limits | [Print limits](../models/print-limits.md) |
-| 4.3 Optimise the channels | let the app search for channels that hold the wall and the pressure drop | [Studies](../models/optimise.md) |
-| 4.4 Manifolds and jacket | set how many passes the coolant makes and which way it flows | [Cooling march](../models/regen-cooling.md) |
-| 4.5 Coating | put a thermal barrier on the hot wall | [Coating](../models/heat-survival-screens.md) |
-| 4.6 Gas side | choose the heat-load basis, film cooling, soot or silica layer and radiation | [Gas side](../models/heat-gas-side.md), [Film cooling](../models/heat-film.md) |
-| 4.7 Steady result | read wall temperature, coolant temperature, heat flux and pressure along the engine | [Cooling march](../models/regen-cooling.md), [Wall section](../models/heat-wall-section.md) |
-| 4.8 Start-up and shutdown | follow the wall and the coolant through a start and a stop, and the heat that soaks back afterwards | [Start and stop](../models/transient-regen.md), [Soak-back](../models/heat-soak-back.md) |
-| 4.9 Sweeps and sensitivity | vary one input, or find which input moves the wall most | [Sensitivity](../models/sensitivity-presets.md) |
-| 4.10 Boundary layer | see how thick the hot gas layer is and where it may turn laminar | [Boundary layer](../models/heat-layer.md) |
-| 4.11 Chamber without a jacket | work out a heat-sink, radiation-cooled or ablative wall | [Uncooled walls](../models/heat-uncooled.md) |
-| 4.12 Hot-wall roughness | add the extra heat of a rough printed wall | [Roughness](../models/heat-roughness.md) |
-| 4.13 Wall near the injector | check the wall at the head end of the chamber | [Injector face heat](../models/heat-injector-face.md) |
-| 4.14 Screens | switch on extra checks: heat along the liner, fuel breaking down, curved channels, boiling | [Survival screens](../models/heat-survival-screens.md) |
-| 4.15 Channel fault | see what one blocked, narrowed or rough channel does | [Survival screens](../models/heat-survival-screens.md) |
-| 4.16 Thermocouples | correct a thermocouple reading for where it sits in the wall | [Thermocouples](../models/thermocouple.md) |
+| 4.2 Channels | set the sizes by hand at the chamber, the throat and the exit, let the app search for better ones, compare the two, and check every limit | [Print limits](../models/print-limits.md), [Studies](../models/optimise.md) |
+| 4.3 Manifolds and jacket | set how many passes the coolant makes and which way it flows | [Cooling march](../models/regen-cooling.md) |
+| 4.4 Coating | put a thermal barrier on the hot wall | [Coating](../models/heat-survival-screens.md) |
+| 4.5 Gas side | choose the heat-load basis, film cooling, soot or silica layer and radiation | [Gas side](../models/heat-gas-side.md), [Film cooling](../models/heat-film.md) |
+| 4.6 Steady result | read wall temperature, coolant temperature, heat flux and pressure along the engine | [Cooling march](../models/regen-cooling.md), [Wall section](../models/heat-wall-section.md) |
+| 4.7 Start-up and shutdown | follow the wall and the coolant through a start and a stop, and the heat that soaks back afterwards | [Start and stop](../models/transient-regen.md), [Soak-back](../models/heat-soak-back.md) |
+| 4.8 Sweeps and sensitivity | vary one input, or find which input moves the wall most | [Sensitivity](../models/sensitivity-presets.md) |
+| 4.9 Boundary layer | see how thick the hot gas layer is and where it may turn laminar | [Boundary layer](../models/heat-layer.md) |
+| 4.10 Chamber without a jacket | work out a heat-sink, radiation-cooled or ablative wall | [Uncooled walls](../models/heat-uncooled.md) |
+| 4.11 Hot-wall roughness | add the extra heat of a rough printed wall | [Roughness](../models/heat-roughness.md) |
+| 4.12 Wall near the injector | check the wall at the head end of the chamber | [Injector face heat](../models/heat-injector-face.md) |
+| 4.13 Screens | switch on extra checks: heat along the liner, fuel breaking down, curved channels, boiling | [Survival screens](../models/heat-survival-screens.md) |
+| 4.14 Channel fault | see what one blocked, narrowed or rough channel does | [Survival screens](../models/heat-survival-screens.md) |
+| 4.15 Thermocouples | correct a thermocouple reading for where it sits in the wall | [Thermocouples](../models/thermocouple.md) |
 
 ### 5 Structure
 
