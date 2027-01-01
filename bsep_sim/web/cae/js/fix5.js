@@ -372,16 +372,18 @@
   };
   /* an input outside the design file (Test pages, thermocouples, nozzle change, purge): its range is in form_range.js, and a refused value goes back to the last one */
   const form = el => ['tm', 'tcf', 'nz', 'ex', 'fe', 'fo', 'fl', 'fc', 'fp', 'sz', 'xh', 'ori', 'xf', 'pfc'].some(k => el.dataset[k] != null);
+  /* the reason without the name in front of it. A name can hold a colon of its own */
+  const bare = el => { const w = el.dataset.why || '', t = el.closest('tr') && el.closest('tr').querySelector('.sy'), nm = (t ? t.textContent : '').trim() + ': '; return w.startsWith(nm) ? w.slice(nm.length) : w.replace(/^[^:]*: /, ''); };
   document.addEventListener('focusin', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset && form(el)) el.dataset.was = el.value; });
-  document.addEventListener('focusout', e => { const el = e.target; if (!(el.tagName === 'INPUT' && el.dataset && form(el) && el.dataset.why)) return; const lab = el.closest('tr') && el.closest('tr').querySelector('.sy'); msgRow(el, ''); C.log('Not applied: ' + (lab ? lab.textContent.trim() : 'value') + ' "' + el.value + '" was refused, the value is unchanged. ' + el.dataset.why.replace(/^[^:]*: /, ''), 'w'); el.dataset.why = ''; el.value = el.dataset.was || ''; });
+  document.addEventListener('focusout', e => { const el = e.target; if (!(el.tagName === 'INPUT' && el.dataset && form(el) && el.dataset.why)) return; const lab = el.closest('tr') && el.closest('tr').querySelector('.sy'); msgRow(el, ''); C.log('Not applied: ' + (lab ? lab.textContent.trim() : 'value') + ' "' + el.value + '" was refused, the value is unchanged. ' + bare(el), 'w'); el.dataset.why = ''; el.value = el.dataset.was || ''; });
   const guard = e => {
     const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p || el.dataset.rk || form(el))) return;
     const m = form(el) ? C.formError(el) : check(el); msgRow(el, m); el.dataset.why = m || ''; if (!m && form(el)) el.dataset.was = el.value; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w');
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + bare(el), 'w');
     /* the reason stays under the field until something is typed in it or the design changes */
-    const k = el.closest('tr').dataset.r, why = (el.dataset.why || '').replace(/^[^:]*: /, ''); if (k) refused = { k, inp: el.closest('table.q').dataset.inp, key: engine.key(), text: '"' + el.value + '" was refused. ' + why.charAt(0).toUpperCase() + why.slice(1) }; setTimeout(C.refreshInputs, 0); } });
+    const k = el.closest('tr').dataset.r, why = bare(el); if (k) refused = { k, inp: el.closest('table.q').dataset.inp, key: engine.key(), text: '"' + el.value + '" was refused. ' + why.charAt(0).toUpperCase() + why.slice(1) }; setTimeout(C.refreshInputs, 0); } });
   /* a result that comes in redraws the inputs, so the reason is put back after each redraw */
   let refused = null;
   const sayRefused = () => {

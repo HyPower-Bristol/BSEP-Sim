@@ -465,7 +465,7 @@ if ([...document.querySelectorAll('#body,.topl>.lcol,#inpcol>.side')].map(e => e
   };
 
   window.__menus = async stages => {
-    const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
+    const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the (existing|earlier) app)/;
     const dialogs = () => { const m = document.querySelector('#modal'); if (m) CAE.closeDialog(); const h = document.querySelector('#drawer'); if (h && !h.hidden && CAE.helpClose) CAE.helpClose(); };
     for (const stage of stages) {
       const names = () => { CAE.gotoStage(stage); return [...document.querySelectorAll('#menubar .mi')]; };
