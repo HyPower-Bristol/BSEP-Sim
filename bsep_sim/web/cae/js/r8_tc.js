@@ -78,7 +78,7 @@
   const ST = C.STAGE;
   if (ST.cooling) { const c0 = ST.cooling.cursor; ST.cooling.cursor = function () { c0.apply(this, arguments); annulus(); }; }
   const annulus = () => {
-    const sv = q('#secSvg svg'), m = C.model, x = A.cursor; if (!sv || !m || !m.S || x == null || !S.on || !depthsOk() || !near(x)) return;
+    const sv = q('#secSvg>svg'), m = C.model, x = A.cursor; if (!sv || !m || !m.S || x == null || !S.on || !depthsOk() || !near(x)) return;
     const r = m.rAt(x), w = m.wallAt(x), h = m.hAt(x), R = r + w + h + m.shellT, sc = 92 / R, cx = 108, cy = 104, n = Math.max(1, Math.round(C.interp(m.S.x, m.S.n, x)));
     const off = S.angleMode === 'rib' ? 180 / n : S.angleMode === 'chan' ? 0 : Math.abs(((+S.angle + 180 / n) % (360 / n) + 360 / n) % (360 / n) - 180 / n), th = (180 / n + off) * Math.PI / 180;
     let g = ''; depthList().forEach((d, k) => { const rr = (r + d) * sc; g += '<circle cx="' + (cx + rr * Math.cos(th)).toFixed(1) + '" cy="' + (cy - rr * Math.sin(th)).toFixed(1) + '" r="3.2" fill="#ffd23f" stroke="#0e1117" stroke-width="1.1"><title>TC' + (k + 1) + ', ' + C.mmT(d, 2) + ' from the hot wall</title></circle>'; });

@@ -34,7 +34,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 8 | 11 | 0 | 1 |
+| CAD and manufacturing | 0 | 8 | 11 | 1 | 0 |
 | CFD and FEA | 0 | 4 | 3 | 2 | 1 |
 | Cooling and thermal | 1 | 11 | 6 | 7 | 0 |
 | Cross-cutting | 0 | 8 | 8 | 10 | 0 |
@@ -48,14 +48,16 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Structures and life | 0 | 11 | 2 | 5 | 0 |
 | Test day (fixed hardware) | 0 | 12 | 8 | 0 | 0 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
-| Views of results | 0 | 0 | 35 | 5 | 2 |
+| Views of results | 0 | 3 | 36 | 3 | 0 |
 | tools/ scripts that should become features | 1 | 3 | 2 | 4 | 0 |
-| **All** | **3** | **142** | **90** | **43** | **6** |
+| **All** | **3** | **145** | **91** | **42** | **3** |
 <!-- status:end -->
 
 ## Install
 
 Python 3.12 and git, and on macOS and Linux a Fortran compiler (`brew install gcc` or `sudo apt-get install gfortran`).
+If `python3.12 --version` finds nothing, `brew install python@3.12` or [python.org](https://www.python.org/downloads/) adds it.
+The CAD parts also need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). Everything else works without it.
 [The install guide](docs/install.md) covers ARM machines. From a terminal:
 
 ```bash
@@ -123,7 +125,7 @@ The report ends with a line `FAILED:` that names two checks, and exit code 3. Th
 program works and the report is complete: the hot wall yields at every fire (shakedown), and after shutdown it boils the coolant left in
 the jacket, which the model does not cover. With `--quick` only the shakedown check fails.
 
-It takes about half a minute. `--quick` skips the transient and the residual band. The residual band needs held test
+It takes about a minute. `--quick` skips the transient and the residual band. The residual band needs held test
 data from other teams' fires, which is not published, so in this repository the report lists it as not evaluated.
 
 The app does the same interactively, stage by stage, with every number linked to its wiki page:
@@ -152,7 +154,7 @@ The Make stage of the app can also shape and show the engine. None of this chang
 - Lugs, struts, thrust plate, gimbal or trunnion mounts with static loads (strength NOT CHECKED)
 - Isogrid and other rib patterns with buckling checks (UNVALIDATED)
 - Engraved lettering, logos and patterns
-- A full render look that draws one solid engine with true surfaces (`pip install 'bsep-sim[solid]'`), and export of pictures and turntable videos
+- A full render look that draws one solid engine with true surfaces (`pip install -e '.[solid]'`), and export of pictures and turntable videos
 
 The cooling stage compares split and unsplit channels, and a mesh check says whether a cooling or wall result settles on finer meshes.
 

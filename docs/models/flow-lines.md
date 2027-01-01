@@ -5,14 +5,14 @@ facts:
   features: [D01]
   Known error: Sonic point at the wall within 0.01 throat radii on a round throat, and 0.02 to 0.03 too far upstream on a sharp one
   Not covered: Boundary layer and separation
-  Used in: "Flow field in Results, Streamlines and sonic line"
+  Used in: "Results, Heatmaps, Gas flow"
   Code: "`bsep_sim/nozzle/flow_lines.py`, tests in `tests/test_nozzle_flow_lines.py`"
 ---
 # Streamlines and the sonic line
 
 The lines on the flow field show how the gas is spread over the nozzle and how the sonic line bends at the throat.
 
-In the app, open the flow field in Results and press **Streamlines and sonic line**. The thin lines hold 10, 25, 40, 55, 70, 85 and 95 % of the mass flow inside them. The thick line is Mach 1.
+In the app, open **Heatmaps** under Results, pick **Gas flow** and press **Run gas flow**. The **Streamlines and sonic line** box is ticked to start with. The thin lines hold 10, 25, 40, 55, 70, 85 and 95 % of the mass flow inside them. The thick line is Mach 1.
 
 ## Method
 

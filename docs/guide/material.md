@@ -52,7 +52,7 @@ The proof and burst margins fall with copper because the closeout is copper too.
 The roughness has a large effect on the jacket pressure drop. On the demo engine it is 3.3 bar at 5 µm, 7.4 bar at 10 µm and 12.9 bar at 20 µm. The wall temperature does not change, because the coolant correlation has no roughness term.
 
 !!! note "The hot-wall limit follows the material"
-    When you change the liner, the app uses the limit held for the new material. The demo engine with CuCrZr fails, 227 K over 673 K. A limit in the design file still applies if it is stricter, so the demo engine with Haynes 230 stays at 1,255 K. GRCop-42 and the other materials marked **no source** have no limit, and the hot wall reads **not checked**. To give one, add `limits.T_wg_max` with `max` and `material` to the design file. `material` is the alloy that the limit was measured on, for example `GRCop42`.
+    When you change the liner, the app uses the limit held for the new material. The demo engine with CuCrZr fails, 227 K over 673 K. A limit in the design file still applies if it is stricter, so the demo engine with Haynes 230 stays at 1,255 K. GRCop-42 and the other materials whose limit reads **none** have no limit, and the hot wall reads **not checked**. To give one, add `limits.T_wg_max` with `max` and `material` to the design file. `material` is the alloy that the limit was measured on, for example `GRCop42`.
 
 ### The pages of this stage
 
@@ -60,7 +60,7 @@ Each branch of the model tree has its own inputs, picture and main action.
 
 | Branch | What it shows | Main action |
 |---|---|---|
-| Library | every held material. Each has a page with its property curves, the span the data cover and their source | uses the material |
+| Library | every held material, with a filter by name, alloy and strength data. Each has a page with its property curves, the span the data cover and their source | uses the material |
 | Selection and condition | the strength and conductivity the wall is worked with, against its temperature | compares materials |
 | Compare: Property curves | one property of any materials on one plot | saves the curves |
 | Compare: This design in each | hot wall, margins, yield factor and life with the channels held | takes the material with the largest margin |
@@ -70,14 +70,14 @@ Each branch of the model tree has its own inputs, picture and main action.
 
 <figure markdown>
 ![The material library with thermal and structural data, limits and melting temperatures](../img/app/material-library.webp)
-<figcaption>Every material in the library. Click a row to open its page, or **Use** to assign it to the liner.</figcaption>
+<figcaption>Every material in the library. Select a liner to see its page, then press <b>Use</b> to assign it. Red text names what is missing.</figcaption>
 </figure>
 
 | Mark | Meaning |
 |---|---|
-| held | The property has a table with a source |
-| no data | Nothing is held. The checks that need it do not run, and nothing is filled in from another alloy |
-| no source | No hot-wall limit is held, so the app shows none |
+| a number | The property is held, with a source. The value is for the temperature in **Values at** |
+| a dash, and red text under the name | Nothing is held. The checks that need it do not run, and nothing is filled in from another alloy |
+| none, in the Limit column | No source gives a hot-wall limit |
 
 GRCop-42, OFHC copper, the printed CuCrZr conditions and AlSi10Mg do not have a complete set of strength data. Some have values at room temperature only. The cooling march runs with them, and the Structure stage reports that it could not assess the wall. AlSi10Mg also has no heat capacity, so the start-up calculation does not run.
 
@@ -100,7 +100,7 @@ Look at the [Cooling stage](cooling.md#hot-wall-over-its-limit) first, because t
 
 ### The Structure stage says there is no data
 
-The liner has no strength table. Choose a material marked **held** under Structural, or treat the design as thermally checked only.
+The liner has no strength table. Tick **with strength data** in the library and choose one of those, or treat the design as thermally checked only.
 
 ## Command line
 

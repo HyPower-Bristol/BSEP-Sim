@@ -5,7 +5,7 @@ facts:
   features: [I12]
   Known error: Fails. It predicted 0.98 and 0.99 for the fired Engine 4 injector, which reached 0.70 and 0.73
   Not covered: UNVALIDATED for every injector. Keep the c* efficiency as an input
-  Used in: "`bsep injector` with `--cstar` and the c* card of the Injector stage show it beside the input value. No other result uses it"
+  Used in: "`bsep injector` with `--cstar` and the c* efficiency branch of the Injector stage show it beside the input value. No other result uses it"
   Code: "`bsep_sim/injector/cstar_model.py`, tests in `tests/test_injector_cstar_model.py`"
 ---
 # Predicted c\* efficiency

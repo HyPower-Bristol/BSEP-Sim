@@ -22,7 +22,7 @@ This stage flies a rocket with the engine you designed. It is optional and start
 3. Change the airframe to yours.
 4. Press **Fly**. The answer takes about 15 seconds.
 
-The inputs of the vehicle are in the column on the right. Your browser keeps them. **Save the vehicle** writes them to a file, with the engine and tanks of the vehicle table. An engine design is not in that file. Give it to `bsep flight` with `--engine`. **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
+The inputs of the vehicle stand under the drawing, one table for each part. Your browser keeps them. **Save the vehicle** writes them to a file, with the engine and tanks of the vehicle table. An engine design is not in that file. Give it to `bsep flight` with `--engine`. **Back to the example** starts again. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
 ## The vehicle
 

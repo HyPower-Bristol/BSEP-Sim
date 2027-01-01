@@ -18,7 +18,7 @@ This page gives the loads that one engine puts on its test stand. The exhaust pu
 bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 --plate 25,45,7850,490,1600
 ```
 
-`--angle` is between the jet and the plate, 90 for flat on. `--plate` is optional: thickness in mm, conductivity, density, specific heat and the highest temperature allowed on the hot face. These are the user's, none is assumed. In the app, use **Exhaust on the stand** on the Nozzle page.
+`--angle` is between the jet and the plate, 90 for flat on. `--plate` is optional: thickness in mm, conductivity, density, specific heat and the highest temperature allowed on the hot face. These are the user's, none is assumed. In the app, open **Nozzle and chamber**, **Flow field**, **Exhaust** and use **Exhaust on the stand**.
 
 | Demo engine, 0.5 m, 30° | |
 |---|---|
@@ -30,7 +30,7 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 
 <figure markdown>
 ![The card with the inputs of the deflector and the loads on it](../img/app/nozzle-exhaust.webp)
-<figcaption>The card on the Nozzle page, with a flat plate at 0.5 m and 30°.</figcaption>
+<figcaption>The card on the Exhaust branch of the Nozzle stage, with a flat plate at 0.5 m and 30°.</figcaption>
 </figure>
 
 ## Method

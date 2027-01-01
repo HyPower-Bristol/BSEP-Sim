@@ -20,7 +20,7 @@ import numpy as np
 
 from bsep_sim.cad import body, engraving, mounts
 
-INSTALL = "The detailed engine needs one more package, so the simpler body is shown: pip install 'bsep-sim[solid]'"
+INSTALL = "The detailed engine needs one more package, so the simpler body is shown: pip install -e '.[solid]' in the BSEP-Sim folder"
 RING_RIB_PITCH = 5.6     # mm round the wall between two ring ribs, when the design gives no number
 BLEND_WAIT = 25      # s for one rounding. A good one takes under 5 s
 _skip, _log = set(), []      # roundings that hung or crashed the kernel, and the file that names the one being tried (apart)

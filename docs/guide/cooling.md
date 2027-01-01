@@ -51,22 +51,28 @@ Each branch of the model tree has its own inputs, picture and main action.
 | Steady result | wall temperature, coolant, heat flux and pressure along the engine | saves the values |
 | Start-up and shutdown | wall and coolant over time | runs both |
 | Sweeps and sensitivity | one input over a range, and what moves the hot wall most | runs them |
+| Boundary layer | how thick the hot gas layer is, and where it may turn laminar | saves the values |
+| Chamber without a jacket | a heat-sink, radiation-cooled or ablative wall | runs the wall |
+| Wall near the injector | the head end beside a chamber that was measured | switches it on or off |
+| Channel fault | one channel that is blocked, narrowed or rough | runs the fault |
+| Thermocouples | what a thermocouple in the wall would read | predicts the readings |
 
 ### Choosing the heat-load basis
 
-The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**.
+The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**. The temperatures in the tables of this page come from the cooling run. The [2-D wall section](../models/heat-wall-section.md) reads 28 K more on the demo engine, and that is the value in the tree.
 
 | Basis | Hot wall, peak | Use it to answer |
 |---|---|---|
 | As in this design | 1,164 K | does the design pass with its own assumptions |
-| No silica layer | 1,152 K | what a measured nozzle suggests for a clean wall. Not a test of the missing layer, see below |
+| No silica layer | 1,373 K, fails | does the wall hold if the layer does not form |
+| Measured nozzle, no silica layer | 1,152 K | what a nozzle measured with heated air suggests for a clean wall. Not a test of the missing layer |
 | 2.3x less heat | 895 K | what the wall may do if this engine behaves like others that fired |
 | Integral boundary layer | 1,041 K | does a different theory of the gas side agree |
 
 The values are for the demo engine. Design to the first one, and check the engine without its silica layer as well. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
 
-!!! warning "No silica layer also changes the gas side"
-    If the design has no heat-load table, this choice adds one from a measured nozzle, and that table lowers the heat. The demo engine then shows a pass at 1,152 K. With the layer taken out and nothing else changed, the wall reaches 1,373 K and fails. The field **Silica layer** does not accept 0, so use the command line:
+!!! warning "The demo engine relies on its silica layer"
+    With the layer taken out and nothing else changed, the wall reaches 1,373 K and fails. The command line gives the same answer:
 
     ```bash
     bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
@@ -162,7 +168,7 @@ The liner or a channel is smaller than the design's limit. Channels on a helix a
 | see how far the jacket warms after cut-off | `bsep transient CONFIG --soak 60` | [Soak-back](../models/heat-soak-back.md) |
 | check the injector face | `injector_face` in the design file | [Injector face](../models/heat-injector-face.md) |
 | check for blocked or rough channels | **Channel fault** | [Extra cooling checks](../models/heat-survival-screens.md) |
-| plan thermocouples, or read a wall temperature from one | **Thermocouple planning**, `bsep tc` | [Thermocouple placement](../models/thermocouple.md) |
+| plan thermocouples, or read a wall temperature from one | **Thermocouples**, `bsep tc` | [Thermocouple placement](../models/thermocouple.md) |
 
 ## Command line
 

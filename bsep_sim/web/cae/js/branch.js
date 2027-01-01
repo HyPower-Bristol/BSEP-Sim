@@ -51,11 +51,11 @@
     '3.3/best': V('liner', 'sec-matbest', false, [['study-materials', 'Materials in this design'], ['optimise', 'Optimiser']], 'wall_t'),
     '4.1': V('cool tin cmd pin ff', 'sec-ccmp', false, [['coolant-props', 'Coolant']], 'coolant_t', 1),
     '4.3': V('n hx wth wch wex hth hch hex wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']], 'coolant_t', 1),
-    '4.3/w': V('n wth wch wex wprof', 'sec-chw', false, [['channels', 'Channels']], 'wall_t', 1),
-    '4.3/h': V('n hth hch hex hprof', 'sec-chh', false, [['channels', 'Channels']], 'coolant_t', 1),
-    '4.3/hx': V('n hx', 'sec-chx', false, [['channels', 'Channels']], 'coolant_t', 1),
-    '4.3/split': V('n lay rib', 'sec-csp', false, [['channels', 'Channels']], 'coolant_t'),
-    '4.3/roof': V('dir roof roofps gab fil', 'sec-crf', false, [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
+    '4.3/w': V('n wth wch wex wprof', 'sec-chw', ['#sec-channels'], [['channels', 'Channels']], 'wall_t', 1),
+    '4.3/h': V('n hth hch hex hprof', 'sec-chh', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t', 1),
+    '4.3/hx': V('n hx', 'sec-chx', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t', 1),
+    '4.3/split': V('n lay rib', 'sec-csp', ['#sec-channels'], [['channels', 'Channels']], 'coolant_t'),
+    '4.3/roof': V('dir roof roofps gab fil', 'sec-crf', ['#sec-channels'], [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
     '4.3/limits': V('lch lrib lli lroof', 'sec-plim', false, [['print-limits', 'Print limits'], ['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
     '4.13': V('n lim', 'sec-chopt', false, [['optimise', 'Optimiser'], ['channels', 'Channels']], 'wall_t'),
     '4.4': V('lay pas dirn pin ff dpj', 'sec-lay', false, [['cooling-layout', 'Jacket layout'], ['manifold-shape', 'Ring manifold']], 'press', 1),
@@ -176,7 +176,7 @@
     '9.6/*': V('', 'sec-cad-part sec-cad-view sec-cad-checks', false, [['cad-parts', 'CAD parts']], 'plain'),
     '9.7': V('', 'sec-stl', false, [['stl-check', 'Print check of a file']], 'plain'),
     '9.8': V('', 'sec-stlgeo', false, [['stl-geometry', 'Geometry from a file']], 'plain'),
-    '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']], 'plain'),
+    '10.1': Object.assign(V('', 'sec-veh', true, [['flight', 'Vehicle']], 'plain'), { flat: 1 }),      /* flat: the right column is a long table, so it takes the whole width under the cards */
     '10.2': V('', 'sec-flight', false, [['flight', 'Flight']], 'plain'),
     '10.3': V('', 'sec-vehengine', false, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']], 'plain'),
     '10.4': V('', 'sec-vehlimits', false, [['flight-stages', 'Recovery and limits']], 'plain'),
@@ -194,26 +194,47 @@
   const viewOf = C.branchView = id => (bare(id) ? BARE : null) || (WET.test(id) && C.coolNone && C.coolNone() ? DRY : null) || VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
   const kid = () => { const n = C.here(); if (A.mode !== 'design' || A.emb || n === A.stage) return null; const f = ST.find(n); return f && f.stage === A.stage && viewOf(n) ? Object.assign({ f, res: /^r:/.test(A.node) }, f.p || f.k) : null; };
   C.nodeNow = kid;
+  /* the results of a branch stand under its inputs, beside the picture, not in a column that starts below both. Where they are long the cards go under the picture too,
+     so that the page is two columns from top to bottom. On a narrow page everything is where stages.js put it */
+  const LCOL = ':is(#body>.xy,#top>.topl)>.lcol', SIDE = ':is(#body>.xy,#inpcol)>.side';
+  const LEFT = { 3.2: '#sec-assign', 9.1: '', 7.1: '' };      /* of a page in two columns, the cards that stand under the picture. The others, too long for it, take the whole width below. A page not named here has all of them under the picture */
+  C.place = () => {
+    const xy = q('#body>.xy'), ic = q('#inpcol'), top = q('#top'), tl = q('#top>.topl'), k = kid(), v = k && viewOf(k.id); if (!ic || !tl) return;
+    const side = q(SIDE), col = q('#body>.xy>.lcol'), has = !!v && !k.res && !v.form && !C.gated(k.id) && rowsOf(A.stage, v).length > 0, W = q('#content').clientWidth;
+    if (xy && side && col) {
+      const on = (has ? !!v.side && !v.flat : !k && !!wide()) && W > 900, two = on && !!v && (v.side === true || /^(4\.3|7\.1)$/.test(k.id)), bn = q('#banner'); let up = q('.lcol', tl);
+      if (on && !ic.contains(side)) { const si = q('#body #sec-inputs'); if (si) ic.appendChild(si); ic.appendChild(side); ic.hidden = false; top.classList.remove('one'); } else if (!on && ic.contains(side)) xy.appendChild(side);
+      if (two && !up) { up = document.createElement('div'); up.className = 'lcol'; if (bn) tl.appendChild(bn); tl.appendChild(up); up.append(...(k.id in LEFT ? (LEFT[k.id] ? col.querySelectorAll(':scope>' + LEFT[k.id]) : []) : [...col.children])); }
+      else if (!two && up) { col.prepend(...up.children); up.remove(); if (bn) q('#body').prepend(bn); }
+    }
+    /* the picture is as tall as the column beside it, within reason */
+    const vp = q('#vp'), tall = has && !!v.side && !q('.lcol', tl) && !!q('.side', ic) ? Math.min(460, Math.max(A.vpH, ic.offsetHeight)) : A.vpH; let dr = false; if (vp && vp.style.height !== tall + 'px') { vp.style.height = tall + 'px'; dr = true; }
+    /* a few inputs beside the picture would leave a blank block under them: they stand under it instead, in columns, and the picture takes the whole width */
+    const w = has && W > 700 && !ic.hidden && !q('.side', ic) && ![...ic.querySelectorAll('input[type=radio]')].some(e => e.offsetParent) && rowsOf(A.stage, v).length <= 7;
+    if (top.classList.contains('wide') !== !!w) { top.classList.toggle('wide', !!w); dr = true; }
+    if (dr) C.drawView();
+  };
 
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */
   const WHOLE = { combustion: 'sec-gas sec-point sec-window', nozzle: 'sec-contour sec-wallp sec-losses', material: 'sec-assign sec-library sec-matsel', get cooling() { return C.coolNone && C.coolNone() ? 'sec-cstart' : 'sec-wall sec-flux sec-press sec-fe sec-margin'; }, get structure() { return C.coolNone && C.coolNone() ? 'sec-cstart' : bare('5.1') ? 'sec-ststart' : 'sec-worst sec-lifesum sec-margins'; }, injector: 'sec-els sec-modes', feed: 'sec-budget sec-tanks', igniter: 'sec-ign sec-igeng', get make() { return C.coolNone && C.coolNone() ? 'sec-cstart sec-geo' : 'sec-print sec-geo sec-mass'; } };
   const wide = () => A.mode === 'design' && !A.emb && C.here() === A.stage && WHOLE[A.stage] && (!C.state || A.stage === 'cooling' || ['structure', 'make'].includes(A.stage) && C.coolNone() || !['off'].includes(C.state.stages[A.stage].status)), wideRules = pre => { const l = WHOLE[A.stage].split(' '); if (['cooling', 'structure'].includes(A.stage) && C.coolNone()) return rules(A.stage, DRY); return pre || l.some(x => q('#' + x)) ? '#body>.xy>.lcol>*' + l.concat('sec-range').map(x => ':not(#' + x + ')').join('') + '{display:none}' : ''; };
+  const rowsOf = (stage, v) => v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
-    const rows = v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
+    const rows = rowsOf(stage, v);
     if (rows.length) out.push(t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + ',' + t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + '+tr:not([data-r]){display:none}', t + 'tr.gh.sub{display:none}'); else if (!v.form) out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
-    const L = '#body>.xy>.lcol', R = '#body>.xy>.side';
+    const L = LCOL, R = SIDE;
     if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '>*:not(#sec-range){display:none}');
     if (v.side === false) out.push(R + '{display:none}'); else if (Array.isArray(v.side)) out.push(R + '>*' + not(v.side, x => x) + '{display:none}');
-    if (v.side === false || !v.secs.length) out.push('#body>.xy{grid-template-columns:minmax(0,1fr)}');
+    if (v.side === false || v.flat || !v.secs.length) out.push('#body>.xy{grid-template-columns:minmax(0,1fr)}');
     return out.join('\n');
   };
   const order = id => ST.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(C.brOf(k.id).list === false && !String(id).startsWith(k.id + '/') ? [] : ST.partsOf(k))).map(k => ({ id: k.id, label: k.label })));
   const title = k => ST.num(k.id) + '  ' + k.label;
   /* a table with a way into each branch or part, its value and its state */
   const table = (l, head, rp, add) => {
-    const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key && !C.gated(x.id) && !C.noResult(x.id) ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b> ' + C.wki(((viewOf(x.id) || {}).wiki || [[]])[0][0]) + '</td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
-    let ov = q('#brparts'); if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } const under = !rp && C.here() === A.stage && !q('#top').classList.contains('one') && innerWidth > 760 ? q('#top .topl') : null; if (under) { if (ov.parentElement !== under) under.appendChild(ov); } else if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
+    const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key && !C.gated(x.id) && !C.noResult(x.id) ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b> ' + C.wki(((viewOf(x.id) || {}).wiki || [[]])[0][0]) + '</td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n"' + (String(key).length < 14 ? ' style="white-space:nowrap"' : '') + '>' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
+    let ov = q('#brparts'); if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } const under = !rp && C.here() === A.stage && !q('#top').classList.contains('one') && innerWidth > 760 || q('#top>.topl>.lcol') ? q('#top .topl') : null; if (under) { if (ov.parentElement !== under) under.insertBefore(ov, q('.lcol', under)); } else if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
   };
   /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
@@ -248,7 +269,7 @@
   /* one gate for a refused design: a page that rests on the cooling run shows no card at all, only why and its inputs. The pages that hold the shape of the channels stay */
   const GATE = /^(3\.2$|3\.3\/(design|best)|4\.(?!14$)|5\.[1-5]|6\.(?!5$)|7\.|8\.[23]|9\.(1|4|5|6)|11\.)/, GSTAGE = ['cooling', 'structure', 'feed', 'make'];
   C.gated = id => { if (C.coolNone() || GEOM.test(id) || !(GATE.test(id) || GSTAGE.includes(id))) return ''; const m = C.coolFail(); return m ? 'No cooling result: ' + CAE_FIX.plain(m) : ''; };
-  const SHUT = '\n#body>.xy>.lcol>*,#body>.xy>.side>*{display:none!important}';
+  const SHUT = '\n' + LCOL + '>*,' + SIDE + '>*{display:none!important}';
   const cssOf = (k, v) => rules(A.stage, v) + (C.gated(k.id) ? SHUT : '');
   /* pages that work a result out on request do not carry the verdict of the steady run */
   const ASKED = /^(3\.3|4\.1[34]$|4\.6|4\.7)/;
@@ -280,7 +301,7 @@
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
   C.branchShown = () => !!css.textContent;
   /* pre: before the page of the stage is built, so that no card of another branch is on the screen for a moment and starts its work */
-  C.applyBranch = pre => { if (!pre && C.coolNone && C.coolNone()) C.coolStart.draw(); const k = kid(), t = k && (pre || there(viewOf(k.id))) ? cssOf(k, viewOf(k.id)) : !k && wide() ? wideRules(pre) + (C.gated(A.stage) ? SHUT : '') : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
+  C.applyBranch = pre => { if (!pre && C.coolNone && C.coolNone()) C.coolStart.draw(); const k = kid(), t = k && (pre || there(viewOf(k.id))) ? cssOf(k, viewOf(k.id)) : !k && wide() ? wideRules(pre) + (C.gated(A.stage) ? SHUT : '') : ''; if (css.textContent !== t) css.textContent = t; C.place(); if (C.chipCard) C.chipCard(); bar(k); };
   C.branchBar = () => bar(kid());
   C.nodeMenu = id => {
     const o = C.brOf(id), f = ST.find(id), up = f && f.p ? C.brOf(f.k.id) : {}, v = viewOf(id), out = [], here = fn => () => { if (A.node !== id) C.selectNode(id); setTimeout(() => { fn(); C.renderTree(); }, 60); };
@@ -323,6 +344,6 @@
 
   /* an edit can bring an input or take it away, such as the tank temperature of N2O */
   const fi = C.fillInspector; C.fillInspector = (...a) => { const r = fi(...a), k = kid(); if (k && there(viewOf(k.id))) { const t = cssOf(k, viewOf(k.id)); if (css.textContent !== t) css.textContent = t; } return r; };
-  const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(true); rc(); C.applyBranch(); sync(); };
+  const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(true); document.querySelectorAll('#top>.topl>.lcol,#top>.topl>#banner').forEach(e => e.remove()); rc(); C.applyBranch(); sync(); };
   const rt = C.renderTree; C.renderTree = () => { rt(); if (kid() || wide()) C.branchBar(); };
 })(CAE);

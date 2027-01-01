@@ -545,7 +545,7 @@ def build(P, spec, h=0.12, skin=False):
                 F, wall = F[keep], wall[keep]
             row["warnings"] = warnings(P, mark, spec, x, y, d, step, n, way)
             if not importlib.util.find_spec("manifold3d"):
-                row["warnings"].append("The undersides are not sloped for printing: that needs the cad extra (pip install bsep-sim[cad]).")
+                row["warnings"].append("The undersides are not sloped for printing: that needs the cad extra (pip install -e '.[cad]').")
         except ValueError as e:
             row["error"] = str(e)
             continue

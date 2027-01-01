@@ -29,6 +29,8 @@ The app gives the overhang from vertical: 0° is a vertical wall and 90° is a f
 
 The usual limit for a laser powder bed is an overhang of 55°, held as `limits.roof_min` of 35°. Ask your printer for theirs. A design without a limit reads NOT CHECKED, and **Set the usual print limits** fills in the missing ones. The printed channel has more overhang than its sections. [Print limits](../models/print-limits.md) explains why, and the table on the right shows both.
 
+Make shows an amber triangle while Cooling or Structure fails, with the reason in the bar: an engine that fails there is not ready to make, whatever its print checks say.
+
 ## Inputs
 
 | Input | Config field | Demo engine | Notes |
@@ -87,22 +89,25 @@ The mass is a lower bound, because it holds only the parts that the software dra
 
 ## Export
 
-| Button | File |
-|---|---|
-| Contour CSV | inside wall, with x and radius in mm |
-| Channels CSV | width, height, liner, rib, pitch and helix angle at each station |
-| Stations CSV | temperature, pressure and stress at each station |
-| Contour DXF | contour and jacket lines for CAD, in mm |
-| Contour DXF, boundary-layer allowance | the wall moved outwards by the [boundary layer](../models/nozzle-moc.md#boundary-layer-allowance) |
-| Build the datasheet | the engine on one page, as PDF and HTML |
-| Data zip | the contour and tables together |
-| Design YAML | the config, to open again or share |
+**CAD export** lists every file with a look into it before you download it.
 
-STL files of the gas volume, the liner and the channels come from **CAD parts**, card **Design surfaces**, or from `bsep export`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+| File | What is in it |
+|---|---|
+| Contour, csv | inside wall: x, radius, area ratio and segment, in mm |
+| Channels, csv | width, height, liner, rib, pitch, helix angle and flow area at each station |
+| Stations, csv | heat flux, temperatures, pressure and speed of the cooling run |
+| Contour, dxf | contour and jacket lines for CAD, on their own layers, in mm |
+| Contour, boundary-layer allowance, dxf | the wall moved outwards by the [boundary layer](../models/nozzle-moc.md#boundary-layer-allowance) |
+| Design, yaml | the whole engine file, to open again or to share |
+| Everything, zip | the files above with a summary |
+| Surfaces, stl | gas volume, liner and channels as closed surfaces, in mm |
+| Datasheet, pdf | the engine on one page, also as HTML |
+
+`bsep export` writes the contour, channel and STL files. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
 
 ### Printable parts
 
-**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
+**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on an Apple silicon Mac or a Windows computer. The page says what is missing and helps you install it. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
 
 :app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
@@ -317,7 +322,7 @@ The Plain colour shows the engine as a finished part, in the Metal look by defau
 The solid engine needs one more package:
 
 ```bash
-pip install 'bsep-sim[solid]'
+pip install -e '.[solid]'        # in the BSEP-Sim folder
 ```
 
 Without it, or when a design cannot be built by its geometry kernel, the view shows an earlier, simpler body and the caption under the view says why.

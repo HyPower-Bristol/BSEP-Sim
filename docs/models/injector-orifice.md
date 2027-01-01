@@ -5,7 +5,7 @@ facts:
   features: [I10]
   Known error: Not known. No orifice of this project has been measured
   Not covered: UNVALIDATED for liquids and gases. Use a measured discharge coefficient when you have one
-  Used in: "`bsep orifice`, and the Orifice calculator card on the [Injector stage](../guide/injector.md)"
+  Used in: "`bsep orifice`, and the Orifice calculator branch of the [Injector stage](../guide/injector.md)"
   Code: "`bsep_sim/injector/plain_orifice.py`, tests in `tests/test_injector_plain_orifice.py`"
 moved:
   discharge-coefficient: [discharge-coefficient-of-a-liquid]
@@ -24,7 +24,7 @@ Pressures are absolute, in bar. The orifice injector of an engine design has [it
 
 <figure markdown>
 ![The orifice calculator with a water flow and the holes it gives](../img/app/injector-orifice.webp)
-<figcaption>The same calculator in the app, on the Injector page.</figcaption>
+<figcaption>The same calculator in the app, on the Orifice calculator branch of the Injector stage.</figcaption>
 </figure>
 
 ## Equations

@@ -12,7 +12,7 @@ facts:
 
 The losses of a [feed line](feed-system.md) come from the table coefficients of [@huzel1967design]. A fire or a flow test shows what the real line does. This page turns steady readings into two inputs of the feed system: a factor on the line loss and the flow area of the orifice. Each carries the name of the fire it came from.
 
-In the app this is the card **Calibrate from a fire** on the Feed page.
+In the app this is the card **Calibrate from a fire**, on the branch of the same name of the Feed stage.
 
 ```bash
 bsep feed configs/demo_3kN_40bar.yaml --example --calibrate fires.yaml
@@ -23,7 +23,7 @@ The second form takes flow, delivery pressure and temperature from a reduced fir
 
 <figure markdown>
 ![Three made-up fires with the loss factor and orifice area found from them](../img/app/feed-calibration.webp)
-<figcaption>The card on the Feed page with its three made-up fires.</figcaption>
+<figcaption>The card on the Calibrate from a fire branch of the Feed stage with its three made-up fires.</figcaption>
 </figure>
 
 ## Readings

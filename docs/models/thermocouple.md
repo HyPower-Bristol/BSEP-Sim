@@ -38,7 +38,7 @@ In the liner the temperature falls by 38 K for each 0.1 mm. An error of 0.1 mm i
 <a id="inverse"></a>
 <figure markdown>
 ![Predicted readings at three depths in the liner](../img/app/cooling-tc.webp)
-<figcaption>The card on the Cooling page. Each reading is given for every heat-load basis.</figcaption>
+<figcaption>The card on the Thermocouples branch of the Cooling stage. Each reading is given for every heat-load basis.</figcaption>
 </figure>
 
 ## Hot wall from readings

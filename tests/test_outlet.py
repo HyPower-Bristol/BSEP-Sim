@@ -235,3 +235,20 @@ def test_no_narrow_slot_is_left_between_the_ring_and_a_small_boss(size):
         low = P["frame"]["zc0"] + min(v[1] for v in head["shell"] if v[0] > rc - 0.05)
         assert 0.0 <= under - low < 1.0                            # its underside carries on from the ring's slope
         assert first["b"][2] - web["b"][2] < 2 * web["r"]          # and no gap is left between the two sleeves
+
+
+@pytest.mark.parametrize("name", ["demo_3kN_40bar", "showcase_4kN"])
+def test_the_plug_of_the_inlet_bore_stands_clear_of_the_ring(name):
+    """The 2 mm disc of the leak check fills the bore outside the ring cavity. Where it reached into the cavity, coolant passed round its edge and a sound engine was reported as leaking."""
+    from shapely.geometry import Point
+    P = build(name)
+    g, zc0 = P["parts"]["exit_ring"], P["frame"]["zc0"]
+    q, cavity = g["port"], Polygon(g["cavity"])
+    d = np.array(q["axis"])
+    u = np.cross(d, (1.0, 0.0, 0.0))
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    for s in (-1.0, 1.0):
+        for t in np.radians(range(0, 360, 5)):
+            x, y, z = np.array(q["plug"]) + s * d + q["r"] * (math.cos(t) * u + math.sin(t) * v)
+            assert not cavity.contains(Point(math.hypot(x, y), z - zc0)), (x, y, z)

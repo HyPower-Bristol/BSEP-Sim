@@ -291,7 +291,7 @@
     /* both sides from the tank to the chamber. The last step down, from the injector to the chamber, is the injector drop and the spare */
     levels(b) {
       const run = (x, j, path) => { let p = x.delivery; return [p].concat([x.lines, path, x.orifice, j, x.injector_dp].map(d => (p -= d)), b.pc).map(v => KIND.P.to(v)); }, n = LV(), w = q('#ch-bud').clientWidth, sh = v => (w < 520 ? LVS : n)[Math.round(v)] || '';
-      C.chart(q('#ch-bud'), { h: 200, series: [{ n: 'Fuel', c: '--s1', x: [0, 1, 2, 3, 4, 5, 6], y: run(b.f.fuel, b.side === 'fuel' ? b.jdp || 0 : 0, b.fuel.path), w: 2 }, { n: mx.prop().oxName, c: '--s3', x: [0, 1, 2, 3, 4, 5, 6], y: run(b.f.ox, b.side === 'ox' ? b.jdp || 0 : 0, b.ox.path), w: 2, dash: '6 4' }], xlo: 0, xhi: 6, xticks: [0, 1, 2, 3, 4, 5, 6], xfmt: sh, xlab: 'pressure after', unit: ku('P') + '(abs)', dec: 1, zero: true, right: 56, marks: [{ x: 5.5, y: KIND.P.to(b.pc + b.fuel.spare / 2), label: 'spare ' + signed(b.fuel.spare), dy: 16, fill: '--s1' }], tipTitle: v => 'After: ' + n[Math.round(v)] });
+      C.chart(q('#ch-bud'), { h: 200, series: [{ n: 'Fuel', c: '--s1', x: [0, 1, 2, 3, 4, 5, 6], y: run(b.f.fuel, b.side === 'fuel' ? b.jdp || 0 : 0, b.fuel.path), w: 2 }, { n: mx.prop().oxName, c: '--s3', x: [0, 1, 2, 3, 4, 5, 6], y: run(b.f.ox, b.side === 'ox' ? b.jdp || 0 : 0, b.ox.path), w: 2, dash: '6 4' }], xlo: 0, xhi: 6, xticks: [0, 1, 2, 3, 4, 5, 6], xfmt: sh, xlab: 'pressure after', unit: ku('P') + '(abs)', dec: 1, zero: true, right: 56, marks: [{ x: 5.5, y: KIND.P.to(b.pc + b.fuel.spare / 2), label: 'spare ' + signed(b.fuel.spare), dy: 14, left: 1, fill: '--s1' }], tipTitle: v => 'After: ' + n[Math.round(v)] });
     },
     n2o(t, f) {
       const p = t.propellant, h = q('#n2oTbl'); if (!h || !p || p.n2o_p_sat == null) return; const mg = p.n2o_p_sat_margin;
@@ -310,8 +310,8 @@
       } else host.innerHTML = '<div class="hint">The J1 delivery line is held for IPA. This fuel has no stand curve.</div>';
       if (!d) { tbl.innerHTML = mx.note(r, 'about 15 s'); return; }
       const fd = d.feed, st = d.propellant || {}, left = s => (((fd.not_included || {})[s] || []).length ? ' not checked' : '');
-      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P') + left('fuel'), 'feed', fd.p_fuel_margin < 0 || left('fuel') ? 'fail' : 'solve'],
-        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P') + left('ox'), 'feed', fd.p_ox_margin < 0 || left('ox') ? 'fail' : 'solve']])
+      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P') + left('fuel'), 'feed', fd.p_fuel_margin < 0 ? 'fail' : left('fuel') ? 'need' : 'solve'],
+        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P') + left('ox'), 'feed', fd.p_ox_margin < 0 ? 'fail' : left('ox') ? 'need' : 'solve']])
         + mx.flags([].concat((d.checks || []).filter(c => /pressure|flow|stand|burn/i.test(c.name) && c.status !== 'ok').map(c => c.name + ': ' + c.status)));
     },
     /* what the fire takes from the stand tanks: { fuel, ox } in kg, with the longest fire on each */

@@ -281,7 +281,7 @@
       const a = run, b = run + i.v; run = b; const l = (Math.min(a, b) - lo) / span * 100, w = Math.max(0.6, Math.abs(i.v) / span * 100);
       rows += '<div class="wfr"><span class="wl">' + H(i.l) + '</span><span class="wt"><i class="neg" style="margin-left:' + l.toFixed(1) + '%;width:' + w.toFixed(1) + '%"></i></span><b>' + (i.v >= 0 ? '+' : '−') + nf(Math.abs(i.v), dp) + '</b><u>' + unit + '</u></div>';
     });
-    return '<div class="wf">' + rows + '</div>';
+    return '<div class="wf">' + rows + (lo > 0 ? '<div class="hint" style="padding:2px 0 0">The bars start at ' + nf(lo, 0) + ' ' + unit + ', not at zero.</div>' : '') + '</div>';
   };
   C.ispHTML = () => {
     const d = C.deliveredIsp(); let note = '';

@@ -125,6 +125,25 @@ def test_the_shutdowns_of_the_page(steps):
 
 
 # ---------- names of places in the app ----------
+def branch_numbers(state):
+    """The number the tree shows for each branch: its place in the list of its stage. The ids in state.js do not move when a branch does."""
+    seen, out = {}, {}
+    for i in re.findall(r"T\('(\d+\.\d+)', '", state):
+        stage = i.split(".")[0]
+        seen[stage] = seen.get(stage, 0) + 1
+        out[i] = f"{stage}.{seen[stage]}"
+    return out
+
+
+def test_find_a_feature_lists_every_branch():
+    state = (WEB / "state.js").read_text(encoding="utf-8")
+    state += "".join(f"T('{i}', '{t}'" for i, t in re.findall(r"kids\.push\(\{ id: '([\d.]+)', label: '([^']+)'", (WEB / "st_inj.js").read_text(encoding="utf-8")))     # a branch another file adds
+    page = (ROOT / "docs/guide/find.md").read_text(encoding="utf-8")
+    tree, no = dict(re.findall(r"T\('([\w.]+)', '([^']+)'", state)), branch_numbers(state)
+    assert re.findall(r"^\| (\d+\.\d+ [^|]+) \|", page, re.M) == sorted((f"{n} {tree[i]}" for i, n in no.items()), key=lambda r: [int(x) for x in r.split()[0].split(".")])
+    assert re.findall(r"^\| (T\d+ [^|]+) \|", page, re.M) == [f"{i} {t}" for i, t in tree.items() if re.fullmatch(r"T\d+", i)]
+
+
 def test_the_names_of_app_places_are_those_of_the_app():
     import sys
     sys.path.insert(0, str(ROOT / "docs/tools"))
@@ -132,6 +151,7 @@ def test_the_names_of_app_places_are_those_of_the_app():
     state, chrome = ((WEB / f"{n}.js").read_text(encoding="utf-8") for n in ("state", "chrome"))
     every = "\n".join(p.read_text(encoding="utf-8") for p in sorted(WEB.glob("*.js")))
     tree = dict(re.findall(r"T\('([\w.]+)', '([^']+)'", state))
+    tree_no = branch_numbers(state)
     stages = {f"{n} {name}" for _, n, name, _ in app_style.stages()}
     rows = list(csv.DictReader((ROOT / "docs/tools/app_places.csv").read_text(encoding="utf-8").splitlines()))
     assert len({r["key"] for r in rows}) == len(rows)
@@ -147,7 +167,7 @@ def test_the_names_of_app_places_are_those_of_the_app():
         elif where == "button":
             assert text in every, r
         else:
-            assert text in (f"{where} {tree[where]}", tree[where], f"Results, {tree[where]}"), r
+            assert text in (f"{tree_no.get(where, where)} {tree[where]}", tree[where], f"Results, {tree[where]}"), r
 
 
 def test_pages_take_the_names_from_the_file():

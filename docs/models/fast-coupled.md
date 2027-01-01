@@ -5,7 +5,7 @@ facts:
   features: [H23]
   Known error: Not known
   Not covered: UNVALIDATED. Radiation is left out
-  Used in: "Coupled run on the [Cooling stage](../guide/cooling.md)"
+  Used in: "Python, `bsep_sim.cfd.coupled`"
   Code: "`bsep_sim/cfd/coupled.py`, tests in `tests/test_cfd_cht_sector.py`"
 moved:
   how-it-works: [what-it-does]

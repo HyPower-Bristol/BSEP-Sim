@@ -120,6 +120,7 @@ nav:
       - Predict a test: guide/walkthrough-test.md
   - User guide:
       - guide/index.md
+      - Find a feature: guide/find.md
       - The app: ui.md
       - Design stages:
           - 1 Combustion: guide/combustion.md

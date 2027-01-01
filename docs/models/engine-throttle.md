@@ -19,7 +19,7 @@ A throttle map runs one engine at several chamber pressures. The hardware does n
 bsep throttle configs/demo_3kN_40bar.yaml --pc 40 35 30 25
 ```
 
-In the app it is on the [Nozzle stage](../guide/nozzle.md), under **Altitude and throttle**.
+In the app it is the **Throttle** card on the **Altitude and throttle design** branch of the [Nozzle stage](../guide/nozzle.md).
 
 <a id="demo-engine-result-configsdemo_3kn_40baryaml-with-losses-on-delivered-thrust"></a>
 ## Read the result

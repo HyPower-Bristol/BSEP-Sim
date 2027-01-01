@@ -98,7 +98,7 @@ Available: performance, sizing, sweeps, feed budget, orifice injector (with a de
 
 ## Data in the app
 
-The Fuel and Oxidiser pages list the liquid properties of every held propellant at its inlet temperature and 1.2 times the chamber pressure: density, boiling point at 1 atm, critical point, specific heat and viscosity. They come from the property models of the engine (`bsep_sim/server/propellant_tasks.py`). RP-1 is taken as n-dodecane. No viscosity is held for N2O.
+The **Fuel** and **Oxidiser** branches of the Combustion stage, under **Propellants**, list the liquid properties of every held propellant at its inlet temperature and 1.2 times the chamber pressure: density, boiling point at 1 atm, critical point, specific heat and viscosity. They come from the property models of the engine (`bsep_sim/server/propellant_tasks.py`). RP-1 is taken as n-dodecane. No viscosity is held for N2O.
 
 ## Comparing pairs
 

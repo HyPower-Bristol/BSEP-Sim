@@ -40,7 +40,7 @@ table.board .seg button:first-child{margin-top:0}
 .dt{width:100%;border-collapse:collapse;font-size:12px}
 .dt th{text-align:left;font-weight:600;color:var(--ink2);font-size:11.5px;padding:4px 6px;border-bottom:1px solid #b9bcc3;white-space:nowrap;position:sticky;top:0;background:#fff}
 .dt th.n,.dt td.n{text-align:right;font-variant-numeric:tabular-nums}
-.dt td{padding:4px 6px;border-top:1px solid #ececef;vertical-align:top}
+.dt td{padding:4px 6px;border-top:1px solid #ececef;vertical-align:top}.dt tr:has(button) td{vertical-align:middle}
 .dt tr.sel td{background:var(--band)}.dt tr.bad td{background:#fff5f4}.dt tr.dim td{color:#8a8f98}
 .dt tr.grp td{background:#f3f4f6;font-size:11.5px}
 .dt tr:hover td{background:#f7f8fa}

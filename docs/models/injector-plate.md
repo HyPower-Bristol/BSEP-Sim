@@ -81,7 +81,7 @@ structures:
 bsep checks my_engine.yaml
 ```
 
-In the app the fields are on the Injector stage under **Plate and dome stress**. **Set the thickness needed** puts in the smallest thickness that holds proof and burst. The four checks are also in the [check list](structures-checks.md) of the Structure stage, so a FAIL fails both stages and is named in the report. An engine without a jacket has these checks too.
+In the app the fields are on the **Plate and dome stress** branch of the Injector stage. **Set the thickness needed** puts in the smallest thickness that holds proof and burst. The four checks are also in the [check list](structures-checks.md) of the Structure stage, so a FAIL fails both stages and is named in the report. An engine without a jacket has these checks too.
 
 ## Verification
 

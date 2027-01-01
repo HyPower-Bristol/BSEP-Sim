@@ -12,7 +12,7 @@ injector,6 Injector,stage
 feed,7 Feed,stage
 make,9 Make,stage
 all_cooling,All of 4 Cooling,branch
-channels,4.3 Channels,4.3
+channels,4.2 Channels,4.3
 freeze_card,As-built and Freeze,9.5
 freeze,Freeze as built,button
 predict_fire,T1 Predict fire,T1

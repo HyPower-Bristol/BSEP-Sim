@@ -20,7 +20,7 @@ bsep feed configs/demo_3kN_40bar.yaml --example --no-march --sequence
 
 <figure markdown>
 ![Valves, flows and pressures of the test sequence against time](../img/app/feed-sequence.webp)
-<figcaption>The sequence of the made-up feed system, on the Feed page.</figcaption>
+<figcaption>The sequence of the made-up feed system, on the Test sequence branch of the Feed stage.</figcaption>
 </figure>
 
 <a id="order"></a>

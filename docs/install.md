@@ -6,6 +6,7 @@ BSEP-Sim is a Python package with an app window. It runs on your own computer, a
 |---|---|
 | Python 3.12 | `python3.12 --version` |
 | git | `git --version` |
+| .NET 9 SDK, only for the CAD parts | `dotnet --version` |
 
 On macOS and Linux you also need a Fortran compiler, because `rocketcea`, the package for the CEA code of NASA, is built on your machine. Windows gets it ready built.
 
@@ -17,6 +18,8 @@ On macOS and Linux you also need a Fortran compiler, because `rocketcea`, the pa
 | Windows, x86 | nothing more |
 | Windows, ARM | install the 64-bit Intel (x64) build of Python 3.12. The ARM build cannot compile `rocketcea` |
 | Linux, ARM | not supported. `feos`, which gives the transport properties of the fuel, has no build for it |
+
+If `python3.12 --version` finds nothing, `brew install python@3.12` (macOS), `sudo apt-get install python3.12 python3.12-venv` (Ubuntu 24.04) or [python.org](https://www.python.org/downloads/) adds it. A newer Python beside it does no harm.
 
 If the install stops with `Unknown compiler(s): [['gfortran'], ...`, the Fortran compiler is missing.
 
@@ -78,7 +81,16 @@ The app window needs GTK or Qt with its Python package. Without them `bsep app` 
 
 With [uv](https://docs.astral.sh/uv/), `uv venv --python 3.12` and `uv pip install -e ".[ui,desktop,docs,dev]"` do the same.
 
-The detailed engine of the Full render look needs the `solid` extra: add it to the list, for example `.[ui,desktop,solid]`. The `dev` extra already includes its package.
+### Optional extras
+
+Everything else works without these.
+
+| For | You need |
+|---|---|
+| [CAD parts](guide/make.md#printable-parts) to print | the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0), on Apple silicon or Windows |
+| the detailed engine of the [Full render look](guide/make.md#the-full-render-look) | the `solid` extra, for example `.[ui,desktop,solid]`. The `dev` extra already includes its package |
+| path-traced pictures and videos | [Blender](https://www.blender.org/download/) 4.0 or later |
+| [Solver runs](models/openfoam-runner.md) of your own engine | OpenFOAM |
 
 On an exFAT drive, put the environment in your home folder because exFAT cannot hold one.
 
@@ -95,7 +107,7 @@ The commands below work as written once the environment is active: run `source .
 | Command | What it does |
 |---|---|
 | `bsep app` | App window with BSEP-Sim/CAE |
-| `bsep app --page /` | App window with the older interface |
+| `bsep app --page /old` | App window with the older interface |
 | `bsep serve --port 8765` | Server only. Open http://localhost:8765/cae/ in a browser |
 | `bsep run CONFIG` | Command-line run of one design. Exit code 3 means that it was solved and a check failed ([exit codes](models/design-report.md#exit-codes)) |
 | `bsep --help` | All commands |
@@ -122,7 +134,10 @@ The wiki pages are built with MkDocs into `site/`. After pulling new docs, build
 
 | Machine | Status |
 |---|---|
-| Mac, Apple silicon (M2), Python 3.12 | Works: install, `bsep app`, the window and the server (2026-12-18) |
-| Windows 10/11 | Not checked yet: CoolProp, rocketcea and feos wheels, and the app window |
-| Mac, Intel | Not checked yet |
-| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see [Linux](#linux) |
+| Mac, Apple silicon | Works: install, commands, `bsep app` and the server. The install also runs on a clean machine every night |
+| Mac, Intel | Install, a report and the wiki run on a clean machine for every release. The app window is untested |
+| Windows, x86 | Install, a report, the wiki and the tests run on a clean machine for every release. The app window is untested |
+| Windows, ARM, with the x64 Python | Install, a report and the wiki run on a clean machine for every release. The app window is untested |
+| Linux, x86 | Works: install, wiki, commands, tests, and `bsep serve` with a browser. `bsep app` needs GTK or Qt, see [Linux](#linux) |
+
+All of these use Python 3.12. If the app window does not open, run `bsep serve` and use a browser.

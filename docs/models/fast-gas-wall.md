@@ -5,7 +5,7 @@ facts:
   features: [H24]
   Known error: On heated air, 1.8 % high on average with a mean absolute error of 19 %
   Not covered: UNVALIDATED for combustion gas. No radiation, roughness, silica or film
-  Used in: "Wall heat flux on the [Cooling stage](../guide/cooling.md). The design results do not use it"
+  Used in: "Python, `bsep_sim.cfd.gas_wall`. The design results do not use it"
   Code: "`bsep_sim/cfd/gas_wall.py`, tests in `tests/test_cfd_gas_wall.py`"
 moved:
   equations: [what-it-solves, model]

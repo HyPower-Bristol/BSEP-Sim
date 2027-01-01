@@ -39,7 +39,7 @@ The first time it opens, the app shows a made-up demo engine of 3 kN that burns 
 | 5 | Shortcuts | Jumps to the main actions of the stage |
 | 6 | Viewport | The engine, coloured by a result. Point at it to read a value |
 | 7 | Inputs | Every input of the stage |
-| 8 | Cards | Charts, tables and checks. The ⓘ opens the wiki page behind a card |
+| 8 | Cards | The branches of the stage, each with its state. Inside a branch, its charts, tables and checks. The ⓘ opens the wiki page behind a card |
 | 9 | Command line and messages | Messages from the app, and short commands such as `run cooling` or `undo` |
 
 ## Change an input
@@ -61,7 +61,7 @@ If a value cannot work, its field turns red with the reason under it. The result
 <a id="how-a-calculation-reaches-the-screen"></a>
 ## One part of a stage
 
-A click on a branch of the tree, such as :app-channels:, leaves only its inputs and results on the page. :app-all_cooling: brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
+A click on a stage shows an overview: a few main cards and a list of its branches with their state. A click on a branch, such as :app-channels:, leaves only its inputs and results on the page. :app-all_cooling: brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
 
 A failed limit or an open check stands beside the value it is about, with a link to the page that explains it.
 
@@ -100,25 +100,19 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 
 ## Studies and results
 
-| Tab | Entry | Use it to |
+The two tabs beside **Model** open the rest of the app. [Find a feature](guide/find.md#studies) lists every entry with its theory page.
+
+| Tab | Group | Entries |
 |---|---|---|
-| Studies | Study board, Optimise, Sweeps | search or map a design over several inputs. See [Studies](models/optimise.md) |
-| Studies | What-if sensitivity | find which inputs matter most. See [Sensitivity](models/sensitivity-presets.md) |
-| Studies | Stated ranges | move every input that has a range with a source, and see the worst case. See [Sensitivity over stated ranges](models/global-sensitivity.md) |
-| Studies | Fast what-if | move sliders over a surface fitted to the cooling march. See [Fast what-if](models/surrogate.md) |
-| Studies | Solve to a target | find the value of one input that gives the result you want |
-| Studies | Cooling limits O/F and p<sub>c</sub> | see which operating points the wall allows |
-| Studies | Resize | scale the design to another thrust |
-| Results | Charts, Heatmaps, 3-D wall | look at every quantity along the engine. See [Figures](models/figures.md) |
-| Results | Compare designs | put two designs side by side, with every input that differs |
-| Results | What-if sensitivity | see which inputs matter for the design on screen, and the [known uncertainty](models/uncertainty.md) |
-| Results | Report, Datasheet | write the design up. See [Design report](models/design-report.md) |
-| Results | Safety case | collect what failed and what is still open for a review. It [gives no approval](models/safety-case.md) |
-| Studies | Saved studies | open a study that was run from the command line |
-| Results | CFD cross-checks | see results of other programs beside this one |
-| Results | Hand checks, Verification | see how the numbers were checked |
-| Results | Worked examples | see problems from books with the printed answer beside the answer of the program. See [Worked examples](models/worked-examples.md) |
-| Results | Warnings, Station data | read every warning, and the numbers at each station |
+| Studies | search and map | Study board, Optimise, Sweeps, Saved studies. See [Studies](models/optimise.md) |
+| Studies | sensitivity | What-if sensitivity, Stated ranges, Fast what-if |
+| Studies | one question | Solve to a target, Cooling limits O/F and p<sub>c</sub>, Resize |
+| Results | each stage | the stage without its inputs |
+| Results | along the engine | Charts, Heatmaps, 3-D wall, Wall map, Heat balance, Cooling circuit, Station data |
+| Results | flow solvers | CFD cross-checks, Solver runs, CFD videos |
+| Results | compare | Compare designs, Map over two inputs, What-if sensitivity, Outside results |
+| Results | write it up | Report, Datasheet, Renders, and the Safety case, which [gives no approval](models/safety-case.md) |
+| Results | how good is it | Warnings, Hand checks, Verification, Worked examples, Held fires |
 
 ## Test mode
 
@@ -137,7 +131,9 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | File, Save as project file | one zip with the design, the as-built engine, test data and notes |
 | Tools, Jobs | long calculations that go on while you work. See [Job list](models/job-list.md) |
 
-The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s.
+## Units
+
+The **Units** box in the toolbar and the Tools menu change the units of every number and axis at once, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s.
 
 ## Limits
 

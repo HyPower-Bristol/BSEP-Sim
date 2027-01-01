@@ -9,6 +9,8 @@ The app takes an engine from a thrust and a propellant pair to a part you can ma
 
 New users should start with the [design walkthrough](walkthrough.md). [Start your own engine](own-engine.md) comes next. It takes a new design from the first failure to a report with one open decision.
 
+To look something up, go to [Find a feature](find.md). It lists every branch of the app with its number and its theory page.
+
 ## Design stages
 
 | Stage | You decide | You learn | Guide |

@@ -18,7 +18,7 @@ bsep readstl chamber.stl --compare my_engine.yaml -o my_folder
 bsep readstl liner.stl --axis y --injector high --step 0.5
 ```
 
-In the app it is the card **Read a chamber from an STL** on the Make page.
+In the app it is the card **Read a chamber from an STL**, on the branch of the same name of the Make stage.
 
 ## What it gives
 

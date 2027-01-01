@@ -110,4 +110,4 @@ When `ok` is `false`, `changes` can still hold the part that helped. Show the no
 
 - The value at a single mesh step where a roof facet begins or ends is left out. The mesh step is 0.2 mm at the throat and 0.5 mm elsewhere.
 - Where a channel divides in two, 1.5 mm on each side is not measured.
-- The Make page draws the overhang of the sections along the engine. The value of the printed channel is in the table beside it.
+- The **Overhang** branch of the Make stage draws the overhang of the sections along the engine. The value of the printed channel is in the table beside it.

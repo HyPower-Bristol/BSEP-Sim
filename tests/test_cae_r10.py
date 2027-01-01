@@ -53,7 +53,7 @@ def test_menus_do_not_repeat_rows_and_injector_spray_table_uses_resized_rows():
     chrome = (JS / "chrome.js").read_text(encoding="utf-8")
     assert "PROP = r =>" in chrome and "name === 'Propellants' ? PROP" in chrome
     inj = (JS / "st_inj.js").read_text(encoding="utf-8")
-    assert "'Δp with friction ' + ku('P')], rows.map(" in inj
+    assert "'Δp with friction, ' + ku('P')], rows.map(" in inj
     assert "thermal_missing" in (JS / "stages2.js").read_text(encoding="utf-8")
 
 

@@ -1,0 +1,63 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: how the page of a branch is set out: columns, tables, inputs and chart labels. Loads last. */
+
+/* columns: a page whose right column stands beside the picture is one column below it (C.place in js/branch.js) */
+.xy{row-gap:8px}
+#body>.xy:not(:has(>.side)),#body>.xy:has(>.side:empty){grid-template-columns:minmax(0,1fr)}
+#body>.xy:not(:has(>*)){display:none}
+.inpcol:has(>.side){display:flex;flex-direction:column;gap:8px}
+
+/* tables: a value stands on the line of its button or field, and near its name */
+.dt tr:has(button,input,select)>td,table.q tr:has(button,input,select)>td{vertical-align:middle}
+table.q:not([data-inp]) td.sy{width:auto}
+.xyt table.q:not([data-inp]) td.s,table.q:not([data-inp]) td.s{width:1%;min-width:30px}
+@container content (min-width: 900px){
+  .lcol table.q:not(.wide):not(:has(td:nth-child(4),th:nth-child(4),td.hint)){max-width:640px}
+}
+
+/* inputs: one width for the choices, and a field that can be typed in looks like one */
+table.q[data-inp] td.sy{width:38%}
+table.q[data-inp] td.v>select:only-child,.inpcol table.q td.v>select:only-child{width:178px;max-width:100%;padding-left:4px}
+table.q td.v input:not([type=checkbox],[type=radio],.bad){border-color:#d3d7de;background:#fff}
+table.q td.v input:not([type=checkbox],[type=radio],.bad):hover{border-color:#8e96a3}
+table.q td.v input:not([type=checkbox],[type=radio],.bad):focus{border-color:var(--mod)}
+
+/* chart labels stay readable on a line */
+.chart svg .lab,.ched .tick,#ch-bree .lab{paint-order:stroke;stroke:var(--surf);stroke-width:3px;stroke-linejoin:round}
+
+/* the wiki pages of a branch read as links */
+.brbar .wk{color:var(--mod)}.brbar .wk:hover{text-decoration:underline}
+
+/* vehicle: each part of the vehicle is a table of its own, side by side where there is room */
+.vform{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:6px 24px;align-items:start}
+#sec-flight .sub2:has(+div:empty){display:none}
+
+/* the channel at the station, beside its sizes */
+.chnear{width:100%;font-size:12px}.chnear svg{display:block;max-width:100%;height:auto;margin:auto}
+div:has(>#feT),div:has(>#feV){flex:1 1 240px;max-width:420px}#feT,#feV{height:auto}
+#vehForm>.act{padding:6px 0;display:flex;flex-wrap:wrap;gap:6px}
+table.q td.v+td:not(.s,.v){padding-left:12px}
+.vform td.v select{width:164px;padding-left:4px;max-width:100%}
+#injDraw>div>*{flex:1 1 420px;min-width:0}#injDraw svg{max-width:100%;height:auto}
+.topl>#banner:empty{display:none}
+@container content (max-width: 520px){table.mt th,table.dt th{white-space:normal}}
+/* while a size is edited the picture of it opens under the engine, so the small one steps back */
+.top:has(#cvis[data-id=channels]:not([hidden])) #sec-channels:has(.chnear){display:none}
+
+/* a page with a few inputs: the picture over the whole width, the inputs in columns under it (C.place in js/branch.js) */
+.top.wide{grid-template-columns:minmax(0,1fr)}
+.top.wide .inpcol table.q,.top.wide .inpcol table.q>tbody{display:grid}
+.top.wide .inpcol table.q>tbody{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));column-gap:28px}
+.top.wide .inpcol table.q tr{display:grid;grid-template-columns:minmax(0,1fr) auto 76px;border-bottom:1px solid #eceef1}
+.top.wide .inpcol table.q tr.gh,.top.wide .inpcol table.q tr:has(>[colspan]){grid-column:1/-1;grid-template-columns:minmax(0,1fr);border-bottom:0}
+.top.wide .inpcol table.q td{width:auto;height:auto;min-height:23px;border:0;align-content:center;line-height:1.25}
+
+/* the colour scale: seven values, each beside its colour */
+.legend .lsc{display:flex;margin-top:3px}.legend .lsc>div:first-child{margin-top:10px}
+.vp .legend .lsc .lr,.v3root .v3leg .lsc .lr{height:20px;line-height:20px}
+.vp .legend.lline{display:flex;gap:16px;align-items:center;max-width:calc(100% - 28px)}.vp .legend.lline .lt{display:none}.vp .legend.lline .lr{flex:none}.vp .legend.lline .lr:nth-child(2){flex:0 1 auto;min-width:0}.vp .legend.lline span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* the headings of the vehicle's parts stand on one line, with or without a button */
+.vform tr.gh th{height:24px;vertical-align:middle}.vform tr.gh .bt{height:18px;min-height:0;line-height:16px;padding:0 7px;font-size:11px;vertical-align:middle}
+@media (max-width:600px){#expandBody,#mlPrev{overflow-x:auto}#mlPrev td,#mlPrev th{white-space:normal!important}#mcAdd{width:210px}#plSl label{display:flex}#plSl input{flex:1;min-width:0;width:0}#plSl output{white-space:nowrap}.vp .legend.lline{display:block}}

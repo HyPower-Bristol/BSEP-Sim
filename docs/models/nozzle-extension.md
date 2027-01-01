@@ -20,7 +20,7 @@ This study changes the nozzle of an engine that already exists. The chamber, thr
 
 ## Run it
 
-In the app, stage 11 [Nozzle extension](../guide/extension.md) adds a bolt-on extension. Cut-backs and swaps are under **Extension and swap** on the [Nozzle stage](../guide/nozzle.md). From the command line, say how the engine runs and what changes.
+In the app, stage 11 [Nozzle extension](../guide/extension.md) adds a bolt-on extension. Cut-backs and swaps are on the **Cut-back and swap** branch of the [Nozzle stage](../guide/nozzle.md). From the command line, say how the engine runs and what changes.
 
 ```bash
 bsep extension configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 \

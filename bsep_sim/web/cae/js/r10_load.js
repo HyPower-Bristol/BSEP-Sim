@@ -114,7 +114,7 @@
   /* ---------------- cards that wait for a result ---------------- */
   /* A card with only its title says what it waits for: the cooling march, a job in the queue, or a run. The note goes when the content comes. */
   const has = e => e.offsetParent && (e.innerText.trim() || e.querySelector('svg,canvas,input,select,button'));
-  C.waitNotes = () => qa('#body [id^="sec-"]').forEach(c => {
+  C.waitNotes = () => qa(':is(#body,.topl>.lcol,#inpcol>.side) [id^="sec-"]').forEach(c => {
     if (!c.offsetParent || !c.querySelector(':scope > .cap')) return; const parts = [...c.children].filter(e => !e.classList.contains('cap')), note = parts.find(e => e.classList.contains('cardwait')), full = parts.some(e => e !== note && has(e));
     if (full) { if (note) note.remove(); return; }
     const bad = C.coolFail() && !engine.s.t2, busy = !engine.s.t2 && !C.coolNone() || Object.values(A.tk).some(t => t.busy), text = bad ? C.coolWait('') : busy ? 'Calculating' : 'No result yet'; if (note) { if (note.dataset.t !== text) { note.dataset.t = text; note.innerHTML = bad || !busy ? '<div class="empty">' + text + '</div>' : C.waitBox(text); } return; }
@@ -139,9 +139,9 @@
   let snap = {}, snapKey = '', obsT = 0; const FK = {};
   const NUM = /^[−+-]?\d[\d,.]*(\s*[a-zA-Zµ°%/²³.()*-]*)?$/;
   const scan = () => {
-    const root = q('#page'); if (!root) return; const key = A.mode + '|' + A.tab + '|' + A.stage + '|' + A.node + '|' + (A.emb ? A.emb.page : ''), next = {}, flash = key === snapKey;
+    const root = q('#page'); if (!root) return; const key = A.mode + '|' + A.tab + '|' + A.stage + '|' + A.node + '|' + (A.emb ? A.emb.page : ''), next = {}, seen = {}, flash = key === snapKey;
     root.querySelectorAll('table td b, table td.v, .rt td:nth-child(2)').forEach((el, i) => {
-      const tr = el.closest('tr'), lab = tr ? (tr.cells[0] ? tr.cells[0].textContent.trim().slice(0, 40) : '') : '', k = lab + '#' + (tr ? tr.rowIndex : i) + '#' + el.tagName, t = el.textContent.trim(); if (!NUM.test(t)) return; next[k] = t;
+      const tr = el.closest('tr'), lab = tr ? (tr.cells[0] ? tr.cells[0].textContent.trim().slice(0, 40) : '') : '', k0 = lab + '#' + (tr ? tr.rowIndex : i) + '#' + el.tagName, k = k0 + '#' + (seen[k0] = (seen[k0] || 0) + 1), t = el.textContent.trim(); if (!NUM.test(t)) return; next[k] = t;
       if (flash && snap[k] != null && snap[k] !== t) FK[k] = Date.now() + 900;
       if (FK[k] && Date.now() < FK[k] && !RM()) { const c = el.closest('td') || el; if (!c.classList.contains('chg')) { c.style.animationDelay = -(900 - (FK[k] - Date.now())) + 'ms'; c.classList.add('chg'); } }
     });

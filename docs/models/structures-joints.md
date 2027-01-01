@@ -123,7 +123,7 @@ structures:
 bsep joints my_engine.yaml
 ```
 
-Without `bolt`, `n_bolts` and `thickness` the joint is not checked, and the command lists the smallest number of bolts of each size that passes, with its flange thickness. Checks that did not run, and an O-ring that fails, are named beside these sizes as still open. In the app the card "Bolted joints" on the Structure stage shows the same.
+Without `bolt`, `n_bolts` and `thickness` the joint is not checked, and the command lists the smallest number of bolts of each size that passes, with its flange thickness. Checks that did not run, and an O-ring that fails, are named beside these sizes as still open. In the app the Bolted joints branch of the Structure stage shows the same.
 
 The joint above on the demo engine, with a made-up flange, at 71 bar gauge, the fuel delivery pressure:
 
