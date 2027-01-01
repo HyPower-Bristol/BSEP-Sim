@@ -117,3 +117,11 @@ details.notes>summary{cursor:pointer;padding:4px 8px;font-size:12px}
 
 /* a low window keeps the module bar alone */
 @media (max-height:620px){:root{--head:32px}.menubar,.tb#tb1{position:static}.menubar{position:relative}.ctx{top:0}}
+
+/* a video in a page (js/clip.js) */
+.clip{margin:12px 0 4px;max-width:1100px}.clip figcaption{padding:0 2px 5px}.clst{color:#8a5a00;font-size:12px;margin-left:4px}
+.clbox{position:relative;background:#0d1117;border-radius:6px;overflow:hidden;cursor:pointer}.clbox canvas,.clbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.clhas .clbox img{display:none}
+.clbig{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border:0;border-radius:50%;background:rgba(13,17,23,.72);box-shadow:0 0 0 1.5px rgba(255,255,255,.75);cursor:pointer}.clbig span{display:block;margin:0 0 0 22px;border:solid transparent;border-width:11px 0 11px 18px;border-left-color:#fff;width:0;height:0}.clon .clbig{display:none}
+@media(max-width:600px){.clbig{transform:scale(.7)}}
+.clbar{display:flex;align-items:center;gap:10px;padding:6px 2px 2px}.clbar input{flex:1;min-width:60px}.clgo{min-width:58px}.clsay{min-width:84px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}
+.clkey{display:flex;align-items:center;gap:8px;padding:2px;font-size:12.5px}.clkey i{flex:0 1 260px;height:10px;border-radius:2px}.clkey u{text-decoration:none;font-variant-numeric:tabular-nums}.clof .clbox canvas,.clof .clbox img{filter:saturate(.45)}
