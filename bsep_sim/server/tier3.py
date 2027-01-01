@@ -123,7 +123,7 @@ def _printed(cell):
 
 def wall_line(cfg, p, ctx):
     """Temperature and stress of the wall at many stations along the first cooled leg, each from its own 2-D cell with the printed channel shape: the values through the
-    wall at the middle of a rib, and the highest on the hot face. Nothing is worked out between the stations."""
+    wall at the middle of a rib, and under hot the largest across the hot face. The page draws straight lines between the stations."""
     from bsep_sim.structures import printed_cell as pc
     _need_cooling(cfg)
     n = p.get("n", 40)
@@ -153,7 +153,8 @@ def wall_line(cfg, p, ctx):
         rib = rib[np.argsort(m.p[1, rib])]
         hot = np.unique(m.facets[:, edges["hot"]])
         v = _cell_fields(m, T, f)
-        rows.append(dict(x_mm=x * 1e3, r_mm=float(res.contour.radius(x)) * 1e3, depth_mm=m.p[1, rib] * 1e3, T_hot=float(T[hot].max()), vm_hot=None if f is None else float(f["vm"][hot].max()),
+        top = {q: None if v[q] is None or any(v[q][j] is None for j in hot) else float(max((v[q][j] for j in hot), key=abs)) for q in ("T", "vm_MPa", "hoop_MPa", "axial_MPa", "use")}
+        rows.append(dict(x_mm=x * 1e3, r_mm=float(res.contour.radius(x)) * 1e3, depth_mm=m.p[1, rib] * 1e3, hot=top,
                          **{q: None if v[q] is None else [v[q][j] for j in rib] for q in ("T", "vm_MPa", "hoop_MPa", "axial_MPa", "use")}))
     return dict(task="wall_line", stations=rows, skipped=skipped, x_mm=xs * 1e3, r_mm=rs * 1e3, circuits=len(res.circuits), printed=prep.printed_differs(cfg.cooling[0]))
 
