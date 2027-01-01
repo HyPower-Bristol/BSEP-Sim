@@ -216,7 +216,7 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
         add("support needed, mm3", round(sp["volume_mm3"], 1), None, True, f"informational: straight columns under the {len(sp['patches'])} largest overhang patches, {on} of them standing on the part itself" if sp["patches"] else "no overhang patch needs support")
     if oh["down_area_mm2"] > 0:
         add(f"down-facing area over {90 - printed:g} deg from vertical, % of down-facing", round(100 * oh["under_print_mm2"] / oh["down_area_mm2"], 2), None, True,
-            f"{oh['under_print_mm2']:.0f} of {oh['down_area_mm2']:.0f} mm2; informational, against the {'design' if 'print_deg' in limits else 'usual'} print limit; includes the 0.2 mm fillets and voxel normal noise")
+            f"{oh['under_print_mm2']:.0f} of {oh['down_area_mm2']:.0f} mm2. Informational, against the {'design' if 'print_deg' in limits else 'usual'} print limit. Includes the 0.2 mm fillets and voxel normal noise")
     out = dict(part=report["part"], rows=rows, overhang=oh, volume_mm3=report["volume_mm3"], bbox=[report["bbox_min"], report["bbox_max"]])
     if deep:
         d = deep

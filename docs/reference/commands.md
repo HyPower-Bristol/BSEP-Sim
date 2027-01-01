@@ -429,7 +429,7 @@ bsep printcheck STL [options]
 | `--unit mm\|cm\|m\|inch` | Unit of the file, which an STL does not hold (default mm) |  |
 | `--wall MM` | Thinnest wall the printer makes (default 0.8) |  |
 | `--gap MM` | Narrowest gap that powder leaves (default 1) |  |
-| `--overhang DEG` | Lowest angle from horizontal without support (default 45) |  |
+| `--overhang DEG` | Lowest angle from horizontal without support (default 35, an overhang of 55 from vertical) |  |
 | `--height MM` | Build height of the printer (default 300) |  |
 | `--json FILE` | Write the whole result |  |
 
