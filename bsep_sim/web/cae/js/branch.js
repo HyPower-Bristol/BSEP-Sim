@@ -197,11 +197,22 @@
   /* the results of a branch stand under its inputs, beside the picture, not in a column that starts below both. Where they are long the cards go under the picture too,
      so that the page is two columns from top to bottom. On a narrow page everything is where stages.js put it */
   const LCOL = ':is(#body>.xy,#top>.topl)>.lcol', SIDE = ':is(#body>.xy,#inpcol)>.side';
+  const LEFT = { 3.2: '#sec-assign', 9.1: '', 7.1: '' };      /* of a page in two columns, the cards that stand under the picture. The others, too long for it, take the whole width below. A page not named here has all of them under the picture */
   C.place = () => {
-    const xy = q('#body>.xy'), ic = q('#inpcol'), tl = q('#top>.topl'), side = q(SIDE), col = q(LCOL), k = kid(), v = k && viewOf(k.id); if (!xy || !ic || !tl || !side || !col) return;
-    const on = !!v && !!v.side && !v.flat && !v.form && !k.res && rowsOf(A.stage, v).length > 0 && !C.gated(k.id) && q('#content').clientWidth > 900, two = on && (v.side === true || /^(4\.3|7\.1)$/.test(k.id)), bn = q('#banner');
-    if (on && !ic.contains(side)) { const si = q('#body #sec-inputs'); if (si) ic.appendChild(si); ic.appendChild(side); ic.hidden = false; q('#top').classList.remove('one'); } else if (!on && ic.contains(side)) xy.appendChild(side);
-    if (two && !tl.contains(col)) { if (bn) tl.appendChild(bn); tl.appendChild(col); } else if (!two && tl.contains(col)) { xy.prepend(col); if (bn) q('#body').prepend(bn); }
+    const xy = q('#body>.xy'), ic = q('#inpcol'), top = q('#top'), tl = q('#top>.topl'), k = kid(), v = k && viewOf(k.id); if (!ic || !tl) return;
+    const side = q(SIDE), col = q('#body>.xy>.lcol'), has = !!v && !k.res && !v.form && !C.gated(k.id) && rowsOf(A.stage, v).length > 0, W = q('#content').clientWidth;
+    if (xy && side && col) {
+      const on = (has ? !!v.side && !v.flat : !k && !!wide()) && W > 900, two = on && !!v && (v.side === true || /^(4\.3|7\.1)$/.test(k.id)), bn = q('#banner'); let up = q('.lcol', tl);
+      if (on && !ic.contains(side)) { const si = q('#body #sec-inputs'); if (si) ic.appendChild(si); ic.appendChild(side); ic.hidden = false; top.classList.remove('one'); } else if (!on && ic.contains(side)) xy.appendChild(side);
+      if (two && !up) { up = document.createElement('div'); up.className = 'lcol'; if (bn) tl.appendChild(bn); tl.appendChild(up); up.append(...(k.id in LEFT ? (LEFT[k.id] ? col.querySelectorAll(':scope>' + LEFT[k.id]) : []) : [...col.children])); }
+      else if (!two && up) { col.prepend(...up.children); up.remove(); if (bn) q('#body').prepend(bn); }
+    }
+    /* the picture is as tall as the column beside it, within reason */
+    const vp = q('#vp'), tall = has && !!v.side && !q('.lcol', tl) && !!q('.side', ic) ? Math.min(460, Math.max(A.vpH, ic.offsetHeight)) : A.vpH; let dr = false; if (vp && vp.style.height !== tall + 'px') { vp.style.height = tall + 'px'; dr = true; }
+    /* a few inputs beside the picture would leave a blank block under them: they stand under it instead, in columns, and the picture takes the whole width */
+    const w = has && W > 700 && !ic.hidden && !q('.side', ic) && ![...ic.querySelectorAll('input[type=radio]')].some(e => e.offsetParent) && rowsOf(A.stage, v).length <= 7;
+    if (top.classList.contains('wide') !== !!w) { top.classList.toggle('wide', !!w); dr = true; }
+    if (dr) C.drawView();
   };
 
   /* the page of a whole stage: its branches in a table and these cards. The work of a branch is done on the page of the branch */

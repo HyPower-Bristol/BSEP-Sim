@@ -138,9 +138,9 @@
   let snap = {}, snapKey = '', obsT = 0; const FK = {};
   const NUM = /^[−+-]?\d[\d,.]*(\s*[a-zA-Zµ°%/²³.()*-]*)?$/;
   const scan = () => {
-    const root = q('#page'); if (!root) return; const key = A.mode + '|' + A.tab + '|' + A.stage + '|' + A.node + '|' + (A.emb ? A.emb.page : ''), next = {}, flash = key === snapKey;
+    const root = q('#page'); if (!root) return; const key = A.mode + '|' + A.tab + '|' + A.stage + '|' + A.node + '|' + (A.emb ? A.emb.page : ''), next = {}, seen = {}, flash = key === snapKey;
     root.querySelectorAll('table td b, table td.v, .rt td:nth-child(2)').forEach((el, i) => {
-      const tr = el.closest('tr'), lab = tr ? (tr.cells[0] ? tr.cells[0].textContent.trim().slice(0, 40) : '') : '', k = lab + '#' + (tr ? tr.rowIndex : i) + '#' + el.tagName, t = el.textContent.trim(); if (!NUM.test(t)) return; next[k] = t;
+      const tr = el.closest('tr'), lab = tr ? (tr.cells[0] ? tr.cells[0].textContent.trim().slice(0, 40) : '') : '', k0 = lab + '#' + (tr ? tr.rowIndex : i) + '#' + el.tagName, k = k0 + '#' + (seen[k0] = (seen[k0] || 0) + 1), t = el.textContent.trim(); if (!NUM.test(t)) return; next[k] = t;
       if (flash && snap[k] != null && snap[k] !== t) FK[k] = Date.now() + 900;
       if (FK[k] && Date.now() < FK[k] && !RM()) { const c = el.closest('td') || el; if (!c.classList.contains('chg')) { c.style.animationDelay = -(900 - (FK[k] - Date.now())) + 'ms'; c.classList.add('chg'); } }
     });

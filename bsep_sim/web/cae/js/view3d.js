@@ -444,8 +444,8 @@
   };
   VP.renderLegend = function () {
     const F = this.F, el = this.leg; if (!F) { el.hidden = true; el.innerHTML = ''; return; }
-    const pal = A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT, lv = []; for (let i = 12; i >= 0; i--) lv.push(F.lo + (F.hi - F.lo) * i / 12);
-    el.hidden = false; el.innerHTML = '<div class="lt">' + H(F.name) + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + C.swatch(C.palN(C.NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(F.id, v) + '</span></div>').join('') + '</div></div><div class="lu">' + H(F.unit || '') + '</div>'
+    const pal = A.cmap === 'rainbow' ? C.RAINBOW : C.PERCEPT, lv = []; for (let i = 6; i >= 0; i--) lv.push(F.lo + (F.hi - F.lo) * i / 6);
+    el.hidden = false; el.innerHTML = '<div class="lt">' + H(F.name) + '</div><div class="lsc"><div>' + C.swatch(C.palN(C.NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(F.id, v) + '</span></div>').join('') + '</div></div><div class="lu">' + H(F.unit || '') + '</div>'
       + (this.st.flow ? '<div class="lk"><div class="lu" style="margin-top:4px;border-top:1px solid #bbb;padding-top:3px">Particles: coolant T, K</div><div class="pgrad" style="background:linear-gradient(90deg,' + pal.join(',') + ')"></div><div class="prow"><span>' + Math.round(this.tbRange()[0]) + '</span><span>' + Math.round(this.tbRange()[1]) + '</span></div></div>' : '') + C.legStrip(H(F.name + (F.unit ? ', ' + F.unit : '')), F.lo, F.hi, v => fmtv(F.id, v));
   };
   VP.tbRange = function () { const L = this.model && this.model.L; if (!L) return [293, 600]; const a = L.T_b.filter(Number.isFinite); return [Math.min(...a), Math.max(...a)]; };

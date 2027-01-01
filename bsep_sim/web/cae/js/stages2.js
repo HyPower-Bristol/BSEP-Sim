@@ -33,11 +33,20 @@
     for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n + Math.PI / n, a0 = a - half, a1 = a + half, ri = r + w, ro = r + w + h, p1 = P(ri, a0), p2 = P(ro, a0), p3 = P(ro, a1), p4 = P(ri, a1); s += '<path d="M' + p1 + 'L' + p2 + 'A' + ro * sc + ',' + ro * sc + ' 0 0 0 ' + p3 + 'L' + p4 + 'A' + ri * sc + ',' + ri * sc + ' 0 0 1 ' + p1 + 'Z" fill="' + C.cv('--fluid') + '" stroke="#333" stroke-width=".6"/>'; }
     return '<svg width="216" height="208" viewBox="0 0 216 208">' + s + '<circle cx="' + cx + '" cy="' + cy + '" r="' + r * sc + '" fill="#f5f6f8" stroke="#333" stroke-width=".8"/></svg>';
   }
-  /* on the pages that size the channels: two of them at the station, large enough to see a width, a rib and a corner change */
-  function nearSection(x) {
-    const mk = C.mkViz, c = mk && mk.sec(); if (!c) return ''; const s = mk.sortSec(c.sections), i = mk.idxNear(s.x_mm, x), ci = (engine.cfg.cooling || [])[0] || {}; if (!isNum(s.width_mm[i])) return '<div class="hint">The channels do not fit with these sizes.</div>'; const row = (n, v) => '<div class="ro"><span>' + n + '</span><b>' + v + '</b></div>';
-    const svg = mk.sectionSVG(s, i, '', 190, 200, ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3), box = /<rect [^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/.exec(svg), h = box ? +box[2] + 4 : 160;
-    return '<div class="chnear">' + svg.replace(/height="200" viewBox="0 0 190 200"/, 'height="' + h + '" viewBox="0 ' + (box ? box[1] - 2 : 38) + ' 190 ' + h + '"') + '<div>' + row('x', C.mmT(s.x_mm[i], 1)) + row('Channel', C.mmT(s.width_mm[i], 2).replace(/ \S+$/, '') + ' x ' + C.mmT(s.height_mm[i], 2)) + row('Rib', C.mmT(s.rib_mm[i], 2)) + row('Liner', C.mmT(s.wall_mm[i], 2)) + '</div></div>';
+  /* on the pages that size the channels: one whole channel with a rib on each side, to scale, with the sizes marked on it */
+  function nearSection(x, W) {
+    const mk = C.mkViz, c = mk && mk.sec(); if (!c) return ''; const s = mk.sortSec(c.sections), i = mk.idxNear(s.x_mm, x), ci = (engine.cfg.cooling || [])[0] || {}, w = s.width_mm[i]; if (!isNum(w)) return '<div class="hint">The channels do not fit with these sizes.</div>';
+    const h = s.height_mm[i], tw = s.wall_mm[i], rib = s.rib_mm[i], co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3, H0 = tw + h + co, cv = C.cv, ink = cv('--ink'), hot = cv('--crit');
+    const x0 = -rib - 0.3 * w, x1 = w + rib + 0.3 * w, ML = 114, MR = 106, top = 46, sc = Math.min((W - ML - MR) / (x1 - x0), 185 / H0), ox = ML + (W - ML - MR - (x1 - x0) * sc) / 2, X = v => +(ox + (v - x0) * sc).toFixed(1), Y = v => +(top + (H0 - v) * sc).toFixed(1), L = X(x0), R = X(x1), Hh = Y(0) + 24;
+    const out = mk.chanOutline(w, h, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3, s.apex_mm && isNum(s.apex_mm[i]) ? [s.apex_mm[i], s.apex_y_mm[i]] : null) || [[0, 0], [w, 0], [w, h], [0, h]];
+    const t = (a, b, v, an, col) => '<text x="' + a + '" y="' + b + '" text-anchor="' + an + '" class="lab" fill="' + (col || ink) + '">' + v + '</text>', ln = (d, o) => '<path d="' + d + '" fill="none" stroke="' + ink + '"' + (o || '') + '/>', thin = ' stroke-dasharray="2 2" opacity=".55"';
+    const across = (a, b, y, name, v, end) => ln('M' + a + ',' + y + 'H' + b + 'M' + a + ',' + (y - 4) + 'v8M' + b + ',' + (y - 4) + 'v8') + ln('M' + a + ',' + (y + 4) + 'V' + Y(tw + h) + 'M' + b + ',' + (y + 4) + 'V' + Y(tw + h), thin) + t(end ? b - 5 : (a + b) / 2, y - 6, name + ' ' + C.mmT(v, 2), end ? 'end' : 'middle');
+    const up = (a, b, left, name, v) => { const xx = left ? L - 9 : R + 9, m = (Y(a) + Y(b)) / 2 + 4; return ln('M' + xx + ',' + Y(a) + 'V' + Y(b) + 'M' + (xx - 4) + ',' + Y(a) + 'h8M' + (xx - 4) + ',' + Y(b) + 'h8') + t(left ? xx - 7 : xx + 7, m, name + ' ' + C.mmT(v, 2), left ? 'end' : 'start'); };
+    const id = 'nearclip', chan = k => '<path d="' + out.map((p, n) => (n ? 'L' : 'M') + X(p[0] + k * (w + rib)) + ' ' + Y(tw + p[1])).join('') + 'Z" fill="' + cv('--fluid') + '" stroke="' + ink + '"/>';
+    return '<div class="chnear"><svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Section of one channel at x ' + C.mmT(s.x_mm[i], 1) + '"><clipPath id="' + id + '"><rect x="' + L + '" y="' + Y(H0) + '" width="' + (R - L) + '" height="' + (Y(0) - Y(H0)) + '"/></clipPath>'
+      + '<g clip-path="url(#' + id + ')"><rect x="' + L + '" y="' + Y(H0) + '" width="' + (R - L) + '" height="' + (Y(0) - Y(H0)) + '" fill="' + cv('--metal') + '"/>' + [-1, 0, 1].map(chan).join('') + '</g>' + ln('M' + L + ',' + Y(H0) + 'H' + R)
+      + '<path d="M' + L + ',' + Y(0) + 'H' + R + '" stroke="' + hot + '" stroke-width="3"/>' + t((L + R) / 2, Y(0) + 17, 'Hot gas side', 'middle', hot) + (w * sc > 54 && h * sc > 18 ? t(X(w / 2), (Y(tw) + Y(tw + h)) / 2 + 4, 'Coolant', 'middle') : '')
+      + across(X(0), X(w), top - 8, 'Width', w, true) + across(X(w), X(w + rib), top - 26, 'Rib', rib) + up(tw, tw + h, true, 'Depth', h) + up(0, tw, true, 'Liner', tw) + up(tw + h, H0, false, 'Wall', co) + '</svg></div>';
   }
   function drawMesh(cvs, mesh, field, lo, hi) {
     const x = mesh.x_mm, y = mesh.depth_mm, tri = mesh.triangles, vals = mesh[field], W = cvs.width, Hh = cvs.height, g = cvs.getContext('2d'); g.clearRect(0, 0, W, Hh);
@@ -110,7 +119,7 @@
     cursor() {
       const m = C.model, x = A.cursor; if (!m || !m.L || x == null) return; const L = m.L, g = k => C.interp(L.x, L[k], x), ro = (a, v, u) => '<div class="ro"><span>' + a + '</span><b>' + v + '</b><u>' + u + '</u></div>';
       const rd = q('#rdo'); if (rd) rd.innerHTML = ro('x', kd('Lmm', x * 1e-3, U.l === 'in' ? 2 : 1), ku('Lmm')) + ro('Hot wall', kd('T', g('T_wg'), 0), ku('T')) + ro('Coolant', kd('T', g('T_b'), 0), ku('T')) + ro('Heat flux', fmt(g('q_MW_m2'), 2), 'MW/m²') + ro('Pressure', kd('P', g('p_bar') * 1e5, 1), ku('P') + '(abs)');
-      const sv = q('#secSvg'); if (sv) sv.innerHTML = (/^4\.3\//.test(C.here()) && nearSection(x)) || sectionSVG(x);
+      const sv = q('#secSvg'); if (sv) sv.innerHTML = (/^4\.3\//.test(C.here()) && nearSection(x, Math.max(340, sv.clientWidth || 480))) || sectionSVG(x);
     }
   };
   document.addEventListener('click', e => { if (e.target.closest('#feOpen')) C.gotoStage('structure', 'sec-fe'); });
