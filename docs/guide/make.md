@@ -103,11 +103,11 @@ The mass is a lower bound, because it holds only the parts that the software dra
 | Surfaces, stl | gas volume, liner and channels as closed surfaces, in mm |
 | Datasheet, pdf | the engine on one page, also as HTML |
 
-`bsep export` writes the contour, channel and STL files. A downloaded file is named for the design and the part, for example `demo_3kN_40bar_gas.stl`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+The STL files come from **Write** on the Surfaces line, then **Download** beside each file, with its size. `bsep export` writes the contour, channel and STL files too. A downloaded file is named for the design and the part, for example `demo_3kN_40bar_gas.stl`. There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
 
 ### Printable parts
 
-**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. The size of each built file is shown before the download. This needs the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on an Apple silicon Mac or a Windows computer. The page says what is missing and helps you install it. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
+**CAD parts**, under Make, has a page for each part and draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it, and shows the size of each file. This needs the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on an Apple silicon Mac or a Windows computer. The page says what is missing and helps you install it. For the file you print, choose 0.1 mm under **Voxel size**: each part then says how long it takes, how large its file gets and how much memory it needs, and one that does not fit in memory is not started. See [Printable CAD parts](../models/cad-parts.md).
 
 :app-freeze: copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 

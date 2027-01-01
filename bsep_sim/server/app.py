@@ -182,8 +182,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return cd, info, cfg
 
     async def in_fast(fn, *a):
-        """Run on the one tier-1 thread. Everything that calls CEA in this process goes here: rocketcea keeps shared state and two
-        threads in it at once raise KeyError or return the other call's numbers."""
+        """Run on the one tier-1 thread, so that edits are answered in order and the page is not held up."""
         return await asyncio.get_running_loop().run_in_executor(st.fast, lambda: fn(*a))
 
     async def job(kind, payload, affinity=None, on_progress=None):

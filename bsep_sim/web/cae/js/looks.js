@@ -44,7 +44,7 @@
   };
   /* uniforms of the main program, and in the full look the shadow map and the floor. Runs before the solids are drawn. */
   L.before = (S, m, list) => {
-    const gl = S.gl, P = S.P.main, on = full(); S.root.classList.toggle('v3full', on || !!(S.bu && S.bu.dark)); let key = [-0.45, 0.62, 0.64], lm = null;
+    const gl = S.gl, P = S.P.main, on = full() && S.kind !== 'views'; S.root.classList.toggle('v3full', on || !!(S.bu && S.bu.dark)); let key = [-0.45, 0.62, 0.64], lm = null;
     if (on) {
       const k = init(S), g = S.g, R = Math.max(g.rmax, ...Object.values(S.fitCache || {}).map(e => e.reach)), c = [(g.x0 + g.x1) / 2, 0, 0], W = keyDir(S);
       const r = 1.15 * Math.hypot((g.x1 - g.x0) / 2 + 30, 1.6 * R);

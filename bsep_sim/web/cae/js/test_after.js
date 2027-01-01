@@ -54,7 +54,7 @@
     async after() {
       this.fillIn(); const a = TM.af; if (!a) return;                    /* no frozen copy is open yet */
       if (!a.fires) { try { a.fires = (await engine.run('datafiles', { fires: true })).files.map(f => Object.assign({ path: f }, fireInfo(f))).filter(x => x.kind); } catch (e) { if (!e.superseded) C.log('Fires: ' + e.message, 'w'); a.fires = []; } }
-      if (!a.files) { try { a.files = (await engine.run('datafiles', { q: 'uploads/' })).files; } catch (e) { a.files = []; } }
+      if (!a.files) { try { a.files = (await engine.run('datafiles', { q: 'uploads/' })).files; if (a.path && /uploads\//.test(a.path) && !a.files.includes(a.path)) a.files.unshift(a.path); } catch (e) { a.files = a.files || []; } }
       if (!a.hwfiles) { try { a.hwfiles = (await engine.run('hardware_files', {})).files; } catch (e) { a.hwfiles = []; } }
       if (A.mode === 'test' && A.node === 'T6') { this.fillIn(); this.update(); }
     },
@@ -80,7 +80,7 @@
       q('#t6Hand').innerHTML = TM.ro('Inferred from this fire', [[SY.cs + ' efficiency', fmt(d.eta_achieved, 4), '', 'after-fire', 'solve'], ['Ideal ' + SY.cs + ' at the measured point', fmt(d.cstar_ideal, 0), 'm/s', 'after-fire', 'solve'], ['Heat-load factor that matches the coolant rise', isNum(inf.heat_factor) ? fmt(inf.heat_factor, 3) : 'not inferred', '', 'heat-load', 'solve']])
         + (hand ? '<table class="q tm-chk"><tr class="gh"><th>By hand: η = ' + SY.pc + ' A<sub>t</sub> / (ṁ c*<sub>ideal</sub>)</th><th style="text-align:right">Reduction</th><th style="text-align:right">By hand</th><th>Difference</th></tr><tr><td class="sy">' + C.barT(m.pc / 1e5, 2) + ' × ' + fmt(At * 1e4, 2) + ' cm² / (' + C.flowT(md, 3) + ' × ' + fmt(d.cstar_ideal, 0) + ' m/s)</td><td class="v"><b>' + fmt(d.eta_achieved, 4) + '</b></td><td class="v"><b>' + fmt(hand, 4) + '</b></td><td class="tm-st">' + (Math.abs(hand / d.eta_achieved - 1) < 0.005 ? GL.pass : GL.warn) + '<span>' + fmt((hand / d.eta_achieved - 1) * 100, 2) + ' %</span></td></tr></table>' : '') + '<ul class="tm-flags">' + (inf.flags || []).concat(d.notes || []).map(x => '<li>' + H(x) + '</li>').join('') + '</ul>';
       /* traces */
-      const tr = d.trace && d.trace.series; if (!tr) { q('#t6Pl').innerHTML = '<div class="hint">This file has no traces (a reduced table holds one row per fire).</div>'; q('#t6Tr').innerHTML = ''; }
+      const tr = d.trace && d.trace.series; if (!tr) { q('#t6Pl').innerHTML = '<div class="hint">No traces are drawn for a reduced CSV. A file with the readings over time shows them when it is loaded under T9 Test data.</div>'; q('#t6Tr').innerHTML = ''; }
       else { const ks = ['pc', 'thrust', 'T_jacket_out', 'p_fuel_delivery'].filter(k => tr[k]), t0 = Math.min(...ks.map(k => tr[k].t[0])), t1 = Math.max(...ks.map(k => tr[k].t[tr[k].t.length - 1]));
         if (TM.af.t == null) TM.af.t = d.trace.window ? d.trace.window[0] : t0;
         q('#t6Pl').innerHTML = '<div class="tm-play"><button class="bt sm" id="afPlay">' + (TM.af.playing ? 'Pause' : 'Play') + '</button><input type="range" id="afT" min="' + t0 + '" max="' + t1 + '" step="' + ((t1 - t0) / 400) + '" value="' + TM.af.t + '" aria-label="Playhead"><span id="afRd" class="tm-rd"></span></div>';
@@ -118,7 +118,7 @@
   });
   document.addEventListener('change', async e => {
     if (A.mode !== 'test' || A.node !== 'T6' || e.target.id !== 'afUpIn') return; const f = e.target.files[0], m = q('#afUpMsg'); if (!f) return; e.target.value = ''; m.textContent = 'Uploading ' + f.name + '.';
-    try { const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed'); m.textContent = 'Stored as ' + j.path + '.'; TM.af.files = (await engine.run('datafiles', { q: 'uploads/' })).files; pick(j.path); }
+    try { const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed'); m.textContent = 'Stored as ' + j.path + '.'; TM.af.files = [j.path].concat((TM.af.files || []).filter(x => x !== j.path)); pick(j.path); }      /* the list may still be on its way: the upload is chosen without it */
     catch (er) { m.textContent = ''; C.log('Upload: ' + er.message, 'e'); }
   });
 
