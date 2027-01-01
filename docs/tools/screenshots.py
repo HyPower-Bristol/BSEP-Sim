@@ -366,7 +366,7 @@ def plan(b, url):
     b.js("CAE.TM.select('T4')")
     time.sleep(1.5)
     b.js("[...document.querySelectorAll('.xyt,.panelbox')].filter(e=>e.offsetParent&&/Pre-fire sheet/.test(e.innerText)).pop().id='shot'")
-    b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
+    b.shot(OUT / "test-sheet.webp", "#shot", height=760)  # settings and planned fires
 
 
 def press(b, sel, done, timeout=180, wait=1.5):

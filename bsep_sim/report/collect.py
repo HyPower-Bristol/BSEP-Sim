@@ -146,7 +146,8 @@ def build(cfg, config_path=None, band=True, transient=True, workers=None, progre
         from bsep_sim.optimise import sensitivity as sv
         say("what-if sensitivity: one input at a time")
         try:
-            d.sens = sv.sensitivity(cfg, ipa_table=True, workers=workers or 4, ranges=True)
+            d.sens = sv.sensitivity(cfg, ipa_table=True, workers=workers or 4, ranges=True,
+                                    progress=lambda i, n: say(f"what-if sensitivity: run {i} of {n}") if i % 5 == 0 else None)
         except ValueError as e:
             d.sens_note = f"Not run: {e}"
 

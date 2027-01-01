@@ -247,7 +247,7 @@ T4 compares each reading with the range of its sensor. A reading above 80 % of f
 
 ## Safety on the stand
 
-Never close the fuel jacket after cut-off. Liquid trapped in a hot jacket gains about 10 bar for every kelvin and passes its proof pressure within a few kelvin. The sequence needs a vent, a relief valve or a flowing purge. Keep the fuel flowing for a while after the LOx valve closes, and use `bsep shutdown` to see for how long.
+Never close the fuel jacket after cut-off. Liquid trapped in a hot jacket gains about 10 bar for every kelvin and passes its proof pressure within a few kelvin. `bsep fire`, the test plan and the pre-fire sheet give the warming that takes your design from its delivery pressure to its MEOP and proof pressure, and [the most its hot metal can give](structures-survival.md#6-s15-trapped-liquid-and-h21-soak-back). The sequence needs a vent, a relief valve or a flowing purge. Keep the fuel flowing for a while after the LOx valve closes, and use `bsep shutdown` to see for how long.
 
 ## Pre-fire sheet
 

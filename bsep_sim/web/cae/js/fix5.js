@@ -282,7 +282,7 @@
   };
   /* margin to the hot-wall limit, as a number */
   C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T }; };
-  C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
+  C.wallMarginRow = wm => ['Hot wall ' + kd('T', wm.limit - wm.margin, 0) + ' ' + ku('T') + ', ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit of ' + kd('T', wm.limit, 0) + ' ' + ku('T') + ' by', kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */

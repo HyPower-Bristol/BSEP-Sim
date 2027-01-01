@@ -39,7 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.engine.hardware import Hardware, density, n2o_model, orifice_dp, orifice_flow
+from bsep_sim.engine.hardware import FUEL_HOLD_MIN, Hardware, density, n2o_model, orifice_dp, orifice_flow
 from bsep_sim.textio import WORK, csv_row, dump_json
 from bsep_sim.heat import boiling
 from bsep_sim.engine.wall_limit import bare_text, bare_wall
@@ -239,7 +239,7 @@ class Sequence(_M):
     ox_lead: float = Field(0.5, ge=0)
     pc_ramp: float = Field(0.25, gt=0)
     shutdown_ramp: float = Field(0.1, gt=0)
-    fuel_lag: float = Field(0.0, ge=0)
+    fuel_lag: float = Field(FUEL_HOLD_MIN, ge=0)
     p_hold: float = Field(P_STD, gt=0, description="jacket outlet floor / back-pressure, Pa abs")
 
 
@@ -521,6 +521,7 @@ class FirePrediction:
     nozzle: dict = field(default_factory=dict)
     chug: dict = field(default_factory=dict)
     propellant: dict = field(default_factory=dict)
+    trapped: dict = field(default_factory=dict)
     startup: dict = field(default_factory=dict)
     checks: list = field(default_factory=list)
     quantities: dict = field(default_factory=dict)
@@ -1190,6 +1191,70 @@ def _propellant(ctx, mf, mo):
     if ctx.water:
         out["note"] = "water jacket flow comes from the stand water supply (8 kg/s at 20 bar(g), ICD p5)"
     out["burn_available_s"] = min(avail) if avail else None
+    return out
+
+
+FUEL_COOLANTS = ("IPA", "ETHANOL", "METHANE", "RP1")
+
+
+def jacket_pressures(hw: Hardware, p_amb):
+    """(MEOP, where it comes from, proof pressure) of the jacket of this design, Pa gauge: what its pressure checks use (structures/survival.py), or the
+    highest fuel pressure of the hardware where the design has no structures block."""
+    from bsep_sim.structures import survival as sv
+    c, s = hw.config, hw.config.structures
+    meop, basis = hw.stand.p_fuel_max - p_amb, "the highest fuel delivery pressure"
+    if s is not None:
+        try:
+            meop, basis = sv.circuit_meop(c, c.cooling[0].coolant)
+        except ValueError:                       # no pressure given for the jacket: the delivery limit stands
+            pass
+    return meop, basis, ((s and s.proof_factor) or sv.FACTORS["component"][0]) * meop
+
+
+def jacket_closed_in(hw: Hardware, pred: "FirePrediction") -> dict:
+    """The fuel jacket of a predicted fire closed at both ends at cut-off: warming [K] that takes the coolant from its delivery pressure
+    to the MEOP and to the proof pressure of the design, and the most the hot metal can give it. Rigid jacket, full of liquid at the supply temperature, which
+    is where the pressure climbs fastest. `text` is the line for the test plan and the pre-fire sheet. A number that cannot be worked out is None and the text says why."""
+    from bsep_sim.feed import trapped
+    from bsep_sim.feed.relief import fluid
+    S = FireSetting.model_validate(pred.setting)
+    if not (pred.ok and hw.config.cooling):
+        return {}
+    name = "WATER" if S.coolant == "WATER" else hw.config.cooling[0].coolant
+    T0, p0 = (S.water_T_in, S.water_p_in) if name == "WATER" else (S.fuel_T, pred.feed["p_fuel_supply_required"])
+    meop, basis, proof = jacket_pressures(hw, S.p_amb)
+    out = dict(coolant=name, T0=T0, p0=p0, meop_g=meop, meop_basis=basis, proof_g=proof, K_to_meop=None, K_to_proof=None, K_soak=None, why="", why_soak="")
+    say = "Never close the fuel jacket in after cut-off. "
+    try:
+        if name not in ("WATER", *FUEL_COOLANTS):
+            raise ValueError(f"the jacket of this design carries {name}, and this is worked out for a jacket of fuel or water")
+        if p0 is None:
+            raise ValueError("the delivery pressure of this fire is not known")
+        f = fluid(name)
+        out.update(K_to_meop=trapped.rise_to(f, T0, p0, meop + S.p_amb), K_to_proof=trapped.rise_to(f, T0, p0, proof + S.p_amb))
+        if out["K_to_meop"] is None or out["K_to_proof"] is None:
+            raise ValueError(f"the {name} data ends at {f.T_max:.0f} K, before these pressures are reached")
+    except KeyError:
+        out["why"] = f"no property data is held for {name}"
+    except (ValueError, RuntimeError) as e:
+        out["why"] = str(e)
+    if out["why"]:
+        out["text"] = say + f"How fast its pressure rises is NOT CHECKED: {out['why']}."
+        return out
+    try:
+        if hw.closeout_thickness is None:
+            raise ValueError("the hardware holds no channel closeout thickness")
+        from bsep_sim.structures.survival import soak_heating
+        out["K_soak"] = soak_heating(pred.result, hw.closeout_thickness)
+    except (ValueError, RuntimeError, KeyError) as e:
+        out["why_soak"] = str(e) or type(e).__name__
+    a, b = out["K_to_meop"], out["K_to_proof"]
+    at = f"{name} closed in at the {(p0 - S.p_amb) / BAR:.1f} bar(g) of this fire and {T0:.0f} K"
+    out["text"] = say + (f"{at} is already at the {meop / BAR:.1f} bar(g) MEOP of this design" if a == 0 else
+                         f"{at} passes the {meop / BAR:.1f} bar(g) MEOP of this design after {a:.1f} K of heating") + (
+        f", and is at its {proof / BAR:.1f} bar(g) proof pressure. " if b == 0 else f", and its {proof / BAR:.1f} bar(g) proof pressure after {b:.1f} K of heating. ") + (
+        f"The metal can give it up to {out['K_soak']:.0f} K of heating if it is closed in at cut-off." if out["K_soak"] is not None else
+        f"How far the hot metal heats it is NOT CHECKED: {out['why_soak']}.") + " UNVALIDATED."
     return out
 
 
@@ -2137,6 +2202,8 @@ def _plan_job(args):
             p = predict_fire(hw, S.model_copy(update=dict(heat_factor=f)), startup=startup, **kw)
     except (ValueError, RuntimeError) as e:
         return dict(ok=False, infeasible=f"{type(e).__name__}: {e}")
+    if ratio == 1.0:
+        p.trapped = jacket_closed_in(hw, p)
     d = p.to_dict()
     d["ok"] = p.ok
     d["heat_factor_used"] = f
@@ -2241,10 +2308,10 @@ class TestPlan:
              f"<h1>Test plan: {e(self.hw_name)}</h1>",
              "<p class='note'>Predictions by BSEP-Sim on the frozen hardware. Pressures bar(g) at the engine interface. "
              "Sensor ranges span the heat-load factors listed below (values other engines showed, no uncertainty of this "
-             "engine). Wall values are the 1-D march: UNVALIDATED until compared with a fire.</p>",
+             "engine). The hot wall is the hottest metal, from the 2-D section where that was solved, and T_wc is the 1-D march. Both are UNVALIDATED until compared with a fire.</p>",
              "<table><tr><th class='l'>Fire</th><th>Pc bar</th><th>O/F</th><th>LOx kg/s</th><th>IPA kg/s</th>"
              "<th>LOx p bar(g)</th><th>fuel p bar(g)</th><th>burn s</th><th>thrust N</th><th>Isp s</th>"
-             "<th>coolant out K</th><th>jacket dp bar</th><th>back-face T_wc K</th><th>T_wg max K</th><th>status</th></tr>"]
+             "<th>coolant out K</th><th>jacket dp bar</th><th>back-face T_wc K</th><th>hot wall, highest K</th><th>status</th></tr>"]
         for r in self.fires:
             cls = "unvalidated" if r["status"] == "not checked" else r["status"] if r["status"] in ("fail", "unvalidated", "caution") else ""
             h.append(f"<tr class='{cls}'><td class='l'>{e(str(r['label']))}</td><td>{f2(r['pc_bar'])}</td><td>{f2(r['of'], 2)}</td>"
@@ -2252,13 +2319,15 @@ class TestPlan:
                      f"<td>{f2(r['p_fuel_set_barg'])}</td><td>{f2(r['burn_s'])}</td><td>{f2(r['thrust_N'], 0)}</td>"
                      f"<td>{f2(r['isp_s'])}</td><td>{rng(r['T_out_min'], r['T_out_max'], 0)}</td>"
                      f"<td>{rng(r['dp_jacket_min_bar'], r['dp_jacket_max_bar'], 2)}</td>"
-                     f"<td>{rng(r['T_wc_min'], r['T_wc_max'], 0)}</td><td>{rng(r['T_wg_min'], r['T_wg_max'], 0)}</td>"
+                     f"<td>{rng(r['T_wc_min'], r['T_wc_max'], 0)}</td><td>{f2(r['T_wall_max'], 0)}</td>"
                      f"<td>{e(r['status'])}</td></tr>")
-        h.append("</table><table><tr><th class='l'>Fire</th><th class='l'>Abort if (any one)</th><th class='l'>Go to this fire if</th></tr>")
+        h.append("</table><table><tr><th class='l'>Fire</th><th class='l'>Abort if (any one)</th><th class='l'>Go to this fire if</th><th class='l'>Why it is not within every limit</th></tr>")
         for r in self.fires:
             h.append(f"<tr><td class='l'>{e(str(r['label']))}</td><td class='l'>{'<br>'.join(e(a) for a in r['abort'])}</td>"
-                     f"<td class='l'>{'<br>'.join(e(a) for a in r['go_rules'])}</td></tr>")
-        h.append("</table><p class='note'><b>Heat-load cases in the ranges (coolant pickup lower than published by):</b> "
+                     f"<td class='l'>{'<br>'.join(e(a) for a in r['go_rules'])}</td><td class='l'>{'<br>'.join(e(a) for a in r['reasons'])}</td></tr>")
+        h.append("</table><p><b>Cut-off.</b> " + " ".join(f"{e(str(r['label']))}: {e(r['trapped']['text'])}" for r in self.fires if r.get("trapped"))
+                 + f" Hold the fuel flow for at least {FUEL_HOLD_MIN:g} s after the oxidiser closes.</p>")
+        h.append("<p class='note'><b>Heat-load cases in the ranges (coolant pickup lower than published by):</b> "
                  + "; ".join(f"{e(k)}" for k in self.spread) + "</p>")
         h.append("<p class='note'>" + " ".join(e(n) for n in self.notes) + "</p>")
         ok = {k: v for k, v in self.traces.items() if v.get("ok")}
@@ -2274,6 +2343,37 @@ class TestPlan:
         h.append("</body></html>")
         Path(path).write_text("\n".join(h), encoding="utf-8")
         return Path(path)
+
+
+def hold_text(lag):
+    return f"fuel lag {lag:g} s, below the rule of the stand: the fuel flows for at least {FUEL_HOLD_MIN:g} s after the oxidiser closes"
+
+
+def _why_not_ok(runs, spread):
+    """Why a planned fire is not within every limit, one line for each open check: the value and limit at the heat load where it is worst, or what is missing."""
+    out = {}
+    for r, name in zip(runs, spread):
+        if not r.get("ok"):
+            out[f"unsolved {name}"] = (9, math.inf, f"heat load {name} cannot be solved: {r.get('infeasible', '')}")
+            continue
+        open_ = set(not_shown([LimitCheck(**c) for c in r["checks"]]))
+        for c in r["checks"]:
+            if c["status"] not in ("fail", "caution") and c["name"] not in open_:
+                continue
+            u, v, lim = (" " + c["unit"]).rstrip(" -"), c["value"], c["limit"]
+            if v is not None and lim is not None and c["status"] in ("fail", "caution"):
+                over = v > lim if c["kind"] == "max" else v < lim
+                side = ("over" if c["kind"] == "max" else "below") if over else "close to"
+                if c["name"] == CHUG or (c["status"] == "fail" and not over):
+                    txt = f"{c['name']}: {c['note']}"
+                else:
+                    txt = f"{c['name']} {v:.4g}{u}, {side} the limit of {lim:.4g}{u} (heat load {name})"
+            else:
+                txt = f"{c['name']} not checked" + (f": {c['note']}" if c["note"] else "")
+            new = (RANK.get(c["status"], 3), c["util"] or 0.0, txt)
+            if c["name"] not in out or new[:2] > out[c["name"]][:2]:
+                out[c["name"]] = new
+    return [t for _, _, t in sorted(out.values(), key=lambda v: -v[0])]
 
 
 def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = None, workers: int = 3,
@@ -2303,7 +2403,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
                        p_fuel_set_barg=None, thrust_N=None, isp_s=None, T_out_min=None, T_out_max=None,
                        dp_jacket_min_bar=None, dp_jacket_max_bar=None, T_wc_min=None, T_wc_max=None, T_wg_min=None,
                        T_wg_max=None, abort=[f"not predictable: {runs[0].get('infeasible', '')}"], go_rules=[],
-                       infeasible=runs[0].get("infeasible", ""))
+                       infeasible=runs[0].get("infeasible", ""), T_wall_max=None, reasons=[])
             rows.append(row)
             thr.append(None)
             continue
@@ -2324,6 +2424,14 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
                    thrust_N=pf["thrust"], isp_s=pf["isp_sl"], T_out_min=to[0], T_out_max=to[1], dp_jacket_min_bar=dpj[0],
                    dp_jacket_max_bar=dpj[1], T_wc_min=tc[0], T_wc_max=tc[1], T_wg_min=tg[0], T_wg_max=tg[1],
                    pc_min_bar=pf["pc_bar"], thrust_basis=pf["isp_basis"], spread_failed=nf - len(okr))
+        # the hottest metal: the 2-D section where it was solved, which reads above the 1-D march of T_wg_max
+        row["T_wall_max"] = max((max(t["T_wg_max"] + L.wall_2d_offset, t.get("T_wall_known") or 0.0) for t in th), default=None)
+        row["reasons"] = _why_not_ok(runs, spread)
+        row["trapped"] = base.get("trapped") or {}
+        row["trapped_K_to_meop"], row["trapped_K_to_proof"] = row["trapped"].get("K_to_meop"), row["trapped"].get("K_to_proof")
+        if f.sequence.fuel_lag < FUEL_HOLD_MIN:
+            row["reasons"].insert(0, hold_text(f.sequence.fuel_lag))
+            row["status"] = "caution" if row["status"] == "ok" else row["status"]
         ab, abl, model = [], [], []
         unit = dict(T_wg_max="K", T_wc_max="K", T_out="K", tsat_margin_min="K", chf_margin_min="", p_fuel_req="bar(g)", p_ox_req="bar(g)", mdot_fuel="kg/s",
                     mdot_ox="kg/s", thrust="N", pe_over_psep="", burn_available="s")
@@ -2889,6 +2997,8 @@ def _print_prediction(p: FirePrediction):
     print(f"  chug: {p.chug['label']}" + (f" (|A|+|B| {p.chug['sum']:.2f})" if p.chug.get('sum') else ""))
     pr = p.propellant
     print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg. Burn time available {g(pr['burn_available_s'], 1)} s")
+    if p.trapped:
+        print(f"  after cut-off: {p.trapped['text']} Hold the fuel flow for at least {FUEL_HOLD_MIN:g} s after the oxidiser closes")
     if p.startup and "Twg_peak_K" in p.startup:
         s = p.startup
         print(f"  start-up: T_wg peak {s['Twg_peak_K']:.0f} K vs steady {s['Twg_steady_K']:.0f} K (+{s['Twg_overshoot_K']:.0f} K)")
@@ -2934,6 +3044,7 @@ def cli_main(a) -> int:
             p = predict_fire_with_change(hw, S, nz, startup=a.startup, fast=a.fast)
         else:
             p = predict_fire(hw, S, startup=a.startup, fast=a.fast)
+        p.trapped = jacket_closed_in(hw, p)
         _print_prediction(p)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)

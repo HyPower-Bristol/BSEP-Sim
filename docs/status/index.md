@@ -194,7 +194,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T02 | 'I have a printed chamber, what happens at O/F 1.8 and 45 bar' | 4 Verified | test:tests/test_offdesign.py::test_case13_14_printed_chamber_45_bar |  |
 | T03 | Pressures needed at the stand for a target Pc and O/F | 4 Verified | handcalc:docs/verification/hand-calcs.md#Feed |  |
 | T04 | Test envelope: map of allowed (Pc, O/F, ambient) under wall, feed, separation, chug limits | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_envelope_edge_at_the_oxidiser_supply | Only the oxidiser supply edge is checked |
-| T05 | Test plan: sequence of cold flow, ignition, steps and shutdown with predicted traces | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_plan_set_points_and_red_lines | Set points checked, the predicted traces are not |
+| T05 | Test plan: sequence of cold flow, ignition, steps and shutdown with predicted traces | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_plan_set_points_and_red_lines<br>test:tests/test_fire_sheets.py::test_a_planned_fire_says_why_it_is_not_within_every_limit | Set points and the reasons under each fire checked, the predicted traces are not |
 | T06 | Compare a fire with the prediction (Pc, mdot, thrust, eta_c*, coolant dT, wall TC) | 3 Works, unchecked |  | tested against a held R2S fire record. No residual check on the comparison itself |
 | T07 | Longest fire from tank volumes (20 L of fuel) | 4 Verified | test:tests/test_verify_feed_injector.py::test_longest_fire_from_the_tank_volumes |  |
 | T08 | Tank blowdown or regulated pressurant: Pc and O/F drifting over the burn | 4 Verified | test:tests/test_verify_feed_injector.py::test_blowdown_drift_of_pc_and_of | bsep feed and the Feed stage. The drift agrees with a separate solution of the tank equations without a jacket |
@@ -205,7 +205,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T13 | Red lines and abort criteria table for the stand crew | 4 Verified | test:tests/test_verify_feed_injector.py::test_plan_set_points_and_red_lines | Limit values and gauge pressures checked |
 | T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 4 Verified | test:tests/test_stand.py::test_j1_by_hand | J1 limits from the published interface document. J2 has channel names only |
 | T15 | Ignition and start-up pressure spike, hard-start screen | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_hard_start_bound | Pressure waves agree with exact solutions in tests. The hard-start pressure is called an upper bound but reads 5 % under a simple constant-volume estimate, and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
-| T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
+| T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked | test:tests/test_fire_sheets.py::test_the_warning_follows_the_design | The trapped-fuel warning comes from the open design, the rest is a view |
 | T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 3 Works, unchecked | test:tests/test_verify_feed_injector.py::test_water_run_plan | Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 3 Works, unchecked |  | The logger's file is followed in the app and by bsep live. Tried on made-up fires only, no logger of a stand has been followed |
 | T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 4 Verified | test:tests/test_stand.py::test_readings_by_hand<br>test:tests/test_stand.py::test_errors_against_random_draws | The errors of the instruments are the user's own |
@@ -235,7 +235,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 |---|---|---|---|---|
 | V01 | Full design report (HTML + Markdown + data folder) | 3 Works, unchecked |  | view only |
 | V02 | PDF report | 3 Works, unchecked |  | bsep report --pdf, drawn with matplotlib so nothing else is installed |
-| V03 | One-page datasheet (headline numbers, limits, status per number) | 3 Works, unchecked |  | bsep datasheet writes HTML and PDF |
+| V03 | One-page datasheet (headline numbers, limits, status per number) | 3 Works, unchecked | test:tests/test_datasheet.py::test_the_sheet_and_the_report_give_one_rank | bsep datasheet writes HTML and PDF. Same ranks and counts as the report |
 | V04 | Verification table: every check with status and doc page | 3 Works, unchecked |  | view only |
 | V05 | Design diff report: two designs side by side with changed inputs highlighted | 4 Verified | test:tests/test_report_checks.py | bsep diff and Compare designs under Results |
 | V06 | Figure export: SVG for slides, PNG, and the data as CSV | 3 Works, unchecked |  | view only |

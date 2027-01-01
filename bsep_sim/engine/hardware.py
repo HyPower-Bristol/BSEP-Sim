@@ -154,6 +154,9 @@ class AsBuilt(_M):
         return any(getattr(self, k) is not None for k in ("channel_width", "channel_height", "wall_thickness", "roughness_ra"))
 
 
+FUEL_HOLD_MIN = 2.0          # s, the fuel flows at least this long after the oxidiser closes at cut-off (AEL stand limits)
+
+
 class Stand(_M):
     """Test-stand interface limits, absolute pressures. Defaults: AEL Race2Space ICD AEDN-1904 issue 2."""
     name: str = "AEL J1 (ICD AEDN-1904 issue 2)"

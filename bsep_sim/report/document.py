@@ -1027,8 +1027,9 @@ def fuller(out_dir, d):
             if mine is None and (fig / file).is_file()]
 
 
-def write(d, out_dir, formats=("html", "md")) -> dict:
-    """Write the report and its data files (formats: html, md, pdf). Returns {kind: path}."""
+def write(d, out_dir, formats=("html", "md"), progress=None) -> dict:
+    """Write the report and its data files (formats: html, md, pdf). progress(str) gets one line per stage. Returns {kind: path}."""
+    say = progress or (lambda s: None)
     from bsep_sim.engine import io
     out = Path(out_dir)
     (out / "figures").mkdir(parents=True, exist_ok=True)
@@ -1049,6 +1050,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
     (out / "config.yaml").write_text(yaml.safe_dump(d.res.manifest["config"], sort_keys=False), encoding="utf-8")
+    say("drawing the figures")
     fg.KEEP_FIG = True
     try:
         doc = layout(d)
@@ -1061,6 +1063,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     paths = {"dir": out, "data": data}
     import matplotlib.pyplot as plt
     if "pdf" in formats:
+        say("laying out the PDF pages")
         from bsep_sim.report.pdf import report_pdf
         paths["pdf"] = report_pdf(doc, d, out / "report.pdf", severity, STATUS_CLASS, REG_CLASS)
     plt.close("all")

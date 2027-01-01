@@ -59,6 +59,7 @@ S13  Flange bolts: load = p pi/4 D_seal^2 (+ gasket load); bolt stress vs the bo
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 from dataclasses import dataclass
 
@@ -450,6 +451,23 @@ def equalised_temperature(s, cp_w, rho_w, T_cool, cp_c, rho_c):
     num = sum(m[k] * cp_w(T[k]) * T[k] for k in m) + mc * cp_c * T_cool
     den = sum(m[k] * cp_w(T[k]) for k in m) + mc * cp_c
     return num / den
+
+
+def soak_heating(res, closeout):
+    """Largest warming [K] of the coolant at any station when the jacket is closed in at cut-off and the heat in its metal spreads evenly, with none lost. None
+    without a jacket. For a march whose config holds no structures block. The same balance as trapped_liquid, for any coolant with property data."""
+    from bsep_sim.engine.config import Structures
+    from bsep_sim.feed.relief import fluid
+    from bsep_sim.materials import liner as lm
+    if not res.circuits:
+        return None
+    cp_w, rho_w = lm.thermal_mass(res.config.liner)
+    cfg = res.config.model_copy(update=dict(structures=Structures(closeout_thickness=closeout, meop_g=1e5)))      # sections() asks for a pressure, which this does not use
+    out = []
+    for s in sections(dataclasses.replace(res, config=cfg)):
+        rho, _, cp = fluid(s.coolant).pT(s.Tb, s.pc)
+        out.append(equalised_temperature(s, cp_w, rho_w, s.Tb, cp, rho) - s.Tb)
+    return max(out)
 
 
 def trapped_liquid(res, secs, P, p_amb, targets):
