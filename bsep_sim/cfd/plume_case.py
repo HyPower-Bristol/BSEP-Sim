@@ -333,8 +333,8 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
     extra = ""
     if startup:
         ramp, end, frames = startup
-        if not 0 < ramp < 0.5 * end or not 10 <= frames <= 400:
-            raise of.OpenFOAMError("a start-up needs a ramp shorter than half the run, and 10 to 400 frames")
+        if not 0 < ramp < 0.5 * end or not 10 <= frames <= 1000:
+            raise of.OpenFOAMError("a start-up needs a ramp shorter than half the run, and 10 to 1000 frames")
         # A reservoir behind the inlet: total pressure ramped up to p0, total temperature T0. A set static pressure, as the settled plume
         # case uses, rang in the chamber during the start-up and ended in a negative temperature (demo engine, 0.74 ms).
         both = f"gamma {gamma:.9g}; psi thermo:psi; U U; phi phi;"

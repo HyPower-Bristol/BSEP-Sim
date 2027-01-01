@@ -17,8 +17,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from matplotlib.tri import LinearTriInterpolator, Triangulation
-from scipy.spatial import cKDTree
+from scipy.spatial import Delaunay, cKDTree
 
 from . import fields
 from . import openfoam as of
@@ -26,7 +25,8 @@ from . import openfoam as of
 NX, NR = 360, 112
 LENGTH, WIDTH = 5.0, 1.3    # picture behind the exit and out from the axis, exit diameters
 SETTLED_PART = 0.2          # the last fifth of the frames make the settled flow
-EARLY, LATE_EVERY = 0.8e-3, 8   # s. Every frame is kept up to EARLY, every LATE_EVERY-th after it (all of them settle the flow)
+EARLY, LATE, EASE = 1.05e-3, 48e-6, 24   # s, s, frames. Every frame is kept up to EARLY, by when the first shock has left the picture. Then the time
+                                         # between kept frames grows over EASE frames to LATE. All frames settle the flow
 DEMO = Path(__file__).resolve().parents[2] / "data/verification/plume_startup/demo.json.gz"
 MANIFOLD = DEMO.with_name("manifold.json.gz")
 QUANT = {"p": ("Static pressure, absolute", "bar"), "mach": ("Mach number", ""), "T": ("Static temperature", "K"),
@@ -44,6 +44,47 @@ def _frames(folder):
 
 def _pack(a, lo, hi):
     return base64.b64encode(np.clip(np.round((a - lo) / (hi - lo) * 255), 0, 255).astype(np.uint8).tobytes()).decode()
+
+
+def _weights(pts, at):
+    """Three cells and their weights for each of the places `at`: straight lines between cell centres, the nearest cell at the edges.
+    Not matplotlib's interpolator: it refuses a mesh with one flat triangle, which real runs have."""
+    tri = Delaunay(pts)
+    s = tri.find_simplex(at)
+    M = tri.transform[s]
+    b = np.einsum("nij,nj->ni", M[:, :2], at - M[:, 2])
+    w = np.column_stack((b, 1.0 - b.sum(1)))
+    cells = tri.simplices[s]
+    out = (s < 0) | ~np.isfinite(w).all(1)
+    cells[out], w[out] = cKDTree(pts).query(at[out])[1][:, None], (1.0, 0.0, 0.0)
+    return cells, w
+
+
+def _diff(a, lo, hi):
+    """One byte a value as text: the change along x of the change along r, moved by 80 so that the many small ones are plain characters.
+    Compresses to less than half of the plain bytes."""
+    v = np.clip(np.round((a - lo) / (hi - lo) * 255), 0, 255).astype(int)
+    return (np.diff(np.diff(v, axis=0, prepend=0), axis=1, prepend=0) + 80).astype(np.uint8).tobytes().decode("latin-1")
+
+
+def undiff(s, nr):
+    """The bytes that `_diff` packed."""
+    v = np.frombuffer(s.encode("latin-1"), np.uint8).reshape(nr, -1).astype(int) - 80
+    return v.cumsum(1).cumsum(0).astype(np.uint8)
+
+
+def _kept(times):
+    """The frames that go into the video."""
+    out, n = [], 0
+    for i, t in enumerate(times):
+        if t > EARLY:
+            first = times[1] - times[0]
+            n = n or len(out)
+            gap = first + (LATE - first) * min(1.0, (len(out) - n + 1) / EASE)
+            if t - times[out[-1]] < 0.999 * gap and i < len(times) - 1:
+                continue
+        out.append(i)
+    return out
 
 
 def build(folder, nx=NX, nr=NR):
@@ -67,13 +108,9 @@ def build(folder, nx=NX, nr=NR):
     for t, p, U, T in _frames(folder):
         if grid is None:
             pts = np.column_stack((p[:, 0], p[:, 1]))
-            grid = (Triangulation(pts[:, 0], pts[:, 1]), cKDTree(pts).query(flat)[1])
-        row = []
-        for v in (p[:, 3], T[:, 3], U[:, 3], U[:, 4]):     # straight lines between cell centres, the nearest cell at the edges
-            a = LinearTriInterpolator(grid[0], v)(flat[:, 0], flat[:, 1])
-            row.append(np.where(np.ma.getmaskarray(a), v[grid[1]], a.data))
+            grid = _weights(pts, flat)
         times.append(t)
-        data.append(np.array(row, dtype=np.float32))
+        data.append(np.array([(v[grid[0]] * grid[1]).sum(1) for v in (p[:, 3], T[:, 3], U[:, 3], U[:, 4])], dtype=np.float32))
     if len(data) < 10:
         raise of.OpenFOAMError(f"a video needs at least 10 frames, {folder} holds {len(data)}")
     data = np.array(data)                                   # frame, quantity, point
@@ -92,7 +129,7 @@ def build(folder, nx=NX, nr=NR):
     mean = data[-n:].mean(0)
     a, b = data[-n:][: n // 2, 0, f].mean(0), data[-n:][n // 2:, 0, f].mean(0)
     change = float(np.mean(np.abs(a - b)) / np.mean(np.abs(mean[0, f])))
-    keep = [i for i, t in enumerate(times) if t <= EARLY or i % LATE_EVERY == 0 or i == len(times) - 1]
+    keep = _kept(times)
     # one scale for all frames and the settled flow. The highest values are clipped so one hot cell does not flatten the colours
     all_ = [derived(data[i]) for i in keep] + [derived(mean)]
     ranges = {}
@@ -107,14 +144,14 @@ def build(folder, nx=NX, nr=NR):
     def pack(q):
         out = {}
         for k, a in derived(q).items():
-            rg = ranges[k]
-            out[k] = _pack(*((np.log(np.maximum(a, rg["lo"])), math.log(rg["lo"]), math.log(rg["hi"])) if rg["log"] else (a, rg["lo"], rg["hi"])))
+            rg, a = ranges[k], a.reshape(nr, nx)
+            out[k] = _diff(*((np.log(np.maximum(a, rg["lo"])), math.log(rg["lo"]), math.log(rg["hi"])) if rg["log"] else (a, rg["lo"], rg["hi"])))
         return out
 
     umax = float(np.abs(mean[2:4][:, f]).max()) or 1.0
     p0 = gas["p0"]
     return dict(
-        version=1, name=job["name"], cells=job["cells"], cells_across=meta["cells_across"], state=job["state"], end=job["time"],
+        version=2, name=job["name"], cells=job["cells"], cells_across=meta["cells_across"], state=job["state"], end=job["time"],
         nx=nx, nr=nr, x0=float(x[0]), x1=float(x[-1]), r1=float(r[-1]), x_exit=xe, d_exit=d,
         wall=dict(x=st["x_wall"], r=st["r_wall"]), gas=dict(p0=p0, T0=gas["T0"], p_amb=gas["p_amb"], gamma=g),
         ramp=st["ramp"], times=[times[i] for i in keep], fluid=base64.b64encode(f.astype(np.uint8).tobytes()).decode(),
@@ -182,7 +219,7 @@ def write(folder, out):
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "wb") as fh, gzip.GzipFile(fileobj=fh, mode="wb", mtime=0, filename="") as z:
-        z.write(json.dumps(make(folder), separators=(",", ":"), allow_nan=False).encode())
+        z.write(json.dumps(make(folder), separators=(",", ":"), allow_nan=False, ensure_ascii=False).encode())
     return out
 
 
