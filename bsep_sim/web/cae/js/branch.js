@@ -309,8 +309,9 @@
 
   /* where the value that is missing is entered: in the table beside the picture, or on another branch */
   C.needWhere = () => {
-    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.own && r && v.rows.includes(r.k)) return 'Set it on this page.'; if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.'; if (!r) return '';      /* the reason names a setting that no row here holds */
-    const to = order(k.id).find(x => { const w = viewOf(x.id); return w && w.rows.includes(r.k); }); return to ? 'Set it on <button class="bt sm" data-brgo="' + to.id + '">' + H(title(to)) + '</button>' : '';
+    const k = kid(); if (!k) return 'Set the value in the table on the right.'; const v = viewOf(k.id), r = (C.ROWS[A.stage] || []).find(x => !x.head && !(x.hide && x.hide()) && C.rowState(x) === 'need'); if (v.own && r && v.rows.includes(r.k)) return 'Set it on this page.'; if (v.form || r && v.rows.includes(r.k)) return 'Set the value in the table on the right.'; if (!r && A.stage !== 'extension') return '';      /* the reason names a setting that no row here holds */
+    const to = order(k.id).find(x => { const w = viewOf(x.id); return r ? w && w.rows.includes(r.k) : x.id === '11.1'; });
+    /* the form of the extension is on 11.1 */ return to ? 'Set it on <button class="bt sm" data-brgo="' + to.id + '">' + H(title(to)) + '</button>' : '';
   };
 
   /* ---- the address ---- */
