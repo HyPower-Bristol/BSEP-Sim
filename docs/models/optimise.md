@@ -55,7 +55,7 @@ An input takes part when its state is **Range**. **Limit** keeps a result inside
 | Pareto | a trade-off between two goals | minutes |
 | What-if | which inputs matter. See [Sensitivity](sensitivity-presets.md) | about a minute |
 | Compare materials | the same design with each liner | about 15 s |
-| Best per material | the best cooling for each liner | minutes per liner |
+| Best per material | the best cooling for each liner | minutes per liner, the page gives the expected time of all |
 | O/F and p<sub>c</sub> map | the operating points one jacket allows | about a minute |
 | Solve to a target | the value of one input that gives a result | about a minute |
 

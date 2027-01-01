@@ -8,7 +8,7 @@ Every model comes from a cited source and nothing is tuned to data. Each result 
 flagged UNVALIDATED where it has none. Where the model has been run blind against engines that fired, the report shows
 the held residual next to the prediction. Error bands come only from those residuals or from a stated measurement error.
 
-This is an alpha release. Interfaces and results can change between releases, and the release notes list every result that moved.
+This is an alpha release. Interfaces and results can change between releases, and the [release notes](docs/releases/v0.1.0-alpha.2.md) list every result that moved.
 
 The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. New users should start with the
 [design walkthrough](https://hypower-bristol.github.io/BSEP-Sim/guide/walkthrough/), which goes from a fresh install to a
@@ -91,7 +91,7 @@ This installs the latest version on `main`. To install a release, clone its tag.
 [releases page](https://github.com/HyPower-Bristol/BSEP-Sim/releases).
 
 ```bash
-git clone --branch v0.1.0-alpha.1 https://github.com/HyPower-Bristol/BSEP-Sim.git
+git clone --branch v0.1.0-alpha.2 https://github.com/HyPower-Bristol/BSEP-Sim.git
 ```
 
 To update a clone of `main`, run `git pull`. To move a release clone to a newer release, run `git fetch --tags` and

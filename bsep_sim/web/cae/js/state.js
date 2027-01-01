@@ -13,11 +13,11 @@
     { id: 'cooling', n: 4, name: 'Cooling', accent: '--a-cooling', menus: ['Coolant', 'Channels', 'Study'] },
     { id: 'structure', n: 5, name: 'Structure', accent: '--a-structure', menus: ['Loads', 'Checks', 'Study'] },
     { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'] },
-    { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'], wip: true },
+    { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'] },
     { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'] },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
     { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true },
-    { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true, wip: true }
+    { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true }
   ];
   const SID = {}; STAGES.forEach(s => { SID[s.id] = s; });
 

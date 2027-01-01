@@ -146,7 +146,7 @@
   /* a branch and, when it is open, its parts. pre is 'r:' under Results */
   C.branchRows = (k, s, pre, icon) => {
     const parts = ST.partsOf(k), has = parts.length > 0, inside = String(A.node || '').startsWith(pre + k.id + '/'), open = has && (A.open.has(pre + k.id) || (inside && !A.shut)), line = (x, d) => {
-      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' || (C.noResult && (C.noResult(x.id) || C.gated(x.id))) ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : x.wip ? 'in progress' : '';
+      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' || (C.noResult && (C.noResult(x.id) || C.gated(x.id))) ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : '';
       return row({ id: pre + x.id, t: ST.num(x.id) + '  ' + x.label, ico: icon(x), d, has: d === 2 && has, open, sel: A.node === pre + x.id, acc: A.node === pre + x.id ? s.accent : '', dim: x.coming || st === 'idle', meta, st: st === 'idle' ? null : st, u: st === 'stale', why });
     };
     return line(k, 2) + (open ? parts.map(x => line(x, 3)).join('') : '');
@@ -161,7 +161,7 @@
       h += row({ id: 'root', t: H(((engine.cfg || {}).name || 'model')), ico: 'box', d: 0, has: 1, open: 1 });
       ST.TREE.forEach(g => {
         const s = ST.SID[g.stage], sg = S.stages[g.stage], open = A.open.has(g.stage) || (g.stage === A.stage && !A.collapsed), cur = g.stage === A.stage;
-        const shown_ = C.stageShown ? C.stageShown(g, sg) : [sg.status, sg.why || '']; h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur && A.node === g.stage ? s.accent : '', meta: s.wip ? 'in progress' : '', u: sg.status === 'stale', st: shown_[0], why: shown_[0] !== sg.status ? shown_[1] : sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
+        const shown_ = C.stageShown ? C.stageShown(g, sg) : [sg.status, sg.why || '']; h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur && A.node === g.stage ? s.accent : '', u: sg.status === 'stale', st: shown_[0], why: shown_[0] !== sg.status ? shown_[1] : sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
         if (open) g.kids.forEach(k => { if (k.grp) h += '<div class="ngrp" role="presentation">' + H(k.grp) + '</div>'; h += C.branchRows(k, s, '', x => (k.input ? 'edit' : k.emb ? 'out' : 'xy')); });
       });
     } else if (A.tab === 'model') {

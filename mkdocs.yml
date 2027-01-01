@@ -118,6 +118,7 @@ nav:
       - Design an engine: guide/walkthrough.md
       - Start your own engine: guide/own-engine.md
       - Predict a test: guide/walkthrough-test.md
+      - Release notes: releases/v0.1.0-alpha.2.md
   - User guide:
       - guide/index.md
       - Find a feature: guide/find.md
