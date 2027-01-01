@@ -216,12 +216,16 @@ public static Dictionary<string, object> Topology(Mesh msh)
     for (int i = 0; i <= maxv; i++) par[i] = i;
     int Find(int x) { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; }
     foreach (var (a, b, c) in tri) { int ra = Find(a), rb = Find(b), rc = Find(c); par[rb] = ra; par[Find(rc)] = Find(ra); }
-    var vol = new Dictionary<int, double>(); var cnt = new Dictionary<int, int>();
+    // measured from a corner of the component itself and in double precision: from the origin, rounding alone gives a speck 300 mm away more than the 0.01 mm3 below
+    var vol = new Dictionary<int, double>(); var cnt = new Dictionary<int, int>(); var start = new Dictionary<int, Vector3>();
     foreach (var (a, b, c) in tri)
     {
         Vector3 pa = msh.vecVertexAt(a), pb = msh.vecVertexAt(b), pc = msh.vecVertexAt(c);
         int r = Find(a);
-        vol[r] = vol.GetValueOrDefault(r) + Vector3.Dot(pa, Vector3.Cross(pb, pc)) / 6.0; cnt[r] = cnt.GetValueOrDefault(r) + 1;
+        if (!start.TryGetValue(r, out Vector3 o)) start[r] = o = pa;
+        double ax = (double)pa.X - o.X, ay = (double)pa.Y - o.Y, az = (double)pa.Z - o.Z, bx = (double)pb.X - o.X, by = (double)pb.Y - o.Y, bz = (double)pb.Z - o.Z,
+               cx = (double)pc.X - o.X, cy = (double)pc.Y - o.Y, cz = (double)pc.Z - o.Z;
+        vol[r] = vol.GetValueOrDefault(r) + (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6.0; cnt[r] = cnt.GetValueOrDefault(r) + 1;
     }
     var comps = vol.Select(kv => new { v = kv.Value, n = cnt[kv.Key] }).OrderByDescending(x => Math.Abs(x.v)).ToList();
     const double Speck = 0.01;                                    // mm3: a body this small is a mesher artefact, not a part or a void
