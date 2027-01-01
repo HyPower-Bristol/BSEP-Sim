@@ -5,6 +5,7 @@
 import pickle
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -119,3 +120,17 @@ def test_from_engine_matches_engine_mass_flow_to_a_percent():
     tr = cea.chamber_transport(o.pc, o.of, res.config.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
     gamma = tr.cp / (tr.cp - 8314.462618 / res.perf.mw_chamber)
     assert f.summary["cd"] == pytest.approx(discharge.cd_inviscid_toroidal(res.config.chamber.r1_over_rt, gamma), abs=1e-3)
+
+
+def test_the_picture_mesh_is_one_mesh_with_the_values_of_the_cells():
+    ni, nj = np.linspace(0, 1, 9), np.linspace(0, 1, 7)
+    def block(name, x0):
+        x, r = np.meshgrid(x0 + ni, nj, indexing="ij")
+        xc, rc = 0.25 * (x[1:, 1:] + x[:-1, 1:] + x[1:, :-1] + x[:-1, :-1]), 0.25 * (r[1:, 1:] + r[:-1, 1:] + r[1:, :-1] + r[:-1, :-1])
+        return dict(name=name, x=x, r=r, mach=1 + xc + 2 * rc)
+    m = E.mesh(SimpleNamespace(blocks=[block("chamber_fill", 0.0), block("nozzle", 1.0)]), ("mach",))
+    assert len(m["x"]) == 17 * 7 and m["tri"].shape == (2 * 2 * 8 * 6, 3)              # the shared edge once
+    v, inner = m["values"]["mach"], (m["x"] > 0.01) & (m["x"] < 1.99) & (m["r"] > 0.01)
+    assert v[inner] == pytest.approx((1 + m["x"] + 2 * m["r"])[inner], abs=1e-9)        # exact for a straight field, on the wall too
+    a, b, c = (np.column_stack((m["x"], m["r"]))[m["tri"][:, k]] for k in range(3))
+    assert 0.5 * abs(np.cross(b - a, c - a)).sum() == pytest.approx(2.0)

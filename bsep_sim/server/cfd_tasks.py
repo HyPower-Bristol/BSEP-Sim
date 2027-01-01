@@ -96,9 +96,19 @@ def cht_sector(cfg, p, ctx):
                       "factor, h_g_eff frozen from the cooling march. Held out against the OpenFOAM channel CHT in docs/models/fast-cht-sector.md.")
 
 
+def _picture(runs, contour):
+    """cht.wall_section for the app: mm and K, rounded to what a screen shows."""
+    d, mm = cht.wall_section(runs, contour), lambda v: np.round(np.asarray(v) * 1e3, 4)
+    k = lambda v: np.round(np.asarray(v), 1)                                      # noqa: E731
+    return dict(windows=[dict(x=mm(w["x"]), r=mm(w["r"]), ex=np.round(w["ex"], 5), er=np.round(w["er"], 5), H=mm(w["H"]), T=k(w["T"]), x_hot=mm(w["x_hot"]),
+                              r_hot=mm(w["r_hot"]), hot=k(w["hot"]), n_channels=w["n_channels"]) for w in d["windows"]],
+                channels=[dict(x=mm(c["x"]), r=mm(c["r"]), T=round(c["T"], 1)) for c in d["channels"]], mesh=[mm(v) for v in d["mesh"]])
+
+
 def cht_jacket(cfg, p, ctx):
     """The whole cooling jacket as a chain of sector solves, one per section between channel splits (adiabatic planes between them, coolant state handed on).
-    params: quality 'fast' (about 50 s on a 2 kN chamber) | 'standard', nx (hot-wall map columns per window, default 80), nc, mu_exp, curvature."""
+    params: quality 'fast' (about 50 s on a 2 kN chamber) | 'standard', nx (hot-wall map columns per window, default 80), nc, mu_exp, curvature.
+    `picture` is the engine cut in half along its axis, with the channels, the coolant in them and the grid round the throat (cht.wall_section)."""
     quality = p.get("quality", "fast")
     if quality not in ("fast", "standard"):
         raise inputs.InputError([dict(path="quality", message="fast or standard")])
@@ -125,7 +135,7 @@ def cht_jacket(cfg, p, ctx):
     keep = np.r_[True, np.diff(st["x"]) > 1e-9]
     st = {k: v[keep] for k, v in st.items()}
     march = {k: np.interp(st["x"], a["x"][o], a[k][o]) for k in ("T_wg", "T_wc", "T_b", "h_c", "q")}
-    return dict(task="cht_jacket", quality=quality, summary=summ, windows=wins,
+    return dict(task="cht_jacket", quality=quality, summary=summ, windows=wins, picture=_picture(runs, res.contour),
                 stations=dict(x_mm=st["x"] * 1e3, T_wg_mean=st["T_wg_mean"], T_wg_max=st["T_wg_max"], T_wg_min=st["T_wg_min"], T_floor_mean=st["T_floor_mean"],
                               T_floor_max=st["T_floor_max"], q_hot_MW_m2=st["q_hot"] * 1e-6, T_b=st["T_b"], p_bar=st["p"] * 1e-5,
                               h_c_floor_basis=st["h_c_floor_basis"], h_c_wetted=st["h_c_wetted"]),

@@ -49,6 +49,28 @@ def flow_grids(field, x_crop_mm=None, nx=420, nr=150):
     return dict(x=np.asarray(x)[keep] * 1e3, r=np.asarray(r) * 1e3, grids=out)
 
 
+def _sig(v, n=5):
+    """v with n significant digits, so that the JSON stays short and a near vacuum keeps its value."""
+    v = np.asarray(v, float)
+    k = 10.0 ** (n - 1 - np.floor(np.log10(np.maximum(np.abs(v), 1e-30))))
+    return np.round(v * k) / k
+
+
+def flow_mesh(field, x_crop_mm=None, r_crop_mm=None):
+    """The mesh of the solver for the pictures (euler2d.mesh) in the units of flow_grids: x, r in mm (r >= 0), triangles and one value
+    a node. The crops leave out the triangles that lie wholly outside."""
+    from bsep_sim.cfd import euler2d
+    m = euler2d.mesh(field, tuple(QUANTITIES))
+    x, r, t = m["x"] * 1e3, m["r"] * 1e3, m["tri"]
+    if x_crop_mm is not None:
+        t = t[x[t].min(1) < x_crop_mm]
+    if r_crop_mm is not None:
+        t = t[r[t].min(1) < r_crop_mm]
+    used, t = np.unique(t, return_inverse=True)
+    return dict(x=np.round(x[used], 4), r=np.round(r[used], 4), tri=t.ravel(),
+                v={q: _sig(m["values"][q][used] * f) for q, (_, _, f) in QUANTITIES.items()})
+
+
 def _tools():
     t = str(ROOT / "tools")
     if t not in sys.path:

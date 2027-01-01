@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """bsep_sim.cfd.cht_sector: geometry, closure checks, the CFD-pack case, cancel, the engine adapter and the server task (docs/models/fast-cht-sector.md)."""
+import dataclasses
 import math
 import sys
 from pathlib import Path
@@ -241,3 +242,52 @@ def test_server_coupled_task(eng):
     assert "coupled_cht" in tier3.TASKS
     out = tier3.run_task("coupled_cht", cfg, dict(iterations=2, sections_mm=[0.0], nx=30, nc=12), tier3.Ctx())
     assert out["task"] == "coupled_cht" and len(out["history"]) == 2 and out["hot_map"]["T"].shape == (30, 12) and len(out["gas"]["x_mm"]) > 100
+
+
+def test_the_channel_width_may_change_along_the_window(eng):
+    _, res = eng
+    c = cs.from_engine(res, (-10.0, 8.0))
+    one = cs.solve(c, "fast")
+    same = cs.solve(dataclasses.replace(c, width=np.full(len(c.x), float(np.mean(c.width)))), "fast")
+    assert same.summary["T_wg_max"] == pytest.approx(one.summary["T_wg_max"], abs=0.5)
+    wide = cs.solve(dataclasses.replace(c, width=np.linspace(1.0, 1.3, len(c.x)) * float(np.mean(c.width))), "fast")
+    assert wide.stations["h_c_wetted"][-2] < 0.95 * same.stations["h_c_wetted"][-2]      # slower where it is wider
+
+
+@pytest.fixture(scope="module")
+def cut(eng):
+    _, res = eng
+    win = (-20.0, 18.0)
+    runs, _ = cs.solve_jacket(res, "fast", windows=[win], return_field=True)
+    return res, runs[0][2], cs.wall_section(runs, res.contour), win
+
+
+def test_the_cut_meets_the_channels_where_the_helix_puts_them(cut):
+    res, r, d, win = cut
+    ch, n = res.circuits[0]["channels"], r.maps["n_channels"]
+    mid = np.sort([c["x"].mean() for c in d["channels"] if c["x"].min() > win[0] * 1e-3 and c["x"].max() < win[1] * 1e-3])
+    assert len(mid) >= 3
+    for a, b in zip(mid, mid[1:]):                                       # one pitch of angle between two channels of the cut
+        x = np.linspace(a, b, 400)
+        s = np.hypot(np.gradient(x), np.gradient(np.interp(x, res.contour.x, res.contour.r)))
+        turn = np.sum(np.tan([ch.helix(v) for v in x]) * s / (np.interp(x, res.contour.x, res.contour.r) + r.maps["liner"]))
+        assert turn == pytest.approx(2 * np.pi / n, rel=0.08)
+
+
+def test_the_picture_shows_the_solved_temperatures(cut):
+    _, r, d, _ = cut
+    w = d["windows"][0]
+    assert np.isfinite(w["T"]).all() and np.isfinite(w["hot"]).all()
+    assert w["hot"].max() == pytest.approx(r.summary["T_wg_max"], abs=6)
+    assert w["T"][:, 0] == pytest.approx(w["T"][:, 0].clip(w["hot"].min() - 1, w["hot"].max() + 1))    # the cut starts on the hot face
+    assert (w["T"][:, 0] > w["T"][:, -1]).all()
+    assert all(r.stations["T_b"].min() - 5 < c["T"] < r.stations["T_b"].max() + 5 for c in d["channels"])
+
+
+def test_the_drawn_grid_stays_in_the_metal(cut):
+    from shapely.geometry import LineString, Polygon
+    *_, d, _ = cut
+    assert len(d["mesh"]) > 100
+    gas = [Polygon(np.column_stack((c["x"], c["r"]))).buffer(-2e-5) for c in d["channels"]]
+    assert all(g.is_valid and g.area > 0 for g in gas)
+    assert not any(LineString(v).intersects(g) for v in d["mesh"][::7] for g in gas)
