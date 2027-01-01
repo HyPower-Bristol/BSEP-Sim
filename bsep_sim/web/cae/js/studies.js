@@ -211,6 +211,8 @@
       if (!(v.hi > v.lo)) return bad('Range of ' + v.label + ': the lowest value must be below the highest.');
       if (open ? !(v.lo > least) : v.lo < 0 && v.hi > 0 && cfgVal(v.path) >= 0) return bad('Range of ' + v.label + ': the lowest value must be ' + (open ? 'above ' : 'at least ') + least + '.');
     }
+    const held = vars.find(v => /^feed\.p_(fuel|ox)_delivery$/.test(v.path));      /* spec.py BLOCKED: what the stand gives is a limit, not a design choice */
+    if (held && (['optimise', 'pareto', 'best'].includes(method) || method === 'sweep' && !fastSweep())) return bad(held.label + ' is what the stand supplies, so an optimiser may not choose it. Set Feed to Hold (or its chip to Fixed), and use the limit on spare fuel pressure.');
     if (['optimise', 'best'].includes(method) && S.goals.length < 1) return bad('Choose a goal.');
     if (method === 'pareto' && S.goals.length < 2) return bad('A trade-off needs two goals.');
     if (['optimise', 'pareto', 'best', 'whatif', 'materials', 'opmap', 'solve'].includes(method) && !(engine.cfg.cooling || []).length) return bad('This study needs a cooling circuit.');
