@@ -702,7 +702,7 @@ class _Ctx:
     def fuel_req(self, pc, mf):
         """Fuel pressure required at the engine interface, Pa abs."""
         if self.S.p_jacket_out is not None:
-            jout = self.S.p_jacket_out
+            jout, rho = self.S.p_jacket_out, self.inlet(pc, mf)[1] if self.direct else None
         else:
             if self.cda_fuel is None:
                 raise ValueError("this hardware has no fuel CdA (none designed or measured): give p_jacket_out, or "
@@ -2657,19 +2657,17 @@ def _tare_thrust(m, t, sig):
         m.notes.append("NOT CHECKED: the record has no time before the flows start, so the zero reading of the load cell is still in the thrust")
 
 
-def load_measured_h5(path, p_amb, channels: dict, *, label=None, window=None, tcs=None) -> Measured:
+def load_measured_h5(path, p_amb, channels: dict, *, label=None, window=None, tcs=None, oxidizer="LOX") -> Measured:
     """AEL DAQ HDF5 via bsep_sim.data.ael. `channels`: Measured field -> channel id for this engine's instruments, e.g.
     {'pc': 'PTX101', 'p_jacket_in': 'PTX104', 'T_jacket_in': 'TCX101', 'p_jacket_out': 'PTX105', 'T_jacket_out': 'TCX106'}.
-    Stand channels (flows, thrust, deliveries) default from bsep_sim.data.stand_maps.J1 when not given. Units come from the
-    file; bar(g) needs p_amb (Pa, required)."""
+    Stand channels (flows, thrust, deliveries) that are not given are those of the stand in the file for this `oxidizer`
+    (bsep_sim.data.stand_maps). Units come from the file; bar(g) needs p_amb (Pa, required)."""
     from bsep_sim.data import ael, stand_maps
-    J1 = stand_maps.J1
-    chan = {"mdot_ox": J1["mdot_lox"][0], "mdot_fuel": J1["mdot_ipa"][0], "thrust": J1["thrust_axial"][0],
-            "p_fuel_delivery": J1["p_ipa_delivery"][0], "p_ox_delivery": J1["p_lox_delivery"][0],
-            "T_fuel_delivery": J1["T_ipa_delivery"][0], "T_ox_delivery": J1["T_lox_delivery"][0]}
-    chan.update(channels)
     series, t_ref = {}, None
     with ael.AELFile(path) as f:
+        chan = {**stand_maps.fire_channels(f.meta.get("location"), oxidizer), **channels}
+        if not chan.get("mdot_ox"):
+            raise ValueError(f"{path}: the stand of this file has no flowmeter for {oxidizer}. Name the channel of mdot_ox")
         for k, cid in chan.items():
             if cid not in f.channel_ids:
                 if k in ("pc", "mdot_ox", "mdot_fuel"):
@@ -3102,7 +3100,7 @@ def cli_main(a) -> int:
         path = Path(a.measured)
         if path.suffix.lower() in (".h5", ".hdf5"):
             ch = dict(kv.split("=") for kv in a.channels.split(",")) if a.channels else {}
-            m = load_measured_h5(path, p_amb, ch, label=a.label)
+            m = load_measured_h5(path, p_amb, ch, label=a.label, oxidizer=hw.config.operating.oxidizer)
         elif a.test_id:
             m = load_measured_row(path, a.test_id, p_amb, label=a.label)
         else:
