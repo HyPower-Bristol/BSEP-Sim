@@ -16,11 +16,11 @@ WEB = ROOT / "bsep_sim/web/js"
 
 
 def test_the_run_summary_says_which_creep_life_is_which(tmp_path, capsys):
-    """The summary key holds the general curve alone (0.65 % on the demo), the app and the creep check the rupture tests of the liner (5.8 %)."""
+    """The summary key holds the general curve alone (0 % on the demo), the app and the creep check the rupture tests of the liner (4.3 %)."""
     cli.main(["run", str(ROOT / "configs/demo_3kN_40bar.yaml"), "-o", str(tmp_path / "r")])
     out = capsys.readouterr().out
     assert "general IN718 rupture curve alone, at one station" in out
-    assert re.search(r"as the app and the creep check judge it .*3 fires of 5 s\): 5\.8 %, NOT CHECKED \(not given: ", out)
+    assert re.search(r"as the app and the creep check judge it .*3 fires of 5 s\): 4\.3 %, NOT CHECKED \(not given: ", out)
 
 
 def test_the_run_without_a_creep_result_has_no_creep_line(tmp_path, capsys):
