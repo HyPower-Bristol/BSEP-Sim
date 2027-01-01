@@ -331,7 +331,7 @@ def finish(b, url, only=None):
     b.js(f"engine.edit('body',{json.dumps(FINISH['make-body'][2])});engine.edit('fittings',{json.dumps(FINISH['make-fittings'][2])});1")
     time.sleep(1)
     branch(b, "9.12")
-    b.js("(e=>e&&/3-D/.test(e.textContent)&&e.click())(document.querySelector('#bract'))")
+    b.js("[...document.querySelectorAll('button')].find(e => e.textContent.trim() === '3-D').click()")  # the toolbar: this branch has no 3-D button
     b.wait(ENGINE, 180)
     b.js("""(()=>{const e=[...document.querySelectorAll('#page select')].find(e=>[...e.options].some(o=>o.text==='Full render'));
             e.value=[...e.options].find(o=>o.text==='Full render').value;e.dispatchEvent(new Event('change',{bubbles:true}))})()""")
