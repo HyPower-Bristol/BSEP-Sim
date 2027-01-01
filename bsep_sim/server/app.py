@@ -410,6 +410,15 @@ def create_app(workers=2, warm=True) -> FastAPI:
                 else:
                     notes.append("No room for a rib pattern between the manifold rings in the chosen range.")
             zc0, bosses = P["frame"]["zc0"], {}
+            # what the ports and features stand on, for the view cut open: the finished engine, which has it, is drawn whole only
+            if not any(m[0] == "flange" for m in meshes):
+                meshes.insert(0, ("cut-flange", *feat._flange(P, dict(scallop=0), 1.0, True)))
+            try:
+                for ring in ("head_ring", "exit_ring"):
+                    V, F = outlet.ring_mesh(P, ring)
+                    meshes.insert(0, (f"cut-{ring.replace('_', '-')}", V, F, feat.corner_normals(V, F)))
+            except ImportError:      # as for the bosses below, which say so
+                pass
             for ring in ("exit_ring", "head_ring"):
                 q = P["parts"][ring]["port"]
                 if "face" not in q:

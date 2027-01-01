@@ -179,3 +179,45 @@ def test_full_render_lugs_sit_where_the_pins_do(demo):
     assert hero.distance(mounted, x, -y, z)[0] > 0
     eye = mounts.eyes(demo, one)[0][0]
     assert math.isclose(eye[0], g["eye"] * c) and math.isclose(eye[1], -g["eye"] * s)
+
+
+def test_the_view_cut_open_has_the_rings_and_the_flange():
+    """The bosses stand on the manifold rings: the view that shows the engine's own parts is sent them, and the flange once."""
+    pytest.importorskip("manifold3d")
+    from fastapi.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    cfg = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    with TestClient(create_app(workers=1, warm=False), base_url="http://127.0.0.1") as c:
+        got = lambda **over: {m["name"]: m for m in c.post("/api/body", json=dict(config=dict(cfg, **over))).json()["meshes"]}
+        plain = got()
+        assert {"cut-flange", "cut-head-ring", "cut-exit-ring"} <= set(plain) and "flange" not in plain
+        scalloped = got(body=dict(scallop=0.004))
+        assert "flange" in scalloped and "cut-flange" not in scalloped      # the scalloped one is the flange
+
+
+def test_a_ring_is_a_hollow_ring(demo):
+    pytest.importorskip("manifold3d")
+    from bsep_sim.cad import outlet
+    for ring in ("head_ring", "exit_ring"):
+        V, F = outlet.ring_mesh(demo, ring)
+        shell = np.asarray(demo["parts"][ring]["shell"])
+        r, z = np.hypot(V[:, 0], V[:, 1]), V[:, 2] - demo["frame"]["zc0"]
+        assert r.max() == pytest.approx(shell[:, 0].max(), abs=0.01) and z.min() == pytest.approx(shell[:, 1].min(), abs=0.01)
+        volume = np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6
+        full = lambda q: abs(np.sum((q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) * (q[:, 0] + np.roll(q[:, 0], -1)))) * np.pi / 3
+        assert volume == pytest.approx(full(shell) - full(np.asarray(demo["parts"][ring]["cavity"])), rel=0.01)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_pivot_drawing_says_trunnion_pins_are_turned():
+    js = JS.with_name("vx_make.js")
+    code = f"""const add = []; global.fmt = String;
+        const C = {{ views: {{ add: (k, l) => add.push(...l) }}, mmT: String, model: {{ cfg: {{}}, xmin: 0 }} }}; global.CAE = C;
+        require({json.dumps(str(js))});
+        console.log(JSON.stringify(['trunnion', 'gimbal'].map(type => {{ C.model.cfg.mount = {{ type, angle: 0, pivot_d: 0.01, plate_t: 0.008 }};
+            C.BODY = {{ state: () => null, meshes: () => ({{ sketch: {{ mount: {{ pivot: 100, wall: 30 }}, flange: {{ t: 12, R: 60 }} }} }}) }};
+            const said = [], d = {{ W: 400, H: 300, at: () => [0, 0], note: () => 0, textPx: (x, y, t) => said.push(t) }};
+            add.find(v => v.id === 'pivot').draw(d, C.model); return said.join(' '); }})));"""
+    trunnion, gimbal = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert "turn them to size" in trunnion and gimbal == ""

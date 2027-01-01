@@ -71,6 +71,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -1115,6 +1116,9 @@ def _main(argv=None):
             return _stop(a.cmd, e)
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
+        if os.environ.pop("BSEP_APP_PIPE", None):
+            from bsep_sim.desktop import end_with_parent
+            end_with_parent()
         serve(port=a.port, workers=a.workers)
         return 0
     if a.cmd == "app":

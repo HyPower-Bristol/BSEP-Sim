@@ -431,12 +431,17 @@ def around(lay, y):
     return 2 * math.pi / float(np.abs(np.arctan2(p[:, 1], p[:, 0])).max())
 
 
-def repeats(mark, x, d, way, gap=0.0):
-    """(copies, x, d) of a mark on a surface `way` mm round. copies 0 means as many as fit, `gap` mm apart. A band is never drawn more often than fits:
+def width(fills, strokes):
+    """mm across the outline of shapes(): the same on every drawing grid."""
+    x = np.concatenate([p[:, 0] for p in fills] + [p[:, 0] + s for p, w in strokes for s in (w / 2, -w / 2)])
+    return float(np.ptp(x))
+
+
+def repeats(mark, x, d, way, wide, gap=0.0):
+    """(copies, x, d) of a mark `wide` mm across (width) on a surface `way` mm round. copies 0 means as many as fit, `gap` mm apart. A band is never drawn more often than fits:
     its repeats then meet end to end, because two that overlap leave doubled surfaces."""
     n = mark["copies"]
-    inside = x[(d < 0).any(axis=1)]
-    if not len(inside):
+    if not (d < 0).any():
         return max(n, 1), x, d
     if mark.get("art") == "band" and not mark["tilt"]:
         long = 60 / 31.6 * 1e3 * mark["size"]      # its rules, mm (artwork.band)
@@ -447,7 +452,7 @@ def repeats(mark, x, d, way, gap=0.0):
             d = np.maximum(d, np.abs(x)[:, None] - pitch / 2)
             d[np.abs(d) < 1e-9] = 1e-9
         return n, x, d
-    return n or min(48, max(1, int(way / (inside[-1] - inside[0] + gap)))), x, d
+    return n or min(48, max(1, int(way / (wide + gap)))), x, d
 
 
 def _grid_step(mark, spec, h):
@@ -526,9 +531,10 @@ def build(P, spec, h=0.12, skin=False):
             continue
         try:
             step = _grid_step(mark, spec, h)
-            x, y, d = field(*shapes(mark, spec.get("data")), step)
+            drawn = shapes(mark, spec.get("data"))
+            x, y, d = field(*drawn, step)
             way = around(lambda V: wrap(P, dict(mark, angle=0), V)[0], y[(d < 0).any(axis=0)])
-            n, x, d = repeats(mark, x, d, way, spec["min_stroke"] * 1e3)
+            n, x, d = repeats(mark, x, d, way, width(*drawn), spec["min_stroke"] * 1e3)
             row["copies"] = n
             points, F2, rim = flat_mesh(x, y, d)
             if not len(F2):

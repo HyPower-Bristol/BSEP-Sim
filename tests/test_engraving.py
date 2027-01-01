@@ -219,3 +219,16 @@ def test_a_hairline_logo_is_refused_in_words(P):
     hair = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 10" fill="none" stroke="black" stroke-width="0.001"/></svg>'
     row = engraving.build(P, spec(dict(svg=hair, size=0.03)))[0]
     assert "too fine" in row["error"]
+
+
+@pytest.mark.parametrize("mark", [dict(text="AV"), dict(svg=RING), dict(text="AV", tilt=33.0)])
+def test_as_many_as_fit_is_the_same_on_every_grid(mark):
+    """The page draws on a 0.2 mm grid and the CAD parts on a 0.12 mm one: the count comes from the outline, so they agree to the last copy."""
+    mark = spec(dict(mark, size=0.01, copies=0))["marks"][0]
+    drawn = engraving.shapes(mark)
+    wide, gap = engraving.width(*drawn), 0.5
+    for h in (0.2, 0.12):
+        x, _, d = engraving.field(*drawn, h)
+        count = lambda way: engraving.repeats(mark, x, d, way, wide, gap)[0]
+        assert (count(7 * (wide + gap) + 0.01), count(7 * (wide + gap) - 0.01)) == (7, 6)
+        assert count(0.3 * wide) == 1 and count(500 * (wide + gap)) == 48      # never none, never more than 48

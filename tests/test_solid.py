@@ -169,3 +169,10 @@ def test_the_film_command_counts_only_the_frames_it_makes(capsys):
     film.run([sys.executable, "-c", "for k in range(1, 7): print('append frame', k)"], {2, 5})
     said = capsys.readouterr().out
     assert "frame 2, 1 of 2 made" in said and "frame 5, 2 of 2 made" in said and "frame 6" not in said
+
+
+def test_a_spoiled_cut_is_tried_again_on_the_same_body():
+    """The kernel's first cut of this engine fails and spoils what it was made from: every later try failed on it too."""
+    M = solid.Model(params.build_params("configs/example_1kN_50bar.yaml"))
+    assert M.notes == []
+    assert M.outside.is_valid and M.whole.is_valid and len(M.whole.solids()) == 1

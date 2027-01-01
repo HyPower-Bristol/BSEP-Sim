@@ -11,6 +11,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
@@ -89,6 +90,19 @@ def _no_window(e):
     return None
 
 
+def end_with_parent(fd=0, grace=10.0):
+    """For the server that the window starts: ends it, and its workers, when the window's process goes, however it goes. The pipe that
+    the window holds open then closes. Not on Windows, where the server can stay behind."""
+    def watch():
+        while os.read(fd, 4096):
+            pass
+        os.killpg(0, signal.SIGTERM)      # the server has a process group of its own
+        time.sleep(grace)
+        os.killpg(0, signal.SIGKILL)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def run(page="/cae/", workers=2, port=None):
     try:
         return _run(page, workers, port)
@@ -106,7 +120,7 @@ def _run(page, workers, port):
     port = port or _free_port()
     cmd = [sys.executable, "-m", "bsep_sim.cli", "serve", "--port", str(port), "--workers", str(workers)]
     proc = subprocess.Popen(cmd, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP) if WINDOWS else \
-        subprocess.Popen(cmd, start_new_session=True)
+        subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.PIPE, env=dict(os.environ, BSEP_APP_PIPE="1"))
     try:
         base = f"http://127.0.0.1:{port}"
         webview.settings["ALLOW_DOWNLOADS"] = True

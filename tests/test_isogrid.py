@@ -166,7 +166,7 @@ def test_look_and_functional_over_the_api():
     cfg = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     for mode, checked in (("look", False), ("functional", True)):
         d = client.post("/api/body", json=dict(config=dict(cfg, isogrid=dict(mode=mode)))).json()
-        assert [m["name"] for m in d["meshes"] if not m["name"].endswith("-boss")] == ["isogrid"] and bool(d["iso"]["checks"]) == checked
+        assert [m["name"] for m in d["meshes"] if not m["name"].endswith("-boss") and not m["name"].startswith("cut-")] == ["isogrid"] and bool(d["iso"]["checks"]) == checked
     got = client.post("/api/isogrid/optimise", json=dict(config=dict(cfg, isogrid={}))).json()
     assert got["found"][-1] == "PASS"
     assert client.post("/api/isogrid/optimise", json=dict(config=dict(cfg, isogrid=dict(mode="look")))).status_code == 400

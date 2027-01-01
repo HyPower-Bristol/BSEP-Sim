@@ -173,6 +173,19 @@ def boss_mesh(P, ring="head_ring"):
     return np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts)
 
 
+def ring_mesh(P, ring):
+    """(V, F) of a manifold ring, its shell turned about the axis round the passage inside, build frame: what the 3-D view draws when it is cut open."""
+    import manifold3d as m3
+    flats = []
+    for k in ("shell", "cavity"):
+        q = np.asarray(P["parts"][ring][k], float)
+        turn = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - q[:, 1] * np.roll(q[:, 0], -1))
+        flats.append(m3.CrossSection([q if turn > 0 else q[::-1]]))      # it fills what an outline goes round the positive way
+    shell, cavity = flats
+    m = (shell - cavity).revolve(180).to_mesh()
+    return np.asarray(m.vert_properties)[:, :3].astype(float) + [0.0, 0.0, P["frame"]["zc0"]], np.asarray(m.tri_verts)
+
+
 def top(P, boss=True):
     """Highest x_c the head ring's metal reaches, mm: features on the wall start above it. Without `boss`, of the ring alone: for a feature well away from the outside port."""
     head = P["parts"]["head_ring"]

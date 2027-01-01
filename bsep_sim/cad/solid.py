@@ -7,6 +7,7 @@ Frame: mm, x and y across, z = -u with u the distance from the injector face, so
 from the same parameters (bsep_sim/cad/picogk): what is drawn here and not there is listed in docs/models/cad-parts.md. Added features are NOT CHECKED for strength."""
 from __future__ import annotations
 
+import copy
 import math
 import os
 import pickle
@@ -624,7 +625,7 @@ class Model:
             self.holes += [(np.array([g["eye"] * math.cos(a), g["eye"] * math.sin(a), -g["uc"]]), np.array([-math.sin(a), math.cos(a), 0]), r + 1.0) for a in lugs_at(E)]
         self.metal = _metal(self)
         for room in (1.05, 0.98, 1.12, 0.90):      # a cut that only grazes the ring spoils the solid
-            self.outside = s - (cut + bolt_holes(E, room))
+            self.outside = copy.deepcopy(s) - (cut + bolt_holes(E, room))      # a cut that fails can spoil what it was made from
             if self.outside.is_valid:
                 break
         cut += bolt_holes(E, room)
@@ -835,7 +836,8 @@ def marks(E, coarse=1.0):
             continue
         try:
             step = min(engraving._grid_step(mark, spec, 0.12), mark["size"] * 1e3 / 110)
-            x, y, d = engraving.field(*engraving.shapes(mark, spec.get("data")), coarse * (1.0 if coarse == 1.0 else max(1.0, ((mark["copies"] or 48) / 16) ** 0.5)) * max(step, 0.05))
+            drawn = engraving.shapes(mark, spec.get("data"))
+            x, y, d = engraving.field(*drawn, coarse * (1.0 if coarse == 1.0 else max(1.0, ((mark["copies"] or 48) / 16) ** 0.5)) * max(step, 0.05))
         except ValueError as e:
             E.notes.append(f"'{name}' is not drawn: {e}")
             continue
@@ -844,7 +846,7 @@ def marks(E, coarse=1.0):
         if mark["place"] != "lug" and (d < 0).any():
             rim_ = mark["place"] == "flange"      # equal stretches of its edge, which need not be round
             way = float(np.hypot(*np.diff(np.vstack([E.rim, E.rim[:1]]), axis=0).T).sum()) if rim_ else engraving.around(lambda V: lay(E, mark, V), y[(d < 0).any(axis=0)])
-            n, x, d = engraving.repeats(mark, x, d, way, spec["min_stroke"] * 1e3)
+            n, x, d = engraving.repeats(mark, x, d, way, engraving.width(*drawn), spec["min_stroke"] * 1e3)
             pitch = way / n if rim_ else 0.0
             if mark["copies"] > n:
                 E.notes.append(f"'{name}' is drawn {n} times: {mark['copies']} would overlap.")
