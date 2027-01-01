@@ -190,7 +190,7 @@ Stop if the coolant warmed up by more than the prediction.
 
 Three fires of the demo engine at O/F 1.2, without and with an orifice of 14 mm² after the jacket.
 
-| Setting | Fuel to set | LOx to set | Thrust | Peak hot wall | Jacket outlet | Critical heat flux margin | Verdict |
+| Setting | Fuel to set | LOx to set | Thrust | Hot wall, cooling run | Jacket outlet | Critical heat flux margin | Verdict |
 |---|---:|---:|---:|---:|---:|---:|---|
 | 40 bar | 55.9 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 48.0 bar | not needed | unvalidated |
 | 35 bar | 47.0 bar(g) | 40.1 bar(g) | 2,528 N | 1,154 K | 41.2 bar | 0.63 | **fail** |
