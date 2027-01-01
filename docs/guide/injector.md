@@ -161,8 +161,8 @@ Flow each circuit separately and record the flow at several pressures. **Cold fl
 ## Stability
 
 <figure markdown>
-![The chug screen with the gain sum against pressure drop and the acoustic frequencies](../img/app/injector-chug.webp)
-<figcaption>The chug screen and the acoustic frequencies of the chamber.</figcaption>
+![The chug screen with the gain sum against pressure drop](../img/app/injector-chug.webp)
+<figcaption>The chug screen. The frequencies of the chamber are in the card **Chamber modes** of the same page.</figcaption>
 </figure>
 
 **Chug** is a slow oscillation in which chamber pressure and propellant flow drive each other. The gain sum measures how strongly they are coupled. Below 1 the engine is stable for any delay between injection and burning. Above 1 the answer depends on that delay, which is not known for LOx and IPA.
