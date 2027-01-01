@@ -180,7 +180,10 @@
   /* the plume over altitude and chamber pressure: one solve of the fast solver per point, kept by C.task until the design changes, so the sliders only draw */
   const PL = S.pl, PL_ALT = { 10: [0, 3, 6, 10], 20: [0, 5, 10, 20], 40: [0, 10, 20, 30, 40], 86: [0, 20, 40, 60, 86] };
   const plPc = () => [PL.low, (PL.low + 100) / 2, 100].map(v => +(v / 100 * engine.cfg.operating.pc / 1e5).toFixed(3)), plAlt = () => PL_ALT[PL.top];
-  const plTask = (alt, pc, run) => C.task('nz-pl-' + alt + '-' + pc, 'flow', { plume: true, quality: 'fast', alt_km: alt, pc_bar: pc, crop_d: 4, crop_r: 3 }, { run, label: 'Plume at ' + alt + ' km, ' + kd('P', pc * 1e5, 1) + ' ' + ku('P'), stage: 'nozzle' });
+  const plArgs = (alt, pc) => ['nz-pl-' + alt + '-' + pc, 'flow', { plume: true, quality: 'fast', alt_km: alt, pc_bar: pc, crop_d: 4, crop_r: 3 }];
+  /* what the views of 2.5 share with the cards: the settings of the flow run, and the plume point on the sliders for a chamber pressure in Pa */
+  S.flowP = flowP; S.point = pa => { const alt = plAlt()[Math.min(PL.a, plAlt().length - 1)], pc = +([PL.low, (PL.low + 100) / 2, 100][PL.p] / 100 * pa / 1e5).toFixed(3); return { alt, pc, args: plArgs(alt, pc) }; };
+  const plTask = (alt, pc, run) => C.task(...plArgs(alt, pc), { run, label: 'Plume at ' + alt + ' km, ' + kd('P', pc * 1e5, 1) + ' ' + ku('P'), stage: 'nozzle' });
   const plPts = () => plAlt().flatMap((alt, a) => plPc().map((pc, p) => { const t = plTask(alt, pc, false); return { alt, pc, a, p, t: t && !t.old ? t : null }; })), plSolved = x => !!(x.t && x.t.d), plDone = x => plSolved(x) || !!(x.t && x.t.err);
   const plRun = async () => {
     if (PL.run) { PL.run.stop = true; if (PL.run.now && PL.run.now.busy) engine.cancel('flow'); PL.run = null; C.pageRefresh(true); return; }
@@ -206,7 +209,7 @@
     const all = []; pts.forEach(x => { const m = x.t && x.t.d && x.t.d.mesh; if (m) m.v[PL.q].forEach((v, i) => { if (m.x[i] > xe) all.push(v); }); }); all.sort((u, v) => u - v); const lo = all[0], hi = all[Math.floor(0.99 * (all.length - 1))], de = 2 * g.contour_r_mm[g.contour_r_mm.length - 1];      /* one colour scale over the solved points, of the plume alone, the top 1 % in its last colour */
     C.flowPics(host, d, { q: PL.q, whole: true, lo, hi, above: C.fieldPal(PL.q === 'T' ? 'heat' : 'field').slice(-1)[0], wall: { x: g.contour_x_mm, r: g.contour_r_mm }, view: [-2 * de, xe + 3.5 * de, -1.6 * de, 1.6 * de] });
   };
-  document.addEventListener('input', e => { if (e.target.id === 'plA') PL.a = +e.target.value; else if (e.target.id === 'plP') PL.p = +e.target.value; else return; drawPlume(); });
+  document.addEventListener('input', e => { if (e.target.id === 'plA') PL.a = +e.target.value; else if (e.target.id === 'plP') PL.p = +e.target.value; else return; drawPlume(); C.views.draw(); });
 
   /* ================================================================== 2.6 sweeps ================================================================== */
   const SX = ['eps', 'ls', 'contr', 'lf', 'alt'], SY_ = ['cf', 'cf_vac', 'isp', 'pe', 'pe_over_pa', 'sep', 'd_e', 'd_t', 'd_c', 'length', 'l_div', 'l_chamber', 'v_chamber', 'area', 't_res', 'lam', 'thrust'], SX_ = () => SX.filter(k => k !== 'lf' || (chamber().l_frac != null && chamber().divergent !== 'cone'));
@@ -252,7 +255,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const p = b.parentElement, id = p && p.id, v = b.dataset.v;
     if (b.dataset.nzuse) { const [k, x] = b.dataset.nzuse.split(':'); IN[k].set(+x); delete S.pick[k]; C.log(IN[k].name + ' set to ' + IN[k].text(+x) + ' (one undoable edit).', 'k'); C.noteChange(); return; } if (b.dataset.nzshape) { setShape(b.dataset.nzshape); return; }
-    if (id === 'chamSg') { S.cham = v; C.pageRefresh(true); } if (id === 'thrSg') { S.thr = v; C.pageRefresh(true); } if (id === 'flQ') { S.fq = v; drawField(); } if (id === 'plQ') { PL.q = v; drawPlume(); } if (b.dataset.plpt) { [PL.a, PL.p] = b.dataset.plpt.split(':').map(Number); drawPlume(); } if (id === 'flF') { S.quality = v; C.pageRefresh(true); }
+    if (id === 'chamSg') { S.cham = v; C.pageRefresh(true); } if (id === 'thrSg') { S.thr = v; C.pageRefresh(true); } if (id === 'flQ') { S.fq = v; drawField(); } if (id === 'plQ') { PL.q = v; drawPlume(); } if (b.dataset.plpt) { [PL.a, PL.p] = b.dataset.plpt.split(':').map(Number); drawPlume(); C.views.draw(); } if (id === 'flF') { S.quality = v; C.pageRefresh(true); }
   });
 
   /* ================================================================== the cards ================================================================== */

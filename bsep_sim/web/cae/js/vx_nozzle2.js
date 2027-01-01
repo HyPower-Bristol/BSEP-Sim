@@ -162,6 +162,70 @@
     }
   };
 
+  /* ================================================================ 2.5 the 2-D flow ================================================================ */
+  /* the run of the card on the page, started here so that the views fill themselves. The result, or the text that says why there is none */
+  const flow2 = m => { const t = task(m, 'nz-flow', 'flow', C.NZ_.flowP(), { run: true, auto: true, label: 'Gas flow, 2-D', stage: 'nozzle' }); return t && t.d && t.d.lines && t.d.grids ? t.d : t && t.err ? t.err : 'Solving the gas flow.'; };
+  const sonic = {
+    id: 'flow-m1', title: 'Mach 1 at the throat', sub: () => 'half section, 2-D', h: 320, box: m => [-0.8 * m.rt, 0, 0.8 * m.rt, 1.15 * m.rt],
+    draw(d, m) {
+      const r = flow2(m); if (typeof r === 'string') return r; const l = r.lines.sonic; if (!l) return 'No Mach 1 line was found in this solution.';
+      const rt = m.rt, xa = r.lines.sonic_axis_mm, xw = r.lines.sonic_wall_mm, w = Math.max(0.8 * rt, 1.4 * Math.abs(xa), 1.4 * Math.abs(xw)), past = v => mm(Math.abs(v), 2) + (v < 0 ? ' before' : ' past') + ' the throat';
+      d.frame(-w, 0, w, Math.max(top(m, -w), top(m, w)), { pad: [16, 14, 62, 14], clip: true }); V.layers(d, m, -w, w); d.axis();
+      d.path([[0, 0], [0, rt]], { c: 'soft', dash: '6 4', w: 1.6, same: true }); d.path(l.x.map((x, i) => [x, l.r[i]]), { c: 'mod', w: 2.6 });
+      d.text(-0.6 * w, 0.6 * rt, 'Mach < 1', { c: 'soft' }); d.text(0.6 * w, 0.6 * rt, 'Mach > 1', { c: 'soft' }); d.note(0, 0.45 * rt, -18, 8, '1-D: flat', {});
+      d.note(l.x[Math.floor(l.x.length * 0.7)], l.r[Math.floor(l.x.length * 0.7)], 20, 0, '2-D', {});
+      rows(d, [['At the wall ' + past(xw), 'dt r1'], ['On the axis ' + past(xa), 'dt']]);
+    }
+  };
+  /* one quantity over the radius at the exit plane: the 2-D values beside the single 1-D one */
+  const across = (id, title, key, one, o) => ({
+    id, title, sub: () => 'at the exit, 2-D', h: 320, noScale: true,
+    draw(d, m) {
+      const r = flow2(m); if (typeof r === 'string') return r; const z = r.grids[key].z; let i = r.x.length - 1; while (i > 0 && r.x[i] > m.xmax + 1e-6) i--;
+      const p = r.r.map((y, j) => [z[j][i], y]).filter(q => q[1] >= -1e-6 && q[0] != null).map(q => [o.to(q[0]), q[1]]); if (p.length < 2) return 'No values at the exit plane.';
+      const v1 = o.to(one(m)), amb = o.amb && o.to(o.amb(m)), all = p.map(q => q[0]).concat(v1, amb || []), a = Math.min(...all), b = Math.max(...all), w = b - a || 1, R = m.rAt(m.xmax), val = v => fmt(v, o.dp);
+      d.frame(a - 0.12 * w, 0, b + 0.12 * w, 1.24 * R, { free: true, pad: [26, 16, 44, 46] }); d.ticks({ x: o.name(), y: 'Radius, ' + lu(), fy: y => (y <= R ? String(+lf(y).toPrecision(3)) : ''), nx: narrow(d) ? 4 : 5 });
+      d.path([[d.x0, R], [d.x1, R]], { c: 'ink', w: 2, f: 'eps', same: true }); d.textPx(d.X(d.x1) - 4, d.Y(R) - 5, 'Wall', { a: 'end', c: 'soft' });
+      const line = (v, t, c, dash, y) => { d.path([[v, 0], [v, R]], { c, dash, w: 1.6, same: true }); d.textPx(d.X(v), d.Y(y), t, { c }); };
+      line(v1, '1-D ' + val(v1), 'soft', '6 4', 1.08 * R); if (amb != null) line(amb, 'Ambient ' + val(amb), 'bad', '3 3', 1.18 * R);
+      d.path(p, { c: 'mod', w: 2.6, f: 'eps' }); const lo = p[0], hi = p[p.length - 1];
+      [[lo, 'Axis ', -14], [hi, 'Near the wall ', 30]].forEach(([q, t, dy]) => { d.circle(q[0], q[1], 3.5 / d.s, { fill: 'var(--mod)', c: 'none' }); d.note(q[0], q[1], d.X(q[0]) > d.W / 2 ? -14 : 14, dy, t + val(q[0])); });
+    }
+  });
+  const exitMach = across('flow-exit-m', 'Mach across the exit', 'mach', m => m.mach(m.xmax), { to: v => v, dp: 2, name: () => 'Mach number' });
+  const exitP = across('flow-exit-p', 'Pressure across the exit', 'p', m => m.pwall(m.xmax), { to: v => KIND.P.to(v * 1e5), dp: 3, name: () => 'Pressure, ' + ku('P') + '(abs)', amb: m => (m.cfg.operating.p_amb || 101325) / 1e5 });
+  const leaving = {
+    id: 'flow-angle', title: 'Which way the gas leaves', sub: () => 'streamlines, 2-D', h: 320, x: true, box: m => [m.xmax - re(m), 0, m.xmax, top(m, m.xmax) + 1],
+    draw(d, m) {
+      const r = flow2(m); if (typeof r === 'string') return r; const R = re(m), xe = m.xmax, x0 = Math.max(m.xt, xe - 1.1 * R), h = 0.08 * R;
+      d.frame(x0, 0, xe + 0.8 * R, top(m, xe) + 0.12 * R, { pad: [12, 12, 48, 12], clip: true }); V.layers(d, m, x0, xe); d.axis();
+      const mid = r.lines.streamlines.filter(s => s.x[0] <= x0 && s.x[s.x.length - 1] >= xe - h);
+      mid.forEach((s, i) => {
+        const at = x => C.interp(s.x, s.r, x), end = Math.min(xe, s.x[s.x.length - 1]), y = at(end), t = Math.atan((y - at(end - h)) / h), L = 0.4 * R, tip = [end + L * Math.cos(t), y + L * Math.sin(t)];
+        d.path(s.x.map((x, j) => [x, s.r[j]]).filter(q => q[0] >= x0 && q[0] <= end), { c: 'soft', w: 1.2 }); arrow(d, [end, y], tip, { c: 'mod' });
+        if (i % 2 === 0) d.textPx(d.X(tip[0]) + 6, d.Y(tip[1]) + 4, deg(t / D2R), { a: 'start' });
+      });
+      rows(d, [['Wall at the exit ' + deg(exitAngle(m)), 'te lf'], ['Lines hold 10 to 95 % of the mass flow']]);
+    }
+  };
+  /* a plume point of the card: one value along the axis behind the exit */
+  const point = m => { const p = C.NZ_.point(m.cfg.operating.pc), t = task(m, ...p.args, { run: false }); return Object.assign(p, { t, d: t && t.d && t.d.mesh ? t.d : null }); };
+  const axis = (id, title, key, o) => Object.assign({
+    id, title, sub: m => { const p = point(m); return p.alt + ' km, ' + bar(p.pc, 1) + ', UNVALIDATED'; }, h: 300, noScale: true,
+    draw(d, m) {
+      const p = point(m); if (!p.d) return p.t && p.t.err ? p.t.err : p.t && p.t.busy ? 'Solving the plume.' : 'Press Compute the plume points to solve this point.';
+      const g = p.d.mesh, y0 = Math.min(...g.r.map(Math.abs)), xe = m.xmax, D = 2 * re(m), l = g.x.map((x, i) => [(x - xe) / D, o.to(g.v[key][i]), Math.abs(g.r[i])]).filter(q => q[2] <= y0 + 1e-6 && q[0] >= 0).sort((a, b) => a[0] - b[0]); if (l.length < 2) return 'No values on the axis behind the exit.';
+      const amb = o.amb && o.to(p.d.one_d.p_amb / 1e5), ys = l.map(q => q[1]).concat(amb || []), a = Math.min(...ys), b = Math.max(...ys), w = b - a || 1, x1 = l[l.length - 1][0], held = p.d.summary.plume_settled_d;
+      d.frame(0, Math.max(0, a - 0.1 * w), x1, b + 0.22 * w, { free: true, pad: [28, 16, 44, 46] });
+      if (held != null && held !== false && held < x1) { d.path([[held, d.y0], [x1, d.y0], [x1, d.y1], [held, d.y1]], { fill: 'rgba(127,127,127,.15)', c: 'none' }); d.textPx(d.X(x1) - 4, d.Y(d.y1) + 14, narrow(d) ? 'Unsettled' : 'Does not settle from here on', { a: 'end', c: 'soft' }); }
+      d.ticks({ x: 'Exit diameters behind the exit', y: '' }); d.textPx(4, d.Y(d.y1) - 10, o.name(), { a: 'start', c: 'soft' });
+      if (amb != null) { d.path([[0, amb], [x1, amb]], { c: 'bad', dash: '6 4', w: 1.4, same: true }); d.textPx(d.X(x1) - 4, d.Y(amb) - 5, 'Ambient ' + fmt(amb, o.dp), { a: 'end', c: 'bad' }); }
+      d.path(l.map(q => [q[0], q[1]]), { c: 'mod', w: 2.2 }); d.circle(0, l[0][1], 3.5 / d.s, { fill: 'var(--mod)', c: 'none' }); d.note(0, l[0][1], 16, -12, 'At the exit ' + fmt(l[0][1], o.dp));
+    }
+  }, o.extra);
+  const axisP = axis('pl-axis-p', 'Pressure on the axis', 'p', { to: v => KIND.P.to(v * 1e5), dp: 2, amb: true, name: () => ku('P') + '(abs)' });
+  const axisM = axis('pl-axis-m', 'Mach number on the axis', 'mach', { to: v => v, dp: 2, name: () => 'Mach number', extra: { when: m => !!point(m).d } });
+
   /* ================================================================ 2.5 exhaust on the stand ================================================================ */
   const exhaustIn = () => A.xhV || { distance: 0.5, angle_deg: 30, shape: 'plate' };
   const stand = {
@@ -305,6 +369,9 @@
   V.add('2.2/size', [gates, gauge]);
   V.add('2.3', [layer, diverge]);
   V.add('2.4', [altitude, throttle]);
+  V.add('2.5', [sonic, exitMach, exitP]);
+  V.add('2.5/in', [leaving, exitMach, exitP]);
+  V.add('2.5/plume', [axisP, axisM]);
   V.add('2.5/out', [stand]);
   V.add('2.6', [sweep]);
   V.add('2.7', [cut, cut3]);
@@ -329,7 +396,8 @@
   const matchAlt = m => { const t = task(m, 'sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep' }); if (!t || !t.d) return undefined; const r = t.d.rows.filter(z => !z.error), y = r.map(z => Math.log10(z.p_amb_bar)), p = Math.log10(m.t1.perf.pe / 1e5), i = y.findIndex(v => v <= p); return i > 0 ? (r[i - 1].alt + (r[i].alt - r[i - 1].alt) * (y[i - 1] - p) / (y[i - 1] - y[i])) / 1e3 : null; };
   const altTags = m => { const q = press(m), a = matchAlt(m); return [ex(m, 'Exit pressure', bar(q.pe), { f: 'pe' }), ex(m, 'Sea-level air', bar(q.pa), { f: 'pam', low: true }), a === undefined ? F().wait(m, 'Matching altitude') : along(m, 0.9, 'Matches the air', a == null ? 'not below 30 km' : 'at ' + fmt(a, 1) + ' km'), q.ps && along(m, 0.9, 'Separation below', bar(q.ps), { low: true, bad: q.pe < q.ps })]; };
   at_('2.4', altTags, (d, m) => { const q = press(m); bellPath(d, m); F().lip(d, m); if (q.sep != null) F().stn(d, m, q.sep, { c: '#ff8b80', dash: '' }); });
-  at_('2.5', m => { const t = A.tk['nz-flow'], s = t && t.d && !t.busy && t.key.startsWith(engine.key()) && t.d.summary, p = m.t1.perf; return s ? [ex(m, 'Thrust, 2-D', kd('F', s.thrust_amb, 0) + ' ' + ku('F')), thr(m, 'Throat Cd, 2-D', fmt(s.cd, 4)), ex(m, 'Thrust, 1-D', kd('F', (t.d.one_d || {}).thrust_amb, 0) + ' ' + ku('F'), { low: true })] : [ex(m, 'Exit Mach, 1-D', fmt(m.mach(m.xmax), 2)), thr(m, '2-D solution', t && t.busy ? 'calculating' : 'not run yet'), thr(m, 'Throat Cd, 1-D', p.cd_throat == null ? 'not stated' : fmt(p.cd_throat, 4), { low: true })]; }, (d, m) => F().zone(d, m, -m.rt, m.xmax));
+  at_('2.5 2.5/in', m => { const t = A.tk['nz-flow'], s = t && t.d && !t.busy && t.key.startsWith(engine.key()) && t.d.summary, p = m.t1.perf; return s ? [ex(m, 'Thrust, 2-D', kd('F', s.thrust_amb, 0) + ' ' + ku('F')), thr(m, 'Throat Cd, 2-D', fmt(s.cd, 4)), ex(m, 'Thrust, 1-D', kd('F', (t.d.one_d || {}).thrust_amb, 0) + ' ' + ku('F'), { low: true })] : [ex(m, 'Exit Mach, 1-D', fmt(m.mach(m.xmax), 2)), thr(m, '2-D solution', t && t.busy ? 'calculating' : 'not run yet'), thr(m, 'Throat Cd, 1-D', p.cd_throat == null ? 'not stated' : fmt(p.cd_throat, 4), { low: true })]; }, (d, m) => F().zone(d, m, -m.rt, m.xmax));
+  at_('2.5/plume', m => { const p = point(m), o = p.d && p.d.one_d; return [ex(m, 'Altitude', p.alt + ' km', { f: 'pam', low: true }), thr(m, 'Chamber pressure', bar(p.pc, 1)), o ? ex(m, 'Air there', bar(o.p_amb / 1e5, 3), { f: 'pam' }) : thr(m, 'This point', p.t && p.t.busy ? 'calculating' : 'not solved yet', { low: true })]; }, (d, m) => F().lip(d, m), 'plain');
   at_('2.5/out', m => {
     const v = exhaustIn(), t = v.distance > 0 && v.angle_deg > 0 && task(m, 'vx-exhaust', 'exhaust', v, { run: true, auto: true, label: 'Exhaust loads' }), r = t && t.d;
     if (!r) return [ex(m, 'Exit', exitD(m), { f: 'eps' }), ex(m, 'Loads', t && t.err ? 'not worked out' : t ? 'calculating' : 'give the plate', { low: true })];

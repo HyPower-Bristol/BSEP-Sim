@@ -117,6 +117,14 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 
 - **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock. **Flow field > Inside the nozzle** shows the whole nozzle, the throat enlarged and the cells of the solver, all on one colour scale. Click the picture, then turn the wheel to zoom.
 
+The [views](views.md) of these pages fill themselves. Opening the page starts the flow run.
+
+| Page | Views |
+|---|---|
+| Flow field | the line of Mach 1 at the throat against the flat one-dimensional one, and Mach number and pressure from the axis to the wall at the exit |
+| Inside the nozzle | the angle at which the gas leaves, and the same two exit profiles |
+| Plume | pressure and Mach number on the axis behind the exit, at the point on the sliders. That point has to be solved first |
+
 ![Mach number in the demo nozzle, with streamlines, the line of Mach 1, the throat enlarged and the cells of the solver](../img/app/nozzle-flow.webp)
 
 - **Cut-back and swap** compares a shorter or a different nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it. A bolt-on extension has [its own stage](extension.md).

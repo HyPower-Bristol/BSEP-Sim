@@ -111,3 +111,21 @@ def test_a_line_longer_than_the_picture_is_set_smaller_and_stays_inside():
     r = _node("const d=new K(320,100).frame(0,0,1,1);d.textPx(160,50,'Pressure lost from the ring to the port: 0.35 bar, an estimate');"
               "console.log(JSON.stringify([d.boxes[0],d.svg('a').includes('font-size')]))")
     assert r[0][0] >= 0 and r[0][2] <= 320 and r[1]
+
+
+def test_the_flow_field_pages_draw_their_views_from_the_flow_run():
+    """2.5 and its sub pages have views of their own, and they draw what the flow solver and the plume points gave."""
+    from test_page_review import value
+    draw = """(() => { const C = CAE, x = [-100, -50, 0, 30, 60], r = [31, 31, 13, 24, 31], rAt = v => C.interp(x, r, v);
+      const flow = { x: [-1, 0, 60], r: [0, 15, 31], grids: { mach: { z: [[0.9, 1, 3.5], [0.9, 1, 3], [null, null, 2.6]] }, p: { z: [[20, 18, 0.37], [20, 18, 0.9], [null, null, 1.5]] } },
+        lines: { sonic: { x: [-2, 0, 2.3], r: [12.9, 7, 0] }, sonic_axis_mm: 2.3, sonic_wall_mm: -2, streamlines: [0.1, 0.5, 0.95].map(s => ({ share: s, x: [-100, 0, 30, 60], r: [30 * s, 12 * s, 23 * s, 30 * s] })) } };
+      const plume = { mesh: { x: [60, 60, 120, 120], r: [0, 5, 0, 5], v: { p: [0.35, 9, 1.2, 9], mach: [3.5, 9, 2.9, 9] } }, summary: {}, one_d: { p_amb: 101325 } };
+      const m = { cfg: { chamber: {}, operating: { pc: 4e6, p_amb: 101325 } }, t1: { perf: {} }, rt: 13, xt: 0, xmin: -100, xmax: 60, cx: x, cr: r, gxs: x, rAt, wallAt: () => 0.8, hAt: () => 1, shellT: 1, S: null, mach: () => 2.96, pwall: () => 0.95,
+        task: (id) => ({ d: id === 'nz-flow' ? flow : plume }) };
+      return ['2.5', '2.5/in', '2.5/plume'].map(id => C.views.at(id).filter(v => !v.when || v.when(m)).map(v => { const d = new C.views.Kit(400, 320, v.id), why = v.draw(d, m); return typeof why === 'string' ? why : d.svg(v.title).replace(/<[^>]+>/g, ' '); })); })()"""
+    main, inside, plume = value("vx_nozzle2.js", draw)[0]
+    assert [len(main), len(inside), len(plume)] == [3, 3, 2]
+    assert "2.30 mm past the throat" in main[0] and "2.00 mm before the throat" in main[0]
+    assert "Axis 3.50" in main[1] and "1-D 2.96" in main[1] and "Ambient 1.013" in main[2]
+    assert "Wall at the exit" in inside[0]
+    assert "At the exit 0.35" in plume[0] and "At the exit 3.50" in plume[1]
