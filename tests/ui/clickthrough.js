@@ -202,7 +202,7 @@ if ([...document.querySelectorAll('#body,.topl>.lcol,#inpcol>.side')].map(e => e
   window.__units = async () => {
     const seen = [], was = Object.assign({}, U), found = {};
     /* names of inputs, sensors and file columns, which are not values */
-    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|acceleration K|Largest K upstream|K up to|K, millionths|kg\/s and N|JPL|TR 32/;
+    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|acceleration K|Largest K upstream|This hole, K|Left of K|K up to|K, millionths|kg\/s and N|JPL|TR 32/;
     const scan = () => {
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
@@ -421,7 +421,7 @@ if ([...document.querySelectorAll('#body,.topl>.lcol,#inpcol>.side')].map(e => e
       if (ST.bySlug(decodeURIComponent((location.hash.match(/node=([^&]*)/) || [])[1] || '')) !== id) note('BRANCH address is ' + location.hash);
       await wait(() => !/Waiting for the/.test(text()) && ![...document.querySelectorAll(':is(#body,.topl>.lcol,#inpcol>.side) .skelw')].some(e => e.offsetParent), 90);      /* the cooling march is no job of the list */
       const t = text(), parts = el('#brparts'); if (!parts && t.length < 60) note('BRANCH is empty: ' + t); if (/No result yet/.test(t)) note('BRANCH waits for a result and offers none'); { const w = [...document.querySelectorAll(':is(#body,.topl>.lcol,#inpcol>.side) .skelw')].find(e => e.offsetParent); if (w) note('BRANCH still waits after its runs have ended: ' + ((w.closest('[id^="sec-"]') || {}).id || '') + ' ' + w.innerText.trim()); }
-      const shut = (() => { const a = CAE.brOf(id).act; const w = /^5/.test(id) && CAE.stress_ && CAE.stress_(); return /NOT CHECKED/.test(t) && !!(a && a.off && a.off()) || !!(w && w.summary && !w.summary.structures_ok && /NOT CHECKED|No result/i.test(t)); })();      /* a page that says why this engine has no result here */
+      const shut = (() => { const a = CAE.brOf(id).act; const w = /^5/.test(id) && CAE.stress_ && CAE.stress_(); return /NOT CHECKED|No joint in this design/.test(t) && !!(a && a.off && a.off()) || !!(w && w.summary && !w.summary.structures_ok && /NOT CHECKED|No result/i.test(t)); })();      /* a page that says why this engine has no result here */
       if (!shut && (t.length > 60 || !parts)) { if (pages[t] && !off()) note('BRANCH is the same page as ' + pages[t]); pages[t] = step; }
       look(); if (shut || nth > 1 && ST.DYN[k.id]) continue;      /* lines that come and go share one page: two of them are worked through */
       /* one input of the page moves a result */
