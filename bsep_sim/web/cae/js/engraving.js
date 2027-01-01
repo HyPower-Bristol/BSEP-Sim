@@ -94,7 +94,7 @@
     render();
     return null;
   };
-  const render = () => {
+  const render = () => { const b = q('#engBox'); if (b) C.keepFocus(b, fill); }, fill = () => {
     const el = q('#engBox'); if (!el) return;
     const e = spec() ? got[now] : null;
     if (e && e.d) shown = e.d, checks = e.checks || [];      // the last warnings stay up while the next drawing loads, so the page does not jump

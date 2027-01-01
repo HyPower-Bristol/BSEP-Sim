@@ -121,7 +121,7 @@
   };
   const render = () => {
     sync(); if (C.PLATE) C.PLATE.render(); ['#sec-cad-part', '#sec-cad-view', '#sec-cad-checks'].forEach(x => { const e = q(x); if (e) e.hidden = !partNow(); }); if (!open()) return;      /* the cards of one part stay off the page of the whole stage */ if (!A.tk[TID] || A.tk[TID].key !== engine.key() + JSON.stringify(prm())) load(); const set = (id, h) => { const e = q(id); if (e && e._h !== h) { e._h = h; C.keepFocus(e, () => { e.innerHTML = h; }); } }, part = partNow(), h = q('#cadAbout');
-    set(part ? '#cadTop2' : '#cadTop', part && why(nodeOf(S.sel)) && !S.msg ? '<div class="banner">' + GL.need + '<span>' + H(why(nodeOf(S.sel))) + ', so this part is not built. <a class="wk" tabindex="0" role="link" data-brgo="9.6">What is missing</a></span></div>' : top()); if (!part) { set('#cadList', list()); set('#cadStore', store()); return; }
+    set(part ? '#cadTop2' : '#cadTop', part && why(nodeOf(S.sel)) && !S.msg ? '<div class="banner">' + GL.need + '<span>' + H(why(nodeOf(S.sel))) + ', so this part is not built. <a class="wk" tabindex="0" role="link" data-brgo="9.6">See what is missing</a></span></div>' : top()); if (!part) { set('#cadList', list()); set('#cadStore', store()); return; }
     set('#cadName', nodeOf(S.sel).label); set('#cadAbout', about(Math.max(280, Math.min(760, (h && h.clientWidth) || 600)))); set('#cadRun', S.now ? C.progBox(TASK, (nodeOf(S.now) || {}).label) : ''); set('#cadFacts', facts()); set('#cadChecks', checks()); { const r = S.res[S.sel]; q('#cadView').hidden = q('#cadTools').hidden = !r; set('#cadNone', r ? '' : '<div class="empty">No mesh. ' + (why(nodeOf(S.sel)) ? H(why(nodeOf(S.sel))) + '.' : 'Build the part to see it in 3-D.') + '</div>'); if (r) show(); } C.renderTree();
   };
 

@@ -239,6 +239,8 @@ The coolant is drawn as streaks on a dark background. Their colour is the coolan
 <figcaption>The drawings under the main picture follow the kind of mount and its sizes.</figcaption>
 </figure>
 
+In a wide window the drawings stay beside the inputs on **Mounting**, **Body features**, **Isogrid** and **Engraving**, and under them on **Fittings** and **Fuel outlet**. They follow a moment after you stop typing. Click an input to mark its size in the drawings, or click a size to go to its input.
+
 A gimbal or trunnion mount also checks the actuators against the flange and rings over the whole swing. The thrust plate and the pivot head can be saved as STL. Equal sharing of load is assumed, with no friction, inertia, thrust offset or vibration. The mount parts have [strength checks](#mount-and-flange-strength), UNVALIDATED. The rules are on the [CAD parts page](../models/cad-parts.md#mounting).
 
 ## Isogrid

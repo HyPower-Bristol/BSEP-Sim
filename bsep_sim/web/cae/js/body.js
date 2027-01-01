@@ -43,7 +43,7 @@
     render();
     return null;
   };
-  const render = () => {
+  const render = () => { const b = q('#bodyBox'); if (b) C.keepFocus(b, fill); }, fill = () => {
     const box = q('#bodyBox'); if (!box) return;
     const e = spec() ? got[now] : null;
     box.innerHTML = C.body.bodyHtml(spec(), KIND.Lmm, KIND.T, KIND.F)

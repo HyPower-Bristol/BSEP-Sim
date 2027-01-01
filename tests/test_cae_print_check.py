@@ -49,6 +49,28 @@ def test_print_check_passes_only_when_everything_was_checked():
     assert _verdict(PART, PRINTER, cooling=False)[0][1] == "NOT CHECKED"
     unknown = dict(PART, checks=PART["checks"] + [{"name": "min rib", "value": None, "state": "not checked", "ok": None}])
     assert _verdict(unknown, PRINTER)[0][1] == "Not a pass yet"
+    edge = dict(PART, checks=PART["checks"] + [{"name": "min liner mm (mesh)", "value": 0.7994, "limit": 0.8, "state": "not checked", "ok": False, "note": "At the limit within the accuracy of the built part"}])
+    v, rows = _verdict(edge, PRINTER)
+    assert v[1] == "Not a pass yet" and [r["st"] for r in rows if r.get("v") == 0.7994] == ["open"]
+
+
+def test_a_thick_rib_fails_only_on_a_limit_of_the_design():
+    for given, wide, st in ((False, 5.7e-3, "info"), (True, 5.7e-3, "fail"), (True, 1.9e-3, "pass")):
+        w = dict(max_rib=wide, x_mm=-10.0, limit=2e-3, set=given, ok=wide <= 2e-3)
+        v, rows = _verdict(PART, PRINTER, change=f"C.printRows = () => []; engine.s.t1 = {{ circuits: [{{ printability: {{ rib_warning: {json.dumps(w)} }} }}] }};")
+        r = next(r for r in rows if r["t"].startswith("Widest rib"))
+        assert r["st"] == st and (v[0] == "fail") == (st == "fail") and (given or "Over the usual 2.0 mm" in r["note"])
+
+
+def test_the_foot_of_a_lug_goes_into_the_wall_in_a_picture():
+    import numpy as np
+
+    from bsep_sim.cad import sketch
+    P = dict(frame=dict(zc0=5.0), wall=dict(z=[0.0, 100.0], ro=[30.0, 30.0]))
+    V = np.array([[30.0, 0, 50], [0, 30.5, 50], [30 + 2 * sketch.FOOT, 0, 50], [48.0, 0, 50]])
+    r = np.hypot(*sketch.seat(P, "mount-lug1", V)[:, :2].T)
+    assert r[0] == pytest.approx(30 - sketch.FOOT) and r[1] < 30 and r[2:] == pytest.approx([30 + 2 * sketch.FOOT, 48.0])
+    assert sketch.seat(P, "mount-face1", V) is V and sketch.seat(P, "isogrid", V) is V
 
 
 def test_print_check_fails_on_the_part_the_printer_and_the_design():

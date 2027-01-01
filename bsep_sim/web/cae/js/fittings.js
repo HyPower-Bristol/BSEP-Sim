@@ -92,7 +92,7 @@
     api('POST', '/api/collector/check', { config: engine.noFault(engine.cfg) }).then(d => { strength[k] = d.rows; colRender(); }, e => { strength[k] = [['Manifold shell, coolant pressure', 'NOT CHECKED', e.message]]; colRender(); });
     return strength[k];
   };
-  const colRender = () => {
+  const colRender = () => { const b = q('#colBox'); if (b) C.keepFocus(b, colFill); }, colFill = () => {
     const box = q('#colBox'); if (!box) return;
     const e = route() === 'manifold' ? got[colUrl] : null, d = e && e.d, s = d && d.sizes, why = route() === 'manifold' ? colWhy || (e && e.err) : '';
     const html = C.collector.collectorHtml(col(), s ? { side: s.side / 1e3, side_end: s.side_end / 1e3, blend: s.blend / 1e3, passages: s.passages, d: s.d / 1e3 } : null, d && d.tuned);
@@ -148,7 +148,7 @@
     if (port === 'outlet' && route() === 'manifold') t += '<div class="note">Not used: the fuel leaves by the built-in manifold.</div>';
     return t + (m && m.err ? '<div class="note">Not shown: ' + H(m.err) + '</div>' : m && !m.d ? '<div class="note">Loading</div>' : '');
   };
-  const render = () => {
+  const render = () => { const b = q('#fitBox'); if (b) C.keepFocus(b, fill); }, fill = () => {
     const box = q('#fitBox'); if (!box) return;
     const on = (engine.cfg.cooling || []).length && (spec('inlet') || (spec('outlet') && route() !== 'manifold')), rows = on ? fitChecks() : null;
     box.innerHTML = row('inlet', 'Coolant inlet') + row('outlet', 'Coolant outlet')

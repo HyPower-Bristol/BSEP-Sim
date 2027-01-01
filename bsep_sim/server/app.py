@@ -423,7 +423,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
                 else:
                     meshes.insert(0, (f"{port}-boss", V, F, feat.corner_normals(V, F)))
             b64 = lambda x: base64.b64encode(np.ascontiguousarray(x, "<f4").tobytes()).decode()
-            return JSON(dict(notes=notes, rows=rows, checks=checks, sketch=sketch.sketch(P, spec, mount, grid), body_checks=mount_checks.check_body(P, spec, cfg, thrust), iso=iso, ports=bosses, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in meshes]))
+            return JSON(dict(notes=notes, rows=rows, checks=checks, sketch=sketch.sketch(P, spec, mount, grid), body_checks=mount_checks.check_body(P, spec, cfg, thrust), iso=iso, ports=bosses, meshes=[dict(name=n, positions=b64(np.c_[V[:, 2] - zc0, V[:, 0], V[:, 1]][F]), normals=b64(N[..., [2, 0, 1]])) for n, V, F, N in ((n, sketch.seat(P, n, V), F, N) for n, V, F, N in meshes)]))
         except ImportError as e:
             return JSON(dict(error=str(e)), status_code=400)
         except Exception as e:      # an engine that cannot be drawn says why on the page
