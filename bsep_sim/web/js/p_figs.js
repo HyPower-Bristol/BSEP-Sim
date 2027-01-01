@@ -175,7 +175,7 @@ figAdd({
       const yy = oy + H0 * sc + 18; svg += '<text x="' + (ox + pitch * sc) + '" y="' + yy + '" text-anchor="middle" class="strong">Hot wall ' + LS(L.T_wg[li]) + '</text><text x="' + (ox + pitch * sc) + '" y="' + (yy + 17) + '" text-anchor="middle">Coolant-side wall ' + LS(L.T_wc[li]) + '</text><text x="' + (ox + pitch * sc) + '" y="' + (yy + 34) + '" text-anchor="middle">Coolant ' + LS(L.T_b[li]) + '</text><text x="' + (ox + pitch * sc) + '" y="' + (Y(0) - 6 + 0) + '" text-anchor="middle" class="cap" style="display:none"></text></g>';
       rows.push([s.x_mm[i], w, h, tw, pitch, s.roof_deg[i], L.T_wg[li], L.T_wc[li], L.T_b[li]])
     });
-    body.innerHTML = '<div class="chart" id="fg-xs-strip"></div>'; figCustom('fg-xs-strip', W, H, svg, () => ({ head: ['x_mm', 'width_mm', 'height_mm', 'liner_mm', 'pitch_mm', 'roof_deg_from_horizontal', 'T_hot_wall_K', 'T_coolant_wall_K', 'T_coolant_K'], rows }));
+    body.innerHTML = '<div class="chart" id="fg-xs-strip"></div>'; figCustom('fg-xs-strip', W, H, svg, () => ({ head: ['x_mm', 'width_mm', 'height_mm', 'liner_mm', 'pitch_mm', 'roof_deg', 'T_hot_wall_K', 'T_coolant_wall_K', 'T_coolant_K'], rows }));
     $('fg-xs-strip').querySelectorAll('g').forEach((g, k) => { g.style.cursor = 'pointer'; g.onclick = () => setStation(s.x_mm[ix[k]]) });
     return { sub: 'Channel shape from the section table (two channels and the rib between), temperatures from the march. The 2-D field is on Heatmaps.' }
   }

@@ -1163,10 +1163,11 @@ def _dispatch(a, cfg):
         _print_kv(res.summary, 20)
         if "surv_creep_fraction_hotface" in res.summary:
             cr = res.survival["creep"]
-            f = cr["liner_screen"]["fraction"]
+            from bsep_sim.structures.checks import creep_row
+            row, f = creep_row(cr), cr["liner_screen"]["fraction"]
             print(f"\nsurv_creep_fraction_*: creep life used by the general IN718 rupture curve alone, at one station (0.01 is 1 %).\n"
                   f"Creep life used as the app and the creep check judge it (rupture tests of the liner, highest along the engine, {cr['n_fires']} fires of {cr['burn_time']:g} s): "
-                  + ("not checked" if f is None or is_nan(f) else f"{100 * f:.2g} %"))
+                  + ("" if f is None or is_nan(f) else f"{100 * f:.2g} %, ") + row["status"] + (f" ({row['why']})" if row["why"] else ""))
         from bsep_sim.engine import supply
         print("\n" + "\n".join(supply.table(res)) if getattr(res, "feed_budget", None) else "")
         _flags(res.flags)

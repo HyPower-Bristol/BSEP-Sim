@@ -388,7 +388,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             if mount:
                 more, why = mounts.preview(P, mount, h=1.0)
                 if mounts.bracket_type(mount) and not spec.get("scallop"):
-                    meshes.append(("flange", *feat._flange(P, dict(scallop=0), 1.0, True)))      # so that the bracket is not drawn in mid air
+                    meshes.append(("flange", *feat._flange(P, dict(scallop=0), 2.0, True)))      # so that the bracket is not drawn in mid air
                 fit = {}
                 for port in ("inlet", "outlet"):
                     f = getattr(cfg.fittings, port) if cfg.fittings else None
@@ -412,7 +412,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
             zc0, bosses = P["frame"]["zc0"], {}
             # what the ports and features stand on, for the view cut open: the finished engine, which has it, is drawn whole only
             if not any(m[0] == "flange" for m in meshes):
-                meshes.insert(0, ("cut-flange", *feat._flange(P, dict(scallop=0), 1.0, True)))
+                meshes.insert(0, ("cut-flange", *feat._flange(P, dict(scallop=0), 2.0, True)))
             try:
                 for ring in ("head_ring", "exit_ring"):
                     V, F = outlet.ring_mesh(P, ring)

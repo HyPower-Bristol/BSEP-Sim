@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
 /* BSEP-Sim/CAE: stage 5 Structure, native. Replaces the round-1 page of stages3.js (same section ids, so the tree still scrolls to them).
-   Design point: checks at a glance, hot-face stress against yield, Bree diagram, life against requirement, liner-thickness window, survival checks
+   Design point: hot-face stress against yield, Bree diagram, life against requirement, liner-thickness window, survival checks
    (proof and burst, buckling, creep, throat growth, trapped liquid), printed-IN718 condition, 2-D wall cell, three-fire check, inputs as chip rows.
    Start-up and Shutdown: the transient solver frames (js/cases.js). Three fires: the verdict table and the per-fire rows.
    Tasks: stress, fig_stress, survival, survival_printed, wall2d, fig_sweep, three_fires, three_fires_cycles (server/st_tasks.py), transient. */

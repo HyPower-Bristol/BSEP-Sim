@@ -192,6 +192,8 @@ def test_the_view_cut_open_has_the_rings_and_the_flange():
         got = lambda **over: {m["name"]: m for m in c.post("/api/body", json=dict(config=dict(cfg, **over))).json()["meshes"]}
         plain = got()
         assert {"cut-flange", "cut-head-ring", "cut-exit-ring"} <= set(plain) and "flange" not in plain
+        # the page fetches these at every change, so they stay coarse (144 bytes of base64 a triangle, positions and normals)
+        assert sum(len(m["positions"]) + len(m["normals"]) for m in plain.values()) < 12e6
         scalloped = got(body=dict(scallop=0.004))
         assert "flange" in scalloped and "cut-flange" not in scalloped      # the scalloped one is the flange
 

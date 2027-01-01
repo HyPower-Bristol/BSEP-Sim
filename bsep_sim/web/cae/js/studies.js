@@ -305,8 +305,8 @@
     run.task = 'problem'; startJob(run); const tg = targetNow();
     if (!tg) throw new Error('Set a Target chip on the hot wall (Cooling table) or on the spare fuel pressure.'); const v = unknownNow(vars); if (!v) throw new Error('Set one Range chip: its span bounds the unknown.');
     const nm = v.core ? v.core : v.path, quantities = {}; quantities[nm] = { state: 'solve', min: v.lo, max: v.hi }; quantities[METRIC_OF[tg[0]]] = { state: 'target', value: /_bar$/.test(METRIC_OF[tg[0]]) ? tg[1].value / 1e5 : tg[1].value };
-    const path = { of: 'operating.of', pc: 'operating.pc', eps: 'chamber.eps', d_t: 'chamber.r_t' }[nm] || nm;
-    const d = await engine.run('problem', { quantities }).catch(e => { e.message = CAE_FIX.solveWhy(e.message, path, v.label, nm === 'pc' && (x => kd('P', x, 1) + ' ' + ku('P'))); throw e; }); run.result = { kind: 'solve', d, v, target: tg }; finish(run, 'Completed');
+    const path = { of: 'operating.of', pc: 'operating.pc', eps: 'chamber.eps' }[nm] || nm;
+    const d = await engine.run('problem', { quantities }).catch(e => { e.message = nm === 'd_t' && /d_t as a variable/.test(e.message) ? 'Solve cannot vary the throat diameter for this target. Fix the thrust, or solve for another input.' : CAE_FIX.solveWhy(e.message, path, v.label, nm === 'pc' && (x => kd('P', x, 1) + ' ' + ku('P'))); throw e; }); run.result = { kind: 'solve', d, v, target: tg }; finish(run, 'Completed');
   };
 
   /* ================================================================== use a design: one undoable edit, one new version ================================================================== */

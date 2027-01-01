@@ -39,7 +39,7 @@
   /* why Solve to a target failed: the input under its label on the page, no Python names. bar: turns the Pa of a pressure into the unit on the screen */
   FIX.solveWhy = (msg, path, label, bar) => {
     let s = String(msg).replace(/^quantities: /i, '').replace(/\{'([\w.]+)': (?:np\.float64\()?([-+\d.e]+)\)?\}/g, '$1 = $2').replace(/\b[A-Za-z]*(?:Error|Exception): /g, '').split(path).join(label);
-    if (bar) s = s.replace(/\b\d+(\.\d+)?e\+0\d\b/g, v => bar(+v));
+    if (bar) s = s.replace(/\b\d+(\.\d+)?e\+0\d\b/g, v => bar(+v)).split(label + ' = ').map((t, i) => (i ? t.replace(/^\d+(\.\d+)?(?![\d.]| ?bar)/, v => bar(+v)) : t)).join(label + ' = ');
     return s;
   };
 

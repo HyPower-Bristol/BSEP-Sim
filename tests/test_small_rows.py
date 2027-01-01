@@ -20,7 +20,7 @@ def test_the_run_summary_says_which_creep_life_is_which(tmp_path, capsys):
     cli.main(["run", str(ROOT / "configs/demo_3kN_40bar.yaml"), "-o", str(tmp_path / "r")])
     out = capsys.readouterr().out
     assert "general IN718 rupture curve alone, at one station" in out
-    assert re.search(r"as the app and the creep check judge it .*3 fires of 5 s\): 5\.8 %", out)
+    assert re.search(r"as the app and the creep check judge it .*3 fires of 5 s\): 5\.8 %, NOT CHECKED \(not given: ", out)
 
 
 def test_the_run_without_a_creep_result_has_no_creep_line(tmp_path, capsys):

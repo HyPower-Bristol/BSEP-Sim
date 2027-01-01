@@ -39,6 +39,8 @@ def test_a_failed_solve_names_the_input_as_the_page_does():
 const assert = require('assert'), F = require(process.argv[1] + '/fix5.js'), bar = v => (v / 1e5).toFixed(1) + ' bar';
 assert.strictEqual(F.solveWhy('quantities: 500 is not reached for operating.pc between 3e+06 and 5e+06', 'operating.pc', 'Chamber pressure', bar),
   '500 is not reached for Chamber pressure between 30.0 bar and 50.0 bar');
+assert.strictEqual(F.solveWhy("the analysis failed at {'operating.pc': np.float64(4000000.0)}: too large", 'operating.pc', 'Chamber pressure', bar),
+  'the analysis failed at Chamber pressure = 40.0 bar: too large');
 assert.strictEqual(F.solveWhy("Quantities: the analysis failed at {'cooling.0.helix_deg': np.float64(80.0)}: ValidationError: cooling.0.helix_deg: too large", 'cooling.0.helix_deg', 'Helix'),
   'the analysis failed at Helix = 80.0: Helix: too large');
 """)

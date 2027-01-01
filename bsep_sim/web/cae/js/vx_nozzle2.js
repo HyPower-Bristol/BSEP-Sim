@@ -369,6 +369,8 @@
   V.add('2.2/size', [gates, gauge]);
   V.add('2.3', [layer, diverge]);
   V.add('2.4', [altitude, throttle]);
+  /* the card on the page says so, and so does each view of the same run */
+  [sonic, exitMach, exitP, leaving].forEach(v => { const draw = v.draw; v.draw = (d, m) => { const why = draw(d, m), r = flow2(m); if (!why && typeof r !== 'string' && r.summary && !r.summary.converged) d.textPx(8, 14, 'NOT CHECKED: the solver did not converge', { a: 'start', c: 'bad' }); return why; }; });
   V.add('2.5', [sonic, exitMach, exitP]);
   V.add('2.5/in', [leaving, exitMach, exitP]);
   V.add('2.5/plume', [axisP, axisM]);

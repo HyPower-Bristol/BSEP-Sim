@@ -182,7 +182,7 @@ def ring_mesh(P, ring):
         turn = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - q[:, 1] * np.roll(q[:, 0], -1))
         flats.append(m3.CrossSection([q if turn > 0 else q[::-1]]))      # it fills what an outline goes round the positive way
     shell, cavity = flats
-    m = (shell - cavity).revolve(180).to_mesh()
+    m = (shell - cavity).simplify(0.05).revolve(96).to_mesh()      # coarse enough to send to the page
     return np.asarray(m.vert_properties)[:, :3].astype(float) + [0.0, 0.0, P["frame"]["zc0"]], np.asarray(m.tri_verts)
 
 
