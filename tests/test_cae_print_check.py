@@ -73,6 +73,12 @@ def test_mount_strength_is_listed_but_not_in_the_print_verdict():
     assert v[0] == "pass" and [r["st"] for r in rows if r["g"] == "load"] == ["open"]
 
 
+def test_the_drawn_engine_keeps_everything_that_is_printed():
+    names = ["body-wall", "body-lugs0-faced", "isogrid", "mark0-raised", "fit-inlet-nut", "channel-ribs", "thread-inlet", "ref-bolt1"]
+    change = "engine.cfg.engraving = { marks: [{ place: 'nozzle' }] };"
+    assert _node("st_plate.js", f"console.log(JSON.stringify({json.dumps(names)}.map(C.PLATE.kind)))", change) == ["body", "body", "body", "mark", "fit", "", "", ""]
+
+
 def test_long_lists_of_unchecked_rows_name_the_values_to_fill_in():
     rows = [["Lug", "PASS", ""], ["Pin", "NOT CHECKED", "needs mount.part_yield and mount.temperature"], ["Wall", "NOT CHECKED", "needs mount.temperature"],
             ["Rim", "NOT CHECKED", "no method"], ["Bolt", "FAIL", "over"]]
