@@ -27,10 +27,12 @@ def loose(stl, n=12):
     t = np.fromfile(stl, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), offset=84)["v"].copy()
     key = np.ascontiguousarray(t.reshape(-1, 3) + 0.0).view(np.dtype((np.void, 12))).ravel()          # + 0.0: no minus zero
     _, f = np.unique(key, return_inverse=True)
-    f = f.reshape(-1, 3)
-    m = f.max() + 1
-    k, lab = connected_components(coo_matrix((np.ones(2 * len(f), np.int8), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(m, m)), directed=False)
-    lab = lab[f[:, 0]]
+    f = f.reshape(-1, 3).astype(np.int64)
+    m = f.max() + 1          # triangles are joined where they share an edge in opposite directions, so a void that touches the surface at a corner stays a piece of its own
+    there, back = (f * m + np.roll(f, -1, 1)).ravel(), (np.roll(f, -1, 1) * m + f).ravel()
+    i, j = np.argsort(there), np.argsort(back)
+    same = there[i] == back[j]
+    k, lab = connected_components(coo_matrix((np.ones(same.sum(), np.int8), (i[same] // 3, j[same] // 3)), shape=(len(f), len(f))), directed=False)
     vol = np.bincount(lab, np.einsum("ij,ij->i", t[:, 0].astype(float), np.cross(t[:, 1].astype(float), t[:, 2])) / 6, k)
     mid = np.stack([np.bincount(lab, t[:, :, i].mean(1).astype(float), k) for i in range(3)], 1) / np.bincount(lab, minlength=k)[:, None]
     return [f"{vol[i]:.3f} mm3 at r {np.hypot(*mid[i, :2]):.1f}, {np.degrees(np.arctan2(mid[i, 1], mid[i, 0])):.0f} deg, z {mid[i, 2]:.1f}" for i in np.argsort(-np.abs(vol))[1:n + 1]]
